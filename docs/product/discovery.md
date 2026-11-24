@@ -56,7 +56,8 @@ The rule is **defaults come from the code; the user can override them.**
 |---|---|---|
 | System | One system for the whole codebase | Fully defined by the user |
 | Deployable service | One per executable assembly | User can regroup assemblies into services |
-| Below services | From the code (details still open; see Q6) | — |
+| Library assemblies (Q5) | A library used by one service sits inside it; a library used by two or more gets its own shared box | User can move a library into a service or out into its own box |
+| Below services (Q6) | The adapter provides **two groupings**: by file folder and by logical grouping (namespaces in .NET). In languages where the two are the same (e.g. JavaScript), both are identical | User toggles which grouping to view by |
 
 **What follows from this (our reading, not confirmed):**
 
@@ -92,6 +93,10 @@ The rule is **defaults come from the code; the user can override them.**
 - **Each system gets its own folder.** A codebase split into several user-defined systems has
   several folders.
 - **The folder points to where the code lives.** It doesn't contain the code.
+- **Q24: Each user sets where the code is on their own machine.** It's a local setting, so nothing
+  machine-specific is saved in the folder.
+- **Q7: In v1, a system's code is in one place.** A system points to a single code location.
+  Systems spread across several repos may be supported later.
 - **The folder holds two kinds of content:**
   - the **actual state**: what the system looks like now, and
   - **one or more plans**. Each plan is stored as a **diff from the actual state**: only what the
@@ -125,6 +130,14 @@ The rule is **defaults come from the code; the user can override them.**
 - **Every integration point always has a name**, whatever its pattern. For example, the
   endpoint, the database table queried, or the message queue or event name.
 
+- **Q34: Pattern fields can be text, number, yes/no, a choice from a list, or a link to an item on
+  the map** (for example, a "request type" field that links to a class).
+- **Q33: Patterns are stored per system folder, and can be imported.** A user can copy patterns in
+  from another folder or a file, so they don't retype them. Once imported, they're the folder's
+  own copy, with no link back to where they came from.
+- **Q30: An integration point can optionally link to items on the map** (a type or member) that
+  implement it. When linked, you can drill from the integration point into the code.
+
 **One system open at a time; other systems appear as abstract systems**
 
 - **Only one system can be open at a time.**
@@ -144,72 +157,112 @@ The rule is **defaults come from the code; the user can override them.**
 - Integration points and patterns are part of the system, so they can presumably be **planned**
   too. A plan could add a new API, or change or remove one.
 
+### Keeping the actual state current
+
+- **Q21: The actual state refreshes only when the user asks.** Opening a folder doesn't re-scan
+  the code, so opening stays fast. The map can be out of date until someone refreshes it.
+- **Q23: After a refresh, plan changes that no longer line up are flagged.** VizArchitect marks
+  each one and shows it to the user, who fixes it by hand. Nothing in a plan changes automatically.
+
+### After a plan is approved
+
+- **Q2: VizArchitect can export an approved plan as a build spec**: a form that's easy to hand to
+  a developer or an AI agent, listing what to build. It does not generate code.
+- **Q4: Once a plan is built, the user deletes it by hand.** VizArchitect doesn't compare the
+  built code to the plan, or track whether a plan has been built.
+
+### Multiple plans
+
+- **Q26: Plans are independent.** Every plan is a diff from the actual state, and plans don't
+  know about each other. One plan can't build on another.
+
+### Reviewing
+
+- **Q14: Reviewers always use VizArchitect.** There's no view-only export (image, PDF, or web
+  page) for people without the product.
+- **Q15: Review comments inside VizArchitect are a later feature, not v1.** In v1, all feedback
+  happens outside the product.
+- **Q22: The folder alone is enough to review a plan; the code is optional.** The map and plans
+  work from the snapshot in the folder. If the code is also on the reviewer's machine, they get
+  extra detail, like jumping to the source.
+
+### AI help
+
+- **Q16: Planning is manual only, for now.** v1 is click-and-drag planning. AI help may come
+  later.
+
 ### Languages
 
 - **VizArchitect is multi-language.** Support for each language comes from a **language
   adapter**: a plug-in that teaches VizArchitect how to read that language.
 - **Other people can write adapters**, not just us.
 - **.NET is the first adapter**, and the one we'll prove the idea with.
+- **Q9: An adapter reads code and also helps with planning in its language.** It produces the
+  actual state from the code. It also supplies language-specific planning help, such as which
+  kinds of things can be planned in that language and how the build spec words them. It does not
+  generate code.
+- **Q6: An adapter provides two groupings below the build-unit level**: by file folder and by
+  logical grouping (namespaces in .NET). Where a language has no difference (e.g. JavaScript),
+  both are the same.
+- **Q10: Zoom level names (working draft):**
+
+  | Level | Meaning | .NET example |
+  |---|---|---|
+  | System | A user-defined system | — |
+  | Component | A deployable unit (what the earlier notes call a "deployable service") | A group of assemblies |
+  | Build unit | A unit the build produces | An assembly |
+  | Folder / Group | A file folder, or a logical grouping (the user toggles which) | A folder / a namespace |
+  | Type | A class or similar | Class, interface, struct |
+  | Member | Something inside a type | Method, property |
+  | Logic | What happens inside a member | A method body, shown as a flow |
+
+  Still to do: test these names on paper against a second, quite different language.
+- **Q11: Every adapter must fill every level.** Levels are fixed. Where a language lacks a level,
+  the adapter fills it with a pass-through (for example, treating one file as one "type").
+- **Q12: One system can mix languages.** Several adapters can each map part of the same system
+  (for example, a .NET backend and a TypeScript frontend in one code location). Connections
+  between the languages are shown through integration points.
 
 **What follows from this (our reading, not confirmed):**
 
-- The product needs **its own language-neutral words** for each zoom level, with each adapter
-  saying what they mean in its language. For example, a general "build unit" level that the
-  .NET adapter fills with assemblies, and a Java adapter could fill with JARs.
 - Because outsiders will write adapters, **what an adapter must provide** is a public promise
-  (a contract), so it needs care to change once it's out there.
+  (a contract), so it needs care to change once it's out there. With Q9, Q6, Q10 and Q11, that
+  contract now covers: reading code into the fixed levels, two groupings (folder and logical),
+  and language-specific planning help.
 
 ## Open questions
 
+All of the first round of questions (Q1 to Q34) are answered; see **Decisions so far**. These
+came up while answering them:
+
 | # | Question | Why it matters | Status |
 |---|---|---|---|
-| Q2 | What happens after a plan is approved? A record, a spec someone builds from, or generated code stubs? | Decides how detailed a plan must be | Open |
-| Q4 | Once planned code is written, what happens to the plan? Do planned parts become "existing"? Do we show where the code drifted from the plan? | Decides whether the plan stays live or is used once | Open |
-| Q5 | Where do library (non-executable) assemblies appear? Inside each service that uses them, or as one shared box? | A very common thing to look for in a dependency view | Open |
-| Q6 | Below the assembly level, does the map follow folders or namespaces? | Decides what "drilling into a service" shows | Open |
-| Q7 | Can a system span several repos, or is it one codebase per map? | Big scope decision for v1 | Open |
-| Q9 | What must a language adapter provide? Only reading code (the existing map), or also handling planned parts, e.g. turning an approved plan into code stubs in that language? | Decides how big and hard an adapter is to write; tied to Q2 | Open |
-| Q10 | What are the language-neutral names for each zoom level (e.g. "build unit" for assembly, "type" for class)? | Users see these words everywhere; adapters fill them in | Open |
-| Q11 | Do all languages have to fit the same zoom levels, or can an adapter add or skip levels (e.g. a language with no classes)? | Decides how flexible the adapter contract must be | Open |
-| Q12 | Can one map mix languages (e.g. a .NET backend and a TypeScript frontend in the same system)? | Common in real systems; affects how dependencies across languages are shown | Open |
-| Q14 | Does the reviewer need VizArchitect installed, or should a plan be viewable without it? | Affects how easy reviews are for people who aren't planners | Partly answered: reviewers open the folder in VizArchitect. Still open: is a view-only export ever needed? |
-| Q15 | Can reviewers leave feedback on a plan inside VizArchitect (comments on a node), or does all feedback happen outside too? | Decides whether there's any review feature at all | Open |
-| Q16 | Can a plan be partly built from AI suggestions (e.g. an agent drafts, the user edits), or is planning only manual? | The user plans, but AI help could still be a feature | Open |
-
-| Q21 | How does the stored actual state stay current with the code? Re-scanned every time the folder opens, refreshed on request, or something else? | A stale snapshot means the "existing" part of the map is wrong | Open |
-| Q22 | Does a reviewer need the code on their machine, or is the folder alone enough to review a plan? | If the snapshot is enough, reviews get much easier (ties to Q14) | Open |
-| Q23 | When the code changes after a plan was made, what happens to the plan? Does VizArchitect flag the parts that no longer line up? | Plans are diffs, so they can conflict with newer code | Open |
-| Q24 | How does the pointer to the code work on a different machine? A path relative to the folder, a repo address plus a commit, or something else? | A fixed path on the planner's machine breaks for reviewers | Open |
-| Q30 | Can you drill from an integration point down into the code that implements it (e.g. the method behind an API)? Since users define integration points by hand, can they link one to a place in the code? | Ties integration points to the zoom-to-code idea | Open |
-| Q33 | Are integration patterns defined per system folder, or can a set of patterns be shared across systems (e.g. a team-wide library)? | Teams usually use the same few patterns everywhere; redefining them per folder is repetitive | Open |
-| Q34 | Besides the required name, what kinds of fields can a pattern define? Free text only, or also choices from a list, numbers, links to other items on the map? | Decides how structured and searchable integration point details are | Open |
-| Q26 | With several plans in one system: are they independent alternatives, or can one plan build on another? | Decides whether plans are diffs from the actual state only, or can also be diffs from another plan | Open |
-
-Answered: Q1, who plans and approves. Q3, how the top levels are built. Q8, languages:
-multi-language through adapters, .NET first. Q13, how a plan reaches a reviewer: it's a folder,
-and sharing it is outside the product. Q17, the folder points to the code. Q18, the folder holds
-the actual state plus plans stored as diffs. Q19, readable files, but speed wins. Q20, one folder
-per system. Q25 and Q31, other systems (including outside services) appear as abstract systems.
-Q27, integration points use user-defined patterns with a required name. Q28, the user defines
-integration points. Q29, integration points sit with the system that owns them; one system is
-open at a time. Q32, system folders never refer to each other, so nothing is kept in sync (see
-**Decisions so far**).
+| Q35 | When a refresh finds that an assembly or other item a user grouping refers to was renamed or removed, what happens to the grouping? Flag it like plan mismatches (Q23)? | Keeps user overrides from breaking silently | Open |
+| Q36 | In C4, a deployable unit is called a **container**, and a **component** is a part inside it. We named the deployable level "Component". Keep it, or use C4's word? | People who know C4 may read "component" as the smaller thing | Open |
+| Q37 | Which **dimensions** (views) are in v1? The idea names dependencies and logic as flow/state diagrams. Are both in v1, and are there others? | Each dimension is a lot of work; this sets v1 size | Open |
+| Q38 | How do you plan at the **Logic** level? Does the user draw a flow diagram for a planned method's logic, or describe it in text? | Planning inside methods is the deepest, hardest part of the idea | Open |
+| Q39 | What's in an exported **build spec**, and in what form (document, structured file, both)? | It's the hand-off to developers and AI agents | Open |
+| Q40 | What is the **v1 slice**: the smallest version that proves the idea? | The full idea is very large (see **Risks**) | Open |
 
 ## Risks
 
 - **Scope.** "From whole system down to every line of logic, in several dimensions, with
-  planning" is very large. v1 needs one narrow slice that proves the idea.
-- **Overrides going stale.** If a user regroups assemblies or systems and the code later changes
-  (an assembly is renamed, added, or removed), the saved grouping can break. We'll need a rule for
-  this.
-- **Plans drifting from the code.** Plans are diffs against a stored snapshot of the code. Every
-  time the code changes, the snapshot can fall behind and plans can stop lining up. If this isn't
-  handled well, reviewers will be looking at plans against an outdated picture of the system.
+  planning, multi-language" is very large. v1 needs one narrow slice that proves the idea (Q40).
+- **Reviewing against a stale snapshot.** The actual state only refreshes on request (Q21), so a
+  reviewer can look at a plan against an old picture of the code without knowing it. Showing when
+  the snapshot was last refreshed would help.
+- **Plans drifting from the code.** Plans are diffs against the snapshot. After a refresh,
+  mismatches are flagged for the user to fix (Q23), so drift is visible but still manual work.
+- **Overrides going stale.** If a user regroups assemblies or systems and the code later changes,
+  the saved grouping can break (Q35).
 - **Abstract systems going out of date.** Folders never refer to each other, so when a real system
   changes an integration point, every other folder that describes it as an abstract system stays
   as it was. This is a deliberate trade for simplicity. Keeping those descriptions current is up to
   the people who own each folder.
 - **Designing around .NET by accident.** We're proving the idea with .NET only, so .NET ideas
   (assemblies, namespaces, classes) can quietly leak into the general product. That would make
-  adapters for other languages awkward. Testing the language-neutral levels on paper against a
+  adapters for other languages awkward. Testing the zoom level names (Q10) on paper against a
   second, quite different language (e.g. TypeScript or Python) would catch this early.
+- **Mixed languages plus fixed levels.** One system can mix languages (Q12), and every adapter must
+  fill every level (Q11). Languages that fit the levels badly will show awkward pass-through
+  levels next to .NET's natural ones.
