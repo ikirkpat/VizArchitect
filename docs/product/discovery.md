@@ -245,6 +245,27 @@ The rule is **defaults come from the code; the user can override them** (Q3).
 - **Q38: How users plan logic inside a method is decided later**, when the logic dimension is
   built. The plan format should be kept open to it.
 
+### From the user journeys
+
+Gaps found by walking through the [user journeys](user-journeys.md) (G1 to G9):
+
+- **G1: Creating a system folder.** The user picks where the folder goes and where the code is.
+  VizArchitect detects which adapters fit the code, and the user confirms.
+- **G2: Reading speed has no target yet.** Measure the first version, then decide.
+- **G3: Navigation.** Double-click to drill down. Scroll to zoom (zoom never changes what's
+  shown or the level). Click and drag to pan. Breadcrumbs to go back up. Search jumps to the level
+  that contains the item, with the item highlighted, so it's seen in context.
+- **G4: Plan details.** Besides its changes, a plan has a title, a description, created and
+  updated dates, and free-form links to related artifacts (tickets, docs, pull requests). No author.
+- **G5: Planned item detail.** Only a name is required. Parameters, return types, descriptions,
+  and so on are optional. The adapter says which extra details its language has (Q9).
+- **G6: Rename and move are their own kinds of plan change**, alongside add, change, and remove.
+- **G7: Each plan has a clickable list of all its changes**, grouped by level. Clicking one jumps
+  to it on the map.
+- **G8: The time of the last refresh is always visible.**
+- **G9: Git merge conflicts in a system folder are the team's problem.** VizArchitect doesn't
+  detect or help resolve them.
+
 ### Languages
 
 - **Q8: VizArchitect is multi-language.** Support for each language comes from a **language
@@ -288,17 +309,21 @@ The rule is **defaults come from the code; the user can override them** (Q3).
 
 ## Open questions
 
-None right now. Q1 to Q45 and the three contradictions found in review (A to C) are answered; see
-**Decisions so far**.
+None right now. Q1 to Q45, the three contradictions found in review (A to C), and the user
+journey gaps (G1 to G9) are answered; see **Decisions so far**.
 
 ## Risks
 
 - **Scope.** "From whole system down to every line of logic, in several dimensions, with
   planning, multi-language" is very large. v1 is now scoped (Q40), but it's still a large slice: every level
   down to Member, planning at every level, and integration points at every level (Q45).
-- **Reviewing against a stale snapshot.** The actual state only refreshes on request (Q21), so a
-  reviewer can look at a plan against an old picture of the code without knowing it. Showing when
-  the snapshot was last refreshed would help.
+- **Reviewing against a stale snapshot.** The actual state only refreshes on request (Q21). The
+  last refresh time is always shown (G8), so a reviewer can tell how old the picture is, but
+  nothing stops them from reviewing against an old one.
+- **Git merge conflicts.** Teams share the folder through git, and the files favor speed over
+  readability (Q19). When two branches both refresh or change the folder, merging them may be very
+  hard by hand, and the product doesn't help (G9). This could make VizArchitect painful for
+  teams, the main users (Q43).
 - **Plans drifting from the code.** Plans are diffs against the snapshot. After a refresh,
   mismatches are flagged for the user to fix (Q23), so drift is visible but still manual work.
 - **Groupings changing under the user.** When a refresh breaks a user grouping, it falls back to
