@@ -215,3 +215,46 @@ When VizArchitect.Core has code, run:
 ```text
 /mich-docs-init-module-architecture Name: VizArchitect.Core, Source: src/Core/VizArchitect.Core
 ```
+
+## D5. UI framework for VizArchitect.App.Desktop
+
+**Status:** Not decided. A spike comes first.
+
+### What we decided
+
+- **Before choosing, we build a throwaway spike**: the same small map canvas, built twice.
+  1. **Avalonia**: all-.NET, runs on Windows, macOS, and Linux (D3.3).
+  2. **One web option**: for example, React Flow with ELK.js for layout, in a desktop shell.
+- The spike is thrown away. It exists only to inform D5.
+
+### Options considered (2026-11-24)
+
+| Option | For | Against |
+|---|---|---|
+| **Avalonia** | All-.NET, so Core and the C# adapter run in the same process. MIT license. Runs on all three OSes. Draws with Skia, which suits a custom canvas. | The Avalonia graph libraries we found are young (mostly 0.x versions). We'd likely build our own canvas control. |
+| **Uno Platform** | All-.NET, runs on all three OSes | Fewer graph and diagram libraries; not in the spike |
+| **Web UI + .NET backend** (Electron or Tauri shell) | The most mature graph libraries (React Flow, Cytoscape.js, ELK.js) | Two languages, plus a bridge between the UI and a separate .NET process for Core |
+| **.NET MAUI** | All-.NET | No official Linux desktop support, so it fails D3.3. Ruled out. |
+
+Avalonia graph libraries found: Nodely, FlowGraph, NodeEditor (wieslawsoltes), Plexus, and
+AvaloniaGraphControl. Their performance claims come from the authors, not independent tests.
+
+### What the spike should show (our proposal, not confirmed)
+
+Both versions use the **same made-up graph**, about 2,000 boxes and 5,000 lines (D5.1), and are
+judged on:
+
+- smooth scroll-to-zoom and drag-to-pan (G3),
+- double-click to drill down, and breadcrumbs back up (G3),
+- automatic layout of boxes and lines that's readable without hand-arranging,
+- rolled-up lines between boxes (Q42),
+- planned items looking clearly different from existing ones,
+- how hard each was to build, and how it would connect to `VizArchitect.Core` (D4).
+
+### Open questions
+
+| # | Question | Why it matters |
+|---|---|---|
+| D5.1 | ~~How big should the spike's test graph be?~~ | **Answered:** About 2,000 boxes and 5,000 lines. |
+| D5.2 | ~~How much time does the spike get?~~ | **Answered:** No time limit is enforced. |
+| D5.3 | ~~Where does the spike's code live: a branch, or a separate `spikes/` folder that's deleted afterward?~~ | **Answered:** A `spikes/` folder on its own branch, deleted once D5 is decided. |
