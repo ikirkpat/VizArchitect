@@ -9,9 +9,28 @@ Product decisions these notes rely on live in [discovery.md](discovery.md).
 
 _Started 2026-11-24._
 
+## Source layout
+
+Projects are grouped by kind (answers D1.1, D2.4, D3.4, D4.2):
+
+```
+src/
+  Core/
+    VizArchitect.Core/              (D4)
+    VizArchitect.CodePort/          (D1)
+  Adapters/
+    VizArchitect.CodePort.Net/      (D2)
+  Apps/
+    VizArchitect.App.Desktop/       (D3)
+tests/
+  (mirrors src/)
+```
+
+How the tests are named and organized inside `tests/` is still open.
+
 ## D1. VizArchitect.CodePort module
 
-**Status:** Planned. No code yet. No source directory chosen yet.
+**Status:** Planned. No code yet.
 
 ### What we decided
 
@@ -48,21 +67,21 @@ _Started 2026-11-24._
 
 | # | Question | Why it matters |
 |---|---|---|
-| D1.1 | Where will VizArchitect.CodePort's source live (e.g. `src/VizArchitect.CodePort`)? | Needed before its module doc can be written |
-| D1.2 | Is VizArchitect.CodePort one module for both generating and specifying, or will those split later? | Adapter authors may only need the generating side; planning may live mostly in the core |
-| D1.3 | Is the adapter contract versioned, so older adapters keep working when VizArchitect.CodePort changes? | Outside adapters break when the contract changes (Q8) |
+| D1.1 | ~~Where will VizArchitect.CodePort's source live (e.g. `src/VizArchitect.CodePort`)?~~ | **Answered:** src/Core/VizArchitect.CodePort (see Source layout). |
+| D1.2 | ~~Is VizArchitect.CodePort one module for both generating and specifying, or will those split later?~~ | **Answered:** One module for both generating and specifying. Split later only if it becomes a problem. |
+| D1.3 | ~~Is the adapter contract versioned, so older adapters keep working when VizArchitect.CodePort changes?~~ | **Answered:** Not until outside adapters are possible. In v1 the only adapter ships with the app (D3.2), so the contract can change freely. |
 
 ### Next step
 
 When VizArchitect.CodePort has code, run:
 
 ```text
-/mich-docs-init-module-architecture Name: VizArchitect.CodePort, Source: <its source directory>
+/mich-docs-init-module-architecture Name: VizArchitect.CodePort, Source: src/Core/VizArchitect.CodePort
 ```
 
 ## D2. VizArchitect.CodePort.Net adapter
 
-**Status:** Planned. No code yet. No source directory chosen yet.
+**Status:** Planned. No code yet.
 
 ### What we decided
 
@@ -91,10 +110,10 @@ When VizArchitect.CodePort has code, run:
 
 | # | Question | Why it matters |
 |---|---|---|
-| D2.1 | Is `VizArchitect.CodePort.<Language>` the naming rule for all adapters, including ones other people write? | A clear rule helps outside adapter authors (Q8) |
-| D2.2 | Which .NET languages does it cover: C# only, or also F# and VB? | F# in particular doesn't map neatly onto classes and namespaces |
-| D2.3 | Can a solution file (`.sln`) be an entry point, or only project files (`.csproj`)? | A solution lists every project at once, which could make setup even faster (U7) |
-| D2.4 | Where will its source live (e.g. `src/VizArchitect.CodePort.Net`)? | Needed before its module doc can be written |
+| D2.1 | ~~Is `VizArchitect.CodePort.<Language>` the naming rule for all adapters, including ones other people write?~~ | **Answered:** Ours only. Adapters we build follow VizArchitect.CodePort.<Language>. Outside authors name theirs however they like, without the VizArchitect prefix. |
+| D2.2 | ~~Which .NET languages does it cover: C# only, or also F# and VB?~~ | **Answered:** C# only for now. F# and VB may come later, in this adapter or as separate ones. |
+| D2.3 | ~~Can a solution file (`.sln`) be an entry point, or only project files (`.csproj`)?~~ | **Answered:** A component's entry point is a .csproj only. A .sln could later power a separate system-level helper that sets up the whole system at once (not in v1). |
+| D2.4 | ~~Where will its source live (e.g. `src/VizArchitect.CodePort.Net`)?~~ | **Answered:** src/Adapters/VizArchitect.CodePort.Net (see Source layout). |
 
 ### Next step
 
@@ -103,7 +122,7 @@ treated as a module), the same way as VizArchitect.CodePort (D1).
 
 ## D3. VizArchitect.App.Desktop component
 
-**Status:** Planned. No code yet. No source directory chosen yet.
+**Status:** Planned. No code yet.
 
 ### What we decided
 
@@ -134,9 +153,9 @@ treated as a module), the same way as VizArchitect.CodePort (D1).
 | # | Question | Why it matters |
 |---|---|---|
 | D3.1 | ~~Does the shared core live in its own module, or inside the desktop app?~~ | **Answered by D4:** its own module, `VizArchitect.Core` |
-| D3.2 | How does the desktop app find and load adapters ("installed adapters", Q47)? Are they shipped with the app, installed separately as plug-ins, or both? | Outside authors need a way to get their adapters into the app (Q8) |
-| D3.3 | Which operating systems does the desktop app run on: Windows only, or also macOS and Linux? | Many .NET developers are on Windows, but not all, and the choice affects how it's built |
-| D3.4 | Where will its source live (e.g. `src/VizArchitect.App.Desktop`)? | Needed before its component docs can be written |
+| D3.2 | ~~How does the desktop app find and load adapters ("installed adapters", Q47)? Are they shipped with the app, installed separately as plug-ins, or both?~~ | **Answered:** Bundled only in v1. The app ships with the .NET adapter built in. Loading outside adapters comes later. |
+| D3.3 | ~~Which operating systems does the desktop app run on: Windows only, or also macOS and Linux?~~ | **Answered:** Windows, macOS, and Linux, from the start. |
+| D3.4 | ~~Where will its source live (e.g. `src/VizArchitect.App.Desktop`)?~~ | **Answered:** src/Apps/VizArchitect.App.Desktop (see Source layout). |
 
 ### Next step
 
@@ -144,7 +163,7 @@ When VizArchitect.App.Desktop has code, document it with `/mich-docs-init-compon
 
 ## D4. VizArchitect.Core module
 
-**Status:** Planned. No code yet. No source directory chosen yet. Answers D3.1.
+**Status:** Planned. No code yet. Answers D3.1.
 
 ### What we decided
 
@@ -186,13 +205,13 @@ When VizArchitect.App.Desktop has code, document it with `/mich-docs-init-compon
 
 | # | Question | Why it matters |
 |---|---|---|
-| D4.1 | Does the desktop app talk to adapters only through Core, or also directly through VizArchitect.CodePort (for example, to load them, D3.2)? | Keeps a clear rule for which piece may depend on what |
-| D4.2 | Where will its source live (e.g. `src/VizArchitect.Core`)? | Needed before its module doc can be written |
+| D4.1 | ~~Does the desktop app talk to adapters only through Core, or also directly through VizArchitect.CodePort (for example, to load them, D3.2)?~~ | **Answered:** The desktop app finds and loads adapter plug-ins and hands them to Core. All actual work with adapters (reading code, planning help) goes through Core. |
+| D4.2 | ~~Where will its source live (e.g. `src/VizArchitect.Core`)?~~ | **Answered:** src/Core/VizArchitect.Core (see Source layout). |
 
 ### Next step
 
 When VizArchitect.Core has code, run:
 
 ```text
-/mich-docs-init-module-architecture Name: VizArchitect.Core, Source: <its source directory>
+/mich-docs-init-module-architecture Name: VizArchitect.Core, Source: src/Core/VizArchitect.Core
 ```
