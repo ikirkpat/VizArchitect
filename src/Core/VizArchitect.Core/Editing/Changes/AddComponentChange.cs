@@ -1,0 +1,33 @@
+using VizArchitect.Core.Systems;
+
+namespace VizArchitect.Core.Editing.Changes;
+
+/// <summary>
+/// Adds a component. The next save writes its file.
+/// </summary>
+public sealed class AddComponentChange : ISystemChange
+{
+  private readonly ItemId id;
+  private readonly string name;
+  private readonly string? description;
+
+  /// <summary>
+  /// Creates the change.
+  /// </summary>
+  public AddComponentChange(ItemId id, string name, string? description)
+  {
+    this.id = id;
+    this.name = name;
+    this.description = description;
+    FilesToWrite = new[] { ItemRef.ForComponent(id) };
+  }
+
+  /// <inheritdoc />
+  public IReadOnlyList<ItemRef> FilesToWrite { get; }
+
+  /// <inheritdoc />
+  public IReadOnlyList<ItemRef> FilesToDelete { get; } = Array.Empty<ItemRef>();
+
+  /// <inheritdoc />
+  public void ApplyTo(SoftwareSystem system) => system.AddComponent(id, name, description);
+}

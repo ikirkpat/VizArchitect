@@ -1,0 +1,38 @@
+namespace VizArchitect.App.Desktop.Dialogs;
+
+/// <summary>
+/// Everything that asks the user something in a separate window: folder pickers, message boxes
+/// and the app's own dialogs. View models use it so they can be tested without real windows.
+/// </summary>
+public interface IDialogService
+{
+  /// <summary>
+  /// Asks where a new system folder goes. Returns null if the user backs out.
+  /// </summary>
+  Task<string?> PickFolderToSave();
+
+  /// <summary>
+  /// Asks which system folder to open. Returns null if the user backs out.
+  /// </summary>
+  Task<string?> PickFolderToOpen();
+
+  /// <summary>
+  /// Asks where the system's code is. Returns null if the user backs out.
+  /// </summary>
+  Task<string?> PickCodeFolder();
+
+  /// <summary>
+  /// Asks whether to save, discard or keep unsaved work.
+  /// </summary>
+  Task<UnsavedChoice> AskUnsaved();
+
+  /// <summary>
+  /// Tells the user something went wrong.
+  /// </summary>
+  Task ShowError(string message);
+
+  /// <summary>
+  /// Shows the dialog for a dialog view model. Returns true if the user confirmed it.
+  /// </summary>
+  Task<bool> ShowDialog(object dialogViewModel);
+}

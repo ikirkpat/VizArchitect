@@ -1,0 +1,95 @@
+using VizArchitect.App.Desktop.Dialogs;
+
+namespace VizArchitect.App.Desktop.Tests.Fakes;
+
+/// <summary>
+/// A dialog service whose answers are queued by the test, in the order they'll be asked for.
+/// Asking for an answer that wasn't queued fails the test.
+/// </summary>
+public sealed class ScriptedDialogService : IDialogService
+{
+  private readonly Queue<string?> foldersToSave = new Queue<string?>();
+  private readonly Queue<string?> foldersToOpen = new Queue<string?>();
+  private readonly Queue<string?> codeFolders = new Queue<string?>();
+  private readonly Queue<UnsavedChoice> unsavedChoices = new Queue<UnsavedChoice>();
+  private readonly Queue<Func<object, bool>> dialogAnswers = new Queue<Func<object, bool>>();
+  private readonly List<string> errorsShown = new List<string>();
+
+  /// <summary>
+  /// Every error message shown, in order.
+  /// </summary>
+  public IReadOnlyList<string> ErrorsShown => errorsShown;
+
+  /// <summary>
+  /// How many times the user was asked about unsaved work.
+  /// </summary>
+  public int UnsavedQuestionsAsked { get; private set; }
+
+  /// <summary>
+  /// Queues the answer to the next "where does the folder go" question. Null backs out.
+  /// </summary>
+  public void AnswerFolderToSave(string? folderPath) => foldersToSave.Enqueue(folderPath);
+
+  /// <summary>
+  /// Queues the answer to the next "which folder to open" question. Null backs out.
+  /// </summary>
+  public void AnswerFolderToOpen(string? folderPath) => foldersToOpen.Enqueue(folderPath);
+
+  /// <summary>
+  /// Queues the answer to the next "where is the code" question. Null backs out.
+  /// </summary>
+  public void AnswerCodeFolder(string? folderPath) => codeFolders.Enqueue(folderPath);
+
+  /// <summary>
+  /// Queues the answer to the next unsaved-work question.
+  /// </summary>
+  public void AnswerUnsaved(UnsavedChoice choice) => unsavedChoices.Enqueue(choice);
+
+  /// <summary>
+  /// Queues the next dialog's answer. The function gets the dialog's view model, can fill it in
+  /// as the user would, and returns true to confirm or false to cancel.
+  /// </summary>
+  public void AnswerDialog(Func<object, bool> answer) => dialogAnswers.Enqueue(answer);
+
+  /// <inheritdoc />
+  public Task<string?> PickFolderToSave() => Task.FromResult(Next(foldersToSave, "folder to save"));
+
+  /// <inheritdoc />
+  public Task<string?> PickFolderToOpen() => Task.FromResult(Next(foldersToOpen, "folder to open"));
+
+  /// <inheritdoc />
+  public Task<string?> PickCodeFolder() => Task.FromResult(Next(codeFolders, "code folder"));
+
+  /// <inheritdoc />
+  public Task<UnsavedChoice> AskUnsaved()
+  {
+    UnsavedQuestionsAsked++;
+    UnsavedChoice choice = Next(unsavedChoices, "unsaved choice");
+    return Task.FromResult(choice);
+  }
+
+  /// <inheritdoc />
+  public Task ShowError(string message)
+  {
+    errorsShown.Add(message);
+    return Task.CompletedTask;
+  }
+
+  /// <inheritdoc />
+  public Task<bool> ShowDialog(object dialogViewModel)
+  {
+    Func<object, bool> answer = Next(dialogAnswers, "dialog answer");
+    bool isConfirmed = answer(dialogViewModel);
+    return Task.FromResult(isConfirmed);
+  }
+
+  private static T Next<T>(Queue<T> answers, string whatWasAsked)
+  {
+    if (answers.Count == 0)
+    {
+      throw new InvalidOperationException($"The test didn't queue a {whatWasAsked}.");
+    }
+
+    return answers.Dequeue();
+  }
+}

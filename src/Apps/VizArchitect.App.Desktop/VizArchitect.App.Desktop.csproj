@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- Windows take their view model in the constructor and are built from compiled XAML, so
+         Avalonia's runtime XAML loader (which needs a parameterless constructor) is never used. -->
+    <NoWarn>$(NoWarn);AVLN3001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Avalonia.Skia" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Msagl" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Core/VizArchitect.Core/VizArchitect.Core.csproj" />
+  </ItemGroup>
+</Project>

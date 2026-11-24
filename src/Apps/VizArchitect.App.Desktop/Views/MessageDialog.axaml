@@ -1,0 +1,18 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:VizArchitect.App.Desktop.Views"
+        x:Class="VizArchitect.App.Desktop.Views.MessageDialog"
+        Title="{x:Static views:DialogText.ErrorTitle}"
+        Width="420"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="16" Spacing="12">
+    <TextBlock x:Name="MessageText" TextWrapping="Wrap" />
+    <Button Content="{x:Static views:DialogText.Ok}"
+            HorizontalAlignment="Right"
+            IsDefault="True"
+            IsCancel="True"
+            Click="OnOk" />
+  </StackPanel>
+</Window>

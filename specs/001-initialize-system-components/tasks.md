@@ -29,51 +29,55 @@ is added.
 
 ## Phase 1: Setup
 
-- [ ] T001 Create `.gitignore` at the repository root from `dotnet new gitignore`.
-- [ ] T002 Create `.editorconfig` at the repository root: 2-space indentation for every file type, C# next-line braces (`csharp_new_line_before_open_brace = all`), and `var` only when the type is obvious (`csharp_style_var_when_type_is_apparent = true`, `csharp_style_var_elsewhere = false`, `csharp_style_var_for_built_in_types = false`) (`docs/conventions/code-style.md`, `docs/conventions/csharp-code-style.md`).
-- [ ] T003 Create `Directory.Build.props` at the repository root: `net10.0`, `<Nullable>enable</Nullable>`, `<ImplicitUsings>enable</ImplicitUsings>`, `<GenerateDocumentationFile>true</GenerateDocumentationFile>` for `src/` projects.
-- [ ] T004 Create `Directory.Packages.props` at the repository root with central package versions (latest stable at implementation time): Avalonia 12 (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Skia`, `Avalonia.Headless.XUnit`), `CommunityToolkit.Mvvm`, `Msagl`, `xunit`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk` (D5, D6, design note D5).
-- [ ] T005 Create `src/Core/VizArchitect.Core/VizArchitect.Core.csproj` (class library, no package references) (D1).
-- [ ] T006 Create `src/Apps/VizArchitect.App.Desktop/VizArchitect.App.Desktop.csproj` (Avalonia WinExe referencing `VizArchitect.Core`, Avalonia packages, `CommunityToolkit.Mvvm`, `Msagl`), plus `Program.cs`, `App.axaml` and `App.axaml.cs` that start Avalonia and show an empty `Views/MainWindow.axaml` (D1, D5).
-- [ ] T007 Create the four test projects, each referencing xUnit and `Microsoft.NET.Test.Sdk` (D6):
+- [x] T001 Create `.gitignore` at the repository root from `dotnet new gitignore`.
+- [x] T002 Create `.editorconfig` at the repository root: 2-space indentation for every file type, C# next-line braces (`csharp_new_line_before_open_brace = all`), and `var` only when the type is obvious (`csharp_style_var_when_type_is_apparent = true`, `csharp_style_var_elsewhere = false`, `csharp_style_var_for_built_in_types = false`) (`docs/conventions/code-style.md`, `docs/conventions/csharp-code-style.md`).
+- [x] T003 Create `Directory.Build.props` at the repository root: `net10.0`, `<Nullable>enable</Nullable>`, `<ImplicitUsings>enable</ImplicitUsings>`, `<GenerateDocumentationFile>true</GenerateDocumentationFile>` for `src/` projects.
+- [x] T004 Create `Directory.Packages.props` at the repository root with central package versions (latest stable at implementation time): Avalonia 12 (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Skia`, `Avalonia.Headless.XUnit`), `CommunityToolkit.Mvvm`, `Msagl`, `xunit`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk` (D5, D6, design note D5).
+  - _Changed:_ `xunit.v3` 3.2.2 instead of `xunit`, because `Avalonia.Headless.XUnit` 12.2 is built on xUnit v3 3.2.2; `xunit.runner.visualstudio` 3.1.5 to match. Also added a repo `nuget.config` that uses nuget.org only, because a machine with extra package sources gets warning NU1507 under central package versions.
+- [x] T005 Create `src/Core/VizArchitect.Core/VizArchitect.Core.csproj` (class library, no package references) (D1).
+- [x] T006 Create `src/Apps/VizArchitect.App.Desktop/VizArchitect.App.Desktop.csproj` (Avalonia WinExe referencing `VizArchitect.Core`, Avalonia packages, `CommunityToolkit.Mvvm`, `Msagl`), plus `Program.cs`, `App.axaml` and `App.axaml.cs` that start Avalonia and show an empty `Views/MainWindow.axaml` (D1, D5).
+- [x] T007 Create the four test projects, each referencing xUnit and `Microsoft.NET.Test.Sdk` (D6):
   - `tests/Core/VizArchitect.Core.Tests/VizArchitect.Core.Tests.csproj` → references Core
   - `tests/Core/VizArchitect.Core.IntegrationTests/VizArchitect.Core.IntegrationTests.csproj` → references Core
   - `tests/Apps/VizArchitect.App.Desktop.Tests/VizArchitect.App.Desktop.Tests.csproj` → references App.Desktop and Core
   - `tests/Apps/VizArchitect.App.Desktop.UiTests/VizArchitect.App.Desktop.UiTests.csproj` → references App.Desktop, Core, `VizArchitect.App.Desktop.Tests` (to share its scripted dialog service) and `Avalonia.Headless.XUnit`, with an `AvaloniaTestApplication` attribute pointing at a headless `TestAppBuilder.cs`
-- [ ] T008 Create `VizArchitect.sln` at the repository root and add all six projects (`dotnet new sln`, `dotnet sln add`).
-- [ ] T009 Run `dotnet build VizArchitect.sln` and `dotnet test VizArchitect.sln`; both succeed with zero tests.
-- [ ] T010 [P] Run `/mich-docs-init-test-suite` with the unit-tests description from `architecture/doc-changes.md`.
-- [ ] T011 [P] Run `/mich-docs-init-test-suite` with the integration-tests description from `architecture/doc-changes.md`.
-- [ ] T012 [P] Run `/mich-docs-init-test-suite` with the headless-UI-tests description from `architecture/doc-changes.md`.
+- [x] T008 Create `VizArchitect.sln` at the repository root and add all six projects (`dotnet new sln`, `dotnet sln add`).
+- [x] T009 Run `dotnet build VizArchitect.sln` and `dotnet test VizArchitect.sln`; both succeed with zero tests.
+- [x] T010 [P] Run `/mich-docs-init-test-suite` with the unit-tests description from `architecture/doc-changes.md`.
+- [x] T011 [P] Run `/mich-docs-init-test-suite` with the integration-tests description from `architecture/doc-changes.md`.
+- [x] T012 [P] Run `/mich-docs-init-test-suite` with the headless-UI-tests description from `architecture/doc-changes.md`.
+  - _Changed:_ T010 to T012 ran in parallel, so the three lines in `docs/architecture/test-suites/README.md` were added afterwards in one edit. The unit suite set the test layout (`// Given`, `// When`, `// Then`); the integration and headless UI suites now say the same.
 
 ## Phase 2: Foundational
 
 Blocks every action: the domain basics, the open system and its pending list, the ports, and the
 main window shell.
 
-- [ ] T013 [P] Create `tests/Core/VizArchitect.Core.IntegrationTests/TempFolder.cs`: a disposable that makes a unique folder under the OS temp folder and deletes it on dispose.
-- [ ] T014 [P] Create `tests/Apps/VizArchitect.App.Desktop.Tests/Fakes/ScriptedDialogService.cs`: an `IDialogService` whose answers (folders, dialog results, unsaved choice) are queued by the test, and which records every error shown. The headless UI suite uses it too.
-- [ ] T015 RED: Unit suite. `tests/Core/VizArchitect.Core.Tests/Systems/ItemIdTests.cs` → `Parse_AcceptsLowercaseLettersDigitsAndHyphensStartingWithALetter` (theory: `orders-api`, `a1`, `shop`). Fails: `ItemId` doesn't exist.
-- [ ] T016 RED: Unit suite. `ItemIdTests.Parse_RejectsAnythingElse` (theory: `Orders`, `orders api`, `1orders`, `-orders`, empty) expects `DomainRuleException` with a reason. Fails: `ItemId` doesn't exist.
-- [ ] T017 GREEN: Create `src/Core/VizArchitect.Core/Systems/ItemId.cs` (value type, `Parse`, the format rule as a named constant) and `Systems/DomainRuleException.cs`.
-- [ ] T018 REFACTOR: Tidy `ItemId` and its tests; add `///` comments to public members; run the Core unit suite.
-- [ ] T019 RED: Unit suite. `tests/Core/VizArchitect.Core.Tests/Systems/ItemNameTests.cs` → `IsSame_IgnoresCapitalLetters` and `RequireValid_RejectsBlankName`. Fails: `ItemName` doesn't exist.
-- [ ] T020 GREEN: Create `src/Core/VizArchitect.Core/Systems/ItemName.cs` (`IsSame`, `RequireValid`).
-- [ ] T021 RED: Unit suite. `tests/Core/VizArchitect.Core.Tests/Systems/SoftwareSystemTests.cs` → `Constructor_KeepsIdNameAndDescription_WithNoComponentsAndNeverRefreshed` (empty `Components`, null `LastRefreshedAt`, null `SharedCodeLocation`). Fails: `SoftwareSystem` doesn't exist.
-- [ ] T022 RED: Unit suite. `SoftwareSystemTests.Constructor_RejectsBlankName` expects `DomainRuleException`. Fails: `SoftwareSystem` doesn't exist.
-- [ ] T023 GREEN: Create `src/Core/VizArchitect.Core/Systems/SoftwareSystem.cs` (constructor and read-only properties from the class diagram) and `Systems/Component.cs` (`Id`, `Name`, `Description`, `SystemId`).
-- [ ] T024 REFACTOR: Tidy `ItemName`, `SoftwareSystem` and `Component`; run the Core unit suite.
-- [ ] T025 Create the Core ports, no behavior: `src/Core/VizArchitect.Core/Storage/ISystemFolderStore.cs` (`CheckFolder`, `Load`, `Save(system, path, filesToWrite, filesToDelete)`), `Storage/FolderCheck.cs`, `Settings/ICodeLocationSettings.cs` (keyed by system folder path), `Settings/CodeLocationSource.cs`, `Settings/MachineCodeLocation.cs`, `Editing/ISystemChange.cs` (`FilesToWrite`, `FilesToDelete`, `ApplyTo`), `Editing/ItemRef.cs` (the system, or a component ID).
-- [ ] T026 [P] Create `tests/Core/VizArchitect.Core.Tests/Fakes/FakeSystemFolderStore.cs` and `Fakes/FakeCodeLocationSettings.cs`: record every call's arguments; can be told to throw.
-- [ ] T027 RED: Unit suite. `tests/Core/VizArchitect.Core.Tests/Editing/OpenSystemTests.cs` → `Apply_AddsChangeToPendingAndRaisesChanged` (with a test-only change). Fails: `OpenSystem` doesn't exist.
-- [ ] T028 RED: Unit suite. `OpenSystemTests.Apply_WhenChangeBreaksARule_KeepsPendingAsItWasAndRethrows`. Fails: `OpenSystem` doesn't exist.
-- [ ] T029 RED: Unit suite. `OpenSystemTests.HasUnsavedChanges_IsTrueOnlyWhilePendingIsNotEmpty`. Fails: `OpenSystem` doesn't exist.
-- [ ] T030 GREEN: Create `src/Core/VizArchitect.Core/Editing/OpenSystem.cs`: constructor (system, folder path or none, store, settings), `System`, `FolderPath`, `PendingChanges`, `HasUnsavedChanges`, `Changed`, `Apply` (apply first; add to pending only if no rule broke) (D3).
-- [ ] T031 REFACTOR: Tidy `OpenSystem` and the ports; `///` comments on public members; run the Core unit suite.
-- [ ] T032 RED: Unit suite. `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/MainWindowViewModelTests.cs` → `WithNoSystemOpen_TitleIsAppNameAndSaveCannotExecute`. Fails: `MainWindowViewModel` doesn't exist.
-- [ ] T033 RED: Headless UI suite. `tests/Apps/VizArchitect.App.Desktop.UiTests/MainWindowTests.cs` → `Startup_ShowsNoSystemAndAFileMenu` (title `VizArchitect`; File menu has New system, Open system, Save disabled, Exit). Fails: the window has no menu.
-- [ ] T034 GREEN: Create `src/Apps/VizArchitect.App.Desktop/Dialogs/IDialogService.cs` and `Dialogs/UnsavedChoice.cs`; `ViewModels/MainWindowViewModel.cs` (`Title`, `Map`, `NewSystemCommand`, `OpenSystemCommand`, `SaveCommand` with `CanExecute` false while no system is open, `ExitCommand`); File menu in `Views/MainWindow.axaml` bound to it; wire services in `App.axaml.cs`. Title and menu text as named constants (D5).
-- [ ] T035 REFACTOR: Tidy the shell; run the App unit and headless UI suites.
+- [x] T013 [P] Create `tests/Core/VizArchitect.Core.IntegrationTests/TempFolder.cs`: a disposable that makes a unique folder under the OS temp folder and deletes it on dispose.
+- [x] T014 [P] Create `tests/Apps/VizArchitect.App.Desktop.Tests/Fakes/ScriptedDialogService.cs`: an `IDialogService` whose answers (folders, dialog results, unsaved choice) are queued by the test, and which records every error shown. The headless UI suite uses it too.
+  - _Changed:_ also creates `src/Apps/VizArchitect.App.Desktop/Dialogs/IDialogService.cs` and `Dialogs/UnsavedChoice.cs` (moved here from T034), because the fake can't compile without them.
+- [x] T015 RED: Unit suite. `tests/Core/VizArchitect.Core.Tests/Systems/ItemIdTests.cs` → `Parse_AcceptsLowercaseLettersDigitsAndHyphensStartingWithALetter` (theory: `orders-api`, `a1`, `shop`). Fails: `ItemId` doesn't exist.
+- [x] T016 RED: Unit suite. `ItemIdTests.Parse_RejectsAnythingElse` (theory: `Orders`, `orders api`, `1orders`, `-orders`, empty) expects `DomainRuleException` with a reason. Fails: `ItemId` doesn't exist.
+- [x] T017 GREEN: Create `src/Core/VizArchitect.Core/Systems/ItemId.cs` (value type, `Parse`, the format rule as a named constant) and `Systems/DomainRuleException.cs`.
+- [x] T018 REFACTOR: Tidy `ItemId` and its tests; add `///` comments to public members; run the Core unit suite.
+- [x] T019 RED: Unit suite. `tests/Core/VizArchitect.Core.Tests/Systems/ItemNameTests.cs` → `IsSame_IgnoresCapitalLetters` and `RequireValid_RejectsBlankName`. Fails: `ItemName` doesn't exist.
+- [x] T020 GREEN: Create `src/Core/VizArchitect.Core/Systems/ItemName.cs` (`IsSame`, `RequireValid`).
+- [x] T021 RED: Unit suite. `tests/Core/VizArchitect.Core.Tests/Systems/SoftwareSystemTests.cs` → `Constructor_KeepsIdNameAndDescription_WithNoComponentsAndNeverRefreshed` (empty `Components`, null `LastRefreshedAt`, null `SharedCodeLocation`). Fails: `SoftwareSystem` doesn't exist.
+- [x] T022 RED: Unit suite. `SoftwareSystemTests.Constructor_RejectsBlankName` expects `DomainRuleException`. Fails: `SoftwareSystem` doesn't exist.
+- [x] T023 GREEN: Create `src/Core/VizArchitect.Core/Systems/SoftwareSystem.cs` (constructor and read-only properties from the class diagram) and `Systems/Component.cs` (`Id`, `Name`, `Description`, `SystemId`).
+- [x] T024 REFACTOR: Tidy `ItemName`, `SoftwareSystem` and `Component`; run the Core unit suite.
+- [x] T025 Create the Core ports, no behavior: `src/Core/VizArchitect.Core/Storage/ISystemFolderStore.cs` (`CheckFolder`, `Load`, `Save(system, path, filesToWrite, filesToDelete)`), `Storage/FolderCheck.cs`, `Settings/ICodeLocationSettings.cs` (keyed by system folder path), `Settings/CodeLocationSource.cs`, `Settings/MachineCodeLocation.cs`, `Editing/ISystemChange.cs` (`FilesToWrite`, `FilesToDelete`, `ApplyTo`), `Editing/ItemRef.cs` (the system, or a component ID).
+- [x] T026 [P] Create `tests/Core/VizArchitect.Core.Tests/Fakes/FakeSystemFolderStore.cs` and `Fakes/FakeCodeLocationSettings.cs`: record every call's arguments; can be told to throw.
+- [x] T027 RED: Unit suite. `tests/Core/VizArchitect.Core.Tests/Editing/OpenSystemTests.cs` → `Apply_AddsChangeToPendingAndRaisesChanged` (with a test-only change). Fails: `OpenSystem` doesn't exist.
+- [x] T028 RED: Unit suite. `OpenSystemTests.Apply_WhenChangeBreaksARule_KeepsPendingAsItWasAndRethrows`. Fails: `OpenSystem` doesn't exist.
+- [x] T029 RED: Unit suite. `OpenSystemTests.HasUnsavedChanges_IsTrueOnlyWhilePendingIsNotEmpty`. Fails: `OpenSystem` doesn't exist.
+- [x] T030 GREEN: Create `src/Core/VizArchitect.Core/Editing/OpenSystem.cs`: constructor (system, folder path or none, store, settings), `System`, `FolderPath`, `PendingChanges`, `HasUnsavedChanges`, `Changed`, `Apply` (apply first; add to pending only if no rule broke) (D3).
+- [x] T031 REFACTOR: Tidy `OpenSystem` and the ports; `///` comments on public members; run the Core unit suite.
+- [x] T032 RED: Unit suite. `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/MainWindowViewModelTests.cs` → `WithNoSystemOpen_TitleIsAppNameAndSaveCannotExecute`. Fails: `MainWindowViewModel` doesn't exist.
+- [x] T033 RED: Headless UI suite. `tests/Apps/VizArchitect.App.Desktop.UiTests/MainWindowTests.cs` → `Startup_ShowsNoSystemAndAFileMenu` (title `VizArchitect`; File menu has New system, Open system, Save disabled, Exit). Fails: the window has no menu.
+- [x] T034 GREEN: Create `src/Apps/VizArchitect.App.Desktop/Dialogs/IDialogService.cs` and `Dialogs/UnsavedChoice.cs`; `ViewModels/MainWindowViewModel.cs` (`Title`, `Map`, `NewSystemCommand`, `OpenSystemCommand`, `SaveCommand` with `CanExecute` false while no system is open, `ExitCommand`); File menu in `Views/MainWindow.axaml` bound to it; wire services in `App.axaml.cs`. Title and menu text as named constants (D5).
+  - _Changed:_ `IDialogService` and `UnsavedChoice` were already made in T014. Menu and title text live in `Views/WindowText.cs`. `MainWindow` takes its view model in its constructor, so the app project ignores Avalonia warning AVLN3001 (runtime XAML loading isn't used). New system, Open system and Save are empty commands until A1, A5 and A4 fill them in.
+- [x] T035 REFACTOR: Tidy the shell; run the App unit and headless UI suites.
 
 ## Phase 3: A1 — Start a new system
 
@@ -82,17 +86,18 @@ with nothing written (flow `new-system.md`; request 1, 1.1, 1.3).
 **Test on its own:** start the app, File → New system, enter details: the map opens empty, the title
 has `*`, the status shows "Never refreshed", and no folder exists.
 
-- [ ] T036 [A1] RED: Unit suite. `tests/Core/VizArchitect.Core.Tests/Editing/SystemSessionsTests.cs` → `CreateNew_ReturnsSystemWithOneCreateSystemChangePendingAndNoFolder`. Fails: `SystemSessions` doesn't exist.
-- [ ] T037 [A1] RED: Unit suite. `SystemSessionsTests.CreateNew_RejectsAnInvalidId` expects `DomainRuleException`. Fails: `SystemSessions` doesn't exist.
-- [ ] T038 [A1] GREEN: Create `src/Core/VizArchitect.Core/Editing/SystemSessions.cs` (`CreateNew`) and `Editing/Changes/CreateSystemChange.cs` (writes the system file and nothing else).
-- [ ] T039 [A1] REFACTOR: Tidy; run the Core unit suite.
-- [ ] T040 [A1] RED: Unit suite. `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/NewSystemDialogViewModelTests.cs` → `Confirm_WithAnInvalidIdOrBlankName_ShowsTheReasonAndStaysOpen`. Fails: the view model doesn't exist.
-- [ ] T041 [A1] RED: Unit suite. `MainWindowViewModelTests.NewSystem_WhenConfirmed_OpensTheSystemWithAStarredTitle` (title `* <name> — VizArchitect`, `Map` set, `SaveCommand` can execute). Fails: `NewSystem` does nothing.
-- [ ] T042 [A1] RED: Unit suite. `MainWindowViewModelTests.NewSystem_WhenCancelled_KeepsNoSystemOpen`. **Guard test**: passes today because `NewSystem` does nothing; keep it.
-- [ ] T043 [A1] RED: Unit suite. `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/SystemMapViewModelTests.cs` → `StatusText_IsNeverRefreshedWhenTheCodeHasNeverBeenRead`. Fails: `SystemMapViewModel` doesn't exist.
-- [ ] T044 [A1] RED: Headless UI suite. `tests/Apps/VizArchitect.App.Desktop.UiTests/NewSystemTests.cs` → `FileNewSystem_OpensAnEmptyMapWithStarredTitleAndNeverRefreshed` (scripted dialog answers). Fails: no dialog or map view yet.
-- [ ] T045 [A1] GREEN: Create `src/Apps/VizArchitect.App.Desktop/ViewModels/NewSystemDialogViewModel.cs` and `Views/NewSystemDialog.axaml`; `ViewModels/SystemMapViewModel.cs` (`StatusText`) and `Views/SystemMapView.axaml` (map area and status bar); `MainWindowViewModel.NewSystem` and `Title` (star while `HasUnsavedChanges`, reloads on `Changed`); `Dialogs/AvaloniaDialogService.cs` with `ShowDialog`.
-- [ ] T046 [A1] REFACTOR: Tidy; run the App unit and headless UI suites.
+- [x] T036 [A1] RED: Unit suite. `tests/Core/VizArchitect.Core.Tests/Editing/SystemSessionsTests.cs` → `CreateNew_ReturnsSystemWithOneCreateSystemChangePendingAndNoFolder`. Fails: `SystemSessions` doesn't exist.
+- [x] T037 [A1] RED: Unit suite. `SystemSessionsTests.CreateNew_RejectsAnInvalidId` expects `DomainRuleException`. Fails: `SystemSessions` doesn't exist.
+- [x] T038 [A1] GREEN: Create `src/Core/VizArchitect.Core/Editing/SystemSessions.cs` (`CreateNew`) and `Editing/Changes/CreateSystemChange.cs` (writes the system file and nothing else).
+- [x] T039 [A1] REFACTOR: Tidy; run the Core unit suite.
+- [x] T040 [A1] RED: Unit suite. `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/NewSystemDialogViewModelTests.cs` → `Confirm_WithAnInvalidIdOrBlankName_ShowsTheReasonAndStaysOpen`. Fails: the view model doesn't exist.
+- [x] T041 [A1] RED: Unit suite. `MainWindowViewModelTests.NewSystem_WhenConfirmed_OpensTheSystemWithAStarredTitle` (title `* <name> — VizArchitect`, `Map` set, `SaveCommand` can execute). Fails: `NewSystem` does nothing.
+- [x] T042 [A1] RED: Unit suite. `MainWindowViewModelTests.NewSystem_WhenCancelled_KeepsNoSystemOpen`. **Guard test**: passes today because `NewSystem` does nothing; keep it.
+- [x] T043 [A1] RED: Unit suite. `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/SystemMapViewModelTests.cs` → `StatusText_IsNeverRefreshedWhenTheCodeHasNeverBeenRead`. Fails: `SystemMapViewModel` doesn't exist.
+- [x] T044 [A1] RED: Headless UI suite. `tests/Apps/VizArchitect.App.Desktop.UiTests/NewSystemTests.cs` → `FileNewSystem_OpensAnEmptyMapWithStarredTitleAndNeverRefreshed` (scripted dialog answers). Fails: no dialog or map view yet.
+- [x] T045 [A1] GREEN: Create `src/Apps/VizArchitect.App.Desktop/ViewModels/NewSystemDialogViewModel.cs` and `Views/NewSystemDialog.axaml`; `ViewModels/SystemMapViewModel.cs` (`StatusText`) and `Views/SystemMapView.axaml` (map area and status bar); `MainWindowViewModel.NewSystem` and `Title` (star while `HasUnsavedChanges`, reloads on `Changed`); `Dialogs/AvaloniaDialogService.cs` with `ShowDialog`.
+  - _Changed:_ dialog view models share a new `ViewModels/RuleCheckedDialogViewModel.cs`, whose `Confirm()` keeps the dialog open and shows the reason when a domain rule breaks. Dialog text is in `Views/DialogText.cs`, map text in `Views/MapText.cs`. `AvaloniaDialogService` was built whole (folder pickers, `Views/MessageDialog.axaml`, `Views/UnsavedChangesDialog.axaml`), because its interface needs every member to compile; A4 to A7 only call it. The app can't build `SystemSessions` without a store and settings, so `Startup/UnbuiltStorage.cs` stands in until A4 and A6. `VizArchitect.App.Desktop.Tests` references `VizArchitect.Core.Tests` to reuse its fakes. The map sits in a panel whose visibility follows `Map`.
+- [x] T046 [A1] REFACTOR: Tidy; run the App unit and headless UI suites.
 
 ## Phase 4: A2 — Add, edit and remove components
 
@@ -101,29 +106,30 @@ pending (flow `manage-components.md`; request 3).
 **Test on its own:** with a new system open, add two components, edit one's ID, remove the other:
 the boxes follow, the title keeps `*`, and a duplicate ID or name is refused with a reason.
 
-- [ ] T047 [A2] RED: Unit suite. `SoftwareSystemTests.AddComponent_AddsAComponentOwnedByTheSystem`. Fails: no `AddComponent`.
-- [ ] T048 [A2] RED: Unit suite. `SoftwareSystemTests.AddComponent_RejectsAnIdAnotherComponentHas`. Fails: no `AddComponent`.
-- [ ] T049 [A2] RED: Unit suite. `SoftwareSystemTests.AddComponent_RejectsANameMatchingAnotherIgnoringCapitalLetters`. Fails: no `AddComponent`.
-- [ ] T050 [A2] RED: Unit suite. `SoftwareSystemTests.EditComponent_ChangesItsIdNameAndDescription`. Fails: no `EditComponent`.
-- [ ] T051 [A2] RED: Unit suite. `SoftwareSystemTests.EditComponent_RejectsTheIdOrNameOfAnotherComponent`. Fails: no `EditComponent`.
-- [ ] T052 [A2] RED: Unit suite. `SoftwareSystemTests.RemoveComponent_RemovesIt`. Fails: no `RemoveComponent`.
-- [ ] T053 [A2] GREEN: Add `AddComponent`, `EditComponent`, `RemoveComponent` to `src/Core/VizArchitect.Core/Systems/SoftwareSystem.cs`.
-- [ ] T054 [A2] REFACTOR: Tidy; run the Core unit suite.
-- [ ] T055 [A2] RED: Unit suite. `tests/Core/VizArchitect.Core.Tests/Editing/Changes/ComponentChangeTests.cs` → `AddComponentChange_WritesTheNewComponentsFile`. Fails: the change doesn't exist.
-- [ ] T056 [A2] RED: Unit suite. `ComponentChangeTests.EditComponentChange_WhenTheIdChanges_DeletesTheOldFileAndWritesTheNewOne`. Fails: the change doesn't exist.
-- [ ] T057 [A2] RED: Unit suite. `ComponentChangeTests.RemoveComponentChange_DeletesTheComponentsFile`. Fails: the change doesn't exist.
-- [ ] T058 [A2] GREEN: Create `src/Core/VizArchitect.Core/Editing/Changes/AddComponentChange.cs`, `EditComponentChange.cs`, `RemoveComponentChange.cs`.
-- [ ] T059 [A2] REFACTOR: Tidy; run the Core unit suite.
-- [ ] T060 [A2] RED: Unit suite. `tests/Apps/VizArchitect.App.Desktop.Tests/Map/BoxLayoutTests.cs` → `Layout_GivesEveryBoxAPositionWithNoOverlaps`. Fails: `BoxLayout` doesn't exist.
-- [ ] T061 [A2] GREEN: Create `src/Apps/VizArchitect.App.Desktop/Map/BoxLayout.cs` using MSAGL (design note D5.5).
-- [ ] T062 [A2] REFACTOR: Tidy; run the App unit suite.
-- [ ] T063 [A2] RED: Unit suite. `SystemMapViewModelTests.AddComponent_WhenConfirmed_ShowsANewBoxAndKeepsTheSystemUnsaved`. Fails: no `AddComponentCommand`.
-- [ ] T064 [A2] RED: Unit suite. `SystemMapViewModelTests.EditComponent_WhenConfirmed_UpdatesTheBox`. Fails: no `EditComponentCommand`.
-- [ ] T065 [A2] RED: Unit suite. `SystemMapViewModelTests.RemoveComponent_RemovesTheBox`. Fails: no `RemoveComponentCommand`.
-- [ ] T066 [A2] RED: Unit suite. `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/ComponentDialogViewModelTests.cs` → `Confirm_WhenARuleBreaks_ShowsTheReasonAndStaysOpen`. Fails: the view model doesn't exist.
-- [ ] T067 [A2] RED: Headless UI suite. `tests/Apps/VizArchitect.App.Desktop.UiTests/ComponentTests.cs` → `AddComponent_ShowsItsBoxOnTheMap` (asserts `MapCanvas.Boxes` holds it and clicking it selects it). Fails: no canvas.
-- [ ] T068 [A2] GREEN: Create `src/Apps/VizArchitect.App.Desktop/ViewModels/ComponentDialogViewModel.cs`, `Views/ComponentDialog.axaml`, `ViewModels/ComponentBoxViewModel.cs`, and `Map/MapCanvas.cs` (Skia-drawn boxes from `Boxes`, laid out by `BoxLayout`, click to select); add the three component commands to `SystemMapViewModel` and the controls to `Views/SystemMapView.axaml`.
-- [ ] T069 [A2] REFACTOR: Tidy; run the App unit and headless UI suites.
+- [x] T047 [A2] RED: Unit suite. `SoftwareSystemTests.AddComponent_AddsAComponentOwnedByTheSystem`. Fails: no `AddComponent`.
+- [x] T048 [A2] RED: Unit suite. `SoftwareSystemTests.AddComponent_RejectsAnIdAnotherComponentHas`. Fails: no `AddComponent`.
+- [x] T049 [A2] RED: Unit suite. `SoftwareSystemTests.AddComponent_RejectsANameMatchingAnotherIgnoringCapitalLetters`. Fails: no `AddComponent`.
+- [x] T050 [A2] RED: Unit suite. `SoftwareSystemTests.EditComponent_ChangesItsIdNameAndDescription`. Fails: no `EditComponent`.
+- [x] T051 [A2] RED: Unit suite. `SoftwareSystemTests.EditComponent_RejectsTheIdOrNameOfAnotherComponent`. Fails: no `EditComponent`.
+- [x] T052 [A2] RED: Unit suite. `SoftwareSystemTests.RemoveComponent_RemovesIt`. Fails: no `RemoveComponent`.
+- [x] T053 [A2] GREEN: Add `AddComponent`, `EditComponent`, `RemoveComponent` to `src/Core/VizArchitect.Core/Systems/SoftwareSystem.cs`.
+- [x] T054 [A2] REFACTOR: Tidy; run the Core unit suite.
+- [x] T055 [A2] RED: Unit suite. `tests/Core/VizArchitect.Core.Tests/Editing/Changes/ComponentChangeTests.cs` → `AddComponentChange_WritesTheNewComponentsFile`. Fails: the change doesn't exist.
+- [x] T056 [A2] RED: Unit suite. `ComponentChangeTests.EditComponentChange_WhenTheIdChanges_DeletesTheOldFileAndWritesTheNewOne`. Fails: the change doesn't exist.
+- [x] T057 [A2] RED: Unit suite. `ComponentChangeTests.RemoveComponentChange_DeletesTheComponentsFile`. Fails: the change doesn't exist.
+- [x] T058 [A2] GREEN: Create `src/Core/VizArchitect.Core/Editing/Changes/AddComponentChange.cs`, `EditComponentChange.cs`, `RemoveComponentChange.cs`.
+- [x] T059 [A2] REFACTOR: Tidy; run the Core unit suite.
+- [x] T060 [A2] RED: Unit suite. `tests/Apps/VizArchitect.App.Desktop.Tests/Map/BoxLayoutTests.cs` → `Layout_GivesEveryBoxAPositionWithNoOverlaps`. Fails: `BoxLayout` doesn't exist.
+- [x] T061 [A2] GREEN: Create `src/Apps/VizArchitect.App.Desktop/Map/BoxLayout.cs` using MSAGL (design note D5.5).
+- [x] T062 [A2] REFACTOR: Tidy; run the App unit suite.
+- [x] T063 [A2] RED: Unit suite. `SystemMapViewModelTests.AddComponent_WhenConfirmed_ShowsANewBoxAndKeepsTheSystemUnsaved`. Fails: no `AddComponentCommand`.
+- [x] T064 [A2] RED: Unit suite. `SystemMapViewModelTests.EditComponent_WhenConfirmed_UpdatesTheBox`. Fails: no `EditComponentCommand`.
+- [x] T065 [A2] RED: Unit suite. `SystemMapViewModelTests.RemoveComponent_RemovesTheBox`. Fails: no `RemoveComponentCommand`.
+- [x] T066 [A2] RED: Unit suite. `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/ComponentDialogViewModelTests.cs` → `Confirm_WhenARuleBreaks_ShowsTheReasonAndStaysOpen`. Fails: the view model doesn't exist.
+- [x] T067 [A2] RED: Headless UI suite. `tests/Apps/VizArchitect.App.Desktop.UiTests/ComponentTests.cs` → `AddComponent_ShowsItsBoxOnTheMap` (asserts `MapCanvas.Boxes` holds it and clicking it selects it). Fails: no canvas.
+- [x] T068 [A2] GREEN: Create `src/Apps/VizArchitect.App.Desktop/ViewModels/ComponentDialogViewModel.cs`, `Views/ComponentDialog.axaml`, `ViewModels/ComponentBoxViewModel.cs`, and `Map/MapCanvas.cs` (Skia-drawn boxes from `Boxes`, laid out by `BoxLayout`, click to select); add the three component commands to `SystemMapViewModel` and the controls to `Views/SystemMapView.axaml`.
+  - _Changed:_ edit and remove act on the selected box (`SystemMapViewModel.SelectedBox`, set by clicking a box on `MapCanvas`). `ComponentDialogViewModel` has `ForAdd` and `ForEdit`. The two rule-checked dialog windows share `Views/RuleCheckedDialog.cs` for OK and Cancel. `Map/LayoutBox.cs` is the input to `BoxLayout`. `MapCanvas.LaidOutBoxes` exposes where each box was drawn, which hit-testing and the UI test use.
+- [x] T069 [A2] REFACTOR: Tidy; run the App unit and headless UI suites.
 
 ## Phase 5: A3 — Change the system's ID, name or description
 
@@ -176,7 +182,7 @@ refused with a reason.
 - [ ] T102 [A4] RED: Unit suite. `MainWindowViewModelTests.Save_SecondTime_DoesNotAskForAFolder`. Fails: `Save` does nothing.
 - [ ] T103 [A4] RED: Unit suite. `MainWindowViewModelTests.SaveCommand_CanExecuteOnlyWithUnsavedChanges`. Fails: it can always execute once a system is open.
 - [ ] T104 [A4] RED: Headless UI suite. `tests/Apps/VizArchitect.App.Desktop.UiTests/SaveTests.cs` → `FileSave_AfterNewSystem_WritesTheFolderClearsTheStarAndGreysOutSave` (scripted folder answer, real store, temp folder). Fails: `Save` does nothing.
-- [ ] T105 [A4] GREEN: Implement `MainWindowViewModel.Save` (first-save folder loop with `CheckFolder`, error handling) and `SaveCommand.CanExecute`; add `PickFolderToSave` and `ShowError` to `src/Apps/VizArchitect.App.Desktop/Dialogs/AvaloniaDialogService.cs`; wire `JsonSystemFolderStore` in `App.axaml.cs`.
+- [ ] T105 [A4] GREEN: Implement `MainWindowViewModel.Save` (first-save folder loop with `CheckFolder`, error handling) and `SaveCommand.CanExecute`; add `PickFolderToSave` and `ShowError` to `src/Apps/VizArchitect.App.Desktop/Dialogs/AvaloniaDialogService.cs`; wire `JsonSystemFolderStore` in `App.axaml.cs`. Keep `Startup/UnbuiltStorage.cs` only as the code location settings until A6.
 - [ ] T106 [A4] REFACTOR: Tidy; run the App unit and headless UI suites.
 
 ## Phase 7: A5 — Open a system
@@ -234,7 +240,7 @@ reopening. Set a shared one: `*` appears, and after Save `system.json` holds a r
 - [ ] T142 [A6] RED: Unit suite. `SystemMapViewModelTests.SetCodeLocation_KeptShared_MarksUnsaved`. Fails: no `SetCodeLocationCommand`.
 - [ ] T143 [A6] RED: Unit suite. `SystemMapViewModelTests.SetCodeLocation_SwitchingWhichIsUsed_ChangesTheCodeLocationShown`. Fails: no `SetCodeLocationCommand`.
 - [ ] T144 [A6] RED: Headless UI suite. `tests/Apps/VizArchitect.App.Desktop.UiTests/CodeLocationTests.cs` → `SetCodeLocationOnThisMachine_LeavesTheTitleUnstarred`. Fails: no dialog or command.
-- [ ] T145 [A6] GREEN: Create `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLocationDialogViewModel.cs` and `Views/CodeLocationDialog.axaml`; add `SetCodeLocationCommand` to `SystemMapViewModel` and its control to `Views/SystemMapView.axaml`; add `PickCodeFolder` to `AvaloniaDialogService.cs`; wire `JsonCodeLocationSettings` with the OS app-data folder in `App.axaml.cs`.
+- [ ] T145 [A6] GREEN: Create `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLocationDialogViewModel.cs` and `Views/CodeLocationDialog.axaml`; add `SetCodeLocationCommand` to `SystemMapViewModel` and its control to `Views/SystemMapView.axaml`; add `PickCodeFolder` to `AvaloniaDialogService.cs`; wire `JsonCodeLocationSettings` with the OS app-data folder in `App.axaml.cs`. Delete `Startup/UnbuiltStorage.cs`.
 - [ ] T146 [A6] REFACTOR: Tidy; run the App unit and headless UI suites.
 
 ## Phase 9: A7 — Leave with unsaved work

@@ -1,0 +1,32 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:VizArchitect.App.Desktop.Views"
+        xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
+        x:Class="VizArchitect.App.Desktop.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Width="1200"
+        Height="800"
+        Title="{Binding Title}">
+  <DockPanel>
+    <Menu DockPanel.Dock="Top">
+      <MenuItem Header="{x:Static views:WindowText.File}">
+        <MenuItem x:Name="NewSystemMenuItem"
+                  Header="{x:Static views:WindowText.NewSystem}"
+                  Command="{Binding NewSystemCommand}" />
+        <MenuItem x:Name="OpenSystemMenuItem"
+                  Header="{x:Static views:WindowText.OpenSystem}"
+                  Command="{Binding OpenSystemCommand}" />
+        <MenuItem x:Name="SaveMenuItem"
+                  Header="{x:Static views:WindowText.Save}"
+                  Command="{Binding SaveCommand}" />
+        <Separator />
+        <MenuItem x:Name="ExitMenuItem"
+                  Header="{x:Static views:WindowText.Exit}"
+                  Command="{Binding ExitCommand}" />
+      </MenuItem>
+    </Menu>
+    <Panel IsVisible="{Binding Map, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <views:SystemMapView x:Name="MapView" DataContext="{Binding Map}" />
+    </Panel>
+  </DockPanel>
+</Window>

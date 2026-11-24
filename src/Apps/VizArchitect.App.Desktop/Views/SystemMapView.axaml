@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
+             xmlns:map="using:VizArchitect.App.Desktop.Map"
+             xmlns:views="using:VizArchitect.App.Desktop.Views"
+             x:Class="VizArchitect.App.Desktop.Views.SystemMapView"
+             x:DataType="vm:SystemMapViewModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" Padding="8,4" BorderThickness="0,1,0,0" BorderBrush="Gray">
+      <TextBlock x:Name="StatusText" Text="{Binding StatusText}" />
+    </Border>
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="8,4">
+      <Button x:Name="AddComponentButton"
+              Content="{x:Static views:MapText.AddComponent}"
+              Command="{Binding AddComponentCommand}" />
+      <Button x:Name="EditComponentButton"
+              Content="{x:Static views:MapText.EditComponent}"
+              Command="{Binding EditComponentCommand}" />
+      <Button x:Name="RemoveComponentButton"
+              Content="{x:Static views:MapText.RemoveComponent}"
+              Command="{Binding RemoveComponentCommand}" />
+    </StackPanel>
+    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+      <map:MapCanvas x:Name="Canvas"
+                     Boxes="{Binding Boxes}"
+                     SelectedBox="{Binding SelectedBox}" />
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

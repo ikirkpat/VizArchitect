@@ -10,3 +10,7 @@ Each suite gets one directory here, named after the suite in kebab-case (e.g. `u
 `mich-docs-init-test-suite` skill writes a suite's docs and adds it to the list below.
 
 ## Suites
+
+- [Unit Tests](unit-tests/README.md) — one class (a Core domain type, `OpenSystem`, or a desktop view model) with hand-written fakes for its ports, in `tests/Core/VizArchitect.Core.Tests` and `tests/Apps/VizArchitect.App.Desktop.Tests`.
+- [Integration Tests](integration-tests/README.md) — one file-backed class in VizArchitect.Core (`JsonSystemFolderStore` or `JsonCodeLocationSettings`) run against real files in its own temporary folder, in `tests/Core/VizArchitect.Core.IntegrationTests`.
+- [Headless UI Tests](headless-ui-tests/README.md) — one user action driven through a real Avalonia window run with no screen (menus, dialogs, title mark, map boxes, save/discard/cancel prompt), with OS dialogs faked, in `tests/Apps/VizArchitect.App.Desktop.UiTests`.

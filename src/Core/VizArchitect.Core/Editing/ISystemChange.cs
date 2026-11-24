@@ -1,0 +1,26 @@
+using VizArchitect.Core.Systems;
+
+namespace VizArchitect.Core.Editing;
+
+/// <summary>
+/// One change to an open system that hasn't been saved yet. It applies itself to the system, then
+/// says which item files the next save must write and which it must delete.
+/// </summary>
+public interface ISystemChange
+{
+  /// <summary>
+  /// The item files to write at the next save. Filled in by <see cref="ApplyTo"/>.
+  /// </summary>
+  IReadOnlyList<ItemRef> FilesToWrite { get; }
+
+  /// <summary>
+  /// The item files to delete at the next save. Filled in by <see cref="ApplyTo"/>.
+  /// </summary>
+  IReadOnlyList<ItemRef> FilesToDelete { get; }
+
+  /// <summary>
+  /// Makes the change to the system.
+  /// </summary>
+  /// <exception cref="DomainRuleException">The change would break a rule; nothing was changed.</exception>
+  void ApplyTo(SoftwareSystem system);
+}

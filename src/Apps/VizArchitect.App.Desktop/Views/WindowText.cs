@@ -1,0 +1,31 @@
+namespace VizArchitect.App.Desktop.Views;
+
+/// <summary>
+/// Text shown in the main window: its title and menus.
+/// </summary>
+public static class WindowText
+{
+  /// <summary>The app's name, shown in the title bar.</summary>
+  public const string AppName = "VizArchitect";
+
+  /// <summary>Put before the system's name in the title while there's unsaved work.</summary>
+  public const string UnsavedMark = "* ";
+
+  /// <summary>Goes between the system's name and the app's name in the title.</summary>
+  public const string TitleSeparator = " — ";
+
+  /// <summary>The File menu.</summary>
+  public const string File = "_File";
+
+  /// <summary>File → New system.</summary>
+  public const string NewSystem = "_New system";
+
+  /// <summary>File → Open system.</summary>
+  public const string OpenSystem = "_Open system";
+
+  /// <summary>File → Save.</summary>
+  public const string Save = "_Save";
+
+  /// <summary>File → Exit.</summary>
+  public const string Exit = "E_xit";
+}

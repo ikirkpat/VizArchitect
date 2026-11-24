@@ -1,0 +1,86 @@
+using Avalonia.Controls;
+using Avalonia.Platform.Storage;
+using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.App.Desktop.Views;
+
+namespace VizArchitect.App.Desktop.Dialogs;
+
+/// <summary>
+/// Shows real windows: the OS folder pickers and the app's own dialogs, owned by the main window.
+/// </summary>
+public sealed class AvaloniaDialogService : IDialogService
+{
+  private readonly Func<Window> getOwner;
+
+  /// <summary>
+  /// Creates the service. Dialogs are owned by the window <paramref name="getOwner"/> returns.
+  /// </summary>
+  public AvaloniaDialogService(Func<Window> getOwner)
+  {
+    this.getOwner = getOwner;
+  }
+
+  /// <inheritdoc />
+  public Task<string?> PickFolderToSave() => PickFolder(DialogText.PickFolderToSaveTitle);
+
+  /// <inheritdoc />
+  public Task<string?> PickFolderToOpen() => PickFolder(DialogText.PickFolderToOpenTitle);
+
+  /// <inheritdoc />
+  public Task<string?> PickCodeFolder() => PickFolder(DialogText.PickCodeFolderTitle);
+
+  /// <inheritdoc />
+  public async Task<UnsavedChoice> AskUnsaved()
+  {
+    UnsavedChangesDialog dialog = new UnsavedChangesDialog();
+    UnsavedChoice? choice = await dialog.ShowDialog<UnsavedChoice?>(getOwner());
+    return choice ?? UnsavedChoice.Cancel;
+  }
+
+  /// <inheritdoc />
+  public Task ShowError(string message)
+  {
+    MessageDialog dialog = new MessageDialog(message);
+    return dialog.ShowDialog(getOwner());
+  }
+
+  /// <inheritdoc />
+  public async Task<bool> ShowDialog(object dialogViewModel)
+  {
+    Window dialog = CreateDialogFor(dialogViewModel);
+    bool? isConfirmed = await dialog.ShowDialog<bool?>(getOwner());
+    return isConfirmed == true;
+  }
+
+  private static Window CreateDialogFor(object dialogViewModel)
+  {
+    if (dialogViewModel is NewSystemDialogViewModel newSystemDialog)
+    {
+      return new NewSystemDialog(newSystemDialog);
+    }
+
+    if (dialogViewModel is ComponentDialogViewModel componentDialog)
+    {
+      return new ComponentDialog(componentDialog);
+    }
+
+    throw new ArgumentException($"No dialog is set up for {dialogViewModel.GetType().Name}.", nameof(dialogViewModel));
+  }
+
+  private async Task<string?> PickFolder(string title)
+  {
+    FolderPickerOpenOptions options = new FolderPickerOpenOptions
+    {
+      Title = title,
+      AllowMultiple = false,
+    };
+
+    IReadOnlyList<IStorageFolder> folders = await getOwner().StorageProvider.OpenFolderPickerAsync(options);
+    if (folders.Count == 0)
+    {
+      return null;
+    }
+
+    return folders[0].TryGetLocalPath();
+  }
+}

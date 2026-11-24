@@ -1,0 +1,28 @@
+<views:RuleCheckedDialog xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:VizArchitect.App.Desktop.Views"
+        xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
+        x:Class="VizArchitect.App.Desktop.Views.ComponentDialog"
+        x:DataType="vm:ComponentDialogViewModel"
+        Title="{Binding Title}"
+        Width="420"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="16" Spacing="8">
+    <TextBlock Text="{x:Static views:DialogText.Id}" />
+    <TextBox Text="{Binding IdText}" />
+    <TextBlock Text="{x:Static views:DialogText.Name}" />
+    <TextBox Text="{Binding Name}" />
+    <TextBlock Text="{x:Static views:DialogText.Description}" />
+    <TextBox Text="{Binding Description}" AcceptsReturn="True" Height="60" TextWrapping="Wrap" />
+    <TextBlock Text="{Binding ErrorMessage}"
+               Foreground="Firebrick"
+               TextWrapping="Wrap"
+               IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Content="{x:Static views:DialogText.Ok}" IsDefault="True" Click="OnOk" />
+      <Button Content="{x:Static views:DialogText.Cancel}" IsCancel="True" Click="OnCancel" />
+    </StackPanel>
+  </StackPanel>
+</views:RuleCheckedDialog>

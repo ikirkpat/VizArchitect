@@ -1,0 +1,52 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using VizArchitect.Core.Systems;
+
+namespace VizArchitect.App.Desktop.ViewModels;
+
+/// <summary>
+/// A dialog whose OK applies something that may break a domain rule. If it does, the dialog stays
+/// open and shows the reason, so the user can fix what they typed.
+/// </summary>
+public abstract partial class RuleCheckedDialogViewModel : ObservableObject
+{
+  [ObservableProperty]
+  private string? errorMessage;
+
+  /// <summary>
+  /// Tries what the dialog's OK does. Returns true if it worked and the dialog can close.
+  /// </summary>
+  public bool Confirm()
+  {
+    try
+    {
+      Accept();
+    }
+    catch (DomainRuleException exception)
+    {
+      ErrorMessage = exception.Message;
+      return false;
+    }
+
+    ErrorMessage = null;
+    return true;
+  }
+
+  /// <summary>
+  /// Does what the dialog's OK does.
+  /// </summary>
+  /// <exception cref="DomainRuleException">It would break a rule; nothing was changed.</exception>
+  protected abstract void Accept();
+
+  /// <summary>
+  /// Turns an empty or blank optional field into null.
+  /// </summary>
+  protected static string? OptionalText(string? text)
+  {
+    if (string.IsNullOrWhiteSpace(text))
+    {
+      return null;
+    }
+
+    return text;
+  }
+}
