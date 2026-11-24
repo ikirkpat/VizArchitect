@@ -52,28 +52,55 @@ Checked 2026-11-24. Feature claims come from vendor sites and are not tested unl
 
 - **VizArchitect** (renamed from CodeViz to avoid the existing product).
 
-### How the map's top levels are built
+### How the map is built
 
-The rule is **defaults come from the code; the user can override them** (Q3).
+_Reworked on 2026-11-24 (U1 to U6). This replaces the original rule from Q3, "defaults come from
+the code; the user can override them", along with Q5 and Q35._
 
-| Level | Default | User control |
+- **U1: The user creates the System and Container levels by hand.** Nothing at these levels comes
+  from the code.
+- **U2: The user also creates each build unit by hand, and selects its adapter while creating
+  it.** The adapter then **generates the build unit's contents** from the code: Folder / Group,
+  Type, Member (and Logic, later).
+- **U3: The adapter asks for what it needs to find the build unit's code**, such as a project file,
+  a folder, or a `package.json`. It's stored as a path inside the system's code location, which is
+  set per machine (Q24) and is a single place in v1 (Q7).
+- **U4: Dependencies between build units are always found automatically**, including between
+  build units that use **different adapters** (for example, .NET and TypeScript), where the adapters
+  can find them. Integration points (Contradiction A) cover connections the code can't reveal.
+- **U5: Where a build unit is shown depends on how many containers reference it.** It's always
+  one build unit.
+  - Referenced by **one** container: shown **inside** that container.
+  - Referenced by **several** containers: shown **outside** the containers, as a sibling of them,
+    and labeled a **module**.
+  - The user can change where it's shown. That also changes whether it's a module.
+- **U6: On refresh, a build unit whose code can't be found is flagged and kept.** It stays on the
+  map with its last-known contents, marked "code not found". The user fixes the path or deletes the
+  build unit.
+
+| Level | Who makes it | What the user controls |
 |---|---|---|
-| System | One system for the whole codebase | Fully defined by the user |
-| Container (deployable unit) | One per executable assembly | User can regroup assemblies into containers |
-| Library assemblies (Q5) | A library used by one container sits inside it; a library used by two or more gets its own shared box | User can move a library into a container or out into its own box |
-| Below containers (Q6) | The adapter provides **two groupings**: by file folder and by logical grouping (namespaces in .NET). In languages where the two are the same (e.g. JavaScript), both are identical | User toggles which grouping to view by |
+| System | The user (U1) | Everything |
+| Container | The user (U1) | Everything |
+| Build unit | The user, choosing an adapter (U2) | Its adapter, its code (U3), and where it's shown (U5) |
+| Module | A build unit shown outside the containers, because several reference it (U5) | Whether it's shown as a module |
+| Below build units (Q6) | The adapter (U2). It provides **two groupings**: by file folder and by logical grouping (namespaces in .NET). Where the two are the same (e.g. JavaScript), both are identical | Which grouping to view by |
 
-- **Q35 (updated by Contradiction C): When a refresh breaks a user grouping, it falls back to the
-  default, and the user is told.** If an item a grouping refers to was renamed or removed, it's
-  dropped from the grouping. New items follow the default rules (for example, one container per
-  executable assembly). After the refresh, the user sees what was dropped or regrouped so they can
-  fix it. (Plan mismatches, by contrast, are never changed automatically; see Q23.)
+**Replaced decisions**
+
+- **Q3** ("defaults come from the code": one system by default, one container per executable
+  assembly): replaced by U1 and U2.
+- **Q5** (libraries placed by how many services use them): replaced by U5.
+- **Q35 and Contradiction C** (broken user groupings fall back to the default): no longer apply,
+  because the user builds the top levels by hand. A build unit whose code is missing is flagged
+  instead (U6).
 
 **What follows from this (our reading, not confirmed):**
 
-- The user's overrides are saved data that lives alongside the code and the plans.
-- "Executable assembly" is the .NET word. Other languages need their own equivalent (see
-  **Languages**).
+- Setting up a large codebase means creating many build units by hand, for example one per project
+  in a 50-project .NET solution (see **Risks**).
+- Since adapters now start at the build unit, the adapter contract covers everything **below** the
+  build unit, plus finding dependencies to other build units (U4).
 
 ### Planning and approval
 
@@ -250,7 +277,8 @@ The rule is **defaults come from the code; the user can override them** (Q3).
 Gaps found by walking through the [user journeys](user-journeys.md) (G1 to G9):
 
 - **G1: Creating a system folder.** The user picks where the folder goes and where the code is.
-  VizArchitect detects which adapters fit the code, and the user confirms.
+  _(Updated by U2: adapters are no longer detected. The user selects one for each build unit
+  they create.)_
 - **G2: Reading speed has no target yet.** Measure the first version, then decide.
 - **G3: Navigation.** Double-click to drill down. Scroll to zoom (zoom never changes what's
   shown or the level). Click and drag to pan. Breadcrumbs to go back up. Search jumps to the level
@@ -293,9 +321,11 @@ Gaps found by walking through the [user journeys](user-journeys.md) (G1 to G9):
   | Logic | What happens inside a member | A method body, shown as a flow |
 
   Still to do: test these names on paper against a second, quite different language.
-- **Q11: Every adapter must fill every level.** Levels are fixed. Where a language lacks a level,
+- **Q11: Every adapter must fill every level it's responsible for** (below the build unit, per
+  U2). Levels are fixed. Where a language lacks a level,
   the adapter fills it with a pass-through (for example, treating one file as one "type").
-- **Q12: One system can mix languages.** Several adapters can each map part of the same system
+- **Q12: One system can mix languages.** Each build unit has its own adapter (U2), so different
+  build units can use different languages. Several adapters can each map part of the same system
   (for example, a .NET backend and a TypeScript frontend in one code location). Connections
   between the languages are shown through integration points owned by items inside the system
   (see Contradiction A).
@@ -304,8 +334,9 @@ Gaps found by walking through the [user journeys](user-journeys.md) (G1 to G9):
 
 - Because outsiders will write adapters, **what an adapter must provide** is a public promise
   (a contract), so it needs care to change once it's out there. With Q9, Q6, Q10 and Q11, that
-  contract now covers: reading code into the fixed levels, two groupings (folder and logical),
-  and language-specific planning help.
+  contract now covers: reading a build unit's code into the fixed levels below it (U2), asking for
+  what it needs to find that code (U3), two groupings (folder and logical), finding dependencies
+  to other build units, including other languages (U4), and language-specific planning help.
 
 ## Open questions
 
@@ -326,9 +357,12 @@ journey gaps (G1 to G9) are answered; see **Decisions so far**.
   teams, the main users (Q43).
 - **Plans drifting from the code.** Plans are diffs against the snapshot. After a refresh,
   mismatches are flagged for the user to fix (Q23), so drift is visible but still manual work.
-- **Groupings changing under the user.** When a refresh breaks a user grouping, it falls back to
-  the default (Q35). The user is told what changed, but redoing a careful regrouping is still
-  manual work.
+- **Manual setup effort.** The user creates every system, container, and build unit by hand (U1,
+  U2). A large codebase can have dozens of build units. If setup takes too long, "any developer"
+  (Q43) may never get started.
+- **Hard adapter contract.** Adapters must find dependencies to build units in **other languages**
+  too (U4). That's much harder than reading one language, and it's asked of every adapter,
+  including ones written by other people (Q8).
 - **Abstract systems going out of date.** Folders never refer to each other, so when a real system
   changes an integration point, every other folder that describes it as an abstract system stays
   as it was. This is a deliberate trade for simplicity. Keeping those descriptions current is up to

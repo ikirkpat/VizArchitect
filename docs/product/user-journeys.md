@@ -8,7 +8,8 @@ now answered; see **Gap answers**, and **Decisions so far** in discovery.
 The point is to test whether the decisions fit together in real use. These are not designs: they
 describe what the user does and sees, not how the product is built.
 
-_Drafted 2026-11-24._
+_Drafted 2026-11-24. J1 and J5 updated the same day for the reworked map building (U1 to U6 in
+discovery)._
 
 ## People
 
@@ -21,15 +22,16 @@ _Drafted 2026-11-24._
 Dana's team has a .NET codebase. Dana wants a map of it.
 
 1. Dana installs the VizArchitect desktop app (Q44).
-2. Dana creates a new system folder. **GAP G1**: how a new folder is created, where it goes, and
-   how the right adapter is chosen.
+2. Dana creates a new system folder, picking where it goes (G1).
 3. Dana tells VizArchitect where the code is on their machine (Q24).
-4. VizArchitect reads the code with the .NET adapter and saves the actual state in the folder
-   (Q9, Q18). **GAP G2**: how long a first read of a large codebase may take.
-5. By default, the map shows one system (Q3), one container per executable assembly, and
-   libraries inside or shared depending on how many containers use them (Q5).
-6. Dana regroups two assemblies into one container, because they always deploy together (Q3).
-7. Dana commits the folder to the repo. Sharing is outside the product (Q13).
+4. Dana creates the containers by hand, one for each thing the team deploys (U1).
+5. Dana creates a build unit for each project, choosing the .NET adapter for each. The adapter asks
+   for the project file (U2, U3).
+6. The adapter reads each build unit's code and fills in its contents. VizArchitect saves the
+   actual state in the folder (Q18). How long this may take has no target yet (G2).
+7. Dependencies between build units are found automatically (U4). A shared library referenced by
+   two containers shows up outside them as a module (U5).
+8. Dana commits the folder to the repo. Sharing is outside the product (Q13).
 
 ## J2. Explore the existing system
 
@@ -94,8 +96,8 @@ The plan is approved.
 3. Dana refreshes the actual state (Q21).
 4. Plan changes that now match the code are marked "built" (Contradiction B). One change
    doesn't match, because the method got a different name, so it's flagged (Q23).
-5. A user grouping no longer fits after the refresh, so it falls back to the default, and Dana is
-   told (Q35, Contradiction C).
+5. One build unit's project file was moved, so it's flagged "code not found" and kept with its
+   last-known contents. Dana fixes its path (U6).
 6. Dana deletes the plan (Q4) and commits the folder.
 7. **GAP G9**: In the meantime, Sam also refreshed and committed on another branch. Both branches
    changed the stored actual state, so git shows a **merge conflict** in the folder. Because speed
