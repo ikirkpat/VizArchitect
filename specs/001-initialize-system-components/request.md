@@ -20,7 +20,7 @@ yet. The product has no working features yet, so every answer is C.
    the architect doesn't make it by hand. Each system gets its own system folder (Q13, Q20). — **C**
    1. **How will the architect find where to start a new system?**
       The app opens with no system open. The architect chooses **File → New system**, enters the
-      system's name and description, and the new system opens. Nothing is written yet; the whole
+      system's ID, name and description, and the new system opens. Nothing is written yet; the whole
       new system is unsaved work (OQ7). — **C**
    2. **How will the architect choose where the system folder goes?**
       At the system's first **File → Save**, the app asks where the folder goes, like "Save as"
@@ -34,11 +34,15 @@ yet. The product has no working features yet, so every answer is C.
       3. **What happens if the architect backs out of picking a folder?**
          Nothing is saved and the unsaved work stays in the app, the same as a failed save
          (OQ11). — **C**
-   3. **How will the system get its name and description?**
-      The architect enters them in File → New system. The name is required; the description is
-      optional (OQ3). — **C**
-      1. **How will the architect change the name or description later?**
-         They edit them on the system. The user controls everything about a system (U1). — **C**
+   3. **How will the system get its ID, name and description?**
+      The architect enters them in File → New system. The ID and name are required; the
+      description is optional (OQ3, OQ12). — **C**
+      1. **How will the architect change the ID, name or description later?**
+         They edit them on the system. The user controls everything about a system (U1), and the
+         ID can be changed (OQ13). — **C**
+      2. **How will the architect find out an ID isn't allowed?**
+         An ID may only use lowercase letters, digits and hyphens, starting with a letter, like
+         `orders-api` (OQ14). Anything else is refused, and the architect is told why. — **C**
    4. **How will the system's details be kept?**
       They're saved in the system folder, in its root index file, which describes the system and is
       what's read when the folder is opened (Q13). They're written when the architect saves (see
@@ -58,22 +62,37 @@ yet. The product has no working features yet, so every answer is C.
    4. **How will the architect set or change the code location later?**
       They set it on the open system at any time. It's saved on that machine only (Q24). — **C**
    5. **Does a code location change wait for File → Save, like other changes?**
-      No. It's remembered on the machine right away and never counts as unsaved work. It never
-      goes in the system folder (Q24, OQ10). — **C**
+      It depends where the architect keeps it (see 2.6). The machine's own code location is
+      remembered right away and never counts as unsaved work (OQ10). A shared code location is
+      part of the system, so it's unsaved work until File → Save. — **C**
       1. **How will the code location be remembered for a system that hasn't been saved yet?**
          It stays with the open system until the first save gives the system a folder, and is
          remembered on the machine from then on. If the new system is discarded, so is its code
          location. (Follows from OQ7 and OQ10: the machine can only remember it for a system that
          exists on disk.) — **C**
+   6. **Where can the architect keep the code location?**
+      They choose each time they set it (design-time feedback):
+      - **On this machine only**: the full path, remembered on this machine (as in 2.2).
+      - **Shared with the system**: a path relative to the system folder, kept in the system folder
+        so everyone who opens it gets it. It holds no machine-specific detail, so it fits Q24 as
+        long as the repository sits in the same place relative to the system folder.
+      Both are optional. — **C**
+      1. **Which one is used when a system has both?**
+         The one the architect picks. The pick is remembered on this machine. Setting one makes it
+         the picked one, and the architect can switch when both exist. With nothing picked,
+         whichever exists is used. — **C**
 
 3. **How will the architect add components to the system?**
    By hand, on the System level of the map. Nothing at this level comes from the code (U1). — **C**
-   1. **How will a component get its name and description?**
-      The architect enters them when adding it. The name is required and must be unique within the
-      system; the description is optional (OQ5). — **C**
-      1. **How will the architect find out a name is already taken?**
-         Adding or renaming a component to a name another component in the system already has is
-         refused, and the architect is told why. — **C**
+   1. **How will a component get its ID, name and description?**
+      The architect enters them when adding it. The ID and name are required, and each must be
+      unique within the system. The ID follows the same format as a system's (OQ14) and can be
+      changed later (OQ13). The description is optional (OQ5, OQ12). — **C**
+      1. **How will the architect find out an ID or name is already taken, or an ID isn't
+         allowed?**
+         Adding or editing a component so that its ID or name matches another component in the
+         system, or with an ID that isn't allowed, is refused, and the architect is told why.
+         — **C**
    2. **How will the architect see the components they've added?**
       As boxes on the System level of the map (J2, G3). — **C**
    3. **How will the architect fix a mistake in a component?**
@@ -127,12 +146,12 @@ The domain docs directory has no concepts documented yet, so every concept here 
 
 | Concept | Status | Meaning in this request |
 |---|---|---|
-| System | new | A user-defined system, the top level of the map. Has a required name and an optional description. The thing being set up. |
+| System | new | A user-defined system, the top level of the map. Has a required ID and name, and an optional description. The thing being set up. |
 | System Folder | new | The folder that holds one system: its details, its actual state and its plans. It points to the code but doesn't contain it. |
-| Code Location | new | The one place on a person's machine where the system's code (the request's "repository") lives. Set per machine, optional. |
-| Component | new | A deployable part of a system, the level below System. Created by hand, with a name unique in the system and an optional description. |
+| Code Location | new | The one place where the system's code (the request's "repository") lives. Optional. Kept on one machine as a full path, or shared with the system as a path relative to its folder, or both, with the architect picking which is used. |
+| Component | new | A deployable part of a system, the level below System. Created by hand, with an ID and a name each unique in the system, and an optional description. |
 | Actual State | new | What the system looks like now, as opposed to a plan. |
-| Plan | new (mentioned only) | A set of planned changes, kept as a difference from the actual state. The goal of the request, built by a later request. |
+| Plan | new (mentioned only) | A set of planned changes, kept as a difference from the actual state. The goal of the request, built by a later request. Will have a required ID like System and Component (OQ12). |
 | Unsaved Changes | new (working state only) | Everything changed in the open system since it was last saved. Exists only while the app is open; never stored. |
 
 **Watch out:** the request's "architect" is not a separate kind of user. Any developer sets up and
@@ -144,8 +163,9 @@ for the code the Code Location points to.
 **Start a new system (1)**
 - Relationships: the architect creates a System; a System is kept in exactly one System Folder.
 - Policies: each System has its own System Folder (Q20). The System Folder can go anywhere,
-  including inside the repository, **only if** it's empty or new. A System needs a name; its
-  description is optional.
+  including inside the repository, **only if** it's empty or new. A System needs an ID and a name;
+  its description is optional. An ID uses **only** lowercase letters, digits and hyphens, starting
+  with a letter.
 - Events: when the System is created (File → New system), it exists only in the app as Unsaved
   Changes. At its first save, the architect picks the folder, and the System Folder and root index
   file come into being. Later edits to its name or description reach the root index file at the
@@ -154,16 +174,19 @@ for the code the Code Location points to.
 **Set the code location (2)**
 - Relationships: a System has at most one Code Location per machine; the Code Location points to
   the repository.
-- Policies: a System has only one Code Location in v1 (Q7). The Code Location is never saved in the
-  System Folder (Q24). It's optional, at creation and after.
-- Events: once set, it's remembered on that machine right away, not at the next save. For a
+- Policies: a System uses only one Code Location at a time in v1 (Q7). A machine's own Code
+  Location is never saved in the System Folder (Q24); a shared one is, **only as** a path relative
+  to the folder. Both are optional. **If** both exist, the one the architect picked is used.
+- Events: a machine's own Code Location is remembered on that machine right away, not at the next
+  save; a shared one reaches the System Folder at the next save. For a
   System never saved yet, it's remembered once the first save gives the System a folder. When
   someone opens the System on another machine, it stays unset until they set it.
 
 **Add, rename and remove components (3)**
 - Relationships: a System has many Components; Components belong to the System's Actual State.
-- Policies: Components are only made by hand, never from the code (U1). A Component's name is
-  required and **only** allowed if no other Component in the System has it. Components added
+- Policies: Components are only made by hand, never from the code (U1). A Component's ID and
+  name are required, and each is **only** allowed if no other Component in the System has it. Its
+  ID follows the same format as a System's, and can be changed. Components added
   outside a plan are Actual State, not planned.
 - Events: when a Component is added, renamed, re-described or removed, the change joins the
   Unsaved Changes, and reaches the System Folder's Actual State at the next save.
@@ -198,11 +221,11 @@ working state of the app, not something the business keeps or talks about as a r
 
 | Concept | Area | Definition | From | Doc |
 |---|---|---|---|---|
-| System | `Map` | A user-defined system: the top level of the map, made up of components, that a team sets up by hand to plan changes against. | 1 | `/mich-docs-init-domain-concept "System" Map` |
-| Component | `Map` | A deployable part of a system, created by hand with a name unique in its system, shown as a box on the System level of the map. | 3 | `/mich-docs-init-domain-concept "Component" Map` |
+| System | `Map` | A user-defined system with its own ID: the top level of the map, made up of components, that a team sets up by hand to plan changes against. | 1 | `/mich-docs-init-domain-concept "System" Map` |
+| Component | `Map` | A deployable part of a system, created by hand with an ID and name unique in its system, shown as a box on the System level of the map. | 3 | `/mich-docs-init-domain-concept "Component" Map` |
 | Actual State | `Map` | What a system looks like now, as opposed to what a plan proposes. | 3.4 | `/mich-docs-init-domain-concept "Actual State" Map` |
 | System Folder | `Storage` | The folder that holds one system's details, actual state and plans, and that people share to give someone the system. | 1 | `/mich-docs-init-domain-concept "System Folder" Storage` |
-| Code Location | `Storage` | The place on a person's own machine where a system's code lives, set separately (and optionally) on each machine. | 2 | `/mich-docs-init-domain-concept "Code Location" Storage` |
+| Code Location | `Storage` | Where a system's code lives: kept on one machine as a full path, or shared with the system as a path relative to its folder, with the person picking which is used. | 2 | `/mich-docs-init-domain-concept "Code Location" Storage` |
 
 ## Non-functional requirements
 
@@ -210,7 +233,8 @@ None are stated in the request. These follow from product decisions already in t
 context:
 
 - **Shareable folder:** a system folder must work on any team member's machine. Nothing specific to
-  one machine (such as where the code is) may be saved in it (Q24).
+  one machine may be saved in it (Q24). A shared code location is allowed only as a path relative
+  to the folder.
 - **No setup sharing features needed:** getting the folder to others is up to the team (git, file
   share, zip). The product only needs to create and open a folder (Q13).
 - **Fast to open:** opening a system folder must not read the code, so it stays fast (Q21).
@@ -265,6 +289,17 @@ changes in the app until they're saved):
   **Answer:** The architect is told what went wrong, and the unsaved work is kept so they can fix
   the problem and save again.
 
+These came from feedback given after design (an ID next to the name):
+
+- **OQ12** (breakdown 1.3, 3.1): Which levels get a required ID, and what kind of ID is it?
+  **Answer:** System, Component and Plan. The architect types it next to the name, it's required,
+  and it's unique (a system's on its own, a component's within its system). Levels below Component
+  may not need one.
+- **OQ13** (breakdown 1.3.1, 3.1): Can an ID be changed after the item is created?
+  **Answer:** Yes, like the name.
+- **OQ14** (breakdown 1.3.2, 3.1.1): Which characters may an ID use?
+  **Answer:** Lowercase letters, digits and hyphens, starting with a letter (e.g. `orders-api`).
+
 ## Completion checks
 
 - [x] C1 every breakdown question has an answer, or an open question that asks for it.
@@ -274,6 +309,16 @@ changes in the app until they're saved):
 - [x] C4 every open question has an answer.
 - [x] C5 nothing in the outcome cites or refers to code or parts of the codebase. Everything is in
   domain language.
+
+**Fixed while checking (ID feedback, 2026-11-24):** Added a required ID to System and Component
+(1.1, 1.3, 1.3.1, 1.3.2, 3.1, 3.1.1), their domain model entries, policies and definitions, and
+noted it on Plan. OQ12 to OQ14 record the answers. No new open questions came up.
+
+**Fixed while checking (design-time feedback on code location, 2026-11-24):** Given while
+answering design decision D4. Added 2.6 and 2.6.1 (two places to keep the code location, and
+picking between them), and updated 2.5, the Code Location concept, its behavior, its domain change
+definition, and the shareable folder requirement. The user answered every question it raised, so no
+new open questions came up.
 
 **Fixed while checking (OQ7 to OQ11 answers):** The answers moved picking the folder to the first
 save (1.2) and added three actions, each answered by the rules above: backing out of picking a
