@@ -1,0 +1,77 @@
+# Component Diagram
+
+Two views: the static component/dependency diagram first, then one concrete request traced
+through every layer it touches. See [Components](components.md) for detail behind each box.
+
+## Static View — Components & Dependencies
+
+```mermaid
+flowchart TB
+    {{Group the components into one subgraph per layer or grouping, with the real folder or assembly in the subgraph label. Draw one node per component documented in components.md. Give each node a short ID, a label naming it, and a second line (after \n) with its key classes or folders. Use `[("...")]` for data stores. Label anything that lives in a package outside this repository "(external)". (ex.
+    subgraph API["Infrastructure — API  (Api/Core, Api/Common)"]
+        Controllers["Controllers\n(Endpoints/*, one folder per feature)"]
+    end
+
+    subgraph BIZ["Business (App.Business)"]
+        UseCases["Feature use cases\n(one Command/Query class per action)"]
+        Ports["Ports\n(repository/service interfaces)"]
+    end
+
+    subgraph DATA["Infrastructure — Data Access (Data, Data.Storage)"]
+        Repos["Repository implementations\n(Data/*, mirrors Ports 1:1)"]
+        SqlDb[("SqlDb\nAppContext / DBModels")]
+    end
+
+    subgraph DI["Data.DependencyInjection (composition root)"]
+        Composition["AddDataLayer\nbinds every Ports interface\nto its Data implementation"]
+    end
+    )}}
+
+    {{Draw one arrow per relationship between the nodes above, labeled with the mechanism where it isn't obvious. Use `-->` for direct calls and `-.->` for implements/binds, config-selected, and other indirect relationships. (ex.
+    Controllers -->|"constructs & runs"| UseCases
+    UseCases --> Ports
+    Ports -.->|"implemented by"| Repos
+    Composition -.->|"binds at startup"| Ports
+    Repos --> SqlDb
+    )}}
+```
+
+**Caveats baked into this diagram:**
+{{List the non-obvious facts a reader needs to read the diagram correctly, one bullet each. Look for places where the diagram simplifies reality, implementations selected by configuration, components used by only one path, and behavior hidden inside an external package. If there are no caveats, write "None." (ex.
+- Controllers depend on Business/Ports repository interfaces directly and construct the Command/Query object themselves — there is no separate "application service" facade between a controller and its use case.
+- The mocked SIS adapter is wired only when `SisClient:UseMock` is `true`; otherwise the real adapter is used.
+)}}
+
+## Request Flow Example — {{Name of the traced action (ex. Save Local Assessment Note)}}
+
+{{One sentence naming where the request enters the service and where it ends. (ex. One concrete request traced through every layer above, from `LocalAssessmentNotesController.Save` down to SQL Server.)}}
+
+```mermaid
+sequenceDiagram
+    {{Trace one real action a user or caller triggers that passes through most of the components above. Declare one participant per hop using real class and interface names, starting with the caller from outside the service, then draw each call and response in order. Add a `Note` for any notable branch. (ex.
+    participant FE as Frontend
+    participant Ctrl as LocalAssessmentNotesController
+    participant Cmd as SaveLocalAssessmentNoteCommand
+    participant Repo as LocalAssessmentNoteRepository
+    participant Db as AppContext
+
+    FE->>Ctrl: PUT /core/student/{id}/local-assessment-note
+    Ctrl->>Cmd: new SaveLocalAssessmentNoteCommand(repo).Execute(...)
+    Note over Cmd: empty body -> delete instead of save
+    Cmd->>Repo: SaveForStudent(...)
+    Repo->>Db: EF Core upsert
+    Db-->>Repo: ack
+    Repo-->>Cmd: done
+    Cmd-->>Ctrl: done
+    Ctrl-->>FE: 200 OK
+    )}}
+```
+
+Real files behind each hop:
+{{One bullet per hop in the sequence diagram: its role, then the file path in backticks. (ex.
+- Controller: `Api/Core/Endpoints/Student/LocalAssessmentNotes/LocalAssessmentNotesController.cs`
+- Business command: `Business/Assessments/LocalAssessmentNotes/SaveLocalAssessmentNoteCommand.cs`
+- Data implementation: `Data/Assessments/LocalAssessmentNoteRepository.cs`
+)}}
+
+{{A sentence on what this example doesn't cover that a reader would expect it to, such as a path through an external integration. If there's nothing to add, remove this paragraph. (ex. This example doesn't touch the SIS adapter; a second example tracing a SIS-backed read would be a good addition later.)}}

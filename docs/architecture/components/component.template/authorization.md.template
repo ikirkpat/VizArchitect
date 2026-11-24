@@ -1,0 +1,99 @@
+# Authorization
+
+How {{the service (ex. the Core API)}} decides what each caller is allowed to do: how a caller is
+understood in terms of what it may access, where the code that makes that decision lives, how it's
+triggered, how a refusal reaches the caller, and how all of it is tested.
+
+{{Say what this doc doesn't cover that a reader might expect it to, such as authentication itself or a sibling service with its own model, and link the docs that do. Link any domain doc describing roles or permissions. If neither applies, remove this paragraph. (ex. This doc starts once a caller is authenticated; how they sign in is covered by the identity provider's docs. The roles and permissions referenced here are defined in [Permission](../../../domain/permission.md).)}}
+
+## Conceptual Model
+
+{{Describe how each kind of user or client is represented once the service knows who it is, in terms of what it may access. Name each kind of caller (ex. staff users, students, other services, scheduled jobs), then for each say what identifies it (the claims, ids, or keys the service reads), what grants it access (roles, permissions, group or organization membership, ownership, API scopes), and how that access is scoped to resources (ex. per district, per school, per student, global). Say where that information comes from (token claims, a database lookup, a cache, an external service) and how fresh it is. Use a Caller | Identified by | Access granted by | Scoped to table when there are several kinds of caller. End with any special cases a reader must know, such as super-admins, impersonation, or delegated access. (ex.
+Every request is made by one of two kinds of caller:
+
+| Caller | Identified by | Access granted by | Scoped to |
+|---|---|---|---|
+| Staff user | `email` claim on the JWT | Roles assigned per organization, each role mapping to a fixed set of `Permission` values | The district or school the role was assigned in, and everything beneath it |
+| Data exchange client | API key header | A single `DataExchange` scope on the key | All districts the key was issued for |
+
+A staff user's roles are loaded from the database on each request and cached in Redis for five
+minutes, so a revoked role can keep working for up to five minutes. A user with the `SystemAdmin`
+role passes every permission check regardless of scope.
+)}}
+
+## Code Architecture
+
+### Authentication and Authorization
+
+{{Describe the hand-off from authentication to authorization: what the authentication step produces (a principal, a claims identity, a user object, a token), where that's stored for the rest of the request, and how the authorization code reads it to resolve the caller's access. Name the real classes, middleware, or services involved, with paths in backticks. Say what happens when authentication succeeds but the caller is unknown to the service. (ex. ASP.NET Core's JWT bearer middleware validates the token and sets `HttpContext.User`. `CurrentUserProvider` (`Api/Common/Auth/CurrentUserProvider.cs`) reads the `email` claim, loads the matching `User` and their role assignments, and exposes them as `ICurrentUser` for the rest of the request. A valid token whose email has no `User` row is treated as unauthenticated.)}}
+
+### Where Authorization Logic Lives
+
+{{Say which layer, assembly, or folder owns the logic that decides whether a caller may do something, with paths in backticks, and which layers must not contain it. If the logic is split, such as a coarse check in the API layer and a fine-grained check in business logic, say what each part is responsible for. (ex. Authorization decisions live in `Business/Authorization`. The API layer only declares that an endpoint requires an authenticated caller; it never decides which permission applies. Data access code doesn't filter by permission — it returns whatever it's asked for.)}}
+
+### How the Checks Are Built
+
+{{Describe the design of the code that performs a check: the main classes, interfaces, or functions, how they relate, and how a single check is answered from the conceptual model above (ex. resolve the caller's roles, map them to permissions, walk up the organization hierarchy to match the scope). Name the extension points for adding a new permission, role, or kind of check, and any caching. Show the call a developer writes to make a check in a short snippet from a real handler. (ex.
+`IAuthorizer` (`Business/Authorization/IAuthorizer.cs`) is the only way to make a permission check.
+Its implementation, `Authorizer`, resolves the caller's role assignments through `ICurrentUser`,
+expands each role into its `Permission` values with `RolePermissionMap`, and checks whether any
+assignment's organization contains the requested resource. A new permission is added to the
+`Permission` enum and mapped to roles in `RolePermissionMap`; nothing else changes.
+
+```csharp
+await authorizer.RequireAsync(Permission.EditAssessments, ResourceScope.ForStudent(studentId));
+```
+)}}
+
+### Where Checks Are Triggered
+
+{{Say where in the life of a request each check runs, for every kind of entry point the service has (HTTP endpoints, message handlers, scheduled jobs, UI routes). Name the declarative mechanisms (attributes, decorators, policies, middleware, route guards) and the explicit calls, and the order they run in. Say how an entry point is marked as public and which entry points may be. Say where checks are missing on purpose, such as an internal-only entry point. Then trace one check in a sequence diagram from the caller to the decision. (ex. Every controller inherits `AuthorizedControllerBase`, which carries `[Authorize]`, so an unauthenticated request is rejected before the action runs. Each action then calls `IAuthorizer` as its first statement, before reading or writing anything, with the permission matching what the action does and the scope of every resource the route and body name. Only health checks may be public, marked with `[AllowAnonymous]`. Queue handlers run as the system and make no checks.)}}
+
+```mermaid
+sequenceDiagram
+    {{Trace one request through each authorization step above, from the caller to the decision, using real class names. Show the success path and add a `Note` or `alt` block for the failure path. (ex.
+    participant FE as Frontend
+    participant MW as JWT bearer middleware
+    participant Ctrl as AssessmentsController
+    participant Auth as Authorizer
+    participant User as CurrentUserProvider
+
+    FE->>MW: PUT /core/student/{id}/assessment
+    MW->>Ctrl: authenticated request
+    Ctrl->>Auth: RequireAsync(EditAssessments, ForStudent(id))
+    Auth->>User: roles and organizations
+    User-->>Auth: role assignments
+    alt has permission in scope
+        Auth-->>Ctrl: returns
+        Note over Ctrl: action runs
+    else missing permission
+        Auth-->>Ctrl: throws ForbiddenException
+    end
+    )}}
+```
+
+### How Failures Are Reported
+
+{{Say how an authorization failure reaches the user or client: what the check does when it fails (returns a result, throws an exception, redirects), where that is turned into a response, and exactly what the caller receives in each case — unauthenticated, authenticated but not permitted, and a resource the caller can't see at all, if that's handled differently (ex. 404 instead of 403 to avoid revealing it exists). Give the status code, response body shape, or UI behavior for each, and say what gets logged. Name the classes involved with paths in backticks. (ex.
+| Case | What the caller receives |
+|---|---|
+| No valid token | `401 Unauthorized`, empty body, from the JWT middleware |
+| Missing permission | `403 Forbidden` with a `ProblemDetails` body naming no permission or resource |
+
+`Authorizer` throws `ForbiddenException`, which `ExceptionMappingFilter`
+(`Api/Common/Filters/ExceptionMappingFilter.cs`) maps to the 403 response and logs at `Warning`
+with the user id, permission, and scope. Handlers never build a 401 or 403 response themselves.
+)}}
+
+## Testing
+
+{{Say which test suites check authorization and what each one checks, linking each suite's README in `docs/architecture/test-suites/` if it has one. Use a Test suite | What it checks | Where table with one row per suite, then say which cases every new entry point must have tests for and how the machinery itself is tested. If a suite deliberately doesn't cover authorization, say so. If nothing tests authorization, say so plainly. (ex.
+| Test suite | What it checks | Where |
+|---|---|---|
+| [Endpoint Tests](../../test-suites/endpoint-tests/README.md) | Every endpoint rejects an unauthenticated caller with 401 and a caller without the permission with 403, alongside the happy path | `Tests/EndpointTests/<Area>/` |
+| [Unit Tests](../../test-suites/unit-tests/README.md) | `Authorizer` and `RolePermissionMap`: each role grants the expected permissions, and scope matching walks the organization hierarchy correctly | `Tests/UnitTests/Authorization/` |
+
+Every new endpoint needs its 401 and 403 endpoint tests. A feature checking several roles across
+many endpoints gets a dedicated `<Feature>AuthorizationTests.cs`. Business unit tests mock
+`IAuthorizer` and don't test authorization.
+)}}

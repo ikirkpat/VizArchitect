@@ -1,0 +1,23 @@
+# Description
+
+What {{the suite (ex. the endpoint tests)}} exist to prove, how much of the system one test
+covers, and when to add new ones.
+
+## Purpose
+
+{{Say what these tests exist to prove and what failures they protect the application against, as a short numbered or bulleted list. Then say what these tests are not for, and which other suite covers that instead, linking its README. (ex.
+An endpoint test exists to prove two things for one endpoint:
+
+1. **The layers work together end to end** — API → Business → Data — for the happy path. A regression in wiring, DI registration, serialization, or a database mapping fails here even when every unit test passes.
+2. **The endpoint's authorization is correct.** Controller actions aren't unit tested, so endpoint tests are the only place authorization logic actually runs. Every endpoint's suite covers the unauthenticated (401) and insufficiently-authorized (403) cases alongside the happy path.
+
+Don't use endpoint tests to cover edge cases or fine-grained branches of the business logic — that's what [Unit Tests](../unit-tests/README.md) are for.
+)}}
+
+## Granularity
+
+{{Say how much of the system one test covers: the unit under test (a function, a class, an endpoint, a whole user journey), which parts are real and which are mocked or faked, and how many tests are normal per unit. Say where the line falls between this suite and its neighbors. (ex. One test class covers one endpoint. Everything inside the API process is real — controllers, business logic, EF Core, Redis — and only third-party APIs are faked. One or a small few happy-path scenarios per endpoint is normal, plus the 401 and 403 cases.)}}
+
+## When to use
+
+{{Tell an agent when it should create new tests in this suite: the kinds of changes that call for a new test here, and when to add one here instead of in another suite. Write only what the user said when asked; never work it out from the tests, the code, or other docs, and never fill a gap with your own judgment. If there's nobody to ask, write `TBD (ask the user when new tests belong in this suite)`. (ex. Add an endpoint test whenever you add a new endpoint, or change an endpoint's authorization. Don't add one for a new business rule on an existing endpoint — that goes in the unit tests.)}}

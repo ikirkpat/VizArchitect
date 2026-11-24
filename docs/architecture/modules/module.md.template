@@ -1,0 +1,48 @@
+# {{Module name (ex. App.Data.SIS)}} Development Conventions
+
+{{Say which general conventions still apply underneath this doc, linking each one, and what this module is: its source path in backticks and the job it does in the system. (ex. Applies on top of [Backend Code Style](../../conventions/backend-code-style.md) and [Backend Architecture](../../conventions/backend-architecture.md) — those still govern general C#/backend style and architecture. This doc covers what's specific to `App.Data.SIS` (`src/Backend/Data.SIS`), the layer that talks to the district SIS system.)}}
+
+## Project layout
+
+{{List each top-level folder or sub-project of the module as a bullet: its name in bold backticks, then what it holds and who may depend on it. After the list, add a short paragraph for any rule about how the parts relate, such as which part callers may depend on or which implementations are swapped by configuration. (ex.
+- **`Ports/`** — `I<Feature>Repository` interfaces plus the DTOs they return. This is the only part of `Data.SIS` the Business layer is allowed to depend on.
+- **`Adapters.Real/`** — the real implementation, backed by the generated `Sis.SDK` client.
+- **`Adapters.Mocked/`** — fake implementations of the same `Ports` interfaces, used for local dev and tests.
+
+Only one of `Adapters.Real` / `Adapters.Mocked` is wired up via DI at a time — never make Business-layer code depend on either adapter directly, only on the `Ports` interfaces.
+)}}
+
+{{Write one `##` section per convention or pattern specific to this module that someone changing it must follow, in the order a newcomer would need them. Good candidates: how files are split by concern within a feature, naming and type-aliasing rules, how to use an external library or generated SDK the module wraps (and where to read its source), error handling and degrading gracefully on bad data, caching, pagination and batching, dependency rules between parts of the module, and how new types are registered for dependency injection. Give each section a short heading naming the rule, state the rule plainly, explain why it exists, and show a short code snippet or point to a real file that follows it. Where the code records a design decision (a spec, a research note, an ADR), link it. Only document conventions the code actually follows. (ex.
+## File-per-concern split within `Adapters.Real/<Feature>/`
+
+A feature area splits across files by concern, not by class-per-file convenience:
+
+- **`<Feature>Repository.cs`** — the `I<Feature>Repository` implementation. Thin orchestration only.
+- **`<Feature>Queries.cs`** — `static class` with the actual SDK calls, pagination, and batching.
+- **`<Feature>Constructions.cs`** — `static class` mapping SDK response DTOs to `Ports` DTOs.
+
+When adding a new read path, put the pieces in the matching file rather than inlining everything in the repository method.
+
+## Type aliasing
+
+SDK model names frequently collide with `Ports` DTO names. Alias both sides at the top of the file rather than fully-qualifying inline:
+
+```csharp
+using SisStudentContext = App.Data.SIS.Ports.Enrollment.StudentContext;
+using SdkStudentContext = Sis.SDK.Model.StudentContext;
+```
+)}}
+
+## Testing
+
+{{List, as bullets, where this module's tests live and how they're laid out, and the fixtures, builders, and fakes to use instead of hand-constructing objects or mocks. Point to a real test file that follows the pattern. If the module has no tests, write "None." and say so in Open Questions if there is one. (ex.
+- Test project mirrors the source tree: `Tests/UnitTests/Data/SIS/Adapters.Real/<Feature>/<Feature>RepositoryTests.cs`.
+- Build fake SDK response objects with AutoFixture via `SdkFixture.Create()` — don't hand-construct SDK model objects with `new`.
+- Mock the SDK client itself with `MockSdkClient.Create(fixture)` rather than a bare `Mock<ISdkClient>`.
+)}}
+
+{{If the module has known, tracked gaps (a migration in progress, `TODO` markers with a placeholder in place, skipped tests that describe correct behavior the code can't support yet), add a `##` section naming them, say how they show up in the code, and say how to treat them. Otherwise, remove this placeholder. (ex.
+## The SIS migration is still in progress
+
+This adapter is mid-migration onto a new SIS integration, which is missing some fields the old system had. This shows up as `// TODO: SIS Migration: ...` comments with a hardcoded placeholder, and `[Fact(Skip = "TODO: SIS Migration: ...")]` on tests. Treat these as known gaps — don't delete a `TODO`, un-skip its test, or guess at a real implementation unless asked to close out that gap.
+)}}

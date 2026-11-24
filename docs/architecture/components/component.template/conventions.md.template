@@ -1,0 +1,78 @@
+# Architecture Conventions
+
+## Terminology
+
+Full details: [Domain Logic, Business Logic, Presentation/API Logic, Data Access Logic](https://micollabhub.atlassian.net/wiki/spaces/MiCH/pages/6222053381/Domain+Logic+Business+Logic+Presentation+API+Logic+Data+Access+Logic)
+
+### Domain Logic (and Domain Model)
+
+Logic and models that give the application knowledge of the real world — the "problem space" the application exists in and is solving. Mostly models, plus methods that compute properties on those models. It does not solve business problems itself; it just lets application/business logic understand the real world it's operating in.
+
+Key characteristic: domain logic has no dependencies on other code. A C# assembly containing only domain logic wouldn't depend on any other library. Adding a dependency on something like data access is a red flag that business/application logic has leaked in.
+
+### Application/Business Logic
+
+The logic that determines how the application solves a real-world problem. It uses the domain layer's models and knowledge to carry out workflows, use cases, and operations — user input validation, saving objects via a persistence layer, returning data to the UI/API layer, managing application events.
+
+This layer does state management (e.g. via repositories) but has no idea *how* that state is actually managed, only *that* it is managed and what can be done with it.
+
+Rule of thumb: domain logic defines *what* can be acted upon (entities/concepts available to the app); business logic defines *how* a problem gets solved using those entities/concepts.
+
+**Overlap with Domain Logic**: as systems grow, the line between domain and business logic isn't always sharp — e.g. a method that maintains state between two properties on a domain model could be argued as either (it models real-world behavior a product owner dictates, but it also satisfies a specific business/UAT requirement). There's no formulaic answer; judge these case by case.
+
+### Data Access Logic
+
+Logic concerned with taking data from the application and storing it somewhere — a database, an API, a cache, or another store. Its purpose is to keep the *implementation* of where/how data is stored out of the application; the app just specifies *what* to store.
+
+A common mistake is merging data access with business logic — e.g. business logic calling directly into an ORM/`DbContext`. Instead, wrap the `DbContext` (or equivalent) in a dedicated data-access class, called through an interface so it stays mockable. (This is the Repository pattern referenced in Horizontal Architecture below.)
+
+### Presentation/API/UI Logic
+
+Logic that faces the user or an outside system — the interface the outside world uses to work with the application. It should contain no business logic; it should only orchestrate calls into application/business logic to get work done. Focused on interpreting user input and displaying/returning results.
+
+In an API, this is framework code: Controllers, Views, HTML, etc.
+
+## Interface Design
+
+The interface for the {{service name}} is designed with the following approach:
+
+{{
+Describe the design of the interface.
+
+Describe each segment of the interface (if there are multiple). For example, if it has an HTTP API, and a database API via View tables, describe each of those.
+
+For example, for an HTTP API, you might answer these questions:
+
+How is the interface organized?
+What overarching purpose does the interface serve?
+What is the general pattern for the schema?
+What significant exceptions to this pattern are there?
+
+Give examples for the answers to these questions.
+}}
+
+## Organization
+
+The {{service name}} architecture is organized with the following approach:
+
+{{
+Describe how the service is organized (ex. is it organized by layers first, or vertical slices first, or class-category first such as models, views and controllers?).
+There may be multiple approaches at organizing the service but each approach will have a priority (ex. layers first, feature slice second or feature slice first, layer second). Describe each approach in order of priority.
+An approach might look like:
+
+### 1. Horizontal layers
+
+#### Layers:
+1. **Layer 1** — Describe the layer: what belongs here? how does it interract with the other layers? how does it depend on the other layers?
+2. **Layer 2** — Describe the layer: what belongs here? how does it interract with the other layers? how does it depend on the other layers?
+3. **Layer n...** — Describe the layer: what belongs here? how does it interract with the other layers? how does it depend on the other layers?
+
+#### Thematic Rules:
+
+Describe rules about how to organize the layers and how they interract with eachother.
+Describe other conventions for this organizational approach.
+}}
+
+## Design Patterns
+
+{{Describe the design patterns at the class level that are prevelant in this service. This is not an exhaustive list and should only cover patterns which are seen in a significant portion of the source code for this service. Organize these patterns by where they show up in the organization of the service.}}

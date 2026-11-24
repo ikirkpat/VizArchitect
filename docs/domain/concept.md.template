@@ -1,0 +1,31 @@
+# {{Concept name, in the words the business uses rather than a class name (ex. Benchmark Assessment)}}
+
+{{Say what this concept is in the domain, in plain language a product owner would agree with: what it represents in the real world, who creates or uses it, and when it comes into being or ends. Describe the concept, not the code. Two to five sentences. (ex. A benchmark assessment is a short test a teacher gives every student in a class three times a year (fall, winter, and spring) to see whether each student is on track for their grade. It's scheduled by the district, given by the classroom teacher, and scored against grade-level cut points set by the assessment's publisher.)}}
+
+{{List any other names this concept goes by, in the business, the UI, the API, or the code, as a line starting with `**Also known as:**`, each name in backticks if it's a code name. Remove this placeholder if it has no other names. (ex. **Also known as:** "Screener" in the UI, `BenchmarkTest` in the data layer.)}}
+
+{{List the rules the domain places on this concept that always hold, as bullets under a `**Rules:**` line: what makes one valid, how many can exist, what can't change once set, and what happens to it when related concepts change. Only state rules the sources show. Remove this placeholder if none were found. (ex. **Rules:**
+- A student has at most one benchmark result per assessment window.
+- A result can't be edited once its window closes.
+)}}
+
+{{If this concept is easy to confuse with another (a name collision with a different concept, a legacy meaning that differs from the current one, or a code name that doesn't match the domain name), add a `**Watch out:**` paragraph saying what the two are and how to tell them apart. Remove this placeholder otherwise. (ex. **Watch out:** "Assessment" in the old gradebook tables means any graded assignment, not a benchmark assessment. Code under `Data/Gradebook/` uses the old meaning.)}}
+
+**In code:**
+
+{{List, as bullets, where the concept is represented in each layer it appears in: the layer in bold, then the class, table, component, or endpoint names in backticks with their paths. Order the layers Domain, Data, UI, API, Other, and leave out a layer the concept doesn't appear in. If the concept isn't in the code yet, write "Not yet represented in code." (ex.
+- **Domain** — `BenchmarkAssessment` (`src/Domain/Assessments/BenchmarkAssessment.cs`)
+- **Data** — `benchmark_assessments` table, mapped by `BenchmarkAssessmentEntity` (`src/Data/Assessments/BenchmarkAssessmentEntity.cs`)
+- **UI** — shown as "Screener" on the class assessment page (`src/Web/pages/class/assessments.tsx`)
+- **API** — `GET /api/classes/{classId}/benchmarks` (`src/Api/Controllers/BenchmarksController.cs`)
+)}}
+
+**Related:**
+
+{{List, as bullets, the concepts this one has a direct relationship with: the relationship in bold (is a, has many, has one, belongs to, is part of, replaces, ...), then the related concept, linked to its file if it's documented in `docs/domain/`, and a short note when the relationship isn't obvious. If it has no related concepts, write "None." (ex.
+- **belongs to** [Assessment Window](assessment-window.md)
+- **has many** [Benchmark Result](benchmark-result.md) — one per student who took it
+- **is a** [Assessment](../assessment.md)
+)}}
+
+**Sources:** {{List the sources this doc was written from, comma-separated: the Confluence pages (linked), docs (linked relatively), and code paths (in backticks) you read. (ex. [Benchmark Assessments](https://example.atlassian.net/wiki/spaces/APP/pages/123), `src/Domain/Assessments/`)}}

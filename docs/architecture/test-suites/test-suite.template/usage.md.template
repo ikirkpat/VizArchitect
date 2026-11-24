@@ -1,0 +1,22 @@
+# Usage
+
+How to run {{the suite (ex. the endpoint tests)}}, and what must be running alongside them.
+
+## Running the tests
+
+{{Say how to run these tests: the command for the whole suite, for one file, and for one test, and where they run in CI. Then say everything that must be running or installed alongside them (a database, a cache, a container, the app itself, a browser), how it gets started, and whether the test suite starts it or expects it to already be up. List any environment problems that fail in a way that doesn't name their cause, with the symptom and the fix. If nothing needs to run alongside them, say so. (ex.
+Run the whole suite with `dotnet test Tests/EndpointTests`, or one test with `dotnet test Tests/EndpointTests --filter FullyQualifiedName~CreateAssessmentTests`. CI runs them in the `test` stage of `buildspec.yml`.
+
+The tests need SQL Server and Redis running: start both with `docker compose up -d db redis` from `devops/storage` before running them. The test server itself is started in-process by each test — don't start the API separately.
+)}}
+
+
+## CI
+
+### Where
+
+{{Say if these tests run in CI and describe where to find the results of the CI-executed test runs.}}
+
+### Wiring
+
+{{If these tests run in CI, point to where the code that hooks up the CI to the tests live (e.g. devops/Testing/EndToEndTests/buildspec.yml).}}

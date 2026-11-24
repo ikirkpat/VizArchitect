@@ -1,0 +1,11 @@
+# Open Questions
+
+Ambiguities and findings surfaced while documenting {{the service (ex. the Core API)}}'s component
+structure. These are observations from reading code, not confirmed facts — worth raising with
+the team rather than treating as settled.
+
+{{List each question as a bullet that opens with a bold one-sentence statement, followed by the evidence: the files involved, what they show, and why it's uncertain. Look for dead code, drift from documented conventions, configuration that looks live but isn't, and behavior hidden inside an external package. If there are no questions, write "None." (ex.
+- **`StudentCacher` and its siblings are dead code.** They sit in `Cachers/` alongside
+  `DistrictSnapshotCacher` and implement the same interface, but each `Cache()` method throws
+  `NotImplementedException`. Worth confirming whether they should be deleted.
+)}}

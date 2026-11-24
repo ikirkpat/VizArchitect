@@ -1,0 +1,55 @@
+# Architecture
+
+How a test in {{the suite (ex. the endpoint tests)}} is structured and written, how the tests
+are named and organized, and the infrastructure they share.
+
+## Test structure
+
+{{Say how a test body is structured overall (ex. Given / When / Then, Arrange / Act / Assert), and whether the sections are marked with comments, helper functions, or blocks. (ex. Every test is split into Given / When / Then, each marked with a `// Given` style comment. Given is covered by Setup below, When by Execution, and Then by Assertion.)}}
+
+## Framework
+
+{{Name the test framework the suite is written in, with its version, and the assertion, mocking, and fixture libraries used alongside it. Say where the versions are set (the project or package file, in backticks). (ex. xUnit 2.9, with Moq 4.20 for the few mocked third-party clients and FluentAssertions 6.12 for assertions. Versions are set in `Tests/EndpointTests/EndpointTests.csproj`.)}}
+
+## Setup
+
+{{Say how a test gets the system into the state it needs: standing up the system under test, seeding data, creating mocks or fakes, and logging in or setting the current user. Name the helpers and fixtures to use and show a short snippet from a real test. Say when to share setup across tests and when to repeat it per test. (ex.
+Stand up the test server at the start of each test:
+
+```csharp
+using TestServerFixture<ApiTestStartup> testServer =
+  await EndpointTestSetupHelpers.SetupTestServerAsync(dataExchangeFixture);
+```
+
+Seed database rows through `testServer.DbContextFactory` before calling the endpoint. Never seed through another endpoint or raw SQL.
+)}}
+
+## Execution
+
+{{Say how a test exercises the code under test: calling the function, sending the request, or driving the UI, and the helpers that do it. Show a short snippet. (ex. Construct the request DTO the controller action takes, serialize it with `EndpointTestRequestHelpers.CreateJsonContent(...)`, and send it with `testServer.Request(request, email)`, or the anonymous overload for a 401 case.)}}
+
+## Assertion
+
+{{Say what a test asserts against and how: return values, response bodies, persisted state, calls recorded on mocks, or what's shown on the page. Give any rules about what not to assert against and why, with a short avoid/prefer snippet if the repo has one. (ex.
+- **Query endpoints**: deserialize the response and assert it matches what was seeded in Given.
+- **Command endpoints**: assert a success status code, then read the database through the same `DbContextFactory` to confirm the expected state. Don't just trust the response.
+- Reference values from Given by their variable, never by repeating a literal.
+)}}
+
+## Naming and organization
+
+{{Say where test files go and how the folder layout maps to the code under test (mirroring the source tree, by feature, by user journey), then how files, classes or suites, and individual tests are named, with a real example of each. (ex.
+- One folder per feature area, mirroring `src/Api/Controllers`: `Tests/EndpointTests/<Area>/`.
+- One test class per endpoint, named `<Action><Resource>Tests` (e.g. `CreateAssessmentTests.cs`). A feature with several roles to check across many endpoints gets a dedicated `<Feature>AuthorizationTests.cs`.
+- Test methods are named `<Scenario>_<ExpectedResult>` (e.g. `ValidRequest_CreatesAssessment`).
+)}}
+
+## Test infrastructure
+
+{{List, as bullets, the shared fixtures, base classes, builders, fakes, mocked third-party services, and helper files these tests use, with their paths in backticks and what each is for. Say where feature-specific helpers live and when a helper belongs in a shared file instead. Say whether new infrastructure may be added, or whether a gap should be raised with the user first. (ex.
+- **`TestServerFixture<ApiTestStartup>`** — the in-process API, wired to the test database, test Redis, and faked third-party APIs.
+- **`EndpointTestSetupHelpers.cs`** — builds the server and seeds common entities; check its overloads before writing seeding code by hand.
+- **`<Area>/<Feature>TestData.cs`** — feature-specific seed helpers. Reuse or extend one before adding another; only move logic into the shared helpers when more than one feature needs it.
+
+The test server, database, and mocks are already wired up. Don't build new test infrastructure — if something seems missing, confirm with the user first.
+)}}

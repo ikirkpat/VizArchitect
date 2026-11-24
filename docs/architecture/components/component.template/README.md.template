@@ -1,0 +1,36 @@
+# {{Component name (ex. Core Backend)}} Components
+
+A [C4](https://c4model.com/) **Component**-level view of {{the service, with its source path in backticks and how it's deployed (ex. the Core API service (`src/App/Backend/Api/Core` and its supporting assemblies))}} — one level deeper than the
+[service-level view](../../service-level-diagram.md), which treats it as a single box.
+This directory decomposes that box into the internal building blocks that collaborate inside it,
+and how they're wired together.
+
+{{Say what this view covers and what it doesn't, such as a sibling service that has its own view, and link the conventions that govern this code if there are any. If neither applies, remove this paragraph. (ex. This view only covers the Core API service. The Admin Console Server has its own internal structure — see [Components](../README.md). For the rules behind this structure, see [docs/conventions](../../../conventions/README.md); this directory documents how those rules play out in the current code.)}}
+
+## Contents
+
+- [Component Diagram](component-diagram.md) — the component/dependency diagram, plus a concrete
+  request traced end-to-end through every layer. Start here.
+- [Components](components.md) — reference detail for every component: what it is, what it's
+  responsible for, and how it connects to its neighbors.
+- [Conventions](conventions.md) — how the service's interface is designed, how its code is
+  organized, and the design patterns it uses.
+- [Authorization](authorization.md) — how callers are understood in terms of what they may
+  access, where and how authorization checks are made, how failures are reported, and how
+  it's tested.
+- [Open Questions](open-questions.md) — {{one-line summary of what's in it (ex. discrepancies between documented convention and what the code actually does, worth confirming with the team)}}.
+
+## At a Glance
+
+{{A short paragraph naming the architectural style the code actually follows (ex. Onion Architecture, layered, feature folders, technical-layer folders, a thin shell around an external framework), then a table mapping that style to real code. Pick the columns that fit: Ring | Assemblies | Responsibility for a layered backend, Layer folder | Holds for a frontend, or This repo supplies | The framework supplies when an external framework does much of the work. (ex.
+The Core API backend follows Onion Architecture: dependencies point inward, from Infrastructure
+(outermost) through Business to Domain (innermost — no dependencies on anything else).
+
+| Ring | Assemblies | Responsibility |
+|---|---|---|
+| Infrastructure — API | `Api/Core`, `Api/Common` | HTTP endpoints, authentication context. Calls directly into Business. |
+| Business | `Business` (feature folders), `Business/Ports` | Use cases — one Command/Query class per action — plus the interfaces for data access. |
+| Domain | `Business/Domain` | Entities and value objects. No dependencies on anything else. |
+| Infrastructure — Data | `Data`, `Data.Storage` | EF Core / Redis / S3 implementations of the Business/Ports interfaces. |
+| Composition root | `Data.DependencyInjection` | Binds every Ports interface to its Data implementation. |
+)}}

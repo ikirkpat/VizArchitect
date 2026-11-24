@@ -1,0 +1,9 @@
+# Code Style
+
+{{Say which general code style docs in `docs/conventions/` still apply to this suite's code, linking each one. (ex. Applies on top of [Code Style](../../../conventions/code-style.md) and [C# Code Style](../../../conventions/csharp-code-style.md) — those still govern all code here. This doc covers only what's different or additional in this suite's code.)}}
+
+{{List, as bullets, the code style conventions these tests follow that aren't already in any `docs/conventions/*code-style.md` doc: naming of variables and helpers, how test data values are written, language features to use or avoid, and rules that deliberately differ from the general docs for test code. Give each rule a short reason if you know one, and a short snippet where the rule would be hard to follow without one. Don't repeat a rule from the general docs, and don't cover how a test is structured, named, or organized — that's in [Architecture](architecture.md). If there are no conventions beyond the general docs, write "None — the general code style docs cover this suite's code." (ex.
+- **Test data uses obviously fake values** (`"teacher@example.test"`, `"Test School"`), so a value leaking into a real environment is easy to spot.
+- **Duplication over shared helpers inside a test.** Unlike production code, repeat a few lines of setup in each test rather than extracting a helper, so each test reads on its own. Only extract once a helper is needed by more than one feature.
+- **Async tests return `Task`**, never `async void`, or xUnit won't wait for them.
+)}}

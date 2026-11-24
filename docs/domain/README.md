@@ -1,0 +1,22 @@
+# Ontology
+
+This directory contains ontology documentation for the product. The documentation primarily exists as a set of `.md` files but there is an `ontology.ttl` file to represent it as a graph as well.
+
+Each domain concept has its own `.md` file, named after the concept and written from `concept.md.template`. Concepts are grouped into folders by domain area, and an area that's part of a larger one is a folder inside the larger area's folder: the Benchmark Assessment concept in the `Assessment/Benchmarks` area is `assessment/benchmarks/benchmark-assessment.md`.
+
+## Concepts
+
+<!-- One bullet per domain area, nested to match the folders. Under each area, list its concepts first and then its child areas, each in alphabetical order:
+- Area name
+  - [Concept name](area-name/concept-name.md) — what the concept is, in one phrase.
+  - Child area name
+    - [Concept name](area-name/child-area-name/concept-name.md) — what the concept is, in one phrase.
+-->
+
+## Ontology Graph
+
+`ontology.ttl` holds the same concepts in OWL: each concept is a class, "is a" is a subclass, and every other relationship is a labeled arrow from one concept to another. It deliberately uses only these simple parts of OWL, so it reads as a plain diagram even for people who don't know OWL. The `mich-docs-init-domain-concept` skill and the domain-docs sync keep it up to date, following the rules in `.claude/skills/mich-docs-init-domain-concept/ontology-format.md`.
+
+To render the `ontology.ttl` file as a graph, import it into a free web service like https://service.tib.eu/webvowl that renders OWL documents (`.ttl`) files. For that specific web service, you can edit it in the browser and save it by exporting it and overwriting the original file with the export.
+
+It is strongly recommended not to use unions in the `.ttl` file. Some renderers like the one in the example above have difficulties with that feature.

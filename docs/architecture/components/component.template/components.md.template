@@ -1,0 +1,24 @@
+# Components
+
+Detail behind each box in the [Component Diagram](component-diagram.md).
+
+{{Write one `##` section per subgraph in the component diagram, in the same order, and a `###` section per component that needs more than a line. For each component, say what it is, what it's responsible for, its key classes and folders (as paths in backticks), and how it connects to its neighbors. For a component organized into many folders, add a Folder | Purpose table with one row per folder. Link the request flow example and Open Questions where relevant. (ex.
+## API Layer
+
+### `Api/Core`
+
+Hosts the Core API's HTTP endpoints, plus `Startup.cs`/`Program.cs`. `Endpoints/` is organized by
+feature, one controller folder per capability. A controller constructor-injects the repository
+interfaces it needs and constructs the Business Command/Query object itself — see the
+[request flow example](component-diagram.md#request-flow-example--save-local-assessment-note).
+
+## Business Layer (`App.Business`)
+
+Each feature folder holds per-use-case subfolders, each with a `*Query.cs` or `*Command.cs` plus
+matching `*Arguments.cs`/`*Result.cs` classes.
+
+| Folder | Purpose |
+|---|---|
+| **Assessments** | Assessment-related use cases, including Local Assessment Notes (get/save). |
+| **Ports** | Repository/service interfaces, implemented by classes in `Data`. |
+)}}
