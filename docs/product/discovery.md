@@ -55,9 +55,13 @@ The rule is **defaults come from the code; the user can override them.**
 | Level | Default | User control |
 |---|---|---|
 | System | One system for the whole codebase | Fully defined by the user |
-| Deployable service | One per executable assembly | User can regroup assemblies into services |
+| Container (deployable unit) | One per executable assembly | User can regroup assemblies into containers |
 | Library assemblies (Q5) | A library used by one service sits inside it; a library used by two or more gets its own shared box | User can move a library into a service or out into its own box |
 | Below services (Q6) | The adapter provides **two groupings**: by file folder and by logical grouping (namespaces in .NET). In languages where the two are the same (e.g. JavaScript), both are identical | User toggles which grouping to view by |
+
+- **Q35: When a refresh breaks a user grouping, it quietly falls back to the default.** If an item
+  a grouping refers to was renamed or removed, it's dropped from the grouping. New items follow
+  the default rules (for example, one container per executable assembly). The user isn't warned.
 
 **What follows from this (our reading, not confirmed):**
 
@@ -168,6 +172,8 @@ The rule is **defaults come from the code; the user can override them.**
 
 - **Q2: VizArchitect can export an approved plan as a build spec**: a form that's easy to hand to
   a developer or an AI agent, listing what to build. It does not generate code.
+- **Q39: The build spec is a structured, machine-readable file** (for example, JSON), not a
+  document written for people.
 - **Q4: Once a plan is built, the user deletes it by hand.** VizArchitect doesn't compare the
   built code to the plan, or track whether a plan has been built.
 
@@ -191,6 +197,22 @@ The rule is **defaults come from the code; the user can override them.**
 - **Q16: Planning is manual only, for now.** v1 is click-and-drag planning. AI help may come
   later.
 
+### v1 scope
+
+- **Q40: The v1 slice:**
+  - **.NET adapter only.** One system folder open at a time.
+  - **Map from System down to Member**, in the dependency view.
+  - **Planning**: add, change, and remove items at any of those levels, stored as diffs.
+  - **Refresh on request**, with plan mismatches flagged.
+  - **Abstract systems, integration patterns, and integration points.**
+  - **Build spec export** as a structured file.
+  - **Not in v1:** the logic dimension, AI help, review comments, multiple code locations, and
+    other language adapters.
+- **Q37: v1 has one dimension: dependencies and relationships**, at every zoom level, with planning
+  on it. Logic as flow/state diagrams comes after v1.
+- **Q38: How users plan logic inside a method is decided later**, when the logic dimension is
+  built. The plan format should be kept open to it.
+
 ### Languages
 
 - **VizArchitect is multi-language.** Support for each language comes from a **language
@@ -209,7 +231,7 @@ The rule is **defaults come from the code; the user can override them.**
   | Level | Meaning | .NET example |
   |---|---|---|
   | System | A user-defined system | — |
-  | Component | A deployable unit (what the earlier notes call a "deployable service") | A group of assemblies |
+  | Container | A deployable unit, as in C4 (what the earlier notes call a "deployable service"). Q36: named to match C4 | A group of assemblies |
   | Build unit | A unit the build produces | An assembly |
   | Folder / Group | A file folder, or a logical grouping (the user toggles which) | A folder / a namespace |
   | Type | A class or similar | Class, interface, struct |
@@ -232,29 +254,21 @@ The rule is **defaults come from the code; the user can override them.**
 
 ## Open questions
 
-All of the first round of questions (Q1 to Q34) are answered; see **Decisions so far**. These
-came up while answering them:
-
-| # | Question | Why it matters | Status |
-|---|---|---|---|
-| Q35 | When a refresh finds that an assembly or other item a user grouping refers to was renamed or removed, what happens to the grouping? Flag it like plan mismatches (Q23)? | Keeps user overrides from breaking silently | Open |
-| Q36 | In C4, a deployable unit is called a **container**, and a **component** is a part inside it. We named the deployable level "Component". Keep it, or use C4's word? | People who know C4 may read "component" as the smaller thing | Open |
-| Q37 | Which **dimensions** (views) are in v1? The idea names dependencies and logic as flow/state diagrams. Are both in v1, and are there others? | Each dimension is a lot of work; this sets v1 size | Open |
-| Q38 | How do you plan at the **Logic** level? Does the user draw a flow diagram for a planned method's logic, or describe it in text? | Planning inside methods is the deepest, hardest part of the idea | Open |
-| Q39 | What's in an exported **build spec**, and in what form (document, structured file, both)? | It's the hand-off to developers and AI agents | Open |
-| Q40 | What is the **v1 slice**: the smallest version that proves the idea? | The full idea is very large (see **Risks**) | Open |
+None right now. Both rounds of questions (Q1 to Q40) are answered; see **Decisions so far**.
 
 ## Risks
 
 - **Scope.** "From whole system down to every line of logic, in several dimensions, with
-  planning, multi-language" is very large. v1 needs one narrow slice that proves the idea (Q40).
+  planning, multi-language" is very large. v1 is now scoped (Q40), but it's still a large slice: every level
+  down to Member, planning, and integration points.
 - **Reviewing against a stale snapshot.** The actual state only refreshes on request (Q21), so a
   reviewer can look at a plan against an old picture of the code without knowing it. Showing when
   the snapshot was last refreshed would help.
 - **Plans drifting from the code.** Plans are diffs against the snapshot. After a refresh,
   mismatches are flagged for the user to fix (Q23), so drift is visible but still manual work.
-- **Overrides going stale.** If a user regroups assemblies or systems and the code later changes,
-  the saved grouping can break (Q35).
+- **Groupings changing without notice.** When a refresh breaks a user grouping, it quietly falls
+  back to the default (Q35). The map keeps working, but a user's careful regrouping can disappear
+  without them noticing.
 - **Abstract systems going out of date.** Folders never refer to each other, so when a real system
   changes an integration point, every other folder that describes it as an abstract system stays
   as it was. This is a deliberate trade for simplicity. Keeping those descriptions current is up to
