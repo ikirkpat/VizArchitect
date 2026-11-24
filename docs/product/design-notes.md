@@ -268,8 +268,8 @@ Other findings:
   Its MDS layout worked. MSAGL's options are poorly documented.
 - **Avalonia 12 has small API changes from 11**, and most online examples are for 11.
 
-The spike's code lived in `spikes/` on the `spike/d5-ui-framework` branch (last commit
-`d9e91fa`), with a README per option holding the full results.
+The spike's code lived in `spikes/` on its own branch, which was deleted once D5 was decided
+(D5.3). The results above are what's kept.
 
 ### Options considered (2026-11-24)
 
@@ -315,5 +315,4 @@ judged on:
 
 ### Next step
 
-Delete the `spike/d5-ui-framework` branch (D5.3). Then answer D5.4 and D5.5 before building the
-canvas in `VizArchitect.App.Desktop`.
+Answer D5.4 and D5.5 before building the canvas in `VizArchitect.App.Desktop`.
