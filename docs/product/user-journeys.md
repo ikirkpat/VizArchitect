@@ -24,15 +24,15 @@ Dana's team has a .NET codebase. Dana wants a map of it.
 1. Dana installs the VizArchitect desktop app (Q44).
 2. Dana creates a new system folder, picking where it goes (G1).
 3. Dana tells VizArchitect where the code is on their machine (Q24).
-4. Dana creates the containers by hand, one for each thing the team deploys (U1).
-5. On each container, Dana presses "add from entry point", picks the container's top-level
+4. Dana creates the components by hand, one for each thing the team deploys (U1).
+5. On each component, Dana presses "add from entry point", picks the component's top-level
    `.csproj`, and chooses the .NET adapter. The adapter follows the project's references and adds
-   every build unit it depends on. A build unit another container already added is reused, not
+   every build unit it depends on. A build unit another component already added is reused, not
    read again (U7).
 6. The adapter reads each build unit's code and fills in its contents. VizArchitect saves the
    actual state in the folder (Q18). How long this may take has no target yet (G2).
 7. Dependencies between build units are found automatically (U4). A shared library referenced by
-   two containers shows up outside them as a module (U5).
+   two components shows up outside them as a module (U5).
 8. Dana commits the folder to the repo. Sharing is outside the product (Q13).
 
 ## J2. Explore the existing system
@@ -41,13 +41,13 @@ Sam joins the team and wants to understand the system.
 
 1. Sam pulls the repo and opens the system folder in the desktop app (Q13, Q44).
 2. Sam sets where the code is on their machine (Q24). This is optional for viewing (Q22).
-3. Sam sees the System level, with containers and the abstract systems they talk to (Q29).
-4. Sam drills into a container, then a build unit, then a folder (Q10). **GAP G3**: how
+3. Sam sees the System level, with components and the abstract systems they talk to (Q29).
+4. Sam drills into a component, then a build unit, then a folder (Q10). **GAP G3**: how
    navigation works (zooming smoothly vs. clicking to drill in), and whether Sam can **search**
    for a class by name instead of drilling down to it.
 5. Sam switches from the folder grouping to the namespace grouping (Q6).
 6. Sam turns off "uses in signatures" lines, because there are too many (Q42).
-7. Between two containers, Sam sees one rolled-up line with a count, and opens its breakdown (Q42).
+7. Between two components, Sam sees one rolled-up line with a count, and opens its breakdown (Q42).
 8. Sam opens a class and jumps to its source, because the code is on Sam's machine (Q22).
 
 ## J3. Plan a change
@@ -60,13 +60,13 @@ outside payment provider.
    description? an author?).
 3. Dana adds an abstract system, "Payment Provider", with an integration point using the team's
    HTTP API pattern (Q29, Q27, Q41).
-4. Inside an existing container, Dana adds a planned class `PaymentService` in a folder, with two
+4. Inside an existing component, Dana adds a planned class `PaymentService` in a folder, with two
    planned methods (Q40, Q41). **GAP G5**: how much detail a planned item needs. A name only, or
    also things like a method's parameters and return type? The build spec has to be detailed enough
    to build from (Q2).
 5. Dana draws planned dependencies: the existing `OrderController` will call `PaymentService`, and
    `PaymentService` will call the Payment Provider's integration point (Q41).
-6. Dana adds a planned integration point on the API container for the new endpoint (Q45).
+6. Dana adds a planned integration point on the API component for the new endpoint (Q45).
 7. Dana renames an existing class as part of the plan. **GAP G6**: whether a rename or a move is
    its own kind of plan change, or a remove plus an add. This matters for marking changes "built"
    later (Contradiction B).

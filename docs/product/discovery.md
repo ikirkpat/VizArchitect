@@ -16,7 +16,7 @@ detail, and the systems they show are often large. VizArchitect shows a system t
 [C4 model](https://c4model.com/) does, starting at the big picture, but lets you zoom all the way
 down into the code:
 
-- System → Container → Build unit → Folder / Group → Type → Member → Logic (see Q10).
+- System → Component → Build unit → Folder / Group → Type → Member → Logic (see Q10).
 
 It shows the same system in more than one **dimension** (a different way of looking at the same
 map):
@@ -57,7 +57,7 @@ Checked 2026-11-24. Feature claims come from vendor sites and are not tested unl
 _Reworked on 2026-11-24 (U1 to U7). This replaces the original rule from Q3, "defaults come from
 the code; the user can override them", along with Q5 and Q35._
 
-- **U1: The user creates the System and Container levels by hand.** Nothing at these levels comes
+- **U1: The user creates the System and Component levels by hand.** Nothing at these levels comes
   from the code.
 - **U2: The user also creates each build unit by hand, and selects its adapter while creating
   it.** The adapter then **generates the build unit's contents** from the code: Folder / Group,
@@ -68,24 +68,24 @@ the code; the user can override them", along with Q5 and Q35._
 - **U4: Dependencies between build units are always found automatically**, including between
   build units that use **different adapters** (for example, .NET and TypeScript), where the adapters
   can find them. Integration points (Contradiction A) cover connections the code can't reveal.
-- **U5: Where a build unit is shown depends on how many containers reference it.** It's always
+- **U5: Where a build unit is shown depends on how many components reference it.** It's always
   one build unit.
-  - Referenced by **one** container: shown **inside** that container.
-  - Referenced by **several** containers: shown **outside** the containers, as a sibling of them,
+  - Referenced by **one** component: shown **inside** that component.
+  - Referenced by **several** components: shown **outside** the components, as a sibling of them,
     and labeled a **module**.
   - The user can change where it's shown. That also changes whether it's a module.
 - **U6: On refresh, a build unit whose code can't be found is flagged and kept.** It stays on the
   map with its last-known contents, marked "code not found". The user fixes the path or deletes the
   build unit.
-- **U7: Each container has an "add from entry point" button.** It speeds up setup while keeping
+- **U7: Each component has an "add from entry point" button.** It speeds up setup while keeping
   it in the user's hands:
-  1. The user picks the **entry point file** of the container's top-level build unit (for
+  1. The user picks the **entry point file** of the component's top-level build unit (for
      example, a `.csproj` or a `package.json`) and an **adapter**.
   2. The adapter works out the **tree of other build units** that the entry point depends on, and
-     adds them all as build units under the container.
+     adds them all as build units under the component.
   3. For each one, it checks whether that build unit **already exists elsewhere in the system**.
      If it does, the existing build unit is reused instead of being read again. (Being referenced
-     by several containers then makes it a module, per U5.)
+     by several components then makes it a module, per U5.)
   4. **Q47: When the adapter can't read a dependency**, such as a project in another language or
      a third-party package, VizArchitect automatically tries the other installed adapters on it.
      If one fits, that adapter reads it as a build unit. If none fit, it's shown as an **external
@@ -93,21 +93,21 @@ the code; the user can override them", along with Q5 and Q35._
   5. **A "hide external boxes" button** hides or shows all external boxes on the map, along with
      their dependency lines, much like the dependency kind filters (Q42). **External boxes are
      hidden by default**, so users see their own code first.
-- **Q46: A refresh re-follows each container's entry point** and keeps its tree exactly in sync.
+- **Q46: A refresh re-follows each component's entry point** and keeps its tree exactly in sync.
   Build units the code newly depends on are added automatically. Build units it no longer depends
   on are removed automatically.
 
 | Level | Who makes it | What the user controls |
 |---|---|---|
 | System | The user (U1) | Everything |
-| Container | The user (U1) | Everything |
+| Component | The user (U1) | Everything |
 | Build unit | The user, choosing an adapter (U2) | Its adapter, its code (U3), and where it's shown (U5) |
-| Module | A build unit shown outside the containers, because several reference it (U5) | Whether it's shown as a module |
+| Module | A build unit shown outside the components, because several reference it (U5) | Whether it's shown as a module |
 | Below build units (Q6) | The adapter (U2). It provides **two groupings**: by file folder and by logical grouping (namespaces in .NET). Where the two are the same (e.g. JavaScript), both are identical | Which grouping to view by |
 
 **Replaced decisions**
 
-- **Q3** ("defaults come from the code": one system by default, one container per executable
+- **Q3** ("defaults come from the code": one system by default, one component per executable
   assembly): replaced by U1 and U2.
 - **Q5** (libraries placed by how many services use them): replaced by U5.
 - **Q35 and Contradiction C** (broken user groupings fall back to the default): no longer apply,
@@ -118,7 +118,7 @@ the code; the user can override them", along with Q5 and Q35._
 
 - U7 adds to the adapter contract: an adapter must be able to follow an entry point to the tree
   of build units it depends on.
-- If a build unit removed by a refresh (Q46) is still referenced by another container, it
+- If a build unit removed by a refresh (Q46) is still referenced by another component, it
   presumably stays, possibly no longer as a module (U5). If a plan refers to a removed build unit,
   that plan change is flagged (Q23).
 - Since adapters now start at the build unit, the adapter contract covers everything **below** the
@@ -188,7 +188,7 @@ the code; the user can override them", along with Q5 and Q35._
 - **Q27: Each system has a defined set of integration points**: the places where other systems can
   connect to it.
 - **Contradiction A: Integration points can belong to an item at any level, not just a system.**
-  A container (or any other item) can own integration points, and other parts of the **same**
+  A component (or any other item) can own integration points, and other parts of the **same**
   system connect to them. They use the same patterns and fields. This covers connections the code
   can't show, like a TypeScript frontend calling a .NET backend over HTTP.
 - The goal is to show not just **that** two parts interact, but **how** they interact.
@@ -335,7 +335,7 @@ Gaps found by walking through the [user journeys](user-journeys.md) (G1 to G9):
   | Level | Meaning | .NET example |
   |---|---|---|
   | System | A user-defined system | — |
-  | Container | A deployable unit, named to match C4 (Q36) | A group of assemblies |
+  | Component | A deployable unit. Q36 first named it "Container" to match C4; renamed to "Component" to match this repo's `docs/architecture/` (one folder per deployable service under `components/`) | A group of assemblies |
   | Build unit | A unit the build produces | An assembly |
   | Folder / Group | A file folder, or a logical grouping (the user toggles which) | A folder / a namespace |
   | Type | A class or similar | Class, interface, struct |
@@ -381,9 +381,9 @@ None are open right now.
   teams, the main users (Q43).
 - **Plans drifting from the code.** Plans are diffs against the snapshot. After a refresh,
   mismatches are flagged for the user to fix (Q23), so drift is visible but still manual work.
-- **Manual setup effort.** The user creates every system and container by hand (U1). The "add from
-  entry point" button (U7) fills in build units from one file per container, which keeps setup
-  short for most codebases. Systems with many containers still take some manual work.
+- **Manual setup effort.** The user creates every system and component by hand (U1). The "add from
+  entry point" button (U7) fills in build units from one file per component, which keeps setup
+  short for most codebases. Systems with many components still take some manual work.
 - **Noisy maps from external boxes.** Every third-party package that no adapter can read becomes
   an external box (Q47). A typical .NET or Node project has dozens of packages, so the map could
   fill up with boxes that matter less than the team's own code. External boxes are hidden by default,
