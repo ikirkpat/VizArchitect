@@ -226,6 +226,8 @@ When VizArchitect.Core has code, run:
 - **VizArchitect.App.Desktop is built with Avalonia.**
 - **The map canvas is our own Avalonia control that draws with Skia**, as in the spike, not a
   graph library (D5.4).
+- **Boxes are placed and lines routed by MSAGL**, Microsoft's .NET layout library, using the
+  `Msagl` NuGet package (D5.5).
 - The choice came from a throwaway spike: the same small map canvas, built twice.
   1. **Avalonia**: all-.NET, runs on Windows, macOS, and Linux (D3.3).
   2. **One web option**: React Flow with ELK.js for layout, in an Electron shell.
@@ -305,9 +307,10 @@ judged on:
 | D5.2 | ~~How much time does the spike get?~~ | **Answered:** No time limit is enforced. |
 | D5.3 | ~~Where does the spike's code live: a branch, or a separate `spikes/` folder that's deleted afterward?~~ | **Answered:** A `spikes/` folder on its own branch, deleted once D5 is decided. |
 | D5.4 | ~~Do we build our own canvas control, as the spike did, or try one of the Avalonia graph libraries?~~ | **Answered (2026-11-24):** Our own canvas control. It was proven at 49 fps with 2,000 boxes, and it's shaped to our map. The libraries checked were NodeEditorAvalonia, Nodely, Plexus, FlowGraph, AvaloniaGraphControl, and GoDiagram. The free ones either draw one control per box (the approach that slowed React Flow down), are node editors for visual programming, or are very young. GoDiagram is mature but paid per developer. The cost: selection, search highlighting, and editing are built by hand. |
-| D5.5 | Is MSAGL the layout library for the real app? | It worked in the spike, but its documentation is thin and its force-directed layout failed on the large graph. |
+| D5.5 | ~~Is MSAGL the layout library for the real app?~~ | **Answered (2026-11-24):** Yes, MSAGL. It's proven in the spike (drilled-in views in 1–99 ms), pure .NET, MIT, and runs on all three OSes. It also has what dragging boxes needs: line routers that don't move boxes (`SplineRouter`, `RectilinearEdgeRouter`, `StraightLineEdges`), a drag helper (`IncrementalDragger`), and position locks for re-layout (`CreateLock`). Use the `Msagl` package (1.2.1 at the time), published from Microsoft's repo by MSAGL's original author. The spike used the older `Microsoft.Msagl` 1.1.6, and `AutomaticGraphLayout` stopped at 1.1.12 in 2021. The force-directed layout's failure in the spike was most likely our setup: it refines existing positions (its docs suggest running MDS first), and the spike started every box at the same point. Other options checked: ELK run in .NET through ClearScript (the fallback if MSAGL falls short), Graphviz through `Rubjerg.Graphviz`, `Nodely.Algorithms`, GraphShape, and writing our own. The risk: MSAGL is kept up by about one person, with a release every year or two. It's MIT and pure .NET, so we could keep our own copy if needed. |
 | D5.6 | When do we check Avalonia on Windows and macOS? | The spike only ran on Linux, and D3.3 requires all three. |
 | D5.7 | How does the canvas show lines to boxes outside the current view? | Inside a folder, most lines lead elsewhere, so the spike's folder views looked nearly empty. Neither spike solved this. |
+| D5.8 | Can users drag boxes to rearrange the map, and if so, are their positions saved? | Dragging itself is easy (our canvas plus MSAGL). Saving positions is the real work: they'd be stored in the system folder (Core, D4), kept through refreshes, and handled when boxes appear or disappear. Hand-placed and automatic positions also need a rule for which wins. |
 
 ### What follows from this (our reading, not confirmed)
 
@@ -317,4 +320,6 @@ judged on:
 
 ### Next step
 
-Answer D5.5 before building the canvas in `VizArchitect.App.Desktop`.
+Answer D5.8 before building the canvas in `VizArchitect.App.Desktop`, because it decides whether
+box positions are part of what Core saves. D5.6 and D5.7 can be answered while the canvas is
+built.
