@@ -3,6 +3,8 @@
 Running notes from product discovery. This is not a spec or a design. It records what we've decided,
 what we're unsure about, and what still needs answers.
 
+Early design decisions (before any code exists) live in [design-notes.md](design-notes.md).
+
 Each decision is tagged with the question that settled it (Q1 to Q45, or Contradictions A to C from
 the review). Bullets under **"What follows from this (our reading, not confirmed)"** are our
 interpretations, not decisions.
