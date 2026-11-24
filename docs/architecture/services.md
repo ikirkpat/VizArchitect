@@ -7,6 +7,7 @@ Every deployable or independently-run project in the repo, what it does, and how
 
 | Service | Purpose | Tech Stack | Source | Deployment |
 |---|---|---|---|---|
+| **VizArchitect.App.Desktop** | Desktop app for creating, opening, editing and saving systems and their components | .NET 10, Avalonia 12, CommunityToolkit.Mvvm, MSAGL | `src/Apps/VizArchitect.App.Desktop` | Desktop app each user runs on their own machine; no packaging or CI yet (run from source with `dotnet run`) |
 
 ## Manually-Run CLI Tools
 
@@ -22,6 +23,10 @@ Never deployed; these exist only to support local development or CI.
 
 | Project | Purpose | Source |
 |---|---|---|
+| VizArchitect.Core.Tests | Unit tests for VizArchitect.Core, plus the shared Core fakes; no CI pipeline yet | `tests/Core/VizArchitect.Core.Tests` |
+| VizArchitect.Core.IntegrationTests | Integration tests of Core's JSON store and settings against real temporary files; no CI pipeline yet | `tests/Core/VizArchitect.Core.IntegrationTests` |
+| VizArchitect.App.Desktop.Tests | Unit tests for the desktop app's view models and box layout; no CI pipeline yet | `tests/Apps/VizArchitect.App.Desktop.Tests` |
+| VizArchitect.App.Desktop.UiTests | Headless Avalonia UI tests of the desktop app; no CI pipeline yet | `tests/Apps/VizArchitect.App.Desktop.UiTests` |
 
 ## Shared Libraries
 
@@ -29,3 +34,4 @@ Referenced by the services above and not independently deployed.
 
 | Library | Purpose | Referenced By |
 |---|---|---|
+| `VizArchitect.Core` | Product logic shared by every front end: systems, components, unsaved changes, system folder and code location storage | VizArchitect.App.Desktop, VizArchitect.Core.Tests, VizArchitect.Core.IntegrationTests, VizArchitect.App.Desktop.Tests, VizArchitect.App.Desktop.UiTests |

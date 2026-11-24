@@ -122,7 +122,9 @@ treated as a module), the same way as VizArchitect.CodePort (D1).
 
 ## D3. VizArchitect.App.Desktop component
 
-**Status:** Planned. No code yet.
+**Status:** Built (spec 001). Its architecture doc is
+[docs/architecture/components/vizarchitect-app-desktop/](../architecture/components/vizarchitect-app-desktop/README.md);
+the notes below are the original intent.
 
 ### What we decided
 
@@ -160,11 +162,14 @@ treated as a module), the same way as VizArchitect.CodePort (D1).
 
 ### Next step
 
-When VizArchitect.App.Desktop has code, document it with `/mich-docs-init-component-architecture`.
+Done: documented in
+[docs/architecture/components/vizarchitect-app-desktop/](../architecture/components/vizarchitect-app-desktop/README.md).
 
 ## D4. VizArchitect.Core module
 
-**Status:** Planned. No code yet. Answers D3.1.
+**Status:** Built (spec 001). Answers D3.1. Its architecture doc is
+[docs/architecture/modules/VizArchitect.Core.md](../architecture/modules/VizArchitect.Core.md); the
+notes below are the original intent.
 
 ### What we decided
 
@@ -211,11 +216,7 @@ When VizArchitect.App.Desktop has code, document it with `/mich-docs-init-compon
 
 ### Next step
 
-When VizArchitect.Core has code, run:
-
-```text
-/mich-docs-init-module-architecture Name: VizArchitect.Core, Source: src/Core/VizArchitect.Core
-```
+Done: documented in [docs/architecture/modules/VizArchitect.Core.md](../architecture/modules/VizArchitect.Core.md).
 
 ## D5. UI framework for VizArchitect.App.Desktop
 

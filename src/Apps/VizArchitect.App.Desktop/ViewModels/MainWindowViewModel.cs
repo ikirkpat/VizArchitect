@@ -1,8 +1,9 @@
+using VizArchitect.App.Desktop.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Dialogs;
-using VizArchitect.App.Desktop.Views;
 using VizArchitect.Core.Editing;
+using VizArchitect.Core.Storage;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
@@ -13,6 +14,7 @@ public partial class MainWindowViewModel : ObservableObject
 {
   private readonly SystemSessions sessions;
   private readonly IDialogService dialogs;
+  private readonly UnsavedWorkGuard unsavedWorkGuard;
 
   [ObservableProperty]
   [NotifyPropertyChangedFor(nameof(Title))]
@@ -26,10 +28,11 @@ public partial class MainWindowViewModel : ObservableObject
   {
     this.sessions = sessions;
     this.dialogs = dialogs;
+    unsavedWorkGuard = new UnsavedWorkGuard(dialogs, SaveOpenSystem);
   }
 
   /// <summary>
-  /// Raised when the window should close.
+  /// Raised when the window should close. Unsaved work has already been dealt with.
   /// </summary>
   public event EventHandler? CloseRequested;
 
@@ -51,9 +54,20 @@ public partial class MainWindowViewModel : ObservableObject
     }
   }
 
+  /// <summary>
+  /// Whether the window can close now: asks about unsaved work first, if there is any.
+  /// </summary>
+  public Task<bool> ConfirmClose() => unsavedWorkGuard.ConfirmLeave(Map?.OpenSystem);
+
   [RelayCommand]
   private async Task NewSystem()
   {
+    bool canLeave = await unsavedWorkGuard.ConfirmLeave(Map?.OpenSystem);
+    if (!canLeave)
+    {
+      return;
+    }
+
     NewSystemDialogViewModel dialog = new NewSystemDialogViewModel(sessions);
     bool isConfirmed = await dialogs.ShowDialog(dialog);
     if (!isConfirmed || dialog.CreatedSystem is null)
@@ -65,25 +79,113 @@ public partial class MainWindowViewModel : ObservableObject
   }
 
   [RelayCommand]
-  private void OpenSystem()
+  private async Task OpenSystem()
   {
+    bool canLeave = await unsavedWorkGuard.ConfirmLeave(Map?.OpenSystem);
+    if (!canLeave)
+    {
+      return;
+    }
+
+    string? folderPath = await dialogs.PickFolderToOpen();
+    if (folderPath is null)
+    {
+      return;
+    }
+
+    OpenSystem openSystem;
+    try
+    {
+      openSystem = await sessions.Open(folderPath);
+    }
+    catch (Exception exception) when (exception is SystemFolderException or IOException or UnauthorizedAccessException)
+    {
+      await dialogs.ShowError(exception.Message);
+      return;
+    }
+
+    Show(openSystem);
+  }
+
+  /// <summary>
+  /// Saves the open system, asking where its folder goes if it has never been saved. Problems are
+  /// shown to the user, and the unsaved work is kept.
+  /// </summary>
+  /// <returns>True if the save finished; false if it failed or the user backed out.</returns>
+  public async Task<bool> SaveOpenSystem()
+  {
+    OpenSystem openSystem = Map!.OpenSystem;
+
+    string? newFolder = null;
+    if (openSystem.FolderPath is null)
+    {
+      newFolder = await PickUsableFolder();
+      if (newFolder is null)
+      {
+        return false;
+      }
+    }
+
+    try
+    {
+      await openSystem.Save(newFolder);
+    }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+    {
+      await dialogs.ShowError(WindowText.SaveFailedPrefix + exception.Message);
+      return false;
+    }
+
+    return true;
   }
 
   [RelayCommand(CanExecute = nameof(CanSave))]
-  private void Save()
+  private async Task Save()
   {
+    await SaveOpenSystem();
   }
 
-  private bool CanSave() => Map is not null;
+  private bool CanSave() => Map?.OpenSystem.HasUnsavedChanges == true;
+
+  private async Task<string?> PickUsableFolder()
+  {
+    while (true)
+    {
+      string? folderPath = await dialogs.PickFolderToSave();
+      if (folderPath is null)
+      {
+        return null;
+      }
+
+      FolderCheck check = sessions.CheckFolder(folderPath);
+      if (check.IsUsable)
+      {
+        return folderPath;
+      }
+
+      await dialogs.ShowError(check.Reason!);
+    }
+  }
 
   [RelayCommand]
-  private void Exit()
+  private async Task Exit()
   {
+    bool canClose = await ConfirmClose();
+    if (!canClose)
+    {
+      return;
+    }
+
     CloseRequested?.Invoke(this, EventArgs.Empty);
   }
 
   private void Show(OpenSystem openSystem)
   {
+    if (Map is not null)
+    {
+      Map.OpenSystem.Changed -= OnOpenSystemChanged;
+    }
+
     openSystem.Changed += OnOpenSystemChanged;
     Map = new SystemMapViewModel(openSystem, dialogs);
   }

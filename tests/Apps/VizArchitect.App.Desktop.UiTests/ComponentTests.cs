@@ -58,4 +58,47 @@ public class ComponentTests
     window.MouseUp(clickPoint, MouseButton.Left);
     Assert.Same(box, viewModel.Map!.SelectedBox);
   }
+
+  [AvaloniaFact]
+  public void RemoveComponent_AsksThenRemovesTheBox()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      NewSystemDialogViewModel dialog = (NewSystemDialogViewModel)dialogViewModel;
+      dialog.IdText = "shop";
+      dialog.Name = "Shop";
+      return dialog.Confirm();
+    });
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      ComponentDialogViewModel dialog = (ComponentDialogViewModel)dialogViewModel;
+      dialog.IdText = "orders";
+      dialog.Name = "Orders";
+      return dialog.Confirm();
+    });
+    dialogs.AnswerConfirm(true);
+    window.Show();
+    window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    mapView.FindControl<Button>(SystemMapView.AddComponentButtonName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    viewModel.Map!.SelectedBox = viewModel.Map.Boxes[0];
+    Dispatcher.UIThread.RunJobs();
+
+    // When
+    mapView.FindControl<Button>(SystemMapView.RemoveComponentButtonName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    MapCanvas canvas = mapView.FindControl<MapCanvas>(SystemMapView.CanvasName)!;
+    Assert.Single(dialogs.ConfirmQuestionsAsked);
+    Assert.Empty(canvas.Boxes!);
+  }
 }
+

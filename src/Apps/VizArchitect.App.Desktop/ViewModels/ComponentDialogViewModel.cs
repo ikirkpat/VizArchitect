@@ -1,5 +1,4 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using VizArchitect.App.Desktop.Views;
+using VizArchitect.App.Desktop.Text;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Systems;
@@ -9,34 +8,24 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// <summary>
 /// Asks for a component's ID, name and description, to add a component or edit one.
 /// </summary>
-public partial class ComponentDialogViewModel : RuleCheckedDialogViewModel
+public class ComponentDialogViewModel : ItemDetailsDialogViewModel
 {
   private readonly OpenSystem openSystem;
   private readonly ItemId? editedComponentId;
 
-  [ObservableProperty]
-  private string idText;
-
-  [ObservableProperty]
-  private string name;
-
-  [ObservableProperty]
-  private string? description;
-
-  private ComponentDialogViewModel(OpenSystem openSystem, Component? editedComponent, string title)
+  private ComponentDialogViewModel(
+    OpenSystem openSystem,
+    Component? editedComponent,
+    string title)
+    : base(
+      title,
+      editedComponent?.Id.Value ?? string.Empty,
+      editedComponent?.Name ?? string.Empty,
+      editedComponent?.Description)
   {
     this.openSystem = openSystem;
     editedComponentId = editedComponent?.Id;
-    idText = editedComponent?.Id.Value ?? string.Empty;
-    name = editedComponent?.Name ?? string.Empty;
-    description = editedComponent?.Description;
-    Title = title;
   }
-
-  /// <summary>
-  /// The dialog's title.
-  /// </summary>
-  public string Title { get; }
 
   /// <summary>
   /// A dialog that adds a new component.

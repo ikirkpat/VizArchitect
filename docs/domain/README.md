@@ -13,6 +13,14 @@ Each domain concept has its own `.md` file, named after the concept and written 
     - [Concept name](area-name/child-area-name/concept-name.md) — what the concept is, in one phrase.
 -->
 
+- Map
+  - [Actual State](map/actual-state.md) — what a system looks like now, as opposed to what a plan proposes.
+  - [Component](map/component.md) — a deployable part of a system, added by hand and shown as a box on the System level of the map.
+  - [System](map/system.md) — a user-defined system, the top level of the map, set up by hand to plan changes against.
+- Storage
+  - [Code Location](storage/code-location.md) — where a system's code lives, kept on one machine as a full path or shared with the system as a path relative to its folder.
+  - [System Folder](storage/system-folder.md) — the folder that holds one system's details, actual state and plans, and that people share to give someone the system.
+
 ## Ontology Graph
 
 `ontology.ttl` holds the same concepts in OWL: each concept is a class, "is a" is a subclass, and every other relationship is a labeled arrow from one concept to another. It deliberately uses only these simple parts of OWL, so it reads as a plain diagram even for people who don't know OWL. The `mich-docs-init-domain-concept` skill and the domain-docs sync keep it up to date, following the rules in `.claude/skills/mich-docs-init-domain-concept/ontology-format.md`.

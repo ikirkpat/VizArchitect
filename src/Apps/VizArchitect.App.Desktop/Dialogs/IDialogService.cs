@@ -27,6 +27,12 @@ public interface IDialogService
   Task<UnsavedChoice> AskUnsaved();
 
   /// <summary>
+  /// Asks the user to confirm something. Returns true if they chose <paramref name="confirmText"/>,
+  /// false if they cancelled.
+  /// </summary>
+  Task<bool> Confirm(string title, string question, string confirmText);
+
+  /// <summary>
   /// Tells the user something went wrong.
   /// </summary>
   Task ShowError(string message);

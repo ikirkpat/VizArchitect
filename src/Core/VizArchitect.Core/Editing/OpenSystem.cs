@@ -1,3 +1,4 @@
+using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Settings;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
@@ -10,9 +11,15 @@ namespace VizArchitect.Core.Editing;
 /// </summary>
 public sealed class OpenSystem
 {
+  /// <summary>Why a never-saved system's code location can't be shared yet.</summary>
+  public const string SaveBeforeSharingReason =
+    "Save the system first, so its code location can be shared relative to its folder.";
+
   private readonly List<ISystemChange> pendingChanges = new List<ISystemChange>();
   private readonly ISystemFolderStore store;
   private readonly ICodeLocationSettings codeLocationSettings;
+  private MachineCodeLocation? machineCodeLocation;
+  private bool isMachineCodeLocationHeld;
 
   /// <summary>
   /// Opens a system.
@@ -21,16 +28,19 @@ public sealed class OpenSystem
   /// <param name="folderPath">Its system folder, or null if it has never been saved.</param>
   /// <param name="store">Writes the system folder when saving.</param>
   /// <param name="codeLocationSettings">This machine's code location settings.</param>
+  /// <param name="machineCodeLocation">What this machine remembers for the system, if anything.</param>
   public OpenSystem(
     SoftwareSystem system,
     string? folderPath,
     ISystemFolderStore store,
-    ICodeLocationSettings codeLocationSettings)
+    ICodeLocationSettings codeLocationSettings,
+    MachineCodeLocation? machineCodeLocation = null)
   {
     System = system;
     FolderPath = folderPath;
     this.store = store;
     this.codeLocationSettings = codeLocationSettings;
+    this.machineCodeLocation = machineCodeLocation;
   }
 
   /// <summary>
@@ -59,6 +69,72 @@ public sealed class OpenSystem
   public bool HasUnsavedChanges => pendingChanges.Count > 0;
 
   /// <summary>
+  /// What this machine remembers about the system's code location, if anything.
+  /// </summary>
+  public MachineCodeLocation? MachineCodeLocation => machineCodeLocation;
+
+  /// <summary>
+  /// Where the system's code is on this machine: the code location the user picked, or whichever
+  /// one exists (this machine's own first). A shared code location is resolved against the system
+  /// folder. Null when there's none.
+  /// </summary>
+  public string? CodeLocation
+  {
+    get
+    {
+      string? machinePath = machineCodeLocation?.Path;
+      string? sharedPath = ResolvedSharedCodeLocation();
+      CodeLocationSource? pickedSource = machineCodeLocation?.PickedSource;
+
+      if (pickedSource == CodeLocationSource.Shared && sharedPath is not null)
+      {
+        return sharedPath;
+      }
+
+      return machinePath ?? sharedPath;
+    }
+  }
+
+  /// <summary>
+  /// Keeps the code location on this machine only, as a full path, and makes it the one used.
+  /// It's remembered right away and isn't unsaved work. For a system never saved, it's remembered
+  /// at the first save.
+  /// </summary>
+  public async Task SetMachineCodeLocation(string absolutePath)
+  {
+    machineCodeLocation = new MachineCodeLocation(absolutePath, CodeLocationSource.Machine);
+    await RememberMachineCodeLocation();
+  }
+
+  /// <summary>
+  /// Shares the code location with everyone who opens the system, as a path relative to the system
+  /// folder, and makes it the one used. It's unsaved work until the next save.
+  /// </summary>
+  /// <exception cref="DomainRuleException">The system has never been saved, so it has no folder yet.</exception>
+  public async Task SetSharedCodeLocation(string absolutePath)
+  {
+    if (FolderPath is null)
+    {
+      throw new DomainRuleException(SaveBeforeSharingReason);
+    }
+
+    string relativePath = Path.GetRelativePath(FolderPath, absolutePath);
+    Apply(new SetSharedCodeLocationChange(relativePath));
+    await PickCodeLocationSource(CodeLocationSource.Shared);
+  }
+
+  /// <summary>
+  /// Picks which code location to use when the system has both. Remembered on this machine right
+  /// away.
+  /// </summary>
+  public async Task PickCodeLocationSource(CodeLocationSource source)
+  {
+    string? machinePath = machineCodeLocation?.Path;
+    machineCodeLocation = new MachineCodeLocation(machinePath, source);
+    await RememberMachineCodeLocation();
+  }
+
+  /// <summary>
   /// Makes a change to the system and keeps it for the next save.
   /// </summary>
   /// <exception cref="DomainRuleException">The change would break a rule; nothing was changed.</exception>
@@ -69,4 +145,113 @@ public sealed class OpenSystem
     pendingChanges.Add(change);
     Changed?.Invoke(this, EventArgs.Empty);
   }
+
+  /// <summary>
+  /// Writes every pending change to the system folder, then empties the pending list. Only the
+  /// files the changes touch are written or deleted.
+  /// </summary>
+  /// <param name="folderPath">
+  /// Where to save. Needed the first time; after that, null saves to the system's folder.
+  /// </param>
+  /// <exception cref="InvalidOperationException">The system has never been saved and no folder was given.</exception>
+  public async Task Save(string? folderPath)
+  {
+    string targetFolder = folderPath ?? FolderPath
+      ?? throw new InvalidOperationException("A system's first save needs a folder.");
+
+    List<ItemRef> filesToWrite = GatherFilesToWrite();
+    List<ItemRef> filesToDelete = GatherFilesToDelete(filesToWrite);
+    await store.Save(System, targetFolder, filesToWrite, filesToDelete);
+
+    FolderPath = targetFolder;
+    pendingChanges.Clear();
+    await RememberHeldMachineCodeLocation();
+    Changed?.Invoke(this, EventArgs.Empty);
+  }
+
+  private string? ResolvedSharedCodeLocation()
+  {
+    string? relativePath = System.SharedCodeLocation;
+    if (relativePath is null || FolderPath is null)
+    {
+      return null;
+    }
+
+    string combinedPath = Path.Combine(FolderPath, relativePath);
+    return Path.GetFullPath(combinedPath);
+  }
+
+  private async Task RememberMachineCodeLocation()
+  {
+    if (FolderPath is null)
+    {
+      isMachineCodeLocationHeld = true;
+    }
+    else
+    {
+      await WriteMachineCodeLocation(FolderPath);
+    }
+
+    Changed?.Invoke(this, EventArgs.Empty);
+  }
+
+  private async Task RememberHeldMachineCodeLocation()
+  {
+    if (!isMachineCodeLocationHeld)
+    {
+      return;
+    }
+
+    await WriteMachineCodeLocation(FolderPath!);
+    isMachineCodeLocationHeld = false;
+  }
+
+  private async Task WriteMachineCodeLocation(string folderPath)
+  {
+    string? machinePath = machineCodeLocation?.Path;
+    if (machinePath is not null)
+    {
+      await codeLocationSettings.SetPath(folderPath, machinePath);
+    }
+
+    CodeLocationSource? pickedSource = machineCodeLocation?.PickedSource;
+    if (pickedSource is not null)
+    {
+      await codeLocationSettings.SetPickedSource(folderPath, pickedSource.Value);
+    }
+  }
+
+  private List<ItemRef> GatherFilesToWrite()
+  {
+    return pendingChanges
+      .SelectMany(change => change.FilesToWrite)
+      .Distinct()
+      .Where(ExistsNow)
+      .ToList();
+  }
+
+  private List<ItemRef> GatherFilesToDelete(List<ItemRef> filesToWrite)
+  {
+    IEnumerable<ItemRef> writtenButGone = pendingChanges
+      .SelectMany(change => change.FilesToWrite)
+      .Where(item => !ExistsNow(item));
+
+    return pendingChanges
+      .SelectMany(change => change.FilesToDelete)
+      .Concat(writtenButGone)
+      .Distinct()
+      .Where(item => !filesToWrite.Contains(item))
+      .ToList();
+  }
+
+  private bool ExistsNow(ItemRef item)
+  {
+    if (item.IsSystem)
+    {
+      return true;
+    }
+
+    return System.Components.Any(component => component.Id == item.ComponentId);
+  }
 }
+

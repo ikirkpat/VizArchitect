@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:text="using:VizArchitect.App.Desktop.Text"
              xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
              xmlns:map="using:VizArchitect.App.Desktop.Map"
              xmlns:views="using:VizArchitect.App.Desktop.Views"
@@ -7,17 +8,26 @@
              x:DataType="vm:SystemMapViewModel">
   <DockPanel>
     <Border DockPanel.Dock="Bottom" Padding="8,4" BorderThickness="0,1,0,0" BorderBrush="Gray">
-      <TextBlock x:Name="StatusText" Text="{Binding StatusText}" />
+      <StackPanel Orientation="Horizontal" Spacing="24">
+        <TextBlock x:Name="StatusText" Text="{Binding StatusText}" />
+        <TextBlock x:Name="CodeLocationText" Text="{Binding CodeLocationText}" />
+      </StackPanel>
     </Border>
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="8,4">
+      <Button x:Name="EditSystemDetailsButton"
+              Content="{x:Static text:MapText.EditSystemDetails}"
+              Command="{Binding EditSystemDetailsCommand}" />
+      <Button x:Name="SetCodeLocationButton"
+              Content="{x:Static text:MapText.SetCodeLocation}"
+              Command="{Binding SetCodeLocationCommand}" />
       <Button x:Name="AddComponentButton"
-              Content="{x:Static views:MapText.AddComponent}"
+              Content="{x:Static text:MapText.AddComponent}"
               Command="{Binding AddComponentCommand}" />
       <Button x:Name="EditComponentButton"
-              Content="{x:Static views:MapText.EditComponent}"
+              Content="{x:Static text:MapText.EditComponent}"
               Command="{Binding EditComponentCommand}" />
       <Button x:Name="RemoveComponentButton"
-              Content="{x:Static views:MapText.RemoveComponent}"
+              Content="{x:Static text:MapText.RemoveComponent}"
               Command="{Binding RemoveComponentCommand}" />
     </StackPanel>
     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">

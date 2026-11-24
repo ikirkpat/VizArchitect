@@ -1,0 +1,34 @@
+namespace VizArchitect.App.Desktop.Text;
+
+/// <summary>
+/// Text shown on the map of the open system and its status bar.
+/// </summary>
+public static class MapText
+{
+  /// <summary>The status when the system's code has never been read.</summary>
+  public const string NeverRefreshed = "Never refreshed";
+
+  /// <summary>The status once the code has been read: {0} is when, in local time.</summary>
+  public const string LastRefreshedFormat = "Last refreshed {0:g}";
+
+  /// <summary>Edits the system's ID, name and description.</summary>
+  public const string EditSystemDetails = "Edit system";
+
+  /// <summary>The status when no code location is set.</summary>
+  public const string NoCodeLocation = "No code location set";
+
+  /// <summary>The status showing the code location in use: {0} is its path.</summary>
+  public const string CodeLocationFormat = "Code: {0}";
+
+  /// <summary>Sets where the system's code is.</summary>
+  public const string SetCodeLocation = "Code location";
+
+  /// <summary>Adds a component.</summary>
+  public const string AddComponent = "Add component";
+
+  /// <summary>Edits the selected component.</summary>
+  public const string EditComponent = "Edit component";
+
+  /// <summary>Removes the selected component.</summary>
+  public const string RemoveComponent = "Remove component";
+}

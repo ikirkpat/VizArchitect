@@ -1,3 +1,4 @@
+using VizArchitect.App.Desktop.Text;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using VizArchitect.App.Desktop.Tests.Fakes;

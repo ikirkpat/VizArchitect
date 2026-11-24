@@ -42,24 +42,23 @@ Each test then builds what it needs itself:
   to or open, a dialog result, a save/discard/cancel choice);
 - a real Core JSON store, pointed at a new temporary folder, when the action saves or opens a
   system;
-- the view model, given those services, and the real window with that view model as its
-  `DataContext`, then shown.
+- the view model, given those services, and the real window built with that view model, then
+  shown.
 
-Illustrative:
+Tests build the view model by hand rather than reusing `App.axaml.cs`, so each test picks its own
+store (a fake, or the real JSON store on a temporary folder) and dialog answers. For example
+(from `SaveTests`):
 
 ```csharp
+using TempFolder temp = new TempFolder();
 ScriptedDialogService dialogs = new ScriptedDialogService();
-dialogs.QueueFolderToSave(tempFolder.Path);
+dialogs.AnswerFolderToSave(temp.PathOf("shop"));
 
-MainWindowViewModel viewModel = new MainWindowViewModel(dialogs, store);
-MainWindow window = new MainWindow();
-window.DataContext = viewModel;
+SystemSessions sessions = new SystemSessions(new JsonSystemFolderStore(), new FakeCodeLocationSettings());
+MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs);
+MainWindow window = new MainWindow(viewModel);
 window.Show();
 ```
-
-TBD (how a test builds the view model and its services depends on how `App.axaml.cs` wires them,
-which isn't written yet. Once it is, document whether tests reuse that wiring or build the view
-model by hand.)
 
 ## Execution
 
@@ -68,8 +67,18 @@ the control (a menu item, a button) in the window and trigger it, then let Avalo
 pending UI work before asserting. Illustrative:
 
 ```csharp
-MenuItem saveItem = window.FindControl<MenuItem>("SaveMenuItem");
-saveItem.Command.Execute(null);
+MenuItem newSystem = window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!;
+newSystem.Command!.Execute(null);
+Dispatcher.UIThread.RunJobs();
+```
+
+When the action reads or writes real files (saving or opening with the real JSON store), its
+work finishes off the UI thread, and `RunJobs()` alone can check too early. Await the control's
+own command instead, then run the UI jobs (from `OpenTests`):
+
+```csharp
+IAsyncRelayCommand openSystem = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenSystemMenuItemName)!.Command!;
+await openSystem.ExecuteAsync(null);
 Dispatcher.UIThread.RunJobs();
 ```
 
@@ -109,9 +118,8 @@ Planned in `specs/001-initialize-system-components/tasks.md`:
 - **Core's JSON store** — the real store from `VizArchitect.Core`, used with a temporary folder
   wherever saving or opening is involved.
 
-TBD (the suite has no temporary folder helper of its own yet. The integration tests plan a
-`TempFolder` in `tests/Core/VizArchitect.Core.IntegrationTests`, which this project doesn't
-reference. Decide whether to share it or add one here.)
+- **`TempFolder`** — shared from `tests/Core/VizArchitect.Core.IntegrationTests`, which this project
+  references. Always put it in a `using`.
 
 Before adding new shared infrastructure, check the unit test project for one that already does
 the job.

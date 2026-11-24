@@ -15,6 +15,7 @@
     <ProjectReference Include="../../../src/Apps/VizArchitect.App.Desktop/VizArchitect.App.Desktop.csproj" />
     <ProjectReference Include="../../../src/Core/VizArchitect.Core/VizArchitect.Core.csproj" />
     <ProjectReference Include="../VizArchitect.App.Desktop.Tests/VizArchitect.App.Desktop.Tests.csproj" />
+    <ProjectReference Include="../../Core/VizArchitect.Core.IntegrationTests/VizArchitect.Core.IntegrationTests.csproj" />
   </ItemGroup>
 
   <ItemGroup>

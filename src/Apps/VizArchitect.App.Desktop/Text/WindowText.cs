@@ -1,4 +1,4 @@
-namespace VizArchitect.App.Desktop.Views;
+namespace VizArchitect.App.Desktop.Text;
 
 /// <summary>
 /// Text shown in the main window: its title and menus.
@@ -13,6 +13,9 @@ public static class WindowText
 
   /// <summary>Goes between the system's name and the app's name in the title.</summary>
   public const string TitleSeparator = " — ";
+
+  /// <summary>Starts the message shown when a save fails.</summary>
+  public const string SaveFailedPrefix = "The system couldn't be saved. ";
 
   /// <summary>The File menu.</summary>
   public const string File = "_File";

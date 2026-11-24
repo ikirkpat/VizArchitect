@@ -2,10 +2,11 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using VizArchitect.App.Desktop.Dialogs;
-using VizArchitect.App.Desktop.Startup;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
 using VizArchitect.Core.Editing;
+using VizArchitect.Core.Settings;
+using VizArchitect.Core.Storage;
 
 namespace VizArchitect.App.Desktop;
 
@@ -14,6 +15,9 @@ namespace VizArchitect.App.Desktop;
 /// </summary>
 public partial class App : Application
 {
+  private const string AppDataFolderName = "VizArchitect";
+  private const string CodeLocationSettingsFileName = "code-locations.json";
+
   /// <inheritdoc />
   public override void Initialize()
   {
@@ -33,11 +37,19 @@ public partial class App : Application
 
   private static MainWindow CreateMainWindow(IClassicDesktopStyleApplicationLifetime desktop)
   {
-    UnbuiltStorage storage = new UnbuiltStorage();
-    SystemSessions sessions = new SystemSessions(storage, storage);
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    JsonCodeLocationSettings codeLocationSettings = new JsonCodeLocationSettings(CodeLocationSettingsPath());
+    SystemSessions sessions = new SystemSessions(store, codeLocationSettings);
     AvaloniaDialogService dialogs = new AvaloniaDialogService(() => desktop.MainWindow!);
 
     MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs);
     return new MainWindow(viewModel);
   }
+
+  private static string CodeLocationSettingsPath()
+  {
+    string appDataFolder = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+    return Path.Combine(appDataFolder, AppDataFolderName, CodeLocationSettingsFileName);
+  }
 }
+

@@ -1,4 +1,7 @@
+using VizArchitect.Core.Storage;
 using VizArchitect.Core.Editing;
+using VizArchitect.Core.Editing.Changes;
+using VizArchitect.Core.Settings;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Tests.Fakes;
 
@@ -49,6 +52,210 @@ public class OpenSystemTests
     // Then
     Assert.False(hadUnsavedChangesBefore);
     Assert.True(openSystem.HasUnsavedChanges);
+  }
+
+  [Fact]
+  public async Task Save_SendsTheGatheredFilesToTheStoreAndEmptiesPending()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
+    OpenSystem openSystem = sessions.CreateNew("shop", "Shop", null);
+    ItemId ordersId = ItemId.Parse("orders");
+    openSystem.Apply(new AddComponentChange(ordersId, "Orders", null));
+    string folderPath = "/systems/shop";
+
+    // When
+    await openSystem.Save(folderPath);
+
+    // Then
+    FakeSystemFolderStore.SaveCall call = Assert.Single(store.SaveCalls);
+    Assert.Same(openSystem.System, call.System);
+    Assert.Equal(folderPath, call.FolderPath);
+    Assert.Equal(new[] { ItemRef.TheSystem, ItemRef.ForComponent(ordersId) }, call.FilesToWrite);
+    Assert.Empty(call.FilesToDelete);
+    Assert.Empty(openSystem.PendingChanges);
+    Assert.False(openSystem.HasUnsavedChanges);
+  }
+
+  [Fact]
+  public async Task Save_DropsDeletesOfFilesThatAreWrittenAgain()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId firstId = ItemId.Parse("a");
+    ItemId secondId = ItemId.Parse("b");
+    system.AddComponent(firstId, "Orders", null);
+    OpenSystem openSystem = new OpenSystem(system, "/systems/shop", store, new FakeCodeLocationSettings());
+    openSystem.Apply(new EditComponentChange(firstId, secondId, "Orders", null));
+    openSystem.Apply(new EditComponentChange(secondId, firstId, "Orders", null));
+
+    // When
+    await openSystem.Save(null);
+
+    // Then
+    FakeSystemFolderStore.SaveCall call = Assert.Single(store.SaveCalls);
+    Assert.Equal(new[] { ItemRef.ForComponent(firstId) }, call.FilesToWrite);
+    Assert.Equal(new[] { ItemRef.ForComponent(secondId) }, call.FilesToDelete);
+  }
+
+  [Fact]
+  public async Task Save_FirstSave_UsesTheGivenFolderFromThenOn()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
+    OpenSystem openSystem = sessions.CreateNew("shop", "Shop", null);
+    string folderPath = "/systems/shop";
+    await openSystem.Save(folderPath);
+    openSystem.Apply(new AddComponentChange(ItemId.Parse("orders"), "Orders", null));
+
+    // When
+    await openSystem.Save(null);
+
+    // Then
+    Assert.Equal(folderPath, openSystem.FolderPath);
+    Assert.Equal(folderPath, store.SaveCalls[1].FolderPath);
+  }
+
+  [Fact]
+  public async Task Save_WhenTheStoreFails_KeepsPendingAndRethrows()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    store.SaveFailure = new IOException("Disk full");
+    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
+    OpenSystem openSystem = sessions.CreateNew("shop", "Shop", null);
+
+    // When
+    await Assert.ThrowsAsync<IOException>(() => openSystem.Save("/systems/shop"));
+
+    // Then
+    Assert.Single(openSystem.PendingChanges);
+    Assert.Null(openSystem.FolderPath);
+  }
+
+  [Fact]
+  public async Task SetMachineCodeLocation_OnASavedSystem_StoresItRightAwayByFolderAndStaysSaved()
+  {
+    // Given
+    FakeCodeLocationSettings settings = new FakeCodeLocationSettings();
+    string folderPath = "/systems/shop";
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    OpenSystem openSystem = new OpenSystem(system, folderPath, new FakeSystemFolderStore(), settings);
+    string codePath = "/code/shop";
+
+    // When
+    await openSystem.SetMachineCodeLocation(codePath);
+
+    // Then
+    Assert.Equal(codePath, settings.SettingsByFolder[folderPath].Path);
+    Assert.Equal(CodeLocationSource.Machine, settings.SettingsByFolder[folderPath].PickedSource);
+    Assert.False(openSystem.HasUnsavedChanges);
+    Assert.Equal(codePath, openSystem.CodeLocation);
+  }
+
+  [Fact]
+  public async Task SetMachineCodeLocation_OnANeverSavedSystem_IsStoredAtTheFirstSaveByTheNewFolder()
+  {
+    // Given
+    FakeCodeLocationSettings settings = new FakeCodeLocationSettings();
+    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), settings);
+    OpenSystem openSystem = sessions.CreateNew("shop", "Shop", null);
+    string codePath = "/code/shop";
+    string folderPath = "/systems/shop";
+    await openSystem.SetMachineCodeLocation(codePath);
+    bool wasStoredBeforeSaving = settings.SettingsByFolder.Count > 0;
+
+    // When
+    await openSystem.Save(folderPath);
+
+    // Then
+    Assert.False(wasStoredBeforeSaving);
+    Assert.Equal(codePath, settings.SettingsByFolder[folderPath].Path);
+    Assert.Equal(codePath, openSystem.CodeLocation);
+  }
+
+  [Fact]
+  public async Task SetSharedCodeLocation_StoresItRelativeToTheFolderAndMarksUnsaved()
+  {
+    // Given
+    string folderPath = Path.GetFullPath("/systems/shop");
+    string codePath = Path.GetFullPath("/systems/shop-code");
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    OpenSystem openSystem = new OpenSystem(system, folderPath, new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+
+    // When
+    await openSystem.SetSharedCodeLocation(codePath);
+
+    // Then
+    Assert.Equal(Path.Combine("..", "shop-code"), system.SharedCodeLocation);
+    Assert.True(openSystem.HasUnsavedChanges);
+    Assert.Equal(codePath, openSystem.CodeLocation);
+  }
+
+  [Fact]
+  public async Task SetSharedCodeLocation_OnANeverSavedSystem_IsRefused()
+  {
+    // Given
+    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    OpenSystem openSystem = sessions.CreateNew("shop", "Shop", null);
+
+    // When / Then
+    await Assert.ThrowsAsync<DomainRuleException>(() => openSystem.SetSharedCodeLocation("/code/shop"));
+    Assert.Null(openSystem.System.SharedCodeLocation);
+  }
+
+  [Fact]
+  public async Task PickCodeLocationSource_StoresThePickRightAway()
+  {
+    // Given
+    FakeCodeLocationSettings settings = new FakeCodeLocationSettings();
+    string folderPath = "/systems/shop";
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    OpenSystem openSystem = new OpenSystem(system, folderPath, new FakeSystemFolderStore(), settings);
+
+    // When
+    await openSystem.PickCodeLocationSource(CodeLocationSource.Shared);
+
+    // Then
+    Assert.Equal(CodeLocationSource.Shared, settings.SettingsByFolder[folderPath].PickedSource);
+    Assert.False(openSystem.HasUnsavedChanges);
+  }
+
+  [Theory]
+  [InlineData("/code/machine", null, null, "machine")]
+  [InlineData(null, "../shared", null, "shared")]
+  [InlineData("/code/machine", "../shared", null, "machine")]
+  [InlineData("/code/machine", "../shared", CodeLocationSource.Machine, "machine")]
+  [InlineData("/code/machine", "../shared", CodeLocationSource.Shared, "shared")]
+  [InlineData("/code/machine", null, CodeLocationSource.Shared, "machine")]
+  [InlineData(null, null, null, null)]
+  public void CodeLocation_UsesThePickedSource_OrWhicheverExists_ResolvingSharedAgainstTheFolder(
+    string? machinePath,
+    string? sharedPath,
+    CodeLocationSource? pickedSource,
+    string? expectedSource)
+  {
+    // Given
+    string folderPath = Path.GetFullPath("/systems/shop");
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.SetSharedCodeLocation(sharedPath);
+    MachineCodeLocation machine = new MachineCodeLocation(machinePath, pickedSource);
+
+    // When
+    OpenSystem openSystem = new OpenSystem(system, folderPath, new FakeSystemFolderStore(), new FakeCodeLocationSettings(), machine);
+
+    // Then
+    string? expected = expectedSource switch
+    {
+      "machine" => machinePath,
+      "shared" => Path.GetFullPath(Path.Combine(folderPath, sharedPath!)),
+      _ => null,
+    };
+
+    Assert.Equal(expected, openSystem.CodeLocation);
   }
 
   private static OpenSystem NewOpenSystem()

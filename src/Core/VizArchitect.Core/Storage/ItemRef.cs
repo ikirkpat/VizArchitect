@@ -1,6 +1,6 @@
 using VizArchitect.Core.Systems;
 
-namespace VizArchitect.Core.Editing;
+namespace VizArchitect.Core.Storage;
 
 /// <summary>
 /// Points at one item that has its own file in the system folder: the system itself, or one

@@ -1,10 +1,12 @@
+using VizArchitect.App.Desktop.Text;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Dialogs;
-using VizArchitect.App.Desktop.Views;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
+using VizArchitect.Core.Settings;
 using VizArchitect.Core.Systems;
 
 namespace VizArchitect.App.Desktop.ViewModels;
@@ -30,7 +32,7 @@ public partial class SystemMapViewModel : ObservableObject
     this.dialogs = dialogs;
 
     ReloadBoxes();
-    openSystem.Changed += (sender, args) => ReloadBoxes();
+    openSystem.Changed += OnOpenSystemChanged;
   }
 
   /// <summary>
@@ -46,7 +48,64 @@ public partial class SystemMapViewModel : ObservableObject
   /// <summary>
   /// The status bar text: when the code was last read.
   /// </summary>
-  public string StatusText => MapText.NeverRefreshed;
+  public string StatusText
+  {
+    get
+    {
+      DateTimeOffset? lastRefreshedAt = OpenSystem.System.LastRefreshedAt;
+      if (lastRefreshedAt is null)
+      {
+        return MapText.NeverRefreshed;
+      }
+
+      DateTimeOffset localTime = lastRefreshedAt.Value.ToLocalTime();
+      return string.Format(CultureInfo.CurrentCulture, MapText.LastRefreshedFormat, localTime);
+    }
+  }
+
+  /// <summary>
+  /// The status bar text for the code location in use.
+  /// </summary>
+  public string CodeLocationText
+  {
+    get
+    {
+      string? codeLocation = OpenSystem.CodeLocation;
+      if (codeLocation is null)
+      {
+        return MapText.NoCodeLocation;
+      }
+
+      return string.Format(CultureInfo.CurrentCulture, MapText.CodeLocationFormat, codeLocation);
+    }
+  }
+
+  [RelayCommand]
+  private async Task SetCodeLocation()
+  {
+    CodeLocationDialogViewModel dialog = new CodeLocationDialogViewModel(OpenSystem, dialogs);
+    bool isConfirmed = await dialogs.ShowDialog(dialog);
+    if (!isConfirmed)
+    {
+      return;
+    }
+
+    try
+    {
+      await ApplyCodeLocation(dialog);
+    }
+    catch (Exception exception) when (exception is DomainRuleException or IOException or UnauthorizedAccessException)
+    {
+      await dialogs.ShowError(exception.Message);
+    }
+  }
+
+  [RelayCommand]
+  private async Task EditSystemDetails()
+  {
+    SystemDetailsDialogViewModel dialog = new SystemDetailsDialogViewModel(OpenSystem);
+    await dialogs.ShowDialog(dialog);
+  }
 
   [RelayCommand]
   private async Task AddComponent()
@@ -64,10 +123,43 @@ public partial class SystemMapViewModel : ObservableObject
   }
 
   [RelayCommand(CanExecute = nameof(HasSelectedBox))]
-  private void RemoveComponent()
+  private async Task RemoveComponent()
   {
     Component component = SelectedComponent();
+    string question = string.Format(CultureInfo.CurrentCulture, DialogText.RemoveComponentQuestionFormat, component.Name);
+    bool isConfirmed = await dialogs.Confirm(DialogText.RemoveComponentTitle, question, DialogText.Remove);
+    if (!isConfirmed)
+    {
+      return;
+    }
+
     OpenSystem.Apply(new RemoveComponentChange(component.Id));
+  }
+
+  private async Task ApplyCodeLocation(CodeLocationDialogViewModel dialog)
+  {
+    string? newCodePath = dialog.NewCodePath;
+    if (newCodePath is null)
+    {
+      CodeLocationSource usedSource = dialog.IsUsingShared ? CodeLocationSource.Shared : CodeLocationSource.Machine;
+      await OpenSystem.PickCodeLocationSource(usedSource);
+      return;
+    }
+
+    if (dialog.IsShared)
+    {
+      await OpenSystem.SetSharedCodeLocation(newCodePath);
+      return;
+    }
+
+    await OpenSystem.SetMachineCodeLocation(newCodePath);
+  }
+
+  private void OnOpenSystemChanged(object? sender, EventArgs args)
+  {
+    ReloadBoxes();
+    OnPropertyChanged(nameof(StatusText));
+    OnPropertyChanged(nameof(CodeLocationText));
   }
 
   private bool HasSelectedBox() => SelectedBox is not null;

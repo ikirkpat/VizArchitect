@@ -16,3 +16,4 @@ Each module gets one file, named after the module (e.g. `App.Data.Integration.md
 
 ## Contents
 
+- [VizArchitect.Core](VizArchitect.Core.md) — the product logic shared by every front end: systems, components, unsaved changes, the system folder and machine code location settings (`src/Core/VizArchitect.Core`), used by VizArchitect.App.Desktop.

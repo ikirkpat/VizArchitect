@@ -1,0 +1,63 @@
+# Component
+
+A component is a deployable part of a system, and the level of the map just below
+[System](system.md). The user adds each one by hand on the System level of the map, giving it an
+ID, a name and, if they like, a description; nothing at this level comes from the code. It's shown
+as a box on the System level of the map. Components added outside a plan describe the system as it
+is now, so they're part of the system's actual state. For now a component is an empty box: build
+units are added to components by a later request.
+
+**Also known as:** "Container" in early product discovery, to match C4; renamed to "Component" to
+match `docs/architecture/`.
+
+**Rules:**
+- A component needs an ID and a name. Its description is optional.
+- The ID is typed by the user and follows the same format as a system's: only lowercase letters,
+  digits and hyphens, starting with a letter. It can be changed later.
+- No two components in a system can have the same ID.
+- No two components in a system can have the same name, ignoring capital letters ("Orders" and
+  "orders" count as the same name). The name can't be blank.
+- Adding or editing a component that breaks one of these rules is refused, and the user is told
+  why.
+- A component belongs to exactly one system. When the system's ID changes, its components follow.
+- The user can rename a component, change its description, or remove it at any time. Removing asks
+  first, and anything the component owns is removed with it.
+- A change to a component is unsaved work until the next File → Save.
+- Users can drag a component's box to rearrange the map, but its position isn't saved.
+
+**Watch out:** "component" in `docs/architecture/components/` means one of VizArchitect's own
+deployable services, documented for developers of this product. A Component here is a part of
+the user's system, shown on the map. The name was chosen to match that folder, but the two are
+about different systems.
+
+**In code:**
+
+- **Domain** — `Component` (`src/Core/VizArchitect.Core/Systems/Component.cs`), with its rules
+  checked by `SoftwareSystem` (`src/Core/VizArchitect.Core/Systems/SoftwareSystem.cs`), its ID
+  format in `ItemId` (`src/Core/VizArchitect.Core/Systems/ItemId.cs`) and name rules in
+  `ItemName` (`src/Core/VizArchitect.Core/Systems/ItemName.cs`). Changes to it are
+  `AddComponentChange`, `EditComponentChange` and `RemoveComponentChange`
+  (`src/Core/VizArchitect.Core/Editing/Changes/`).
+- **Data** — one `components/<id>.json` file per component in the system folder, recording its
+  system's ID, shaped by `ComponentFileDocument`
+  (`src/Core/VizArchitect.Core/Storage/ComponentFileDocument.cs`) and written by
+  `JsonSystemFolderStore` (`src/Core/VizArchitect.Core/Storage/JsonSystemFolderStore.cs`).
+- **UI** — added and edited in the "Add component" and "Edit component" dialogs
+  (`ComponentDialogViewModel`,
+  `src/Apps/VizArchitect.App.Desktop/ViewModels/ComponentDialogViewModel.cs`), and drawn as a box
+  on the map (`ComponentBoxViewModel`,
+  `src/Apps/VizArchitect.App.Desktop/ViewModels/ComponentBoxViewModel.cs`, and `MapCanvas`,
+  `src/Apps/VizArchitect.App.Desktop/Map/MapCanvas.cs`).
+
+**Related:**
+
+- **belongs to** [System](system.md) — one system; the component's ID and name are unique within
+  it
+- **is part of** [Actual State](actual-state.md) — when added outside a plan
+- **has many** Build Unit — added by a later request; until then components are empty boxes
+
+**Sources:** [Request 001](../../../specs/001-initialize-system-components/request.md),
+[Product discovery](../../product/discovery.md), [Design notes](../../product/design-notes.md),
+`src/Core/VizArchitect.Core/Systems/`, `src/Core/VizArchitect.Core/Editing/Changes/`,
+`src/Core/VizArchitect.Core/Storage/`, `src/Apps/VizArchitect.App.Desktop/ViewModels/`,
+`src/Apps/VizArchitect.App.Desktop/Map/`

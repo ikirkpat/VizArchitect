@@ -1,4 +1,4 @@
-namespace VizArchitect.App.Desktop.Views;
+namespace VizArchitect.App.Desktop.Text;
 
 /// <summary>
 /// Text shown in the app's dialogs.
@@ -23,11 +23,47 @@ public static class DialogText
   /// <summary>The New system dialog's title.</summary>
   public const string NewSystemTitle = "New system";
 
+  /// <summary>The Edit system dialog's title.</summary>
+  public const string SystemDetailsTitle = "Edit system";
+
   /// <summary>The Add component dialog's title.</summary>
   public const string AddComponentTitle = "Add component";
 
   /// <summary>The Edit component dialog's title.</summary>
   public const string EditComponentTitle = "Edit component";
+
+  /// <summary>The code location dialog's title.</summary>
+  public const string CodeLocationTitle = "Code location";
+
+  /// <summary>The code location dialog's path label.</summary>
+  public const string CodePath = "Where the code is (leave empty to only switch which one is used)";
+
+  /// <summary>Picks the code folder.</summary>
+  public const string Browse = "Browse…";
+
+  /// <summary>Keeps the code location on this machine only.</summary>
+  public const string KeepOnThisMachine = "Keep on this machine only";
+
+  /// <summary>Shares the code location with everyone who opens the system.</summary>
+  public const string ShareWithSystem = "Share with the system (saved as a path relative to its folder)";
+
+  /// <summary>Uses this machine's code location.</summary>
+  public const string UseThisMachines = "Use this machine's code location";
+
+  /// <summary>Uses the shared code location.</summary>
+  public const string UseShared = "Use the shared code location";
+
+  /// <summary>The Remove component confirmation's title.</summary>
+  public const string RemoveComponentTitle = "Remove component";
+
+  /// <summary>The Remove component question: {0} is the component's name.</summary>
+  public const string RemoveComponentQuestionFormat = "Remove \"{0}\"? Anything it owns will be removed with it.";
+
+  /// <summary>Confirms removing something.</summary>
+  public const string Remove = "Remove";
+
+  /// <summary>Shown when the code location dialog is confirmed with nothing to do.</summary>
+  public const string ChooseCodeLocation = "Choose where the system's code is.";
 
   /// <summary>The error message box's title.</summary>
   public const string ErrorTitle = "Something went wrong";

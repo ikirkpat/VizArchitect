@@ -1,0 +1,65 @@
+# System Folder
+
+A system folder is the folder of files that holds one system: its details, its actual state and
+its plans. It points to where the system's code lives but doesn't contain the code. The app makes
+it at the system's first **File → Save**, in a place the user picks, and the user comes back to the
+system later by opening the folder from the File menu. Sharing the folder is how people give
+someone the system: the team shares it however it likes, for example by committing it to the
+repository, and VizArchitect just opens it.
+
+**Rules:**
+- A system folder holds exactly one system, and each system has its own folder.
+- The folder can go anywhere on the user's machine, including inside the repository, as long as
+  it's empty or doesn't exist yet when the system is first saved. A folder that already holds files
+  or a system is refused, and the user is told why.
+- The folder comes into being at the system's first save. If the user backs out of picking a
+  folder, nothing is saved and the work stays in the app as unsaved work.
+- A folder is recognized as a system folder by its root index file, which describes the system.
+  A folder without one can't be opened as a system.
+- Nothing specific to one machine is saved in the folder, so it works on any team member's machine.
+  A code location is only kept in it as a path relative to the folder.
+- Work reaches the folder only when the user chooses File → Save, and a save writes all unsaved
+  work at once. If a save fails, the user is told why and the unsaved work stays in the app.
+- System folders never refer to each other.
+- Opening the folder doesn't read the code, so it stays fast. The app never reopens the last
+  folder on its own; it starts with no system open.
+- Its files should be readable by people, unless that would noticeably slow the product down.
+- Merge conflicts in a shared folder are the team's to resolve; VizArchitect doesn't handle them.
+
+**Watch out:** the system folder is not the folder with the code. The code is wherever the
+system's Code Location points; the system folder may sit inside it, but only points to it.
+
+**In code:**
+
+- **Domain** — no class of its own: the open system knows its folder's path (`OpenSystem.FolderPath`,
+  `src/Core/VizArchitect.Core/Editing/OpenSystem.cs`), which is empty until the first save.
+  `SystemSessions` (`src/Core/VizArchitect.Core/Editing/SystemSessions.cs`) checks a folder can
+  hold a new system and opens one.
+- **Data** — `ISystemFolderStore` (`src/Core/VizArchitect.Core/Storage/ISystemFolderStore.cs`),
+  kept as JSON by `JsonSystemFolderStore`
+  (`src/Core/VizArchitect.Core/Storage/JsonSystemFolderStore.cs`): `system.json` at the root
+  (`SystemFileDocument`) and one `components/<id>.json` per component (`ComponentFileDocument`).
+  `FolderCheck` (`src/Core/VizArchitect.Core/Storage/FolderCheck.cs`) says whether a folder can be
+  used and why not, `SafeFileWriter` (`src/Core/VizArchitect.Core/Storage/SafeFileWriter.cs`)
+  makes sure a failed save never leaves a file half written, and `SystemFolderException`
+  (`src/Core/VizArchitect.Core/Storage/SystemFolderException.cs`) reports a folder that can't be
+  read.
+- **UI** — picked with "Choose an empty folder for the system" at a first save and "Open a system
+  folder" from File → Open system (`AvaloniaDialogService`,
+  `src/Apps/VizArchitect.App.Desktop/Dialogs/AvaloniaDialogService.cs`, with wording in
+  `DialogText`, `src/Apps/VizArchitect.App.Desktop/Views/DialogText.cs`).
+
+**Related:**
+
+- **holds one** [System](../map/system.md) — its details, in the root index file
+- **holds one** [Actual State](../map/actual-state.md)
+- **holds many** Plan — each as a difference from the actual state; plans come in a later request
+- **points to** [Code Location](code-location.md) — where the code lives; a shared code location is kept in the
+  folder as a path relative to it
+
+**Sources:** [Request 001](../../../specs/001-initialize-system-components/request.md),
+[Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Storage/`,
+`src/Core/VizArchitect.Core/Editing/OpenSystem.cs`,
+`src/Core/VizArchitect.Core/Editing/SystemSessions.cs`,
+`src/Apps/VizArchitect.App.Desktop/Dialogs/AvaloniaDialogService.cs`,
+`src/Apps/VizArchitect.App.Desktop/Views/DialogText.cs`

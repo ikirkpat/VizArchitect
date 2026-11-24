@@ -13,12 +13,19 @@ public sealed class ScriptedDialogService : IDialogService
   private readonly Queue<string?> codeFolders = new Queue<string?>();
   private readonly Queue<UnsavedChoice> unsavedChoices = new Queue<UnsavedChoice>();
   private readonly Queue<Func<object, bool>> dialogAnswers = new Queue<Func<object, bool>>();
+  private readonly Queue<bool> confirmAnswers = new Queue<bool>();
   private readonly List<string> errorsShown = new List<string>();
+  private readonly List<string> confirmQuestionsAsked = new List<string>();
 
   /// <summary>
   /// Every error message shown, in order.
   /// </summary>
   public IReadOnlyList<string> ErrorsShown => errorsShown;
+
+  /// <summary>
+  /// Every confirmation question asked, in order.
+  /// </summary>
+  public IReadOnlyList<string> ConfirmQuestionsAsked => confirmQuestionsAsked;
 
   /// <summary>
   /// How many times the user was asked about unsaved work.
@@ -46,6 +53,11 @@ public sealed class ScriptedDialogService : IDialogService
   public void AnswerUnsaved(UnsavedChoice choice) => unsavedChoices.Enqueue(choice);
 
   /// <summary>
+  /// Queues the answer to the next confirmation: true confirms, false cancels.
+  /// </summary>
+  public void AnswerConfirm(bool isConfirmed) => confirmAnswers.Enqueue(isConfirmed);
+
+  /// <summary>
   /// Queues the next dialog's answer. The function gets the dialog's view model, can fill it in
   /// as the user would, and returns true to confirm or false to cancel.
   /// </summary>
@@ -66,6 +78,14 @@ public sealed class ScriptedDialogService : IDialogService
     UnsavedQuestionsAsked++;
     UnsavedChoice choice = Next(unsavedChoices, "unsaved choice");
     return Task.FromResult(choice);
+  }
+
+  /// <inheritdoc />
+  public Task<bool> Confirm(string title, string question, string confirmText)
+  {
+    confirmQuestionsAsked.Add(question);
+    bool isConfirmed = Next(confirmAnswers, "confirmation answer");
+    return Task.FromResult(isConfirmed);
   }
 
   /// <inheritdoc />

@@ -10,6 +10,63 @@
 # Concepts
 # ---------------------------------------------------------------------------------------------
 
+# Map
+:ActualState a owl:Class ;
+    rdfs:label "Actual State" ;
+    rdfs:comment "What a system looks like now, as opposed to what a plan proposes." .
+
+:Component a owl:Class ;
+    rdfs:label "Component" ;
+    rdfs:comment "A deployable part of a system, created by hand with an ID and name unique in its system, shown as a box on the System level of the map." .
+
+:System a owl:Class ;
+    rdfs:label "System" ;
+    rdfs:comment "A user-defined system with its own ID: the top level of the map, made up of components, that a team sets up by hand to plan changes against." .
+
+# Storage
+:CodeLocation a owl:Class ;
+    rdfs:label "Code Location" ;
+    rdfs:comment "Where a system's code lives: kept on one machine as a full path, or shared with the system as a path relative to its folder, with the person picking which is used." .
+
+:SystemFolder a owl:Class ;
+    rdfs:label "System Folder" ;
+    rdfs:comment "The folder that holds one system's details, actual state and plans, and that people share to give someone the system." .
+
 # ---------------------------------------------------------------------------------------------
 # Relationships
 # ---------------------------------------------------------------------------------------------
+
+:actualStateHasComponents a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :ActualState ;
+    rdfs:range :Component .
+
+:hasActualState a owl:ObjectProperty ;
+    rdfs:label "has one" ;
+    rdfs:domain :System ;
+    rdfs:range :ActualState .
+
+:hasCodeLocation a owl:ObjectProperty ;
+    rdfs:label "has one" ;
+    rdfs:domain :System ;
+    rdfs:range :CodeLocation .
+
+:hasComponents a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :System ;
+    rdfs:range :Component .
+
+:holdsActualState a owl:ObjectProperty ;
+    rdfs:label "holds one" ;
+    rdfs:domain :SystemFolder ;
+    rdfs:range :ActualState .
+
+:holdsSystem a owl:ObjectProperty ;
+    rdfs:label "holds one" ;
+    rdfs:domain :SystemFolder ;
+    rdfs:range :System .
+
+:pointsToCodeLocation a owl:ObjectProperty ;
+    rdfs:label "points to" ;
+    rdfs:domain :SystemFolder ;
+    rdfs:range :CodeLocation .

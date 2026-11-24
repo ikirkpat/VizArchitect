@@ -1,0 +1,175 @@
+# Architecture Conventions
+
+## Terminology
+
+Full details: [Domain Logic, Business Logic, Presentation/API Logic, Data Access Logic](https://micollabhub.atlassian.net/wiki/spaces/MiCH/pages/6222053381/Domain+Logic+Business+Logic+Presentation+API+Logic+Data+Access+Logic)
+
+### Domain Logic (and Domain Model)
+
+Logic and models that give the application knowledge of the real world — the "problem space" the application exists in and is solving. Mostly models, plus methods that compute properties on those models. It does not solve business problems itself; it just lets application/business logic understand the real world it's operating in.
+
+Key characteristic: domain logic has no dependencies on other code. A C# assembly containing only domain logic wouldn't depend on any other library. Adding a dependency on something like data access is a red flag that business/application logic has leaked in.
+
+### Application/Business Logic
+
+The logic that determines how the application solves a real-world problem. It uses the domain layer's models and knowledge to carry out workflows, use cases, and operations — user input validation, saving objects via a persistence layer, returning data to the UI/API layer, managing application events.
+
+This layer does state management (e.g. via repositories) but has no idea *how* that state is actually managed, only *that* it is managed and what can be done with it.
+
+Rule of thumb: domain logic defines *what* can be acted upon (entities/concepts available to the app); business logic defines *how* a problem gets solved using those entities/concepts.
+
+**Overlap with Domain Logic**: as systems grow, the line between domain and business logic isn't always sharp — e.g. a method that maintains state between two properties on a domain model could be argued as either (it models real-world behavior a product owner dictates, but it also satisfies a specific business/UAT requirement). There's no formulaic answer; judge these case by case.
+
+### Data Access Logic
+
+Logic concerned with taking data from the application and storing it somewhere — a database, an API, a cache, or another store. Its purpose is to keep the *implementation* of where/how data is stored out of the application; the app just specifies *what* to store.
+
+A common mistake is merging data access with business logic — e.g. business logic calling directly into an ORM/`DbContext`. Instead, wrap the `DbContext` (or equivalent) in a dedicated data-access class, called through an interface so it stays mockable. (This is the Repository pattern referenced in Horizontal Architecture below.)
+
+### Presentation/API/UI Logic
+
+Logic that faces the user or an outside system — the interface the outside world uses to work with the application. It should contain no business logic; it should only orchestrate calls into application/business logic to get work done. Focused on interpreting user input and displaying/returning results.
+
+In an API, this is framework code: Controllers, Views, HTML, etc.
+
+## Interface Design
+
+The interface for the VizArchitect.App.Desktop is designed with the following approach:
+
+The app has no API. Its only interface is the screen a single local user works with, plus the
+files it reads and writes through `VizArchitect.Core`.
+
+### The screen
+
+- **One main window, one menu.** The main window holds the File menu (New system, Open system,
+  Save, Exit) and, once a system is open, the map of that system. There is no second main window
+  and no tabs: one system is open at a time.
+- **Actions on the open system are buttons above the map.** Each button runs a command on the
+  map's view model. Actions on a component act on the box selected by clicking it on the map;
+  their buttons are disabled while nothing is selected.
+- **Anything that needs input opens a modal dialog owned by the main window.** OK applies the
+  change; if it breaks a domain rule, the dialog stays open and shows the reason under the fields,
+  so the user can fix what they typed. Cancel changes nothing.
+- **Dialogs that ask for the same fields share one window.** New system, Edit system, Add
+  component and Edit component all use the ID / name / description dialog, each with its own
+  title and view model.
+- **Unsaved work is shown, not hidden.** The title starts with `* ` while there's unsaved work,
+  and Save is enabled only then. Leaving the open system (new, open, exit or closing the window)
+  first asks Save / Discard / Cancel.
+- **Errors the user can act on are shown in a message box**, with the message Core wrote for the
+  user. A save that fails keeps the unsaved work.
+- **The status bar shows facts about the open system**: when its code was last read, and the code
+  location in use.
+
+### Text the user sees
+
+Every label, title and message the app itself shows is a `const` in a static text class in
+`Views/`: `WindowText` for the main window and menus, `MapText` for the map and status bar,
+`DialogText` for dialogs. XAML reads them with `{x:Static}`. Messages about broken rules or
+unreadable folders come from Core's exceptions and are shown as they are.
+
+### Files
+
+The app never reads or writes a file itself. The system folder and the machine settings file are
+owned by `VizArchitect.Core`; see the [VizArchitect.Core module doc](../../modules/VizArchitect.Core.md).
+
+## Organization
+
+The VizArchitect.App.Desktop architecture is organized with the following approach:
+
+### 1. Horizontal layers (MVVM)
+
+#### Layers:
+1. **Startup** (`Program.cs`, `App.axaml.cs`) — starts Avalonia and builds every real object the
+   app uses. It's the only place that chooses an implementation (the JSON store and settings, the
+   Avalonia dialog service). It depends on every other layer.
+2. **Views** (`Views/`, plus `Map/` for custom drawing) — Avalonia windows, user controls and
+   custom controls. A view binds to its view model and holds no product logic. Code-behind is
+   limited to wiring the window: setting the data context, closing a dialog with its result, and
+   handling window events that need the view model's answer. Views depend on view models.
+3. **View models** (`ViewModels/`) — the screen's state and commands. They call
+   `VizArchitect.Core` for every product rule and every file read or write, and ask the user
+   things only through `IDialogService`. They never reference a window or control type.
+4. **Dialog service** (`Dialogs/`) — the interface view models use to ask the user something in a
+   separate window, and its real Avalonia implementation. The interface depends on nothing; the
+   implementation depends on views.
+5. **Core** (`VizArchitect.Core`, a separate module) — the domain and everything about saving and
+   loading. It knows nothing about the app.
+
+#### Thematic Rules:
+
+- Product logic goes in `VizArchitect.Core`, not in the app. A view model checks only what a
+  screen needs to decide (for example, whether a choice in a dialog makes sense), and leaves domain
+  rules to Core's `DomainRuleException`.
+- View models don't use Avalonia types. Anything that needs a real window goes behind
+  `IDialogService`, so view models can be unit tested with `ScriptedDialogService`.
+- View models change the open system only through `OpenSystem` (`Apply`, `Save`, and the code
+  location methods). They never change a `SoftwareSystem` directly.
+- After a change, screens re-read what they show from `OpenSystem` when it raises `Changed`. A
+  command doesn't patch its own screen state from the result of a change.
+- There's no dependency injection container. A new service is created in `App.CreateMainWindow`
+  and passed down through constructors.
+- Files are grouped by technical kind, not by feature. A new screen adds its view to `Views/`, its
+  view model to `ViewModels/`, and its text to the matching text class.
+
+## Design Patterns
+
+### Startup
+
+- **Hand-wired composition root.** `App.CreateMainWindow` builds the object graph with `new` and
+  constructor arguments. Add new collaborators here, never with a static instance or a service
+  locator.
+
+### Views
+
+- **Window takes its view model in the constructor.** A window or dialog is created with its view
+  model (`new <Name>Dialog(viewModel)`), sets `DataContext` itself, and uses compiled bindings
+  with `x:DataType`. Runtime XAML loading isn't used.
+- **Named controls are exposed as constants.** A control that tests need to find gets an
+  `x:Name`, and the code-behind exposes that name as a `public const string <Control>Name`, so
+  tests don't repeat the string.
+- **Rule-checked dialog window.** A dialog whose OK applies something inherits
+  `RuleCheckedDialog`, wires its OK and Cancel buttons to `OnOk` / `OnCancel`, and shows the view
+  model's `ErrorMessage` under the fields.
+- **Static text classes.** User-facing text is a documented `const` in `WindowText`, `MapText` or
+  `DialogText` (in `Text/`), never a literal in XAML or a view model. View models never reference
+  `Views/`.
+- **Custom-drawn controls for the map.** The map is drawn by one control that renders every box
+  itself and exposes where each box was drawn. Layout is a separate class that only works out
+  positions.
+
+### View models
+
+- **CommunityToolkit.Mvvm source generators.** A view model is a `partial` class deriving from
+  `ObservableObject`. State is a private field with `[ObservableProperty]`; a command is a private
+  method with `[RelayCommand]` (async for anything that awaits), with `CanExecute` where the
+  button can be disabled. Use `[NotifyPropertyChangedFor]` and `[NotifyCanExecuteChangedFor]`
+  for state that other properties or commands depend on.
+- **Reload on `Changed`.** A view model that shows the open system subscribes to
+  `OpenSystem.Changed` and re-reads everything it shows: it rebuilds its collections and raises
+  `PropertyChanged` for computed text. Computed text such as `Title` or `StatusText` is a plain
+  getter over `OpenSystem`, not a stored field.
+- **Rule-checked dialog view model.** A dialog whose OK applies something derives from
+  `RuleCheckedDialogViewModel` (or `ItemDetailsDialogViewModel` for ID / name / description) and
+  overrides `Accept()` to parse the input and call Core. `Confirm()` turns a
+  `DomainRuleException` into `ErrorMessage` and keeps the dialog open. Blank optional fields
+  become null through `OptionalText`.
+- **Named factories for a dialog's modes.** When one dialog view model serves several actions, it
+  has a private constructor and a static factory per action (`ForAdd`, `ForEdit`), each giving its
+  own title.
+- **Collect, then apply.** When applying a dialog's choices can write a file or fail with an I/O
+  error, the dialog view model only collects and checks the choices, and the view model that
+  opened it applies them after OK and shows any error.
+- **Commands catch only the errors the user can act on.** A command catches Core's
+  `SystemFolderException` or `DomainRuleException`, and `IOException` /
+  `UnauthorizedAccessException` around file work, and shows the message through
+  `IDialogService.ShowError`. Anything else is left to crash.
+- **Guard before leaving.** Every action that leaves the open system first awaits
+  `UnsavedWorkGuard.ConfirmLeave` and stops if it returns false.
+
+### Dialog service
+
+- **One interface for every separate window.** Folder pickers, message boxes, the unsaved-work
+  question and the app's own dialogs all go through `IDialogService`. A new dialog adds its view
+  model, its window, and a branch in `AvaloniaDialogService.CreateDialogFor` that maps the view
+  model type to the window. Pickers return null when the user backs out.

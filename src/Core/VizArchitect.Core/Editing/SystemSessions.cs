@@ -23,6 +23,11 @@ public sealed class SystemSessions
   }
 
   /// <summary>
+  /// Whether a new system can be saved in this folder: it must be empty or not exist yet.
+  /// </summary>
+  public FolderCheck CheckFolder(string folderPath) => store.CheckFolder(folderPath);
+
+  /// <summary>
   /// Starts a new system. Nothing is written: the whole system is unsaved work until its first save.
   /// </summary>
   /// <exception cref="DomainRuleException">The ID or name isn't allowed.</exception>
@@ -35,4 +40,16 @@ public sealed class SystemSessions
     openSystem.Apply(new CreateSystemChange());
     return openSystem;
   }
+
+  /// <summary>
+  /// Opens the system saved in a folder, with no unsaved work.
+  /// </summary>
+  /// <exception cref="SystemFolderException">The folder isn't a system folder or can't be read.</exception>
+  public async Task<OpenSystem> Open(string folderPath)
+  {
+    SoftwareSystem system = await store.Load(folderPath);
+    MachineCodeLocation? machineCodeLocation = await codeLocationSettings.Get(folderPath);
+    return new OpenSystem(system, folderPath, store, codeLocationSettings, machineCodeLocation);
+  }
 }
+

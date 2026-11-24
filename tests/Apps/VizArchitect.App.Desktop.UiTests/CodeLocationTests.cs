@@ -1,0 +1,49 @@
+using VizArchitect.App.Desktop.Text;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.App.Desktop.Views;
+using VizArchitect.Core.Editing;
+using VizArchitect.Core.Systems;
+using VizArchitect.Core.Tests.Fakes;
+
+namespace VizArchitect.App.Desktop.UiTests;
+
+public class CodeLocationTests
+{
+  [AvaloniaFact]
+  public void SetCodeLocationOnThisMachine_LeavesTheTitleUnstarred()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    string folderPath = Path.GetFullPath("/systems/shop");
+    store.PutSystem(folderPath, new SoftwareSystem(ItemId.Parse("shop"), "Shop", null));
+    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    string codePath = Path.GetFullPath("/code/shop");
+    dialogs.AnswerFolderToOpen(folderPath);
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      CodeLocationDialogViewModel dialog = (CodeLocationDialogViewModel)dialogViewModel;
+      dialog.CodePath = codePath;
+      return dialog.Confirm();
+    });
+    window.Show();
+    window.FindControl<MenuItem>(MainWindow.OpenSystemMenuItemName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+
+    // When
+    mapView.FindControl<Button>(SystemMapView.SetCodeLocationButtonName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    TextBlock codeLocation = mapView.FindControl<TextBlock>(SystemMapView.CodeLocationTextName)!;
+    Assert.Equal("Shop" + WindowText.TitleSeparator + WindowText.AppName, window.Title);
+    Assert.Contains(codePath, codeLocation.Text);
+  }
+}

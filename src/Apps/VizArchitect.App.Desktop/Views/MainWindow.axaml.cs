@@ -23,6 +23,9 @@ public partial class MainWindow : Window
   /// <summary>The name of the map of the open system.</summary>
   public const string MapViewName = "MapView";
 
+  private readonly MainWindowViewModel viewModel;
+  private bool isCloseConfirmed;
+
   /// <summary>
   /// Creates the window for its view model.
   /// </summary>
@@ -30,7 +33,35 @@ public partial class MainWindow : Window
   {
     InitializeComponent();
 
+    this.viewModel = viewModel;
     DataContext = viewModel;
-    viewModel.CloseRequested += (sender, args) => Close();
+    viewModel.CloseRequested += OnCloseRequested;
+    Closing += OnClosing;
+  }
+
+  private void OnCloseRequested(object? sender, EventArgs args)
+  {
+    isCloseConfirmed = true;
+    Close();
+  }
+
+  // Closing can't wait for the user's answer, so it's cancelled, and the window closes again
+  // once the unsaved-work question says it may.
+  private async void OnClosing(object? sender, WindowClosingEventArgs args)
+  {
+    if (isCloseConfirmed)
+    {
+      return;
+    }
+
+    args.Cancel = true;
+    bool canClose = await viewModel.ConfirmClose();
+    if (!canClose)
+    {
+      return;
+    }
+
+    isCloseConfirmed = true;
+    Close();
   }
 }

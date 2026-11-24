@@ -1,3 +1,4 @@
+using VizArchitect.App.Desktop.Text;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using VizArchitect.App.Desktop.ViewModels;
@@ -38,6 +39,14 @@ public sealed class AvaloniaDialogService : IDialogService
   }
 
   /// <inheritdoc />
+  public async Task<bool> Confirm(string title, string question, string confirmText)
+  {
+    ConfirmDialog dialog = new ConfirmDialog(title, question, confirmText);
+    bool? isConfirmed = await dialog.ShowDialog<bool?>(getOwner());
+    return isConfirmed == true;
+  }
+
+  /// <inheritdoc />
   public Task ShowError(string message)
   {
     MessageDialog dialog = new MessageDialog(message);
@@ -54,14 +63,14 @@ public sealed class AvaloniaDialogService : IDialogService
 
   private static Window CreateDialogFor(object dialogViewModel)
   {
-    if (dialogViewModel is NewSystemDialogViewModel newSystemDialog)
+    if (dialogViewModel is ItemDetailsDialogViewModel itemDetailsDialog)
     {
-      return new NewSystemDialog(newSystemDialog);
+      return new ItemDetailsDialog(itemDetailsDialog);
     }
 
-    if (dialogViewModel is ComponentDialogViewModel componentDialog)
+    if (dialogViewModel is CodeLocationDialogViewModel codeLocationDialog)
     {
-      return new ComponentDialog(componentDialog);
+      return new CodeLocationDialog(codeLocationDialog);
     }
 
     throw new ArgumentException($"No dialog is set up for {dialogViewModel.GetType().Name}.", nameof(dialogViewModel));

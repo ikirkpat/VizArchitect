@@ -1,4 +1,4 @@
-using CommunityToolkit.Mvvm.ComponentModel;
+using VizArchitect.App.Desktop.Text;
 using VizArchitect.Core.Editing;
 
 namespace VizArchitect.App.Desktop.ViewModels;
@@ -6,23 +6,15 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// <summary>
 /// File → New system: asks for the new system's ID, name and description.
 /// </summary>
-public partial class NewSystemDialogViewModel : RuleCheckedDialogViewModel
+public class NewSystemDialogViewModel : ItemDetailsDialogViewModel
 {
   private readonly SystemSessions sessions;
 
-  [ObservableProperty]
-  private string idText = string.Empty;
-
-  [ObservableProperty]
-  private string name = string.Empty;
-
-  [ObservableProperty]
-  private string? description;
-
   /// <summary>
-  /// Creates the dialog.
+  /// Creates the dialog with empty fields.
   /// </summary>
   public NewSystemDialogViewModel(SystemSessions sessions)
+    : base(DialogText.NewSystemTitle, string.Empty, string.Empty, null)
   {
     this.sessions = sessions;
   }

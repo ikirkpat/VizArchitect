@@ -1,0 +1,56 @@
+# Actual State
+
+The actual state is what a system looks like now, as opposed to what a plan proposes. Every system
+has one, kept in its system folder next to its plans, and every plan is stored as a difference from
+it: only what the plan adds, changes or removes. Today it's made up of the system's components,
+which the user adds by hand, and the time the system's code was last read. Reading the code to
+update it (a "refresh") happens only when the user asks, so the actual state can be out of date
+until someone refreshes it.
+
+**Rules:**
+- A system has exactly one actual state.
+- Components added outside a plan, including during setup, are part of the actual state, not of a
+  plan.
+- The actual state is refreshed from the code only when the user asks. Opening a system doesn't
+  read the code, so opening stays fast.
+- The time of the last refresh is always shown. Before the code has ever been read, it shows
+  "Never refreshed".
+- Changes to the actual state reach the system folder only at the next File → Save.
+- Plans are independent differences from the actual state; one plan can't build on another.
+- After a refresh, plan changes that no longer line up with the actual state are flagged for the
+  user to fix by hand, and plan changes the code now matches are marked "built". (Product
+  decision; refreshing and plans aren't built yet.)
+
+**Watch out:** the actual state has no class of its own in the code: it's the system's components
+plus `LastRefreshedAt` on `SoftwareSystem`. The system open in the app (`OpenSystem`) shows the
+actual state with the user's unsaved changes already applied; the actual state in the system
+folder is the one as of the last save.
+
+**In code:**
+
+- **Domain** — no class of its own: the `Components` and `LastRefreshedAt` of `SoftwareSystem`
+  (`src/Core/VizArchitect.Core/Systems/SoftwareSystem.cs`). Reading the code to refresh it isn't
+  built yet, so `LastRefreshedAt` is only ever read from the system folder.
+- **Data** — the `lastRefreshedAt` field of `system.json` (`SystemFileDocument`,
+  `src/Core/VizArchitect.Core/Storage/SystemFileDocument.cs`) and the `components/<id>.json`
+  files (`ComponentFileDocument`, `src/Core/VizArchitect.Core/Storage/ComponentFileDocument.cs`),
+  written by `JsonSystemFolderStore`
+  (`src/Core/VizArchitect.Core/Storage/JsonSystemFolderStore.cs`).
+- **UI** — the component boxes on the System level of the map, and the status bar's "Never
+  refreshed" / "Last refreshed …" text (`SystemMapViewModel`,
+  `src/Apps/VizArchitect.App.Desktop/ViewModels/SystemMapViewModel.cs`, with wording in `MapText`,
+  `src/Apps/VizArchitect.App.Desktop/Views/MapText.cs`).
+
+**Related:**
+
+- **belongs to** [System](system.md) — one actual state per system
+- **has many** [Component](component.md) — the components added outside a plan
+- **is kept in** [System Folder](../storage/system-folder.md) — next to the system's plans
+- **is the base of** Plan — each plan is stored as a difference from the actual state; plans come
+  in a later request
+
+**Sources:** [Request 001](../../../specs/001-initialize-system-components/request.md),
+[Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/SoftwareSystem.cs`,
+`src/Core/VizArchitect.Core/Storage/`, `src/Core/VizArchitect.Core/Editing/OpenSystem.cs`,
+`src/Apps/VizArchitect.App.Desktop/ViewModels/SystemMapViewModel.cs`,
+`src/Apps/VizArchitect.App.Desktop/Views/MapText.cs`

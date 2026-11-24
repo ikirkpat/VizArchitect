@@ -11,16 +11,13 @@ public sealed class FakeSystemFolderStore : ISystemFolderStore
 {
   private readonly List<SaveCall> saveCalls = new List<SaveCall>();
   private readonly Dictionary<string, SoftwareSystem> systemsByFolder = new Dictionary<string, SoftwareSystem>();
+  private readonly Queue<FolderCheck> folderCheckAnswers = new Queue<FolderCheck>();
 
   /// <summary>
   /// Every save, in order.
   /// </summary>
   public IReadOnlyList<SaveCall> SaveCalls => saveCalls;
 
-  /// <summary>
-  /// What <see cref="CheckFolder"/> answers. Usable unless the test changes it.
-  /// </summary>
-  public FolderCheck FolderCheckAnswer { get; set; } = FolderCheck.Usable();
 
   /// <summary>
   /// When set, every save throws this.
@@ -28,15 +25,41 @@ public sealed class FakeSystemFolderStore : ISystemFolderStore
   public Exception? SaveFailure { get; set; }
 
   /// <summary>
+  /// When set, every load throws this.
+  /// </summary>
+  public Exception? LoadFailure { get; set; }
+
+  /// <summary>
+  /// Queues the answer to the next folder check. With nothing queued, every folder is usable.
+  /// </summary>
+  public void AnswerFolderCheck(FolderCheck answer) => folderCheckAnswers.Enqueue(answer);
+
+  /// <summary>
   /// Makes <see cref="Load"/> return this system for this folder.
   /// </summary>
   public void PutSystem(string folderPath, SoftwareSystem system) => systemsByFolder[folderPath] = system;
 
   /// <inheritdoc />
-  public FolderCheck CheckFolder(string folderPath) => FolderCheckAnswer;
+  public FolderCheck CheckFolder(string folderPath)
+  {
+    if (folderCheckAnswers.Count == 0)
+    {
+      return FolderCheck.Usable();
+    }
+
+    return folderCheckAnswers.Dequeue();
+  }
 
   /// <inheritdoc />
-  public Task<SoftwareSystem> Load(string folderPath) => Task.FromResult(systemsByFolder[folderPath]);
+  public Task<SoftwareSystem> Load(string folderPath)
+  {
+    if (LoadFailure is not null)
+    {
+      throw LoadFailure;
+    }
+
+    return Task.FromResult(systemsByFolder[folderPath]);
+  }
 
   /// <inheritdoc />
   public Task Save(

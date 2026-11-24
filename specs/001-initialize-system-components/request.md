@@ -98,6 +98,9 @@ yet. The product has no working features yet, so every answer is C.
    3. **How will the architect fix a mistake in a component?**
       They can rename it, change its description, or remove it, since the user controls everything
       about a component (U1). — **C**
+      1. **How will the architect avoid removing a component by mistake?**
+         Removing asks first, naming the component and warning that anything it owns is removed
+         with it. Cancel keeps it (OQ15). — **C**
    4. **How will the components be kept?**
       As part of the system's actual state in the system folder (Q18), written when the architect
       saves (see 6). Components added during setup describe the system as it is now, so they're
@@ -300,6 +303,12 @@ These came from feedback given after design (an ID next to the name):
 - **OQ14** (breakdown 1.3.2, 3.1.1): Which characters may an ID use?
   **Answer:** Lowercase letters, digits and hyphens, starting with a letter (e.g. `orders-api`).
 
+This came from reviewing the built feature's open questions:
+
+- **OQ15** (breakdown 3.3.1): Should removing a component ask first? It can already be undone by
+  discarding unsaved work.
+  **Answer:** Yes. Ask to confirm, and explain that anything owned by the component is removed too.
+
 ## Completion checks
 
 - [x] C1 every breakdown question has an answer, or an open question that asks for it.
@@ -309,6 +318,9 @@ These came from feedback given after design (an ID next to the name):
 - [x] C4 every open question has an answer.
 - [x] C5 nothing in the outcome cites or refers to code or parts of the codebase. Everything is in
   domain language.
+
+**Fixed while checking (remove confirmation, 2026-11-24):** Added 3.3.1 and OQ15. No new open
+questions came up.
 
 **Fixed while checking (ID feedback, 2026-11-24):** Added a required ID to System and Component
 (1.1, 1.3, 1.3.1, 1.3.2, 3.1, 3.1.1), their domain model entries, policies and definitions, and

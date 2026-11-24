@@ -14,7 +14,6 @@ public sealed class ComponentBoxViewModel
   {
     ComponentId = component.Id;
     Name = component.Name;
-    Description = component.Description;
   }
 
   /// <summary>
@@ -31,9 +30,4 @@ public sealed class ComponentBoxViewModel
   /// The name shown in the box.
   /// </summary>
   public string Name { get; }
-
-  /// <summary>
-  /// The component's description, if any.
-  /// </summary>
-  public string? Description { get; }
 }

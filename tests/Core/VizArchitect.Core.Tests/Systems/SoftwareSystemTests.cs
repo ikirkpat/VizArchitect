@@ -126,4 +126,63 @@ public class SoftwareSystemTests
     // Then
     Assert.Empty(system.Components);
   }
+
+  [Fact]
+  public void EditDetails_ChangesIdNameAndDescription()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId newId = ItemId.Parse("web-shop");
+
+    // When
+    system.EditDetails(newId, "Web shop", "Sells online");
+
+    // Then
+    Assert.Equal(newId, system.Id);
+    Assert.Equal("Web shop", system.Name);
+    Assert.Equal("Sells online", system.Description);
+  }
+
+  [Fact]
+  public void EditDetails_RejectsAnInvalidIdOrBlankName()
+  {
+    // Given
+    ItemId id = ItemId.Parse("shop");
+    SoftwareSystem system = new SoftwareSystem(id, "Shop", null);
+
+    // When / Then
+    Assert.Throws<DomainRuleException>(() => system.EditDetails(id, " ", null));
+    Assert.Equal("Shop", system.Name);
+  }
+
+  [Fact]
+  public void EditDetails_WhenTheIdChanges_UpdatesEveryComponentsSystemId()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddComponent(ItemId.Parse("orders"), "Orders", null);
+    system.AddComponent(ItemId.Parse("billing"), "Billing", null);
+    ItemId newId = ItemId.Parse("web-shop");
+
+    // When
+    system.EditDetails(newId, "Shop", null);
+
+    // Then
+    Assert.All(system.Components, component => Assert.Equal(newId, component.SystemId));
+  }
+
+  [Fact]
+  public void SetSharedCodeLocation_StoresTheRelativePath()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    string relativePath = "../shop-code";
+
+    // When
+    system.SetSharedCodeLocation(relativePath);
+
+    // Then
+    Assert.Equal(relativePath, system.SharedCodeLocation);
+  }
 }
+

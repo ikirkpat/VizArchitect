@@ -1,0 +1,52 @@
+<views:RuleCheckedDialog xmlns="https://github.com/avaloniaui"
+                         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                         xmlns:text="using:VizArchitect.App.Desktop.Text"
+                         xmlns:editing="using:VizArchitect.Core.Editing"
+                         xmlns:views="using:VizArchitect.App.Desktop.Views"
+                         xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
+                         x:Class="VizArchitect.App.Desktop.Views.CodeLocationDialog"
+                         x:DataType="vm:CodeLocationDialogViewModel"
+                         Title="{x:Static text:DialogText.CodeLocationTitle}"
+                         Width="520"
+                         SizeToContent="Height"
+                         CanResize="False"
+                         WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="16" Spacing="8">
+    <TextBlock Text="{Binding CurrentCodeLocation}"
+               IsVisible="{Binding CurrentCodeLocation, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <TextBlock Text="{x:Static text:DialogText.CodePath}" TextWrapping="Wrap" />
+    <DockPanel>
+      <Button DockPanel.Dock="Right"
+              Margin="8,0,0,0"
+              Content="{x:Static text:DialogText.Browse}"
+              Command="{Binding BrowseCommand}" />
+      <TextBox Text="{Binding CodePath}" />
+    </DockPanel>
+    <RadioButton GroupName="KeepOn"
+                 Content="{x:Static text:DialogText.KeepOnThisMachine}"
+                 IsChecked="{Binding !IsShared}" />
+    <RadioButton GroupName="KeepOn"
+                 Content="{x:Static text:DialogText.ShareWithSystem}"
+                 IsChecked="{Binding IsShared}"
+                 IsEnabled="{Binding CanShare}" />
+    <TextBlock Text="{x:Static editing:OpenSystem.SaveBeforeSharingReason}"
+               IsVisible="{Binding !CanShare}"
+               FontStyle="Italic" />
+    <StackPanel Spacing="8" IsVisible="{Binding HasBoth}">
+      <RadioButton GroupName="Use"
+                   Content="{x:Static text:DialogText.UseThisMachines}"
+                   IsChecked="{Binding !IsUsingShared}" />
+      <RadioButton GroupName="Use"
+                   Content="{x:Static text:DialogText.UseShared}"
+                   IsChecked="{Binding IsUsingShared}" />
+    </StackPanel>
+    <TextBlock Text="{Binding ErrorMessage}"
+               Foreground="Firebrick"
+               TextWrapping="Wrap"
+               IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Content="{x:Static text:DialogText.Ok}" IsDefault="True" Click="OnOk" />
+      <Button Content="{x:Static text:DialogText.Cancel}" IsCancel="True" Click="OnCancel" />
+    </StackPanel>
+  </StackPanel>
+</views:RuleCheckedDialog>

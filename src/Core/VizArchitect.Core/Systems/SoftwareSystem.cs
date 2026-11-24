@@ -26,6 +26,30 @@ public sealed class SoftwareSystem
   }
 
   /// <summary>
+  /// Rebuilds a system as it was saved. The same rules apply as when it was made.
+  /// </summary>
+  /// <exception cref="DomainRuleException">The saved system breaks a rule.</exception>
+  public static SoftwareSystem Restore(
+    ItemId id,
+    string name,
+    string? description,
+    string? sharedCodeLocation,
+    DateTimeOffset? lastRefreshedAt,
+    IEnumerable<Component> components)
+  {
+    SoftwareSystem system = new SoftwareSystem(id, name, description);
+    system.SharedCodeLocation = sharedCodeLocation;
+    system.LastRefreshedAt = lastRefreshedAt;
+
+    foreach (Component component in components)
+    {
+      system.AddComponent(component.Id, component.Name, component.Description);
+    }
+
+    return system;
+  }
+
+  /// <summary>
   /// The system's ID.
   /// </summary>
   public ItemId Id { get; private set; }
@@ -55,6 +79,29 @@ public sealed class SoftwareSystem
   /// The system's components.
   /// </summary>
   public IReadOnlyList<Component> Components => components;
+
+  /// <summary>
+  /// Changes the system's ID, name and description. Every component's owner ID follows a new ID.
+  /// </summary>
+  /// <exception cref="DomainRuleException">The name is blank.</exception>
+  public void EditDetails(ItemId id, string name, string? description)
+  {
+    ItemName.RequireValid(name);
+
+    Id = id;
+    Name = name;
+    Description = description;
+    MoveComponentsTo(id);
+  }
+
+  /// <summary>
+  /// Sets the code location shared with everyone who opens the system: a path relative to the
+  /// system folder, or null for none.
+  /// </summary>
+  public void SetSharedCodeLocation(string? relativePath)
+  {
+    SharedCodeLocation = relativePath;
+  }
 
   /// <summary>
   /// Adds a component.
@@ -93,6 +140,15 @@ public sealed class SoftwareSystem
   {
     int index = IndexOfComponent(id);
     components.RemoveAt(index);
+  }
+
+  private void MoveComponentsTo(ItemId systemId)
+  {
+    for (int index = 0; index < components.Count; index++)
+    {
+      Component component = components[index];
+      components[index] = new Component(component.Id, component.Name, component.Description, systemId);
+    }
   }
 
   private int IndexOfComponent(ItemId id)
