@@ -130,6 +130,7 @@ treated as a module), the same way as VizArchitect.CodePort (D1).
 - **It's the desktop application**: the v1 front end (Q44).
 - **It's what the user interacts with, and it talks to the VizArchitect.CodePort adapters**
   (D1, D2).
+- **It's built with Avalonia** (D5).
 
 ### What follows from this (our reading, not confirmed)
 
@@ -218,14 +219,57 @@ When VizArchitect.Core has code, run:
 
 ## D5. UI framework for VizArchitect.App.Desktop
 
-**Status:** Not decided. A spike comes first.
+**Status:** Decided 2026-11-24: **Avalonia**. Answers D3's choice of UI framework.
 
 ### What we decided
 
-- **Before choosing, we build a throwaway spike**: the same small map canvas, built twice.
+- **VizArchitect.App.Desktop is built with Avalonia.**
+- The choice came from a throwaway spike: the same small map canvas, built twice.
   1. **Avalonia**: all-.NET, runs on Windows, macOS, and Linux (D3.3).
-  2. **One web option**: for example, React Flow with ELK.js for layout, in a desktop shell.
-- The spike is thrown away. It exists only to inform D5.
+  2. **One web option**: React Flow with ELK.js for layout, in an Electron shell.
+- The spike is thrown away. Its results are kept below.
+
+### Why Avalonia
+
+- **Both options were smooth on the views the product actually shows.** Drilled-in views of a
+  few dozen boxes ran at 60 frames per second, the display's limit, in both.
+- **Avalonia stayed smooth at scale; the web option didn't.** With all 2,000 boxes and 5,000
+  lines on screen, Avalonia zoomed at 49 frames per second and React Flow at 2.8.
+- **Core and the C# adapter run in the same process.** The web option needs a separate .NET
+  process and a bridge to talk to it, which the spike didn't even build.
+- **The web option's main advantage didn't show up.** Its graph libraries are more mature, but
+  ELK.js was slower than MSAGL (the .NET layout library) on the large graph.
+- **The web option had extra Linux packaging trouble.** Electron wouldn't start without turning
+  off Chromium's sandbox.
+
+### Spike results (2026-11-24)
+
+Run on Linux (Wayland, RTX 5060 Ti). Both versions used exactly the same made-up graph: 2,137
+boxes (1,950 types) and 5,000 lines, with some planned items.
+
+| | Avalonia + MSAGL | React Flow + ELK.js (Electron) |
+|---|---|---|
+| Zooming, normal views | 60 fps | 60 fps |
+| Zooming, all 2,000 boxes on screen | 49 fps | 2.8 fps |
+| Layout, normal views | 1–99 ms | 8–146 ms |
+| Layout, 2,000 boxes with no grouping | 4.3–4.9 s | 7.5–10.4 s |
+| Drill-down, breadcrumbs, rolled-up lines, planned styling | All worked | All worked |
+| Code size | About 1,700 lines of C# | About 1,150 lines of TypeScript, CSS, and JS |
+| Talks to `VizArchitect.Core` | Same process | Needs a .NET side process and a bridge (not built) |
+
+Other findings:
+
+- **A view of 2,000 boxes with no grouping is unreadable in any framework or layout.** Drill-down
+  and rolled-up lines are what make large systems readable.
+- **The Avalonia canvas was a custom control that draws with Skia**, not one of the Avalonia
+  graph libraries. Its speed came from drawing only what's on screen, skipping text too small to
+  read, and merging lines into a few shapes.
+- **MSAGL's force-directed layout failed on the large graph**: all boxes in one column, 8.2 s.
+  Its MDS layout worked. MSAGL's options are poorly documented.
+- **Avalonia 12 has small API changes from 11**, and most online examples are for 11.
+
+The spike's code lived in `spikes/` on the `spike/d5-ui-framework` branch (last commit
+`d9e91fa`), with a README per option holding the full results.
 
 ### Options considered (2026-11-24)
 
@@ -239,9 +283,9 @@ When VizArchitect.Core has code, run:
 Avalonia graph libraries found: Nodely, FlowGraph, NodeEditor (wieslawsoltes), Plexus, and
 AvaloniaGraphControl. Their performance claims come from the authors, not independent tests.
 
-### What the spike should show (our proposal, not confirmed)
+### What the spike was judged on
 
-Both versions use the **same made-up graph**, about 2,000 boxes and 5,000 lines (D5.1), and are
+Both versions used the **same made-up graph**, about 2,000 boxes and 5,000 lines (D5.1), and were
 judged on:
 
 - smooth scroll-to-zoom and drag-to-pan (G3),
@@ -258,3 +302,18 @@ judged on:
 | D5.1 | ~~How big should the spike's test graph be?~~ | **Answered:** About 2,000 boxes and 5,000 lines. |
 | D5.2 | ~~How much time does the spike get?~~ | **Answered:** No time limit is enforced. |
 | D5.3 | ~~Where does the spike's code live: a branch, or a separate `spikes/` folder that's deleted afterward?~~ | **Answered:** A `spikes/` folder on its own branch, deleted once D5 is decided. |
+| D5.4 | Do we build our own canvas control, as the spike did, or try one of the Avalonia graph libraries? | The custom control was simple and fast, but every canvas feature (selection, search highlighting, editing) has to be built by hand. |
+| D5.5 | Is MSAGL the layout library for the real app? | It worked in the spike, but its documentation is thin and its force-directed layout failed on the large graph. |
+| D5.6 | When do we check Avalonia on Windows and macOS? | The spike only ran on Linux, and D3.3 requires all three. |
+| D5.7 | How does the canvas show lines to boxes outside the current view? | Inside a folder, most lines lead elsewhere, so the spike's folder views looked nearly empty. Neither spike solved this. |
+
+### What follows from this (our reading, not confirmed)
+
+- `VizArchitect.App.Desktop` is a .NET project that references `VizArchitect.Core` directly, in
+  the same process, as D4 pictures it.
+- The Avalonia version in use when the spike ran was 12.1.6.
+
+### Next step
+
+Delete the `spike/d5-ui-framework` branch (D5.3). Then answer D5.4 and D5.5 before building the
+canvas in `VizArchitect.App.Desktop`.
