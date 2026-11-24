@@ -224,6 +224,8 @@ When VizArchitect.Core has code, run:
 ### What we decided
 
 - **VizArchitect.App.Desktop is built with Avalonia.**
+- **The map canvas is our own Avalonia control that draws with Skia**, as in the spike, not a
+  graph library (D5.4).
 - The choice came from a throwaway spike: the same small map canvas, built twice.
   1. **Avalonia**: all-.NET, runs on Windows, macOS, and Linux (D3.3).
   2. **One web option**: React Flow with ELK.js for layout, in an Electron shell.
@@ -302,7 +304,7 @@ judged on:
 | D5.1 | ~~How big should the spike's test graph be?~~ | **Answered:** About 2,000 boxes and 5,000 lines. |
 | D5.2 | ~~How much time does the spike get?~~ | **Answered:** No time limit is enforced. |
 | D5.3 | ~~Where does the spike's code live: a branch, or a separate `spikes/` folder that's deleted afterward?~~ | **Answered:** A `spikes/` folder on its own branch, deleted once D5 is decided. |
-| D5.4 | Do we build our own canvas control, as the spike did, or try one of the Avalonia graph libraries? | The custom control was simple and fast, but every canvas feature (selection, search highlighting, editing) has to be built by hand. |
+| D5.4 | ~~Do we build our own canvas control, as the spike did, or try one of the Avalonia graph libraries?~~ | **Answered (2026-11-24):** Our own canvas control. It was proven at 49 fps with 2,000 boxes, and it's shaped to our map. The libraries checked were NodeEditorAvalonia, Nodely, Plexus, FlowGraph, AvaloniaGraphControl, and GoDiagram. The free ones either draw one control per box (the approach that slowed React Flow down), are node editors for visual programming, or are very young. GoDiagram is mature but paid per developer. The cost: selection, search highlighting, and editing are built by hand. |
 | D5.5 | Is MSAGL the layout library for the real app? | It worked in the spike, but its documentation is thin and its force-directed layout failed on the large graph. |
 | D5.6 | When do we check Avalonia on Windows and macOS? | The spike only ran on Linux, and D3.3 requires all three. |
 | D5.7 | How does the canvas show lines to boxes outside the current view? | Inside a folder, most lines lead elsewhere, so the spike's folder views looked nearly empty. Neither spike solved this. |
@@ -315,4 +317,4 @@ judged on:
 
 ### Next step
 
-Answer D5.4 and D5.5 before building the canvas in `VizArchitect.App.Desktop`.
+Answer D5.5 before building the canvas in `VizArchitect.App.Desktop`.
