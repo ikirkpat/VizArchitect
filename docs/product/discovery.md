@@ -54,7 +54,7 @@ Checked 2026-11-24. Feature claims come from vendor sites and are not tested unl
 
 ### How the map is built
 
-_Reworked on 2026-11-24 (U1 to U6). This replaces the original rule from Q3, "defaults come from
+_Reworked on 2026-11-24 (U1 to U7). This replaces the original rule from Q3, "defaults come from
 the code; the user can override them", along with Q5 and Q35._
 
 - **U1: The user creates the System and Container levels by hand.** Nothing at these levels comes
@@ -77,6 +77,25 @@ the code; the user can override them", along with Q5 and Q35._
 - **U6: On refresh, a build unit whose code can't be found is flagged and kept.** It stays on the
   map with its last-known contents, marked "code not found". The user fixes the path or deletes the
   build unit.
+- **U7: Each container has an "add from entry point" button.** It speeds up setup while keeping
+  it in the user's hands:
+  1. The user picks the **entry point file** of the container's top-level build unit (for
+     example, a `.csproj` or a `package.json`) and an **adapter**.
+  2. The adapter works out the **tree of other build units** that the entry point depends on, and
+     adds them all as build units under the container.
+  3. For each one, it checks whether that build unit **already exists elsewhere in the system**.
+     If it does, the existing build unit is reused instead of being read again. (Being referenced
+     by several containers then makes it a module, per U5.)
+  4. **Q47: When the adapter can't read a dependency**, such as a project in another language or
+     a third-party package, VizArchitect automatically tries the other installed adapters on it.
+     If one fits, that adapter reads it as a build unit. If none fit, it's shown as an **external
+     box**: a build unit with no contents, so the dependency is still visible.
+  5. **A "hide external boxes" button** hides or shows all external boxes on the map, along with
+     their dependency lines, much like the dependency kind filters (Q42). **External boxes are
+     hidden by default**, so users see their own code first.
+- **Q46: A refresh re-follows each container's entry point** and keeps its tree exactly in sync.
+  Build units the code newly depends on are added automatically. Build units it no longer depends
+  on are removed automatically.
 
 | Level | Who makes it | What the user controls |
 |---|---|---|
@@ -97,8 +116,11 @@ the code; the user can override them", along with Q5 and Q35._
 
 **What follows from this (our reading, not confirmed):**
 
-- Setting up a large codebase means creating many build units by hand, for example one per project
-  in a 50-project .NET solution (see **Risks**).
+- U7 adds to the adapter contract: an adapter must be able to follow an entry point to the tree
+  of build units it depends on.
+- If a build unit removed by a refresh (Q46) is still referenced by another container, it
+  presumably stays, possibly no longer as a module (U5). If a plan refers to a removed build unit,
+  that plan change is flagged (Q23).
 - Since adapters now start at the build unit, the adapter contract covers everything **below** the
   build unit, plus finding dependencies to other build units (U4).
 
@@ -340,8 +362,10 @@ Gaps found by walking through the [user journeys](user-journeys.md) (G1 to G9):
 
 ## Open questions
 
-None right now. Q1 to Q45, the three contradictions found in review (A to C), and the user
-journey gaps (G1 to G9) are answered; see **Decisions so far**.
+Q1 to Q45, the three contradictions found in review (A to C), the user journey gaps (G1 to G9),
+and the map-building rework (U1 to U7, Q46, Q47) are answered; see **Decisions so far**.
+
+None are open right now.
 
 ## Risks
 
@@ -357,9 +381,17 @@ journey gaps (G1 to G9) are answered; see **Decisions so far**.
   teams, the main users (Q43).
 - **Plans drifting from the code.** Plans are diffs against the snapshot. After a refresh,
   mismatches are flagged for the user to fix (Q23), so drift is visible but still manual work.
-- **Manual setup effort.** The user creates every system, container, and build unit by hand (U1,
-  U2). A large codebase can have dozens of build units. If setup takes too long, "any developer"
-  (Q43) may never get started.
+- **Manual setup effort.** The user creates every system and container by hand (U1). The "add from
+  entry point" button (U7) fills in build units from one file per container, which keeps setup
+  short for most codebases. Systems with many containers still take some manual work.
+- **Noisy maps from external boxes.** Every third-party package that no adapter can read becomes
+  an external box (Q47). A typical .NET or Node project has dozens of packages, so the map could
+  fill up with boxes that matter less than the team's own code. External boxes are hidden by default,
+  with a button to show them (U7), so this mostly goes away. The cost is that users may not know
+  the external dependencies are there.
+- **Silent removals on refresh.** A refresh removes build units the code no longer depends on
+  (Q46) without asking. If the entry point's references are briefly broken (for example, a
+  half-finished change on the developer's machine), a refresh could remove large parts of the map.
 - **Hard adapter contract.** Adapters must find dependencies to build units in **other languages**
   too (U4). That's much harder than reading one language, and it's asked of every adapter,
   including ones written by other people (Q8).

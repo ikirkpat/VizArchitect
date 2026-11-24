@@ -8,7 +8,7 @@ now answered; see **Gap answers**, and **Decisions so far** in discovery.
 The point is to test whether the decisions fit together in real use. These are not designs: they
 describe what the user does and sees, not how the product is built.
 
-_Drafted 2026-11-24. J1 and J5 updated the same day for the reworked map building (U1 to U6 in
+_Drafted 2026-11-24. J1 and J5 updated the same day for the reworked map building (U1 to U7 in
 discovery)._
 
 ## People
@@ -25,8 +25,10 @@ Dana's team has a .NET codebase. Dana wants a map of it.
 2. Dana creates a new system folder, picking where it goes (G1).
 3. Dana tells VizArchitect where the code is on their machine (Q24).
 4. Dana creates the containers by hand, one for each thing the team deploys (U1).
-5. Dana creates a build unit for each project, choosing the .NET adapter for each. The adapter asks
-   for the project file (U2, U3).
+5. On each container, Dana presses "add from entry point", picks the container's top-level
+   `.csproj`, and chooses the .NET adapter. The adapter follows the project's references and adds
+   every build unit it depends on. A build unit another container already added is reused, not
+   read again (U7).
 6. The adapter reads each build unit's code and fills in its contents. VizArchitect saves the
    actual state in the folder (Q18). How long this may take has no target yet (G2).
 7. Dependencies between build units are found automatically (U4). A shared library referenced by
