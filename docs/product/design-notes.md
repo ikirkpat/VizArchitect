@@ -228,6 +228,8 @@ When VizArchitect.Core has code, run:
   graph library (D5.4).
 - **Boxes are placed and lines routed by MSAGL**, Microsoft's .NET layout library, using the
   `Msagl` NuGet package (D5.5).
+- **Users can drag boxes to rearrange the map, but their positions aren't saved** for now
+  (D5.8).
 - The choice came from a throwaway spike: the same small map canvas, built twice.
   1. **Avalonia**: all-.NET, runs on Windows, macOS, and Linux (D3.3).
   2. **One web option**: React Flow with ELK.js for layout, in an Electron shell.
@@ -310,16 +312,21 @@ judged on:
 | D5.5 | ~~Is MSAGL the layout library for the real app?~~ | **Answered (2026-11-24):** Yes, MSAGL. It's proven in the spike (drilled-in views in 1–99 ms), pure .NET, MIT, and runs on all three OSes. It also has what dragging boxes needs: line routers that don't move boxes (`SplineRouter`, `RectilinearEdgeRouter`, `StraightLineEdges`), a drag helper (`IncrementalDragger`), and position locks for re-layout (`CreateLock`). Use the `Msagl` package (1.2.1 at the time), published from Microsoft's repo by MSAGL's original author. The spike used the older `Microsoft.Msagl` 1.1.6, and `AutomaticGraphLayout` stopped at 1.1.12 in 2021. The force-directed layout's failure in the spike was most likely our setup: it refines existing positions (its docs suggest running MDS first), and the spike started every box at the same point. Other options checked: ELK run in .NET through ClearScript (the fallback if MSAGL falls short), Graphviz through `Rubjerg.Graphviz`, `Nodely.Algorithms`, GraphShape, and writing our own. The risk: MSAGL is kept up by about one person, with a release every year or two. It's MIT and pure .NET, so we could keep our own copy if needed. |
 | D5.6 | When do we check Avalonia on Windows and macOS? | The spike only ran on Linux, and D3.3 requires all three. |
 | D5.7 | How does the canvas show lines to boxes outside the current view? | Inside a folder, most lines lead elsewhere, so the spike's folder views looked nearly empty. Neither spike solved this. |
-| D5.8 | Can users drag boxes to rearrange the map, and if so, are their positions saved? | Dragging itself is easy (our canvas plus MSAGL). Saving positions is the real work: they'd be stored in the system folder (Core, D4), kept through refreshes, and handled when boxes appear or disappear. Hand-placed and automatic positions also need a rule for which wins. |
+| D5.8 | ~~Can users drag boxes to rearrange the map, and if so, are their positions saved?~~ | **Answered (2026-11-24):** Users can rearrange boxes. Saving their positions is left for later, so Core doesn't store box positions for now. Dragging itself is easy (our canvas plus MSAGL). Saving positions later means storing them in the system folder (Core, D4), keeping them through refreshes, handling boxes that appear or disappear, and a rule for whether hand-placed or automatic positions win. |
 
 ### What follows from this (our reading, not confirmed)
 
 - `VizArchitect.App.Desktop` is a .NET project that references `VizArchitect.Core` directly, in
   the same process, as D4 pictures it.
 - The Avalonia version in use when the spike ran was 12.1.6.
+- Because positions aren't saved (D5.8), a rearranged view goes back to MSAGL's automatic layout
+  whenever it's laid out again: when the user leaves the view and comes back, on refresh, or when
+  the app restarts. Whether a rearrangement should last while the app stays open is a later
+  choice.
+- Dragging a box only re-routes the lines (MSAGL's routers, which don't move other boxes). It
+  doesn't re-run the layout.
 
 ### Next step
 
-Answer D5.8 before building the canvas in `VizArchitect.App.Desktop`, because it decides whether
-box positions are part of what Core saves. D5.6 and D5.7 can be answered while the canvas is
+The canvas in `VizArchitect.App.Desktop` can be built. D5.6 and D5.7 can be answered while it's
 built.
