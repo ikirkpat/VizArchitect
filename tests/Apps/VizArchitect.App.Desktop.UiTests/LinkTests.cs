@@ -73,6 +73,33 @@ public class LinkTests
   }
 
   [AvaloniaFact]
+  public void HoverIcons_StayWhileThePointerCrossesTheGapToThem_EvenOverANeighbouringBox()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemInOrders(window, viewModel, dialogs, Array.Empty<IntegrationDto>(), "web", "domain", "data");
+    MapCanvas canvas = CanvasOf(window);
+    string leftmost = canvas.LaidOutBoxes.OrderBy(box => box.Value.X).First().Key;
+    Rect box = canvas.LaidOutBoxes[leftmost];
+    MoveTo(window, canvas, canvas.Viewport.ToScreenPoint(box.Center));
+    IReadOnlyList<ShownIcon> icons = canvas.ShownIcons;
+    Point inTheGap = new Point((box.Right + icons[0].Spot.Left) / 2, icons[0].Spot.Center.Y);
+
+    // When
+    MoveTo(window, canvas, canvas.Viewport.ToScreenPoint(inTheGap));
+    IReadOnlyList<ShownIcon> iconsInTheGap = canvas.ShownIcons;
+    MoveTo(window, canvas, canvas.Viewport.ToScreenPoint(icons[1].Spot.Center));
+
+    // Then
+    Assert.Equal(icons, iconsInTheGap);
+    Assert.Equal(icons, canvas.ShownIcons);
+    Assert.Equal("source reference", ToolTip.GetTip(canvas));
+  }
+
+  [AvaloniaFact]
   public void WhileLinking_ValidBuildUnitShowsTargetLook_RefusedOneShowsNotAllowedWithReason()
   {
     // Given

@@ -115,4 +115,26 @@ public class LinkGeometryTests
     Assert.False(isNearPastTheEnd);
     Assert.False(isNearFarAbove);
   }
+
+  [Fact]
+  public void IsInHoverZone_CoversTheBoxTheGapAndTheIcons_ButNotBelowTheIcons()
+  {
+    // Given
+    Rect box = new Rect(0, 0, 100, 50);
+    IReadOnlyList<Rect> spots = LinkGeometry.IconSpots(box, 2);
+    Point inTheGap = new Point((box.Right + spots[0].Left) / 2, spots[0].Center.Y);
+    Point belowTheIcons = new Point(spots[0].Center.X, spots[0].Bottom + 10);
+
+    // When
+    bool isOnBox = LinkGeometry.IsInHoverZone(box, spots, box.Center);
+    bool isInGap = LinkGeometry.IsInHoverZone(box, spots, inTheGap);
+    bool isOnLastIcon = LinkGeometry.IsInHoverZone(box, spots, spots[1].Center);
+    bool isBelow = LinkGeometry.IsInHoverZone(box, spots, belowTheIcons);
+
+    // Then
+    Assert.True(isOnBox);
+    Assert.True(isInGap);
+    Assert.True(isOnLastIcon);
+    Assert.False(isBelow);
+  }
 }

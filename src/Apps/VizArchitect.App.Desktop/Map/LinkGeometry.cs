@@ -134,6 +134,27 @@ public static class LinkGeometry
     return gap.Length <= LineHitTolerance;
   }
 
+  /// <summary>
+  /// Whether a point is on a hovered box or on the strip beside it that holds its icons, including
+  /// the gap between the two, so moving from the box to an icon never leaves the hover.
+  /// </summary>
+  public static bool IsInHoverZone(Rect box, IReadOnlyList<Rect> iconSpots, Point point)
+  {
+    if (box.Contains(point))
+    {
+      return true;
+    }
+
+    if (iconSpots.Count == 0)
+    {
+      return false;
+    }
+
+    double stripRight = iconSpots.Max(spot => spot.Right);
+    Rect strip = new Rect(box.Right, box.Top, stripRight - box.Right, IconSize);
+    return strip.Contains(point);
+  }
+
   // Where the ray from the box's center towards a point leaves the box.
   private static Point EdgeTowards(Rect box, Point center, Point towards)
   {

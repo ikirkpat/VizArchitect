@@ -224,16 +224,16 @@ public sealed partial class MapCanvas
     }
   }
 
-  // The hovered box stays hovered while the pointer is on its icons, so they can be reached.
+  // The hovered box stays hovered while the pointer is on it or on the strip that holds its icons,
+  // gap included, so the icons can be reached. That strip wins over a box it overlaps.
   private void UpdateHover(Point mapPoint)
   {
-    MapBoxViewModel? boxUnderPointer = BoxAt(mapPoint);
     ShownIcon? iconUnderPointer = IconAt(mapPoint);
 
-    MapBoxViewModel? hovered = boxUnderPointer;
-    if (hovered is null && iconUnderPointer is not null)
+    MapBoxViewModel? hovered = hoveredBox;
+    if (!IsInHoverZone(mapPoint))
     {
-      hovered = hoveredBox;
+      hovered = BoxAt(mapPoint);
     }
 
     string? tip = iconUnderPointer?.Point.Name;
@@ -246,6 +246,17 @@ public sealed partial class MapCanvas
 
     hoveredBox = hovered;
     InvalidateVisual();
+  }
+
+  private bool IsInHoverZone(Point mapPoint)
+  {
+    if (hoveredBox is null || !LaidOutBoxes.TryGetValue(hoveredBox.Key, out Rect box))
+    {
+      return false;
+    }
+
+    IReadOnlyList<Rect> spots = ShownIcons.Select(icon => icon.Spot).ToList();
+    return LinkGeometry.IsInHoverZone(box, spots, mapPoint);
   }
 
   private ShownIcon? IconAt(Point mapPoint)
