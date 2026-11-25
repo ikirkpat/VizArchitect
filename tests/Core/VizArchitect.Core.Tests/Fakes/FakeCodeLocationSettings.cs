@@ -1,4 +1,5 @@
 using VizArchitect.Core.Settings;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Tests.Fakes;
 

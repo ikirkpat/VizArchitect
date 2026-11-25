@@ -1,7 +1,6 @@
 using VizArchitect.App.Desktop.Text;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Systems;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
@@ -10,12 +9,12 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// </summary>
 public class ComponentDialogViewModel : ItemDetailsDialogViewModel
 {
-  private readonly OpenSystem openSystem;
+  private readonly IOpenSystem openSystem;
   private readonly ItemId? editedComponentId;
 
   private ComponentDialogViewModel(
-    OpenSystem openSystem,
-    Component? editedComponent,
+    IOpenSystem openSystem,
+    ComponentDto? editedComponent,
     string title)
     : base(
       title,
@@ -30,7 +29,7 @@ public class ComponentDialogViewModel : ItemDetailsDialogViewModel
   /// <summary>
   /// A dialog that adds a new component.
   /// </summary>
-  public static ComponentDialogViewModel ForAdd(OpenSystem openSystem)
+  public static ComponentDialogViewModel ForAdd(IOpenSystem openSystem)
   {
     return new ComponentDialogViewModel(openSystem, null, DialogText.AddComponentTitle);
   }
@@ -38,7 +37,7 @@ public class ComponentDialogViewModel : ItemDetailsDialogViewModel
   /// <summary>
   /// A dialog that edits a component, filled in with what it has now.
   /// </summary>
-  public static ComponentDialogViewModel ForEdit(OpenSystem openSystem, Component component)
+  public static ComponentDialogViewModel ForEdit(IOpenSystem openSystem, ComponentDto component)
   {
     return new ComponentDialogViewModel(openSystem, component, DialogText.EditComponentTitle);
   }
@@ -49,17 +48,12 @@ public class ComponentDialogViewModel : ItemDetailsDialogViewModel
     ItemId id = ItemId.Parse(IdText);
     string? optionalDescription = OptionalText(Description);
 
-    ISystemChange change = CreateChange(id, optionalDescription);
-    openSystem.Apply(change);
-  }
-
-  private ISystemChange CreateChange(ItemId id, string? optionalDescription)
-  {
     if (editedComponentId is null)
     {
-      return new AddComponentChange(id, Name, optionalDescription);
+      openSystem.AddComponent(id, Name, optionalDescription);
+      return;
     }
 
-    return new EditComponentChange(editedComponentId, id, Name, optionalDescription);
+    openSystem.EditComponent(editedComponentId, id, Name, optionalDescription);
   }
 }

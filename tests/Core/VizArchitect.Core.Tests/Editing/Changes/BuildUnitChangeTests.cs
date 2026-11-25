@@ -1,6 +1,7 @@
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Tests.Editing.Changes;
 

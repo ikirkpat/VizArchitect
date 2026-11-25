@@ -5,7 +5,7 @@ organized, and the infrastructure they share.
 
 The suite has no tests yet. The rules below come from the suite's description and the planned
 tests in `specs/001-initialize-system-components/tasks.md`. Snippets are illustrative: the
-classes they use (`MainWindowViewModel`, `ScriptedDialogService`, `JsonSystemFolderStore`) are
+classes they use (`MainWindowViewModel`, `ScriptedDialogService`, `FakeSystemSessions`) are
 planned but not written yet, so check their real names and constructors before copying.
 
 ## Test structure
@@ -46,15 +46,14 @@ Each test then builds what it needs itself:
   shown.
 
 Tests build the view model by hand rather than reusing `App.axaml.cs`, so each test picks its own
-store (a fake, or the real JSON store on a temporary folder) and dialog answers. For example
-(from `SaveTests`):
+fakes of `VizArchitect.Core.Api` and dialog answers. For example (from `SaveTests`):
 
 ```csharp
-using TempFolder temp = new TempFolder();
+string systemFolder = Path.GetFullPath("/systems/shop");
 ScriptedDialogService dialogs = new ScriptedDialogService();
-dialogs.AnswerFolderToSave(temp.PathOf("shop"));
+dialogs.AnswerFolderToSave(systemFolder);
 
-SystemSessions sessions = new SystemSessions(new JsonSystemFolderStore(), new FakeCodeLocationSettings());
+FakeSystemSessions sessions = new FakeSystemSessions();
 MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs);
 MainWindow window = new MainWindow(viewModel);
 window.Show();
@@ -115,11 +114,10 @@ Planned in `specs/001-initialize-system-components/tasks.md`:
   `IDialogService` fake whose answers the test queues up, and which records every error shown.
   It lives in the unit test project and is shared with this suite through a project reference;
   don't write a second dialog fake here.
-- **Core's JSON store** — the real store from `VizArchitect.Core`, used with a temporary folder
-  wherever saving or opening is involved.
-
-- **`TempFolder`** — shared from `tests/Core/VizArchitect.Core.IntegrationTests`, which this project
-  references. Always put it in a `using`.
+- **Core.Api fakes** — `FakeSystemSessions` and `FakeOpenSystem` from
+  `VizArchitect.App.Desktop.Tests`; save and open tests check what the fake recorded (`SavedTo`, the
+  opened fake). Real file reading and writing is covered by the integration tests. This project
+  doesn't reference Core or Core's test projects.
 
 Before adding new shared infrastructure, check the unit test project for one that already does
 the job.

@@ -1,7 +1,6 @@
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.Tests.ViewModels;
 
@@ -11,8 +10,7 @@ public class CodeLocationDialogViewModelTests
   public void ForANeverSavedSystem_OffersOnlyKeepOnThisMachine()
   {
     // Given
-    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
-    OpenSystem openSystem = sessions.CreateNew("shop", "Shop", null);
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
     CodeLocationDialogViewModel dialog = new CodeLocationDialogViewModel(openSystem, new ScriptedDialogService());
     dialog.CodePath = "/code/shop";
     dialog.IsShared = true;

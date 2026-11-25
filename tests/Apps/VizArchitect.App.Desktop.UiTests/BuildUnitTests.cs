@@ -12,11 +12,9 @@ using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.Core.Api;
 using VizArchitect.App.Desktop.Views;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Systems;
-using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.UiTests;
 
@@ -57,7 +55,7 @@ public class BuildUnitTests
     Assert.Equal(MapText.AddBuildUnit, addBuildUnit.Header);
     Point expectedTopLeft = canvas.Viewport.ToMapPoint(rightClickSpot);
     Assert.Equal(expectedTopLeft, canvas.LaidOutBoxes["api"].TopLeft);
-    BuildUnit buildUnit = Assert.Single(viewModel.Map!.OpenSystem.System.Components[0].BuildUnits);
+    BuildUnitDto buildUnit = Assert.Single(viewModel.Map!.OpenSystem.Current.Components[0].BuildUnits);
     Assert.Equal("src/Orders.Api", buildUnit.CodePath?.Value);
   }
 
@@ -70,7 +68,7 @@ public class BuildUnitTests
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     await StartSystemInOrders(window, viewModel, scriptedDialogs);
-    OpenSystem openSystem = viewModel.Map!.OpenSystem;
+    IOpenSystem openSystem = viewModel.Map!.OpenSystem;
     AvaloniaDialogService dialogs = new AvaloniaDialogService(() => window);
     BuildUnitDialogViewModel dialogViewModel = BuildUnitDialogViewModel.ForAdd(openSystem, OrdersId, dialogs);
 
@@ -92,7 +90,7 @@ public class BuildUnitTests
     Assert.Equal(4, boxes.Count);
     Assert.True(showing.IsCompleted);
     Assert.True(await showing);
-    BuildUnit buildUnit = Assert.Single(openSystem.System.Components[0].BuildUnits);
+    BuildUnitDto buildUnit = Assert.Single(openSystem.Current.Components[0].BuildUnits);
     Assert.Equal("src/Orders.Api/Orders.Api.csproj", buildUnit.CodePath?.Value);
   }
 
@@ -136,7 +134,7 @@ public class BuildUnitTests
     // Then
     Assert.IsType<ComponentLevelViewModel>(viewModel.Map.Level);
     Assert.Equal(newCodeLocation, viewModel.Map.OpenSystem.CodeLocation);
-    Assert.Equal("Store", viewModel.Map.OpenSystem.System.Name);
+    Assert.Equal("Store", viewModel.Map.OpenSystem.Current.Name);
     Assert.Equal("Store", viewModel.Map.Breadcrumbs[0].Text);
     Assert.True(canBrowseAfter);
   }
@@ -164,7 +162,7 @@ public class BuildUnitTests
 
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
   {
-    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    FakeSystemSessions sessions = new FakeSystemSessions();
     return new MainWindowViewModel(sessions, dialogs);
   }
 
@@ -183,9 +181,9 @@ public class BuildUnitTests
     window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!.Command!.Execute(null);
     Dispatcher.UIThread.RunJobs();
 
-    OpenSystem openSystem = viewModel.Map!.OpenSystem;
+    IOpenSystem openSystem = viewModel.Map!.OpenSystem;
     await openSystem.SetMachineCodeLocation(CodeLocation);
-    openSystem.Apply(new AddComponentChange(OrdersId, "Orders", null));
+    openSystem.AddComponent(OrdersId, "Orders", null);
     viewModel.Map.OpenComponent(OrdersId);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();

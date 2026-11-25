@@ -1,11 +1,8 @@
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Settings;
-using VizArchitect.Core.Systems;
-using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.Tests.ViewModels;
 
@@ -18,7 +15,7 @@ public class BuildUnitDialogViewModelTests
   public void ForAdd_Accept_AddsTheBuildUnitWithItsRelativeCodePath()
   {
     // Given
-    OpenSystem openSystem = NewOpenSystemWithOrders(CodeLocation);
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders(CodeLocation);
     BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForAdd(openSystem, OrdersId, new ScriptedDialogService());
     dialog.IdText = "api";
     dialog.Name = "Orders API";
@@ -30,7 +27,7 @@ public class BuildUnitDialogViewModelTests
 
     // Then
     Assert.True(isClosed);
-    BuildUnit buildUnit = Assert.Single(openSystem.System.Components[0].BuildUnits);
+    BuildUnitDto buildUnit = Assert.Single(openSystem.Current.Components[0].BuildUnits);
     Assert.Equal("api", buildUnit.Id.Value);
     Assert.Equal("Orders API", buildUnit.Name);
     Assert.Equal("Web API", buildUnit.Description);
@@ -41,7 +38,7 @@ public class BuildUnitDialogViewModelTests
   public void ForAdd_BlankCodePath_AddsItWithoutOne()
   {
     // Given
-    OpenSystem openSystem = NewOpenSystemWithOrders(null);
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders(null);
     BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForAdd(openSystem, OrdersId, new ScriptedDialogService());
     dialog.IdText = "api";
     dialog.Name = "Orders API";
@@ -52,14 +49,14 @@ public class BuildUnitDialogViewModelTests
 
     // Then
     Assert.True(isClosed);
-    Assert.Null(Assert.Single(openSystem.System.Components[0].BuildUnits).CodePath);
+    Assert.Null(Assert.Single(openSystem.Current.Components[0].BuildUnits).CodePath);
   }
 
   [Fact]
   public void ForAdd_CodePathOutsideTheCodeLocation_StaysOpenWithTheReason()
   {
     // Given
-    OpenSystem openSystem = NewOpenSystemWithOrders(CodeLocation);
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders(CodeLocation);
     BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForAdd(openSystem, OrdersId, new ScriptedDialogService());
     dialog.IdText = "api";
     dialog.Name = "Orders API";
@@ -71,15 +68,16 @@ public class BuildUnitDialogViewModelTests
     // Then
     Assert.False(isClosed);
     Assert.NotNull(dialog.ErrorMessage);
-    Assert.Empty(openSystem.System.Components[0].BuildUnits);
+    Assert.Empty(openSystem.Current.Components[0].BuildUnits);
   }
 
   [Fact]
   public void ForAdd_TakenId_StaysOpenWithTheReason()
   {
     // Given
-    OpenSystem openSystem = NewOpenSystemWithOrders(null);
-    openSystem.Apply(new AddBuildUnitChange(OrdersId, ItemId.Parse("api"), "Orders API", null, null));
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders(null);
+    string reason = "Another build unit in \"Orders\" already has the ID \"api\".";
+    openSystem.FailNextWith(reason);
     BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForAdd(openSystem, OrdersId, new ScriptedDialogService());
     dialog.IdText = "api";
     dialog.Name = "Another API";
@@ -89,14 +87,14 @@ public class BuildUnitDialogViewModelTests
 
     // Then
     Assert.False(isClosed);
-    Assert.NotNull(dialog.ErrorMessage);
+    Assert.Equal(reason, dialog.ErrorMessage);
   }
 
   [Fact]
   public void ForAdd_Title_IsAddBuildUnit()
   {
     // Given
-    OpenSystem openSystem = NewOpenSystemWithOrders(null);
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders(null);
 
     // When
     BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForAdd(openSystem, OrdersId, new ScriptedDialogService());
@@ -109,9 +107,9 @@ public class BuildUnitDialogViewModelTests
   public void ForEdit_IsFilledInAndAppliesEveryDetail()
   {
     // Given
-    OpenSystem openSystem = NewOpenSystemWithOrders(CodeLocation);
-    openSystem.Apply(new AddBuildUnitChange(OrdersId, ItemId.Parse("api"), "Orders API", "Web API", CodePath.Parse("src/Api")));
-    BuildUnit buildUnit = openSystem.System.Components[0].BuildUnits[0];
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders(CodeLocation);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", "Web API", CodePath.Parse("src/Api"));
+    BuildUnitDto buildUnit = openSystem.Current.Components[0].BuildUnits[0];
 
     // When
     BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForEdit(openSystem, buildUnit, new ScriptedDialogService());
@@ -129,18 +127,20 @@ public class BuildUnitDialogViewModelTests
     Assert.Equal(DialogText.EditBuildUnitTitle, dialog.Title);
     Assert.Equal(("api", "Orders API", "Web API", "src/Api"), (idShown, nameShown, descriptionShown, codePathShown));
     Assert.True(isClosed);
-    BuildUnit edited = Assert.Single(openSystem.System.Components[0].BuildUnits);
+    BuildUnitDto edited = Assert.Single(openSystem.Current.Components[0].BuildUnits);
     Assert.Equal("web-api", edited.Id.Value);
     Assert.Equal("Web API", edited.Name);
     Assert.Null(edited.Description);
     Assert.Equal("src/Web", edited.CodePath?.Value);
   }
 
-  private static OpenSystem NewOpenSystemWithOrders(string? codeLocation)
+  private static FakeOpenSystem NewOpenSystemWithOrders(string? codeLocation)
   {
-    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
-    system.AddComponent(OrdersId, "Orders", null);
-    MachineCodeLocation machine = new MachineCodeLocation(codeLocation, null);
-    return new OpenSystem(system, null, new FakeSystemFolderStore(), new FakeCodeLocationSettings(), machine);
+    ComponentDto orders = new ComponentDto(OrdersId, "Orders", null, Array.Empty<BuildUnitDto>());
+    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, new[] { orders });
+    FakeOpenSystem openSystem = new FakeOpenSystem(system, null, false);
+    openSystem.StartWithCodeLocations(codeLocation, null, null);
+    return openSystem;
   }
+
 }

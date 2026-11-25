@@ -1,3 +1,5 @@
+using VizArchitect.Domain.Common;
+
 namespace VizArchitect.Core.Storage;
 
 /// <summary>

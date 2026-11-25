@@ -1,2 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../VizArchitect.Core.Api/VizArchitect.Core.Api.csproj" />
+    <ProjectReference Include="../VizArchitect.Domain.Common/VizArchitect.Domain.Common.csproj" />
+  </ItemGroup>
 </Project>

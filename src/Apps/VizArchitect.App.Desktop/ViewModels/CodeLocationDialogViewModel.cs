@@ -2,9 +2,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.Text;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Settings;
-using VizArchitect.Core.Systems;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
@@ -16,6 +15,7 @@ namespace VizArchitect.App.Desktop.ViewModels;
 public partial class CodeLocationDialogViewModel : RuleCheckedDialogViewModel
 {
   private readonly IDialogService dialogs;
+  private readonly string? cannotShareReason;
 
   [ObservableProperty]
   private string codePath = string.Empty;
@@ -29,16 +29,16 @@ public partial class CodeLocationDialogViewModel : RuleCheckedDialogViewModel
   /// <summary>
   /// Creates the dialog for the open system.
   /// </summary>
-  public CodeLocationDialogViewModel(OpenSystem openSystem, IDialogService dialogs)
+  public CodeLocationDialogViewModel(IOpenSystem openSystem, IDialogService dialogs)
   {
     this.dialogs = dialogs;
 
-    MachineCodeLocation? machine = openSystem.MachineCodeLocation;
-    string? sharedPath = openSystem.System.SharedCodeLocation;
-    CanShare = openSystem.FolderPath is not null;
-    HasBoth = machine?.Path is not null && sharedPath is not null;
+    CodeLocationsDto codeLocations = openSystem.CodeLocations;
+    cannotShareReason = codeLocations.CannotShareReason;
+    CanShare = cannotShareReason is null;
+    HasBoth = codeLocations.MachinePath is not null && codeLocations.SharedPath is not null;
     CurrentCodeLocation = openSystem.CodeLocation;
-    isUsingShared = machine?.PickedSource == CodeLocationSource.Shared;
+    isUsingShared = codeLocations.PickedSource == CodeLocationSource.Shared;
   }
 
   /// <summary>
@@ -66,7 +66,7 @@ public partial class CodeLocationDialogViewModel : RuleCheckedDialogViewModel
   {
     if (IsShared && !CanShare)
     {
-      throw new DomainRuleException(OpenSystem.SaveBeforeSharingReason);
+      throw new DomainRuleException(cannotShareReason!);
     }
 
     if (NewCodePath is null && !HasBoth)

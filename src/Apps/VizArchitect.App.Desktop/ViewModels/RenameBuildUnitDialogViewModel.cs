@@ -1,7 +1,6 @@
 using VizArchitect.App.Desktop.Text;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Systems;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
@@ -10,13 +9,13 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// </summary>
 public class RenameBuildUnitDialogViewModel : RenameDialogViewModel
 {
-  private readonly OpenSystem openSystem;
-  private readonly BuildUnit buildUnit;
+  private readonly IOpenSystem openSystem;
+  private readonly BuildUnitDto buildUnit;
 
   /// <summary>
   /// Creates the dialog for a build unit, filled in with its ID and name.
   /// </summary>
-  public RenameBuildUnitDialogViewModel(OpenSystem openSystem, BuildUnit buildUnit)
+  public RenameBuildUnitDialogViewModel(IOpenSystem openSystem, BuildUnitDto buildUnit)
     : base(DialogText.RenameBuildUnitTitle, buildUnit.Id.Value, buildUnit.Name)
   {
     this.openSystem = openSystem;
@@ -28,14 +27,12 @@ public class RenameBuildUnitDialogViewModel : RenameDialogViewModel
   {
     ItemId id = ItemId.Parse(IdText);
 
-    EditBuildUnitChange change = new EditBuildUnitChange(
+    openSystem.EditBuildUnit(
       buildUnit.ComponentId,
       buildUnit.Id,
       id,
       Name,
       buildUnit.Description,
       buildUnit.CodePath);
-
-    openSystem.Apply(change);
   }
 }

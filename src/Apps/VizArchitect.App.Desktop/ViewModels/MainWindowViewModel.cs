@@ -2,8 +2,8 @@ using VizArchitect.App.Desktop.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Dialogs;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Storage;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
@@ -12,7 +12,7 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// </summary>
 public partial class MainWindowViewModel : ObservableObject
 {
-  private readonly SystemSessions sessions;
+  private readonly ISystemSessions sessions;
   private readonly IDialogService dialogs;
   private readonly UnsavedWorkGuard unsavedWorkGuard;
 
@@ -25,7 +25,7 @@ public partial class MainWindowViewModel : ObservableObject
   /// <summary>
   /// Creates the main window's view model with no system open.
   /// </summary>
-  public MainWindowViewModel(SystemSessions sessions, IDialogService dialogs)
+  public MainWindowViewModel(ISystemSessions sessions, IDialogService dialogs)
   {
     this.sessions = sessions;
     this.dialogs = dialogs;
@@ -49,9 +49,9 @@ public partial class MainWindowViewModel : ObservableObject
         return WindowText.AppName;
       }
 
-      OpenSystem openSystem = Map.OpenSystem;
+      IOpenSystem openSystem = Map.OpenSystem;
       string unsavedMark = openSystem.HasUnsavedChanges ? WindowText.UnsavedMark : string.Empty;
-      return unsavedMark + openSystem.System.Name + WindowText.TitleSeparator + WindowText.AppName;
+      return unsavedMark + openSystem.Current.Name + WindowText.TitleSeparator + WindowText.AppName;
     }
   }
 
@@ -100,7 +100,7 @@ public partial class MainWindowViewModel : ObservableObject
       return;
     }
 
-    OpenSystem openSystem;
+    IOpenSystem openSystem;
     try
     {
       openSystem = await sessions.Open(folderPath);
@@ -121,7 +121,7 @@ public partial class MainWindowViewModel : ObservableObject
   /// <returns>True if the save finished; false if it failed or the user backed out.</returns>
   public async Task<bool> SaveOpenSystem()
   {
-    OpenSystem openSystem = Map!.OpenSystem;
+    IOpenSystem openSystem = Map!.OpenSystem;
 
     string? newFolder = null;
     if (openSystem.FolderPath is null)
@@ -166,7 +166,7 @@ public partial class MainWindowViewModel : ObservableObject
         return null;
       }
 
-      FolderCheck check = sessions.CheckFolder(folderPath);
+      FolderCheckDto check = sessions.CheckFolder(folderPath);
       if (check.IsUsable)
       {
         return folderPath;
@@ -188,7 +188,7 @@ public partial class MainWindowViewModel : ObservableObject
     CloseRequested?.Invoke(this, EventArgs.Empty);
   }
 
-  private void Show(OpenSystem openSystem)
+  private void Show(IOpenSystem openSystem)
   {
     if (Map is not null)
     {
@@ -199,7 +199,7 @@ public partial class MainWindowViewModel : ObservableObject
     Map = new SystemMapViewModel(openSystem, dialogs);
   }
 
-  private void OnOpenSystemChanged(object? sender, SystemChangedEventArgs args)
+  private void OnOpenSystemChanged(object? sender, OpenSystemChangedEventArgs args)
   {
     OnPropertyChanged(nameof(Title));
     SaveCommand.NotifyCanExecuteChanged();

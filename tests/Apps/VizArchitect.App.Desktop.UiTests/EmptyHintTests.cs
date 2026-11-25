@@ -9,10 +9,7 @@ using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Systems;
-using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.UiTests;
 
@@ -46,7 +43,7 @@ public class EmptyHintTests
     window.Show();
     StartSystem(window, dialogs);
     ItemId ordersId = ItemId.Parse("orders");
-    viewModel.Map!.OpenSystem.Apply(new AddComponentChange(ordersId, "Orders", null));
+    viewModel.Map!.OpenSystem.AddComponent(ordersId, "Orders", null);
 
     // When
     viewModel.Map.OpenComponent(ordersId);
@@ -79,7 +76,7 @@ public class EmptyHintTests
 
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
   {
-    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    FakeSystemSessions sessions = new FakeSystemSessions();
     return new MainWindowViewModel(sessions, dialogs);
   }
 

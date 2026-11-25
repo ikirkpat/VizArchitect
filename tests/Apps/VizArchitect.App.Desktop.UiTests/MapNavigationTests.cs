@@ -9,11 +9,9 @@ using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.Core.Api;
 using VizArchitect.App.Desktop.Views;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Systems;
-using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.UiTests;
 
@@ -52,7 +50,7 @@ public class MapNavigationTests
     Point boxTopLeft = canvas.LaidOutBoxes[box.Key].TopLeft;
     Point boxOnScreenBefore = canvas.Viewport.ToScreenPoint(boxTopLeft);
     ClickAt(window, canvas, canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes[box.Key].Center));
-    int pendingChangesBefore = viewModel.Map!.OpenSystem.PendingChanges.Count;
+    int pendingChangesBefore = ((FakeOpenSystem)viewModel.Map!.OpenSystem).Calls.Count;
     Vector drag = new Vector(50, 0);
     Point emptySpace = new Point(canvas.Bounds.Width - 20, canvas.Bounds.Height - 20);
 
@@ -63,7 +61,7 @@ public class MapNavigationTests
     Point boxOnScreenAfter = canvas.Viewport.ToScreenPoint(boxTopLeft);
     Assert.Equal(boxOnScreenBefore + drag, boxOnScreenAfter);
     Assert.Null(viewModel.Map.Level.SelectedBox);
-    Assert.Equal(pendingChangesBefore, viewModel.Map.OpenSystem.PendingChanges.Count);
+    Assert.Equal(pendingChangesBefore, ((FakeOpenSystem)viewModel.Map!.OpenSystem).Calls.Count);
   }
 
   [AvaloniaFact]
@@ -125,7 +123,7 @@ public class MapNavigationTests
     window.Show();
     StartSystemWithComponents(window, viewModel, dialogs, "orders");
     ItemId ordersId = ItemId.Parse("orders");
-    viewModel.Map!.OpenSystem.Apply(new AddBuildUnitChange(ordersId, ItemId.Parse("api"), "Orders API", null, null));
+    viewModel.Map!.OpenSystem.AddBuildUnit(ordersId, ItemId.Parse("api"), "Orders API", null, null);
     viewModel.Map.OpenComponent(ordersId);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();
@@ -143,7 +141,7 @@ public class MapNavigationTests
     Assert.Equal(apiBefore.X + 60, canvas.LaidOutBoxes["api"].X);
     Assert.NotEqual(panBefore, canvas.Viewport.Pan);
     Assert.True(canvas.Viewport.Zoom > 1);
-    Assert.Single(viewModel.Map.OpenSystem.PendingChanges.OfType<AddBuildUnitChange>());
+    Assert.Single(((FakeOpenSystem)viewModel.Map.OpenSystem).Calls, call => call == nameof(IOpenSystem.AddBuildUnit));
   }
 
   [AvaloniaFact]
@@ -158,13 +156,13 @@ public class MapNavigationTests
     MapCanvas canvas = CanvasOf(window);
     MapBoxViewModel box = Assert.Single(canvas.Level!.Boxes);
     Rect boundsBefore = canvas.LaidOutBoxes[box.Key];
-    int pendingChangesBefore = viewModel.Map!.OpenSystem.PendingChanges.Count;
+    int pendingChangesBefore = ((FakeOpenSystem)viewModel.Map!.OpenSystem).Calls.Count;
     Vector drag = new Vector(80, 0);
 
     // When
     DragFrom(window, canvas, canvas.Viewport.ToScreenPoint(boundsBefore.Center), drag);
     Rect boundsAfterDrag = canvas.LaidOutBoxes[box.Key];
-    int pendingChangesAfterDrag = viewModel.Map.OpenSystem.PendingChanges.Count;
+    int pendingChangesAfterDrag = ((FakeOpenSystem)viewModel.Map!.OpenSystem).Calls.Count;
     AddComponent(viewModel, dialogs, "billing");
     window.UpdateLayout();
 
@@ -208,7 +206,7 @@ public class MapNavigationTests
 
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
   {
-    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    FakeSystemSessions sessions = new FakeSystemSessions();
     return new MainWindowViewModel(sessions, dialogs);
   }
 

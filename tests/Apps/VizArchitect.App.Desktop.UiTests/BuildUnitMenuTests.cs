@@ -11,11 +11,9 @@ using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.Core.Api;
 using VizArchitect.App.Desktop.Views;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Systems;
-using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.UiTests;
 
@@ -54,8 +52,8 @@ public class BuildUnitMenuTests
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     await StartSystemInOrdersWithItsApi(window, viewModel, scriptedDialogs);
-    OpenSystem openSystem = viewModel.Map!.OpenSystem;
-    BuildUnit api = openSystem.System.Components[0].BuildUnits[0];
+    IOpenSystem openSystem = viewModel.Map!.OpenSystem;
+    BuildUnitDto api = openSystem.Current.Components[0].BuildUnits[0];
     AvaloniaDialogService dialogs = new AvaloniaDialogService(() => window);
     CodePathDialogViewModel dialogViewModel = new CodePathDialogViewModel(openSystem, api, dialogs);
 
@@ -72,7 +70,7 @@ public class BuildUnitMenuTests
     Assert.IsType<CodePathDialog>(dialog);
     Assert.Equal(DialogText.EditCodeTitle, dialog.Title);
     Assert.True(await showing);
-    BuildUnit edited = Assert.Single(openSystem.System.Components[0].BuildUnits);
+    BuildUnitDto edited = Assert.Single(openSystem.Current.Components[0].BuildUnits);
     Assert.Equal("src/Orders.Web", edited.CodePath?.Value);
     Assert.Equal("Orders API", edited.Name);
   }
@@ -86,8 +84,8 @@ public class BuildUnitMenuTests
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     await StartSystemInOrdersWithItsApi(window, viewModel, scriptedDialogs);
-    OpenSystem openSystem = viewModel.Map!.OpenSystem;
-    BuildUnit api = openSystem.System.Components[0].BuildUnits[0];
+    IOpenSystem openSystem = viewModel.Map!.OpenSystem;
+    BuildUnitDto api = openSystem.Current.Components[0].BuildUnits[0];
     AvaloniaDialogService dialogs = new AvaloniaDialogService(() => window);
     RenameBuildUnitDialogViewModel dialogViewModel = new RenameBuildUnitDialogViewModel(openSystem, api);
 
@@ -105,7 +103,7 @@ public class BuildUnitMenuTests
     Assert.Equal(DialogText.RenameBuildUnitTitle, dialog.Title);
     Assert.Equal(2, boxes.Count);
     Assert.True(await showing);
-    BuildUnit renamed = Assert.Single(openSystem.System.Components[0].BuildUnits);
+    BuildUnitDto renamed = Assert.Single(openSystem.Current.Components[0].BuildUnits);
     Assert.Equal("web-api", renamed.Id.Value);
     Assert.Equal("src/Api", renamed.CodePath?.Value);
   }
@@ -161,7 +159,7 @@ public class BuildUnitMenuTests
 
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
   {
-    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    FakeSystemSessions sessions = new FakeSystemSessions();
     return new MainWindowViewModel(sessions, dialogs);
   }
 
@@ -180,10 +178,10 @@ public class BuildUnitMenuTests
     window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!.Command!.Execute(null);
     Dispatcher.UIThread.RunJobs();
 
-    OpenSystem openSystem = viewModel.Map!.OpenSystem;
+    IOpenSystem openSystem = viewModel.Map!.OpenSystem;
     await openSystem.SetMachineCodeLocation(CodeLocation);
-    openSystem.Apply(new AddComponentChange(OrdersId, "Orders", null));
-    openSystem.Apply(new AddBuildUnitChange(OrdersId, ItemId.Parse("api"), "Orders API", null, CodePath.Parse("src/Api")));
+    openSystem.AddComponent(OrdersId, "Orders", null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, CodePath.Parse("src/Api"));
     viewModel.Map.OpenComponent(OrdersId);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();

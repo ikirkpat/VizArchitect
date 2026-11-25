@@ -92,7 +92,9 @@ unreadable folders come from Core's exceptions and are shown as they are.
 ### Files
 
 The app never reads or writes a file itself. The system folder and the machine settings file are
-owned by `VizArchitect.Core`; see the [VizArchitect.Core module doc](../../modules/VizArchitect.Core.md).
+owned by `VizArchitect.Core` and reached through `VizArchitect.Core.Api`; see the
+[VizArchitect.Core](../../modules/VizArchitect.Core.md) and
+[VizArchitect.Core.Api](../../modules/VizArchitect.Core.Api.md) module docs.
 
 ## Organization
 
@@ -101,8 +103,9 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
 ### 1. Horizontal layers (MVVM)
 
 #### Layers:
-1. **Startup** (`Program.cs`, `App.axaml.cs`) — starts Avalonia and builds every real object the
-   app uses. It's the only place that chooses an implementation (the JSON store and settings, the
+1. **Startup** (`Program.cs`, `App.axaml.cs`) — starts Avalonia, makes the dependency injection
+   container for Core (`AddVizArchitectCore`), and builds every other real object the app uses.
+   It's the only place that chooses an implementation (Core, through `AddVizArchitectCore`; the
    Avalonia dialog service). It depends on every other layer.
 2. **Views** (`Views/`, plus `Map/` for custom drawing) — Avalonia windows, user controls and
    custom controls. A view binds to its view model and holds no product logic. Code-behind is
@@ -114,22 +117,30 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
 4. **Dialog service** (`Dialogs/`) — the interface view models use to ask the user something in a
    separate window, and its real Avalonia implementation. The interface depends on nothing; the
    implementation depends on views.
-5. **Core** (`VizArchitect.Core`, a separate module) — the domain and everything about saving and
-   loading. It knows nothing about the app.
+5. **Core.Api** (`VizArchitect.Core.Api`, a separate module) — the interfaces and DTOs the app
+   calls. Implemented by `VizArchitect.Core` (the domain and everything about saving and loading),
+   which the app never calls directly except `AddVizArchitectCore` at startup.
+   `VizArchitect.Domain.Common` holds the value types and errors both sides share. Core knows
+   nothing about the app.
 
 #### Thematic Rules:
 
-- Product logic goes in `VizArchitect.Core`, not in the app. A view model checks only what a
+- Product logic goes in `VizArchitect.Core`, behind `VizArchitect.Core.Api`. The app uses only
+  Core.Api and Domain.Common; its one direct use of Core is `AddVizArchitectCore` in startup. This
+  is a convention checked in review: Core's types are public. A view model checks only what a
   screen needs to decide (for example, whether a choice in a dialog makes sense), and leaves domain
-  rules to Core's `DomainRuleException`.
+  rules to Core, which throws `DomainRuleException`.
 - View models don't use Avalonia types. Anything that needs a real window goes behind
   `IDialogService`, so view models can be unit tested with `ScriptedDialogService`.
-- View models change the open system only through `OpenSystem` (`Apply`, `Save`, and the code
-  location methods). They never change a `SoftwareSystem` directly.
-- After a change, screens re-read what they show from `OpenSystem` when it raises `Changed`. A
-  command doesn't patch its own screen state from the result of a change.
-- There's no dependency injection container. A new service is created in `App.CreateMainWindow`
-  and passed down through constructors.
+- View models change the open system only through `IOpenSystem`'s methods, and read it only
+  through its DTOs (`Current`, `CodeLocations`). They never see a Core type.
+- After a change, screens re-read what they show from `IOpenSystem.Current` when it raises
+  `Changed`. A command doesn't patch its own screen state from the result of a change.
+- Only Core is in the dependency injection container. The app asks it for `ISystemSessions` at
+  startup and passes it down through constructors; the app's own services, view models and windows
+  are created with `new` in `App.CreateMainWindow`.
+- The app's tests follow the same rule: they fake Core.Api (`FakeSystemSessions`,
+  `FakeOpenSystem`) and don't reference Core.
 - Files are grouped by technical kind, not by feature. A new screen adds its view to `Views/`, its
   view model to `ViewModels/`, and its text to the matching text class.
 
@@ -137,9 +148,11 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
 
 ### Startup
 
-- **Hand-wired composition root.** `App.CreateMainWindow` builds the object graph with `new` and
-  constructor arguments. Add new collaborators here, never with a static instance or a service
-  locator.
+- **Container for Core, hand-wired app.** `App.CreateMainWindow` calls
+  `services.AddVizArchitectCore(options => ...)`, builds the provider, gets `ISystemSessions`,
+  then builds the app's own objects with `new` and constructor arguments. Add Core collaborators in
+  `AddVizArchitectCore`; add app collaborators here with `new`, never with a static instance or a
+  service locator.
 
 ### Views
 
@@ -171,22 +184,22 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   button can be disabled. Use `[NotifyPropertyChangedFor]` and `[NotifyCanExecuteChangedFor]`
   for state that other properties or commands depend on.
 - **Reload on `Changed`.** A view model that shows the open system subscribes to
-  `OpenSystem.Changed` and re-reads everything it shows: it rebuilds its collections and raises
-  `PropertyChanged` for computed text. Computed text such as `Title` or `StatusText` is a plain
-  getter over `OpenSystem`, not a stored field.
+  `IOpenSystem.Changed` and re-reads everything it shows from `Current`: it rebuilds its
+  collections and raises `PropertyChanged` for computed text. Computed text such as `Title` or
+  `StatusText` is a plain getter over `IOpenSystem`, not a stored field.
 - **One view model per map level.** A level derives from `MapLevelViewModel`: its boxes
   (`MapBoxViewModel`), selection, right-click menus as data (`MapMenuItemViewModel`, text from
   `MapText`), empty hint, depth, and its open and remove commands. Each level subscribes to
-  `OpenSystem.Changed` and reloads itself. `SystemMapViewModel` holds what's on every level (status
+  `IOpenSystem.Changed` and reloads itself. `SystemMapViewModel` holds what's on every level (status
   bar, system buttons, breadcrumbs) and the current `Level`, and keeps one level object per
   component visited until the system closes. A new level is a new class.
 - **Shared fields are their own view model.** A field with behavior used by several dialogs (the
   code path with its Browse buttons, `CodePathFieldViewModel`) is a small view model the dialogs
   hold, shown by a matching user control in `Views/` (`CodePathField`).
-- **Read the change when a reload needs it.** `Changed` carries the change that was applied
-  (`SystemChangedEventArgs.Change`, null after a save or code location change). A view model may
-  read it to keep screen state that a plain reload would lose, such as handing a box's spot to
-  its new ID (`MapBoxViewModel.PreviousKey`). It still re-reads everything it shows.
+- **Read the ID change when a reload needs it.** `IOpenSystem.Changed` carries an `ItemIdChange`
+  (`OpenSystemChangedEventArgs.IdChange`, null unless an item's ID changed). A view model may read
+  it to keep screen state that a plain reload would lose, such as handing a box's spot to its new
+  ID (`MapBoxViewModel.PreviousKey`). It still re-reads everything it shows from `Current`.
 - **Rule-checked dialog view model.** A dialog whose OK applies something derives from
   `RuleCheckedDialogViewModel` (or `ItemDetailsDialogViewModel` for ID / name / description) and
   overrides `Accept()` to parse the input and call Core. `Confirm()` turns a
@@ -198,8 +211,8 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
 - **Collect, then apply.** When applying a dialog's choices can write a file or fail with an I/O
   error, the dialog view model only collects and checks the choices, and the view model that
   opened it applies them after OK and shows any error.
-- **Commands catch only the errors the user can act on.** A command catches Core's
-  `SystemFolderException` or `DomainRuleException`, and `IOException` /
+- **Commands catch only the errors the user can act on.** A command catches
+  `SystemFolderException` or `DomainRuleException` (from `VizArchitect.Domain.Common`), and `IOException` /
   `UnauthorizedAccessException` around file work, and shows the message through
   `IDialogService.ShowError`. Anything else is left to crash.
 - **Guard before leaving.** Every action that leaves the open system first awaits

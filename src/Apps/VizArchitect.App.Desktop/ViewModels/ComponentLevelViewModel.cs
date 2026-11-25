@@ -2,9 +2,8 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.Text;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Systems;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
@@ -18,7 +17,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   /// <summary>
   /// Creates the level of the component with the given ID.
   /// </summary>
-  public ComponentLevelViewModel(OpenSystem openSystem, ItemId componentId, IDialogService dialogs)
+  public ComponentLevelViewModel(IOpenSystem openSystem, ItemId componentId, IDialogService dialogs)
     : base(openSystem)
   {
     ComponentId = componentId;
@@ -72,12 +71,12 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
-  protected override void Reload(ISystemChange? change)
+  protected override void Reload(ItemIdChange? idChange)
   {
     List<MapBoxViewModel> boxes = new List<MapBoxViewModel>();
-    foreach (BuildUnit buildUnit in BuildUnits())
+    foreach (BuildUnitDto buildUnit in BuildUnits())
     {
-      string? previousKey = PreviousKeyOf(buildUnit, change);
+      string? previousKey = PreviousKeyOf(buildUnit, idChange);
       boxes.Add(new MapBoxViewModel(buildUnit.Id, buildUnit.Name, previousKey));
     }
 
@@ -109,7 +108,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   [RelayCommand(CanExecute = nameof(HasSelectedBox))]
   private async Task EditBuildUnit()
   {
-    BuildUnit buildUnit = SelectedBuildUnit();
+    BuildUnitDto buildUnit = SelectedBuildUnit();
     BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForEdit(OpenSystem, buildUnit, dialogs);
     await dialogs.ShowDialog(dialog);
   }
@@ -117,7 +116,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   [RelayCommand(CanExecute = nameof(HasSelectedBox))]
   private async Task RenameBuildUnit()
   {
-    BuildUnit buildUnit = SelectedBuildUnit();
+    BuildUnitDto buildUnit = SelectedBuildUnit();
     RenameBuildUnitDialogViewModel dialog = new RenameBuildUnitDialogViewModel(OpenSystem, buildUnit);
     await dialogs.ShowDialog(dialog);
   }
@@ -125,7 +124,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   [RelayCommand(CanExecute = nameof(HasSelectedBox))]
   private async Task EditCode()
   {
-    BuildUnit buildUnit = SelectedBuildUnit();
+    BuildUnitDto buildUnit = SelectedBuildUnit();
     CodePathDialogViewModel dialog = new CodePathDialogViewModel(OpenSystem, buildUnit, dialogs);
     await dialogs.ShowDialog(dialog);
   }
@@ -133,7 +132,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   [RelayCommand(CanExecute = nameof(HasSelectedBox))]
   private async Task RemoveBuildUnit()
   {
-    BuildUnit buildUnit = SelectedBuildUnit();
+    BuildUnitDto buildUnit = SelectedBuildUnit();
     string question = string.Format(CultureInfo.CurrentCulture, DialogText.RemoveBuildUnitQuestionFormat, buildUnit.Name);
     bool isConfirmed = await dialogs.Confirm(DialogText.RemoveBuildUnitTitle, question, DialogText.Remove);
     if (!isConfirmed)
@@ -141,45 +140,44 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
       return;
     }
 
-    OpenSystem.Apply(new RemoveBuildUnitChange(ComponentId, buildUnit.Id));
+    OpenSystem.RemoveBuildUnit(ComponentId, buildUnit.Id);
   }
 
   private static bool CanOpenBuildUnit(MapBoxViewModel? box) => false;
 
   // A build unit whose ID just changed gets a new box key; the map keeps it where it was by its
   // previous key.
-  private static string? PreviousKeyOf(BuildUnit buildUnit, ISystemChange? change)
+  private static string? PreviousKeyOf(BuildUnitDto buildUnit, ItemIdChange? idChange)
   {
-    EditBuildUnitChange? edit = change as EditBuildUnitChange;
-    if (edit is null)
+    if (idChange is not { Kind: ItemKind.BuildUnit } buildUnitIdChange)
     {
       return null;
     }
 
-    bool isThisBuildUnit = edit.ComponentId == buildUnit.ComponentId && edit.Id == buildUnit.Id;
-    bool hasIdChanged = edit.CurrentId != edit.Id;
-    if (!isThisBuildUnit || !hasIdChanged)
+    bool isInThisComponent = buildUnitIdChange.ComponentId == buildUnit.ComponentId;
+    bool isThisBuildUnit = buildUnitIdChange.Id == buildUnit.Id;
+    if (!isInThisComponent || !isThisBuildUnit)
     {
       return null;
     }
 
-    return edit.CurrentId.Value;
+    return buildUnitIdChange.PreviousId.Value;
   }
 
   private bool HasSelectedBox() => SelectedBox is not null;
 
-  private BuildUnit SelectedBuildUnit()
+  private BuildUnitDto SelectedBuildUnit()
   {
     ItemId selectedId = SelectedBox!.Id;
     return BuildUnits().Single(buildUnit => buildUnit.Id == selectedId);
   }
 
-  private IReadOnlyList<BuildUnit> BuildUnits()
+  private IReadOnlyList<BuildUnitDto> BuildUnits()
   {
-    Component? component = OpenSystem.System.Components.FirstOrDefault(candidate => candidate.Id == ComponentId);
+    ComponentDto? component = OpenSystem.Current.Components.FirstOrDefault(candidate => candidate.Id == ComponentId);
     if (component is null)
     {
-      return Array.Empty<BuildUnit>();
+      return Array.Empty<BuildUnitDto>();
     }
 
     return component.BuildUnits;

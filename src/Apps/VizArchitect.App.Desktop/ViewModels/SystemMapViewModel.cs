@@ -5,10 +5,8 @@ using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Dialogs;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Settings;
-using VizArchitect.Core.Systems;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
@@ -29,7 +27,7 @@ public partial class SystemMapViewModel : ObservableObject
   /// <summary>
   /// Creates the map for an open system.
   /// </summary>
-  public SystemMapViewModel(OpenSystem openSystem, IDialogService dialogs)
+  public SystemMapViewModel(IOpenSystem openSystem, IDialogService dialogs)
   {
     OpenSystem = openSystem;
     this.dialogs = dialogs;
@@ -43,7 +41,7 @@ public partial class SystemMapViewModel : ObservableObject
   /// <summary>
   /// The system shown.
   /// </summary>
-  public OpenSystem OpenSystem { get; }
+  public IOpenSystem OpenSystem { get; }
 
   /// <summary>
   /// The path above the map: the system, then the component shown, if any. The last one is the
@@ -73,7 +71,7 @@ public partial class SystemMapViewModel : ObservableObject
   {
     get
     {
-      DateTimeOffset? lastRefreshedAt = OpenSystem.System.LastRefreshedAt;
+      DateTimeOffset? lastRefreshedAt = OpenSystem.Current.LastRefreshedAt;
       if (lastRefreshedAt is null)
       {
         return MapText.NeverRefreshed;
@@ -156,26 +154,25 @@ public partial class SystemMapViewModel : ObservableObject
   partial void OnLevelChanged(MapLevelViewModel value) => RebuildBreadcrumbs();
 
   // A component keeps its level, and so its boxes' spots, when its ID changes.
-  private void FollowComponentIdChange(ISystemChange? change)
+  private void FollowComponentIdChange(ItemIdChange? idChange)
   {
-    EditComponentChange? edit = change as EditComponentChange;
-    if (edit is null || edit.CurrentId == edit.Id)
+    if (idChange is not { Kind: ItemKind.Component } componentIdChange)
     {
       return;
     }
 
-    if (!componentLevels.Remove(edit.CurrentId, out ComponentLevelViewModel? componentLevel))
+    if (!componentLevels.Remove(componentIdChange.PreviousId, out ComponentLevelViewModel? componentLevel))
     {
       return;
     }
 
-    componentLevels[edit.Id] = componentLevel;
-    componentLevel.FollowIdChange(edit.Id);
+    componentLevels[componentIdChange.Id] = componentLevel;
+    componentLevel.FollowIdChange(componentIdChange.Id);
   }
 
   private void DropLevelsOfRemovedComponents()
   {
-    HashSet<ItemId> componentIds = OpenSystem.System.Components.Select(component => component.Id).ToHashSet();
+    HashSet<ItemId> componentIds = OpenSystem.Current.Components.Select(component => component.Id).ToHashSet();
     List<ItemId> removedIds = componentLevels.Keys.Where(id => !componentIds.Contains(id)).ToList();
     foreach (ItemId removedId in removedIds)
     {
@@ -192,21 +189,21 @@ public partial class SystemMapViewModel : ObservableObject
     Breadcrumbs.Clear();
 
     bool isSystemLevel = Level == systemLevel;
-    Breadcrumbs.Add(new BreadcrumbViewModel(OpenSystem.System.Name, GoToSystemLevelCommand, isSystemLevel));
+    Breadcrumbs.Add(new BreadcrumbViewModel(OpenSystem.Current.Name, GoToSystemLevelCommand, isSystemLevel));
     if (Level is not ComponentLevelViewModel componentLevel)
     {
       return;
     }
 
-    Component? component = OpenSystem.System.Components.FirstOrDefault(candidate => candidate.Id == componentLevel.ComponentId);
+    ComponentDto? component = OpenSystem.Current.Components.FirstOrDefault(candidate => candidate.Id == componentLevel.ComponentId);
     string componentName = component?.Name ?? componentLevel.ComponentId.Value;
     ICommand openComponent = new RelayCommand(() => OpenComponent(componentLevel.ComponentId));
     Breadcrumbs.Add(new BreadcrumbViewModel(componentName, openComponent, true));
   }
 
-  private void OnOpenSystemChanged(object? sender, SystemChangedEventArgs args)
+  private void OnOpenSystemChanged(object? sender, OpenSystemChangedEventArgs args)
   {
-    FollowComponentIdChange(args.Change);
+    FollowComponentIdChange(args.IdChange);
     DropLevelsOfRemovedComponents();
     RebuildBreadcrumbs();
     OnPropertyChanged(nameof(StatusText));

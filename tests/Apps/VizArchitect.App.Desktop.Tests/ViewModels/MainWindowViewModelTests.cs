@@ -2,12 +2,9 @@ using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.Core.Api;
 using VizArchitect.App.Desktop.Views;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Storage;
-using VizArchitect.Core.Systems;
-using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.Tests.ViewModels;
 
@@ -70,8 +67,8 @@ public class MainWindowViewModelTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    FakeSystemFolderStore store = new FakeSystemFolderStore();
-    MainWindowViewModel viewModel = NewViewModel(dialogs, store);
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    MainWindowViewModel viewModel = NewViewModel(dialogs, sessions);
     await CreateSystem(viewModel, dialogs);
     string folderPath = "/systems/shop";
     dialogs.AnswerFolderToSave(folderPath);
@@ -80,8 +77,7 @@ public class MainWindowViewModelTests
     await viewModel.SaveCommand.ExecuteAsync(null);
 
     // Then
-    FakeSystemFolderStore.SaveCall call = Assert.Single(store.SaveCalls);
-    Assert.Equal(folderPath, call.FolderPath);
+    Assert.Equal(folderPath, sessions.Created[0].SavedTo);
     Assert.Equal("Shop" + WindowText.TitleSeparator + WindowText.AppName, viewModel.Title);
   }
 
@@ -90,12 +86,12 @@ public class MainWindowViewModelTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    FakeSystemFolderStore store = new FakeSystemFolderStore();
-    MainWindowViewModel viewModel = NewViewModel(dialogs, store);
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    MainWindowViewModel viewModel = NewViewModel(dialogs, sessions);
     await CreateSystem(viewModel, dialogs);
     string reason = "This folder isn't empty.";
     string usableFolder = "/systems/empty";
-    store.AnswerFolderCheck(FolderCheck.NotUsable(reason));
+    sessions.AnswerFolderCheck(new FolderCheckDto(false, reason));
     dialogs.AnswerFolderToSave("/systems/full");
     dialogs.AnswerFolderToSave(usableFolder);
 
@@ -104,7 +100,7 @@ public class MainWindowViewModelTests
 
     // Then
     Assert.Equal(new[] { reason }, dialogs.ErrorsShown);
-    Assert.Equal(usableFolder, Assert.Single(store.SaveCalls).FolderPath);
+    Assert.Equal(usableFolder, sessions.Created[0].SavedTo);
   }
 
   [Fact]
@@ -112,8 +108,8 @@ public class MainWindowViewModelTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    FakeSystemFolderStore store = new FakeSystemFolderStore();
-    MainWindowViewModel viewModel = NewViewModel(dialogs, store);
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    MainWindowViewModel viewModel = NewViewModel(dialogs, sessions);
     await CreateSystem(viewModel, dialogs);
     dialogs.AnswerFolderToSave(null);
 
@@ -121,7 +117,7 @@ public class MainWindowViewModelTests
     await viewModel.SaveCommand.ExecuteAsync(null);
 
     // Then
-    Assert.Empty(store.SaveCalls);
+    Assert.DoesNotContain(nameof(IOpenSystem.Save), sessions.Created[0].Calls);
     Assert.True(viewModel.Map!.OpenSystem.HasUnsavedChanges);
   }
 
@@ -130,11 +126,11 @@ public class MainWindowViewModelTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    FakeSystemFolderStore store = new FakeSystemFolderStore();
-    MainWindowViewModel viewModel = NewViewModel(dialogs, store);
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    MainWindowViewModel viewModel = NewViewModel(dialogs, sessions);
     await CreateSystem(viewModel, dialogs);
     string failure = "Disk full";
-    store.SaveFailure = new IOException(failure);
+    sessions.Created[0].FailSaveWith(new IOException(failure));
     dialogs.AnswerFolderToSave("/systems/shop");
 
     // When
@@ -150,18 +146,18 @@ public class MainWindowViewModelTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    FakeSystemFolderStore store = new FakeSystemFolderStore();
-    MainWindowViewModel viewModel = NewViewModel(dialogs, store);
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    MainWindowViewModel viewModel = NewViewModel(dialogs, sessions);
     await CreateSystem(viewModel, dialogs);
     dialogs.AnswerFolderToSave("/systems/shop");
     await viewModel.SaveCommand.ExecuteAsync(null);
-    viewModel.Map!.OpenSystem.Apply(new AddComponentChange(ItemId.Parse("orders"), "Orders", null));
+    viewModel.Map!.OpenSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
 
     // When
     await viewModel.SaveCommand.ExecuteAsync(null);
 
     // Then
-    Assert.Equal(2, store.SaveCalls.Count);
+    Assert.Equal(2, sessions.Created[0].Calls.Count(call => call == nameof(IOpenSystem.Save)));
   }
 
   [Fact]
@@ -169,7 +165,7 @@ public class MainWindowViewModelTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    MainWindowViewModel viewModel = NewViewModel(dialogs, new FakeSystemFolderStore());
+    MainWindowViewModel viewModel = NewViewModel(dialogs);
     await CreateSystem(viewModel, dialogs);
     bool couldSaveBefore = viewModel.SaveCommand.CanExecute(null);
     dialogs.AnswerFolderToSave("/systems/shop");
@@ -187,11 +183,12 @@ public class MainWindowViewModelTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    FakeSystemSessions sessions = new FakeSystemSessions();
     string folderPath = "/systems/shop";
     string name = "Shop";
-    store.PutSystem(folderPath, new SoftwareSystem(ItemId.Parse("shop"), name, null));
-    MainWindowViewModel viewModel = NewViewModel(dialogs, store);
+    SystemDto saved = new SystemDto(ItemId.Parse("shop"), name, null, null, null, Array.Empty<ComponentDto>());
+    sessions.PutSystem(folderPath, new FakeOpenSystem(saved, folderPath, false));
+    MainWindowViewModel viewModel = NewViewModel(dialogs, sessions);
     dialogs.AnswerFolderToOpen(folderPath);
 
     // When
@@ -207,10 +204,10 @@ public class MainWindowViewModelTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    FakeSystemSessions sessions = new FakeSystemSessions();
     string problem = "This folder isn't a system folder.";
-    store.LoadFailure = new SystemFolderException(problem);
-    MainWindowViewModel viewModel = NewViewModel(dialogs, store);
+    sessions.FailOpenWith(new SystemFolderException(problem));
+    MainWindowViewModel viewModel = NewViewModel(dialogs, sessions);
     dialogs.AnswerFolderToOpen("/somewhere/else");
 
     // When
@@ -226,10 +223,10 @@ public class MainWindowViewModelTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    FakeSystemSessions sessions = new FakeSystemSessions();
     string problem = "Access to the path is denied.";
-    store.LoadFailure = new IOException(problem);
-    MainWindowViewModel viewModel = NewViewModel(dialogs, store);
+    sessions.FailOpenWith(new IOException(problem));
+    MainWindowViewModel viewModel = NewViewModel(dialogs, sessions);
     dialogs.AnswerFolderToOpen("/locked/shop");
 
     // When
@@ -380,12 +377,11 @@ public class MainWindowViewModelTests
 
   private static MainWindowViewModel NewViewModel(ScriptedDialogService dialogs)
   {
-    return NewViewModel(dialogs, new FakeSystemFolderStore());
+    return NewViewModel(dialogs, new FakeSystemSessions());
   }
 
-  private static MainWindowViewModel NewViewModel(ScriptedDialogService dialogs, FakeSystemFolderStore store)
+  private static MainWindowViewModel NewViewModel(ScriptedDialogService dialogs, FakeSystemSessions sessions)
   {
-    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
     return new MainWindowViewModel(sessions, dialogs);
   }
 }

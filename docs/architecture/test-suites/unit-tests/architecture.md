@@ -49,8 +49,10 @@ every test anyway).
 
 - **Core classes**: pass a `FakeSystemFolderStore` or `FakeCodeLocationSettings` to the class
   under test. Tell a fake to throw when the test needs a failing port.
-- **View models**: pass a `ScriptedDialogService`, and queue the answers the user will give
-  (folders picked, dialog results, the save/discard/cancel choice) before running the command.
+- **View models**: pass a `FakeSystemSessions` or `FakeOpenSystem` (fakes of
+  `VizArchitect.Core.Api`) and a `ScriptedDialogService`, and queue the answers the user will give
+  (folders picked, dialog results, the save/discard/cancel choice) before running the command. A
+  view model test never uses Core itself.
 
 ```csharp
 // Given
@@ -100,8 +102,7 @@ What a test checks depends on what kind of member it ran:
 
 ## Test infrastructure
 
-Fakes live in a `Fakes/` folder in the test project that owns the port. None exist yet; these are
-planned in `specs/001-initialize-system-components/tasks.md` (T014, T026):
+Fakes live in a `Fakes/` folder in the test project that owns the port:
 
 - **`tests/Core/VizArchitect.Core.Tests/Fakes/FakeSystemFolderStore.cs`** — stands in for the
   system folder store. Records the arguments of every call; can be told to throw.
@@ -111,6 +112,14 @@ planned in `specs/001-initialize-system-components/tasks.md` (T014, T026):
   `IDialogService` whose answers (folders, dialog results, the unsaved-work choice) are queued by
   the test, and which records every error shown. The headless UI suite reuses it, which is why
   `VizArchitect.App.Desktop.UiTests` references this project.
+- **`tests/Apps/VizArchitect.App.Desktop.Tests/Fakes/FakeSystemSessions.cs`** and
+  **`FakeOpenSystem.cs`** — stand in for `VizArchitect.Core.Api`. `FakeOpenSystem` keeps a
+  `SystemDto` in memory and applies edits without Core's rules, raises `Changed` (with the
+  `ItemIdChange`), and records every call in `Calls`; `FailNextWith(message)` makes the next edit
+  throw a `DomainRuleException`, and `FailSaveWith` a failed save. `FakeSystemSessions` starts
+  fakes, hands back systems put in folders, and answers folder checks. Keep their editing simple
+  and rule-free, so they can't turn into a second Core. The app test projects don't reference
+  Core or Core's test projects.
 
 When a new port appears, add a hand-written fake for it to the same `Fakes/` folder, following the
 same pattern: record what it was sent, and let the test tell it what to return or to throw. Reuse

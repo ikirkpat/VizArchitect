@@ -4,9 +4,9 @@ using Avalonia.Markup.Xaml;
 using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Settings;
-using VizArchitect.Core.Storage;
+using Microsoft.Extensions.DependencyInjection;
+using VizArchitect.Core.Api;
+using VizArchitect.Core.ApiAdapters;
 
 namespace VizArchitect.App.Desktop;
 
@@ -37,9 +37,12 @@ public partial class App : Application
 
   private static MainWindow CreateMainWindow(IClassicDesktopStyleApplicationLifetime desktop)
   {
-    JsonSystemFolderStore store = new JsonSystemFolderStore();
-    JsonCodeLocationSettings codeLocationSettings = new JsonCodeLocationSettings(CodeLocationSettingsPath());
-    SystemSessions sessions = new SystemSessions(store, codeLocationSettings);
+    // Core is the only thing in the container; everything the app owns is built by hand below.
+    ServiceCollection services = new ServiceCollection();
+    services.AddVizArchitectCore(options => options.CodeLocationSettingsFilePath = CodeLocationSettingsPath());
+    ServiceProvider provider = services.BuildServiceProvider();
+    ISystemSessions sessions = provider.GetRequiredService<ISystemSessions>();
+
     AvaloniaDialogService dialogs = new AvaloniaDialogService(() => desktop.MainWindow!);
 
     MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs);

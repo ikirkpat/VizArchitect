@@ -1,4 +1,4 @@
-namespace VizArchitect.Core.Systems;
+namespace VizArchitect.Domain.Common;
 
 /// <summary>
 /// Thrown when a change would break one of the domain's rules, such as a duplicate component ID.

@@ -2,10 +2,7 @@ using VizArchitect.App.Desktop.Text;
 using System.Globalization;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Systems;
-using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.Tests.ViewModels;
 
@@ -16,7 +13,7 @@ public class SystemLevelViewModelTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    OpenSystem openSystem = NewOpenSystem();
+    FakeOpenSystem openSystem = NewOpenSystem();
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, dialogs, OpenNothing);
     string name = "Orders";
     dialogs.AnswerDialog(dialogViewModel =>
@@ -41,8 +38,8 @@ public class SystemLevelViewModelTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    OpenSystem openSystem = NewOpenSystem();
-    openSystem.Apply(new AddComponentChange(ItemId.Parse("orders"), "Orders", null));
+    FakeOpenSystem openSystem = NewOpenSystem();
+    openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, dialogs, OpenNothing);
     level.SelectedBox = level.Boxes[0];
     string newName = "Orders API";
@@ -69,8 +66,8 @@ public class SystemLevelViewModelTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerConfirm(true);
-    OpenSystem openSystem = NewOpenSystem();
-    openSystem.Apply(new AddComponentChange(ItemId.Parse("orders"), "Orders", null));
+    FakeOpenSystem openSystem = NewOpenSystem();
+    openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, dialogs, OpenNothing);
     level.SelectedBox = level.Boxes[0];
 
@@ -79,7 +76,7 @@ public class SystemLevelViewModelTests
 
     // Then
     Assert.Empty(level.Boxes);
-    Assert.Empty(openSystem.System.Components);
+    Assert.Empty(openSystem.Current.Components);
   }
 
   [Fact]
@@ -88,9 +85,9 @@ public class SystemLevelViewModelTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerConfirm(true);
-    OpenSystem openSystem = NewOpenSystem();
+    FakeOpenSystem openSystem = NewOpenSystem();
     string name = "Orders";
-    openSystem.Apply(new AddComponentChange(ItemId.Parse("orders"), name, null));
+    openSystem.AddComponent(ItemId.Parse("orders"), name, null);
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, dialogs, OpenNothing);
     level.SelectedBox = level.Boxes[0];
 
@@ -108,8 +105,8 @@ public class SystemLevelViewModelTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerConfirm(false);
-    OpenSystem openSystem = NewOpenSystem();
-    openSystem.Apply(new AddComponentChange(ItemId.Parse("orders"), "Orders", null));
+    FakeOpenSystem openSystem = NewOpenSystem();
+    openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, dialogs, OpenNothing);
     level.SelectedBox = level.Boxes[0];
 
@@ -118,22 +115,22 @@ public class SystemLevelViewModelTests
 
     // Then
     Assert.Single(level.Boxes);
-    Assert.Single(openSystem.System.Components);
+    Assert.Single(openSystem.Current.Components);
   }
 
   [Fact]
   public void EditComponent_ThatChangesTheId_GivesTheNewBoxThePreviousKey()
   {
     // Given
-    OpenSystem openSystem = NewOpenSystem();
+    FakeOpenSystem openSystem = NewOpenSystem();
     ItemId oldId = ItemId.Parse("orders");
     ItemId newId = ItemId.Parse("orders-api");
-    openSystem.Apply(new AddComponentChange(oldId, "Orders", null));
-    openSystem.Apply(new AddComponentChange(ItemId.Parse("billing"), "Billing", null));
+    openSystem.AddComponent(oldId, "Orders", null);
+    openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing);
 
     // When
-    openSystem.Apply(new EditComponentChange(oldId, newId, "Orders API", null));
+    openSystem.EditComponent(oldId, newId, "Orders API", null);
 
     // Then
     MapBoxViewModel renamedBox = level.Boxes.Single(box => box.Key == newId.Value);
@@ -146,13 +143,13 @@ public class SystemLevelViewModelTests
   public void EditComponent_ThatKeepsTheId_LeavesNoPreviousKey()
   {
     // Given
-    OpenSystem openSystem = NewOpenSystem();
+    FakeOpenSystem openSystem = NewOpenSystem();
     ItemId id = ItemId.Parse("orders");
-    openSystem.Apply(new AddComponentChange(id, "Orders", null));
+    openSystem.AddComponent(id, "Orders", null);
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing);
 
     // When
-    openSystem.Apply(new EditComponentChange(id, id, "Orders API", null));
+    openSystem.EditComponent(id, id, "Orders API", null);
 
     // Then
     Assert.Null(Assert.Single(level.Boxes).PreviousKey);
@@ -163,8 +160,8 @@ public class SystemLevelViewModelTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    OpenSystem openSystem = NewOpenSystem();
-    openSystem.Apply(new AddComponentChange(ItemId.Parse("orders"), "Orders", null));
+    FakeOpenSystem openSystem = NewOpenSystem();
+    openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, dialogs, OpenNothing);
     level.SelectedBox = level.Boxes[0];
     string newName = "Orders API";
@@ -189,8 +186,8 @@ public class SystemLevelViewModelTests
   public void RenameComponent_IsDisabledWithNothingSelected()
   {
     // Given
-    OpenSystem openSystem = NewOpenSystem();
-    openSystem.Apply(new AddComponentChange(ItemId.Parse("orders"), "Orders", null));
+    FakeOpenSystem openSystem = NewOpenSystem();
+    openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing);
 
     // When
@@ -208,9 +205,9 @@ public class SystemLevelViewModelTests
   public void OpenBoxCommand_OpensThatComponentsLevel()
   {
     // Given
-    OpenSystem openSystem = NewOpenSystem();
+    FakeOpenSystem openSystem = NewOpenSystem();
     ItemId ordersId = ItemId.Parse("orders");
-    openSystem.Apply(new AddComponentChange(ordersId, "Orders", null));
+    openSystem.AddComponent(ordersId, "Orders", null);
     SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
     MapBoxViewModel ordersBox = map.Level.Boxes[0];
 
@@ -226,7 +223,7 @@ public class SystemLevelViewModelTests
   public void BoxMenuItems_AreOpenEditRenameRemove()
   {
     // Given
-    OpenSystem openSystem = NewOpenSystem();
+    FakeOpenSystem openSystem = NewOpenSystem();
     SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
 
     // When
@@ -240,7 +237,7 @@ public class SystemLevelViewModelTests
   public void EmptyHint_IsTheAddComponentHint()
   {
     // Given
-    OpenSystem openSystem = NewOpenSystem();
+    FakeOpenSystem openSystem = NewOpenSystem();
 
     // When
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing);
@@ -254,13 +251,13 @@ public class SystemLevelViewModelTests
   public void IsEmpty_IsFalseOnceAComponentIsAdded()
   {
     // Given
-    OpenSystem openSystem = NewOpenSystem();
+    FakeOpenSystem openSystem = NewOpenSystem();
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing);
     List<string?> changedProperties = new List<string?>();
     level.PropertyChanged += (sender, args) => changedProperties.Add(args.PropertyName);
 
     // When
-    openSystem.Apply(new AddComponentChange(ItemId.Parse("orders"), "Orders", null));
+    openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
 
     // Then
     Assert.False(level.IsEmpty);
@@ -271,9 +268,8 @@ public class SystemLevelViewModelTests
   {
   }
 
-  private static OpenSystem NewOpenSystem()
+  private static FakeOpenSystem NewOpenSystem()
   {
-    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
-    return sessions.CreateNew("shop", "Shop", null);
+    return FakeOpenSystem.NewSystem();
   }
 }

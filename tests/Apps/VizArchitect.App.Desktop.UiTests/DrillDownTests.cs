@@ -8,11 +8,9 @@ using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.Core.Api;
 using VizArchitect.App.Desktop.Views;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Systems;
-using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.UiTests;
 
@@ -31,7 +29,7 @@ public class DrillDownTests
     StartSystemWithOrdersAndItsApi(window, viewModel, dialogs);
     MapCanvas canvas = CanvasOf(window);
     Point ordersCenter = canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes[OrdersId.Value].Center);
-    int pendingChangesBefore = viewModel.Map!.OpenSystem.PendingChanges.Count;
+    int pendingChangesBefore = ((FakeOpenSystem)viewModel.Map!.OpenSystem).Calls.Count;
 
     // When
     DoubleClickAt(window, canvas, ordersCenter);
@@ -40,7 +38,7 @@ public class DrillDownTests
     ComponentLevelViewModel level = Assert.IsType<ComponentLevelViewModel>(canvas.Level);
     Assert.Equal(OrdersId, level.ComponentId);
     Assert.Equal(new[] { "api" }, canvas.LaidOutBoxes.Keys);
-    Assert.Equal(pendingChangesBefore, viewModel.Map.OpenSystem.PendingChanges.Count);
+    Assert.Equal(pendingChangesBefore, ((FakeOpenSystem)viewModel.Map!.OpenSystem).Calls.Count);
   }
 
   [AvaloniaFact]
@@ -96,7 +94,7 @@ public class DrillDownTests
 
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
   {
-    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    FakeSystemSessions sessions = new FakeSystemSessions();
     return new MainWindowViewModel(sessions, dialogs);
   }
 
@@ -115,9 +113,9 @@ public class DrillDownTests
     window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!.Command!.Execute(null);
     Dispatcher.UIThread.RunJobs();
 
-    OpenSystem openSystem = viewModel.Map!.OpenSystem;
-    openSystem.Apply(new AddComponentChange(OrdersId, "Orders", null));
-    openSystem.Apply(new AddBuildUnitChange(OrdersId, ItemId.Parse("api"), "Orders API", null, null));
+    IOpenSystem openSystem = viewModel.Map!.OpenSystem;
+    openSystem.AddComponent(OrdersId, "Orders", null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();
   }

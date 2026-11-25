@@ -1,5 +1,5 @@
 using VizArchitect.App.Desktop.Text;
-using VizArchitect.Core.Editing;
+using VizArchitect.Core.Api;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
@@ -8,12 +8,12 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// </summary>
 public class NewSystemDialogViewModel : ItemDetailsDialogViewModel
 {
-  private readonly SystemSessions sessions;
+  private readonly ISystemSessions sessions;
 
   /// <summary>
   /// Creates the dialog with empty fields.
   /// </summary>
-  public NewSystemDialogViewModel(SystemSessions sessions)
+  public NewSystemDialogViewModel(ISystemSessions sessions)
     : base(DialogText.NewSystemTitle, string.Empty, string.Empty, null)
   {
     this.sessions = sessions;
@@ -22,7 +22,7 @@ public class NewSystemDialogViewModel : ItemDetailsDialogViewModel
   /// <summary>
   /// The new system, once the dialog has been confirmed.
   /// </summary>
-  public OpenSystem? CreatedSystem { get; private set; }
+  public IOpenSystem? CreatedSystem { get; private set; }
 
   /// <inheritdoc />
   protected override void Accept()

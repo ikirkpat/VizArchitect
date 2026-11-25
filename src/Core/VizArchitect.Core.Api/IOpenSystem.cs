@@ -1,0 +1,129 @@
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.Core.Api;
+
+/// <summary>
+/// The system being worked on, with its unsaved work. Every edit is kept here until
+/// <see cref="Save"/>. Write methods return nothing: screens re-read <see cref="Current"/> when
+/// <see cref="Changed"/> is raised.
+/// </summary>
+public interface IOpenSystem
+{
+  /// <summary>
+  /// Raised after every edit, save and code location change.
+  /// </summary>
+  event EventHandler<OpenSystemChangedEventArgs>? Changed;
+
+  /// <summary>
+  /// The system as it is now, with every unsaved edit.
+  /// </summary>
+  SystemDto Current { get; }
+
+  /// <summary>
+  /// The system folder's full path, or null for a system never saved.
+  /// </summary>
+  string? FolderPath { get; }
+
+  /// <summary>
+  /// Whether there's work not saved yet.
+  /// </summary>
+  bool HasUnsavedChanges { get; }
+
+  /// <summary>
+  /// Where the system's code is on this machine (the code location in use), or null.
+  /// </summary>
+  string? CodeLocation { get; }
+
+  /// <summary>
+  /// Both code locations and which one is used.
+  /// </summary>
+  CodeLocationsDto CodeLocations { get; }
+
+  /// <summary>
+  /// Turns a path the user typed or picked into a code path inside <see cref="CodeLocation"/>.
+  /// </summary>
+  /// <exception cref="DomainRuleException">There's no code location, or the path is outside it.</exception>
+  CodePath CodePathFor(string text);
+
+  /// <summary>
+  /// Changes the system's ID, name and description.
+  /// </summary>
+  /// <exception cref="DomainRuleException">The name is blank.</exception>
+  void EditSystemDetails(ItemId id, string name, string? description);
+
+  /// <summary>
+  /// Adds a component.
+  /// </summary>
+  /// <exception cref="DomainRuleException">The name is blank, or another component has the ID or name.</exception>
+  void AddComponent(ItemId id, string name, string? description);
+
+  /// <summary>
+  /// Changes a component's ID, name and description. Its build units stay with it.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// There's no such component, the name is blank, or another component has the new ID or name.
+  /// </exception>
+  void EditComponent(ItemId currentId, ItemId id, string name, string? description);
+
+  /// <summary>
+  /// Removes a component and its build units.
+  /// </summary>
+  /// <exception cref="DomainRuleException">There's no such component.</exception>
+  void RemoveComponent(ItemId id);
+
+  /// <summary>
+  /// Adds a build unit to a component.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// There's no such component, the name is blank, or another build unit in it has the ID or name.
+  /// </exception>
+  void AddBuildUnit(ItemId componentId, ItemId id, string name, string? description, CodePath? codePath);
+
+  /// <summary>
+  /// Changes a build unit's ID, name, description and code path.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// There's no such build unit, the name is blank, or another build unit in the component has the
+  /// new ID or name.
+  /// </exception>
+  void EditBuildUnit(
+    ItemId componentId,
+    ItemId currentId,
+    ItemId id,
+    string name,
+    string? description,
+    CodePath? codePath);
+
+  /// <summary>
+  /// Removes a build unit from its component.
+  /// </summary>
+  /// <exception cref="DomainRuleException">There's no such build unit.</exception>
+  void RemoveBuildUnit(ItemId componentId, ItemId id);
+
+  /// <summary>
+  /// Writes every unsaved edit to the system folder. A system never saved needs
+  /// <paramref name="folderPath"/>, an empty or new folder.
+  /// </summary>
+  /// <exception cref="IOException">The folder can't be written.</exception>
+  /// <exception cref="UnauthorizedAccessException">The folder can't be written.</exception>
+  Task Save(string? folderPath);
+
+  /// <summary>
+  /// Keeps the code location on this machine only and uses it. Remembered right away; not unsaved
+  /// work.
+  /// </summary>
+  /// <exception cref="IOException">This machine's settings file can't be written.</exception>
+  Task SetMachineCodeLocation(string absolutePath);
+
+  /// <summary>
+  /// Shares the code location with the system, as a path relative to its folder, and uses it.
+  /// </summary>
+  /// <exception cref="DomainRuleException">The system has never been saved.</exception>
+  Task SetSharedCodeLocation(string absolutePath);
+
+  /// <summary>
+  /// Picks which code location this machine uses when the system has both.
+  /// </summary>
+  /// <exception cref="IOException">This machine's settings file can't be written.</exception>
+  Task PickCodeLocationSource(CodeLocationSource source);
+}

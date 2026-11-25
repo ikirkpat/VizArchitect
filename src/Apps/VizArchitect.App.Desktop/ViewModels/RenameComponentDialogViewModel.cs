@@ -1,7 +1,6 @@
 using VizArchitect.App.Desktop.Text;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Systems;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
@@ -10,14 +9,14 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// </summary>
 public class RenameComponentDialogViewModel : RenameDialogViewModel
 {
-  private readonly OpenSystem openSystem;
+  private readonly IOpenSystem openSystem;
   private readonly ItemId currentId;
   private readonly string? description;
 
   /// <summary>
   /// Creates the dialog for a component, filled in with its ID and name.
   /// </summary>
-  public RenameComponentDialogViewModel(OpenSystem openSystem, Component component)
+  public RenameComponentDialogViewModel(IOpenSystem openSystem, ComponentDto component)
     : base(DialogText.RenameComponentTitle, component.Id.Value, component.Name)
   {
     this.openSystem = openSystem;
@@ -29,7 +28,6 @@ public class RenameComponentDialogViewModel : RenameDialogViewModel
   protected override void Accept()
   {
     ItemId id = ItemId.Parse(IdText);
-    EditComponentChange change = new EditComponentChange(currentId, id, Name, description);
-    openSystem.Apply(change);
+    openSystem.EditComponent(currentId, id, Name, description);
   }
 }

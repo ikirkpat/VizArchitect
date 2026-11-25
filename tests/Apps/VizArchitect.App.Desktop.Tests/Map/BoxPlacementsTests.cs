@@ -1,7 +1,7 @@
 using Avalonia;
 using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.ViewModels;
-using VizArchitect.Core.Systems;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.Tests.Map;
 

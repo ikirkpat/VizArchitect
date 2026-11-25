@@ -1,4 +1,4 @@
-namespace VizArchitect.Core.Settings;
+namespace VizArchitect.Domain.Common;
 
 /// <summary>
 /// Where a system's code location is kept.

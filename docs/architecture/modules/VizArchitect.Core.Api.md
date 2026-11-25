@@ -1,0 +1,86 @@
+# VizArchitect.Core.Api Development Conventions
+
+Applies on top of [Code Style](../../conventions/code-style.md),
+[C# Code Style](../../conventions/csharp-code-style.md) and
+[Service Architecture](../../conventions/service-architecture.md) — those still govern general C#
+style and the rules for adding projects. This doc covers what's specific to `VizArchitect.Core.Api`
+(`src/Core/VizArchitect.Core.Api`): the contract front ends use to work with Core. It holds only
+interfaces and DTOs. [VizArchitect.Core](VizArchitect.Core.md) implements it, and
+`VizArchitect.App.Desktop` calls it. Why the boundary exists, and what may cross it, is in
+[request 004](../../../specs/004-core-api-boundary/request.md) and its
+[design](../../../specs/004-core-api-boundary/architecture/system-architecture.md).
+
+The project file (`VizArchitect.Core.Api.csproj`) references only
+[VizArchitect.Domain.Common](VizArchitect.Domain.Common.md), for the value types and errors its DTOs
+carry. It references no NuGet packages.
+
+## Project layout
+
+- **The project root** — every type is in the root folder and the `VizArchitect.Core.Api`
+  namespace: the two interfaces (`ISystemSessions.cs`, `IOpenSystem.cs`), the DTOs
+  (`SystemDto`, `ComponentDto`, `BuildUnitDto`, `CodeLocationsDto`, `FolderCheckDto`,
+  `ItemIdChange`), the `ItemKind` enum, and `OpenSystemChangedEventArgs`.
+
+Front ends depend on this module and on `VizArchitect.Domain.Common`. Core implements the
+interfaces in its own `ApiAdapters/` folder (namespace `VizArchitect.Core.ApiAdapters`), which is
+deliberately a different namespace so a front end's `using VizArchitect.Core.Api;` can't reach
+Core's classes by accident.
+
+## No domain types; DTOs carry Domain.Common types
+
+The module holds no domain entity (system, component, build unit). What front ends read comes back
+as immutable DTOs, which may carry `VizArchitect.Domain.Common` types (`ItemId`, `CodePath`,
+`CodeLocationSource`) but never a Core type. This is the request's rule: "Domain types may not move
+into the Api assembly. Instead, use DTOs in the shape of structs or POCOs."
+
+- DTOs with several fields or a list are `sealed record`s with positional parameters, each
+  documented with a `<param>` tag (`SystemDto.cs`, `ComponentDto.cs`, `BuildUnitDto.cs`,
+  `CodeLocationsDto.cs`).
+- Small values are `readonly record struct`s (`FolderCheckDto.cs`, `ItemIdChange.cs`).
+
+```csharp
+public sealed record BuildUnitDto(
+  ItemId Id,
+  string Name,
+  string? Description,
+  CodePath? CodePath,
+  ItemId ComponentId);
+```
+
+## One method per user action; writes return nothing
+
+`IOpenSystem` has one method per thing a user can do (`AddComponent`, `EditBuildUnit`,
+`SetMachineCodeLocation`, …), with typed arguments
+([decision D1](../../../specs/004-core-api-boundary/architecture/decisions/api-shape/question.md)).
+Following [Code Style](../../conventions/code-style.md), every write returns `void` or `Task`.
+Screens re-read `Current` when `Changed` is raised, instead of using a value the write returns.
+Only reads return values: `Current`, `CodeLocations`, `CodePathFor`, `CheckFolder`, and the two
+factories on `ISystemSessions` (`CreateNew`, `Open`).
+
+To add an action, add one method to `IOpenSystem` with its exceptions documented. Then implement it
+in Core's `OpenSystemApi`, and add it to the app's test fake (`FakeOpenSystem`).
+
+## Failures are exceptions from Domain.Common, documented on each member
+
+A broken rule throws `DomainRuleException`, and a folder that can't be read throws
+`SystemFolderException`. Both come from `VizArchitect.Domain.Common`, with a message written for
+the user. Disk problems let `IOException` and `UnauthorizedAccessException` through. Every member
+lists the exceptions it throws in `<exception>` tags (`IOpenSystem.cs`, `ISystemSessions.cs`).
+
+## The change event carries only what screens need
+
+`IOpenSystem.Changed` is raised after every edit, save and code location change.
+`OpenSystemChangedEventArgs.IdChange` is non-null only when an item's ID changed. It says the
+item's kind and, for a build unit, its component, so screens can keep that item's box where it was.
+It carries nothing else about the change; screens re-read `Current` for everything they show.
+
+## Testing
+
+- The module has no logic and no tests of its own.
+- Core's implementation is unit tested in `tests/Core/VizArchitect.Core.Tests/ApiAdapters/`
+  (`OpenSystemApiTests.cs`, `SystemSessionsApiTests.cs`, `SystemMapperTests.cs`). How
+  `AddVizArchitectCore` wires the settings file is integration tested in
+  `tests/Core/VizArchitect.Core.IntegrationTests/ApiAdapters/AddVizArchitectCoreTests.cs`.
+- Front ends test against fakes of the interfaces: `FakeSystemSessions` and `FakeOpenSystem` in
+  `tests/Apps/VizArchitect.App.Desktop.Tests/Fakes/`. They keep a `SystemDto` in memory without
+  Core's rules; a test scripts a rule failure with `FakeOpenSystem.FailNextWith(message)`.

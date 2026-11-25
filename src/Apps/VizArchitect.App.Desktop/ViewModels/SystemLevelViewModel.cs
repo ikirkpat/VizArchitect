@@ -2,9 +2,8 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.Text;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Systems;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
@@ -22,7 +21,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   /// <param name="openSystem">The system shown.</param>
   /// <param name="dialogs">Asks the user things.</param>
   /// <param name="openComponent">Shows a component's level.</param>
-  public SystemLevelViewModel(OpenSystem openSystem, IDialogService dialogs, Action<ItemId> openComponent)
+  public SystemLevelViewModel(IOpenSystem openSystem, IDialogService dialogs, Action<ItemId> openComponent)
     : base(openSystem)
   {
     this.dialogs = dialogs;
@@ -62,12 +61,12 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   public override IAsyncRelayCommand RemoveSelectedCommand => RemoveComponentCommand;
 
   /// <inheritdoc />
-  protected override void Reload(ISystemChange? change)
+  protected override void Reload(ItemIdChange? idChange)
   {
     List<MapBoxViewModel> boxes = new List<MapBoxViewModel>();
-    foreach (Component component in OpenSystem.System.Components)
+    foreach (ComponentDto component in OpenSystem.Current.Components)
     {
-      string? previousKey = PreviousKeyOf(component, change);
+      string? previousKey = PreviousKeyOf(component, idChange);
       boxes.Add(new MapBoxViewModel(component.Id, component.Name, previousKey));
     }
 
@@ -107,7 +106,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   [RelayCommand(CanExecute = nameof(HasSelectedBox))]
   private async Task EditComponent()
   {
-    Component component = SelectedComponent();
+    ComponentDto component = SelectedComponent();
     ComponentDialogViewModel dialog = ComponentDialogViewModel.ForEdit(OpenSystem, component);
     await dialogs.ShowDialog(dialog);
   }
@@ -115,7 +114,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   [RelayCommand(CanExecute = nameof(HasSelectedBox))]
   private async Task RenameComponent()
   {
-    Component component = SelectedComponent();
+    ComponentDto component = SelectedComponent();
     RenameComponentDialogViewModel dialog = new RenameComponentDialogViewModel(OpenSystem, component);
     await dialogs.ShowDialog(dialog);
   }
@@ -123,7 +122,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   [RelayCommand(CanExecute = nameof(HasSelectedBox))]
   private async Task RemoveComponent()
   {
-    Component component = SelectedComponent();
+    ComponentDto component = SelectedComponent();
     string question = string.Format(CultureInfo.CurrentCulture, DialogText.RemoveComponentQuestionFormat, component.Name);
     bool isConfirmed = await dialogs.Confirm(DialogText.RemoveComponentTitle, question, DialogText.Remove);
     if (!isConfirmed)
@@ -131,34 +130,31 @@ public partial class SystemLevelViewModel : MapLevelViewModel
       return;
     }
 
-    OpenSystem.Apply(new RemoveComponentChange(component.Id));
+    OpenSystem.RemoveComponent(component.Id);
   }
 
   // A component whose ID just changed gets a new box key; the map keeps it where it was by its
   // previous key.
-  private static string? PreviousKeyOf(Component component, ISystemChange? change)
+  private static string? PreviousKeyOf(ComponentDto component, ItemIdChange? idChange)
   {
-    EditComponentChange? edit = change as EditComponentChange;
-    if (edit is null)
+    if (idChange is not { Kind: ItemKind.Component } componentIdChange)
     {
       return null;
     }
 
-    bool isThisComponent = edit.Id == component.Id;
-    bool hasIdChanged = edit.CurrentId != edit.Id;
-    if (!isThisComponent || !hasIdChanged)
+    if (componentIdChange.Id != component.Id)
     {
       return null;
     }
 
-    return edit.CurrentId.Value;
+    return componentIdChange.PreviousId.Value;
   }
 
   private bool HasSelectedBox() => SelectedBox is not null;
 
-  private Component SelectedComponent()
+  private ComponentDto SelectedComponent()
   {
     ItemId selectedId = SelectedBox!.Id;
-    return OpenSystem.System.Components.Single(component => component.Id == selectedId);
+    return OpenSystem.Current.Components.Single(component => component.Id == selectedId);
   }
 }

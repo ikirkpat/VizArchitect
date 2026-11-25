@@ -7,20 +7,30 @@ the rules for adding projects. This doc covers what's specific to `VizArchitect.
 (`src/Core/VizArchitect.Core`), the product logic shared by every front end: systems, their
 components and the components' build units, the domain rules they must follow, unsaved work held
 until File → Save, reading and writing the system folder, and this machine's code location settings.
-It has no screen code; `VizArchitect.App.Desktop` is its only front end today. Why it's a separate
+It has no screen code; `VizArchitect.App.Desktop` is its only front end today. It implements
+[VizArchitect.Core.Api](VizArchitect.Core.Api.md), which is what front ends call; front ends
+reference Core only for `AddVizArchitectCore`. The value types and errors it shares with front ends
+are in [VizArchitect.Domain.Common](VizArchitect.Domain.Common.md). Why it's a separate
 module is in [design note D4](../../product/design-notes.md#d4-vizarchitectcore-module) and
 [decision
 D1](../../../specs/001-initialize-system-components/architecture/decisions/projects-to-create/question.md).
 
-The project file (`VizArchitect.Core.csproj`) is empty: .NET 10, nullable and implicit usings come
-from the repo's `Directory.Build.props`, and it references no NuGet packages. JSON is done with the
-built-in `System.Text.Json`.
+The project file (`VizArchitect.Core.csproj`) references `VizArchitect.Core.Api`,
+`VizArchitect.Domain.Common` and the `Microsoft.Extensions.DependencyInjection.Abstractions` NuGet
+package (external, for `AddVizArchitectCore`). .NET 10, nullable and implicit usings come from the
+repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json`.
 
 ## Project layout
 
-- **`Systems/`** — the domain model: `SoftwareSystem`, `Component`, `BuildUnit`, `CodePath`,
-  `ItemId`, `ItemName`, and `DomainRuleException`. Every domain rule lives here. Depends on nothing
-  else in the module.
+- **`ApiAdapters/`** — the `VizArchitect.Core.Api` implementation and registration (namespace
+  `VizArchitect.Core.ApiAdapters`, kept apart from the Api's own namespace): `SystemSessionsApi`,
+  `OpenSystemApi` (builds change classes and calls `OpenSystem.Apply`, maps to DTOs, and turns
+  `Changed` into the Api's event with an `ItemIdChange`), `SystemMapper`,
+  `ServiceCollectionExtensions.AddVizArchitectCore` and `VizArchitectCoreOptions`. Depends on
+  everything else in the module; nothing else depends on it.
+- **`Systems/`** — the domain model: `SoftwareSystem`, `Component`, `BuildUnit` and `ItemName`.
+  Every domain rule lives here. It uses `ItemId`, `CodePath` and `DomainRuleException` from
+  `VizArchitect.Domain.Common`, and depends on nothing else in the module.
 - **`Editing/`** — the open system and its unsaved work. `SystemSessions` starts or opens a system
   and hands back an `OpenSystem`; `OpenSystem` holds the system with every change applied plus the
   list of pending changes, and saves them. `ISystemChange` is here too, and
@@ -34,14 +44,16 @@ built-in `System.Text.Json`.
   component's, or a build unit's) that a save writes or deletes; changes in `Editing/` use it, and
   `Storage/` depends on nothing in `Editing/`. `SystemFileDocument`, `ComponentFileDocument` and
   `BuildUnitFileDocument` are the file shapes, `FolderCheck` says whether a folder can take a new
-  system, `SystemFolderException` reports a folder that can't be read, and `SafeFileWriter` writes
-  files safely.
+  system, and `SafeFileWriter` writes files safely. A folder that can't be read throws
+  `VizArchitect.Domain.Common`'s `SystemFolderException`.
 - **`Settings/`** — this machine's own code location settings, kept outside every system folder.
-  `ICodeLocationSettings` is the port; `JsonCodeLocationSettings` is the only implementation.
+  `ICodeLocationSettings` is the port; `JsonCodeLocationSettings` is the only implementation. Which
+  code location is used is `VizArchitect.Domain.Common`'s `CodeLocationSource`.
 
-Front ends work through `SystemSessions` and `OpenSystem`, and read the system through
-`OpenSystem.System`. The app picks the store and settings implementations once, when it starts,
-and hands them to `SystemSessions`; tests hand in fakes instead.
+Front ends work through `VizArchitect.Core.Api`, which `ApiAdapters/` implements over
+`SystemSessions` and `OpenSystem`. `AddVizArchitectCore` picks the store and settings
+implementations from its options; Core's tests hand fakes to `SystemSessions` and `OpenSystem`
+directly.
 
 ## Every change goes through `OpenSystem.Apply` as an `ISystemChange`
 
@@ -138,21 +150,24 @@ Rules in the code today:
 A saved system is rebuilt with `SoftwareSystem.Restore`, which goes through the same rules as
 making one, so a folder edited by hand can't load a system that breaks them.
 
-## Ports with one JSON implementation each, wired by hand
+## Ports with one JSON implementation each, registered by `AddVizArchitectCore`
 
 Anything that touches disk sits behind an interface in this module: `ISystemFolderStore`
 (`Storage/`) and `ICodeLocationSettings` (`Settings/`). `Editing/` depends only on the interfaces.
-There's no dependency injection container: the app builds the real ones with `new` in
-`src/Apps/VizArchitect.App.Desktop/App.axaml.cs`, and unit tests pass fakes.
+`ApiAdapters/ServiceCollectionExtensions.AddVizArchitectCore` registers the real ones as single
+shared instances; front ends call it once at startup, and unit tests pass fakes instead.
 
 ```csharp
-JsonSystemFolderStore store = new JsonSystemFolderStore();
-JsonCodeLocationSettings codeLocationSettings = new JsonCodeLocationSettings(CodeLocationSettingsPath());
-SystemSessions sessions = new SystemSessions(store, codeLocationSettings);
+JsonCodeLocationSettings codeLocationSettings = new JsonCodeLocationSettings(options.CodeLocationSettingsFilePath);
+services.AddSingleton<ISystemFolderStore, JsonSystemFolderStore>();
+services.AddSingleton<ICodeLocationSettings>(codeLocationSettings);
+services.AddSingleton<SystemSessions>();
+services.AddSingleton<ISystemSessions, SystemSessionsApi>();
 ```
 
-`JsonCodeLocationSettings` takes its file path in the constructor; the app passes
-`<app-data>/VizArchitect/code-locations.json`.
+`JsonCodeLocationSettings` takes its file path from `VizArchitectCoreOptions`; the app passes
+`<app-data>/VizArchitect/code-locations.json`. `AddVizArchitectCore` throws `ArgumentException` if
+the path isn't set.
 
 ## The system folder: one JSON file per item, with its own file shapes
 
@@ -205,10 +220,11 @@ A component file owned by another system is an error, not skipped.
 ## Value types are built through named factories
 
 Types with rules for how they're made hide their constructor and expose named static factories:
-`ItemId.Parse`, `ItemRef.TheSystem` / `ItemRef.ForComponent`, `FolderCheck.Usable` /
+`ItemRef.TheSystem` / `ItemRef.ForComponent` / `ItemRef.ForBuildUnit`, `FolderCheck.Usable` /
 `FolderCheck.NotUsable`, and `SoftwareSystem.Restore`. Small value types are immutable, with
 get-only properties set in the constructor (`Component`, `MachineCodeLocation`, `FolderCheck`) or
-are records (`ItemId`, `ItemRef`, the file documents). Classes are `sealed` (the two exception
+are records (`ItemRef`, the file documents). `ItemId.Parse` and `CodePath.Parse` follow the same
+pattern in `VizArchitect.Domain.Common`. Classes are `sealed` (the two exception
 classes are the exception).
 
 ## Domain names, and `SoftwareSystem`
@@ -225,8 +241,14 @@ on `Systems/SoftwareSystem.cs`). The XML doc comments and user-facing messages a
   `Editing/Changes/ComponentChangeTests.cs`, and so on. See [Unit Tests](../test-suites/unit-tests/README.md).
 - Use the hand-written fakes in `tests/Core/VizArchitect.Core.Tests/Fakes/` instead of a mocking
   library: `FakeSystemFolderStore` records each save and can be told to fail a load or save, or
-  answer a folder check; `FakeCodeLocationSettings` keeps settings in memory.
-  `VizArchitect.App.Desktop.Tests` references this project to reuse them.
+  answer a folder check; `FakeCodeLocationSettings` keeps settings in memory. Only Core's own tests
+  use them: the app's tests fake `VizArchitect.Core.Api` instead.
+- `ApiAdapters/` is unit tested in `tests/Core/VizArchitect.Core.Tests/ApiAdapters/`
+  (`OpenSystemApiTests.cs`, `SystemSessionsApiTests.cs`, `SystemMapperTests.cs`,
+  `ServiceCollectionExtensionsTests.cs`), and `AddVizArchitectCore`'s settings file wiring in
+  `tests/Core/VizArchitect.Core.IntegrationTests/ApiAdapters/`.
+- `ItemIdTests` and `CodePathTests` stay in `Systems/`, testing the types now in
+  `VizArchitect.Domain.Common`.
 - `JsonSystemFolderStore` and `JsonCodeLocationSettings` are tested against real files in
   `tests/Core/VizArchitect.Core.IntegrationTests` (`Storage/`, `Settings/`), each test in its own
   `TempFolder`. See [Integration Tests](../test-suites/integration-tests/README.md).

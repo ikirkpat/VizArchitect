@@ -9,11 +9,9 @@ using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.Core.Api;
 using VizArchitect.App.Desktop.Views;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Systems;
-using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.UiTests;
 
@@ -137,7 +135,7 @@ public class BreadcrumbTests
 
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
   {
-    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    FakeSystemSessions sessions = new FakeSystemSessions();
     return new MainWindowViewModel(sessions, dialogs);
   }
 
@@ -162,9 +160,9 @@ public class BreadcrumbTests
   {
     StartSystem(window, dialogs, "shop");
 
-    OpenSystem openSystem = viewModel.Map!.OpenSystem;
-    openSystem.Apply(new AddComponentChange(OrdersId, "Orders", null));
-    openSystem.Apply(new AddBuildUnitChange(OrdersId, ItemId.Parse("api"), "Orders API", null, null));
+    IOpenSystem openSystem = viewModel.Map!.OpenSystem;
+    openSystem.AddComponent(OrdersId, "Orders", null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();
   }

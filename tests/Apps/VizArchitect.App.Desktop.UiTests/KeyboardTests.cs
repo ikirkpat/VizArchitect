@@ -9,11 +9,9 @@ using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.Core.Api;
 using VizArchitect.App.Desktop.Views;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Systems;
-using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.UiTests;
 
@@ -56,7 +54,7 @@ public class KeyboardTests
     window.Show();
     StartSystemWithComponent(window, viewModel, dialogs, "orders");
     ItemId ordersId = ItemId.Parse("orders");
-    viewModel.Map!.OpenSystem.Apply(new AddBuildUnitChange(ordersId, ItemId.Parse("api"), "Orders API", null, null));
+    viewModel.Map!.OpenSystem.AddBuildUnit(ordersId, ItemId.Parse("api"), "Orders API", null, null);
     viewModel.Map.OpenComponent(ordersId);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();
@@ -84,7 +82,7 @@ public class KeyboardTests
     window.Show();
     StartSystemWithComponent(window, viewModel, dialogs, "orders");
     ItemId ordersId = ItemId.Parse("orders");
-    viewModel.Map!.OpenSystem.Apply(new AddBuildUnitChange(ordersId, ItemId.Parse("api"), "Orders API", null, null));
+    viewModel.Map!.OpenSystem.AddBuildUnit(ordersId, ItemId.Parse("api"), "Orders API", null, null);
     viewModel.Map.OpenComponent(ordersId);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();
@@ -126,8 +124,8 @@ public class KeyboardTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    FakeSystemFolderStore store = new FakeSystemFolderStore();
-    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs, store);
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs, sessions);
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     StartSystemWithComponent(window, viewModel, dialogs, "orders");
@@ -137,7 +135,7 @@ public class KeyboardTests
     PressCommandKey(window, Key.S, PhysicalKey.S);
 
     // Then
-    Assert.Single(store.SaveCalls);
+    Assert.Equal("/systems/shop", sessions.Created[0].SavedTo);
     Assert.DoesNotContain(WindowText.UnsavedMark, window.Title);
   }
 
@@ -146,8 +144,8 @@ public class KeyboardTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    FakeSystemFolderStore store = new FakeSystemFolderStore();
-    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs, store);
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs, sessions);
     MainWindow window = new MainWindow(viewModel);
     window.Show();
 
@@ -155,7 +153,7 @@ public class KeyboardTests
     PressCommandKey(window, Key.S, PhysicalKey.S);
 
     // Then
-    Assert.Empty(store.SaveCalls);
+    Assert.Empty(sessions.Created);
   }
 
   [AvaloniaFact]
@@ -163,10 +161,11 @@ public class KeyboardTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    FakeSystemSessions sessions = new FakeSystemSessions();
     string folderPath = "/systems/billing";
-    store.PutSystem(folderPath, new SoftwareSystem(ItemId.Parse("billing"), "Billing", null));
-    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs, store);
+    SystemDto billing = new SystemDto(ItemId.Parse("billing"), "Billing", null, null, null, Array.Empty<ComponentDto>());
+    sessions.PutSystem(folderPath, new FakeOpenSystem(billing, folderPath, false));
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs, sessions);
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     StartSystemWithComponent(window, viewModel, dialogs, "orders");
@@ -178,7 +177,7 @@ public class KeyboardTests
 
     // Then
     Assert.Equal(1, dialogs.UnsavedQuestionsAsked);
-    Assert.Equal("Billing", viewModel.Map!.OpenSystem.System.Name);
+    Assert.Equal("Billing", viewModel.Map!.OpenSystem.Current.Name);
   }
 
   [AvaloniaFact]
@@ -186,7 +185,7 @@ public class KeyboardTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs, new FakeSystemFolderStore());
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     StartSystemWithComponent(window, viewModel, dialogs, "orders");
@@ -205,7 +204,7 @@ public class KeyboardTests
 
     // Then
     Assert.Equal(1, dialogs.UnsavedQuestionsAsked);
-    Assert.Equal(newName, viewModel.Map!.OpenSystem.System.Name);
+    Assert.Equal(newName, viewModel.Map!.OpenSystem.Current.Name);
   }
 
   [AvaloniaFact]
@@ -240,15 +239,14 @@ public class KeyboardTests
     Dispatcher.UIThread.RunJobs();
   }
 
-  private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs, FakeSystemFolderStore store)
+  private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs, FakeSystemSessions sessions)
   {
-    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
     return new MainWindowViewModel(sessions, dialogs);
   }
 
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
   {
-    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    FakeSystemSessions sessions = new FakeSystemSessions();
     return new MainWindowViewModel(sessions, dialogs);
   }
 
@@ -269,8 +267,7 @@ public class KeyboardTests
     Dispatcher.UIThread.RunJobs();
 
     ItemId id = ItemId.Parse(componentId);
-    AddComponentChange addComponent = new AddComponentChange(id, componentId, null);
-    viewModel.Map!.OpenSystem.Apply(addComponent);
+    viewModel.Map!.OpenSystem.AddComponent(id, componentId, null);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();
   }

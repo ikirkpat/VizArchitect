@@ -1,4 +1,4 @@
-namespace VizArchitect.Core.Systems;
+namespace VizArchitect.Domain.Common;
 
 /// <summary>
 /// Where one build unit's code is: a file or folder, as a path relative to the system's code

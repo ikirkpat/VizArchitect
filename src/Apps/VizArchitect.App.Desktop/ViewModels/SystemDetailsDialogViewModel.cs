@@ -1,7 +1,6 @@
 using VizArchitect.App.Desktop.Text;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Systems;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
@@ -10,17 +9,17 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// </summary>
 public class SystemDetailsDialogViewModel : ItemDetailsDialogViewModel
 {
-  private readonly OpenSystem openSystem;
+  private readonly IOpenSystem openSystem;
 
   /// <summary>
   /// Creates the dialog, filled in with the system's details as they are now.
   /// </summary>
-  public SystemDetailsDialogViewModel(OpenSystem openSystem)
+  public SystemDetailsDialogViewModel(IOpenSystem openSystem)
     : base(
       DialogText.SystemDetailsTitle,
-      openSystem.System.Id.Value,
-      openSystem.System.Name,
-      openSystem.System.Description)
+      openSystem.Current.Id.Value,
+      openSystem.Current.Name,
+      openSystem.Current.Description)
   {
     this.openSystem = openSystem;
   }
@@ -31,7 +30,6 @@ public class SystemDetailsDialogViewModel : ItemDetailsDialogViewModel
     ItemId id = ItemId.Parse(IdText);
     string? optionalDescription = OptionalText(Description);
 
-    EditSystemDetailsChange change = new EditSystemDetailsChange(id, Name, optionalDescription);
-    openSystem.Apply(change);
+    openSystem.EditSystemDetails(id, Name, optionalDescription);
   }
 }

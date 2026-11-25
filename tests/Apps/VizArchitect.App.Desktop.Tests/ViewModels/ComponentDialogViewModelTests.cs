@@ -1,8 +1,6 @@
+using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Systems;
-using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.Tests.ViewModels;
 
@@ -12,9 +10,10 @@ public class ComponentDialogViewModelTests
   public void Confirm_WhenARuleBreaks_ShowsTheReasonAndStaysOpen()
   {
     // Given
-    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
-    OpenSystem openSystem = sessions.CreateNew("shop", "Shop", null);
-    openSystem.Apply(new AddComponentChange(ItemId.Parse("orders"), "Orders", null));
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
+    string reason = "Another component already has the ID \"orders\".";
+    openSystem.FailNextWith(reason);
     ComponentDialogViewModel dialog = ComponentDialogViewModel.ForAdd(openSystem);
     dialog.IdText = "orders";
     dialog.Name = "Second orders";
@@ -24,7 +23,7 @@ public class ComponentDialogViewModelTests
 
     // Then
     Assert.False(isClosing);
-    Assert.False(string.IsNullOrWhiteSpace(dialog.ErrorMessage));
-    Assert.Single(openSystem.System.Components);
+    Assert.Equal(reason, dialog.ErrorMessage);
+    Assert.Single(openSystem.Current.Components);
   }
 }

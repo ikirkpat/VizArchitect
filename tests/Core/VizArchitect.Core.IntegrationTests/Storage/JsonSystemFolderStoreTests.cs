@@ -2,6 +2,7 @@ using System.Text.Json;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.IntegrationTests.Storage;
 

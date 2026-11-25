@@ -2,6 +2,7 @@ using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Settings;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Editing;
 

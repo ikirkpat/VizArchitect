@@ -14,9 +14,13 @@
     <PackageReference Include="Avalonia.Skia" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Msagl" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../Core/VizArchitect.Core.Api/VizArchitect.Core.Api.csproj" />
+    <ProjectReference Include="../../Core/VizArchitect.Domain.Common/VizArchitect.Domain.Common.csproj" />
+    <!-- Referenced only for AddVizArchitectCore at startup; everything else goes through Core.Api. -->
     <ProjectReference Include="../../Core/VizArchitect.Core/VizArchitect.Core.csproj" />
   </ItemGroup>
 </Project>

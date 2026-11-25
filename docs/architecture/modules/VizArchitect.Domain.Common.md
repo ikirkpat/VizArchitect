@@ -1,0 +1,62 @@
+# VizArchitect.Domain.Common Development Conventions
+
+Applies on top of [Code Style](../../conventions/code-style.md),
+[C# Code Style](../../conventions/csharp-code-style.md) and
+[Service Architecture](../../conventions/service-architecture.md) — those still govern general C#
+style and the rules for adding projects. This doc covers what's specific to
+`VizArchitect.Domain.Common` (`src/Core/VizArchitect.Domain.Common`): the small domain value types
+and errors that both [VizArchitect.Core](VizArchitect.Core.md) and
+[VizArchitect.Core.Api](VizArchitect.Core.Api.md) use, so they can cross the boundary between the
+app and Core. The desktop app references it directly too. Why it's a separate module is in
+[request 004](../../../specs/004-core-api-boundary/request.md) (OQ1, OQ2, OQ7).
+
+The project file (`VizArchitect.Domain.Common.csproj`) is empty: .NET 10, nullable and implicit
+usings come from the repo's `Directory.Build.props`. It references nothing, and nothing in it may
+depend on another project.
+
+## Project layout
+
+- **The project root** — every type is in the root folder and the `VizArchitect.Domain.Common`
+  namespace: `ItemId`, `CodePath`, `CodeLocationSource`, `DomainRuleException` and
+  `SystemFolderException`.
+
+## Only value types and errors that cross the boundary
+
+The module holds only what front ends and Core both need to name: the item ID and code path
+values, the "which code location is used" choice, and the two errors front ends catch. Domain
+entities (system, component, build unit) and rules that aren't part of making a value, such as
+the name rules, stay in Core (request 004, OQ1). Don't add an entity or a Core service here.
+
+## Value types check themselves when they're made
+
+A value type can only be made through a named factory that checks it, and it's immutable:
+`ItemId.Parse` and `CodePath.Parse` (both `sealed record`s with a private constructor) throw
+`DomainRuleException` with a message written for the user.
+
+```csharp
+public static ItemId Parse(string text)
+{
+  if (!AllowedFormat().IsMatch(text))
+  {
+    throw new DomainRuleException($"\"{text}\" isn't a valid ID. {FormatRule}");
+  }
+
+  return new ItemId(text);
+}
+```
+
+`CodePath` works out its rules by hand rather than with `Path.IsPathRooted`, which only knows the
+running OS's rules (see the comment in `CodePath.cs`). That way a path is judged the same on every
+OS.
+
+## Errors carry a message for the user
+
+`DomainRuleException` (a broken rule) and `SystemFolderException` (a folder that can't be read,
+with the original error kept as the inner exception) are the two exception classes. Their message
+is shown to the user as it is, so write it in plain English and name what's wrong.
+
+## Testing
+
+- The module has no test project of its own. Its types are unit tested in
+  `tests/Core/VizArchitect.Core.Tests/Systems/` (`ItemIdTests.cs`, `CodePathTests.cs`), where
+  they lived before the move.

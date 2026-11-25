@@ -1,8 +1,7 @@
 using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.Text;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Systems;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
@@ -12,14 +11,14 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// </summary>
 public class BuildUnitDialogViewModel : ItemDetailsDialogViewModel
 {
-  private readonly OpenSystem openSystem;
+  private readonly IOpenSystem openSystem;
   private readonly ItemId componentId;
   private readonly ItemId? editedBuildUnitId;
 
   private BuildUnitDialogViewModel(
-    OpenSystem openSystem,
+    IOpenSystem openSystem,
     ItemId componentId,
-    BuildUnit? editedBuildUnit,
+    BuildUnitDto? editedBuildUnit,
     IDialogService dialogs,
     string title)
     : base(
@@ -42,7 +41,7 @@ public class BuildUnitDialogViewModel : ItemDetailsDialogViewModel
   /// <summary>
   /// A dialog that adds a new build unit to the component with the given ID.
   /// </summary>
-  public static BuildUnitDialogViewModel ForAdd(OpenSystem openSystem, ItemId componentId, IDialogService dialogs)
+  public static BuildUnitDialogViewModel ForAdd(IOpenSystem openSystem, ItemId componentId, IDialogService dialogs)
   {
     return new BuildUnitDialogViewModel(openSystem, componentId, null, dialogs, DialogText.AddBuildUnitTitle);
   }
@@ -50,7 +49,7 @@ public class BuildUnitDialogViewModel : ItemDetailsDialogViewModel
   /// <summary>
   /// A dialog that edits a build unit, filled in with what it has now.
   /// </summary>
-  public static BuildUnitDialogViewModel ForEdit(OpenSystem openSystem, BuildUnit buildUnit, IDialogService dialogs)
+  public static BuildUnitDialogViewModel ForEdit(IOpenSystem openSystem, BuildUnitDto buildUnit, IDialogService dialogs)
   {
     return new BuildUnitDialogViewModel(openSystem, buildUnit.ComponentId, buildUnit, dialogs, DialogText.EditBuildUnitTitle);
   }
@@ -62,25 +61,20 @@ public class BuildUnitDialogViewModel : ItemDetailsDialogViewModel
     string? optionalDescription = OptionalText(Description);
     CodePath? codePath = CodePathOf(openSystem, CodePath.Text);
 
-    ISystemChange change = CreateChange(id, optionalDescription, codePath);
-    openSystem.Apply(change);
-  }
-
-  private ISystemChange CreateChange(ItemId id, string? optionalDescription, CodePath? codePath)
-  {
     if (editedBuildUnitId is null)
     {
-      return new AddBuildUnitChange(componentId, id, Name, optionalDescription, codePath);
+      openSystem.AddBuildUnit(componentId, id, Name, optionalDescription, codePath);
+      return;
     }
 
-    return new EditBuildUnitChange(componentId, editedBuildUnitId, id, Name, optionalDescription, codePath);
+    openSystem.EditBuildUnit(componentId, editedBuildUnitId, id, Name, optionalDescription, codePath);
   }
 
   /// <summary>
   /// Turns the code path field's text into a code path, or null when it's blank.
   /// </summary>
   /// <exception cref="DomainRuleException">The path can't be a code path.</exception>
-  internal static CodePath? CodePathOf(OpenSystem openSystem, string text)
+  internal static CodePath? CodePathOf(IOpenSystem openSystem, string text)
   {
     string? optionalText = OptionalText(text);
     if (optionalText is null)

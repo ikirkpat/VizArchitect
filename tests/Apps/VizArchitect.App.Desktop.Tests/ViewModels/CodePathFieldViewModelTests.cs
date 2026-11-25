@@ -1,9 +1,5 @@
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Settings;
-using VizArchitect.Core.Systems;
-using VizArchitect.Core.Tests.Fakes;
 
 namespace VizArchitect.App.Desktop.Tests.ViewModels;
 
@@ -79,7 +75,7 @@ public class CodePathFieldViewModelTests
   public void CanBrowse_IsFalseWithNoCodeLocation()
   {
     // Given
-    OpenSystem openSystem = NewOpenSystem(null);
+    FakeOpenSystem openSystem = NewOpenSystem(null);
 
     // When
     CodePathFieldViewModel field = new CodePathFieldViewModel(openSystem, new ScriptedDialogService(), null);
@@ -90,10 +86,11 @@ public class CodePathFieldViewModelTests
     Assert.False(field.BrowseFolderCommand.CanExecute(null));
   }
 
-  private static OpenSystem NewOpenSystem(string? codeLocation)
+  private static FakeOpenSystem NewOpenSystem(string? codeLocation)
   {
-    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
-    MachineCodeLocation machine = new MachineCodeLocation(codeLocation, null);
-    return new OpenSystem(system, null, new FakeSystemFolderStore(), new FakeCodeLocationSettings(), machine);
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    openSystem.StartWithCodeLocations(codeLocation, null, null);
+    return openSystem;
   }
+
 }

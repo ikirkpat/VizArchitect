@@ -1,7 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Dialogs;
-using VizArchitect.Core.Editing;
+using VizArchitect.Core.Api;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
@@ -23,7 +23,7 @@ public partial class CodePathFieldViewModel : ObservableObject
   /// <param name="openSystem">The system whose code location the code path is inside.</param>
   /// <param name="dialogs">Shows the file and folder pickers.</param>
   /// <param name="currentCodePath">The code path shown at first, or null for none.</param>
-  public CodePathFieldViewModel(OpenSystem openSystem, IDialogService dialogs, string? currentCodePath)
+  public CodePathFieldViewModel(IOpenSystem openSystem, IDialogService dialogs, string? currentCodePath)
   {
     this.dialogs = dialogs;
     codeLocation = openSystem.CodeLocation;

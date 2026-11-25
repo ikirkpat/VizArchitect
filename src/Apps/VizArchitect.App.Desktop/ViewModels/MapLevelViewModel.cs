@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using VizArchitect.Core.Editing;
+using VizArchitect.Core.Api;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
@@ -20,7 +20,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// <summary>
   /// Creates a level of the open system's map.
   /// </summary>
-  protected MapLevelViewModel(OpenSystem openSystem)
+  protected MapLevelViewModel(IOpenSystem openSystem)
   {
     OpenSystem = openSystem;
     openSystem.Changed += OnOpenSystemChanged;
@@ -29,7 +29,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// <summary>
   /// The system shown.
   /// </summary>
-  public OpenSystem OpenSystem { get; }
+  public IOpenSystem OpenSystem { get; }
 
   /// <summary>
   /// One box per item on this level.
@@ -75,8 +75,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// <summary>
   /// Rebuilds the boxes from the open system.
   /// </summary>
-  /// <param name="change">The change just applied, or null. Read to keep a box's spot through an ID change.</param>
-  protected abstract void Reload(ISystemChange? change);
+  /// <param name="idChange">The item whose ID just changed, or null. Read to keep its box's spot.</param>
+  protected abstract void Reload(ItemIdChange? idChange);
 
   /// <summary>
   /// Called when the selected box changes, so commands that need a selection can update.
@@ -102,5 +102,5 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
   partial void OnSelectedBoxChanged(MapBoxViewModel? value) => OnSelectionChanged();
 
-  private void OnOpenSystemChanged(object? sender, SystemChangedEventArgs args) => Reload(args.Change);
+  private void OnOpenSystemChanged(object? sender, OpenSystemChangedEventArgs args) => Reload(args.IdChange);
 }

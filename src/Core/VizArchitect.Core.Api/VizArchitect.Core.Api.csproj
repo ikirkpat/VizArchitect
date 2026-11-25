@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../VizArchitect.Domain.Common/VizArchitect.Domain.Common.csproj" />
+  </ItemGroup>
+</Project>

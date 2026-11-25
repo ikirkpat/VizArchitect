@@ -4,10 +4,9 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.Core.Api;
 using VizArchitect.App.Desktop.Views;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Systems;
-using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.UiTests;
 
@@ -18,10 +17,10 @@ public class CodeLocationTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    FakeSystemSessions sessions = new FakeSystemSessions();
     string folderPath = Path.GetFullPath("/systems/shop");
-    store.PutSystem(folderPath, new SoftwareSystem(ItemId.Parse("shop"), "Shop", null));
-    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
+    SystemDto saved = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>());
+    sessions.PutSystem(folderPath, new FakeOpenSystem(saved, folderPath, false));
     MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs);
     MainWindow window = new MainWindow(viewModel);
     string codePath = Path.GetFullPath("/code/shop");

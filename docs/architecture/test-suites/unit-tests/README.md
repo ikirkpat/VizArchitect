@@ -1,8 +1,10 @@
 # Unit Tests
 
 The unit tests check one class at a time, with hand-written fakes standing in for its ports. They
-live in two projects: `tests/Core/VizArchitect.Core.Tests` (Core's domain rules and `OpenSystem`)
-and `tests/Apps/VizArchitect.App.Desktop.Tests` (the desktop view models).
+live in two projects: `tests/Core/VizArchitect.Core.Tests` (Core's domain rules, `OpenSystem`,
+the Domain.Common value types, and Core's Api adapters) and
+`tests/Apps/VizArchitect.App.Desktop.Tests` (the desktop view models, against fakes of
+`VizArchitect.Core.Api`).
 
 Run the whole suite with `dotnet test VizArchitect.sln` (which also runs the other suites) or one
 project at a time with `dotnet test tests/Core/VizArchitect.Core.Tests`; nothing needs to be

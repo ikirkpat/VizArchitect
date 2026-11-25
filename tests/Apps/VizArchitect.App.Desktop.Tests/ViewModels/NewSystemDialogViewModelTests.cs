@@ -1,6 +1,5 @@
+using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Tests.Fakes;
 
 namespace VizArchitect.App.Desktop.Tests.ViewModels;
 
@@ -12,7 +11,7 @@ public class NewSystemDialogViewModelTests
   public void Confirm_WithAnInvalidIdOrBlankName_ShowsTheReasonAndStaysOpen(string idText, string name)
   {
     // Given
-    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    FakeSystemSessions sessions = new FakeSystemSessions();
     NewSystemDialogViewModel dialog = new NewSystemDialogViewModel(sessions);
     dialog.IdText = idText;
     dialog.Name = name;

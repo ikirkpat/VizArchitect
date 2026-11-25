@@ -1,4 +1,4 @@
-namespace VizArchitect.Core.Storage;
+namespace VizArchitect.Domain.Common;
 
 /// <summary>
 /// Thrown when a folder can't be read as a system folder: it isn't one, or one of its files can't

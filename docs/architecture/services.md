@@ -25,8 +25,8 @@ Never deployed; these exist only to support local development or CI.
 |---|---|---|
 | VizArchitect.Core.Tests | Unit tests for VizArchitect.Core, plus the shared Core fakes; no CI pipeline yet | `tests/Core/VizArchitect.Core.Tests` |
 | VizArchitect.Core.IntegrationTests | Integration tests of Core's JSON store and settings against real temporary files; no CI pipeline yet | `tests/Core/VizArchitect.Core.IntegrationTests` |
-| VizArchitect.App.Desktop.Tests | Unit tests for the desktop app's view models and box layout; no CI pipeline yet | `tests/Apps/VizArchitect.App.Desktop.Tests` |
-| VizArchitect.App.Desktop.UiTests | Headless Avalonia UI tests of the desktop app; no CI pipeline yet | `tests/Apps/VizArchitect.App.Desktop.UiTests` |
+| VizArchitect.App.Desktop.Tests | Unit tests for the desktop app's view models and box layout, plus the fakes of the Core.Api interfaces; no CI pipeline yet | `tests/Apps/VizArchitect.App.Desktop.Tests` |
+| VizArchitect.App.Desktop.UiTests | Headless Avalonia UI tests of the desktop app, against the Core.Api fakes; no CI pipeline yet | `tests/Apps/VizArchitect.App.Desktop.UiTests` |
 
 ## Shared Libraries
 
@@ -34,4 +34,6 @@ Referenced by the services above and not independently deployed.
 
 | Library | Purpose | Referenced By |
 |---|---|---|
-| `VizArchitect.Core` | Product logic shared by every front end: systems, components, build units, unsaved changes, system folder and code location storage | VizArchitect.App.Desktop, VizArchitect.Core.Tests, VizArchitect.Core.IntegrationTests, VizArchitect.App.Desktop.Tests, VizArchitect.App.Desktop.UiTests |
+| `VizArchitect.Core` | Product logic shared by every front end: systems, components, build units, unsaved changes, system folder and code location storage; implements `VizArchitect.Core.Api` and registers itself with `AddVizArchitectCore` | VizArchitect.App.Desktop (for `AddVizArchitectCore` only), VizArchitect.Core.Tests, VizArchitect.Core.IntegrationTests |
+| `VizArchitect.Core.Api` | The contract front ends use to work with Core: `ISystemSessions`, `IOpenSystem` and their DTOs | VizArchitect.Core, VizArchitect.App.Desktop, VizArchitect.App.Desktop.Tests, VizArchitect.App.Desktop.UiTests |
+| `VizArchitect.Domain.Common` | The value types and errors shared across the app–Core boundary: `ItemId`, `CodePath`, `CodeLocationSource`, `DomainRuleException`, `SystemFolderException` | VizArchitect.Core, VizArchitect.Core.Api, VizArchitect.App.Desktop |

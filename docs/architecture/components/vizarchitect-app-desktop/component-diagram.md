@@ -27,9 +27,18 @@ flowchart TB
         DialogImpl["AvaloniaDialogService\nOS folder pickers, app dialogs"]
     end
 
+    subgraph API["VizArchitect.Core.Api  (src/Core/VizArchitect.Core.Api)"]
+        ApiPorts["ISystemSessions, IOpenSystem\nSystemDto, ComponentDto, BuildUnitDto, ..."]
+    end
+
+    subgraph COMMON["VizArchitect.Domain.Common  (src/Core/VizArchitect.Domain.Common)"]
+        Common["ItemId, CodePath, CodeLocationSource,\nDomainRuleException, SystemFolderException"]
+    end
+
     subgraph CORE["VizArchitect.Core  (src/Core/VizArchitect.Core)"]
+        Adapters["ApiAdapters/\nSystemSessionsApi, OpenSystemApi,\nSystemMapper, AddVizArchitectCore"]
         Sessions["Editing\nSystemSessions, OpenSystem,\nEditing/Changes/*"]
-        Domain["Systems\nSoftwareSystem, Component, BuildUnit,\nCodePath, ItemId"]
+        Domain["Systems\nSoftwareSystem, Component, BuildUnit"]
         Store["Storage\nJsonSystemFolderStore, SafeFileWriter"]
         Settings["Settings\nJsonCodeLocationSettings"]
     end
@@ -46,7 +55,7 @@ flowchart TB
     Composition -->|"creates"| MainVm
     Composition -->|"creates"| Windows
     Composition -->|"creates"| DialogImpl
-    Composition -->|"creates"| Sessions
+    Composition -->|"AddVizArchitectCore"| Adapters
     Windows -->|"binds to"| MainVm
     Windows -->|"binds to"| DialogVms
     Windows --> Text
@@ -57,9 +66,13 @@ flowchart TB
     DialogVms --> DialogPort
     DialogPort -.->|"implemented by"| DialogImpl
     DialogImpl -->|"opens"| Windows
-    MainVm -->|"Open, Save, Apply"| Sessions
-    DialogVms -->|"CreateNew, Apply"| Sessions
-    MainVm -.->|"listens to OpenSystem.Changed"| Sessions
+    MainVm -->|"CreateNew, Open, Save, edits"| ApiPorts
+    DialogVms -->|"CreateNew, edits"| ApiPorts
+    MainVm -.->|"listens to IOpenSystem.Changed"| ApiPorts
+    Adapters -.->|"implements"| ApiPorts
+    Adapters --> Sessions
+    ApiPorts --> Common
+    Domain --> Common
     Sessions --> Domain
     Sessions -->|"via ISystemFolderStore"| Store
     Sessions -->|"via ICodeLocationSettings"| Settings
@@ -71,9 +84,10 @@ flowchart TB
 ```
 
 **Caveats baked into this diagram:**
-- Views and view models both read the static text classes in `Text/` (`WindowText`, `MapText`, `DialogText`), and the map view model reads Core's `Systems` types directly. Those arrows are left out to keep the diagram readable.
-- There is no dependency injection container. `App.CreateMainWindow` (`App.axaml.cs`) builds everything with `new`; tests build the same pieces with fakes instead.
-- Nothing in the app writes files itself. Every read and write of the system folder and the settings file goes through `VizArchitect.Core`.
+- Views and view models both read the static text classes in `Text/` (`WindowText`, `MapText`, `DialogText`), and view models use `VizArchitect.Domain.Common` types directly. Those arrows are left out to keep the diagram readable.
+- Only Core is in the dependency injection container (`AddVizArchitectCore`). `App.CreateMainWindow` (`App.axaml.cs`) builds the app's own pieces with `new`; tests build the same pieces with fakes of `VizArchitect.Core.Api` instead.
+- The app references `VizArchitect.Core` only for `AddVizArchitectCore`; the boundary is a convention, not enforced by visibility.
+- Nothing in the app writes files itself. Every read and write of the system folder and the settings file goes through `VizArchitect.Core.Api` to `VizArchitect.Core`.
 - The system folder isn't written until File → Save. The machine settings file is written as soon as the user sets this machine's code location.
 - MSAGL only places the boxes; `MapCanvas` draws them itself. Box positions are not saved.
 
@@ -90,6 +104,7 @@ sequenceDiagram
     participant DlgSvc as AvaloniaDialogService
     participant Dlg as ItemDetailsDialog
     participant DlgVm as ComponentDialogViewModel
+    participant Api as OpenSystemApi
     participant Open as OpenSystem
     participant Sys as SoftwareSystem
     participant MainVm as MainWindowViewModel
@@ -101,34 +116,38 @@ sequenceDiagram
     Canvas->>Canvas: SelectedBox = null, BoxPlacements.PlaceNextNewAt(map point), open MapMenu
     User->>View: pick Add component
     View->>MapVm: AddComponentCommand
-    MapVm->>DlgVm: ComponentDialogViewModel.ForAdd(openSystem)
+    MapVm->>DlgVm: ComponentDialogViewModel.ForAdd(IOpenSystem)
     MapVm->>DlgSvc: ShowDialog(dialog view model)
     DlgSvc->>Dlg: new ItemDetailsDialog(vm).ShowDialog(owner)
     User->>Dlg: type ID, name, description, then click OK
     Dlg->>DlgVm: Confirm() -> Accept()
-    DlgVm->>Open: Apply(new AddComponentChange(...))
+    DlgVm->>Api: IOpenSystem.AddComponent(id, name, description)
+    Api->>Open: Apply(new AddComponentChange(...))
     Open->>Sys: AddComponent(id, name, description)
     alt a domain rule breaks
         Sys-->>DlgVm: throws DomainRuleException
         Note over Dlg,DlgVm: dialog stays open and shows ErrorMessage
     else rule checks pass
-        Open-->>MapVm: Changed event (Change = AddComponentChange)
-        MapVm->>MapVm: Reload(change)
+        Open-->>Api: Changed event (Change = AddComponentChange)
+        Api-->>MapVm: IOpenSystem.Changed (IdChange = null)
+        MapVm->>MapVm: Reload(idChange), boxes from Current
         MapVm-->>Canvas: Boxes collection changed
         Canvas->>Canvas: BoxPlacements.Sync() once: new box at the right-click spot, others stay; redraw
-        Open-->>MainVm: Changed event
+        Api-->>MainVm: IOpenSystem.Changed
         MainVm->>MainVm: Title gets "* ", Save enabled
         Dlg-->>DlgSvc: Close(true)
     end
 
     User->>MainVm: File → Save (SaveCommand)
     MainVm->>MainVm: SaveOpenSystem()
-    Note over MainVm: never-saved system: PickFolderToSave + SystemSessions.CheckFolder first
-    MainVm->>Open: Save(folder or null)
+    Note over MainVm: never-saved system: PickFolderToSave + ISystemSessions.CheckFolder first
+    MainVm->>Api: IOpenSystem.Save(folder or null)
+    Api->>Open: Save(folder or null)
     Open->>Store: Save(system, folder, filesToWrite, filesToDelete)
     Store->>Disk: SafeFileWriter.Write components/{id}.json
     Store-->>Open: done
-    Open-->>MainVm: Changed event (pending list empty)
+    Open-->>Api: Changed event (pending list empty)
+    Api-->>MainVm: IOpenSystem.Changed
     MainVm->>MainVm: Title loses "* ", Save disabled
 ```
 
@@ -138,6 +157,7 @@ Real files behind each hop:
 - Dialog service: `src/Apps/VizArchitect.App.Desktop/Dialogs/AvaloniaDialogService.cs`
 - Dialog window and its OK handling: `src/Apps/VizArchitect.App.Desktop/Views/ItemDetailsDialog.axaml`, `src/Apps/VizArchitect.App.Desktop/Views/RuleCheckedDialog.cs`
 - Dialog view model: `src/Apps/VizArchitect.App.Desktop/ViewModels/ComponentDialogViewModel.cs`, with `Confirm()` in `src/Apps/VizArchitect.App.Desktop/ViewModels/RuleCheckedDialogViewModel.cs`
+- The Api the app calls: `src/Core/VizArchitect.Core.Api/IOpenSystem.cs`, implemented by `src/Core/VizArchitect.Core/ApiAdapters/OpenSystemApi.cs`
 - The change: `src/Core/VizArchitect.Core/Editing/Changes/AddComponentChange.cs`
 - Open system and save: `src/Core/VizArchitect.Core/Editing/OpenSystem.cs`
 - Domain rules: `src/Core/VizArchitect.Core/Systems/SoftwareSystem.cs`

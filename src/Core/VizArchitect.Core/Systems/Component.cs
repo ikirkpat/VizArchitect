@@ -1,3 +1,5 @@
+using VizArchitect.Domain.Common;
+
 namespace VizArchitect.Core.Systems;
 
 /// <summary>
@@ -9,6 +11,10 @@ public sealed class Component
   /// <summary>
   /// Creates a component owned by the system with the given ID.
   /// </summary>
+  /// <param name="id">The component's ID.</param>
+  /// <param name="name">The component's name.</param>
+  /// <param name="description">An optional description.</param>
+  /// <param name="systemId">The ID of the system that owns it.</param>
   /// <param name="buildUnits">Its build units, or null for none.</param>
   public Component(
     ItemId id,

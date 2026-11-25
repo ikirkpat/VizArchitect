@@ -1,9 +1,8 @@
 using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Systems;
-using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.Tests.ViewModels;
 
@@ -15,7 +14,7 @@ public class UnsavedWorkGuardTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     UnsavedWorkGuard guard = new UnsavedWorkGuard(dialogs, () => Task.FromResult(true));
-    OpenSystem savedSystem = NewOpenSystem(false);
+    FakeOpenSystem savedSystem = NewOpenSystem(false);
 
     // When
     bool canLeaveNoSystem = await guard.ConfirmLeave(null);
@@ -81,15 +80,9 @@ public class UnsavedWorkGuardTests
     Assert.Equal(doesSaveFinish, canLeave);
   }
 
-  private static OpenSystem NewOpenSystem(bool hasUnsavedChanges)
+  private static FakeOpenSystem NewOpenSystem(bool hasUnsavedChanges)
   {
-    if (hasUnsavedChanges)
-    {
-      SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
-      return sessions.CreateNew("shop", "Shop", null);
-    }
-
-    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
-    return new OpenSystem(system, "/systems/shop", new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>());
+    return new FakeOpenSystem(system, "/systems/shop", hasUnsavedChanges);
   }
 }

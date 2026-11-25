@@ -1,0 +1,360 @@
+using VizArchitect.Core.Api;
+using VizArchitect.Core.ApiAdapters;
+using VizArchitect.Core.Editing;
+using VizArchitect.Core.Editing.Changes;
+using VizArchitect.Core.Settings;
+using VizArchitect.Core.Systems;
+using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.Core.Tests.ApiAdapters;
+
+public class OpenSystemApiTests
+{
+  private static readonly ItemId OrdersId = ItemId.Parse("orders");
+
+  [Fact]
+  public void Current_IsTheSystemAsItIsNow()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(null, null);
+    OpenSystemApi api = new OpenSystemApi(openSystem);
+
+    // When
+    openSystem.Apply(new AddComponentChange(OrdersId, "Orders", null));
+
+    // Then
+    ComponentDto component = Assert.Single(api.Current.Components);
+    Assert.Equal(OrdersId, component.Id);
+    Assert.Equal("Shop", api.Current.Name);
+  }
+
+  [Fact]
+  public void FolderPathHasUnsavedChangesAndCodeLocation_ComeFromTheOpenSystem()
+  {
+    // Given
+    string folderPath = Path.GetFullPath("/systems/shop");
+    string codeLocation = Path.GetFullPath("/code/shop");
+    MachineCodeLocation machine = new MachineCodeLocation(codeLocation, null);
+    OpenSystem openSystem = NewOpenSystem(folderPath, machine);
+
+    // When
+    OpenSystemApi api = new OpenSystemApi(openSystem);
+
+    // Then
+    Assert.Equal(folderPath, api.FolderPath);
+    Assert.False(api.HasUnsavedChanges);
+    Assert.Equal(codeLocation, api.CodeLocation);
+  }
+
+  [Fact]
+  public async Task Changed_IsRaisedWhenTheOpenSystemChanges_WithItsIdChange()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(Path.GetFullPath("/systems/shop"), null);
+    openSystem.Apply(new AddComponentChange(OrdersId, "Orders", null));
+    OpenSystemApi api = new OpenSystemApi(openSystem);
+    List<ItemIdChange?> idChanges = new List<ItemIdChange?>();
+    api.Changed += (sender, args) => idChanges.Add(args.IdChange);
+    ItemId newId = ItemId.Parse("orders-service");
+
+    // When
+    openSystem.Apply(new EditComponentChange(OrdersId, newId, "Orders service", null));
+    await openSystem.Save(null);
+
+    // Then
+    ItemIdChange expected = new ItemIdChange(ItemKind.Component, null, OrdersId, newId);
+    Assert.Equal(new ItemIdChange?[] { expected, null }, idChanges);
+  }
+
+  [Fact]
+  public void CodeLocations_SayWhySharingIsNotPossibleBeforeTheFirstSave()
+  {
+    // Given
+    string machinePath = Path.GetFullPath("/code/shop");
+    MachineCodeLocation machine = new MachineCodeLocation(machinePath, CodeLocationSource.Machine);
+    OpenSystem neverSaved = NewOpenSystem(null, machine);
+    OpenSystem saved = NewOpenSystem(Path.GetFullPath("/systems/shop"), machine);
+    saved.System.SetSharedCodeLocation("../code");
+
+    // When
+    CodeLocationsDto neverSavedLocations = new OpenSystemApi(neverSaved).CodeLocations;
+    CodeLocationsDto savedLocations = new OpenSystemApi(saved).CodeLocations;
+
+    // Then
+    Assert.Equal(OpenSystem.SaveBeforeSharingReason, neverSavedLocations.CannotShareReason);
+    Assert.Null(savedLocations.CannotShareReason);
+    Assert.Equal(machinePath, savedLocations.MachinePath);
+    Assert.Equal("../code", savedLocations.SharedPath);
+    Assert.Equal(CodeLocationSource.Machine, savedLocations.PickedSource);
+  }
+
+  [Fact]
+  public async Task Save_SavesTheOpenSystemAndRaisesChanged()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
+    OpenSystemApi api = new OpenSystemApi(sessions.CreateNew("shop", "Shop", null));
+    List<ItemIdChange?> idChanges = new List<ItemIdChange?>();
+    api.Changed += (sender, args) => idChanges.Add(args.IdChange);
+    string folderPath = Path.GetFullPath("/systems/shop");
+
+    // When
+    await api.Save(folderPath);
+
+    // Then
+    FakeSystemFolderStore.SaveCall call = Assert.Single(store.SaveCalls);
+    Assert.Equal(folderPath, call.FolderPath);
+    Assert.False(api.HasUnsavedChanges);
+    Assert.Equal(folderPath, api.FolderPath);
+    Assert.Equal(new ItemIdChange?[] { null }, idChanges);
+  }
+
+  [Fact]
+  public async Task Save_WhenTheStoreFails_LetsTheErrorThrough()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    store.SaveFailure = new IOException("The disk is full.");
+    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
+    OpenSystemApi api = new OpenSystemApi(sessions.CreateNew("shop", "Shop", null));
+
+    // When / Then
+    await Assert.ThrowsAsync<IOException>(() => api.Save(Path.GetFullPath("/systems/shop")));
+    Assert.True(api.HasUnsavedChanges);
+  }
+
+  [Fact]
+  public void EditSystemDetails_ChangesTheSystemAsUnsavedWork()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+    ItemId newId = ItemId.Parse("store");
+
+    // When
+    api.EditSystemDetails(newId, "Store", "Online store");
+
+    // Then
+    Assert.Equal(newId, api.Current.Id);
+    Assert.Equal("Store", api.Current.Name);
+    Assert.Equal("Online store", api.Current.Description);
+    Assert.True(api.HasUnsavedChanges);
+  }
+
+  [Fact]
+  public void EditSystemDetails_WithABlankName_ThrowsAndChangesNothing()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+
+    // When / Then
+    Assert.Throws<DomainRuleException>(() => api.EditSystemDetails(ItemId.Parse("store"), " ", null));
+    Assert.Equal("Shop", api.Current.Name);
+    Assert.False(api.HasUnsavedChanges);
+  }
+
+  [Fact]
+  public async Task SetMachineCodeLocation_IsUsedAndRaisesChanged()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+    int timesChanged = 0;
+    api.Changed += (sender, args) => timesChanged++;
+    string codePath = Path.GetFullPath("/code/shop");
+
+    // When
+    await api.SetMachineCodeLocation(codePath);
+
+    // Then
+    Assert.Equal(codePath, api.CodeLocation);
+    Assert.Equal(codePath, api.CodeLocations.MachinePath);
+    Assert.False(api.HasUnsavedChanges);
+    Assert.Equal(1, timesChanged);
+  }
+
+  [Fact]
+  public async Task SetSharedCodeLocation_OnANeverSavedSystem_ThrowsTheSaveFirstReason()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null));
+
+    // When
+    DomainRuleException error = await Assert.ThrowsAsync<DomainRuleException>(
+      () => api.SetSharedCodeLocation(Path.GetFullPath("/code/shop")));
+
+    // Then
+    Assert.Equal(OpenSystem.SaveBeforeSharingReason, error.Message);
+  }
+
+  [Fact]
+  public async Task PickCodeLocationSource_SwitchesWhichIsUsed()
+  {
+    // Given
+    string folderPath = Path.GetFullPath("/systems/shop");
+    string machinePath = Path.GetFullPath("/code/mine");
+    OpenSystem openSystem = NewOpenSystem(folderPath, new MachineCodeLocation(machinePath, CodeLocationSource.Machine));
+    openSystem.System.SetSharedCodeLocation("../shared-code");
+    OpenSystemApi api = new OpenSystemApi(openSystem);
+
+    // When
+    await api.PickCodeLocationSource(CodeLocationSource.Shared);
+
+    // Then
+    Assert.Equal(CodeLocationSource.Shared, api.CodeLocations.PickedSource);
+    Assert.NotEqual(machinePath, api.CodeLocation);
+  }
+
+  [Fact]
+  public void CodePathFor_TurnsAFullPathInsideTheCodeLocationIntoARelativeOne()
+  {
+    // Given
+    string codeLocation = Path.GetFullPath("/code/shop");
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, new MachineCodeLocation(codeLocation, null)));
+    string fullPath = Path.Combine(codeLocation, "src", "Orders.Api");
+
+    // When
+    CodePath codePath = api.CodePathFor(fullPath);
+
+    // Then
+    Assert.Equal("src/Orders.Api", codePath.Value);
+  }
+
+  [Fact]
+  public void AddComponent_AddsItAsUnsavedWork()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+
+    // When
+    api.AddComponent(OrdersId, "Orders", "Takes orders");
+
+    // Then
+    ComponentDto component = Assert.Single(api.Current.Components);
+    Assert.Equal("Orders", component.Name);
+    Assert.Equal("Takes orders", component.Description);
+    Assert.True(api.HasUnsavedChanges);
+  }
+
+  [Fact]
+  public void AddComponent_WithATakenName_Throws()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null));
+    api.AddComponent(OrdersId, "Orders", null);
+
+    // When / Then
+    Assert.Throws<DomainRuleException>(() => api.AddComponent(ItemId.Parse("orders-2"), "orders", null));
+    Assert.Single(api.Current.Components);
+  }
+
+  [Fact]
+  public void EditComponent_WithANewId_RaisesChangedWithTheIdChange()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null));
+    api.AddComponent(OrdersId, "Orders", null);
+    List<ItemIdChange?> idChanges = new List<ItemIdChange?>();
+    api.Changed += (sender, args) => idChanges.Add(args.IdChange);
+    ItemId newId = ItemId.Parse("orders-service");
+
+    // When
+    api.EditComponent(OrdersId, newId, "Orders service", null);
+
+    // Then
+    Assert.Equal(newId, Assert.Single(api.Current.Components).Id);
+    Assert.Equal(new ItemIdChange?[] { new ItemIdChange(ItemKind.Component, null, OrdersId, newId) }, idChanges);
+  }
+
+  [Fact]
+  public void RemoveComponent_RemovesItAndItsBuildUnits()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(null, null);
+    openSystem.Apply(new AddComponentChange(OrdersId, "Orders", null));
+    openSystem.Apply(new AddBuildUnitChange(OrdersId, ItemId.Parse("api"), "API", null, null));
+    openSystem.Apply(new AddComponentChange(ItemId.Parse("billing"), "Billing", null));
+    OpenSystemApi api = new OpenSystemApi(openSystem);
+
+    // When
+    api.RemoveComponent(OrdersId);
+
+    // Then
+    Assert.Equal("billing", Assert.Single(api.Current.Components).Id.Value);
+  }
+
+  [Fact]
+  public void AddBuildUnit_AddsItToItsComponent()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null));
+    api.AddComponent(OrdersId, "Orders", null);
+    CodePath codePath = CodePath.Parse("src/Orders.Api");
+
+    // When
+    api.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", "Web API", codePath);
+
+    // Then
+    BuildUnitDto buildUnit = Assert.Single(api.Current.Components[0].BuildUnits);
+    Assert.Equal("Orders API", buildUnit.Name);
+    Assert.Equal("Web API", buildUnit.Description);
+    Assert.Equal(codePath, buildUnit.CodePath);
+    Assert.Equal(OrdersId, buildUnit.ComponentId);
+  }
+
+  [Fact]
+  public void AddBuildUnit_WithATakenIdInTheComponent_Throws()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null));
+    ItemId apiId = ItemId.Parse("api");
+    api.AddComponent(OrdersId, "Orders", null);
+    api.AddBuildUnit(OrdersId, apiId, "Orders API", null, null);
+
+    // When / Then
+    Assert.Throws<DomainRuleException>(() => api.AddBuildUnit(OrdersId, apiId, "Another API", null, null));
+    Assert.Single(api.Current.Components[0].BuildUnits);
+  }
+
+  [Fact]
+  public void EditBuildUnit_WithANewId_RaisesChangedNamingItsComponent()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null));
+    ItemId oldId = ItemId.Parse("api");
+    ItemId newId = ItemId.Parse("web-api");
+    api.AddComponent(OrdersId, "Orders", null);
+    api.AddBuildUnit(OrdersId, oldId, "API", null, null);
+    List<ItemIdChange?> idChanges = new List<ItemIdChange?>();
+    api.Changed += (sender, args) => idChanges.Add(args.IdChange);
+
+    // When
+    api.EditBuildUnit(OrdersId, oldId, newId, "Web API", null, null);
+
+    // Then
+    Assert.Equal(newId, Assert.Single(api.Current.Components[0].BuildUnits).Id);
+    Assert.Equal(new ItemIdChange?[] { new ItemIdChange(ItemKind.BuildUnit, OrdersId, oldId, newId) }, idChanges);
+  }
+
+  [Fact]
+  public void RemoveBuildUnit_RemovesIt()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null));
+    ItemId apiId = ItemId.Parse("api");
+    api.AddComponent(OrdersId, "Orders", null);
+    api.AddBuildUnit(OrdersId, apiId, "API", null, null);
+
+    // When
+    api.RemoveBuildUnit(OrdersId, apiId);
+
+    // Then
+    Assert.Empty(api.Current.Components[0].BuildUnits);
+  }
+
+  private static OpenSystem NewOpenSystem(string? folderPath, MachineCodeLocation? machine)
+  {
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    return new OpenSystem(system, folderPath, new FakeSystemFolderStore(), new FakeCodeLocationSettings(), machine);
+  }
+}

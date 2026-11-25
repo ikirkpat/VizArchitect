@@ -6,23 +6,18 @@ using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.IntegrationTests;
-using VizArchitect.Core.Storage;
-using VizArchitect.Core.Tests.Fakes;
 
 namespace VizArchitect.App.Desktop.UiTests;
 
 public class SaveTests
 {
   [AvaloniaFact]
-  public async Task FileSave_AfterNewSystem_WritesTheFolderClearsTheStarAndGreysOutSave()
+  public async Task FileSave_AfterNewSystem_SavesToTheFolderClearsTheStarAndGreysOutSave()
   {
     // Given
-    using TempFolder temp = new TempFolder();
-    string systemFolder = temp.PathOf("shop");
+    string systemFolder = Path.GetFullPath("/systems/shop");
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    SystemSessions sessions = new SystemSessions(new JsonSystemFolderStore(), new FakeCodeLocationSettings());
+    FakeSystemSessions sessions = new FakeSystemSessions();
     MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs);
     MainWindow window = new MainWindow(viewModel);
     string name = "Shop";
@@ -45,7 +40,7 @@ public class SaveTests
     Dispatcher.UIThread.RunJobs();
 
     // Then
-    Assert.True(File.Exists(Path.Combine(systemFolder, "system.json")));
+    Assert.Equal(systemFolder, sessions.Created[0].SavedTo);
     Assert.Equal(name + WindowText.TitleSeparator + WindowText.AppName, window.Title);
     Assert.False(save.IsEffectivelyEnabled);
   }

@@ -10,15 +10,14 @@ Detail behind each box in the [Component Diagram](component-diagram.md).
 desktop lifetime. `Program.BuildAvaloniaApp` is also used by Avalonia's design-time previewer.
 
 `App.CreateMainWindow` (`src/Apps/VizArchitect.App.Desktop/App.axaml.cs`) is the only place the
-real pieces are chosen. It builds, with `new`:
+real pieces are chosen:
 
-- `JsonSystemFolderStore` and `JsonCodeLocationSettings` (from `VizArchitect.Core`). The settings
-  file is `<ApplicationData>/VizArchitect/code-locations.json`, from
-  `Environment.SpecialFolder.ApplicationData`.
-- `SystemSessions`, given the store and settings.
-- `AvaloniaDialogService`, given a function that returns the main window as the owner of every
-  dialog.
-- `MainWindowViewModel`, then `MainWindow` around it.
+- It makes a `ServiceCollection`, calls `AddVizArchitectCore` (from `VizArchitect.Core`'s
+  `ApiAdapters/`) with the settings file path, builds the provider, and takes `ISystemSessions`
+  from it. The settings file is `<ApplicationData>/VizArchitect/code-locations.json`, from
+  `Environment.SpecialFolder.ApplicationData`. Core registers its own store and settings.
+- It builds, with `new`, `AvaloniaDialogService` (given a function that returns the main window as
+  the owner of every dialog), then `MainWindowViewModel`, then `MainWindow` around it.
 
 `App.axaml` loads the Fluent theme. There's no dependency injection container and no
 configuration file.
@@ -89,9 +88,9 @@ All built on CommunityToolkit.Mvvm (`ObservableObject`, `[ObservableProperty]`,
 |---|---|
 | `MainWindowViewModel` | The window title (with `* ` while there's unsaved work), the File menu commands, and Edit → Edit System Code Location (`EditSystemCodeLocationCommand`, which runs the map's `SetCodeLocationCommand` and is disabled with no system open). Holds `SaveOpenSystem()`, which asks for a usable folder on the first save and shows save errors. Swaps in a new `SystemMapViewModel` when a system is created or opened. |
 | `SystemMapViewModel` | What's on every level: status bar text, the Edit system and set code location commands (the latter run from the Edit menu), `Breadcrumbs`, and the current `Level`. `OpenComponent` shows a component's level (cached per component, re-keyed on an ID change, dropped on remove); `GoToSystemLevelCommand` goes back. |
-| `MapLevelViewModel` | Base for a map level: `Boxes`, `SelectedBox`, `MapMenuItems`, `BoxMenuItems`, `EmptyHint`, `IsEmpty`, `Depth`, `OpenBoxCommand`, `RemoveSelectedCommand`. Subscribes to `OpenSystem.Changed` and reloads its boxes. |
-| `SystemLevelViewModel` | The System level: a box per component; Add, Open, Edit, Rename, Remove component. Reads an `EditComponentChange` to set `PreviousKey`. |
-| `ComponentLevelViewModel` | One component's level: a box per build unit; Add, Edit, Rename, Edit Code, Remove build unit. Reads an `EditBuildUnitChange` to set `PreviousKey`. |
+| `MapLevelViewModel` | Base for a map level: `Boxes`, `SelectedBox`, `MapMenuItems`, `BoxMenuItems`, `EmptyHint`, `IsEmpty`, `Depth`, `OpenBoxCommand`, `RemoveSelectedCommand`. Subscribes to `IOpenSystem.Changed` and reloads its boxes from `Current`. |
+| `SystemLevelViewModel` | The System level: a box per component; Add, Open, Edit, Rename, Remove component. Reads the change event's `ItemIdChange` (kind `Component`) to set `PreviousKey`. |
+| `ComponentLevelViewModel` | One component's level: a box per build unit; Add, Edit, Rename, Edit Code, Remove build unit. Reads the change event's `ItemIdChange` (kind `BuildUnit`) to set `PreviousKey`. |
 | `MapBoxViewModel` | One box on any level: the item's ID (its layout key), its name, and `PreviousKey`, the key it had before an ID change. |
 | `MapMenuItemViewModel` | One right-click menu entry: header and command. |
 | `BreadcrumbViewModel` | One breadcrumb: text, command, and whether it's the level shown. |
@@ -103,19 +102,19 @@ All built on CommunityToolkit.Mvvm (`ObservableObject`, `[ObservableProperty]`,
 |---|---|
 | `RuleCheckedDialogViewModel` | Base class. `Confirm()` runs `Accept()`; a `DomainRuleException` keeps the dialog open and shows the message in `ErrorMessage`. |
 | `ItemDetailsDialogViewModel` | Base class with `Title`, `IdText`, `Name`, `Description`. |
-| `NewSystemDialogViewModel` | Calls `SystemSessions.CreateNew`; the result is `CreatedSystem`. |
+| `NewSystemDialogViewModel` | Calls `ISystemSessions.CreateNew`; the result is `CreatedSystem`. |
 | `SystemDetailsDialogViewModel` | Applies an `EditSystemDetailsChange`. |
-| `ComponentDialogViewModel` | `ForAdd` / `ForEdit`; applies an `AddComponentChange` or `EditComponentChange`. |
+| `ComponentDialogViewModel` | `ForAdd` / `ForEdit`; calls `IOpenSystem.AddComponent` or `EditComponent`. |
 | `CodeLocationDialogViewModel` | Only collects the choices and checks them. `SystemMapViewModel.SetCodeLocation` applies them after OK, since they may write the settings file. |
 | `RenameDialogViewModel` | Base for the ID / name dialog: `Title`, `IdText`, `Name`. |
-| `RenameComponentDialogViewModel` | Derives `RenameDialogViewModel`; applies an `EditComponentChange` that keeps the component's description. |
-| `RenameBuildUnitDialogViewModel` | ID and name; applies an `EditBuildUnitChange` that keeps the description and code path. |
-| `BuildUnitDialogViewModel` | `ForAdd` / `ForEdit`; applies an `AddBuildUnitChange` or `EditBuildUnitChange`, turning the code path text into a `CodePath` with `OpenSystem.CodePathFor`. |
-| `CodePathDialogViewModel` | Edit Code; applies an `EditBuildUnitChange` that keeps the ID, name and description. |
+| `RenameComponentDialogViewModel` | Derives `RenameDialogViewModel`; calls `IOpenSystem.EditComponent`, keeping the component's description. |
+| `RenameBuildUnitDialogViewModel` | ID and name; calls `IOpenSystem.EditBuildUnit`, keeping the description and code path. |
+| `BuildUnitDialogViewModel` | `ForAdd` / `ForEdit`; calls `IOpenSystem.AddBuildUnit` or `EditBuildUnit`, turning the code path text into a `CodePath` with `IOpenSystem.CodePathFor`. |
+| `CodePathDialogViewModel` | Edit Code; calls `IOpenSystem.EditBuildUnit`, keeping the ID, name and description. |
 | `CodePathFieldViewModel` | The code path text and the Browse file / Browse folder commands, which start in the code location and are disabled without one. |
 
 See the [request flow example](component-diagram.md#request-flow-example--add-a-component-from-the-right-click-menu-then-file--save)
-for how a dialog view model, `OpenSystem` and the map work together.
+for how a dialog view model, `IOpenSystem` and the map work together.
 
 ## Dialog service (`Dialogs/`)
 
@@ -136,16 +135,26 @@ Tests replace the service with `ScriptedDialogService`
 (`tests/Apps/VizArchitect.App.Desktop.Tests/Fakes/ScriptedDialogService.cs`), which hands back
 answers the test queued.
 
-## VizArchitect.Core (`src/Core/VizArchitect.Core`)
+## VizArchitect.Core.Api, Domain.Common and Core
 
-A separate module the app references by project reference. It's documented in the
-[VizArchitect.Core module doc](../../modules/VizArchitect.Core.md); in short:
+The app calls `ISystemSessions` and `IOpenSystem` from
+[VizArchitect.Core.Api](../../modules/VizArchitect.Core.Api.md) (`src/Core/VizArchitect.Core.Api`),
+and reads its DTOs (`SystemDto`, `ComponentDto`, `BuildUnitDto`, `CodeLocationsDto`,
+`FolderCheckDto`). The value types and errors it uses (`ItemId`, `CodePath`, `CodeLocationSource`,
+`DomainRuleException`, `SystemFolderException`) come from
+[VizArchitect.Domain.Common](../../modules/VizArchitect.Domain.Common.md)
+(`src/Core/VizArchitect.Domain.Common`).
+
+[VizArchitect.Core](../../modules/VizArchitect.Core.md) (`src/Core/VizArchitect.Core`) implements
+the interfaces in its `ApiAdapters/` folder (`SystemSessionsApi`, `OpenSystemApi`,
+`SystemMapper`) and registers them with `AddVizArchitectCore`. The app references Core only for
+that call. Inside Core, in short:
 
 - **Editing** — `SystemSessions` creates a new system (nothing written) or opens one from a folder,
   and returns an `OpenSystem`. `OpenSystem` holds the system with every pending change applied,
   raises `Changed`, and saves only the files the pending changes touch. Change classes are in
   `Editing/Changes/`.
-- **Systems** — `SoftwareSystem`, `Component`, `BuildUnit`, `CodePath`, `ItemId` and `ItemName`.
+- **Systems** — `SoftwareSystem`, `Component`, `BuildUnit` and `ItemName`.
   Every domain rule is checked here and breaks with a `DomainRuleException` whose message is shown
   to the user.
 - **Storage** — `JsonSystemFolderStore` reads and writes the system folder; `SafeFileWriter`
@@ -169,3 +178,7 @@ A separate module the app references by project reference. It's documented in th
 Avalonia 12.2 (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Skia`),
 CommunityToolkit.Mvvm 8.4 and MSAGL (`Msagl` 1.2.1) are NuGet packages outside this repo, with
 versions set in `Directory.Packages.props`.
+
+`Microsoft.Extensions.DependencyInjection` (app) and
+`Microsoft.Extensions.DependencyInjection.Abstractions` (Core), 10.0.10, are NuGet packages too,
+with versions in `Directory.Packages.props`.

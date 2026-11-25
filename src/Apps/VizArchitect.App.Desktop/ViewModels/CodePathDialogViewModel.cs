@@ -1,8 +1,7 @@
 using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.Text;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Systems;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
@@ -12,13 +11,13 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// </summary>
 public class CodePathDialogViewModel : RuleCheckedDialogViewModel
 {
-  private readonly OpenSystem openSystem;
-  private readonly BuildUnit buildUnit;
+  private readonly IOpenSystem openSystem;
+  private readonly BuildUnitDto buildUnit;
 
   /// <summary>
   /// Creates the dialog for a build unit, filled in with its code path.
   /// </summary>
-  public CodePathDialogViewModel(OpenSystem openSystem, BuildUnit buildUnit, IDialogService dialogs)
+  public CodePathDialogViewModel(IOpenSystem openSystem, BuildUnitDto buildUnit, IDialogService dialogs)
   {
     this.openSystem = openSystem;
     this.buildUnit = buildUnit;
@@ -40,14 +39,12 @@ public class CodePathDialogViewModel : RuleCheckedDialogViewModel
   {
     CodePath? codePath = BuildUnitDialogViewModel.CodePathOf(openSystem, CodePath.Text);
 
-    EditBuildUnitChange change = new EditBuildUnitChange(
+    openSystem.EditBuildUnit(
       buildUnit.ComponentId,
       buildUnit.Id,
       buildUnit.Id,
       buildUnit.Name,
       buildUnit.Description,
       codePath);
-
-    openSystem.Apply(change);
   }
 }

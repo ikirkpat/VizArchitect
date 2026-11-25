@@ -16,4 +16,6 @@ Each module gets one file, named after the module (e.g. `App.Data.Integration.md
 
 ## Contents
 
-- [VizArchitect.Core](VizArchitect.Core.md) — the product logic shared by every front end: systems, components, unsaved changes, the system folder and machine code location settings (`src/Core/VizArchitect.Core`), used by VizArchitect.App.Desktop.
+- [VizArchitect.Core](VizArchitect.Core.md) — the product logic shared by every front end: systems, components, build units, unsaved changes, the system folder and machine code location settings (`src/Core/VizArchitect.Core`), implementing VizArchitect.Core.Api; used by VizArchitect.App.Desktop only through that Api.
+- [VizArchitect.Core.Api](VizArchitect.Core.Api.md) — the interfaces and DTOs front ends use to work with Core (`src/Core/VizArchitect.Core.Api`), used by VizArchitect.App.Desktop and implemented by VizArchitect.Core.
+- [VizArchitect.Domain.Common](VizArchitect.Domain.Common.md) — the value types and errors shared across the app–Core boundary (`src/Core/VizArchitect.Domain.Common`), used by VizArchitect.Core, VizArchitect.Core.Api and VizArchitect.App.Desktop.

@@ -10,11 +10,9 @@ using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.Core.Api;
 using VizArchitect.App.Desktop.Views;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Editing.Changes;
-using VizArchitect.Core.Systems;
-using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.UiTests;
 
@@ -84,7 +82,7 @@ public class ComponentMenuTests
     Execute(canvas.BoxMenu!, MapText.EditComponent);
 
     // Then
-    Component component = Assert.Single(viewModel.Map!.OpenSystem.System.Components);
+    ComponentDto component = Assert.Single(viewModel.Map!.OpenSystem.Current.Components);
     Assert.Equal(newDescription, component.Description);
   }
 
@@ -118,8 +116,8 @@ public class ComponentMenuTests
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     StartSystemWithComponent(window, viewModel, scriptedDialogs, "orders");
-    OpenSystem openSystem = viewModel.Map!.OpenSystem;
-    Component component = Assert.Single(openSystem.System.Components);
+    IOpenSystem openSystem = viewModel.Map!.OpenSystem;
+    ComponentDto component = Assert.Single(openSystem.Current.Components);
     AvaloniaDialogService dialogs = new AvaloniaDialogService(() => window);
     RenameComponentDialogViewModel dialogViewModel = new RenameComponentDialogViewModel(openSystem, component);
 
@@ -139,7 +137,7 @@ public class ComponentMenuTests
 
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
   {
-    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    FakeSystemSessions sessions = new FakeSystemSessions();
     return new MainWindowViewModel(sessions, dialogs);
   }
 
@@ -160,8 +158,7 @@ public class ComponentMenuTests
     Dispatcher.UIThread.RunJobs();
 
     ItemId id = ItemId.Parse(componentId);
-    AddComponentChange addComponent = new AddComponentChange(id, componentId, null);
-    viewModel.Map!.OpenSystem.Apply(addComponent);
+    viewModel.Map!.OpenSystem.AddComponent(id, componentId, null);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();
   }

@@ -6,8 +6,6 @@ using Avalonia.Input;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
-using VizArchitect.Core.Editing;
-using VizArchitect.Core.Tests.Fakes;
 
 namespace VizArchitect.App.Desktop.UiTests;
 
@@ -17,7 +15,7 @@ public class MainWindowTests
   public void Startup_ShowsNoSystemAndAFileMenu()
   {
     // Given
-    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    FakeSystemSessions sessions = new FakeSystemSessions();
     MainWindowViewModel viewModel = new MainWindowViewModel(sessions, new ScriptedDialogService());
     MainWindow window = new MainWindow(viewModel);
 
@@ -41,7 +39,7 @@ public class MainWindowTests
   public void FileMenu_ShowsTheShortcutsOnNewOpenAndSave()
   {
     // Given
-    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    FakeSystemSessions sessions = new FakeSystemSessions();
     MainWindowViewModel viewModel = new MainWindowViewModel(sessions, new ScriptedDialogService());
     MainWindow window = new MainWindow(viewModel);
 
@@ -62,7 +60,7 @@ public class MainWindowTests
   public void EditMenu_HasEditSystemCodeLocationWithItsShortcut()
   {
     // Given
-    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    FakeSystemSessions sessions = new FakeSystemSessions();
     MainWindowViewModel viewModel = new MainWindowViewModel(sessions, new ScriptedDialogService());
     MainWindow window = new MainWindow(viewModel);
 

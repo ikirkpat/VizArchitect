@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace VizArchitect.Core.Systems;
+namespace VizArchitect.Domain.Common;
 
 /// <summary>
 /// The ID a user types for a system, component or plan, such as <c>orders-api</c>. Item files are

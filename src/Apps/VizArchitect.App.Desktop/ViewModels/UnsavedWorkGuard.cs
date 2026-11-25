@@ -1,5 +1,5 @@
 using VizArchitect.App.Desktop.Dialogs;
-using VizArchitect.Core.Editing;
+using VizArchitect.Core.Api;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
@@ -30,7 +30,7 @@ public sealed class UnsavedWorkGuard
   /// True with no unsaved work, or after Discard, or after a Save that finished. False after Cancel,
   /// or a Save that failed or that the user backed out of.
   /// </returns>
-  public async Task<bool> ConfirmLeave(OpenSystem? openSystem)
+  public async Task<bool> ConfirmLeave(IOpenSystem? openSystem)
   {
     if (openSystem is null || !openSystem.HasUnsavedChanges)
     {
