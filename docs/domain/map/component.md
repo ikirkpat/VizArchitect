@@ -42,12 +42,17 @@ about different systems.
   system's ID, shaped by `ComponentFileDocument`
   (`src/Core/VizArchitect.Core/Storage/ComponentFileDocument.cs`) and written by
   `JsonSystemFolderStore` (`src/Core/VizArchitect.Core/Storage/JsonSystemFolderStore.cs`).
-- **UI** — added and edited in the "Add component" and "Edit component" dialogs
+- **UI** — added from the map's right-click menu on empty space and edited from a box's
+  right-click menu (Edit, Rename, Remove), in the "Add component" and "Edit component" dialogs
   (`ComponentDialogViewModel`,
-  `src/Apps/VizArchitect.App.Desktop/ViewModels/ComponentDialogViewModel.cs`), and drawn as a box
-  on the map (`ComponentBoxViewModel`,
+  `src/Apps/VizArchitect.App.Desktop/ViewModels/ComponentDialogViewModel.cs`) and the "Rename
+  component" dialog (`RenameComponentDialogViewModel`,
+  `src/Apps/VizArchitect.App.Desktop/ViewModels/RenameComponentDialogViewModel.cs`, and
+  `RenameDialog`, `src/Apps/VizArchitect.App.Desktop/Views/RenameDialog.axaml`). Drawn as a box on
+  the map (`ComponentBoxViewModel`,
   `src/Apps/VizArchitect.App.Desktop/ViewModels/ComponentBoxViewModel.cs`, and `MapCanvas`,
-  `src/Apps/VizArchitect.App.Desktop/Map/MapCanvas.cs`).
+  `src/Apps/VizArchitect.App.Desktop/Map/MapCanvas.cs`), at the spot `BoxPlacements`
+  (`src/Apps/VizArchitect.App.Desktop/Map/BoxPlacements.cs`) keeps while the system is open.
 
 **Related:**
 

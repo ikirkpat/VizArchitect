@@ -44,15 +44,27 @@ files it reads and writes through `VizArchitect.Core`.
 - **One main window, one menu.** The main window holds the File menu (New system, Open system,
   Save, Exit) and, once a system is open, the map of that system. There is no second main window
   and no tabs: one system is open at a time.
-- **Actions on the open system are buttons above the map.** Each button runs a command on the
-  map's view model. Actions on a component act on the box selected by clicking it on the map;
-  their buttons are disabled while nothing is selected.
+- **The map is driven by the mouse and keyboard.** Drag empty space to pan, scroll to zoom around
+  the pointer, drag a box to move it. Zoom, pan and box positions are screen state only: never
+  saved, kept while the system stays open, reset when another system opens.
+- **Actions on what's under the pointer are in right-click menus.** Right-clicking empty space
+  opens the menu for the map level shown (at the System level: Add component, and a new box goes
+  where you right-clicked). Right-clicking an item selects it and opens its menu (for a
+  component: Edit, Rename, Remove). Each later map level follows the same pattern.
+- **Actions on the open system itself stay as buttons above the map** (Edit system, Code
+  location).
+- **The selected item is removed with Delete or Backspace**, which asks first, as the menu's
+  Remove does.
+- **File menu items have shortcuts** using the platform's command key (Ctrl on Windows and Linux,
+  Cmd on macOS): New system (N), Open system (O), Save (S). The menu shows them, and each runs
+  through a window key binding bound to its menu item's command, so it's greyed out when the
+  item is.
 - **Anything that needs input opens a modal dialog owned by the main window.** OK applies the
   change; if it breaks a domain rule, the dialog stays open and shows the reason under the fields,
   so the user can fix what they typed. Cancel changes nothing.
 - **Dialogs that ask for the same fields share one window.** New system, Edit system, Add
   component and Edit component all use the ID / name / description dialog, each with its own
-  title and view model.
+  title and view model. Rename component asks for ID and name only and has its own window.
 - **Unsaved work is shown, not hidden.** The title starts with `* ` while there's unsaved work,
   and Save is enabled only then. Leaving the open system (new, open, exit or closing the window)
   first asks Save / Discard / Cancel.
@@ -135,8 +147,10 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   `DialogText` (in `Text/`), never a literal in XAML or a view model. View models never reference
   `Views/`.
 - **Custom-drawn controls for the map.** The map is drawn by one control that renders every box
-  itself and exposes where each box was drawn. Layout is a separate class that only works out
-  positions.
+  itself through one zoom-and-pan transform, and turns pointer input into selection, panning,
+  box dragging, zooming and right-click menus. The math lives in plain classes in `Map/`, so it
+  can be unit tested: `BoxLayout` works out automatic positions, `BoxPlacements` keeps each box's
+  position while the system is open, and `MapViewport` keeps zoom and pan.
 
 ### View models
 
@@ -149,6 +163,10 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   `OpenSystem.Changed` and re-reads everything it shows: it rebuilds its collections and raises
   `PropertyChanged` for computed text. Computed text such as `Title` or `StatusText` is a plain
   getter over `OpenSystem`, not a stored field.
+- **Read the change when a reload needs it.** `Changed` carries the change that was applied
+  (`SystemChangedEventArgs.Change`, null after a save or code location change). A view model may
+  read it to keep screen state that a plain reload would lose, such as handing a box's spot to
+  its new ID (`ComponentBoxViewModel.PreviousKey`). It still re-reads everything it shows.
 - **Rule-checked dialog view model.** A dialog whose OK applies something derives from
   `RuleCheckedDialogViewModel` (or `ItemDetailsDialogViewModel` for ID / name / description) and
   overrides `Accept()` to parse the input and call Core. `Confirm()` turns a

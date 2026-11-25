@@ -26,9 +26,12 @@ public static class MapText
   /// <summary>Adds a component.</summary>
   public const string AddComponent = "Add component";
 
-  /// <summary>Edits the selected component.</summary>
-  public const string EditComponent = "Edit component";
+  /// <summary>Edits the selected component: a component menu item.</summary>
+  public const string EditComponent = "Edit";
 
-  /// <summary>Removes the selected component.</summary>
-  public const string RemoveComponent = "Remove component";
+  /// <summary>Renames the selected component: a component menu item.</summary>
+  public const string RenameComponent = "Rename";
+
+  /// <summary>Removes the selected component: a component menu item.</summary>
+  public const string RemoveComponent = "Remove";
 }

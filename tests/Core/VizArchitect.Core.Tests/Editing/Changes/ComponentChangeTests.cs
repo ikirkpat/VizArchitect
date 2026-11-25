@@ -60,4 +60,19 @@ public class ComponentChangeTests
     Assert.Empty(change.FilesToWrite);
     Assert.Equal(new[] { ItemRef.ForComponent(componentId) }, change.FilesToDelete);
   }
+
+  [Fact]
+  public void EditComponentChange_ExposesItsCurrentAndNewId()
+  {
+    // Given
+    ItemId currentId = ItemId.Parse("orders");
+    ItemId newId = ItemId.Parse("orders-api");
+
+    // When
+    EditComponentChange change = new EditComponentChange(currentId, newId, "Orders API", null);
+
+    // Then
+    Assert.Equal(currentId, change.CurrentId);
+    Assert.Equal(newId, change.Id);
+  }
 }

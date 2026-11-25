@@ -44,9 +44,10 @@ public sealed class OpenSystem
   }
 
   /// <summary>
-  /// Raised after anything about the open system changes, so screens can reload.
+  /// Raised after anything about the open system changes, so screens can reload. Its details name
+  /// the change just applied, if any.
   /// </summary>
-  public event EventHandler? Changed;
+  public event EventHandler<SystemChangedEventArgs>? Changed;
 
   /// <summary>
   /// The system, with every pending change already applied.
@@ -143,7 +144,7 @@ public sealed class OpenSystem
     change.ApplyTo(System);
 
     pendingChanges.Add(change);
-    Changed?.Invoke(this, EventArgs.Empty);
+    RaiseChanged(change);
   }
 
   /// <summary>
@@ -166,7 +167,13 @@ public sealed class OpenSystem
     FolderPath = targetFolder;
     pendingChanges.Clear();
     await RememberHeldMachineCodeLocation();
-    Changed?.Invoke(this, EventArgs.Empty);
+    RaiseChanged(null);
+  }
+
+  private void RaiseChanged(ISystemChange? change)
+  {
+    SystemChangedEventArgs args = new SystemChangedEventArgs(change);
+    Changed?.Invoke(this, args);
   }
 
   private string? ResolvedSharedCodeLocation()
@@ -192,7 +199,7 @@ public sealed class OpenSystem
       await WriteMachineCodeLocation(FolderPath);
     }
 
-    Changed?.Invoke(this, EventArgs.Empty);
+    RaiseChanged(null);
   }
 
   private async Task RememberHeldMachineCodeLocation()

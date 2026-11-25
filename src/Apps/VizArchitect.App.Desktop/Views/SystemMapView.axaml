@@ -6,6 +6,10 @@
              xmlns:views="using:VizArchitect.App.Desktop.Views"
              x:Class="VizArchitect.App.Desktop.Views.SystemMapView"
              x:DataType="vm:SystemMapViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Delete" Command="{Binding RemoveComponentCommand}" />
+    <KeyBinding Gesture="Back" Command="{Binding RemoveComponentCommand}" />
+  </UserControl.KeyBindings>
   <DockPanel>
     <Border DockPanel.Dock="Bottom" Padding="8,4" BorderThickness="0,1,0,0" BorderBrush="Gray">
       <StackPanel Orientation="Horizontal" Spacing="24">
@@ -20,20 +24,28 @@
       <Button x:Name="SetCodeLocationButton"
               Content="{x:Static text:MapText.SetCodeLocation}"
               Command="{Binding SetCodeLocationCommand}" />
-      <Button x:Name="AddComponentButton"
-              Content="{x:Static text:MapText.AddComponent}"
-              Command="{Binding AddComponentCommand}" />
-      <Button x:Name="EditComponentButton"
-              Content="{x:Static text:MapText.EditComponent}"
-              Command="{Binding EditComponentCommand}" />
-      <Button x:Name="RemoveComponentButton"
-              Content="{x:Static text:MapText.RemoveComponent}"
-              Command="{Binding RemoveComponentCommand}" />
     </StackPanel>
-    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-      <map:MapCanvas x:Name="Canvas"
-                     Boxes="{Binding Boxes}"
-                     SelectedBox="{Binding SelectedBox}" />
-    </ScrollViewer>
+    <map:MapCanvas x:Name="Canvas"
+                   ClipToBounds="True"
+                   Boxes="{Binding Boxes}"
+                   SelectedBox="{Binding SelectedBox}">
+      <map:MapCanvas.MapMenu>
+        <ContextMenu>
+          <MenuItem x:Name="AddComponentMenuItem"
+                    Header="{x:Static text:MapText.AddComponent}"
+                    Command="{Binding AddComponentCommand}" />
+        </ContextMenu>
+      </map:MapCanvas.MapMenu>
+      <map:MapCanvas.BoxMenu>
+        <ContextMenu>
+          <MenuItem Header="{x:Static text:MapText.EditComponent}"
+                    Command="{Binding EditComponentCommand}" />
+          <MenuItem Header="{x:Static text:MapText.RenameComponent}"
+                    Command="{Binding RenameComponentCommand}" />
+          <MenuItem Header="{x:Static text:MapText.RemoveComponent}"
+                    Command="{Binding RemoveComponentCommand}" />
+        </ContextMenu>
+      </map:MapCanvas.BoxMenu>
+    </map:MapCanvas>
   </DockPanel>
 </UserControl>

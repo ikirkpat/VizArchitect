@@ -44,7 +44,7 @@ public class ComponentTests
     SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
 
     // When
-    mapView.FindControl<Button>(SystemMapView.AddComponentButtonName)!.Command!.Execute(null);
+    AddComponentFromTheMapMenu(window, mapView);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();
 
@@ -59,46 +59,16 @@ public class ComponentTests
     Assert.Same(box, viewModel.Map!.SelectedBox);
   }
 
-  [AvaloniaFact]
-  public void RemoveComponent_AsksThenRemovesTheBox()
+  private static void AddComponentFromTheMapMenu(MainWindow window, SystemMapView mapView)
   {
-    // Given
-    ScriptedDialogService dialogs = new ScriptedDialogService();
-    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs);
-    MainWindow window = new MainWindow(viewModel);
-    dialogs.AnswerDialog(dialogViewModel =>
-    {
-      NewSystemDialogViewModel dialog = (NewSystemDialogViewModel)dialogViewModel;
-      dialog.IdText = "shop";
-      dialog.Name = "Shop";
-      return dialog.Confirm();
-    });
-    dialogs.AnswerDialog(dialogViewModel =>
-    {
-      ComponentDialogViewModel dialog = (ComponentDialogViewModel)dialogViewModel;
-      dialog.IdText = "orders";
-      dialog.Name = "Orders";
-      return dialog.Confirm();
-    });
-    dialogs.AnswerConfirm(true);
-    window.Show();
-    window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!.Command!.Execute(null);
-    Dispatcher.UIThread.RunJobs();
-    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
-    mapView.FindControl<Button>(SystemMapView.AddComponentButtonName)!.Command!.Execute(null);
-    Dispatcher.UIThread.RunJobs();
-    viewModel.Map!.SelectedBox = viewModel.Map.Boxes[0];
-    Dispatcher.UIThread.RunJobs();
-
-    // When
-    mapView.FindControl<Button>(SystemMapView.RemoveComponentButtonName)!.Command!.Execute(null);
-    Dispatcher.UIThread.RunJobs();
-
-    // Then
+    window.UpdateLayout();
     MapCanvas canvas = mapView.FindControl<MapCanvas>(SystemMapView.CanvasName)!;
-    Assert.Single(dialogs.ConfirmQuestionsAsked);
-    Assert.Empty(canvas.Boxes!);
+    Point emptySpace = new Point(canvas.Bounds.Width - 200, canvas.Bounds.Height - 100);
+    Point windowPoint = canvas.TranslatePoint(emptySpace, window)!.Value;
+    window.MouseDown(windowPoint, MouseButton.Right);
+    window.MouseUp(windowPoint, MouseButton.Right);
+    Dispatcher.UIThread.RunJobs();
+
+    mapView.FindControl<MenuItem>(SystemMapView.AddComponentMenuItemName)!.Command!.Execute(null);
   }
 }
-

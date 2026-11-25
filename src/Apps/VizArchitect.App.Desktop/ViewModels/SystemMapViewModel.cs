@@ -20,6 +20,7 @@ public partial class SystemMapViewModel : ObservableObject
 
   [ObservableProperty]
   [NotifyCanExecuteChangedFor(nameof(EditComponentCommand))]
+  [NotifyCanExecuteChangedFor(nameof(RenameComponentCommand))]
   [NotifyCanExecuteChangedFor(nameof(RemoveComponentCommand))]
   private ComponentBoxViewModel? selectedBox;
 
@@ -31,7 +32,7 @@ public partial class SystemMapViewModel : ObservableObject
     OpenSystem = openSystem;
     this.dialogs = dialogs;
 
-    ReloadBoxes();
+    ReloadBoxes(null);
     openSystem.Changed += OnOpenSystemChanged;
   }
 
@@ -123,6 +124,14 @@ public partial class SystemMapViewModel : ObservableObject
   }
 
   [RelayCommand(CanExecute = nameof(HasSelectedBox))]
+  private async Task RenameComponent()
+  {
+    Component component = SelectedComponent();
+    RenameComponentDialogViewModel dialog = new RenameComponentDialogViewModel(OpenSystem, component);
+    await dialogs.ShowDialog(dialog);
+  }
+
+  [RelayCommand(CanExecute = nameof(HasSelectedBox))]
   private async Task RemoveComponent()
   {
     Component component = SelectedComponent();
@@ -155,11 +164,31 @@ public partial class SystemMapViewModel : ObservableObject
     await OpenSystem.SetMachineCodeLocation(newCodePath);
   }
 
-  private void OnOpenSystemChanged(object? sender, EventArgs args)
+  private void OnOpenSystemChanged(object? sender, SystemChangedEventArgs args)
   {
-    ReloadBoxes();
+    ReloadBoxes(args.Change);
     OnPropertyChanged(nameof(StatusText));
     OnPropertyChanged(nameof(CodeLocationText));
+  }
+
+  // A component whose ID just changed gets a new box key; the map keeps it where it was by its
+  // previous key.
+  private static string? PreviousKeyOf(Component component, ISystemChange? change)
+  {
+    EditComponentChange? edit = change as EditComponentChange;
+    if (edit is null)
+    {
+      return null;
+    }
+
+    bool isThisComponent = edit.Id == component.Id;
+    bool hasIdChanged = edit.CurrentId != edit.Id;
+    if (!isThisComponent || !hasIdChanged)
+    {
+      return null;
+    }
+
+    return edit.CurrentId.Value;
   }
 
   private bool HasSelectedBox() => SelectedBox is not null;
@@ -170,14 +199,15 @@ public partial class SystemMapViewModel : ObservableObject
     return OpenSystem.System.Components.Single(component => component.Id == selectedId);
   }
 
-  private void ReloadBoxes()
+  private void ReloadBoxes(ISystemChange? change)
   {
     string? selectedKey = SelectedBox?.Key;
 
     Boxes.Clear();
     foreach (Component component in OpenSystem.System.Components)
     {
-      Boxes.Add(new ComponentBoxViewModel(component));
+      string? previousKey = PreviousKeyOf(component, change);
+      Boxes.Add(new ComponentBoxViewModel(component, previousKey));
     }
 
     SelectedBox = Boxes.FirstOrDefault(box => box.Key == selectedKey);

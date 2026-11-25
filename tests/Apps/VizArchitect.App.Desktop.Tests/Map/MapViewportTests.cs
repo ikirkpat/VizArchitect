@@ -1,0 +1,150 @@
+using Avalonia;
+using VizArchitect.App.Desktop.Map;
+
+namespace VizArchitect.App.Desktop.Tests.Map;
+
+public class MapViewportTests
+{
+  [Fact]
+  public void ToMapPoint_AtTheStartingView_IsTheSamePoint()
+  {
+    // Given
+    MapViewport viewport = new MapViewport();
+    Point screenPoint = new Point(120, 45);
+
+    // When
+    Point mapPoint = viewport.ToMapPoint(screenPoint);
+
+    // Then
+    Assert.Equal(screenPoint, mapPoint);
+  }
+
+  [Fact]
+  public void ToScreenPoint_AtTheStartingView_IsTheSamePoint()
+  {
+    // Given
+    MapViewport viewport = new MapViewport();
+    Point mapPoint = new Point(80, 30);
+
+    // When
+    Point screenPoint = viewport.ToScreenPoint(mapPoint);
+
+    // Then
+    Assert.Equal(mapPoint, screenPoint);
+  }
+
+  [Fact]
+  public void StartingView_IsZoomOneAndNoPan()
+  {
+    // Given
+    MapViewport viewport = new MapViewport();
+
+    // When
+    double zoom = viewport.Zoom;
+    Vector pan = viewport.Pan;
+
+    // Then
+    Assert.Equal(1, zoom);
+    Assert.Equal(new Vector(0, 0), pan);
+  }
+
+  [Fact]
+  public void PanBy_MovesTheViewByTheScreenDistance()
+  {
+    // Given
+    MapViewport viewport = new MapViewport();
+    Point mapPoint = new Point(40, 40);
+    Point screenPointBefore = viewport.ToScreenPoint(mapPoint);
+    Vector drag = new Vector(30, -12);
+
+    // When
+    viewport.PanBy(drag);
+
+    // Then
+    Point screenPointAfter = viewport.ToScreenPoint(mapPoint);
+    Assert.Equal(screenPointBefore + drag, screenPointAfter);
+  }
+
+  [Fact]
+  public void Reset_AfterPanning_GoesBackToNoPan()
+  {
+    // Given
+    MapViewport viewport = new MapViewport();
+    viewport.PanBy(new Vector(30, -10));
+
+    // When
+    viewport.Reset();
+
+    // Then
+    Assert.Equal(new Vector(0, 0), viewport.Pan);
+  }
+
+  [Fact]
+  public void ZoomAt_KeepsTheMapPointUnderThePointerInPlace()
+  {
+    // Given
+    MapViewport viewport = new MapViewport();
+    viewport.PanBy(new Vector(15, 25));
+    Point pointer = new Point(200, 120);
+    Point mapPointUnderPointer = viewport.ToMapPoint(pointer);
+
+    // When
+    viewport.ZoomAt(pointer, 1);
+
+    // Then
+    Point stillUnderPointer = viewport.ToMapPoint(pointer);
+    Assert.True(viewport.Zoom > 1);
+    Assert.Equal(mapPointUnderPointer.X, stillUnderPointer.X, 6);
+    Assert.Equal(mapPointUnderPointer.Y, stillUnderPointer.Y, 6);
+  }
+
+  [Fact]
+  public void ZoomAt_StopsAtTheClosestAndFarthestLimits()
+  {
+    // Given
+    MapViewport zoomedIn = new MapViewport();
+    MapViewport zoomedOut = new MapViewport();
+    Point pointer = new Point(100, 100);
+
+    // When
+    zoomedIn.ZoomAt(pointer, 100);
+    zoomedOut.ZoomAt(pointer, -100);
+
+    // Then
+    Assert.Equal(MapViewport.ClosestZoom, zoomedIn.Zoom);
+    Assert.Equal(MapViewport.FarthestZoom, zoomedOut.Zoom);
+  }
+
+  [Fact]
+  public void ToScreenPoint_UndoesToMapPoint()
+  {
+    // Given
+    MapViewport viewport = new MapViewport();
+    viewport.ZoomAt(new Point(0, 0), 2);
+    viewport.PanBy(new Vector(10, 20));
+    Point screenPoint = new Point(120, 45);
+
+    // When
+    Point mapPoint = viewport.ToMapPoint(screenPoint);
+    Point backOnScreen = viewport.ToScreenPoint(mapPoint);
+
+    // Then
+    Assert.Equal(screenPoint.X, backOnScreen.X, 6);
+    Assert.Equal(screenPoint.Y, backOnScreen.Y, 6);
+  }
+
+  [Fact]
+  public void Reset_AfterZooming_GoesBackToZoomOne()
+  {
+    // Given
+    MapViewport viewport = new MapViewport();
+    viewport.ZoomAt(new Point(50, 50), 2);
+
+    // When
+    viewport.Reset();
+
+    // Then
+    Assert.Equal(1, viewport.Zoom);
+    Assert.Equal(new Vector(0, 0), viewport.Pan);
+  }
+}

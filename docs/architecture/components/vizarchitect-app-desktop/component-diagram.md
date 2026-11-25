@@ -12,14 +12,14 @@ flowchart TB
     end
 
     subgraph VIEWS["Views  (Views/, Map/)"]
-        Windows["Windows & dialogs\nMainWindow, SystemMapView,\nItemDetailsDialog, CodeLocationDialog,\nMessageDialog, UnsavedChangesDialog"]
+        Windows["Windows & dialogs\nMainWindow, SystemMapView,\nItemDetailsDialog, CodeLocationDialog, RenameDialog,\nMessageDialog, UnsavedChangesDialog"]
         Text["UI text\nWindowText, MapText, DialogText"]
-        Canvas["Map drawing\nMapCanvas, BoxLayout"]
+        Canvas["Map drawing\nMapCanvas, MapViewport,\nBoxPlacements, BoxLayout"]
     end
 
     subgraph VMS["View Models  (ViewModels/)"]
         MainVm["Main window & map\nMainWindowViewModel, SystemMapViewModel,\nComponentBoxViewModel, UnsavedWorkGuard"]
-        DialogVms["Dialog view models\nRuleCheckedDialogViewModel, ItemDetailsDialogViewModel,\nNewSystem/SystemDetails/Component/CodeLocation"]
+        DialogVms["Dialog view models\nRuleCheckedDialogViewModel, ItemDetailsDialogViewModel,\nNewSystem/SystemDetails/Component/\nCodeLocation/RenameComponent"]
     end
 
     subgraph DIALOGS["Dialog service  (Dialogs/)"]
@@ -77,10 +77,10 @@ flowchart TB
 - The system folder isn't written until File → Save. The machine settings file is written as soon as the user sets this machine's code location.
 - MSAGL only places the boxes; `MapCanvas` draws them itself. Box positions are not saved.
 
-## Request Flow Example — Add a component, then File → Save
+## Request Flow Example — Add a component from the right-click menu, then File → Save
 
-One concrete action traced through every layer above, from the map's Add component button to the
-component's JSON file in the system folder.
+One concrete action traced through every layer above, from a right-click on the map's empty space
+to the component's JSON file in the system folder.
 
 ```mermaid
 sequenceDiagram
@@ -97,7 +97,9 @@ sequenceDiagram
     participant Store as JsonSystemFolderStore
     participant Disk as System folder
 
-    User->>View: click Add component
+    User->>Canvas: right-click empty space
+    Canvas->>Canvas: SelectedBox = null, BoxPlacements.PlaceNextNewAt(map point), open MapMenu
+    User->>View: pick Add component
     View->>MapVm: AddComponentCommand
     MapVm->>DlgVm: ComponentDialogViewModel.ForAdd(openSystem)
     MapVm->>DlgSvc: ShowDialog(dialog view model)
@@ -110,10 +112,10 @@ sequenceDiagram
         Sys-->>DlgVm: throws DomainRuleException
         Note over Dlg,DlgVm: dialog stays open and shows ErrorMessage
     else rule checks pass
-        Open-->>MapVm: Changed event
+        Open-->>MapVm: Changed event (Change = AddComponentChange)
         MapVm->>MapVm: ReloadBoxes()
         MapVm-->>Canvas: Boxes collection changed
-        Canvas->>Canvas: LayOutBoxes() with BoxLayout (MSAGL), redraw
+        Canvas->>Canvas: BoxPlacements.Sync() once: new box at the right-click spot, others stay; redraw
         Open-->>MainVm: Changed event
         MainVm->>MainVm: Title gets "* ", Save enabled
         Dlg-->>DlgSvc: Close(true)
@@ -131,7 +133,7 @@ sequenceDiagram
 ```
 
 Real files behind each hop:
-- Map view and its buttons: `src/Apps/VizArchitect.App.Desktop/Views/SystemMapView.axaml`
+- Map view, its buttons, menus and key bindings: `src/Apps/VizArchitect.App.Desktop/Views/SystemMapView.axaml`
 - Map view model: `src/Apps/VizArchitect.App.Desktop/ViewModels/SystemMapViewModel.cs`
 - Dialog service: `src/Apps/VizArchitect.App.Desktop/Dialogs/AvaloniaDialogService.cs`
 - Dialog window and its OK handling: `src/Apps/VizArchitect.App.Desktop/Views/ItemDetailsDialog.axaml`, `src/Apps/VizArchitect.App.Desktop/Views/RuleCheckedDialog.cs`
@@ -139,7 +141,7 @@ Real files behind each hop:
 - The change: `src/Core/VizArchitect.Core/Editing/Changes/AddComponentChange.cs`
 - Open system and save: `src/Core/VizArchitect.Core/Editing/OpenSystem.cs`
 - Domain rules: `src/Core/VizArchitect.Core/Systems/SoftwareSystem.cs`
-- Map drawing: `src/Apps/VizArchitect.App.Desktop/Map/MapCanvas.cs`, `src/Apps/VizArchitect.App.Desktop/Map/BoxLayout.cs`
+- Map drawing: `src/Apps/VizArchitect.App.Desktop/Map/MapCanvas.cs`, `src/Apps/VizArchitect.App.Desktop/Map/MapViewport.cs`, `src/Apps/VizArchitect.App.Desktop/Map/BoxPlacements.cs`, `src/Apps/VizArchitect.App.Desktop/Map/BoxLayout.cs`
 - Main window, title and Save: `src/Apps/VizArchitect.App.Desktop/ViewModels/MainWindowViewModel.cs`
 - Folder store and safe writes: `src/Core/VizArchitect.Core/Storage/JsonSystemFolderStore.cs`, `src/Core/VizArchitect.Core/Storage/SafeFileWriter.cs`
 

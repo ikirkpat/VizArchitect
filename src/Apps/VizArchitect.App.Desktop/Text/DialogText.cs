@@ -32,6 +32,9 @@ public static class DialogText
   /// <summary>The Edit component dialog's title.</summary>
   public const string EditComponentTitle = "Edit component";
 
+  /// <summary>The Rename component dialog's title.</summary>
+  public const string RenameComponentTitle = "Rename component";
+
   /// <summary>The code location dialog's title.</summary>
   public const string CodeLocationTitle = "Code location";
 

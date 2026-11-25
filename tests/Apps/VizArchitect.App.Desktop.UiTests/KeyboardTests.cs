@@ -1,0 +1,211 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Threading;
+using VizArchitect.App.Desktop.Dialogs;
+using VizArchitect.App.Desktop.Map;
+using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Desktop.Text;
+using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.App.Desktop.Views;
+using VizArchitect.Core.Editing;
+using VizArchitect.Core.Editing.Changes;
+using VizArchitect.Core.Systems;
+using VizArchitect.Core.Tests.Fakes;
+
+namespace VizArchitect.App.Desktop.UiTests;
+
+public class KeyboardTests
+{
+  [AvaloniaTheory]
+  [InlineData(Key.Delete, PhysicalKey.Delete)]
+  [InlineData(Key.Back, PhysicalKey.Backspace)]
+  public void RemoveKey_OnASelectedBox_AsksThenRemovesIt(Key key, PhysicalKey physicalKey)
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponent(window, viewModel, dialogs, "orders");
+    MapCanvas canvas = CanvasOf(window);
+    ClickAt(window, canvas, canvas.LaidOutBoxes["orders"].Center);
+    dialogs.AnswerConfirm(true);
+
+    // When
+    window.KeyPress(key, RawInputModifiers.None, physicalKey, null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    string question = Assert.Single(dialogs.ConfirmQuestionsAsked);
+    Assert.Contains("orders", question);
+    Assert.Empty(canvas.Boxes!);
+  }
+
+  [AvaloniaFact]
+  public void DeleteKey_WithNothingSelected_DoesNothing()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponent(window, viewModel, dialogs, "orders");
+    MapCanvas canvas = CanvasOf(window);
+    ClickAt(window, canvas, new Point(canvas.Bounds.Width - 20, canvas.Bounds.Height - 20));
+
+    // When
+    window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Empty(dialogs.ConfirmQuestionsAsked);
+    Assert.Single(canvas.Boxes!);
+  }
+
+  [AvaloniaFact]
+  public void CommandS_SavesLikeFileSave()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs, store);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponent(window, viewModel, dialogs, "orders");
+    dialogs.AnswerFolderToSave("/systems/shop");
+
+    // When
+    PressCommandKey(window, Key.S, PhysicalKey.S);
+
+    // Then
+    Assert.Single(store.SaveCalls);
+    Assert.DoesNotContain(WindowText.UnsavedMark, window.Title);
+  }
+
+  [AvaloniaFact]
+  public void CommandS_WithNothingToSave_DoesNothing()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs, store);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+
+    // When
+    PressCommandKey(window, Key.S, PhysicalKey.S);
+
+    // Then
+    Assert.Empty(store.SaveCalls);
+  }
+
+  [AvaloniaFact]
+  public void CommandO_OpensLikeFileOpen()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    string folderPath = "/systems/billing";
+    store.PutSystem(folderPath, new SoftwareSystem(ItemId.Parse("billing"), "Billing", null));
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs, store);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponent(window, viewModel, dialogs, "orders");
+    dialogs.AnswerUnsaved(UnsavedChoice.Discard);
+    dialogs.AnswerFolderToOpen(folderPath);
+
+    // When
+    PressCommandKey(window, Key.O, PhysicalKey.O);
+
+    // Then
+    Assert.Equal(1, dialogs.UnsavedQuestionsAsked);
+    Assert.Equal("Billing", viewModel.Map!.OpenSystem.System.Name);
+  }
+
+  [AvaloniaFact]
+  public void CommandN_StartsANewSystemLikeFileNew()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs, new FakeSystemFolderStore());
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponent(window, viewModel, dialogs, "orders");
+    dialogs.AnswerUnsaved(UnsavedChoice.Discard);
+    string newName = "Billing";
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      NewSystemDialogViewModel dialog = (NewSystemDialogViewModel)dialogViewModel;
+      dialog.IdText = "billing";
+      dialog.Name = newName;
+      return dialog.Confirm();
+    });
+
+    // When
+    PressCommandKey(window, Key.N, PhysicalKey.N);
+
+    // Then
+    Assert.Equal(1, dialogs.UnsavedQuestionsAsked);
+    Assert.Equal(newName, viewModel.Map!.OpenSystem.System.Name);
+  }
+
+  private static void PressCommandKey(MainWindow window, Key key, PhysicalKey physicalKey)
+  {
+    KeyModifiers commandModifiers = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
+    RawInputModifiers rawModifiers = (RawInputModifiers)commandModifiers;
+    window.KeyPress(key, rawModifiers, physicalKey, null);
+    Dispatcher.UIThread.RunJobs();
+  }
+
+  private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs, FakeSystemFolderStore store)
+  {
+    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
+    return new MainWindowViewModel(sessions, dialogs);
+  }
+
+  private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
+  {
+    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    return new MainWindowViewModel(sessions, dialogs);
+  }
+
+  private static void StartSystemWithComponent(
+    MainWindow window,
+    MainWindowViewModel viewModel,
+    ScriptedDialogService dialogs,
+    string componentId)
+  {
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      NewSystemDialogViewModel dialog = (NewSystemDialogViewModel)dialogViewModel;
+      dialog.IdText = "shop";
+      dialog.Name = "Shop";
+      return dialog.Confirm();
+    });
+    window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    ItemId id = ItemId.Parse(componentId);
+    AddComponentChange addComponent = new AddComponentChange(id, componentId, null);
+    viewModel.Map!.OpenSystem.Apply(addComponent);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+  }
+
+  private static MapCanvas CanvasOf(MainWindow window)
+  {
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    return mapView.FindControl<MapCanvas>(SystemMapView.CanvasName)!;
+  }
+
+  private static void ClickAt(MainWindow window, MapCanvas canvas, Point canvasPoint)
+  {
+    Point windowPoint = canvas.TranslatePoint(canvasPoint, window)!.Value;
+    window.MouseDown(windowPoint, MouseButton.Left);
+    window.MouseUp(windowPoint, MouseButton.Left);
+    Dispatcher.UIThread.RunJobs();
+  }
+}

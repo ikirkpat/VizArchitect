@@ -265,6 +265,88 @@ public class SystemMapViewModelTests
     Assert.Contains(sharedPath, map.CodeLocationText);
   }
 
+  [Fact]
+  public void EditComponent_ThatChangesTheId_GivesTheNewBoxThePreviousKey()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    ItemId oldId = ItemId.Parse("orders");
+    ItemId newId = ItemId.Parse("orders-api");
+    openSystem.Apply(new AddComponentChange(oldId, "Orders", null));
+    openSystem.Apply(new AddComponentChange(ItemId.Parse("billing"), "Billing", null));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+
+    // When
+    openSystem.Apply(new EditComponentChange(oldId, newId, "Orders API", null));
+
+    // Then
+    ComponentBoxViewModel renamedBox = map.Boxes.Single(box => box.Key == newId.Value);
+    ComponentBoxViewModel otherBox = map.Boxes.Single(box => box.Key == "billing");
+    Assert.Equal(oldId.Value, renamedBox.PreviousKey);
+    Assert.Null(otherBox.PreviousKey);
+  }
+
+  [Fact]
+  public void EditComponent_ThatKeepsTheId_LeavesNoPreviousKey()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    ItemId id = ItemId.Parse("orders");
+    openSystem.Apply(new AddComponentChange(id, "Orders", null));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+
+    // When
+    openSystem.Apply(new EditComponentChange(id, id, "Orders API", null));
+
+    // Then
+    Assert.Null(Assert.Single(map.Boxes).PreviousKey);
+  }
+
+  [Fact]
+  public async Task RenameComponent_OpensTheRenameDialogForTheSelectedBox()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.Apply(new AddComponentChange(ItemId.Parse("orders"), "Orders", null));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs);
+    map.SelectedBox = map.Boxes[0];
+    string newName = "Orders API";
+    string? idShownInDialog = null;
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      RenameComponentDialogViewModel dialog = (RenameComponentDialogViewModel)dialogViewModel;
+      idShownInDialog = dialog.IdText;
+      dialog.Name = newName;
+      return dialog.Confirm();
+    });
+
+    // When
+    await map.RenameComponentCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal("orders", idShownInDialog);
+    Assert.Equal(newName, Assert.Single(map.Boxes).Name);
+  }
+
+  [Fact]
+  public void RenameComponent_IsDisabledWithNothingSelected()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.Apply(new AddComponentChange(ItemId.Parse("orders"), "Orders", null));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+
+    // When
+    bool canRenameWithNothingSelected = map.RenameComponentCommand.CanExecute(null);
+    map.SelectedBox = map.Boxes[0];
+    bool canRenameWithABoxSelected = map.RenameComponentCommand.CanExecute(null);
+
+    // Then
+    Assert.False(canRenameWithNothingSelected);
+    Assert.True(canRenameWithABoxSelected);
+  }
+
   private static OpenSystem NewSavedOpenSystem(string? machinePath, string? sharedPath)
   {
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);

@@ -1,0 +1,186 @@
+using Avalonia;
+using VizArchitect.App.Desktop.Map;
+using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.Core.Systems;
+
+namespace VizArchitect.App.Desktop.Tests.Map;
+
+public class BoxPlacementsTests
+{
+  [Fact]
+  public void Sync_WithNoSpotsYet_LaysOutEveryBoxWithBoxLayout()
+  {
+    // Given
+    List<ComponentBoxViewModel> boxes = Boxes("orders", "billing", "shipping");
+    BoxPlacements placements = new BoxPlacements();
+    List<LayoutBox> layoutBoxes = boxes
+      .Select(box => new LayoutBox(box.Key, BoxPlacements.BoxSize))
+      .ToList();
+
+    IReadOnlyDictionary<string, Rect> layout = new BoxLayout().Layout(layoutBoxes);
+
+    // When
+    placements.Sync(boxes);
+
+    // Then
+    Vector margin = new Vector(BoxPlacements.MapMargin, BoxPlacements.MapMargin);
+    foreach (ComponentBoxViewModel box in boxes)
+    {
+      Assert.Equal(layout[box.Key].Translate(margin), placements.All[box.Key]);
+    }
+  }
+
+  [Fact]
+  public void Sync_KeepsKnownBoxesWhereTheyAre()
+  {
+    // Given
+    List<ComponentBoxViewModel> boxes = Boxes("orders", "billing");
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(boxes);
+    Point movedTo = new Point(500, 300);
+    placements.Move("orders", movedTo);
+    Rect billingBefore = placements.All["billing"];
+
+    // When
+    placements.Sync(Boxes("orders", "billing", "shipping"));
+
+    // Then
+    Assert.Equal(movedTo, placements.All["orders"].TopLeft);
+    Assert.Equal(billingBefore, placements.All["billing"]);
+  }
+
+  [Fact]
+  public void Sync_ForgetsBoxesThatAreGone()
+  {
+    // Given
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(Boxes("orders", "billing"));
+
+    // When
+    placements.Sync(Boxes("orders"));
+
+    // Then
+    Assert.Equal(new[] { "orders" }, placements.All.Keys);
+  }
+
+  [Fact]
+  public void BoxAt_FindsTheBoxUnderAMapPoint()
+  {
+    // Given
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(Boxes("orders", "billing"));
+    Point insideBilling = placements.All["billing"].Center;
+    Point farAway = new Point(-1000, -1000);
+
+    // When
+    string? hitKey = placements.BoxAt(insideBilling);
+    string? missedKey = placements.BoxAt(farAway);
+
+    // Then
+    Assert.Equal("billing", hitKey);
+    Assert.Null(missedKey);
+  }
+
+  [Fact]
+  public void Sync_PlacesBoxesWithoutASpotBelowTheOthers()
+  {
+    // Given
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(Boxes("orders", "billing"));
+    double bottomOfPlacedBoxes = placements.All.Values.Max(bounds => bounds.Bottom);
+
+    // When
+    placements.Sync(Boxes("orders", "billing", "shipping"));
+
+    // Then
+    Rect shipping = placements.All["shipping"];
+    Assert.True(shipping.Top > bottomOfPlacedBoxes);
+    Assert.False(shipping.Intersects(placements.All["orders"]));
+    Assert.False(shipping.Intersects(placements.All["billing"]));
+  }
+
+  [Fact]
+  public void Clear_ForgetsEverySpot()
+  {
+    // Given
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(Boxes("orders"));
+
+    // When
+    placements.Clear();
+
+    // Then
+    Assert.Empty(placements.All);
+  }
+
+  [Fact]
+  public void Sync_PutsTheFirstNewBoxAtTheRightClickSpot()
+  {
+    // Given
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(Boxes("orders"));
+    Point rightClickSpot = new Point(400, 250);
+    placements.PlaceNextNewAt(rightClickSpot);
+
+    // When
+    placements.Sync(Boxes("orders", "billing"));
+    placements.Sync(Boxes("orders", "billing", "shipping"));
+
+    // Then
+    Assert.Equal(rightClickSpot, placements.All["billing"].TopLeft);
+    Assert.NotEqual(rightClickSpot, placements.All["shipping"].TopLeft);
+  }
+
+  [Fact]
+  public void ForgetRightClickSpot_StopsTheNextNewBoxUsingIt()
+  {
+    // Given
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(Boxes("orders"));
+    Point rightClickSpot = new Point(400, 250);
+    placements.PlaceNextNewAt(rightClickSpot);
+
+    // When
+    placements.ForgetRightClickSpot();
+    placements.Sync(Boxes("orders", "billing"));
+
+    // Then
+    Assert.NotEqual(rightClickSpot, placements.All["billing"].TopLeft);
+  }
+
+  [Fact]
+  public void Sync_GivesABoxWithAPreviousKeyThatKeysSpot()
+  {
+    // Given
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(Boxes("orders", "billing"));
+    Point movedTo = new Point(500, 300);
+    placements.Move("orders", movedTo);
+    placements.PlaceNextNewAt(new Point(900, 900));
+    ItemId newId = ItemId.Parse("orders-api");
+    Component renamed = new Component(newId, "Orders API", null, ItemId.Parse("shop"));
+    List<ComponentBoxViewModel> boxes = Boxes("billing");
+    boxes.Add(new ComponentBoxViewModel(renamed, "orders"));
+
+    // When
+    placements.Sync(boxes);
+
+    // Then
+    Assert.Equal(movedTo, placements.All[newId.Value].TopLeft);
+    Assert.False(placements.All.ContainsKey("orders"));
+  }
+
+  private static List<ComponentBoxViewModel> Boxes(params string[] componentIds)
+  {
+    ItemId systemId = ItemId.Parse("shop");
+    List<ComponentBoxViewModel> boxes = new List<ComponentBoxViewModel>();
+    foreach (string componentId in componentIds)
+    {
+      ItemId id = ItemId.Parse(componentId);
+      Component component = new Component(id, componentId, null, systemId);
+      boxes.Add(new ComponentBoxViewModel(component));
+    }
+
+    return boxes;
+  }
+}

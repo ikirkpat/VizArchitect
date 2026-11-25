@@ -1,6 +1,8 @@
 using VizArchitect.App.Desktop.Text;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
@@ -33,5 +35,26 @@ public class MainWindowTests
     Assert.Equal(WindowText.Save, save.Header);
     Assert.False(save.IsEffectivelyEnabled);
     Assert.Equal(WindowText.Exit, exit.Header);
+  }
+
+  [AvaloniaFact]
+  public void FileMenu_ShowsTheShortcutsOnNewOpenAndSave()
+  {
+    // Given
+    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, new ScriptedDialogService());
+    MainWindow window = new MainWindow(viewModel);
+
+    // When
+    window.Show();
+
+    // Then
+    KeyModifiers commandModifiers = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
+    MenuItem newSystem = window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!;
+    MenuItem openSystem = window.FindControl<MenuItem>(MainWindow.OpenSystemMenuItemName)!;
+    MenuItem save = window.FindControl<MenuItem>(MainWindow.SaveMenuItemName)!;
+    Assert.Equal(new KeyGesture(Key.N, commandModifiers), newSystem.InputGesture);
+    Assert.Equal(new KeyGesture(Key.O, commandModifiers), openSystem.InputGesture);
+    Assert.Equal(new KeyGesture(Key.S, commandModifiers), save.InputGesture);
   }
 }

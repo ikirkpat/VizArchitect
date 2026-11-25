@@ -19,11 +19,8 @@ public partial class SystemMapView : UserControl
   /// <summary>The name of the Code location button.</summary>
   public const string SetCodeLocationButtonName = "SetCodeLocationButton";
 
-  /// <summary>The name of the Add component button.</summary>
-  public const string AddComponentButtonName = "AddComponentButton";
-
-  /// <summary>The name of the Remove component button.</summary>
-  public const string RemoveComponentButtonName = "RemoveComponentButton";
+  /// <summary>The name of the map menu's Add component item.</summary>
+  public const string AddComponentMenuItemName = "AddComponentMenuItem";
 
   /// <summary>The name of the canvas that draws the boxes.</summary>
   public const string CanvasName = "Canvas";

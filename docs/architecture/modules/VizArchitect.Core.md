@@ -21,7 +21,8 @@ built-in `System.Text.Json`.
   `DomainRuleException`. Every domain rule lives here. Depends on nothing else in the module.
 - **`Editing/`** — the open system and its unsaved work. `SystemSessions` starts or opens a system
   and hands back an `OpenSystem`; `OpenSystem` holds the system with every change applied plus the
-  list of pending changes, and saves them. `ISystemChange` is here too.
+  list of pending changes, and saves them. `ISystemChange` is here too, and
+  `SystemChangedEventArgs`, which `OpenSystem.Changed` raises with the change just applied.
 - **`Editing/Changes/`** — one class per kind of change (`AddComponentChange`,
   `EditComponentChange`, `RemoveComponentChange`, `EditSystemDetailsChange`,
   `SetSharedCodeLocationChange`, `CreateSystemChange`).
@@ -42,8 +43,8 @@ and hands them to `SystemSessions`; tests hand in fakes instead.
 
 Nothing writes to the system folder until File → Save. So a front end never changes a
 `SoftwareSystem` directly. It makes an `ISystemChange` and passes it to `OpenSystem.Apply`, which
-applies it to the in-memory system, adds it to `PendingChanges`, and raises `Changed`
-(`Editing/OpenSystem.cs`). Why: the design keeps a list of pending changes so a save writes only
+applies it to the in-memory system, adds it to `PendingChanges`, and raises `Changed` with a
+`SystemChangedEventArgs` whose `Change` is that change (`Editing/OpenSystem.cs`). Why: the design keeps a list of pending changes so a save writes only
 the files those changes touch
 ([decision D3](../../../specs/001-initialize-system-components/architecture/decisions/unsaved-work-model/question.md)).
 
@@ -88,6 +89,12 @@ Following [Code Style](../../conventions/code-style.md), every method that chang
 `ICodeLocationSettings`. `OpenSystem` raises `Changed` after any of them so screens re-read what
 they show. Only reads (`Load`, `Get`, `CheckFolder`) and the factories that make an `OpenSystem`
 (`SystemSessions.CreateNew`, `Open`) return values.
+
+`Changed` is an `EventHandler<SystemChangedEventArgs>`. `Change` is the change `Apply` just
+applied, or null after `Save` and the code location methods. Screens still re-read everything;
+they read `Change` only to keep screen state a plain reload would lose (for example, the map
+keeping a box's spot when its ID changes). Change classes expose what a screen needs for that,
+such as `EditComponentChange`'s `CurrentId` and `Id`.
 
 ## Domain rules live in `Systems/` and throw `DomainRuleException`
 

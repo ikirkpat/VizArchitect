@@ -190,7 +190,7 @@ public partial class MainWindowViewModel : ObservableObject
     Map = new SystemMapViewModel(openSystem, dialogs);
   }
 
-  private void OnOpenSystemChanged(object? sender, EventArgs args)
+  private void OnOpenSystemChanged(object? sender, SystemChangedEventArgs args)
   {
     OnPropertyChanged(nameof(Title));
     SaveCommand.NotifyCanExecuteChanged();

@@ -73,6 +73,11 @@ public sealed class AvaloniaDialogService : IDialogService
       return new CodeLocationDialog(codeLocationDialog);
     }
 
+    if (dialogViewModel is RenameComponentDialogViewModel renameComponentDialog)
+    {
+      return new RenameDialog(renameComponentDialog);
+    }
+
     throw new ArgumentException($"No dialog is set up for {dialogViewModel.GetType().Name}.", nameof(dialogViewModel));
   }
 

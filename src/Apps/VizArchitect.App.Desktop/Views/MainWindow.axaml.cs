@@ -1,4 +1,7 @@
+using System.Windows.Input;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using VizArchitect.App.Desktop.ViewModels;
 
 namespace VizArchitect.App.Desktop.Views;
@@ -35,8 +38,41 @@ public partial class MainWindow : Window
 
     this.viewModel = viewModel;
     DataContext = viewModel;
+    SetFileShortcuts(viewModel);
     viewModel.CloseRequested += OnCloseRequested;
     Closing += OnClosing;
+  }
+
+  // The command key is Ctrl on Windows and Linux and Cmd on macOS. A window key binding runs each
+  // File item's command (a HotKey on an item inside a closed submenu never fires), and the item's
+  // InputGesture shows the shortcut in the menu.
+  private void SetFileShortcuts(MainWindowViewModel viewModel)
+  {
+    KeyModifiers commandModifiers = CommandModifiers();
+    SetShortcut(NewSystemMenuItem, new KeyGesture(Key.N, commandModifiers), viewModel.NewSystemCommand);
+    SetShortcut(OpenSystemMenuItem, new KeyGesture(Key.O, commandModifiers), viewModel.OpenSystemCommand);
+    SetShortcut(SaveMenuItem, new KeyGesture(Key.S, commandModifiers), viewModel.SaveCommand);
+  }
+
+  private static KeyModifiers CommandModifiers()
+  {
+    KeyModifiers? platformModifiers = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers;
+    if (platformModifiers is null)
+    {
+      return KeyModifiers.Control;
+    }
+
+    return platformModifiers.Value;
+  }
+
+  private void SetShortcut(MenuItem menuItem, KeyGesture gesture, ICommand command)
+  {
+    menuItem.InputGesture = gesture;
+
+    KeyBinding binding = new KeyBinding();
+    binding.Gesture = gesture;
+    binding.Command = command;
+    KeyBindings.Add(binding);
   }
 
   private void OnCloseRequested(object? sender, EventArgs args)

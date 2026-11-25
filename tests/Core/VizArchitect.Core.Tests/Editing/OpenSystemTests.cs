@@ -258,6 +258,55 @@ public class OpenSystemTests
     Assert.Equal(expected, openSystem.CodeLocation);
   }
 
+  [Fact]
+  public void Apply_RaisesChangedWithTheAppliedChange()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    ChangeForTest change = new ChangeForTest(false);
+    ISystemChange? raisedChange = null;
+    openSystem.Changed += (sender, args) => raisedChange = args.Change;
+
+    // When
+    openSystem.Apply(change);
+
+    // Then
+    Assert.Same(change, raisedChange);
+  }
+
+  [Fact]
+  public async Task Save_RaisesChangedWithNoChange()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.Apply(new ChangeForTest(false));
+    List<SystemChangedEventArgs> raised = new List<SystemChangedEventArgs>();
+    openSystem.Changed += (sender, args) => raised.Add(args);
+
+    // When
+    await openSystem.Save("/systems/shop");
+
+    // Then
+    Assert.NotEmpty(raised);
+    Assert.All(raised, args => Assert.Null(args.Change));
+  }
+
+  [Fact]
+  public async Task SetMachineCodeLocation_RaisesChangedWithNoChange()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    List<SystemChangedEventArgs> raised = new List<SystemChangedEventArgs>();
+    openSystem.Changed += (sender, args) => raised.Add(args);
+
+    // When
+    await openSystem.SetMachineCodeLocation("/code/shop");
+
+    // Then
+    SystemChangedEventArgs args = Assert.Single(raised);
+    Assert.Null(args.Change);
+  }
+
   private static OpenSystem NewOpenSystem()
   {
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
