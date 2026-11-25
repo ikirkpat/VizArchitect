@@ -137,4 +137,21 @@ public class LinkGeometryTests
     Assert.True(isOnLastIcon);
     Assert.False(isBelow);
   }
+
+  [Fact]
+  public void LabelSpot_ForSideBySideLines_SpreadsTheLabelsAlongTheirLines()
+  {
+    // Given
+    LineEnds line = new LineEnds(new Point(0, 0), new Point(0, 90));
+
+    // When
+    Point first = LinkGeometry.LabelSpot(line, 0, 2);
+    Point second = LinkGeometry.LabelSpot(line, 1, 2);
+    Point only = LinkGeometry.LabelSpot(line, 0, 1);
+
+    // Then
+    Assert.Equal(new Point(0, 30), first);
+    Assert.Equal(new Point(0, 60), second);
+    Assert.Equal(new Point(0, 45), only);
+  }
 }

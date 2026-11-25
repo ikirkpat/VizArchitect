@@ -147,4 +147,41 @@ public class MapViewportTests
     Assert.Equal(1, viewport.Zoom);
     Assert.Equal(new Vector(0, 0), viewport.Pan);
   }
+
+  [Fact]
+  public void FitTo_ContentSmallerThanTheView_CentersItAtTheStartingZoom()
+  {
+    // Given
+    MapViewport viewport = new MapViewport();
+    viewport.ZoomAt(new Point(0, 0), 3);
+    Rect content = new Rect(100, 100, 200, 100);
+    Size view = new Size(800, 600);
+
+    // When
+    viewport.FitTo(content, view);
+
+    // Then
+    Assert.Equal(1, viewport.Zoom);
+    Assert.Equal(new Point(400, 300), viewport.ToScreenPoint(content.Center));
+  }
+
+  [Fact]
+  public void FitTo_ContentLargerThanTheView_ZoomsOutSoItAllShowsWithAMargin()
+  {
+    // Given
+    MapViewport viewport = new MapViewport();
+    Rect content = new Rect(0, 0, 2000, 500);
+    Size view = new Size(800, 600);
+
+    // When
+    viewport.FitTo(content, view);
+
+    // Then
+    Point topLeft = viewport.ToScreenPoint(content.TopLeft);
+    Point bottomRight = viewport.ToScreenPoint(content.BottomRight);
+    Assert.True(viewport.Zoom < 1);
+    Assert.Equal(MapViewport.FitMargin, topLeft.X, 3);
+    Assert.Equal(view.Width - MapViewport.FitMargin, bottomRight.X, 3);
+    Assert.True(topLeft.Y > 0 && bottomRight.Y < view.Height);
+  }
 }

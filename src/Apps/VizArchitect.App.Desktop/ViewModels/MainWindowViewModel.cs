@@ -19,6 +19,8 @@ public partial class MainWindowViewModel : ObservableObject
   [ObservableProperty]
   [NotifyPropertyChangedFor(nameof(Title))]
   [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+  [NotifyCanExecuteChangedFor(nameof(FitToViewCommand))]
+  [NotifyCanExecuteChangedFor(nameof(ResetLayoutCommand))]
   [NotifyCanExecuteChangedFor(nameof(EditSystemCodeLocationCommand))]
   private SystemMapViewModel? map;
 
@@ -150,6 +152,26 @@ public partial class MainWindowViewModel : ObservableObject
   private async Task Save()
   {
     await SaveOpenSystem();
+  }
+
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private void FitToView() => Map!.Level.RequestFitToView();
+
+  // Resetting moves back every box the user placed by hand, so it asks first.
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private async Task ResetLayout()
+  {
+    bool isConfirmed = await dialogs.Confirm(
+      DialogText.ResetLayoutTitle,
+      DialogText.ResetLayoutQuestion,
+      DialogText.ResetLayoutConfirm);
+
+    if (!isConfirmed)
+    {
+      return;
+    }
+
+    Map!.Level.RequestResetLayout();
   }
 
   private bool HasOpenSystem() => Map is not null;

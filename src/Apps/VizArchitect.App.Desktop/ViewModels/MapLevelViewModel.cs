@@ -39,6 +39,12 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public IOpenSystem OpenSystem { get; }
 
   /// <summary>
+  /// Raised when the user asks for a change to how this level is shown that only the map can make,
+  /// such as fitting every box in view.
+  /// </summary>
+  public event EventHandler<MapViewRequest>? ViewRequested;
+
+  /// <summary>
   /// One box per item on this level.
   /// </summary>
   public ObservableCollection<MapBoxViewModel> Boxes { get; } = new ObservableCollection<MapBoxViewModel>();
@@ -116,6 +122,16 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// makes nothing if the user backs out. Does nothing when no link is being drawn.
   /// </summary>
   public virtual Task FinishLinkingInEmptySpace() => Task.CompletedTask;
+
+  /// <summary>
+  /// Asks the map to zoom and pan so every box on this level is in view.
+  /// </summary>
+  public void RequestFitToView() => ViewRequested?.Invoke(this, MapViewRequest.FitToView);
+
+  /// <summary>
+  /// Asks the map to lay every box on this level out again, then fit them all in view.
+  /// </summary>
+  public void RequestResetLayout() => ViewRequested?.Invoke(this, MapViewRequest.ResetLayout);
 
   /// <summary>
   /// Stops drawing a link without making anything. The source stays selected.

@@ -33,4 +33,45 @@ public class BoxLayoutTests
       }
     }
   }
+
+  [Fact]
+  public void Layout_LinkedBoxes_PutsEachSourceAboveItsTarget()
+  {
+    // Given
+    Size boxSize = new Size(160, 60);
+    List<LayoutBox> boxes = new List<LayoutBox>
+    {
+      new LayoutBox("web", boxSize),
+      new LayoutBox("domain", boxSize),
+      new LayoutBox("data", boxSize),
+    };
+    List<LayoutEdge> edges = new List<LayoutEdge>
+    {
+      new LayoutEdge("web", "domain"),
+      new LayoutEdge("domain", "data"),
+    };
+
+    // When
+    IReadOnlyDictionary<string, Rect> positions = new BoxLayout().Layout(boxes, edges);
+
+    // Then
+    Assert.True(positions["web"].Bottom < positions["domain"].Top);
+    Assert.True(positions["domain"].Bottom < positions["data"].Top);
+  }
+
+  [Fact]
+  public void Layout_LinkedBoxes_LeavesRoomForALabelBetweenLayers()
+  {
+    // Given
+    Size boxSize = new Size(160, 60);
+    List<LayoutBox> boxes = new List<LayoutBox> { new LayoutBox("web", boxSize), new LayoutBox("domain", boxSize) };
+    List<LayoutEdge> edges = new List<LayoutEdge> { new LayoutEdge("web", "domain") };
+
+    // When
+    IReadOnlyDictionary<string, Rect> positions = new BoxLayout().Layout(boxes, edges);
+
+    // Then
+    double gap = positions["domain"].Top - positions["web"].Bottom;
+    Assert.True(gap >= BoxLayout.LayerSpacing, $"The layers are only {gap} apart.");
+  }
 }

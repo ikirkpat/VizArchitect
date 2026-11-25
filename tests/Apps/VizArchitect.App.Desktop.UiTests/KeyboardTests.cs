@@ -208,7 +208,7 @@ public class KeyboardTests
   }
 
   [AvaloniaFact]
-  public void CommandL_OpensTheSystemCodeLocationDialog()
+  public void CommandShiftL_OpensTheSystemCodeLocationDialog()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
@@ -225,16 +225,60 @@ public class KeyboardTests
     });
 
     // When
-    PressCommandKey(window, Key.L, PhysicalKey.L);
+    PressCommandKey(window, Key.L, PhysicalKey.L, RawInputModifiers.Shift);
 
     // Then
     Assert.Equal(codePath, viewModel.Map!.OpenSystem.CodeLocation);
   }
 
-  private static void PressCommandKey(MainWindow window, Key key, PhysicalKey physicalKey)
+  [AvaloniaFact]
+  public void CommandV_FitsTheLevelInView()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponent(window, viewModel, dialogs, "orders");
+    List<MapViewRequest> requests = new List<MapViewRequest>();
+    viewModel.Map!.Level.ViewRequested += (sender, request) => requests.Add(request);
+
+    // When
+    PressCommandKey(window, Key.V, PhysicalKey.V);
+
+    // Then
+    Assert.Equal(new[] { MapViewRequest.FitToView }, requests);
+  }
+
+  [AvaloniaFact]
+  public void CommandL_AsksThenResetsTheLayout()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponent(window, viewModel, dialogs, "orders");
+    List<MapViewRequest> requests = new List<MapViewRequest>();
+    viewModel.Map!.Level.ViewRequested += (sender, request) => requests.Add(request);
+    dialogs.AnswerConfirm(true);
+
+    // When
+    PressCommandKey(window, Key.L, PhysicalKey.L);
+
+    // Then
+    Assert.Single(dialogs.ConfirmQuestionsAsked);
+    Assert.Equal(new[] { MapViewRequest.ResetLayout }, requests);
+  }
+
+  private static void PressCommandKey(
+    MainWindow window,
+    Key key,
+    PhysicalKey physicalKey,
+    RawInputModifiers extraModifiers = RawInputModifiers.None)
   {
     KeyModifiers commandModifiers = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
-    RawInputModifiers rawModifiers = (RawInputModifiers)commandModifiers;
+    RawInputModifiers rawModifiers = (RawInputModifiers)commandModifiers | extraModifiers;
     window.KeyPress(key, rawModifiers, physicalKey, null);
     Dispatcher.UIThread.RunJobs();
   }

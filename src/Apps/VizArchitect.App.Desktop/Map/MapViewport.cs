@@ -14,6 +14,9 @@ public sealed class MapViewport
   /// <summary>The most the map can be zoomed out.</summary>
   public const double FarthestZoom = 0.25;
 
+  /// <summary>The gap, in screen pixels, <see cref="FitTo"/> leaves around the content.</summary>
+  public const double FitMargin = 24;
+
   private const double StartingZoom = 1;
   private const double ZoomFactorPerStep = 1.2;
 
@@ -62,6 +65,24 @@ public sealed class MapViewport
 
     Zoom = Math.Clamp(wantedZoom, FarthestZoom, ClosestZoom);
     Pan = screenPoint - (mapPointUnderPointer * Zoom);
+  }
+
+  /// <summary>
+  /// Zooms and pans so <paramref name="content"/>, in map units, is all in view and centred in a
+  /// view of <paramref name="viewSize"/>, with <see cref="FitMargin"/> around it. Never zooms in past
+  /// the starting zoom, nor out past <see cref="FarthestZoom"/>.
+  /// </summary>
+  public void FitTo(Rect content, Size viewSize)
+  {
+    double roomWide = Math.Max(viewSize.Width - (2 * FitMargin), 1);
+    double roomHigh = Math.Max(viewSize.Height - (2 * FitMargin), 1);
+    double zoomToFitWidth = roomWide / Math.Max(content.Width, 1);
+    double zoomToFitHeight = roomHigh / Math.Max(content.Height, 1);
+    double wantedZoom = Math.Min(Math.Min(zoomToFitWidth, zoomToFitHeight), StartingZoom);
+
+    Zoom = Math.Max(wantedZoom, FarthestZoom);
+    Point viewCenter = new Point(viewSize.Width / 2, viewSize.Height / 2);
+    Pan = viewCenter - (content.Center * Zoom);
   }
 
   /// <summary>

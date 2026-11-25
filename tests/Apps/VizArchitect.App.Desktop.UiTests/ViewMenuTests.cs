@@ -1,0 +1,168 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Threading;
+using VizArchitect.App.Desktop.Map;
+using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Desktop.Text;
+using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.App.Desktop.Views;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.App.Desktop.UiTests;
+
+public class ViewMenuTests
+{
+  private static readonly ItemId OrdersId = ItemId.Parse("orders");
+
+  [AvaloniaFact]
+  public void ComponentLevel_WithLinks_LaysEachSourceOutAboveItsTarget()
+  {
+    // Given
+    MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
+
+    // When
+    StartSystemInOrders(window, viewModel, dialogs, new[] { PackageLink("web", "domain"), PackageLink("domain", "data") }, "data", "domain", "web");
+    MapCanvas canvas = CanvasOf(window);
+
+    // Then
+    Assert.True(canvas.LaidOutBoxes["web"].Bottom < canvas.LaidOutBoxes["domain"].Top);
+    Assert.True(canvas.LaidOutBoxes["domain"].Bottom < canvas.LaidOutBoxes["data"].Top);
+  }
+
+  [AvaloniaFact]
+  public void ViewMenu_HasFitToViewAndResetLayout()
+  {
+    // Given
+    MainWindow window = ShowWindow(out _, out _);
+
+    // When
+    MenuItem fitToView = window.FindControl<MenuItem>(MainWindow.FitToViewMenuItemName)!;
+    MenuItem resetLayout = window.FindControl<MenuItem>(MainWindow.ResetLayoutMenuItemName)!;
+
+    // Then
+    Assert.Equal(WindowText.FitToView, fitToView.Header);
+    Assert.Equal(WindowText.ResetLayout, resetLayout.Header);
+    Assert.Equal(WindowText.View, ((MenuItem)fitToView.Parent!).Header);
+  }
+
+  [AvaloniaFact]
+  public void FitToView_AfterPanningAway_ShowsEveryBox()
+  {
+    // Given
+    MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
+    StartSystemInOrders(window, viewModel, dialogs, Array.Empty<IntegrationDto>(), "web", "domain", "data");
+    MapCanvas canvas = CanvasOf(window);
+    canvas.Viewport.PanBy(new Vector(-5000, -5000));
+
+    // When
+    window.FindControl<MenuItem>(MainWindow.FitToViewMenuItemName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Rect canvasArea = new Rect(canvas.Bounds.Size);
+    Assert.All(canvas.LaidOutBoxes.Values, box => Assert.True(canvasArea.Contains(ScreenRectOf(canvas, box)), $"{box} isn't in view"));
+  }
+
+  [AvaloniaFact]
+  public void ResetLayout_AfterDraggingABox_PutsItBackAndShowsEveryBox()
+  {
+    // Given
+    MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
+    StartSystemInOrders(window, viewModel, dialogs, new[] { PackageLink("web", "domain") }, "web", "domain");
+    MapCanvas canvas = CanvasOf(window);
+    Rect laidOut = canvas.LaidOutBoxes["domain"];
+    DragFrom(window, canvas, canvas.Viewport.ToScreenPoint(laidOut.Center), new Vector(300, 200));
+    canvas.Viewport.PanBy(new Vector(-5000, 0));
+    dialogs.AnswerConfirm(true);
+
+    // When
+    window.FindControl<MenuItem>(MainWindow.ResetLayoutMenuItemName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(laidOut, canvas.LaidOutBoxes["domain"]);
+    Rect canvasArea = new Rect(canvas.Bounds.Size);
+    Assert.All(canvas.LaidOutBoxes.Values, box => Assert.True(canvasArea.Contains(ScreenRectOf(canvas, box)), $"{box} isn't in view"));
+  }
+
+  private static Rect ScreenRectOf(MapCanvas canvas, Rect mapRect)
+  {
+    Point topLeft = canvas.Viewport.ToScreenPoint(mapRect.TopLeft);
+    Point bottomRight = canvas.Viewport.ToScreenPoint(mapRect.BottomRight);
+    return new Rect(topLeft, bottomRight);
+  }
+
+  private static void DragFrom(MainWindow window, MapCanvas canvas, Point canvasPoint, Vector distance)
+  {
+    Point start = canvas.TranslatePoint(canvasPoint, window)!.Value;
+    Point end = start + distance;
+    window.MouseDown(start, MouseButton.Left);
+    window.MouseMove(start + (distance / 2), RawInputModifiers.LeftMouseButton);
+    window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+    window.MouseUp(end, MouseButton.Left);
+    Dispatcher.UIThread.RunJobs();
+  }
+
+  private static IntegrationDto PackageLink(string sourceId, string targetId)
+  {
+    IntegrationRef link = new IntegrationRef(
+      OrdersId,
+      ItemId.Parse(sourceId),
+      ItemId.Parse("package-manager"),
+      OrdersId,
+      ItemId.Parse(targetId),
+      ItemId.Parse("package"),
+      ItemId.Parse("package-reference"));
+
+    return new IntegrationDto(link, "package reference");
+  }
+
+  private static MainWindow ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs)
+  {
+    dialogs = new ScriptedDialogService();
+    viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    return window;
+  }
+
+  private static MapCanvas CanvasOf(MainWindow window)
+  {
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    return mapView.FindControl<MapCanvas>(SystemMapView.CanvasName)!;
+  }
+
+  private static void StartSystemInOrders(
+    MainWindow window,
+    MainWindowViewModel viewModel,
+    ScriptedDialogService dialogs,
+    IntegrationDto[] links,
+    params string[] buildUnitIds)
+  {
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      NewSystemDialogViewModel dialog = (NewSystemDialogViewModel)dialogViewModel;
+      dialog.IdText = "shop";
+      dialog.Name = "Shop";
+      return dialog.Confirm();
+    });
+    window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    openSystem.AddComponent(OrdersId, "Orders", null);
+    foreach (string buildUnitId in buildUnitIds)
+    {
+      openSystem.AddBuildUnit(OrdersId, ItemId.Parse(buildUnitId), buildUnitId, null, null);
+    }
+
+    openSystem.StartWithIntegrations(links);
+    viewModel.Map.OpenComponent(OrdersId);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+  }
+}

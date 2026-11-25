@@ -30,6 +30,14 @@
                   Header="{x:Static text:WindowText.EditSystemCodeLocation}"
                   Command="{Binding EditSystemCodeLocationCommand}" />
       </MenuItem>
+      <MenuItem x:Name="ViewMenu" Header="{x:Static text:WindowText.View}">
+        <MenuItem x:Name="FitToViewMenuItem"
+                  Header="{x:Static text:WindowText.FitToView}"
+                  Command="{Binding FitToViewCommand}" />
+        <MenuItem x:Name="ResetLayoutMenuItem"
+                  Header="{x:Static text:WindowText.ResetLayout}"
+                  Command="{Binding ResetLayoutCommand}" />
+      </MenuItem>
     </Menu>
     <Panel IsVisible="{Binding Map, Converter={x:Static ObjectConverters.IsNotNull}}">
       <views:SystemMapView x:Name="MapView" DataContext="{Binding Map}" />

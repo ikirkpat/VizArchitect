@@ -431,6 +431,7 @@ public sealed partial class MapCanvas : Control
     {
       watchedLevel.Boxes.CollectionChanged -= OnBoxesChanged;
       watchedLevel.Lines.CollectionChanged -= OnLinesChanged;
+      watchedLevel.ViewRequested -= OnViewRequested;
       watchedLevel.PropertyChanged -= OnLevelPropertyChanged;
     }
 
@@ -439,6 +440,7 @@ public sealed partial class MapCanvas : Control
     {
       watchedLevel.Boxes.CollectionChanged += OnBoxesChanged;
       watchedLevel.Lines.CollectionChanged += OnLinesChanged;
+      watchedLevel.ViewRequested += OnViewRequested;
       watchedLevel.PropertyChanged += OnLevelPropertyChanged;
     }
   }
@@ -462,6 +464,43 @@ public sealed partial class MapCanvas : Control
 
   private void OnLinesChanged(object? sender, NotifyCollectionChangedEventArgs args) => InvalidateVisual();
 
+  private List<LayoutEdge> CurrentLinks()
+  {
+    if (Level is null)
+    {
+      return new List<LayoutEdge>();
+    }
+
+    return Level.Lines
+      .Select(line => new LayoutEdge(line.SourceKey, line.TargetKey))
+      .ToList();
+  }
+
+  private void OnViewRequested(object? sender, MapViewRequest request)
+  {
+    if (request == MapViewRequest.ResetLayout)
+    {
+      current.Placements.Clear();
+      MarkPlacementsStale();
+    }
+
+    FitToView();
+  }
+
+  // Zooms and pans so every box on the level shown is in view. Does nothing on an empty level.
+  private void FitToView()
+  {
+    IReadOnlyDictionary<string, Rect> boxes = LaidOutBoxes;
+    if (boxes.Count == 0)
+    {
+      return;
+    }
+
+    Rect content = boxes.Values.Aggregate((all, box) => all.Union(box));
+    Viewport.FitTo(content, Bounds.Size);
+    InvalidateVisual();
+  }
+
   private void MarkPlacementsStale()
   {
     arePlacementsStale = true;
@@ -477,7 +516,8 @@ public sealed partial class MapCanvas : Control
 
     arePlacementsStale = false;
     List<MapBoxViewModel> boxes = CurrentBoxes().ToList();
-    current.Placements.Sync(boxes);
+    List<LayoutEdge> links = CurrentLinks();
+    current.Placements.Sync(boxes, links);
   }
 
   private static double BorderThicknessOf(BoxLook look)

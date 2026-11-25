@@ -30,7 +30,7 @@ Avalonia XAML files with a small code-behind each, in `src/Apps/VizArchitect.App
 
 | File | Purpose |
 |---|---|
-| `MainWindow.axaml(.cs)` | The only main window: the File menu (New system, Open system, Save, Exit), the Edit menu (Edit System Code Location) and the map panel, shown once a system is open. The code-behind cancels the first close so the unsaved-work question can be asked, and sets each menu item's shortcut from the platform's command key (a window key binding bound to the item's command, plus the item's `InputGesture`). |
+| `MainWindow.axaml(.cs)` | The only main window: the File menu (New system, Open system, Save, Exit), the Edit menu (Edit System Code Location), the View menu (Fit to View, Reset Layout) and the map panel, shown once a system is open. The code-behind cancels the first close so the unsaved-work question can be asked, and sets each menu item's shortcut from the platform's command key (a window key binding bound to the item's command, plus the item's `InputGesture`). |
 | `SystemMapView.axaml(.cs)` | The open system: the button row (Edit system), the breadcrumbs, the `MapCanvas` with the current level's three right-click menus (map, box and line, built from the level's menu items), the empty hint over it, the Delete and Backspace key bindings (bound to the level's remove command), and the status bar (last refreshed, code location in use). |
 | `RenameDialog.axaml(.cs)` | Renames a component or build unit: ID and name. Binds to `RenameDialogViewModel`. Inherits `RuleCheckedDialog`. |
 | `BuildUnitDialog.axaml(.cs)` | Adds or edits a build unit: ID, name, description, code path. Inherits `RuleCheckedDialog`. |
@@ -76,14 +76,18 @@ messages.
 - `IntegrationIcons.cs` draws each `IntegrationIcon`.
 - `LevelScreenState.cs` holds one level's `BoxPlacements` and `MapViewport`.
 - `MapViewport.cs` holds zoom (0.25 to 4) and pan, and turns screen points into map points and
-  back.
+  back. `FitTo` zooms (never past the starting zoom) and pans so a rectangle of the map is centred
+  in view with a margin, for View → Fit to View.
 - `BoxPlacements.cs` keeps each box's position while the system is open. On a box list change it
   keeps known keys' spots, gives a box with a `PreviousKey` that key's spot, puts the first new box
   after a right-click at that spot, and uses `BoxLayout` for boxes with no spot (every box, when a
-  system opens). The canvas syncs it once, the next time positions are read, because the map view
+  system opens), passing the level's links so linked boxes go in layers. `Clear` forgets every spot,
+  for View → Reset Layout. The canvas syncs it once, the next time positions are read, because the map view
   model rebuilds the box list by clearing and refilling it.
 - `BoxLayout.cs` places boxes so none overlap, using MSAGL's Sugiyama layout (the `Msagl` NuGet
-  package, external). `LayoutBox.cs` is its input.
+  package, external). Links between the boxes (`LayoutEdge`) go in as edges, so each link's source
+  is a layer above its target, with `LayerSpacing` between layers for the arrows and labels.
+  `LayoutBox.cs` is its input.
 
 Boxes are laid out automatically the first time a level is shown. After that they stay where they
 are or where the user drags them, while the system stays open. Positions aren't saved.
@@ -97,7 +101,7 @@ All built on CommunityToolkit.Mvvm (`ObservableObject`, `[ObservableProperty]`,
 
 | Class | Purpose |
 |---|---|
-| `MainWindowViewModel` | The window title (with `* ` while there's unsaved work), the File menu commands, and Edit → Edit System Code Location (`EditSystemCodeLocationCommand`, which runs the map's `SetCodeLocationCommand` and is disabled with no system open). Holds `SaveOpenSystem()`, which asks for a usable folder on the first save and shows save errors. Swaps in a new `SystemMapViewModel` when a system is created or opened. |
+| `MainWindowViewModel` | The window title (with `* ` while there's unsaved work), the File menu commands, and Edit → Edit System Code Location (`EditSystemCodeLocationCommand`, which runs the map's `SetCodeLocationCommand` and is disabled with no system open), and View → Fit to View and Reset Layout (`FitToViewCommand`, `ResetLayoutCommand`, which ask the level shown, also disabled with no system open; Reset Layout confirms first). Holds `SaveOpenSystem()`, which asks for a usable folder on the first save and shows save errors. Swaps in a new `SystemMapViewModel` when a system is created or opened. |
 | `SystemMapViewModel` | What's on every level: status bar text, the Edit system and set code location commands (the latter run from the Edit menu), `Breadcrumbs`, and the current `Level`. `OpenComponent` shows a component's level (cached per component, re-keyed on an ID change, dropped on remove); `GoToSystemLevelCommand` goes back. |
 | `MapLevelViewModel` | Base for a map level: `Boxes`, `Lines`, `SelectedBox`, `SelectedLine` (one or the other), `MapMenuItems`, `BoxMenuItems`, `LineMenuItems`, `EmptyHint`, `IsEmpty`, `Depth`, `OpenBoxCommand`, `RemoveSelectedCommand`, and linking: `Linking`, `SourcePointsOf`, `StartLinking`, `FinishLinkingOn`, `FinishLinkingInEmptySpace`, `CancelLinking`. Subscribes to `IOpenSystem.Changed` and reloads its boxes from `Current`. |
 | `SystemLevelViewModel` | The System level: a box per component; Add, Open, Edit, Rename, Remove component. Reads the change event's `ItemIdChange` (kind `Component`) to set `PreviousKey`. |

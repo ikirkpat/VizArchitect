@@ -384,4 +384,62 @@ public class MainWindowViewModelTests
   {
     return new MainWindowViewModel(sessions, dialogs);
   }
+
+  [Fact]
+  public async Task FitToViewAndResetLayout_CanRunOnlyWithASystemOpen()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewViewModel(dialogs);
+    bool couldFitWithNoSystem = viewModel.FitToViewCommand.CanExecute(null);
+    bool couldResetWithNoSystem = viewModel.ResetLayoutCommand.CanExecute(null);
+
+    // When
+    await CreateSystem(viewModel, dialogs);
+
+    // Then
+    Assert.False(couldFitWithNoSystem);
+    Assert.False(couldResetWithNoSystem);
+    Assert.True(viewModel.FitToViewCommand.CanExecute(null));
+    Assert.True(viewModel.ResetLayoutCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public async Task FitToViewAndResetLayout_AskTheLevelShown()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewViewModel(dialogs);
+    await CreateSystem(viewModel, dialogs);
+    List<MapViewRequest> requests = new List<MapViewRequest>();
+    viewModel.Map!.Level.ViewRequested += (sender, request) => requests.Add(request);
+
+    dialogs.AnswerConfirm(true);
+
+    // When
+    viewModel.FitToViewCommand.Execute(null);
+    await viewModel.ResetLayoutCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(new[] { MapViewRequest.FitToView, MapViewRequest.ResetLayout }, requests);
+  }
+
+  [Fact]
+  public async Task ResetLayout_AsksFirst_AndCancelLeavesTheLayout()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewViewModel(dialogs);
+    await CreateSystem(viewModel, dialogs);
+    List<MapViewRequest> requests = new List<MapViewRequest>();
+    viewModel.Map!.Level.ViewRequested += (sender, request) => requests.Add(request);
+    dialogs.AnswerConfirm(false);
+
+    // When
+    await viewModel.ResetLayoutCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(new[] { DialogText.ResetLayoutQuestion }, dialogs.ConfirmQuestionsAsked);
+    Assert.Empty(requests);
+  }
 }

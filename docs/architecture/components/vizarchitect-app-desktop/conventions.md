@@ -42,12 +42,17 @@ files it reads and writes through `VizArchitect.Core`.
 ### The screen
 
 - **One main window, one menu bar.** The main window holds the File menu (New system, Open system,
-  Save, Exit), the Edit menu (Edit System Code Location) and, once a system is open, the map of
-  that system. There is no second main window
+  Save, Exit), the Edit menu (Edit System Code Location), the View menu (Fit to View, Reset
+  Layout) and, once a system is open, the map of that system. There is no second main window
   and no tabs: one system is open at a time.
 - **The map is driven by the mouse and keyboard.** Drag empty space to pan, scroll to zoom around
   the pointer, drag a box to move it. Zoom, pan and box positions are screen state only: never
-  saved, kept per level while the system stays open, reset when another system opens.
+  saved, kept per level while the system stays open, reset when another system opens. Boxes are
+  laid out with their links, each link's source above its target. View → Fit to View zooms and
+  pans so every box on the level shown is in view; View → Reset Layout lays them all out again,
+  then fits them, after asking first, since boxes the user moved move back. Neither is unsaved
+  work. View model commands ask the level
+  (`MapLevelViewModel.ViewRequested`), and the map, which owns the positions and the view, does it.
 - **The map has levels.** The System level shows components; double-clicking a component, or
   picking Open in its menu, drills down to its level, which shows its build units. Breadcrumbs
   above the map show where you are; clicking one goes back up. Going down starts at the starting
@@ -70,7 +75,7 @@ files it reads and writes through `VizArchitect.Core`.
 - **The selected item is removed with Delete or Backspace**, as the menu's Remove does. Removing
   a box asks first; removing a link doesn't. One thing (a box or a line) is selected at a time.
 - **Menu items have shortcuts** using the platform's command key (Ctrl on Windows and Linux,
-  Cmd on macOS): New system (N), Open system (O), Save (S), Edit System Code Location (L). The menu shows them, and each runs
+  Cmd on macOS): New system (N), Open system (O), Save (S), Edit System Code Location (Shift+L), Fit to View (V), Reset Layout (L). The menu shows them, and each runs
   through a window key binding bound to its menu item's command, so it's greyed out when the
   item is.
 - **Anything that needs input opens a modal dialog owned by the main window.** OK applies the

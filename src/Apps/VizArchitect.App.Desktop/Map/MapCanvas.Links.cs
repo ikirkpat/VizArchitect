@@ -439,7 +439,8 @@ public sealed partial class MapCanvas
 
       double sideOffset = LinkGeometry.SideOffset(index, lines.Count);
       LineEnds ends = LinkGeometry.LineEnds(from, to, sideOffset);
-      drawn.Add(new DrawnLine(line, ends));
+      Point labelSpot = LinkGeometry.LabelSpot(ends, index, lines.Count);
+      drawn.Add(new DrawnLine(line, ends, labelSpot));
     }
   }
 
@@ -520,7 +521,7 @@ public sealed partial class MapCanvas
       LabelFontSize,
       LineColor);
 
-    Point middle = LinkGeometry.LabelSpot(drawn.Ends);
+    Point middle = drawn.LabelSpot;
     double top = middle.Y - label.Height - LabelGap;
     Point origin = new Point(middle.X - (label.Width / 2), top);
     Rect background = new Rect(origin, new Size(label.Width, label.Height)).Inflate(LabelPadding);

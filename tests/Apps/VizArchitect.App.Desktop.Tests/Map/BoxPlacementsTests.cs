@@ -180,4 +180,18 @@ public class BoxPlacementsTests
 
     return boxes;
   }
+
+  [Fact]
+  public void Sync_WithLinks_LaysLinkedBoxesOutSourceAboveTarget()
+  {
+    // Given
+    BoxPlacements placements = new BoxPlacements();
+    List<LayoutEdge> links = new List<LayoutEdge> { new LayoutEdge("orders", "billing") };
+
+    // When
+    placements.Sync(Boxes("billing", "orders"), links);
+
+    // Then
+    Assert.True(placements.All["orders"].Bottom < placements.All["billing"].Top);
+  }
 }

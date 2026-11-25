@@ -73,7 +73,25 @@ public class MainWindowTests
     MenuItem editCodeLocation = window.FindControl<MenuItem>(MainWindow.EditSystemCodeLocationMenuItemName)!;
     Assert.Equal(WindowText.Edit, editMenu.Header);
     Assert.Equal(WindowText.EditSystemCodeLocation, editCodeLocation.Header);
-    Assert.Equal(new KeyGesture(Key.L, commandModifiers), editCodeLocation.InputGesture);
+    Assert.Equal(new KeyGesture(Key.L, commandModifiers | KeyModifiers.Shift), editCodeLocation.InputGesture);
     Assert.False(editCodeLocation.IsEffectivelyEnabled);
+  }
+
+  [AvaloniaFact]
+  public void ViewMenu_ShowsFitToViewAndResetLayoutShortcuts()
+  {
+    // Given
+    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), new ScriptedDialogService());
+    MainWindow window = new MainWindow(viewModel);
+
+    // When
+    window.Show();
+
+    // Then
+    KeyModifiers commandModifiers = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
+    MenuItem fitToView = window.FindControl<MenuItem>(MainWindow.FitToViewMenuItemName)!;
+    MenuItem resetLayout = window.FindControl<MenuItem>(MainWindow.ResetLayoutMenuItemName)!;
+    Assert.Equal(new KeyGesture(Key.V, commandModifiers), fitToView.InputGesture);
+    Assert.Equal(new KeyGesture(Key.L, commandModifiers), resetLayout.InputGesture);
   }
 }

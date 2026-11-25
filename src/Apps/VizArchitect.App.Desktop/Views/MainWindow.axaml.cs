@@ -29,6 +29,12 @@ public partial class MainWindow : Window
   /// <summary>The name of the Edit → Edit System Code Location menu item.</summary>
   public const string EditSystemCodeLocationMenuItemName = "EditSystemCodeLocationMenuItem";
 
+  /// <summary>The name of View → Fit to View.</summary>
+  public const string FitToViewMenuItemName = "FitToViewMenuItem";
+
+  /// <summary>The name of View → Reset Layout.</summary>
+  public const string ResetLayoutMenuItemName = "ResetLayoutMenuItem";
+
   /// <summary>The name of the map of the open system.</summary>
   public const string MapViewName = "MapView";
 
@@ -61,8 +67,11 @@ public partial class MainWindow : Window
 
     SetShortcut(
       EditSystemCodeLocationMenuItem,
-      new KeyGesture(Key.L, commandModifiers),
+      new KeyGesture(Key.L, commandModifiers | KeyModifiers.Shift),
       viewModel.EditSystemCodeLocationCommand);
+
+    SetShortcut(FitToViewMenuItem, new KeyGesture(Key.V, commandModifiers), viewModel.FitToViewCommand);
+    SetShortcut(ResetLayoutMenuItem, new KeyGesture(Key.L, commandModifiers), viewModel.ResetLayoutCommand);
   }
 
   private static KeyModifiers CommandModifiers()

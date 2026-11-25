@@ -73,9 +73,18 @@ public static class LinkGeometry
   /// <summary>
   /// Where a line's label goes: its middle.
   /// </summary>
-  public static Point LabelSpot(LineEnds line)
+  public static Point LabelSpot(LineEnds line) => LabelSpot(line, 0, 1);
+
+  /// <summary>
+  /// Where the label of line number <paramref name="index"/> of <paramref name="count"/> side-by-side
+  /// lines goes: spread evenly along the line, so the labels don't sit on top of each other. One
+  /// line's label goes in its middle.
+  /// </summary>
+  public static Point LabelSpot(LineEnds line, int index, int count)
   {
-    return new Point((line.Start.X + line.End.X) / 2, (line.Start.Y + line.End.Y) / 2);
+    double share = (index + 1.0) / (count + 1.0);
+    Vector along = line.End - line.Start;
+    return line.Start + (along * share);
   }
 
   /// <summary>

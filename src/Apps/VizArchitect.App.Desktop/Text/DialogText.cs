@@ -100,6 +100,15 @@ public static class DialogText
   /// <summary>The Remove component question: {0} is the component's name.</summary>
   public const string RemoveComponentQuestionFormat = "Remove \"{0}\"? Anything it owns will be removed with it.";
 
+  /// <summary>The Reset Layout confirmation's title.</summary>
+  public const string ResetLayoutTitle = "Reset layout";
+
+  /// <summary>The Reset Layout question.</summary>
+  public const string ResetLayoutQuestion = "Lay out every box on this level again? Boxes you moved will move back.";
+
+  /// <summary>Confirms resetting the layout.</summary>
+  public const string ResetLayoutConfirm = "Reset";
+
   /// <summary>Confirms removing something.</summary>
   public const string Remove = "Remove";
 

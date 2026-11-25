@@ -37,4 +37,13 @@ public static class WindowText
 
   /// <summary>Edit → Edit System Code Location: sets where the open system's code is.</summary>
   public const string EditSystemCodeLocation = "Edit System _Code Location";
+
+  /// <summary>The View menu.</summary>
+  public const string View = "_View";
+
+  /// <summary>View → Fit to View: zooms and pans so every box on the level shown is in view.</summary>
+  public const string FitToView = "_Fit to View";
+
+  /// <summary>View → Reset Layout: lays every box on the level shown out again, then fits them in view.</summary>
+  public const string ResetLayout = "_Reset Layout";
 }

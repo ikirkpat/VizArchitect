@@ -32,7 +32,9 @@ public sealed class BoxPlacements
   /// changed keeps its previous key's spot), boxes that are gone are forgotten, and new boxes are
   /// placed.
   /// </summary>
-  public void Sync(IReadOnlyList<MapBoxViewModel> boxes)
+  /// <param name="boxes">Every box on the level.</param>
+  /// <param name="links">The links between them, so new boxes are laid out in layers.</param>
+  public void Sync(IReadOnlyList<MapBoxViewModel> boxes, IReadOnlyList<LayoutEdge>? links = null)
   {
     Dictionary<string, Rect> keptSpots = new Dictionary<string, Rect>();
     List<MapBoxViewModel> unplacedBoxes = new List<MapBoxViewModel>();
@@ -56,7 +58,8 @@ public sealed class BoxPlacements
     }
 
     spots = keptSpots;
-    LayOut(unplacedBoxes);
+    IReadOnlyList<LayoutEdge> edges = links ?? Array.Empty<LayoutEdge>();
+    LayOut(unplacedBoxes, edges);
   }
 
   /// <summary>
@@ -125,7 +128,7 @@ public sealed class BoxPlacements
     return null;
   }
 
-  private void LayOut(List<MapBoxViewModel> unplacedBoxes)
+  private void LayOut(List<MapBoxViewModel> unplacedBoxes, IReadOnlyList<LayoutEdge> edges)
   {
     if (unplacedBoxes.Count == 0)
     {
@@ -136,7 +139,7 @@ public sealed class BoxPlacements
       .Select(box => new LayoutBox(box.Key, BoxSize))
       .ToList();
 
-    IReadOnlyDictionary<string, Rect> layout = boxLayout.Layout(layoutBoxes);
+    IReadOnlyDictionary<string, Rect> layout = boxLayout.Layout(layoutBoxes, edges);
     Vector offset = LayoutOffset();
     foreach (KeyValuePair<string, Rect> entry in layout)
     {
