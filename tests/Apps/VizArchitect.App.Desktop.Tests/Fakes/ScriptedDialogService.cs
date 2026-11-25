@@ -11,6 +11,9 @@ public sealed class ScriptedDialogService : IDialogService
   private readonly Queue<string?> foldersToSave = new Queue<string?>();
   private readonly Queue<string?> foldersToOpen = new Queue<string?>();
   private readonly Queue<string?> codeFolders = new Queue<string?>();
+  private readonly Queue<string?> buildUnitFiles = new Queue<string?>();
+  private readonly Queue<string?> buildUnitFolders = new Queue<string?>();
+  private readonly List<string?> buildUnitPickerStartFolders = new List<string?>();
   private readonly Queue<UnsavedChoice> unsavedChoices = new Queue<UnsavedChoice>();
   private readonly Queue<Func<object, bool>> dialogAnswers = new Queue<Func<object, bool>>();
   private readonly Queue<bool> confirmAnswers = new Queue<bool>();
@@ -26,6 +29,11 @@ public sealed class ScriptedDialogService : IDialogService
   /// Every confirmation question asked, in order.
   /// </summary>
   public IReadOnlyList<string> ConfirmQuestionsAsked => confirmQuestionsAsked;
+
+  /// <summary>
+  /// The folder each build unit file or folder picker started in, in order.
+  /// </summary>
+  public IReadOnlyList<string?> BuildUnitPickerStartFolders => buildUnitPickerStartFolders;
 
   /// <summary>
   /// How many times the user was asked about unsaved work.
@@ -46,6 +54,18 @@ public sealed class ScriptedDialogService : IDialogService
   /// Queues the answer to the next "where is the code" question. Null backs out.
   /// </summary>
   public void AnswerCodeFolder(string? folderPath) => codeFolders.Enqueue(folderPath);
+
+  /// <summary>
+  /// Queues the answer to the next "which file is the build unit's code in" question. Null backs
+  /// out.
+  /// </summary>
+  public void AnswerBuildUnitFile(string? filePath) => buildUnitFiles.Enqueue(filePath);
+
+  /// <summary>
+  /// Queues the answer to the next "which folder is the build unit's code in" question. Null backs
+  /// out.
+  /// </summary>
+  public void AnswerBuildUnitFolder(string? folderPath) => buildUnitFolders.Enqueue(folderPath);
 
   /// <summary>
   /// Queues the answer to the next unsaved-work question.
@@ -71,6 +91,22 @@ public sealed class ScriptedDialogService : IDialogService
 
   /// <inheritdoc />
   public Task<string?> PickCodeFolder() => Task.FromResult(Next(codeFolders, "code folder"));
+
+  /// <inheritdoc />
+  public Task<string?> PickBuildUnitFile(string? startFolder)
+  {
+    buildUnitPickerStartFolders.Add(startFolder);
+    string? filePath = Next(buildUnitFiles, "build unit file");
+    return Task.FromResult(filePath);
+  }
+
+  /// <inheritdoc />
+  public Task<string?> PickBuildUnitFolder(string? startFolder)
+  {
+    buildUnitPickerStartFolders.Add(startFolder);
+    string? folderPath = Next(buildUnitFolders, "build unit folder");
+    return Task.FromResult(folderPath);
+  }
 
   /// <inheritdoc />
   public Task<UnsavedChoice> AskUnsaved()

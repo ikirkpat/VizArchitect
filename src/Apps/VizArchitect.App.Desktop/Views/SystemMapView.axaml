@@ -6,9 +6,19 @@
              xmlns:views="using:VizArchitect.App.Desktop.Views"
              x:Class="VizArchitect.App.Desktop.Views.SystemMapView"
              x:DataType="vm:SystemMapViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.breadcrumb">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="4,2" />
+    </Style>
+    <Style Selector="ContextMenu > MenuItem" x:DataType="vm:MapMenuItemViewModel">
+      <Setter Property="Header" Value="{Binding Header}" />
+      <Setter Property="Command" Value="{Binding Command}" />
+    </Style>
+  </UserControl.Styles>
   <UserControl.KeyBindings>
-    <KeyBinding Gesture="Delete" Command="{Binding RemoveComponentCommand}" />
-    <KeyBinding Gesture="Back" Command="{Binding RemoveComponentCommand}" />
+    <KeyBinding Gesture="Delete" Command="{Binding Level.RemoveSelectedCommand}" />
+    <KeyBinding Gesture="Back" Command="{Binding Level.RemoveSelectedCommand}" />
   </UserControl.KeyBindings>
   <DockPanel>
     <Border DockPanel.Dock="Bottom" Padding="8,4" BorderThickness="0,1,0,0" BorderBrush="Gray">
@@ -21,31 +31,50 @@
       <Button x:Name="EditSystemDetailsButton"
               Content="{x:Static text:MapText.EditSystemDetails}"
               Command="{Binding EditSystemDetailsCommand}" />
-      <Button x:Name="SetCodeLocationButton"
-              Content="{x:Static text:MapText.SetCodeLocation}"
-              Command="{Binding SetCodeLocationCommand}" />
     </StackPanel>
-    <map:MapCanvas x:Name="Canvas"
-                   ClipToBounds="True"
-                   Boxes="{Binding Boxes}"
-                   SelectedBox="{Binding SelectedBox}">
-      <map:MapCanvas.MapMenu>
-        <ContextMenu>
-          <MenuItem x:Name="AddComponentMenuItem"
-                    Header="{x:Static text:MapText.AddComponent}"
-                    Command="{Binding AddComponentCommand}" />
-        </ContextMenu>
-      </map:MapCanvas.MapMenu>
-      <map:MapCanvas.BoxMenu>
-        <ContextMenu>
-          <MenuItem Header="{x:Static text:MapText.EditComponent}"
-                    Command="{Binding EditComponentCommand}" />
-          <MenuItem Header="{x:Static text:MapText.RenameComponent}"
-                    Command="{Binding RenameComponentCommand}" />
-          <MenuItem Header="{x:Static text:MapText.RemoveComponent}"
-                    Command="{Binding RemoveComponentCommand}" />
-        </ContextMenu>
-      </map:MapCanvas.BoxMenu>
-    </map:MapCanvas>
+    <ItemsControl x:Name="Breadcrumbs"
+                  DockPanel.Dock="Top"
+                  Margin="8,0,8,4"
+                  ItemsSource="{Binding Breadcrumbs}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Orientation="Horizontal" Spacing="4" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:BreadcrumbViewModel">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <Button Content="{Binding Text}"
+                    Command="{Binding Command}"
+                    IsEnabled="{Binding !IsCurrent}"
+                    Classes="breadcrumb" />
+            <TextBlock Text="{x:Static text:MapText.BreadcrumbSeparator}"
+                       VerticalAlignment="Center"
+                       IsVisible="{Binding !IsCurrent}" />
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <Panel>
+      <map:MapCanvas x:Name="Canvas"
+                     ClipToBounds="True"
+                     Level="{Binding Level}"
+                     BoxOpenCommand="{Binding Level.OpenBoxCommand}">
+        <map:MapCanvas.MapMenu>
+          <ContextMenu x:Name="MapMenu" ItemsSource="{Binding Level.MapMenuItems}" />
+        </map:MapCanvas.MapMenu>
+        <map:MapCanvas.BoxMenu>
+          <ContextMenu x:Name="BoxMenu" ItemsSource="{Binding Level.BoxMenuItems}" />
+        </map:MapCanvas.BoxMenu>
+      </map:MapCanvas>
+      <TextBlock x:Name="EmptyHint"
+                 Text="{Binding Level.EmptyHint}"
+                 IsVisible="{Binding Level.IsEmpty}"
+                 IsHitTestVisible="False"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 Foreground="Gray"
+                 FontSize="16" />
+    </Panel>
   </DockPanel>
 </UserControl>

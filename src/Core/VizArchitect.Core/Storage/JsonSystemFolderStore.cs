@@ -4,16 +4,24 @@ using VizArchitect.Core.Systems;
 namespace VizArchitect.Core.Storage;
 
 /// <summary>
-/// Keeps a system folder as indented JSON: <c>system.json</c> at the root, and one
-/// <c>components/&lt;id&gt;.json</c> per component that records its owner's ID.
+/// Keeps a system folder as indented JSON: <c>system.json</c> at the root, one
+/// <c>components/&lt;id&gt;.json</c> per component that records its owner's ID, and one
+/// <c>build-units/&lt;component-id&gt;.&lt;id&gt;.json</c> per build unit that records its owner
+/// component's ID.
 /// </summary>
+/// <remarks>
+/// A build unit's ID is unique only within its component, so its file name also carries the
+/// component's ID. IDs can't hold a <c>.</c>, so the two parts never run together.
+/// </remarks>
 public sealed class JsonSystemFolderStore : ISystemFolderStore
 {
   /// <summary>The version of the folder's file format this store writes.</summary>
-  public const int FormatVersion = 1;
+  public const int FormatVersion = 2;
 
   private const string SystemFileName = "system.json";
   private const string ComponentsFolderName = "components";
+  private const string BuildUnitsFolderName = "build-units";
+  private const string BuildUnitFileNameSeparator = ".";
   private const string ItemFileExtension = ".json";
 
   private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
@@ -60,6 +68,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
     ItemId systemId = ParseId(systemDocument.Id, systemFilePath);
     List<Component> components = await LoadComponents(folderPath, systemId);
+    components = await AddBuildUnits(folderPath, components);
 
     try
     {
@@ -86,6 +95,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   {
     Directory.CreateDirectory(folderPath);
     Directory.CreateDirectory(Path.Combine(folderPath, ComponentsFolderName));
+    Directory.CreateDirectory(Path.Combine(folderPath, BuildUnitsFolderName));
 
     foreach (ItemRef item in filesToDelete)
     {
@@ -125,6 +135,73 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     return components;
   }
 
+  private static async Task<List<Component>> AddBuildUnits(string folderPath, List<Component> components)
+  {
+    string buildUnitsFolder = Path.Combine(folderPath, BuildUnitsFolderName);
+    if (!Directory.Exists(buildUnitsFolder))
+    {
+      return components;
+    }
+
+    Dictionary<ItemId, List<BuildUnit>> buildUnitsByComponent = components.ToDictionary(
+      component => component.Id,
+      component => new List<BuildUnit>());
+
+    string searchPattern = "*" + ItemFileExtension;
+    foreach (string filePath in Directory.EnumerateFiles(buildUnitsFolder, searchPattern))
+    {
+      BuildUnit buildUnit = await LoadBuildUnit(filePath);
+      if (!buildUnitsByComponent.TryGetValue(buildUnit.ComponentId, out List<BuildUnit>? buildUnits))
+      {
+        throw new SystemFolderException($"{Path.GetFileName(filePath)} belongs to a component that isn't in this system, \"{buildUnit.ComponentId}\".");
+      }
+
+      buildUnits.Add(buildUnit);
+    }
+
+    return components
+      .Select(component => component.WithBuildUnits(buildUnitsByComponent[component.Id]))
+      .ToList();
+  }
+
+  private static async Task<BuildUnit> LoadBuildUnit(string filePath)
+  {
+    BuildUnitFileDocument document = await ReadDocument<BuildUnitFileDocument>(filePath);
+    ItemId buildUnitId = ParseId(document.Id, filePath);
+    ItemId componentId = ParseId(document.ComponentId, filePath);
+    CodePath? codePath = ParseCodePath(document.CodePath, filePath);
+
+    string expectedFileName = BuildUnitFileName(componentId, buildUnitId);
+    if (Path.GetFileName(filePath) != expectedFileName)
+    {
+      throw new SystemFolderException($"{Path.GetFileName(filePath)} holds the build unit \"{buildUnitId}\" of \"{componentId}\", so it should be named {expectedFileName}.");
+    }
+
+    return new BuildUnit(buildUnitId, document.Name, document.Description, codePath, componentId);
+  }
+
+  private static CodePath? ParseCodePath(string? text, string filePath)
+  {
+    if (text is null)
+    {
+      return null;
+    }
+
+    try
+    {
+      return CodePath.Parse(text);
+    }
+    catch (DomainRuleException exception)
+    {
+      throw new SystemFolderException($"{Path.GetFileName(filePath)} has a bad code path: {exception.Message}", exception);
+    }
+  }
+
+  private static string BuildUnitFileName(ItemId componentId, ItemId buildUnitId)
+  {
+    return componentId.Value + BuildUnitFileNameSeparator + buildUnitId.Value + ItemFileExtension;
+  }
+
   private static async Task<T> ReadDocument<T>(string filePath)
   {
     string fileName = Path.GetFileName(filePath);
@@ -160,6 +237,12 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
       return Path.Combine(folderPath, SystemFileName);
     }
 
+    if (item.IsBuildUnit)
+    {
+      string buildUnitFileName = BuildUnitFileName(item.ComponentId!, item.BuildUnitId!);
+      return Path.Combine(folderPath, BuildUnitsFolderName, buildUnitFileName);
+    }
+
     string fileName = item.ComponentId!.Value + ItemFileExtension;
     return Path.Combine(folderPath, ComponentsFolderName, fileName);
   }
@@ -172,6 +255,12 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     }
 
     Component component = system.Components.Single(candidate => candidate.Id == item.ComponentId);
+    if (item.IsBuildUnit)
+    {
+      BuildUnit buildUnit = component.BuildUnits.Single(candidate => candidate.Id == item.BuildUnitId);
+      return SerializeBuildUnit(buildUnit);
+    }
+
     return SerializeComponent(component);
   }
 
@@ -195,6 +284,18 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
       component.Name,
       component.Description,
       component.SystemId.Value);
+
+    return JsonSerializer.Serialize(document, JsonOptions);
+  }
+
+  private static string SerializeBuildUnit(BuildUnit buildUnit)
+  {
+    BuildUnitFileDocument document = new BuildUnitFileDocument(
+      buildUnit.Id.Value,
+      buildUnit.Name,
+      buildUnit.Description,
+      buildUnit.CodePath?.Value,
+      buildUnit.ComponentId.Value);
 
     return JsonSerializer.Serialize(document, JsonOptions);
   }

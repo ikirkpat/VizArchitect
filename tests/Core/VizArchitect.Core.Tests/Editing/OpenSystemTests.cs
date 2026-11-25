@@ -79,6 +79,27 @@ public class OpenSystemTests
   }
 
   [Fact]
+  public async Task Save_WritesTheFileOfAnAddedBuildUnit()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
+    OpenSystem openSystem = sessions.CreateNew("shop", "Shop", null);
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId apiId = ItemId.Parse("api");
+    openSystem.Apply(new AddComponentChange(ordersId, "Orders", null));
+    openSystem.Apply(new AddBuildUnitChange(ordersId, apiId, "API", null, null));
+
+    // When
+    await openSystem.Save("/systems/shop");
+
+    // Then
+    FakeSystemFolderStore.SaveCall call = Assert.Single(store.SaveCalls);
+    Assert.Contains(ItemRef.ForBuildUnit(ordersId, apiId), call.FilesToWrite);
+    Assert.Empty(call.FilesToDelete);
+  }
+
+  [Fact]
   public async Task Save_DropsDeletesOfFilesThatAreWrittenAgain()
   {
     // Given
@@ -305,6 +326,77 @@ public class OpenSystemTests
     // Then
     SystemChangedEventArgs args = Assert.Single(raised);
     Assert.Null(args.Change);
+  }
+
+  [Fact]
+  public void CodePathFor_AFullPathInsideTheCodeLocation_IsMadeRelative()
+  {
+    // Given
+    string codeLocation = Path.GetFullPath("/code/shop");
+    OpenSystem openSystem = NewOpenSystemWithCodeLocation(codeLocation);
+    string fullPath = Path.Combine(codeLocation, "src", "Orders.Api", "Orders.Api.csproj");
+
+    // When
+    CodePath codePath = openSystem.CodePathFor(fullPath);
+
+    // Then
+    Assert.Equal("src/Orders.Api/Orders.Api.csproj", codePath.Value);
+  }
+
+  [Fact]
+  public void CodePathFor_ARelativePath_IsKept()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystemWithCodeLocation(Path.GetFullPath("/code/shop"));
+
+    // When
+    CodePath codePath = openSystem.CodePathFor("src/Orders.Api");
+
+    // Then
+    Assert.Equal("src/Orders.Api", codePath.Value);
+  }
+
+  [Fact]
+  public void CodePathFor_APathOutsideTheCodeLocation_IsRefused()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystemWithCodeLocation(Path.GetFullPath("/code/shop"));
+    string outside = Path.GetFullPath("/code/other/src");
+
+    // When / Then
+    Assert.Throws<DomainRuleException>(() => openSystem.CodePathFor(outside));
+  }
+
+  [Fact]
+  public void CodePathFor_WithNoCodeLocation_IsRefused()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+
+    // When / Then
+    Assert.Throws<DomainRuleException>(() => openSystem.CodePathFor("src/Orders.Api"));
+  }
+
+  [Fact]
+  public void CodePathFor_APathThatDoesNotExist_IsAccepted()
+  {
+    // Given
+    string codeLocation = Path.GetFullPath("/no-such-folder/shop");
+    OpenSystem openSystem = NewOpenSystemWithCodeLocation(codeLocation);
+    string fullPath = Path.Combine(codeLocation, "not-written-yet");
+
+    // When
+    CodePath codePath = openSystem.CodePathFor(fullPath);
+
+    // Then
+    Assert.Equal("not-written-yet", codePath.Value);
+  }
+
+  private static OpenSystem NewOpenSystemWithCodeLocation(string codeLocation)
+  {
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    MachineCodeLocation machine = new MachineCodeLocation(codeLocation, null);
+    return new OpenSystem(system, null, new FakeSystemFolderStore(), new FakeCodeLocationSettings(), machine);
   }
 
   private static OpenSystem NewOpenSystem()

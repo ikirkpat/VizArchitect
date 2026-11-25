@@ -38,7 +38,7 @@ public class CodeLocationTests
     SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
 
     // When
-    mapView.FindControl<Button>(SystemMapView.SetCodeLocationButtonName)!.Command!.Execute(null);
+    window.FindControl<MenuItem>(MainWindow.EditSystemCodeLocationMenuItemName)!.Command!.Execute(null);
     Dispatcher.UIThread.RunJobs();
 
     // Then

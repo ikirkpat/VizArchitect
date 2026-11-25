@@ -28,6 +28,9 @@ location points to.
 - Setting a code location makes it the one used. When a system has both kinds, the user can switch
   which is used, and that pick is remembered on this machine.
 - With nothing picked, whichever one exists is used; if both exist, this machine's own is used.
+- A build unit's code path must be inside the code location, and is kept relative to it, so it
+  works on every machine whose code location points at the same code. A code path can't be set
+  until the system has a code location.
 
 **Watch out:** the product discovery notes say the code location is a setting on each machine only
 and that nothing machine-specific is saved in the system folder (Q24). The later request 001 adds
@@ -52,8 +55,10 @@ inside the repository.
   keyed by each system folder's full path, by `JsonCodeLocationSettings`
   (`src/Core/VizArchitect.Core/Settings/JsonCodeLocationSettings.cs`, behind
   `ICodeLocationSettings`).
-- **UI** — the "Code location" dialog, with "Keep on this machine only" and "Share with the
-  system" choices and a switch between the two (`CodeLocationDialogViewModel`,
+- **UI** — the "System Code Location" dialog (opened from Edit → Edit System Code Location, or
+  Ctrl/Cmd+L), with "Keep on this machine only" and "Share with the system" choices and a switch
+  between the two
+  (`CodeLocationDialogViewModel`,
   `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLocationDialogViewModel.cs`); the status
   bar's "Code: …" / "No code location set" text (`SystemMapViewModel`,
   `src/Apps/VizArchitect.App.Desktop/ViewModels/SystemMapViewModel.cs`). The settings file's place
@@ -65,8 +70,11 @@ inside the repository.
   a time
 - **is pointed to by** [System Folder](system-folder.md) — a shared code location is kept in the
   folder as a path relative to it
+- **contains the code of** [Build Unit](../map/build-unit.md) — each build unit's code path is
+  inside it
 
 **Sources:** [Request 001](../../../specs/001-initialize-system-components/request.md),
+[Request 003](../../../specs/003-component-build-units/request.md),
 [Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Settings/`,
 `src/Core/VizArchitect.Core/Editing/OpenSystem.cs`,
 `src/Core/VizArchitect.Core/Systems/SoftwareSystem.cs`, `src/Core/VizArchitect.Core/Storage/`,

@@ -41,7 +41,63 @@ public class KeyboardTests
     // Then
     string question = Assert.Single(dialogs.ConfirmQuestionsAsked);
     Assert.Contains("orders", question);
-    Assert.Empty(canvas.Boxes!);
+    Assert.Empty(canvas.Level!.Boxes);
+  }
+
+  [AvaloniaTheory]
+  [InlineData(Key.Delete, PhysicalKey.Delete)]
+  [InlineData(Key.Back, PhysicalKey.Backspace)]
+  public void RemoveKey_OnASelectedBuildUnit_AsksThenRemovesIt(Key key, PhysicalKey physicalKey)
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponent(window, viewModel, dialogs, "orders");
+    ItemId ordersId = ItemId.Parse("orders");
+    viewModel.Map!.OpenSystem.Apply(new AddBuildUnitChange(ordersId, ItemId.Parse("api"), "Orders API", null, null));
+    viewModel.Map.OpenComponent(ordersId);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    MapCanvas canvas = CanvasOf(window);
+    ClickAt(window, canvas, canvas.LaidOutBoxes["api"].Center);
+    dialogs.AnswerConfirm(true);
+
+    // When
+    window.KeyPress(key, RawInputModifiers.None, physicalKey, null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    string question = Assert.Single(dialogs.ConfirmQuestionsAsked);
+    Assert.Contains("Orders API", question);
+    Assert.Empty(canvas.Level!.Boxes);
+  }
+
+  [AvaloniaFact]
+  public void BackspaceWithNothingSelectedInAComponent_DoesNothing()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponent(window, viewModel, dialogs, "orders");
+    ItemId ordersId = ItemId.Parse("orders");
+    viewModel.Map!.OpenSystem.Apply(new AddBuildUnitChange(ordersId, ItemId.Parse("api"), "Orders API", null, null));
+    viewModel.Map.OpenComponent(ordersId);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    MapCanvas canvas = CanvasOf(window);
+    ClickAt(window, canvas, new Point(canvas.Bounds.Width - 20, canvas.Bounds.Height - 20));
+
+    // When
+    window.KeyPress(Key.Back, RawInputModifiers.None, PhysicalKey.Backspace, null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Empty(dialogs.ConfirmQuestionsAsked);
+    Assert.Single(canvas.Level!.Boxes);
   }
 
   [AvaloniaFact]
@@ -62,7 +118,7 @@ public class KeyboardTests
 
     // Then
     Assert.Empty(dialogs.ConfirmQuestionsAsked);
-    Assert.Single(canvas.Boxes!);
+    Assert.Single(canvas.Level!.Boxes);
   }
 
   [AvaloniaFact]
@@ -150,6 +206,30 @@ public class KeyboardTests
     // Then
     Assert.Equal(1, dialogs.UnsavedQuestionsAsked);
     Assert.Equal(newName, viewModel.Map!.OpenSystem.System.Name);
+  }
+
+  [AvaloniaFact]
+  public void CommandL_OpensTheSystemCodeLocationDialog()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponent(window, viewModel, dialogs, "orders");
+    string codePath = Path.GetFullPath("/code/shop");
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      CodeLocationDialogViewModel dialog = (CodeLocationDialogViewModel)dialogViewModel;
+      dialog.CodePath = codePath;
+      return dialog.Confirm();
+    });
+
+    // When
+    PressCommandKey(window, Key.L, PhysicalKey.L);
+
+    // Then
+    Assert.Equal(codePath, viewModel.Map!.OpenSystem.CodeLocation);
   }
 
   private static void PressCommandKey(MainWindow window, Key key, PhysicalKey physicalKey)

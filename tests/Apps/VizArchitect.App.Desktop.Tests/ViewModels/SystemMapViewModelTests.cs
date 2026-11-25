@@ -2,7 +2,6 @@ using VizArchitect.App.Desktop.Text;
 using System.Globalization;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
-using VizArchitect.App.Desktop.Views;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Settings;
@@ -47,116 +46,6 @@ public class SystemMapViewModelTests
     // Then
     string expected = string.Format(CultureInfo.CurrentCulture, MapText.LastRefreshedFormat, lastRefreshedAt.ToLocalTime());
     Assert.Equal(expected, map.StatusText);
-  }
-
-  [Fact]
-  public async Task AddComponent_WhenConfirmed_ShowsANewBoxAndKeepsTheSystemUnsaved()
-  {
-    // Given
-    ScriptedDialogService dialogs = new ScriptedDialogService();
-    OpenSystem openSystem = NewOpenSystem();
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs);
-    string name = "Orders";
-    dialogs.AnswerDialog(dialogViewModel =>
-    {
-      ComponentDialogViewModel dialog = (ComponentDialogViewModel)dialogViewModel;
-      dialog.IdText = "orders";
-      dialog.Name = name;
-      return dialog.Confirm();
-    });
-
-    // When
-    await map.AddComponentCommand.ExecuteAsync(null);
-
-    // Then
-    ComponentBoxViewModel box = Assert.Single(map.Boxes);
-    Assert.Equal(name, box.Name);
-    Assert.True(openSystem.HasUnsavedChanges);
-  }
-
-  [Fact]
-  public async Task EditComponent_WhenConfirmed_UpdatesTheBox()
-  {
-    // Given
-    ScriptedDialogService dialogs = new ScriptedDialogService();
-    OpenSystem openSystem = NewOpenSystem();
-    openSystem.Apply(new AddComponentChange(ItemId.Parse("orders"), "Orders", null));
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs);
-    map.SelectedBox = map.Boxes[0];
-    string newName = "Orders API";
-    string? idShownInDialog = null;
-    dialogs.AnswerDialog(dialogViewModel =>
-    {
-      ComponentDialogViewModel dialog = (ComponentDialogViewModel)dialogViewModel;
-      idShownInDialog = dialog.IdText;
-      dialog.Name = newName;
-      return dialog.Confirm();
-    });
-
-    // When
-    await map.EditComponentCommand.ExecuteAsync(null);
-
-    // Then
-    Assert.Equal("orders", idShownInDialog);
-    Assert.Equal(newName, Assert.Single(map.Boxes).Name);
-  }
-
-  [Fact]
-  public async Task RemoveComponent_RemovesTheBox()
-  {
-    // Given
-    ScriptedDialogService dialogs = new ScriptedDialogService();
-    dialogs.AnswerConfirm(true);
-    OpenSystem openSystem = NewOpenSystem();
-    openSystem.Apply(new AddComponentChange(ItemId.Parse("orders"), "Orders", null));
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs);
-    map.SelectedBox = map.Boxes[0];
-
-    // When
-    await map.RemoveComponentCommand.ExecuteAsync(null);
-
-    // Then
-    Assert.Empty(map.Boxes);
-    Assert.Empty(openSystem.System.Components);
-  }
-
-  [Fact]
-  public async Task RemoveComponent_AsksFirstNamingItAndWhatItOwns()
-  {
-    // Given
-    ScriptedDialogService dialogs = new ScriptedDialogService();
-    dialogs.AnswerConfirm(true);
-    OpenSystem openSystem = NewOpenSystem();
-    string name = "Orders";
-    openSystem.Apply(new AddComponentChange(ItemId.Parse("orders"), name, null));
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs);
-    map.SelectedBox = map.Boxes[0];
-
-    // When
-    await map.RemoveComponentCommand.ExecuteAsync(null);
-
-    // Then
-    string question = Assert.Single(dialogs.ConfirmQuestionsAsked);
-    Assert.Equal(string.Format(CultureInfo.CurrentCulture, DialogText.RemoveComponentQuestionFormat, name), question);
-  }
-
-  [Fact]
-  public async Task RemoveComponent_WhenCancelled_KeepsTheBox()
-  {
-    // Given
-    ScriptedDialogService dialogs = new ScriptedDialogService();
-    dialogs.AnswerConfirm(false);
-    OpenSystem openSystem = NewOpenSystem();
-    openSystem.Apply(new AddComponentChange(ItemId.Parse("orders"), "Orders", null));
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs);
-    map.SelectedBox = map.Boxes[0];
-
-    // When
-    await map.RemoveComponentCommand.ExecuteAsync(null);
-
-    // Then
-    Assert.Single(map.Boxes);
-    Assert.Single(openSystem.System.Components);
   }
 
   [Fact]
@@ -266,85 +155,129 @@ public class SystemMapViewModelTests
   }
 
   [Fact]
-  public void EditComponent_ThatChangesTheId_GivesTheNewBoxThePreviousKey()
+  public void OpenComponent_ReusesTheSameLevelWhenOpenedAgain()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    ItemId ordersId = ItemId.Parse("orders");
+    openSystem.Apply(new AddComponentChange(ordersId, "Orders", null));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+    map.OpenComponent(ordersId);
+    MapLevelViewModel firstTime = map.Level;
+
+    // When
+    map.OpenComponent(ordersId);
+
+    // Then
+    Assert.Same(firstTime, map.Level);
+  }
+
+  [Fact]
+  public void Breadcrumbs_OnTheSystemLevel_AreJustTheSystem()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+
+    // When
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+
+    // Then
+    BreadcrumbViewModel crumb = Assert.Single(map.Breadcrumbs);
+    Assert.Equal("Shop", crumb.Text);
+    Assert.True(crumb.IsCurrent);
+  }
+
+  [Fact]
+  public void Breadcrumbs_InAComponent_AreTheSystemThenTheComponent()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    ItemId ordersId = ItemId.Parse("orders");
+    openSystem.Apply(new AddComponentChange(ordersId, "Orders", null));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+
+    // When
+    map.OpenComponent(ordersId);
+
+    // Then
+    Assert.Equal(new[] { "Shop", "Orders" }, map.Breadcrumbs.Select(crumb => crumb.Text));
+    Assert.Equal(new[] { false, true }, map.Breadcrumbs.Select(crumb => crumb.IsCurrent));
+  }
+
+  [Fact]
+  public void GoToSystemLevel_ShowsTheSystemLevel()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    ItemId ordersId = ItemId.Parse("orders");
+    openSystem.Apply(new AddComponentChange(ordersId, "Orders", null));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+    MapLevelViewModel systemLevel = map.Level;
+    map.OpenComponent(ordersId);
+
+    // When
+    map.Breadcrumbs[0].Command.Execute(null);
+
+    // Then
+    Assert.Same(systemLevel, map.Level);
+    Assert.Single(map.Breadcrumbs);
+  }
+
+  [Fact]
+  public void Breadcrumbs_FollowASystemRename()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+
+    // When
+    openSystem.Apply(new EditSystemDetailsChange(ItemId.Parse("shop"), "Store", null));
+
+    // Then
+    Assert.Equal("Store", Assert.Single(map.Breadcrumbs).Text);
+  }
+
+  [Fact]
+  public void RemovingAComponent_DropsItsLevel()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    ItemId ordersId = ItemId.Parse("orders");
+    openSystem.Apply(new AddComponentChange(ordersId, "Orders", null));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+    map.OpenComponent(ordersId);
+    MapLevelViewModel firstLevel = map.Level;
+    map.GoToSystemLevelCommand.Execute(null);
+    openSystem.Apply(new RemoveComponentChange(ordersId));
+    openSystem.Apply(new AddComponentChange(ordersId, "Orders again", null));
+
+    // When
+    map.OpenComponent(ordersId);
+
+    // Then
+    Assert.NotSame(firstLevel, map.Level);
+  }
+
+  [Fact]
+  public void ChangingAComponentsId_KeepsItsLevelUnderTheNewId()
   {
     // Given
     OpenSystem openSystem = NewOpenSystem();
     ItemId oldId = ItemId.Parse("orders");
-    ItemId newId = ItemId.Parse("orders-api");
+    ItemId newId = ItemId.Parse("orders-service");
     openSystem.Apply(new AddComponentChange(oldId, "Orders", null));
-    openSystem.Apply(new AddComponentChange(ItemId.Parse("billing"), "Billing", null));
     SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+    map.OpenComponent(oldId);
+    ComponentLevelViewModel firstLevel = (ComponentLevelViewModel)map.Level;
+    map.GoToSystemLevelCommand.Execute(null);
+    openSystem.Apply(new EditComponentChange(oldId, newId, "Orders service", null));
 
     // When
-    openSystem.Apply(new EditComponentChange(oldId, newId, "Orders API", null));
+    map.OpenComponent(newId);
 
     // Then
-    ComponentBoxViewModel renamedBox = map.Boxes.Single(box => box.Key == newId.Value);
-    ComponentBoxViewModel otherBox = map.Boxes.Single(box => box.Key == "billing");
-    Assert.Equal(oldId.Value, renamedBox.PreviousKey);
-    Assert.Null(otherBox.PreviousKey);
-  }
-
-  [Fact]
-  public void EditComponent_ThatKeepsTheId_LeavesNoPreviousKey()
-  {
-    // Given
-    OpenSystem openSystem = NewOpenSystem();
-    ItemId id = ItemId.Parse("orders");
-    openSystem.Apply(new AddComponentChange(id, "Orders", null));
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
-
-    // When
-    openSystem.Apply(new EditComponentChange(id, id, "Orders API", null));
-
-    // Then
-    Assert.Null(Assert.Single(map.Boxes).PreviousKey);
-  }
-
-  [Fact]
-  public async Task RenameComponent_OpensTheRenameDialogForTheSelectedBox()
-  {
-    // Given
-    ScriptedDialogService dialogs = new ScriptedDialogService();
-    OpenSystem openSystem = NewOpenSystem();
-    openSystem.Apply(new AddComponentChange(ItemId.Parse("orders"), "Orders", null));
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs);
-    map.SelectedBox = map.Boxes[0];
-    string newName = "Orders API";
-    string? idShownInDialog = null;
-    dialogs.AnswerDialog(dialogViewModel =>
-    {
-      RenameComponentDialogViewModel dialog = (RenameComponentDialogViewModel)dialogViewModel;
-      idShownInDialog = dialog.IdText;
-      dialog.Name = newName;
-      return dialog.Confirm();
-    });
-
-    // When
-    await map.RenameComponentCommand.ExecuteAsync(null);
-
-    // Then
-    Assert.Equal("orders", idShownInDialog);
-    Assert.Equal(newName, Assert.Single(map.Boxes).Name);
-  }
-
-  [Fact]
-  public void RenameComponent_IsDisabledWithNothingSelected()
-  {
-    // Given
-    OpenSystem openSystem = NewOpenSystem();
-    openSystem.Apply(new AddComponentChange(ItemId.Parse("orders"), "Orders", null));
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
-
-    // When
-    bool canRenameWithNothingSelected = map.RenameComponentCommand.CanExecute(null);
-    map.SelectedBox = map.Boxes[0];
-    bool canRenameWithABoxSelected = map.RenameComponentCommand.CanExecute(null);
-
-    // Then
-    Assert.False(canRenameWithNothingSelected);
-    Assert.True(canRenameWithABoxSelected);
+    Assert.Same(firstLevel, map.Level);
+    Assert.Equal(newId, firstLevel.ComponentId);
   }
 
   private static OpenSystem NewSavedOpenSystem(string? machinePath, string? sharedPath)

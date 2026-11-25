@@ -46,15 +46,15 @@ public class ComponentMenuTests
     RightClickAt(window, canvas, draggedTo.Center);
     ContextMenu menu = canvas.BoxMenu!;
     bool isMenuOpen = menu.IsOpen;
-    string? selectedKey = viewModel.Map!.SelectedBox?.Key;
-    List<object?> headers = menu.Items.OfType<MenuItem>().Select(item => item.Header).ToList();
+    string? selectedKey = viewModel.Map!.Level.SelectedBox?.Key;
+    List<object?> headers = menu.GetRealizedContainers().OfType<MenuItem>().Select(item => item.Header).ToList();
     Execute(menu, MapText.RenameComponent);
 
     // Then
     Assert.True(isMenuOpen);
     Assert.Equal("orders", selectedKey);
-    Assert.Equal(new object?[] { MapText.EditComponent, MapText.RenameComponent, MapText.RemoveComponent }, headers);
-    ComponentBoxViewModel box = Assert.Single(canvas.Boxes!);
+    Assert.Equal(new object?[] { MapText.Open, MapText.EditComponent, MapText.RenameComponent, MapText.RemoveComponent }, headers);
+    MapBoxViewModel box = Assert.Single(canvas.Level!.Boxes);
     Assert.Equal(newId, box.Key);
     Assert.Equal(newName, box.Name);
     Assert.Equal(draggedTo, canvas.LaidOutBoxes[newId]);
@@ -106,7 +106,7 @@ public class ComponentMenuTests
 
     // Then
     Assert.Single(dialogs.ConfirmQuestionsAsked);
-    Assert.Empty(canvas.Boxes!);
+    Assert.Empty(canvas.Level!.Boxes);
   }
 
   [AvaloniaFact]
@@ -174,7 +174,7 @@ public class ComponentMenuTests
 
   private static void Execute(ContextMenu menu, string header)
   {
-    MenuItem item = menu.Items.OfType<MenuItem>().Single(menuItem => Equals(menuItem.Header, header));
+    MenuItem item = menu.GetRealizedContainers().OfType<MenuItem>().Single(menuItem => Equals(menuItem.Header, header));
     item.Command!.Execute(item.CommandParameter);
     Dispatcher.UIThread.RunJobs();
   }

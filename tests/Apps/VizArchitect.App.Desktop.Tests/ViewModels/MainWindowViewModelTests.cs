@@ -327,6 +327,44 @@ public class MainWindowViewModelTests
     Assert.Equal(0, closeRequests);
   }
 
+  [Fact]
+  public async Task EditSystemCodeLocation_CanRunOnlyWithASystemOpen()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewViewModel(dialogs);
+    bool couldRunWithNoSystem = viewModel.EditSystemCodeLocationCommand.CanExecute(null);
+
+    // When
+    await CreateSystem(viewModel, dialogs);
+
+    // Then
+    Assert.False(couldRunWithNoSystem);
+    Assert.True(viewModel.EditSystemCodeLocationCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public async Task EditSystemCodeLocation_SetsTheCodeLocationThroughItsDialog()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewViewModel(dialogs);
+    await CreateSystem(viewModel, dialogs);
+    string codePath = Path.GetFullPath("/code/shop");
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      CodeLocationDialogViewModel dialog = (CodeLocationDialogViewModel)dialogViewModel;
+      dialog.CodePath = codePath;
+      return dialog.Confirm();
+    });
+
+    // When
+    await viewModel.EditSystemCodeLocationCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(codePath, viewModel.Map!.OpenSystem.CodeLocation);
+  }
+
   private static async Task CreateSystem(MainWindowViewModel viewModel, ScriptedDialogService dialogs)
   {
     dialogs.AnswerDialog(dialogViewModel =>

@@ -15,7 +15,8 @@ Each domain concept has its own `.md` file, named after the concept and written 
 
 - Map
   - [Actual State](map/actual-state.md) — what a system looks like now, as opposed to what a plan proposes.
-  - [Component](map/component.md) — a deployable part of a system, added by hand and shown as a box on the System level of the map.
+  - [Build Unit](map/build-unit.md) — a part of a component that stands for one unit of code the language builds, added by hand with an optional path to its code.
+  - [Component](map/component.md) — a deployable part of a system, added by hand on the System level of the map and drilled into to see its build units.
   - [System](map/system.md) — a user-defined system, the top level of the map, set up by hand to plan changes against.
 - Storage
   - [Code Location](storage/code-location.md) — where a system's code lives, kept on one machine as a full path or shared with the system as a path relative to its folder.

@@ -32,11 +32,11 @@ public sealed class BoxPlacements
   /// changed keeps its previous key's spot), boxes that are gone are forgotten, and new boxes are
   /// placed.
   /// </summary>
-  public void Sync(IReadOnlyList<ComponentBoxViewModel> boxes)
+  public void Sync(IReadOnlyList<MapBoxViewModel> boxes)
   {
     Dictionary<string, Rect> keptSpots = new Dictionary<string, Rect>();
-    List<ComponentBoxViewModel> unplacedBoxes = new List<ComponentBoxViewModel>();
-    foreach (ComponentBoxViewModel box in boxes)
+    List<MapBoxViewModel> unplacedBoxes = new List<MapBoxViewModel>();
+    foreach (MapBoxViewModel box in boxes)
     {
       Rect? knownSpot = KnownSpotOf(box);
       if (knownSpot is not null)
@@ -110,7 +110,7 @@ public sealed class BoxPlacements
     rightClickSpot = null;
   }
 
-  private Rect? KnownSpotOf(ComponentBoxViewModel box)
+  private Rect? KnownSpotOf(MapBoxViewModel box)
   {
     if (spots.TryGetValue(box.Key, out Rect spot))
     {
@@ -125,7 +125,7 @@ public sealed class BoxPlacements
     return null;
   }
 
-  private void LayOut(List<ComponentBoxViewModel> unplacedBoxes)
+  private void LayOut(List<MapBoxViewModel> unplacedBoxes)
   {
     if (unplacedBoxes.Count == 0)
     {

@@ -1,3 +1,4 @@
+using VizArchitect.App.Desktop.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -50,13 +51,13 @@ public class ComponentTests
 
     // Then
     MapCanvas canvas = mapView.FindControl<MapCanvas>(SystemMapView.CanvasName)!;
-    ComponentBoxViewModel box = Assert.Single(canvas.Boxes!);
+    MapBoxViewModel box = Assert.Single(canvas.Level!.Boxes);
     Assert.Equal(name, box.Name);
     Rect boxBounds = canvas.LaidOutBoxes[box.Key];
     Point clickPoint = canvas.TranslatePoint(boxBounds.Center, window)!.Value;
     window.MouseDown(clickPoint, MouseButton.Left);
     window.MouseUp(clickPoint, MouseButton.Left);
-    Assert.Same(box, viewModel.Map!.SelectedBox);
+    Assert.Same(box, viewModel.Map!.Level.SelectedBox);
   }
 
   private static void AddComponentFromTheMapMenu(MainWindow window, SystemMapView mapView)
@@ -69,6 +70,11 @@ public class ComponentTests
     window.MouseUp(windowPoint, MouseButton.Right);
     Dispatcher.UIThread.RunJobs();
 
-    mapView.FindControl<MenuItem>(SystemMapView.AddComponentMenuItemName)!.Command!.Execute(null);
+    MenuItem addComponent = canvas.MapMenu!
+      .GetRealizedContainers()
+      .OfType<MenuItem>()
+      .Single(item => Equals(item.Header, MapText.AddComponent));
+
+    addComponent.Command!.Execute(null);
   }
 }

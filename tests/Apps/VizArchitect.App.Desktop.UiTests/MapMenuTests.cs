@@ -42,7 +42,7 @@ public class MapMenuTests
     RightClickAt(window, canvas, rightClickSpot);
     ContextMenu menu = canvas.MapMenu!;
     bool isMenuOpen = menu.IsOpen;
-    List<MenuItem> menuItems = menu.Items.OfType<MenuItem>().ToList();
+    List<MenuItem> menuItems = menu.GetRealizedContainers().OfType<MenuItem>().ToList();
     MenuItem addComponent = Assert.Single(menuItems);
     addComponent.Command!.Execute(addComponent.CommandParameter);
     Dispatcher.UIThread.RunJobs();
@@ -50,13 +50,13 @@ public class MapMenuTests
     // Then
     Assert.True(isMenuOpen);
     Assert.Equal(MapText.AddComponent, addComponent.Header);
-    Assert.Null(viewModel.Map!.SelectedBox);
+    Assert.Null(viewModel.Map!.Level.SelectedBox);
     Point expectedTopLeft = canvas.Viewport.ToMapPoint(rightClickSpot);
     Assert.Equal(expectedTopLeft, canvas.LaidOutBoxes[newComponentId].TopLeft);
   }
 
   [AvaloniaFact]
-  public void ButtonRow_HasOnlyEditSystemAndCodeLocation()
+  public void ButtonRow_HasOnlyEditSystem()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
@@ -70,8 +70,16 @@ public class MapMenuTests
 
     // Then
     SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
-    List<string?> buttonNames = mapView.GetVisualDescendants().OfType<Button>().Select(button => button.Name).ToList();
-    Assert.Equal(new[] { SystemMapView.EditSystemDetailsButtonName, SystemMapView.SetCodeLocationButtonName }, buttonNames);
+    ItemsControl breadcrumbs = mapView.FindControl<ItemsControl>(SystemMapView.BreadcrumbsName)!;
+
+    List<string?> buttonNames = mapView
+      .GetVisualDescendants()
+      .OfType<Button>()
+      .Where(button => !button.GetVisualAncestors().Contains(breadcrumbs))
+      .Select(button => button.Name)
+      .ToList();
+
+    Assert.Equal(new[] { SystemMapView.EditSystemDetailsButtonName }, buttonNames);
   }
 
   private static MapCanvas CanvasOf(MainWindow window)

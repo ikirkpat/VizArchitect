@@ -1,0 +1,191 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using VizArchitect.App.Desktop.Dialogs;
+using VizArchitect.App.Desktop.Map;
+using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Desktop.Text;
+using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.App.Desktop.Views;
+using VizArchitect.Core.Editing;
+using VizArchitect.Core.Editing.Changes;
+using VizArchitect.Core.Systems;
+using VizArchitect.Core.Tests.Fakes;
+
+namespace VizArchitect.App.Desktop.UiTests;
+
+public class BuildUnitMenuTests
+{
+  private static readonly ItemId OrdersId = ItemId.Parse("orders");
+  private static readonly string CodeLocation = Path.GetFullPath("/code/shop");
+
+  [AvaloniaFact]
+  public async Task RightClickABuildUnit_ShowsEditRenameEditCodeRemove()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    await StartSystemInOrdersWithItsApi(window, viewModel, dialogs);
+    MapCanvas canvas = CanvasOf(window);
+
+    // When
+    RightClickAt(window, canvas, canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes["api"].Center));
+    List<object?> headers = canvas.BoxMenu!.GetRealizedContainers().OfType<MenuItem>().Select(item => item.Header).ToList();
+
+    // Then
+    Assert.True(canvas.BoxMenu.IsOpen);
+    Assert.Equal("api", canvas.Level!.SelectedBox?.Key);
+    Assert.Equal(new object?[] { MapText.EditBuildUnit, MapText.RenameBuildUnit, MapText.EditCode, MapText.RemoveBuildUnit }, headers);
+  }
+
+  [AvaloniaFact]
+  public async Task EditCode_ChangesTheCodePath()
+  {
+    // Given
+    ScriptedDialogService scriptedDialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(scriptedDialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    await StartSystemInOrdersWithItsApi(window, viewModel, scriptedDialogs);
+    OpenSystem openSystem = viewModel.Map!.OpenSystem;
+    BuildUnit api = openSystem.System.Components[0].BuildUnits[0];
+    AvaloniaDialogService dialogs = new AvaloniaDialogService(() => window);
+    CodePathDialogViewModel dialogViewModel = new CodePathDialogViewModel(openSystem, api, dialogs);
+
+    // When
+    Task<bool> showing = dialogs.ShowDialog(dialogViewModel);
+    Dispatcher.UIThread.RunJobs();
+    Window dialog = Assert.Single(window.OwnedWindows);
+    List<TextBox> boxes = dialog.GetVisualDescendants().OfType<TextBox>().ToList();
+    TextBox codePathBox = Assert.Single(boxes);
+    codePathBox.Text = Path.Combine(CodeLocation, "src", "Orders.Web");
+    ClickOk(dialog);
+
+    // Then
+    Assert.IsType<CodePathDialog>(dialog);
+    Assert.Equal(DialogText.EditCodeTitle, dialog.Title);
+    Assert.True(await showing);
+    BuildUnit edited = Assert.Single(openSystem.System.Components[0].BuildUnits);
+    Assert.Equal("src/Orders.Web", edited.CodePath?.Value);
+    Assert.Equal("Orders API", edited.Name);
+  }
+
+  [AvaloniaFact]
+  public async Task Rename_UsesTheRenameDialog()
+  {
+    // Given
+    ScriptedDialogService scriptedDialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(scriptedDialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    await StartSystemInOrdersWithItsApi(window, viewModel, scriptedDialogs);
+    OpenSystem openSystem = viewModel.Map!.OpenSystem;
+    BuildUnit api = openSystem.System.Components[0].BuildUnits[0];
+    AvaloniaDialogService dialogs = new AvaloniaDialogService(() => window);
+    RenameBuildUnitDialogViewModel dialogViewModel = new RenameBuildUnitDialogViewModel(openSystem, api);
+
+    // When
+    Task<bool> showing = dialogs.ShowDialog(dialogViewModel);
+    Dispatcher.UIThread.RunJobs();
+    Window dialog = Assert.Single(window.OwnedWindows);
+    List<TextBox> boxes = dialog.GetVisualDescendants().OfType<TextBox>().ToList();
+    boxes[0].Text = "web-api";
+    boxes[1].Text = "Web API";
+    ClickOk(dialog);
+
+    // Then
+    Assert.IsType<RenameDialog>(dialog);
+    Assert.Equal(DialogText.RenameBuildUnitTitle, dialog.Title);
+    Assert.Equal(2, boxes.Count);
+    Assert.True(await showing);
+    BuildUnit renamed = Assert.Single(openSystem.System.Components[0].BuildUnits);
+    Assert.Equal("web-api", renamed.Id.Value);
+    Assert.Equal("src/Api", renamed.CodePath?.Value);
+  }
+
+  [AvaloniaFact]
+  public async Task Remove_AsksThenRemovesTheBox()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    await StartSystemInOrdersWithItsApi(window, viewModel, dialogs);
+    MapCanvas canvas = CanvasOf(window);
+    dialogs.AnswerConfirm(true);
+
+    // When
+    RightClickAt(window, canvas, canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes["api"].Center));
+    MenuItem remove = canvas.BoxMenu!
+      .GetRealizedContainers()
+      .OfType<MenuItem>()
+      .Single(item => Equals(item.Header, MapText.RemoveBuildUnit));
+
+    remove.Command!.Execute(remove.CommandParameter);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Single(dialogs.ConfirmQuestionsAsked);
+    Assert.Empty(canvas.Level!.Boxes);
+    Assert.True(viewModel.Map!.OpenSystem.HasUnsavedChanges);
+  }
+
+  private static void ClickOk(Window dialog)
+  {
+    Button ok = dialog.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, DialogText.Ok));
+    ok.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    Dispatcher.UIThread.RunJobs();
+  }
+
+  private static void RightClickAt(MainWindow window, MapCanvas canvas, Point canvasPoint)
+  {
+    Point windowPoint = canvas.TranslatePoint(canvasPoint, window)!.Value;
+    window.MouseDown(windowPoint, MouseButton.Right);
+    window.MouseUp(windowPoint, MouseButton.Right);
+    Dispatcher.UIThread.RunJobs();
+  }
+
+  private static MapCanvas CanvasOf(MainWindow window)
+  {
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    return mapView.FindControl<MapCanvas>(SystemMapView.CanvasName)!;
+  }
+
+  private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
+  {
+    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    return new MainWindowViewModel(sessions, dialogs);
+  }
+
+  private static async Task StartSystemInOrdersWithItsApi(
+    MainWindow window,
+    MainWindowViewModel viewModel,
+    ScriptedDialogService dialogs)
+  {
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      NewSystemDialogViewModel dialog = (NewSystemDialogViewModel)dialogViewModel;
+      dialog.IdText = "shop";
+      dialog.Name = "Shop";
+      return dialog.Confirm();
+    });
+    window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    OpenSystem openSystem = viewModel.Map!.OpenSystem;
+    await openSystem.SetMachineCodeLocation(CodeLocation);
+    openSystem.Apply(new AddComponentChange(OrdersId, "Orders", null));
+    openSystem.Apply(new AddBuildUnitChange(OrdersId, ItemId.Parse("api"), "Orders API", null, CodePath.Parse("src/Api")));
+    viewModel.Map.OpenComponent(OrdersId);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+  }
+}

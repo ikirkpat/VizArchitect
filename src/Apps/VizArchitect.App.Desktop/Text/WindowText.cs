@@ -31,4 +31,10 @@ public static class WindowText
 
   /// <summary>File → Exit.</summary>
   public const string Exit = "E_xit";
+
+  /// <summary>The Edit menu.</summary>
+  public const string Edit = "_Edit";
+
+  /// <summary>Edit → Edit System Code Location: sets where the open system's code is.</summary>
+  public const string EditSystemCodeLocation = "Edit System _Code Location";
 }

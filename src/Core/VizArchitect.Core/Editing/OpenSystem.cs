@@ -15,6 +15,10 @@ public sealed class OpenSystem
   public const string SaveBeforeSharingReason =
     "Save the system first, so its code location can be shared relative to its folder.";
 
+  /// <summary>Why a code path can't be set yet.</summary>
+  public const string SetCodeLocationFirstReason =
+    "Set the system's code location before setting a code path.";
+
   private readonly List<ISystemChange> pendingChanges = new List<ISystemChange>();
   private readonly ISystemFolderStore store;
   private readonly ICodeLocationSettings codeLocationSettings;
@@ -94,6 +98,32 @@ public sealed class OpenSystem
 
       return machinePath ?? sharedPath;
     }
+  }
+
+  /// <summary>
+  /// Turns a path the user typed or picked for a build unit's code into a code path relative to
+  /// <see cref="CodeLocation"/>. A full path must be inside the code location; a relative path is
+  /// taken as relative to it. The path doesn't have to exist.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// There's no code location, or the path is outside it.
+  /// </exception>
+  public CodePath CodePathFor(string text)
+  {
+    string? codeLocation = CodeLocation;
+    if (codeLocation is null)
+    {
+      throw new DomainRuleException(SetCodeLocationFirstReason);
+    }
+
+    string trimmed = text.Trim();
+    if (!Path.IsPathRooted(trimmed))
+    {
+      return CodePath.Parse(trimmed);
+    }
+
+    string relativePath = Path.GetRelativePath(codeLocation, trimmed);
+    return CodePath.Parse(relativePath);
   }
 
   /// <summary>
@@ -258,7 +288,18 @@ public sealed class OpenSystem
       return true;
     }
 
-    return System.Components.Any(component => component.Id == item.ComponentId);
+    Component? component = System.Components.FirstOrDefault(candidate => candidate.Id == item.ComponentId);
+    if (component is null)
+    {
+      return false;
+    }
+
+    if (!item.IsBuildUnit)
+    {
+      return true;
+    }
+
+    return component.BuildUnits.Any(buildUnit => buildUnit.Id == item.BuildUnitId);
   }
 }
 

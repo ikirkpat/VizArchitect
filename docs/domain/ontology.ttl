@@ -15,9 +15,13 @@
     rdfs:label "Actual State" ;
     rdfs:comment "What a system looks like now, as opposed to what a plan proposes." .
 
+:BuildUnit a owl:Class ;
+    rdfs:label "Build Unit" ;
+    rdfs:comment "A part of a component that stands for one unit of code the language builds, added by hand with an ID and name unique in its component and an optional path to its code inside the system's code location." .
+
 :Component a owl:Class ;
     rdfs:label "Component" ;
-    rdfs:comment "A deployable part of a system, created by hand with an ID and name unique in its system, shown as a box on the System level of the map." .
+    rdfs:comment "A deployable part of a system, added by hand on the System level of the map and drilled into to see its build units." .
 
 :System a owl:Class ;
     rdfs:label "System" ;
@@ -45,6 +49,16 @@
     rdfs:label "has one" ;
     rdfs:domain :System ;
     rdfs:range :ActualState .
+
+:hasBuildUnits a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :Component ;
+    rdfs:range :BuildUnit .
+
+:hasCodeInCodeLocation a owl:ObjectProperty ;
+    rdfs:label "has its code in" ;
+    rdfs:domain :BuildUnit ;
+    rdfs:range :CodeLocation .
 
 :hasCodeLocation a owl:ObjectProperty ;
     rdfs:label "has one" ;

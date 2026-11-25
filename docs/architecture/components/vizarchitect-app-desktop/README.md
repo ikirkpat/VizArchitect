@@ -39,7 +39,7 @@ they can be tested without a screen. `App.axaml.cs` wires everything together by
 | `Program.cs`, `App.axaml(.cs)` | Startup and composition root: builds the Core store, settings and `SystemSessions`, the dialog service, and the main window. |
 | `Views/` | Avalonia windows and controls (`.axaml` plus code-behind). |
 | `Text/` | The static text classes (`WindowText`, `MapText`, `DialogText`), used by both views and view models. |
-| `Map/` | The map drawing: `MapCanvas` draws the boxes and handles pan, zoom, dragging and right-click menus; `MapViewport` keeps zoom and pan; `BoxPlacements` keeps box positions; `BoxLayout` places them with MSAGL. |
+| `Map/` | The map drawing: `MapCanvas` draws the current level's boxes and handles pan, zoom, dragging, double-click and right-click menus; `LevelScreenState` keeps one level's `MapViewport` (zoom and pan) and `BoxPlacements` (box positions); `BoxLayout` places boxes with MSAGL. |
 | `ViewModels/` | Screen state and commands (CommunityToolkit.Mvvm): the main window, the map, each dialog, and the unsaved-work guard. |
 | `Dialogs/` | `IDialogService` and its real Avalonia implementation (folder pickers, message boxes, the app's dialogs). |
-| `VizArchitect.Core` (separate module) | Systems, components, domain rules, unsaved changes, and reading and writing the system folder and the machine settings file. |
+| `VizArchitect.Core` (separate module) | Systems, components, build units, domain rules, unsaved changes, and reading and writing the system folder and the machine settings file. |

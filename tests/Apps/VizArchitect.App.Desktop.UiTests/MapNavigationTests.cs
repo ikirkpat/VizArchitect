@@ -11,6 +11,8 @@ using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
 using VizArchitect.Core.Editing;
+using VizArchitect.Core.Editing.Changes;
+using VizArchitect.Core.Systems;
 using VizArchitect.Core.Tests.Fakes;
 
 namespace VizArchitect.App.Desktop.UiTests;
@@ -46,7 +48,7 @@ public class MapNavigationTests
     window.Show();
     StartSystemWithComponents(window, viewModel, dialogs, "orders");
     MapCanvas canvas = CanvasOf(window);
-    ComponentBoxViewModel box = Assert.Single(canvas.Boxes!);
+    MapBoxViewModel box = Assert.Single(canvas.Level!.Boxes);
     Point boxTopLeft = canvas.LaidOutBoxes[box.Key].TopLeft;
     Point boxOnScreenBefore = canvas.Viewport.ToScreenPoint(boxTopLeft);
     ClickAt(window, canvas, canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes[box.Key].Center));
@@ -60,7 +62,7 @@ public class MapNavigationTests
     // Then
     Point boxOnScreenAfter = canvas.Viewport.ToScreenPoint(boxTopLeft);
     Assert.Equal(boxOnScreenBefore + drag, boxOnScreenAfter);
-    Assert.Null(viewModel.Map.SelectedBox);
+    Assert.Null(viewModel.Map.Level.SelectedBox);
     Assert.Equal(pendingChangesBefore, viewModel.Map.OpenSystem.PendingChanges.Count);
   }
 
@@ -74,7 +76,7 @@ public class MapNavigationTests
     window.Show();
     StartSystemWithComponents(window, viewModel, dialogs, "orders");
     MapCanvas canvas = CanvasOf(window);
-    ComponentBoxViewModel box = Assert.Single(canvas.Boxes!);
+    MapBoxViewModel box = Assert.Single(canvas.Level!.Boxes);
     Point boxCenter = canvas.LaidOutBoxes[box.Key].Center;
     Point boxCenterOnScreen = canvas.Viewport.ToScreenPoint(boxCenter);
 
@@ -114,6 +116,37 @@ public class MapNavigationTests
   }
 
   [AvaloniaFact]
+  public void InAComponent_PanZoomAndDragWork()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponents(window, viewModel, dialogs, "orders");
+    ItemId ordersId = ItemId.Parse("orders");
+    viewModel.Map!.OpenSystem.Apply(new AddBuildUnitChange(ordersId, ItemId.Parse("api"), "Orders API", null, null));
+    viewModel.Map.OpenComponent(ordersId);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    MapCanvas canvas = CanvasOf(window);
+    Rect apiBefore = canvas.LaidOutBoxes["api"];
+    Point emptySpace = new Point(canvas.Bounds.Width - 20, canvas.Bounds.Height - 20);
+
+    // When
+    DragFrom(window, canvas, canvas.Viewport.ToScreenPoint(apiBefore.Center), new Vector(60, 0));
+    Vector panBefore = canvas.Viewport.Pan;
+    DragFrom(window, canvas, emptySpace, new Vector(0, -30));
+    WheelAt(window, canvas, new Point(100, 100), 2);
+
+    // Then
+    Assert.Equal(apiBefore.X + 60, canvas.LaidOutBoxes["api"].X);
+    Assert.NotEqual(panBefore, canvas.Viewport.Pan);
+    Assert.True(canvas.Viewport.Zoom > 1);
+    Assert.Single(viewModel.Map.OpenSystem.PendingChanges.OfType<AddBuildUnitChange>());
+  }
+
+  [AvaloniaFact]
   public void DragABox_MovesItAndItStaysWhenAnotherComponentIsAdded()
   {
     // Given
@@ -123,7 +156,7 @@ public class MapNavigationTests
     window.Show();
     StartSystemWithComponents(window, viewModel, dialogs, "orders");
     MapCanvas canvas = CanvasOf(window);
-    ComponentBoxViewModel box = Assert.Single(canvas.Boxes!);
+    MapBoxViewModel box = Assert.Single(canvas.Level!.Boxes);
     Rect boundsBefore = canvas.LaidOutBoxes[box.Key];
     int pendingChangesBefore = viewModel.Map!.OpenSystem.PendingChanges.Count;
     Vector drag = new Vector(80, 0);
@@ -136,7 +169,7 @@ public class MapNavigationTests
     window.UpdateLayout();
 
     // Then
-    Assert.Equal(box.Key, viewModel.Map.SelectedBox?.Key);
+    Assert.Equal(box.Key, viewModel.Map.Level.SelectedBox?.Key);
     Assert.Equal(boundsBefore.TopLeft + drag, boundsAfterDrag.TopLeft);
     Assert.Equal(pendingChangesBefore, pendingChangesAfterDrag);
     Assert.Equal(boundsAfterDrag, canvas.LaidOutBoxes[box.Key]);
@@ -212,7 +245,7 @@ public class MapNavigationTests
       dialog.Name = componentId;
       return dialog.Confirm();
     });
-    viewModel.Map!.AddComponentCommand.Execute(null);
+    ((SystemLevelViewModel)viewModel.Map!.Level).AddComponentCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
   }
 }

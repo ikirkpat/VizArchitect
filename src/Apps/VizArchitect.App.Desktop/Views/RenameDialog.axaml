@@ -4,7 +4,7 @@
         xmlns:views="using:VizArchitect.App.Desktop.Views"
         xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
         x:Class="VizArchitect.App.Desktop.Views.RenameDialog"
-        x:DataType="vm:RenameComponentDialogViewModel"
+        x:DataType="vm:RenameDialogViewModel"
         Title="{Binding Title}"
         Width="420"
         SizeToContent="Height"

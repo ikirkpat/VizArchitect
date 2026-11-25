@@ -11,7 +11,7 @@ public class BoxPlacementsTests
   public void Sync_WithNoSpotsYet_LaysOutEveryBoxWithBoxLayout()
   {
     // Given
-    List<ComponentBoxViewModel> boxes = Boxes("orders", "billing", "shipping");
+    List<MapBoxViewModel> boxes = Boxes("orders", "billing", "shipping");
     BoxPlacements placements = new BoxPlacements();
     List<LayoutBox> layoutBoxes = boxes
       .Select(box => new LayoutBox(box.Key, BoxPlacements.BoxSize))
@@ -24,7 +24,7 @@ public class BoxPlacementsTests
 
     // Then
     Vector margin = new Vector(BoxPlacements.MapMargin, BoxPlacements.MapMargin);
-    foreach (ComponentBoxViewModel box in boxes)
+    foreach (MapBoxViewModel box in boxes)
     {
       Assert.Equal(layout[box.Key].Translate(margin), placements.All[box.Key]);
     }
@@ -34,7 +34,7 @@ public class BoxPlacementsTests
   public void Sync_KeepsKnownBoxesWhereTheyAre()
   {
     // Given
-    List<ComponentBoxViewModel> boxes = Boxes("orders", "billing");
+    List<MapBoxViewModel> boxes = Boxes("orders", "billing");
     BoxPlacements placements = new BoxPlacements();
     placements.Sync(boxes);
     Point movedTo = new Point(500, 300);
@@ -158,9 +158,8 @@ public class BoxPlacementsTests
     placements.Move("orders", movedTo);
     placements.PlaceNextNewAt(new Point(900, 900));
     ItemId newId = ItemId.Parse("orders-api");
-    Component renamed = new Component(newId, "Orders API", null, ItemId.Parse("shop"));
-    List<ComponentBoxViewModel> boxes = Boxes("billing");
-    boxes.Add(new ComponentBoxViewModel(renamed, "orders"));
+    List<MapBoxViewModel> boxes = Boxes("billing");
+    boxes.Add(new MapBoxViewModel(newId, "Orders API", "orders"));
 
     // When
     placements.Sync(boxes);
@@ -170,15 +169,13 @@ public class BoxPlacementsTests
     Assert.False(placements.All.ContainsKey("orders"));
   }
 
-  private static List<ComponentBoxViewModel> Boxes(params string[] componentIds)
+  private static List<MapBoxViewModel> Boxes(params string[] itemIds)
   {
-    ItemId systemId = ItemId.Parse("shop");
-    List<ComponentBoxViewModel> boxes = new List<ComponentBoxViewModel>();
-    foreach (string componentId in componentIds)
+    List<MapBoxViewModel> boxes = new List<MapBoxViewModel>();
+    foreach (string itemId in itemIds)
     {
-      ItemId id = ItemId.Parse(componentId);
-      Component component = new Component(id, componentId, null, systemId);
-      boxes.Add(new ComponentBoxViewModel(component));
+      ItemId id = ItemId.Parse(itemId);
+      boxes.Add(new MapBoxViewModel(id, itemId));
     }
 
     return boxes;

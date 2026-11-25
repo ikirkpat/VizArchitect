@@ -41,30 +41,39 @@ files it reads and writes through `VizArchitect.Core`.
 
 ### The screen
 
-- **One main window, one menu.** The main window holds the File menu (New system, Open system,
-  Save, Exit) and, once a system is open, the map of that system. There is no second main window
+- **One main window, one menu bar.** The main window holds the File menu (New system, Open system,
+  Save, Exit), the Edit menu (Edit System Code Location) and, once a system is open, the map of
+  that system. There is no second main window
   and no tabs: one system is open at a time.
 - **The map is driven by the mouse and keyboard.** Drag empty space to pan, scroll to zoom around
   the pointer, drag a box to move it. Zoom, pan and box positions are screen state only: never
-  saved, kept while the system stays open, reset when another system opens.
+  saved, kept per level while the system stays open, reset when another system opens.
+- **The map has levels.** The System level shows components; double-clicking a component, or
+  picking Open in its menu, drills down to its level, which shows its build units. Breadcrumbs
+  above the map show where you are; clicking one goes back up. Going down starts at the starting
+  view; going back up shows the level as you left it. A level with nothing on it shows a hint
+  saying how to add something.
 - **Actions on what's under the pointer are in right-click menus.** Right-clicking empty space
-  opens the menu for the map level shown (at the System level: Add component, and a new box goes
-  where you right-clicked). Right-clicking an item selects it and opens its menu (for a
-  component: Edit, Rename, Remove). Each later map level follows the same pattern.
-- **Actions on the open system itself stay as buttons above the map** (Edit system, Code
-  location).
+  opens the menu for the level shown (System: Add component; Component: Add build unit), and a new
+  box goes where you right-clicked. Right-clicking an item selects it and opens its menu (component:
+  Open, Edit, Rename, Remove; build unit: Edit, Rename, Edit Code, Remove). Each later level
+  follows the same pattern.
+- **Actions on the open system itself are a button above the map (Edit system) or an Edit menu
+  item (Edit System Code Location).**
 - **The selected item is removed with Delete or Backspace**, which asks first, as the menu's
   Remove does.
-- **File menu items have shortcuts** using the platform's command key (Ctrl on Windows and Linux,
-  Cmd on macOS): New system (N), Open system (O), Save (S). The menu shows them, and each runs
+- **Menu items have shortcuts** using the platform's command key (Ctrl on Windows and Linux,
+  Cmd on macOS): New system (N), Open system (O), Save (S), Edit System Code Location (L). The menu shows them, and each runs
   through a window key binding bound to its menu item's command, so it's greyed out when the
   item is.
 - **Anything that needs input opens a modal dialog owned by the main window.** OK applies the
   change; if it breaks a domain rule, the dialog stays open and shows the reason under the fields,
   so the user can fix what they typed. Cancel changes nothing.
 - **Dialogs that ask for the same fields share one window.** New system, Edit system, Add
-  component and Edit component all use the ID / name / description dialog, each with its own
-  title and view model. Rename component asks for ID and name only and has its own window.
+  component and Edit component use the ID / name / description dialog. Rename component and Rename
+  build unit use the ID / name dialog. Add and Edit build unit use the build unit dialog (ID, name,
+  description, code path); Edit Code uses the code path dialog. Each has its own title and view
+  model.
 - **Unsaved work is shown, not hidden.** The title starts with `* ` while there's unsaved work,
   and Save is enabled only then. Leaving the open system (new, open, exit or closing the window)
   first asks Save / Discard / Cancel.
@@ -146,11 +155,13 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
 - **Static text classes.** User-facing text is a documented `const` in `WindowText`, `MapText` or
   `DialogText` (in `Text/`), never a literal in XAML or a view model. View models never reference
   `Views/`.
-- **Custom-drawn controls for the map.** The map is drawn by one control that renders every box
-  itself through one zoom-and-pan transform, and turns pointer input into selection, panning,
-  box dragging, zooming and right-click menus. The math lives in plain classes in `Map/`, so it
-  can be unit tested: `BoxLayout` works out automatic positions, `BoxPlacements` keeps each box's
-  position while the system is open, and `MapViewport` keeps zoom and pan.
+- **Custom-drawn controls for the map.** The map is drawn by one control that renders the current
+  level's boxes itself through one zoom-and-pan transform, and turns pointer input into selection,
+  panning, box dragging, zooming, double-click to open, and right-click menus. It keeps a
+  `LevelScreenState` (positions and view) per level object, held weakly so a closed system's
+  levels go away. The math lives in plain classes in `Map/`, so it can be unit tested: `BoxLayout`
+  works out automatic positions, `BoxPlacements` keeps each box's position, and `MapViewport` keeps
+  zoom and pan.
 
 ### View models
 
@@ -163,10 +174,19 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   `OpenSystem.Changed` and re-reads everything it shows: it rebuilds its collections and raises
   `PropertyChanged` for computed text. Computed text such as `Title` or `StatusText` is a plain
   getter over `OpenSystem`, not a stored field.
+- **One view model per map level.** A level derives from `MapLevelViewModel`: its boxes
+  (`MapBoxViewModel`), selection, right-click menus as data (`MapMenuItemViewModel`, text from
+  `MapText`), empty hint, depth, and its open and remove commands. Each level subscribes to
+  `OpenSystem.Changed` and reloads itself. `SystemMapViewModel` holds what's on every level (status
+  bar, system buttons, breadcrumbs) and the current `Level`, and keeps one level object per
+  component visited until the system closes. A new level is a new class.
+- **Shared fields are their own view model.** A field with behavior used by several dialogs (the
+  code path with its Browse buttons, `CodePathFieldViewModel`) is a small view model the dialogs
+  hold, shown by a matching user control in `Views/` (`CodePathField`).
 - **Read the change when a reload needs it.** `Changed` carries the change that was applied
   (`SystemChangedEventArgs.Change`, null after a save or code location change). A view model may
   read it to keep screen state that a plain reload would lose, such as handing a box's spot to
-  its new ID (`ComponentBoxViewModel.PreviousKey`). It still re-reads everything it shows.
+  its new ID (`MapBoxViewModel.PreviousKey`). It still re-reads everything it shows.
 - **Rule-checked dialog view model.** A dialog whose OK applies something derives from
   `RuleCheckedDialogViewModel` (or `ItemDetailsDialogViewModel` for ID / name / description) and
   overrides `Accept()` to parse the input and call Core. `Confirm()` turns a
@@ -187,7 +207,7 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
 
 ### Dialog service
 
-- **One interface for every separate window.** Folder pickers, message boxes, the unsaved-work
+- **One interface for every separate window.** File and folder pickers, message boxes, the unsaved-work
   question and the app's own dialogs all go through `IDialogService`. A new dialog adds its view
   model, its window, and a branch in `AvaloniaDialogService.CreateDialogFor` that maps the view
   model type to the window. Pickers return null when the user backs out.

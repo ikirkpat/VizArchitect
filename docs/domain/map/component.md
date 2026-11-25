@@ -4,8 +4,9 @@ A component is a deployable part of a system, and the level of the map just belo
 [System](system.md). The user adds each one by hand on the System level of the map, giving it an
 ID, a name and, if they like, a description; nothing at this level comes from the code. It's shown
 as a box on the System level of the map. Components added outside a plan describe the system as it
-is now, so they're part of the system's actual state. For now a component is an empty box: build
-units are added to components by a later request.
+is now, so they're part of the system's actual state. A component holds
+[build units](build-unit.md): the user double-clicks its box (or picks Open in its right-click
+menu) to drill down to its own level of the map, where its build units are shown.
 
 **Also known as:** "Container" in early product discovery, to match C4; renamed to "Component" to
 match `docs/architecture/`.
@@ -22,6 +23,7 @@ match `docs/architecture/`.
 - A component belongs to exactly one system. When the system's ID changes, its components follow.
 - The user can rename a component, change its description, or remove it at any time. Removing asks
   first, and anything the component owns is removed with it.
+- Removing a component removes its build units. Changing its ID keeps them.
 - A change to a component is unsaved work until the next File → Save.
 - Users can drag a component's box to rearrange the map, but its position isn't saved.
 
@@ -39,29 +41,34 @@ about different systems.
   `AddComponentChange`, `EditComponentChange` and `RemoveComponentChange`
   (`src/Core/VizArchitect.Core/Editing/Changes/`).
 - **Data** — one `components/<id>.json` file per component in the system folder, recording its
-  system's ID, shaped by `ComponentFileDocument`
+  system's ID (its build units have their own files, see [Build Unit](build-unit.md)), shaped by `ComponentFileDocument`
   (`src/Core/VizArchitect.Core/Storage/ComponentFileDocument.cs`) and written by
   `JsonSystemFolderStore` (`src/Core/VizArchitect.Core/Storage/JsonSystemFolderStore.cs`).
-- **UI** — added from the map's right-click menu on empty space and edited from a box's
-  right-click menu (Edit, Rename, Remove), in the "Add component" and "Edit component" dialogs
-  (`ComponentDialogViewModel`,
+- **UI** — shown on the System level of the map (`SystemLevelViewModel`,
+  `src/Apps/VizArchitect.App.Desktop/ViewModels/SystemLevelViewModel.cs`). Added from the map's
+  right-click menu on empty space and opened or edited from a box's right-click menu (Open, Edit,
+  Rename, Remove), in the "Add component" and "Edit component" dialogs (`ComponentDialogViewModel`,
   `src/Apps/VizArchitect.App.Desktop/ViewModels/ComponentDialogViewModel.cs`) and the "Rename
   component" dialog (`RenameComponentDialogViewModel`,
   `src/Apps/VizArchitect.App.Desktop/ViewModels/RenameComponentDialogViewModel.cs`, and
   `RenameDialog`, `src/Apps/VizArchitect.App.Desktop/Views/RenameDialog.axaml`). Drawn as a box on
-  the map (`ComponentBoxViewModel`,
-  `src/Apps/VizArchitect.App.Desktop/ViewModels/ComponentBoxViewModel.cs`, and `MapCanvas`,
-  `src/Apps/VizArchitect.App.Desktop/Map/MapCanvas.cs`), at the spot `BoxPlacements`
-  (`src/Apps/VizArchitect.App.Desktop/Map/BoxPlacements.cs`) keeps while the system is open.
+  the map (`MapBoxViewModel`, `src/Apps/VizArchitect.App.Desktop/ViewModels/MapBoxViewModel.cs`, and
+  `MapCanvas`, `src/Apps/VizArchitect.App.Desktop/Map/MapCanvas.cs`), at the spot `BoxPlacements`
+  (`src/Apps/VizArchitect.App.Desktop/Map/BoxPlacements.cs`) keeps while the system is open. Its
+  own level is a `ComponentLevelViewModel`
+  (`src/Apps/VizArchitect.App.Desktop/ViewModels/ComponentLevelViewModel.cs`), opened by
+  `SystemMapViewModel.OpenComponent`.
 
 **Related:**
 
 - **belongs to** [System](system.md) — one system; the component's ID and name are unique within
   it
 - **is part of** [Actual State](actual-state.md) — when added outside a plan
-- **has many** Build Unit — added by a later request; until then components are empty boxes
+- **has many** [Build Unit](build-unit.md) — added by hand on the component's level of the map;
+  their IDs and names are unique within the component
 
 **Sources:** [Request 001](../../../specs/001-initialize-system-components/request.md),
+[Request 003](../../../specs/003-component-build-units/request.md),
 [Product discovery](../../product/discovery.md), [Design notes](../../product/design-notes.md),
 `src/Core/VizArchitect.Core/Systems/`, `src/Core/VizArchitect.Core/Editing/Changes/`,
 `src/Core/VizArchitect.Core/Storage/`, `src/Apps/VizArchitect.App.Desktop/ViewModels/`,

@@ -1,0 +1,87 @@
+using VizArchitect.Core.Editing.Changes;
+using VizArchitect.Core.Storage;
+using VizArchitect.Core.Systems;
+
+namespace VizArchitect.Core.Tests.Editing.Changes;
+
+public class BuildUnitChangeTests
+{
+  [Fact]
+  public void AddBuildUnitChange_WritesTheBuildUnitsFile()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId componentId = ItemId.Parse("orders");
+    ItemId buildUnitId = ItemId.Parse("api");
+    system.AddComponent(componentId, "Orders", null);
+    CodePath codePath = CodePath.Parse("src/Api");
+    AddBuildUnitChange change = new AddBuildUnitChange(componentId, buildUnitId, "API", null, codePath);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    BuildUnit buildUnit = Assert.Single(system.Components[0].BuildUnits);
+    Assert.Equal(codePath, buildUnit.CodePath);
+    Assert.Equal(new[] { ItemRef.ForBuildUnit(componentId, buildUnitId) }, change.FilesToWrite);
+    Assert.Empty(change.FilesToDelete);
+  }
+
+  [Fact]
+  public void EditBuildUnitChange_WithANewId_WritesTheNewFileAndDeletesTheOld()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId componentId = ItemId.Parse("orders");
+    ItemId oldId = ItemId.Parse("api");
+    ItemId newId = ItemId.Parse("web-api");
+    system.AddComponent(componentId, "Orders", null);
+    system.AddBuildUnit(componentId, oldId, "API", null, null);
+    EditBuildUnitChange change = new EditBuildUnitChange(componentId, oldId, newId, "Web API", null, null);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Equal(newId, Assert.Single(system.Components[0].BuildUnits).Id);
+    Assert.Equal(new[] { ItemRef.ForBuildUnit(componentId, newId) }, change.FilesToWrite);
+    Assert.Equal(new[] { ItemRef.ForBuildUnit(componentId, oldId) }, change.FilesToDelete);
+  }
+
+  [Fact]
+  public void EditBuildUnitChange_ExposesComponentIdCurrentIdAndId()
+  {
+    // Given
+    ItemId componentId = ItemId.Parse("orders");
+    ItemId oldId = ItemId.Parse("api");
+    ItemId newId = ItemId.Parse("web-api");
+
+    // When
+    EditBuildUnitChange change = new EditBuildUnitChange(componentId, oldId, newId, "Web API", null, null);
+
+    // Then
+    Assert.Equal(componentId, change.ComponentId);
+    Assert.Equal(oldId, change.CurrentId);
+    Assert.Equal(newId, change.Id);
+  }
+
+  [Fact]
+  public void RemoveBuildUnitChange_DeletesItsFile()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId componentId = ItemId.Parse("orders");
+    ItemId apiId = ItemId.Parse("api");
+    system.AddComponent(componentId, "Orders", null);
+    system.AddBuildUnit(componentId, apiId, "API", null, null);
+    RemoveBuildUnitChange change = new RemoveBuildUnitChange(componentId, apiId);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Empty(system.Components[0].BuildUnits);
+    Assert.Empty(change.FilesToWrite);
+    Assert.Equal(new[] { ItemRef.ForBuildUnit(componentId, apiId) }, change.FilesToDelete);
+  }
+}

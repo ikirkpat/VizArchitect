@@ -12,14 +12,14 @@ flowchart TB
     end
 
     subgraph VIEWS["Views  (Views/, Map/)"]
-        Windows["Windows & dialogs\nMainWindow, SystemMapView,\nItemDetailsDialog, CodeLocationDialog, RenameDialog,\nMessageDialog, UnsavedChangesDialog"]
+        Windows["Windows & dialogs\nMainWindow, SystemMapView,\nItemDetailsDialog, CodeLocationDialog, RenameDialog,\nBuildUnitDialog, CodePathDialog, CodePathField,\nMessageDialog, UnsavedChangesDialog"]
         Text["UI text\nWindowText, MapText, DialogText"]
-        Canvas["Map drawing\nMapCanvas, MapViewport,\nBoxPlacements, BoxLayout"]
+        Canvas["Map drawing\nMapCanvas, LevelScreenState, MapViewport,\nBoxPlacements, BoxLayout"]
     end
 
     subgraph VMS["View Models  (ViewModels/)"]
-        MainVm["Main window & map\nMainWindowViewModel, SystemMapViewModel,\nComponentBoxViewModel, UnsavedWorkGuard"]
-        DialogVms["Dialog view models\nRuleCheckedDialogViewModel, ItemDetailsDialogViewModel,\nNewSystem/SystemDetails/Component/\nCodeLocation/RenameComponent"]
+        MainVm["Main window & map\nMainWindowViewModel, SystemMapViewModel,\nMapLevelViewModel (System / Component),\nMapBoxViewModel, UnsavedWorkGuard"]
+        DialogVms["Dialog view models\nRuleCheckedDialogViewModel, ItemDetailsDialogViewModel,\nNewSystem/SystemDetails/Component/\nCodeLocation/Rename (Component, BuildUnit)/\nBuildUnit/CodePath, CodePathField"]
     end
 
     subgraph DIALOGS["Dialog service  (Dialogs/)"]
@@ -29,7 +29,7 @@ flowchart TB
 
     subgraph CORE["VizArchitect.Core  (src/Core/VizArchitect.Core)"]
         Sessions["Editing\nSystemSessions, OpenSystem,\nEditing/Changes/*"]
-        Domain["Systems\nSoftwareSystem, Component, ItemId"]
+        Domain["Systems\nSoftwareSystem, Component, BuildUnit,\nCodePath, ItemId"]
         Store["Storage\nJsonSystemFolderStore, SafeFileWriter"]
         Settings["Settings\nJsonCodeLocationSettings"]
     end
@@ -40,7 +40,7 @@ flowchart TB
         Msagl["MSAGL layout\n(external)"]
     end
 
-    SystemFolder[("System folder\nsystem.json, components/*.json")]
+    SystemFolder[("System folder\nsystem.json, components/*.json,\nbuild-units/*.json")]
     MachineSettings[("Machine settings\napp-data/VizArchitect/code-locations.json")]
 
     Composition -->|"creates"| MainVm
@@ -86,7 +86,7 @@ to the component's JSON file in the system folder.
 sequenceDiagram
     actor User
     participant View as SystemMapView
-    participant MapVm as SystemMapViewModel
+    participant MapVm as SystemLevelViewModel
     participant DlgSvc as AvaloniaDialogService
     participant Dlg as ItemDetailsDialog
     participant DlgVm as ComponentDialogViewModel
@@ -113,7 +113,7 @@ sequenceDiagram
         Note over Dlg,DlgVm: dialog stays open and shows ErrorMessage
     else rule checks pass
         Open-->>MapVm: Changed event (Change = AddComponentChange)
-        MapVm->>MapVm: ReloadBoxes()
+        MapVm->>MapVm: Reload(change)
         MapVm-->>Canvas: Boxes collection changed
         Canvas->>Canvas: BoxPlacements.Sync() once: new box at the right-click spot, others stay; redraw
         Open-->>MainVm: Changed event
@@ -134,7 +134,7 @@ sequenceDiagram
 
 Real files behind each hop:
 - Map view, its buttons, menus and key bindings: `src/Apps/VizArchitect.App.Desktop/Views/SystemMapView.axaml`
-- Map view model: `src/Apps/VizArchitect.App.Desktop/ViewModels/SystemMapViewModel.cs`
+- The System level's view model: `src/Apps/VizArchitect.App.Desktop/ViewModels/SystemLevelViewModel.cs`, with `src/Apps/VizArchitect.App.Desktop/ViewModels/MapLevelViewModel.cs`
 - Dialog service: `src/Apps/VizArchitect.App.Desktop/Dialogs/AvaloniaDialogService.cs`
 - Dialog window and its OK handling: `src/Apps/VizArchitect.App.Desktop/Views/ItemDetailsDialog.axaml`, `src/Apps/VizArchitect.App.Desktop/Views/RuleCheckedDialog.cs`
 - Dialog view model: `src/Apps/VizArchitect.App.Desktop/ViewModels/ComponentDialogViewModel.cs`, with `Confirm()` in `src/Apps/VizArchitect.App.Desktop/ViewModels/RuleCheckedDialogViewModel.cs`

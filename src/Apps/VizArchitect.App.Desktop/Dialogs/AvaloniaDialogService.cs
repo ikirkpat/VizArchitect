@@ -7,7 +7,7 @@ using VizArchitect.App.Desktop.Views;
 namespace VizArchitect.App.Desktop.Dialogs;
 
 /// <summary>
-/// Shows real windows: the OS folder pickers and the app's own dialogs, owned by the main window.
+/// Shows real windows: the OS file and folder pickers and the app's own dialogs, owned by the main window.
 /// </summary>
 public sealed class AvaloniaDialogService : IDialogService
 {
@@ -22,13 +22,40 @@ public sealed class AvaloniaDialogService : IDialogService
   }
 
   /// <inheritdoc />
-  public Task<string?> PickFolderToSave() => PickFolder(DialogText.PickFolderToSaveTitle);
+  public Task<string?> PickFolderToSave() => PickFolder(DialogText.PickFolderToSaveTitle, null);
 
   /// <inheritdoc />
-  public Task<string?> PickFolderToOpen() => PickFolder(DialogText.PickFolderToOpenTitle);
+  public Task<string?> PickFolderToOpen() => PickFolder(DialogText.PickFolderToOpenTitle, null);
 
   /// <inheritdoc />
-  public Task<string?> PickCodeFolder() => PickFolder(DialogText.PickCodeFolderTitle);
+  public Task<string?> PickCodeFolder() => PickFolder(DialogText.PickCodeFolderTitle, null);
+
+  /// <inheritdoc />
+  public async Task<string?> PickBuildUnitFile(string? startFolder)
+  {
+    IStorageProvider storage = getOwner().StorageProvider;
+    IStorageFolder? startLocation = await StartLocation(storage, startFolder);
+    FilePickerOpenOptions options = new FilePickerOpenOptions
+    {
+      Title = DialogText.PickBuildUnitFileTitle,
+      AllowMultiple = false,
+      SuggestedStartLocation = startLocation,
+    };
+
+    IReadOnlyList<IStorageFile> files = await storage.OpenFilePickerAsync(options);
+    if (files.Count == 0)
+    {
+      return null;
+    }
+
+    return files[0].TryGetLocalPath();
+  }
+
+  /// <inheritdoc />
+  public Task<string?> PickBuildUnitFolder(string? startFolder)
+  {
+    return PickFolder(DialogText.PickBuildUnitFolderTitle, startFolder);
+  }
 
   /// <inheritdoc />
   public async Task<UnsavedChoice> AskUnsaved()
@@ -63,6 +90,12 @@ public sealed class AvaloniaDialogService : IDialogService
 
   private static Window CreateDialogFor(object dialogViewModel)
   {
+    // Checked before ItemDetailsDialogViewModel, which it derives from.
+    if (dialogViewModel is BuildUnitDialogViewModel buildUnitDialog)
+    {
+      return new BuildUnitDialog(buildUnitDialog);
+    }
+
     if (dialogViewModel is ItemDetailsDialogViewModel itemDetailsDialog)
     {
       return new ItemDetailsDialog(itemDetailsDialog);
@@ -73,23 +106,41 @@ public sealed class AvaloniaDialogService : IDialogService
       return new CodeLocationDialog(codeLocationDialog);
     }
 
-    if (dialogViewModel is RenameComponentDialogViewModel renameComponentDialog)
+    if (dialogViewModel is RenameDialogViewModel renameDialog)
     {
-      return new RenameDialog(renameComponentDialog);
+      return new RenameDialog(renameDialog);
+    }
+
+    if (dialogViewModel is CodePathDialogViewModel codePathDialog)
+    {
+      return new CodePathDialog(codePathDialog);
     }
 
     throw new ArgumentException($"No dialog is set up for {dialogViewModel.GetType().Name}.", nameof(dialogViewModel));
   }
 
-  private async Task<string?> PickFolder(string title)
+  private static async Task<IStorageFolder?> StartLocation(IStorageProvider storage, string? startFolder)
   {
+    if (startFolder is null)
+    {
+      return null;
+    }
+
+    return await storage.TryGetFolderFromPathAsync(startFolder);
+  }
+
+  private async Task<string?> PickFolder(string title, string? startFolder)
+  {
+    IStorageProvider storage = getOwner().StorageProvider;
+    IStorageFolder? startLocation = await StartLocation(storage, startFolder);
     FolderPickerOpenOptions options = new FolderPickerOpenOptions
     {
       Title = title,
       AllowMultiple = false,
+      SuggestedStartLocation = startLocation,
     };
 
-    IReadOnlyList<IStorageFolder> folders = await getOwner().StorageProvider.OpenFolderPickerAsync(options);
+    IReadOnlyList<IStorageFolder> folders = await storage.OpenFolderPickerAsync(options);
     if (folders.Count == 0)
     {
       return null;

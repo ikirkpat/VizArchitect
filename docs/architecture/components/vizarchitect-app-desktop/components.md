@@ -31,9 +31,12 @@ Avalonia XAML files with a small code-behind each, in `src/Apps/VizArchitect.App
 
 | File | Purpose |
 |---|---|
-| `MainWindow.axaml(.cs)` | The only main window: the File menu (New system, Open system, Save, Exit) and the map panel, shown once a system is open. The code-behind cancels the first close so the unsaved-work question can be asked, and sets each File item's shortcut from the platform's command key (a window key binding bound to the item's command, plus the item's `InputGesture`). |
-| `SystemMapView.axaml(.cs)` | The open system at the System level: the button row (Edit system, Code location), the `MapCanvas` with its two right-click menus (map: Add component; box: Edit, Rename, Remove), the Delete and Backspace key bindings, and the status bar (last refreshed, code location in use). |
-| `RenameDialog.axaml(.cs)` | Renames a component: ID and name. Inherits `RuleCheckedDialog`. |
+| `MainWindow.axaml(.cs)` | The only main window: the File menu (New system, Open system, Save, Exit), the Edit menu (Edit System Code Location) and the map panel, shown once a system is open. The code-behind cancels the first close so the unsaved-work question can be asked, and sets each menu item's shortcut from the platform's command key (a window key binding bound to the item's command, plus the item's `InputGesture`). |
+| `SystemMapView.axaml(.cs)` | The open system: the button row (Edit system), the breadcrumbs, the `MapCanvas` with the current level's two right-click menus (built from the level's menu items), the empty hint over it, the Delete and Backspace key bindings (bound to the level's remove command), and the status bar (last refreshed, code location in use). |
+| `RenameDialog.axaml(.cs)` | Renames a component or build unit: ID and name. Binds to `RenameDialogViewModel`. Inherits `RuleCheckedDialog`. |
+| `BuildUnitDialog.axaml(.cs)` | Adds or edits a build unit: ID, name, description, code path. Inherits `RuleCheckedDialog`. |
+| `CodePathDialog.axaml(.cs)` | Edit Code: a build unit's code path. Inherits `RuleCheckedDialog`. |
+| `CodePathField.axaml(.cs)` | User control: the code path box with Browse file… and Browse folder…, used by the two dialogs above. |
 | `ItemDetailsDialog.axaml(.cs)` | One dialog for ID, name and description, used for New system, Edit system, Add component and Edit component. |
 | `CodeLocationDialog.axaml(.cs)` | Sets the code location: path, keep on this machine or share, and which to use when there are both. |
 | `RuleCheckedDialog.cs` | Base window for the rule-checked dialogs above: OK closes only if the view model's `Confirm()` works. |
@@ -53,12 +56,15 @@ messages.
 
 ### Map drawing (`Map/`)
 
-- `MapCanvas.cs` is a single Avalonia `Control` that draws every component box itself through one
-  zoom-and-pan transform. It selects a box when it's clicked or right-clicked (two-way
-  `SelectedBox`), pans on a drag over empty space, moves a box on a drag that starts on it, zooms
-  on the mouse wheel, and opens `MapMenu` or `BoxMenu` on a right-click. A new `Boxes` collection
-  resets zoom, pan and positions. `LaidOutBoxes` exposes where each box is, in map units, and
-  `Viewport` turns map points into screen points; the UI tests use both.
+- `MapCanvas.cs` is a single Avalonia `Control` that draws the current level's boxes (`Level`, a
+  `MapLevelViewModel`) through one zoom-and-pan transform. It selects a box when it's clicked or
+  right-clicked (writing the level's `SelectedBox`), runs `BoxOpenCommand` on a double-click (the
+  press's `ClickCount`), pans on a drag over empty space, moves a box on a drag that starts on it,
+  zooms on the mouse wheel, and opens `MapMenu` or `BoxMenu` on a right-click. It keeps a
+  `LevelScreenState` per level in a weak table: switching to a deeper level resets that level's
+  view, switching to a shallower one restores it. `LaidOutBoxes` and `Viewport` are the current
+  level's; the UI tests use both.
+- `LevelScreenState.cs` holds one level's `BoxPlacements` and `MapViewport`.
 - `MapViewport.cs` holds zoom (0.25 to 4) and pan, and turns screen points into map points and
   back.
 - `BoxPlacements.cs` keeps each box's position while the system is open. On a box list change it
@@ -69,8 +75,8 @@ messages.
 - `BoxLayout.cs` places boxes so none overlap, using MSAGL's Sugiyama layout (the `Msagl` NuGet
   package, external). `LayoutBox.cs` is its input.
 
-Boxes are laid out automatically only when a system is opened or started. After that they stay
-where they are or where the user drags them. Positions aren't saved.
+Boxes are laid out automatically the first time a level is shown. After that they stay where they
+are or where the user drags them, while the system stays open. Positions aren't saved.
 
 ## View Models (`ViewModels/`)
 
@@ -81,9 +87,14 @@ All built on CommunityToolkit.Mvvm (`ObservableObject`, `[ObservableProperty]`,
 
 | Class | Purpose |
 |---|---|
-| `MainWindowViewModel` | The window title (with `* ` while there's unsaved work) and the File menu commands. Holds `SaveOpenSystem()`, which asks for a usable folder on the first save and shows save errors. Swaps in a new `SystemMapViewModel` when a system is created or opened. |
-| `SystemMapViewModel` | The map: one `ComponentBoxViewModel` per component, the selected box, the status bar text, and the commands for the map's buttons and right-click menus (Add, Edit, Rename, Remove component). Reloads from `OpenSystem` on every `Changed` event, and reads an `EditComponentChange` to set `PreviousKey` when a component's ID changed. |
-| `ComponentBoxViewModel` | One box: the component's ID (its layout key), its name, and `PreviousKey`, the key it had before an ID change. |
+| `MainWindowViewModel` | The window title (with `* ` while there's unsaved work), the File menu commands, and Edit → Edit System Code Location (`EditSystemCodeLocationCommand`, which runs the map's `SetCodeLocationCommand` and is disabled with no system open). Holds `SaveOpenSystem()`, which asks for a usable folder on the first save and shows save errors. Swaps in a new `SystemMapViewModel` when a system is created or opened. |
+| `SystemMapViewModel` | What's on every level: status bar text, the Edit system and set code location commands (the latter run from the Edit menu), `Breadcrumbs`, and the current `Level`. `OpenComponent` shows a component's level (cached per component, re-keyed on an ID change, dropped on remove); `GoToSystemLevelCommand` goes back. |
+| `MapLevelViewModel` | Base for a map level: `Boxes`, `SelectedBox`, `MapMenuItems`, `BoxMenuItems`, `EmptyHint`, `IsEmpty`, `Depth`, `OpenBoxCommand`, `RemoveSelectedCommand`. Subscribes to `OpenSystem.Changed` and reloads its boxes. |
+| `SystemLevelViewModel` | The System level: a box per component; Add, Open, Edit, Rename, Remove component. Reads an `EditComponentChange` to set `PreviousKey`. |
+| `ComponentLevelViewModel` | One component's level: a box per build unit; Add, Edit, Rename, Edit Code, Remove build unit. Reads an `EditBuildUnitChange` to set `PreviousKey`. |
+| `MapBoxViewModel` | One box on any level: the item's ID (its layout key), its name, and `PreviousKey`, the key it had before an ID change. |
+| `MapMenuItemViewModel` | One right-click menu entry: header and command. |
+| `BreadcrumbViewModel` | One breadcrumb: text, command, and whether it's the level shown. |
 | `UnsavedWorkGuard` | Runs before leaving the open system (new, open, exit, close). Asks Save / Discard / Cancel when there's unsaved work, and uses `MainWindowViewModel.SaveOpenSystem` to save. |
 
 ### Dialog view models
@@ -96,7 +107,12 @@ All built on CommunityToolkit.Mvvm (`ObservableObject`, `[ObservableProperty]`,
 | `SystemDetailsDialogViewModel` | Applies an `EditSystemDetailsChange`. |
 | `ComponentDialogViewModel` | `ForAdd` / `ForEdit`; applies an `AddComponentChange` or `EditComponentChange`. |
 | `CodeLocationDialogViewModel` | Only collects the choices and checks them. `SystemMapViewModel.SetCodeLocation` applies them after OK, since they may write the settings file. |
-| `RenameComponentDialogViewModel` | ID and name; applies an `EditComponentChange` that keeps the component's description. |
+| `RenameDialogViewModel` | Base for the ID / name dialog: `Title`, `IdText`, `Name`. |
+| `RenameComponentDialogViewModel` | Derives `RenameDialogViewModel`; applies an `EditComponentChange` that keeps the component's description. |
+| `RenameBuildUnitDialogViewModel` | ID and name; applies an `EditBuildUnitChange` that keeps the description and code path. |
+| `BuildUnitDialogViewModel` | `ForAdd` / `ForEdit`; applies an `AddBuildUnitChange` or `EditBuildUnitChange`, turning the code path text into a `CodePath` with `OpenSystem.CodePathFor`. |
+| `CodePathDialogViewModel` | Edit Code; applies an `EditBuildUnitChange` that keeps the ID, name and description. |
+| `CodePathFieldViewModel` | The code path text and the Browse file / Browse folder commands, which start in the code location and are disabled without one. |
 
 See the [request flow example](component-diagram.md#request-flow-example--add-a-component-from-the-right-click-menu-then-file--save)
 for how a dialog view model, `OpenSystem` and the map work together.
@@ -104,13 +120,16 @@ for how a dialog view model, `OpenSystem` and the map work together.
 ## Dialog service (`Dialogs/`)
 
 - `IDialogService.cs` — everything that asks the user something in a separate window: the three
-  folder pickers, the unsaved-work question, error messages, and `ShowDialog(object)` for the app's
-  own dialogs. View models depend only on this interface.
-- `AvaloniaDialogService.cs` — the real implementation. Folder pickers use Avalonia's
-  `StorageProvider.OpenFolderPickerAsync`. `ShowDialog` picks the window for a view model by its
-  type (`ItemDetailsDialogViewModel` → `ItemDetailsDialog`, `CodeLocationDialogViewModel` →
-  `CodeLocationDialog`, `RenameComponentDialogViewModel` → `RenameDialog`) and throws for any other
-  type.
+  folder pickers, the build unit file and folder pickers (`PickBuildUnitFile`,
+  `PickBuildUnitFolder`, which start in a given folder), the unsaved-work question, error
+  messages, and `ShowDialog(object)` for the app's own dialogs. View models depend only on this
+  interface.
+- `AvaloniaDialogService.cs` — the real implementation. Pickers use Avalonia's
+  `StorageProvider.OpenFolderPickerAsync` and `OpenFilePickerAsync`. `ShowDialog` picks the window
+  for a view model by its type (`BuildUnitDialogViewModel` → `BuildUnitDialog`, checked before
+  `ItemDetailsDialogViewModel` → `ItemDetailsDialog`, `CodeLocationDialogViewModel` →
+  `CodeLocationDialog`, `RenameDialogViewModel` → `RenameDialog`, `CodePathDialogViewModel` →
+  `CodePathDialog`) and throws for any other type.
 - `UnsavedChoice.cs` — Save, Discard or Cancel.
 
 Tests replace the service with `ScriptedDialogService`
@@ -126,8 +145,9 @@ A separate module the app references by project reference. It's documented in th
   and returns an `OpenSystem`. `OpenSystem` holds the system with every pending change applied,
   raises `Changed`, and saves only the files the pending changes touch. Change classes are in
   `Editing/Changes/`.
-- **Systems** — `SoftwareSystem`, `Component`, `ItemId` and `ItemName`. Every domain rule is
-  checked here and breaks with a `DomainRuleException` whose message is shown to the user.
+- **Systems** — `SoftwareSystem`, `Component`, `BuildUnit`, `CodePath`, `ItemId` and `ItemName`.
+  Every domain rule is checked here and breaks with a `DomainRuleException` whose message is shown
+  to the user.
 - **Storage** — `JsonSystemFolderStore` reads and writes the system folder; `SafeFileWriter`
   writes each file through a temporary file and a move. A folder that can't be read throws
   `SystemFolderException`, which `MainWindowViewModel` shows as an error.
@@ -136,7 +156,8 @@ A separate module the app references by project reference. It's documented in th
 
 ## Data stores
 
-- **System folder** — `system.json` plus `components/<component-id>.json`, in a folder the user
+- **System folder** — `system.json`, `components/<component-id>.json` and
+  `build-units/<component-id>.<build-unit-id>.json`, in a folder the user
   picks. Written only on File → Save. See
   [External Dependencies](../../external-dependencies.md#system-folder).
 - **Machine settings** — `<app-data>/VizArchitect/code-locations.json`, keyed by each system

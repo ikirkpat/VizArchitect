@@ -55,7 +55,7 @@ public class JsonSystemFolderStoreTests
     string text = File.ReadAllText(temp.PathOf("system.json"));
     using JsonDocument json = JsonDocument.Parse(text);
     JsonElement root = json.RootElement;
-    Assert.Equal(1, root.GetProperty("formatVersion").GetInt32());
+    Assert.Equal(JsonSystemFolderStore.FormatVersion, root.GetProperty("formatVersion").GetInt32());
     Assert.Equal("shop", root.GetProperty("id").GetString());
     Assert.Equal("Shop", root.GetProperty("name").GetString());
     Assert.Equal("Online store", root.GetProperty("description").GetString());
@@ -224,5 +224,130 @@ public class JsonSystemFolderStoreTests
 
     // When / Then
     await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+  }
+
+  [Fact]
+  public async Task Save_WritesEachBuildUnitToItsOwnFile()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId billingId = ItemId.Parse("billing");
+    ItemId apiId = ItemId.Parse("api");
+    system.AddComponent(billingId, "Billing", null);
+    system.AddBuildUnit(billingId, apiId, "Billing API", "Web API", CodePath.Parse("src/Billing.Api/Billing.Api.csproj"));
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    ItemRef[] filesToWrite = { ItemRef.TheSystem, ItemRef.ForComponent(billingId), ItemRef.ForBuildUnit(billingId, apiId) };
+
+    // When
+    await store.Save(system, temp.Path, filesToWrite, Array.Empty<ItemRef>());
+
+    // Then
+    string text = File.ReadAllText(temp.PathOf(Path.Combine("build-units", "billing.api.json")));
+    using JsonDocument json = JsonDocument.Parse(text);
+    JsonElement root = json.RootElement;
+    Assert.Equal("api", root.GetProperty("id").GetString());
+    Assert.Equal("Billing API", root.GetProperty("name").GetString());
+    Assert.Equal("Web API", root.GetProperty("description").GetString());
+    Assert.Equal("src/Billing.Api/Billing.Api.csproj", root.GetProperty("codePath").GetString());
+    Assert.Equal("billing", root.GetProperty("componentId").GetString());
+    string componentText = File.ReadAllText(temp.PathOf(Path.Combine("components", "billing.json")));
+    Assert.DoesNotContain("api", componentText);
+  }
+
+  [Fact]
+  public async Task Save_WritesFormatVersion2()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+
+    // Then
+    using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("system.json")));
+    Assert.Equal(2, json.RootElement.GetProperty("formatVersion").GetInt32());
+  }
+
+  [Fact]
+  public async Task Load_ReadsBuildUnitsBackIntoTheirComponents()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId billingId = ItemId.Parse("billing");
+    ItemId apiId = ItemId.Parse("api");
+    system.AddComponent(ordersId, "Orders", null);
+    system.AddComponent(billingId, "Billing", null);
+    system.AddBuildUnit(ordersId, apiId, "Orders API", null, CodePath.Parse("src/Orders.Api"));
+    system.AddBuildUnit(billingId, apiId, "Billing API", null, null);
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    ItemRef[] filesToWrite =
+    {
+      ItemRef.TheSystem,
+      ItemRef.ForComponent(ordersId),
+      ItemRef.ForComponent(billingId),
+      ItemRef.ForBuildUnit(ordersId, apiId),
+      ItemRef.ForBuildUnit(billingId, apiId),
+    };
+
+    await store.Save(system, temp.Path, filesToWrite, Array.Empty<ItemRef>());
+
+    // When
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    Component orders = loaded.Components.Single(component => component.Id == ordersId);
+    Component billing = loaded.Components.Single(component => component.Id == billingId);
+    BuildUnit ordersApi = Assert.Single(orders.BuildUnits);
+    BuildUnit billingApi = Assert.Single(billing.BuildUnits);
+    Assert.Equal("Orders API", ordersApi.Name);
+    Assert.Equal("src/Orders.Api", ordersApi.CodePath?.Value);
+    Assert.Equal("Billing API", billingApi.Name);
+    Assert.Null(billingApi.CodePath);
+  }
+
+  [Fact]
+  public async Task Load_OpensAVersion1FolderWithNoBuildUnits()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    File.WriteAllText(temp.PathOf("system.json"), """{ "formatVersion": 1, "id": "shop", "name": "Shop" }""");
+    Directory.CreateDirectory(temp.PathOf("components"));
+    File.WriteAllText(temp.PathOf(Path.Combine("components", "orders.json")), """{ "id": "orders", "name": "Orders", "systemId": "shop" }""");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    Component orders = Assert.Single(loaded.Components);
+    Assert.Empty(orders.BuildUnits);
+  }
+
+  [Theory]
+  [InlineData("billing.api.json", """{ "id": "worker", "name": "Worker", "componentId": "billing" }""")]
+  [InlineData("orders.api.json", """{ "id": "api", "name": "API", "componentId": "orders" }""")]
+  [InlineData("billing.api.json", """{ "id": "api", "name": "API", "componentId": "billing", "codePath": "../outside" }""")]
+  public async Task Load_RefusesABadBuildUnitFile_NamingIt(string fileName, string json)
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    File.WriteAllText(temp.PathOf("system.json"), """{ "formatVersion": 2, "id": "shop", "name": "Shop" }""");
+    Directory.CreateDirectory(temp.PathOf("components"));
+    File.WriteAllText(temp.PathOf(Path.Combine("components", "billing.json")), """{ "id": "billing", "name": "Billing", "systemId": "shop" }""");
+    Directory.CreateDirectory(temp.PathOf("build-units"));
+    File.WriteAllText(temp.PathOf(Path.Combine("build-units", fileName)), json);
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    SystemFolderException exception = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+
+    // Then
+    Assert.Contains(fileName, exception.Message);
   }
 }

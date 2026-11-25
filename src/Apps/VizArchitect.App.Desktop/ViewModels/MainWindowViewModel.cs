@@ -8,7 +8,7 @@ using VizArchitect.Core.Storage;
 namespace VizArchitect.App.Desktop.ViewModels;
 
 /// <summary>
-/// The main window: its title, the File menu's commands, and the map of the open system.
+/// The main window: its title, the File and Edit menus' commands, and the map of the open system.
 /// </summary>
 public partial class MainWindowViewModel : ObservableObject
 {
@@ -19,6 +19,7 @@ public partial class MainWindowViewModel : ObservableObject
   [ObservableProperty]
   [NotifyPropertyChangedFor(nameof(Title))]
   [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+  [NotifyCanExecuteChangedFor(nameof(EditSystemCodeLocationCommand))]
   private SystemMapViewModel? map;
 
   /// <summary>
@@ -76,6 +77,12 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     Show(dialog.CreatedSystem);
+  }
+
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private async Task EditSystemCodeLocation()
+  {
+    await Map!.SetCodeLocationCommand.ExecuteAsync(null);
   }
 
   [RelayCommand]
@@ -144,6 +151,8 @@ public partial class MainWindowViewModel : ObservableObject
   {
     await SaveOpenSystem();
   }
+
+  private bool HasOpenSystem() => Map is not null;
 
   private bool CanSave() => Map?.OpenSystem.HasUnsavedChanges == true;
 

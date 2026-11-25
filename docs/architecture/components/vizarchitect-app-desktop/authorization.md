@@ -71,7 +71,7 @@ comes from the operating system:
 
 | Case | What the user sees |
 |---|---|
-| OS refuses a write during File → Save or Code location | An error message box (`IDialogService.ShowError`); for a save, the unsaved work is kept |
+| OS refuses a write during File → Save or Edit → Edit System Code Location | An error message box (`IDialogService.ShowError`); for a save, the unsaved work is kept |
 | OS refuses a read during File → Open system | Not handled yet — see [Open Questions](open-questions.md) |
 
 ## Testing

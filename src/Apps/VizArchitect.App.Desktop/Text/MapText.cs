@@ -20,11 +20,23 @@ public static class MapText
   /// <summary>The status showing the code location in use: {0} is its path.</summary>
   public const string CodeLocationFormat = "Code: {0}";
 
-  /// <summary>Sets where the system's code is.</summary>
-  public const string SetCodeLocation = "Code location";
+  /// <summary>Shown on an empty System level.</summary>
+  public const string EmptySystemHint = "Right-click to add a component";
+
+  /// <summary>Shown on a component's level when it has no build units.</summary>
+  public const string EmptyComponentHint = "Right-click to add a build unit";
+
+  /// <summary>Shown between two breadcrumbs above the map.</summary>
+  public const string BreadcrumbSeparator = "›";
 
   /// <summary>Adds a component.</summary>
   public const string AddComponent = "Add component";
+
+  /// <summary>Adds a build unit to the component shown.</summary>
+  public const string AddBuildUnit = "Add build unit";
+
+  /// <summary>Shows the level below the selected item: a box menu item.</summary>
+  public const string Open = "Open";
 
   /// <summary>Edits the selected component: a component menu item.</summary>
   public const string EditComponent = "Edit";
@@ -34,4 +46,16 @@ public static class MapText
 
   /// <summary>Removes the selected component: a component menu item.</summary>
   public const string RemoveComponent = "Remove";
+
+  /// <summary>Edits the selected build unit: a build unit menu item.</summary>
+  public const string EditBuildUnit = "Edit";
+
+  /// <summary>Renames the selected build unit: a build unit menu item.</summary>
+  public const string RenameBuildUnit = "Rename";
+
+  /// <summary>Changes where the selected build unit's code is: a build unit menu item.</summary>
+  public const string EditCode = "Edit Code";
+
+  /// <summary>Removes the selected build unit: a build unit menu item.</summary>
+  public const string RemoveBuildUnit = "Remove";
 }

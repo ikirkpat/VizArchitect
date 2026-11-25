@@ -7,7 +7,7 @@ Every deployable or independently-run project in the repo, what it does, and how
 
 | Service | Purpose | Tech Stack | Source | Deployment |
 |---|---|---|---|---|
-| **VizArchitect.App.Desktop** | Desktop app for creating, opening, editing and saving systems and their components | .NET 10, Avalonia 12, CommunityToolkit.Mvvm, MSAGL | `src/Apps/VizArchitect.App.Desktop` | Desktop app each user runs on their own machine; no packaging or CI yet (run from source with `dotnet run`) |
+| **VizArchitect.App.Desktop** | Desktop app for creating, opening, editing and saving systems, their components and the components' build units | .NET 10, Avalonia 12, CommunityToolkit.Mvvm, MSAGL | `src/Apps/VizArchitect.App.Desktop` | Desktop app each user runs on their own machine; no packaging or CI yet (run from source with `dotnet run`) |
 
 ## Manually-Run CLI Tools
 
@@ -34,4 +34,4 @@ Referenced by the services above and not independently deployed.
 
 | Library | Purpose | Referenced By |
 |---|---|---|
-| `VizArchitect.Core` | Product logic shared by every front end: systems, components, unsaved changes, system folder and code location storage | VizArchitect.App.Desktop, VizArchitect.Core.Tests, VizArchitect.Core.IntegrationTests, VizArchitect.App.Desktop.Tests, VizArchitect.App.Desktop.UiTests |
+| `VizArchitect.Core` | Product logic shared by every front end: systems, components, build units, unsaved changes, system folder and code location storage | VizArchitect.App.Desktop, VizArchitect.Core.Tests, VizArchitect.Core.IntegrationTests, VizArchitect.App.Desktop.Tests, VizArchitect.App.Desktop.UiTests |

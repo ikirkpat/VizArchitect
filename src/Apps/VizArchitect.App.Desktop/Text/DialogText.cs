@@ -32,11 +32,38 @@ public static class DialogText
   /// <summary>The Edit component dialog's title.</summary>
   public const string EditComponentTitle = "Edit component";
 
+  /// <summary>The Add build unit dialog's title.</summary>
+  public const string AddBuildUnitTitle = "Add build unit";
+
+  /// <summary>The Edit build unit dialog's title.</summary>
+  public const string EditBuildUnitTitle = "Edit build unit";
+
+  /// <summary>The Rename build unit dialog's title.</summary>
+  public const string RenameBuildUnitTitle = "Rename build unit";
+
+  /// <summary>The Edit Code dialog's title.</summary>
+  public const string EditCodeTitle = "Edit code";
+
+  /// <summary>The Remove build unit confirmation's title.</summary>
+  public const string RemoveBuildUnitTitle = "Remove build unit";
+
+  /// <summary>The Remove build unit question: {0} is the build unit's name.</summary>
+  public const string RemoveBuildUnitQuestionFormat = "Remove \"{0}\"?";
+
+  /// <summary>The label of a build unit's code path field.</summary>
+  public const string CodePathLabel = "Code path (inside the code location)";
+
+  /// <summary>Picks a build unit's code file.</summary>
+  public const string BrowseFile = "Browse file…";
+
+  /// <summary>Picks a build unit's code folder.</summary>
+  public const string BrowseFolder = "Browse folder…";
+
   /// <summary>The Rename component dialog's title.</summary>
   public const string RenameComponentTitle = "Rename component";
 
   /// <summary>The code location dialog's title.</summary>
-  public const string CodeLocationTitle = "Code location";
+  public const string CodeLocationTitle = "System Code Location";
 
   /// <summary>The code location dialog's path label.</summary>
   public const string CodePath = "Where the code is (leave empty to only switch which one is used)";
@@ -91,4 +118,10 @@ public static class DialogText
 
   /// <summary>The title of the picker for the code's folder.</summary>
   public const string PickCodeFolderTitle = "Choose where the system's code is";
+
+  /// <summary>The title of the picker for a build unit's code file.</summary>
+  public const string PickBuildUnitFileTitle = "Choose the file the build unit's code is in";
+
+  /// <summary>The title of the picker for a build unit's code folder.</summary>
+  public const string PickBuildUnitFolderTitle = "Choose the folder the build unit's code is in";
 }

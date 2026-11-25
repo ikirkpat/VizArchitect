@@ -1,15 +1,16 @@
 # VizArchitect.Core Development Conventions
 
-Applies on top of [Code Style](../../conventions/code-style.md),
-[C# Code Style](../../conventions/csharp-code-style.md) and
-[Service Architecture](../../conventions/service-architecture.md) — those still govern general
-C# style and the rules for adding projects. This doc covers what's specific to
-`VizArchitect.Core` (`src/Core/VizArchitect.Core`), the product logic shared by every front end:
-systems and their components, the domain rules they must follow, unsaved work held until
-File → Save, reading and writing the system folder, and this machine's code location settings.
+Applies on top of [Code Style](../../conventions/code-style.md), [C# Code
+Style](../../conventions/csharp-code-style.md) and [Service
+Architecture](../../conventions/service-architecture.md) — those still govern general C# style and
+the rules for adding projects. This doc covers what's specific to `VizArchitect.Core`
+(`src/Core/VizArchitect.Core`), the product logic shared by every front end: systems, their
+components and the components' build units, the domain rules they must follow, unsaved work held
+until File → Save, reading and writing the system folder, and this machine's code location settings.
 It has no screen code; `VizArchitect.App.Desktop` is its only front end today. Why it's a separate
 module is in [design note D4](../../product/design-notes.md#d4-vizarchitectcore-module) and
-[decision D1](../../../specs/001-initialize-system-components/architecture/decisions/projects-to-create/question.md).
+[decision
+D1](../../../specs/001-initialize-system-components/architecture/decisions/projects-to-create/question.md).
 
 The project file (`VizArchitect.Core.csproj`) is empty: .NET 10, nullable and implicit usings come
 from the repo's `Directory.Build.props`, and it references no NuGet packages. JSON is done with the
@@ -17,21 +18,24 @@ built-in `System.Text.Json`.
 
 ## Project layout
 
-- **`Systems/`** — the domain model: `SoftwareSystem`, `Component`, `ItemId`, `ItemName`, and
-  `DomainRuleException`. Every domain rule lives here. Depends on nothing else in the module.
+- **`Systems/`** — the domain model: `SoftwareSystem`, `Component`, `BuildUnit`, `CodePath`,
+  `ItemId`, `ItemName`, and `DomainRuleException`. Every domain rule lives here. Depends on nothing
+  else in the module.
 - **`Editing/`** — the open system and its unsaved work. `SystemSessions` starts or opens a system
   and hands back an `OpenSystem`; `OpenSystem` holds the system with every change applied plus the
   list of pending changes, and saves them. `ISystemChange` is here too, and
   `SystemChangedEventArgs`, which `OpenSystem.Changed` raises with the change just applied.
 - **`Editing/Changes/`** — one class per kind of change (`AddComponentChange`,
-  `EditComponentChange`, `RemoveComponentChange`, `EditSystemDetailsChange`,
-  `SetSharedCodeLocationChange`, `CreateSystemChange`).
-- **`Storage/`** — the system folder on disk. `ISystemFolderStore` is the port; `JsonSystemFolderStore`
-  is the only implementation. `ItemRef` names one item file (the system's, or a component's) that a
-  save writes or deletes; changes in `Editing/` use it, and `Storage/` depends on nothing in
-  `Editing/`. `SystemFileDocument` and `ComponentFileDocument` are the file shapes,
-  `FolderCheck` says whether a folder can take a new system, `SystemFolderException` reports a
-  folder that can't be read, and `SafeFileWriter` writes files safely.
+  `EditComponentChange`, `RemoveComponentChange`, `AddBuildUnitChange`, `EditBuildUnitChange`,
+  `RemoveBuildUnitChange`, `EditSystemDetailsChange`, `SetSharedCodeLocationChange`,
+  `CreateSystemChange`).
+- **`Storage/`** — the system folder on disk. `ISystemFolderStore` is the port;
+  `JsonSystemFolderStore` is the only implementation. `ItemRef` names one item file (the system's, a
+  component's, or a build unit's) that a save writes or deletes; changes in `Editing/` use it, and
+  `Storage/` depends on nothing in `Editing/`. `SystemFileDocument`, `ComponentFileDocument` and
+  `BuildUnitFileDocument` are the file shapes, `FolderCheck` says whether a folder can take a new
+  system, `SystemFolderException` reports a folder that can't be read, and `SafeFileWriter` writes
+  files safely.
 - **`Settings/`** — this machine's own code location settings, kept outside every system folder.
   `ICodeLocationSettings` is the port; `JsonCodeLocationSettings` is the only implementation.
 
@@ -72,9 +76,11 @@ public sealed class RemoveComponentChange : ISystemChange
 
 When the files depend on the system's state, work them out in `ApplyTo`, as
 `EditSystemDetailsChange` does (a new system ID rewrites every component file, since each records
-its owner's ID). `OpenSystem.Save` merges every change's lists, drops writes for items that no
-longer exist, and turns them into deletes. To add a new kind of edit, add a class in
-`Editing/Changes/`; don't add a write path that skips `Apply`.
+its owner's ID). `RemoveComponentChange` adds its build units' files to `FilesToDelete`, and
+`EditComponentChange` with a new ID rewrites its build units' files under the new ID and deletes the
+old ones, since their file names carry the component's ID. `OpenSystem.Save` merges every change's
+lists, drops writes for items that no longer exist, and turns them into deletes. To add a new kind
+of edit, add a class in `Editing/Changes/`; don't add a write path that skips `Apply`.
 
 The one exception is this machine's own code location (`OpenSystem.SetMachineCodeLocation` and
 `PickCodeLocationSource`): it's written to the settings file right away and isn't unsaved work
@@ -87,8 +93,8 @@ Following [Code Style](../../conventions/code-style.md), every method that chang
 `void` or `Task`: `OpenSystem.Apply`, `Save`, `SetMachineCodeLocation`, `SetSharedCodeLocation`,
 `PickCodeLocationSource`, the `SoftwareSystem` edit methods, and the `Set…` methods on
 `ICodeLocationSettings`. `OpenSystem` raises `Changed` after any of them so screens re-read what
-they show. Only reads (`Load`, `Get`, `CheckFolder`) and the factories that make an `OpenSystem`
-(`SystemSessions.CreateNew`, `Open`) return values.
+they show. Only reads (`Load`, `Get`, `CheckFolder`, `CodePathFor`) and the factories that make an
+`OpenSystem` (`SystemSessions.CreateNew`, `Open`) return values.
 
 `Changed` is an `EventHandler<SystemChangedEventArgs>`. `Change` is the change `Apply` just
 applied, or null after `Save` and the code location methods. Screens still re-read everything;
@@ -121,6 +127,13 @@ Rules in the code today:
 - A name can't be blank (`ItemName.RequireValid`).
 - Component IDs and names are unique within a system, and names are compared ignoring capital
   letters (`ItemName.IsSame`).
+- A component holds its build units (`Component.BuildUnits`). Build unit IDs use the same format;
+  IDs and names are unique within their component, names ignoring capital letters. Removing a
+  component removes its build units; a component ID change keeps them.
+- A code path (`CodePath`) is relative, uses `/`, and never leaves the code location.
+  `OpenSystem.CodePathFor` turns a typed or picked path into one against the code location in use,
+  and refuses it when there's no code location or the path is outside it. It doesn't check that the
+  path exists.
 
 A saved system is rebuilt with `SoftwareSystem.Restore`, which goes through the same rules as
 making one, so a folder edited by hand can't load a system that breaks them.
@@ -143,20 +156,24 @@ SystemSessions sessions = new SystemSessions(store, codeLocationSettings);
 
 ## The system folder: one JSON file per item, with its own file shapes
 
-A system folder holds `system.json` at the root and one `components/<component-id>.json` per
-component, each recording its owner's ID
+A system folder holds `system.json` at the root, one `components/<component-id>.json` per
+component, recording its owner's ID, and one `build-units/<component-id>.<build-unit-id>.json` per
+build unit, recording its owner component's ID
 ([decision D2](../../../specs/001-initialize-system-components/architecture/decisions/system-folder-format/question.md)).
+A build unit's file name carries its component's ID as an exception to "named after the item",
+since build unit IDs are unique only within their component
+([decision D4](../../../specs/003-component-build-units/architecture/decisions/build-unit-files/question.md)).
 `JsonSystemFolderStore` keeps the file names in constants (`SystemFileName`,
-`ComponentsFolderName`, `ItemFileExtension`).
+`ComponentsFolderName`, `BuildUnitsFolderName`, `ItemFileExtension`).
 
 - What a file holds is a separate record in `Storage/` (`SystemFileDocument`,
-  `ComponentFileDocument`), with IDs as plain strings. Domain types are never serialized directly;
-  the store maps between the two.
+  `ComponentFileDocument`, `BuildUnitFileDocument`), with IDs as plain strings. Domain types are
+  never serialized directly; the store maps between the two.
 - Both JSON classes use `JsonSerializerDefaults.Web` (camelCase names) with `WriteIndented = true`
   and `IndentSize = 2`.
-- `system.json` carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `1`). `Load`
-  refuses a folder written with a newer version, with a `SystemFolderException` asking the user to
-  update the app.
+- `system.json` carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `2`; version 1
+  folders, which have no build units, still open). `Load` refuses a folder written with a newer
+  version, with a `SystemFolderException` asking the user to update the app.
 - An unreadable `code-locations.json` becomes an `IOException` naming the file, which the app shows
   as an error like any other disk problem.
 
@@ -172,8 +189,9 @@ moves it over the real file. A failure part-way never leaves a half-written file
 When a system folder can't be read, `JsonSystemFolderStore.Load` throws `SystemFolderException`
 with a user-facing message naming the file at fault, and keeps the original as the inner
 exception. It wraps each kind of problem the same way: a missing `system.json`, JSON that can't be
-parsed (`ReadDocument`), a bad ID (`ParseId`), a component file owned by another system, and a
-domain rule the saved system breaks (around `SoftwareSystem.Restore`).
+parsed (`ReadDocument`), a bad ID (`ParseId`), a component file owned by another system, a build
+unit file whose name doesn't match its data or whose component isn't in the system, a bad code
+path, and a domain rule the saved system breaks (around `SoftwareSystem.Restore`).
 
 ```csharp
 catch (DomainRuleException exception)

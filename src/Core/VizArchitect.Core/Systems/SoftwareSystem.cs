@@ -44,6 +44,10 @@ public sealed class SoftwareSystem
     foreach (Component component in components)
     {
       system.AddComponent(component.Id, component.Name, component.Description);
+      foreach (BuildUnit buildUnit in component.BuildUnits)
+      {
+        system.AddBuildUnit(component.Id, buildUnit.Id, buildUnit.Name, buildUnit.Description, buildUnit.CodePath);
+      }
     }
 
     return system;
@@ -118,7 +122,7 @@ public sealed class SoftwareSystem
   }
 
   /// <summary>
-  /// Changes a component's ID, name and description.
+  /// Changes a component's ID, name and description. Its build units stay with it.
   /// </summary>
   /// <exception cref="DomainRuleException">
   /// There's no component with <paramref name="currentId"/>, the name is blank, or another
@@ -129,7 +133,8 @@ public sealed class SoftwareSystem
     int index = IndexOfComponent(currentId);
     RequireComponentIsUnique(currentId, id, name);
 
-    components[index] = new Component(id, name, description, Id);
+    IReadOnlyList<BuildUnit> buildUnits = BuildUnitsOwnedBy(id, components[index].BuildUnits);
+    components[index] = new Component(id, name, description, Id, buildUnits);
   }
 
   /// <summary>
@@ -142,12 +147,117 @@ public sealed class SoftwareSystem
     components.RemoveAt(index);
   }
 
+  /// <summary>
+  /// Adds a build unit to a component.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// There's no component with <paramref name="componentId"/>, the name is blank, or another build
+  /// unit in the component already has the ID or name.
+  /// </exception>
+  public void AddBuildUnit(ItemId componentId, ItemId id, string name, string? description, CodePath? codePath)
+  {
+    int index = IndexOfComponent(componentId);
+    Component component = components[index];
+    RequireBuildUnitIsUnique(component, null, id, name);
+
+    BuildUnit buildUnit = new BuildUnit(id, name, description, codePath, componentId);
+    List<BuildUnit> buildUnits = component.BuildUnits.Append(buildUnit).ToList();
+    components[index] = component.WithBuildUnits(buildUnits);
+  }
+
+  /// <summary>
+  /// Changes a build unit's ID, name, description and code path.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// There's no such component or build unit, the name is blank, or another build unit in the
+  /// component already has the new ID or name.
+  /// </exception>
+  public void EditBuildUnit(
+    ItemId componentId,
+    ItemId currentId,
+    ItemId id,
+    string name,
+    string? description,
+    CodePath? codePath)
+  {
+    int componentIndex = IndexOfComponent(componentId);
+    Component component = components[componentIndex];
+    int buildUnitIndex = IndexOfBuildUnit(component, currentId);
+    RequireBuildUnitIsUnique(component, currentId, id, name);
+
+    List<BuildUnit> buildUnits = component.BuildUnits.ToList();
+    buildUnits[buildUnitIndex] = new BuildUnit(id, name, description, codePath, componentId);
+    components[componentIndex] = component.WithBuildUnits(buildUnits);
+  }
+
+  /// <summary>
+  /// Removes a build unit from its component.
+  /// </summary>
+  /// <exception cref="DomainRuleException">There's no such component or build unit.</exception>
+  public void RemoveBuildUnit(ItemId componentId, ItemId id)
+  {
+    int componentIndex = IndexOfComponent(componentId);
+    Component component = components[componentIndex];
+    int buildUnitIndex = IndexOfBuildUnit(component, id);
+
+    List<BuildUnit> buildUnits = component.BuildUnits.ToList();
+    buildUnits.RemoveAt(buildUnitIndex);
+    components[componentIndex] = component.WithBuildUnits(buildUnits);
+  }
+
+  private static int IndexOfBuildUnit(Component component, ItemId id)
+  {
+    int index = component.BuildUnits.ToList().FindIndex(buildUnit => buildUnit.Id == id);
+    if (index < 0)
+    {
+      throw new DomainRuleException($"\"{component.Name}\" has no build unit with the ID \"{id}\".");
+    }
+
+    return index;
+  }
+
+  private static IReadOnlyList<BuildUnit> BuildUnitsOwnedBy(ItemId componentId, IReadOnlyList<BuildUnit> buildUnits)
+  {
+    return buildUnits
+      .Select(buildUnit => new BuildUnit(buildUnit.Id, buildUnit.Name, buildUnit.Description, buildUnit.CodePath, componentId))
+      .ToList();
+  }
+
+  private static void RequireBuildUnitIsUnique(Component component, ItemId? ownId, ItemId id, string name)
+  {
+    ItemName.RequireValid(name);
+
+    foreach (BuildUnit other in component.BuildUnits)
+    {
+      if (other.Id == ownId)
+      {
+        continue;
+      }
+
+      if (other.Id == id)
+      {
+        throw new DomainRuleException($"Another build unit in \"{component.Name}\" already has the ID \"{id}\".");
+      }
+
+      if (ItemName.IsSame(other.Name, name))
+      {
+        throw new DomainRuleException($"Another build unit in \"{component.Name}\" is already named \"{other.Name}\".");
+      }
+    }
+  }
+
   private void MoveComponentsTo(ItemId systemId)
   {
     for (int index = 0; index < components.Count; index++)
     {
       Component component = components[index];
-      components[index] = new Component(component.Id, component.Name, component.Description, systemId);
+
+      components[index] = new Component(
+        component.Id,
+        component.Name,
+        component.Description,
+        systemId,
+        component.BuildUnits);
     }
   }
 

@@ -1,6 +1,7 @@
 using VizArchitect.App.Desktop.Text;
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Dialogs;
@@ -12,17 +13,18 @@ using VizArchitect.Core.Systems;
 namespace VizArchitect.App.Desktop.ViewModels;
 
 /// <summary>
-/// The map of the open system at the System level: a box per component, and the status bar.
+/// The map of the open system: the level shown, plus what's there on every level (the status bar
+/// and the system's own buttons).
 /// </summary>
 public partial class SystemMapViewModel : ObservableObject
 {
   private readonly IDialogService dialogs;
+  private readonly SystemLevelViewModel systemLevel;
+  private readonly Dictionary<ItemId, ComponentLevelViewModel> componentLevels =
+    new Dictionary<ItemId, ComponentLevelViewModel>();
 
   [ObservableProperty]
-  [NotifyCanExecuteChangedFor(nameof(EditComponentCommand))]
-  [NotifyCanExecuteChangedFor(nameof(RenameComponentCommand))]
-  [NotifyCanExecuteChangedFor(nameof(RemoveComponentCommand))]
-  private ComponentBoxViewModel? selectedBox;
+  private MapLevelViewModel level;
 
   /// <summary>
   /// Creates the map for an open system.
@@ -32,7 +34,9 @@ public partial class SystemMapViewModel : ObservableObject
     OpenSystem = openSystem;
     this.dialogs = dialogs;
 
-    ReloadBoxes(null);
+    systemLevel = new SystemLevelViewModel(openSystem, dialogs, OpenComponent);
+    level = systemLevel;
+    RebuildBreadcrumbs();
     openSystem.Changed += OnOpenSystemChanged;
   }
 
@@ -42,9 +46,25 @@ public partial class SystemMapViewModel : ObservableObject
   public OpenSystem OpenSystem { get; }
 
   /// <summary>
-  /// One box per component.
+  /// The path above the map: the system, then the component shown, if any. The last one is the
+  /// level shown.
   /// </summary>
-  public ObservableCollection<ComponentBoxViewModel> Boxes { get; } = new ObservableCollection<ComponentBoxViewModel>();
+  public ObservableCollection<BreadcrumbViewModel> Breadcrumbs { get; } = new ObservableCollection<BreadcrumbViewModel>();
+
+  /// <summary>
+  /// Shows a component's level. A component opened before shows the same level again, so its
+  /// boxes stay where they were.
+  /// </summary>
+  public void OpenComponent(ItemId componentId)
+  {
+    if (!componentLevels.TryGetValue(componentId, out ComponentLevelViewModel? componentLevel))
+    {
+      componentLevel = new ComponentLevelViewModel(OpenSystem, componentId, dialogs);
+      componentLevels[componentId] = componentLevel;
+    }
+
+    Level = componentLevel;
+  }
 
   /// <summary>
   /// The status bar text: when the code was last read.
@@ -82,6 +102,12 @@ public partial class SystemMapViewModel : ObservableObject
   }
 
   [RelayCommand]
+  private void GoToSystemLevel()
+  {
+    Level = systemLevel;
+  }
+
+  [RelayCommand]
   private async Task SetCodeLocation()
   {
     CodeLocationDialogViewModel dialog = new CodeLocationDialogViewModel(OpenSystem, dialogs);
@@ -108,43 +134,6 @@ public partial class SystemMapViewModel : ObservableObject
     await dialogs.ShowDialog(dialog);
   }
 
-  [RelayCommand]
-  private async Task AddComponent()
-  {
-    ComponentDialogViewModel dialog = ComponentDialogViewModel.ForAdd(OpenSystem);
-    await dialogs.ShowDialog(dialog);
-  }
-
-  [RelayCommand(CanExecute = nameof(HasSelectedBox))]
-  private async Task EditComponent()
-  {
-    Component component = SelectedComponent();
-    ComponentDialogViewModel dialog = ComponentDialogViewModel.ForEdit(OpenSystem, component);
-    await dialogs.ShowDialog(dialog);
-  }
-
-  [RelayCommand(CanExecute = nameof(HasSelectedBox))]
-  private async Task RenameComponent()
-  {
-    Component component = SelectedComponent();
-    RenameComponentDialogViewModel dialog = new RenameComponentDialogViewModel(OpenSystem, component);
-    await dialogs.ShowDialog(dialog);
-  }
-
-  [RelayCommand(CanExecute = nameof(HasSelectedBox))]
-  private async Task RemoveComponent()
-  {
-    Component component = SelectedComponent();
-    string question = string.Format(CultureInfo.CurrentCulture, DialogText.RemoveComponentQuestionFormat, component.Name);
-    bool isConfirmed = await dialogs.Confirm(DialogText.RemoveComponentTitle, question, DialogText.Remove);
-    if (!isConfirmed)
-    {
-      return;
-    }
-
-    OpenSystem.Apply(new RemoveComponentChange(component.Id));
-  }
-
   private async Task ApplyCodeLocation(CodeLocationDialogViewModel dialog)
   {
     string? newCodePath = dialog.NewCodePath;
@@ -164,52 +153,63 @@ public partial class SystemMapViewModel : ObservableObject
     await OpenSystem.SetMachineCodeLocation(newCodePath);
   }
 
-  private void OnOpenSystemChanged(object? sender, SystemChangedEventArgs args)
-  {
-    ReloadBoxes(args.Change);
-    OnPropertyChanged(nameof(StatusText));
-    OnPropertyChanged(nameof(CodeLocationText));
-  }
+  partial void OnLevelChanged(MapLevelViewModel value) => RebuildBreadcrumbs();
 
-  // A component whose ID just changed gets a new box key; the map keeps it where it was by its
-  // previous key.
-  private static string? PreviousKeyOf(Component component, ISystemChange? change)
+  // A component keeps its level, and so its boxes' spots, when its ID changes.
+  private void FollowComponentIdChange(ISystemChange? change)
   {
     EditComponentChange? edit = change as EditComponentChange;
-    if (edit is null)
+    if (edit is null || edit.CurrentId == edit.Id)
     {
-      return null;
+      return;
     }
 
-    bool isThisComponent = edit.Id == component.Id;
-    bool hasIdChanged = edit.CurrentId != edit.Id;
-    if (!isThisComponent || !hasIdChanged)
+    if (!componentLevels.Remove(edit.CurrentId, out ComponentLevelViewModel? componentLevel))
     {
-      return null;
+      return;
     }
 
-    return edit.CurrentId.Value;
+    componentLevels[edit.Id] = componentLevel;
+    componentLevel.FollowIdChange(edit.Id);
   }
 
-  private bool HasSelectedBox() => SelectedBox is not null;
-
-  private Component SelectedComponent()
+  private void DropLevelsOfRemovedComponents()
   {
-    ItemId selectedId = SelectedBox!.ComponentId;
-    return OpenSystem.System.Components.Single(component => component.Id == selectedId);
+    HashSet<ItemId> componentIds = OpenSystem.System.Components.Select(component => component.Id).ToHashSet();
+    List<ItemId> removedIds = componentLevels.Keys.Where(id => !componentIds.Contains(id)).ToList();
+    foreach (ItemId removedId in removedIds)
+    {
+      componentLevels.Remove(removedId, out ComponentLevelViewModel? removedLevel);
+      if (Level == removedLevel)
+      {
+        Level = systemLevel;
+      }
+    }
   }
 
-  private void ReloadBoxes(ISystemChange? change)
+  private void RebuildBreadcrumbs()
   {
-    string? selectedKey = SelectedBox?.Key;
+    Breadcrumbs.Clear();
 
-    Boxes.Clear();
-    foreach (Component component in OpenSystem.System.Components)
+    bool isSystemLevel = Level == systemLevel;
+    Breadcrumbs.Add(new BreadcrumbViewModel(OpenSystem.System.Name, GoToSystemLevelCommand, isSystemLevel));
+    if (Level is not ComponentLevelViewModel componentLevel)
     {
-      string? previousKey = PreviousKeyOf(component, change);
-      Boxes.Add(new ComponentBoxViewModel(component, previousKey));
+      return;
     }
 
-    SelectedBox = Boxes.FirstOrDefault(box => box.Key == selectedKey);
+    Component? component = OpenSystem.System.Components.FirstOrDefault(candidate => candidate.Id == componentLevel.ComponentId);
+    string componentName = component?.Name ?? componentLevel.ComponentId.Value;
+    ICommand openComponent = new RelayCommand(() => OpenComponent(componentLevel.ComponentId));
+    Breadcrumbs.Add(new BreadcrumbViewModel(componentName, openComponent, true));
+  }
+
+  private void OnOpenSystemChanged(object? sender, SystemChangedEventArgs args)
+  {
+    FollowComponentIdChange(args.Change);
+    DropLevelsOfRemovedComponents();
+    RebuildBreadcrumbs();
+    OnPropertyChanged(nameof(StatusText));
+    OnPropertyChanged(nameof(CodeLocationText));
   }
 }

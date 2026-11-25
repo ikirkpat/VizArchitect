@@ -75,4 +75,51 @@ public class ComponentChangeTests
     Assert.Equal(currentId, change.CurrentId);
     Assert.Equal(newId, change.Id);
   }
+
+  [Fact]
+  public void RemoveComponentChange_DeletesItsBuildUnitsFiles()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId componentId = ItemId.Parse("orders");
+    ItemId apiId = ItemId.Parse("api");
+    ItemId workerId = ItemId.Parse("worker");
+    system.AddComponent(componentId, "Orders", null);
+    system.AddBuildUnit(componentId, apiId, "API", null, null);
+    system.AddBuildUnit(componentId, workerId, "Worker", null, null);
+    RemoveComponentChange change = new RemoveComponentChange(componentId);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    ItemRef[] expected =
+    {
+      ItemRef.ForComponent(componentId),
+      ItemRef.ForBuildUnit(componentId, apiId),
+      ItemRef.ForBuildUnit(componentId, workerId),
+    };
+
+    Assert.Equal(expected, change.FilesToDelete);
+  }
+
+  [Fact]
+  public void EditComponentChange_WithANewId_WritesItsBuildUnitsUnderTheNewIdAndDeletesTheOld()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId oldId = ItemId.Parse("orders");
+    ItemId newId = ItemId.Parse("orders-service");
+    ItemId apiId = ItemId.Parse("api");
+    system.AddComponent(oldId, "Orders", null);
+    system.AddBuildUnit(oldId, apiId, "API", null, null);
+    EditComponentChange change = new EditComponentChange(oldId, newId, "Orders service", null);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Equal(new[] { ItemRef.ForComponent(newId), ItemRef.ForBuildUnit(newId, apiId) }, change.FilesToWrite);
+    Assert.Equal(new[] { ItemRef.ForComponent(oldId), ItemRef.ForBuildUnit(oldId, apiId) }, change.FilesToDelete);
+  }
 }

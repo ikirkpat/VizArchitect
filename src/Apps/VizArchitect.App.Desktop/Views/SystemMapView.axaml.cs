@@ -3,7 +3,7 @@ using Avalonia.Controls;
 namespace VizArchitect.App.Desktop.Views;
 
 /// <summary>
-/// The map of the open system at the System level, with its status bar.
+/// The map of the open system at the level shown, with its status bar.
 /// </summary>
 public partial class SystemMapView : UserControl
 {
@@ -16,11 +16,17 @@ public partial class SystemMapView : UserControl
   /// <summary>The name of the status bar's code location text.</summary>
   public const string CodeLocationTextName = "CodeLocationText";
 
-  /// <summary>The name of the Code location button.</summary>
-  public const string SetCodeLocationButtonName = "SetCodeLocationButton";
+  /// <summary>The name of the menu a right-click on empty map space opens.</summary>
+  public const string MapMenuName = "MapMenu";
 
-  /// <summary>The name of the map menu's Add component item.</summary>
-  public const string AddComponentMenuItemName = "AddComponentMenuItem";
+  /// <summary>The name of the menu a right-click on a box opens.</summary>
+  public const string BoxMenuName = "BoxMenu";
+
+  /// <summary>The name of the breadcrumbs above the map.</summary>
+  public const string BreadcrumbsName = "Breadcrumbs";
+
+  /// <summary>The name of the hint shown over an empty map level.</summary>
+  public const string EmptyHintName = "EmptyHint";
 
   /// <summary>The name of the canvas that draws the boxes.</summary>
   public const string CanvasName = "Canvas";

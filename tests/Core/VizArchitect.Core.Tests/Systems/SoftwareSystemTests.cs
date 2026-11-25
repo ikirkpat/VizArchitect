@@ -184,5 +184,249 @@ public class SoftwareSystemTests
     // Then
     Assert.Equal(relativePath, system.SharedCodeLocation);
   }
-}
 
+  [Fact]
+  public void AddBuildUnit_AddsItToItsComponent()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders", "billing");
+    ItemId componentId = ItemId.Parse("orders");
+    ItemId buildUnitId = ItemId.Parse("api");
+    CodePath codePath = CodePath.Parse("src/Orders.Api/Orders.Api.csproj");
+
+    // When
+    system.AddBuildUnit(componentId, buildUnitId, "Orders API", "Web API", codePath);
+
+    // Then
+    Component orders = system.Components.Single(component => component.Id == componentId);
+    BuildUnit buildUnit = Assert.Single(orders.BuildUnits);
+    Assert.Equal(buildUnitId, buildUnit.Id);
+    Assert.Equal("Orders API", buildUnit.Name);
+    Assert.Equal("Web API", buildUnit.Description);
+    Assert.Equal(codePath, buildUnit.CodePath);
+    Assert.Equal(componentId, buildUnit.ComponentId);
+    Assert.Empty(system.Components.Single(component => component.Id.Value == "billing").BuildUnits);
+  }
+
+  [Fact]
+  public void AddBuildUnit_RefusesAnIdTakenInTheSameComponent()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders");
+    ItemId componentId = ItemId.Parse("orders");
+    ItemId buildUnitId = ItemId.Parse("api");
+    system.AddBuildUnit(componentId, buildUnitId, "Orders API", null, null);
+
+    // When / Then
+    Assert.Throws<DomainRuleException>(() => system.AddBuildUnit(componentId, buildUnitId, "Other", null, null));
+    Assert.Single(system.Components[0].BuildUnits);
+  }
+
+  [Fact]
+  public void AddBuildUnit_RefusesANameTakenInTheSameComponentIgnoringCase()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders");
+    ItemId componentId = ItemId.Parse("orders");
+    system.AddBuildUnit(componentId, ItemId.Parse("api"), "Orders API", null, null);
+
+    // When / Then
+    Assert.Throws<DomainRuleException>(() => system.AddBuildUnit(componentId, ItemId.Parse("api-2"), "orders api", null, null));
+    Assert.Single(system.Components[0].BuildUnits);
+  }
+
+  [Fact]
+  public void AddBuildUnit_AllowsTheSameIdAndNameInAnotherComponent()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders", "billing");
+    ItemId buildUnitId = ItemId.Parse("api");
+    system.AddBuildUnit(ItemId.Parse("orders"), buildUnitId, "API", null, null);
+
+    // When
+    system.AddBuildUnit(ItemId.Parse("billing"), buildUnitId, "API", null, null);
+
+    // Then
+    Assert.All(system.Components, component => Assert.Single(component.BuildUnits));
+  }
+
+  [Fact]
+  public void AddBuildUnit_RefusesABlankName()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders");
+
+    // When / Then
+    Assert.Throws<DomainRuleException>(() => system.AddBuildUnit(ItemId.Parse("orders"), ItemId.Parse("api"), " ", null, null));
+  }
+
+  [Fact]
+  public void AddBuildUnit_RefusesAnUnknownComponent()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders");
+
+    // When / Then
+    Assert.Throws<DomainRuleException>(() => system.AddBuildUnit(ItemId.Parse("billing"), ItemId.Parse("api"), "API", null, null));
+  }
+
+  [Fact]
+  public void EditComponent_KeepsItsBuildUnitsAndTheyFollowANewId()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders");
+    ItemId oldId = ItemId.Parse("orders");
+    ItemId newId = ItemId.Parse("orders-service");
+    system.AddBuildUnit(oldId, ItemId.Parse("api"), "API", null, null);
+
+    // When
+    system.EditComponent(oldId, newId, "Orders service", null);
+
+    // Then
+    BuildUnit buildUnit = Assert.Single(system.Components[0].BuildUnits);
+    Assert.Equal("api", buildUnit.Id.Value);
+    Assert.Equal(newId, buildUnit.ComponentId);
+  }
+
+  [Fact]
+  public void EditDetails_KeepsEveryComponentsBuildUnits()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders");
+    system.AddBuildUnit(ItemId.Parse("orders"), ItemId.Parse("api"), "API", null, null);
+
+    // When
+    system.EditDetails(ItemId.Parse("store"), "Store", null);
+
+    // Then
+    Assert.Single(system.Components[0].BuildUnits);
+  }
+
+  [Fact]
+  public void Restore_PutsBuildUnitsInTheirComponents()
+  {
+    // Given
+    ItemId systemId = ItemId.Parse("shop");
+    ItemId ordersId = ItemId.Parse("orders");
+    CodePath codePath = CodePath.Parse("src/Orders.Api");
+    BuildUnit api = new BuildUnit(ItemId.Parse("api"), "Orders API", "Web API", codePath, ordersId);
+    Component orders = new Component(ordersId, "Orders", null, systemId, new[] { api });
+
+    // When
+    SoftwareSystem system = SoftwareSystem.Restore(systemId, "Shop", null, null, null, new[] { orders });
+
+    // Then
+    BuildUnit restored = Assert.Single(system.Components[0].BuildUnits);
+    Assert.Equal("api", restored.Id.Value);
+    Assert.Equal("Orders API", restored.Name);
+    Assert.Equal("Web API", restored.Description);
+    Assert.Equal(codePath, restored.CodePath);
+    Assert.Equal(ordersId, restored.ComponentId);
+  }
+
+  [Fact]
+  public void Restore_RefusesBuildUnitsThatBreakARule()
+  {
+    // Given
+    ItemId systemId = ItemId.Parse("shop");
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId apiId = ItemId.Parse("api");
+    BuildUnit first = new BuildUnit(apiId, "Orders API", null, null, ordersId);
+    BuildUnit second = new BuildUnit(apiId, "Another API", null, null, ordersId);
+    Component orders = new Component(ordersId, "Orders", null, systemId, new[] { first, second });
+
+    // When / Then
+    Assert.Throws<DomainRuleException>(() => SoftwareSystem.Restore(systemId, "Shop", null, null, null, new[] { orders }));
+  }
+
+  [Fact]
+  public void EditBuildUnit_ChangesItsDetails()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders");
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId oldId = ItemId.Parse("api");
+    ItemId newId = ItemId.Parse("web-api");
+    system.AddBuildUnit(ordersId, oldId, "API", null, null);
+    CodePath codePath = CodePath.Parse("src/Web");
+
+    // When
+    system.EditBuildUnit(ordersId, oldId, newId, "Web API", "Public API", codePath);
+
+    // Then
+    BuildUnit buildUnit = Assert.Single(system.Components[0].BuildUnits);
+    Assert.Equal(newId, buildUnit.Id);
+    Assert.Equal("Web API", buildUnit.Name);
+    Assert.Equal("Public API", buildUnit.Description);
+    Assert.Equal(codePath, buildUnit.CodePath);
+  }
+
+  [Fact]
+  public void EditBuildUnit_RefusesAnIdOrNameTakenInTheSameComponent()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders");
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId apiId = ItemId.Parse("api");
+    system.AddBuildUnit(ordersId, apiId, "API", null, null);
+    system.AddBuildUnit(ordersId, ItemId.Parse("worker"), "Worker", null, null);
+
+    // When / Then
+    Assert.Throws<DomainRuleException>(() => system.EditBuildUnit(ordersId, apiId, ItemId.Parse("worker"), "API", null, null));
+    Assert.Throws<DomainRuleException>(() => system.EditBuildUnit(ordersId, apiId, apiId, "worker", null, null));
+  }
+
+  [Fact]
+  public void RemoveBuildUnit_RemovesIt()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders");
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId apiId = ItemId.Parse("api");
+    system.AddBuildUnit(ordersId, apiId, "API", null, null);
+    system.AddBuildUnit(ordersId, ItemId.Parse("worker"), "Worker", null, null);
+
+    // When
+    system.RemoveBuildUnit(ordersId, apiId);
+
+    // Then
+    Assert.Equal("worker", Assert.Single(system.Components[0].BuildUnits).Id.Value);
+  }
+
+  [Fact]
+  public void RemoveBuildUnit_RefusesAnUnknownBuildUnit()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders");
+
+    // When / Then
+    Assert.Throws<DomainRuleException>(() => system.RemoveBuildUnit(ItemId.Parse("orders"), ItemId.Parse("api")));
+  }
+
+  [Fact]
+  public void RemoveComponent_RemovesItsBuildUnits()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders");
+    ItemId ordersId = ItemId.Parse("orders");
+    system.AddBuildUnit(ordersId, ItemId.Parse("api"), "API", null, null);
+
+    // When
+    system.RemoveComponent(ordersId);
+    system.AddComponent(ordersId, "Orders", null);
+
+    // Then
+    Assert.Empty(system.Components[0].BuildUnits);
+  }
+
+  private static SoftwareSystem SystemWithComponents(params string[] componentIds)
+  {
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    foreach (string componentId in componentIds)
+    {
+      system.AddComponent(ItemId.Parse(componentId), componentId, null);
+    }
+
+    return system;
+  }
+}

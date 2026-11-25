@@ -22,6 +22,18 @@ public interface IDialogService
   Task<string?> PickCodeFolder();
 
   /// <summary>
+  /// Asks which file a build unit's code is in, starting in <paramref name="startFolder"/> if
+  /// given. Returns null if the user backs out.
+  /// </summary>
+  Task<string?> PickBuildUnitFile(string? startFolder);
+
+  /// <summary>
+  /// Asks which folder a build unit's code is in, starting in <paramref name="startFolder"/> if
+  /// given. Returns null if the user backs out.
+  /// </summary>
+  Task<string?> PickBuildUnitFolder(string? startFolder);
+
+  /// <summary>
   /// Asks whether to save, discard or keep unsaved work.
   /// </summary>
   Task<UnsavedChoice> AskUnsaved();

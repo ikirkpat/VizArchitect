@@ -7,7 +7,7 @@ using VizArchitect.App.Desktop.ViewModels;
 namespace VizArchitect.App.Desktop.Views;
 
 /// <summary>
-/// The app's only window: the File menu and the map of the open system.
+/// The app's only window: the File and Edit menus and the map of the open system.
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -22,6 +22,12 @@ public partial class MainWindow : Window
 
   /// <summary>The name of the File → Exit menu item.</summary>
   public const string ExitMenuItemName = "ExitMenuItem";
+
+  /// <summary>The name of the Edit menu.</summary>
+  public const string EditMenuName = "EditMenu";
+
+  /// <summary>The name of the Edit → Edit System Code Location menu item.</summary>
+  public const string EditSystemCodeLocationMenuItemName = "EditSystemCodeLocationMenuItem";
 
   /// <summary>The name of the map of the open system.</summary>
   public const string MapViewName = "MapView";
@@ -38,20 +44,25 @@ public partial class MainWindow : Window
 
     this.viewModel = viewModel;
     DataContext = viewModel;
-    SetFileShortcuts(viewModel);
+    SetMenuShortcuts(viewModel);
     viewModel.CloseRequested += OnCloseRequested;
     Closing += OnClosing;
   }
 
   // The command key is Ctrl on Windows and Linux and Cmd on macOS. A window key binding runs each
-  // File item's command (a HotKey on an item inside a closed submenu never fires), and the item's
+  // menu item's command (a HotKey on an item inside a closed submenu never fires), and the item's
   // InputGesture shows the shortcut in the menu.
-  private void SetFileShortcuts(MainWindowViewModel viewModel)
+  private void SetMenuShortcuts(MainWindowViewModel viewModel)
   {
     KeyModifiers commandModifiers = CommandModifiers();
     SetShortcut(NewSystemMenuItem, new KeyGesture(Key.N, commandModifiers), viewModel.NewSystemCommand);
     SetShortcut(OpenSystemMenuItem, new KeyGesture(Key.O, commandModifiers), viewModel.OpenSystemCommand);
     SetShortcut(SaveMenuItem, new KeyGesture(Key.S, commandModifiers), viewModel.SaveCommand);
+
+    SetShortcut(
+      EditSystemCodeLocationMenuItem,
+      new KeyGesture(Key.L, commandModifiers),
+      viewModel.EditSystemCodeLocationCommand);
   }
 
   private static KeyModifiers CommandModifiers()

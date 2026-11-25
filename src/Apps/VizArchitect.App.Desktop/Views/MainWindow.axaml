@@ -25,6 +25,11 @@
                   Header="{x:Static text:WindowText.Exit}"
                   Command="{Binding ExitCommand}" />
       </MenuItem>
+      <MenuItem x:Name="EditMenu" Header="{x:Static text:WindowText.Edit}">
+        <MenuItem x:Name="EditSystemCodeLocationMenuItem"
+                  Header="{x:Static text:WindowText.EditSystemCodeLocation}"
+                  Command="{Binding EditSystemCodeLocationCommand}" />
+      </MenuItem>
     </Menu>
     <Panel IsVisible="{Binding Map, Converter={x:Static ObjectConverters.IsNotNull}}">
       <views:SystemMapView x:Name="MapView" DataContext="{Binding Map}" />
