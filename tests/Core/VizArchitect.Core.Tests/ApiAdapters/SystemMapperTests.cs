@@ -2,6 +2,7 @@ using VizArchitect.Core.Api;
 using VizArchitect.Core.ApiAdapters;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Systems;
+using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Tests.ApiAdapters;
@@ -47,6 +48,44 @@ public class SystemMapperTests
     Assert.Equal("Web API", buildUnit.Description);
     Assert.Equal(codePath, buildUnit.CodePath);
     Assert.Equal(ordersId, buildUnit.ComponentId);
+  }
+
+  [Fact]
+  public void ToDto_MapsIntegrationsWithTheirPatternName()
+  {
+    // Given
+    ItemId systemId = ItemId.Parse("shop");
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId webId = ItemId.Parse("web");
+    ItemId domainId = ItemId.Parse("domain");
+    BuildUnit web = new BuildUnit(webId, "Web", null, null, ordersId);
+    BuildUnit domain = new BuildUnit(domainId, "Domain", null, null, ordersId);
+    Component orders = new Component(ordersId, "Orders", null, systemId, new[] { web, domain });
+
+    Integration link = new Integration(
+      new BuildUnitRef(ordersId, webId),
+      IntegrationCatalog.PackageManagerId,
+      new BuildUnitRef(ordersId, domainId),
+      IntegrationCatalog.PackageId,
+      IntegrationCatalog.PackageReferenceId);
+
+    SoftwareSystem system = SoftwareSystem.Restore(systemId, "Shop", null, null, null, new[] { orders }, new[] { link });
+
+    // When
+    SystemDto dto = SystemMapper.ToDto(system);
+
+    // Then
+    IntegrationDto integration = Assert.Single(dto.Integrations);
+    IntegrationRef expected = new IntegrationRef(
+      ordersId,
+      webId,
+      IntegrationCatalog.PackageManagerId,
+      ordersId,
+      domainId,
+      IntegrationCatalog.PackageId,
+      IntegrationCatalog.PackageReferenceId);
+    Assert.Equal(expected, integration.Link);
+    Assert.Equal("package reference", integration.PatternName);
   }
 
   [Fact]

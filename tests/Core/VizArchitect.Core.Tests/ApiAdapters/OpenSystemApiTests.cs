@@ -352,6 +352,107 @@ public class OpenSystemApiTests
     Assert.Empty(api.Current.Components[0].BuildUnits);
   }
 
+  [Fact]
+  public void SourcePointsOn_BuildUnit_ReturnsTheBuiltInSourcePointsAsDtos()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null));
+
+    // When
+    IReadOnlyList<SourcePointDto> points = api.SourcePointsOn(ItemKind.BuildUnit);
+
+    // Then
+    Assert.Equal(
+      new[]
+      {
+        new SourcePointDto(ItemId.Parse("package-manager"), "package manager", IntegrationIcon.Package),
+        new SourcePointDto(ItemId.Parse("source-reference"), "source reference", IntegrationIcon.Package),
+      },
+      points);
+  }
+
+  [Fact]
+  public void LinkTargetsFor_ReturnsPairsAndATargetPerBuildUnit()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null));
+    ItemId webId = ItemId.Parse("web");
+    ItemId domainId = ItemId.Parse("domain");
+    ItemId packageManagerId = ItemId.Parse("package-manager");
+    api.AddComponent(OrdersId, "Orders", null);
+    api.AddBuildUnit(OrdersId, webId, "Web", null, null);
+    api.AddBuildUnit(OrdersId, domainId, "Domain", null, null);
+
+    // When
+    LinkTargetsDto targets = api.LinkTargetsFor(OrdersId, webId, packageManagerId);
+
+    // Then
+    LinkPairDto pair = new LinkPairDto(
+      ItemId.Parse("package-reference"),
+      "package reference",
+      ItemId.Parse("package"),
+      "package",
+      IntegrationIcon.Package);
+    Assert.Equal(new[] { pair }, targets.Pairs);
+    KeyValuePair<ItemId, LinkTargetDto> target = Assert.Single(targets.Targets);
+    Assert.Equal(domainId, target.Key);
+    Assert.Equal(new LinkTargetDto(pair, null), target.Value);
+  }
+
+  [Fact]
+  public void AddIntegration_AppliesAPendingChangeAndRaisesChanged()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+    api.AddComponent(OrdersId, "Orders", null);
+    api.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null);
+    api.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null);
+    int changedCount = 0;
+    api.Changed += (sender, args) => changedCount++;
+    IntegrationRef link = new IntegrationRef(
+      OrdersId,
+      ItemId.Parse("web"),
+      ItemId.Parse("package-manager"),
+      OrdersId,
+      ItemId.Parse("domain"),
+      ItemId.Parse("package"),
+      ItemId.Parse("package-reference"));
+
+    // When
+    api.AddIntegration(link);
+
+    // Then
+    Assert.Equal(link, Assert.Single(api.Current.Integrations).Link);
+    Assert.True(api.HasUnsavedChanges);
+    Assert.Equal(1, changedCount);
+  }
+
+  [Fact]
+  public void RemoveIntegration_AppliesAPendingChange()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+    api.AddComponent(OrdersId, "Orders", null);
+    api.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null);
+    api.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null);
+    IntegrationRef link = new IntegrationRef(
+      OrdersId,
+      ItemId.Parse("web"),
+      ItemId.Parse("package-manager"),
+      OrdersId,
+      ItemId.Parse("domain"),
+      ItemId.Parse("package"),
+      ItemId.Parse("package-reference"));
+    api.AddIntegration(link);
+
+    // When
+    api.RemoveIntegration(link);
+
+    // Then
+    Assert.Empty(api.Current.Integrations);
+    Assert.True(api.HasUnsavedChanges);
+  }
+
   private static OpenSystem NewOpenSystem(string? folderPath, MachineCodeLocation? machine)
   {
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);

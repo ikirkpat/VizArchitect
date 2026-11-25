@@ -1,6 +1,7 @@
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
+using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Tests.Editing.Changes;
@@ -84,5 +85,57 @@ public class BuildUnitChangeTests
     Assert.Empty(system.Components[0].BuildUnits);
     Assert.Empty(change.FilesToWrite);
     Assert.Equal(new[] { ItemRef.ForBuildUnit(componentId, apiId) }, change.FilesToDelete);
+  }
+
+  [Fact]
+  public void RemoveBuildUnitChange_WritesTheFilesOfBuildUnitsThatLinkedToIt()
+  {
+    // Given
+    SoftwareSystem system = SystemWithWebLinkingToDomain();
+    ItemId ordersId = ItemId.Parse("orders");
+    RemoveBuildUnitChange change = new RemoveBuildUnitChange(ordersId, ItemId.Parse("domain"));
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Equal(new[] { ItemRef.ForBuildUnit(ordersId, ItemId.Parse("web")) }, change.FilesToWrite);
+    Assert.Equal(new[] { ItemRef.ForBuildUnit(ordersId, ItemId.Parse("domain")) }, change.FilesToDelete);
+  }
+
+  [Fact]
+  public void EditBuildUnitChange_NewId_WritesTheFilesOfBuildUnitsThatLinkedToIt()
+  {
+    // Given
+    SoftwareSystem system = SystemWithWebLinkingToDomain();
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId coreId = ItemId.Parse("core");
+    EditBuildUnitChange change = new EditBuildUnitChange(ordersId, ItemId.Parse("domain"), coreId, "Core", null, null);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Equal(
+      new[] { ItemRef.ForBuildUnit(ordersId, coreId), ItemRef.ForBuildUnit(ordersId, ItemId.Parse("web")) },
+      change.FilesToWrite);
+  }
+
+  private static SoftwareSystem SystemWithWebLinkingToDomain()
+  {
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId ordersId = ItemId.Parse("orders");
+    system.AddComponent(ordersId, "Orders", null);
+    system.AddBuildUnit(ordersId, ItemId.Parse("web"), "Web", null, null);
+    system.AddBuildUnit(ordersId, ItemId.Parse("domain"), "Domain", null, null);
+
+    Integration link = new Integration(
+      new BuildUnitRef(ordersId, ItemId.Parse("web")),
+      IntegrationCatalog.PackageManagerId,
+      new BuildUnitRef(ordersId, ItemId.Parse("domain")),
+      IntegrationCatalog.PackageId,
+      IntegrationCatalog.PackageReferenceId);
+    system.AddIntegration(link);
+    return system;
   }
 }

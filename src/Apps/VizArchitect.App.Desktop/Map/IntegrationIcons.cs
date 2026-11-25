@@ -1,0 +1,42 @@
+using Avalonia;
+using Avalonia.Media;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.App.Desktop.Map;
+
+/// <summary>
+/// Draws the icon Core names for an integration point.
+/// </summary>
+public static class IntegrationIcons
+{
+  private const double CornerRadius = 4;
+  private const double Inset = 5;
+  private const double StrokeThickness = 1.5;
+
+  private static readonly IBrush Background = new SolidColorBrush(Color.FromRgb(0xFF, 0xF4, 0xE0));
+  private static readonly IBrush Ink = new SolidColorBrush(Color.FromRgb(0x8A, 0x5A, 0x14));
+
+  /// <summary>
+  /// Draws an icon filling a spot, in the current transform's units.
+  /// </summary>
+  public static void Draw(DrawingContext context, IntegrationIcon icon, Rect spot)
+  {
+    Pen pen = new Pen(Ink, StrokeThickness);
+    context.DrawRectangle(Background, pen, spot, CornerRadius, CornerRadius);
+
+    if (icon == IntegrationIcon.Package)
+    {
+      DrawPackage(context, pen, spot.Deflate(Inset));
+    }
+  }
+
+  // A parcel: a box with a lid line and a strip of tape down its middle.
+  private static void DrawPackage(DrawingContext context, Pen pen, Rect box)
+  {
+    context.DrawRectangle(null, pen, box);
+
+    double lidY = box.Top + (box.Height / 3);
+    context.DrawLine(pen, new Point(box.Left, lidY), new Point(box.Right, lidY));
+    context.DrawLine(pen, new Point(box.Center.X, box.Top), new Point(box.Center.X, box.Bottom));
+  }
+}

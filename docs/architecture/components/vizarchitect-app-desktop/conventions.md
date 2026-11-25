@@ -58,10 +58,17 @@ files it reads and writes through `VizArchitect.Core`.
   box goes where you right-clicked. Right-clicking an item selects it and opens its menu (component:
   Open, Edit, Rename, Remove; build unit: Edit, Rename, Edit Code, Remove). Each later level
   follows the same pattern.
+- **Build units are linked by dragging or clicking from a hover icon.** Hovering a build unit shows
+  its source integration points' icons beside it, each named in a tooltip. Dragging from one, or
+  clicking it and moving, draws an arrow. Build units under the pointer show a target look (a
+  different color from the selection look) or a not-allowed look with Core's reason. Letting go,
+  or clicking again, links them; doing it on empty space adds a build unit first. Escape, a
+  right-click, or focus moving away cancels. Links are lines with arrowheads, labeled with their
+  pattern's name; right-clicking a line opens its menu (Remove).
 - **Actions on the open system itself are a button above the map (Edit system) or an Edit menu
   item (Edit System Code Location).**
-- **The selected item is removed with Delete or Backspace**, which asks first, as the menu's
-  Remove does.
+- **The selected item is removed with Delete or Backspace**, as the menu's Remove does. Removing
+  a box asks first; removing a link doesn't. One thing (a box or a line) is selected at a time.
 - **Menu items have shortcuts** using the platform's command key (Ctrl on Windows and Linux,
   Cmd on macOS): New system (N), Open system (O), Save (S), Edit System Code Location (L). The menu shows them, and each runs
   through a window key binding bound to its menu item's command, so it's greyed out when the
@@ -170,11 +177,14 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   `Views/`.
 - **Custom-drawn controls for the map.** The map is drawn by one control that renders the current
   level's boxes itself through one zoom-and-pan transform, and turns pointer input into selection,
-  panning, box dragging, zooming, double-click to open, and right-click menus. It keeps a
+  panning, box dragging, zooming, double-click to open, and right-click menus. It also draws the
+  level's lines and, while linking, the arrow and the target and not-allowed looks, and hands
+  pointer input for linking to the level view model. It keeps a
   `LevelScreenState` (positions and view) per level object, held weakly so a closed system's
   levels go away. The math lives in plain classes in `Map/`, so it can be unit tested: `BoxLayout`
-  works out automatic positions, `BoxPlacements` keeps each box's position, and `MapViewport` keeps
-  zoom and pan.
+  works out automatic positions, `BoxPlacements` keeps each box's position, `MapViewport` keeps
+  zoom and pan, `LinkGeometry` places icons, line ends, arrowheads and labels and hit-tests lines,
+  and `LinkGesture` tells a drag from a click when linking, and a pan from an activation.
 
 ### View models
 
@@ -189,7 +199,10 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   `StatusText` is a plain getter over `IOpenSystem`, not a stored field.
 - **One view model per map level.** A level derives from `MapLevelViewModel`: its boxes
   (`MapBoxViewModel`), selection, right-click menus as data (`MapMenuItemViewModel`, text from
-  `MapText`), empty hint, depth, and its open and remove commands. Each level subscribes to
+  `MapText`), empty hint, depth, and its open and remove commands, plus its lines
+  (`MapLineViewModel`), selected line and line menu, and, on levels that link items, its
+  `LinkingViewModel`, which holds the verdicts `IOpenSystem.LinkTargetsFor` returned when linking
+  started. Any `IOpenSystem.Changed` ends linking. Each level subscribes to
   `IOpenSystem.Changed` and reloads itself. `SystemMapViewModel` holds what's on every level (status
   bar, system buttons, breadcrumbs) and the current `Level`, and keeps one level object per
   component visited until the system closes. A new level is a new class.

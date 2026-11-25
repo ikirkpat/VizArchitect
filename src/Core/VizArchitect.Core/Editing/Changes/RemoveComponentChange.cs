@@ -5,12 +5,14 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.Core.Editing.Changes;
 
 /// <summary>
-/// Removes a component and its build units. The next save deletes their files.
+/// Removes a component, its build units and their links. The next save deletes their files and
+/// rewrites the files of build units outside it whose links pointed in.
 /// </summary>
 public sealed class RemoveComponentChange : ISystemChange
 {
   private readonly ItemId id;
   private IReadOnlyList<ItemRef> filesToDelete;
+  private IReadOnlyList<ItemRef> filesToWrite = Array.Empty<ItemRef>();
 
   /// <summary>
   /// Creates the change.
@@ -22,7 +24,7 @@ public sealed class RemoveComponentChange : ISystemChange
   }
 
   /// <inheritdoc />
-  public IReadOnlyList<ItemRef> FilesToWrite { get; } = Array.Empty<ItemRef>();
+  public IReadOnlyList<ItemRef> FilesToWrite => filesToWrite;
 
   /// <inheritdoc />
   public IReadOnlyList<ItemRef> FilesToDelete => filesToDelete;
@@ -31,7 +33,10 @@ public sealed class RemoveComponentChange : ISystemChange
   public void ApplyTo(SoftwareSystem system)
   {
     IReadOnlyList<BuildUnit> buildUnits = BuildUnitsOf(system, id);
+    IReadOnlyList<BuildUnitRef> outsideSources = system.SourcesLinkingInto(id);
     system.RemoveComponent(id);
+
+    filesToWrite = LinkFiles.Of(outsideSources);
 
     filesToDelete = new[] { ItemRef.ForComponent(id) }
       .Concat(buildUnits.Select(buildUnit => ItemRef.ForBuildUnit(id, buildUnit.Id)))

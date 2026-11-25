@@ -66,6 +66,9 @@
         <map:MapCanvas.BoxMenu>
           <ContextMenu x:Name="BoxMenu" ItemsSource="{Binding Level.BoxMenuItems}" />
         </map:MapCanvas.BoxMenu>
+        <map:MapCanvas.LineMenu>
+          <ContextMenu x:Name="LineMenu" ItemsSource="{Binding Level.LineMenuItems}" />
+        </map:MapCanvas.LineMenu>
       </map:MapCanvas>
       <TextBlock x:Name="EmptyHint"
                  Text="{Binding Level.EmptyHint}"

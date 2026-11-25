@@ -3,7 +3,7 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.Core.Api;
 
 /// <summary>
-/// The open system as it is now: its details and its components, each with its build units.
+/// The open system as it is now: its details, its components (each with its build units), and the links between build units.
 /// </summary>
 /// <param name="Id">The system's ID.</param>
 /// <param name="Name">The system's name.</param>
@@ -13,10 +13,12 @@ namespace VizArchitect.Core.Api;
 /// </param>
 /// <param name="LastRefreshedAt">When the code was last read, or null if it never has been.</param>
 /// <param name="Components">The system's components.</param>
+/// <param name="Integrations">The links between the system's build units.</param>
 public sealed record SystemDto(
   ItemId Id,
   string Name,
   string? Description,
   string? SharedCodeLocation,
   DateTimeOffset? LastRefreshedAt,
-  IReadOnlyList<ComponentDto> Components);
+  IReadOnlyList<ComponentDto> Components,
+  IReadOnlyList<IntegrationDto> Integrations);

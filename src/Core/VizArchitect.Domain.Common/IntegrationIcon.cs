@@ -1,0 +1,10 @@
+namespace VizArchitect.Domain.Common;
+
+/// <summary>
+/// Which icon an integration point shows. Core says which; the app draws it.
+/// </summary>
+public enum IntegrationIcon
+{
+  /// <summary>A package: something installed into something else.</summary>
+  Package,
+}

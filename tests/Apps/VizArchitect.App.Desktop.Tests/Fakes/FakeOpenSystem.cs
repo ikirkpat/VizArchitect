@@ -17,6 +17,7 @@ public sealed class FakeOpenSystem : IOpenSystem
   public const string NoCodeLocationReason = "Set the system's code location first.";
 
   private readonly List<string> calls = new List<string>();
+  private readonly Dictionary<ItemId, string> refusedTargets = new Dictionary<ItemId, string>();
   private string? nextFailure;
   private Exception? saveFailure;
   private string? machinePath;
@@ -78,6 +79,15 @@ public sealed class FakeOpenSystem : IOpenSystem
   public IReadOnlyList<string> Calls => calls;
 
   /// <summary>
+  /// The source points every build unit has: the built-in two unless a test sets others.
+  /// </summary>
+  public IReadOnlyList<SourcePointDto> BuildUnitSourcePoints { get; set; } = new[]
+  {
+    new SourcePointDto(ItemId.Parse("package-manager"), "package manager", IntegrationIcon.Package),
+    new SourcePointDto(ItemId.Parse("source-reference"), "source reference", IntegrationIcon.Package),
+  };
+
+  /// <summary>
   /// The folder the last save went to, or null if there's been no save.
   /// </summary>
   public string? SavedTo { get; private set; }
@@ -87,7 +97,7 @@ public sealed class FakeOpenSystem : IOpenSystem
   /// </summary>
   public static FakeOpenSystem NewSystem(string id = "shop", string name = "Shop")
   {
-    SystemDto system = new SystemDto(ItemId.Parse(id), name, null, null, null, Array.Empty<ComponentDto>());
+    SystemDto system = new SystemDto(ItemId.Parse(id), name, null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>());
     return new FakeOpenSystem(system, null, true);
   }
 
@@ -102,6 +112,21 @@ public sealed class FakeOpenSystem : IOpenSystem
     this.pickedSource = pickedSource;
     Current = Current with { SharedCodeLocation = sharedPath };
   }
+
+  /// <summary>
+  /// Sets the links the system starts with, as if they'd been made before the test. Raises nothing
+  /// and records no call.
+  /// </summary>
+  public void StartWithIntegrations(params IntegrationDto[] integrations)
+  {
+    Current = Current with { Integrations = integrations };
+  }
+
+  /// <summary>
+  /// Makes <see cref="LinkTargetsFor"/> refuse this build unit as a target, for this reason, as Core
+  /// does for a loop or a repeat.
+  /// </summary>
+  public void RefuseAsTarget(ItemId buildUnitId, string reason) => refusedTargets[buildUnitId] = reason;
 
   /// <summary>
   /// Makes the next edit throw a <see cref="DomainRuleException"/> with this message, as Core does
@@ -131,6 +156,33 @@ public sealed class FakeOpenSystem : IOpenSystem
     }
 
     return CodePath.Parse(Path.GetRelativePath(codeLocation, trimmed));
+  }
+
+  /// <inheritdoc />
+  public IReadOnlyList<SourcePointDto> SourcePointsOn(ItemKind kind)
+  {
+    if (kind != ItemKind.BuildUnit)
+    {
+      return Array.Empty<SourcePointDto>();
+    }
+
+    return BuildUnitSourcePoints;
+  }
+
+  /// <inheritdoc />
+  public LinkTargetsDto LinkTargetsFor(ItemId componentId, ItemId buildUnitId, ItemId sourcePointId)
+  {
+    Record(nameof(LinkTargetsFor));
+    LinkPairDto pair = PairFrom(sourcePointId);
+    ComponentDto component = Current.Components.Single(candidate => candidate.Id == componentId);
+
+    Dictionary<ItemId, LinkTargetDto> targets = new Dictionary<ItemId, LinkTargetDto>();
+    foreach (BuildUnitDto candidate in component.BuildUnits.Where(unit => unit.Id != buildUnitId))
+    {
+      targets[candidate.Id] = TargetFor(candidate.Id, pair);
+    }
+
+    return new LinkTargetsDto(new[] { pair }, targets);
   }
 
   /// <inheritdoc />
@@ -199,6 +251,27 @@ public sealed class FakeOpenSystem : IOpenSystem
   {
     Edit(nameof(RemoveBuildUnit));
     ReplaceBuildUnits(componentId, buildUnits => buildUnits.Where(unit => unit.Id != id));
+    List<IntegrationDto> kept = Current.Integrations
+      .Where(integration => !Touches(integration.Link, componentId, id))
+      .ToList();
+    Current = Current with { Integrations = kept };
+    MarkChanged(null);
+  }
+
+  /// <inheritdoc />
+  public void AddIntegration(IntegrationRef link)
+  {
+    Edit(nameof(AddIntegration));
+    IntegrationDto integration = new IntegrationDto(link, "package reference");
+    Current = Current with { Integrations = Current.Integrations.Append(integration).ToList() };
+    MarkChanged(null);
+  }
+
+  /// <inheritdoc />
+  public void RemoveIntegration(IntegrationRef link)
+  {
+    Edit(nameof(RemoveIntegration));
+    Current = Current with { Integrations = Current.Integrations.Where(integration => integration.Link != link).ToList() };
     MarkChanged(null);
   }
 
@@ -253,6 +326,35 @@ public sealed class FakeOpenSystem : IOpenSystem
     pickedSource = source;
     Changed?.Invoke(this, new OpenSystemChangedEventArgs(null));
     return Task.CompletedTask;
+  }
+
+  // The built-in pairs: package manager → package, source reference → source code.
+  private static LinkPairDto PairFrom(ItemId sourcePointId)
+  {
+    ItemId patternId = ItemId.Parse("package-reference");
+    if (sourcePointId == ItemId.Parse("source-reference"))
+    {
+      return new LinkPairDto(patternId, "package reference", ItemId.Parse("source-code"), "source code", IntegrationIcon.Package);
+    }
+
+    return new LinkPairDto(patternId, "package reference", ItemId.Parse("package"), "package", IntegrationIcon.Package);
+  }
+
+  private LinkTargetDto TargetFor(ItemId buildUnitId, LinkPairDto pair)
+  {
+    if (refusedTargets.TryGetValue(buildUnitId, out string? reason))
+    {
+      return new LinkTargetDto(null, reason);
+    }
+
+    return new LinkTargetDto(pair, null);
+  }
+
+  private static bool Touches(IntegrationRef link, ItemId componentId, ItemId buildUnitId)
+  {
+    bool isSource = link.SourceComponentId == componentId && link.SourceBuildUnitId == buildUnitId;
+    bool isTarget = link.TargetComponentId == componentId && link.TargetBuildUnitId == buildUnitId;
+    return isSource || isTarget;
   }
 
   private static ComponentDto Renamed(ComponentDto component, ItemId id, string name, string? description)

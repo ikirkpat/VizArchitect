@@ -1,0 +1,140 @@
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.Core.Systems.Integrations;
+
+/// <summary>
+/// The integration patterns and points the product knows. <see cref="BuiltIn"/> is fixed in code
+/// and never saved; links refer to its entries by ID.
+/// </summary>
+public sealed class IntegrationCatalog
+{
+  private const string PackageManagerName = "package manager";
+  private const string SourceReferenceName = "source reference";
+  private const string PackageName = "package";
+  private const string SourceCodeName = "source code";
+  private const string PackageReferenceName = "package reference";
+
+  private readonly IReadOnlyList<SourceIntegrationPoint> sourcePoints;
+  private readonly IReadOnlyList<TargetIntegrationPoint> targetPoints;
+  private readonly IReadOnlyList<IntegrationPattern> patterns;
+
+  private IntegrationCatalog(
+    IReadOnlyList<SourceIntegrationPoint> sourcePoints,
+    IReadOnlyList<TargetIntegrationPoint> targetPoints,
+    IReadOnlyList<IntegrationPattern> patterns)
+  {
+    this.sourcePoints = sourcePoints;
+    this.targetPoints = targetPoints;
+    this.patterns = patterns;
+  }
+
+  /// <summary>The "package manager" source point's ID.</summary>
+  public static ItemId PackageManagerId { get; } = ItemId.Parse("package-manager");
+
+  /// <summary>The "source reference" source point's ID.</summary>
+  public static ItemId SourceReferenceId { get; } = ItemId.Parse("source-reference");
+
+  /// <summary>The "package" target point's ID.</summary>
+  public static ItemId PackageId { get; } = ItemId.Parse("package");
+
+  /// <summary>The "source code" target point's ID.</summary>
+  public static ItemId SourceCodeId { get; } = ItemId.Parse("source-code");
+
+  /// <summary>The "package reference" pattern's ID.</summary>
+  public static ItemId PackageReferenceId { get; } = ItemId.Parse("package-reference");
+
+  /// <summary>
+  /// The catalog that ships with the product: "package reference", pairing package manager →
+  /// package and source reference → source code, all on build units, automatic, blocking loops.
+  /// </summary>
+  public static IntegrationCatalog BuiltIn { get; } = MakeBuiltIn();
+
+  /// <summary>
+  /// The source points every item of this kind has automatically, in catalog order.
+  /// </summary>
+  public IReadOnlyList<SourceIntegrationPoint> SourcePointsOn(ItemKind kind)
+  {
+    return sourcePoints
+      .Where(point => point.IsAutomatic && point.IsAllowedOn(kind))
+      .ToList();
+  }
+
+  /// <summary>
+  /// The source point with this ID.
+  /// </summary>
+  /// <exception cref="DomainRuleException">There's no such source point.</exception>
+  public SourceIntegrationPoint SourcePoint(ItemId id)
+  {
+    return sourcePoints.FirstOrDefault(point => point.Id == id)
+      ?? throw new DomainRuleException($"There's no source integration point with the ID \"{id}\".");
+  }
+
+  /// <summary>
+  /// The target point with this ID.
+  /// </summary>
+  /// <exception cref="DomainRuleException">There's no such target point.</exception>
+  public TargetIntegrationPoint TargetPoint(ItemId id)
+  {
+    return targetPoints.FirstOrDefault(point => point.Id == id)
+      ?? throw new DomainRuleException($"There's no target integration point with the ID \"{id}\".");
+  }
+
+  /// <summary>
+  /// The pattern with this ID.
+  /// </summary>
+  /// <exception cref="DomainRuleException">There's no such pattern.</exception>
+  public IntegrationPattern Pattern(ItemId id)
+  {
+    return patterns.FirstOrDefault(pattern => pattern.Id == id)
+      ?? throw new DomainRuleException($"There's no integration pattern with the ID \"{id}\".");
+  }
+
+  /// <summary>
+  /// Every pair, across all patterns, that starts at this source point, in catalog order.
+  /// </summary>
+  public IReadOnlyList<PatternPair> PairsFrom(ItemId sourcePointId)
+  {
+    List<PatternPair> pairs = new List<PatternPair>();
+    foreach (IntegrationPattern pattern in patterns)
+    {
+      foreach (IntegrationPair pair in pattern.Pairs.Where(pair => pair.SourcePointId == sourcePointId))
+      {
+        pairs.Add(new PatternPair(pattern, pair));
+      }
+    }
+
+    return pairs;
+  }
+
+  private static IntegrationCatalog MakeBuiltIn()
+  {
+    ItemKind[] onBuildUnits = { ItemKind.BuildUnit };
+    bool isAutomatic = true;
+    bool doesBlockLoops = true;
+
+    SourceIntegrationPoint[] sourcePoints =
+    {
+      new SourceIntegrationPoint(PackageManagerId, PackageManagerName, IntegrationIcon.Package, onBuildUnits, isAutomatic, doesBlockLoops),
+      new SourceIntegrationPoint(SourceReferenceId, SourceReferenceName, IntegrationIcon.Package, onBuildUnits, isAutomatic, doesBlockLoops),
+    };
+
+    TargetIntegrationPoint[] targetPoints =
+    {
+      new TargetIntegrationPoint(PackageId, PackageName, IntegrationIcon.Package, onBuildUnits, isAutomatic),
+      new TargetIntegrationPoint(SourceCodeId, SourceCodeName, IntegrationIcon.Package, onBuildUnits, isAutomatic),
+    };
+
+    IntegrationPair[] packageReferencePairs =
+    {
+      new IntegrationPair(PackageManagerId, PackageId),
+      new IntegrationPair(SourceReferenceId, SourceCodeId),
+    };
+
+    IntegrationPattern[] patterns =
+    {
+      new IntegrationPattern(PackageReferenceId, PackageReferenceName, packageReferencePairs, doesBlockLoops),
+    };
+
+    return new IntegrationCatalog(sourcePoints, targetPoints, patterns);
+  }
+}

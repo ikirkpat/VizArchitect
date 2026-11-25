@@ -1,4 +1,4 @@
-namespace VizArchitect.Core.Api;
+namespace VizArchitect.Domain.Common;
 
 /// <summary>
 /// The kind of item on the map.

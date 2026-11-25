@@ -52,6 +52,15 @@ public static class DialogText
   /// <summary>The Remove build unit question: {0} is the build unit's name.</summary>
   public const string RemoveBuildUnitQuestionFormat = "Remove \"{0}\"?";
 
+  /// <summary>
+  /// The Remove build unit question when it has links: {0} is the build unit's name. One
+  /// <see cref="LinkCountLineFormat"/> line per pattern follows it.
+  /// </summary>
+  public const string RemoveBuildUnitWithLinksQuestionFormat = "Remove \"{0}\"? Its integrations will be removed too.";
+
+  /// <summary>One line of the links a removal takes away: {0} is a pattern's name, {1} how many.</summary>
+  public const string LinkCountLineFormat = "{0}: {1}";
+
   /// <summary>The label of a build unit's code path field.</summary>
   public const string CodePathLabel = "Code path (inside the code location)";
 

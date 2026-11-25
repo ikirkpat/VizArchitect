@@ -35,6 +35,22 @@ public class BuildUnitDialogViewModelTests
   }
 
   [Fact]
+  public void Confirm_ForAdd_SetsAddedId()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders(CodeLocation);
+    BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForAdd(openSystem, OrdersId, new ScriptedDialogService());
+    dialog.IdText = "api";
+    dialog.Name = "Orders API";
+
+    // When
+    dialog.Confirm();
+
+    // Then
+    Assert.Equal(ItemId.Parse("api"), dialog.AddedId);
+  }
+
+  [Fact]
   public void ForAdd_BlankCodePath_AddsItWithoutOne()
   {
     // Given
@@ -137,7 +153,7 @@ public class BuildUnitDialogViewModelTests
   private static FakeOpenSystem NewOpenSystemWithOrders(string? codeLocation)
   {
     ComponentDto orders = new ComponentDto(OrdersId, "Orders", null, Array.Empty<BuildUnitDto>());
-    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, new[] { orders });
+    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, new[] { orders }, Array.Empty<IntegrationDto>());
     FakeOpenSystem openSystem = new FakeOpenSystem(system, null, false);
     openSystem.StartWithCodeLocations(codeLocation, null, null);
     return openSystem;

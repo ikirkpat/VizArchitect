@@ -46,6 +46,21 @@ public interface IOpenSystem
   CodePath CodePathFor(string text);
 
   /// <summary>
+  /// The source integration points every item of this kind has, in the order they're shown.
+  /// </summary>
+  IReadOnlyList<SourcePointDto> SourcePointsOn(ItemKind kind);
+
+  /// <summary>
+  /// What a link started from <paramref name="sourcePointId"/> on a build unit can reach: the
+  /// pairs it can go through, and whether each other build unit in the component can be its
+  /// target, and if not, why.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// There's no such build unit or source point, or the point isn't on build units.
+  /// </exception>
+  LinkTargetsDto LinkTargetsFor(ItemId componentId, ItemId buildUnitId, ItemId sourcePointId);
+
+  /// <summary>
   /// Changes the system's ID, name and description.
   /// </summary>
   /// <exception cref="DomainRuleException">The name is blank.</exception>
@@ -99,6 +114,22 @@ public interface IOpenSystem
   /// </summary>
   /// <exception cref="DomainRuleException">There's no such build unit.</exception>
   void RemoveBuildUnit(ItemId componentId, ItemId id);
+
+  /// <summary>
+  /// Links two build units.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// A build unit is missing, both ends are the same build unit or in different components, a point
+  /// or the pattern is unknown or doesn't pair the points, the link is already there, or it would
+  /// make a loop.
+  /// </exception>
+  void AddIntegration(IntegrationRef link);
+
+  /// <summary>
+  /// Removes a link between two build units.
+  /// </summary>
+  /// <exception cref="DomainRuleException">There's no such link.</exception>
+  void RemoveIntegration(IntegrationRef link);
 
   /// <summary>
   /// Writes every unsaved edit to the system folder. A system never saved needs

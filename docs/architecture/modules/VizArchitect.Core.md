@@ -28,8 +28,14 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `Changed` into the Api's event with an `ItemIdChange`), `SystemMapper`,
   `ServiceCollectionExtensions.AddVizArchitectCore` and `VizArchitectCoreOptions`. Depends on
   everything else in the module; nothing else depends on it.
-- **`Systems/`** — the domain model: `SoftwareSystem`, `Component`, `BuildUnit` and `ItemName`.
-  Every domain rule lives here. It uses `ItemId`, `CodePath` and `DomainRuleException` from
+- **`Systems/`** — the domain model: `SoftwareSystem`, `Component`, `BuildUnit` and `ItemName`,
+  plus `Integration` and `BuildUnitRef` (a link between two build units, held in
+  `SoftwareSystem.Integrations`) and `LinkTargets` / `LinkVerdict` (what a link being drawn can
+  reach). `SoftwareSystem`'s link members are in a partial file, `SoftwareSystem.Integrations.cs`.
+  `Systems/Integrations/` holds the built-in integration catalog (`IntegrationCatalog.BuiltIn`,
+  `SourceIntegrationPoint`, `TargetIntegrationPoint`, `IntegrationPattern`, `IntegrationPair`,
+  `PatternPair`); it's fixed in code and never saved, and links refer to its entries by ID. Every
+  domain rule lives here. It uses `ItemId`, `CodePath` and `DomainRuleException` from
   `VizArchitect.Domain.Common`, and depends on nothing else in the module.
 - **`Editing/`** — the open system and its unsaved work. `SystemSessions` starts or opens a system
   and hands back an `OpenSystem`; `OpenSystem` holds the system with every change applied plus the
@@ -37,7 +43,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `SystemChangedEventArgs`, which `OpenSystem.Changed` raises with the change just applied.
 - **`Editing/Changes/`** — one class per kind of change (`AddComponentChange`,
   `EditComponentChange`, `RemoveComponentChange`, `AddBuildUnitChange`, `EditBuildUnitChange`,
-  `RemoveBuildUnitChange`, `EditSystemDetailsChange`, `SetSharedCodeLocationChange`,
+  `RemoveBuildUnitChange`, `AddIntegrationChange`, `RemoveIntegrationChange`,
+  `EditSystemDetailsChange`, `SetSharedCodeLocationChange`,
   `CreateSystemChange`).
 - **`Storage/`** — the system folder on disk. `ISystemFolderStore` is the port;
   `JsonSystemFolderStore` is the only implementation. `ItemRef` names one item file (the system's, a
@@ -90,7 +97,12 @@ When the files depend on the system's state, work them out in `ApplyTo`, as
 `EditSystemDetailsChange` does (a new system ID rewrites every component file, since each records
 its owner's ID). `RemoveComponentChange` adds its build units' files to `FilesToDelete`, and
 `EditComponentChange` with a new ID rewrites its build units' files under the new ID and deletes the
-old ones, since their file names carry the component's ID. `OpenSystem.Save` merges every change's
+old ones, since their file names carry the component's ID. A link is saved in its source build
+unit's file, so `AddIntegrationChange` and `RemoveIntegrationChange` write that file.
+`RemoveBuildUnitChange`, `RemoveComponentChange`, and `EditBuildUnitChange` / `EditComponentChange`
+with a new ID also write the files of other build units whose links pointed at what changed,
+worked out in `ApplyTo` with `SoftwareSystem.SourcesLinkingTo` / `SourcesLinkingInto` (and the
+`LinkFiles` helper). `OpenSystem.Save` merges every change's
 lists, drops writes for items that no longer exist, and turns them into deletes. To add a new kind
 of edit, add a class in `Editing/Changes/`; don't add a write path that skips `Apply`.
 
@@ -142,6 +154,13 @@ Rules in the code today:
 - A component holds its build units (`Component.BuildUnits`). Build unit IDs use the same format;
   IDs and names are unique within their component, names ignoring capital letters. Removing a
   component removes its build units; a component ID change keeps them.
+- A link joins a source point on one build unit to a target point on another build unit in the
+  same component, through a pattern that pairs the two points. Both points must be allowed on
+  build units. There's at most one link per pair between the same two build units. When the source
+  point or the pattern blocks loops, a link that would lead back to its source through that
+  pattern's links is refused. Removing a build unit or component removes the links touching it; an
+  ID change re-points them. `LinkTargetsFor` gives a verdict per build unit using the same checks,
+  with the reasons as constants on `SoftwareSystem` (`AlreadyLinkedReason`, `LoopReason`, …).
 - A code path (`CodePath`) is relative, uses `/`, and never leaves the code location.
   `OpenSystem.CodePathFor` turns a typed or picked path into one against the code location in use,
   and refuses it when there's no code location or the path is outside it. It doesn't check that the
@@ -182,12 +201,13 @@ since build unit IDs are unique only within their component
 `ComponentsFolderName`, `BuildUnitsFolderName`, `ItemFileExtension`).
 
 - What a file holds is a separate record in `Storage/` (`SystemFileDocument`,
-  `ComponentFileDocument`, `BuildUnitFileDocument`), with IDs as plain strings. Domain types are
+  `ComponentFileDocument`, `BuildUnitFileDocument`), with IDs as plain strings. A build unit's
+  file holds its outgoing links as `integrations` (`IntegrationFileDocument`), by ID. Domain types are
   never serialized directly; the store maps between the two.
 - Both JSON classes use `JsonSerializerDefaults.Web` (camelCase names) with `WriteIndented = true`
   and `IndentSize = 2`.
-- `system.json` carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `2`; version 1
-  folders, which have no build units, still open). `Load` refuses a folder written with a newer
+- `system.json` carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `3`; version 1
+  folders, which have no build units, and version 2 folders, which have no links, still open). `Load` refuses a folder written with a newer
   version, with a `SystemFolderException` asking the user to update the app.
 - An unreadable `code-locations.json` becomes an `IOException` naming the file, which the app shows
   as an error like any other disk problem.

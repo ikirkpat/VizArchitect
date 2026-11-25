@@ -163,7 +163,7 @@ public class KeyboardTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeSystemSessions sessions = new FakeSystemSessions();
     string folderPath = "/systems/billing";
-    SystemDto billing = new SystemDto(ItemId.Parse("billing"), "Billing", null, null, null, Array.Empty<ComponentDto>());
+    SystemDto billing = new SystemDto(ItemId.Parse("billing"), "Billing", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>());
     sessions.PutSystem(folderPath, new FakeOpenSystem(billing, folderPath, false));
     MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs, sessions);
     MainWindow window = new MainWindow(viewModel);

@@ -2,6 +2,7 @@ using System.Text.Json;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
+using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.IntegrationTests.Storage;
@@ -257,7 +258,7 @@ public class JsonSystemFolderStoreTests
   }
 
   [Fact]
-  public async Task Save_WritesFormatVersion2()
+  public async Task Save_WritesFormatVersion3()
   {
     // Given
     using TempFolder temp = new TempFolder();
@@ -269,7 +270,7 @@ public class JsonSystemFolderStoreTests
 
     // Then
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("system.json")));
-    Assert.Equal(2, json.RootElement.GetProperty("formatVersion").GetInt32());
+    Assert.Equal(3, json.RootElement.GetProperty("formatVersion").GetInt32());
   }
 
   [Fact]
@@ -350,5 +351,107 @@ public class JsonSystemFolderStoreTests
 
     // Then
     Assert.Contains(fileName, exception.Message);
+  }
+
+  [Fact]
+  public async Task SaveThenLoad_KeepsLinksInTheSourceBuildUnitFile()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId webId = ItemId.Parse("web");
+    ItemId domainId = ItemId.Parse("domain");
+    system.AddComponent(ordersId, "Orders", null);
+    system.AddBuildUnit(ordersId, webId, "Web", null, null);
+    system.AddBuildUnit(ordersId, domainId, "Domain", null, null);
+    Integration link = new Integration(
+      new BuildUnitRef(ordersId, webId),
+      IntegrationCatalog.PackageManagerId,
+      new BuildUnitRef(ordersId, domainId),
+      IntegrationCatalog.PackageId,
+      IntegrationCatalog.PackageReferenceId);
+    system.AddIntegration(link);
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    ItemRef[] filesToWrite =
+    {
+      ItemRef.TheSystem,
+      ItemRef.ForComponent(ordersId),
+      ItemRef.ForBuildUnit(ordersId, webId),
+      ItemRef.ForBuildUnit(ordersId, domainId),
+    };
+
+    // When
+    await store.Save(system, temp.Path, filesToWrite, Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    Assert.Equal(link, Assert.Single(loaded.Integrations));
+    using JsonDocument web = JsonDocument.Parse(File.ReadAllText(temp.PathOf(Path.Combine("build-units", "orders.web.json"))));
+    JsonElement saved = Assert.Single(web.RootElement.GetProperty("integrations").EnumerateArray());
+    Assert.Equal("package-manager", saved.GetProperty("sourcePoint").GetString());
+    Assert.Equal("orders", saved.GetProperty("targetComponentId").GetString());
+    Assert.Equal("domain", saved.GetProperty("targetBuildUnitId").GetString());
+    Assert.Equal("package", saved.GetProperty("targetPoint").GetString());
+    Assert.Equal("package-reference", saved.GetProperty("pattern").GetString());
+  }
+
+  [Fact]
+  public async Task Load_Version2FolderWithNoIntegrations_Opens()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    WriteOrdersWithWebAndDomain(temp, 2, """{ "id": "web", "name": "Web", "componentId": "orders" }""");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    Assert.Equal(2, loaded.Components[0].BuildUnits.Count);
+    Assert.Empty(loaded.Integrations);
+  }
+
+  [Fact]
+  public async Task Load_LinkWithBadId_ThrowsNamingTheFile()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    string web = """{ "id": "web", "name": "Web", "componentId": "orders", "integrations": [ { "sourcePoint": "package-manager", "targetComponentId": "orders", "targetBuildUnitId": "Not An Id", "targetPoint": "package", "pattern": "package-reference" } ] }""";
+    WriteOrdersWithWebAndDomain(temp, 3, web);
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    SystemFolderException failure = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+
+    // Then
+    Assert.Contains("orders.web.json", failure.Message);
+  }
+
+  [Fact]
+  public async Task Load_LinkToAnUnknownPoint_ThrowsSystemFolderException()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    string web = """{ "id": "web", "name": "Web", "componentId": "orders", "integrations": [ { "sourcePoint": "package-manager", "targetComponentId": "orders", "targetBuildUnitId": "domain", "targetPoint": "no-such-point", "pattern": "package-reference" } ] }""";
+    WriteOrdersWithWebAndDomain(temp, 3, web);
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    SystemFolderException failure = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+
+    // Then
+    Assert.Contains("no-such-point", failure.Message);
+  }
+
+  private static void WriteOrdersWithWebAndDomain(TempFolder temp, int formatVersion, string webJson)
+  {
+    File.WriteAllText(temp.PathOf("system.json"), $$"""{ "formatVersion": {{formatVersion}}, "id": "shop", "name": "Shop" }""");
+    Directory.CreateDirectory(temp.PathOf("components"));
+    File.WriteAllText(temp.PathOf(Path.Combine("components", "orders.json")), """{ "id": "orders", "name": "Orders", "systemId": "shop" }""");
+    Directory.CreateDirectory(temp.PathOf("build-units"));
+    File.WriteAllText(temp.PathOf(Path.Combine("build-units", "orders.web.json")), webJson);
+    File.WriteAllText(temp.PathOf(Path.Combine("build-units", "orders.domain.json")), """{ "id": "domain", "name": "Domain", "componentId": "orders" }""");
   }
 }

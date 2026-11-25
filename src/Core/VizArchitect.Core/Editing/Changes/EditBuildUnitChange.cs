@@ -6,13 +6,15 @@ namespace VizArchitect.Core.Editing.Changes;
 
 /// <summary>
 /// Changes a build unit's ID, name, description and code path. The next save writes its file, and
-/// deletes the file under its old ID if the ID changed.
+/// deletes the file under its old ID if the ID changed. A new ID also rewrites the files of build
+/// units whose links point at it.
 /// </summary>
 public sealed class EditBuildUnitChange : ISystemChange
 {
   private readonly string name;
   private readonly string? description;
   private readonly CodePath? codePath;
+  private IReadOnlyList<ItemRef> filesToWrite;
 
   /// <summary>
   /// Creates the change for the build unit that has <paramref name="currentId"/> now in the
@@ -33,7 +35,7 @@ public sealed class EditBuildUnitChange : ISystemChange
     this.description = description;
     this.codePath = codePath;
 
-    FilesToWrite = new[] { ItemRef.ForBuildUnit(componentId, id) };
+    filesToWrite = new[] { ItemRef.ForBuildUnit(componentId, id) };
     FilesToDelete = FilesDeletedWhenIdChanges(componentId, currentId, id);
   }
 
@@ -53,7 +55,7 @@ public sealed class EditBuildUnitChange : ISystemChange
   public ItemId Id { get; }
 
   /// <inheritdoc />
-  public IReadOnlyList<ItemRef> FilesToWrite { get; }
+  public IReadOnlyList<ItemRef> FilesToWrite => filesToWrite;
 
   /// <inheritdoc />
   public IReadOnlyList<ItemRef> FilesToDelete { get; }
@@ -61,7 +63,15 @@ public sealed class EditBuildUnitChange : ISystemChange
   /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
   {
+    BuildUnitRef before = new BuildUnitRef(ComponentId, CurrentId);
+    IReadOnlyList<BuildUnitRef> sources = system.SourcesLinkingTo(before);
     system.EditBuildUnit(ComponentId, CurrentId, Id, name, description, codePath);
+    if (CurrentId == Id)
+    {
+      return;
+    }
+
+    filesToWrite = filesToWrite.Concat(LinkFiles.Of(sources)).ToList();
   }
 
   private static IReadOnlyList<ItemRef> FilesDeletedWhenIdChanges(ItemId componentId, ItemId currentId, ItemId id)

@@ -186,7 +186,7 @@ public class MainWindowViewModelTests
     FakeSystemSessions sessions = new FakeSystemSessions();
     string folderPath = "/systems/shop";
     string name = "Shop";
-    SystemDto saved = new SystemDto(ItemId.Parse("shop"), name, null, null, null, Array.Empty<ComponentDto>());
+    SystemDto saved = new SystemDto(ItemId.Parse("shop"), name, null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>());
     sessions.PutSystem(folderPath, new FakeOpenSystem(saved, folderPath, false));
     MainWindowViewModel viewModel = NewViewModel(dialogs, sessions);
     dialogs.AnswerFolderToOpen(folderPath);

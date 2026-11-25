@@ -3,6 +3,7 @@ using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Settings;
 using VizArchitect.Core.Systems;
+using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Core.Tests.Fakes;
 using VizArchitect.Domain.Common;
 
@@ -97,6 +98,37 @@ public class OpenSystemTests
     // Then
     FakeSystemFolderStore.SaveCall call = Assert.Single(store.SaveCalls);
     Assert.Contains(ItemRef.ForBuildUnit(ordersId, apiId), call.FilesToWrite);
+    Assert.Empty(call.FilesToDelete);
+  }
+
+  [Fact]
+  public async Task Save_AfterAddIntegration_WritesOnlyTheSourceBuildUnitFile()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
+    OpenSystem openSystem = sessions.CreateNew("shop", "Shop", null);
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId webId = ItemId.Parse("web");
+    ItemId domainId = ItemId.Parse("domain");
+    openSystem.Apply(new AddComponentChange(ordersId, "Orders", null));
+    openSystem.Apply(new AddBuildUnitChange(ordersId, webId, "Web", null, null));
+    openSystem.Apply(new AddBuildUnitChange(ordersId, domainId, "Domain", null, null));
+    await openSystem.Save("/systems/shop");
+    Integration link = new Integration(
+      new BuildUnitRef(ordersId, webId),
+      IntegrationCatalog.PackageManagerId,
+      new BuildUnitRef(ordersId, domainId),
+      IntegrationCatalog.PackageId,
+      IntegrationCatalog.PackageReferenceId);
+    openSystem.Apply(new AddIntegrationChange(link));
+
+    // When
+    await openSystem.Save(null);
+
+    // Then
+    FakeSystemFolderStore.SaveCall call = store.SaveCalls[1];
+    Assert.Equal(new[] { ItemRef.ForBuildUnit(ordersId, webId) }, call.FilesToWrite);
     Assert.Empty(call.FilesToDelete);
   }
 

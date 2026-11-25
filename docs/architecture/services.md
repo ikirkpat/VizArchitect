@@ -34,6 +34,6 @@ Referenced by the services above and not independently deployed.
 
 | Library | Purpose | Referenced By |
 |---|---|---|
-| `VizArchitect.Core` | Product logic shared by every front end: systems, components, build units, unsaved changes, system folder and code location storage; implements `VizArchitect.Core.Api` and registers itself with `AddVizArchitectCore` | VizArchitect.App.Desktop (for `AddVizArchitectCore` only), VizArchitect.Core.Tests, VizArchitect.Core.IntegrationTests |
+| `VizArchitect.Core` | Product logic shared by every front end: systems, components, build units and the links between them, the built-in integration catalog, unsaved changes, system folder and code location storage; implements `VizArchitect.Core.Api` and registers itself with `AddVizArchitectCore` | VizArchitect.App.Desktop (for `AddVizArchitectCore` only), VizArchitect.Core.Tests, VizArchitect.Core.IntegrationTests |
 | `VizArchitect.Core.Api` | The contract front ends use to work with Core: `ISystemSessions`, `IOpenSystem` and their DTOs | VizArchitect.Core, VizArchitect.App.Desktop, VizArchitect.App.Desktop.Tests, VizArchitect.App.Desktop.UiTests |
-| `VizArchitect.Domain.Common` | The value types and errors shared across the app–Core boundary: `ItemId`, `CodePath`, `CodeLocationSource`, `DomainRuleException`, `SystemFolderException` | VizArchitect.Core, VizArchitect.Core.Api, VizArchitect.App.Desktop |
+| `VizArchitect.Domain.Common` | The value types and errors shared across the app–Core boundary: `ItemId`, `CodePath`, `CodeLocationSource`, `ItemKind`, `IntegrationIcon`, `DomainRuleException`, `SystemFolderException` | VizArchitect.Core, VizArchitect.Core.Api, VizArchitect.App.Desktop |

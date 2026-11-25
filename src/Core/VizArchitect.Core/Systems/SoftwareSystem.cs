@@ -10,9 +10,10 @@ namespace VizArchitect.Core.Systems;
 /// Its components and <see cref="LastRefreshedAt"/> make up the system's actual state.
 /// Every rule about the system and its components is checked here.
 /// </remarks>
-public sealed class SoftwareSystem
+public sealed partial class SoftwareSystem
 {
   private readonly List<Component> components = new List<Component>();
+  private readonly List<Integration> integrations = new List<Integration>();
 
   /// <summary>
   /// Creates a system with no components whose code has never been read.
@@ -37,7 +38,8 @@ public sealed class SoftwareSystem
     string? description,
     string? sharedCodeLocation,
     DateTimeOffset? lastRefreshedAt,
-    IEnumerable<Component> components)
+    IEnumerable<Component> components,
+    IEnumerable<Integration>? integrations = null)
   {
     SoftwareSystem system = new SoftwareSystem(id, name, description);
     system.SharedCodeLocation = sharedCodeLocation;
@@ -50,6 +52,12 @@ public sealed class SoftwareSystem
       {
         system.AddBuildUnit(component.Id, buildUnit.Id, buildUnit.Name, buildUnit.Description, buildUnit.CodePath);
       }
+    }
+
+    IEnumerable<Integration> savedIntegrations = integrations ?? Enumerable.Empty<Integration>();
+    foreach (Integration integration in savedIntegrations)
+    {
+      system.AddIntegration(integration);
     }
 
     return system;
@@ -85,6 +93,11 @@ public sealed class SoftwareSystem
   /// The system's components.
   /// </summary>
   public IReadOnlyList<Component> Components => components;
+
+  /// <summary>
+  /// The links between the system's build units.
+  /// </summary>
+  public IReadOnlyList<Integration> Integrations => integrations;
 
   /// <summary>
   /// Changes the system's ID, name and description. Every component's owner ID follows a new ID.
@@ -137,6 +150,7 @@ public sealed class SoftwareSystem
 
     IReadOnlyList<BuildUnit> buildUnits = BuildUnitsOwnedBy(id, components[index].BuildUnits);
     components[index] = new Component(id, name, description, Id, buildUnits);
+    RePointLinks(buildUnit => MovedToComponent(buildUnit, currentId, id));
   }
 
   /// <summary>
@@ -147,6 +161,7 @@ public sealed class SoftwareSystem
   {
     int index = IndexOfComponent(id);
     components.RemoveAt(index);
+    DropLinksTouching(buildUnit => buildUnit.ComponentId == id);
   }
 
   /// <summary>
@@ -190,6 +205,10 @@ public sealed class SoftwareSystem
     List<BuildUnit> buildUnits = component.BuildUnits.ToList();
     buildUnits[buildUnitIndex] = new BuildUnit(id, name, description, codePath, componentId);
     components[componentIndex] = component.WithBuildUnits(buildUnits);
+
+    BuildUnitRef before = new BuildUnitRef(componentId, currentId);
+    BuildUnitRef after = new BuildUnitRef(componentId, id);
+    RePointLinks(buildUnit => Replaced(buildUnit, before, after));
   }
 
   /// <summary>
@@ -205,6 +224,9 @@ public sealed class SoftwareSystem
     List<BuildUnit> buildUnits = component.BuildUnits.ToList();
     buildUnits.RemoveAt(buildUnitIndex);
     components[componentIndex] = component.WithBuildUnits(buildUnits);
+
+    BuildUnitRef removed = new BuildUnitRef(componentId, id);
+    DropLinksTouching(buildUnit => buildUnit == removed);
   }
 
   private static int IndexOfBuildUnit(Component component, ItemId id)

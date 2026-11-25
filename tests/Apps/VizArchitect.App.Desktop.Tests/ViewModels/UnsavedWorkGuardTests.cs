@@ -82,7 +82,7 @@ public class UnsavedWorkGuardTests
 
   private static FakeOpenSystem NewOpenSystem(bool hasUnsavedChanges)
   {
-    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>());
+    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>());
     return new FakeOpenSystem(system, "/systems/shop", hasUnsavedChanges);
   }
 }

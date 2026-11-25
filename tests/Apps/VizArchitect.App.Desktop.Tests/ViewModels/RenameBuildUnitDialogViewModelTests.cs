@@ -37,7 +37,7 @@ public class RenameBuildUnitDialogViewModelTests
   {
     BuildUnitDto api = new BuildUnitDto(ItemId.Parse("api"), "Orders API", "Web API", CodePath.Parse("src/Api"), OrdersId);
     ComponentDto orders = new ComponentDto(OrdersId, "Orders", null, new[] { api });
-    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, new[] { orders });
+    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, new[] { orders }, Array.Empty<IntegrationDto>());
     FakeOpenSystem openSystem = new FakeOpenSystem(system, null, false);
     openSystem.StartWithCodeLocations(codeLocation, null, null);
     return openSystem;

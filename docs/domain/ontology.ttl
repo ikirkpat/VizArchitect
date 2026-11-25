@@ -10,6 +10,23 @@
 # Concepts
 # ---------------------------------------------------------------------------------------------
 
+# Integration
+:Integration a owl:Class ;
+    rdfs:label "Integration" ;
+    rdfs:comment "A link a user makes by hand from a source integration point on one build unit to a target integration point on another, following a pattern that pairs the two points." .
+
+:IntegrationPattern a owl:Class ;
+    rdfs:label "Integration Pattern" ;
+    rdfs:comment "How two parts of a system work together: the source point to target point pairs it connects, and whether it blocks loops." .
+
+:SourceIntegrationPoint a owl:Class ;
+    rdfs:label "Source Integration Point" ;
+    rdfs:comment "Where a link can start on an item, such as package manager on a build unit." .
+
+:TargetIntegrationPoint a owl:Class ;
+    rdfs:label "Target Integration Point" ;
+    rdfs:comment "Where a link can end on an item, such as package on a build unit." .
+
 # Map
 :ActualState a owl:Class ;
     rdfs:label "Actual State" ;
@@ -45,6 +62,26 @@
     rdfs:domain :ActualState ;
     rdfs:range :Component .
 
+:actualStateHasIntegrations a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :ActualState ;
+    rdfs:range :Integration .
+
+:endsAtBuildUnit a owl:ObjectProperty ;
+    rdfs:label "ends at" ;
+    rdfs:domain :Integration ;
+    rdfs:range :BuildUnit .
+
+:endsAtTargetIntegrationPoint a owl:ObjectProperty ;
+    rdfs:label "ends at" ;
+    rdfs:domain :Integration ;
+    rdfs:range :TargetIntegrationPoint .
+
+:followsIntegrationPattern a owl:ObjectProperty ;
+    rdfs:label "follows" ;
+    rdfs:domain :Integration ;
+    rdfs:range :IntegrationPattern .
+
 :hasActualState a owl:ObjectProperty ;
     rdfs:label "has one" ;
     rdfs:domain :System ;
@@ -70,6 +107,16 @@
     rdfs:domain :System ;
     rdfs:range :Component .
 
+:hasSourceIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :BuildUnit ;
+    rdfs:range :SourceIntegrationPoint .
+
+:hasTargetIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :BuildUnit ;
+    rdfs:range :TargetIntegrationPoint .
+
 :holdsActualState a owl:ObjectProperty ;
     rdfs:label "holds one" ;
     rdfs:domain :SystemFolder ;
@@ -80,7 +127,27 @@
     rdfs:domain :SystemFolder ;
     rdfs:range :System .
 
+:pairsSourceIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "pairs" ;
+    rdfs:domain :IntegrationPattern ;
+    rdfs:range :SourceIntegrationPoint .
+
+:pairsTargetIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "pairs with" ;
+    rdfs:domain :IntegrationPattern ;
+    rdfs:range :TargetIntegrationPoint .
+
 :pointsToCodeLocation a owl:ObjectProperty ;
     rdfs:label "points to" ;
     rdfs:domain :SystemFolder ;
     rdfs:range :CodeLocation .
+
+:startsAtBuildUnit a owl:ObjectProperty ;
+    rdfs:label "starts at" ;
+    rdfs:domain :Integration ;
+    rdfs:range :BuildUnit .
+
+:startsFromSourceIntegrationPoint a owl:ObjectProperty ;
+    rdfs:label "starts from" ;
+    rdfs:domain :Integration ;
+    rdfs:range :SourceIntegrationPoint .

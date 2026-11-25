@@ -31,7 +31,7 @@ Avalonia XAML files with a small code-behind each, in `src/Apps/VizArchitect.App
 | File | Purpose |
 |---|---|
 | `MainWindow.axaml(.cs)` | The only main window: the File menu (New system, Open system, Save, Exit), the Edit menu (Edit System Code Location) and the map panel, shown once a system is open. The code-behind cancels the first close so the unsaved-work question can be asked, and sets each menu item's shortcut from the platform's command key (a window key binding bound to the item's command, plus the item's `InputGesture`). |
-| `SystemMapView.axaml(.cs)` | The open system: the button row (Edit system), the breadcrumbs, the `MapCanvas` with the current level's two right-click menus (built from the level's menu items), the empty hint over it, the Delete and Backspace key bindings (bound to the level's remove command), and the status bar (last refreshed, code location in use). |
+| `SystemMapView.axaml(.cs)` | The open system: the button row (Edit system), the breadcrumbs, the `MapCanvas` with the current level's three right-click menus (map, box and line, built from the level's menu items), the empty hint over it, the Delete and Backspace key bindings (bound to the level's remove command), and the status bar (last refreshed, code location in use). |
 | `RenameDialog.axaml(.cs)` | Renames a component or build unit: ID and name. Binds to `RenameDialogViewModel`. Inherits `RuleCheckedDialog`. |
 | `BuildUnitDialog.axaml(.cs)` | Adds or edits a build unit: ID, name, description, code path. Inherits `RuleCheckedDialog`. |
 | `CodePathDialog.axaml(.cs)` | Edit Code: a build unit's code path. Inherits `RuleCheckedDialog`. |
@@ -62,7 +62,18 @@ messages.
   zooms on the mouse wheel, and opens `MapMenu` or `BoxMenu` on a right-click. It keeps a
   `LevelScreenState` per level in a weak table: switching to a deeper level resets that level's
   view, switching to a shallower one restores it. `LaidOutBoxes` and `Viewport` are the current
-  level's; the UI tests use both.
+  level's; the UI tests use both. Its link part is the partial file `MapCanvas.Links.cs`: it shows
+  a hovered build unit's source point icons (with a tooltip naming each), draws lines and the
+  linking arrow, shows the target and not-allowed looks, selects a line on a click near it, opens
+  `LineMenu` on a right-click near it, and cancels linking on Escape, a right-click, losing focus
+  or the window being deactivated. `DrawnLines`, `ShownIcons`, `IsLinking`, `ArrowEnd`, `LookOf`
+  and `ShownReason` are there for the UI tests.
+- `LinkGeometry.cs` works out icon spots, line ends (side by side for several links between the
+  same boxes), arrowheads, label spots and whether a point is near a line. `LineEnds`, `ArrowHead`,
+  `DrawnLine`, `ShownIcon` and `BoxLook` are its small value types.
+- `LinkGesture.cs` tells a drag from a click when linking, and a pan from an activation
+  (`LinkGestureResult`, `LinkGestureStep`).
+- `IntegrationIcons.cs` draws each `IntegrationIcon`.
 - `LevelScreenState.cs` holds one level's `BoxPlacements` and `MapViewport`.
 - `MapViewport.cs` holds zoom (0.25 to 4) and pan, and turns screen points into map points and
   back.
@@ -88,10 +99,12 @@ All built on CommunityToolkit.Mvvm (`ObservableObject`, `[ObservableProperty]`,
 |---|---|
 | `MainWindowViewModel` | The window title (with `* ` while there's unsaved work), the File menu commands, and Edit → Edit System Code Location (`EditSystemCodeLocationCommand`, which runs the map's `SetCodeLocationCommand` and is disabled with no system open). Holds `SaveOpenSystem()`, which asks for a usable folder on the first save and shows save errors. Swaps in a new `SystemMapViewModel` when a system is created or opened. |
 | `SystemMapViewModel` | What's on every level: status bar text, the Edit system and set code location commands (the latter run from the Edit menu), `Breadcrumbs`, and the current `Level`. `OpenComponent` shows a component's level (cached per component, re-keyed on an ID change, dropped on remove); `GoToSystemLevelCommand` goes back. |
-| `MapLevelViewModel` | Base for a map level: `Boxes`, `SelectedBox`, `MapMenuItems`, `BoxMenuItems`, `EmptyHint`, `IsEmpty`, `Depth`, `OpenBoxCommand`, `RemoveSelectedCommand`. Subscribes to `IOpenSystem.Changed` and reloads its boxes from `Current`. |
+| `MapLevelViewModel` | Base for a map level: `Boxes`, `Lines`, `SelectedBox`, `SelectedLine` (one or the other), `MapMenuItems`, `BoxMenuItems`, `LineMenuItems`, `EmptyHint`, `IsEmpty`, `Depth`, `OpenBoxCommand`, `RemoveSelectedCommand`, and linking: `Linking`, `SourcePointsOf`, `StartLinking`, `FinishLinkingOn`, `FinishLinkingInEmptySpace`, `CancelLinking`. Subscribes to `IOpenSystem.Changed` and reloads its boxes from `Current`. |
 | `SystemLevelViewModel` | The System level: a box per component; Add, Open, Edit, Rename, Remove component. Reads the change event's `ItemIdChange` (kind `Component`) to set `PreviousKey`. |
-| `ComponentLevelViewModel` | One component's level: a box per build unit; Add, Edit, Rename, Edit Code, Remove build unit. Reads the change event's `ItemIdChange` (kind `BuildUnit`) to set `PreviousKey`. |
+| `ComponentLevelViewModel` | One component's level: a box per build unit and a line per link between them; Add, Edit, Rename, Edit Code, Remove build unit (the question lists its links by pattern); linking from a build unit's source points; Remove link (no question). Reads the change event's `ItemIdChange` (kind `BuildUnit`) to set `PreviousKey`. |
 | `MapBoxViewModel` | One box on any level: the item's ID (its layout key), its name, and `PreviousKey`, the key it had before an ID change. |
+| `MapLineViewModel` | One link's line: the link, its two box keys, and its label (the pattern's name). |
+| `LinkingViewModel` | The link being drawn: source box, source point, and the verdicts from `IOpenSystem.LinkTargetsFor`. |
 | `MapMenuItemViewModel` | One right-click menu entry: header and command. |
 | `BreadcrumbViewModel` | One breadcrumb: text, command, and whether it's the level shown. |
 | `UnsavedWorkGuard` | Runs before leaving the open system (new, open, exit, close). Asks Save / Discard / Cancel when there's unsaved work, and uses `MainWindowViewModel.SaveOpenSystem` to save. |
@@ -109,7 +122,7 @@ All built on CommunityToolkit.Mvvm (`ObservableObject`, `[ObservableProperty]`,
 | `RenameDialogViewModel` | Base for the ID / name dialog: `Title`, `IdText`, `Name`. |
 | `RenameComponentDialogViewModel` | Derives `RenameDialogViewModel`; calls `IOpenSystem.EditComponent`, keeping the component's description. |
 | `RenameBuildUnitDialogViewModel` | ID and name; calls `IOpenSystem.EditBuildUnit`, keeping the description and code path. |
-| `BuildUnitDialogViewModel` | `ForAdd` / `ForEdit`; calls `IOpenSystem.AddBuildUnit` or `EditBuildUnit`, turning the code path text into a `CodePath` with `IOpenSystem.CodePathFor`. |
+| `BuildUnitDialogViewModel` | `ForAdd` / `ForEdit`; calls `IOpenSystem.AddBuildUnit` or `EditBuildUnit`, turning the code path text into a `CodePath` with `IOpenSystem.CodePathFor`. `AddedId` is the new build unit's ID after an add. |
 | `CodePathDialogViewModel` | Edit Code; calls `IOpenSystem.EditBuildUnit`, keeping the ID, name and description. |
 | `CodePathFieldViewModel` | The code path text and the Browse file / Browse folder commands, which start in the code location and are disabled without one. |
 

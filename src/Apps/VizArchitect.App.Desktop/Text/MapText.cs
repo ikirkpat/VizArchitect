@@ -58,4 +58,7 @@ public static class MapText
 
   /// <summary>Removes the selected build unit: a build unit menu item.</summary>
   public const string RemoveBuildUnit = "Remove";
+
+  /// <summary>Removes the selected link: a link line's menu item.</summary>
+  public const string RemoveIntegration = "Remove";
 }

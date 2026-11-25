@@ -13,6 +13,11 @@ Each domain concept has its own `.md` file, named after the concept and written 
     - [Concept name](area-name/child-area-name/concept-name.md) — what the concept is, in one phrase.
 -->
 
+- Integration
+  - [Integration](integration/integration.md) — a link a user makes by hand from a source integration point on one build unit to a target integration point on another, following a pattern.
+  - [Integration Pattern](integration/integration-pattern.md) — how two parts work together: the source point → target point pairs it connects, and whether it blocks loops; "package reference" comes built in.
+  - [Source Integration Point](integration/source-integration-point.md) — where a link starts on an item; "package manager" and "source reference" are on every build unit.
+  - [Target Integration Point](integration/target-integration-point.md) — where a link ends on an item; "package" and "source code" are on every build unit.
 - Map
   - [Actual State](map/actual-state.md) — what a system looks like now, as opposed to what a plan proposes.
   - [Build Unit](map/build-unit.md) — a part of a component that stands for one unit of code the language builds, added by hand with an optional path to its code.

@@ -22,6 +22,9 @@ public partial class SystemMapView : UserControl
   /// <summary>The name of the menu a right-click on a box opens.</summary>
   public const string BoxMenuName = "BoxMenu";
 
+  /// <summary>The name of the menu a right-click on a link's line opens.</summary>
+  public const string LineMenuName = "LineMenu";
+
   /// <summary>The name of the breadcrumbs above the map.</summary>
   public const string BreadcrumbsName = "Breadcrumbs";
 

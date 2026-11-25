@@ -1,0 +1,49 @@
+# Source Integration Point
+
+A source integration point is where a link can start on an item, such as "package manager" on a
+build unit. It stands on its own, with a name, an icon, the kinds of map item it can be on, and
+whether every item of those kinds has it automatically. An [Integration Pattern](integration-pattern.md)
+pairs it with the target points a link from it can reach. Today two come built in, "package
+manager" and "source reference", both with the package icon, both on every
+[Build Unit](../map/build-unit.md) automatically. The user starts a link by hovering over a build
+unit and pressing one of its source points' icons, which appear beside the box; hovering an icon
+shows its name.
+
+**Also known as:** "source point" for short. The hover icon in request 005.
+
+**Rules:**
+- A source point can only be on the kinds of item it's set up for. Both built-in ones are for
+  build units only.
+- A source point marked automatic is on every item of its kinds, and can't be removed from one.
+- A source point can be marked as blocking loops; if it or the link's pattern is marked, a link
+  from it that would lead back to its source is refused. Both built-in ones block loops.
+- Built-in source points are part of the product and can't be changed.
+
+**Watch out:** the product notes describe an integration point as one named place on an item that
+others connect to, with fields set by its pattern (Q27, Q34, Contradiction A). Here a point is
+defined on its own and comes in two kinds, source and target; "package manager" and "source
+reference" look the same and differ only by name.
+
+**In code:**
+
+- **Domain** — `SourceIntegrationPoint`
+  (`src/Core/VizArchitect.Core/Systems/Integrations/SourceIntegrationPoint.cs`); the built-in ones
+  in `IntegrationCatalog.BuiltIn` (IDs `package-manager`, `source-reference`). Which item kinds:
+  `ItemKind` (`src/Core/VizArchitect.Domain.Common/ItemKind.cs`); its icon: `IntegrationIcon`
+  (`src/Core/VizArchitect.Domain.Common/IntegrationIcon.cs`).
+- **Data** — not stored; a saved link records its ID as `sourcePoint`.
+- **UI** — the icons beside a hovered build unit (`MapCanvas.ShownIcons`,
+  `src/Apps/VizArchitect.App.Desktop/Map/MapCanvas.Links.cs`, drawn by `IntegrationIcons`), and
+  the start of a link (`LinkingViewModel.SourcePoint`).
+- **API** — `IOpenSystem.SourcePointsOn`, `SourcePointDto` (`src/Core/VizArchitect.Core.Api/`).
+
+**Related:**
+
+- **is on** [Build Unit](../map/build-unit.md) — every one, automatically
+- **is paired by** [Integration Pattern](integration-pattern.md)
+- **is the start of** [Integration](integration.md)
+
+**Sources:** [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
+[Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/Integrations/`,
+`src/Core/VizArchitect.Domain.Common/`, `src/Apps/VizArchitect.App.Desktop/Map/`,
+`src/Core/VizArchitect.Core.Api/`

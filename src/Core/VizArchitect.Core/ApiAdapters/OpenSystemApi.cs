@@ -1,6 +1,8 @@
 using VizArchitect.Core.Api;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
+using VizArchitect.Core.Systems;
+using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.ApiAdapters;
@@ -43,6 +45,23 @@ public sealed class OpenSystemApi : IOpenSystem
 
   /// <inheritdoc />
   public CodePath CodePathFor(string text) => openSystem.CodePathFor(text);
+
+  /// <inheritdoc />
+  public IReadOnlyList<SourcePointDto> SourcePointsOn(ItemKind kind)
+  {
+    return IntegrationCatalog.BuiltIn
+      .SourcePointsOn(kind)
+      .Select(SystemMapper.ToDto)
+      .ToList();
+  }
+
+  /// <inheritdoc />
+  public LinkTargetsDto LinkTargetsFor(ItemId componentId, ItemId buildUnitId, ItemId sourcePointId)
+  {
+    BuildUnitRef source = new BuildUnitRef(componentId, buildUnitId);
+    LinkTargets targets = openSystem.System.LinkTargetsFor(source, sourcePointId);
+    return SystemMapper.ToDto(targets);
+  }
 
   /// <inheritdoc />
   public void EditSystemDetails(ItemId id, string name, string? description)
@@ -88,6 +107,20 @@ public sealed class OpenSystemApi : IOpenSystem
   public void RemoveBuildUnit(ItemId componentId, ItemId id)
   {
     openSystem.Apply(new RemoveBuildUnitChange(componentId, id));
+  }
+
+  /// <inheritdoc />
+  public void AddIntegration(IntegrationRef link)
+  {
+    Integration integration = SystemMapper.ToDomain(link);
+    openSystem.Apply(new AddIntegrationChange(integration));
+  }
+
+  /// <inheritdoc />
+  public void RemoveIntegration(IntegrationRef link)
+  {
+    Integration integration = SystemMapper.ToDomain(link);
+    openSystem.Apply(new RemoveIntegrationChange(integration));
   }
 
   /// <inheritdoc />

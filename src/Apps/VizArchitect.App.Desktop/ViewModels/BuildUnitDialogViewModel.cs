@@ -39,6 +39,11 @@ public class BuildUnitDialogViewModel : ItemDetailsDialogViewModel
   public CodePathFieldViewModel CodePath { get; }
 
   /// <summary>
+  /// The ID of the build unit added, once an Add dialog's OK has added it; otherwise null.
+  /// </summary>
+  public ItemId? AddedId { get; private set; }
+
+  /// <summary>
   /// A dialog that adds a new build unit to the component with the given ID.
   /// </summary>
   public static BuildUnitDialogViewModel ForAdd(IOpenSystem openSystem, ItemId componentId, IDialogService dialogs)
@@ -64,6 +69,7 @@ public class BuildUnitDialogViewModel : ItemDetailsDialogViewModel
     if (editedBuildUnitId is null)
     {
       openSystem.AddBuildUnit(componentId, id, Name, optionalDescription, codePath);
+      AddedId = id;
       return;
     }
 

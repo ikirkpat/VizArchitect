@@ -49,6 +49,7 @@ public sealed class EditComponentChange : ISystemChange
   /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
   {
+    IReadOnlyList<BuildUnitRef> outsideSources = system.SourcesLinkingInto(CurrentId);
     system.EditComponent(CurrentId, Id, name, description);
     if (CurrentId == Id)
     {
@@ -57,7 +58,10 @@ public sealed class EditComponentChange : ISystemChange
 
     Component component = system.Components.Single(candidate => candidate.Id == Id);
     List<ItemId> buildUnitIds = component.BuildUnits.Select(buildUnit => buildUnit.Id).ToList();
-    filesToWrite = filesToWrite.Concat(BuildUnitFiles(Id, buildUnitIds)).ToList();
+    filesToWrite = filesToWrite
+      .Concat(BuildUnitFiles(Id, buildUnitIds))
+      .Concat(LinkFiles.Of(outsideSources))
+      .ToList();
     filesToDelete = filesToDelete.Concat(BuildUnitFiles(CurrentId, buildUnitIds)).ToList();
   }
 

@@ -2,6 +2,7 @@ using System.Globalization;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.Core.Api;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.Tests.ViewModels;
@@ -208,6 +209,355 @@ public class ComponentLevelViewModelTests
     // Then
     Assert.Equal(oldId.Value, level.Boxes.Single(box => box.Key == newId.Value).PreviousKey);
     Assert.Null(level.Boxes.Single(box => box.Key == "worker").PreviousKey);
+  }
+
+  [Fact]
+  public void Reload_MakesALinePerLinkInTheComponent()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ItemId billingId = ItemId.Parse("billing");
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null);
+    openSystem.AddComponent(billingId, "Billing", null);
+    openSystem.AddBuildUnit(billingId, ItemId.Parse("worker"), "Worker", null, null);
+    openSystem.AddBuildUnit(billingId, ItemId.Parse("jobs"), "Jobs", null, null);
+    IntegrationDto ordersLink = PackageLink(OrdersId, "web", "domain");
+    IntegrationDto billingLink = PackageLink(billingId, "worker", "jobs");
+
+    // When
+    openSystem.StartWithIntegrations(ordersLink, billingLink);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService());
+
+    // Then
+    MapLineViewModel line = Assert.Single(level.Lines);
+    Assert.Equal(ordersLink.Link, line.Link);
+    Assert.Equal("web", line.SourceKey);
+    Assert.Equal("domain", line.TargetKey);
+    Assert.Equal("package reference", line.Label);
+  }
+
+  [Fact]
+  public void SourcePointsOf_ABuildUnit_IsTheBuiltInSourcePoints()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService());
+
+    // When
+    IReadOnlyList<SourcePointDto> points = level.SourcePointsOf(level.Boxes[0]);
+
+    // Then
+    Assert.Equal(new[] { "package manager", "source reference" }, points.Select(point => point.Name));
+  }
+
+  [Fact]
+  public void StartLinking_SelectsTheSourceAndHoldsItsLinkTargets()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService());
+    MapBoxViewModel web = level.Boxes.Single(box => box.Key == "web");
+    SourcePointDto packageManager = level.SourcePointsOf(web)[0];
+
+    // When
+    level.StartLinking(web, packageManager);
+
+    // Then
+    Assert.Same(web, level.SelectedBox);
+    LinkingViewModel linking = Assert.IsType<LinkingViewModel>(level.Linking);
+    Assert.Same(web, linking.Source);
+    Assert.Equal(packageManager, linking.SourcePoint);
+    Assert.Equal(new[] { ItemId.Parse("domain") }, linking.Targets.Targets.Keys);
+  }
+
+  [Fact]
+  public async Task FinishLinkingOn_ValidTarget_AddsTheLinkAndEndsLinking()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ComponentLevelViewModel level = LevelLinkingFromWeb(openSystem, new ScriptedDialogService());
+    MapBoxViewModel domain = level.Boxes.Single(box => box.Key == "domain");
+
+    // When
+    await level.FinishLinkingOn(domain);
+
+    // Then
+    IntegrationDto added = Assert.Single(openSystem.Current.Integrations);
+    Assert.Equal(PackageLink(OrdersId, "web", "domain").Link, added.Link);
+    Assert.Null(level.Linking);
+    Assert.Single(level.Lines);
+  }
+
+  [Fact]
+  public async Task FinishLinkingOn_RefusedTarget_CancelsWithoutAdding()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    openSystem.RefuseAsTarget(ItemId.Parse("domain"), "This would make a loop.");
+    ComponentLevelViewModel level = LevelLinkingFromWeb(openSystem, new ScriptedDialogService());
+    MapBoxViewModel domain = level.Boxes.Single(box => box.Key == "domain");
+
+    // When
+    await level.FinishLinkingOn(domain);
+
+    // Then
+    Assert.Empty(openSystem.Current.Integrations);
+    Assert.Null(level.Linking);
+  }
+
+  [Fact]
+  public async Task FinishLinkingOn_TheSource_KeepsLinking()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ComponentLevelViewModel level = LevelLinkingFromWeb(openSystem, new ScriptedDialogService());
+    MapBoxViewModel web = level.Boxes.Single(box => box.Key == "web");
+
+    // When
+    await level.FinishLinkingOn(web);
+
+    // Then
+    Assert.NotNull(level.Linking);
+    Assert.Empty(openSystem.Current.Integrations);
+  }
+
+  [Fact]
+  public async Task FinishLinkingOn_CoreRefuses_ShowsTheErrorAndEndsLinking()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    ComponentLevelViewModel level = LevelLinkingFromWeb(openSystem, dialogs);
+    MapBoxViewModel domain = level.Boxes.Single(box => box.Key == "domain");
+    openSystem.FailNextWith("Already linked.");
+
+    // When
+    await level.FinishLinkingOn(domain);
+
+    // Then
+    Assert.Equal(new[] { "Already linked." }, dialogs.ErrorsShown);
+    Assert.Null(level.Linking);
+  }
+
+  [Fact]
+  public async Task FinishLinkingInEmptySpace_Ok_AddsTheBuildUnitAndLinksItThroughTheFirstPair()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    ComponentLevelViewModel level = LevelLinkingFromWeb(openSystem, dialogs);
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      BuildUnitDialogViewModel dialog = (BuildUnitDialogViewModel)dialogViewModel;
+      dialog.IdText = "data";
+      dialog.Name = "Data";
+      return dialog.Confirm();
+    });
+
+    // When
+    await level.FinishLinkingInEmptySpace();
+
+    // Then
+    Assert.Contains(level.Boxes, box => box.Key == "data");
+    IntegrationDto added = Assert.Single(openSystem.Current.Integrations);
+    Assert.Equal(PackageLink(OrdersId, "web", "data").Link, added.Link);
+    Assert.Null(level.Linking);
+  }
+
+  [Fact]
+  public async Task FinishLinkingInEmptySpace_Cancel_AddsNothingAndEndsLinking()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    ComponentLevelViewModel level = LevelLinkingFromWeb(openSystem, dialogs);
+    dialogs.AnswerDialog(dialogViewModel => false);
+
+    // When
+    await level.FinishLinkingInEmptySpace();
+
+    // Then
+    Assert.Equal(2, level.Boxes.Count);
+    Assert.Empty(openSystem.Current.Integrations);
+    Assert.Null(level.Linking);
+  }
+
+  [Fact]
+  public void CancelLinking_EndsLinkingAndKeepsTheSourceSelected()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ComponentLevelViewModel level = LevelLinkingFromWeb(openSystem, new ScriptedDialogService());
+
+    // When
+    level.CancelLinking();
+
+    // Then
+    Assert.Null(level.Linking);
+    Assert.Equal("web", level.SelectedBox?.Key);
+  }
+
+  [Fact]
+  public async Task OpenSystemChanged_WhileLinking_EndsLinking()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ComponentLevelViewModel level = LevelLinkingFromWeb(openSystem, new ScriptedDialogService());
+
+    // When
+    await openSystem.Save("/systems/shop");
+
+    // Then
+    Assert.Null(level.Linking);
+  }
+
+  [Fact]
+  public void RemoveSelected_WhileLinking_CannotExecute()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ComponentLevelViewModel level = LevelLinkingFromWeb(openSystem, new ScriptedDialogService());
+
+    // When
+    bool canRemoveWhileLinking = level.RemoveSelectedCommand.CanExecute(null);
+    level.CancelLinking();
+    bool canRemoveAfter = level.RemoveSelectedCommand.CanExecute(null);
+
+    // Then
+    Assert.False(canRemoveWhileLinking);
+    Assert.True(canRemoveAfter);
+  }
+
+  [Fact]
+  public void SelectedLine_ClearsSelectedBox_AndTheOtherWayRound()
+  {
+    // Given
+    ComponentLevelViewModel level = LevelWithWebToDomainLink(NewOpenSystemWithOrders(), new ScriptedDialogService());
+    level.SelectedBox = level.Boxes[0];
+
+    // When
+    level.SelectedLine = level.Lines[0];
+    MapBoxViewModel? boxAfterSelectingLine = level.SelectedBox;
+    level.SelectedBox = level.Boxes[0];
+
+    // Then
+    Assert.Null(boxAfterSelectingLine);
+    Assert.Null(level.SelectedLine);
+  }
+
+  [Fact]
+  public async Task RemoveSelected_WithALineSelected_RemovesItWithoutAsking()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    ComponentLevelViewModel level = LevelWithWebToDomainLink(openSystem, dialogs);
+    level.SelectedLine = level.Lines[0];
+
+    // When
+    await level.RemoveSelectedCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Empty(openSystem.Current.Integrations);
+    Assert.Empty(level.Lines);
+    Assert.Empty(dialogs.ConfirmQuestionsAsked);
+    Assert.Equal(2, level.Boxes.Count);
+  }
+
+  [Fact]
+  public void LineMenu_Remove_RemovesTheLine()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ComponentLevelViewModel level = LevelWithWebToDomainLink(openSystem, new ScriptedDialogService());
+    level.SelectedLine = level.Lines[0];
+
+    // When
+    MapMenuItemViewModel item = Assert.Single(level.LineMenuItems);
+    item.Command.Execute(null);
+
+    // Then
+    Assert.Equal(MapText.RemoveIntegration, item.Header);
+    Assert.Empty(openSystem.Current.Integrations);
+  }
+
+  [Fact]
+  public async Task RemoveBuildUnit_WithLinks_AsksWithTheLinksListedByPattern()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerConfirm(true);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("data"), "Data", null, null);
+    openSystem.StartWithIntegrations(PackageLink(OrdersId, "web", "domain"), PackageLink(OrdersId, "domain", "data"));
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs);
+    level.SelectedBox = level.Boxes.Single(box => box.Key == "domain");
+
+    // When
+    await level.RemoveSelectedCommand.ExecuteAsync(null);
+
+    // Then
+    string expected = string.Format(CultureInfo.CurrentCulture, DialogText.RemoveBuildUnitWithLinksQuestionFormat, "Domain")
+      + Environment.NewLine
+      + string.Format(CultureInfo.CurrentCulture, DialogText.LinkCountLineFormat, "package reference", 2);
+    Assert.Equal(expected, Assert.Single(dialogs.ConfirmQuestionsAsked));
+  }
+
+  [Fact]
+  public async Task RemoveBuildUnit_WithoutLinks_AsksTheUsualQuestion()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerConfirm(false);
+    ComponentLevelViewModel level = LevelWithWebToDomainLink(openSystem, dialogs);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("data"), "Data", null, null);
+    level.SelectedBox = level.Boxes.Single(box => box.Key == "data");
+
+    // When
+    await level.RemoveSelectedCommand.ExecuteAsync(null);
+
+    // Then
+    string expected = string.Format(CultureInfo.CurrentCulture, DialogText.RemoveBuildUnitQuestionFormat, "Data");
+    Assert.Equal(expected, Assert.Single(dialogs.ConfirmQuestionsAsked));
+  }
+
+  private static ComponentLevelViewModel LevelWithWebToDomainLink(FakeOpenSystem openSystem, ScriptedDialogService dialogs)
+  {
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null);
+    openSystem.StartWithIntegrations(PackageLink(OrdersId, "web", "domain"));
+    return new ComponentLevelViewModel(openSystem, OrdersId, dialogs);
+  }
+
+  private static ComponentLevelViewModel LevelLinkingFromWeb(FakeOpenSystem openSystem, ScriptedDialogService dialogs)
+  {
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs);
+    MapBoxViewModel web = level.Boxes.Single(box => box.Key == "web");
+    level.StartLinking(web, level.SourcePointsOf(web)[0]);
+    return level;
+  }
+
+  private static IntegrationDto PackageLink(ItemId componentId, string sourceId, string targetId)
+  {
+    IntegrationRef link = new IntegrationRef(
+      componentId,
+      ItemId.Parse(sourceId),
+      ItemId.Parse("package-manager"),
+      componentId,
+      ItemId.Parse(targetId),
+      ItemId.Parse("package"),
+      ItemId.Parse("package-reference"));
+
+    return new IntegrationDto(link, "package reference");
   }
 
   private static FakeOpenSystem NewOpenSystemWithOrders()

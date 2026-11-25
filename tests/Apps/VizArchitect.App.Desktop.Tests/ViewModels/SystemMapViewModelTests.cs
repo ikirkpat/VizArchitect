@@ -27,7 +27,7 @@ public class SystemMapViewModelTests
   {
     // Given
     DateTimeOffset lastRefreshedAt = new DateTimeOffset(2026, 11, 24, 9, 30, 0, TimeSpan.Zero);
-    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, lastRefreshedAt, Array.Empty<ComponentDto>());
+    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, lastRefreshedAt, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>());
     FakeOpenSystem openSystem = new FakeOpenSystem(system, "/systems/shop", false);
 
     // When
@@ -271,7 +271,7 @@ public class SystemMapViewModelTests
 
   private static FakeOpenSystem NewSavedOpenSystem(string? machinePath, string? sharedPath)
   {
-    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>());
+    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>());
     string folderPath = Path.GetFullPath("/systems/shop");
     FakeOpenSystem openSystem = new FakeOpenSystem(system, folderPath, false);
     openSystem.StartWithCodeLocations(machinePath, sharedPath, null);

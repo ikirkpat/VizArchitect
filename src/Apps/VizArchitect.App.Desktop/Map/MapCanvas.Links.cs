@@ -1,0 +1,519 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.Core.Api;
+
+namespace VizArchitect.App.Desktop.Map;
+
+/// <summary>
+/// The links part of the map: drawing the lines between boxes, showing a hovered box's source
+/// point icons, and drawing a link from one of them.
+/// </summary>
+public sealed partial class MapCanvas
+{
+  private const double LineThickness = 1.5;
+  private const double LabelFontSize = 11;
+
+  private const double LabelPadding = 2;
+  private const double LabelGap = 6;
+  private const double ReasonFontSize = 12;
+  private const double ReasonOffset = 14;
+
+  private static readonly IBrush LineColor = new SolidColorBrush(Color.FromRgb(0x5A, 0x67, 0x78));
+  private static readonly IBrush LabelBackground = new SolidColorBrush(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF));
+  private static readonly IBrush TargetBorder = new SolidColorBrush(Color.FromRgb(0x2E, 0x9E, 0x5B));
+  private static readonly IBrush NotAllowedBorder = new SolidColorBrush(Color.FromRgb(0xC6, 0x28, 0x28));
+
+  private readonly LinkGesture linkGesture = new LinkGesture();
+  private MapBoxViewModel? hoveredBox;
+  private Point pointerMapPoint;
+  private MapBoxViewModel? boxUnderArrow;
+
+  /// <summary>
+  /// Whether a link is being drawn on the level shown.
+  /// </summary>
+  public bool IsLinking => Level?.Linking is not null;
+
+  /// <summary>
+  /// The source point icons shown beside the hovered box, in map units. None while linking.
+  /// </summary>
+  public IReadOnlyList<ShownIcon> ShownIcons
+  {
+    get
+    {
+      if (Level is null || hoveredBox is null || IsLinking || !LaidOutBoxes.TryGetValue(hoveredBox.Key, out Rect box))
+      {
+        return Array.Empty<ShownIcon>();
+      }
+
+      IReadOnlyList<SourcePointDto> points = Level.SourcePointsOf(hoveredBox);
+      IReadOnlyList<Rect> spots = LinkGeometry.IconSpots(box, points.Count);
+      return points.Select((point, index) => new ShownIcon(point, spots[index])).ToList();
+    }
+  }
+
+  /// <summary>
+  /// Why the box under the arrow can't be the target, or null when there's no such box.
+  /// </summary>
+  public string? ShownReason => VerdictUnderArrow()?.RefusedReason;
+
+  /// <summary>
+  /// How a box on the level shown is drawn now.
+  /// </summary>
+  public BoxLook LookOf(string boxKey)
+  {
+    LinkTargetDto? verdict = VerdictUnderArrow();
+    bool isUnderArrow = boxUnderArrow is not null && boxUnderArrow.Key == boxKey;
+    if (isUnderArrow && verdict?.Pair is not null)
+    {
+      return BoxLook.Target;
+    }
+
+    if (isUnderArrow && verdict?.RefusedReason is not null)
+    {
+      return BoxLook.NotAllowed;
+    }
+
+    if (SelectedBox is not null && SelectedBox.Key == boxKey)
+    {
+      return BoxLook.Selected;
+    }
+
+    return BoxLook.Normal;
+  }
+
+  /// <summary>
+  /// Where the arrow being drawn ends, in map units, or null when no link is being drawn.
+  /// </summary>
+  public Point? ArrowEnd
+  {
+    get
+    {
+      if (!IsLinking)
+      {
+        return null;
+      }
+
+      return pointerMapPoint;
+    }
+  }
+
+  /// <summary>
+  /// Every line on the level shown and where it's drawn, in map units.
+  /// </summary>
+  public IReadOnlyList<DrawnLine> DrawnLines
+  {
+    get
+    {
+      List<DrawnLine> drawn = new List<DrawnLine>();
+      if (Level is null)
+      {
+        return drawn;
+      }
+
+      IReadOnlyDictionary<string, Rect> boxes = LaidOutBoxes;
+      foreach (IGrouping<string, MapLineViewModel> sameBoxes in Level.Lines.GroupBy(PairKeyOf))
+      {
+        AddSideBySide(drawn, sameBoxes.ToList(), boxes);
+      }
+
+      return drawn;
+    }
+  }
+
+  // A press while linking belongs to the link: a right-click cancels it, a left press may activate
+  // it or start a pan. A press on a hovered box's icon starts a link. Returns whether it was used.
+  private bool HandleLinkPress(PointerPressedEventArgs args, Point pressedAt)
+  {
+    PointerPointProperties buttons = args.GetCurrentPoint(this).Properties;
+    Point screenPoint = args.GetPosition(this);
+
+    if (IsLinking && buttons.IsRightButtonPressed)
+    {
+      Level!.CancelLinking();
+      return true;
+    }
+
+    if (IsLinking)
+    {
+      args.Pointer.Capture(this);
+      linkGesture.Press(screenPoint);
+      return true;
+    }
+
+    if (!buttons.IsLeftButtonPressed || hoveredBox is null)
+    {
+      return false;
+    }
+
+    ShownIcon? icon = IconAt(pressedAt);
+    if (icon is null)
+    {
+      return false;
+    }
+
+    Level!.StartLinking(hoveredBox, icon.Value.Point);
+    linkGesture.PressOnIcon(screenPoint);
+    pointerMapPoint = pressedAt;
+    args.Pointer.Capture(this);
+    InvalidateVisual();
+    return true;
+  }
+
+  // A move while linking moves the arrow, and pans when the gesture says so.
+  private bool HandleLinkMove(Point screenPoint)
+  {
+    if (!IsLinking)
+    {
+      return false;
+    }
+
+    LinkGestureResult result = linkGesture.Move(screenPoint);
+    if (result.Step == LinkGestureStep.Pan)
+    {
+      Viewport.PanBy(result.PanBy);
+    }
+
+    pointerMapPoint = Viewport.ToMapPoint(screenPoint);
+    boxUnderArrow = BoxAt(pointerMapPoint);
+    InvalidateVisual();
+    return true;
+  }
+
+  private bool HandleLinkRelease(PointerReleasedEventArgs args)
+  {
+    if (!IsLinking)
+    {
+      return false;
+    }
+
+    args.Pointer.Capture(null);
+    LinkGestureResult result = linkGesture.Release();
+    if (result.Step == LinkGestureStep.Activate)
+    {
+      ActivateLinkAt(Viewport.ToMapPoint(args.GetPosition(this)));
+    }
+
+    return true;
+  }
+
+  // Finishing on a box links to it, cancels, or (on the link's own source) carries on. Finishing
+  // on empty space comes with linking to a new build unit.
+  private async void ActivateLinkAt(Point mapPoint)
+  {
+    if (Level is null)
+    {
+      return;
+    }
+
+    MapBoxViewModel? box = BoxAt(mapPoint);
+    if (box is null)
+    {
+      current.Placements.PlaceNextNewAt(mapPoint);
+      await Level.FinishLinkingInEmptySpace();
+      return;
+    }
+
+    await Level.FinishLinkingOn(box);
+    if (IsLinking)
+    {
+      linkGesture.KeepWaiting();
+    }
+  }
+
+  // The hovered box stays hovered while the pointer is on its icons, so they can be reached.
+  private void UpdateHover(Point mapPoint)
+  {
+    MapBoxViewModel? boxUnderPointer = BoxAt(mapPoint);
+    ShownIcon? iconUnderPointer = IconAt(mapPoint);
+
+    MapBoxViewModel? hovered = boxUnderPointer;
+    if (hovered is null && iconUnderPointer is not null)
+    {
+      hovered = hoveredBox;
+    }
+
+    string? tip = iconUnderPointer?.Point.Name;
+    ToolTip.SetTip(this, tip);
+
+    if (ReferenceEquals(hovered, hoveredBox))
+    {
+      return;
+    }
+
+    hoveredBox = hovered;
+    InvalidateVisual();
+  }
+
+  private ShownIcon? IconAt(Point mapPoint)
+  {
+    IReadOnlyList<ShownIcon> icons = ShownIcons;
+    List<Rect> spots = icons.Select(icon => icon.Spot).ToList();
+    int? index = LinkGeometry.IconAt(spots, mapPoint);
+    if (index is null)
+    {
+      return null;
+    }
+
+    return icons[index.Value];
+  }
+
+  /// <inheritdoc />
+  protected override void OnKeyDown(KeyEventArgs args)
+  {
+    base.OnKeyDown(args);
+
+    if (args.Key != Key.Escape || !IsLinking)
+    {
+      return;
+    }
+
+    Level!.CancelLinking();
+    args.Handled = true;
+  }
+
+  /// <inheritdoc />
+  protected override void OnLostFocus(FocusChangedEventArgs args)
+  {
+    base.OnLostFocus(args);
+    Level?.CancelLinking();
+  }
+
+  /// <inheritdoc />
+  protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs args)
+  {
+    base.OnAttachedToVisualTree(args);
+
+    if (TopLevel.GetTopLevel(this) is WindowBase window)
+    {
+      window.Deactivated += OnWindowDeactivated;
+    }
+  }
+
+  /// <inheritdoc />
+  protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs args)
+  {
+    base.OnDetachedFromVisualTree(args);
+
+    if (TopLevel.GetTopLevel(this) is WindowBase window)
+    {
+      window.Deactivated -= OnWindowDeactivated;
+    }
+  }
+
+  private void OnWindowDeactivated(object? sender, EventArgs args) => Level?.CancelLinking();
+
+  private void OnLinkingChanged()
+  {
+    if (!IsLinking)
+    {
+      linkGesture.Reset();
+      boxUnderArrow = null;
+    }
+
+    InvalidateVisual();
+  }
+
+  private void DrawHoverIcons(DrawingContext context)
+  {
+    foreach (ShownIcon icon in ShownIcons)
+    {
+      IntegrationIcons.Draw(context, icon.Point.Icon, icon.Spot);
+    }
+  }
+
+  private void DrawLinkBeingDrawn(DrawingContext context)
+  {
+    LinkingViewModel? linking = Level?.Linking;
+    if (linking is null || !LaidOutBoxes.TryGetValue(linking.Source.Key, out Rect source))
+    {
+      return;
+    }
+
+    Pen pen = new Pen(LineColor, LineThickness);
+    LinkTargetDto? verdict = VerdictUnderArrow();
+    if (verdict?.Pair is LinkPairDto pair && LaidOutBoxes.TryGetValue(boxUnderArrow!.Key, out Rect target))
+    {
+      LineEnds toTarget = LinkGeometry.LineEnds(source, target, 0);
+      DrawArrow(context, toTarget, pen);
+      DrawTargetPointIcon(context, pair, toTarget.End);
+      return;
+    }
+
+    LineEnds ends = LinkGeometry.LineEnds(source, pointerMapPoint);
+    DrawArrow(context, ends, pen);
+    DrawReason(context, verdict?.RefusedReason);
+  }
+
+  private static void DrawTargetPointIcon(DrawingContext context, LinkPairDto pair, Point at)
+  {
+    double half = LinkGeometry.IconSize / 2;
+    Rect spot = new Rect(at.X - half, at.Y - half, LinkGeometry.IconSize, LinkGeometry.IconSize);
+    IntegrationIcons.Draw(context, pair.TargetPointIcon, spot);
+  }
+
+  private void DrawReason(DrawingContext context, string? reason)
+  {
+    if (reason is null)
+    {
+      return;
+    }
+
+    FormattedText text = new FormattedText(
+      reason,
+      CultureInfo.CurrentUICulture,
+      FlowDirection.LeftToRight,
+      Typeface.Default,
+      ReasonFontSize,
+      NotAllowedBorder);
+
+    Point origin = new Point(pointerMapPoint.X + ReasonOffset, pointerMapPoint.Y + ReasonOffset);
+    context.DrawText(text, origin);
+  }
+
+  private LinkTargetDto? VerdictUnderArrow()
+  {
+    LinkingViewModel? linking = Level?.Linking;
+    if (linking is null || boxUnderArrow is null)
+    {
+      return null;
+    }
+
+    return linking.VerdictFor(boxUnderArrow);
+  }
+
+  private static IBrush BorderOf(BoxLook look)
+  {
+    if (look == BoxLook.Target)
+    {
+      return TargetBorder;
+    }
+
+    if (look == BoxLook.NotAllowed)
+    {
+      return NotAllowedBorder;
+    }
+
+    if (look == BoxLook.Selected)
+    {
+      return SelectedBorder;
+    }
+
+    return BoxBorder;
+  }
+
+  // Lines between the same two boxes, either way round, are drawn side by side.
+  private static string PairKeyOf(MapLineViewModel line)
+  {
+    string[] keys = { line.SourceKey, line.TargetKey };
+    Array.Sort(keys, StringComparer.Ordinal);
+    return string.Join("\n", keys);
+  }
+
+  private static void AddSideBySide(
+    List<DrawnLine> drawn,
+    IReadOnlyList<MapLineViewModel> lines,
+    IReadOnlyDictionary<string, Rect> boxes)
+  {
+    for (int index = 0; index < lines.Count; index++)
+    {
+      MapLineViewModel line = lines[index];
+      if (!boxes.TryGetValue(line.SourceKey, out Rect from) || !boxes.TryGetValue(line.TargetKey, out Rect to))
+      {
+        continue;
+      }
+
+      double sideOffset = LinkGeometry.SideOffset(index, lines.Count);
+      LineEnds ends = LinkGeometry.LineEnds(from, to, sideOffset);
+      drawn.Add(new DrawnLine(line, ends));
+    }
+  }
+
+  private void DrawLines(DrawingContext context)
+  {
+    Pen pen = new Pen(LineColor, LineThickness);
+    Pen selectedPen = new Pen(SelectedBorder, SelectedBorderThickness);
+    foreach (DrawnLine drawn in DrawnLines)
+    {
+      Pen linePen = pen;
+      if (ReferenceEquals(drawn.Line, Level?.SelectedLine))
+      {
+        linePen = selectedPen;
+      }
+
+      DrawArrow(context, drawn.Ends, linePen);
+    }
+  }
+
+  // Labels go on top of the boxes, on a background, so a short gap between boxes can't hide them.
+  private void DrawLineLabels(DrawingContext context)
+  {
+    foreach (DrawnLine drawn in DrawnLines)
+    {
+      DrawLabel(context, drawn);
+    }
+  }
+
+  // A press on a line (not on a box) selects it; a right-click also opens its menu. Returns
+  // whether there was a line there.
+  private bool HandleLinePress(PointerPressedEventArgs args, Point pressedAt)
+  {
+    MapLineViewModel? line = LineAt(pressedAt);
+    if (Level is null || line is null)
+    {
+      return false;
+    }
+
+    Level.SelectedLine = line;
+    PointerPointProperties buttons = args.GetCurrentPoint(this).Properties;
+    if (buttons.IsRightButtonPressed)
+    {
+      LineMenu?.Open(this);
+    }
+
+    return true;
+  }
+
+  private MapLineViewModel? LineAt(Point mapPoint)
+  {
+    foreach (DrawnLine drawn in DrawnLines)
+    {
+      if (LinkGeometry.IsNearLine(mapPoint, drawn.Ends))
+      {
+        return drawn.Line;
+      }
+    }
+
+    return null;
+  }
+
+  private static void DrawArrow(DrawingContext context, LineEnds ends, Pen pen)
+  {
+    context.DrawLine(pen, ends.Start, ends.End);
+
+    ArrowHead head = LinkGeometry.ArrowHead(ends);
+    context.DrawLine(pen, ends.End, head.Left);
+    context.DrawLine(pen, ends.End, head.Right);
+  }
+
+  private static void DrawLabel(DrawingContext context, DrawnLine drawn)
+  {
+    FormattedText label = new FormattedText(
+      drawn.Line.Label,
+      CultureInfo.CurrentUICulture,
+      FlowDirection.LeftToRight,
+      Typeface.Default,
+      LabelFontSize,
+      LineColor);
+
+    Point middle = LinkGeometry.LabelSpot(drawn.Ends);
+    double top = middle.Y - label.Height - LabelGap;
+    Point origin = new Point(middle.X - (label.Width / 2), top);
+    Rect background = new Rect(origin, new Size(label.Width, label.Height)).Inflate(LabelPadding);
+    context.DrawRectangle(LabelBackground, null, background, LabelPadding, LabelPadding);
+    context.DrawText(label, origin);
+  }
+}

@@ -123,4 +123,21 @@ public class ComponentChangeTests
     Assert.Equal(new[] { ItemRef.ForComponent(newId), ItemRef.ForBuildUnit(newId, apiId) }, change.FilesToWrite);
     Assert.Equal(new[] { ItemRef.ForComponent(oldId), ItemRef.ForBuildUnit(oldId, apiId) }, change.FilesToDelete);
   }
+
+  [Fact]
+  public void RemoveComponentChange_WritesOutsideSourcesThatLinkedIn()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId ordersId = ItemId.Parse("orders");
+    system.AddComponent(ordersId, "Orders", null);
+    system.AddBuildUnit(ordersId, ItemId.Parse("web"), "Web", null, null);
+    RemoveComponentChange change = new RemoveComponentChange(ordersId);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Empty(change.FilesToWrite);
+  }
 }

@@ -8,7 +8,7 @@ namespace VizArchitect.Core.Storage;
 /// Keeps a system folder as indented JSON: <c>system.json</c> at the root, one
 /// <c>components/&lt;id&gt;.json</c> per component that records its owner's ID, and one
 /// <c>build-units/&lt;component-id&gt;.&lt;id&gt;.json</c> per build unit that records its owner
-/// component's ID.
+/// component's ID and the links that start at it.
 /// </summary>
 /// <remarks>
 /// A build unit's ID is unique only within its component, so its file name also carries the
@@ -17,7 +17,7 @@ namespace VizArchitect.Core.Storage;
 public sealed class JsonSystemFolderStore : ISystemFolderStore
 {
   /// <summary>The version of the folder's file format this store writes.</summary>
-  public const int FormatVersion = 2;
+  public const int FormatVersion = 3;
 
   private const string SystemFileName = "system.json";
   private const string ComponentsFolderName = "components";
@@ -69,7 +69,8 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
     ItemId systemId = ParseId(systemDocument.Id, systemFilePath);
     List<Component> components = await LoadComponents(folderPath, systemId);
-    components = await AddBuildUnits(folderPath, components);
+    List<Integration> integrations = new List<Integration>();
+    components = await AddBuildUnits(folderPath, components, integrations);
 
     try
     {
@@ -79,7 +80,8 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
         systemDocument.Description,
         systemDocument.CodeLocation,
         systemDocument.LastRefreshedAt,
-        components);
+        components,
+        integrations);
     }
     catch (DomainRuleException exception)
     {
@@ -136,7 +138,11 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     return components;
   }
 
-  private static async Task<List<Component>> AddBuildUnits(string folderPath, List<Component> components)
+  // Reads every build unit file into its component, and the links each holds into integrations.
+  private static async Task<List<Component>> AddBuildUnits(
+    string folderPath,
+    List<Component> components,
+    List<Integration> integrations)
   {
     string buildUnitsFolder = Path.Combine(folderPath, BuildUnitsFolderName);
     if (!Directory.Exists(buildUnitsFolder))
@@ -151,7 +157,9 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     string searchPattern = "*" + ItemFileExtension;
     foreach (string filePath in Directory.EnumerateFiles(buildUnitsFolder, searchPattern))
     {
-      BuildUnit buildUnit = await LoadBuildUnit(filePath);
+      BuildUnitFileDocument document = await ReadDocument<BuildUnitFileDocument>(filePath);
+      BuildUnit buildUnit = LoadBuildUnit(document, filePath);
+      integrations.AddRange(LoadIntegrations(document, buildUnit, filePath));
       if (!buildUnitsByComponent.TryGetValue(buildUnit.ComponentId, out List<BuildUnit>? buildUnits))
       {
         throw new SystemFolderException($"{Path.GetFileName(filePath)} belongs to a component that isn't in this system, \"{buildUnit.ComponentId}\".");
@@ -165,9 +173,8 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
       .ToList();
   }
 
-  private static async Task<BuildUnit> LoadBuildUnit(string filePath)
+  private static BuildUnit LoadBuildUnit(BuildUnitFileDocument document, string filePath)
   {
-    BuildUnitFileDocument document = await ReadDocument<BuildUnitFileDocument>(filePath);
     ItemId buildUnitId = ParseId(document.Id, filePath);
     ItemId componentId = ParseId(document.ComponentId, filePath);
     CodePath? codePath = ParseCodePath(document.CodePath, filePath);
@@ -179,6 +186,23 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     }
 
     return new BuildUnit(buildUnitId, document.Name, document.Description, codePath, componentId);
+  }
+
+  private static IEnumerable<Integration> LoadIntegrations(BuildUnitFileDocument document, BuildUnit source, string filePath)
+  {
+    BuildUnitRef sourceRef = new BuildUnitRef(source.ComponentId, source.Id);
+    IReadOnlyList<IntegrationFileDocument> saved = document.Integrations ?? Array.Empty<IntegrationFileDocument>();
+    foreach (IntegrationFileDocument link in saved)
+    {
+      ItemId targetComponentId = ParseId(link.TargetComponentId, filePath);
+      ItemId targetBuildUnitId = ParseId(link.TargetBuildUnitId, filePath);
+      BuildUnitRef target = new BuildUnitRef(targetComponentId, targetBuildUnitId);
+      ItemId sourcePoint = ParseId(link.SourcePoint, filePath);
+      ItemId targetPoint = ParseId(link.TargetPoint, filePath);
+      ItemId pattern = ParseId(link.Pattern, filePath);
+
+      yield return new Integration(sourceRef, sourcePoint, target, targetPoint, pattern);
+    }
   }
 
   private static CodePath? ParseCodePath(string? text, string filePath)
@@ -259,7 +283,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     if (item.IsBuildUnit)
     {
       BuildUnit buildUnit = component.BuildUnits.Single(candidate => candidate.Id == item.BuildUnitId);
-      return SerializeBuildUnit(buildUnit);
+      return SerializeBuildUnit(buildUnit, system.Integrations);
     }
 
     return SerializeComponent(component);
@@ -289,15 +313,32 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     return JsonSerializer.Serialize(document, JsonOptions);
   }
 
-  private static string SerializeBuildUnit(BuildUnit buildUnit)
+  private static string SerializeBuildUnit(BuildUnit buildUnit, IReadOnlyList<Integration> integrations)
   {
+    BuildUnitRef self = new BuildUnitRef(buildUnit.ComponentId, buildUnit.Id);
+    List<IntegrationFileDocument> outgoing = integrations
+      .Where(integration => integration.Source == self)
+      .Select(ToDocument)
+      .ToList();
+
     BuildUnitFileDocument document = new BuildUnitFileDocument(
       buildUnit.Id.Value,
       buildUnit.Name,
       buildUnit.Description,
       buildUnit.CodePath?.Value,
-      buildUnit.ComponentId.Value);
+      buildUnit.ComponentId.Value,
+      outgoing);
 
     return JsonSerializer.Serialize(document, JsonOptions);
+  }
+
+  private static IntegrationFileDocument ToDocument(Integration integration)
+  {
+    return new IntegrationFileDocument(
+      integration.SourcePointId.Value,
+      integration.Target.ComponentId.Value,
+      integration.Target.BuildUnitId.Value,
+      integration.TargetPointId.Value,
+      integration.PatternId.Value);
   }
 }

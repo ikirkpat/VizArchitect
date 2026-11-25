@@ -8,7 +8,10 @@ is, inside the system's [Code Location](../storage/code-location.md). It's shown
 component's level. Like its component, a build unit added outside a plan describes the system as
 it is now, so it's part of the system's [Actual State](actual-state.md). Later, an adapter will
 read the build unit's code into the levels below it (Folder / Group, Type, Member); for now a build
-unit has nothing below it.
+unit has nothing below it. A build unit has every integration point that's automatic for build
+units, and can be linked to another build unit on its component's level with an
+[Integration](../integration/integration.md), by dragging or clicking from one of its
+[source points](../integration/source-integration-point.md)' icons, shown when hovering over its box.
 
 **Also known as:** "build unit" is the only name in the product. The code path is "the code path to
 the build unit" in the request, and the item its right-click menu calls **Edit Code** changes it.
@@ -30,6 +33,11 @@ the build unit" in the request, and the item its right-click menu calls **Edit C
   changing the component's ID keeps them.
 - The user can edit, rename, change the code path of, or remove a build unit at any time. Removing
   asks first.
+- A build unit has every integration point that's automatic for build units, and they can't be
+  removed.
+- A build unit can't be linked to itself.
+- Removing a build unit removes its links, both ways, and the remove question lists them by
+  pattern; changing its ID or name keeps them.
 - A change to a build unit is unsaved work until the next File → Save.
 - Users can drag a build unit's box to rearrange its component's level, but its position isn't
   saved.
@@ -74,8 +82,16 @@ two components can each have a build unit with the same ID.
   unique within it
 - **has its code in** [Code Location](../storage/code-location.md) — its code path is relative to
   the system's code location
+- **has many** [Source Integration Point](../integration/source-integration-point.md) — every
+  automatic one
+- **has many** [Target Integration Point](../integration/target-integration-point.md) — every
+  automatic one
+- **is the source of** [Integration](../integration/integration.md) — the build units it links to
+- **is the target of** [Integration](../integration/integration.md) — the build units that link to
+  it
 
 **Sources:** [Request 003](../../../specs/003-component-build-units/request.md),
+[Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/`,
 `src/Core/VizArchitect.Core/Editing/`, `src/Core/VizArchitect.Core/Storage/`,
 `src/Apps/VizArchitect.App.Desktop/ViewModels/`, `src/Apps/VizArchitect.App.Desktop/Views/`

@@ -12,7 +12,7 @@ using VizArchitect.App.Desktop.ViewModels;
 namespace VizArchitect.App.Desktop.Map;
 
 /// <summary>
-/// Draws the boxes of the map level shown itself, at the spots <see cref="BoxPlacements"/> keeps and
+/// Draws the boxes and lines of the map level shown itself, at the spots <see cref="BoxPlacements"/> keeps and
 /// through a <see cref="MapViewport"/>. Turns pointer input into selecting, panning, zooming and
 /// moving boxes. Drawing every box in one control keeps large maps fast.
 /// </summary>
@@ -21,7 +21,7 @@ namespace VizArchitect.App.Desktop.Map;
 /// level exists, so each level's boxes stay where they were. Going down a level starts at the
 /// starting view; going back up shows the level as it was left.
 /// </remarks>
-public sealed class MapCanvas : Control
+public sealed partial class MapCanvas : Control
 {
   /// <summary>The map level shown: its boxes and selection.</summary>
   public static readonly StyledProperty<MapLevelViewModel?> LevelProperty =
@@ -39,11 +39,15 @@ public sealed class MapCanvas : Control
   public static readonly StyledProperty<ContextMenu?> BoxMenuProperty =
     AvaloniaProperty.Register<MapCanvas, ContextMenu?>(nameof(BoxMenu));
 
+  /// <summary>The menu a right-click on a line opens: actions for that line's link.</summary>
+  public static readonly StyledProperty<ContextMenu?> LineMenuProperty =
+    AvaloniaProperty.Register<MapCanvas, ContextMenu?>(nameof(LineMenu));
+
   private const double BoxCornerRadius = 6;
   private const double FontSize = 14;
   private const double BorderThickness = 1;
   private const double SelectedBorderThickness = 3;
-  private const double DragThreshold = 4;
+  private const double DragThreshold = LinkGesture.DragThreshold;
   private const int DoubleClickCount = 2;
 
   private static readonly IBrush BoxFill = new SolidColorBrush(Color.FromRgb(0xE8, 0xF0, 0xFA));
@@ -127,6 +131,16 @@ public sealed class MapCanvas : Control
   }
 
   /// <summary>
+  /// The menu a right-click on a line opens: actions for that line's link. The line is selected
+  /// first, so the menu acts on the selected line.
+  /// </summary>
+  public ContextMenu? LineMenu
+  {
+    get => GetValue(LineMenuProperty);
+    set => SetValue(LineMenuProperty, value);
+  }
+
+  /// <summary>
   /// Where each box on the level shown is, in map units, keyed by the box's key.
   /// </summary>
   public IReadOnlyDictionary<string, Rect> LaidOutBoxes
@@ -150,6 +164,7 @@ public sealed class MapCanvas : Control
     context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
 
     using DrawingContext.PushedState transform = context.PushTransform(Viewport.Transform);
+    DrawLines(context);
     foreach (MapBoxViewModel box in CurrentBoxes())
     {
       if (!LaidOutBoxes.TryGetValue(box.Key, out Rect bounds))
@@ -159,6 +174,10 @@ public sealed class MapCanvas : Control
 
       DrawBox(context, box, bounds);
     }
+
+    DrawLineLabels(context);
+    DrawHoverIcons(context);
+    DrawLinkBeingDrawn(context);
   }
 
   /// <inheritdoc />
@@ -172,6 +191,7 @@ public sealed class MapCanvas : Control
     }
 
     current = StateOf(Level);
+    hoveredBox = null;
     if (IsGoingDown(change.GetOldValue<MapLevelViewModel?>(), Level))
     {
       current.Viewport.Reset();
@@ -196,8 +216,23 @@ public sealed class MapCanvas : Control
 
     Focus();
     Point pressedAt = MapPointOf(args);
+    if (HandleLinkPress(args, pressedAt))
+    {
+      return;
+    }
+
     MapBoxViewModel? pressedBox = BoxAt(pressedAt);
+    if (pressedBox is null && HandleLinePress(args, pressedAt))
+    {
+      return;
+    }
+
     SelectedBox = pressedBox;
+    if (pressedBox is null && Level is not null)
+    {
+      Level.SelectedLine = null;
+    }
+
 
     PointerPointProperties buttons = args.GetCurrentPoint(this).Properties;
     if (buttons.IsRightButtonPressed)
@@ -227,6 +262,16 @@ public sealed class MapCanvas : Control
     base.OnPointerMoved(args);
 
     Point pointerPosition = args.GetPosition(this);
+    if (HandleLinkMove(pointerPosition))
+    {
+      return;
+    }
+
+    if (drag == PointerDrag.None)
+    {
+      UpdateHover(Viewport.ToMapPoint(pointerPosition));
+    }
+
     if (drag == PointerDrag.Panning)
     {
       Viewport.PanBy(pointerPosition - lastPointerPosition);
@@ -256,6 +301,11 @@ public sealed class MapCanvas : Control
   protected override void OnPointerReleased(PointerReleasedEventArgs args)
   {
     base.OnPointerReleased(args);
+
+    if (HandleLinkRelease(args))
+    {
+      return;
+    }
 
     drag = PointerDrag.None;
     args.Pointer.Capture(null);
@@ -380,6 +430,7 @@ public sealed class MapCanvas : Control
     if (watchedLevel is not null)
     {
       watchedLevel.Boxes.CollectionChanged -= OnBoxesChanged;
+      watchedLevel.Lines.CollectionChanged -= OnLinesChanged;
       watchedLevel.PropertyChanged -= OnLevelPropertyChanged;
     }
 
@@ -387,21 +438,29 @@ public sealed class MapCanvas : Control
     if (watchedLevel is not null)
     {
       watchedLevel.Boxes.CollectionChanged += OnBoxesChanged;
+      watchedLevel.Lines.CollectionChanged += OnLinesChanged;
       watchedLevel.PropertyChanged += OnLevelPropertyChanged;
     }
   }
 
   private void OnLevelPropertyChanged(object? sender, PropertyChangedEventArgs args)
   {
-    if (args.PropertyName == nameof(MapLevelViewModel.SelectedBox))
+    if (args.PropertyName == nameof(MapLevelViewModel.SelectedBox) || args.PropertyName == nameof(MapLevelViewModel.SelectedLine))
     {
       InvalidateVisual();
+    }
+
+    if (args.PropertyName == nameof(MapLevelViewModel.Linking))
+    {
+      OnLinkingChanged();
     }
   }
 
   // A level rebuilds its box list by clearing and refilling it, so placements catch up
   // once, the next time they're read, rather than on every collection event.
   private void OnBoxesChanged(object? sender, NotifyCollectionChangedEventArgs args) => MarkPlacementsStale();
+
+  private void OnLinesChanged(object? sender, NotifyCollectionChangedEventArgs args) => InvalidateVisual();
 
   private void MarkPlacementsStale()
   {
@@ -421,11 +480,21 @@ public sealed class MapCanvas : Control
     current.Placements.Sync(boxes);
   }
 
+  private static double BorderThicknessOf(BoxLook look)
+  {
+    if (look == BoxLook.Normal)
+    {
+      return BorderThickness;
+    }
+
+    return SelectedBorderThickness;
+  }
+
   private void DrawBox(DrawingContext context, MapBoxViewModel box, Rect bounds)
   {
-    bool isSelected = ReferenceEquals(box, SelectedBox);
-    IBrush borderBrush = isSelected ? SelectedBorder : BoxBorder;
-    double borderThickness = isSelected ? SelectedBorderThickness : BorderThickness;
+    BoxLook look = LookOf(box.Key);
+    IBrush borderBrush = BorderOf(look);
+    double borderThickness = BorderThicknessOf(look);
     Pen border = new Pen(borderBrush, borderThickness);
     context.DrawRectangle(BoxFill, border, bounds, BoxCornerRadius, BoxCornerRadius);
 

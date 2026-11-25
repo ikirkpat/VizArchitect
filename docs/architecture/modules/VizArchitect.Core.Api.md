@@ -19,7 +19,9 @@ carry. It references no NuGet packages.
 - **The project root** — every type is in the root folder and the `VizArchitect.Core.Api`
   namespace: the two interfaces (`ISystemSessions.cs`, `IOpenSystem.cs`), the DTOs
   (`SystemDto`, `ComponentDto`, `BuildUnitDto`, `CodeLocationsDto`, `FolderCheckDto`,
-  `ItemIdChange`), the `ItemKind` enum, and `OpenSystemChangedEventArgs`.
+  `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `SourcePointDto`, `LinkTargetsDto`,
+  `LinkPairDto`, `LinkTargetDto`), and `OpenSystemChangedEventArgs`. `ItemKind` is in
+  `VizArchitect.Domain.Common`.
 
 Front ends depend on this module and on `VizArchitect.Domain.Common`. Core implements the
 interfaces in its own `ApiAdapters/` folder (namespace `VizArchitect.Core.ApiAdapters`), which is
@@ -54,7 +56,8 @@ public sealed record BuildUnitDto(
 ([decision D1](../../../specs/004-core-api-boundary/architecture/decisions/api-shape/question.md)).
 Following [Code Style](../../conventions/code-style.md), every write returns `void` or `Task`.
 Screens re-read `Current` when `Changed` is raised, instead of using a value the write returns.
-Only reads return values: `Current`, `CodeLocations`, `CodePathFor`, `CheckFolder`, and the two
+Only reads return values: `Current`, `CodeLocations`, `CodePathFor`, `SourcePointsOn`,
+`LinkTargetsFor`, `CheckFolder`, and the two
 factories on `ISystemSessions` (`CreateNew`, `Open`).
 
 To add an action, add one method to `IOpenSystem` with its exceptions documented. Then implement it
