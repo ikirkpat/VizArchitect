@@ -481,5 +481,8 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
+# Claude
+.claude/worktrees
+
 # Project specific
 sample_systems/
