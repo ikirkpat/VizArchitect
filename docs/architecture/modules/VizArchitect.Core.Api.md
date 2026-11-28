@@ -19,7 +19,7 @@ carry. It references no NuGet packages.
 - **The project root** — every type is in the root folder and the `VizArchitect.Core.Api`
   namespace: the two interfaces (`ISystemSessions.cs`, `IOpenSystem.cs`), the DTOs
   (`SystemDto`, `ComponentDto`, `BuildUnitDto`, `CodeLocationsDto`, `FolderCheckDto`,
-  `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `SourcePointDto`, `LinkTargetsDto`,
+  `ExternalSystemDto`, `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `LinkEndRef`, `SourcePointDto`, `LinkTargetsDto`,
   `LinkPairDto`, `LinkTargetDto`), and `OpenSystemChangedEventArgs`. `ItemKind` is in
   `VizArchitect.Domain.Common`.
 
@@ -58,7 +58,8 @@ Following [Code Style](../../conventions/code-style.md), every write returns `vo
 Screens re-read `Current` when `Changed` is raised, instead of using a value the write returns.
 Only reads return values: `Current`, `CodeLocations`, `CodePathFor`, `SourcePointsOn`,
 `LinkTargetsFor`, `CheckFolder`, and the two
-factories on `ISystemSessions` (`CreateNew`, `Open`).
+factories on `ISystemSessions` (`CreateNew`, `Open`). `LinkTargetsFor` takes a `LinkEndRef`, so it
+works for a build unit or a system.
 
 To add an action, add one method to `IOpenSystem` with its exceptions documented. Then implement it
 in Core's `OpenSystemApi`, and add it to the app's test fake (`FakeOpenSystem`).
@@ -74,7 +75,7 @@ lists the exceptions it throws in `<exception>` tags (`IOpenSystem.cs`, `ISystem
 
 `IOpenSystem.Changed` is raised after every edit, save and code location change.
 `OpenSystemChangedEventArgs.IdChange` is non-null only when an item's ID changed. It says the
-item's kind and, for a build unit, its component, so screens can keep that item's box where it was.
+item's kind (component, build unit, system or external system) and, for a build unit, its component, so screens can keep that item's box where it was.
 It carries nothing else about the change; screens re-read `Current` for everything they show.
 
 ## Testing

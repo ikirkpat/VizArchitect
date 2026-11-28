@@ -14,7 +14,7 @@ flowchart TB
     end
 
     subgraph Stores["Data Stores"]
-        SystemFolder[("System folder\nsystem.json + components/*.json")]
+        SystemFolder[("System folder\nsystem.json + components/ + build-units/ + external-systems/")]
         CodeLocations[("Machine code location settings\ncode-locations.json")]
     end
 

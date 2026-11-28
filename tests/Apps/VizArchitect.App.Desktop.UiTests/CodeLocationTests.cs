@@ -19,7 +19,7 @@ public class CodeLocationTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeSystemSessions sessions = new FakeSystemSessions();
     string folderPath = Path.GetFullPath("/systems/shop");
-    SystemDto saved = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>());
+    SystemDto saved = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>());
     sessions.PutSystem(folderPath, new FakeOpenSystem(saved, folderPath, false));
     MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs);
     MainWindow window = new MainWindow(viewModel);

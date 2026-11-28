@@ -7,7 +7,8 @@ namespace VizArchitect.Core.Api;
 /// </summary>
 /// <param name="Kind">What kind of item it is.</param>
 /// <param name="ComponentId">
-/// For a build unit, the ID of the component it belongs to; null for a component.
+/// For a build unit, the ID of the component it belongs to; null for a component, the open system or
+/// an external system.
 /// </param>
 /// <param name="PreviousId">The item's ID before the change.</param>
 /// <param name="Id">The item's ID now.</param>

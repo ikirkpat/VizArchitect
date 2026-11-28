@@ -53,27 +53,35 @@ files it reads and writes through `VizArchitect.Core`.
   then fits them, after asking first, since boxes the user moved move back. Neither is unsaved
   work. View model commands ask the level
   (`MapLevelViewModel.ViewRequested`), and the map, which owns the positions and the view, does it.
-- **The map has levels.** The System level shows components; double-clicking a component, or
-  picking Open in its menu, drills down to its level, which shows its build units. Breadcrumbs
-  above the map show where you are; clicking one goes back up. Going down starts at the starting
+- **The map has levels.** The world level shows the open system and the external systems it talks
+  to; double-clicking the open system's box, or picking Open in its menu, shows the System level,
+  which shows components. External systems can't be opened. Double-clicking a component, or
+  picking Open in its menu, drills down to its level, which shows its build units. Opening a
+  system starts on the System level. Breadcrumbs above the map, starting with World, show where
+  you are; clicking one goes back up. Going down starts at the starting
   view; going back up shows the level as you left it. A level with nothing on it shows a hint
   saying how to add something.
 - **Actions on what's under the pointer are in right-click menus.** Right-clicking empty space
-  opens the menu for the level shown (System: Add component; Component: Add build unit), and a new
-  box goes where you right-clicked. Right-clicking an item selects it and opens its menu (component:
-  Open, Edit, Rename, Remove; build unit: Edit, Rename, Edit Code, Remove). Each later level
+  opens the menu for the level shown (World: Add external system; System: Add component; Component: Add build unit), and a new
+  box goes where you right-clicked. Right-clicking an item selects it and opens its menu (open system:
+  Open; external system: Edit, Rename, Remove; component: Open, Edit, Rename, Remove; build unit:
+  Edit, Rename, Edit Code, Remove). Each later level
   follows the same pattern.
-- **Build units are linked by dragging or clicking from a hover icon.** Hovering a build unit shows
+- **Items are linked by dragging or clicking from a hover icon.** Hovering a build unit, or a
+  system in the world level, shows
   its source integration points' icons beside it, each named in a tooltip. Dragging from one, or
   clicking it and moving, draws an arrow. Build units under the pointer show a target look (a
   different color from the selection look) or a not-allowed look with Core's reason. Letting go,
-  or clicking again, links them; doing it on empty space adds a build unit first. Escape, a
+  or clicking again, links them; doing it on empty space adds a build unit (or an external system) first. Escape, a
   right-click, or focus moving away cancels. Links are lines with arrowheads, labeled with their
   pattern's name; right-clicking a line opens its menu (Remove).
+- **Boxes show who owns them.** Boxes owned by the open system are very light blue on every level;
+  external systems are gray. Selection and the linking looks change only the border. The colors
+  are drawn by the app and never saved.
 - **Actions on the open system itself are a button above the map (Edit system) or an Edit menu
   item (Edit System Code Location).**
 - **The selected item is removed with Delete or Backspace**, as the menu's Remove does. Removing
-  a box asks first; removing a link doesn't. One thing (a box or a line) is selected at a time.
+  a box asks first; removing a link doesn't. The open system's box can't be removed. One thing (a box or a line) is selected at a time.
 - **Menu items have shortcuts** using the platform's command key (Ctrl on Windows and Linux,
   Cmd on macOS): New system (N), Open system (O), Save (S), Edit System Code Location (Shift+L), Fit to View (V), Reset Layout (L). The menu shows them, and each runs
   through a window key binding bound to its menu item's command, so it's greyed out when the
@@ -207,10 +215,12 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   `MapText`), empty hint, depth, and its open and remove commands, plus its lines
   (`MapLineViewModel`), selected line and line menu, and, on levels that link items, its
   `LinkingViewModel`, which holds the verdicts `IOpenSystem.LinkTargetsFor` returned when linking
-  started. Any `IOpenSystem.Changed` ends linking. Each level subscribes to
+  started. The linking commands live in `MapLevelViewModel`; a level that links items overrides
+  `LinkEndOf(box)` and `AddItemForLink()` (which adds an item on empty space and returns its
+  `LinkEndRef`). Any `IOpenSystem.Changed` ends linking. Each level subscribes to
   `IOpenSystem.Changed` and reloads itself. `SystemMapViewModel` holds what's on every level (status
-  bar, system buttons, breadcrumbs) and the current `Level`, and keeps one level object per
-  component visited until the system closes. A new level is a new class.
+  bar, system buttons, breadcrumbs) and the current `Level`, and keeps the world level, the System
+  level, and one level object per component visited until the system closes. A new level is a new class.
 - **Shared fields are their own view model.** A field with behavior used by several dialogs (the
   code path with its Browse buttons, `CodePathFieldViewModel`) is a small view model the dialogs
   hold, shown by a matching user control in `Views/` (`CodePathField`).

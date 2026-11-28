@@ -4,17 +4,18 @@ A target integration point is where a link can end on an item, such as "package"
 It stands on its own, with a name, an icon, the kinds of map item it can be on, and whether every
 item of those kinds has it automatically. An [Integration Pattern](integration-pattern.md) pairs it
 with the source points a link to it can come from. Today two come built in, "package" and "source
-code", both with the package icon, both on every [Build Unit](../map/build-unit.md) automatically.
+code", both with the package icon, both on every [Build Unit](../map/build-unit.md) automatically,
+and "system dependency target", with the arrow icon, on every system automatically.
 While the user draws a link, a build unit that can be the target shows the paired target point's
 icon where the arrow lands.
 
 **Also known as:** "target point" for short. "installed" in an earlier draft of request 005.
 
 **Rules:**
-- A target point can only be on the kinds of item it's set up for. Both built-in ones are for
-  build units only.
+- A target point can only be on the kinds of item it's set up for. "package" and "source code"
+  are for build units only; "system dependency target" is for systems.
 - A target point marked automatic is on every item of its kinds, and can't be removed from one.
-- Its icon shows only while a link is being drawn, on a build unit that can be the target.
+- Its icon shows only while a link is being drawn, on an item that can be the target.
 - Built-in target points are part of the product and can't be changed.
 
 **Watch out:** the product notes describe an integration point as one named place on an item that
@@ -34,9 +35,13 @@ others connect to (Q27, Contradiction A); here source and target points are sepa
 **Related:**
 
 - **is on** [Build Unit](../map/build-unit.md) — every one, automatically
+- **is on** [System](../map/system.md) — system dependency target, automatically
+- **is on** [External System](../map/external-system.md) — system dependency target,
+  automatically
 - **is paired by** [Integration Pattern](integration-pattern.md)
 - **is the end of** [Integration](integration.md)
 
 **Sources:** [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
+[Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/Integrations/`,
 `src/Apps/VizArchitect.App.Desktop/Map/`, `src/Core/VizArchitect.Core.Api/LinkPairDto.cs`

@@ -1,14 +1,17 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using VizArchitect.App.Desktop.Dialogs;
+using VizArchitect.App.Desktop.Text;
 using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
 /// <summary>
 /// One level of the map: its boxes, the lines between them, the selected box, and its right-click
-/// menus. Each level of
-/// the map (System, Component, and later ones) derives from this.
+/// menus. Each level of the map (World, System, Component, and later ones) derives from this.
 /// </summary>
 /// <remarks>
 /// A level reloads its boxes whenever the open system changes.
@@ -27,9 +30,10 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// <summary>
   /// Creates a level of the open system's map.
   /// </summary>
-  protected MapLevelViewModel(IOpenSystem openSystem)
+  protected MapLevelViewModel(IOpenSystem openSystem, IDialogService dialogs)
   {
     OpenSystem = openSystem;
+    Dialogs = dialogs;
     openSystem.Changed += OnOpenSystemChanged;
   }
 
@@ -81,7 +85,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public bool IsEmpty => Boxes.Count == 0;
 
   /// <summary>
-  /// How far down the map this level is: 0 for the System level, one more for each level below.
+  /// How far down the map this level is: 0 for the world view, one more for each level below.
   /// </summary>
   public abstract int Depth { get; }
 
@@ -104,10 +108,14 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
   /// <summary>
   /// Starts drawing a link from a box's source point: selects the box and asks Core what each other
-  /// box can make of it. Does nothing on levels whose items can't be linked.
+  /// box can make of it. Only called on levels whose items have source points.
   /// </summary>
-  public virtual void StartLinking(MapBoxViewModel box, SourcePointDto sourcePoint)
+  public void StartLinking(MapBoxViewModel box, SourcePointDto sourcePoint)
   {
+    SelectedBox = box;
+    LinkEndRef source = LinkEndOf(box);
+    LinkTargetsDto targets = OpenSystem.LinkTargetsFor(source, sourcePoint.Id);
+    Linking = new LinkingViewModel(box, sourcePoint, targets);
   }
 
   /// <summary>
@@ -115,13 +123,59 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// can't, and keeps linking if it's the link's own source. Does nothing when no link is being
   /// drawn.
   /// </summary>
-  public virtual Task FinishLinkingOn(MapBoxViewModel box) => Task.CompletedTask;
+  public async Task FinishLinkingOn(MapBoxViewModel box)
+  {
+    LinkingViewModel? linking = Linking;
+    if (linking is null)
+    {
+      return;
+    }
+
+    LinkTargetDto? verdict = linking.VerdictFor(box);
+    if (verdict is null)
+    {
+      return;
+    }
+
+    CancelLinking();
+    if (verdict.Value.Pair is not LinkPairDto pair)
+    {
+      return;
+    }
+
+    LinkEndRef target = LinkEndOf(box);
+    IntegrationRef link = LinkFrom(linking, target, pair);
+    await AddLink(link);
+  }
 
   /// <summary>
   /// Finishes the link being drawn on empty space: asks for a new item there and links to it, or
   /// makes nothing if the user backs out. Does nothing when no link is being drawn.
   /// </summary>
-  public virtual Task FinishLinkingInEmptySpace() => Task.CompletedTask;
+  public async Task FinishLinkingInEmptySpace()
+  {
+    LinkingViewModel? linking = Linking;
+    if (linking is null)
+    {
+      return;
+    }
+
+    CancelLinking();
+    if (linking.Targets.Pairs.Count == 0)
+    {
+      return;
+    }
+
+    LinkEndRef? target = await AddItemForLink();
+    if (target is null)
+    {
+      return;
+    }
+
+    LinkPairDto firstPair = linking.Targets.Pairs[0];
+    IntegrationRef link = LinkFrom(linking, target.Value, firstPair);
+    await AddLink(link);
+  }
 
   /// <summary>
   /// Asks the map to zoom and pan so every box on this level is in view.
@@ -137,6 +191,50 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// Stops drawing a link without making anything. The source stays selected.
   /// </summary>
   public void CancelLinking() => Linking = null;
+
+  /// <summary>
+  /// Asks the user things.
+  /// </summary>
+  protected IDialogService Dialogs { get; }
+
+  /// <summary>
+  /// The link end a box's item is. Only called on levels whose items have source points, which
+  /// override it.
+  /// </summary>
+  protected virtual LinkEndRef LinkEndOf(MapBoxViewModel box)
+  {
+    throw new NotSupportedException("Items on this level can't be linked.");
+  }
+
+  /// <summary>
+  /// Asks the user for a new item to link to, adds it, and gives its link end, or null if the user
+  /// backs out. Only called on levels whose items have source points, which override it.
+  /// </summary>
+  protected virtual Task<LinkEndRef?> AddItemForLink() => Task.FromResult<LinkEndRef?>(null);
+
+  /// <summary>
+  /// One line per pattern among these links, saying how many of them follow it. Shown in the
+  /// question asked before removing an item that has links.
+  /// </summary>
+  protected static IEnumerable<string> LinkCountLines(IEnumerable<IntegrationDto> links)
+  {
+    foreach (IGrouping<string, IntegrationDto> pattern in links.GroupBy(link => link.PatternName))
+    {
+      int count = pattern.Count();
+      yield return string.Format(CultureInfo.CurrentCulture, DialogText.LinkCountLineFormat, pattern.Key, count);
+    }
+  }
+
+  /// <summary>
+  /// The line for a link, from its source's box to its target's box, labeled with its pattern.
+  /// </summary>
+  protected static MapLineViewModel LineFor(IntegrationDto integration)
+  {
+    IntegrationRef link = integration.Link;
+    string sourceKey = link.Source.Id.Value;
+    string targetKey = link.Target.Id.Value;
+    return new MapLineViewModel(link, sourceKey, targetKey, integration.PatternName);
+  }
 
   /// <summary>
   /// Rebuilds the boxes from the open system.
@@ -182,6 +280,25 @@ public abstract partial class MapLevelViewModel : ObservableObject
     SelectedLine = Lines.FirstOrDefault(line => line.Link == selectedLink);
   }
 
+  /// <summary>
+  /// Removes the selected line's link, without asking. Run by the line menu's Remove, and by Delete
+  /// and Backspace while a line is selected.
+  /// </summary>
+  [RelayCommand(CanExecute = nameof(HasSelectedLine))]
+  protected async Task RemoveIntegration()
+  {
+    IntegrationRef link = SelectedLine!.Link;
+
+    try
+    {
+      OpenSystem.RemoveIntegration(link);
+    }
+    catch (DomainRuleException exception)
+    {
+      await Dialogs.ShowError(exception.Message);
+    }
+  }
+
   // One thing is selected at a time: a box or a line.
   partial void OnSelectedBoxChanged(MapBoxViewModel? value)
   {
@@ -190,7 +307,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
       SelectedLine = null;
     }
 
-    OnSelectionChanged();
+    NotifySelectionChanged();
   }
 
   partial void OnSelectedLineChanged(MapLineViewModel? value)
@@ -200,11 +317,43 @@ public abstract partial class MapLevelViewModel : ObservableObject
       SelectedBox = null;
     }
 
-    OnSelectionChanged();
+    NotifySelectionChanged();
   }
 
   // Commands that need a selection also wait until no link is being drawn.
-  partial void OnLinkingChanged(LinkingViewModel? value) => OnSelectionChanged();
+  partial void OnLinkingChanged(LinkingViewModel? value) => NotifySelectionChanged();
+
+  private void NotifySelectionChanged()
+  {
+    RemoveIntegrationCommand.NotifyCanExecuteChanged();
+    OnSelectionChanged();
+  }
+
+  private bool HasSelectedLine() => SelectedLine is not null;
+
+  private IntegrationRef LinkFrom(LinkingViewModel linking, LinkEndRef target, LinkPairDto pair)
+  {
+    LinkEndRef source = LinkEndOf(linking.Source);
+
+    return new IntegrationRef(
+      source,
+      linking.SourcePoint.Id,
+      target,
+      pair.TargetPointId,
+      pair.PatternId);
+  }
+
+  private async Task AddLink(IntegrationRef link)
+  {
+    try
+    {
+      OpenSystem.AddIntegration(link);
+    }
+    catch (DomainRuleException exception)
+    {
+      await Dialogs.ShowError(exception.Message);
+    }
+  }
 
   // Any change to the system ends a link being drawn: what Core said it could reach may no longer
   // hold.

@@ -32,11 +32,11 @@ Avalonia XAML files with a small code-behind each, in `src/Apps/VizArchitect.App
 |---|---|
 | `MainWindow.axaml(.cs)` | The only main window: the File menu (New system, Open system, Save, Exit), the Edit menu (Edit System Code Location), the View menu (Fit to View, Reset Layout) and the map panel, shown once a system is open. The code-behind cancels the first close so the unsaved-work question can be asked, and sets each menu item's shortcut from the platform's command key (a window key binding bound to the item's command, plus the item's `InputGesture`). |
 | `SystemMapView.axaml(.cs)` | The open system: the button row (Edit system), the breadcrumbs, the `MapCanvas` with the current level's three right-click menus (map, box and line, built from the level's menu items), the empty hint over it, the Delete and Backspace key bindings (bound to the level's remove command), and the status bar (last refreshed, code location in use). |
-| `RenameDialog.axaml(.cs)` | Renames a component or build unit: ID and name. Binds to `RenameDialogViewModel`. Inherits `RuleCheckedDialog`. |
+| `RenameDialog.axaml(.cs)` | Renames a component, build unit or external system: ID and name. Binds to `RenameDialogViewModel`. Inherits `RuleCheckedDialog`. |
 | `BuildUnitDialog.axaml(.cs)` | Adds or edits a build unit: ID, name, description, code path. Inherits `RuleCheckedDialog`. |
 | `CodePathDialog.axaml(.cs)` | Edit Code: a build unit's code path. Inherits `RuleCheckedDialog`. |
 | `CodePathField.axaml(.cs)` | User control: the code path box with Browse file… and Browse folder…, used by the two dialogs above. |
-| `ItemDetailsDialog.axaml(.cs)` | One dialog for ID, name and description, used for New system, Edit system, Add component and Edit component. |
+| `ItemDetailsDialog.axaml(.cs)` | One dialog for ID, name and description, used for New system, Edit system, Add component, Edit component, Add external system and Edit external system. |
 | `CodeLocationDialog.axaml(.cs)` | Sets the code location: path, keep on this machine or share, and which to use when there are both. |
 | `RuleCheckedDialog.cs` | Base window for the rule-checked dialogs above: OK closes only if the view model's `Confirm()` works. |
 | `MessageDialog.axaml(.cs)` | Shows an error message. |
@@ -59,15 +59,18 @@ messages.
   `MapLevelViewModel`) through one zoom-and-pan transform. It selects a box when it's clicked or
   right-clicked (writing the level's `SelectedBox`), runs `BoxOpenCommand` on a double-click (the
   press's `ClickCount`), pans on a drag over empty space, moves a box on a drag that starts on it,
-  zooms on the mouse wheel, and opens `MapMenu` or `BoxMenu` on a right-click. It keeps a
+  zooms on the mouse wheel, and opens `MapMenu` or `BoxMenu` on a right-click. It fills a box with
+  `ExternalBoxFill` (gray, `#E2E2E2`) when its `IsExternal` is set, and with `OwnedBoxFill` (very
+  light blue, `#E8F0FA`) otherwise; the looks only change the border. Both are public static fields.
+  It keeps a
   `LevelScreenState` per level in a weak table: switching to a deeper level resets that level's
   view, switching to a shallower one restores it. `LaidOutBoxes` and `Viewport` are the current
   level's; the UI tests use both. Its link part is the partial file `MapCanvas.Links.cs`: it shows
-  a hovered build unit's source point icons (with a tooltip naming each), draws lines and the
+  a hovered box's source point icons (with a tooltip naming each), draws lines and the
   linking arrow, shows the target and not-allowed looks, selects a line on a click near it, opens
   `LineMenu` on a right-click near it, and cancels linking on Escape, a right-click, losing focus
-  or the window being deactivated. `DrawnLines`, `ShownIcons`, `IsLinking`, `ArrowEnd`, `LookOf`
-  and `ShownReason` are there for the UI tests.
+  or the window being deactivated. `DrawnLines`, `ShownIcons`, `IsLinking`, `ArrowEnd`, `LookOf`,
+  `FillOf(boxKey)` and `ShownReason` are there for the UI tests.
 - `LinkGeometry.cs` works out icon spots, line ends (side by side for several links between the
   same boxes), arrowheads, label spots and whether a point is near a line. `LineEnds`, `ArrowHead`,
   `DrawnLine`, `ShownIcon` and `BoxLook` are its small value types.
@@ -102,11 +105,12 @@ All built on CommunityToolkit.Mvvm (`ObservableObject`, `[ObservableProperty]`,
 | Class | Purpose |
 |---|---|
 | `MainWindowViewModel` | The window title (with `* ` while there's unsaved work), the File menu commands, and Edit → Edit System Code Location (`EditSystemCodeLocationCommand`, which runs the map's `SetCodeLocationCommand` and is disabled with no system open), and View → Fit to View and Reset Layout (`FitToViewCommand`, `ResetLayoutCommand`, which ask the level shown, also disabled with no system open; Reset Layout confirms first). Holds `SaveOpenSystem()`, which asks for a usable folder on the first save and shows save errors. Swaps in a new `SystemMapViewModel` when a system is created or opened. |
-| `SystemMapViewModel` | What's on every level: status bar text, the Edit system and set code location commands (the latter run from the Edit menu), `Breadcrumbs`, and the current `Level`. `OpenComponent` shows a component's level (cached per component, re-keyed on an ID change, dropped on remove); `GoToSystemLevelCommand` goes back. |
-| `MapLevelViewModel` | Base for a map level: `Boxes`, `Lines`, `SelectedBox`, `SelectedLine` (one or the other), `MapMenuItems`, `BoxMenuItems`, `LineMenuItems`, `EmptyHint`, `IsEmpty`, `Depth`, `OpenBoxCommand`, `RemoveSelectedCommand`, and linking: `Linking`, `SourcePointsOf`, `StartLinking`, `FinishLinkingOn`, `FinishLinkingInEmptySpace`, `CancelLinking`. Subscribes to `IOpenSystem.Changed` and reloads its boxes from `Current`. |
-| `SystemLevelViewModel` | The System level: a box per component; Add, Open, Edit, Rename, Remove component. Reads the change event's `ItemIdChange` (kind `Component`) to set `PreviousKey`. |
-| `ComponentLevelViewModel` | One component's level: a box per build unit and a line per link between them; Add, Edit, Rename, Edit Code, Remove build unit (the question lists its links by pattern); linking from a build unit's source points; Remove link (no question). Reads the change event's `ItemIdChange` (kind `BuildUnit`) to set `PreviousKey`. |
-| `MapBoxViewModel` | One box on any level: the item's ID (its layout key), its name, and `PreviousKey`, the key it had before an ID change. |
+| `SystemMapViewModel` | What's on every level: status bar text, the Edit system and set code location commands (the latter run from the Edit menu), `Breadcrumbs` (World, the system, then the component shown), and the current `Level`, which starts at the System level. `GoToWorldCommand` shows the world level; `OpenComponent` shows a component's level (cached per component, re-keyed on an ID change, dropped on remove); `GoToSystemLevelCommand` goes back. |
+| `MapLevelViewModel` | Base for a map level: `Boxes`, `Lines`, `SelectedBox`, `SelectedLine` (one or the other), `MapMenuItems`, `BoxMenuItems`, `LineMenuItems`, `EmptyHint`, `IsEmpty`, `Depth`, `OpenBoxCommand`, `RemoveSelectedCommand`, and linking: `Linking`, `SourcePointsOf`, `StartLinking`, `FinishLinkingOn`, `FinishLinkingInEmptySpace`, `CancelLinking`, and `RemoveIntegrationCommand` (Remove link, no question). The linking and link-removing commands are shared here: each linking level overrides `LinkEndOf(box)` and `AddItemForLink()`, which adds an item on empty space and returns its `LinkEndRef`. `LinkCountLines` lists links by pattern for remove questions, and `LineFor(IntegrationDto)` builds a link's line. Levels show dialogs through the protected `Dialogs`. Subscribes to `IOpenSystem.Changed` and reloads its boxes from `Current`. |
+| `WorldLevelViewModel` | The world level (`Depth` 0): a box for the open system and one per external system (`IsExternal`), and a line per "calls out to" link. Add, Edit, Rename, Remove external system; Open on the open system's box only, which shows the System level; linking from a system's source points. Its box menu depends on the selected box. Reads `ItemIdChange` (kinds `System` and `ExternalSystem`) to set `PreviousKey`. |
+| `SystemLevelViewModel` | The System level (`Depth` 1): a box per component; Add, Open, Edit, Rename, Remove component. Reads the change event's `ItemIdChange` (kind `Component`) to set `PreviousKey`. |
+| `ComponentLevelViewModel` | One component's level (`Depth` 2): a box per build unit and a line per link between them; Add, Edit, Rename, Edit Code, Remove build unit (the question lists its links by pattern); its `LinkEndOf` and `AddItemForLink` for linking build units. Reads the change event's `ItemIdChange` (kind `BuildUnit`) to set `PreviousKey`. |
+| `MapBoxViewModel` | One box on any level: the item's ID (its layout key), its name, `PreviousKey`, the key it had before an ID change, and `IsExternal`, set for external systems' boxes, which are drawn gray. |
 | `MapLineViewModel` | One link's line: the link, its two box keys, and its label (the pattern's name). |
 | `LinkingViewModel` | The link being drawn: source box, source point, and the verdicts from `IOpenSystem.LinkTargetsFor`. |
 | `MapMenuItemViewModel` | One right-click menu entry: header and command. |
@@ -122,9 +126,11 @@ All built on CommunityToolkit.Mvvm (`ObservableObject`, `[ObservableProperty]`,
 | `NewSystemDialogViewModel` | Calls `ISystemSessions.CreateNew`; the result is `CreatedSystem`. |
 | `SystemDetailsDialogViewModel` | Applies an `EditSystemDetailsChange`. |
 | `ComponentDialogViewModel` | `ForAdd` / `ForEdit`; calls `IOpenSystem.AddComponent` or `EditComponent`. |
+| `ExternalSystemDialogViewModel` | `ForAdd` / `ForEdit`; calls `IOpenSystem.AddExternalSystem` or `EditExternalSystem`. `AddedId` is the new external system's ID after an add. |
 | `CodeLocationDialogViewModel` | Only collects the choices and checks them. `SystemMapViewModel.SetCodeLocation` applies them after OK, since they may write the settings file. |
 | `RenameDialogViewModel` | Base for the ID / name dialog: `Title`, `IdText`, `Name`. |
 | `RenameComponentDialogViewModel` | Derives `RenameDialogViewModel`; calls `IOpenSystem.EditComponent`, keeping the component's description. |
+| `RenameExternalSystemDialogViewModel` | Derives `RenameDialogViewModel`; calls `IOpenSystem.EditExternalSystem`, keeping the description. |
 | `RenameBuildUnitDialogViewModel` | ID and name; calls `IOpenSystem.EditBuildUnit`, keeping the description and code path. |
 | `BuildUnitDialogViewModel` | `ForAdd` / `ForEdit`; calls `IOpenSystem.AddBuildUnit` or `EditBuildUnit`, turning the code path text into a `CodePath` with `IOpenSystem.CodePathFor`. `AddedId` is the new build unit's ID after an add. |
 | `CodePathDialogViewModel` | Edit Code; calls `IOpenSystem.EditBuildUnit`, keeping the ID, name and description. |
@@ -156,7 +162,7 @@ answers the test queued.
 
 The app calls `ISystemSessions` and `IOpenSystem` from
 [VizArchitect.Core.Api](../../modules/VizArchitect.Core.Api.md) (`src/Core/VizArchitect.Core.Api`),
-and reads its DTOs (`SystemDto`, `ComponentDto`, `BuildUnitDto`, `CodeLocationsDto`,
+and reads its DTOs (`SystemDto`, `ComponentDto`, `BuildUnitDto`, `ExternalSystemDto`, `CodeLocationsDto`,
 `FolderCheckDto`). The value types and errors it uses (`ItemId`, `CodePath`, `CodeLocationSource`,
 `DomainRuleException`, `SystemFolderException`) come from
 [VizArchitect.Domain.Common](../../modules/VizArchitect.Domain.Common.md)
@@ -171,7 +177,7 @@ that call. Inside Core, in short:
   and returns an `OpenSystem`. `OpenSystem` holds the system with every pending change applied,
   raises `Changed`, and saves only the files the pending changes touch. Change classes are in
   `Editing/Changes/`.
-- **Systems** — `SoftwareSystem`, `Component`, `BuildUnit` and `ItemName`.
+- **Systems** — `SoftwareSystem`, `Component`, `BuildUnit`, `ExternalSystem` and `ItemName`.
   Every domain rule is checked here and breaks with a `DomainRuleException` whose message is shown
   to the user.
 - **Storage** — `JsonSystemFolderStore` reads and writes the system folder; `SafeFileWriter`
@@ -182,8 +188,8 @@ that call. Inside Core, in short:
 
 ## Data stores
 
-- **System folder** — `system.json`, `components/<component-id>.json` and
-  `build-units/<component-id>.<build-unit-id>.json`, in a folder the user
+- **System folder** — `system.json`, `components/<component-id>.json`,
+  `build-units/<component-id>.<build-unit-id>.json` and `external-systems/<id>.json`, in a folder the user
   picks. Written only on File → Save. See
   [External Dependencies](../../external-dependencies.md#system-folder).
 - **Machine settings** — `<app-data>/VizArchitect/code-locations.json`, keyed by each system

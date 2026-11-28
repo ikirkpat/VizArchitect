@@ -109,12 +109,12 @@ public class ViewMenuTests
 
   private static IntegrationDto PackageLink(string sourceId, string targetId)
   {
+    LinkEndRef source = LinkEndRef.ForBuildUnit(OrdersId, ItemId.Parse(sourceId));
+    LinkEndRef target = LinkEndRef.ForBuildUnit(OrdersId, ItemId.Parse(targetId));
     IntegrationRef link = new IntegrationRef(
-      OrdersId,
-      ItemId.Parse(sourceId),
+      source,
       ItemId.Parse("package-manager"),
-      OrdersId,
-      ItemId.Parse(targetId),
+      target,
       ItemId.Parse("package"),
       ItemId.Parse("package-reference"));
 

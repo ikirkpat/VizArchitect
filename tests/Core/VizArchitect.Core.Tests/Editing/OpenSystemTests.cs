@@ -102,6 +102,26 @@ public class OpenSystemTests
   }
 
   [Fact]
+  public async Task Save_AfterAddingAnExternalSystem_WritesItsFile()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
+    OpenSystem openSystem = sessions.CreateNew("shop", "Shop", null);
+    await openSystem.Save("/systems/shop");
+    ItemId paymentsId = ItemId.Parse("payments");
+    openSystem.Apply(new AddExternalSystemChange(paymentsId, "Payments", null));
+
+    // When
+    await openSystem.Save(null);
+
+    // Then
+    FakeSystemFolderStore.SaveCall call = store.SaveCalls[1];
+    Assert.Equal(new[] { ItemRef.ForExternalSystem(paymentsId) }, call.FilesToWrite);
+    Assert.Empty(call.FilesToDelete);
+  }
+
+  [Fact]
   public async Task Save_AfterAddIntegration_WritesOnlyTheSourceBuildUnitFile()
   {
     // Given
@@ -116,9 +136,9 @@ public class OpenSystemTests
     openSystem.Apply(new AddBuildUnitChange(ordersId, domainId, "Domain", null, null));
     await openSystem.Save("/systems/shop");
     Integration link = new Integration(
-      new BuildUnitRef(ordersId, webId),
+      LinkEnd.ForBuildUnit(ordersId, webId),
       IntegrationCatalog.PackageManagerId,
-      new BuildUnitRef(ordersId, domainId),
+      LinkEnd.ForBuildUnit(ordersId, domainId),
       IntegrationCatalog.PackageId,
       IntegrationCatalog.PackageReferenceId);
     openSystem.Apply(new AddIntegrationChange(link));

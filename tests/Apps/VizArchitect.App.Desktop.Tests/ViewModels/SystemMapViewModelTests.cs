@@ -27,7 +27,7 @@ public class SystemMapViewModelTests
   {
     // Given
     DateTimeOffset lastRefreshedAt = new DateTimeOffset(2026, 11, 24, 9, 30, 0, TimeSpan.Zero);
-    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, lastRefreshedAt, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>());
+    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, lastRefreshedAt, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>());
     FakeOpenSystem openSystem = new FakeOpenSystem(system, "/systems/shop", false);
 
     // When
@@ -162,7 +162,7 @@ public class SystemMapViewModelTests
   }
 
   [Fact]
-  public void Breadcrumbs_OnTheSystemLevel_AreJustTheSystem()
+  public void New_StartsOnTheSystemLevel_WithWorldThenTheSystemInTheBreadcrumbs()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystem();
@@ -171,13 +171,30 @@ public class SystemMapViewModelTests
     SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
 
     // Then
+    Assert.IsType<SystemLevelViewModel>(map.Level);
+    Assert.Equal(new[] { MapText.World, "Shop" }, map.Breadcrumbs.Select(crumb => crumb.Text));
+    Assert.Equal(new[] { false, true }, map.Breadcrumbs.Select(crumb => crumb.IsCurrent));
+  }
+
+  [Fact]
+  public void GoToWorld_ShowsTheWorldLevel()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystem();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+
+    // When
+    map.GoToWorldCommand.Execute(null);
+
+    // Then
+    Assert.IsType<WorldLevelViewModel>(map.Level);
     BreadcrumbViewModel crumb = Assert.Single(map.Breadcrumbs);
-    Assert.Equal("Shop", crumb.Text);
+    Assert.Equal(MapText.World, crumb.Text);
     Assert.True(crumb.IsCurrent);
   }
 
   [Fact]
-  public void Breadcrumbs_InAComponent_AreTheSystemThenTheComponent()
+  public void Breadcrumbs_InAComponent_AreWorldThenTheSystemThenTheComponent()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystem();
@@ -189,8 +206,8 @@ public class SystemMapViewModelTests
     map.OpenComponent(ordersId);
 
     // Then
-    Assert.Equal(new[] { "Shop", "Orders" }, map.Breadcrumbs.Select(crumb => crumb.Text));
-    Assert.Equal(new[] { false, true }, map.Breadcrumbs.Select(crumb => crumb.IsCurrent));
+    Assert.Equal(new[] { MapText.World, "Shop", "Orders" }, map.Breadcrumbs.Select(crumb => crumb.Text));
+    Assert.Equal(new[] { false, false, true }, map.Breadcrumbs.Select(crumb => crumb.IsCurrent));
   }
 
   [Fact]
@@ -205,11 +222,11 @@ public class SystemMapViewModelTests
     map.OpenComponent(ordersId);
 
     // When
-    map.Breadcrumbs[0].Command.Execute(null);
+    map.Breadcrumbs[1].Command.Execute(null);
 
     // Then
     Assert.Same(systemLevel, map.Level);
-    Assert.Single(map.Breadcrumbs);
+    Assert.Equal(2, map.Breadcrumbs.Count);
   }
 
   [Fact]
@@ -223,7 +240,7 @@ public class SystemMapViewModelTests
     openSystem.EditSystemDetails(ItemId.Parse("shop"), "Store", null);
 
     // Then
-    Assert.Equal("Store", Assert.Single(map.Breadcrumbs).Text);
+    Assert.Equal("Store", map.Breadcrumbs[1].Text);
   }
 
   [Fact]
@@ -271,7 +288,7 @@ public class SystemMapViewModelTests
 
   private static FakeOpenSystem NewSavedOpenSystem(string? machinePath, string? sharedPath)
   {
-    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>());
+    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>());
     string folderPath = Path.GetFullPath("/systems/shop");
     FakeOpenSystem openSystem = new FakeOpenSystem(system, folderPath, false);
     openSystem.StartWithCodeLocations(machinePath, sharedPath, null);

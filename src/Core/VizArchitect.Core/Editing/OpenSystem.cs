@@ -289,6 +289,11 @@ public sealed class OpenSystem
       return true;
     }
 
+    if (item.IsExternalSystem)
+    {
+      return System.ExternalSystems.Any(externalSystem => externalSystem.Id == item.ExternalSystemId);
+    }
+
     Component? component = System.Components.FirstOrDefault(candidate => candidate.Id == item.ComponentId);
     if (component is null)
     {

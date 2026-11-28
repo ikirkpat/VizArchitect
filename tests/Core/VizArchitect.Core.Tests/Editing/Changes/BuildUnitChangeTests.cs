@@ -130,9 +130,9 @@ public class BuildUnitChangeTests
     system.AddBuildUnit(ordersId, ItemId.Parse("domain"), "Domain", null, null);
 
     Integration link = new Integration(
-      new BuildUnitRef(ordersId, ItemId.Parse("web")),
+      LinkEnd.ForBuildUnit(ordersId, ItemId.Parse("web")),
       IntegrationCatalog.PackageManagerId,
-      new BuildUnitRef(ordersId, ItemId.Parse("domain")),
+      LinkEnd.ForBuildUnit(ordersId, ItemId.Parse("domain")),
       IntegrationCatalog.PackageId,
       IntegrationCatalog.PackageReferenceId);
     system.AddIntegration(link);

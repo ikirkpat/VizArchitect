@@ -13,6 +13,9 @@ public sealed class IntegrationCatalog
   private const string PackageName = "package";
   private const string SourceCodeName = "source code";
   private const string PackageReferenceName = "package reference";
+  private const string SystemDependencyName = "system dependency";
+  private const string SystemDependencyTargetName = "system dependency target";
+  private const string CallsOutToName = "calls out to";
 
   private readonly IReadOnlyList<SourceIntegrationPoint> sourcePoints;
   private readonly IReadOnlyList<TargetIntegrationPoint> targetPoints;
@@ -43,9 +46,20 @@ public sealed class IntegrationCatalog
   /// <summary>The "package reference" pattern's ID.</summary>
   public static ItemId PackageReferenceId { get; } = ItemId.Parse("package-reference");
 
+  /// <summary>The "system dependency" source point's ID.</summary>
+  public static ItemId SystemDependencyId { get; } = ItemId.Parse("system-dependency");
+
+  /// <summary>The "system dependency target" target point's ID.</summary>
+  public static ItemId SystemDependencyTargetId { get; } = ItemId.Parse("system-dependency-target");
+
+  /// <summary>The "calls out to" pattern's ID.</summary>
+  public static ItemId CallsOutToId { get; } = ItemId.Parse("calls-out-to");
+
   /// <summary>
-  /// The catalog that ships with the product: "package reference", pairing package manager →
-  /// package and source reference → source code, all on build units, automatic, blocking loops.
+  /// The catalog that ships with the product. "Package reference" pairs package manager → package
+  /// and source reference → source code, on build units, blocking loops. "Calls out to" pairs
+  /// system dependency → system dependency target, on the open system and external systems, not
+  /// blocking loops. Every point is automatic.
   /// </summary>
   public static IntegrationCatalog BuiltIn { get; } = MakeBuiltIn();
 
@@ -108,33 +122,56 @@ public sealed class IntegrationCatalog
 
   private static IntegrationCatalog MakeBuiltIn()
   {
+    List<SourceIntegrationPoint> sourcePoints = new List<SourceIntegrationPoint>();
+    List<TargetIntegrationPoint> targetPoints = new List<TargetIntegrationPoint>();
+    List<IntegrationPattern> patterns = new List<IntegrationPattern>();
+
+    AddPackageReference(sourcePoints, targetPoints, patterns);
+    AddCallsOutTo(sourcePoints, targetPoints, patterns);
+
+    return new IntegrationCatalog(sourcePoints, targetPoints, patterns);
+  }
+
+  private static void AddPackageReference(
+    List<SourceIntegrationPoint> sourcePoints,
+    List<TargetIntegrationPoint> targetPoints,
+    List<IntegrationPattern> patterns)
+  {
     ItemKind[] onBuildUnits = { ItemKind.BuildUnit };
     bool isAutomatic = true;
     bool doesBlockLoops = true;
 
-    SourceIntegrationPoint[] sourcePoints =
-    {
-      new SourceIntegrationPoint(PackageManagerId, PackageManagerName, IntegrationIcon.Package, onBuildUnits, isAutomatic, doesBlockLoops),
-      new SourceIntegrationPoint(SourceReferenceId, SourceReferenceName, IntegrationIcon.Package, onBuildUnits, isAutomatic, doesBlockLoops),
-    };
+    sourcePoints.Add(new SourceIntegrationPoint(PackageManagerId, PackageManagerName, IntegrationIcon.Package, onBuildUnits, isAutomatic, doesBlockLoops));
+    sourcePoints.Add(new SourceIntegrationPoint(SourceReferenceId, SourceReferenceName, IntegrationIcon.Package, onBuildUnits, isAutomatic, doesBlockLoops));
+    targetPoints.Add(new TargetIntegrationPoint(PackageId, PackageName, IntegrationIcon.Package, onBuildUnits, isAutomatic));
+    targetPoints.Add(new TargetIntegrationPoint(SourceCodeId, SourceCodeName, IntegrationIcon.Package, onBuildUnits, isAutomatic));
 
-    TargetIntegrationPoint[] targetPoints =
-    {
-      new TargetIntegrationPoint(PackageId, PackageName, IntegrationIcon.Package, onBuildUnits, isAutomatic),
-      new TargetIntegrationPoint(SourceCodeId, SourceCodeName, IntegrationIcon.Package, onBuildUnits, isAutomatic),
-    };
-
-    IntegrationPair[] packageReferencePairs =
+    IntegrationPair[] pairs =
     {
       new IntegrationPair(PackageManagerId, PackageId),
       new IntegrationPair(SourceReferenceId, SourceCodeId),
     };
 
-    IntegrationPattern[] patterns =
+    patterns.Add(new IntegrationPattern(PackageReferenceId, PackageReferenceName, pairs, doesBlockLoops));
+  }
+
+  private static void AddCallsOutTo(
+    List<SourceIntegrationPoint> sourcePoints,
+    List<TargetIntegrationPoint> targetPoints,
+    List<IntegrationPattern> patterns)
+  {
+    ItemKind[] onSystems = { ItemKind.System, ItemKind.ExternalSystem };
+    bool isAutomatic = true;
+    bool doesBlockLoops = false;
+
+    sourcePoints.Add(new SourceIntegrationPoint(SystemDependencyId, SystemDependencyName, IntegrationIcon.Arrow, onSystems, isAutomatic, doesBlockLoops));
+    targetPoints.Add(new TargetIntegrationPoint(SystemDependencyTargetId, SystemDependencyTargetName, IntegrationIcon.Arrow, onSystems, isAutomatic));
+
+    IntegrationPair[] pairs =
     {
-      new IntegrationPattern(PackageReferenceId, PackageReferenceName, packageReferencePairs, doesBlockLoops),
+      new IntegrationPair(SystemDependencyId, SystemDependencyTargetId),
     };
 
-    return new IntegrationCatalog(sourcePoints, targetPoints, patterns);
+    patterns.Add(new IntegrationPattern(CallsOutToId, CallsOutToName, pairs, doesBlockLoops));
   }
 }

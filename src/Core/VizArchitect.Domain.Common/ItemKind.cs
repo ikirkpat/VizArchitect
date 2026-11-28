@@ -10,4 +10,10 @@ public enum ItemKind
 
   /// <summary>A build unit of a component.</summary>
   BuildUnit,
+
+  /// <summary>The open system.</summary>
+  System,
+
+  /// <summary>A system the open system talks to.</summary>
+  ExternalSystem,
 }

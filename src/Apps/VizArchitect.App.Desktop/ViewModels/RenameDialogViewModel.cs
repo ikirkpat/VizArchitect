@@ -3,8 +3,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace VizArchitect.App.Desktop.ViewModels;
 
 /// <summary>
-/// A dialog that asks only for an item's new ID and name: a component or a build unit. Everything
-/// else about the item stays as it is.
+/// A dialog that asks only for an item's new ID and name: a component, a build unit or an external
+/// system. Everything else about the item stays as it is.
 /// </summary>
 public abstract partial class RenameDialogViewModel : RuleCheckedDialogViewModel
 {

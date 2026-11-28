@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.Core.Api;
 using VizArchitect.App.Desktop.Views;
@@ -38,7 +39,7 @@ public class BreadcrumbTests
     double zoomInComponent = canvas.Viewport.Zoom;
 
     // When
-    Button systemCrumb = BreadcrumbButtons(window).First();
+    Button systemCrumb = BreadcrumbButtons(window)[1];
     systemCrumb.Command!.Execute(systemCrumb.CommandParameter);
     Dispatcher.UIThread.RunJobs();
 
@@ -99,7 +100,7 @@ public class BreadcrumbTests
     // Then
     Assert.IsType<SystemLevelViewModel>(canvas.Level);
     Assert.Equal(1, canvas.Viewport.Zoom);
-    Assert.Equal("Store", BreadcrumbButtons(window).Single().Content);
+    Assert.Equal(new object?[] { MapText.World, "Store" }, BreadcrumbButtons(window).Select(button => button.Content));
   }
 
   private static List<Button> BreadcrumbButtons(MainWindow window)

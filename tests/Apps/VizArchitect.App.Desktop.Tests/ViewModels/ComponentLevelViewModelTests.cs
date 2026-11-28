@@ -68,7 +68,7 @@ public class ComponentLevelViewModelTests
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService());
 
     // Then
-    Assert.Equal(1, level.Depth);
+    Assert.Equal(2, level.Depth);
   }
 
   [Fact]
@@ -450,6 +450,30 @@ public class ComponentLevelViewModelTests
   }
 
   [Fact]
+  public void Reload_LeavesOutLinksBetweenSystems()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    LinkEndRef shop = LinkEndRef.ForSystem(openSystem.Current.Id);
+    LinkEndRef payments = LinkEndRef.ForExternalSystem(ItemId.Parse("payments"));
+
+    IntegrationRef systemLink = new IntegrationRef(
+      shop,
+      ItemId.Parse("system-dependency"),
+      payments,
+      ItemId.Parse("system-dependency-target"),
+      ItemId.Parse("calls-out-to"));
+
+    openSystem.StartWithIntegrations(new IntegrationDto(systemLink, "calls out to"));
+
+    // When
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService());
+
+    // Then
+    Assert.Empty(level.Lines);
+  }
+
+  [Fact]
   public async Task RemoveSelected_WithALineSelected_RemovesItWithoutAsking()
   {
     // Given
@@ -503,7 +527,7 @@ public class ComponentLevelViewModelTests
     await level.RemoveSelectedCommand.ExecuteAsync(null);
 
     // Then
-    string expected = string.Format(CultureInfo.CurrentCulture, DialogText.RemoveBuildUnitWithLinksQuestionFormat, "Domain")
+    string expected = string.Format(CultureInfo.CurrentCulture, DialogText.RemoveWithLinksQuestionFormat, "Domain")
       + Environment.NewLine
       + string.Format(CultureInfo.CurrentCulture, DialogText.LinkCountLineFormat, "package reference", 2);
     Assert.Equal(expected, Assert.Single(dialogs.ConfirmQuestionsAsked));
@@ -548,12 +572,12 @@ public class ComponentLevelViewModelTests
 
   private static IntegrationDto PackageLink(ItemId componentId, string sourceId, string targetId)
   {
+    LinkEndRef source = LinkEndRef.ForBuildUnit(componentId, ItemId.Parse(sourceId));
+    LinkEndRef target = LinkEndRef.ForBuildUnit(componentId, ItemId.Parse(targetId));
     IntegrationRef link = new IntegrationRef(
-      componentId,
-      ItemId.Parse(sourceId),
+      source,
       ItemId.Parse("package-manager"),
-      componentId,
-      ItemId.Parse(targetId),
+      target,
       ItemId.Parse("package"),
       ItemId.Parse("package-reference"));
 

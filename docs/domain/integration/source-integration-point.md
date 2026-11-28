@@ -5,18 +5,20 @@ build unit. It stands on its own, with a name, an icon, the kinds of map item it
 whether every item of those kinds has it automatically. An [Integration Pattern](integration-pattern.md)
 pairs it with the target points a link from it can reach. Today two come built in, "package
 manager" and "source reference", both with the package icon, both on every
-[Build Unit](../map/build-unit.md) automatically. The user starts a link by hovering over a build
+[Build Unit](../map/build-unit.md) automatically, and "system dependency", with the arrow icon, on
+every system (the open system and every external system) automatically. The user starts a link by hovering over a build
 unit and pressing one of its source points' icons, which appear beside the box; hovering an icon
 shows its name.
 
 **Also known as:** "source point" for short. The hover icon in request 005.
 
 **Rules:**
-- A source point can only be on the kinds of item it's set up for. Both built-in ones are for
-  build units only.
+- A source point can only be on the kinds of item it's set up for. "package manager" and
+  "source reference" are for build units only; "system dependency" is for systems.
 - A source point marked automatic is on every item of its kinds, and can't be removed from one.
 - A source point can be marked as blocking loops; if it or the link's pattern is marked, a link
-  from it that would lead back to its source is refused. Both built-in ones block loops.
+  from it that would lead back to its source is refused. "Package manager" and "source
+  reference" block loops; "system dependency" doesn't.
 - Built-in source points are part of the product and can't be changed.
 
 **Watch out:** the product notes describe an integration point as one named place on an item that
@@ -40,10 +42,13 @@ reference" look the same and differ only by name.
 **Related:**
 
 - **is on** [Build Unit](../map/build-unit.md) — every one, automatically
+- **is on** [System](../map/system.md) — system dependency, automatically
+- **is on** [External System](../map/external-system.md) — system dependency, automatically
 - **is paired by** [Integration Pattern](integration-pattern.md)
 - **is the start of** [Integration](integration.md)
 
 **Sources:** [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
+[Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/Integrations/`,
 `src/Core/VizArchitect.Domain.Common/`, `src/Apps/VizArchitect.App.Desktop/Map/`,
 `src/Core/VizArchitect.Core.Api/`

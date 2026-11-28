@@ -5,10 +5,12 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.Core.Storage;
 
 /// <summary>
-/// Keeps a system folder as indented JSON: <c>system.json</c> at the root, one
-/// <c>components/&lt;id&gt;.json</c> per component that records its owner's ID, and one
-/// <c>build-units/&lt;component-id&gt;.&lt;id&gt;.json</c> per build unit that records its owner
-/// component's ID and the links that start at it.
+/// Keeps a system folder as indented JSON: <c>system.json</c> at the root, which records the links
+/// that start at the open system, one <c>components/&lt;id&gt;.json</c> per component that records
+/// its owner's ID, one <c>build-units/&lt;component-id&gt;.&lt;id&gt;.json</c> per build unit that
+/// records its owner component's ID and the links that start at it, and one
+/// <c>external-systems/&lt;id&gt;.json</c> per external system that records its owner's ID and the
+/// links that start at it.
 /// </summary>
 /// <remarks>
 /// A build unit's ID is unique only within its component, so its file name also carries the
@@ -17,11 +19,12 @@ namespace VizArchitect.Core.Storage;
 public sealed class JsonSystemFolderStore : ISystemFolderStore
 {
   /// <summary>The version of the folder's file format this store writes.</summary>
-  public const int FormatVersion = 3;
+  public const int FormatVersion = 4;
 
   private const string SystemFileName = "system.json";
   private const string ComponentsFolderName = "components";
   private const string BuildUnitsFolderName = "build-units";
+  private const string ExternalSystemsFolderName = "external-systems";
   private const string BuildUnitFileNameSeparator = ".";
   private const string ItemFileExtension = ".json";
 
@@ -71,6 +74,9 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     List<Component> components = await LoadComponents(folderPath, systemId);
     List<Integration> integrations = new List<Integration>();
     components = await AddBuildUnits(folderPath, components, integrations);
+    List<SavedExternalSystem> savedExternalSystems = await LoadExternalSystems(folderPath, systemId);
+    integrations.AddRange(LoadLinksBetweenSystems(systemDocument, systemFilePath, systemId, savedExternalSystems));
+    List<ExternalSystem> externalSystems = savedExternalSystems.Select(saved => saved.ExternalSystem).ToList();
 
     try
     {
@@ -81,7 +87,8 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
         systemDocument.CodeLocation,
         systemDocument.LastRefreshedAt,
         components,
-        integrations);
+        integrations,
+        externalSystems);
     }
     catch (DomainRuleException exception)
     {
@@ -99,6 +106,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     Directory.CreateDirectory(folderPath);
     Directory.CreateDirectory(Path.Combine(folderPath, ComponentsFolderName));
     Directory.CreateDirectory(Path.Combine(folderPath, BuildUnitsFolderName));
+    Directory.CreateDirectory(Path.Combine(folderPath, ExternalSystemsFolderName));
 
     foreach (ItemRef item in filesToDelete)
     {
@@ -190,19 +198,111 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
   private static IEnumerable<Integration> LoadIntegrations(BuildUnitFileDocument document, BuildUnit source, string filePath)
   {
-    BuildUnitRef sourceRef = new BuildUnitRef(source.ComponentId, source.Id);
+    LinkEnd sourceEnd = LinkEnd.ForBuildUnit(source.ComponentId, source.Id);
     IReadOnlyList<IntegrationFileDocument> saved = document.Integrations ?? Array.Empty<IntegrationFileDocument>();
     foreach (IntegrationFileDocument link in saved)
     {
       ItemId targetComponentId = ParseId(link.TargetComponentId, filePath);
       ItemId targetBuildUnitId = ParseId(link.TargetBuildUnitId, filePath);
-      BuildUnitRef target = new BuildUnitRef(targetComponentId, targetBuildUnitId);
+      LinkEnd target = LinkEnd.ForBuildUnit(targetComponentId, targetBuildUnitId);
       ItemId sourcePoint = ParseId(link.SourcePoint, filePath);
       ItemId targetPoint = ParseId(link.TargetPoint, filePath);
       ItemId pattern = ParseId(link.Pattern, filePath);
 
-      yield return new Integration(sourceRef, sourcePoint, target, targetPoint, pattern);
+      yield return new Integration(sourceEnd, sourcePoint, target, targetPoint, pattern);
     }
+  }
+
+  private static async Task<List<SavedExternalSystem>> LoadExternalSystems(string folderPath, ItemId systemId)
+  {
+    List<SavedExternalSystem> saved = new List<SavedExternalSystem>();
+    string externalSystemsFolder = Path.Combine(folderPath, ExternalSystemsFolderName);
+    if (!Directory.Exists(externalSystemsFolder))
+    {
+      return saved;
+    }
+
+    string searchPattern = "*" + ItemFileExtension;
+    foreach (string filePath in Directory.EnumerateFiles(externalSystemsFolder, searchPattern))
+    {
+      ExternalSystemFileDocument document = await ReadDocument<ExternalSystemFileDocument>(filePath);
+      ExternalSystem externalSystem = LoadExternalSystem(document, systemId, filePath);
+      IReadOnlyList<SystemLinkFileDocument> links = document.Integrations ?? Array.Empty<SystemLinkFileDocument>();
+      saved.Add(new SavedExternalSystem(externalSystem, links, filePath));
+    }
+
+    return saved;
+  }
+
+  private static ExternalSystem LoadExternalSystem(ExternalSystemFileDocument document, ItemId systemId, string filePath)
+  {
+    ItemId id = ParseId(document.Id, filePath);
+    ItemId ownerId = ParseId(document.SystemId, filePath);
+    if (ownerId != systemId)
+    {
+      throw new SystemFolderException($"{Path.GetFileName(filePath)} belongs to another system, \"{ownerId}\".");
+    }
+
+    return new ExternalSystem(id, document.Name, document.Description, ownerId);
+  }
+
+  // The links that start at the open system, from system.json, and at each external system, from
+  // its own file.
+  private static IEnumerable<Integration> LoadLinksBetweenSystems(
+    SystemFileDocument systemDocument,
+    string systemFilePath,
+    ItemId systemId,
+    List<SavedExternalSystem> savedExternalSystems)
+  {
+    HashSet<ItemId> systemIds = savedExternalSystems.Select(saved => saved.ExternalSystem.Id).ToHashSet();
+    systemIds.Add(systemId);
+
+    LinkEnd openSystem = LinkEnd.ForSystem(systemId);
+    IReadOnlyList<SystemLinkFileDocument> openSystemLinks = systemDocument.Integrations ?? Array.Empty<SystemLinkFileDocument>();
+    List<Integration> integrations = LoadSystemLinks(openSystemLinks, openSystem, systemId, systemIds, systemFilePath).ToList();
+
+    foreach (SavedExternalSystem saved in savedExternalSystems)
+    {
+      LinkEnd source = LinkEnd.ForExternalSystem(saved.ExternalSystem.Id);
+      integrations.AddRange(LoadSystemLinks(saved.Links, source, systemId, systemIds, saved.FilePath));
+    }
+
+    return integrations;
+  }
+
+  private static IEnumerable<Integration> LoadSystemLinks(
+    IReadOnlyList<SystemLinkFileDocument> links,
+    LinkEnd source,
+    ItemId systemId,
+    HashSet<ItemId> systemIds,
+    string filePath)
+  {
+    foreach (SystemLinkFileDocument link in links)
+    {
+      ItemId targetId = ParseId(link.TargetSystem, filePath);
+      LinkEnd target = SystemEndOf(targetId, systemId, systemIds, filePath);
+      ItemId sourcePoint = ParseId(link.SourcePoint, filePath);
+      ItemId targetPoint = ParseId(link.TargetPoint, filePath);
+      ItemId pattern = ParseId(link.Pattern, filePath);
+
+      yield return new Integration(source, sourcePoint, target, targetPoint, pattern);
+    }
+  }
+
+  // A link's target system is the open system or one of its external systems, told apart by ID.
+  private static LinkEnd SystemEndOf(ItemId targetId, ItemId systemId, HashSet<ItemId> systemIds, string filePath)
+  {
+    if (!systemIds.Contains(targetId))
+    {
+      throw new SystemFolderException($"{Path.GetFileName(filePath)} links to a system that isn't in this folder, \"{targetId}\".");
+    }
+
+    if (targetId == systemId)
+    {
+      return LinkEnd.ForSystem(targetId);
+    }
+
+    return LinkEnd.ForExternalSystem(targetId);
   }
 
   private static CodePath? ParseCodePath(string? text, string filePath)
@@ -257,6 +357,12 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
   private static string FilePathOf(string folderPath, ItemRef item)
   {
+    if (item.IsExternalSystem)
+    {
+      string externalSystemFileName = item.ExternalSystemId!.Value + ItemFileExtension;
+      return Path.Combine(folderPath, ExternalSystemsFolderName, externalSystemFileName);
+    }
+
     if (item.IsSystem)
     {
       return Path.Combine(folderPath, SystemFileName);
@@ -274,6 +380,12 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
   private static string SerializeItem(SoftwareSystem system, ItemRef item)
   {
+    if (item.IsExternalSystem)
+    {
+      ExternalSystem externalSystem = system.ExternalSystems.Single(candidate => candidate.Id == item.ExternalSystemId);
+      return SerializeExternalSystem(externalSystem, system.Integrations);
+    }
+
     if (item.IsSystem)
     {
       return SerializeSystem(system);
@@ -291,15 +403,51 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
   private static string SerializeSystem(SoftwareSystem system)
   {
+    LinkEnd self = LinkEnd.ForSystem(system.Id);
+    List<SystemLinkFileDocument> outgoing = SystemLinksFrom(self, system.Integrations);
+
     SystemFileDocument document = new SystemFileDocument(
       FormatVersion,
       system.Id.Value,
       system.Name,
       system.Description,
       system.SharedCodeLocation,
-      system.LastRefreshedAt);
+      system.LastRefreshedAt,
+      outgoing);
 
     return JsonSerializer.Serialize(document, JsonOptions);
+  }
+
+  private static string SerializeExternalSystem(ExternalSystem externalSystem, IReadOnlyList<Integration> integrations)
+  {
+    LinkEnd self = LinkEnd.ForExternalSystem(externalSystem.Id);
+    List<SystemLinkFileDocument> outgoing = SystemLinksFrom(self, integrations);
+
+    ExternalSystemFileDocument document = new ExternalSystemFileDocument(
+      externalSystem.Id.Value,
+      externalSystem.Name,
+      externalSystem.Description,
+      externalSystem.SystemId.Value,
+      outgoing);
+
+    return JsonSerializer.Serialize(document, JsonOptions);
+  }
+
+  private static List<SystemLinkFileDocument> SystemLinksFrom(LinkEnd source, IReadOnlyList<Integration> integrations)
+  {
+    return integrations
+      .Where(integration => integration.Source == source)
+      .Select(ToSystemLinkDocument)
+      .ToList();
+  }
+
+  private static SystemLinkFileDocument ToSystemLinkDocument(Integration integration)
+  {
+    return new SystemLinkFileDocument(
+      integration.SourcePointId.Value,
+      integration.Target.Id.Value,
+      integration.TargetPointId.Value,
+      integration.PatternId.Value);
   }
 
   private static string SerializeComponent(Component component)
@@ -315,7 +463,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
   private static string SerializeBuildUnit(BuildUnit buildUnit, IReadOnlyList<Integration> integrations)
   {
-    BuildUnitRef self = new BuildUnitRef(buildUnit.ComponentId, buildUnit.Id);
+    LinkEnd self = LinkEnd.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id);
     List<IntegrationFileDocument> outgoing = integrations
       .Where(integration => integration.Source == self)
       .Select(ToDocument)
@@ -336,9 +484,15 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   {
     return new IntegrationFileDocument(
       integration.SourcePointId.Value,
-      integration.Target.ComponentId.Value,
-      integration.Target.BuildUnitId.Value,
+      integration.Target.ComponentId!.Value,
+      integration.Target.Id.Value,
       integration.TargetPointId.Value,
       integration.PatternId.Value);
   }
+
+  // An external system read from its file, with the links that start at it, not yet resolved.
+  private sealed record SavedExternalSystem(
+    ExternalSystem ExternalSystem,
+    IReadOnlyList<SystemLinkFileDocument> Links,
+    string FilePath);
 }

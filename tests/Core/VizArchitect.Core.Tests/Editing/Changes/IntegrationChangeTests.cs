@@ -11,6 +11,8 @@ public class IntegrationChangeTests
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
   private static readonly ItemId WebId = ItemId.Parse("web");
   private static readonly ItemId DomainId = ItemId.Parse("domain");
+  private static readonly ItemId ShopId = ItemId.Parse("shop");
+  private static readonly ItemId PaymentsId = ItemId.Parse("payments");
 
   [Fact]
   public void AddIntegrationChange_AddsTheLinkAndWritesTheSourceBuildUnitFile()
@@ -46,12 +48,59 @@ public class IntegrationChangeTests
     Assert.Empty(change.FilesToDelete);
   }
 
+  [Fact]
+  public void AddIntegrationChange_FromTheOpenSystem_WritesTheSystemFile()
+  {
+    // Given
+    SoftwareSystem system = NewSystemWithPayments();
+    Integration link = CallsOutTo(LinkEnd.ForSystem(ShopId), LinkEnd.ForExternalSystem(PaymentsId));
+    AddIntegrationChange change = new AddIntegrationChange(link);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Equal(new[] { ItemRef.TheSystem }, change.FilesToWrite);
+  }
+
+  [Fact]
+  public void AddIntegrationChange_FromAnExternalSystem_WritesItsFile()
+  {
+    // Given
+    SoftwareSystem system = NewSystemWithPayments();
+    Integration link = CallsOutTo(LinkEnd.ForExternalSystem(PaymentsId), LinkEnd.ForSystem(ShopId));
+    AddIntegrationChange change = new AddIntegrationChange(link);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Equal(new[] { ItemRef.ForExternalSystem(PaymentsId) }, change.FilesToWrite);
+  }
+
+  private static Integration CallsOutTo(LinkEnd source, LinkEnd target)
+  {
+    return new Integration(
+      source,
+      IntegrationCatalog.SystemDependencyId,
+      target,
+      IntegrationCatalog.SystemDependencyTargetId,
+      IntegrationCatalog.CallsOutToId);
+  }
+
+  private static SoftwareSystem NewSystemWithPayments()
+  {
+    SoftwareSystem system = new SoftwareSystem(ShopId, "Shop", null);
+    system.AddExternalSystem(PaymentsId, "Payments", null);
+    return system;
+  }
+
   private static Integration WebToDomain()
   {
     return new Integration(
-      new BuildUnitRef(OrdersId, WebId),
+      LinkEnd.ForBuildUnit(OrdersId, WebId),
       IntegrationCatalog.PackageManagerId,
-      new BuildUnitRef(OrdersId, DomainId),
+      LinkEnd.ForBuildUnit(OrdersId, DomainId),
       IntegrationCatalog.PackageId,
       IntegrationCatalog.PackageReferenceId);
   }

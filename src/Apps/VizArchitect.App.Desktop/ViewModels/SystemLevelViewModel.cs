@@ -12,7 +12,6 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// </summary>
 public partial class SystemLevelViewModel : MapLevelViewModel
 {
-  private readonly IDialogService dialogs;
   private readonly Action<ItemId> openComponent;
 
   /// <summary>
@@ -22,9 +21,8 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   /// <param name="dialogs">Asks the user things.</param>
   /// <param name="openComponent">Shows a component's level.</param>
   public SystemLevelViewModel(IOpenSystem openSystem, IDialogService dialogs, Action<ItemId> openComponent)
-    : base(openSystem)
+    : base(openSystem, dialogs)
   {
-    this.dialogs = dialogs;
     this.openComponent = openComponent;
 
     MapMenuItems = new[]
@@ -52,7 +50,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   public override string EmptyHint => MapText.EmptySystemHint;
 
   /// <inheritdoc />
-  public override int Depth => 0;
+  public override int Depth => 1;
 
   /// <inheritdoc />
   public override IRelayCommand<MapBoxViewModel?> OpenBoxCommand => OpenComponentCommand;
@@ -86,7 +84,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   private async Task AddComponent()
   {
     ComponentDialogViewModel dialog = ComponentDialogViewModel.ForAdd(OpenSystem);
-    await dialogs.ShowDialog(dialog);
+    await Dialogs.ShowDialog(dialog);
   }
 
   [RelayCommand]
@@ -108,7 +106,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   {
     ComponentDto component = SelectedComponent();
     ComponentDialogViewModel dialog = ComponentDialogViewModel.ForEdit(OpenSystem, component);
-    await dialogs.ShowDialog(dialog);
+    await Dialogs.ShowDialog(dialog);
   }
 
   [RelayCommand(CanExecute = nameof(HasSelectedBox))]
@@ -116,7 +114,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   {
     ComponentDto component = SelectedComponent();
     RenameComponentDialogViewModel dialog = new RenameComponentDialogViewModel(OpenSystem, component);
-    await dialogs.ShowDialog(dialog);
+    await Dialogs.ShowDialog(dialog);
   }
 
   [RelayCommand(CanExecute = nameof(HasSelectedBox))]
@@ -124,7 +122,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   {
     ComponentDto component = SelectedComponent();
     string question = string.Format(CultureInfo.CurrentCulture, DialogText.RemoveComponentQuestionFormat, component.Name);
-    bool isConfirmed = await dialogs.Confirm(DialogText.RemoveComponentTitle, question, DialogText.Remove);
+    bool isConfirmed = await Dialogs.Confirm(DialogText.RemoveComponentTitle, question, DialogText.Remove);
     if (!isConfirmed)
     {
       return;

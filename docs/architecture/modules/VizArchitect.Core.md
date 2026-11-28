@@ -29,12 +29,16 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `ServiceCollectionExtensions.AddVizArchitectCore` and `VizArchitectCoreOptions`. Depends on
   everything else in the module; nothing else depends on it.
 - **`Systems/`** — the domain model: `SoftwareSystem`, `Component`, `BuildUnit` and `ItemName`,
-  plus `Integration` and `BuildUnitRef` (a link between two build units, held in
-  `SoftwareSystem.Integrations`) and `LinkTargets` / `LinkVerdict` (what a link being drawn can
+  plus `ExternalSystem` (a system the open system talks to, held in
+  `SoftwareSystem.ExternalSystems`, with its members in the partial file
+  `SoftwareSystem.ExternalSystems.cs`), and `Integration` and `LinkEnd` (a link between two build
+  units in one component, or between two systems; each end names a build unit or a system, and all
+  are held in `SoftwareSystem.Integrations`) and `LinkTargets` / `LinkVerdict` (what a link being drawn can
   reach). `SoftwareSystem`'s link members are in a partial file, `SoftwareSystem.Integrations.cs`.
   `Systems/Integrations/` holds the built-in integration catalog (`IntegrationCatalog.BuiltIn`,
   `SourceIntegrationPoint`, `TargetIntegrationPoint`, `IntegrationPattern`, `IntegrationPair`,
-  `PatternPair`); it's fixed in code and never saved, and links refer to its entries by ID. Every
+  `PatternPair`), with the `package reference` pattern between build units and the `calls out to`
+  pattern between systems; it's fixed in code and never saved, and links refer to its entries by ID. Every
   domain rule lives here. It uses `ItemId`, `CodePath` and `DomainRuleException` from
   `VizArchitect.Domain.Common`, and depends on nothing else in the module.
 - **`Editing/`** — the open system and its unsaved work. `SystemSessions` starts or opens a system
@@ -43,14 +47,16 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `SystemChangedEventArgs`, which `OpenSystem.Changed` raises with the change just applied.
 - **`Editing/Changes/`** — one class per kind of change (`AddComponentChange`,
   `EditComponentChange`, `RemoveComponentChange`, `AddBuildUnitChange`, `EditBuildUnitChange`,
-  `RemoveBuildUnitChange`, `AddIntegrationChange`, `RemoveIntegrationChange`,
+  `RemoveBuildUnitChange`, `AddExternalSystemChange`, `EditExternalSystemChange`,
+  `RemoveExternalSystemChange`, `AddIntegrationChange`, `RemoveIntegrationChange`,
   `EditSystemDetailsChange`, `SetSharedCodeLocationChange`,
   `CreateSystemChange`).
 - **`Storage/`** — the system folder on disk. `ISystemFolderStore` is the port;
   `JsonSystemFolderStore` is the only implementation. `ItemRef` names one item file (the system's, a
-  component's, or a build unit's) that a save writes or deletes; changes in `Editing/` use it, and
-  `Storage/` depends on nothing in `Editing/`. `SystemFileDocument`, `ComponentFileDocument` and
-  `BuildUnitFileDocument` are the file shapes, `FolderCheck` says whether a folder can take a new
+  component's, a build unit's, or an external system's) that a save writes or deletes; changes in `Editing/` use it, and
+  `Storage/` depends on nothing in `Editing/`. `SystemFileDocument`, `ComponentFileDocument`,
+  `BuildUnitFileDocument`, `ExternalSystemFileDocument` and `SystemLinkFileDocument` are the file
+  shapes, `FolderCheck` says whether a folder can take a new
   system, and `SafeFileWriter` writes files safely. A folder that can't be read throws
   `VizArchitect.Domain.Common`'s `SystemFolderException`.
 - **`Settings/`** — this machine's own code location settings, kept outside every system folder.
@@ -97,12 +103,15 @@ When the files depend on the system's state, work them out in `ApplyTo`, as
 `EditSystemDetailsChange` does (a new system ID rewrites every component file, since each records
 its owner's ID). `RemoveComponentChange` adds its build units' files to `FilesToDelete`, and
 `EditComponentChange` with a new ID rewrites its build units' files under the new ID and deletes the
-old ones, since their file names carry the component's ID. A link is saved in its source build
-unit's file, so `AddIntegrationChange` and `RemoveIntegrationChange` write that file.
-`RemoveBuildUnitChange`, `RemoveComponentChange`, and `EditBuildUnitChange` / `EditComponentChange`
-with a new ID also write the files of other build units whose links pointed at what changed,
+old ones, since their file names carry the component's ID. A link is saved in its source's file (a
+build unit's, an external system's, or `system.json`), so `AddIntegrationChange` and
+`RemoveIntegrationChange` write that file. `RemoveBuildUnitChange`, `RemoveComponentChange`,
+`RemoveExternalSystemChange`, and `EditBuildUnitChange` / `EditComponentChange` /
+`EditExternalSystemChange` with a new ID also write the files of other items whose links pointed
+at what changed,
 worked out in `ApplyTo` with `SoftwareSystem.SourcesLinkingTo` / `SourcesLinkingInto` (and the
-`LinkFiles` helper). `OpenSystem.Save` merges every change's
+`LinkFiles` helper). `EditSystemDetailsChange` with a new ID also rewrites every external system
+file, since each records its owner's ID. `OpenSystem.Save` merges every change's
 lists, drops writes for items that no longer exist, and turns them into deletes. To add a new kind
 of edit, add a class in `Editing/Changes/`; don't add a write path that skips `Apply`.
 
@@ -124,7 +133,9 @@ they show. Only reads (`Load`, `Get`, `CheckFolder`, `CodePathFor`) and the fact
 applied, or null after `Save` and the code location methods. Screens still re-read everything;
 they read `Change` only to keep screen state a plain reload would lose (for example, the map
 keeping a box's spot when its ID changes). Change classes expose what a screen needs for that,
-such as `EditComponentChange`'s `CurrentId` and `Id`.
+such as `EditComponentChange`'s `CurrentId` and `Id`, or `EditSystemDetailsChange`'s `PreviousId`
+(set when applied) and `Id`, which `SystemMapper.IdChangeOf` reads to give an `ItemIdChange` of kind
+`System`.
 
 ## Domain rules live in `Systems/` and throw `DomainRuleException`
 
@@ -154,13 +165,18 @@ Rules in the code today:
 - A component holds its build units (`Component.BuildUnits`). Build unit IDs use the same format;
   IDs and names are unique within their component, names ignoring capital letters. Removing a
   component removes its build units; a component ID change keeps them.
-- A link joins a source point on one build unit to a target point on another build unit in the
-  same component, through a pattern that pairs the two points. Both points must be allowed on
-  build units. There's at most one link per pair between the same two build units. When the source
+- External system IDs use the same format; IDs and names (ignoring capital letters) are unique
+  among external systems and can't match the open system's, and the open system's can't match
+  theirs.
+- A link joins a source point on one item to a target point on another, through a pattern that
+  pairs the two points: two build units in the same component, or two systems (the open system or
+  external systems). Each point must be allowed on its end's kind. There's at most one link per pair between the same two build units. When the source
   point or the pattern blocks loops, a link that would lead back to its source through that
   pattern's links is refused. Removing a build unit or component removes the links touching it; an
-  ID change re-points them. `LinkTargetsFor` gives a verdict per build unit using the same checks,
-  with the reasons as constants on `SoftwareSystem` (`AlreadyLinkedReason`, `LoopReason`, …).
+  ID change re-points them. A link names the open system by its ID; an ID change re-points it.
+  Removing an external system removes the links touching it; an ID change re-points them.
+  `LinkTargetsFor` gives a verdict per build unit in the component, or per system, using the same
+  checks, with the reasons as constants on `SoftwareSystem` (`AlreadyLinkedReason`, `LoopReason`, …).
 - A code path (`CodePath`) is relative, uses `/`, and never leaves the code location.
   `OpenSystem.CodePathFor` turns a typed or picked path into one against the code location in use,
   and refuses it when there's no code location or the path is outside it. It doesn't check that the
@@ -192,22 +208,26 @@ the path isn't set.
 
 A system folder holds `system.json` at the root, one `components/<component-id>.json` per
 component, recording its owner's ID, and one `build-units/<component-id>.<build-unit-id>.json` per
-build unit, recording its owner component's ID
+build unit, recording its owner component's ID, and one `external-systems/<id>.json` per external
+system, recording its owner's ID and its outgoing links
 ([decision D2](../../../specs/001-initialize-system-components/architecture/decisions/system-folder-format/question.md)).
 A build unit's file name carries its component's ID as an exception to "named after the item",
 since build unit IDs are unique only within their component
 ([decision D4](../../../specs/003-component-build-units/architecture/decisions/build-unit-files/question.md)).
 `JsonSystemFolderStore` keeps the file names in constants (`SystemFileName`,
-`ComponentsFolderName`, `BuildUnitsFolderName`, `ItemFileExtension`).
+`ComponentsFolderName`, `BuildUnitsFolderName`, `ExternalSystemsFolderName`, `ItemFileExtension`).
 
 - What a file holds is a separate record in `Storage/` (`SystemFileDocument`,
-  `ComponentFileDocument`, `BuildUnitFileDocument`), with IDs as plain strings. A build unit's
-  file holds its outgoing links as `integrations` (`IntegrationFileDocument`), by ID. Domain types are
+  `ComponentFileDocument`, `BuildUnitFileDocument`, `ExternalSystemFileDocument`), with IDs as plain strings. A build unit's
+  file holds its outgoing links as `integrations` (`IntegrationFileDocument`), by ID.
+  `system.json` and each external system's file hold their outgoing links as `integrations`
+  (`SystemLinkFileDocument`), naming the target system by ID. Domain types are
   never serialized directly; the store maps between the two.
 - Both JSON classes use `JsonSerializerDefaults.Web` (camelCase names) with `WriteIndented = true`
   and `IndentSize = 2`.
-- `system.json` carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `3`; version 1
-  folders, which have no build units, and version 2 folders, which have no links, still open). `Load` refuses a folder written with a newer
+- `system.json` carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `4`; version 1
+  folders, which have no build units, version 2 folders, which have no links, and version 3
+  folders, which have no external systems, still open). `Load` refuses a folder written with a newer
   version, with a `SystemFolderException` asking the user to update the app.
 - An unreadable `code-locations.json` becomes an `IOException` naming the file, which the app shows
   as an error like any other disk problem.
@@ -225,8 +245,8 @@ When a system folder can't be read, `JsonSystemFolderStore.Load` throws `SystemF
 with a user-facing message naming the file at fault, and keeps the original as the inner
 exception. It wraps each kind of problem the same way: a missing `system.json`, JSON that can't be
 parsed (`ReadDocument`), a bad ID (`ParseId`), a component file owned by another system, a build
-unit file whose name doesn't match its data or whose component isn't in the system, a bad code
-path, and a domain rule the saved system breaks (around `SoftwareSystem.Restore`).
+unit file whose name doesn't match its data or whose component isn't in the system, an external system file owned by another system, a link to
+a system that isn't there, a bad code path, and a domain rule the saved system breaks (around `SoftwareSystem.Restore`).
 
 ```csharp
 catch (DomainRuleException exception)
@@ -240,7 +260,9 @@ A component file owned by another system is an error, not skipped.
 ## Value types are built through named factories
 
 Types with rules for how they're made hide their constructor and expose named static factories:
-`ItemRef.TheSystem` / `ItemRef.ForComponent` / `ItemRef.ForBuildUnit`, `FolderCheck.Usable` /
+`ItemRef.TheSystem` / `ItemRef.ForComponent` / `ItemRef.ForBuildUnit` /
+`ItemRef.ForExternalSystem`, `LinkEnd.ForBuildUnit` / `ForSystem` / `ForExternalSystem`,
+`FolderCheck.Usable` /
 `FolderCheck.NotUsable`, and `SoftwareSystem.Restore`. Small value types are immutable, with
 get-only properties set in the constructor (`Component`, `MachineCodeLocation`, `FolderCheck`) or
 are records (`ItemRef`, the file documents). `ItemId.Parse` and `CodePath.Parse` follow the same

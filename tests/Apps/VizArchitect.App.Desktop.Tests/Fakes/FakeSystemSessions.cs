@@ -57,7 +57,7 @@ public sealed class FakeSystemSessions : ISystemSessions
       throw new DomainRuleException(BlankNameReason);
     }
 
-    SystemDto system = new SystemDto(id, name, description, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>());
+    SystemDto system = new SystemDto(id, name, description, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>());
     FakeOpenSystem openSystem = new FakeOpenSystem(system, null, true);
     created.Add(openSystem);
     return openSystem;

@@ -39,7 +39,8 @@ public sealed partial class SoftwareSystem
     string? sharedCodeLocation,
     DateTimeOffset? lastRefreshedAt,
     IEnumerable<Component> components,
-    IEnumerable<Integration>? integrations = null)
+    IEnumerable<Integration>? integrations = null,
+    IEnumerable<ExternalSystem>? externalSystems = null)
   {
     SoftwareSystem system = new SoftwareSystem(id, name, description);
     system.SharedCodeLocation = sharedCodeLocation;
@@ -52,6 +53,12 @@ public sealed partial class SoftwareSystem
       {
         system.AddBuildUnit(component.Id, buildUnit.Id, buildUnit.Name, buildUnit.Description, buildUnit.CodePath);
       }
+    }
+
+    IEnumerable<ExternalSystem> savedExternalSystems = externalSystems ?? Enumerable.Empty<ExternalSystem>();
+    foreach (ExternalSystem externalSystem in savedExternalSystems)
+    {
+      system.AddExternalSystem(externalSystem.Id, externalSystem.Name, externalSystem.Description);
     }
 
     IEnumerable<Integration> savedIntegrations = integrations ?? Enumerable.Empty<Integration>();
@@ -100,17 +107,26 @@ public sealed partial class SoftwareSystem
   public IReadOnlyList<Integration> Integrations => integrations;
 
   /// <summary>
-  /// Changes the system's ID, name and description. Every component's owner ID follows a new ID.
+  /// Changes the system's ID, name and description. Every component's and external system's owner
+  /// ID, and every link to or from the system, follows a new ID.
   /// </summary>
-  /// <exception cref="DomainRuleException">The name is blank.</exception>
+  /// <exception cref="DomainRuleException">
+  /// The name is blank, or an external system already has the ID or name.
+  /// </exception>
   public void EditDetails(ItemId id, string name, string? description)
   {
     ItemName.RequireValid(name);
+    RequireDetailsDifferFromExternalSystems(id, name);
+
+    LinkEnd before = LinkEnd.ForSystem(Id);
+    LinkEnd after = LinkEnd.ForSystem(id);
 
     Id = id;
     Name = name;
     Description = description;
     MoveComponentsTo(id);
+    MoveExternalSystemsTo(id);
+    RePointLinks(end => Replaced(end, before, after));
   }
 
   /// <summary>
@@ -150,7 +166,7 @@ public sealed partial class SoftwareSystem
 
     IReadOnlyList<BuildUnit> buildUnits = BuildUnitsOwnedBy(id, components[index].BuildUnits);
     components[index] = new Component(id, name, description, Id, buildUnits);
-    RePointLinks(buildUnit => MovedToComponent(buildUnit, currentId, id));
+    RePointLinks(end => MovedToComponent(end, currentId, id));
   }
 
   /// <summary>
@@ -161,7 +177,7 @@ public sealed partial class SoftwareSystem
   {
     int index = IndexOfComponent(id);
     components.RemoveAt(index);
-    DropLinksTouching(buildUnit => buildUnit.ComponentId == id);
+    DropLinksTouching(end => end.ComponentId == id);
   }
 
   /// <summary>
@@ -206,9 +222,9 @@ public sealed partial class SoftwareSystem
     buildUnits[buildUnitIndex] = new BuildUnit(id, name, description, codePath, componentId);
     components[componentIndex] = component.WithBuildUnits(buildUnits);
 
-    BuildUnitRef before = new BuildUnitRef(componentId, currentId);
-    BuildUnitRef after = new BuildUnitRef(componentId, id);
-    RePointLinks(buildUnit => Replaced(buildUnit, before, after));
+    LinkEnd before = LinkEnd.ForBuildUnit(componentId, currentId);
+    LinkEnd after = LinkEnd.ForBuildUnit(componentId, id);
+    RePointLinks(end => Replaced(end, before, after));
   }
 
   /// <summary>
@@ -225,8 +241,8 @@ public sealed partial class SoftwareSystem
     buildUnits.RemoveAt(buildUnitIndex);
     components[componentIndex] = component.WithBuildUnits(buildUnits);
 
-    BuildUnitRef removed = new BuildUnitRef(componentId, id);
-    DropLinksTouching(buildUnit => buildUnit == removed);
+    LinkEnd removed = LinkEnd.ForBuildUnit(componentId, id);
+    DropLinksTouching(end => end == removed);
   }
 
   private static int IndexOfBuildUnit(Component component, ItemId id)

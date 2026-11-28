@@ -6,11 +6,11 @@ namespace VizArchitect.Core.Editing.Changes;
 
 /// <summary>
 /// Changes the system's ID, name and description. The next save writes the system's file, and
-/// every component's file too if the ID changed, since each records its owner's ID.
+/// every component's and external system's file too if the ID changed, since each records its
+/// owner's ID.
 /// </summary>
 public sealed class EditSystemDetailsChange : ISystemChange
 {
-  private readonly ItemId id;
   private readonly string name;
   private readonly string? description;
   private IReadOnlyList<ItemRef> filesToWrite = Array.Empty<ItemRef>();
@@ -20,10 +20,20 @@ public sealed class EditSystemDetailsChange : ISystemChange
   /// </summary>
   public EditSystemDetailsChange(ItemId id, string name, string? description)
   {
-    this.id = id;
+    Id = id;
     this.name = name;
     this.description = description;
   }
+
+  /// <summary>
+  /// The system's ID before this change, once it has been applied; null until then.
+  /// </summary>
+  public ItemId? PreviousId { get; private set; }
+
+  /// <summary>
+  /// The system's ID after this change; the same as <see cref="PreviousId"/> if it didn't change.
+  /// </summary>
+  public ItemId Id { get; }
 
   /// <inheritdoc />
   public IReadOnlyList<ItemRef> FilesToWrite => filesToWrite;
@@ -34,9 +44,11 @@ public sealed class EditSystemDetailsChange : ISystemChange
   /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
   {
-    bool isIdChanging = system.Id != id;
-    system.EditDetails(id, name, description);
+    ItemId previousId = system.Id;
+    system.EditDetails(Id, name, description);
 
+    PreviousId = previousId;
+    bool isIdChanging = previousId != Id;
     filesToWrite = FilesWritten(system, isIdChanging);
   }
 
@@ -46,6 +58,7 @@ public sealed class EditSystemDetailsChange : ISystemChange
     if (isIdChanging)
     {
       files.AddRange(system.Components.Select(component => ItemRef.ForComponent(component.Id)));
+      files.AddRange(system.ExternalSystems.Select(externalSystem => ItemRef.ForExternalSystem(externalSystem.Id)));
     }
 
     return files;

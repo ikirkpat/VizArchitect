@@ -1,0 +1,121 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Media;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.Input;
+using VizArchitect.App.Desktop.Map;
+using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.App.Desktop.Views;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.App.Desktop.UiTests;
+
+public class OwnershipColorTests
+{
+  private const string ShopKey = "shop";
+  private const string PaymentsKey = "payments";
+  private const string OrdersKey = "orders";
+  private const string ApiKey = "api";
+
+  [AvaloniaFact]
+  public async Task ExternalSystemBox_IsGray_AndTheOpenSystemBoxIsLightBlue()
+  {
+    // Given
+    MainWindowViewModel viewModel = NewMainWindowViewModel();
+    MainWindow window = await OpenShop(viewModel);
+    MapCanvas canvas = CanvasOf(window);
+
+    // When
+    ShowLevel(window, () => viewModel.Map!.GoToWorldCommand.Execute(null));
+
+    // Then
+    Assert.Same(MapCanvas.ExternalBoxFill, canvas.FillOf(PaymentsKey));
+    Assert.Same(MapCanvas.OwnedBoxFill, canvas.FillOf(ShopKey));
+  }
+
+  [AvaloniaFact]
+  public async Task ComponentAndBuildUnitBoxes_AreLightBlue()
+  {
+    // Given
+    MainWindowViewModel viewModel = NewMainWindowViewModel();
+    MainWindow window = await OpenShop(viewModel);
+    MapCanvas canvas = CanvasOf(window);
+    IBrush componentFill = canvas.FillOf(OrdersKey);
+
+    // When
+    ShowLevel(window, () => viewModel.Map!.OpenComponent(ItemId.Parse(OrdersKey)));
+
+    // Then
+    Assert.Same(MapCanvas.OwnedBoxFill, componentFill);
+    Assert.Same(MapCanvas.OwnedBoxFill, canvas.FillOf(ApiKey));
+  }
+
+  [AvaloniaFact]
+  public async Task SelectedExternalBox_StaysGray_WithTheSelectedBorder()
+  {
+    // Given
+    MainWindowViewModel viewModel = NewMainWindowViewModel();
+    MainWindow window = await OpenShop(viewModel);
+    MapCanvas canvas = CanvasOf(window);
+    ShowLevel(window, () => viewModel.Map!.GoToWorldCommand.Execute(null));
+
+    // When
+    canvas.Level!.SelectedBox = canvas.Level.Boxes.Single(box => box.Key == PaymentsKey);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Same(MapCanvas.ExternalBoxFill, canvas.FillOf(PaymentsKey));
+    Assert.Equal(BoxLook.Selected, canvas.LookOf(PaymentsKey));
+  }
+
+  private static MainWindowViewModel NewMainWindowViewModel()
+  {
+    string folderPath = Path.GetFullPath("/systems/shop");
+    BuildUnitDto api = new BuildUnitDto(ItemId.Parse(ApiKey), "Orders API", null, null, ItemId.Parse(OrdersKey));
+    ComponentDto orders = new ComponentDto(ItemId.Parse(OrdersKey), "Orders", null, new[] { api });
+    ExternalSystemDto payments = new ExternalSystemDto(ItemId.Parse(PaymentsKey), "Payments", null);
+
+    SystemDto saved = new SystemDto(
+      ItemId.Parse(ShopKey),
+      "Shop",
+      null,
+      null,
+      null,
+      new[] { orders },
+      Array.Empty<IntegrationDto>(),
+      new[] { payments });
+
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    sessions.PutSystem(folderPath, new FakeOpenSystem(saved, folderPath, false));
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerFolderToOpen(folderPath);
+    return new MainWindowViewModel(sessions, dialogs);
+  }
+
+  private static async Task<MainWindow> OpenShop(MainWindowViewModel viewModel)
+  {
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+
+    IAsyncRelayCommand openSystem = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenSystemMenuItemName)!.Command!;
+    await openSystem.ExecuteAsync(null);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    return window;
+  }
+
+  private static void ShowLevel(MainWindow window, Action show)
+  {
+    show();
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+  }
+
+  private static MapCanvas CanvasOf(MainWindow window)
+  {
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    return mapView.FindControl<MapCanvas>(SystemMapView.CanvasName)!;
+  }
+}

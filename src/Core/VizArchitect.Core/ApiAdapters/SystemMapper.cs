@@ -14,12 +14,14 @@ namespace VizArchitect.Core.ApiAdapters;
 public static class SystemMapper
 {
   /// <summary>
-  /// The system, its components, their build units and the links between them, as DTOs.
+  /// The system, its components, their build units, its external systems and the links between
+  /// them, as DTOs.
   /// </summary>
   public static SystemDto ToDto(SoftwareSystem system)
   {
     List<ComponentDto> components = system.Components.Select(ToDto).ToList();
     List<IntegrationDto> integrations = system.Integrations.Select(ToDto).ToList();
+    List<ExternalSystemDto> externalSystems = system.ExternalSystems.Select(ToDto).ToList();
 
     return new SystemDto(
       system.Id,
@@ -28,7 +30,8 @@ public static class SystemMapper
       system.SharedCodeLocation,
       system.LastRefreshedAt,
       components,
-      integrations);
+      integrations,
+      externalSystems);
   }
 
   /// <summary>
@@ -57,9 +60,25 @@ public static class SystemMapper
   /// </summary>
   public static Integration ToDomain(IntegrationRef link)
   {
-    BuildUnitRef source = new BuildUnitRef(link.SourceComponentId, link.SourceBuildUnitId);
-    BuildUnitRef target = new BuildUnitRef(link.TargetComponentId, link.TargetBuildUnitId);
+    LinkEnd source = ToDomain(link.Source);
+    LinkEnd target = ToDomain(link.Target);
     return new Integration(source, link.SourcePointId, target, link.TargetPointId, link.PatternId);
+  }
+
+  /// <summary>
+  /// The link end a <see cref="LinkEndRef"/> names, in Core's terms.
+  /// </summary>
+  public static LinkEnd ToDomain(LinkEndRef end)
+  {
+    switch (end.Kind)
+    {
+      case ItemKind.System:
+        return LinkEnd.ForSystem(end.Id);
+      case ItemKind.ExternalSystem:
+        return LinkEnd.ForExternalSystem(end.Id);
+      default:
+        return LinkEnd.ForBuildUnit(end.ComponentId!, end.Id);
+    }
   }
 
   /// <summary>
@@ -84,7 +103,7 @@ public static class SystemMapper
   {
     if (change is EditComponentChange componentEdit)
     {
-      return ComponentIdChangeOf(componentEdit);
+      return IdChangeOf(ItemKind.Component, componentEdit.CurrentId, componentEdit.Id);
     }
 
     if (change is EditBuildUnitChange buildUnitEdit)
@@ -92,17 +111,28 @@ public static class SystemMapper
       return BuildUnitIdChangeOf(buildUnitEdit);
     }
 
+    if (change is EditSystemDetailsChange systemEdit && systemEdit.PreviousId is not null)
+    {
+      return IdChangeOf(ItemKind.System, systemEdit.PreviousId, systemEdit.Id);
+    }
+
+    if (change is EditExternalSystemChange externalSystemEdit)
+    {
+      return IdChangeOf(ItemKind.ExternalSystem, externalSystemEdit.CurrentId, externalSystemEdit.Id);
+    }
+
     return null;
   }
 
   private static IntegrationDto ToDto(Integration integration)
   {
+    LinkEndRef source = ToRef(integration.Source);
+    LinkEndRef target = ToRef(integration.Target);
+
     IntegrationRef link = new IntegrationRef(
-      integration.Source.ComponentId,
-      integration.Source.BuildUnitId,
+      source,
       integration.SourcePointId,
-      integration.Target.ComponentId,
-      integration.Target.BuildUnitId,
+      target,
       integration.TargetPointId,
       integration.PatternId);
 
@@ -149,14 +179,9 @@ public static class SystemMapper
       buildUnit.ComponentId);
   }
 
-  private static ItemIdChange? ComponentIdChangeOf(EditComponentChange edit)
+  private static ExternalSystemDto ToDto(ExternalSystem externalSystem)
   {
-    if (edit.CurrentId == edit.Id)
-    {
-      return null;
-    }
-
-    return new ItemIdChange(ItemKind.Component, null, edit.CurrentId, edit.Id);
+    return new ExternalSystemDto(externalSystem.Id, externalSystem.Name, externalSystem.Description);
   }
 
   private static ItemIdChange? BuildUnitIdChangeOf(EditBuildUnitChange edit)
@@ -168,4 +193,16 @@ public static class SystemMapper
 
     return new ItemIdChange(ItemKind.BuildUnit, edit.ComponentId, edit.CurrentId, edit.Id);
   }
+
+  private static ItemIdChange? IdChangeOf(ItemKind kind, ItemId currentId, ItemId id)
+  {
+    if (currentId == id)
+    {
+      return null;
+    }
+
+    return new ItemIdChange(kind, null, currentId, id);
+  }
+
+  private static LinkEndRef ToRef(LinkEnd end) => new LinkEndRef(end.Kind, end.ComponentId, end.Id);
 }

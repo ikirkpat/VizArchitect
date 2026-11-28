@@ -153,7 +153,7 @@ public class BuildUnitDialogViewModelTests
   private static FakeOpenSystem NewOpenSystemWithOrders(string? codeLocation)
   {
     ComponentDto orders = new ComponentDto(OrdersId, "Orders", null, Array.Empty<BuildUnitDto>());
-    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, new[] { orders }, Array.Empty<IntegrationDto>());
+    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, new[] { orders }, Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>());
     FakeOpenSystem openSystem = new FakeOpenSystem(system, null, false);
     openSystem.StartWithCodeLocations(codeLocation, null, null);
     return openSystem;

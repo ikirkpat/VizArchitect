@@ -17,6 +17,7 @@ namespace VizArchitect.App.Desktop.ViewModels;
 public partial class SystemMapViewModel : ObservableObject
 {
   private readonly IDialogService dialogs;
+  private readonly WorldLevelViewModel worldLevel;
   private readonly SystemLevelViewModel systemLevel;
   private readonly Dictionary<ItemId, ComponentLevelViewModel> componentLevels =
     new Dictionary<ItemId, ComponentLevelViewModel>();
@@ -32,6 +33,7 @@ public partial class SystemMapViewModel : ObservableObject
     OpenSystem = openSystem;
     this.dialogs = dialogs;
 
+    worldLevel = new WorldLevelViewModel(openSystem, dialogs, GoToSystemLevel);
     systemLevel = new SystemLevelViewModel(openSystem, dialogs, OpenComponent);
     level = systemLevel;
     RebuildBreadcrumbs();
@@ -44,8 +46,8 @@ public partial class SystemMapViewModel : ObservableObject
   public IOpenSystem OpenSystem { get; }
 
   /// <summary>
-  /// The path above the map: the system, then the component shown, if any. The last one is the
-  /// level shown.
+  /// The path above the map: World, then the system unless the world view is shown, then the
+  /// component shown, if any. The last one is the level shown.
   /// </summary>
   public ObservableCollection<BreadcrumbViewModel> Breadcrumbs { get; } = new ObservableCollection<BreadcrumbViewModel>();
 
@@ -97,6 +99,12 @@ public partial class SystemMapViewModel : ObservableObject
 
       return string.Format(CultureInfo.CurrentCulture, MapText.CodeLocationFormat, codeLocation);
     }
+  }
+
+  [RelayCommand]
+  private void GoToWorld()
+  {
+    Level = worldLevel;
   }
 
   [RelayCommand]
@@ -187,6 +195,13 @@ public partial class SystemMapViewModel : ObservableObject
   private void RebuildBreadcrumbs()
   {
     Breadcrumbs.Clear();
+
+    bool isWorldLevel = Level == worldLevel;
+    Breadcrumbs.Add(new BreadcrumbViewModel(MapText.World, GoToWorldCommand, isWorldLevel));
+    if (isWorldLevel)
+    {
+      return;
+    }
 
     bool isSystemLevel = Level == systemLevel;
     Breadcrumbs.Add(new BreadcrumbViewModel(OpenSystem.Current.Name, GoToSystemLevelCommand, isSystemLevel));

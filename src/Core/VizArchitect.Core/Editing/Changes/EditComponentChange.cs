@@ -49,7 +49,7 @@ public sealed class EditComponentChange : ISystemChange
   /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
   {
-    IReadOnlyList<BuildUnitRef> outsideSources = system.SourcesLinkingInto(CurrentId);
+    IReadOnlyList<LinkEnd> outsideSources = system.SourcesLinkingInto(CurrentId);
     system.EditComponent(CurrentId, Id, name, description);
     if (CurrentId == Id)
     {

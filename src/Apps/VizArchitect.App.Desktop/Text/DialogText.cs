@@ -31,6 +31,21 @@ public static class DialogText
   /// <summary>The Add component dialog's title.</summary>
   public const string AddComponentTitle = "Add component";
 
+  /// <summary>The Add external system dialog's title.</summary>
+  public const string AddExternalSystemTitle = "Add external system";
+
+  /// <summary>The Edit external system dialog's title.</summary>
+  public const string EditExternalSystemTitle = "Edit external system";
+
+  /// <summary>The Rename external system dialog's title.</summary>
+  public const string RenameExternalSystemTitle = "Rename external system";
+
+  /// <summary>The Remove external system confirmation's title.</summary>
+  public const string RemoveExternalSystemTitle = "Remove external system";
+
+  /// <summary>The Remove external system question: {0} is the external system's name.</summary>
+  public const string RemoveExternalSystemQuestionFormat = "Remove \"{0}\"?";
+
   /// <summary>The Edit component dialog's title.</summary>
   public const string EditComponentTitle = "Edit component";
 
@@ -53,10 +68,10 @@ public static class DialogText
   public const string RemoveBuildUnitQuestionFormat = "Remove \"{0}\"?";
 
   /// <summary>
-  /// The Remove build unit question when it has links: {0} is the build unit's name. One
+  /// The Remove question for a build unit or external system that has links: {0} is its name. One
   /// <see cref="LinkCountLineFormat"/> line per pattern follows it.
   /// </summary>
-  public const string RemoveBuildUnitWithLinksQuestionFormat = "Remove \"{0}\"? Its integrations will be removed too.";
+  public const string RemoveWithLinksQuestionFormat = "Remove \"{0}\"? Its integrations will be removed too.";
 
   /// <summary>One line of the links a removal takes away: {0} is a pattern's name, {1} how many.</summary>
   public const string LinkCountLineFormat = "{0}: {1}";

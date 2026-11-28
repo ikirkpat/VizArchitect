@@ -33,8 +33,8 @@ public sealed class RemoveBuildUnitChange : ISystemChange
   /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
   {
-    BuildUnitRef removed = new BuildUnitRef(componentId, id);
-    IReadOnlyList<BuildUnitRef> sources = system.SourcesLinkingTo(removed);
+    LinkEnd removed = LinkEnd.ForBuildUnit(componentId, id);
+    IReadOnlyList<LinkEnd> sources = system.SourcesLinkingTo(removed);
     system.RemoveBuildUnit(componentId, id);
 
     filesToWrite = LinkFiles.Of(sources);

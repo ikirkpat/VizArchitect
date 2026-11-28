@@ -51,6 +51,32 @@ public class SystemMapperTests
   }
 
   [Fact]
+  public void ToDto_MapsExternalSystems()
+  {
+    // Given
+    ItemId systemId = ItemId.Parse("shop");
+    ItemId paymentsId = ItemId.Parse("payments");
+    ExternalSystem payments = new ExternalSystem(paymentsId, "Payments", "Takes card payments", systemId);
+
+    SoftwareSystem system = SoftwareSystem.Restore(
+      systemId,
+      "Shop",
+      null,
+      null,
+      null,
+      Array.Empty<Component>(),
+      null,
+      new[] { payments });
+
+    // When
+    SystemDto dto = SystemMapper.ToDto(system);
+
+    // Then
+    ExternalSystemDto external = Assert.Single(dto.ExternalSystems);
+    Assert.Equal(new ExternalSystemDto(paymentsId, "Payments", "Takes card payments"), external);
+  }
+
+  [Fact]
   public void ToDto_MapsIntegrationsWithTheirPatternName()
   {
     // Given
@@ -63,9 +89,9 @@ public class SystemMapperTests
     Component orders = new Component(ordersId, "Orders", null, systemId, new[] { web, domain });
 
     Integration link = new Integration(
-      new BuildUnitRef(ordersId, webId),
+      LinkEnd.ForBuildUnit(ordersId, webId),
       IntegrationCatalog.PackageManagerId,
-      new BuildUnitRef(ordersId, domainId),
+      LinkEnd.ForBuildUnit(ordersId, domainId),
       IntegrationCatalog.PackageId,
       IntegrationCatalog.PackageReferenceId);
 
@@ -76,16 +102,48 @@ public class SystemMapperTests
 
     // Then
     IntegrationDto integration = Assert.Single(dto.Integrations);
+    LinkEndRef source = LinkEndRef.ForBuildUnit(ordersId, webId);
+    LinkEndRef target = LinkEndRef.ForBuildUnit(ordersId, domainId);
     IntegrationRef expected = new IntegrationRef(
-      ordersId,
-      webId,
+      source,
       IntegrationCatalog.PackageManagerId,
-      ordersId,
-      domainId,
+      target,
       IntegrationCatalog.PackageId,
       IntegrationCatalog.PackageReferenceId);
     Assert.Equal(expected, integration.Link);
     Assert.Equal("package reference", integration.PatternName);
+  }
+
+  [Fact]
+  public void IdChangeOf_EditSystemDetailsWithANewId_IsKindSystem()
+  {
+    // Given
+    ItemId oldId = ItemId.Parse("shop");
+    ItemId newId = ItemId.Parse("web-shop");
+    SoftwareSystem system = new SoftwareSystem(oldId, "Shop", null);
+    EditSystemDetailsChange change = new EditSystemDetailsChange(newId, "Shop", null);
+    change.ApplyTo(system);
+
+    // When
+    ItemIdChange? idChange = SystemMapper.IdChangeOf(change);
+
+    // Then
+    Assert.Equal(new ItemIdChange(ItemKind.System, null, oldId, newId), idChange);
+  }
+
+  [Fact]
+  public void IdChangeOf_EditExternalSystemWithANewId_IsKindExternalSystem()
+  {
+    // Given
+    ItemId oldId = ItemId.Parse("payments");
+    ItemId newId = ItemId.Parse("cards");
+    EditExternalSystemChange change = new EditExternalSystemChange(oldId, newId, "Cards", null);
+
+    // When
+    ItemIdChange? idChange = SystemMapper.IdChangeOf(change);
+
+    // Then
+    Assert.Equal(new ItemIdChange(ItemKind.ExternalSystem, null, oldId, newId), idChange);
   }
 
   [Fact]

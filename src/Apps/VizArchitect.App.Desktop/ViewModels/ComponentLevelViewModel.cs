@@ -12,16 +12,13 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// </summary>
 public partial class ComponentLevelViewModel : MapLevelViewModel
 {
-  private readonly IDialogService dialogs;
-
   /// <summary>
   /// Creates the level of the component with the given ID.
   /// </summary>
   public ComponentLevelViewModel(IOpenSystem openSystem, ItemId componentId, IDialogService dialogs)
-    : base(openSystem)
+    : base(openSystem, dialogs)
   {
     ComponentId = componentId;
-    this.dialogs = dialogs;
 
     MapMenuItems = new[]
     {
@@ -60,7 +57,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   public override string EmptyHint => MapText.EmptyComponentHint;
 
   /// <inheritdoc />
-  public override int Depth => 1;
+  public override int Depth => 2;
 
   /// <inheritdoc />
   public override IRelayCommand<MapBoxViewModel?> OpenBoxCommand => OpenBuildUnitCommand;
@@ -74,66 +71,6 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     return OpenSystem.SourcePointsOn(ItemKind.BuildUnit);
   }
 
-  /// <inheritdoc />
-  public override void StartLinking(MapBoxViewModel box, SourcePointDto sourcePoint)
-  {
-    SelectedBox = box;
-    LinkTargetsDto targets = OpenSystem.LinkTargetsFor(ComponentId, box.Id, sourcePoint.Id);
-    Linking = new LinkingViewModel(box, sourcePoint, targets);
-  }
-
-  /// <inheritdoc />
-  public override async Task FinishLinkingOn(MapBoxViewModel box)
-  {
-    LinkingViewModel? linking = Linking;
-    if (linking is null)
-    {
-      return;
-    }
-
-    LinkTargetDto? verdict = linking.VerdictFor(box);
-    if (verdict is null)
-    {
-      return;
-    }
-
-    CancelLinking();
-    if (verdict.Value.Pair is not LinkPairDto pair)
-    {
-      return;
-    }
-
-    IntegrationRef link = LinkFrom(linking, box.Id, pair);
-    await AddLink(link);
-  }
-
-  /// <inheritdoc />
-  public override async Task FinishLinkingInEmptySpace()
-  {
-    LinkingViewModel? linking = Linking;
-    if (linking is null)
-    {
-      return;
-    }
-
-    CancelLinking();
-    if (linking.Targets.Pairs.Count == 0)
-    {
-      return;
-    }
-
-    BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForAdd(OpenSystem, ComponentId, dialogs);
-    bool isAdded = await dialogs.ShowDialog(dialog);
-    if (!isAdded || dialog.AddedId is null)
-    {
-      return;
-    }
-
-    LinkPairDto firstPair = linking.Targets.Pairs[0];
-    IntegrationRef link = LinkFrom(linking, dialog.AddedId, firstPair);
-    await AddLink(link);
-  }
-
   /// <summary>
   /// Keeps showing the component after its ID changed to <paramref name="newId"/>.
   /// </summary>
@@ -141,6 +78,22 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   {
     ComponentId = newId;
     Reload(null);
+  }
+
+  /// <inheritdoc />
+  protected override LinkEndRef LinkEndOf(MapBoxViewModel box) => LinkEndRef.ForBuildUnit(ComponentId, box.Id);
+
+  /// <inheritdoc />
+  protected override async Task<LinkEndRef?> AddItemForLink()
+  {
+    BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForAdd(OpenSystem, ComponentId, Dialogs);
+    bool isAdded = await Dialogs.ShowDialog(dialog);
+    if (!isAdded || dialog.AddedId is null)
+    {
+      return null;
+    }
+
+    return LinkEndRef.ForBuildUnit(ComponentId, dialog.AddedId);
   }
 
   /// <inheritdoc />
@@ -164,15 +117,14 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     RenameBuildUnitCommand.NotifyCanExecuteChanged();
     EditCodeCommand.NotifyCanExecuteChanged();
     RemoveBuildUnitCommand.NotifyCanExecuteChanged();
-    RemoveIntegrationCommand.NotifyCanExecuteChanged();
     RemoveSelectedItemCommand.NotifyCanExecuteChanged();
   }
 
   [RelayCommand]
   private async Task AddBuildUnit()
   {
-    BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForAdd(OpenSystem, ComponentId, dialogs);
-    await dialogs.ShowDialog(dialog);
+    BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForAdd(OpenSystem, ComponentId, Dialogs);
+    await Dialogs.ShowDialog(dialog);
   }
 
   // Nothing is shown below a build unit yet.
@@ -185,8 +137,8 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   private async Task EditBuildUnit()
   {
     BuildUnitDto buildUnit = SelectedBuildUnit();
-    BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForEdit(OpenSystem, buildUnit, dialogs);
-    await dialogs.ShowDialog(dialog);
+    BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForEdit(OpenSystem, buildUnit, Dialogs);
+    await Dialogs.ShowDialog(dialog);
   }
 
   [RelayCommand(CanExecute = nameof(HasSelectedBox))]
@@ -194,15 +146,15 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   {
     BuildUnitDto buildUnit = SelectedBuildUnit();
     RenameBuildUnitDialogViewModel dialog = new RenameBuildUnitDialogViewModel(OpenSystem, buildUnit);
-    await dialogs.ShowDialog(dialog);
+    await Dialogs.ShowDialog(dialog);
   }
 
   [RelayCommand(CanExecute = nameof(HasSelectedBox))]
   private async Task EditCode()
   {
     BuildUnitDto buildUnit = SelectedBuildUnit();
-    CodePathDialogViewModel dialog = new CodePathDialogViewModel(OpenSystem, buildUnit, dialogs);
-    await dialogs.ShowDialog(dialog);
+    CodePathDialogViewModel dialog = new CodePathDialogViewModel(OpenSystem, buildUnit, Dialogs);
+    await Dialogs.ShowDialog(dialog);
   }
 
   [RelayCommand(CanExecute = nameof(CanRemoveSelected))]
@@ -210,7 +162,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   {
     BuildUnitDto buildUnit = SelectedBuildUnit();
     string question = RemoveQuestionFor(buildUnit);
-    bool isConfirmed = await dialogs.Confirm(DialogText.RemoveBuildUnitTitle, question, DialogText.Remove);
+    bool isConfirmed = await Dialogs.Confirm(DialogText.RemoveBuildUnitTitle, question, DialogText.Remove);
     if (!isConfirmed)
     {
       return;
@@ -233,21 +185,6 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     await RemoveBuildUnit();
   }
 
-  [RelayCommand(CanExecute = nameof(HasSelectedLine))]
-  private async Task RemoveIntegration()
-  {
-    IntegrationRef link = SelectedLine!.Link;
-
-    try
-    {
-      OpenSystem.RemoveIntegration(link);
-    }
-    catch (DomainRuleException exception)
-    {
-      await dialogs.ShowError(exception.Message);
-    }
-  }
-
   // The remove question names the build unit and, if it has links either way, says how many of
   // each pattern go with it.
   private string RemoveQuestionFor(BuildUnitDto buildUnit)
@@ -261,22 +198,15 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
       return string.Format(CultureInfo.CurrentCulture, DialogText.RemoveBuildUnitQuestionFormat, buildUnit.Name);
     }
 
-    string heading = string.Format(CultureInfo.CurrentCulture, DialogText.RemoveBuildUnitWithLinksQuestionFormat, buildUnit.Name);
-    List<string> lines = new List<string> { heading };
-
-    foreach (IGrouping<string, IntegrationDto> pattern in links.GroupBy(link => link.PatternName))
-    {
-      int count = pattern.Count();
-      lines.Add(string.Format(CultureInfo.CurrentCulture, DialogText.LinkCountLineFormat, pattern.Key, count));
-    }
-
+    string heading = string.Format(CultureInfo.CurrentCulture, DialogText.RemoveWithLinksQuestionFormat, buildUnit.Name);
+    IEnumerable<string> lines = new[] { heading }.Concat(LinkCountLines(links));
     return string.Join(Environment.NewLine, lines);
   }
 
   private bool Touches(IntegrationRef link, ItemId buildUnitId)
   {
-    bool isSource = link.SourceComponentId == ComponentId && link.SourceBuildUnitId == buildUnitId;
-    bool isTarget = link.TargetComponentId == ComponentId && link.TargetBuildUnitId == buildUnitId;
+    bool isSource = link.Source.ComponentId == ComponentId && link.Source.Id == buildUnitId;
+    bool isTarget = link.Target.ComponentId == ComponentId && link.Target.Id == buildUnitId;
     return isSource || isTarget;
   }
 
@@ -305,8 +235,6 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
 
   private bool CanRemoveSelected() => SelectedBox is not null && Linking is null;
 
-  private bool HasSelectedLine() => SelectedLine is not null;
-
   private bool CanRemoveSelectedItem()
   {
     bool hasSelection = SelectedBox is not null || SelectedLine is not null;
@@ -319,43 +247,11 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     return BuildUnits().Single(buildUnit => buildUnit.Id == selectedId);
   }
 
-  private IntegrationRef LinkFrom(LinkingViewModel linking, ItemId targetId, LinkPairDto pair)
-  {
-    return new IntegrationRef(
-      ComponentId,
-      linking.Source.Id,
-      linking.SourcePoint.Id,
-      ComponentId,
-      targetId,
-      pair.TargetPointId,
-      pair.PatternId);
-  }
-
-  private async Task AddLink(IntegrationRef link)
-  {
-    try
-    {
-      OpenSystem.AddIntegration(link);
-    }
-    catch (DomainRuleException exception)
-    {
-      await dialogs.ShowError(exception.Message);
-    }
-  }
-
   private IEnumerable<MapLineViewModel> LinesInThisComponent()
   {
     return OpenSystem.Current.Integrations
-      .Where(integration => integration.Link.SourceComponentId == ComponentId)
+      .Where(integration => integration.Link.Source.ComponentId == ComponentId)
       .Select(LineFor);
-  }
-
-  private static MapLineViewModel LineFor(IntegrationDto integration)
-  {
-    IntegrationRef link = integration.Link;
-    string sourceKey = link.SourceBuildUnitId.Value;
-    string targetKey = link.TargetBuildUnitId.Value;
-    return new MapLineViewModel(link, sourceKey, targetKey, integration.PatternName);
   }
 
   private IReadOnlyList<BuildUnitDto> BuildUnits()

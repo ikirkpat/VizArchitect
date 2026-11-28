@@ -4,16 +4,16 @@ An integration pattern describes how two parts of a system work together, such a
 having another installed in it as a package. It lists the source integration point → target
 integration point pairs it connects; one source point can pair with several target points. Every
 [Integration](integration.md) follows one pattern, and the pattern's name is the label on the
-link's line. Today the only pattern is "package reference", which comes built in to the product:
-it pairs "package manager" → "package" and "source reference" → "source code". It isn't saved
-with a system and can't be changed; patterns users define themselves come later.
+link's line. Two patterns come built in: "package reference", which pairs "package manager" →
+"package" and "source reference" → "source code", and "calls out to", which pairs "system
+dependency" → "system dependency target". They aren't saved with a system and can't be changed; patterns users define themselves come later.
 
 **Also known as:** "package reference" was "installs" in the first draft of request 005.
 
 **Rules:**
 - A pattern can be marked as blocking loops. If the pattern or a link's source point is marked, a
   link that would lead back to its source through that pattern's links is refused. "Package
-  reference" blocks loops.
+  reference" blocks loops. "Calls out to" doesn't, so two systems may call each other.
 - A link may only join two points the pattern pairs.
 - Between the same two build units there's at most one link per pair, so two build units may have
   one "package manager → package" link and one "source reference → source code" link.
@@ -49,6 +49,7 @@ has no fields, isn't stored, and pairs separate source and target points instead
 - **is followed by** [Integration](integration.md) — every link follows one pattern
 
 **Sources:** [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
+[Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/Integrations/`,
 `src/Core/VizArchitect.Core/Systems/SoftwareSystem.Integrations.cs`,
 `src/Core/VizArchitect.Core/Storage/IntegrationFileDocument.cs`, `src/Core/VizArchitect.Core.Api/`

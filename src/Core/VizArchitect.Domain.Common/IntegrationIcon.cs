@@ -7,4 +7,7 @@ public enum IntegrationIcon
 {
   /// <summary>A package: something installed into something else.</summary>
   Package,
+
+  /// <summary>An arrow: one system calling another.</summary>
+  Arrow,
 }

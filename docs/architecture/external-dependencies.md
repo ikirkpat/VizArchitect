@@ -7,12 +7,16 @@ Data stores and outside systems the platform depends on. See
 
 ### System folder
 A folder the user picks, holding one system: `system.json` at the root (format version, ID, name,
-description, optional shared code location as a relative path, last refreshed time), one
+description, optional shared code location as a relative path, last refreshed time, and the "calls
+out to" links that start at the system, each by its source point, target system ID, target point
+and pattern IDs), one
 `components/<component-id>.json` per component, recording its owner's ID, and one
 `build-units/<component-id>.<build-unit-id>.json` per build unit, recording its owner component's
 ID, its code path relative to the code location, and the links that start at it (each by its
-source point, target build unit, target point and pattern IDs). `system.json`'s format version is
-3; folders written as version 1 or 2 still open. All files are indented JSON. Written by `JsonSystemFolderStore` (`src/Core/VizArchitect.Core/Storage/`) only on File →
+source point, target build unit, target point and pattern IDs), and one
+`external-systems/<id>.json` per external system, recording its owner system's ID and the links
+that start at it, in the same shape as the system's links. `system.json`'s format version is 4;
+folders written as version 1, 2 or 3 still open. All files are indented JSON. Written by `JsonSystemFolderStore` (`src/Core/VizArchitect.Core/Storage/`) only on File →
 Save, and only the files the unsaved changes touch, each through a temporary file and a move.
 Read when the system is opened. It's local disk in every environment; integration and headless UI
 tests use a temporary folder instead. People share it outside the app (git, a file share, a zip).

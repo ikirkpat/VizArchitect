@@ -61,6 +61,16 @@ public sealed partial class MapCanvas
   public string? ShownReason => VerdictUnderArrow()?.RefusedReason;
 
   /// <summary>
+  /// What a box on the level shown is filled with: who owns its item. The looks only change its
+  /// border.
+  /// </summary>
+  public IBrush FillOf(string boxKey)
+  {
+    MapBoxViewModel box = Level!.Boxes.Single(candidate => candidate.Key == boxKey);
+    return FillOf(box);
+  }
+
+  /// <summary>
   /// How a box on the level shown is drawn now.
   /// </summary>
   public BoxLook LookOf(string boxKey)

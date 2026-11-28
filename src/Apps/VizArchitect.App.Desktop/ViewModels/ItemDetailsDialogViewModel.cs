@@ -4,7 +4,7 @@ namespace VizArchitect.App.Desktop.ViewModels;
 
 /// <summary>
 /// A dialog that asks for an item's ID, name and description: a new system, the open system's
-/// details, or a component.
+/// details, a component, or an external system.
 /// </summary>
 public abstract partial class ItemDetailsDialogViewModel : RuleCheckedDialogViewModel
 {

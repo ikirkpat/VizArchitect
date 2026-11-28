@@ -3,8 +3,8 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.App.Desktop.ViewModels;
 
 /// <summary>
-/// One item's box on the map, on any level: a component on the System level, or a build unit on a
-/// component's level.
+/// One item's box on the map, on any level: a system in the world view, a component on the System
+/// level, or a build unit on a component's level.
 /// </summary>
 public sealed class MapBoxViewModel
 {
@@ -14,11 +14,13 @@ public sealed class MapBoxViewModel
   /// <param name="id">The item's ID.</param>
   /// <param name="name">The name shown in the box.</param>
   /// <param name="previousKey">The box's key before the item's ID just changed, if it did.</param>
-  public MapBoxViewModel(ItemId id, string name, string? previousKey = null)
+  /// <param name="isExternal">Whether the item belongs to another system rather than the open one.</param>
+  public MapBoxViewModel(ItemId id, string name, string? previousKey = null, bool isExternal = false)
   {
     Id = id;
     Name = name;
     PreviousKey = previousKey;
+    IsExternal = isExternal;
   }
 
   /// <summary>
@@ -41,4 +43,10 @@ public sealed class MapBoxViewModel
   /// The name shown in the box.
   /// </summary>
   public string Name { get; }
+
+  /// <summary>
+  /// Whether the item belongs to another system rather than the open one: an external system's box
+  /// in the world view. Its box is drawn gray.
+  /// </summary>
+  public bool IsExternal { get; }
 }

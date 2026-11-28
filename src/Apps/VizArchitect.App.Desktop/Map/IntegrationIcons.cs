@@ -27,6 +27,12 @@ public static class IntegrationIcons
     if (icon == IntegrationIcon.Package)
     {
       DrawPackage(context, pen, spot.Deflate(Inset));
+      return;
+    }
+
+    if (icon == IntegrationIcon.Arrow)
+    {
+      DrawArrow(context, pen, spot.Deflate(Inset));
     }
   }
 
@@ -38,5 +44,17 @@ public static class IntegrationIcons
     double lidY = box.Top + (box.Height / 3);
     context.DrawLine(pen, new Point(box.Left, lidY), new Point(box.Right, lidY));
     context.DrawLine(pen, new Point(box.Center.X, box.Top), new Point(box.Center.X, box.Bottom));
+  }
+
+  // An arrow pointing right: a shaft across the middle, and a head of two strokes at its tip.
+  private static void DrawArrow(DrawingContext context, Pen pen, Rect box)
+  {
+    Point tail = new Point(box.Left, box.Center.Y);
+    Point tip = new Point(box.Right, box.Center.Y);
+    double headLength = box.Width / 2;
+
+    context.DrawLine(pen, tail, tip);
+    context.DrawLine(pen, tip, new Point(box.Right - headLength, box.Top));
+    context.DrawLine(pen, tip, new Point(box.Right - headLength, box.Bottom));
   }
 }

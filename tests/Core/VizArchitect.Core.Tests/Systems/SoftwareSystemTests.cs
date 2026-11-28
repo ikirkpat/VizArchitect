@@ -1,4 +1,5 @@
 using VizArchitect.Core.Systems;
+using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Tests.Systems;
@@ -429,5 +430,58 @@ public class SoftwareSystemTests
     }
 
     return system;
+  }
+
+  [Fact]
+  public void EditDetails_WithAnExternalSystemsId_Throws()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddExternalSystem(ItemId.Parse("payments"), "Payments", null);
+
+    // When / Then
+    Assert.Throws<DomainRuleException>(() => system.EditDetails(ItemId.Parse("payments"), "Shop", null));
+  }
+
+  [Fact]
+  public void EditDetails_WithAnExternalSystemsName_Throws()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddExternalSystem(ItemId.Parse("payments"), "Payments", null);
+
+    // When / Then
+    Assert.Throws<DomainRuleException>(() => system.EditDetails(ItemId.Parse("shop"), "Payments", null));
+  }
+
+  [Fact]
+  public void EditDetails_WithANewId_RePointsLinksToAndFromTheOpenSystem()
+  {
+    // Given
+    ItemId shopId = ItemId.Parse("shop");
+    ItemId webShopId = ItemId.Parse("web-shop");
+    ItemId paymentsId = ItemId.Parse("payments");
+    SoftwareSystem system = new SoftwareSystem(shopId, "Shop", null);
+    system.AddExternalSystem(paymentsId, "Payments", null);
+    system.AddIntegration(CallsOutTo(LinkEnd.ForSystem(shopId), LinkEnd.ForExternalSystem(paymentsId)));
+    system.AddIntegration(CallsOutTo(LinkEnd.ForExternalSystem(paymentsId), LinkEnd.ForSystem(shopId)));
+
+    // When
+    system.EditDetails(webShopId, "Shop", null);
+
+    // Then
+    Assert.Equal(LinkEnd.ForSystem(webShopId), system.Integrations[0].Source);
+    Assert.Equal(LinkEnd.ForSystem(webShopId), system.Integrations[1].Target);
+    Assert.Equal(webShopId, Assert.Single(system.ExternalSystems).SystemId);
+  }
+
+  private static Integration CallsOutTo(LinkEnd source, LinkEnd target)
+  {
+    return new Integration(
+      source,
+      IntegrationCatalog.SystemDependencyId,
+      target,
+      IntegrationCatalog.SystemDependencyTargetId,
+      IntegrationCatalog.CallsOutToId);
   }
 }

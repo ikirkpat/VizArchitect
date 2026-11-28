@@ -9,6 +9,10 @@ namespace VizArchitect.Core.IntegrationTests.Storage;
 
 public class JsonSystemFolderStoreTests
 {
+  private static readonly ItemId ShopId = ItemId.Parse("shop");
+  private static readonly ItemId PaymentsId = ItemId.Parse("payments");
+  private static readonly ItemId EmailId = ItemId.Parse("email");
+
   [Fact]
   public void CheckFolder_AnEmptyOrMissingFolderIsUsable()
   {
@@ -258,22 +262,6 @@ public class JsonSystemFolderStoreTests
   }
 
   [Fact]
-  public async Task Save_WritesFormatVersion3()
-  {
-    // Given
-    using TempFolder temp = new TempFolder();
-    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
-    JsonSystemFolderStore store = new JsonSystemFolderStore();
-
-    // When
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
-
-    // Then
-    using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("system.json")));
-    Assert.Equal(3, json.RootElement.GetProperty("formatVersion").GetInt32());
-  }
-
-  [Fact]
   public async Task Load_ReadsBuildUnitsBackIntoTheirComponents()
   {
     // Given
@@ -366,9 +354,9 @@ public class JsonSystemFolderStoreTests
     system.AddBuildUnit(ordersId, webId, "Web", null, null);
     system.AddBuildUnit(ordersId, domainId, "Domain", null, null);
     Integration link = new Integration(
-      new BuildUnitRef(ordersId, webId),
+      LinkEnd.ForBuildUnit(ordersId, webId),
       IntegrationCatalog.PackageManagerId,
-      new BuildUnitRef(ordersId, domainId),
+      LinkEnd.ForBuildUnit(ordersId, domainId),
       IntegrationCatalog.PackageId,
       IntegrationCatalog.PackageReferenceId);
     system.AddIntegration(link);
@@ -443,6 +431,160 @@ public class JsonSystemFolderStoreTests
 
     // Then
     Assert.Contains("no-such-point", failure.Message);
+  }
+
+  [Fact]
+  public async Task Save_AnExternalSystem_WritesItsFileWithItsOwnerAndOutgoingLinks()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = NewShopWithPaymentsAndEmail();
+    system.AddIntegration(CallsOutTo(LinkEnd.ForExternalSystem(PaymentsId), LinkEnd.ForSystem(ShopId)));
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    await store.Save(system, temp.Path, new[] { ItemRef.ForExternalSystem(PaymentsId) }, Array.Empty<ItemRef>());
+
+    // Then
+    using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf(Path.Combine("external-systems", "payments.json"))));
+    JsonElement root = json.RootElement;
+    Assert.Equal("payments", root.GetProperty("id").GetString());
+    Assert.Equal("Payments", root.GetProperty("name").GetString());
+    Assert.Equal("Takes cards", root.GetProperty("description").GetString());
+    Assert.Equal("shop", root.GetProperty("systemId").GetString());
+    JsonElement saved = Assert.Single(root.GetProperty("integrations").EnumerateArray());
+    Assert.Equal("system-dependency", saved.GetProperty("sourcePoint").GetString());
+    Assert.Equal("shop", saved.GetProperty("targetSystem").GetString());
+    Assert.Equal("system-dependency-target", saved.GetProperty("targetPoint").GetString());
+    Assert.Equal("calls-out-to", saved.GetProperty("pattern").GetString());
+  }
+
+  [Fact]
+  public async Task Save_TheSystemFile_ListsTheOpenSystemsOutgoingLinks_AtFormatVersionFour()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = NewShopWithPaymentsAndEmail();
+    system.AddIntegration(CallsOutTo(LinkEnd.ForSystem(ShopId), LinkEnd.ForExternalSystem(PaymentsId)));
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+
+    // Then
+    using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("system.json")));
+    JsonElement root = json.RootElement;
+    Assert.Equal(4, root.GetProperty("formatVersion").GetInt32());
+    JsonElement saved = Assert.Single(root.GetProperty("integrations").EnumerateArray());
+    Assert.Equal("payments", saved.GetProperty("targetSystem").GetString());
+  }
+
+  [Fact]
+  public async Task Load_AfterSave_RoundTripsExternalSystemsAndLinksBetweenSystems()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = NewShopWithPaymentsAndEmail();
+    Integration shopToPayments = CallsOutTo(LinkEnd.ForSystem(ShopId), LinkEnd.ForExternalSystem(PaymentsId));
+    Integration paymentsToEmail = CallsOutTo(LinkEnd.ForExternalSystem(PaymentsId), LinkEnd.ForExternalSystem(EmailId));
+    Integration emailToShop = CallsOutTo(LinkEnd.ForExternalSystem(EmailId), LinkEnd.ForSystem(ShopId));
+    system.AddIntegration(shopToPayments);
+    system.AddIntegration(paymentsToEmail);
+    system.AddIntegration(emailToShop);
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    ItemRef[] filesToWrite = { ItemRef.TheSystem, ItemRef.ForExternalSystem(PaymentsId), ItemRef.ForExternalSystem(EmailId) };
+
+    // When
+    await store.Save(system, temp.Path, filesToWrite, Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    Assert.Equal(new[] { EmailId, PaymentsId }, loaded.ExternalSystems.Select(external => external.Id).OrderBy(id => id.Value));
+    ExternalSystem payments = loaded.ExternalSystems.Single(external => external.Id == PaymentsId);
+    Assert.Equal("Payments", payments.Name);
+    Assert.Equal("Takes cards", payments.Description);
+    Assert.Equal(3, loaded.Integrations.Count);
+    Assert.Contains(shopToPayments, loaded.Integrations);
+    Assert.Contains(paymentsToEmail, loaded.Integrations);
+    Assert.Contains(emailToShop, loaded.Integrations);
+  }
+
+  [Fact]
+  public async Task Load_AVersionThreeFolder_OpensWithNoExternalSystems()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    WriteOrdersWithWebAndDomain(temp, 3, """{ "id": "web", "name": "Web", "componentId": "orders" }""");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    Assert.Empty(loaded.ExternalSystems);
+    Assert.Equal(2, loaded.Components[0].BuildUnits.Count);
+  }
+
+  [Fact]
+  public async Task Load_AnExternalSystemFileOwnedByAnotherSystem_ThrowsNamingTheFile()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    WriteShop(temp, """[]""");
+    WriteExternalSystem(temp, "payments", """{ "id": "payments", "name": "Payments", "systemId": "store" }""");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    SystemFolderException failure = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+
+    // Then
+    Assert.Contains("payments.json", failure.Message);
+  }
+
+  [Fact]
+  public async Task Load_ALinkToASystemThatIsntThere_ThrowsNamingTheFile()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    WriteShop(temp, """[ { "sourcePoint": "system-dependency", "targetSystem": "bank", "targetPoint": "system-dependency-target", "pattern": "calls-out-to" } ]""");
+    WriteExternalSystem(temp, "payments", """{ "id": "payments", "name": "Payments", "systemId": "shop" }""");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    SystemFolderException failure = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+
+    // Then
+    Assert.Contains("system.json", failure.Message);
+    Assert.Contains("bank", failure.Message);
+  }
+
+  private static void WriteShop(TempFolder temp, string integrationsJson)
+  {
+    File.WriteAllText(temp.PathOf("system.json"), $$"""{ "formatVersion": 4, "id": "shop", "name": "Shop", "integrations": {{integrationsJson}} }""");
+  }
+
+  private static void WriteExternalSystem(TempFolder temp, string id, string json)
+  {
+    Directory.CreateDirectory(temp.PathOf("external-systems"));
+    File.WriteAllText(temp.PathOf(Path.Combine("external-systems", id + ".json")), json);
+  }
+
+  private static SoftwareSystem NewShopWithPaymentsAndEmail()
+  {
+    SoftwareSystem system = new SoftwareSystem(ShopId, "Shop", null);
+    system.AddExternalSystem(PaymentsId, "Payments", "Takes cards");
+    system.AddExternalSystem(EmailId, "Email", null);
+    return system;
+  }
+
+  private static Integration CallsOutTo(LinkEnd source, LinkEnd target)
+  {
+    return new Integration(
+      source,
+      IntegrationCatalog.SystemDependencyId,
+      target,
+      IntegrationCatalog.SystemDependencyTargetId,
+      IntegrationCatalog.CallsOutToId);
   }
 
   private static void WriteOrdersWithWebAndDomain(TempFolder temp, int formatVersion, string webJson)

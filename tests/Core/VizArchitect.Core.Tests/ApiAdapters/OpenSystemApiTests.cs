@@ -221,6 +221,56 @@ public class OpenSystemApiTests
   }
 
   [Fact]
+  public void AddExternalSystem_ShowsItInCurrent()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+    ItemId paymentsId = ItemId.Parse("payments");
+
+    // When
+    api.AddExternalSystem(paymentsId, "Payments", "Takes card payments");
+
+    // Then
+    ExternalSystemDto externalSystem = Assert.Single(api.Current.ExternalSystems);
+    Assert.Equal(new ExternalSystemDto(paymentsId, "Payments", "Takes card payments"), externalSystem);
+    Assert.True(api.HasUnsavedChanges);
+  }
+
+  [Fact]
+  public void EditExternalSystem_ShowsTheChangeInCurrent()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+    ItemId paymentsId = ItemId.Parse("payments");
+    ItemId cardsId = ItemId.Parse("cards");
+    api.AddExternalSystem(paymentsId, "Payments", null);
+    ItemIdChange? idChange = null;
+    api.Changed += (sender, args) => idChange = args.IdChange;
+
+    // When
+    api.EditExternalSystem(paymentsId, cardsId, "Cards", "Takes cards");
+
+    // Then
+    Assert.Equal(new ExternalSystemDto(cardsId, "Cards", "Takes cards"), Assert.Single(api.Current.ExternalSystems));
+    Assert.Equal(new ItemIdChange(ItemKind.ExternalSystem, null, paymentsId, cardsId), idChange);
+  }
+
+  [Fact]
+  public void RemoveExternalSystem_TakesItOutOfCurrent()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+    ItemId paymentsId = ItemId.Parse("payments");
+    api.AddExternalSystem(paymentsId, "Payments", null);
+
+    // When
+    api.RemoveExternalSystem(paymentsId);
+
+    // Then
+    Assert.Empty(api.Current.ExternalSystems);
+  }
+
+  [Fact]
   public void AddComponent_AddsItAsUnsavedWork()
   {
     // Given
@@ -384,7 +434,8 @@ public class OpenSystemApiTests
     api.AddBuildUnit(OrdersId, domainId, "Domain", null, null);
 
     // When
-    LinkTargetsDto targets = api.LinkTargetsFor(OrdersId, webId, packageManagerId);
+    LinkEndRef web = LinkEndRef.ForBuildUnit(OrdersId, webId);
+    LinkTargetsDto targets = api.LinkTargetsFor(web, packageManagerId);
 
     // Then
     LinkPairDto pair = new LinkPairDto(
@@ -400,6 +451,50 @@ public class OpenSystemApiTests
   }
 
   [Fact]
+  public void AddIntegration_BetweenSystems_ShowsInCurrentWithSystemEnds()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+    ItemId paymentsId = ItemId.Parse("payments");
+    api.AddExternalSystem(paymentsId, "Payments", null);
+    LinkEndRef shop = LinkEndRef.ForSystem(api.Current.Id);
+    LinkEndRef payments = LinkEndRef.ForExternalSystem(paymentsId);
+
+    IntegrationRef link = new IntegrationRef(
+      shop,
+      ItemId.Parse("system-dependency"),
+      payments,
+      ItemId.Parse("system-dependency-target"),
+      ItemId.Parse("calls-out-to"));
+
+    // When
+    api.AddIntegration(link);
+
+    // Then
+    IntegrationDto integration = Assert.Single(api.Current.Integrations);
+    Assert.Equal(link, integration.Link);
+    Assert.Equal("calls out to", integration.PatternName);
+  }
+
+  [Fact]
+  public void LinkTargetsFor_FromASystem_KeysTargetsBySystemId()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+    ItemId paymentsId = ItemId.Parse("payments");
+    api.AddExternalSystem(paymentsId, "Payments", null);
+    LinkEndRef payments = LinkEndRef.ForExternalSystem(paymentsId);
+
+    // When
+    LinkTargetsDto targets = api.LinkTargetsFor(payments, ItemId.Parse("system-dependency"));
+
+    // Then
+    KeyValuePair<ItemId, LinkTargetDto> target = Assert.Single(targets.Targets);
+    Assert.Equal(api.Current.Id, target.Key);
+    Assert.Equal(ItemId.Parse("calls-out-to"), target.Value.Pair!.Value.PatternId);
+  }
+
+  [Fact]
   public void AddIntegration_AppliesAPendingChangeAndRaisesChanged()
   {
     // Given
@@ -409,12 +504,12 @@ public class OpenSystemApiTests
     api.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null);
     int changedCount = 0;
     api.Changed += (sender, args) => changedCount++;
+    LinkEndRef source = LinkEndRef.ForBuildUnit(OrdersId, ItemId.Parse("web"));
+    LinkEndRef target = LinkEndRef.ForBuildUnit(OrdersId, ItemId.Parse("domain"));
     IntegrationRef link = new IntegrationRef(
-      OrdersId,
-      ItemId.Parse("web"),
+      source,
       ItemId.Parse("package-manager"),
-      OrdersId,
-      ItemId.Parse("domain"),
+      target,
       ItemId.Parse("package"),
       ItemId.Parse("package-reference"));
 
@@ -435,12 +530,12 @@ public class OpenSystemApiTests
     api.AddComponent(OrdersId, "Orders", null);
     api.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null);
     api.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null);
+    LinkEndRef source = LinkEndRef.ForBuildUnit(OrdersId, ItemId.Parse("web"));
+    LinkEndRef target = LinkEndRef.ForBuildUnit(OrdersId, ItemId.Parse("domain"));
     IntegrationRef link = new IntegrationRef(
-      OrdersId,
-      ItemId.Parse("web"),
+      source,
       ItemId.Parse("package-manager"),
-      OrdersId,
-      ItemId.Parse("domain"),
+      target,
       ItemId.Parse("package"),
       ItemId.Parse("package-reference"));
     api.AddIntegration(link);

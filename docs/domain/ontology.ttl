@@ -13,7 +13,7 @@
 # Integration
 :Integration a owl:Class ;
     rdfs:label "Integration" ;
-    rdfs:comment "A link a user makes by hand from a source integration point on one build unit to a target integration point on another, following a pattern that pairs the two points." .
+    rdfs:comment "A link a user makes by hand from a source integration point on one item to a target integration point on another, following a pattern that pairs the two points: between two build units on a component's level, or between two systems in the world view." .
 
 :IntegrationPattern a owl:Class ;
     rdfs:label "Integration Pattern" ;
@@ -21,11 +21,11 @@
 
 :SourceIntegrationPoint a owl:Class ;
     rdfs:label "Source Integration Point" ;
-    rdfs:comment "Where a link can start on an item, such as package manager on a build unit." .
+    rdfs:comment "Where a link can start on an item, such as package manager on a build unit or system dependency on a system." .
 
 :TargetIntegrationPoint a owl:Class ;
     rdfs:label "Target Integration Point" ;
-    rdfs:comment "Where a link can end on an item, such as package on a build unit." .
+    rdfs:comment "Where a link can end on an item, such as package on a build unit or system dependency target on a system." .
 
 # Map
 :ActualState a owl:Class ;
@@ -40,9 +40,13 @@
     rdfs:label "Component" ;
     rdfs:comment "A deployable part of a system, added by hand on the System level of the map and drilled into to see its build units." .
 
+:ExternalSystem a owl:Class ;
+    rdfs:label "External System" ;
+    rdfs:comment "A system the open system doesn't own but interacts with, such as an outside service or another team's system, added by hand in the world view and kept with the open system, with nothing below it." .
+
 :System a owl:Class ;
     rdfs:label "System" ;
-    rdfs:comment "A user-defined system with its own ID: the top level of the map, made up of components, that a team sets up by hand to plan changes against." .
+    rdfs:comment "A user-defined system with its own ID, set up by hand to plan changes against, shown as one box in the world view next to the external systems it interacts with and drilled into to see its components." .
 
 # Storage
 :CodeLocation a owl:Class ;
@@ -62,6 +66,11 @@
     rdfs:domain :ActualState ;
     rdfs:range :Component .
 
+:actualStateHasExternalSystems a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :ActualState ;
+    rdfs:range :ExternalSystem .
+
 :actualStateHasIntegrations a owl:ObjectProperty ;
     rdfs:label "has many" ;
     rdfs:domain :ActualState ;
@@ -72,9 +81,29 @@
     rdfs:domain :Integration ;
     rdfs:range :BuildUnit .
 
+:endsAtExternalSystem a owl:ObjectProperty ;
+    rdfs:label "ends at" ;
+    rdfs:domain :Integration ;
+    rdfs:range :ExternalSystem .
+
+:endsAtSystem a owl:ObjectProperty ;
+    rdfs:label "ends at" ;
+    rdfs:domain :Integration ;
+    rdfs:range :System .
+
 :endsAtTargetIntegrationPoint a owl:ObjectProperty ;
     rdfs:label "ends at" ;
     rdfs:domain :Integration ;
+    rdfs:range :TargetIntegrationPoint .
+
+:externalSystemHasSourceIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :ExternalSystem ;
+    rdfs:range :SourceIntegrationPoint .
+
+:externalSystemHasTargetIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :ExternalSystem ;
     rdfs:range :TargetIntegrationPoint .
 
 :followsIntegrationPattern a owl:ObjectProperty ;
@@ -107,6 +136,11 @@
     rdfs:domain :System ;
     rdfs:range :Component .
 
+:hasExternalSystems a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :System ;
+    rdfs:range :ExternalSystem .
+
 :hasSourceIntegrationPoints a owl:ObjectProperty ;
     rdfs:label "has many" ;
     rdfs:domain :BuildUnit ;
@@ -121,6 +155,11 @@
     rdfs:label "holds one" ;
     rdfs:domain :SystemFolder ;
     rdfs:range :ActualState .
+
+:holdsExternalSystems a owl:ObjectProperty ;
+    rdfs:label "holds many" ;
+    rdfs:domain :SystemFolder ;
+    rdfs:range :ExternalSystem .
 
 :holdsSystem a owl:ObjectProperty ;
     rdfs:label "holds one" ;
@@ -147,7 +186,27 @@
     rdfs:domain :Integration ;
     rdfs:range :BuildUnit .
 
+:startsAtExternalSystem a owl:ObjectProperty ;
+    rdfs:label "starts at" ;
+    rdfs:domain :Integration ;
+    rdfs:range :ExternalSystem .
+
+:startsAtSystem a owl:ObjectProperty ;
+    rdfs:label "starts at" ;
+    rdfs:domain :Integration ;
+    rdfs:range :System .
+
 :startsFromSourceIntegrationPoint a owl:ObjectProperty ;
     rdfs:label "starts from" ;
     rdfs:domain :Integration ;
     rdfs:range :SourceIntegrationPoint .
+
+:systemHasSourceIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :System ;
+    rdfs:range :SourceIntegrationPoint .
+
+:systemHasTargetIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :System ;
+    rdfs:range :TargetIntegrationPoint .

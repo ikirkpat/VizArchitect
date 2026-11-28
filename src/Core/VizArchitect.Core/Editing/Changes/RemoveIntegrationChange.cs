@@ -17,7 +17,7 @@ public sealed class RemoveIntegrationChange : ISystemChange
   public RemoveIntegrationChange(Integration link)
   {
     this.link = link;
-    FilesToWrite = new[] { ItemRef.ForBuildUnit(link.Source.ComponentId, link.Source.BuildUnitId) };
+    FilesToWrite = new[] { LinkFiles.FileOf(link.Source) };
   }
 
   /// <inheritdoc />

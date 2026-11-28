@@ -63,8 +63,8 @@ public sealed class EditBuildUnitChange : ISystemChange
   /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
   {
-    BuildUnitRef before = new BuildUnitRef(ComponentId, CurrentId);
-    IReadOnlyList<BuildUnitRef> sources = system.SourcesLinkingTo(before);
+    LinkEnd before = LinkEnd.ForBuildUnit(ComponentId, CurrentId);
+    IReadOnlyList<LinkEnd> sources = system.SourcesLinkingTo(before);
     system.EditBuildUnit(ComponentId, CurrentId, Id, name, description, codePath);
     if (CurrentId == Id)
     {

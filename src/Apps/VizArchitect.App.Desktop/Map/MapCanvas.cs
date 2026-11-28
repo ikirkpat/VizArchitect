@@ -50,10 +50,15 @@ public sealed partial class MapCanvas : Control
   private const double DragThreshold = LinkGesture.DragThreshold;
   private const int DoubleClickCount = 2;
 
-  private static readonly IBrush BoxFill = new SolidColorBrush(Color.FromRgb(0xE8, 0xF0, 0xFA));
   private static readonly IBrush BoxBorder = new SolidColorBrush(Color.FromRgb(0x4A, 0x6F, 0x9C));
   private static readonly IBrush SelectedBorder = new SolidColorBrush(Color.FromRgb(0xE0, 0x7A, 0x1F));
   private static readonly IBrush TextColor = new SolidColorBrush(Color.FromRgb(0x1C, 0x2A, 0x3A));
+
+  /// <summary>The fill of a box whose item belongs to the open system: a very light blue.</summary>
+  public static readonly IBrush OwnedBoxFill = new SolidColorBrush(Color.FromRgb(0xE8, 0xF0, 0xFA));
+
+  /// <summary>The fill of an external system's box: gray.</summary>
+  public static readonly IBrush ExternalBoxFill = new SolidColorBrush(Color.FromRgb(0xE2, 0xE2, 0xE2));
 
   private readonly ConditionalWeakTable<MapLevelViewModel, LevelScreenState> levelStates =
     new ConditionalWeakTable<MapLevelViewModel, LevelScreenState>();
@@ -520,6 +525,16 @@ public sealed partial class MapCanvas : Control
     current.Placements.Sync(boxes, links);
   }
 
+  private static IBrush FillOf(MapBoxViewModel box)
+  {
+    if (box.IsExternal)
+    {
+      return ExternalBoxFill;
+    }
+
+    return OwnedBoxFill;
+  }
+
   private static double BorderThicknessOf(BoxLook look)
   {
     if (look == BoxLook.Normal)
@@ -536,7 +551,8 @@ public sealed partial class MapCanvas : Control
     IBrush borderBrush = BorderOf(look);
     double borderThickness = BorderThicknessOf(look);
     Pen border = new Pen(borderBrush, borderThickness);
-    context.DrawRectangle(BoxFill, border, bounds, BoxCornerRadius, BoxCornerRadius);
+    IBrush fill = FillOf(box);
+    context.DrawRectangle(fill, border, bounds, BoxCornerRadius, BoxCornerRadius);
 
     FormattedText name = new FormattedText(
       box.Name,

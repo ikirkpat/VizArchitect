@@ -45,4 +45,23 @@ public class EditSystemDetailsChangeTests
     Assert.Equal(expectedFiles, change.FilesToWrite);
     Assert.Empty(change.FilesToDelete);
   }
+
+  [Fact]
+  public void ApplyTo_WithANewId_AlsoWritesEveryExternalSystemFile()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId paymentsId = ItemId.Parse("payments");
+    ItemId emailId = ItemId.Parse("email");
+    system.AddExternalSystem(paymentsId, "Payments", null);
+    system.AddExternalSystem(emailId, "Email", null);
+    EditSystemDetailsChange change = new EditSystemDetailsChange(ItemId.Parse("web-shop"), "Shop", null);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    ItemRef[] expectedFiles = { ItemRef.TheSystem, ItemRef.ForExternalSystem(paymentsId), ItemRef.ForExternalSystem(emailId) };
+    Assert.Equal(expectedFiles, change.FilesToWrite);
+  }
 }

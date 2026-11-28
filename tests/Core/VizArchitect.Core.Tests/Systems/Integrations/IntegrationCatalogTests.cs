@@ -110,4 +110,60 @@ public class IntegrationCatalogTests
     // When / Then
     Assert.Throws<DomainRuleException>(() => catalog.SourcePoint(ItemId.Parse("no-such-point")));
   }
+
+  [Theory]
+  [InlineData(ItemKind.System)]
+  [InlineData(ItemKind.ExternalSystem)]
+  public void SourcePointsOn_SystemAndExternalSystem_IsSystemDependencyWithAnArrow(ItemKind kind)
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+
+    // When
+    IReadOnlyList<SourceIntegrationPoint> points = catalog.SourcePointsOn(kind);
+
+    // Then
+    SourceIntegrationPoint point = Assert.Single(points);
+    Assert.Equal(ItemId.Parse("system-dependency"), point.Id);
+    Assert.Equal("system dependency", point.Name);
+    Assert.Equal(IntegrationIcon.Arrow, point.Icon);
+    Assert.True(point.IsAutomatic);
+    Assert.False(point.DoesBlockLoops);
+  }
+
+  [Fact]
+  public void PairsFrom_SystemDependency_IsCallsOutToSystemDependencyTarget()
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+
+    // When
+    IReadOnlyList<PatternPair> pairs = catalog.PairsFrom(ItemId.Parse("system-dependency"));
+
+    // Then
+    PatternPair pair = Assert.Single(pairs);
+    Assert.Equal(ItemId.Parse("calls-out-to"), pair.Pattern.Id);
+    Assert.Equal("calls out to", pair.Pattern.Name);
+    TargetIntegrationPoint target = catalog.TargetPoint(pair.Pair.TargetPointId);
+    Assert.Equal(ItemId.Parse("system-dependency-target"), target.Id);
+    Assert.Equal("system dependency target", target.Name);
+    Assert.Equal(IntegrationIcon.Arrow, target.Icon);
+    Assert.True(target.IsAutomatic);
+    Assert.True(target.IsAllowedOn(ItemKind.System));
+    Assert.True(target.IsAllowedOn(ItemKind.ExternalSystem));
+    Assert.False(target.IsAllowedOn(ItemKind.BuildUnit));
+  }
+
+  [Fact]
+  public void CallsOutTo_DoesNotBlockLoops()
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+
+    // When
+    IntegrationPattern pattern = catalog.Pattern(ItemId.Parse("calls-out-to"));
+
+    // Then
+    Assert.False(pattern.DoesBlockLoops);
+  }
 }

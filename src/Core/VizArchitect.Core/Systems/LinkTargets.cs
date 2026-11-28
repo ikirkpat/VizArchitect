@@ -4,11 +4,12 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.Core.Systems;
 
 /// <summary>
-/// What a link started from one source point on one build unit can reach: the pairs it can be
-/// linked through, and a verdict for every other build unit in the same component.
+/// What a link started from one source point on one item can reach: the pairs it can be linked
+/// through, and a verdict for every other build unit in the same component, or for every other
+/// system.
 /// </summary>
 /// <param name="Pairs">Every pair that starts at the source point, in catalog order.</param>
-/// <param name="Verdicts">A verdict per build unit in the component, by ID; the source isn't in it.</param>
+/// <param name="Verdicts">A verdict per item it could reach, by ID; the source isn't in it.</param>
 public sealed record LinkTargets(
   IReadOnlyList<PatternPair> Pairs,
   IReadOnlyDictionary<ItemId, LinkVerdict> Verdicts);

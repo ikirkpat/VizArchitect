@@ -135,7 +135,7 @@ public class BuildUnitTests
     Assert.IsType<ComponentLevelViewModel>(viewModel.Map.Level);
     Assert.Equal(newCodeLocation, viewModel.Map.OpenSystem.CodeLocation);
     Assert.Equal("Store", viewModel.Map.OpenSystem.Current.Name);
-    Assert.Equal("Store", viewModel.Map.Breadcrumbs[0].Text);
+    Assert.Equal("Store", viewModel.Map.Breadcrumbs[1].Text);
     Assert.True(canBrowseAfter);
   }
 

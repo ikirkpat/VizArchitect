@@ -10,6 +10,8 @@ public class SoftwareSystemIntegrationTests
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
   private static readonly ItemId WebId = ItemId.Parse("web");
   private static readonly ItemId DomainId = ItemId.Parse("domain");
+  private static readonly ItemId PaymentsId = ItemId.Parse("payments");
+  private static readonly ItemId EmailId = ItemId.Parse("email");
 
   [Fact]
   public void Restore_WithIntegrations_KeepsThemInIntegrations()
@@ -34,7 +36,7 @@ public class SoftwareSystemIntegrationTests
     SoftwareSystem system = NewSystemWithOrders("web", "domain", "data");
     system.AddComponent(ItemId.Parse("billing"), "Billing", null);
     system.AddBuildUnit(ItemId.Parse("billing"), ItemId.Parse("worker"), "Worker", null, null);
-    BuildUnitRef web = new BuildUnitRef(OrdersId, WebId);
+    LinkEnd web = LinkEnd.ForBuildUnit(OrdersId, WebId);
 
     // When
     LinkTargets targets = system.LinkTargetsFor(web, IntegrationCatalog.PackageManagerId);
@@ -52,8 +54,8 @@ public class SoftwareSystemIntegrationTests
   {
     // Given
     SoftwareSystem system = NewSystemWithOrders("web", "domain");
-    BuildUnitRef web = new BuildUnitRef(OrdersId, WebId);
-    BuildUnitRef missing = new BuildUnitRef(OrdersId, ItemId.Parse("missing"));
+    LinkEnd web = LinkEnd.ForBuildUnit(OrdersId, WebId);
+    LinkEnd missing = LinkEnd.ForBuildUnit(OrdersId, ItemId.Parse("missing"));
 
     // When / Then
     Assert.Throws<DomainRuleException>(() => system.LinkTargetsFor(missing, IntegrationCatalog.PackageManagerId));
@@ -65,7 +67,7 @@ public class SoftwareSystemIntegrationTests
   {
     // Given
     SoftwareSystem system = RestoreOrders(new[] { "web", "domain" }, PackageLink(WebId, DomainId));
-    BuildUnitRef web = new BuildUnitRef(OrdersId, WebId);
+    LinkEnd web = LinkEnd.ForBuildUnit(OrdersId, WebId);
 
     // When
     LinkTargets targets = system.LinkTargetsFor(web, IntegrationCatalog.PackageManagerId);
@@ -81,7 +83,7 @@ public class SoftwareSystemIntegrationTests
   {
     // Given
     SoftwareSystem system = RestoreOrders(new[] { "web", "domain" }, PackageLink(WebId, DomainId));
-    BuildUnitRef web = new BuildUnitRef(OrdersId, WebId);
+    LinkEnd web = LinkEnd.ForBuildUnit(OrdersId, WebId);
 
     // When
     LinkTargets targets = system.LinkTargetsFor(web, IntegrationCatalog.SourceReferenceId);
@@ -96,7 +98,7 @@ public class SoftwareSystemIntegrationTests
   {
     // Given
     SoftwareSystem system = RestoreOrders(new[] { "web", "domain" }, PackageLink(WebId, DomainId));
-    BuildUnitRef domain = new BuildUnitRef(OrdersId, DomainId);
+    LinkEnd domain = LinkEnd.ForBuildUnit(OrdersId, DomainId);
 
     // When
     LinkTargets targets = system.LinkTargetsFor(domain, IntegrationCatalog.PackageManagerId);
@@ -116,7 +118,7 @@ public class SoftwareSystemIntegrationTests
       new[] { "web", "domain", "data" },
       PackageLink(WebId, DomainId),
       SourceLink(DomainId, dataId));
-    BuildUnitRef data = new BuildUnitRef(OrdersId, dataId);
+    LinkEnd data = LinkEnd.ForBuildUnit(OrdersId, dataId);
 
     // When
     LinkTargets targets = system.LinkTargetsFor(data, IntegrationCatalog.PackageManagerId);
@@ -249,14 +251,150 @@ public class SoftwareSystemIntegrationTests
 
     // Then
     Integration link = Assert.Single(system.Integrations);
-    Assert.Equal(new BuildUnitRef(salesId, WebId), link.Source);
-    Assert.Equal(new BuildUnitRef(salesId, DomainId), link.Target);
+    Assert.Equal(LinkEnd.ForBuildUnit(salesId, WebId), link.Source);
+    Assert.Equal(LinkEnd.ForBuildUnit(salesId, DomainId), link.Target);
+  }
+
+  [Fact]
+  public void AddIntegration_FromTheOpenSystemToAnExternalSystem_AddsIt()
+  {
+    // Given
+    SoftwareSystem system = NewSystemWithExternals("payments");
+    Integration link = CallsOutTo(LinkEnd.ForSystem(SystemId), LinkEnd.ForExternalSystem(PaymentsId));
+
+    // When
+    system.AddIntegration(link);
+
+    // Then
+    Assert.Equal(link, Assert.Single(system.Integrations));
+  }
+
+  [Fact]
+  public void AddIntegration_FromAnExternalSystemToTheOpenSystem_AddsIt()
+  {
+    // Given
+    SoftwareSystem system = NewSystemWithExternals("payments");
+    Integration link = CallsOutTo(LinkEnd.ForExternalSystem(PaymentsId), LinkEnd.ForSystem(SystemId));
+
+    // When
+    system.AddIntegration(link);
+
+    // Then
+    Assert.Equal(link, Assert.Single(system.Integrations));
+  }
+
+  [Fact]
+  public void AddIntegration_BetweenTwoExternalSystems_AddsIt()
+  {
+    // Given
+    SoftwareSystem system = NewSystemWithExternals("payments", "email");
+    Integration link = CallsOutTo(LinkEnd.ForExternalSystem(PaymentsId), LinkEnd.ForExternalSystem(EmailId));
+
+    // When
+    system.AddIntegration(link);
+
+    // Then
+    Assert.Equal(link, Assert.Single(system.Integrations));
+  }
+
+  [Fact]
+  public void AddIntegration_FromASystemToItself_Throws()
+  {
+    // Given
+    SoftwareSystem system = NewSystemWithExternals("payments");
+    LinkEnd payments = LinkEnd.ForExternalSystem(PaymentsId);
+    Integration link = CallsOutTo(payments, payments);
+
+    // When / Then
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(() => system.AddIntegration(link));
+    Assert.Equal(SoftwareSystem.SelfLinkReason, exception.Message);
+  }
+
+  [Fact]
+  public void AddIntegration_FromABuildUnitToASystem_Throws()
+  {
+    // Given
+    SoftwareSystem system = NewSystemWithOrders("web");
+    system.AddExternalSystem(PaymentsId, "Payments", null);
+
+    Integration link = new Integration(
+      LinkEnd.ForBuildUnit(OrdersId, WebId),
+      IntegrationCatalog.SystemDependencyId,
+      LinkEnd.ForExternalSystem(PaymentsId),
+      IntegrationCatalog.SystemDependencyTargetId,
+      IntegrationCatalog.CallsOutToId);
+
+    // When / Then
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(() => system.AddIntegration(link));
+    Assert.Equal(SoftwareSystem.OtherLevelReason, exception.Message);
+  }
+
+  [Fact]
+  public void AddIntegration_SameSystemsSamePairTwice_ThrowsAlreadyLinked()
+  {
+    // Given
+    SoftwareSystem system = NewSystemWithExternals("payments");
+    Integration link = CallsOutTo(LinkEnd.ForSystem(SystemId), LinkEnd.ForExternalSystem(PaymentsId));
+    system.AddIntegration(link);
+
+    // When / Then
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(() => system.AddIntegration(link));
+    Assert.Equal(SoftwareSystem.AlreadyLinkedReason, exception.Message);
+  }
+
+  [Fact]
+  public void AddIntegration_EachWayBetweenTwoSystems_AddsBoth()
+  {
+    // Given
+    SoftwareSystem system = NewSystemWithExternals("payments");
+    Integration outward = CallsOutTo(LinkEnd.ForSystem(SystemId), LinkEnd.ForExternalSystem(PaymentsId));
+    Integration back = CallsOutTo(LinkEnd.ForExternalSystem(PaymentsId), LinkEnd.ForSystem(SystemId));
+
+    // When
+    system.AddIntegration(outward);
+    system.AddIntegration(back);
+
+    // Then
+    Assert.Equal(new[] { outward, back }, system.Integrations);
+  }
+
+  [Fact]
+  public void LinkTargetsFor_FromASystem_GivesAVerdictForEveryOtherSystem()
+  {
+    // Given
+    SoftwareSystem system = NewSystemWithExternals("payments", "email");
+    system.AddIntegration(CallsOutTo(LinkEnd.ForSystem(SystemId), LinkEnd.ForExternalSystem(EmailId)));
+
+    // When
+    LinkTargets targets = system.LinkTargetsFor(LinkEnd.ForSystem(SystemId), IntegrationCatalog.SystemDependencyId);
+
+    // Then
+    PatternPair pair = Assert.Single(targets.Pairs);
+    Assert.Equal(IntegrationCatalog.CallsOutToId, pair.Pattern.Id);
+    Assert.Equal(new[] { PaymentsId, EmailId }, targets.Verdicts.Keys);
+    Assert.Equal(pair, targets.Verdicts[PaymentsId].Pair);
+    Assert.Equal(SoftwareSystem.AlreadyLinkedReason, targets.Verdicts[EmailId].RefusedReason);
+  }
+
+  [Fact]
+  public void RemoveIntegration_BetweenSystems_RemovesIt()
+  {
+    // Given
+    SoftwareSystem system = NewSystemWithExternals("payments");
+    Integration link = CallsOutTo(LinkEnd.ForSystem(SystemId), LinkEnd.ForExternalSystem(PaymentsId));
+    system.AddIntegration(link);
+
+    // When
+    system.RemoveIntegration(link);
+
+    // Then
+    Assert.Empty(system.Integrations);
   }
 
   private static Integration LinkBreaking(string rule)
   {
-    BuildUnitRef web = new BuildUnitRef(OrdersId, WebId);
-    BuildUnitRef domain = new BuildUnitRef(OrdersId, DomainId);
+    LinkEnd web = LinkEnd.ForBuildUnit(OrdersId, WebId);
+    LinkEnd domain = LinkEnd.ForBuildUnit(OrdersId, DomainId);
     ItemId packageManager = IntegrationCatalog.PackageManagerId;
     ItemId package = IntegrationCatalog.PackageId;
     ItemId packageReference = IntegrationCatalog.PackageReferenceId;
@@ -264,11 +402,11 @@ public class SoftwareSystemIntegrationTests
     switch (rule)
     {
       case "missing build unit":
-        return new Integration(web, packageManager, new BuildUnitRef(OrdersId, ItemId.Parse("missing")), package, packageReference);
+        return new Integration(web, packageManager, LinkEnd.ForBuildUnit(OrdersId, ItemId.Parse("missing")), package, packageReference);
       case "same build unit":
         return new Integration(web, packageManager, web, package, packageReference);
       case "different components":
-        return new Integration(web, packageManager, new BuildUnitRef(ItemId.Parse("billing"), ItemId.Parse("worker")), package, packageReference);
+        return new Integration(web, packageManager, LinkEnd.ForBuildUnit(ItemId.Parse("billing"), ItemId.Parse("worker")), package, packageReference);
       case "pair not in pattern":
         return new Integration(web, packageManager, domain, IntegrationCatalog.SourceCodeId, packageReference);
       case "unknown point":
@@ -291,8 +429,8 @@ public class SoftwareSystemIntegrationTests
 
   private static Integration SourceLink(ItemId sourceId, ItemId targetId)
   {
-    BuildUnitRef source = new BuildUnitRef(OrdersId, sourceId);
-    BuildUnitRef target = new BuildUnitRef(OrdersId, targetId);
+    LinkEnd source = LinkEnd.ForBuildUnit(OrdersId, sourceId);
+    LinkEnd target = LinkEnd.ForBuildUnit(OrdersId, targetId);
 
     return new Integration(
       source,
@@ -316,8 +454,8 @@ public class SoftwareSystemIntegrationTests
 
   private static Integration PackageLink(ItemId sourceId, ItemId targetId)
   {
-    BuildUnitRef source = new BuildUnitRef(OrdersId, sourceId);
-    BuildUnitRef target = new BuildUnitRef(OrdersId, targetId);
+    LinkEnd source = LinkEnd.ForBuildUnit(OrdersId, sourceId);
+    LinkEnd target = LinkEnd.ForBuildUnit(OrdersId, targetId);
 
     return new Integration(
       source,
@@ -325,5 +463,26 @@ public class SoftwareSystemIntegrationTests
       target,
       IntegrationCatalog.PackageId,
       IntegrationCatalog.PackageReferenceId);
+  }
+
+  private static SoftwareSystem NewSystemWithExternals(params string[] externalSystemIds)
+  {
+    SoftwareSystem system = new SoftwareSystem(SystemId, "Shop", null);
+    foreach (string externalSystemId in externalSystemIds)
+    {
+      system.AddExternalSystem(ItemId.Parse(externalSystemId), externalSystemId, null);
+    }
+
+    return system;
+  }
+
+  private static Integration CallsOutTo(LinkEnd source, LinkEnd target)
+  {
+    return new Integration(
+      source,
+      IntegrationCatalog.SystemDependencyId,
+      target,
+      IntegrationCatalog.SystemDependencyTargetId,
+      IntegrationCatalog.CallsOutToId);
   }
 }

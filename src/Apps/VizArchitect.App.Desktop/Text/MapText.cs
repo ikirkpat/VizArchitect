@@ -20,6 +20,12 @@ public static class MapText
   /// <summary>The status showing the code location in use: {0} is its path.</summary>
   public const string CodeLocationFormat = "Code: {0}";
 
+  /// <summary>The first breadcrumb: the world view, showing the open system and its external systems.</summary>
+  public const string World = "World";
+
+  /// <summary>Shown on the world view when it has no boxes.</summary>
+  public const string EmptyWorldHint = "Right-click to add an external system";
+
   /// <summary>Shown on an empty System level.</summary>
   public const string EmptySystemHint = "Right-click to add a component";
 
@@ -31,6 +37,18 @@ public static class MapText
 
   /// <summary>Adds a component.</summary>
   public const string AddComponent = "Add component";
+
+  /// <summary>Adds an external system to the world view.</summary>
+  public const string AddExternalSystem = "Add external system";
+
+  /// <summary>Edits the selected external system: an external system menu item.</summary>
+  public const string EditExternalSystem = "Edit";
+
+  /// <summary>Renames the selected external system: an external system menu item.</summary>
+  public const string RenameExternalSystem = "Rename";
+
+  /// <summary>Removes the selected external system: an external system menu item.</summary>
+  public const string RemoveExternalSystem = "Remove";
 
   /// <summary>Adds a build unit to the component shown.</summary>
   public const string AddBuildUnit = "Add build unit";

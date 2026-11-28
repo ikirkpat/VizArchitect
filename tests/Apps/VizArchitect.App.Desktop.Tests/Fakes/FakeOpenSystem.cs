@@ -16,8 +16,14 @@ public sealed class FakeOpenSystem : IOpenSystem
   /// <summary>The reason a code path is refused with no code location.</summary>
   public const string NoCodeLocationReason = "Set the system's code location first.";
 
+  private const string PackageReferenceName = "package reference";
+  private const string CallsOutToName = "calls out to";
+
+  private static readonly ItemId CallsOutToId = ItemId.Parse("calls-out-to");
+
   private readonly List<string> calls = new List<string>();
   private readonly Dictionary<ItemId, string> refusedTargets = new Dictionary<ItemId, string>();
+  private readonly List<ItemKind> sourcePointKindsAsked = new List<ItemKind>();
   private string? nextFailure;
   private Exception? saveFailure;
   private string? machinePath;
@@ -88,6 +94,19 @@ public sealed class FakeOpenSystem : IOpenSystem
   };
 
   /// <summary>
+  /// The source point the open system and every external system have: "system dependency".
+  /// </summary>
+  public IReadOnlyList<SourcePointDto> SystemSourcePoints { get; } = new[]
+  {
+    new SourcePointDto(ItemId.Parse("system-dependency"), "system dependency", IntegrationIcon.Arrow),
+  };
+
+  /// <summary>
+  /// Each kind of item <see cref="SourcePointsOn"/> was asked about, in order.
+  /// </summary>
+  public IReadOnlyList<ItemKind> SourcePointKindsAsked => sourcePointKindsAsked;
+
+  /// <summary>
   /// The folder the last save went to, or null if there's been no save.
   /// </summary>
   public string? SavedTo { get; private set; }
@@ -97,7 +116,7 @@ public sealed class FakeOpenSystem : IOpenSystem
   /// </summary>
   public static FakeOpenSystem NewSystem(string id = "shop", string name = "Shop")
   {
-    SystemDto system = new SystemDto(ItemId.Parse(id), name, null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>());
+    SystemDto system = new SystemDto(ItemId.Parse(id), name, null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>());
     return new FakeOpenSystem(system, null, true);
   }
 
@@ -120,6 +139,15 @@ public sealed class FakeOpenSystem : IOpenSystem
   public void StartWithIntegrations(params IntegrationDto[] integrations)
   {
     Current = Current with { Integrations = integrations };
+  }
+
+  /// <summary>
+  /// Sets the external systems the system starts with, as if they'd been added before the test.
+  /// Raises nothing and records no call.
+  /// </summary>
+  public void StartWithExternalSystems(params ExternalSystemDto[] externalSystems)
+  {
+    Current = Current with { ExternalSystems = externalSystems };
   }
 
   /// <summary>
@@ -161,25 +189,30 @@ public sealed class FakeOpenSystem : IOpenSystem
   /// <inheritdoc />
   public IReadOnlyList<SourcePointDto> SourcePointsOn(ItemKind kind)
   {
-    if (kind != ItemKind.BuildUnit)
+    sourcePointKindsAsked.Add(kind);
+    if (kind == ItemKind.BuildUnit)
     {
-      return Array.Empty<SourcePointDto>();
+      return BuildUnitSourcePoints;
     }
 
-    return BuildUnitSourcePoints;
+    if (kind == ItemKind.System || kind == ItemKind.ExternalSystem)
+    {
+      return SystemSourcePoints;
+    }
+
+    return Array.Empty<SourcePointDto>();
   }
 
   /// <inheritdoc />
-  public LinkTargetsDto LinkTargetsFor(ItemId componentId, ItemId buildUnitId, ItemId sourcePointId)
+  public LinkTargetsDto LinkTargetsFor(LinkEndRef source, ItemId sourcePointId)
   {
     Record(nameof(LinkTargetsFor));
     LinkPairDto pair = PairFrom(sourcePointId);
-    ComponentDto component = Current.Components.Single(candidate => candidate.Id == componentId);
 
     Dictionary<ItemId, LinkTargetDto> targets = new Dictionary<ItemId, LinkTargetDto>();
-    foreach (BuildUnitDto candidate in component.BuildUnits.Where(unit => unit.Id != buildUnitId))
+    foreach (ItemId candidateId in CandidateTargetIds(source))
     {
-      targets[candidate.Id] = TargetFor(candidate.Id, pair);
+      targets[candidateId] = TargetFor(candidateId, pair);
     }
 
     return new LinkTargetsDto(new[] { pair }, targets);
@@ -189,7 +222,56 @@ public sealed class FakeOpenSystem : IOpenSystem
   public void EditSystemDetails(ItemId id, string name, string? description)
   {
     Edit(nameof(EditSystemDetails));
-    Current = Current with { Id = id, Name = name, Description = description };
+    ItemId previousId = Current.Id;
+    LinkEndRef before = LinkEndRef.ForSystem(previousId);
+    LinkEndRef after = LinkEndRef.ForSystem(id);
+    List<IntegrationDto> integrations = Current.Integrations
+      .Select(integration => integration with { Link = RePointed(integration.Link, before, after) })
+      .ToList();
+
+    Current = Current with { Id = id, Name = name, Description = description, Integrations = integrations };
+    MarkChanged(IdChange(ItemKind.System, null, previousId, id));
+  }
+
+  /// <inheritdoc />
+  public void AddExternalSystem(ItemId id, string name, string? description)
+  {
+    Edit(nameof(AddExternalSystem));
+    ExternalSystemDto externalSystem = new ExternalSystemDto(id, name, description);
+    Current = Current with { ExternalSystems = Current.ExternalSystems.Append(externalSystem).ToList() };
+    MarkChanged(null);
+  }
+
+  /// <inheritdoc />
+  public void EditExternalSystem(ItemId currentId, ItemId id, string name, string? description)
+  {
+    Edit(nameof(EditExternalSystem));
+    ExternalSystemDto edited = new ExternalSystemDto(id, name, description);
+    List<ExternalSystemDto> externalSystems = Current.ExternalSystems
+      .Select(externalSystem => externalSystem.Id == currentId ? edited : externalSystem)
+      .ToList();
+
+    LinkEndRef before = LinkEndRef.ForExternalSystem(currentId);
+    LinkEndRef after = LinkEndRef.ForExternalSystem(id);
+    List<IntegrationDto> integrations = Current.Integrations
+      .Select(integration => integration with { Link = RePointed(integration.Link, before, after) })
+      .ToList();
+
+    Current = Current with { ExternalSystems = externalSystems, Integrations = integrations };
+    MarkChanged(IdChange(ItemKind.ExternalSystem, null, currentId, id));
+  }
+
+  /// <inheritdoc />
+  public void RemoveExternalSystem(ItemId id)
+  {
+    Edit(nameof(RemoveExternalSystem));
+    LinkEndRef removed = LinkEndRef.ForExternalSystem(id);
+    List<ExternalSystemDto> externalSystems = Current.ExternalSystems.Where(externalSystem => externalSystem.Id != id).ToList();
+    List<IntegrationDto> integrations = Current.Integrations
+      .Where(integration => integration.Link.Source != removed && integration.Link.Target != removed)
+      .ToList();
+
+    Current = Current with { ExternalSystems = externalSystems, Integrations = integrations };
     MarkChanged(null);
   }
 
@@ -262,7 +344,8 @@ public sealed class FakeOpenSystem : IOpenSystem
   public void AddIntegration(IntegrationRef link)
   {
     Edit(nameof(AddIntegration));
-    IntegrationDto integration = new IntegrationDto(link, "package reference");
+    string patternName = link.PatternId == CallsOutToId ? CallsOutToName : PackageReferenceName;
+    IntegrationDto integration = new IntegrationDto(link, patternName);
     Current = Current with { Integrations = Current.Integrations.Append(integration).ToList() };
     MarkChanged(null);
   }
@@ -328,9 +411,15 @@ public sealed class FakeOpenSystem : IOpenSystem
     return Task.CompletedTask;
   }
 
-  // The built-in pairs: package manager → package, source reference → source code.
+  // The built-in pairs: package manager → package, source reference → source code, and system
+  // dependency → system dependency target.
   private static LinkPairDto PairFrom(ItemId sourcePointId)
   {
+    if (sourcePointId == ItemId.Parse("system-dependency"))
+    {
+      return new LinkPairDto(CallsOutToId, CallsOutToName, ItemId.Parse("system-dependency-target"), "system dependency target", IntegrationIcon.Arrow);
+    }
+
     ItemId patternId = ItemId.Parse("package-reference");
     if (sourcePointId == ItemId.Parse("source-reference"))
     {
@@ -350,10 +439,30 @@ public sealed class FakeOpenSystem : IOpenSystem
     return new LinkTargetDto(pair, null);
   }
 
+  // The other build units in the source's component, or every other system.
+  private IEnumerable<ItemId> CandidateTargetIds(LinkEndRef source)
+  {
+    if (source.Kind == ItemKind.BuildUnit)
+    {
+      ComponentDto component = Current.Components.Single(candidate => candidate.Id == source.ComponentId);
+      return component.BuildUnits.Select(unit => unit.Id).Where(id => id != source.Id);
+    }
+
+    IEnumerable<ItemId> systemIds = new[] { Current.Id }.Concat(Current.ExternalSystems.Select(external => external.Id));
+    return systemIds.Where(id => id != source.Id);
+  }
+
+  private static IntegrationRef RePointed(IntegrationRef link, LinkEndRef before, LinkEndRef after)
+  {
+    LinkEndRef source = link.Source == before ? after : link.Source;
+    LinkEndRef target = link.Target == before ? after : link.Target;
+    return link with { Source = source, Target = target };
+  }
+
   private static bool Touches(IntegrationRef link, ItemId componentId, ItemId buildUnitId)
   {
-    bool isSource = link.SourceComponentId == componentId && link.SourceBuildUnitId == buildUnitId;
-    bool isTarget = link.TargetComponentId == componentId && link.TargetBuildUnitId == buildUnitId;
+    bool isSource = link.Source.ComponentId == componentId && link.Source.Id == buildUnitId;
+    bool isTarget = link.Target.ComponentId == componentId && link.Target.Id == buildUnitId;
     return isSource || isTarget;
   }
 

@@ -1,9 +1,11 @@
 # Integration
 
-An integration is a link the user makes by hand from a source integration point on one build unit
-(the source) to a target integration point on another (the target), following a pattern that pairs
-the two points. "A package reference from Web to Domain" means Web uses Domain, the way an app has a
-library installed in it. The user makes one on a component's level by dragging or clicking from a
+An integration is a link the user makes by hand from a source integration point on one item (the
+source) to a target integration point on another (the target), following a pattern that pairs the
+two points: between two build units on a component's level, or between two systems (the open
+system or external systems) in the world view. "A package reference from Web to Domain" means Web
+uses Domain, the way an app has a library installed in it. A "calls out to" link means the source
+system calls the target system. The user makes one on a component's level by dragging or clicking from a
 [Source Integration Point](source-integration-point.md)'s icon beside a build unit to another build
 unit, or to empty space, which adds a new build unit first. It's shown as a line with an arrowhead
 from the source box to the target box, labeled with its pattern's name. Made outside a plan, it's
@@ -13,14 +15,15 @@ part of the system's [Actual State](../map/actual-state.md).
 
 **Rules:**
 - Both ends are [Build Units](../map/build-unit.md) in the same [Component](../map/component.md),
-  and they're different build units.
+  or both are systems in the world view, and they're different items.
 - The [Integration Pattern](integration-pattern.md) must pair the source point with the target
-  point, and both points must be allowed on build units.
-- Between the same two build units there's at most one link per pair.
+  point, and each point must be allowed on the kind of item at its end.
+- Between the same two items there's at most one link per pair; two systems may have one each way.
 - If the source point or the pattern blocks loops, a link that would lead back to its source
   through that pattern's links is refused ("This would make a loop.").
 - It has no name or other details of its own.
-- Removing either build unit, or their component, removes the link. An ID change keeps it.
+- Removing either build unit, or their component, or removing either external system, removes the
+  link. An ID change keeps it.
 - Removing a link never asks first. Adding or removing one is unsaved work until File → Save.
 - It's saved in its source build unit's file.
 
@@ -31,8 +34,8 @@ these to be found from the code later; how hand-drawn links fit a refresh is sti
 
 **In code:**
 
-- **Domain** — `Integration` and `BuildUnitRef` (`src/Core/VizArchitect.Core/Systems/Integration.cs`,
-  `BuildUnitRef.cs`), held in `SoftwareSystem.Integrations` with its rules in
+- **Domain** — `Integration` and `LinkEnd` (`src/Core/VizArchitect.Core/Systems/Integration.cs`,
+  `LinkEnd.cs`), held in `SoftwareSystem.Integrations` with its rules in
   `src/Core/VizArchitect.Core/Systems/SoftwareSystem.Integrations.cs` (`AddIntegration`,
   `RemoveIntegration`, `LinkTargetsFor`). Changes are `AddIntegrationChange` and
   `RemoveIntegrationChange` (`src/Core/VizArchitect.Core/Editing/Changes/`).
@@ -52,12 +55,17 @@ these to be found from the code later; how hand-drawn links fit a refresh is sti
 
 - **starts at** [Build Unit](../map/build-unit.md) — the source, through one of its source points
 - **ends at** [Build Unit](../map/build-unit.md) — the target, through one of its target points
+- **starts at** [System](../map/system.md)
+- **ends at** [System](../map/system.md)
+- **starts at** [External System](../map/external-system.md)
+- **ends at** [External System](../map/external-system.md)
 - **starts from** [Source Integration Point](source-integration-point.md)
 - **ends at** [Target Integration Point](target-integration-point.md)
 - **follows** [Integration Pattern](integration-pattern.md)
 - **is part of** [Actual State](../map/actual-state.md) — when made outside a plan
 
 **Sources:** [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
+[Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Request 005 design](../../../specs/005-build-unit-installs-integration/architecture/system-architecture.md),
 [Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/`,
 `src/Core/VizArchitect.Core/Editing/Changes/`, `src/Core/VizArchitect.Core/Storage/`,

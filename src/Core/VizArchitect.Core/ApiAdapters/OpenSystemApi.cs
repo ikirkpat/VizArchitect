@@ -56,10 +56,10 @@ public sealed class OpenSystemApi : IOpenSystem
   }
 
   /// <inheritdoc />
-  public LinkTargetsDto LinkTargetsFor(ItemId componentId, ItemId buildUnitId, ItemId sourcePointId)
+  public LinkTargetsDto LinkTargetsFor(LinkEndRef source, ItemId sourcePointId)
   {
-    BuildUnitRef source = new BuildUnitRef(componentId, buildUnitId);
-    LinkTargets targets = openSystem.System.LinkTargetsFor(source, sourcePointId);
+    LinkEnd sourceEnd = SystemMapper.ToDomain(source);
+    LinkTargets targets = openSystem.System.LinkTargetsFor(sourceEnd, sourcePointId);
     return SystemMapper.ToDto(targets);
   }
 
@@ -67,6 +67,24 @@ public sealed class OpenSystemApi : IOpenSystem
   public void EditSystemDetails(ItemId id, string name, string? description)
   {
     openSystem.Apply(new EditSystemDetailsChange(id, name, description));
+  }
+
+  /// <inheritdoc />
+  public void AddExternalSystem(ItemId id, string name, string? description)
+  {
+    openSystem.Apply(new AddExternalSystemChange(id, name, description));
+  }
+
+  /// <inheritdoc />
+  public void EditExternalSystem(ItemId currentId, ItemId id, string name, string? description)
+  {
+    openSystem.Apply(new EditExternalSystemChange(currentId, id, name, description));
+  }
+
+  /// <inheritdoc />
+  public void RemoveExternalSystem(ItemId id)
+  {
+    openSystem.Apply(new RemoveExternalSystemChange(id));
   }
 
   /// <inheritdoc />

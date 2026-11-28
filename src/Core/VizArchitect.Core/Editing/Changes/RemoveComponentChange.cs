@@ -33,7 +33,7 @@ public sealed class RemoveComponentChange : ISystemChange
   public void ApplyTo(SoftwareSystem system)
   {
     IReadOnlyList<BuildUnit> buildUnits = BuildUnitsOf(system, id);
-    IReadOnlyList<BuildUnitRef> outsideSources = system.SourcesLinkingInto(id);
+    IReadOnlyList<LinkEnd> outsideSources = system.SourcesLinkingInto(id);
     system.RemoveComponent(id);
 
     filesToWrite = LinkFiles.Of(outsideSources);

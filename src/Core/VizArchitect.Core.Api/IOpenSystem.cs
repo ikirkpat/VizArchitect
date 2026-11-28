@@ -51,20 +51,43 @@ public interface IOpenSystem
   IReadOnlyList<SourcePointDto> SourcePointsOn(ItemKind kind);
 
   /// <summary>
-  /// What a link started from <paramref name="sourcePointId"/> on a build unit can reach: the
-  /// pairs it can go through, and whether each other build unit in the component can be its
-  /// target, and if not, why.
+  /// What a link started from <paramref name="sourcePointId"/> on <paramref name="source"/> can
+  /// reach: the pairs it can go through, and whether each other build unit in the component can be
+  /// its target, and if not, why.
   /// </summary>
   /// <exception cref="DomainRuleException">
-  /// There's no such build unit or source point, or the point isn't on build units.
+  /// There's no such item or source point, or the point isn't on the item's kind.
   /// </exception>
-  LinkTargetsDto LinkTargetsFor(ItemId componentId, ItemId buildUnitId, ItemId sourcePointId);
+  LinkTargetsDto LinkTargetsFor(LinkEndRef source, ItemId sourcePointId);
 
   /// <summary>
   /// Changes the system's ID, name and description.
   /// </summary>
   /// <exception cref="DomainRuleException">The name is blank.</exception>
   void EditSystemDetails(ItemId id, string name, string? description);
+
+  /// <summary>
+  /// Adds a system the open system talks to.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// The name is blank, or the open system or another external system has the ID or name.
+  /// </exception>
+  void AddExternalSystem(ItemId id, string name, string? description);
+
+  /// <summary>
+  /// Changes an external system's ID, name and description. Links to and from it follow a new ID.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// There's no external system with <paramref name="currentId"/>, the name is blank, or the open
+  /// system or another external system has the new ID or name.
+  /// </exception>
+  void EditExternalSystem(ItemId currentId, ItemId id, string name, string? description);
+
+  /// <summary>
+  /// Removes an external system, with the links to and from it.
+  /// </summary>
+  /// <exception cref="DomainRuleException">There's no external system with that ID.</exception>
+  void RemoveExternalSystem(ItemId id);
 
   /// <summary>
   /// Adds a component.

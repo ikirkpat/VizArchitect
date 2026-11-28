@@ -1,7 +1,8 @@
 # System
 
-A system is a user-defined system: the top level of the map, made up of components, that a team
-sets up by hand so it can plan changes against it. Any developer on the team creates one in the
+A system is a user-defined system that a team sets up by hand so it can plan changes against it.
+It's shown as one box in the world view, the top level of the map, next to the external systems it
+interacts with; drilling into that box shows the System level, made up of components. Any developer on the team creates one in the
 desktop app with **File → New system**, giving it an ID, a name and, if they like, a description.
 The system exists only as unsaved work in the app until its first save, when the person picks the
 system folder that will hold it from then on. Nothing at the System level comes from the code; the
@@ -23,11 +24,18 @@ namespace).
 - A system uses at most one code location at a time in v1, and it doesn't need one: a system can
   be created, opened and viewed without its code.
 - Opening a system doesn't read its code, so opening stays fast.
+- A system has the "system dependency" and "system dependency target" points automatically, and
+  they can't be removed.
+- A system can be the source or target of "calls out to" links.
+- The open system's box can't be removed from the world view.
+- A system's ID and name can't be the same as one of its external systems'.
+- The open system's box, and every box inside it at every level, is drawn light blue to show it's
+  owned by the open system. The color isn't one of the system's details and isn't saved.
 
 **Watch out:** the domain says "System" but the code says `SoftwareSystem`, only to avoid a clash
-with .NET's `System` namespace; they're the same thing. Don't confuse a system with the **abstract
-systems** the product notes describe (other systems the open system talks to, shown inside its
-folder without any detail); those aren't in the product yet.
+with .NET's `System` namespace; they're the same thing. Don't confuse the open system with an
+[External System](external-system.md): an external system is the open system's own description of
+another system it talks to, with nothing below it. The product notes call these abstract systems.
 
 **In code:**
 
@@ -53,6 +61,14 @@ folder without any detail); those aren't in the product yet.
 **Related:**
 
 - **has many** [Component](component.md) — the boxes on the System level of the map; each belongs to one system
+- **has many** [External System](external-system.md) — the systems it interacts with
+- **has many** [Source Integration Point](../integration/source-integration-point.md) — system
+  dependency, automatically
+- **has many** [Target Integration Point](../integration/target-integration-point.md) — system
+  dependency target, automatically
+- **is the source of** [Integration](../integration/integration.md) — the systems it calls out to
+- **is the target of** [Integration](../integration/integration.md) — the systems that call out to
+  it
 - **has one** [Actual State](actual-state.md) — what the system looks like now: its components and when its code was
   last read
 - **is kept in** [System Folder](../storage/system-folder.md) — one system per folder
@@ -61,6 +77,7 @@ folder without any detail); those aren't in the product yet.
   later request
 
 **Sources:** [Request 001](../../../specs/001-initialize-system-components/request.md),
+[Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/`,
 `src/Core/VizArchitect.Core/Editing/`, `src/Core/VizArchitect.Core/Storage/`,
 `src/Apps/VizArchitect.App.Desktop/ViewModels/`, `src/Apps/VizArchitect.App.Desktop/Views/`

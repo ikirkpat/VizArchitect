@@ -17,9 +17,10 @@ depend on another project.
 ## Project layout
 
 - **The project root** — every type is in the root folder and the `VizArchitect.Domain.Common`
-  namespace: `ItemId`, `CodePath`, `CodeLocationSource`, `ItemKind` (the kinds of map item, used
-  by the Api's ID change and by Core's integration points), `IntegrationIcon` (which icon an
-  integration point shows; the app draws it), `DomainRuleException` and `SystemFolderException`.
+  namespace: `ItemId`, `CodePath`, `CodeLocationSource`, `ItemKind` (the kinds of map item: component,
+  build unit, system and external system; used by the Api's ID change and link ends, and by Core's
+  integration points), `IntegrationIcon` (which icon an integration point shows, package or arrow;
+  the app draws it), `DomainRuleException` and `SystemFolderException`.
 
 ## Only value types and errors that cross the boundary
 
