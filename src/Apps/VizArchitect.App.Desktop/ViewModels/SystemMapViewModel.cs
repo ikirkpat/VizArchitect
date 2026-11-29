@@ -99,22 +99,52 @@ public partial class SystemMapViewModel : ObservableObject
   /// </summary>
   public async Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits)
   {
+    bool isDone = await RunGeneration(() => OpenSystem.GenerateCode(buildUnits));
+    if (!isDone)
+    {
+      return;
+    }
+
+    await ShowCodeProblems(buildUnits);
+  }
+
+  // Refresh All: generates (or refreshes) every build unit that has a language adapter and a code
+  // path, showing the map as busy until it's done, then says why any couldn't be read.
+  [RelayCommand]
+  private async Task RefreshAllCode()
+  {
+    bool isDone = await RunGeneration(OpenSystem.RefreshAllCode);
+    if (!isDone)
+    {
+      return;
+    }
+
+    List<BuildUnitRef> all = OpenSystem.Current.Components
+      .SelectMany(component => component.BuildUnits)
+      .Select(buildUnit => new BuildUnitRef(buildUnit.ComponentId, buildUnit.Id))
+      .ToList();
+
+    await ShowCodeProblems(all);
+  }
+
+  // Runs a generation with the map busy. Returns whether it finished; a rule it broke is shown.
+  private async Task<bool> RunGeneration(Func<Task> generate)
+  {
     IsGenerating = true;
     try
     {
-      await OpenSystem.GenerateCode(buildUnits);
+      await generate();
+      return true;
     }
     catch (DomainRuleException exception)
     {
       await dialogs.ShowError(exception.Message);
-      return;
+      return false;
     }
     finally
     {
       IsGenerating = false;
     }
-
-    await ShowCodeProblems(buildUnits);
   }
 
   /// <summary>

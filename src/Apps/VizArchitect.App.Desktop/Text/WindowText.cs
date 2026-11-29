@@ -47,6 +47,9 @@ public static class WindowText
   /// <summary>View → Reset Layout: lays every box on the level shown out again, then fits them in view.</summary>
   public const string ResetLayout = "_Reset Layout";
 
+  /// <summary>Edit menu: generates or refreshes every build unit that has a language adapter and a code path.</summary>
+  public const string RefreshAllCode = "_Refresh All Code";
+
   /// <summary>View menu: shows the platform's own libraries, such as System.Console, on code levels.</summary>
   public const string ShowPlatformLibraries = "Show _Platform Libraries";
 

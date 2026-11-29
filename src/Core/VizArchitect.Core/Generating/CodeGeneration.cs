@@ -51,12 +51,33 @@ public sealed class CodeGeneration
       RequireBuildUnit(openSystem.System, key);
     }
 
+    await RunFor(openSystem, requested, false);
+  }
+
+  /// <summary>
+  /// Refresh All: generates (or refreshes) every build unit that has a language adapter and a code
+  /// path, and everything their code uses, then records when the system was refreshed.
+  /// </summary>
+  /// <exception cref="DomainRuleException">A run is already going.</exception>
+  public async Task RunAll(OpenSystem openSystem)
+  {
+    List<BuildUnitKey> readable = openSystem.System.Components
+      .SelectMany(component => component.BuildUnits)
+      .Where(buildUnit => buildUnit.LanguageAdapterId is not null && buildUnit.CodePath is not null)
+      .Select(buildUnit => new BuildUnitKey(buildUnit.ComponentId, buildUnit.Id))
+      .ToList();
+
+    await RunFor(openSystem, readable, true);
+  }
+
+  private async Task RunFor(OpenSystem openSystem, IReadOnlyList<BuildUnitKey> requested, bool isRefreshAll)
+  {
     openSystem.BeginGenerating();
     try
     {
       GenerationRun run = new GenerationRun(openSystem, adapters, now());
       await run.ReadAll(requested);
-      run.Apply();
+      run.Apply(isRefreshAll);
     }
     finally
     {

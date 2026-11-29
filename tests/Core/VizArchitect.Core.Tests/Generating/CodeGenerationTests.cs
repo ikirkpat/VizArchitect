@@ -390,6 +390,59 @@ public class CodeGenerationTests
     Assert.Equal(OpenSystem.AlreadyGeneratingReason, exception.Message);
   }
 
+  [Fact]
+  public async Task RunAll_ReadsEveryBuildUnitWithAdapterAndPath()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, "core", "src/Orders.Core/Orders.Core.csproj");
+    openSystem.System.AddBuildUnit(OrdersId, ItemId.Parse("docs"), "Docs", null, null, CSharpId);
+    openSystem.System.AddBuildUnit(OrdersId, ItemId.Parse("scripts"), "Scripts", null, CodePath.Parse("scripts"), null);
+    adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>()));
+    adapter.Script(CorePath, Result(Array.Empty<CodeNodeInfo>()));
+
+    // When
+    await NewGeneration(adapter).RunAll(openSystem);
+
+    // Then
+    Assert.Equal(new[] { ApiPath, CorePath }, adapter.ReadPaths);
+    Assert.Null(BuildUnitOf(openSystem, ItemId.Parse("docs")).Code);
+    Assert.Null(BuildUnitOf(openSystem, ItemId.Parse("scripts")).Code);
+  }
+
+  [Fact]
+  public async Task RunAll_SetsLastRefreshedAt()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>()));
+    OpenSystem openSystem = OpenSystemWithApi();
+
+    // When
+    await NewGeneration(adapter).RunAll(openSystem);
+
+    // Then
+    Assert.Equal(Now, openSystem.System.LastRefreshedAt);
+    GenerateCodeChange change = Assert.IsType<GenerateCodeChange>(Assert.Single(openSystem.PendingChanges));
+    Assert.Contains(VizArchitect.Core.Storage.ItemRef.TheSystem, change.FilesToWrite);
+  }
+
+  [Fact]
+  public async Task Run_DoesNotSetLastRefreshedAt()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>()));
+    OpenSystem openSystem = OpenSystemWithApi();
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    Assert.Null(openSystem.System.LastRefreshedAt);
+  }
+
   private static CodeGeneration NewGeneration(FakeCodeAdapter adapter)
   {
     return new CodeGeneration(new ICodeAdapter[] { adapter }, () => Now);

@@ -33,6 +33,9 @@
         <Button x:Name="EditSystemDetailsButton"
                 Content="{x:Static text:MapText.EditSystemDetails}"
                 Command="{Binding EditSystemDetailsCommand}" />
+        <Button x:Name="RefreshAllCodeButton"
+                Content="{x:Static text:MapText.RefreshAllCode}"
+                Command="{Binding RefreshAllCodeCommand}" />
       </StackPanel>
       <ItemsControl x:Name="Breadcrumbs"
                     DockPanel.Dock="Top"

@@ -55,10 +55,11 @@ internal sealed class GenerationRun
   /// <summary>
   /// Applies everything read as one change, marking the added and chained build units new.
   /// </summary>
+  /// <param name="isRefreshAll">Whether the run was a Refresh All.</param>
   /// <exception cref="DomainRuleException">What was read breaks a rule; nothing changed.</exception>
-  public void Apply()
+  public void Apply(bool isRefreshAll)
   {
-    GenerateCodeChange change = new GenerateCodeChange(planned, outcomes, packages.All(), generatedAt);
+    GenerateCodeChange change = new GenerateCodeChange(planned, outcomes, packages.All(), generatedAt, isRefreshAll);
     openSystem.MarkNew(chained);
     openSystem.Apply(change);
   }

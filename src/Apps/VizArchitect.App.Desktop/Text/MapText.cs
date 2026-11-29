@@ -116,6 +116,9 @@ public static class MapText
   /// <summary>Changes where the selected build unit's code is: a build unit menu item.</summary>
   public const string EditCode = "Edit Code";
 
+  /// <summary>The button above the map that generates or refreshes every build unit's code.</summary>
+  public const string RefreshAllCode = "Refresh all code";
+
   /// <summary>A build unit's box menu entry that reads its code for the first time.</summary>
   public const string GenerateCode = "Generate Code";
 

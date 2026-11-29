@@ -821,4 +821,26 @@ public class OpenSystemApiTests
     Assert.Equal(CodeGrouping.Folder, api.Current.CodeGrouping);
     Assert.Equal(file.Key, Assert.Single(map.Boxes).Ref.Key);
   }
+
+  [Fact]
+  public async Task RefreshAllCode_RunsAndRaisesChangedOnce()
+  {
+    // Given
+    string codeLocation = Path.GetFullPath("/code/shop");
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    adapter.Script(Path.Combine(codeLocation, "Api.csproj"), new CodeReadResult(Array.Empty<CodeNodeInfo>(), Array.Empty<CodeLinkInfo>(), Array.Empty<string>(), Array.Empty<CodePackageInfo>(), null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, new MachineCodeLocation(codeLocation, null)), new ICodeAdapter[] { adapter });
+    api.AddComponent(OrdersId, "Orders", null);
+    api.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, CodePath.Parse("Api.csproj"), adapter.Id);
+    int changedCount = 0;
+    api.Changed += (sender, args) => changedCount++;
+
+    // When
+    await api.RefreshAllCode();
+
+    // Then
+    Assert.Equal(1, changedCount);
+    Assert.NotNull(api.Current.LastRefreshedAt);
+    Assert.True(api.Current.Components[0].BuildUnits[0].HasCode);
+  }
 }

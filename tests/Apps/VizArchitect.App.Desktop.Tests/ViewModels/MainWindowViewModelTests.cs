@@ -520,4 +520,42 @@ public class MainWindowViewModelTests
     Assert.False(viewModel.IsShowingPlatformLibraries);
     Assert.False(viewModel.Map!.ShowsPlatformLibraries);
   }
+
+  [Fact]
+  public async Task RefreshAllCode_RunsAndShowsProblems()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    MainWindowViewModel viewModel = NewViewModel(dialogs, sessions);
+    await CreateSystem(viewModel, dialogs);
+    FakeOpenSystem openSystem = sessions.Created[0];
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId apiId = ItemId.Parse("api");
+    openSystem.AddComponent(ordersId, "Orders", null);
+    openSystem.AddBuildUnit(ordersId, apiId, "Orders API", null, null, null);
+    openSystem.FailGenerateWith(new BuildUnitRef(ordersId, apiId), "Not restored.");
+
+    // When
+    await viewModel.RefreshAllCodeCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(1, openSystem.RefreshAllCount);
+    string error = Assert.Single(dialogs.ErrorsShown);
+    Assert.Contains("Orders API", error);
+    Assert.Contains("Not restored.", error);
+  }
+
+  [Fact]
+  public void RefreshAllCode_NoSystemOpen_IsDisabled()
+  {
+    // Given
+    MainWindowViewModel viewModel = NewViewModel(new ScriptedDialogService());
+
+    // When
+    bool canRefresh = viewModel.RefreshAllCodeCommand.CanExecute(null);
+
+    // Then
+    Assert.False(canRefresh);
+  }
 }

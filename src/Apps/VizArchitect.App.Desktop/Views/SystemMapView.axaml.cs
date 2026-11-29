@@ -11,6 +11,9 @@ public partial class SystemMapView : UserControl
   /// <summary>The name of the status bar's text.</summary>
   public const string StatusTextName = "StatusText";
 
+  /// <summary>The name of the Refresh all code button.</summary>
+  public const string RefreshAllCodeButtonName = "RefreshAllCodeButton";
+
   /// <summary>The name of the Edit system button.</summary>
   public const string EditSystemDetailsButtonName = "EditSystemDetailsButton";
 

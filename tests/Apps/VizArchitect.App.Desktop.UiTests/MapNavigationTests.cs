@@ -246,4 +246,25 @@ public class MapNavigationTests
     ((SystemLevelViewModel)viewModel.Map!.Level).AddComponentCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
   }
+
+  [AvaloniaFact]
+  public void RefreshAllCodeButton_Runs()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponents(window, viewModel, dialogs, "orders");
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    Button refreshAll = mapView.FindControl<Button>(SystemMapView.RefreshAllCodeButtonName)!;
+
+    // When
+    refreshAll.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(VizArchitect.App.Desktop.Text.MapText.RefreshAllCode, refreshAll.Content);
+    Assert.Equal(1, ((FakeOpenSystem)viewModel.Map!.OpenSystem).RefreshAllCount);
+  }
 }

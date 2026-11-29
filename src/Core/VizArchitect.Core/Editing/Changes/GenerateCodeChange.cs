@@ -8,9 +8,10 @@ namespace VizArchitect.Core.Editing.Changes;
 /// Applies one generation run: adds the build units it planned, sets each read build unit's
 /// contents (or its "code not found" reason, keeping what it had), replaces the "source reference"
 /// links found in its code, and merges the external packages read, dropping any nothing uses any
-/// more. Reading is slow and happens before this change is made; applying it only uses what was
-/// read. The next save writes each read build unit's code and own file, the added build units' files
-/// and the packages' files, and deletes the files of packages dropped.
+/// more. A Refresh All also records when the whole system was refreshed. Reading is slow and
+/// happens before this change is made; applying it only uses what was read. The next save writes
+/// each read build unit's code and own file, the added build units' files, the packages' files and,
+/// after a Refresh All, the system's file, and deletes the files of packages dropped.
 /// </summary>
 public sealed class GenerateCodeChange : ISystemChange
 {
@@ -18,6 +19,7 @@ public sealed class GenerateCodeChange : ISystemChange
   private readonly IReadOnlyList<ReadOutcome> outcomes;
   private readonly IReadOnlyList<ExternalPackage> packagesRead;
   private readonly DateTimeOffset generatedAt;
+  private readonly bool isRefreshAll;
   private List<ItemRef> filesToWrite = new List<ItemRef>();
   private List<ItemRef> filesToDelete = new List<ItemRef>();
 
@@ -28,16 +30,19 @@ public sealed class GenerateCodeChange : ISystemChange
   /// <param name="outcomes">What reading each build unit gave.</param>
   /// <param name="packagesRead">The packages the code read uses, each with the nodes it touches.</param>
   /// <param name="generatedAt">When the run read the code.</param>
+  /// <param name="isRefreshAll">Whether the run was a Refresh All, which sets the system's last refreshed time.</param>
   public GenerateCodeChange(
     IReadOnlyList<PlannedBuildUnit> plannedBuildUnits,
     IReadOnlyList<ReadOutcome> outcomes,
     IReadOnlyList<ExternalPackage> packagesRead,
-    DateTimeOffset generatedAt)
+    DateTimeOffset generatedAt,
+    bool isRefreshAll = false)
   {
     this.plannedBuildUnits = plannedBuildUnits;
     this.outcomes = outcomes;
     this.packagesRead = packagesRead;
     this.generatedAt = generatedAt;
+    this.isRefreshAll = isRefreshAll;
   }
 
   /// <inheritdoc />
@@ -59,6 +64,11 @@ public sealed class GenerateCodeChange : ISystemChange
     }
 
     MergePackages(system);
+    if (isRefreshAll)
+    {
+      system.SetLastRefreshedAt(generatedAt);
+      filesToWrite.Add(ItemRef.TheSystem);
+    }
   }
 
   private void AddPlannedBuildUnits(SoftwareSystem system)

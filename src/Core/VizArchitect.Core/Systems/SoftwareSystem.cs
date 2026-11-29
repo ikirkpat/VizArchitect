@@ -164,6 +164,14 @@ public sealed partial class SoftwareSystem
   }
 
   /// <summary>
+  /// Records when the whole system's code was last read (Refresh All).
+  /// </summary>
+  public void SetLastRefreshedAt(DateTimeOffset refreshedAt)
+  {
+    LastRefreshedAt = refreshedAt;
+  }
+
+  /// <summary>
   /// Sets how build units' code is grouped on the map.
   /// </summary>
   public void SetCodeGrouping(CodeGrouping grouping)

@@ -181,6 +181,15 @@ public interface IOpenSystem
   Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits);
 
   /// <summary>
+  /// Refresh All: generates (or refreshes) every build unit that has a language adapter and a code
+  /// path, and every build unit their code uses that has never been generated, then records when
+  /// the system was refreshed (<see cref="SystemDto.LastRefreshedAt"/>). <see cref="Changed"/> is
+  /// raised once, when it's done.
+  /// </summary>
+  /// <exception cref="DomainRuleException">Code is already being generated.</exception>
+  Task RefreshAllCode();
+
+  /// <summary>
   /// Removes a build unit from its component.
   /// </summary>
   /// <exception cref="DomainRuleException">There's no such build unit.</exception>

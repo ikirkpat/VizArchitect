@@ -185,6 +185,9 @@ public sealed class OpenSystemApi : IOpenSystem
   }
 
   /// <inheritdoc />
+  public Task RefreshAllCode() => generation.RunAll(openSystem);
+
+  /// <inheritdoc />
   public void RemoveBuildUnit(ItemId componentId, ItemId id)
   {
     openSystem.Apply(new RemoveBuildUnitChange(componentId, id));

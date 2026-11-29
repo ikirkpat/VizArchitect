@@ -23,6 +23,7 @@ public partial class MainWindowViewModel : ObservableObject
   [NotifyCanExecuteChangedFor(nameof(ResetLayoutCommand))]
   [NotifyCanExecuteChangedFor(nameof(EditSystemCodeLocationCommand))]
   [NotifyCanExecuteChangedFor(nameof(GroupByFolderCommand))]
+  [NotifyCanExecuteChangedFor(nameof(RefreshAllCodeCommand))]
   [NotifyCanExecuteChangedFor(nameof(ShowPlatformLibrariesCommand))]
   [NotifyPropertyChangedFor(nameof(IsShowingPlatformLibraries))]
   [NotifyPropertyChangedFor(nameof(IsGroupedByFolder))]
@@ -189,6 +190,13 @@ public partial class MainWindowViewModel : ObservableObject
     Map!.Level.RequestResetLayout();
   }
 
+  // Edit → Refresh All Code.
+  [RelayCommand(CanExecute = nameof(CanEditOpenSystem))]
+  private async Task RefreshAllCode()
+  {
+    await Map!.RefreshAllCodeCommand.ExecuteAsync(null);
+  }
+
   // View → Group Code by Folder switches the grouping, as unsaved work saved with the system.
   [RelayCommand(CanExecute = nameof(CanEditOpenSystem))]
   private void GroupByFolder()
@@ -269,6 +277,7 @@ public partial class MainWindowViewModel : ObservableObject
     SaveCommand.NotifyCanExecuteChanged();
     EditSystemCodeLocationCommand.NotifyCanExecuteChanged();
     GroupByFolderCommand.NotifyCanExecuteChanged();
+    RefreshAllCodeCommand.NotifyCanExecuteChanged();
     NewSystemCommand.NotifyCanExecuteChanged();
     OpenSystemCommand.NotifyCanExecuteChanged();
   }

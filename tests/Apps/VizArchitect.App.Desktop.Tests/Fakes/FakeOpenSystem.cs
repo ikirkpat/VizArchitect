@@ -414,6 +414,34 @@ public sealed class FakeOpenSystem : IOpenSystem
     MarkChanged(IdChange(ItemKind.BuildUnit, componentId, currentId, id));
   }
 
+  /// <summary>
+  /// How many times <see cref="RefreshAllCode"/> was called.
+  /// </summary>
+  public int RefreshAllCount { get; private set; }
+
+  /// <summary>
+  /// Generates every build unit as of now (or gives it its scripted reason), and sets the last
+  /// refreshed time. Raises <see cref="Changed"/> once.
+  /// </summary>
+  public Task RefreshAllCode()
+  {
+    Edit(nameof(RefreshAllCode));
+    RefreshAllCount++;
+    List<BuildUnitRef> all = Current.Components
+      .SelectMany(component => component.BuildUnits)
+      .Select(buildUnit => new BuildUnitRef(buildUnit.ComponentId, buildUnit.Id))
+      .ToList();
+
+    foreach (BuildUnitRef buildUnit in all)
+    {
+      MarkGenerated(buildUnit);
+    }
+
+    Current = Current with { LastRefreshedAt = DateTimeOffset.Now };
+    MarkChanged(null);
+    return Task.CompletedTask;
+  }
+
   /// <inheritdoc />
   public void SetCodeGrouping(CodeGrouping grouping)
   {

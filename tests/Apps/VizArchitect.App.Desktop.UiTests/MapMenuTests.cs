@@ -54,7 +54,7 @@ public class MapMenuTests
   }
 
   [AvaloniaFact]
-  public void ButtonRow_HasOnlyEditSystem()
+  public void ButtonRow_HasEditSystemAndRefreshAllCode()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
@@ -78,7 +78,7 @@ public class MapMenuTests
       .Select(button => button.Name)
       .ToList();
 
-    Assert.Equal(new[] { SystemMapView.EditSystemDetailsButtonName }, buttonNames);
+    Assert.Equal(new[] { SystemMapView.EditSystemDetailsButtonName, SystemMapView.RefreshAllCodeButtonName }, buttonNames);
   }
 
   private static MapCanvas CanvasOf(MainWindow window)

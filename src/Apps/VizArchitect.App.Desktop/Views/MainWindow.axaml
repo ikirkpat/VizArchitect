@@ -29,6 +29,9 @@
         <MenuItem x:Name="EditSystemCodeLocationMenuItem"
                   Header="{x:Static text:WindowText.EditSystemCodeLocation}"
                   Command="{Binding EditSystemCodeLocationCommand}" />
+        <MenuItem x:Name="RefreshAllCodeMenuItem"
+                  Header="{x:Static text:WindowText.RefreshAllCode}"
+                  Command="{Binding RefreshAllCodeCommand}" />
       </MenuItem>
       <MenuItem x:Name="ViewMenu" Header="{x:Static text:WindowText.View}">
         <MenuItem x:Name="FitToViewMenuItem"

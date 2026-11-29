@@ -375,15 +375,18 @@ unit's last-generated time and a Refresh button that clears it.
 build unit with an adapter and a code path, and set the system's last-refreshed time.
 **Test on its own:** `CodeGeneration` with `FakeCodeAdapter`; the command against `FakeOpenSystem`.
 
-- [ ] T181 [P] [A12] RED: unit (`CodeGenerationTests.cs`) `RunAll_ReadsEveryBuildUnitWithAdapterAndPath`, `RunAll_SetsLastRefreshedAt`. Fails today: no Refresh All.
-- [ ] T182 [A12] GREEN: add the Refresh All path to `CodeGeneration.cs` and `LastRefreshedAt` to `GenerateCodeChange.cs` (writes `system.json`); add a `SetLastRefreshedAt` method to `SoftwareSystem.cs`.
-- [ ] T183 [P] [A12] RED: unit (`OpenSystemApiTests.cs`) `RefreshAllCode_RunsAndRaisesChangedOnce`. Fails today: no `RefreshAllCode`.
-- [ ] T184 [A12] GREEN: add `RefreshAllCode` to `IOpenSystem.cs` and `OpenSystemApi.cs`; record it in `FakeOpenSystem.cs`.
-- [ ] T185 [P] [A12] RED: unit (`MainWindowViewModelTests.cs`) `RefreshAllCode_RunsAndShowsProblems`, `RefreshAllCode_NoSystemOpen_IsDisabled`. Fails today: no command.
-- [ ] T186 [A12] GREEN: add `RefreshAllCode` to `SystemMapViewModel.cs` and `RefreshAllCodeCommand` to `MainWindowViewModel.cs`.
-- [ ] T187 [P] [A12] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/MainWindowTests.cs`) `EditMenu_RefreshAllCode_HasCtrlR_AndRuns`; (`MapNavigationTests.cs`) `RefreshAllCodeButton_Runs`. Fails today: no menu item or button.
-- [ ] T188 [A12] GREEN: add the Edit menu item and its shortcut to `Views/MainWindow.axaml(.cs)` (`WindowText.RefreshAllCode`) and the button to `Views/SystemMapView.axaml` (`MapText.RefreshAllCode`).
-- [ ] T189 [A12] REFACTOR: tidy T182–T188; run the suites touched.
+- [x] T181 [P] [A12] RED: unit (`CodeGenerationTests.cs`) `RunAll_ReadsEveryBuildUnitWithAdapterAndPath`, `RunAll_SetsLastRefreshedAt`. Fails today: no Refresh All.
+- [x] T182 [A12] GREEN: add the Refresh All path to `CodeGeneration.cs` and `LastRefreshedAt` to `GenerateCodeChange.cs` (writes `system.json`); add a `SetLastRefreshedAt` method to `SoftwareSystem.cs`.
+  - Note: `GenerateCodeChange` takes an `isRefreshAll` flag (default false) and then sets `LastRefreshedAt` to the run's time. `CodeGeneration.Run` and `RunAll` share one private `RunFor`. Added `Run_DoesNotSetLastRefreshedAt`.
+- [x] T183 [P] [A12] RED: unit (`OpenSystemApiTests.cs`) `RefreshAllCode_RunsAndRaisesChangedOnce`. Fails today: no `RefreshAllCode`.
+- [x] T184 [A12] GREEN: add `RefreshAllCode` to `IOpenSystem.cs` and `OpenSystemApi.cs`; record it in `FakeOpenSystem.cs`.
+- [x] T185 [P] [A12] RED: unit (`MainWindowViewModelTests.cs`) `RefreshAllCode_RunsAndShowsProblems`, `RefreshAllCode_NoSystemOpen_IsDisabled`. Fails today: no command.
+- [x] T186 [A12] GREEN: add `RefreshAllCode` to `SystemMapViewModel.cs` and `RefreshAllCodeCommand` to `MainWindowViewModel.cs`.
+  - Note: `SystemMapViewModel`'s `GenerateCode` and `RefreshAllCode` share a private `RunGeneration` (busy state and rule errors).
+- [x] T187 [P] [A12] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/MainWindowTests.cs`) `EditMenu_RefreshAllCode_HasCtrlR_AndRuns`; (`MapNavigationTests.cs`) `RefreshAllCodeButton_Runs`. Fails today: no menu item or button.
+- [x] T188 [A12] GREEN: add the Edit menu item and its shortcut to `Views/MainWindow.axaml(.cs)` (`WindowText.RefreshAllCode`) and the button to `Views/SystemMapView.axaml` (`MapText.RefreshAllCode`).
+  - Note: `ButtonRow_HasOnlyEditSystem` became `ButtonRow_HasEditSystemAndRefreshAllCode`.
+- [x] T189 [A12] REFACTOR: tidy T182–T188; run the suites touched.
 
 ## Phase 15: A13 — Offer to generate when a build unit is added or its code path is set (breakdown 1.1.3; flow `confirm-generate-on-add.md`)
 

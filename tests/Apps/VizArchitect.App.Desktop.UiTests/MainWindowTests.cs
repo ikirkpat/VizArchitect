@@ -1,7 +1,9 @@
 using VizArchitect.App.Desktop.Text;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Avalonia.Input;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
@@ -93,5 +95,37 @@ public class MainWindowTests
     MenuItem resetLayout = window.FindControl<MenuItem>(MainWindow.ResetLayoutMenuItemName)!;
     Assert.Equal(new KeyGesture(Key.V, commandModifiers), fitToView.InputGesture);
     Assert.Equal(new KeyGesture(Key.L, commandModifiers), resetLayout.InputGesture);
+  }
+
+  [AvaloniaFact]
+  public void EditMenu_RefreshAllCode_HasCtrlR_AndRuns()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      NewSystemDialogViewModel dialog = (NewSystemDialogViewModel)dialogViewModel;
+      dialog.IdText = "shop";
+      dialog.Name = "Shop";
+      return dialog.Confirm();
+    });
+    window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    KeyModifiers commandModifiers = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
+    RawInputModifiers rawModifiers = commandModifiers == KeyModifiers.Meta ? RawInputModifiers.Meta : RawInputModifiers.Control;
+
+    // When
+    window.KeyPress(Key.R, rawModifiers, PhysicalKey.R, "r");
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    MenuItem refreshAll = window.FindControl<MenuItem>(MainWindow.RefreshAllCodeMenuItemName)!;
+    Assert.Equal(WindowText.RefreshAllCode, refreshAll.Header);
+    Assert.Equal(new KeyGesture(Key.R, commandModifiers), refreshAll.InputGesture);
+    Assert.Equal(1, sessions.Created[0].RefreshAllCount);
   }
 }

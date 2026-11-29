@@ -38,6 +38,9 @@ public partial class MainWindow : Window
   /// <summary>The name of the map of the open system.</summary>
   public const string MapViewName = "MapView";
 
+  /// <summary>The name of the Edit menu's Refresh All Code item.</summary>
+  public const string RefreshAllCodeMenuItemName = "RefreshAllCodeMenuItem";
+
   /// <summary>The name of the View menu's Show Platform Libraries item.</summary>
   public const string ShowPlatformLibrariesMenuItemName = "ShowPlatformLibrariesMenuItem";
 
@@ -76,6 +79,7 @@ public partial class MainWindow : Window
       new KeyGesture(Key.L, commandModifiers | KeyModifiers.Shift),
       viewModel.EditSystemCodeLocationCommand);
 
+    SetShortcut(RefreshAllCodeMenuItem, new KeyGesture(Key.R, commandModifiers), viewModel.RefreshAllCodeCommand);
     SetShortcut(FitToViewMenuItem, new KeyGesture(Key.V, commandModifiers), viewModel.FitToViewCommand);
     SetShortcut(ResetLayoutMenuItem, new KeyGesture(Key.L, commandModifiers), viewModel.ResetLayoutCommand);
   }
