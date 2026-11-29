@@ -484,4 +484,23 @@ public class SystemMapViewModelTests
     // Then
     Assert.Equal(ApiScope(), Assert.IsType<CodeLevelViewModel>(map.Level).Scope);
   }
+
+  [Fact]
+  public void ShowsPlatformLibraries_FalseByDefault_LevelsPassIt()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+    map.OpenCode(ApiScope());
+    bool shownAtFirst = openSystem.CodeMapRequests[^1].ShowsPlatformLibraries;
+
+    // When
+    map.ShowsPlatformLibraries = true;
+
+    // Then
+    Assert.False(shownAtFirst);
+    Assert.True(openSystem.CodeMapRequests[^1].ShowsPlatformLibraries);
+    map.OpenComponent(ApiRef.ComponentId);
+    Assert.True(openSystem.CodeMapRequests[^1].ShowsPlatformLibraries);
+  }
 }

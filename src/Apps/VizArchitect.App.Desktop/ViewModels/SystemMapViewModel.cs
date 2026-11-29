@@ -30,6 +30,9 @@ public partial class SystemMapViewModel : ObservableObject
   [ObservableProperty]
   private bool isGenerating;
 
+  [ObservableProperty]
+  private bool showsPlatformLibraries;
+
   private CodeGrouping shownGrouping;
 
   /// <summary>
@@ -67,7 +70,7 @@ public partial class SystemMapViewModel : ObservableObject
   {
     if (!componentLevels.TryGetValue(componentId, out ComponentLevelViewModel? componentLevel))
     {
-      componentLevel = new ComponentLevelViewModel(OpenSystem, componentId, dialogs, GenerateCode, OpenCode);
+      componentLevel = new ComponentLevelViewModel(OpenSystem, componentId, dialogs, GenerateCode, OpenCode, () => ShowsPlatformLibraries);
       componentLevels[componentId] = componentLevel;
     }
 
@@ -82,7 +85,7 @@ public partial class SystemMapViewModel : ObservableObject
   {
     if (!codeLevels.TryGetValue(scope, out CodeLevelViewModel? codeLevel))
     {
-      codeLevel = new CodeLevelViewModel(OpenSystem, scope, dialogs, OpenCode, GenerateCode, () => false);
+      codeLevel = new CodeLevelViewModel(OpenSystem, scope, dialogs, OpenCode, GenerateCode, () => ShowsPlatformLibraries);
       codeLevel.PropertyChanged += OnCodeLevelPropertyChanged;
       codeLevels[scope] = codeLevel;
     }
@@ -208,6 +211,19 @@ public partial class SystemMapViewModel : ObservableObject
   }
 
   partial void OnLevelChanged(MapLevelViewModel value) => RebuildBreadcrumbs();
+
+  // Showing platform libraries or not is screen state: every level showing code reloads with it.
+  partial void OnShowsPlatformLibrariesChanged(bool value)
+  {
+    IEnumerable<MapLevelViewModel> codeShowingLevels = componentLevels.Values
+      .Cast<MapLevelViewModel>()
+      .Concat(codeLevels.Values);
+
+    foreach (MapLevelViewModel codeShowingLevel in codeShowingLevels)
+    {
+      codeShowingLevel.Refresh();
+    }
+  }
 
   private async Task ShowCodeProblems(IReadOnlyList<BuildUnitRef> buildUnits)
   {

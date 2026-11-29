@@ -220,6 +220,12 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public void RequestResetLayout() => ViewRequested?.Invoke(this, MapViewRequest.ResetLayout);
 
   /// <summary>
+  /// Rebuilds the level from the open system, for a change to how it's shown that the open system
+  /// doesn't know about.
+  /// </summary>
+  public void Refresh() => Reload(null);
+
+  /// <summary>
   /// Stops drawing a link without making anything. The source stays selected.
   /// </summary>
   public void CancelLinking() => Linking = null;

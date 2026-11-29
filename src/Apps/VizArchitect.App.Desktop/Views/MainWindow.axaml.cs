@@ -38,6 +38,9 @@ public partial class MainWindow : Window
   /// <summary>The name of the map of the open system.</summary>
   public const string MapViewName = "MapView";
 
+  /// <summary>The name of the View menu's Show Platform Libraries item.</summary>
+  public const string ShowPlatformLibrariesMenuItemName = "ShowPlatformLibrariesMenuItem";
+
   /// <summary>The name of the View menu's Group Code by Folder item.</summary>
   public const string GroupCodeByFolderMenuItemName = "GroupCodeByFolderMenuItem";
 

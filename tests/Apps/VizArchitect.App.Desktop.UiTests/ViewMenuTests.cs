@@ -199,4 +199,37 @@ public class ViewMenuTests
     Assert.True(groupByFolder.IsChecked);
     Assert.Equal(new[] { MapBoxViewModel.KeyOf(ordersFolder) }, canvas.LaidOutBoxes.Keys);
   }
+
+  [AvaloniaFact]
+  public void ShowPlatformLibraries_ShowsThePlatformBox()
+  {
+    // Given
+    MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
+    StartSystemInOrders(window, viewModel, dialogs, Array.Empty<IntegrationDto>(), "api");
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("api"));
+    CodeScopeRef apiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(api));
+    CodeBoxRef console = CodeBoxRef.ForOwner(CodeOwnerRef.ForPackage("system.console@10.0.0"));
+    openSystem.AnswerCodeMap(request =>
+    {
+      CodeBoxDto box = new CodeBoxDto(console, "System.Console", "«external package»", null, CodeOwnership.External, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+      IReadOnlyList<CodeBoxDto> boxes = request.ShowsPlatformLibraries ? new[] { box } : Array.Empty<CodeBoxDto>();
+      return new CodeMapDto(boxes, Array.Empty<CodeLineDto>(), new[] { new CodeCrumbDto("api", apiScope) });
+    });
+    viewModel.Map.OpenCode(apiScope);
+    Dispatcher.UIThread.RunJobs();
+    MenuItem showPlatform = window.FindControl<MenuItem>(MainWindow.ShowPlatformLibrariesMenuItemName)!;
+    MapCanvas canvas = CanvasOf(window);
+    int boxesBefore = canvas.LaidOutBoxes.Count;
+
+    // When
+    showPlatform.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(WindowText.ShowPlatformLibraries, showPlatform.Header);
+    Assert.Equal(0, boxesBefore);
+    Assert.True(showPlatform.IsChecked);
+    Assert.Equal(new[] { MapBoxViewModel.KeyOf(console) }, canvas.LaidOutBoxes.Keys);
+  }
 }

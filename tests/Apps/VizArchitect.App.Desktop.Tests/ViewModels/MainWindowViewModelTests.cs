@@ -499,4 +499,25 @@ public class MainWindowViewModelTests
     Assert.False(viewModel.IsGroupedByFolder);
     Assert.Equal(CodeGrouping.Namespace, sessions.Created[0].Current.CodeGrouping);
   }
+
+  [Fact]
+  public async Task ShowPlatformLibraries_TogglesIt()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewViewModel(dialogs, new FakeSystemSessions());
+    bool canShowBeforeOpen = viewModel.ShowPlatformLibrariesCommand.CanExecute(null);
+    await CreateSystem(viewModel, dialogs);
+
+    // When
+    viewModel.ShowPlatformLibrariesCommand.Execute(null);
+    bool isShownAfterFirst = viewModel.IsShowingPlatformLibraries;
+    viewModel.ShowPlatformLibrariesCommand.Execute(null);
+
+    // Then
+    Assert.False(canShowBeforeOpen);
+    Assert.True(isShownAfterFirst);
+    Assert.False(viewModel.IsShowingPlatformLibraries);
+    Assert.False(viewModel.Map!.ShowsPlatformLibraries);
+  }
 }

@@ -615,6 +615,40 @@ public class CodeMapBuilderTests
     Assert.Null(Assert.Single(map.Lines).Mismatch);
   }
 
+  [Fact]
+  public void PlatformPackage_Hidden_LeavesOutItsBoxAndLines()
+  {
+    // Given
+    CodeOwner json = CodeOwner.ForPackage("json@1.0.0");
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", json, "M:Json.Convert.Write", ItemKind.Member));
+    GiveJsonPackage(system, isPlatform: true);
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"));
+    CodeMap componentLevel = Build(system, CodeScope.ForComponent(OrdersId));
+
+    // Then
+    Assert.DoesNotContain(map.Boxes, box => box.Key.Owner == json);
+    Assert.Empty(map.Lines);
+    Assert.DoesNotContain(componentLevel.Boxes, box => box.Key.Owner == json);
+  }
+
+  [Fact]
+  public void PlatformPackage_Shown_Appears()
+  {
+    // Given
+    CodeOwner json = CodeOwner.ForPackage("json@1.0.0");
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", json, "M:Json.Convert.Write", ItemKind.Member));
+    GiveJsonPackage(system, isPlatform: true);
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"), showsPlatformLibraries: true);
+
+    // Then
+    Assert.Contains(map.Boxes, box => box.Key.Owner == json);
+    Assert.Single(map.Lines);
+  }
+
   private static IEnumerable<CodeMapBox> Flatten(CodeMapBox box)
   {
     return box.Children.SelectMany(Flatten).Prepend(box);

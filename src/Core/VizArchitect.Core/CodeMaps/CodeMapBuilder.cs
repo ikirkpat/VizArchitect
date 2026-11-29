@@ -148,7 +148,7 @@ public sealed class CodeMapBuilder
     Func<LinkEnd, bool> isInside,
     Func<LinkEnd, CodeBoxKey?> placeOff)
   {
-    foreach (Integration link in index.LinksTouching(owners))
+    foreach (Integration link in index.LinksTouching(owners).Where(IsShownLink))
     {
       bool isSourceInside = isInside(link.Source);
       bool isTargetInside = isInside(link.Target);
@@ -173,6 +173,17 @@ public sealed class CodeMapBuilder
       CodeMismatch? mismatch = isTargetInside ? null : MismatchOf(link.Target);
       lines.Add(from, to, link.PatternId, mismatch);
     }
+  }
+
+  // Links into the platform's own libraries are left out unless they're asked for.
+  private bool IsShownLink(Integration link)
+  {
+    if (query.ShowsPlatformLibraries)
+    {
+      return true;
+    }
+
+    return !index.IsPlatform(link.Source.CodeOwner!) && !index.IsPlatform(link.Target.CodeOwner!);
   }
 
   // Whether an end is a node below the scope (the scope's own node doesn't count).

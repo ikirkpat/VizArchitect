@@ -359,13 +359,15 @@ unit's last-generated time and a Refresh button that clears it.
 **Goal:** platform libraries are hidden until View → Show Platform Libraries is checked.
 **Test on its own:** builder with a platform package; the toggle against `FakeOpenSystem`.
 
-- [ ] T174 [P] [A11] RED: unit (`CodeMapBuilderTests.cs`) `PlatformPackage_Hidden_LeavesOutItsBoxAndLines` and `PlatformPackage_Shown_Appears`. Fails today: `ShowsPlatformLibraries` is ignored.
-- [ ] T175 [A11] GREEN: filter `IsPlatform` packages and their links in `CodeMapBuilder.cs`.
-- [ ] T176 [P] [A11] RED: unit (`SystemMapViewModelTests.cs`) `ShowsPlatformLibraries_FalseByDefault_LevelsPassIt`; (`MainWindowViewModelTests.cs`) `ShowPlatformLibraries_TogglesIt`. Fails today: no such state.
-- [ ] T177 [A11] GREEN: add `ShowsPlatformLibraries` to `SystemMapViewModel.cs` (levels read it into every `CodeMapRequest` and reload on change) and `ShowPlatformLibrariesCommand` to `MainWindowViewModel.cs`.
-- [ ] T178 [P] [A11] RED: headless UI (`ViewMenuTests.cs`) `ShowPlatformLibraries_ShowsThePlatformBox`. Fails today: no menu item.
-- [ ] T179 [A11] GREEN: add the checkable View menu item to `Views/MainWindow.axaml(.cs)` with `WindowText.ShowPlatformLibraries`.
-- [ ] T180 [A11] REFACTOR: tidy T175–T179; run the suites touched.
+- [x] T174 [P] [A11] RED: unit (`CodeMapBuilderTests.cs`) `PlatformPackage_Hidden_LeavesOutItsBoxAndLines` and `PlatformPackage_Shown_Appears`. Fails today: `ShowsPlatformLibraries` is ignored.
+- [x] T175 [A11] GREEN: filter `IsPlatform` packages and their links in `CodeMapBuilder.cs`.
+  - Note: `CodeIndex.IsPlatform` tells platform packages apart; any link into or out of one is skipped unless the query asks for them, so its box never appears either.
+- [x] T176 [P] [A11] RED: unit (`SystemMapViewModelTests.cs`) `ShowsPlatformLibraries_FalseByDefault_LevelsPassIt`; (`MainWindowViewModelTests.cs`) `ShowPlatformLibraries_TogglesIt`. Fails today: no such state.
+- [x] T177 [A11] GREEN: add `ShowsPlatformLibraries` to `SystemMapViewModel.cs` (levels read it into every `CodeMapRequest` and reload on change) and `ShowPlatformLibrariesCommand` to `MainWindowViewModel.cs`.
+  - Note: `ComponentLevelViewModel` takes the show-platform-libraries callback too; `MapLevelViewModel.Refresh()` reloads a level for this screen-state change.
+- [x] T178 [P] [A11] RED: headless UI (`ViewMenuTests.cs`) `ShowPlatformLibraries_ShowsThePlatformBox`. Fails today: no menu item.
+- [x] T179 [A11] GREEN: add the checkable View menu item to `Views/MainWindow.axaml(.cs)` with `WindowText.ShowPlatformLibraries`.
+- [x] T180 [A11] REFACTOR: tidy T175–T179; run the suites touched.
 
 ## Phase 14: A12 — Refresh all code (breakdown 1.1.2; flow `refresh-all-code.md`)
 

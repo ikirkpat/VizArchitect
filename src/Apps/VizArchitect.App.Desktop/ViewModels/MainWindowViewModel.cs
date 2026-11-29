@@ -23,6 +23,8 @@ public partial class MainWindowViewModel : ObservableObject
   [NotifyCanExecuteChangedFor(nameof(ResetLayoutCommand))]
   [NotifyCanExecuteChangedFor(nameof(EditSystemCodeLocationCommand))]
   [NotifyCanExecuteChangedFor(nameof(GroupByFolderCommand))]
+  [NotifyCanExecuteChangedFor(nameof(ShowPlatformLibrariesCommand))]
+  [NotifyPropertyChangedFor(nameof(IsShowingPlatformLibraries))]
   [NotifyPropertyChangedFor(nameof(IsGroupedByFolder))]
   private SystemMapViewModel? map;
 
@@ -64,6 +66,11 @@ public partial class MainWindowViewModel : ObservableObject
   /// Folder is checked.
   /// </summary>
   public bool IsGroupedByFolder => Map?.OpenSystem.Current.CodeGrouping == CodeGrouping.Folder;
+
+  /// <summary>
+  /// Whether the platform's own libraries are shown: View → Show Platform Libraries is checked.
+  /// </summary>
+  public bool IsShowingPlatformLibraries => Map?.ShowsPlatformLibraries == true;
 
   /// <summary>
   /// Whether the window can close now: asks about unsaved work first, if there is any.
@@ -188,6 +195,14 @@ public partial class MainWindowViewModel : ObservableObject
   {
     CodeGrouping grouping = IsGroupedByFolder ? CodeGrouping.Namespace : CodeGrouping.Folder;
     Map!.OpenSystem.SetCodeGrouping(grouping);
+  }
+
+  // View → Show Platform Libraries: screen state only, never saved.
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private void ShowPlatformLibraries()
+  {
+    Map!.ShowsPlatformLibraries = !Map.ShowsPlatformLibraries;
+    OnPropertyChanged(nameof(IsShowingPlatformLibraries));
   }
 
   private bool HasOpenSystem() => Map is not null;

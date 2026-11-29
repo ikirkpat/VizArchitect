@@ -43,6 +43,11 @@
                   ToggleType="CheckBox"
                   IsChecked="{Binding IsGroupedByFolder, Mode=OneWay}"
                   Command="{Binding GroupByFolderCommand}" />
+        <MenuItem x:Name="ShowPlatformLibrariesMenuItem"
+                  Header="{x:Static text:WindowText.ShowPlatformLibraries}"
+                  ToggleType="CheckBox"
+                  IsChecked="{Binding IsShowingPlatformLibraries, Mode=OneWay}"
+                  Command="{Binding ShowPlatformLibrariesCommand}" />
       </MenuItem>
     </Menu>
     <Panel IsVisible="{Binding Map, Converter={x:Static ObjectConverters.IsNotNull}}">

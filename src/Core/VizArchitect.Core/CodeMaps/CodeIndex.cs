@@ -22,12 +22,12 @@ public sealed class CodeIndex
     {
       CodeOwner owner = CodeOwner.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id);
       IReadOnlyList<CodeNode> nodes = buildUnit.Code?.Nodes ?? Array.Empty<CodeNode>();
-      owners[owner] = new OwnerCode(nodes, false);
+      owners[owner] = new OwnerCode(nodes, false, false);
     }
 
     foreach (ExternalPackage package in system.ExternalPackages)
     {
-      owners[CodeOwner.ForPackage(package.Key)] = new OwnerCode(package.Nodes, true);
+      owners[CodeOwner.ForPackage(package.Key)] = new OwnerCode(package.Nodes, true, package.IsPlatform);
     }
 
     links.AddRange(system.AllLinks().Where(link => link.Source.IsCode));
@@ -44,6 +44,9 @@ public sealed class CodeIndex
 
   /// <summary>Whether the build unit or package is in the system.</summary>
   public bool Has(CodeOwner owner) => owners.ContainsKey(owner);
+
+  /// <summary>Whether the owner is one of the platform's own libraries.</summary>
+  public bool IsPlatform(CodeOwner owner) => owners.TryGetValue(owner, out OwnerCode? code) && code.IsPlatform;
 
   /// <summary>The node with this key in this build unit or package, or null.</summary>
   public CodeNode? NodeOf(CodeOwner owner, CodeKey key)
@@ -112,14 +115,17 @@ public sealed class CodeIndex
     private readonly Dictionary<CodeGrouping, ILookup<CodeKey?, CodeNode>> childrenByGrouping =
       new Dictionary<CodeGrouping, ILookup<CodeKey?, CodeNode>>();
 
-    public OwnerCode(IReadOnlyList<CodeNode> nodes, bool isPackage)
+    public OwnerCode(IReadOnlyList<CodeNode> nodes, bool isPackage, bool isPlatform)
     {
       ordered = nodes;
       IsPackage = isPackage;
+      IsPlatform = isPlatform;
       Nodes = nodes.ToDictionary(node => node.Key);
     }
 
     public bool IsPackage { get; }
+
+    public bool IsPlatform { get; }
 
     public Dictionary<CodeKey, CodeNode> Nodes { get; }
 
