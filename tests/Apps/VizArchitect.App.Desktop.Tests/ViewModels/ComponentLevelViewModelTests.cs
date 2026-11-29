@@ -659,4 +659,40 @@ public class ComponentLevelViewModelTests
     CodeScopeRef expected = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, apiId)));
     Assert.Equal(expected, Assert.Single(opened));
   }
+
+  [Fact]
+  public void Reload_ShowsPackagesAndCodeLines()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ItemId apiId = ItemId.Parse("api");
+    ItemId coreId = ItemId.Parse("core");
+    openSystem.AddBuildUnit(OrdersId, apiId, "Orders API", null, null, null);
+    openSystem.AddBuildUnit(OrdersId, coreId, "Orders Core", null, null, null);
+    openSystem.StartWithIntegrations(PackageLink(OrdersId, "api", "core"));
+    CodeBoxRef api = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, apiId));
+    CodeBoxRef core = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, coreId));
+    CodeBoxRef json = CodeBoxRef.ForOwner(CodeOwnerRef.ForPackage("json@1.0.0"));
+    CodeBoxDto[] boxes =
+    {
+      new CodeBoxDto(api, "Orders API", "«build unit»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false),
+      new CodeBoxDto(core, "Orders Core", "«build unit»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false),
+      new CodeBoxDto(json, "Json", "«external package»", null, CodeOwnership.External, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false),
+    };
+    CodeLineDto[] lines = { new CodeLineDto(api, core, "calls", 2), new CodeLineDto(api, json, "calls", 1) };
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(boxes, lines, Array.Empty<CodeCrumbDto>()));
+
+    // When
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode);
+
+    // Then
+    Assert.Equal(new[] { "api", "core", MapBoxViewModel.KeyOf(json) }, level.Boxes.Select(box => box.Key));
+    Assert.True(level.Boxes[2].IsExternal);
+    Assert.Equal(3, level.Lines.Count);
+    Assert.Single(level.Lines, line => line.Link is not null);
+    MapLineViewModel toCore = Assert.Single(level.Lines, line => line.Link is null && line.TargetKey == "core");
+    Assert.Equal("api", toCore.SourceKey);
+    Assert.Equal(2, toCore.Count);
+    Assert.Single(level.Lines, line => line.TargetKey == MapBoxViewModel.KeyOf(json));
+  }
 }

@@ -133,8 +133,46 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
       boxes.Add(new MapBoxViewModel(buildUnit.Id, buildUnit.Name, previousKey));
     }
 
-    ReplaceBoxes(boxes);
-    ReplaceLines(LinesInThisComponent());
+    CodeMapDto codeMap = ComponentCodeMap();
+    IEnumerable<MapBoxViewModel> codeBoxes = codeMap.Boxes
+      .Where(box => !IsOwnBuildUnit(box.Ref))
+      .Select(MapBoxViewModel.ForCode);
+
+    IEnumerable<MapLineViewModel> codeLines = codeMap.Lines.Select(line => LineFor(line, KeyOfCodeBox));
+    ReplaceBoxes(boxes.Concat(codeBoxes));
+    ReplaceLines(LinesInThisComponent().Concat(codeLines));
+  }
+
+  // The component's build units, the packages their code uses, and the rolled-up code lines, as
+  // Core works them out. Empty if the component is gone.
+  private CodeMapDto ComponentCodeMap()
+  {
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForComponent(ComponentId), Array.Empty<CodeBoxRef>(), false);
+    try
+    {
+      return OpenSystem.CodeMapFor(request);
+    }
+    catch (DomainRuleException)
+    {
+      return new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>());
+    }
+  }
+
+  // A code box that stands for one of this component's own build units, which already have boxes.
+  private bool IsOwnBuildUnit(CodeBoxRef box)
+  {
+    return box.Key is null && box.Owner.BuildUnit?.ComponentId == ComponentId;
+  }
+
+  // On this level, a build unit of the component is drawn as its own box, keyed by its ID.
+  private string KeyOfCodeBox(CodeBoxRef box)
+  {
+    if (IsOwnBuildUnit(box))
+    {
+      return box.Owner.BuildUnit!.Value.Id.Value;
+    }
+
+    return MapBoxViewModel.KeyOf(box);
   }
 
   /// <inheritdoc />

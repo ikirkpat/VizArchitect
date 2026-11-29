@@ -24,16 +24,72 @@ public static class IntegrationIcons
     Pen pen = new Pen(Ink, StrokeThickness);
     context.DrawRectangle(Background, pen, spot, CornerRadius, CornerRadius);
 
-    if (icon == IntegrationIcon.Package)
+    Rect inside = spot.Deflate(Inset);
+    switch (icon)
     {
-      DrawPackage(context, pen, spot.Deflate(Inset));
-      return;
+      case IntegrationIcon.Package:
+        DrawPackage(context, pen, inside);
+        return;
+      case IntegrationIcon.Arrow:
+        DrawArrow(context, pen, inside);
+        return;
+      case IntegrationIcon.Call:
+        DrawCall(context, pen, inside);
+        return;
+      case IntegrationIcon.Inherits:
+        DrawInherits(context, pen, inside);
+        return;
+      case IntegrationIcon.Implements:
+        DrawImplements(context, pen, inside);
+        return;
     }
+  }
 
-    if (icon == IntegrationIcon.Arrow)
-    {
-      DrawArrow(context, pen, spot.Deflate(Inset));
-    }
+  // A call: a pair of brackets, as in a method call's "()".
+  private static void DrawCall(DrawingContext context, Pen pen, Rect box)
+  {
+    double bend = box.Width / 4;
+    Point leftTop = new Point(box.Left + bend, box.Top);
+    Point leftMiddle = new Point(box.Left, box.Center.Y);
+    Point leftBottom = new Point(box.Left + bend, box.Bottom);
+    Point rightTop = new Point(box.Right - bend, box.Top);
+    Point rightMiddle = new Point(box.Right, box.Center.Y);
+    Point rightBottom = new Point(box.Right - bend, box.Bottom);
+
+    context.DrawLine(pen, leftTop, leftMiddle);
+    context.DrawLine(pen, leftMiddle, leftBottom);
+    context.DrawLine(pen, rightTop, rightMiddle);
+    context.DrawLine(pen, rightMiddle, rightBottom);
+  }
+
+  // Inheritance: a hollow triangle pointing up at the base, on a short stem.
+  private static void DrawInherits(DrawingContext context, Pen pen, Rect box)
+  {
+    Point tip = new Point(box.Center.X, box.Top);
+    double baseY = box.Top + (box.Height / 2);
+    Point left = new Point(box.Left, baseY);
+    Point right = new Point(box.Right, baseY);
+
+    context.DrawLine(pen, tip, left);
+    context.DrawLine(pen, left, right);
+    context.DrawLine(pen, right, tip);
+    context.DrawLine(pen, new Point(box.Center.X, baseY), new Point(box.Center.X, box.Bottom));
+  }
+
+  // Implementation: the inheritance triangle on a dashed stem.
+  private static void DrawImplements(DrawingContext context, Pen pen, Rect box)
+  {
+    Point tip = new Point(box.Center.X, box.Top);
+    double baseY = box.Top + (box.Height / 2);
+    Point left = new Point(box.Left, baseY);
+    Point right = new Point(box.Right, baseY);
+    double dash = (box.Bottom - baseY) / 3;
+
+    context.DrawLine(pen, tip, left);
+    context.DrawLine(pen, left, right);
+    context.DrawLine(pen, right, tip);
+    context.DrawLine(pen, new Point(box.Center.X, baseY), new Point(box.Center.X, baseY + dash));
+    context.DrawLine(pen, new Point(box.Center.X, box.Bottom - dash), new Point(box.Center.X, box.Bottom));
   }
 
   // A parcel: a box with a lid line and a strip of tape down its middle.

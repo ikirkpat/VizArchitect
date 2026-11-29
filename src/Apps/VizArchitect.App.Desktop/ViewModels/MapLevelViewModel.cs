@@ -110,7 +110,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// Starts drawing a link from a box's source point: selects the box and asks Core what each other
   /// box can make of it. Only called on levels whose items have source points.
   /// </summary>
-  public void StartLinking(MapBoxViewModel box, SourcePointDto sourcePoint)
+  public virtual void StartLinking(MapBoxViewModel box, SourcePointDto sourcePoint)
   {
     SelectedBox = box;
     LinkEndRef source = LinkEndOf(box);
@@ -237,6 +237,19 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   /// <summary>
+  /// The line for links found in code, between two boxes on a code map, labeled with their pattern
+  /// and count.
+  /// </summary>
+  /// <param name="line">The rolled-up line Core gave.</param>
+  /// <param name="keyOf">The key of the box shown for a code box.</param>
+  protected static MapLineViewModel LineFor(CodeLineDto line, Func<CodeBoxRef, string> keyOf)
+  {
+    string sourceKey = keyOf(line.From);
+    string targetKey = keyOf(line.To);
+    return new MapLineViewModel(null, sourceKey, targetKey, line.PatternName, line.Count);
+  }
+
+  /// <summary>
   /// Rebuilds the boxes from the open system.
   /// </summary>
   /// <param name="idChange">The item whose ID just changed, or null. Read to keep its box's spot.</param>
@@ -269,7 +282,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// </summary>
   protected void ReplaceLines(IEnumerable<MapLineViewModel> lines)
   {
-    IntegrationRef? selectedLink = SelectedLine?.Link;
+    MapLineViewModel? selected = SelectedLine;
 
     Lines.Clear();
     foreach (MapLineViewModel line in lines)
@@ -277,17 +290,17 @@ public abstract partial class MapLevelViewModel : ObservableObject
       Lines.Add(line);
     }
 
-    SelectedLine = Lines.FirstOrDefault(line => line.Link == selectedLink);
+    SelectedLine = selected is null ? null : Lines.FirstOrDefault(line => line.IsSameLineAs(selected));
   }
 
   /// <summary>
   /// Removes the selected line's link, without asking. Run by the line menu's Remove, and by Delete
   /// and Backspace while a line is selected.
   /// </summary>
-  [RelayCommand(CanExecute = nameof(HasSelectedLine))]
+  [RelayCommand(CanExecute = nameof(HasSelectedHandMadeLine))]
   protected async Task RemoveIntegration()
   {
-    IntegrationRef link = SelectedLine!.Link;
+    IntegrationRef link = SelectedLine!.Link!.Value;
 
     try
     {
@@ -329,7 +342,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
     OnSelectionChanged();
   }
 
-  private bool HasSelectedLine() => SelectedLine is not null;
+  // Lines of links found in code stand for no one link, so there's nothing to remove.
+  private bool HasSelectedHandMadeLine() => SelectedLine?.Link is not null;
 
   private IntegrationRef LinkFrom(LinkingViewModel linking, LinkEndRef target, LinkPairDto pair)
   {

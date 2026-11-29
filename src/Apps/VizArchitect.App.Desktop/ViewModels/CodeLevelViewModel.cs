@@ -109,6 +109,29 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   public override IAsyncRelayCommand RemoveSelectedCommand => RemoveNothingCommand;
 
   /// <inheritdoc />
+  /// <remarks>Types and members show their points, though links come only from the code.</remarks>
+  public override IReadOnlyList<SourcePointDto> SourcePointsOf(MapBoxViewModel box)
+  {
+    switch (box.Shape)
+    {
+      case BoxShape.Type:
+        return OpenSystem.SourcePointsOn(ItemKind.Type);
+      case BoxShape.Member:
+        return OpenSystem.SourcePointsOn(ItemKind.Member);
+      default:
+        return Array.Empty<SourcePointDto>();
+    }
+  }
+
+  /// <inheritdoc />
+  /// <remarks>Links between code can't be drawn by hand: this says so instead.</remarks>
+  public override void StartLinking(MapBoxViewModel box, SourcePointDto sourcePoint)
+  {
+    SelectedBox = box;
+    ShowFromCodeOnlyCommand.Execute(null);
+  }
+
+  /// <inheritdoc />
   protected override void Reload(ItemIdChange? idChange)
   {
     CodeMapDto map;
@@ -125,6 +148,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
 
     IsScopeGone = false;
     ReplaceBoxes(map.Boxes.Select(MapBoxViewModel.ForCode));
+    ReplaceLines(map.Lines.Select(line => LineFor(line, MapBoxViewModel.KeyOf)));
     Path = map.Path;
     OnPropertyChanged(nameof(EmptyHint));
   }
@@ -159,6 +183,9 @@ public partial class CodeLevelViewModel : MapLevelViewModel
     MapBoxViewModel? opened = box ?? SelectedBox;
     return opened?.CanExpand == true;
   }
+
+  [RelayCommand]
+  private Task ShowFromCodeOnly() => Dialogs.ShowError(MapText.FromCodeOnly);
 
   [RelayCommand(CanExecute = nameof(CanRemoveNothing))]
   private static Task RemoveNothing() => Task.CompletedTask;

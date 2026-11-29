@@ -447,6 +447,13 @@ public sealed partial class MapCanvas
         continue;
       }
 
+      if (line.SourceKey == line.TargetKey)
+      {
+        SelfLoop loop = LinkGeometry.SelfLoop(from);
+        drawn.Add(new DrawnLine(line, loop.LastLeg, loop.LabelSpot, loop));
+        continue;
+      }
+
       double sideOffset = LinkGeometry.SideOffset(index, lines.Count);
       LineEnds ends = LinkGeometry.LineEnds(from, to, sideOffset);
       Point labelSpot = LinkGeometry.LabelSpot(ends, index, lines.Count);
@@ -466,8 +473,21 @@ public sealed partial class MapCanvas
         linePen = selectedPen;
       }
 
+      DrawLoop(context, drawn.Loop, linePen);
       DrawArrow(context, drawn.Ends, linePen);
     }
+  }
+
+  // A loop's first two legs; its last leg is drawn as the arrow.
+  private static void DrawLoop(DrawingContext context, SelfLoop? loop, Pen pen)
+  {
+    if (loop is not SelfLoop shown)
+    {
+      return;
+    }
+
+    context.DrawLine(pen, shown.Start, shown.OutTop);
+    context.DrawLine(pen, shown.OutTop, shown.OutBottom);
   }
 
   // Labels go on top of the boxes, on a background, so a short gap between boxes can't hide them.
@@ -503,13 +523,30 @@ public sealed partial class MapCanvas
   {
     foreach (DrawnLine drawn in DrawnLines)
     {
-      if (LinkGeometry.IsNearLine(mapPoint, drawn.Ends))
+      if (IsNear(mapPoint, drawn))
       {
         return drawn.Line;
       }
     }
 
     return null;
+  }
+
+  private static bool IsNear(Point mapPoint, DrawnLine drawn)
+  {
+    if (LinkGeometry.IsNearLine(mapPoint, drawn.Ends))
+    {
+      return true;
+    }
+
+    if (drawn.Loop is not SelfLoop loop)
+    {
+      return false;
+    }
+
+    bool isNearFirstLeg = LinkGeometry.IsNearLine(mapPoint, new LineEnds(loop.Start, loop.OutTop));
+    bool isNearSecondLeg = LinkGeometry.IsNearLine(mapPoint, new LineEnds(loop.OutTop, loop.OutBottom));
+    return isNearFirstLeg || isNearSecondLeg;
   }
 
   private static void DrawArrow(DrawingContext context, LineEnds ends, Pen pen)
@@ -524,7 +561,7 @@ public sealed partial class MapCanvas
   private static void DrawLabel(DrawingContext context, DrawnLine drawn)
   {
     FormattedText label = new FormattedText(
-      drawn.Line.Label,
+      drawn.LabelText,
       CultureInfo.CurrentUICulture,
       FlowDirection.LeftToRight,
       Typeface.Default,

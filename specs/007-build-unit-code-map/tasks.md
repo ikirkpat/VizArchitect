@@ -241,14 +241,17 @@ against scripted lines.
 - [x] T119 [P] [A5] RED: unit (`OpenSystemApiTests.cs`) `CodeMapFor_MapsLinesWithCounts`; `SourcePointsOn_Type_GivesReferenceDerivedType` as a **guard test** (passes once T012 is in, since `SourcePointsOn` reads the catalog). Fails today (the first): `CodeMapDto` has no lines.
 - [x] T120 [A5] GREEN: add `CodeLineDto.cs` and `Lines` to `CodeMapDto.cs`; map them in `SystemMapper.cs`.
   - Note: `CodeLineDto.Mismatch` comes with T168.
-- [ ] T121 [P] [A5] RED: unit (`CodeLevelViewModelTests.cs`) `Lines_FromCodeMap_LabelWithCount`, `SourcePointsOf_TypeBox_GivesCodePoints`, `StartLinking_OnCodeLevel_ShowsFromCodeOnly`, `LineMenu_HasNoRemove`; (`ComponentLevelViewModelTests.cs`) `Reload_ShowsPackagesAndCodeLines` (hand-made lines still there). Fails today: no code lines.
-- [ ] T122 [A5] GREEN: in `MapLineViewModel.cs` make `Link` nullable and add `Count`; build lines in `CodeLevelViewModel.cs`; override linking to show `MapText.FromCodeOnly`; `ComponentLevelViewModel.cs` adds the component's `CodeMapFor` boxes and lines.
-- [ ] T123 [P] [A5] RED: unit (`tests/Apps/VizArchitect.App.Desktop.Tests/Map/LinkGeometryTests.cs`) `SelfLoop_GivesALoopBesideTheBoxWithArrowAndLabel`. Fails today: no self-loop.
-- [ ] T124 [A5] GREEN: add `SelfLoop` to `src/Apps/VizArchitect.App.Desktop/Map/LinkGeometry.cs`.
-- [ ] T125 [A5] REFACTOR: tidy T122–T124; run the app unit suite.
-- [ ] T126 [P] [A5] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/CodeLinkTests.cs`, new) `CodeLevel_ShowsCallsLineWithCount`, `CodeLevel_SelfCall_DrawsALoop`, `HoverType_ShowsItsThreePointIcons`. Fails today: no code lines are drawn.
-- [ ] T127 [A5] GREEN: draw self-loops and "pattern (n)" labels in `src/Apps/VizArchitect.App.Desktop/Map/MapCanvas.Links.cs`; add `DrawCall`, `DrawInherits`, `DrawImplements` to `Map/IntegrationIcons.cs`.
-- [ ] T128 [A5] REFACTOR: tidy T127; run the UI suite.
+- [x] T121 [P] [A5] RED: unit (`CodeLevelViewModelTests.cs`) `Lines_FromCodeMap_LabelWithCount`, `SourcePointsOf_TypeBox_GivesCodePoints`, `StartLinking_OnCodeLevel_ShowsFromCodeOnly`, `LineMenu_HasNoRemove`; (`ComponentLevelViewModelTests.cs`) `Reload_ShowsPackagesAndCodeLines` (hand-made lines still there). Fails today: no code lines.
+- [x] T122 [A5] GREEN: in `MapLineViewModel.cs` make `Link` nullable and add `Count`; build lines in `CodeLevelViewModel.cs`; override linking to show `MapText.FromCodeOnly`; `ComponentLevelViewModel.cs` adds the component's `CodeMapFor` boxes and lines.
+  - Note: `MapLevelViewModel.StartLinking` is now virtual; the code level's override shows `MapText.FromCodeOnly` instead of starting a link. Lines are kept selected across reloads by `MapLineViewModel.IsSameLineAs`, and Remove only runs on hand-made lines (`Link` set). The component level keys its own build units' code boxes by build unit ID, so code lines meet the existing boxes.
+- [x] T123 [P] [A5] RED: unit (`tests/Apps/VizArchitect.App.Desktop.Tests/Map/LinkGeometryTests.cs`) `SelfLoop_GivesALoopBesideTheBoxWithArrowAndLabel`. Fails today: no self-loop.
+- [x] T124 [A5] GREEN: add `SelfLoop` to `src/Apps/VizArchitect.App.Desktop/Map/LinkGeometry.cs`.
+  - Note: New `Map/SelfLoop` record: a loop out of the box's right edge and back in.
+- [x] T125 [A5] REFACTOR: tidy T122–T124; run the app unit suite.
+- [x] T126 [P] [A5] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/CodeLinkTests.cs`, new) `CodeLevel_ShowsCallsLineWithCount`, `CodeLevel_SelfCall_DrawsALoop`, `HoverType_ShowsItsThreePointIcons`. Fails today: no code lines are drawn.
+- [x] T127 [A5] GREEN: draw self-loops and "pattern (n)" labels in `src/Apps/VizArchitect.App.Desktop/Map/MapCanvas.Links.cs`; add `DrawCall`, `DrawInherits`, `DrawImplements` to `Map/IntegrationIcons.cs`.
+  - Note: `DrawnLine` gained `Loop` and `LabelText` ("pattern (n)" from `MapText.LineCountFormat`). Loops are also hit-tested for selection. The test fake now answers type and member source points.
+- [x] T128 [A5] REFACTOR: tidy T127; run the UI suite.
 
 ## Phase 8: A6 — Expand and collapse a box in place (breakdown 2.3, 2.3.1; flow `expand-collapse.md`)
 

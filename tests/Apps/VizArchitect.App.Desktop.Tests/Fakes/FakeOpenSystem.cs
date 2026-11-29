@@ -149,6 +149,16 @@ public sealed class FakeOpenSystem : IOpenSystem
   };
 
   /// <summary>
+  /// The source points every type has, as the built-in catalog gives them; members have the first.
+  /// </summary>
+  public IReadOnlyList<SourcePointDto> TypeSourcePoints { get; } = new[]
+  {
+    new SourcePointDto(ItemId.Parse("reference"), "reference", IntegrationIcon.Call),
+    new SourcePointDto(ItemId.Parse("derived"), "derived", IntegrationIcon.Inherits),
+    new SourcePointDto(ItemId.Parse("type"), "type", IntegrationIcon.Implements),
+  };
+
+  /// <summary>
   /// Each kind of item <see cref="SourcePointsOn"/> was asked about, in order.
   /// </summary>
   public IReadOnlyList<ItemKind> SourcePointKindsAsked => sourcePointKindsAsked;
@@ -245,6 +255,16 @@ public sealed class FakeOpenSystem : IOpenSystem
     if (kind == ItemKind.System || kind == ItemKind.ExternalSystem)
     {
       return SystemSourcePoints;
+    }
+
+    if (kind == ItemKind.Type)
+    {
+      return TypeSourcePoints;
+    }
+
+    if (kind == ItemKind.Member)
+    {
+      return new[] { TypeSourcePoints[0] };
     }
 
     return Array.Empty<SourcePointDto>();

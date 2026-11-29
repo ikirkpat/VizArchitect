@@ -35,6 +35,12 @@ public static class MapText
   /// <summary>Shown on a build unit's code level before its code has been generated.</summary>
   public const string NeverGeneratedHint = "This build unit's code hasn't been generated yet. Right-click its box and pick Generate Code.";
 
+  /// <summary>A rolled-up line's label: {0} is its pattern's name, {1} how many links it stands for.</summary>
+  public const string LineCountFormat = "{0} ({1})";
+
+  /// <summary>Why links can't be drawn between types and members by hand.</summary>
+  public const string FromCodeOnly = "Links between code come only from the code.";
+
   /// <summary>Shown on a code level with nothing public in it.</summary>
   public const string NoPublicCodeHint = "There's no public code here.";
 

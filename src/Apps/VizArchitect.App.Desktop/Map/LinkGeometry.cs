@@ -18,6 +18,8 @@ public static class LinkGeometry
   public const double LineHitTolerance = 6;
 
   private const double IconGap = 4;
+  private const double LoopReach = 28;
+  private const double LoopLabelGap = 6;
   private const double ArrowLength = 12;
   private const double ArrowHalfWidth = 5;
 
@@ -54,6 +56,21 @@ public static class LinkGeometry
   {
     Point start = EdgeTowards(from, from.Center, to);
     return new LineEnds(start, to);
+  }
+
+  /// <summary>
+  /// The loop for a line from a box back to itself, such as a method calling itself: out of the
+  /// box's right edge above its middle and back in below it.
+  /// </summary>
+  public static SelfLoop SelfLoop(Rect box)
+  {
+    double quarterHeight = box.Height / 4;
+    Point start = new Point(box.Right, box.Center.Y - quarterHeight);
+    Point end = new Point(box.Right, box.Center.Y + quarterHeight);
+    Point outTop = new Point(box.Right + LoopReach, start.Y);
+    Point outBottom = new Point(box.Right + LoopReach, end.Y);
+    Point labelSpot = new Point(outTop.X + LoopLabelGap, box.Center.Y);
+    return new SelfLoop(start, outTop, outBottom, end, labelSpot);
   }
 
   /// <summary>

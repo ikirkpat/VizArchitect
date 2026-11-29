@@ -13,6 +13,7 @@ public class CodeLevelViewModelTests
   private static readonly CodeOwnerRef Api = CodeOwnerRef.ForBuildUnit(OrdersId, ApiId);
   private static readonly CodeScopeRef ApiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(Api));
   private static readonly Func<IReadOnlyList<BuildUnitRef>, Task> NoGeneration = refs => Task.CompletedTask;
+  private static readonly CodeCrumbDto[] ApiPath = { new CodeCrumbDto("Orders API", ApiScope) };
 
   [Fact]
   public void Reload_BoxesFromCodeMap_WithKindLabelAndShape()
@@ -110,6 +111,75 @@ public class CodeLevelViewModelTests
 
     // Then
     Assert.Equal(MapText.NoPublicCodeHint, level.EmptyHint);
+  }
+
+  [Fact]
+  public void Lines_FromCodeMap_LabelWithCount()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+    CodeBoxDto line = Box("T:Shop.Line", "Line", "«class»", CodeNodeKind.Type);
+    CodeLineDto calls = new CodeLineDto(order.Ref, line.Ref, "calls", 3);
+    openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(new[] { order, line }, new[] { calls }, ApiPath));
+
+    // When
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // Then
+    MapLineViewModel shown = Assert.Single(level.Lines);
+    Assert.Null(shown.Link);
+    Assert.Equal(MapBoxViewModel.KeyOf(order.Ref), shown.SourceKey);
+    Assert.Equal(MapBoxViewModel.KeyOf(line.Ref), shown.TargetKey);
+    Assert.Equal("calls", shown.Label);
+    Assert.Equal(3, shown.Count);
+  }
+
+  [Fact]
+  public void SourcePointsOf_TypeBox_GivesCodePoints()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type), Box("M:Shop.Order.Save", "Save()", "«method»", CodeNodeKind.Member)));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // When
+    level.SourcePointsOf(level.Boxes[0]);
+    level.SourcePointsOf(level.Boxes[1]);
+
+    // Then
+    Assert.Equal(new[] { ItemKind.Type, ItemKind.Member }, openSystem.SourcePointKindsAsked);
+  }
+
+  [Fact]
+  public void StartLinking_OnCodeLevel_ShowsFromCodeOnly()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type)));
+    CodeLevelViewModel level = new CodeLevelViewModel(openSystem, ApiScope, dialogs, scope => { }, NoGeneration, () => false);
+    SourcePointDto reference = new SourcePointDto(ItemId.Parse("reference"), "reference", IntegrationIcon.Call);
+
+    // When
+    level.StartLinking(level.Boxes[0], reference);
+
+    // Then
+    Assert.Null(level.Linking);
+    Assert.Equal(new[] { MapText.FromCodeOnly }, dialogs.ErrorsShown);
+  }
+
+  [Fact]
+  public void LineMenu_HasNoRemove()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+
+    // When
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // Then
+    Assert.DoesNotContain(level.LineMenuItems, item => item.Header == MapText.RemoveIntegration);
   }
 
   internal static FakeOpenSystem OpenSystemWithApi(bool hasCode)

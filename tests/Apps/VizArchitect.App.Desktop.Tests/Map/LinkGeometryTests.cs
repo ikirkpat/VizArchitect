@@ -154,4 +154,26 @@ public class LinkGeometryTests
     Assert.Equal(new Point(0, 60), second);
     Assert.Equal(new Point(0, 45), only);
   }
+
+  [Fact]
+  public void SelfLoop_GivesALoopBesideTheBoxWithArrowAndLabel()
+  {
+    // Given
+    Rect box = new Rect(0, 0, 100, 60);
+
+    // When
+    SelfLoop loop = LinkGeometry.SelfLoop(box);
+
+    // Then
+    Assert.Equal(100, loop.Start.X);
+    Assert.Equal(100, loop.End.X);
+    Assert.True(loop.Start.Y < loop.End.Y);
+    Assert.True(loop.OutTop.X > 100 && loop.OutBottom.X > 100);
+    Assert.Equal(loop.Start.Y, loop.OutTop.Y);
+    Assert.Equal(loop.End.Y, loop.OutBottom.Y);
+    ArrowHead head = LinkGeometry.ArrowHead(loop.LastLeg);
+    Assert.True(head.Left.X > 100 && head.Right.X > 100);
+    Assert.True(loop.LabelSpot.X > loop.OutTop.X);
+    Assert.Equal(box.Center.Y, loop.LabelSpot.Y);
+  }
 }

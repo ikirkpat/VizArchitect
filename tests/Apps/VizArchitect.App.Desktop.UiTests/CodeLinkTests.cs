@@ -1,0 +1,109 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Threading;
+using VizArchitect.App.Desktop.Map;
+using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.App.Desktop.Views;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.App.Desktop.UiTests;
+
+public class CodeLinkTests
+{
+  private static readonly ItemId OrdersId = ItemId.Parse("orders");
+  private static readonly CodeOwnerRef Api = CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("api"));
+  private static readonly CodeScopeRef ApiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(Api));
+  private static readonly CodeCrumbDto[] ApiPath = { new CodeCrumbDto("Orders API", ApiScope) };
+
+  [AvaloniaFact]
+  public void CodeLevel_ShowsCallsLineWithCount()
+  {
+    // Given
+    CodeBoxDto order = TypeBox("T:Shop.Order", "Order");
+    CodeBoxDto line = TypeBox("T:Shop.Line", "Line");
+    CodeLineDto calls = new CodeLineDto(order.Ref, line.Ref, "calls", 3);
+
+    // When
+    MapCanvas canvas = ShowApiLevel(new CodeMapDto(new[] { order, line }, new[] { calls }, ApiPath), out _);
+
+    // Then
+    DrawnLine drawn = Assert.Single(canvas.DrawnLines);
+    Assert.Equal("calls (3)", drawn.LabelText);
+    Assert.Null(drawn.Loop);
+  }
+
+  [AvaloniaFact]
+  public void CodeLevel_SelfCall_DrawsALoop()
+  {
+    // Given
+    CodeBoxDto order = TypeBox("T:Shop.Order", "Order");
+    CodeLineDto calls = new CodeLineDto(order.Ref, order.Ref, "calls", 1);
+
+    // When
+    MapCanvas canvas = ShowApiLevel(new CodeMapDto(new[] { order }, new[] { calls }, ApiPath), out _);
+
+    // Then
+    DrawnLine drawn = Assert.Single(canvas.DrawnLines);
+    Rect box = canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(order.Ref)];
+    SelfLoop loop = Assert.NotNull(drawn.Loop);
+    Assert.Equal(box.Right, loop.Start.X);
+    Assert.Equal("calls", drawn.LabelText);
+  }
+
+  [AvaloniaFact]
+  public void HoverType_ShowsItsThreePointIcons()
+  {
+    // Given
+    CodeBoxDto order = TypeBox("T:Shop.Order", "Order");
+    MapCanvas canvas = ShowApiLevel(new CodeMapDto(new[] { order }, Array.Empty<CodeLineDto>(), ApiPath), out MainWindow window);
+    Point center = canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(order.Ref)].Center);
+
+    // When
+    window.MouseMove(canvas.TranslatePoint(center, window)!.Value);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(
+      new[] { IntegrationIcon.Call, IntegrationIcon.Inherits, IntegrationIcon.Implements },
+      canvas.ShownIcons.Select(icon => icon.Point.Icon));
+  }
+
+  private static MapCanvas ShowApiLevel(CodeMapDto map, out MainWindow window)
+  {
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs);
+    window = new MainWindow(viewModel);
+    window.Show();
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      NewSystemDialogViewModel dialog = (NewSystemDialogViewModel)dialogViewModel;
+      dialog.IdText = "shop";
+      dialog.Name = "Shop";
+      return dialog.Confirm();
+    });
+    window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    openSystem.AddComponent(OrdersId, "Orders", null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    openSystem.ScriptCodeMap(ApiScope, map);
+    viewModel.Map.OpenCode(ApiScope);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    return mapView.FindControl<MapCanvas>(SystemMapView.CanvasName)!;
+  }
+
+  private static CodeBoxDto TypeBox(string key, string name)
+  {
+    CodeBoxRef box = CodeBoxRef.ForNode(Api, CodeKey.Parse(key));
+    return new CodeBoxDto(box, name, "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+  }
+}
