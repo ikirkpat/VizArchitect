@@ -157,7 +157,7 @@ public class ViewMenuTests
     openSystem.AddComponent(OrdersId, "Orders", null);
     foreach (string buildUnitId in buildUnitIds)
     {
-      openSystem.AddBuildUnit(OrdersId, ItemId.Parse(buildUnitId), buildUnitId, null, null);
+      openSystem.AddBuildUnit(OrdersId, ItemId.Parse(buildUnitId), buildUnitId, null, null, null);
     }
 
     openSystem.StartWithIntegrations(links);

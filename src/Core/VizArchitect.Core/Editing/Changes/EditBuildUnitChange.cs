@@ -5,7 +5,7 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.Core.Editing.Changes;
 
 /// <summary>
-/// Changes a build unit's ID, name, description and code path. The next save writes its file, and
+/// Changes a build unit's ID, name, description, code path and language adapter. The next save writes its file, and
 /// deletes the file under its old ID if the ID changed. A new ID also rewrites the files of build
 /// units whose links point at it.
 /// </summary>
@@ -14,6 +14,7 @@ public sealed class EditBuildUnitChange : ISystemChange
   private readonly string name;
   private readonly string? description;
   private readonly CodePath? codePath;
+  private readonly ItemId? languageAdapterId;
   private IReadOnlyList<ItemRef> filesToWrite;
 
   /// <summary>
@@ -26,7 +27,8 @@ public sealed class EditBuildUnitChange : ISystemChange
     ItemId id,
     string name,
     string? description,
-    CodePath? codePath)
+    CodePath? codePath,
+    ItemId? languageAdapterId = null)
   {
     ComponentId = componentId;
     CurrentId = currentId;
@@ -34,6 +36,7 @@ public sealed class EditBuildUnitChange : ISystemChange
     this.name = name;
     this.description = description;
     this.codePath = codePath;
+    this.languageAdapterId = languageAdapterId;
 
     filesToWrite = new[] { ItemRef.ForBuildUnit(componentId, id) };
     FilesToDelete = FilesDeletedWhenIdChanges(componentId, currentId, id);
@@ -65,7 +68,7 @@ public sealed class EditBuildUnitChange : ISystemChange
   {
     LinkEnd before = LinkEnd.ForBuildUnit(ComponentId, CurrentId);
     IReadOnlyList<LinkEnd> sources = system.SourcesLinkingTo(before);
-    system.EditBuildUnit(ComponentId, CurrentId, Id, name, description, codePath);
+    system.EditBuildUnit(ComponentId, CurrentId, Id, name, description, codePath, languageAdapterId);
     if (CurrentId == Id)
     {
       return;

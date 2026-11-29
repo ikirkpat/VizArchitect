@@ -51,7 +51,13 @@ public sealed partial class SoftwareSystem
       system.AddComponent(component.Id, component.Name, component.Description);
       foreach (BuildUnit buildUnit in component.BuildUnits)
       {
-        system.AddBuildUnit(component.Id, buildUnit.Id, buildUnit.Name, buildUnit.Description, buildUnit.CodePath);
+        system.AddBuildUnit(
+          component.Id,
+          buildUnit.Id,
+          buildUnit.Name,
+          buildUnit.Description,
+          buildUnit.CodePath,
+          buildUnit.LanguageAdapterId);
       }
     }
 
@@ -187,19 +193,25 @@ public sealed partial class SoftwareSystem
   /// There's no component with <paramref name="componentId"/>, the name is blank, or another build
   /// unit in the component already has the ID or name.
   /// </exception>
-  public void AddBuildUnit(ItemId componentId, ItemId id, string name, string? description, CodePath? codePath)
+  public void AddBuildUnit(
+    ItemId componentId,
+    ItemId id,
+    string name,
+    string? description,
+    CodePath? codePath,
+    ItemId? languageAdapterId = null)
   {
     int index = IndexOfComponent(componentId);
     Component component = components[index];
     RequireBuildUnitIsUnique(component, null, id, name);
 
-    BuildUnit buildUnit = new BuildUnit(id, name, description, codePath, componentId);
+    BuildUnit buildUnit = new BuildUnit(id, name, description, codePath, componentId, languageAdapterId);
     List<BuildUnit> buildUnits = component.BuildUnits.Append(buildUnit).ToList();
     components[index] = component.WithBuildUnits(buildUnits);
   }
 
   /// <summary>
-  /// Changes a build unit's ID, name, description and code path.
+  /// Changes a build unit's ID, name, description, code path and language adapter.
   /// </summary>
   /// <exception cref="DomainRuleException">
   /// There's no such component or build unit, the name is blank, or another build unit in the
@@ -211,7 +223,8 @@ public sealed partial class SoftwareSystem
     ItemId id,
     string name,
     string? description,
-    CodePath? codePath)
+    CodePath? codePath,
+    ItemId? languageAdapterId = null)
   {
     int componentIndex = IndexOfComponent(componentId);
     Component component = components[componentIndex];
@@ -219,7 +232,7 @@ public sealed partial class SoftwareSystem
     RequireBuildUnitIsUnique(component, currentId, id, name);
 
     List<BuildUnit> buildUnits = component.BuildUnits.ToList();
-    buildUnits[buildUnitIndex] = new BuildUnit(id, name, description, codePath, componentId);
+    buildUnits[buildUnitIndex] = new BuildUnit(id, name, description, codePath, componentId, languageAdapterId);
     components[componentIndex] = component.WithBuildUnits(buildUnits);
 
     LinkEnd before = LinkEnd.ForBuildUnit(componentId, currentId);
@@ -259,7 +272,13 @@ public sealed partial class SoftwareSystem
   private static IReadOnlyList<BuildUnit> BuildUnitsOwnedBy(ItemId componentId, IReadOnlyList<BuildUnit> buildUnits)
   {
     return buildUnits
-      .Select(buildUnit => new BuildUnit(buildUnit.Id, buildUnit.Name, buildUnit.Description, buildUnit.CodePath, componentId))
+      .Select(buildUnit => new BuildUnit(
+        buildUnit.Id,
+        buildUnit.Name,
+        buildUnit.Description,
+        buildUnit.CodePath,
+        componentId,
+        buildUnit.LanguageAdapterId))
       .ToList();
   }
 

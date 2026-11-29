@@ -209,4 +209,22 @@ public class SystemMapperTests
     Assert.Null(addIdChange);
     Assert.Null(noChange);
   }
+
+  [Fact]
+  public void ToDto_MapsLanguageAdapterId()
+  {
+    // Given
+    ItemId systemId = ItemId.Parse("shop");
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId csharp = ItemId.Parse("csharp");
+    BuildUnit api = new BuildUnit(ItemId.Parse("api"), "Orders API", null, null, ordersId, csharp);
+    Component orders = new Component(ordersId, "Orders", null, systemId, new[] { api });
+    SoftwareSystem system = SoftwareSystem.Restore(systemId, "Shop", null, null, null, new[] { orders });
+
+    // When
+    SystemDto dto = SystemMapper.ToDto(system);
+
+    // Then
+    Assert.Equal(csharp, dto.Components[0].BuildUnits[0].LanguageAdapterId);
+  }
 }

@@ -1,3 +1,4 @@
+using VizArchitect.CodePort;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.ApiAdapters;
 using VizArchitect.Core.Editing;
@@ -88,6 +89,6 @@ public class SystemSessionsApiTests
   private static SystemSessionsApi NewSessions(FakeSystemFolderStore store)
   {
     SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
-    return new SystemSessionsApi(sessions);
+    return new SystemSessionsApi(sessions, Array.Empty<ICodeAdapter>());
   }
 }

@@ -14,6 +14,7 @@ public static class ServiceCollectionExtensions
 {
   /// <summary>
   /// Registers <see cref="ISystemSessions"/> and everything it needs, as single shared instances.
+  /// Every <c>ICodeAdapter</c> registered in the container is offered to build units.
   /// </summary>
   /// <param name="services">The container to register into.</param>
   /// <param name="configure">Sets the options; <see cref="VizArchitectCoreOptions.CodeLocationSettingsFilePath"/> is required.</param>

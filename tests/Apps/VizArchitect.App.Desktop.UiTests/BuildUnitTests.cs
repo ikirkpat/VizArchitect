@@ -87,7 +87,7 @@ public class BuildUnitTests
     // Then
     Assert.IsType<BuildUnitDialog>(dialog);
     Assert.Equal(DialogText.AddBuildUnitTitle, dialog.Title);
-    Assert.Equal(4, boxes.Count);
+    Assert.Equal(4, boxes.Count(box => box.TemplatedParent is null));
     Assert.True(showing.IsCompleted);
     Assert.True(await showing);
     BuildUnitDto buildUnit = Assert.Single(openSystem.Current.Components[0].BuildUnits);
@@ -187,5 +187,38 @@ public class BuildUnitTests
     viewModel.Map.OpenComponent(OrdersId);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();
+  }
+
+  [AvaloniaFact]
+  public async Task AddBuildUnit_PickingCSharp_KeepsTheAdapter()
+  {
+    // Given
+    ScriptedDialogService scriptedDialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(scriptedDialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    await StartSystemInOrders(window, viewModel, scriptedDialogs);
+    IOpenSystem openSystem = viewModel.Map!.OpenSystem;
+    AvaloniaDialogService dialogs = new AvaloniaDialogService(() => window);
+    BuildUnitDialogViewModel dialogViewModel = BuildUnitDialogViewModel.ForAdd(openSystem, OrdersId, dialogs);
+
+    // When
+    Task<bool> showing = dialogs.ShowDialog(dialogViewModel);
+    Dispatcher.UIThread.RunJobs();
+    Window dialog = Assert.Single(window.OwnedWindows);
+    List<TextBox> boxes = dialog.GetVisualDescendants().OfType<TextBox>().ToList();
+    BoxNamed(boxes, BuildUnitDialog.IdBoxName).Text = "api";
+    BoxNamed(boxes, BuildUnitDialog.NameBoxName).Text = "Orders API";
+    ComboBox adapterBox = dialog.GetVisualDescendants().OfType<ComboBox>().Single(box => box.Name == BuildUnitDialog.LanguageAdapterBoxName);
+    adapterBox.SelectedIndex = 0;
+    adapterBox.SelectedIndex = 1;
+    Button ok = dialog.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, DialogText.Ok));
+    ok.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.True(await showing);
+    BuildUnitDto buildUnit = Assert.Single(openSystem.Current.Components[0].BuildUnits);
+    Assert.Equal(ItemId.Parse("csharp"), buildUnit.LanguageAdapterId);
   }
 }

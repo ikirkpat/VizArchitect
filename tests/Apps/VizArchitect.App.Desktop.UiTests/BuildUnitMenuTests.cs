@@ -181,7 +181,7 @@ public class BuildUnitMenuTests
     IOpenSystem openSystem = viewModel.Map!.OpenSystem;
     await openSystem.SetMachineCodeLocation(CodeLocation);
     openSystem.AddComponent(OrdersId, "Orders", null);
-    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, CodePath.Parse("src/Api"));
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, CodePath.Parse("src/Api"), null);
     viewModel.Map.OpenComponent(OrdersId);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();

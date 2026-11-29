@@ -1,3 +1,4 @@
+using VizArchitect.CodePort;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
@@ -15,13 +16,17 @@ namespace VizArchitect.Core.ApiAdapters;
 public sealed class OpenSystemApi : IOpenSystem
 {
   private readonly OpenSystem openSystem;
+  private readonly IReadOnlyList<ICodeAdapter> codeAdapters;
 
   /// <summary>
   /// Wraps an open system.
   /// </summary>
-  public OpenSystemApi(OpenSystem openSystem)
+  /// <param name="openSystem">The open system.</param>
+  /// <param name="codeAdapters">Every language adapter build units can use.</param>
+  public OpenSystemApi(OpenSystem openSystem, IReadOnlyList<ICodeAdapter> codeAdapters)
   {
     this.openSystem = openSystem;
+    this.codeAdapters = codeAdapters;
     openSystem.Changed += OnOpenSystemChanged;
   }
 
@@ -42,6 +47,17 @@ public sealed class OpenSystemApi : IOpenSystem
 
   /// <inheritdoc />
   public CodeLocationsDto CodeLocations => SystemMapper.CodeLocationsOf(openSystem);
+
+  /// <inheritdoc />
+  public IReadOnlyList<LanguageAdapterDto> LanguageAdapters
+  {
+    get
+    {
+      return codeAdapters
+        .Select(adapter => new LanguageAdapterDto(adapter.Id, adapter.Name))
+        .ToList();
+    }
+  }
 
   /// <inheritdoc />
   public CodePath CodePathFor(string text) => openSystem.CodePathFor(text);
@@ -103,9 +119,18 @@ public sealed class OpenSystemApi : IOpenSystem
   public void RemoveComponent(ItemId id) => openSystem.Apply(new RemoveComponentChange(id));
 
   /// <inheritdoc />
-  public void AddBuildUnit(ItemId componentId, ItemId id, string name, string? description, CodePath? codePath)
+  public void AddBuildUnit(
+    ItemId componentId,
+    ItemId id,
+    string name,
+    string? description,
+    CodePath? codePath,
+    ItemId? languageAdapterId)
   {
-    openSystem.Apply(new AddBuildUnitChange(componentId, id, name, description, codePath));
+    RequireKnownAdapter(languageAdapterId);
+
+    AddBuildUnitChange change = new AddBuildUnitChange(componentId, id, name, description, codePath, languageAdapterId);
+    openSystem.Apply(change);
   }
 
   /// <inheritdoc />
@@ -115,9 +140,20 @@ public sealed class OpenSystemApi : IOpenSystem
     ItemId id,
     string name,
     string? description,
-    CodePath? codePath)
+    CodePath? codePath,
+    ItemId? languageAdapterId)
   {
-    EditBuildUnitChange change = new EditBuildUnitChange(componentId, currentId, id, name, description, codePath);
+    RequireKnownAdapter(languageAdapterId);
+
+    EditBuildUnitChange change = new EditBuildUnitChange(
+      componentId,
+      currentId,
+      id,
+      name,
+      description,
+      codePath,
+      languageAdapterId);
+
     openSystem.Apply(change);
   }
 
@@ -152,6 +188,19 @@ public sealed class OpenSystemApi : IOpenSystem
 
   /// <inheritdoc />
   public Task PickCodeLocationSource(CodeLocationSource source) => openSystem.PickCodeLocationSource(source);
+
+  private void RequireKnownAdapter(ItemId? languageAdapterId)
+  {
+    if (languageAdapterId is null)
+    {
+      return;
+    }
+
+    if (!codeAdapters.Any(adapter => adapter.Id == languageAdapterId))
+    {
+      throw new DomainRuleException($"There's no language adapter with the ID \"{languageAdapterId}\".");
+    }
+  }
 
   private void OnOpenSystemChanged(object? sender, SystemChangedEventArgs args)
   {

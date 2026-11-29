@@ -115,7 +115,7 @@ public class DrillDownTests
 
     IOpenSystem openSystem = viewModel.Map!.OpenSystem;
     openSystem.AddComponent(OrdersId, "Orders", null);
-    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();
   }

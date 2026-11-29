@@ -124,7 +124,7 @@ public class BuildUnitDialogViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders(CodeLocation);
-    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", "Web API", CodePath.Parse("src/Api"));
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", "Web API", CodePath.Parse("src/Api"), null);
     BuildUnitDto buildUnit = openSystem.Current.Components[0].BuildUnits[0];
 
     // When
@@ -159,4 +159,78 @@ public class BuildUnitDialogViewModelTests
     return openSystem;
   }
 
+  [Fact]
+  public void ForAdd_OneAdapter_PreselectsIt()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders(null);
+
+    // When
+    BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForAdd(openSystem, OrdersId, new ScriptedDialogService());
+
+    // Then
+    Assert.Collection(
+      dialog.LanguageAdapters,
+      choice =>
+      {
+        Assert.Null(choice.Id);
+        Assert.Equal(DialogText.NoLanguageAdapter, choice.Name);
+      },
+      choice =>
+      {
+        Assert.Equal(ItemId.Parse("csharp"), choice.Id);
+        Assert.Equal("C#", choice.Name);
+      });
+    Assert.Equal(ItemId.Parse("csharp"), dialog.SelectedAdapter.Id);
+  }
+
+  [Fact]
+  public void Accept_PassesSelectedAdapter()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders(null);
+    BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForAdd(openSystem, OrdersId, new ScriptedDialogService());
+    dialog.IdText = "api";
+    dialog.Name = "Orders API";
+
+    // When
+    dialog.Confirm();
+
+    // Then
+    BuildUnitDto buildUnit = Assert.Single(openSystem.Current.Components[0].BuildUnits);
+    Assert.Equal(ItemId.Parse("csharp"), buildUnit.LanguageAdapterId);
+  }
+
+  [Fact]
+  public void ForEdit_ShowsBuildUnitsAdapter()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders(null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    BuildUnitDto buildUnit = openSystem.Current.Components[0].BuildUnits[0];
+
+    // When
+    BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForEdit(openSystem, buildUnit, new ScriptedDialogService());
+
+    // Then
+    Assert.Null(dialog.SelectedAdapter.Id);
+  }
+
+  [Fact]
+  public void Accept_NoneSelected_PassesNull()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders(null);
+    BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForAdd(openSystem, OrdersId, new ScriptedDialogService());
+    dialog.IdText = "api";
+    dialog.Name = "Orders API";
+    dialog.SelectedAdapter = dialog.LanguageAdapters[0];
+
+    // When
+    dialog.Confirm();
+
+    // Then
+    BuildUnitDto buildUnit = Assert.Single(openSystem.Current.Components[0].BuildUnits);
+    Assert.Null(buildUnit.LanguageAdapterId);
+  }
 }

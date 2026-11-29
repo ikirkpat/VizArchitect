@@ -186,6 +186,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     ItemId buildUnitId = ParseId(document.Id, filePath);
     ItemId componentId = ParseId(document.ComponentId, filePath);
     CodePath? codePath = ParseCodePath(document.CodePath, filePath);
+    ItemId? languageAdapterId = ParseOptionalId(document.LanguageAdapter, filePath);
 
     string expectedFileName = BuildUnitFileName(componentId, buildUnitId);
     if (Path.GetFileName(filePath) != expectedFileName)
@@ -193,7 +194,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
       throw new SystemFolderException($"{Path.GetFileName(filePath)} holds the build unit \"{buildUnitId}\" of \"{componentId}\", so it should be named {expectedFileName}.");
     }
 
-    return new BuildUnit(buildUnitId, document.Name, document.Description, codePath, componentId);
+    return new BuildUnit(buildUnitId, document.Name, document.Description, codePath, componentId, languageAdapterId);
   }
 
   private static IEnumerable<Integration> LoadIntegrations(BuildUnitFileDocument document, BuildUnit source, string filePath)
@@ -355,6 +356,16 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     }
   }
 
+  private static ItemId? ParseOptionalId(string? text, string filePath)
+  {
+    if (text is null)
+    {
+      return null;
+    }
+
+    return ParseId(text, filePath);
+  }
+
   private static string FilePathOf(string folderPath, ItemRef item)
   {
     if (item.IsExternalSystem)
@@ -475,7 +486,8 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
       buildUnit.Description,
       buildUnit.CodePath?.Value,
       buildUnit.ComponentId.Value,
-      outgoing);
+      outgoing,
+      buildUnit.LanguageAdapterId?.Value);
 
     return JsonSerializer.Serialize(document, JsonOptions);
   }

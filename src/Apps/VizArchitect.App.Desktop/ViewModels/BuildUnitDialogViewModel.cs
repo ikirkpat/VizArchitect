@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.Core.Api;
@@ -6,14 +7,17 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.App.Desktop.ViewModels;
 
 /// <summary>
-/// Asks for a build unit's ID, name, description and code path, to add a build unit to a
-/// component or edit one.
+/// Asks for a build unit's ID, name, description, code path and language adapter, to add a build
+/// unit to a component or edit one.
 /// </summary>
-public class BuildUnitDialogViewModel : ItemDetailsDialogViewModel
+public partial class BuildUnitDialogViewModel : ItemDetailsDialogViewModel
 {
   private readonly IOpenSystem openSystem;
   private readonly ItemId componentId;
   private readonly ItemId? editedBuildUnitId;
+
+  [ObservableProperty]
+  private LanguageAdapterChoice selectedAdapter;
 
   private BuildUnitDialogViewModel(
     IOpenSystem openSystem,
@@ -31,7 +35,14 @@ public class BuildUnitDialogViewModel : ItemDetailsDialogViewModel
     this.componentId = componentId;
     editedBuildUnitId = editedBuildUnit?.Id;
     CodePath = new CodePathFieldViewModel(openSystem, dialogs, editedBuildUnit?.CodePath?.Value);
+    LanguageAdapters = ChoicesFrom(openSystem.LanguageAdapters);
+    selectedAdapter = FirstSelected(LanguageAdapters, editedBuildUnit);
   }
+
+  /// <summary>
+  /// The language adapters to pick from, with "None" first.
+  /// </summary>
+  public IReadOnlyList<LanguageAdapterChoice> LanguageAdapters { get; }
 
   /// <summary>
   /// The code path field. Blank means no code path.
@@ -65,15 +76,16 @@ public class BuildUnitDialogViewModel : ItemDetailsDialogViewModel
     ItemId id = ItemId.Parse(IdText);
     string? optionalDescription = OptionalText(Description);
     CodePath? codePath = CodePathOf(openSystem, CodePath.Text);
+    ItemId? languageAdapterId = SelectedAdapter.Id;
 
     if (editedBuildUnitId is null)
     {
-      openSystem.AddBuildUnit(componentId, id, Name, optionalDescription, codePath);
+      openSystem.AddBuildUnit(componentId, id, Name, optionalDescription, codePath, languageAdapterId);
       AddedId = id;
       return;
     }
 
-    openSystem.EditBuildUnit(componentId, editedBuildUnitId, id, Name, optionalDescription, codePath);
+    openSystem.EditBuildUnit(componentId, editedBuildUnitId, id, Name, optionalDescription, codePath, languageAdapterId);
   }
 
   /// <summary>
@@ -89,5 +101,35 @@ public class BuildUnitDialogViewModel : ItemDetailsDialogViewModel
     }
 
     return openSystem.CodePathFor(optionalText);
+  }
+
+  private static IReadOnlyList<LanguageAdapterChoice> ChoicesFrom(IReadOnlyList<LanguageAdapterDto> adapters)
+  {
+    List<LanguageAdapterChoice> choices = new List<LanguageAdapterChoice>
+    {
+      new LanguageAdapterChoice(null, DialogText.NoLanguageAdapter),
+    };
+
+    choices.AddRange(adapters.Select(adapter => new LanguageAdapterChoice(adapter.Id, adapter.Name)));
+    return choices;
+  }
+
+  // A new build unit starts with the only adapter there is, if there's just one; an edited one
+  // starts with its own.
+  private static LanguageAdapterChoice FirstSelected(
+    IReadOnlyList<LanguageAdapterChoice> choices,
+    BuildUnitDto? editedBuildUnit)
+  {
+    if (editedBuildUnit is not null)
+    {
+      return choices.FirstOrDefault(choice => choice.Id == editedBuildUnit.LanguageAdapterId) ?? choices[0];
+    }
+
+    if (choices.Count == 2)
+    {
+      return choices[1];
+    }
+
+    return choices[0];
   }
 }

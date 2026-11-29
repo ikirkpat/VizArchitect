@@ -79,6 +79,12 @@ public static class DialogText
   /// <summary>The label of a build unit's code path field.</summary>
   public const string CodePathLabel = "Code path (inside the code location)";
 
+  /// <summary>Label for the build unit's language adapter picker.</summary>
+  public const string LanguageAdapterLabel = "Language adapter (reads the code)";
+
+  /// <summary>The language adapter picker's entry for no adapter.</summary>
+  public const string NoLanguageAdapter = "None";
+
   /// <summary>Picks a build unit's code file.</summary>
   public const string BrowseFile = "Browse file…";
 

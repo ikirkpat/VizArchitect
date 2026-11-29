@@ -79,6 +79,12 @@ public sealed class FakeOpenSystem : IOpenSystem
     }
   }
 
+  /// <inheritdoc />
+  public IReadOnlyList<LanguageAdapterDto> LanguageAdapters { get; set; } = new[]
+  {
+    new LanguageAdapterDto(ItemId.Parse("csharp"), "C#"),
+  };
+
   /// <summary>
   /// The name of every method called on the open system, in order.
   /// </summary>
@@ -305,10 +311,16 @@ public sealed class FakeOpenSystem : IOpenSystem
   }
 
   /// <inheritdoc />
-  public void AddBuildUnit(ItemId componentId, ItemId id, string name, string? description, CodePath? codePath)
+  public void AddBuildUnit(
+    ItemId componentId,
+    ItemId id,
+    string name,
+    string? description,
+    CodePath? codePath,
+    ItemId? languageAdapterId)
   {
     Edit(nameof(AddBuildUnit));
-    BuildUnitDto buildUnit = new BuildUnitDto(id, name, description, codePath, componentId);
+    BuildUnitDto buildUnit = new BuildUnitDto(id, name, description, codePath, componentId, languageAdapterId);
     ReplaceBuildUnits(componentId, buildUnits => buildUnits.Append(buildUnit));
     MarkChanged(null);
   }
@@ -320,10 +332,11 @@ public sealed class FakeOpenSystem : IOpenSystem
     ItemId id,
     string name,
     string? description,
-    CodePath? codePath)
+    CodePath? codePath,
+    ItemId? languageAdapterId)
   {
     Edit(nameof(EditBuildUnit));
-    BuildUnitDto edited = new BuildUnitDto(id, name, description, codePath, componentId);
+    BuildUnitDto edited = new BuildUnitDto(id, name, description, codePath, componentId, languageAdapterId);
     ReplaceBuildUnits(componentId, buildUnits => buildUnits.Select(unit => unit.Id == currentId ? edited : unit));
     MarkChanged(IdChange(ItemKind.BuildUnit, componentId, currentId, id));
   }

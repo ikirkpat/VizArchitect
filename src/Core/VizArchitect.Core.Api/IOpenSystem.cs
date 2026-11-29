@@ -40,6 +40,11 @@ public interface IOpenSystem
   CodeLocationsDto CodeLocations { get; }
 
   /// <summary>
+  /// The language adapters a build unit can use to read its code.
+  /// </summary>
+  IReadOnlyList<LanguageAdapterDto> LanguageAdapters { get; }
+
+  /// <summary>
   /// Turns a path the user typed or picked into a code path inside <see cref="CodeLocation"/>.
   /// </summary>
   /// <exception cref="DomainRuleException">There's no code location, or the path is outside it.</exception>
@@ -112,17 +117,30 @@ public interface IOpenSystem
   /// <summary>
   /// Adds a build unit to a component.
   /// </summary>
+  /// <param name="componentId">The component to add it to.</param>
+  /// <param name="id">The build unit's ID.</param>
+  /// <param name="name">The build unit's name.</param>
+  /// <param name="description">An optional description.</param>
+  /// <param name="codePath">Where its code is, or null.</param>
+  /// <param name="languageAdapterId">The language adapter that reads its code, or null for none.</param>
   /// <exception cref="DomainRuleException">
-  /// There's no such component, the name is blank, or another build unit in it has the ID or name.
+  /// There's no such component, the name is blank, another build unit in it has the ID or name, or
+  /// there's no such language adapter.
   /// </exception>
-  void AddBuildUnit(ItemId componentId, ItemId id, string name, string? description, CodePath? codePath);
+  void AddBuildUnit(
+    ItemId componentId,
+    ItemId id,
+    string name,
+    string? description,
+    CodePath? codePath,
+    ItemId? languageAdapterId);
 
   /// <summary>
-  /// Changes a build unit's ID, name, description and code path.
+  /// Changes a build unit's ID, name, description, code path and language adapter.
   /// </summary>
   /// <exception cref="DomainRuleException">
-  /// There's no such build unit, the name is blank, or another build unit in the component has the
-  /// new ID or name.
+  /// There's no such build unit, the name is blank, another build unit in the component has the
+  /// new ID or name, or there's no such language adapter.
   /// </exception>
   void EditBuildUnit(
     ItemId componentId,
@@ -130,7 +148,8 @@ public interface IOpenSystem
     ItemId id,
     string name,
     string? description,
-    CodePath? codePath);
+    CodePath? codePath,
+    ItemId? languageAdapterId);
 
   /// <summary>
   /// Removes a build unit from its component.

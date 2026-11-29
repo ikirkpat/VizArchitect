@@ -138,4 +138,40 @@ public class BuildUnitChangeTests
     system.AddIntegration(link);
     return system;
   }
+
+  [Fact]
+  public void AddBuildUnitChange_KeepsLanguageAdapter()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId componentId = ItemId.Parse("orders");
+    ItemId csharp = ItemId.Parse("csharp");
+    system.AddComponent(componentId, "Orders", null);
+    AddBuildUnitChange change = new AddBuildUnitChange(componentId, ItemId.Parse("api"), "API", null, null, csharp);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Equal(csharp, Assert.Single(system.Components[0].BuildUnits).LanguageAdapterId);
+  }
+
+  [Fact]
+  public void EditBuildUnitChange_ChangesLanguageAdapter()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId componentId = ItemId.Parse("orders");
+    ItemId apiId = ItemId.Parse("api");
+    ItemId csharp = ItemId.Parse("csharp");
+    system.AddComponent(componentId, "Orders", null);
+    system.AddBuildUnit(componentId, apiId, "API", null, null);
+    EditBuildUnitChange change = new EditBuildUnitChange(componentId, apiId, apiId, "API", null, null, csharp);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Equal(csharp, Assert.Single(system.Components[0].BuildUnits).LanguageAdapterId);
+  }
 }

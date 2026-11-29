@@ -22,6 +22,17 @@
              Height="60"
              TextWrapping="Wrap" />
     <views:CodePathField DataContext="{Binding CodePath}" />
+    <TextBlock Text="{x:Static text:DialogText.LanguageAdapterLabel}" />
+    <ComboBox x:Name="LanguageAdapterBox"
+              ItemsSource="{Binding LanguageAdapters}"
+              SelectedItem="{Binding SelectedAdapter}"
+              HorizontalAlignment="Stretch">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:LanguageAdapterChoice">
+          <TextBlock Text="{Binding Name}" />
+        </DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
     <TextBlock Text="{Binding ErrorMessage}"
                Foreground="Firebrick"
                TextWrapping="Wrap"

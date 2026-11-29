@@ -205,7 +205,8 @@ public static class SystemMapper
       buildUnit.Name,
       buildUnit.Description,
       buildUnit.CodePath,
-      buildUnit.ComponentId);
+      buildUnit.ComponentId,
+      buildUnit.LanguageAdapterId);
   }
 
   private static ExternalSystemDto ToDto(ExternalSystem externalSystem)

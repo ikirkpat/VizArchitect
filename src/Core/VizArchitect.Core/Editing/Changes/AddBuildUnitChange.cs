@@ -14,17 +14,25 @@ public sealed class AddBuildUnitChange : ISystemChange
   private readonly string name;
   private readonly string? description;
   private readonly CodePath? codePath;
+  private readonly ItemId? languageAdapterId;
 
   /// <summary>
   /// Creates the change.
   /// </summary>
-  public AddBuildUnitChange(ItemId componentId, ItemId id, string name, string? description, CodePath? codePath)
+  public AddBuildUnitChange(
+    ItemId componentId,
+    ItemId id,
+    string name,
+    string? description,
+    CodePath? codePath,
+    ItemId? languageAdapterId = null)
   {
     this.componentId = componentId;
     this.id = id;
     this.name = name;
     this.description = description;
     this.codePath = codePath;
+    this.languageAdapterId = languageAdapterId;
     FilesToWrite = new[] { ItemRef.ForBuildUnit(componentId, id) };
   }
 
@@ -35,5 +43,8 @@ public sealed class AddBuildUnitChange : ISystemChange
   public IReadOnlyList<ItemRef> FilesToDelete { get; } = Array.Empty<ItemRef>();
 
   /// <inheritdoc />
-  public void ApplyTo(SoftwareSystem system) => system.AddBuildUnit(componentId, id, name, description, codePath);
+  public void ApplyTo(SoftwareSystem system)
+  {
+    system.AddBuildUnit(componentId, id, name, description, codePath, languageAdapterId);
+  }
 }

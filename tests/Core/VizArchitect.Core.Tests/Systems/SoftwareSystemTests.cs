@@ -484,4 +484,55 @@ public class SoftwareSystemTests
       IntegrationCatalog.SystemDependencyTargetId,
       IntegrationCatalog.CallsOutToId);
   }
+
+  [Fact]
+  public void AddBuildUnit_KeepsLanguageAdapter()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders");
+    ItemId componentId = ItemId.Parse("orders");
+    ItemId csharp = ItemId.Parse("csharp");
+
+    // When
+    system.AddBuildUnit(componentId, ItemId.Parse("api"), "Orders API", null, null, csharp);
+
+    // Then
+    BuildUnit buildUnit = Assert.Single(system.Components[0].BuildUnits);
+    Assert.Equal(csharp, buildUnit.LanguageAdapterId);
+  }
+
+  [Fact]
+  public void EditBuildUnit_ChangesLanguageAdapter()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders");
+    ItemId componentId = ItemId.Parse("orders");
+    ItemId apiId = ItemId.Parse("api");
+    system.AddBuildUnit(componentId, apiId, "Orders API", null, null, ItemId.Parse("csharp"));
+
+    // When
+    system.EditBuildUnit(componentId, apiId, apiId, "Orders API", null, null, null);
+
+    // Then
+    BuildUnit buildUnit = Assert.Single(system.Components[0].BuildUnits);
+    Assert.Null(buildUnit.LanguageAdapterId);
+  }
+
+  [Fact]
+  public void Restore_KeepsLanguageAdapter()
+  {
+    // Given
+    ItemId systemId = ItemId.Parse("shop");
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId csharp = ItemId.Parse("csharp");
+    BuildUnit api = new BuildUnit(ItemId.Parse("api"), "Orders API", null, null, ordersId, csharp);
+    Component orders = new Component(ordersId, "Orders", null, systemId, new[] { api });
+
+    // When
+    SoftwareSystem system = SoftwareSystem.Restore(systemId, "Shop", null, null, null, new[] { orders });
+
+    // Then
+    BuildUnit restored = Assert.Single(system.Components[0].BuildUnits);
+    Assert.Equal(csharp, restored.LanguageAdapterId);
+  }
 }

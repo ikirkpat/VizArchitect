@@ -596,4 +596,38 @@ public class JsonSystemFolderStoreTests
     File.WriteAllText(temp.PathOf(Path.Combine("build-units", "orders.web.json")), webJson);
     File.WriteAllText(temp.PathOf(Path.Combine("build-units", "orders.domain.json")), """{ "id": "domain", "name": "Domain", "componentId": "orders" }""");
   }
+
+  [Fact]
+  public async Task Save_ThenLoad_KeepsBuildUnitLanguageAdapter()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = new SoftwareSystem(ShopId, "Shop", null);
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId apiId = ItemId.Parse("api");
+    ItemId workerId = ItemId.Parse("worker");
+    ItemId csharp = ItemId.Parse("csharp");
+    system.AddComponent(ordersId, "Orders", null);
+    system.AddBuildUnit(ordersId, apiId, "Orders API", null, null, csharp);
+    system.AddBuildUnit(ordersId, workerId, "Orders worker", null, null);
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    ItemRef[] filesToWrite =
+    {
+      ItemRef.TheSystem,
+      ItemRef.ForComponent(ordersId),
+      ItemRef.ForBuildUnit(ordersId, apiId),
+      ItemRef.ForBuildUnit(ordersId, workerId),
+    };
+
+    await store.Save(system, temp.Path, filesToWrite, Array.Empty<ItemRef>());
+
+    // When
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    IReadOnlyList<BuildUnit> buildUnits = loaded.Components[0].BuildUnits;
+    Assert.Equal(csharp, buildUnits.Single(buildUnit => buildUnit.Id == apiId).LanguageAdapterId);
+    Assert.Null(buildUnits.Single(buildUnit => buildUnit.Id == workerId).LanguageAdapterId);
+  }
 }

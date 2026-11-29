@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
+using VizArchitect.CodePort;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.ApiAdapters;
+using VizArchitect.Core.Tests.Fakes;
 
 namespace VizArchitect.Core.Tests.ApiAdapters;
 
@@ -24,5 +26,24 @@ public class ServiceCollectionExtensionsTests
     Assert.Same(first, second);
     Assert.Equal("Shop", openSystem.Current.Name);
     Assert.True(openSystem.HasUnsavedChanges);
+  }
+
+  [Fact]
+  public void AddVizArchitectCore_WithACodeAdapterRegistered_OpenSystemListsIt()
+  {
+    // Given
+    ServiceCollection services = new ServiceCollection();
+    string settingsPath = Path.Combine(Path.GetTempPath(), "never-written", "code-locations.json");
+    services.AddSingleton<ICodeAdapter, FakeCodeAdapter>();
+    services.AddVizArchitectCore(options => options.CodeLocationSettingsFilePath = settingsPath);
+    using ServiceProvider provider = services.BuildServiceProvider();
+    ISystemSessions sessions = provider.GetRequiredService<ISystemSessions>();
+
+    // When
+    IOpenSystem openSystem = sessions.CreateNew("shop", "Shop", null);
+
+    // Then
+    LanguageAdapterDto adapter = Assert.Single(openSystem.LanguageAdapters);
+    Assert.Equal("C#", adapter.Name);
   }
 }

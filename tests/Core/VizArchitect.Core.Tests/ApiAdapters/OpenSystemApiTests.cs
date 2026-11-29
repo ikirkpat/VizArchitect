@@ -1,3 +1,4 @@
+using VizArchitect.CodePort;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.ApiAdapters;
 using VizArchitect.Core.Editing;
@@ -12,13 +13,14 @@ namespace VizArchitect.Core.Tests.ApiAdapters;
 public class OpenSystemApiTests
 {
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
+  private static readonly IReadOnlyList<ICodeAdapter> Adapters = new ICodeAdapter[] { new FakeCodeAdapter() };
 
   [Fact]
   public void Current_IsTheSystemAsItIsNow()
   {
     // Given
     OpenSystem openSystem = NewOpenSystem(null, null);
-    OpenSystemApi api = new OpenSystemApi(openSystem);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
 
     // When
     openSystem.Apply(new AddComponentChange(OrdersId, "Orders", null));
@@ -39,7 +41,7 @@ public class OpenSystemApiTests
     OpenSystem openSystem = NewOpenSystem(folderPath, machine);
 
     // When
-    OpenSystemApi api = new OpenSystemApi(openSystem);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
 
     // Then
     Assert.Equal(folderPath, api.FolderPath);
@@ -53,7 +55,7 @@ public class OpenSystemApiTests
     // Given
     OpenSystem openSystem = NewOpenSystem(Path.GetFullPath("/systems/shop"), null);
     openSystem.Apply(new AddComponentChange(OrdersId, "Orders", null));
-    OpenSystemApi api = new OpenSystemApi(openSystem);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
     List<ItemIdChange?> idChanges = new List<ItemIdChange?>();
     api.Changed += (sender, args) => idChanges.Add(args.IdChange);
     ItemId newId = ItemId.Parse("orders-service");
@@ -78,8 +80,8 @@ public class OpenSystemApiTests
     saved.System.SetSharedCodeLocation("../code");
 
     // When
-    CodeLocationsDto neverSavedLocations = new OpenSystemApi(neverSaved).CodeLocations;
-    CodeLocationsDto savedLocations = new OpenSystemApi(saved).CodeLocations;
+    CodeLocationsDto neverSavedLocations = new OpenSystemApi(neverSaved, Adapters).CodeLocations;
+    CodeLocationsDto savedLocations = new OpenSystemApi(saved, Adapters).CodeLocations;
 
     // Then
     Assert.Equal(OpenSystem.SaveBeforeSharingReason, neverSavedLocations.CannotShareReason);
@@ -95,7 +97,7 @@ public class OpenSystemApiTests
     // Given
     FakeSystemFolderStore store = new FakeSystemFolderStore();
     SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
-    OpenSystemApi api = new OpenSystemApi(sessions.CreateNew("shop", "Shop", null));
+    OpenSystemApi api = new OpenSystemApi(sessions.CreateNew("shop", "Shop", null), Adapters);
     List<ItemIdChange?> idChanges = new List<ItemIdChange?>();
     api.Changed += (sender, args) => idChanges.Add(args.IdChange);
     string folderPath = Path.GetFullPath("/systems/shop");
@@ -118,7 +120,7 @@ public class OpenSystemApiTests
     FakeSystemFolderStore store = new FakeSystemFolderStore();
     store.SaveFailure = new IOException("The disk is full.");
     SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
-    OpenSystemApi api = new OpenSystemApi(sessions.CreateNew("shop", "Shop", null));
+    OpenSystemApi api = new OpenSystemApi(sessions.CreateNew("shop", "Shop", null), Adapters);
 
     // When / Then
     await Assert.ThrowsAsync<IOException>(() => api.Save(Path.GetFullPath("/systems/shop")));
@@ -129,7 +131,7 @@ public class OpenSystemApiTests
   public void EditSystemDetails_ChangesTheSystemAsUnsavedWork()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
     ItemId newId = ItemId.Parse("store");
 
     // When
@@ -146,7 +148,7 @@ public class OpenSystemApiTests
   public void EditSystemDetails_WithABlankName_ThrowsAndChangesNothing()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
 
     // When / Then
     Assert.Throws<DomainRuleException>(() => api.EditSystemDetails(ItemId.Parse("store"), " ", null));
@@ -158,7 +160,7 @@ public class OpenSystemApiTests
   public async Task SetMachineCodeLocation_IsUsedAndRaisesChanged()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
     int timesChanged = 0;
     api.Changed += (sender, args) => timesChanged++;
     string codePath = Path.GetFullPath("/code/shop");
@@ -177,7 +179,7 @@ public class OpenSystemApiTests
   public async Task SetSharedCodeLocation_OnANeverSavedSystem_ThrowsTheSaveFirstReason()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
 
     // When
     DomainRuleException error = await Assert.ThrowsAsync<DomainRuleException>(
@@ -195,7 +197,7 @@ public class OpenSystemApiTests
     string machinePath = Path.GetFullPath("/code/mine");
     OpenSystem openSystem = NewOpenSystem(folderPath, new MachineCodeLocation(machinePath, CodeLocationSource.Machine));
     openSystem.System.SetSharedCodeLocation("../shared-code");
-    OpenSystemApi api = new OpenSystemApi(openSystem);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
 
     // When
     await api.PickCodeLocationSource(CodeLocationSource.Shared);
@@ -210,7 +212,7 @@ public class OpenSystemApiTests
   {
     // Given
     string codeLocation = Path.GetFullPath("/code/shop");
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, new MachineCodeLocation(codeLocation, null)));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, new MachineCodeLocation(codeLocation, null)), Adapters);
     string fullPath = Path.Combine(codeLocation, "src", "Orders.Api");
 
     // When
@@ -224,7 +226,7 @@ public class OpenSystemApiTests
   public void AddExternalSystem_ShowsItInCurrent()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
     ItemId paymentsId = ItemId.Parse("payments");
 
     // When
@@ -240,7 +242,7 @@ public class OpenSystemApiTests
   public void EditExternalSystem_ShowsTheChangeInCurrent()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
     ItemId paymentsId = ItemId.Parse("payments");
     ItemId cardsId = ItemId.Parse("cards");
     api.AddExternalSystem(paymentsId, "Payments", null);
@@ -259,7 +261,7 @@ public class OpenSystemApiTests
   public void RemoveExternalSystem_TakesItOutOfCurrent()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
     ItemId paymentsId = ItemId.Parse("payments");
     api.AddExternalSystem(paymentsId, "Payments", null);
 
@@ -274,7 +276,7 @@ public class OpenSystemApiTests
   public void AddComponent_AddsItAsUnsavedWork()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
 
     // When
     api.AddComponent(OrdersId, "Orders", "Takes orders");
@@ -290,7 +292,7 @@ public class OpenSystemApiTests
   public void AddComponent_WithATakenName_Throws()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
     api.AddComponent(OrdersId, "Orders", null);
 
     // When / Then
@@ -302,7 +304,7 @@ public class OpenSystemApiTests
   public void EditComponent_WithANewId_RaisesChangedWithTheIdChange()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
     api.AddComponent(OrdersId, "Orders", null);
     List<ItemIdChange?> idChanges = new List<ItemIdChange?>();
     api.Changed += (sender, args) => idChanges.Add(args.IdChange);
@@ -324,7 +326,7 @@ public class OpenSystemApiTests
     openSystem.Apply(new AddComponentChange(OrdersId, "Orders", null));
     openSystem.Apply(new AddBuildUnitChange(OrdersId, ItemId.Parse("api"), "API", null, null));
     openSystem.Apply(new AddComponentChange(ItemId.Parse("billing"), "Billing", null));
-    OpenSystemApi api = new OpenSystemApi(openSystem);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
 
     // When
     api.RemoveComponent(OrdersId);
@@ -337,12 +339,12 @@ public class OpenSystemApiTests
   public void AddBuildUnit_AddsItToItsComponent()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
     api.AddComponent(OrdersId, "Orders", null);
     CodePath codePath = CodePath.Parse("src/Orders.Api");
 
     // When
-    api.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", "Web API", codePath);
+    api.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", "Web API", codePath, null);
 
     // Then
     BuildUnitDto buildUnit = Assert.Single(api.Current.Components[0].BuildUnits);
@@ -356,13 +358,13 @@ public class OpenSystemApiTests
   public void AddBuildUnit_WithATakenIdInTheComponent_Throws()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
     ItemId apiId = ItemId.Parse("api");
     api.AddComponent(OrdersId, "Orders", null);
-    api.AddBuildUnit(OrdersId, apiId, "Orders API", null, null);
+    api.AddBuildUnit(OrdersId, apiId, "Orders API", null, null, null);
 
     // When / Then
-    Assert.Throws<DomainRuleException>(() => api.AddBuildUnit(OrdersId, apiId, "Another API", null, null));
+    Assert.Throws<DomainRuleException>(() => api.AddBuildUnit(OrdersId, apiId, "Another API", null, null, null));
     Assert.Single(api.Current.Components[0].BuildUnits);
   }
 
@@ -370,16 +372,16 @@ public class OpenSystemApiTests
   public void EditBuildUnit_WithANewId_RaisesChangedNamingItsComponent()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
     ItemId oldId = ItemId.Parse("api");
     ItemId newId = ItemId.Parse("web-api");
     api.AddComponent(OrdersId, "Orders", null);
-    api.AddBuildUnit(OrdersId, oldId, "API", null, null);
+    api.AddBuildUnit(OrdersId, oldId, "API", null, null, null);
     List<ItemIdChange?> idChanges = new List<ItemIdChange?>();
     api.Changed += (sender, args) => idChanges.Add(args.IdChange);
 
     // When
-    api.EditBuildUnit(OrdersId, oldId, newId, "Web API", null, null);
+    api.EditBuildUnit(OrdersId, oldId, newId, "Web API", null, null, null);
 
     // Then
     Assert.Equal(newId, Assert.Single(api.Current.Components[0].BuildUnits).Id);
@@ -390,10 +392,10 @@ public class OpenSystemApiTests
   public void RemoveBuildUnit_RemovesIt()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
     ItemId apiId = ItemId.Parse("api");
     api.AddComponent(OrdersId, "Orders", null);
-    api.AddBuildUnit(OrdersId, apiId, "API", null, null);
+    api.AddBuildUnit(OrdersId, apiId, "API", null, null, null);
 
     // When
     api.RemoveBuildUnit(OrdersId, apiId);
@@ -406,7 +408,7 @@ public class OpenSystemApiTests
   public void SourcePointsOn_BuildUnit_ReturnsTheBuiltInSourcePointsAsDtos()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
 
     // When
     IReadOnlyList<SourcePointDto> points = api.SourcePointsOn(ItemKind.BuildUnit);
@@ -425,13 +427,13 @@ public class OpenSystemApiTests
   public void LinkTargetsFor_ReturnsPairsAndATargetPerBuildUnit()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
     ItemId webId = ItemId.Parse("web");
     ItemId domainId = ItemId.Parse("domain");
     ItemId packageManagerId = ItemId.Parse("package-manager");
     api.AddComponent(OrdersId, "Orders", null);
-    api.AddBuildUnit(OrdersId, webId, "Web", null, null);
-    api.AddBuildUnit(OrdersId, domainId, "Domain", null, null);
+    api.AddBuildUnit(OrdersId, webId, "Web", null, null, null);
+    api.AddBuildUnit(OrdersId, domainId, "Domain", null, null, null);
 
     // When
     LinkEndRef web = LinkEndRef.ForBuildUnit(OrdersId, webId);
@@ -454,7 +456,7 @@ public class OpenSystemApiTests
   public void AddIntegration_BetweenSystems_ShowsInCurrentWithSystemEnds()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
     ItemId paymentsId = ItemId.Parse("payments");
     api.AddExternalSystem(paymentsId, "Payments", null);
     LinkEndRef shop = LinkEndRef.ForSystem(api.Current.Id);
@@ -480,7 +482,7 @@ public class OpenSystemApiTests
   public void LinkTargetsFor_FromASystem_KeysTargetsBySystemId()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
     ItemId paymentsId = ItemId.Parse("payments");
     api.AddExternalSystem(paymentsId, "Payments", null);
     LinkEndRef payments = LinkEndRef.ForExternalSystem(paymentsId);
@@ -498,10 +500,10 @@ public class OpenSystemApiTests
   public void AddIntegration_AppliesAPendingChangeAndRaisesChanged()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
     api.AddComponent(OrdersId, "Orders", null);
-    api.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null);
-    api.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null);
+    api.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null, null);
+    api.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null, null);
     int changedCount = 0;
     api.Changed += (sender, args) => changedCount++;
     LinkEndRef source = LinkEndRef.ForBuildUnit(OrdersId, ItemId.Parse("web"));
@@ -526,10 +528,10 @@ public class OpenSystemApiTests
   public void RemoveIntegration_AppliesAPendingChange()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
     api.AddComponent(OrdersId, "Orders", null);
-    api.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null);
-    api.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null);
+    api.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null, null);
+    api.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null, null);
     LinkEndRef source = LinkEndRef.ForBuildUnit(OrdersId, ItemId.Parse("web"));
     LinkEndRef target = LinkEndRef.ForBuildUnit(OrdersId, ItemId.Parse("domain"));
     IntegrationRef link = new IntegrationRef(
@@ -552,5 +554,74 @@ public class OpenSystemApiTests
   {
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     return new OpenSystem(system, folderPath, new FakeSystemFolderStore(), new FakeCodeLocationSettings(), machine);
+  }
+
+  [Fact]
+  public void LanguageAdapters_ListsEveryRegisteredAdapter()
+  {
+    // Given
+    FakeCodeAdapter csharp = new FakeCodeAdapter();
+    FakeCodeAdapter typeScript = new FakeCodeAdapter();
+    typeScript.Id = ItemId.Parse("typescript");
+    typeScript.Name = "TypeScript";
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), new ICodeAdapter[] { csharp, typeScript });
+
+    // When
+    IReadOnlyList<LanguageAdapterDto> adapters = api.LanguageAdapters;
+
+    // Then
+    Assert.Equal(
+      new[]
+      {
+        new LanguageAdapterDto(ItemId.Parse("csharp"), "C#"),
+        new LanguageAdapterDto(ItemId.Parse("typescript"), "TypeScript"),
+      },
+      adapters);
+  }
+
+  [Fact]
+  public void AddBuildUnit_UnknownLanguageAdapter_Throws()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+    api.AddComponent(OrdersId, "Orders", null);
+    ItemId unknown = ItemId.Parse("cobol");
+
+    // When
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(
+      () => api.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, unknown));
+
+    // Then
+    Assert.Equal("There's no language adapter with the ID \"cobol\".", exception.Message);
+    Assert.Empty(api.Current.Components[0].BuildUnits);
+  }
+
+  [Fact]
+  public void EditBuildUnit_UnknownLanguageAdapter_Throws()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+    ItemId apiId = ItemId.Parse("api");
+    api.AddComponent(OrdersId, "Orders", null);
+    api.AddBuildUnit(OrdersId, apiId, "Orders API", null, null, null);
+
+    // When / Then
+    Assert.Throws<DomainRuleException>(
+      () => api.EditBuildUnit(OrdersId, apiId, apiId, "Orders API", null, null, ItemId.Parse("cobol")));
+  }
+
+  [Fact]
+  public void AddBuildUnit_KnownLanguageAdapter_KeepsIt()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+    api.AddComponent(OrdersId, "Orders", null);
+    ItemId csharp = ItemId.Parse("csharp");
+
+    // When
+    api.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, csharp);
+
+    // Then
+    Assert.Equal(csharp, Assert.Single(api.Current.Components[0].BuildUnits).LanguageAdapterId);
   }
 }

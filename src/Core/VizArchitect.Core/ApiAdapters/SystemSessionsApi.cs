@@ -1,3 +1,4 @@
+using VizArchitect.CodePort;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Storage;
@@ -11,13 +12,17 @@ namespace VizArchitect.Core.ApiAdapters;
 public sealed class SystemSessionsApi : ISystemSessions
 {
   private readonly SystemSessions sessions;
+  private readonly IReadOnlyList<ICodeAdapter> codeAdapters;
 
   /// <summary>
   /// Wraps Core's sessions.
   /// </summary>
-  public SystemSessionsApi(SystemSessions sessions)
+  /// <param name="sessions">Core's sessions.</param>
+  /// <param name="codeAdapters">Every language adapter build units can use.</param>
+  public SystemSessionsApi(SystemSessions sessions, IEnumerable<ICodeAdapter> codeAdapters)
   {
     this.sessions = sessions;
+    this.codeAdapters = codeAdapters.ToList();
   }
 
   /// <inheritdoc />
@@ -31,13 +36,13 @@ public sealed class SystemSessionsApi : ISystemSessions
   public IOpenSystem CreateNew(string idText, string name, string? description)
   {
     OpenSystem openSystem = sessions.CreateNew(idText, name, description);
-    return new OpenSystemApi(openSystem);
+    return new OpenSystemApi(openSystem, codeAdapters);
   }
 
   /// <inheritdoc />
   public async Task<IOpenSystem> Open(string folderPath)
   {
     OpenSystem openSystem = await sessions.Open(folderPath);
-    return new OpenSystemApi(openSystem);
+    return new OpenSystemApi(openSystem, codeAdapters);
   }
 }

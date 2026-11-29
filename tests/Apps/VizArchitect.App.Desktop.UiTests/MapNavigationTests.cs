@@ -123,7 +123,7 @@ public class MapNavigationTests
     window.Show();
     StartSystemWithComponents(window, viewModel, dialogs, "orders");
     ItemId ordersId = ItemId.Parse("orders");
-    viewModel.Map!.OpenSystem.AddBuildUnit(ordersId, ItemId.Parse("api"), "Orders API", null, null);
+    viewModel.Map!.OpenSystem.AddBuildUnit(ordersId, ItemId.Parse("api"), "Orders API", null, null, null);
     viewModel.Map.OpenComponent(ordersId);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();

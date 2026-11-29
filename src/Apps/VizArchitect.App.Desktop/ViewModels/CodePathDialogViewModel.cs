@@ -45,6 +45,7 @@ public class CodePathDialogViewModel : RuleCheckedDialogViewModel
       buildUnit.Id,
       buildUnit.Name,
       buildUnit.Description,
-      codePath);
+      codePath,
+      buildUnit.LanguageAdapterId);
   }
 }

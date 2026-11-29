@@ -11,13 +11,26 @@ public sealed class BuildUnit
   /// <summary>
   /// Creates a build unit owned by the component with the given ID.
   /// </summary>
-  public BuildUnit(ItemId id, string name, string? description, CodePath? codePath, ItemId componentId)
+  /// <param name="id">The build unit's ID.</param>
+  /// <param name="name">The build unit's name.</param>
+  /// <param name="description">An optional description.</param>
+  /// <param name="codePath">Where its code is, or null.</param>
+  /// <param name="componentId">The ID of the component that owns it.</param>
+  /// <param name="languageAdapterId">The ID of the language adapter that reads its code, or null.</param>
+  public BuildUnit(
+    ItemId id,
+    string name,
+    string? description,
+    CodePath? codePath,
+    ItemId componentId,
+    ItemId? languageAdapterId = null)
   {
     Id = id;
     Name = name;
     Description = description;
     CodePath = codePath;
     ComponentId = componentId;
+    LanguageAdapterId = languageAdapterId;
   }
 
   /// <summary>
@@ -44,4 +57,9 @@ public sealed class BuildUnit
   /// The ID of the component that owns the build unit.
   /// </summary>
   public ItemId ComponentId { get; }
+
+  /// <summary>
+  /// The ID of the language adapter that reads its code. Null when none is picked.
+  /// </summary>
+  public ItemId? LanguageAdapterId { get; }
 }

@@ -35,7 +35,7 @@ public class RenameBuildUnitDialogViewModelTests
 
   private static FakeOpenSystem NewOpenSystemWithOrdersApi(string? codeLocation)
   {
-    BuildUnitDto api = new BuildUnitDto(ItemId.Parse("api"), "Orders API", "Web API", CodePath.Parse("src/Api"), OrdersId);
+    BuildUnitDto api = new BuildUnitDto(ItemId.Parse("api"), "Orders API", "Web API", CodePath.Parse("src/Api"), OrdersId, null);
     ComponentDto orders = new ComponentDto(OrdersId, "Orders", null, new[] { api });
     SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, new[] { orders }, Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>());
     FakeOpenSystem openSystem = new FakeOpenSystem(system, null, false);

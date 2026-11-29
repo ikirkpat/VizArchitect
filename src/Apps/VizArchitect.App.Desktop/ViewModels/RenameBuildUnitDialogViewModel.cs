@@ -33,6 +33,7 @@ public class RenameBuildUnitDialogViewModel : RenameDialogViewModel
       id,
       Name,
       buildUnit.Description,
-      buildUnit.CodePath);
+      buildUnit.CodePath,
+      buildUnit.LanguageAdapterId);
   }
 }
