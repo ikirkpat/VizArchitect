@@ -31,6 +31,8 @@ public sealed class FakeOpenSystem : IOpenSystem
   private CodeLocationSource? pickedSource;
   private readonly List<IReadOnlyList<BuildUnitRef>> generateCodeRequests = new List<IReadOnlyList<BuildUnitRef>>();
   private readonly Dictionary<BuildUnitRef, string> codeProblems = new Dictionary<BuildUnitRef, string>();
+  private readonly Dictionary<CodeScopeRef, CodeMapDto> codeMaps = new Dictionary<CodeScopeRef, CodeMapDto>();
+  private readonly List<CodeMapRequest> codeMapRequests = new List<CodeMapRequest>();
 
   /// <summary>
   /// Creates an open system as it would be after starting or opening it.
@@ -89,6 +91,29 @@ public sealed class FakeOpenSystem : IOpenSystem
 
   /// <inheritdoc />
   public bool IsGenerating { get; private set; }
+
+  /// <summary>
+  /// Every code level asked for, in order.
+  /// </summary>
+  public IReadOnlyList<CodeMapRequest> CodeMapRequests => codeMapRequests;
+
+  /// <summary>
+  /// Makes <see cref="CodeMapFor"/> answer this map for this scope. Unscripted scopes get an empty
+  /// map with no path.
+  /// </summary>
+  public void ScriptCodeMap(CodeScopeRef scope, CodeMapDto map) => codeMaps[scope] = map;
+
+  /// <inheritdoc />
+  public CodeMapDto CodeMapFor(CodeMapRequest request)
+  {
+    codeMapRequests.Add(request);
+    if (codeMaps.TryGetValue(request.Scope, out CodeMapDto? map))
+    {
+      return map;
+    }
+
+    return new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeCrumbDto>());
+  }
 
   /// <summary>
   /// The build units each <see cref="GenerateCode"/> call asked for, in order.

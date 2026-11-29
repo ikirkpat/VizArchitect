@@ -50,6 +50,13 @@ public interface IOpenSystem
   bool IsGenerating { get; }
 
   /// <summary>
+  /// What one code level of the map shows: Core works out which boxes show and how links roll up;
+  /// the app draws what comes back.
+  /// </summary>
+  /// <exception cref="DomainRuleException">There's no such component, build unit, package or node.</exception>
+  CodeMapDto CodeMapFor(CodeMapRequest request);
+
+  /// <summary>
   /// Turns a path the user typed or picked into a code path inside <see cref="CodeLocation"/>.
   /// </summary>
   /// <exception cref="DomainRuleException">There's no code location, or the path is outside it.</exception>

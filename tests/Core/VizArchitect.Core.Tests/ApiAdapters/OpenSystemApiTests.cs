@@ -684,4 +684,59 @@ public class OpenSystemApiTests
     Assert.True(isGeneratingDuring);
     Assert.False(api.IsGenerating);
   }
+
+  [Fact]
+  public void CodeMapFor_MapsBoxesAndPath()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(null, null);
+    SoftwareSystem system = openSystem.System;
+    ItemId apiId = ItemId.Parse("api");
+    system.AddComponent(OrdersId, "Orders", null);
+    system.AddBuildUnit(OrdersId, apiId, "Orders API", null, null);
+    CodeNode space = new CodeNode(CodeKey.Parse("N:Shop"), CodeNodeKind.Namespace, "«namespace»", "Shop", null, null);
+    CodeNode type = new CodeNode(CodeKey.Parse("T:Shop.Order"), CodeNodeKind.Type, "«class»", "Order", space.Key, null);
+    system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { space, type }, Array.Empty<Integration>()));
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(OrdersId, apiId);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForNode(owner, space.Key)), Array.Empty<CodeBoxRef>(), false);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    CodeBoxDto box = Assert.Single(map.Boxes);
+    Assert.Equal(CodeBoxRef.ForNode(owner, type.Key), box.Ref);
+    Assert.Equal("Order", box.Name);
+    Assert.Equal("«class»", box.KindLabel);
+    Assert.Equal(CodeNodeKind.Type, box.Kind);
+    Assert.Equal(CodeOwnership.Viewed, box.Ownership);
+    Assert.True(box.CanExpand);
+    Assert.Equal(new[] { "Orders API", "Shop" }, map.Path.Select(crumb => crumb.Name));
+    Assert.Equal(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(owner)), map.Path[0].Scope);
+  }
+
+  [Fact]
+  public void CodeMapFor_AfterChanged_ReadsNewContents()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(null, null);
+    ItemId apiId = ItemId.Parse("api");
+    openSystem.Apply(new AddComponentChange(OrdersId, "Orders", null));
+    openSystem.Apply(new AddBuildUnitChange(OrdersId, apiId, "Orders API", null, null));
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(OrdersId, apiId);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(owner)), Array.Empty<CodeBoxRef>(), false);
+    CodeMapDto before = api.CodeMapFor(request);
+    CodeNode type = new CodeNode(CodeKey.Parse("T:Order"), CodeNodeKind.Type, "«class»", "Order", null, null);
+    ReadOutcome outcome = ReadOutcome.Read(OrdersId, apiId, new[] { type }, Array.Empty<Integration>(), Array.Empty<LinkEnd>());
+
+    // When
+    openSystem.Apply(new GenerateCodeChange(Array.Empty<PlannedBuildUnit>(), new[] { outcome }, Array.Empty<ExternalPackage>(), DateTimeOffset.Now));
+    CodeMapDto after = api.CodeMapFor(request);
+
+    // Then
+    Assert.Empty(before.Boxes);
+    Assert.Single(after.Boxes);
+  }
 }

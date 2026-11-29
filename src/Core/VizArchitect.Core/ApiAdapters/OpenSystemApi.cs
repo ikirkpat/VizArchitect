@@ -1,5 +1,6 @@
 using VizArchitect.CodePort;
 using VizArchitect.Core.Api;
+using VizArchitect.Core.CodeMaps;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Generating;
@@ -19,6 +20,7 @@ public sealed class OpenSystemApi : IOpenSystem
   private readonly OpenSystem openSystem;
   private readonly IReadOnlyList<ICodeAdapter> codeAdapters;
   private readonly CodeGeneration generation;
+  private CodeIndex? codeIndex;
 
   /// <summary>
   /// Wraps an open system.
@@ -41,6 +43,15 @@ public sealed class OpenSystemApi : IOpenSystem
 
   /// <inheritdoc />
   public bool IsGenerating => openSystem.IsGenerating;
+
+  /// <inheritdoc />
+  public CodeMapDto CodeMapFor(CodeMapRequest request)
+  {
+    codeIndex ??= new CodeIndex(openSystem.System);
+    CodeMapQuery query = CodeMapMapper.ToQuery(request, CodeGrouping.Namespace);
+    CodeMap map = CodeMapBuilder.Build(openSystem.System, codeIndex, query, openSystem.MarkedNew);
+    return CodeMapMapper.ToDto(map);
+  }
 
   /// <inheritdoc />
   public string? FolderPath => openSystem.FolderPath;
@@ -215,8 +226,10 @@ public sealed class OpenSystemApi : IOpenSystem
     }
   }
 
+  // The code index is rebuilt on the next read after any change.
   private void OnOpenSystemChanged(object? sender, SystemChangedEventArgs args)
   {
+    codeIndex = null;
     ItemIdChange? idChange = SystemMapper.IdChangeOf(args.Change);
     Changed?.Invoke(this, new OpenSystemChangedEventArgs(idChange));
   }

@@ -1,0 +1,28 @@
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.Core.CodeMaps;
+
+/// <summary>
+/// One box on a code level.
+/// </summary>
+/// <param name="Key">The build unit, package or node it stands for.</param>
+/// <param name="Name">The name shown in it.</param>
+/// <param name="KindLabel">The label shown above the name, such as «class».</param>
+/// <param name="Kind">The node's kind, or null for a build unit or package.</param>
+/// <param name="Ownership">Whose it is, compared with the build unit viewed.</param>
+/// <param name="CanExpand">Whether it has contents to open or expand.</param>
+/// <param name="IsExpanded">Whether it shows its contents in place.</param>
+/// <param name="IsAtEdge">Whether it stands for a far end off this level.</param>
+/// <param name="Children">The boxes it holds when expanded.</param>
+/// <param name="Status">For a build unit's box, its generated code's status; otherwise null.</param>
+public sealed record CodeMapBox(
+  CodeBoxKey Key,
+  string Name,
+  string KindLabel,
+  CodeNodeKind? Kind,
+  CodeOwnership Ownership,
+  bool CanExpand,
+  bool IsExpanded,
+  bool IsAtEdge,
+  IReadOnlyList<CodeMapBox> Children,
+  BuildUnitStatus? Status);

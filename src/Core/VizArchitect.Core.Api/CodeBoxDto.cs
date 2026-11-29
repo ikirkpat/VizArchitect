@@ -1,0 +1,32 @@
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.Core.Api;
+
+/// <summary>
+/// One box on a code level.
+/// </summary>
+/// <param name="Ref">The build unit, package or node it stands for.</param>
+/// <param name="Name">The name shown in it.</param>
+/// <param name="KindLabel">The label shown above the name, such as «class» or «build unit».</param>
+/// <param name="Kind">The node's kind, or null for a build unit or package.</param>
+/// <param name="Ownership">Whose it is, compared with the build unit viewed.</param>
+/// <param name="CanExpand">Whether it has contents (it isn't a member).</param>
+/// <param name="IsExpanded">Whether it shows its contents in place.</param>
+/// <param name="IsAtEdge">Whether it stands for a far end off this level.</param>
+/// <param name="Children">The boxes it holds when expanded.</param>
+/// <param name="LastGeneratedAt">For a build unit's box, when its code was last generated; otherwise null.</param>
+/// <param name="CodeProblem">For a build unit's box, why its code wasn't found; otherwise null.</param>
+/// <param name="IsMarkedNew">For a build unit's box, whether it's marked new this session.</param>
+public sealed record CodeBoxDto(
+  CodeBoxRef Ref,
+  string Name,
+  string KindLabel,
+  CodeNodeKind? Kind,
+  CodeOwnership Ownership,
+  bool CanExpand,
+  bool IsExpanded,
+  bool IsAtEdge,
+  IReadOnlyList<CodeBoxDto> Children,
+  DateTimeOffset? LastGeneratedAt,
+  string? CodeProblem,
+  bool IsMarkedNew);

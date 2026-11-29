@@ -1,0 +1,91 @@
+using VizArchitect.Core.Api;
+using VizArchitect.Core.CodeMaps;
+using VizArchitect.Core.Systems;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.Core.ApiAdapters;
+
+/// <summary>
+/// Turns code level requests into Core's terms, and code levels into the DTOs front ends draw.
+/// </summary>
+public static class CodeMapMapper
+{
+  /// <summary>
+  /// What a request asks for, in Core's terms, with the system's grouping.
+  /// </summary>
+  public static CodeMapQuery ToQuery(CodeMapRequest request, CodeGrouping grouping)
+  {
+    CodeScope scope = ToDomain(request.Scope);
+    List<CodeBoxKey> expanded = request.Expanded.Select(ToDomain).ToList();
+    return new CodeMapQuery(scope, expanded, request.ShowsPlatformLibraries, grouping);
+  }
+
+  /// <summary>
+  /// A code level, as a DTO.
+  /// </summary>
+  public static CodeMapDto ToDto(CodeMap map)
+  {
+    List<CodeBoxDto> boxes = map.Boxes.Select(ToDto).ToList();
+    List<CodeCrumbDto> path = map.Path.Select(ToDto).ToList();
+    return new CodeMapDto(boxes, path);
+  }
+
+  /// <summary>A box an Api ref names, in Core's terms.</summary>
+  public static CodeBoxKey ToDomain(CodeBoxRef box)
+  {
+    CodeOwner owner = SystemMapper.ToDomain(box.Owner);
+    return new CodeBoxKey(owner, box.Key);
+  }
+
+  /// <summary>A box, as the Api names it.</summary>
+  public static CodeBoxRef ToRef(CodeBoxKey box)
+  {
+    CodeOwnerRef owner = SystemMapper.ToRef(box.Owner);
+    return new CodeBoxRef(owner, box.Key);
+  }
+
+  private static CodeScope ToDomain(CodeScopeRef scope)
+  {
+    if (scope.Box is CodeBoxRef box)
+    {
+      return CodeScope.ForBox(ToDomain(box));
+    }
+
+    return CodeScope.ForComponent(scope.ComponentId!);
+  }
+
+  private static CodeScopeRef ToRef(CodeScope scope)
+  {
+    if (scope.Box is not null)
+    {
+      return CodeScopeRef.ForBox(ToRef(scope.Box));
+    }
+
+    return CodeScopeRef.ForComponent(scope.ComponentId!);
+  }
+
+  private static CodeBoxDto ToDto(CodeMapBox box)
+  {
+    List<CodeBoxDto> children = box.Children.Select(ToDto).ToList();
+    bool isMarkedNew = box.Status?.IsMarkedNew == true;
+
+    return new CodeBoxDto(
+      ToRef(box.Key),
+      box.Name,
+      box.KindLabel,
+      box.Kind,
+      box.Ownership,
+      box.CanExpand,
+      box.IsExpanded,
+      box.IsAtEdge,
+      children,
+      box.Status?.LastGeneratedAt,
+      box.Status?.CodeProblem,
+      isMarkedNew);
+  }
+
+  private static CodeCrumbDto ToDto(CodeCrumb crumb)
+  {
+    return new CodeCrumbDto(crumb.Name, ToRef(crumb.Scope));
+  }
+}
