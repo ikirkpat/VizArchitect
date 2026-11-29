@@ -341,9 +341,11 @@ unit's last-generated time and a Refresh button that clears it.
 **Test on its own:** builder with a missing far end; the Refresh command against
 `FakeOpenSystem.GenerateCode`.
 
-- [ ] T166 [P] [A10] RED: unit (`CodeMapBuilderTests.cs`) `Mismatch_FarEndNotFound_LineHasMismatchAndStandInBox`, `Mismatch_NeverGenerated_HasNoTime`, `Mismatch_BuildUnitGone_CannotRefresh`. Fails today: no mismatch.
-- [ ] T167 [P] [A10] RED: unit (`CodeMapBuilderTests.cs`) `Mismatch_FarEndNowFound_IsGone`. **Guard test** once T166's GREEN is in: worked out on read, so a refreshed build unit clears it.
-- [ ] T168 [A10] GREEN: work out mismatches and stand-in boxes (named from the key) in `CodeMapBuilder.cs`; add `MismatchDto.cs` and `CodeLineDto.Mismatch`; map in `SystemMapper.cs`.
+- [x] T166 [P] [A10] RED: unit (`CodeMapBuilderTests.cs`) `Mismatch_FarEndNotFound_LineHasMismatchAndStandInBox`, `Mismatch_NeverGenerated_HasNoTime`, `Mismatch_BuildUnitGone_CannotRefresh`. Fails today: no mismatch.
+- [x] T167 [P] [A10] RED: unit (`CodeMapBuilderTests.cs`) `Mismatch_FarEndNowFound_IsGone`. **Guard test** once T166's GREEN is in: worked out on read, so a refreshed build unit clears it.
+  - Note: Passed before T168 too: with no mismatch logic, no line was marked.
+- [x] T168 [A10] GREEN: work out mismatches and stand-in boxes (named from the key) in `CodeMapBuilder.cs`; add `MismatchDto.cs` and `CodeLineDto.Mismatch`; map in `SystemMapper.cs`.
+  - Note: A stand-in sits inside its build unit's box, or at the edge when the build unit is gone (named by its ID, can't be refreshed). Stand-ins are labeled `«type not found»` / `«member not found»` and named from the key without its prefix.
 - [ ] T169 [P] [A10] RED: unit (`CodeLevelViewModelTests.cs`) `SelectedMismatchedLine_RefreshGeneratesThatBuildUnit`, `LineMenu_Mismatched_HasRefresh`, `LineMenu_CannotRefresh_HasNone`. Fails today: lines carry no mismatch.
 - [ ] T170 [A10] GREEN: add `Mismatch` to `MapLineViewModel.cs`; add `RefreshMismatchedCommand` and the line menu item to `MapLevelViewModel.cs`; add `MismatchFormat`, `NeverGenerated` reuse and `Refresh` to `MapText.cs`.
 - [ ] T171 [P] [A10] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/MismatchTests.cs`, new) `SelectMismatchedLine_ShowsBarWithTime_RefreshGenerates`. Fails today: no bar.

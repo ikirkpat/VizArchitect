@@ -91,7 +91,14 @@ public static class CodeMapMapper
     CodeBoxRef from = ToRef(line.From);
     CodeBoxRef to = ToRef(line.To);
     string patternName = IntegrationCatalog.BuiltIn.Pattern(line.PatternId).Name;
-    return new CodeLineDto(from, to, patternName, line.Count);
+    MismatchDto? mismatch = line.Mismatch is null ? null : ToDto(line.Mismatch);
+    return new CodeLineDto(from, to, patternName, line.Count, mismatch);
+  }
+
+  private static MismatchDto ToDto(CodeMismatch mismatch)
+  {
+    BuildUnitRef buildUnit = new BuildUnitRef(mismatch.BuildUnit.ComponentId, mismatch.BuildUnit.Id);
+    return new MismatchDto(buildUnit, mismatch.BuildUnitName, mismatch.LastGeneratedAt, mismatch.CanRefresh);
   }
 
   private static CodeCrumbDto ToDto(CodeCrumb crumb)

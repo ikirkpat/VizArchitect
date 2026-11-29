@@ -121,7 +121,7 @@ public class CodeLevelViewModelTests
     FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
     CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
     CodeBoxDto line = Box("T:Shop.Line", "Line", "«class»", CodeNodeKind.Type);
-    CodeLineDto calls = new CodeLineDto(order.Ref, line.Ref, "calls", 3);
+    CodeLineDto calls = new CodeLineDto(order.Ref, line.Ref, "calls", 3, null);
     openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(new[] { order, line }, new[] { calls }, ApiPath));
 
     // When

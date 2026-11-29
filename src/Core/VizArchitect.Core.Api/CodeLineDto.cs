@@ -7,8 +7,10 @@ namespace VizArchitect.Core.Api;
 /// <param name="To">The box they end in; the same as <paramref name="From"/> for a self call.</param>
 /// <param name="PatternName">Their pattern's name, shown as the line's label.</param>
 /// <param name="Count">How many links it stands for.</param>
+/// <param name="Mismatch">Set when a far end isn't in the other build unit's code now.</param>
 public sealed record CodeLineDto(
   CodeBoxRef From,
   CodeBoxRef To,
   string PatternName,
-  int Count);
+  int Count,
+  MismatchDto? Mismatch);

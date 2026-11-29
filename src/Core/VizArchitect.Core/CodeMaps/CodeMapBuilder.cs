@@ -19,6 +19,12 @@ public sealed class CodeMapBuilder
   /// <summary>The label shown above an external package's name on a code level.</summary>
   public const string PackageKindLabel = "«external package»";
 
+  /// <summary>The label of a stand-in for a type that isn't found in its build unit's code.</summary>
+  public const string StandInTypeLabel = "«type not found»";
+
+  /// <summary>The label of a stand-in for a member that isn't found in its build unit's code.</summary>
+  public const string StandInMemberLabel = "«member not found»";
+
   private readonly SoftwareSystem system;
   private readonly CodeIndex index;
   private readonly CodeMapQuery query;
@@ -164,7 +170,8 @@ public sealed class CodeMapBuilder
         continue;
       }
 
-      lines.Add(from, to, link.PatternId);
+      CodeMismatch? mismatch = isTargetInside ? null : MismatchOf(link.Target);
+      lines.Add(from, to, link.PatternId, mismatch);
     }
   }
 
@@ -187,12 +194,13 @@ public sealed class CodeMapBuilder
   private bool HasNode(LinkEnd end) => index.NodeOf(end.CodeOwner!, end.CodeKey!) is not null;
 
   // Off a box's level, a far end in the same build unit gets its own box at the edge; one in
-  // another build unit or a package shows inside that owner's box.
+  // another build unit or a package shows inside that owner's box. A far end that isn't found
+  // gets a stand-in box: inside its build unit's box, or at the edge if the build unit is gone.
   private CodeBoxKey? PlaceOffBoxLevel(LinkEnd end, CodeBoxKey scopeBox)
   {
     if (!HasNode(end))
     {
-      return null;
+      return PlaceMissing(end);
     }
 
     if (end.CodeOwner == scopeBox.Owner)
@@ -211,7 +219,7 @@ public sealed class CodeMapBuilder
     CodeOwner owner = end.CodeOwner!;
     if (!index.Has(owner))
     {
-      return null;
+      return GoneBuildUnitBoxFor(owner);
     }
 
     CodeBoxKey ownerBox = new CodeBoxKey(owner, null);
@@ -258,6 +266,112 @@ public sealed class CodeMapBuilder
     return null;
   }
 
+  private CodeBoxKey? PlaceMissing(LinkEnd end)
+  {
+    CodeOwner owner = end.CodeOwner!;
+    if (!owner.IsBuildUnit)
+    {
+      return null;
+    }
+
+    if (index.Has(owner))
+    {
+      foreign.TouchMissing(end);
+      return new CodeBoxKey(owner, end.CodeKey!);
+    }
+
+    CodeBoxKey key = new CodeBoxKey(owner, end.CodeKey!);
+    if (!edgeBoxes.Any(box => box.Key == key))
+    {
+      edgeBoxes.Add(StandInBox(end, true));
+    }
+
+    return key;
+  }
+
+  // A build unit that's gone, shown at the edge of a component's level by its ID.
+  private CodeBoxKey? GoneBuildUnitBoxFor(CodeOwner owner)
+  {
+    if (!owner.IsBuildUnit)
+    {
+      return null;
+    }
+
+    CodeBoxKey key = new CodeBoxKey(owner, null);
+    if (edgeBoxes.Any(box => box.Key == key))
+    {
+      return key;
+    }
+
+    CodeMapBox gone = new CodeMapBox(
+      key,
+      owner.BuildUnitId!.Value,
+      BuildUnitKindLabel,
+      null,
+      CodeOwnership.OtherOwned,
+      false,
+      false,
+      true,
+      Array.Empty<CodeMapBox>(),
+      null);
+
+    edgeBoxes.Add(gone);
+    return key;
+  }
+
+  // A line's mismatch: its far end, in a build unit, isn't in that build unit's code now. Worked
+  // out on every read, so refreshing that build unit clears it.
+  private CodeMismatch? MismatchOf(LinkEnd farEnd)
+  {
+    CodeOwner owner = farEnd.CodeOwner!;
+    if (!owner.IsBuildUnit || HasNode(farEnd))
+    {
+      return null;
+    }
+
+    BuildUnitKey key = new BuildUnitKey(owner.ComponentId!, owner.BuildUnitId!);
+    if (!index.Has(owner))
+    {
+      return new CodeMismatch(key, owner.BuildUnitId!.Value, null, false);
+    }
+
+    BuildUnit buildUnit = BuildUnitOf(owner);
+    return new CodeMismatch(key, buildUnit.Name, buildUnit.Code?.LastGeneratedAt, true);
+  }
+
+  // A box for a node that isn't found, named from its key.
+  private static CodeMapBox StandInBox(LinkEnd end, bool isAtEdge)
+  {
+    CodeBoxKey key = new CodeBoxKey(end.CodeOwner!, end.CodeKey!);
+    string name = NameFromKey(end.CodeKey!);
+    CodeNodeKind kind = end.Kind == ItemKind.Type ? CodeNodeKind.Type : CodeNodeKind.Member;
+    string kindLabel = kind == CodeNodeKind.Type ? StandInTypeLabel : StandInMemberLabel;
+
+    return new CodeMapBox(
+      key,
+      name,
+      kindLabel,
+      kind,
+      CodeOwnership.OtherOwned,
+      false,
+      false,
+      isAtEdge,
+      Array.Empty<CodeMapBox>(),
+      null);
+  }
+
+  // A key's text without its "X:" kind prefix, if it has one.
+  private static string NameFromKey(CodeKey key)
+  {
+    int prefixEnd = key.Value.IndexOf(':');
+    if (prefixEnd < 0)
+    {
+      return key.Value;
+    }
+
+    return key.Value.Substring(prefixEnd + 1);
+  }
+
   private CodeBoxKey EdgeBoxFor(LinkEnd end)
   {
     CodeOwner owner = end.CodeOwner!;
@@ -282,7 +396,8 @@ public sealed class CodeMapBuilder
       shown.UnionWith(index.AncestorsOf(owner, touched, query.Grouping));
     }
 
-    IReadOnlyList<CodeMapBox> children = TouchedChildren(owner, null, shown);
+    IEnumerable<CodeMapBox> standIns = foreign.MissingIn(owner).Select(end => StandInBox(end, false));
+    IReadOnlyList<CodeMapBox> children = TouchedChildren(owner, null, shown).Concat(standIns).ToList();
     CodeMapBox ownerBox = OwnerBox(owner, OwnershipOf(owner), false);
     return ownerBox with { IsExpanded = true, Children = children };
   }

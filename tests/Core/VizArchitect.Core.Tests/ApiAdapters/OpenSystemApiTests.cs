@@ -775,6 +775,7 @@ public class OpenSystemApiTests
     Assert.Equal(CodeBoxRef.ForNode(ownerRef, b.Key), line.To);
     Assert.Equal("calls", line.PatternName);
     Assert.Equal(2, line.Count);
+    Assert.Null(line.Mismatch);
   }
 
   [Fact]

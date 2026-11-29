@@ -26,7 +26,7 @@ public class CodeLinkTests
     // Given
     CodeBoxDto order = TypeBox("T:Shop.Order", "Order");
     CodeBoxDto line = TypeBox("T:Shop.Line", "Line");
-    CodeLineDto calls = new CodeLineDto(order.Ref, line.Ref, "calls", 3);
+    CodeLineDto calls = new CodeLineDto(order.Ref, line.Ref, "calls", 3, null);
 
     // When
     MapCanvas canvas = ShowApiLevel(new CodeMapDto(new[] { order, line }, new[] { calls }, ApiPath), out _);
@@ -42,7 +42,7 @@ public class CodeLinkTests
   {
     // Given
     CodeBoxDto order = TypeBox("T:Shop.Order", "Order");
-    CodeLineDto calls = new CodeLineDto(order.Ref, order.Ref, "calls", 1);
+    CodeLineDto calls = new CodeLineDto(order.Ref, order.Ref, "calls", 1, null);
 
     // When
     MapCanvas canvas = ShowApiLevel(new CodeMapDto(new[] { order }, new[] { calls }, ApiPath), out _);

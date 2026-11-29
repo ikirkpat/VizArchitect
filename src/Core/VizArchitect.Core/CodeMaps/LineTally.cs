@@ -8,12 +8,21 @@ namespace VizArchitect.Core.CodeMaps;
 internal sealed class LineTally
 {
   private readonly Dictionary<LineKey, int> counts = new Dictionary<LineKey, int>();
+  private readonly Dictionary<LineKey, CodeMismatch> mismatches = new Dictionary<LineKey, CodeMismatch>();
   private readonly List<LineKey> order = new List<LineKey>();
 
-  /// <summary>Counts one more link of this pattern between these boxes.</summary>
-  public void Add(CodeBoxKey from, CodeBoxKey to, ItemId patternId)
+  /// <summary>
+  /// Counts one more link of this pattern between these boxes. A line with any link whose far end
+  /// isn't found carries that link's mismatch.
+  /// </summary>
+  public void Add(CodeBoxKey from, CodeBoxKey to, ItemId patternId, CodeMismatch? mismatch)
   {
     LineKey key = new LineKey(from, to, patternId);
+    if (mismatch is not null)
+    {
+      mismatches.TryAdd(key, mismatch);
+    }
+
     if (counts.TryGetValue(key, out int count))
     {
       counts[key] = count + 1;
@@ -28,7 +37,7 @@ internal sealed class LineTally
   public IReadOnlyList<CodeMapLine> All()
   {
     return order
-      .Select(key => new CodeMapLine(key.From, key.To, key.PatternId, counts[key], null))
+      .Select(key => new CodeMapLine(key.From, key.To, key.PatternId, counts[key], mismatches.GetValueOrDefault(key)))
       .ToList();
   }
 

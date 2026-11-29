@@ -538,6 +538,83 @@ public class CodeMapBuilderTests
     Assert.Null(apiLevel.Boxes.Single(box => box.Key.Owner == Core).Children[0].Status);
   }
 
+  [Fact]
+  public void Mismatch_FarEndNotFound_LineHasMismatchAndStandInBox()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Gone", ItemKind.Member));
+    GiveCoreCode(system);
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"));
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.NotNull(line.Mismatch);
+    CodeMismatch mismatch = line.Mismatch;
+    Assert.Equal(new BuildUnitKey(OrdersId, CoreId), mismatch.BuildUnit);
+    Assert.Equal("Orders Core", mismatch.BuildUnitName);
+    Assert.Equal(GeneratedAt, mismatch.LastGeneratedAt);
+    Assert.True(mismatch.CanRefresh);
+    CodeMapBox core = map.Boxes.Single(box => box.Key == new CodeBoxKey(Core, null));
+    CodeMapBox standIn = Assert.Single(core.Children);
+    Assert.Equal(line.To, standIn.Key);
+    Assert.Equal("Core.Store.Gone", standIn.Name);
+    Assert.Equal(CodeNodeKind.Member, standIn.Kind);
+  }
+
+  [Fact]
+  public void Mismatch_NeverGenerated_HasNoTime()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"));
+
+    // Then
+    CodeMismatch? mismatch = Assert.Single(map.Lines).Mismatch;
+    Assert.NotNull(mismatch);
+    Assert.Null(mismatch.LastGeneratedAt);
+    Assert.True(mismatch.CanRefresh);
+  }
+
+  [Fact]
+  public void Mismatch_BuildUnitGone_CannotRefresh()
+  {
+    // Given
+    CodeOwner gone = CodeOwner.ForBuildUnit(OrdersId, ItemId.Parse("gone"));
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", gone, "M:Gone.Thing.Do", ItemKind.Member));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"));
+    CodeMap componentLevel = Build(system, CodeScope.ForComponent(OrdersId));
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.NotNull(line.Mismatch);
+    CodeMismatch mismatch = line.Mismatch;
+    Assert.False(mismatch.CanRefresh);
+    Assert.Equal("gone", mismatch.BuildUnitName);
+    CodeMapBox standIn = map.Boxes.Single(box => box.Key == line.To);
+    Assert.True(standIn.IsAtEdge);
+    Assert.NotNull(Assert.Single(componentLevel.Lines).Mismatch);
+  }
+
+  [Fact]
+  public void Mismatch_FarEndNowFound_IsGone()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system);
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"));
+
+    // Then
+    Assert.Null(Assert.Single(map.Lines).Mismatch);
+  }
+
   private static IEnumerable<CodeMapBox> Flatten(CodeMapBox box)
   {
     return box.Children.SelectMany(Flatten).Prepend(box);

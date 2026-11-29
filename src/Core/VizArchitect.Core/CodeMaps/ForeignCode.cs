@@ -11,6 +11,7 @@ internal sealed class ForeignCode
 {
   private readonly List<CodeOwner> owners = new List<CodeOwner>();
   private readonly Dictionary<CodeOwner, List<CodeKey>> touched = new Dictionary<CodeOwner, List<CodeKey>>();
+  private readonly Dictionary<CodeOwner, List<LinkEnd>> missing = new Dictionary<CodeOwner, List<LinkEnd>>();
 
   /// <summary>The owners reached, in the order first reached.</summary>
   public IReadOnlyList<CodeOwner> Owners => owners;
@@ -31,6 +32,28 @@ internal sealed class ForeignCode
     }
   }
 
+  /// <summary>
+  /// Notes that a link reaches a node this owner's code doesn't have (any more).
+  /// </summary>
+  public void TouchMissing(LinkEnd end)
+  {
+    CodeOwner owner = end.CodeOwner!;
+    Touch(owner, null);
+    if (!missing.TryGetValue(owner, out List<LinkEnd>? ends))
+    {
+      ends = new List<LinkEnd>();
+      missing[owner] = ends;
+    }
+
+    if (!ends.Contains(end))
+    {
+      ends.Add(end);
+    }
+  }
+
   /// <summary>The nodes touched in an owner.</summary>
   public IReadOnlyList<CodeKey> TouchedIn(CodeOwner owner) => touched[owner];
+
+  /// <summary>The ends reached in an owner that its code doesn't have.</summary>
+  public IReadOnlyList<LinkEnd> MissingIn(CodeOwner owner) => missing.GetValueOrDefault(owner) ?? new List<LinkEnd>();
 }

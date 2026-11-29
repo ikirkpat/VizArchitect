@@ -679,7 +679,7 @@ public class ComponentLevelViewModelTests
       new CodeBoxDto(core, "Orders Core", "«build unit»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false),
       new CodeBoxDto(json, "Json", "«external package»", null, CodeOwnership.External, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false),
     };
-    CodeLineDto[] lines = { new CodeLineDto(api, core, "calls", 2), new CodeLineDto(api, json, "calls", 1) };
+    CodeLineDto[] lines = { new CodeLineDto(api, core, "calls", 2, null), new CodeLineDto(api, json, "calls", 1, null) };
     openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(boxes, lines, Array.Empty<CodeCrumbDto>()));
 
     // When
