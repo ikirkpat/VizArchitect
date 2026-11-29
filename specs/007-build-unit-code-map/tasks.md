@@ -394,11 +394,14 @@ build unit with an adapter and a code path, and set the system's last-refreshed 
 the app asks "Generate its code now?"; Yes generates it, No does nothing.
 **Test on its own:** `ComponentLevelViewModel` with `ScriptedDialogService` answers.
 
-- [ ] T190 [P] [A13] RED: unit (`ComponentLevelViewModelTests.cs`) `AddBuildUnit_WithAdapterAndPath_AsksThenGenerates`, `AddBuildUnit_Declined_DoesNotGenerate`, `AddBuildUnit_NoCodePath_DoesNotAsk`, `EditCode_PathChanged_Asks`, `EditCode_PathUnchanged_DoesNotAsk`. Fails today: nothing asks.
-- [ ] T191 [A13] GREEN: after the add, edit and Edit Code dialogs' OK in `ComponentLevelViewModel.cs`, call `Dialogs.Confirm(DialogText.GenerateNowTitle, DialogText.GenerateNowQuestion, DialogText.Generate)` when it applies, then the generate callback; add the three texts to `DialogText.cs`.
-- [ ] T192 [P] [A13] RED: headless UI (`BuildUnitTests.cs`) `AddBuildUnit_ConfirmGenerate_Yes_Generates`. Fails today: no question.
-- [ ] T193 [A13] GREEN: make sure the confirm path runs in the real window (`AvaloniaDialogService.Confirm` already exists; fix anything the test shows).
-- [ ] T194 [A13] REFACTOR: tidy T191–T193; run the app suites.
+- [x] T190 [P] [A13] RED: unit (`ComponentLevelViewModelTests.cs`) `AddBuildUnit_WithAdapterAndPath_AsksThenGenerates`, `AddBuildUnit_Declined_DoesNotGenerate`, `AddBuildUnit_NoCodePath_DoesNotAsk`, `EditCode_PathChanged_Asks`, `EditCode_PathUnchanged_DoesNotAsk`. Fails today: nothing asks.
+- [x] T191 [A13] GREEN: after the add, edit and Edit Code dialogs' OK in `ComponentLevelViewModel.cs`, call `Dialogs.Confirm(DialogText.GenerateNowTitle, DialogText.GenerateNowQuestion, DialogText.Generate)` when it applies, then the generate callback; add the three texts to `DialogText.cs`.
+  - Note: The add, edit and Edit Code commands share one `OfferToGenerate`. It asks only when the build unit has an adapter and a code path different from before. `RightClickEmptySpace_AddBuildUnit_PutsTheBoxWhereYouClicked` now answers the new question with No.
+- [x] T192 [P] [A13] RED: headless UI (`BuildUnitTests.cs`) `AddBuildUnit_ConfirmGenerate_Yes_Generates`. Fails today: no question.
+  - Note: Passed when first run, since T191 was in and `AvaloniaDialogService.Confirm` already worked.
+- [x] T193 [A13] GREEN: make sure the confirm path runs in the real window (`AvaloniaDialogService.Confirm` already exists; fix anything the test shows).
+  - Note: Nothing to fix: the test passed in the real windows.
+- [x] T194 [A13] REFACTOR: tidy T191–T193; run the app suites.
 
 ## Phase 16: Polish
 

@@ -216,7 +216,33 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   private async Task AddBuildUnit()
   {
     BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForAdd(OpenSystem, ComponentId, Dialogs);
-    await Dialogs.ShowDialog(dialog);
+    bool isAdded = await Dialogs.ShowDialog(dialog);
+    if (!isAdded || dialog.AddedId is null)
+    {
+      return;
+    }
+
+    await OfferToGenerate(dialog.AddedId, null);
+  }
+
+  // Once a build unit has a language adapter and a new code path, the user is asked whether to
+  // generate its code now.
+  private async Task OfferToGenerate(ItemId buildUnitId, CodePath? previousCodePath)
+  {
+    BuildUnitDto? buildUnit = BuildUnits().FirstOrDefault(candidate => candidate.Id == buildUnitId);
+    if (buildUnit?.LanguageAdapterId is null || buildUnit.CodePath is null || buildUnit.CodePath == previousCodePath)
+    {
+      return;
+    }
+
+    bool isConfirmed = await Dialogs.Confirm(DialogText.GenerateNowTitle, DialogText.GenerateNowQuestion, DialogText.Generate);
+    if (!isConfirmed)
+    {
+      return;
+    }
+
+    BuildUnitRef buildUnitRef = new BuildUnitRef(ComponentId, buildUnitId);
+    await generateCode(new[] { buildUnitRef });
   }
 
   // A build unit opens to its code level: its top namespaces or folders.
@@ -240,7 +266,14 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   {
     BuildUnitDto buildUnit = SelectedBuildUnit();
     BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForEdit(OpenSystem, buildUnit, Dialogs);
-    await Dialogs.ShowDialog(dialog);
+    bool isEdited = await Dialogs.ShowDialog(dialog);
+    if (!isEdited)
+    {
+      return;
+    }
+
+    ItemId editedId = ItemId.Parse(dialog.IdText);
+    await OfferToGenerate(editedId, buildUnit.CodePath);
   }
 
   [RelayCommand(CanExecute = nameof(HasSelectedBox))]
@@ -256,7 +289,13 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   {
     BuildUnitDto buildUnit = SelectedBuildUnit();
     CodePathDialogViewModel dialog = new CodePathDialogViewModel(OpenSystem, buildUnit, Dialogs);
-    await Dialogs.ShowDialog(dialog);
+    bool isEdited = await Dialogs.ShowDialog(dialog);
+    if (!isEdited)
+    {
+      return;
+    }
+
+    await OfferToGenerate(buildUnit.Id, buildUnit.CodePath);
   }
 
   /// <inheritdoc />

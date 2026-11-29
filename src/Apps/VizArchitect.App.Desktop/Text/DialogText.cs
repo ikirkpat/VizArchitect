@@ -79,6 +79,15 @@ public static class DialogText
   /// <summary>The label of a build unit's code path field.</summary>
   public const string CodePathLabel = "Code path (inside the code location)";
 
+  /// <summary>The title of the question asked after a build unit gets a language adapter and a code path.</summary>
+  public const string GenerateNowTitle = "Generate code";
+
+  /// <summary>Asked after a build unit is added, or its code path is set, with a language adapter.</summary>
+  public const string GenerateNowQuestion = "Generate this build unit's code now?";
+
+  /// <summary>The button that generates the code now.</summary>
+  public const string Generate = "Generate";
+
   /// <summary>The first line of the message listing build units whose code couldn't be read.</summary>
   public const string CodeProblemsHeading = "Some code couldn't be read:";
 

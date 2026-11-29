@@ -41,6 +41,7 @@ public class BuildUnitTests
       dialog.CodePath.Text = "src/Orders.Api";
       return dialog.Confirm();
     });
+    dialogs.AnswerConfirm(false);
     Point rightClickSpot = new Point(300, 200);
 
     // When
@@ -220,5 +221,51 @@ public class BuildUnitTests
     Assert.True(await showing);
     BuildUnitDto buildUnit = Assert.Single(openSystem.Current.Components[0].BuildUnits);
     Assert.Equal(ItemId.Parse("csharp"), buildUnit.LanguageAdapterId);
+  }
+
+  [AvaloniaFact]
+  public async Task AddBuildUnit_ConfirmGenerate_Yes_Generates()
+  {
+    // Given
+    ScriptedDialogService scriptedDialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(scriptedDialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    await StartSystemInOrders(window, viewModel, scriptedDialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    AvaloniaDialogService dialogs = new AvaloniaDialogService(() => window);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(
+      openSystem,
+      OrdersId,
+      dialogs,
+      viewModel.Map.GenerateCode,
+      scope => { },
+      () => false);
+
+    // When
+    Task adding = level.AddBuildUnitCommand.ExecuteAsync(null);
+    Dispatcher.UIThread.RunJobs();
+    Window buildUnitDialog = Assert.Single(window.OwnedWindows);
+    List<TextBox> boxes = buildUnitDialog.GetVisualDescendants().OfType<TextBox>().ToList();
+    BoxNamed(boxes, BuildUnitDialog.IdBoxName).Text = "api";
+    BoxNamed(boxes, BuildUnitDialog.NameBoxName).Text = "Orders API";
+    BoxNamed(boxes, CodePathField.CodePathBoxName).Text = "src/Orders.Api/Orders.Api.csproj";
+    ClickButton(buildUnitDialog, DialogText.Ok);
+    Window confirm = Assert.Single(window.OwnedWindows);
+    string? confirmTitle = confirm.Title;
+    ClickButton(confirm, DialogText.Generate);
+    await adding;
+
+    // Then
+    Assert.Equal(DialogText.GenerateNowTitle, confirmTitle);
+    Assert.Equal(new[] { new BuildUnitRef(OrdersId, ItemId.Parse("api")) }, Assert.Single(openSystem.GenerateCodeRequests));
+    Assert.Empty(window.OwnedWindows);
+  }
+
+  private static void ClickButton(Window dialog, string content)
+  {
+    Button button = dialog.GetVisualDescendants().OfType<Button>().Single(candidate => Equals(candidate.Content, content));
+    button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    Dispatcher.UIThread.RunJobs();
   }
 }

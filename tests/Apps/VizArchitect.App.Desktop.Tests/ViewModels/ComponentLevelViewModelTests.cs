@@ -791,4 +791,146 @@ public class ComponentLevelViewModelTests
     // Then
     Assert.True(level.Boxes[0].IsMarkedNew);
   }
+
+  [Fact]
+  public async Task AddBuildUnit_WithAdapterAndPath_AsksThenGenerates()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    openSystem.StartWithCodeLocations(Path.GetFullPath("/code/shop"), null, null);
+    List<IReadOnlyList<BuildUnitRef>> generated = new List<IReadOnlyList<BuildUnitRef>>();
+    ComponentLevelViewModel level = LevelRecording(openSystem, dialogs, generated);
+    AnswerBuildUnitDialog(dialogs, "src/Api/Api.csproj");
+    dialogs.AnswerConfirm(true);
+
+    // When
+    await level.AddBuildUnitCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(new[] { DialogText.GenerateNowQuestion }, dialogs.ConfirmQuestionsAsked);
+    Assert.Equal(new[] { new BuildUnitRef(OrdersId, ItemId.Parse("api")) }, Assert.Single(generated));
+  }
+
+  [Fact]
+  public async Task AddBuildUnit_Declined_DoesNotGenerate()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    openSystem.StartWithCodeLocations(Path.GetFullPath("/code/shop"), null, null);
+    List<IReadOnlyList<BuildUnitRef>> generated = new List<IReadOnlyList<BuildUnitRef>>();
+    ComponentLevelViewModel level = LevelRecording(openSystem, dialogs, generated);
+    AnswerBuildUnitDialog(dialogs, "src/Api/Api.csproj");
+    dialogs.AnswerConfirm(false);
+
+    // When
+    await level.AddBuildUnitCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Single(dialogs.ConfirmQuestionsAsked);
+    Assert.Empty(generated);
+  }
+
+  [Fact]
+  public async Task AddBuildUnit_NoCodePath_DoesNotAsk()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    List<IReadOnlyList<BuildUnitRef>> generated = new List<IReadOnlyList<BuildUnitRef>>();
+    ComponentLevelViewModel level = LevelRecording(openSystem, dialogs, generated);
+    AnswerBuildUnitDialog(dialogs, "");
+
+    // When
+    await level.AddBuildUnitCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Empty(dialogs.ConfirmQuestionsAsked);
+    Assert.Empty(generated);
+  }
+
+  [Fact]
+  public async Task EditCode_PathChanged_Asks()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    openSystem.StartWithCodeLocations(Path.GetFullPath("/code/shop"), null, null);
+    ItemId apiId = ItemId.Parse("api");
+    openSystem.AddBuildUnit(OrdersId, apiId, "Orders API", null, CodePath.Parse("src/Old/Old.csproj"), ItemId.Parse("csharp"));
+    List<IReadOnlyList<BuildUnitRef>> generated = new List<IReadOnlyList<BuildUnitRef>>();
+    ComponentLevelViewModel level = LevelRecording(openSystem, dialogs, generated);
+    level.SelectedBox = level.Boxes[0];
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      CodePathDialogViewModel dialog = (CodePathDialogViewModel)dialogViewModel;
+      dialog.CodePath.Text = "src/New/New.csproj";
+      return dialog.Confirm();
+    });
+    dialogs.AnswerConfirm(true);
+
+    // When
+    await level.EditCodeCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Single(dialogs.ConfirmQuestionsAsked);
+    Assert.Single(generated);
+  }
+
+  [Fact]
+  public async Task EditCode_PathUnchanged_DoesNotAsk()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    openSystem.StartWithCodeLocations(Path.GetFullPath("/code/shop"), null, null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, CodePath.Parse("src/Api/Api.csproj"), ItemId.Parse("csharp"));
+    List<IReadOnlyList<BuildUnitRef>> generated = new List<IReadOnlyList<BuildUnitRef>>();
+    ComponentLevelViewModel level = LevelRecording(openSystem, dialogs, generated);
+    level.SelectedBox = level.Boxes[0];
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      CodePathDialogViewModel dialog = (CodePathDialogViewModel)dialogViewModel;
+      dialog.CodePath.Text = "src/Api/Api.csproj";
+      return dialog.Confirm();
+    });
+
+    // When
+    await level.EditCodeCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Empty(dialogs.ConfirmQuestionsAsked);
+    Assert.Empty(generated);
+  }
+
+  private static ComponentLevelViewModel LevelRecording(
+    FakeOpenSystem openSystem,
+    ScriptedDialogService dialogs,
+    List<IReadOnlyList<BuildUnitRef>> generated)
+  {
+    return new ComponentLevelViewModel(
+      openSystem,
+      OrdersId,
+      dialogs,
+      refs =>
+      {
+        generated.Add(refs);
+        return Task.CompletedTask;
+      },
+      NoCode,
+      () => false);
+  }
+
+  private static void AnswerBuildUnitDialog(ScriptedDialogService dialogs, string codePath)
+  {
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      BuildUnitDialogViewModel dialog = (BuildUnitDialogViewModel)dialogViewModel;
+      dialog.IdText = "api";
+      dialog.Name = "Orders API";
+      dialog.CodePath.Text = codePath;
+      return dialog.Confirm();
+    });
+  }
 }
