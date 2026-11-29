@@ -1,0 +1,455 @@
+# Tasks: Map a build unit's C# code, from the build unit down to its members
+
+From [request.md](request.md) and [architecture/](architecture/system-architecture.md).
+
+## Test commands
+
+| What | Command |
+|---|---|
+| Focused test | `dotnet test <test project path> --filter "FullyQualifiedName~<TestClass>.<TestMethod>"` |
+| One suite | `dotnet test <test project path>` |
+| Full suite | `dotnet test VizArchitect.sln` |
+
+A RED task whose test fails for the reason it states has succeeded. It isn't a failure to stop on.
+
+## Test suites
+
+| Suite | Project(s) | Used here for (from its When to use) |
+|---|---|---|
+| Unit | `tests/Core/VizArchitect.Core.Tests`, `tests/Apps/VizArchitect.App.Desktop.Tests` | New or changed logic in one class: `CodeKey`, the catalog, `SoftwareSystem`'s code rules, the change classes, `BuildUnitNaming`, `CodeGeneration`, `CodeMapBuilder`, `OpenSystem`, `OpenSystemApi`, `SystemMapper`, and the view models; the map math classes (`NestedBoxLayout`, `BoxPlacements`, `LinkGeometry`) follow the existing `Map/` tests there |
+| Integration | `tests/Core/VizArchitect.Core.IntegrationTests`, `tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests` (new) | `JsonSystemFolderStore` reading and writing code and package files (format 5); the C# adapter reading real sample projects. The second project is covered once T005 extends the suite's When to use, as the design's doc changes say |
+| Headless UI | `tests/Apps/VizArchitect.App.Desktop.UiTests` | One test per user action that changes a menu, a dialog or what the map shows: generate, drill down, expand, grouping, colors, badges, mismatch bar, platform libraries, Refresh All, the confirm question |
+
+Shared paths: Core `src/Core/VizArchitect.Core/`; Api `src/Core/VizArchitect.Core.Api/`; Common
+`src/Core/VizArchitect.Domain.Common/`; Port `src/Core/VizArchitect.CodePort/`; Adapter
+`src/Adapters/VizArchitect.CodePort.Net/`; App `src/Apps/VizArchitect.App.Desktop/`. Every task
+below still spells out its full path.
+
+## Phase 1: Setup
+
+- [ ] T001 Create `src/Core/VizArchitect.CodePort/VizArchitect.CodePort.csproj` (empty project like `src/Core/VizArchitect.Domain.Common/VizArchitect.Domain.Common.csproj`, referencing only `VizArchitect.Domain.Common`) and add it to `VizArchitect.sln` under the `src/Core` folder (D1).
+- [ ] T002 Create `src/Adapters/VizArchitect.CodePort.Net/VizArchitect.CodePort.Net.csproj` referencing `VizArchitect.CodePort` and the packages `Microsoft.CodeAnalysis.CSharp.Workspaces`, `Microsoft.CodeAnalysis.Workspaces.MSBuild` and `Microsoft.Build.Locator` (current stable versions in `Directory.Packages.props`; MSBuild packages pulled in by the workspace with `ExcludeAssets="runtime"` as `Microsoft.Build.Locator` requires). Add it to `VizArchitect.sln` under a new `src/Adapters` solution folder (D1, D2).
+- [ ] T003 Create `tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests/VizArchitect.CodePort.Net.IntegrationTests.csproj`, set up like `tests/Core/VizArchitect.Core.IntegrationTests/VizArchitect.Core.IntegrationTests.csproj` (xunit.v3, runner, Test SDK), referencing `VizArchitect.CodePort.Net`; add it to `VizArchitect.sln` under a new `tests/Adapters` folder (D1).
+- [ ] T004 Add a project reference from `src/Core/VizArchitect.Core/VizArchitect.Core.csproj` to `VizArchitect.CodePort`, and from `src/Apps/VizArchitect.App.Desktop/VizArchitect.App.Desktop.csproj` to `VizArchitect.CodePort.Net`.
+- [ ] T005 [P] Apply the `test-suites/integration-tests/` part of [architecture/doc-changes.md](architecture/doc-changes.md): `docs/architecture/test-suites/integration-tests/README.md`, `description.md` (Purpose, Granularity, and **When to use**: add "and for any new or changed code in a language adapter (`VizArchitect.CodePort.*`) that reads real code from disk"), `architecture.md` (Setup, Naming and organization), `usage.md`, and the suite's line in `docs/architecture/test-suites/README.md`.
+- [ ] T006 [P] Add the new enum values and enums in `src/Core/VizArchitect.Domain.Common/`, each with a `<summary>`: `Type` and `Member` in `ItemKind.cs`; `Call`, `Inherits` and `Implements` in `IntegrationIcon.cs`; new `CodeGrouping.cs` (`Namespace`, `Folder`), `CodeNodeKind.cs` (`Namespace`, `Folder`, `File`, `Type`, `Member`), `CodeOwnership.cs` (`Viewed`, `OtherOwned`, `External`). Add `KindText` cases for `Type` and `Member` in `src/Core/VizArchitect.Core/Systems/SoftwareSystem.Integrations.cs` ("a type", "a member").
+- [ ] T007 Run `dotnet build VizArchitect.sln` and `dotnet test VizArchitect.sln`; everything builds and every existing test still passes.
+
+## Phase 2: Foundational
+
+Types every action uses. `CodeKey`, the catalog and the code types have behavior, so they're test
+first; the port records and DTO shells are plain data.
+
+- [ ] T008 [P] RED: unit (`tests/Core/VizArchitect.Core.Tests/Systems/CodeKeyTests.cs`, new) `Parse_Blank_ThrowsDomainRuleException` and `Parse_TrimsAndKeepsTheText` (`" M:Orders.A.B() "` → `"M:Orders.A.B()"`). Fails today: there's no `CodeKey`.
+- [ ] T009 GREEN: add `src/Core/VizArchitect.Domain.Common/CodeKey.cs`: `sealed record`, private constructor, `Value`, `Parse(text)` throwing `DomainRuleException("A code key can't be blank.")`, `ToString() => Value`.
+- [ ] T010 REFACTOR: tidy T009 (doc comments say it's an opaque key a language adapter makes, unique within its build unit or package); run the Core unit suite.
+- [ ] T011 [P] RED: unit (`tests/Core/VizArchitect.Core.Tests/Systems/Integrations/IntegrationCatalogTests.cs`) `BuiltIn_Calls_PairsReferenceToTarget_OnTypesAndMembers_DoesNotBlockLoops`, `BuiltIn_Inherits_PairsDerivedToBase_OnTypes_BlocksLoops`, `BuiltIn_Implements_PairsTypeToInterface_OnTypes_BlocksLoops`, `SourcePointsOn_Type_IsReferenceDerivedType` and `SourcePointsOn_Member_IsReference` (icons `Call`, `Inherits`, `Implements`). Fails today: the catalog has only "package reference" and "calls out to".
+- [ ] T012 GREEN: in `src/Core/VizArchitect.Core/Systems/Integrations/IntegrationCatalog.cs` add ID properties (`ReferenceId`, `TargetId`, `CallsId`, `DerivedId`, `BaseId`, `InheritsId`, `TypePointId`, `InterfaceId`, `ImplementsId`), name constants, and `AddCalls`, `AddInherits`, `AddImplements` called from `MakeBuiltIn`, per the request's **Built-in setup** table. Update `BuiltIn`'s doc comment.
+- [ ] T013 REFACTOR: tidy T012 (one helper per pattern, no repeated literals); run the Core unit suite.
+- [ ] T014 [P] RED: unit (`tests/Core/VizArchitect.Core.Tests/Systems/CodeTypesTests.cs`, new) `ExternalPackage_Key_IsLowerCaseNameAtVersion`, `CodeOwner_ForBuildUnit_EqualsSameBuildUnit`, `LinkEnd_ForCode_EqualByOwnerAndKey` and `LinkEnd_ForCode_KindIsTypeOrMember`. Fails today: none of these types exist.
+- [ ] T015 GREEN: add in `src/Core/VizArchitect.Core/Systems/`: `CodeNode.cs` (sealed, immutable: `Key`, `Kind: CodeNodeKind`, `KindLabel`, `Name`, `NamespaceParent: CodeKey?`, `FolderParent: CodeKey?`), `BuildUnitCode.cs` (`LastGeneratedAt`, `CodeProblem: string?`, `Nodes`, `Links: IReadOnlyList<Integration>`), `ExternalPackage.cs` (`Key` = lower-case `name@version`, `Name`, `Version`, `IsPlatform`, `Nodes`), `CodeOwner.cs` (sealed record, `ForBuildUnit(componentId, id)`, `ForPackage(key)`); in `LinkEnd.cs` add `CodeOwner?`, `CodeKey?` and `ForCode(ItemKind kind, CodeOwner owner, CodeKey key)` (D4).
+- [ ] T016 REFACTOR: tidy T015 (doc comments, named factories only); run the Core unit suite.
+- [ ] T017 Add the port's plain records in `src/Core/VizArchitect.CodePort/`, each with `<param>` docs, namespace `VizArchitect.CodePort`: `ICodeAdapter.cs` (`Id: ItemId`, `Name`, `Task<CodeReadResult> Read(string projectFilePath)`, documented as never throwing for unreadable code), `CodeReadResult.cs` (+ static `WithProblem(text)`), `CodeNodeInfo.cs`, `CodeLinkInfo.cs`, `CodeTargetInfo.cs`, `CodePackageInfo.cs`, `CodeLinkKind.cs` (per [api-contract.md](architecture/vizarchitect-app-desktop/api-contract.md)).
+- [ ] T018 Add `tests/Core/VizArchitect.Core.Tests/Fakes/FakeCodeAdapter.cs`: an `ICodeAdapter` with a settable `Id`/`Name`, `Script(fullPath, CodeReadResult)`, a default problem for unscripted paths, `ReadPaths` (every path read, in order) and an optional `TaskCompletionSource` gate so a test can hold a read open.
+- [ ] T019 Add the shared Api reference types in `src/Core/VizArchitect.Core.Api/`: `BuildUnitRef.cs`, `CodeOwnerRef.cs`, `CodeBoxRef.cs`, `CodeScopeRef.cs` (with their static factories), and `CodeOwner` / `CodeKey` fields plus `ForCode` on `LinkEndRef.cs`. Map `LinkEnd` ↔ `LinkEndRef` code ends in `src/Core/VizArchitect.Core/ApiAdapters/SystemMapper.cs`.
+- [ ] T020 Run `dotnet test VizArchitect.sln`; every suite passes.
+
+## Phase 3: A1 — Pick a build unit's language adapter (breakdown 1.2; flow `pick-language-adapter.md`)
+
+**Goal:** the build unit dialog has a language adapter picker (C# or none); the choice is kept and
+saved.
+**Test on its own:** add a build unit with C# picked, save, reopen; `FakeOpenSystem.LanguageAdapters`
+in app tests.
+
+- [ ] T021 [P] [A1] RED: unit (`tests/Core/VizArchitect.Core.Tests/Systems/SoftwareSystemTests.cs`) `AddBuildUnit_KeepsLanguageAdapter`, `EditBuildUnit_ChangesLanguageAdapter` and `Restore_KeepsLanguageAdapter`. Fails today: `BuildUnit` has no language adapter.
+- [ ] T022 [A1] GREEN: add `LanguageAdapterId: ItemId?` to `src/Core/VizArchitect.Core/Systems/BuildUnit.cs`; take it in `SoftwareSystem.AddBuildUnit`, `EditBuildUnit`, `Restore` and `BuildUnitsOwnedBy` (`src/Core/VizArchitect.Core/Systems/SoftwareSystem.cs`).
+- [ ] T023 [P] [A1] RED: unit (`tests/Core/VizArchitect.Core.Tests/Editing/Changes/BuildUnitChangeTests.cs`) `AddBuildUnitChange_KeepsLanguageAdapter` and `EditBuildUnitChange_ChangesLanguageAdapter`. Fails today: the changes take no adapter.
+- [ ] T024 [A1] GREEN: add `languageAdapterId` to `src/Core/VizArchitect.Core/Editing/Changes/AddBuildUnitChange.cs` and `EditBuildUnitChange.cs`.
+- [ ] T025 [P] [A1] RED: unit (`tests/Core/VizArchitect.Core.Tests/ApiAdapters/OpenSystemApiTests.cs`) `LanguageAdapters_ListsEveryRegisteredAdapter`, `AddBuildUnit_UnknownLanguageAdapter_Throws` ("There's no language adapter with the ID …"), and (`SystemMapperTests.cs`) `ToDto_MapsLanguageAdapterId`. Fails today: no `LanguageAdapters`, no adapter parameter.
+- [ ] T026 [A1] GREEN: add `src/Core/VizArchitect.Core.Api/LanguageAdapterDto.cs`; add `LanguageAdapters` and the `languageAdapterId` parameter on `AddBuildUnit` / `EditBuildUnit` to `IOpenSystem.cs` (with `<exception>` docs); add `LanguageAdapterId` to `BuildUnitDto.cs`; `OpenSystemApi` (`src/Core/VizArchitect.Core/ApiAdapters/OpenSystemApi.cs`) takes `IEnumerable<ICodeAdapter>` (passed through `SystemSessionsApi.cs`), lists them and refuses unknown IDs; map the ID in `SystemMapper.cs`.
+- [ ] T027 [P] [A1] RED: unit (`tests/Core/VizArchitect.Core.Tests/ApiAdapters/ServiceCollectionExtensionsTests.cs`) `AddVizArchitectCore_WithACodeAdapterRegistered_OpenSystemListsIt`. Fails today: Core doesn't take adapters from DI.
+- [ ] T028 [A1] GREEN: `src/Core/VizArchitect.Core/ApiAdapters/ServiceCollectionExtensions.cs` resolves `IEnumerable<ICodeAdapter>` into `SystemSessionsApi`.
+- [ ] T029 [P] [A1] RED: integration (`tests/Core/VizArchitect.Core.IntegrationTests/Storage/JsonSystemFolderStoreTests.cs`) `Save_ThenLoad_KeepsBuildUnitLanguageAdapter`. Fails today: the build unit file has no `languageAdapter`.
+- [ ] T030 [A1] GREEN: add `LanguageAdapter` to `src/Core/VizArchitect.Core/Storage/BuildUnitFileDocument.cs` and map it both ways in `JsonSystemFolderStore.cs`.
+- [ ] T031 [A1] REFACTOR: tidy T022–T030 (parameter order matches across `SoftwareSystem`, changes and `IOpenSystem`); run the Core unit and integration suites.
+- [ ] T032 [P] [A1] RED: unit (`tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/BuildUnitDialogViewModelTests.cs`) `ForAdd_OneAdapter_PreselectsIt`, `Accept_PassesSelectedAdapter`, `ForEdit_ShowsBuildUnitsAdapter`, `Accept_NoneSelected_PassesNull`. Fails today: the dialog has no adapter.
+- [ ] T033 [A1] GREEN: add `LanguageAdapters`, `SelectedAdapter` (a "None" entry first) to `src/Apps/VizArchitect.App.Desktop/ViewModels/BuildUnitDialogViewModel.cs`; pass the existing adapter through in `RenameBuildUnitDialogViewModel.cs` and `CodePathDialogViewModel.cs`; add `LanguageAdapters` and the new parameter to `tests/Apps/VizArchitect.App.Desktop.Tests/Fakes/FakeOpenSystem.cs` (default: one adapter, `csharp` / "C#").
+- [ ] T034 [P] [A1] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/BuildUnitTests.cs`) `AddBuildUnit_PickingCSharp_KeepsTheAdapter`. Fails today: the dialog has no picker to find.
+- [ ] T035 [A1] GREEN: add the picker (`ComboBox`, `x:Name` exposed as `LanguageAdapterBoxName`) to `src/Apps/VizArchitect.App.Desktop/Views/BuildUnitDialog.axaml(.cs)`; add `LanguageAdapterLabel` and `NoLanguageAdapter` to `src/Apps/VizArchitect.App.Desktop/Text/DialogText.cs`.
+- [ ] T036 [A1] REFACTOR: tidy T033–T035; run the app unit and UI suites.
+
+## Phase 4: A2 — Generate or refresh a build unit's code (breakdown 1, 1.1.1, 1.3–1.6, 3.3, 3.4, 5.1–5.5, 6.1, 6.4, 6.6; flow `generate-code.md`)
+
+**Goal:** Generate code / Refresh code on a build unit reads its C# with the adapter, follows
+references (generating or adding build units), and applies one change.
+**Test on its own:** the adapter against sample projects; `CodeGeneration` with `FakeCodeAdapter`;
+the app against `FakeOpenSystem.GenerateCode`. Saving comes in A3.
+
+### The C# adapter (D1, D2)
+
+- [ ] T037 [A2] Add sample projects under `tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests/TestProjects/` (copied to output, excluded from compile): `TypesAndMembers`, `Groupings` (nested namespaces, folders, a nested type), `PartialTypes`, `Calls`, `CallsThroughPrivate`, `Inheritance`, `ProjectReferences` (`App` → `Lib`), `PackageReferences` (one small NuGet package plus a `System.Console` call), `NotCSharp` (an `.fsproj`). Add `SampleProjectsFixture.cs` (xunit collection fixture that runs `dotnet restore` on each once and gives each project's full path).
+- [ ] T038 [P] [A2] RED: integration (`tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests/CSharpCodeAdapterTests.cs`, new) `Read_MissingFile_ReturnsNotFoundProblem`, `Read_NotAProjectFile_ReturnsProblem`, `Read_FSharpProject_ReturnsNotCSharpProblem`. Fails today: there's no `CSharpCodeAdapter`.
+- [ ] T039 [A2] GREEN: add `src/Adapters/VizArchitect.CodePort.Net/CSharpCodeAdapter.cs` (`Id` `csharp`, `Name` "C#") and `ProjectLoader.cs` (registers `MSBuildLocator` once, opens the project with `MSBuildWorkspace`, gets the `Compilation`; missing file, wrong extension, non-C# language, no SDK and load diagnostics become `CodeReadResult.WithProblem` messages written for the user, kept as constants).
+- [ ] T040 [P] [A2] RED: integration (`CSharpCodeAdapterTests.cs`) `Read_TypesAndMembers_ReturnsOnlyPublicOnesWithKindLabels` (class, abstract class, struct, interface, record, enum and its values, delegate; method, property, field, constructor, event, indexer, operator; internal and private ones absent). Fails today: nodes aren't read.
+- [ ] T041 [A2] GREEN: add `src/Adapters/VizArchitect.CodePort.Net/SymbolReader.cs` (public types and members, keys from Roslyn's documentation comment IDs) and `CSharpKindLabels.cs` (the «…» labels as constants).
+- [ ] T042 [P] [A2] RED: integration (`CSharpCodeAdapterTests.cs`) `Read_Groupings_GivesNamespaceAndFolderParents` (nested namespaces, folder and file nodes, a nested type's parents are its holding type) and `Read_PartialType_ShowsOnceUnderItsFirstFileWithAllMembers`. Fails today: no namespace, folder or file nodes.
+- [ ] T043 [A2] GREEN: extend `SymbolReader.cs` with namespace, folder and file nodes and both parents; folder and file keys from paths relative to the project folder with `/`.
+- [ ] T044 [A2] REFACTOR: tidy T039–T043 (short methods, no repeated literals); run the adapter integration suite.
+- [ ] T045 [P] [A2] RED: integration (`CSharpCodeAdapterTests.cs`) `Read_Calls_FindsMethodConstructorPropertyAndFieldUse`, `Read_SameMemberCalledTwice_OneLink`, `Read_SelfCall_LinksMemberToItself`. Fails today: no links.
+- [ ] T046 [A2] GREEN: add `src/Adapters/VizArchitect.CodePort.Net/CallFinder.cs` and `TargetResolver.cs` (targets in this project).
+- [ ] T047 [P] [A2] RED: integration (`CSharpCodeAdapterTests.cs`) `Read_PublicCallsPrivateThatCallsPublic_CreditsThePublicCaller` and `Read_PrivateMembersCallingEachOther_StopsAndCredits` (OQ24). Fails today: calls from hidden members are dropped.
+- [ ] T048 [A2] GREEN: in `CallFinder.cs`, follow calls through non-public members (visited set) and credit them to each public caller.
+- [ ] T049 [P] [A2] RED: integration (`CSharpCodeAdapterTests.cs`) `Read_Inheritance_BaseClassAndBaseInterfacesAreInherits` and `Read_ClassAndStructInterfaces_AreImplements` (OQ23, OQ25). Fails today: no inheritance links.
+- [ ] T050 [A2] GREEN: add `src/Adapters/VizArchitect.CodePort.Net/InheritanceFinder.cs` using `TargetResolver`.
+- [ ] T051 [P] [A2] RED: integration (`CSharpCodeAdapterTests.cs`) `Read_ProjectReference_ListsItsPathAndTargetsIt` and `Read_PackageCalls_GivesPackageWithTouchedNodesOnly` (name, version, touched member with its type and namespace, nothing else; `System.Console` package `IsPlatform`). Fails today: other projects and packages aren't resolved.
+- [ ] T052 [A2] GREEN: extend `TargetResolver.cs` to place a symbol in another project (`CodeTargetInfo.ProjectPath`) or a package (`PackageKey`, from the metadata reference's NuGet path or the framework reference), and build `CodePackageInfo` with only touched nodes.
+- [ ] T053 [A2] REFACTOR: tidy T046–T052; run the adapter integration suite.
+- [ ] T054 [P] [A2] RED: integration (`tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests/AddCSharpCodeAdapterTests.cs`, new) `AddCSharpCodeAdapter_RegistersItAsICodeAdapter`. Fails today: no extension.
+- [ ] T055 [A2] GREEN: add `src/Adapters/VizArchitect.CodePort.Net/ServiceCollectionExtensions.cs` (`AddCSharpCodeAdapter`, single instance); call it in `src/Apps/VizArchitect.App.Desktop/App.axaml.cs` before building the provider.
+
+### Core rules and the change (D3, D4)
+
+- [ ] T056 [P] [A2] RED: unit (`tests/Core/VizArchitect.Core.Tests/Systems/SoftwareSystemCodeTests.cs`, new) `SetBuildUnitCode_KeepsNodesAndLinks`, `SetBuildUnitCode_ReplacesEarlierContents`, `SetBuildUnitCode_LinkFromNodeNotInBuildUnit_Throws`, `SetBuildUnitCode_PatternDoesNotPairPoints_Throws`, `SetBuildUnitCode_PointNotAllowedOnMember_Throws`, `SetBuildUnitCode_SelfCall_IsAllowed`, `SetBuildUnitCode_FarEndMissing_IsAllowed`, `SetBuildUnitCode_SamePairTwice_Throws`, `SetBuildUnitCodeProblem_KeepsEarlierNodes`. Fails today: no `SetBuildUnitCode`.
+- [ ] T057 [A2] GREEN: add `src/Core/VizArchitect.Core/Systems/SoftwareSystem.Code.cs` (partial): `SetBuildUnitCode`, `SetBuildUnitCodeProblem`, `ExternalPackages`, `SetExternalPackages`, `AllLinks()`; add `Code: BuildUnitCode?` to `BuildUnit.cs` and keep it through `SoftwareSystem` edits and `Restore`.
+- [ ] T058 [P] [A2] RED: unit (`tests/Core/VizArchitect.Core.Tests/Systems/SoftwareSystemIntegrationTests.cs`) `AddIntegration_CodeEnd_ThrowsFromCodeOnly` and `RemoveIntegration_FoundInCode_Throws`. Fails today: there's no code end check and no `IsFromCode`.
+- [ ] T059 [A2] GREEN: add `IsFromCode` (default false) to `src/Core/VizArchitect.Core/Systems/Integration.cs`; add `FromCodeOnlyReason` and the two checks in `SoftwareSystem.Integrations.cs`.
+- [ ] T060 [P] [A2] RED: unit (`SoftwareSystemCodeTests.cs`) `ReplaceCodeSourceReferences_ReplacesOnlyFromCodeLinks`, `ReplaceCodeSourceReferences_SkipsPairLinkedByHand`, `ReplaceCodeSourceReferences_AllowsOtherComponent`, `BuildUnitWithCodePath_FindsItInAnyComponent`. Fails today: neither method exists.
+- [ ] T061 [A2] GREEN: add `ReplaceCodeSourceReferences` and `BuildUnitWithCodePath` to `SoftwareSystem.Code.cs`; let `RequireLinkIsAllowed` accept build units in other components only when `IsFromCode`.
+- [ ] T062 [P] [A2] RED: unit (`SoftwareSystemCodeTests.cs`) `EditBuildUnit_NewId_RePointsCodeLinksIntoIt`, `EditComponent_NewId_RePointsCodeLinks`, `RemoveBuildUnit_KeepsOtherBuildUnitsCodeLinksIntoIt`. Fails today: code links aren't re-pointed.
+- [ ] T063 [A2] GREEN: make `RePointLinks` in `SoftwareSystem.Integrations.cs` also re-point every `BuildUnitCode.Links` end (owner build unit), leaving them on remove.
+- [ ] T064 [A2] REFACTOR: tidy T057–T063 (code rules in `SoftwareSystem.Code.cs` only, reasons as constants); run the Core unit suite.
+- [ ] T065 [P] [A2] RED: unit (`tests/Core/VizArchitect.Core.Tests/Generating/BuildUnitNamingTests.cs`, new) `FreeIdAndName_FromProjectName` (`Orders.Core` → `orders-core`, "Orders.Core"), `FreeIdAndName_Taken_AddsNumber` (`orders-core-2`, "Orders.Core 2"), `FreeIdAndName_OddCharacters_GivesValidId`. Fails today: no `BuildUnitNaming`.
+- [ ] T066 [A2] GREEN: add `src/Core/VizArchitect.Core/Generating/BuildUnitNaming.cs`.
+- [ ] T067 [P] [A2] RED: unit (`tests/Core/VizArchitect.Core.Tests/Editing/Changes/GenerateCodeChangeTests.cs`, new) `ApplyTo_AddsPlannedBuildUnits`, `ApplyTo_SetsCodeForEachRead`, `ApplyTo_Problem_KeepsOldCodeAndSetsProblem`, `ApplyTo_MergesPackagesByKey`, `ApplyTo_DropsPackagesNothingUses`, `ApplyTo_SkipsBuildUnitRemovedMeanwhile`, `FilesToWrite_CodeFilesAddedBuildUnitsAndPackages`, `FilesToDelete_UnusedPackages`. Fails today: no `GenerateCodeChange`.
+- [ ] T068 [A2] GREEN: add `src/Core/VizArchitect.Core/Editing/Changes/GenerateCodeChange.cs`; add `ForBuildUnitCode` and `ForExternalPackage` to `src/Core/VizArchitect.Core/Storage/ItemRef.cs` (with `IsBuildUnitCode`, `PackageKey`); teach `ExistsNow` in `src/Core/VizArchitect.Core/Editing/OpenSystem.cs` both new kinds.
+- [ ] T069 [A2] REFACTOR: tidy T066–T068; run the Core unit suite.
+- [ ] T070 [P] [A2] RED: unit (`tests/Core/VizArchitect.Core.Tests/Generating/CodeGenerationTests.cs`, new, with `FakeCodeAdapter`) `Run_ReadsTheBuildUnit_AppliesOneChange` (one `Changed`), `Run_NoAdapter_SetsProblem`, `Run_NoCodePath_SetsProblem`, `Run_NoCodeLocation_SetsProblem`, `Run_AdapterProblem_KeepsOldContents`. Fails today: no `CodeGeneration`.
+- [ ] T071 [A2] GREEN: add `src/Core/VizArchitect.Core/Generating/CodeGeneration.cs` and `ReadOutcome.cs`: build full paths from `OpenSystem.CodeLocation` and `CodePath`, pick the adapter by ID, read, map `CodeReadResult` into `CodeNode`s and code `Integration`s (pattern and points from `CodeLinkKind`), apply one `GenerateCodeChange`.
+- [ ] T072 [P] [A2] RED: unit (`CodeGenerationTests.cs`) `Run_ReferencedNeverGenerated_ReadsItToo`, `Run_ReferencedAlreadyGenerated_DoesNotReadIt`, `Run_ReferencedMissing_UsesBuildUnitWithSameCodePath`, `Run_ReferencedMissing_AddsToUsersComponent`, `Run_ReferenceOutsideCodeLocation_BecomesExternalPackage`, `Run_ReferenceLoop_ReadsEachOnce`, `Run_ChainedBuildUnitFails_CarriesOn`, `Run_LinkTargets_PointAtOwningBuildUnitOrPackage`, `Run_ProjectReferences_BecomeSourceReferenceLinks`. Fails today: references aren't followed.
+- [ ] T073 [A2] GREEN: extend `CodeGeneration.cs` with the read queue, matching by code path, planned adds through `BuildUnitNaming`, target mapping and source reference links.
+- [ ] T074 [P] [A2] RED: unit (`CodeGenerationTests.cs`, `tests/Core/VizArchitect.Core.Tests/Editing/OpenSystemTests.cs`) `Run_MarksAddedAndChainedBuildUnitsNew_NotRequestedOnes`, `Run_WhileRunning_IsGeneratingIsTrue`, `Run_SecondRunWhileRunning_Throws`. Fails today: `OpenSystem` has no `IsGenerating` or `MarkedNew`.
+- [ ] T075 [A2] GREEN: add `IsGenerating`, `MarkedNew` and `MarkNew` to `OpenSystem.cs`; set and clear `IsGenerating` around the run (also on failure) in `CodeGeneration.cs`.
+- [ ] T076 [A2] REFACTOR: tidy T071–T075 (split long methods, no step comments); run the Core unit suite.
+- [ ] T077 [P] [A2] RED: unit (`tests/Core/VizArchitect.Core.Tests/ApiAdapters/OpenSystemApiTests.cs`) `GenerateCode_RunsAndRaisesChangedOnce`, `GenerateCode_UnknownBuildUnit_Throws`, `IsGenerating_FollowsTheRun`; (`SystemMapperTests.cs`) `ToDto_MapsCodeStatusAndMarks` (`HasCode`, `LastGeneratedAt`, `CodeProblem`, `IsMarkedNew`), `ToDto_MapsExternalPackages`, `ToDto_MapsIsFromCode`. Fails today: none of these members exist.
+- [ ] T078 [A2] GREEN: add `GenerateCode` and `IsGenerating` to `src/Core/VizArchitect.Core.Api/IOpenSystem.cs`; add the new fields to `BuildUnitDto.cs`, `SystemDto.cs` (`ExternalPackages`), `IntegrationDto.cs` (`IsFromCode`); add `ExternalPackageDto.cs`; implement in `OpenSystemApi.cs` (owns one `CodeGeneration`) and `SystemMapper.cs`.
+- [ ] T079 [A2] REFACTOR: tidy T078; run the Core unit suite.
+
+### App
+
+- [ ] T080 [A2] Extend `tests/Apps/VizArchitect.App.Desktop.Tests/Fakes/FakeOpenSystem.cs`: `GenerateCode` records the refs it got, can be held open, and can set `CodeProblem` on build units; `IsGenerating`; the new DTO fields.
+- [ ] T081 [P] [A2] RED: unit (`tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/SystemMapViewModelTests.cs`) `GenerateCode_IsGeneratingWhileRunning`, `GenerateCode_RequestedBuildUnitHasProblem_ShowsIt`, `GenerateCode_DomainRuleException_ShowsError`. Fails today: no `GenerateCode`.
+- [ ] T082 [A2] GREEN: add `GenerateCode(IReadOnlyList<BuildUnitRef>)` and `IsGenerating` to `src/Apps/VizArchitect.App.Desktop/ViewModels/SystemMapViewModel.cs` (problems in one message from `DialogText.CodeProblemsFormat`).
+- [ ] T083 [P] [A2] RED: unit (`tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/ComponentLevelViewModelTests.cs`) `BoxMenu_NeverGenerated_HasGenerateCode`, `BoxMenu_Generated_HasRefreshCode`, `GenerateCodeCommand_GeneratesTheSelectedBuildUnit`. Fails today: no such menu item.
+- [ ] T084 [A2] GREEN: add the menu item and `GenerateCodeCommand` to `src/Apps/VizArchitect.App.Desktop/ViewModels/ComponentLevelViewModel.cs` (takes `SystemMapViewModel.GenerateCode` as a callback); add `GenerateCode`, `RefreshCode`, `GeneratingCode` to `src/Apps/VizArchitect.App.Desktop/Text/MapText.cs`.
+- [ ] T085 [P] [A2] RED: unit (`tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/MainWindowViewModelTests.cs`) `WhileGenerating_SaveAndEditCommandsAreDisabled`. Fails today: nothing checks `IsGenerating`.
+- [ ] T086 [A2] GREEN: `MainWindowViewModel.cs` and the level commands' `CanExecute` check `SystemMapViewModel.IsGenerating`.
+- [ ] T087 [P] [A2] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/GenerateCodeTests.cs`, new) `GenerateCode_FromBuildUnitMenu_ShowsBusyOverlayThenProblem`. Fails today: no menu item or overlay.
+- [ ] T088 [A2] GREEN: add the busy overlay (`x:Name` constant) over the map in `src/Apps/VizArchitect.App.Desktop/Views/SystemMapView.axaml(.cs)`, bound to `IsGenerating`.
+- [ ] T089 [A2] REFACTOR: tidy T082–T088; run the app unit and UI suites.
+
+## Phase 5: A3 — Keep generated contents in the system folder (breakdown 1.8, 1.9; flow `save-and-open.md`)
+
+**Goal:** generated code and external packages are saved in their own files and come back on open;
+opening never reads code.
+**Test on its own:** `JsonSystemFolderStore` round trips in a `TempFolder`; change classes with
+`FakeSystemFolderStore`.
+
+- [ ] T090 [P] [A3] RED: integration (`tests/Core/VizArchitect.Core.IntegrationTests/Storage/JsonSystemFolderStoreTests.cs`) `Save_GeneratedBuildUnit_WritesCodeFile_LoadReadsIt`, `Save_ExternalPackage_WritesPackageFile_LoadReadsIt`, `Save_DeletesUnusedPackageFile`, `Save_WritesFormatVersion5`, `Save_FromCodeLinkToOtherComponent_RoundTrips`, `Load_CodeFileForMissingBuildUnit_ThrowsNamingTheFile`, `Load_PackageFileNameDoesNotMatch_ThrowsNamingTheFile`. Fails today: no code or package files.
+- [ ] T091 [P] [A3] RED: integration (`JsonSystemFolderStoreTests.cs`) `Load_Version4Folder_OpensWithNoCode`. **Guard test**: version 4 folders already open, and must keep opening once the version becomes 5.
+- [ ] T092 [A3] GREEN: add `src/Core/VizArchitect.Core/Storage/BuildUnitCodeFileDocument.cs`, `CodeNodeFileDocument.cs`, `CodeLinkFileDocument.cs`, `ExternalPackageFileDocument.cs`; add `FromCode` and the target component to `IntegrationFileDocument.cs`; in `JsonSystemFolderStore.cs` add `CodeFolderName` (`code`), `ExternalPackagesFolderName` (`external-packages`), `FormatVersion = 5`, writing and deleting the new `ItemRef`s, and loading them into `SoftwareSystem.Restore` (D3).
+- [ ] T093 [P] [A3] RED: unit (`tests/Core/VizArchitect.Core.Tests/Editing/Changes/BuildUnitChangeTests.cs`, `ComponentChangeTests.cs`) `RemoveBuildUnitChange_DeletesCodeFile`, `EditBuildUnitChange_NewId_MovesCodeFile`, `RemoveComponentChange_DeletesCodeFiles`, `EditComponentChange_NewId_MovesCodeFiles`. Fails today: those changes don't know about code files.
+- [ ] T094 [A3] GREEN: add the code file refs to `RemoveBuildUnitChange.cs`, `EditBuildUnitChange.cs`, `RemoveComponentChange.cs`, `EditComponentChange.cs` in `src/Core/VizArchitect.Core/Editing/Changes/`, only for build units that have code.
+- [ ] T095 [P] [A3] RED: unit (`tests/Core/VizArchitect.Core.Tests/Editing/OpenSystemTests.cs`) `Save_AfterGenerate_PassesCodeAndPackageFilesToTheStore`. Fails today: `Save` filters out refs it doesn't know.
+- [ ] T096 [A3] GREEN: finish `OpenSystem.GatherFilesToWrite` / `ExistsNow` for code and package refs.
+- [ ] T097 [A3] REFACTOR: tidy T092–T096 (file names as constants, wrapped errors name the file); run the Core unit and integration suites.
+
+## Phase 6: A4 — Drill into a build unit's code (breakdown 2, 2.1.1–2.1.4, 2.2, 2.4, 2.5, 4.4, 6.3; flow `see-code-level.md`)
+
+**Goal:** double-clicking a build unit (or any box with contents) shows its own level with
+labeled boxes; breadcrumbs grow and go back.
+**Test on its own:** `CodeMapBuilder` over a hand-built `SoftwareSystem`; app levels against
+scripted `CodeMapDto`s.
+
+- [ ] T098 [P] [A4] RED: unit (`tests/Core/VizArchitect.Core.Tests/CodeMaps/CodeMapBuilderTests.cs`, new) `Build_BuildUnit_NamespaceGrouping_ShowsTopNamespaces`, `Build_Namespace_ShowsInnerNamespacesAndTypes_NoFiles`, `Build_Type_ShowsNestedTypesAndMembers`, `Build_BuildUnit_FolderGrouping_ShowsTopFoldersAndFiles`, `Build_File_ShowsItsTypes`, `Build_Boxes_CarryKindLabelAndKind`, `Build_Member_CannotExpand`, `Build_NeverGenerated_IsEmpty`, `Build_UnknownScope_Throws`. Fails today: no `CodeMapBuilder`.
+- [ ] T099 [A4] GREEN: add `src/Core/VizArchitect.Core/CodeMaps/CodeIndex.cs` (nodes by owner and key, children per grouping) and `CodeMapBuilder.cs` with its result types (`CodeMap`, `CodeMapBox`), children only.
+- [ ] T100 [P] [A4] RED: unit (`CodeMapBuilderTests.cs`) `Build_Path_FollowsTheGrouping` (build unit › namespace › type), `Build_PackageScope_ShowsTouchedNamespaces`. Fails today: no path or package scope.
+- [ ] T101 [A4] GREEN: add the path and package scopes to `CodeMapBuilder.cs`.
+- [ ] T102 [A4] REFACTOR: tidy T099–T101; run the Core unit suite.
+- [ ] T103 [P] [A4] RED: unit (`tests/Core/VizArchitect.Core.Tests/ApiAdapters/OpenSystemApiTests.cs`) `CodeMapFor_MapsBoxesAndPath` and `CodeMapFor_AfterChanged_ReadsNewContents`. Fails today: no `CodeMapFor`.
+- [ ] T104 [A4] GREEN: add `CodeMapFor` to `IOpenSystem.cs`; add `CodeMapRequest.cs`, `CodeMapDto.cs`, `CodeBoxDto.cs`, `CodeCrumbDto.cs` in `src/Core/VizArchitect.Core.Api/`; implement in `OpenSystemApi.cs` (keeps a `CodeIndex` until the next `Changed`) and map in `SystemMapper.cs`.
+- [ ] T105 [A4] Extend `FakeOpenSystem.cs`: `ScriptCodeMap(request scope, CodeMapDto)` and the requests it got.
+- [ ] T106 [P] [A4] RED: unit (`tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/CodeLevelViewModelTests.cs`, new) `Reload_BoxesFromCodeMap_WithKindLabelAndShape`, `OpenBox_WithContents_DrillsIn`, `OpenBox_Member_CannotOpen`, `MapMenu_IsEmpty_NoAddRenameRemove`, `EmptyHint_NeverGenerated`. Fails today: no `CodeLevelViewModel`.
+- [ ] T107 [A4] GREEN: add `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLevelViewModel.cs` and `BoxShape.cs`; in `MapBoxViewModel.cs` make `Key` a string first-class property and add `Node: CodeBoxRef?`, `KindLabel`, `Shape`, `CanExpand`; add `NeverGeneratedHint` to `MapText.cs`.
+- [ ] T108 [P] [A4] RED: unit (`SystemMapViewModelTests.cs`) `OpenCode_ShowsACachedLevelPerScope`, `Breadcrumbs_AddBuildUnitAndPath`, `BreadcrumbClick_ShowsThatScope`, `OpenCode_OtherBuildUnitsNode_UsesThatBuildUnitsPath`; (`ComponentLevelViewModelTests.cs`) `OpenBox_BuildUnit_OpensItsCode`. Fails today: build units can't be opened.
+- [ ] T109 [A4] GREEN: add code levels, `OpenCode` and the longer breadcrumbs to `SystemMapViewModel.cs`; make `OpenBuildUnit` / `CanOpenBuildUnit` in `ComponentLevelViewModel.cs` call it.
+- [ ] T110 [A4] REFACTOR: tidy T107–T109; run the app unit suite.
+- [ ] T111 [P] [A4] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/DrillDownTests.cs`) `DoubleClickBuildUnit_ShowsItsNamespaces`, `DoubleClickType_ShowsMembersWithKindLabels`, `BreadcrumbClick_GoesBackUp`. Fails today: build units don't open.
+- [ ] T112 [A4] GREEN: in `src/Apps/VizArchitect.App.Desktop/Map/MapCanvas.cs` draw «kind label» above the name and the type and member shapes; expose `KindLabelOf(boxKey)` for tests.
+- [ ] T113 [A4] REFACTOR: tidy T112; run the UI suite.
+
+## Phase 7: A5 — See code links and their points (breakdown 3.1, 3.2, 3.2.1, 3.5–3.8, 4.1–4.3, 4.5, 6.2, 6.5, 2.3.2, 2.3.3; flow `code-links-and-points.md`)
+
+**Goal:** lines for "calls", "inherits" and "implements", rolled up with counts, with edge boxes
+for far ends, other build units' touched nodes and external packages; point icons on hover; no hand
+linking.
+**Test on its own:** `CodeMapBuilder` with links seeded through `SetBuildUnitCode`; app levels
+against scripted lines.
+
+- [ ] T114 [P] [A5] RED: unit (`CodeMapBuilderTests.cs`) `Lines_BetweenShownNodes_OneLine`, `Lines_EndsInsideClosedBoxes_RollUpWithCount`, `Lines_SelfCall_FromEqualsTo`, `Lines_EndOffThisLevel_GoesToAnEdgeBox`. Fails today: the builder makes no lines.
+- [ ] T115 [A5] GREEN: add links by end to `CodeIndex.cs`; add roll-up to the nearest shown box, counts per pair and pattern, and edge boxes (`IsAtEdge`) to `CodeMapBuilder.cs`.
+- [ ] T116 [P] [A5] RED: unit (`CodeMapBuilderTests.cs`) `OtherBuildUnit_ShowsOnlyLinkedNodes_InTheirHoldingBoxes`, `Lines_IntoTheViewedBuildUnit_FromAnotherOne_Show`, `Package_ShowsOnlyTouchedNodes`, `ComponentScope_ShowsBuildUnitsPackagesAndRolledUpLines`, `ComponentScope_OtherComponentsEnd_IsAnEdgeBox`. Fails today: only the scope's own nodes show.
+- [ ] T117 [A5] GREEN: add other build units' touched nodes, packages and the component scope to `CodeMapBuilder.cs`.
+- [ ] T118 [A5] REFACTOR: tidy T115–T117 (split the builder into small methods; no step comments); run the Core unit suite.
+- [ ] T119 [P] [A5] RED: unit (`OpenSystemApiTests.cs`) `CodeMapFor_MapsLinesWithCounts`; `SourcePointsOn_Type_GivesReferenceDerivedType` as a **guard test** (passes once T012 is in, since `SourcePointsOn` reads the catalog). Fails today (the first): `CodeMapDto` has no lines.
+- [ ] T120 [A5] GREEN: add `CodeLineDto.cs` and `Lines` to `CodeMapDto.cs`; map them in `SystemMapper.cs`.
+- [ ] T121 [P] [A5] RED: unit (`CodeLevelViewModelTests.cs`) `Lines_FromCodeMap_LabelWithCount`, `SourcePointsOf_TypeBox_GivesCodePoints`, `StartLinking_OnCodeLevel_ShowsFromCodeOnly`, `LineMenu_HasNoRemove`; (`ComponentLevelViewModelTests.cs`) `Reload_ShowsPackagesAndCodeLines` (hand-made lines still there). Fails today: no code lines.
+- [ ] T122 [A5] GREEN: in `MapLineViewModel.cs` make `Link` nullable and add `Count`; build lines in `CodeLevelViewModel.cs`; override linking to show `MapText.FromCodeOnly`; `ComponentLevelViewModel.cs` adds the component's `CodeMapFor` boxes and lines.
+- [ ] T123 [P] [A5] RED: unit (`tests/Apps/VizArchitect.App.Desktop.Tests/Map/LinkGeometryTests.cs`) `SelfLoop_GivesALoopBesideTheBoxWithArrowAndLabel`. Fails today: no self-loop.
+- [ ] T124 [A5] GREEN: add `SelfLoop` to `src/Apps/VizArchitect.App.Desktop/Map/LinkGeometry.cs`.
+- [ ] T125 [A5] REFACTOR: tidy T122–T124; run the app unit suite.
+- [ ] T126 [P] [A5] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/CodeLinkTests.cs`, new) `CodeLevel_ShowsCallsLineWithCount`, `CodeLevel_SelfCall_DrawsALoop`, `HoverType_ShowsItsThreePointIcons`. Fails today: no code lines are drawn.
+- [ ] T127 [A5] GREEN: draw self-loops and "pattern (n)" labels in `src/Apps/VizArchitect.App.Desktop/Map/MapCanvas.Links.cs`; add `DrawCall`, `DrawInherits`, `DrawImplements` to `Map/IntegrationIcons.cs`.
+- [ ] T128 [A5] REFACTOR: tidy T127; run the UI suite.
+
+## Phase 8: A6 — Expand and collapse a box in place (breakdown 2.3, 2.3.1; flow `expand-collapse.md`)
+
+**Goal:** Expand (menu, +/− toggle, Ctrl+E) shows a box's contents inside it, nested as deep as the
+user likes; lines start at the inner boxes.
+**Test on its own:** builder with an expanded set; level view model toggling; `NestedBoxLayout`
+alone.
+
+- [ ] T129 [P] [A6] RED: unit (`CodeMapBuilderTests.cs`) `Expanded_BoxHoldsItsChildren`, `Expanded_InsideExpanded_Nests`, `Expanded_LinesStartAtInnerBoxes`, `Expanded_MemberIsIgnored`, `ComponentScope_ExpandedBuildUnit_ShowsItsTopGroups`. Fails today: `Expanded` is ignored.
+- [ ] T130 [A6] GREEN: use `CodeMapRequest.Expanded` in `CodeMapBuilder.cs` (children, `IsExpanded`, roll-up to inner boxes); map `Children` in `SystemMapper.cs`.
+- [ ] T131 [A6] REFACTOR: tidy T130; run the Core unit suite.
+- [ ] T132 [P] [A6] RED: unit (`CodeLevelViewModelTests.cs`) `Expand_AddsToExpandedAndReloads`, `Collapse_RemovesIt`, `Expand_CannotRunOnMember`; (`ComponentLevelViewModelTests.cs`) `Expand_BuildUnit_ReloadsWithIt`. Fails today: no expand commands.
+- [ ] T133 [A6] GREEN: add `ExpandCommand`, `CollapseCommand` and the expanded set to `src/Apps/VizArchitect.App.Desktop/ViewModels/MapLevelViewModel.cs`; add `Children`, `IsExpanded` to `MapBoxViewModel.cs`; add the menu items with `MapText.Expand` / `Collapse` in both levels.
+- [ ] T134 [P] [A6] RED: unit (`tests/Apps/VizArchitect.App.Desktop.Tests/Map/NestedBoxLayoutTests.cs`, new) `Layout_ExpandedBox_HoldsItsChildrenWithoutOverlap`, `Layout_NestedTwice_GrowsBothBoxes`; (`BoxPlacementsTests.cs`) `Sync_NestedKeys_KeepDraggedSpots`. Fails today: no `NestedBoxLayout`.
+- [ ] T135 [A6] GREEN: add `src/Apps/VizArchitect.App.Desktop/Map/NestedBoxLayout.cs` (children with `BoxLayout`, box sized around them, then the level); key nested boxes by full key in `Map/BoxPlacements.cs`.
+- [ ] T136 [A6] REFACTOR: tidy T133–T135; run the app unit suite.
+- [ ] T137 [P] [A6] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/ExpandTests.cs`, new) `ExpandFromMenu_ShowsChildrenInsideTheBox`, `ClickToggle_ExpandsAndCollapses`, `CtrlE_ExpandsTheSelectedBox`. Fails today: nothing draws children.
+- [ ] T138 [A6] GREEN: draw nested boxes and the +/− toggle (hit test runs `ExpandCommand` / `CollapseCommand`) in `Map/MapCanvas.cs` using `NestedBoxLayout`; add the Ctrl+E (Cmd+E) key binding in `Views/SystemMapView.axaml`.
+- [ ] T139 [A6] REFACTOR: tidy T138; run the UI suite.
+
+## Phase 9: A7 — Switch between namespace and folder grouping (breakdown 2.1; flow `switch-grouping.md`)
+
+**Goal:** View → Group Code by Folder redraws every code level by folder; the choice is unsaved work
+saved with the system.
+**Test on its own:** `SetCodeGroupingChange`; a store round trip; the menu command against
+`FakeOpenSystem`.
+
+- [ ] T140 [P] [A7] RED: unit (`SoftwareSystemTests.cs`) `CodeGrouping_IsNamespaceByDefault`, `SetCodeGrouping_ChangesIt`; (`tests/Core/VizArchitect.Core.Tests/Editing/Changes/SetCodeGroupingChangeTests.cs`, new) `ApplyTo_SetsGrouping_WritesSystemFile`. Fails today: no grouping.
+- [ ] T141 [A7] GREEN: add `CodeGrouping` and `SetCodeGrouping` to `SoftwareSystem.cs` (and `Restore`); add `src/Core/VizArchitect.Core/Editing/Changes/SetCodeGroupingChange.cs`.
+- [ ] T142 [P] [A7] RED: integration (`JsonSystemFolderStoreTests.cs`) `Save_ThenLoad_KeepsCodeGrouping`. Fails today: `system.json` has no `codeGrouping`.
+- [ ] T143 [A7] GREEN: add `CodeGrouping` to `src/Core/VizArchitect.Core/Storage/SystemFileDocument.cs` and map it in `JsonSystemFolderStore.cs`.
+- [ ] T144 [P] [A7] RED: unit (`OpenSystemApiTests.cs`) `SetCodeGrouping_RaisesChanged_AndCodeMapUsesIt`; (`SystemMapperTests.cs`) `ToDto_MapsCodeGrouping`. Fails today: no `SetCodeGrouping`.
+- [ ] T145 [A7] GREEN: add `SetCodeGrouping` to `IOpenSystem.cs` and `CodeGrouping` to `SystemDto.cs`; implement in `OpenSystemApi.cs` and `SystemMapper.cs`.
+- [ ] T146 [A7] REFACTOR: tidy T141–T145; run the Core suites.
+- [ ] T147 [P] [A7] RED: unit (`MainWindowViewModelTests.cs`) `GroupByFolder_TogglesTheGrouping_AndIsChecked`; (`SystemMapViewModelTests.cs`) `GroupingChange_LevelOnANamespace_GoesToItsBuildUnit`. Fails today: no command.
+- [ ] T148 [A7] GREEN: add `GroupByFolderCommand` and `IsGroupedByFolder` to `MainWindowViewModel.cs`; handle levels not in the new grouping in `SystemMapViewModel.cs`; add `SetCodeGrouping` to `FakeOpenSystem.cs`.
+- [ ] T149 [P] [A7] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/ViewMenuTests.cs`) `GroupCodeByFolder_RedrawsTheBuildUnitByFolder`. Fails today: no menu item.
+- [ ] T150 [A7] GREEN: add the checkable View menu item to `Views/MainWindow.axaml(.cs)` with `WindowText.GroupCodeByFolder`.
+- [ ] T151 [A7] REFACTOR: tidy T148–T150; run the app suites.
+
+## Phase 10: A8 — Tell the viewed build unit, other owned build units and outside code apart (breakdown 8, 4.2; flow `ownership-colors.md`)
+
+**Goal:** viewed build unit light blue, other owned build units darker light blue, packages and
+external systems gray.
+**Test on its own:** the builder's `Ownership`; `MapCanvas.FillOf` in UI tests.
+
+- [ ] T152 [P] [A8] RED: unit (`CodeMapBuilderTests.cs`) `Ownership_ViewedBuildUnitsNodes_AreViewed`, `Ownership_OtherBuildUnits_AreOtherOwned`, `Ownership_Packages_AreExternal`. Fails today: boxes have no ownership.
+- [ ] T153 [A8] GREEN: set `Ownership` in `CodeMapBuilder.cs`; map it to `CodeBoxDto.Ownership` in `SystemMapper.cs`.
+- [ ] T154 [P] [A8] RED: unit (`CodeLevelViewModelTests.cs`) `Reload_MapsOwnershipToBoxes`; (`WorldLevelViewModelTests.cs`) `ExternalSystemBox_OwnershipIsExternal`. Fails today: `MapBoxViewModel` has only `IsExternal`.
+- [ ] T155 [A8] GREEN: add `src/Apps/VizArchitect.App.Desktop/ViewModels/BoxOwnership.cs`; replace `IsExternal` with `Ownership` in `MapBoxViewModel.cs` and every user (`WorldLevelViewModel.cs`, `Map/MapCanvas.cs`, tests).
+- [ ] T156 [P] [A8] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/OwnershipColorTests.cs`) `OtherBuildUnitsBox_IsDarkerLightBlue`, `PackageBox_IsGray`. Fails today: no darker fill.
+- [ ] T157 [A8] GREEN: add `OtherOwnedBoxFill` (`#CFDDF0`) to `Map/MapCanvas.cs` and fill by `Ownership`.
+- [ ] T158 [A8] REFACTOR: tidy T155–T157; run the app suites.
+
+## Phase 11: A9 — See a build unit's last-generated time and marks (breakdown 1.3.1, 1.7, 5.6; flow `build-unit-status.md`)
+
+**Goal:** build unit boxes show "Generated …" or "Never generated", a "code not found" badge with
+the reason, and a "new" badge until the system closes.
+**Test on its own:** level view models against DTO fields; badges in UI tests.
+
+- [ ] T159 [P] [A9] RED: unit (`CodeMapBuilderTests.cs`) `BuildUnitBox_CarriesLastGeneratedProblemAndNewMark`. Fails today: code boxes have no status.
+- [ ] T160 [A9] GREEN: fill `LastGeneratedAt`, `CodeProblem`, `IsMarkedNew` on build unit boxes in `CodeMapBuilder.cs` and `SystemMapper.cs`.
+- [ ] T161 [P] [A9] RED: unit (`ComponentLevelViewModelTests.cs`) `Box_NeverGenerated_SaysSo`, `Box_Generated_ShowsLocalTime`, `Box_CodeProblem_IsCodeNotFound`, `Box_MarkedNew_IsMarkedNew`; same for build unit boxes in `CodeLevelViewModelTests.cs`. Fails today: no status on boxes.
+- [ ] T162 [A9] GREEN: add `StatusText`, `IsCodeNotFound`, `CodeProblem`, `IsMarkedNew` to `MapBoxViewModel.cs`; fill them in both levels; add `GeneratedFormat`, `NeverGenerated`, `CodeNotFound`, `New` to `MapText.cs`.
+- [ ] T163 [P] [A9] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/BuildUnitStatusTests.cs`, new) `BuildUnitBox_ShowsNeverGenerated`, `BuildUnitBox_CodeNotFound_ShowsBadgeWithReason`, `BuildUnitBox_MarkedNew_ShowsNewBadge`. Fails today: nothing drawn.
+- [ ] T164 [A9] GREEN: draw the status line and badges (tooltip with the reason) in `Map/MapCanvas.cs`; expose `StatusTextOf` / `BadgesOf(boxKey)` for tests.
+- [ ] T165 [A9] REFACTOR: tidy T162–T164; run the app suites.
+
+## Phase 12: A10 — See and fix a link that doesn't match the other build unit's code (breakdown 5.2, 5.2.1, 5.3.2; flow `mismatch-refresh.md`)
+
+**Goal:** a link whose far end isn't in the other build unit shows a warning with that build
+unit's last-generated time and a Refresh button that clears it.
+**Test on its own:** builder with a missing far end; the Refresh command against
+`FakeOpenSystem.GenerateCode`.
+
+- [ ] T166 [P] [A10] RED: unit (`CodeMapBuilderTests.cs`) `Mismatch_FarEndNotFound_LineHasMismatchAndStandInBox`, `Mismatch_NeverGenerated_HasNoTime`, `Mismatch_BuildUnitGone_CannotRefresh`. Fails today: no mismatch.
+- [ ] T167 [P] [A10] RED: unit (`CodeMapBuilderTests.cs`) `Mismatch_FarEndNowFound_IsGone`. **Guard test** once T166's GREEN is in: worked out on read, so a refreshed build unit clears it.
+- [ ] T168 [A10] GREEN: work out mismatches and stand-in boxes (named from the key) in `CodeMapBuilder.cs`; add `MismatchDto.cs` and `CodeLineDto.Mismatch`; map in `SystemMapper.cs`.
+- [ ] T169 [P] [A10] RED: unit (`CodeLevelViewModelTests.cs`) `SelectedMismatchedLine_RefreshGeneratesThatBuildUnit`, `LineMenu_Mismatched_HasRefresh`, `LineMenu_CannotRefresh_HasNone`. Fails today: lines carry no mismatch.
+- [ ] T170 [A10] GREEN: add `Mismatch` to `MapLineViewModel.cs`; add `RefreshMismatchedCommand` and the line menu item to `MapLevelViewModel.cs`; add `MismatchFormat`, `NeverGenerated` reuse and `Refresh` to `MapText.cs`.
+- [ ] T171 [P] [A10] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/MismatchTests.cs`, new) `SelectMismatchedLine_ShowsBarWithTime_RefreshGenerates`. Fails today: no bar.
+- [ ] T172 [A10] GREEN: add the warning bar (`x:Name` constants) to `Views/SystemMapView.axaml(.cs)`, shown for the selected line's `Mismatch`; draw the warning marker on the line in `Map/MapCanvas.Links.cs`.
+- [ ] T173 [A10] REFACTOR: tidy T168–T172; run the Core unit and app suites.
+
+## Phase 13: A11 — Show or hide platform libraries (breakdown 6.7; flow `platform-libraries.md`)
+
+**Goal:** platform libraries are hidden until View → Show Platform Libraries is checked.
+**Test on its own:** builder with a platform package; the toggle against `FakeOpenSystem`.
+
+- [ ] T174 [P] [A11] RED: unit (`CodeMapBuilderTests.cs`) `PlatformPackage_Hidden_LeavesOutItsBoxAndLines` and `PlatformPackage_Shown_Appears`. Fails today: `ShowsPlatformLibraries` is ignored.
+- [ ] T175 [A11] GREEN: filter `IsPlatform` packages and their links in `CodeMapBuilder.cs`.
+- [ ] T176 [P] [A11] RED: unit (`SystemMapViewModelTests.cs`) `ShowsPlatformLibraries_FalseByDefault_LevelsPassIt`; (`MainWindowViewModelTests.cs`) `ShowPlatformLibraries_TogglesIt`. Fails today: no such state.
+- [ ] T177 [A11] GREEN: add `ShowsPlatformLibraries` to `SystemMapViewModel.cs` (levels read it into every `CodeMapRequest` and reload on change) and `ShowPlatformLibrariesCommand` to `MainWindowViewModel.cs`.
+- [ ] T178 [P] [A11] RED: headless UI (`ViewMenuTests.cs`) `ShowPlatformLibraries_ShowsThePlatformBox`. Fails today: no menu item.
+- [ ] T179 [A11] GREEN: add the checkable View menu item to `Views/MainWindow.axaml(.cs)` with `WindowText.ShowPlatformLibraries`.
+- [ ] T180 [A11] REFACTOR: tidy T175–T179; run the suites touched.
+
+## Phase 14: A12 — Refresh all code (breakdown 1.1.2; flow `refresh-all-code.md`)
+
+**Goal:** Edit → Refresh All Code (Ctrl+R) and a button above the map generate or refresh every
+build unit with an adapter and a code path, and set the system's last-refreshed time.
+**Test on its own:** `CodeGeneration` with `FakeCodeAdapter`; the command against `FakeOpenSystem`.
+
+- [ ] T181 [P] [A12] RED: unit (`CodeGenerationTests.cs`) `RunAll_ReadsEveryBuildUnitWithAdapterAndPath`, `RunAll_SetsLastRefreshedAt`. Fails today: no Refresh All.
+- [ ] T182 [A12] GREEN: add the Refresh All path to `CodeGeneration.cs` and `LastRefreshedAt` to `GenerateCodeChange.cs` (writes `system.json`); add a `SetLastRefreshedAt` method to `SoftwareSystem.cs`.
+- [ ] T183 [P] [A12] RED: unit (`OpenSystemApiTests.cs`) `RefreshAllCode_RunsAndRaisesChangedOnce`. Fails today: no `RefreshAllCode`.
+- [ ] T184 [A12] GREEN: add `RefreshAllCode` to `IOpenSystem.cs` and `OpenSystemApi.cs`; record it in `FakeOpenSystem.cs`.
+- [ ] T185 [P] [A12] RED: unit (`MainWindowViewModelTests.cs`) `RefreshAllCode_RunsAndShowsProblems`, `RefreshAllCode_NoSystemOpen_IsDisabled`. Fails today: no command.
+- [ ] T186 [A12] GREEN: add `RefreshAllCode` to `SystemMapViewModel.cs` and `RefreshAllCodeCommand` to `MainWindowViewModel.cs`.
+- [ ] T187 [P] [A12] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/MainWindowTests.cs`) `EditMenu_RefreshAllCode_HasCtrlR_AndRuns`; (`MapNavigationTests.cs`) `RefreshAllCodeButton_Runs`. Fails today: no menu item or button.
+- [ ] T188 [A12] GREEN: add the Edit menu item and its shortcut to `Views/MainWindow.axaml(.cs)` (`WindowText.RefreshAllCode`) and the button to `Views/SystemMapView.axaml` (`MapText.RefreshAllCode`).
+- [ ] T189 [A12] REFACTOR: tidy T182–T188; run the suites touched.
+
+## Phase 15: A13 — Offer to generate when a build unit is added or its code path is set (breakdown 1.1.3; flow `confirm-generate-on-add.md`)
+
+**Goal:** after adding a build unit, or changing its code path, with an adapter and a code path,
+the app asks "Generate its code now?"; Yes generates it, No does nothing.
+**Test on its own:** `ComponentLevelViewModel` with `ScriptedDialogService` answers.
+
+- [ ] T190 [P] [A13] RED: unit (`ComponentLevelViewModelTests.cs`) `AddBuildUnit_WithAdapterAndPath_AsksThenGenerates`, `AddBuildUnit_Declined_DoesNotGenerate`, `AddBuildUnit_NoCodePath_DoesNotAsk`, `EditCode_PathChanged_Asks`, `EditCode_PathUnchanged_DoesNotAsk`. Fails today: nothing asks.
+- [ ] T191 [A13] GREEN: after the add, edit and Edit Code dialogs' OK in `ComponentLevelViewModel.cs`, call `Dialogs.Confirm(DialogText.GenerateNowTitle, DialogText.GenerateNowQuestion, DialogText.Generate)` when it applies, then the generate callback; add the three texts to `DialogText.cs`.
+- [ ] T192 [P] [A13] RED: headless UI (`BuildUnitTests.cs`) `AddBuildUnit_ConfirmGenerate_Yes_Generates`. Fails today: no question.
+- [ ] T193 [A13] GREEN: make sure the confirm path runs in the real window (`AvaloniaDialogService.Confirm` already exists; fix anything the test shows).
+- [ ] T194 [A13] REFACTOR: tidy T191–T193; run the app suites.
+
+## Phase 16: Polish
+
+- [ ] T195 [P] Run `/mich-docs-init-module-architecture "VizArchitect.CodePort" src/Core/VizArchitect.CodePort` and `/mich-docs-init-module-architecture "VizArchitect.CodePort.Net" src/Adapters/VizArchitect.CodePort.Net`.
+- [ ] T196 [P] Apply the rest of [architecture/doc-changes.md](architecture/doc-changes.md) to `docs/architecture/services.md`, `service-level-diagram.md`, `external-dependencies.md`, `modules/VizArchitect.Core.md`, `modules/VizArchitect.Core.Api.md`, `modules/VizArchitect.Domain.Common.md`, and `components/vizarchitect-app-desktop/` (`conventions.md`, `components.md`, `component-diagram.md`, `README.md`).
+- [ ] T197 [P] Run `/mich-docs-init-domain-concept` for Language Adapter (`Adapters`), Namespace, Code Folder, Code File, Type, Member (`Map/Code`) and External Package (`Map`), then apply the request's **Domain changes** to `docs/domain/map/build-unit.md`, `integration/integration.md`, `integration/integration-pattern.md`, `integration/source-integration-point.md`, `integration/target-integration-point.md`, `map/actual-state.md`, `map/component.md`, `map/system.md`, `docs/domain/README.md` and `docs/domain/ontology.ttl`.
+- [ ] T198 Remove anything left unused (search the repo for `IsExternal`, the old `AddBuildUnit` / `EditBuildUnit` signatures and `CanOpenBuildUnit => false`), and check the working tree for stray files.
+- [ ] T199 Run `dotnet test VizArchitect.sln`; every suite passes.
+- [ ] T200 Hand check in the app with the `run` skill: set a code location on a real multi-project C# repo, add one build unit with C#, accept the generate question, check the new marks and added build units, drill down, expand, switch grouping, show platform libraries, refresh another build unit to clear a mismatch, save, reopen without reading code.
+- [ ] T201 Measure generation time on that repo (first generate and a refresh) and write the numbers in this file under T200, for the speed target the request leaves open (G2).
+
+## Dependencies
+
+```mermaid
+flowchart LR
+  S[Setup] --> F[Foundational]
+  F --> A1[A1 Pick adapter]
+  A1 --> A2[A2 Generate]
+  A2 --> A3[A3 Save and open]
+  A2 --> A4[A4 Drill down]
+  A4 --> A5[A5 Code links]
+  A5 --> A6[A6 Expand]
+  A4 --> A7[A7 Grouping]
+  A5 --> A8[A8 Colors]
+  A2 --> A9[A9 Status and marks]
+  A5 --> A10[A10 Mismatch]
+  A5 --> A11[A11 Platform libraries]
+  A2 --> A12[A12 Refresh all]
+  A2 --> A13[A13 Confirm on add]
+  A3 --> P[Polish]
+  A6 --> P
+  A7 --> P
+  A8 --> P
+  A9 --> P
+  A10 --> P
+  A11 --> P
+  A12 --> P
+  A13 --> P
+```
+
+- A2 needs A1's adapter ID on the build unit to pick an adapter.
+- A3 saves what A2 makes; ship them together.
+- A5's roll-up and edge boxes need A4's builder and code level; A6, A8, A10 and A11 all work on A5's
+  lines and other build units' boxes.
+- A9's code-level badges use A4's code boxes; its component-level part could start right after A2.
+
+## Parallel examples
+
+| Action | Can run together |
+|---|---|
+| Setup | T005, T006 |
+| Foundational | T008, T011, T014; then T017, T018, T019 |
+| A1 | T021, T023, T025, T027, T029; then T032, T034 |
+| A2 | adapter RED tasks T038–T051 in turn alongside Core T056–T074; T081, T083, T085, T087 |
+| A3 | T090, T091, T093, T095 |
+| A4 | T098, T100, T103; T106, T108; T111 |
+| A5 | T114, T116, T119; T121, T123; T126 |
+| A6 | T129; T132, T134; T137 |
+| A7 | T140, T142, T144; T147, T149 |
+| A8 | T152, T154, T156 |
+| A9 | T159, T161, T163 |
+| A10 | T166, T167, T169, T171 |
+| A11 | T174, T176, T178 |
+| A12 | T181, T183, T185, T187 |
+| A13 | T190, T192 |
+| Polish | T195, T196, T197 |
+
+Across actions: the adapter half of A2 (T037–T055) and the Core half (T056–T079) can be built by
+different people at once. After A5, A6, A8, A10 and A11 can run alongside each other; A9, A12 and
+A13 can run alongside A4 onward.
+
+## Implementation strategy
+
+1. **First increment: Setup, Foundational, A1, A2, A3.** A build unit with C# picked can be
+   generated, its code (and every project it uses) read and saved, and reopened. Nothing new is
+   drawn yet beyond the menu item, busy overlay and problems message, but the data is real and
+   tested end to end. Don't ship A2 without A3: generated code would be lost on save.
+2. **A4 then A5.** Drill into the code and see the links: the core of the feature.
+3. **A6, A8, A10, A11** in any order: expand, colors, mismatch, platform libraries.
+4. **A7, A9, A12, A13** in any order: grouping toggle, status badges, Refresh All, the confirm
+   question.
+5. **Polish** last: docs, domain docs, cleanup, full suite, a hand check on a real repo, and the
+   speed measurement.
+
+## Report
+
+- **Total tasks:** 201.
+- **Per action:** Setup 7, Foundational 13, A1 16, A2 53, A3 8, A4 16, A5 15, A6 11, A7 12, A8 7,
+  A9 7, A10 8, A11 7, A12 9, A13 5, Polish 7.
+- **Parallel opportunities:** most RED tasks in each action (table above); the adapter and Core
+  halves of A2; A6/A8/A10/A11 after A5; A9/A12/A13 alongside A4 onward.
+- **How each action is tested on its own:** the "Test on its own" line in each phase.
+- **Suggested first increment:** Setup + Foundational + A1 + A2 + A3.
+- **Suites with a missing or `TBD` When to use:** none. But no suite's When to use covers the new
+  adapter project (`VizArchitect.CodePort.Net`) yet; T005 extends the integration suite's, as the
+  design's doc changes say, before the adapter's tests are written.
+
+## Completion checks
+
+- [x] C1 every action with a flow chart has a phase.
+- [x] C2 every class, table, endpoint and chosen decision option in the design has a task.
+- [x] C3 every task traces back to the design, a decision or an answered open question.
+- [x] C4 every change to behavior is covered test-first: a RED task (or a marked guard test) before
+  its GREEN task, and a REFACTOR task after it.
+- [x] C5 every change has a RED task in each test suite whose When to use calls for one, and every
+  RED task names its suite.
+
+**Fixed while checking:**
+- C1: the 13 flows map to A1–A13; request 7 (external systems) has no flow, as it's out of scope.
+- C2: added T019 for the shared Api reference types, T018 for `FakeCodeAdapter`, T105 for scripting
+  `CodeMapFor` in `FakeOpenSystem`, T182 for `LastRefreshedAt` (used in `refresh-all-code.md`),
+  T094 for the build unit and component changes that move or delete code files, and T201 for the
+  open speed target (non-functional "speed to be measured").
+- C3: the integration suite doc update (T005) traces to the design's doc changes; the sample
+  projects (T037) to D2's "read real projects" tests.
+- C4: marked T091 (version 4 folders still open) and T167 (mismatch clears on read) as guard tests;
+  marked the `SourcePointsOn` part of T119 as a guard test.
+- C5: gave A3 no headless UI test, since saving changes no menu, dialog or map; gave A7 an
+  integration test for `codeGrouping` in `system.json` (T142), since it's a Storage change.
