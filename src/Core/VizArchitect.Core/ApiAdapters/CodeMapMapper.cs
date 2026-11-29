@@ -1,6 +1,7 @@
 using VizArchitect.Core.Api;
 using VizArchitect.Core.CodeMaps;
 using VizArchitect.Core.Systems;
+using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.ApiAdapters;
@@ -26,8 +27,9 @@ public static class CodeMapMapper
   public static CodeMapDto ToDto(CodeMap map)
   {
     List<CodeBoxDto> boxes = map.Boxes.Select(ToDto).ToList();
+    List<CodeLineDto> lines = map.Lines.Select(ToDto).ToList();
     List<CodeCrumbDto> path = map.Path.Select(ToDto).ToList();
-    return new CodeMapDto(boxes, path);
+    return new CodeMapDto(boxes, lines, path);
   }
 
   /// <summary>A box an Api ref names, in Core's terms.</summary>
@@ -82,6 +84,14 @@ public static class CodeMapMapper
       box.Status?.LastGeneratedAt,
       box.Status?.CodeProblem,
       isMarkedNew);
+  }
+
+  private static CodeLineDto ToDto(CodeMapLine line)
+  {
+    CodeBoxRef from = ToRef(line.From);
+    CodeBoxRef to = ToRef(line.To);
+    string patternName = IntegrationCatalog.BuiltIn.Pattern(line.PatternId).Name;
+    return new CodeLineDto(from, to, patternName, line.Count);
   }
 
   private static CodeCrumbDto ToDto(CodeCrumb crumb)

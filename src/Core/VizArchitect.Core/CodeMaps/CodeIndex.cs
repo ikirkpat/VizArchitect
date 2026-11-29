@@ -11,6 +11,7 @@ namespace VizArchitect.Core.CodeMaps;
 public sealed class CodeIndex
 {
   private readonly Dictionary<CodeOwner, OwnerCode> owners = new Dictionary<CodeOwner, OwnerCode>();
+  private readonly List<Integration> links = new List<Integration>();
 
   /// <summary>
   /// Indexes the system's code as it is now.
@@ -28,6 +29,17 @@ public sealed class CodeIndex
     {
       owners[CodeOwner.ForPackage(package.Key)] = new OwnerCode(package.Nodes, true);
     }
+
+    links.AddRange(system.AllLinks().Where(link => link.Source.IsCode));
+  }
+
+  /// <summary>
+  /// Every link found in code with at least one end held by one of these build units or packages,
+  /// in the order they were found.
+  /// </summary>
+  public IEnumerable<Integration> LinksTouching(IReadOnlyCollection<CodeOwner> touched)
+  {
+    return links.Where(link => touched.Contains(link.Source.CodeOwner!) || touched.Contains(link.Target.CodeOwner!));
   }
 
   /// <summary>Whether the build unit or package is in the system.</summary>

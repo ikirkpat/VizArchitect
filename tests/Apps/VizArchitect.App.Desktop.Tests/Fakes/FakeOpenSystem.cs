@@ -112,7 +112,7 @@ public sealed class FakeOpenSystem : IOpenSystem
       return map;
     }
 
-    return new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeCrumbDto>());
+    return new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>());
   }
 
   /// <summary>

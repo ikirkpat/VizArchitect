@@ -133,7 +133,7 @@ public class CodeLevelViewModelTests
 
   internal static CodeMapDto MapOf(params CodeBoxDto[] boxes)
   {
-    return new CodeMapDto(boxes, new[] { new CodeCrumbDto("Orders API", ApiScope) });
+    return new CodeMapDto(boxes, Array.Empty<CodeLineDto>(), new[] { new CodeCrumbDto("Orders API", ApiScope) });
   }
 
   internal static CodeBoxDto Box(string key, string name, string kindLabel, CodeNodeKind kind, CodeOwnership ownership = CodeOwnership.Viewed)

@@ -5,6 +5,7 @@ using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Settings;
 using VizArchitect.Core.Systems;
+using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Core.Tests.Fakes;
 using VizArchitect.Domain.Common;
 
@@ -738,5 +739,55 @@ public class OpenSystemApiTests
     // Then
     Assert.Empty(before.Boxes);
     Assert.Single(after.Boxes);
+  }
+
+  [Fact]
+  public void CodeMapFor_MapsLinesWithCounts()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(null, null);
+    SoftwareSystem system = openSystem.System;
+    ItemId apiId = ItemId.Parse("api");
+    system.AddComponent(OrdersId, "Orders", null);
+    system.AddBuildUnit(OrdersId, apiId, "Orders API", null, null);
+    CodeOwner owner = CodeOwner.ForBuildUnit(OrdersId, apiId);
+    CodeNode a = new CodeNode(CodeKey.Parse("T:A"), CodeNodeKind.Type, "«class»", "A", null, null);
+    CodeNode run = new CodeNode(CodeKey.Parse("M:A.Run"), CodeNodeKind.Member, "«method»", "Run()", a.Key, a.Key);
+    CodeNode b = new CodeNode(CodeKey.Parse("T:B"), CodeNodeKind.Type, "«class»", "B", null, null);
+    CodeNode one = new CodeNode(CodeKey.Parse("M:B.One"), CodeNodeKind.Member, "«method»", "One()", b.Key, b.Key);
+    CodeNode two = new CodeNode(CodeKey.Parse("M:B.Two"), CodeNodeKind.Member, "«method»", "Two()", b.Key, b.Key);
+    Integration[] calls =
+    {
+      new Integration(LinkEnd.ForCode(ItemKind.Member, owner, run.Key), IntegrationCatalog.ReferenceId, LinkEnd.ForCode(ItemKind.Member, owner, one.Key), IntegrationCatalog.TargetId, IntegrationCatalog.CallsId),
+      new Integration(LinkEnd.ForCode(ItemKind.Member, owner, run.Key), IntegrationCatalog.ReferenceId, LinkEnd.ForCode(ItemKind.Member, owner, two.Key), IntegrationCatalog.TargetId, IntegrationCatalog.CallsId),
+    };
+    system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { a, run, b, one, two }, calls));
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    CodeOwnerRef ownerRef = CodeOwnerRef.ForBuildUnit(OrdersId, apiId);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(ownerRef)), Array.Empty<CodeBoxRef>(), false);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    CodeLineDto line = Assert.Single(map.Lines);
+    Assert.Equal(CodeBoxRef.ForNode(ownerRef, a.Key), line.From);
+    Assert.Equal(CodeBoxRef.ForNode(ownerRef, b.Key), line.To);
+    Assert.Equal("calls", line.PatternName);
+    Assert.Equal(2, line.Count);
+  }
+
+  [Fact]
+  public void SourcePointsOn_Type_GivesReferenceDerivedType()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+
+    // When
+    IReadOnlyList<SourcePointDto> points = api.SourcePointsOn(ItemKind.Type);
+
+    // Then
+    Assert.Equal(new[] { "reference", "derived", "type" }, points.Select(point => point.Id.Value));
+    Assert.Equal(new[] { IntegrationIcon.Call, IntegrationIcon.Inherits, IntegrationIcon.Implements }, points.Select(point => point.Icon));
   }
 }

@@ -4,14 +4,28 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.Core.CodeMaps;
 
 /// <summary>
-/// Works out what one code level of the map shows: the scope's children in the system's grouping,
-/// and the breadcrumb path down to it. Read only; it changes nothing.
+/// Works out what one code level of the map shows. Below a build unit, package or node: the
+/// scope's children in the system's grouping, boxes at the edge for far ends elsewhere in the same
+/// build unit, and the other build units and packages the level's links reach, each holding only
+/// the nodes those links touch. On a component's level: its build units, the packages their code
+/// uses, and build units of other components at the edge. Links are rolled up to the nearest shown
+/// boxes, one line per pair and pattern with a count. Read only; it changes nothing.
 /// </summary>
 public sealed class CodeMapBuilder
 {
+  /// <summary>The label shown above a build unit's name on a code level.</summary>
+  public const string BuildUnitKindLabel = "«build unit»";
+
+  /// <summary>The label shown above an external package's name on a code level.</summary>
+  public const string PackageKindLabel = "«external package»";
+
   private readonly SoftwareSystem system;
   private readonly CodeIndex index;
   private readonly CodeMapQuery query;
+  private readonly HashSet<CodeBoxKey> shownInside = new HashSet<CodeBoxKey>();
+  private readonly List<CodeMapBox> edgeBoxes = new List<CodeMapBox>();
+  private readonly ForeignCode foreign = new ForeignCode();
+  private readonly LineTally lines = new LineTally();
 
   private CodeMapBuilder(SoftwareSystem system, CodeIndex index, CodeMapQuery query)
   {
@@ -31,20 +45,43 @@ public sealed class CodeMapBuilder
     IReadOnlyCollection<BuildUnitKey> markedNew)
   {
     CodeMapBuilder builder = new CodeMapBuilder(system, index, query);
-    return builder.Build();
+    if (query.Scope.ComponentId is not null)
+    {
+      return builder.BuildComponentLevel(query.Scope.ComponentId);
+    }
+
+    return builder.BuildBoxLevel(query.Scope.Box!);
   }
 
-  private CodeMap Build()
+  private CodeMap BuildBoxLevel(CodeBoxKey scopeBox)
   {
-    CodeBoxKey scopeBox = query.Scope.Box!;
     RequireScope(scopeBox);
 
-    List<CodeMapBox> boxes = index
-      .ChildrenOf(scopeBox.Owner, scopeBox.Key, query.Grouping)
-      .Select(node => NodeBox(scopeBox.Owner, node))
+    List<CodeMapBox> boxes = ChildBoxesOf(scopeBox.Owner, scopeBox.Key);
+    CodeOwner[] owners = { scopeBox.Owner };
+    AddLines(owners, end => IsBelow(end, scopeBox), end => PlaceOffBoxLevel(end, scopeBox));
+
+    IEnumerable<CodeMapBox> foreignBoxes = foreign.Owners.Select(owner => TouchedTreeBox(owner));
+    List<CodeMapBox> allBoxes = boxes.Concat(edgeBoxes).Concat(foreignBoxes).ToList();
+    return new CodeMap(allBoxes, lines.All(), PathTo(scopeBox));
+  }
+
+  private CodeMap BuildComponentLevel(ItemId componentId)
+  {
+    Component component = system.Components.FirstOrDefault(candidate => candidate.Id == componentId)
+      ?? throw new DomainRuleException($"There's no component with the ID \"{componentId}\".");
+
+    List<CodeOwner> owners = component.BuildUnits
+      .Select(buildUnit => CodeOwner.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id))
       .ToList();
 
-    return new CodeMap(boxes, Array.Empty<CodeMapLine>(), PathTo(scopeBox));
+    List<CodeMapBox> boxes = owners.Select(owner => OwnerBox(owner, CodeOwnership.Viewed, false)).ToList();
+    shownInside.UnionWith(boxes.Select(box => box.Key));
+    AddLines(owners, end => owners.Contains(end.CodeOwner!) && HasNode(end), PlaceOffComponentLevel);
+
+    IEnumerable<CodeMapBox> foreignBoxes = foreign.Owners.Select(owner => OwnerBox(owner, OwnershipOf(owner), owner.IsBuildUnit));
+    List<CodeMapBox> allBoxes = boxes.Concat(foreignBoxes).ToList();
+    return new CodeMap(allBoxes, lines.All(), Array.Empty<CodeCrumb>());
   }
 
   private void RequireScope(CodeBoxKey box)
@@ -58,6 +95,168 @@ public sealed class CodeMapBuilder
     {
       throw new DomainRuleException($"There's no code node \"{box.Key}\" here.");
     }
+  }
+
+  private List<CodeMapBox> ChildBoxesOf(CodeOwner owner, CodeKey? key)
+  {
+    List<CodeMapBox> boxes = new List<CodeMapBox>();
+    foreach (CodeNode node in index.ChildrenOf(owner, key, query.Grouping))
+    {
+      CodeMapBox box = NodeBox(owner, node, ScopeOwnershipOf(owner), false, Array.Empty<CodeMapBox>());
+      shownInside.Add(box.Key);
+      boxes.Add(box);
+    }
+
+    return boxes;
+  }
+
+  // Every code link with an end inside the level becomes part of a line between the shown boxes
+  // its ends are in. Links that start and end inside one closed box aren't shown.
+  private void AddLines(
+    IReadOnlyCollection<CodeOwner> owners,
+    Func<LinkEnd, bool> isInside,
+    Func<LinkEnd, CodeBoxKey?> placeOff)
+  {
+    foreach (Integration link in index.LinksTouching(owners))
+    {
+      bool isSourceInside = isInside(link.Source);
+      bool isTargetInside = isInside(link.Target);
+      if (!isSourceInside && !isTargetInside)
+      {
+        continue;
+      }
+
+      CodeBoxKey? from = isSourceInside ? DeepestShownBoxOf(link.Source) : placeOff(link.Source);
+      CodeBoxKey? to = isTargetInside ? DeepestShownBoxOf(link.Target) : placeOff(link.Target);
+      if (from is null || to is null)
+      {
+        continue;
+      }
+
+      bool isSelfLink = link.Source == link.Target;
+      if (from == to && !isSelfLink)
+      {
+        continue;
+      }
+
+      lines.Add(from, to, link.PatternId);
+    }
+  }
+
+  // Whether an end is a node below the scope (the scope's own node doesn't count).
+  private bool IsBelow(LinkEnd end, CodeBoxKey scopeBox)
+  {
+    if (end.CodeOwner != scopeBox.Owner || !HasNode(end))
+    {
+      return false;
+    }
+
+    if (scopeBox.Key is null)
+    {
+      return true;
+    }
+
+    return index.AncestorsOf(scopeBox.Owner, end.CodeKey!, query.Grouping).Contains(scopeBox.Key);
+  }
+
+  private bool HasNode(LinkEnd end) => index.NodeOf(end.CodeOwner!, end.CodeKey!) is not null;
+
+  // Off a box's level, a far end in the same build unit gets its own box at the edge; one in
+  // another build unit or a package shows inside that owner's box.
+  private CodeBoxKey? PlaceOffBoxLevel(LinkEnd end, CodeBoxKey scopeBox)
+  {
+    if (!HasNode(end))
+    {
+      return null;
+    }
+
+    if (end.CodeOwner == scopeBox.Owner)
+    {
+      return EdgeBoxFor(end);
+    }
+
+    foreign.Touch(end.CodeOwner!, end.CodeKey!);
+    return new CodeBoxKey(end.CodeOwner!, end.CodeKey!);
+  }
+
+  // Off a component's level, a far end is shown as its whole build unit (at the edge) or package.
+  private CodeBoxKey? PlaceOffComponentLevel(LinkEnd end)
+  {
+    CodeOwner owner = end.CodeOwner!;
+    if (!index.Has(owner))
+    {
+      return null;
+    }
+
+    foreign.Touch(owner, null);
+    return new CodeBoxKey(owner, null);
+  }
+
+  // The innermost shown box holding the end's node: the node itself, or the closest box around it.
+  private CodeBoxKey? DeepestShownBoxOf(LinkEnd end)
+  {
+    CodeOwner owner = end.CodeOwner!;
+    CodeBoxKey ownerBox = new CodeBoxKey(owner, null);
+    IEnumerable<CodeKey> chain = index.AncestorsOf(owner, end.CodeKey!, query.Grouping).Append(end.CodeKey!);
+    foreach (CodeKey key in chain.Reverse())
+    {
+      CodeBoxKey box = new CodeBoxKey(owner, key);
+      if (shownInside.Contains(box))
+      {
+        return box;
+      }
+    }
+
+    if (shownInside.Contains(ownerBox))
+    {
+      return ownerBox;
+    }
+
+    return null;
+  }
+
+  private CodeBoxKey EdgeBoxFor(LinkEnd end)
+  {
+    CodeOwner owner = end.CodeOwner!;
+    CodeNode node = index.NodeOf(owner, end.CodeKey!)!;
+    CodeBoxKey key = new CodeBoxKey(owner, node.Key);
+    if (!edgeBoxes.Any(box => box.Key == key))
+    {
+      edgeBoxes.Add(NodeBox(owner, node, ScopeOwnershipOf(owner), true, Array.Empty<CodeMapBox>()));
+    }
+
+    return key;
+  }
+
+  // Another build unit or a package, expanded to show only the nodes this level's links touch,
+  // each inside the nodes holding it.
+  private CodeMapBox TouchedTreeBox(CodeOwner owner)
+  {
+    HashSet<CodeKey> shown = new HashSet<CodeKey>();
+    foreach (CodeKey touched in foreign.TouchedIn(owner))
+    {
+      shown.Add(touched);
+      shown.UnionWith(index.AncestorsOf(owner, touched, query.Grouping));
+    }
+
+    IReadOnlyList<CodeMapBox> children = TouchedChildren(owner, null, shown);
+    CodeMapBox ownerBox = OwnerBox(owner, OwnershipOf(owner), false);
+    return ownerBox with { IsExpanded = true, Children = children };
+  }
+
+  private IReadOnlyList<CodeMapBox> TouchedChildren(CodeOwner owner, CodeKey? key, HashSet<CodeKey> shown)
+  {
+    return index.ChildrenOf(owner, key, query.Grouping)
+      .Where(node => shown.Contains(node.Key))
+      .Select(node => TouchedNodeBox(owner, node, shown))
+      .ToList();
+  }
+
+  private CodeMapBox TouchedNodeBox(CodeOwner owner, CodeNode node, HashSet<CodeKey> shown)
+  {
+    IReadOnlyList<CodeMapBox> children = TouchedChildren(owner, node.Key, shown);
+    bool isExpanded = children.Count > 0;
+    return NodeBox(owner, node, OwnershipOf(owner), false, children) with { IsExpanded = isExpanded };
   }
 
   // The build unit or package, then each node holding the scope's node, then the node.
@@ -81,6 +280,24 @@ public sealed class CodeMapBuilder
     return path;
   }
 
+  private CodeMapBox OwnerBox(CodeOwner owner, CodeOwnership ownership, bool isAtEdge)
+  {
+    CodeBoxKey key = new CodeBoxKey(owner, null);
+    string kindLabel = owner.IsBuildUnit ? BuildUnitKindLabel : PackageKindLabel;
+
+    return new CodeMapBox(
+      key,
+      OwnerNameOf(owner),
+      kindLabel,
+      null,
+      ownership,
+      true,
+      false,
+      isAtEdge,
+      Array.Empty<CodeMapBox>(),
+      null);
+  }
+
   private string OwnerNameOf(CodeOwner owner)
   {
     if (owner.IsBuildUnit)
@@ -94,7 +311,8 @@ public sealed class CodeMapBuilder
     return system.ExternalPackages.First(package => package.Key == owner.PackageKey).Name;
   }
 
-  private static CodeOwnership OwnershipOf(CodeOwner owner)
+  // The scope's own build unit is the one viewed; a package viewed is still outside the system.
+  private static CodeOwnership ScopeOwnershipOf(CodeOwner owner)
   {
     if (owner.IsBuildUnit)
     {
@@ -104,7 +322,22 @@ public sealed class CodeMapBuilder
     return CodeOwnership.External;
   }
 
-  private static CodeMapBox NodeBox(CodeOwner owner, CodeNode node)
+  private static CodeOwnership OwnershipOf(CodeOwner owner)
+  {
+    if (owner.IsBuildUnit)
+    {
+      return CodeOwnership.OtherOwned;
+    }
+
+    return CodeOwnership.External;
+  }
+
+  private static CodeMapBox NodeBox(
+    CodeOwner owner,
+    CodeNode node,
+    CodeOwnership ownership,
+    bool isAtEdge,
+    IReadOnlyList<CodeMapBox> children)
   {
     CodeBoxKey key = new CodeBoxKey(owner, node.Key);
     bool canExpand = node.Kind != CodeNodeKind.Member;
@@ -114,11 +347,11 @@ public sealed class CodeMapBuilder
       node.Name,
       node.KindLabel,
       node.Kind,
-      OwnershipOf(owner),
+      ownership,
       canExpand,
       false,
-      false,
-      Array.Empty<CodeMapBox>(),
+      isAtEdge,
+      children,
       null);
   }
 }

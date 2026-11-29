@@ -1,0 +1,14 @@
+namespace VizArchitect.Core.Api;
+
+/// <summary>
+/// One line on a code level: every link of one pattern between two shown boxes, rolled up.
+/// </summary>
+/// <param name="From">The box the links start in.</param>
+/// <param name="To">The box they end in; the same as <paramref name="From"/> for a self call.</param>
+/// <param name="PatternName">Their pattern's name, shown as the line's label.</param>
+/// <param name="Count">How many links it stands for.</param>
+public sealed record CodeLineDto(
+  CodeBoxRef From,
+  CodeBoxRef To,
+  string PatternName,
+  int Count);

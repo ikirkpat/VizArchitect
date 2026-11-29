@@ -393,7 +393,7 @@ public class SystemMapViewModelTests
     CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id);
     CodeScopeRef namespaceScope = CodeScopeRef.ForBox(CodeBoxRef.ForNode(api, CodeKey.Parse("N:Shop")));
     CodeCrumbDto[] path = { new CodeCrumbDto("Orders API", ApiScope()), new CodeCrumbDto("Shop", namespaceScope) };
-    openSystem.ScriptCodeMap(namespaceScope, new CodeMapDto(Array.Empty<CodeBoxDto>(), path));
+    openSystem.ScriptCodeMap(namespaceScope, new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), path));
     SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
 
     // When
@@ -413,7 +413,7 @@ public class SystemMapViewModelTests
     CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id);
     CodeScopeRef namespaceScope = CodeScopeRef.ForBox(CodeBoxRef.ForNode(api, CodeKey.Parse("N:Shop")));
     CodeCrumbDto[] path = { new CodeCrumbDto("Orders API", ApiScope()), new CodeCrumbDto("Shop", namespaceScope) };
-    openSystem.ScriptCodeMap(namespaceScope, new CodeMapDto(Array.Empty<CodeBoxDto>(), path));
+    openSystem.ScriptCodeMap(namespaceScope, new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), path));
     SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
     map.OpenCode(namespaceScope);
 
@@ -451,7 +451,7 @@ public class SystemMapViewModelTests
     CodeOwnerRef shared = CodeOwnerRef.ForBuildUnit(billingId, sharedId);
     CodeScopeRef typeScope = CodeScopeRef.ForBox(CodeBoxRef.ForNode(shared, CodeKey.Parse("T:Shared.Money")));
     CodeCrumbDto[] path = { new CodeCrumbDto("Shared", CodeScopeRef.ForBox(CodeBoxRef.ForOwner(shared))), new CodeCrumbDto("Money", typeScope) };
-    openSystem.ScriptCodeMap(typeScope, new CodeMapDto(Array.Empty<CodeBoxDto>(), path));
+    openSystem.ScriptCodeMap(typeScope, new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), path));
     SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
     map.OpenCode(ApiScope());
 

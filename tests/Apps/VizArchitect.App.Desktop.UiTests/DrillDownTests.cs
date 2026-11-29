@@ -81,7 +81,7 @@ public class DrillDownTests
     window.Show();
     StartSystemWithOrdersAndItsApi(window, viewModel, dialogs);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
-    openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(new[] { NodeBox("N:Shop", "Shop", "«namespace»", CodeNodeKind.Namespace) }, ApiPath));
+    openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(new[] { NodeBox("N:Shop", "Shop", "«namespace»", CodeNodeKind.Namespace) }, Array.Empty<CodeLineDto>(), ApiPath));
     viewModel.Map.OpenComponent(OrdersId);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();
@@ -111,9 +111,9 @@ public class DrillDownTests
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
     CodeBoxRef order = CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Order"));
     CodeScopeRef orderScope = CodeScopeRef.ForBox(order);
-    openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(new[] { NodeBox("T:Shop.Order", "Order", "«record»", CodeNodeKind.Type) }, ApiPath));
+    openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(new[] { NodeBox("T:Shop.Order", "Order", "«record»", CodeNodeKind.Type) }, Array.Empty<CodeLineDto>(), ApiPath));
     CodeCrumbDto[] orderPath = { ApiPath[0], new CodeCrumbDto("Order", orderScope) };
-    openSystem.ScriptCodeMap(orderScope, new CodeMapDto(new[] { NodeBox("P:Shop.Order.Total", "Total", "«property»", CodeNodeKind.Member) }, orderPath));
+    openSystem.ScriptCodeMap(orderScope, new CodeMapDto(new[] { NodeBox("P:Shop.Order.Total", "Total", "«property»", CodeNodeKind.Member) }, Array.Empty<CodeLineDto>(), orderPath));
     viewModel.Map.OpenCode(ApiScope);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();
@@ -141,7 +141,7 @@ public class DrillDownTests
     window.Show();
     StartSystemWithOrdersAndItsApi(window, viewModel, dialogs);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
-    openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(Array.Empty<CodeBoxDto>(), ApiPath));
+    openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), ApiPath));
     viewModel.Map.OpenCode(ApiScope);
     Dispatcher.UIThread.RunJobs();
     SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;

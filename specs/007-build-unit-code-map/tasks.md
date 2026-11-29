@@ -230,13 +230,17 @@ linking.
 **Test on its own:** `CodeMapBuilder` with links seeded through `SetBuildUnitCode`; app levels
 against scripted lines.
 
-- [ ] T114 [P] [A5] RED: unit (`CodeMapBuilderTests.cs`) `Lines_BetweenShownNodes_OneLine`, `Lines_EndsInsideClosedBoxes_RollUpWithCount`, `Lines_SelfCall_FromEqualsTo`, `Lines_EndOffThisLevel_GoesToAnEdgeBox`. Fails today: the builder makes no lines.
-- [ ] T115 [A5] GREEN: add links by end to `CodeIndex.cs`; add roll-up to the nearest shown box, counts per pair and pattern, and edge boxes (`IsAtEdge`) to `CodeMapBuilder.cs`.
-- [ ] T116 [P] [A5] RED: unit (`CodeMapBuilderTests.cs`) `OtherBuildUnit_ShowsOnlyLinkedNodes_InTheirHoldingBoxes`, `Lines_IntoTheViewedBuildUnit_FromAnotherOne_Show`, `Package_ShowsOnlyTouchedNodes`, `ComponentScope_ShowsBuildUnitsPackagesAndRolledUpLines`, `ComponentScope_OtherComponentsEnd_IsAnEdgeBox`. Fails today: only the scope's own nodes show.
-- [ ] T117 [A5] GREEN: add other build units' touched nodes, packages and the component scope to `CodeMapBuilder.cs`.
-- [ ] T118 [A5] REFACTOR: tidy T115–T117 (split the builder into small methods; no step comments); run the Core unit suite.
-- [ ] T119 [P] [A5] RED: unit (`OpenSystemApiTests.cs`) `CodeMapFor_MapsLinesWithCounts`; `SourcePointsOn_Type_GivesReferenceDerivedType` as a **guard test** (passes once T012 is in, since `SourcePointsOn` reads the catalog). Fails today (the first): `CodeMapDto` has no lines.
-- [ ] T120 [A5] GREEN: add `CodeLineDto.cs` and `Lines` to `CodeMapDto.cs`; map them in `SystemMapper.cs`.
+- [x] T114 [P] [A5] RED: unit (`CodeMapBuilderTests.cs`) `Lines_BetweenShownNodes_OneLine`, `Lines_EndsInsideClosedBoxes_RollUpWithCount`, `Lines_SelfCall_FromEqualsTo`, `Lines_EndOffThisLevel_GoesToAnEdgeBox`. Fails today: the builder makes no lines.
+- [x] T115 [A5] GREEN: add links by end to `CodeIndex.cs`; add roll-up to the nearest shown box, counts per pair and pattern, and edge boxes (`IsAtEdge`) to `CodeMapBuilder.cs`.
+  - Note: Line counting is a small `LineTally` class. Added `Lines_InsideOneClosedBox_AreNotShown` (a guard for a rule the roll-up follows).
+- [x] T116 [P] [A5] RED: unit (`CodeMapBuilderTests.cs`) `OtherBuildUnit_ShowsOnlyLinkedNodes_InTheirHoldingBoxes`, `Lines_IntoTheViewedBuildUnit_FromAnotherOne_Show`, `Package_ShowsOnlyTouchedNodes`, `ComponentScope_ShowsBuildUnitsPackagesAndRolledUpLines`, `ComponentScope_OtherComponentsEnd_IsAnEdgeBox`. Fails today: only the scope's own nodes show.
+- [x] T117 [A5] GREEN: add other build units' touched nodes, packages and the component scope to `CodeMapBuilder.cs`.
+  - Note: The other build units and packages a level reaches are tracked by a small `ForeignCode` class. Below a build unit they show expanded, holding only the touched nodes; on a component's level they show closed, with other components' build units at the edge.
+- [x] T118 [A5] REFACTOR: tidy T115–T117 (split the builder into small methods; no step comments); run the Core unit suite.
+  - Note: Found and fixed while tidying: a package's box on a component's level was marked at the edge. The test now checks it isn't.
+- [x] T119 [P] [A5] RED: unit (`OpenSystemApiTests.cs`) `CodeMapFor_MapsLinesWithCounts`; `SourcePointsOn_Type_GivesReferenceDerivedType` as a **guard test** (passes once T012 is in, since `SourcePointsOn` reads the catalog). Fails today (the first): `CodeMapDto` has no lines.
+- [x] T120 [A5] GREEN: add `CodeLineDto.cs` and `Lines` to `CodeMapDto.cs`; map them in `SystemMapper.cs`.
+  - Note: `CodeLineDto.Mismatch` comes with T168.
 - [ ] T121 [P] [A5] RED: unit (`CodeLevelViewModelTests.cs`) `Lines_FromCodeMap_LabelWithCount`, `SourcePointsOf_TypeBox_GivesCodePoints`, `StartLinking_OnCodeLevel_ShowsFromCodeOnly`, `LineMenu_HasNoRemove`; (`ComponentLevelViewModelTests.cs`) `Reload_ShowsPackagesAndCodeLines` (hand-made lines still there). Fails today: no code lines.
 - [ ] T122 [A5] GREEN: in `MapLineViewModel.cs` make `Link` nullable and add `Count`; build lines in `CodeLevelViewModel.cs`; override linking to show `MapText.FromCodeOnly`; `ComponentLevelViewModel.cs` adds the component's `CodeMapFor` boxes and lines.
 - [ ] T123 [P] [A5] RED: unit (`tests/Apps/VizArchitect.App.Desktop.Tests/Map/LinkGeometryTests.cs`) `SelfLoop_GivesALoopBesideTheBoxWithArrowAndLabel`. Fails today: no self-loop.

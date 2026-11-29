@@ -173,6 +173,225 @@ public class CodeMapBuilderTests
     Assert.Equal(CodeOwnership.External, map.Boxes[0].Ownership);
   }
 
+  [Fact]
+  public void Lines_BetweenShownNodes_OneLine()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Orders.Order.Save", Api, "M:Shop.Orders.Order.Line.Total", ItemKind.Member));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"));
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("M:Shop.Orders.Order.Save")), line.From);
+    Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Orders.Order.Line")), line.To);
+    Assert.Equal(IntegrationCatalog.CallsId, line.PatternId);
+    Assert.Equal(1, line.Count);
+  }
+
+  [Fact]
+  public void Lines_EndsInsideClosedBoxes_RollUpWithCount()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Orders.Order.Save", ItemKind.Member),
+      Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Orders.Order.Line.Total", ItemKind.Member));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "N:Shop"));
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Root")), line.From);
+    Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("N:Shop.Orders")), line.To);
+    Assert.Equal(2, line.Count);
+  }
+
+  [Fact]
+  public void Lines_InsideOneClosedBox_AreNotShown()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Orders.Order.Save", Api, "M:Shop.Orders.Order.Line.Total", ItemKind.Member));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "N:Shop"));
+
+    // Then
+    Assert.Empty(map.Lines);
+  }
+
+  [Fact]
+  public void Lines_SelfCall_FromEqualsTo()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Root.Run", ItemKind.Member));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"));
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Equal(line.From, line.To);
+    Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("M:Shop.Root.Run")), line.From);
+  }
+
+  [Fact]
+  public void Lines_EndOffThisLevel_GoesToAnEdgeBox()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Orders.Order.Save", Api, "M:Shop.Root.Run", ItemKind.Member));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"));
+
+    // Then
+    CodeBoxKey run = new CodeBoxKey(Api, CodeKey.Parse("M:Shop.Root.Run"));
+    CodeMapBox edge = Assert.Single(map.Boxes, box => box.IsAtEdge);
+    Assert.Equal(run, edge.Key);
+    Assert.Equal("Run()", edge.Name);
+    Assert.Equal(run, Assert.Single(map.Lines).To);
+  }
+
+  [Fact]
+  public void OtherBuildUnit_ShowsOnlyLinkedNodes_InTheirHoldingBoxes()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Orders.Order.Save", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system);
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"));
+
+    // Then
+    CodeMapBox core = Assert.Single(map.Boxes, box => box.Key == new CodeBoxKey(Core, null));
+    Assert.Equal("Orders Core", core.Name);
+    Assert.Equal(CodeOwnership.OtherOwned, core.Ownership);
+    Assert.True(core.IsExpanded);
+    CodeMapBox space = Assert.Single(core.Children);
+    Assert.Equal("N:Core", space.Key.Key!.Value);
+    CodeMapBox store = Assert.Single(space.Children);
+    CodeMapBox write = Assert.Single(store.Children);
+    Assert.Equal("M:Core.Store.Write", write.Key.Key!.Value);
+    Assert.Equal(CodeOwnership.OtherOwned, write.Ownership);
+    Assert.Equal(write.Key, Assert.Single(map.Lines).To);
+  }
+
+  [Fact]
+  public void Lines_IntoTheViewedBuildUnit_FromAnotherOne_Show()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode();
+    GiveCoreCode(system, Calls(Core, "M:Core.Store.Write", Api, "M:Shop.Orders.Order.Save", ItemKind.Member));
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForBox(new CodeBoxKey(Api, null)));
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Equal(new CodeBoxKey(Core, CodeKey.Parse("M:Core.Store.Write")), line.From);
+    Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("N:Shop")), line.To);
+  }
+
+  [Fact]
+  public void Package_ShowsOnlyTouchedNodes()
+  {
+    // Given
+    CodeOwner json = CodeOwner.ForPackage("json@1.0.0");
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", json, "M:Json.Convert.Write", ItemKind.Member));
+    GiveJsonPackage(system);
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"));
+
+    // Then
+    CodeMapBox package = Assert.Single(map.Boxes, box => box.Key == new CodeBoxKey(json, null));
+    Assert.Equal(CodeOwnership.External, package.Ownership);
+    Assert.Equal("«external package»", package.KindLabel);
+    CodeMapBox space = Assert.Single(package.Children);
+    CodeMapBox convert = Assert.Single(space.Children);
+    Assert.Equal("M:Json.Convert.Write", Assert.Single(convert.Children).Key.Key!.Value);
+  }
+
+  [Fact]
+  public void ComponentScope_ShowsBuildUnitsPackagesAndRolledUpLines()
+  {
+    // Given
+    CodeOwner json = CodeOwner.ForPackage("json@1.0.0");
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Root.Run", json, "M:Json.Convert.Write", ItemKind.Member),
+      Calls(Api, "M:Shop.Orders.Order.Save", Core, "M:Core.Store.Write", ItemKind.Member),
+      Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system);
+    GiveJsonPackage(system);
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId));
+
+    // Then
+    Assert.Equal(
+      new[] { new CodeBoxKey(Api, null), new CodeBoxKey(Core, null), new CodeBoxKey(json, null) },
+      map.Boxes.Select(box => box.Key));
+    Assert.False(map.Boxes.Single(box => box.Key.Owner == json).IsExpanded);
+    Assert.False(map.Boxes.Single(box => box.Key.Owner == json).IsAtEdge);
+    Assert.Equal(CodeOwnership.External, map.Boxes.Single(box => box.Key.Owner == json).Ownership);
+    CodeMapLine toCore = Assert.Single(map.Lines, line => line.To == new CodeBoxKey(Core, null));
+    Assert.Equal(new CodeBoxKey(Api, null), toCore.From);
+    Assert.Equal(2, toCore.Count);
+    Assert.Single(map.Lines, line => line.To == new CodeBoxKey(json, null));
+    Assert.Empty(map.Path);
+  }
+
+  [Fact]
+  public void ComponentScope_OtherComponentsEnd_IsAnEdgeBox()
+  {
+    // Given
+    ItemId billingId = ItemId.Parse("billing");
+    CodeOwner shared = CodeOwner.ForBuildUnit(billingId, ItemId.Parse("shared"));
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", shared, "M:Shared.Money.Add", ItemKind.Member));
+    system.AddComponent(billingId, "Billing", null);
+    system.AddBuildUnit(billingId, ItemId.Parse("shared"), "Shared", null, null);
+    CodeNode money = Node("T:Shared.Money", CodeNodeKind.Type, "«struct»", "Money", null, null);
+    CodeNode add = Node("M:Shared.Money.Add", CodeNodeKind.Member, "«method»", "Add()", "T:Shared.Money", "T:Shared.Money");
+    system.SetBuildUnitCode(billingId, ItemId.Parse("shared"), new BuildUnitCode(GeneratedAt, null, new[] { money, add }, Array.Empty<Integration>()));
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId));
+
+    // Then
+    CodeMapBox edge = Assert.Single(map.Boxes, box => box.IsAtEdge);
+    Assert.Equal(new CodeBoxKey(shared, null), edge.Key);
+    Assert.Equal("Shared", edge.Name);
+    Assert.Equal(CodeOwnership.OtherOwned, edge.Ownership);
+    Assert.Equal(edge.Key, Assert.Single(map.Lines).To);
+  }
+
+  internal static void GiveCoreCode(SoftwareSystem system, params Integration[] links)
+  {
+    CodeNode[] nodes =
+    {
+      Node("N:Core", CodeNodeKind.Namespace, "«namespace»", "Core", null, null),
+      Node("T:Core.Store", CodeNodeKind.Type, "«class»", "Store", "N:Core", null),
+      Node("M:Core.Store.Write", CodeNodeKind.Member, "«method»", "Write()", "T:Core.Store", "T:Core.Store"),
+      Node("M:Core.Store.Read", CodeNodeKind.Member, "«method»", "Read()", "T:Core.Store", "T:Core.Store"),
+      Node("T:Core.Other", CodeNodeKind.Type, "«class»", "Other", "N:Core", null),
+    };
+
+    system.SetBuildUnitCode(OrdersId, CoreId, new BuildUnitCode(GeneratedAt, null, nodes, links));
+  }
+
+  internal static void GiveJsonPackage(SoftwareSystem system, bool isPlatform = false)
+  {
+    CodeNode[] nodes =
+    {
+      Node("N:Json", CodeNodeKind.Namespace, "«namespace»", "Json", null, null),
+      Node("T:Json.Convert", CodeNodeKind.Type, "«class»", "Convert", "N:Json", null),
+      Node("M:Json.Convert.Write", CodeNodeKind.Member, "«method»", "Write()", "T:Json.Convert", "T:Json.Convert"),
+    };
+
+    system.SetExternalPackages(new[] { new ExternalPackage("Json", "1.0.0", isPlatform, nodes) });
+  }
+
   internal static SoftwareSystem SystemWithApiCode(params Integration[] links)
   {
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
@@ -227,5 +446,17 @@ public class CodeMapBuilderTests
   internal static IReadOnlyList<string> KeysOf(IEnumerable<CodeMapBox> boxes)
   {
     return boxes.Select(box => box.Key.Key?.Value ?? box.Name).ToList();
+  }
+
+  internal static Integration Calls(CodeOwner sourceOwner, string sourceKey, CodeOwner targetOwner, string targetKey, ItemKind targetKind)
+  {
+    LinkEnd source = LinkEnd.ForCode(SourceKindOf(sourceKey), sourceOwner, CodeKey.Parse(sourceKey));
+    LinkEnd target = LinkEnd.ForCode(targetKind, targetOwner, CodeKey.Parse(targetKey));
+    return new Integration(source, IntegrationCatalog.ReferenceId, target, IntegrationCatalog.TargetId, IntegrationCatalog.CallsId);
+  }
+
+  private static ItemKind SourceKindOf(string key)
+  {
+    return key.StartsWith("T:", StringComparison.Ordinal) ? ItemKind.Type : ItemKind.Member;
   }
 }
