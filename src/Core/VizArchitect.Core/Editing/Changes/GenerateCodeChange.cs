@@ -1,0 +1,110 @@
+using VizArchitect.Core.Storage;
+using VizArchitect.Core.Systems;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.Core.Editing.Changes;
+
+/// <summary>
+/// Applies one generation run: adds the build units it planned, sets each read build unit's
+/// contents (or its "code not found" reason, keeping what it had), replaces the "source reference"
+/// links found in its code, and merges the external packages read, dropping any nothing uses any
+/// more. Reading is slow and happens before this change is made; applying it only uses what was
+/// read. The next save writes each read build unit's code and own file, the added build units' files
+/// and the packages' files, and deletes the files of packages dropped.
+/// </summary>
+public sealed class GenerateCodeChange : ISystemChange
+{
+  private readonly IReadOnlyList<PlannedBuildUnit> plannedBuildUnits;
+  private readonly IReadOnlyList<ReadOutcome> outcomes;
+  private readonly IReadOnlyList<ExternalPackage> packagesRead;
+  private readonly DateTimeOffset generatedAt;
+  private List<ItemRef> filesToWrite = new List<ItemRef>();
+  private List<ItemRef> filesToDelete = new List<ItemRef>();
+
+  /// <summary>
+  /// Creates the change for a run that has finished reading.
+  /// </summary>
+  /// <param name="plannedBuildUnits">The build units to add.</param>
+  /// <param name="outcomes">What reading each build unit gave.</param>
+  /// <param name="packagesRead">The packages the code read uses, each with the nodes it touches.</param>
+  /// <param name="generatedAt">When the run read the code.</param>
+  public GenerateCodeChange(
+    IReadOnlyList<PlannedBuildUnit> plannedBuildUnits,
+    IReadOnlyList<ReadOutcome> outcomes,
+    IReadOnlyList<ExternalPackage> packagesRead,
+    DateTimeOffset generatedAt)
+  {
+    this.plannedBuildUnits = plannedBuildUnits;
+    this.outcomes = outcomes;
+    this.packagesRead = packagesRead;
+    this.generatedAt = generatedAt;
+  }
+
+  /// <inheritdoc />
+  public IReadOnlyList<ItemRef> FilesToWrite => filesToWrite;
+
+  /// <inheritdoc />
+  public IReadOnlyList<ItemRef> FilesToDelete => filesToDelete;
+
+  /// <inheritdoc />
+  public void ApplyTo(SoftwareSystem system)
+  {
+    filesToWrite = new List<ItemRef>();
+    filesToDelete = new List<ItemRef>();
+
+    AddPlannedBuildUnits(system);
+    foreach (ReadOutcome outcome in outcomes.Where(outcome => HasBuildUnit(system, outcome)))
+    {
+      ApplyOutcome(system, outcome);
+    }
+
+    MergePackages(system);
+  }
+
+  private void AddPlannedBuildUnits(SoftwareSystem system)
+  {
+    foreach (PlannedBuildUnit planned in plannedBuildUnits)
+    {
+      system.AddBuildUnit(planned.ComponentId, planned.Id, planned.Name, null, planned.CodePath, planned.LanguageAdapterId);
+      filesToWrite.Add(ItemRef.ForBuildUnit(planned.ComponentId, planned.Id));
+    }
+  }
+
+  private void ApplyOutcome(SoftwareSystem system, ReadOutcome outcome)
+  {
+    filesToWrite.Add(ItemRef.ForBuildUnitCode(outcome.ComponentId, outcome.BuildUnitId));
+    if (outcome.Problem is not null)
+    {
+      system.SetBuildUnitCodeProblem(outcome.ComponentId, outcome.BuildUnitId, outcome.Problem);
+      return;
+    }
+
+    BuildUnitCode code = new BuildUnitCode(generatedAt, null, outcome.Nodes, outcome.Links);
+    system.SetBuildUnitCode(outcome.ComponentId, outcome.BuildUnitId, code);
+
+    LinkEnd source = LinkEnd.ForBuildUnit(outcome.ComponentId, outcome.BuildUnitId);
+    system.ReplaceCodeSourceReferences(source, outcome.SourceReferences);
+    filesToWrite.Add(ItemRef.ForBuildUnit(outcome.ComponentId, outcome.BuildUnitId));
+  }
+
+  private void MergePackages(SoftwareSystem system)
+  {
+    IReadOnlyList<ExternalPackage> merged = PackageMerge.Merge(system.ExternalPackages, packagesRead, system.AllLinks());
+    IEnumerable<string> keptKeys = merged.Select(package => package.Key);
+    IEnumerable<string> droppedKeys = system.ExternalPackages
+      .Select(package => package.Key)
+      .Except(keptKeys);
+
+    filesToWrite.AddRange(merged.Select(package => ItemRef.ForExternalPackage(package.Key)));
+    filesToDelete.AddRange(droppedKeys.Select(ItemRef.ForExternalPackage));
+    system.SetExternalPackages(merged);
+  }
+
+  private static bool HasBuildUnit(SoftwareSystem system, ReadOutcome outcome)
+  {
+    return system.Components
+      .Where(component => component.Id == outcome.ComponentId)
+      .SelectMany(component => component.BuildUnits)
+      .Any(buildUnit => buildUnit.Id == outcome.BuildUnitId);
+  }
+}

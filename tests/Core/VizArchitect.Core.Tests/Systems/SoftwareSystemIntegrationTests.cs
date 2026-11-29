@@ -485,4 +485,39 @@ public class SoftwareSystemIntegrationTests
       IntegrationCatalog.SystemDependencyTargetId,
       IntegrationCatalog.CallsOutToId);
   }
+
+  [Fact]
+  public void AddIntegration_CodeEnd_ThrowsFromCodeOnly()
+  {
+    // Given
+    SoftwareSystem system = NewSystemWithOrders("web", "domain");
+    CodeOwner owner = CodeOwner.ForBuildUnit(OrdersId, WebId);
+    LinkEnd source = LinkEnd.ForCode(ItemKind.Member, owner, CodeKey.Parse("M:Web.Page.Show"));
+    LinkEnd target = LinkEnd.ForCode(ItemKind.Member, CodeOwner.ForBuildUnit(OrdersId, DomainId), CodeKey.Parse("M:Domain.Order.Save"));
+    Integration call = new Integration(source, IntegrationCatalog.ReferenceId, target, IntegrationCatalog.TargetId, IntegrationCatalog.CallsId);
+
+    // When
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(() => system.AddIntegration(call));
+
+    // Then
+    Assert.Equal(SoftwareSystem.FromCodeOnlyReason, exception.Message);
+  }
+
+  [Fact]
+  public void RemoveIntegration_FoundInCode_Throws()
+  {
+    // Given
+    SoftwareSystem system = NewSystemWithOrders("web", "domain");
+    LinkEnd web = LinkEnd.ForBuildUnit(OrdersId, WebId);
+    LinkEnd domain = LinkEnd.ForBuildUnit(OrdersId, DomainId);
+    system.ReplaceCodeSourceReferences(web, new[] { domain });
+    Integration handMade = SourceLink(WebId, DomainId);
+
+    // When
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(() => system.RemoveIntegration(handMade));
+
+    // Then
+    Assert.Equal(SoftwareSystem.FoundInCodeReason, exception.Message);
+    Assert.True(Assert.Single(system.Integrations).IsFromCode);
+  }
 }

@@ -42,6 +42,7 @@ public sealed partial class SoftwareSystem
   /// </exception>
   public void AddIntegration(Integration link)
   {
+    RequireNotCode(link);
     RequireLinkIsAllowed(link);
     integrations.Add(link);
   }
@@ -49,13 +50,21 @@ public sealed partial class SoftwareSystem
   /// <summary>
   /// Removes a link.
   /// </summary>
-  /// <exception cref="DomainRuleException">There's no such link.</exception>
+  /// <exception cref="DomainRuleException">There's no such link, or it was found in code.</exception>
   public void RemoveIntegration(Integration link)
   {
-    if (!integrations.Remove(link))
+    int index = integrations.FindIndex(integration => integration.IsSameLinkAs(link));
+    if (index < 0)
     {
       throw new DomainRuleException(NoSuchLinkReason);
     }
+
+    if (integrations[index].IsFromCode)
+    {
+      throw new DomainRuleException(FoundInCodeReason);
+    }
+
+    integrations.RemoveAt(index);
   }
 
   /// <summary>
@@ -148,6 +157,14 @@ public sealed partial class SoftwareSystem
     }
   }
 
+  private static void RequireNotCode(Integration link)
+  {
+    if (link.Source.IsCode || link.Target.IsCode)
+    {
+      throw new DomainRuleException(FromCodeOnlyReason);
+    }
+  }
+
   private static void RequireEndsDiffer(Integration link)
   {
     if (link.Source == link.Target)
@@ -162,7 +179,7 @@ public sealed partial class SoftwareSystem
       throw new DomainRuleException(OtherLevelReason);
     }
 
-    if (link.Source.ComponentId != link.Target.ComponentId)
+    if (link.Source.ComponentId != link.Target.ComponentId && !link.IsFromCode)
     {
       throw new DomainRuleException(OtherComponentReason);
     }
@@ -218,7 +235,7 @@ public sealed partial class SoftwareSystem
   // Why the system's links refuse this new one, or null if they don't.
   private string? WhyRefused(Integration link, SourceIntegrationPoint sourcePoint, IntegrationPattern pattern)
   {
-    if (integrations.Contains(link))
+    if (integrations.Any(integration => integration.IsSameLinkAs(link)))
     {
       return AlreadyLinkedReason;
     }

@@ -294,18 +294,29 @@ public sealed class OpenSystem
       return System.ExternalSystems.Any(externalSystem => externalSystem.Id == item.ExternalSystemId);
     }
 
+    if (item.IsExternalPackage)
+    {
+      return System.ExternalPackages.Any(package => package.Key == item.PackageKey);
+    }
+
     Component? component = System.Components.FirstOrDefault(candidate => candidate.Id == item.ComponentId);
     if (component is null)
     {
       return false;
     }
 
-    if (!item.IsBuildUnit)
+    if (item.BuildUnitId is null)
     {
       return true;
     }
 
-    return component.BuildUnits.Any(buildUnit => buildUnit.Id == item.BuildUnitId);
+    BuildUnit? buildUnit = component.BuildUnits.FirstOrDefault(candidate => candidate.Id == item.BuildUnitId);
+    if (item.IsBuildUnitCode)
+    {
+      return buildUnit?.Code is not null;
+    }
+
+    return buildUnit is not null;
   }
 }
 

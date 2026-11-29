@@ -61,6 +61,14 @@ public sealed partial class SoftwareSystem
       }
     }
 
+    foreach (BuildUnit buildUnit in components.SelectMany(component => component.BuildUnits))
+    {
+      if (buildUnit.Code is not null)
+      {
+        system.SetBuildUnitCode(buildUnit.ComponentId, buildUnit.Id, buildUnit.Code);
+      }
+    }
+
     IEnumerable<ExternalSystem> savedExternalSystems = externalSystems ?? Enumerable.Empty<ExternalSystem>();
     foreach (ExternalSystem externalSystem in savedExternalSystems)
     {
@@ -173,6 +181,7 @@ public sealed partial class SoftwareSystem
     IReadOnlyList<BuildUnit> buildUnits = BuildUnitsOwnedBy(id, components[index].BuildUnits);
     components[index] = new Component(id, name, description, Id, buildUnits);
     RePointLinks(end => MovedToComponent(end, currentId, id));
+    RePointCodeLinks(owner => CodeOwnerMovedToComponent(owner, currentId, id));
   }
 
   /// <summary>
@@ -232,12 +241,17 @@ public sealed partial class SoftwareSystem
     RequireBuildUnitIsUnique(component, currentId, id, name);
 
     List<BuildUnit> buildUnits = component.BuildUnits.ToList();
-    buildUnits[buildUnitIndex] = new BuildUnit(id, name, description, codePath, componentId, languageAdapterId);
+    BuildUnitCode? code = buildUnits[buildUnitIndex].Code;
+    buildUnits[buildUnitIndex] = new BuildUnit(id, name, description, codePath, componentId, languageAdapterId, code);
     components[componentIndex] = component.WithBuildUnits(buildUnits);
 
     LinkEnd before = LinkEnd.ForBuildUnit(componentId, currentId);
     LinkEnd after = LinkEnd.ForBuildUnit(componentId, id);
     RePointLinks(end => Replaced(end, before, after));
+
+    CodeOwner ownerBefore = CodeOwner.ForBuildUnit(componentId, currentId);
+    CodeOwner ownerAfter = CodeOwner.ForBuildUnit(componentId, id);
+    RePointCodeLinks(owner => owner == ownerBefore ? ownerAfter : owner);
   }
 
   /// <summary>
@@ -278,7 +292,8 @@ public sealed partial class SoftwareSystem
         buildUnit.Description,
         buildUnit.CodePath,
         componentId,
-        buildUnit.LanguageAdapterId))
+        buildUnit.LanguageAdapterId,
+        buildUnit.Code))
       .ToList();
   }
 

@@ -17,13 +17,15 @@ public sealed class BuildUnit
   /// <param name="codePath">Where its code is, or null.</param>
   /// <param name="componentId">The ID of the component that owns it.</param>
   /// <param name="languageAdapterId">The ID of the language adapter that reads its code, or null.</param>
+  /// <param name="code">Its generated contents, or null if generating was never tried.</param>
   public BuildUnit(
     ItemId id,
     string name,
     string? description,
     CodePath? codePath,
     ItemId componentId,
-    ItemId? languageAdapterId = null)
+    ItemId? languageAdapterId = null,
+    BuildUnitCode? code = null)
   {
     Id = id;
     Name = name;
@@ -31,6 +33,7 @@ public sealed class BuildUnit
     CodePath = codePath;
     ComponentId = componentId;
     LanguageAdapterId = languageAdapterId;
+    Code = code;
   }
 
   /// <summary>
@@ -62,4 +65,17 @@ public sealed class BuildUnit
   /// The ID of the language adapter that reads its code. Null when none is picked.
   /// </summary>
   public ItemId? LanguageAdapterId { get; }
+
+  /// <summary>
+  /// Its generated contents. Null when generating was never tried.
+  /// </summary>
+  public BuildUnitCode? Code { get; }
+
+  /// <summary>
+  /// A copy of the build unit with other generated contents.
+  /// </summary>
+  public BuildUnit WithCode(BuildUnitCode? code)
+  {
+    return new BuildUnit(Id, Name, Description, CodePath, ComponentId, LanguageAdapterId, code);
+  }
 }
