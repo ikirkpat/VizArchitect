@@ -1,0 +1,68 @@
+# VizArchitect.CodePort Development Conventions
+
+Applies on top of [Code Style](../../conventions/code-style.md),
+[C# Code Style](../../conventions/csharp-code-style.md) and
+[Service Architecture](../../conventions/service-architecture.md) — those still govern general C#
+style and the rules for adding projects. This doc covers what's specific to `VizArchitect.CodePort`
+(`src/Core/VizArchitect.CodePort`), the language-neutral port Core reads code through: the
+`ICodeAdapter` interface a language adapter implements, and the records a read hands back.
+[VizArchitect.Core](VizArchitect.Core.md) calls it (in `Generating/`), and
+[VizArchitect.CodePort.Net](VizArchitect.CodePort.Net.md) implements it for C#. Why it's a separate
+module is in [decision D1 of request 007](../../../specs/007-build-unit-code-map/architecture/decisions/new-projects/question.md).
+
+The project file (`VizArchitect.CodePort.csproj`) references only
+[VizArchitect.Domain.Common](VizArchitect.Domain.Common.md), for `ItemId`, `CodeKey` and
+`CodeNodeKind`. It references no NuGet packages.
+
+## Project layout
+
+- **The project root** — every type is in the root folder and the `VizArchitect.CodePort`
+  namespace: the port `ICodeAdapter.cs`, the read result `CodeReadResult.cs` and the records it
+  holds (`CodeNodeInfo.cs`, `CodeLinkInfo.cs`, `CodeTargetInfo.cs`, `CodePackageInfo.cs`), and the
+  `CodeLinkKind.cs` enum.
+
+Core depends on this module only through `ICodeAdapter`, and never names an adapter class: it
+receives every registered `ICodeAdapter` from dependency injection (see `SystemSessionsApi` and
+`OpenSystemApi` in Core's `ApiAdapters/`). Nothing in this module knows about any language.
+
+## The port only reads; Core decides
+
+`ICodeAdapter.Read(projectFilePath)` reads one project and hands back what it found. Everything
+else — which build units to read, matching a referenced project to a build unit, adding build units,
+saving — is Core's (`Generating/GenerationRun.cs`). An adapter keeps no state about the system.
+
+```csharp
+Task<CodeReadResult> Read(string projectFilePath);
+```
+
+## Unreadable code is a result, not an exception
+
+`Read` never throws for code that can't be read: it returns `CodeReadResult.WithProblem(text)`,
+with a message written for the user, and nothing else filled in (`CodeReadResult.cs`). Core saves
+that text as the build unit's "code not found" reason. Document a new failure the same way rather
+than throwing.
+
+## Results are language-neutral records
+
+Every type that crosses the port is a `sealed record` with positional parameters, each documented
+with a `<param>` tag (`CodeNodeInfo.cs`, `CodeLinkInfo.cs`, `CodeTargetInfo.cs`,
+`CodePackageInfo.cs`). A node's kind is Domain.Common's neutral `CodeNodeKind` (namespace, folder,
+file, type, member), which decides its place in each grouping and its points; the language's own
+word for it goes in `KindLabel` (such as «record»), which Core only shows. A node names both of its
+parents (`NamespaceParent`, `FolderParent`), so one tree serves both groupings. Nodes are named by
+`CodeKey`, an opaque string the adapter makes and only it reads.
+
+A link's far end says where it is (`CodeTargetInfo`): in the project read (neither `ProjectPath`
+nor `PackageKey` set), in another project (`ProjectPath`, a full path), or in a package
+(`PackageKey`, `name@version` in lower case). Results hold only public nodes, and a package holds
+only the nodes the project touches.
+
+## Testing
+
+- The module has no logic and no tests of its own.
+- Core's use of the port is unit tested with the hand-written `FakeCodeAdapter`
+  (`tests/Core/VizArchitect.Core.Tests/Fakes/FakeCodeAdapter.cs`), which hands back scripted
+  `CodeReadResult`s per path and can hold a read open.
+- The C# implementation is integration tested against sample projects in
+  `tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests`. See
+  [Integration Tests](../test-suites/integration-tests/README.md).

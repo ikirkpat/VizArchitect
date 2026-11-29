@@ -405,8 +405,10 @@ the app asks "Generate its code now?"; Yes generates it, No does nothing.
 
 ## Phase 16: Polish
 
-- [ ] T195 [P] Run `/mich-docs-init-module-architecture "VizArchitect.CodePort" src/Core/VizArchitect.CodePort` and `/mich-docs-init-module-architecture "VizArchitect.CodePort.Net" src/Adapters/VizArchitect.CodePort.Net`.
-- [ ] T196 [P] Apply the rest of [architecture/doc-changes.md](architecture/doc-changes.md) to `docs/architecture/services.md`, `service-level-diagram.md`, `external-dependencies.md`, `modules/VizArchitect.Core.md`, `modules/VizArchitect.Core.Api.md`, `modules/VizArchitect.Domain.Common.md`, and `components/vizarchitect-app-desktop/` (`conventions.md`, `components.md`, `component-diagram.md`, `README.md`).
+- [x] T195 [P] Run `/mich-docs-init-module-architecture "VizArchitect.CodePort" src/Core/VizArchitect.CodePort` and `/mich-docs-init-module-architecture "VizArchitect.CodePort.Net" src/Adapters/VizArchitect.CodePort.Net`.
+  - Note: Wrote `docs/architecture/modules/VizArchitect.CodePort.md` and `VizArchitect.CodePort.Net.md`, and listed both in `modules/README.md` and `services.md`. No `docs/architecture/open-questions.md` exists, so no open questions were recorded there.
+- [x] T196 [P] Apply the rest of [architecture/doc-changes.md](architecture/doc-changes.md) to `docs/architecture/services.md`, `service-level-diagram.md`, `external-dependencies.md`, `modules/VizArchitect.Core.md`, `modules/VizArchitect.Core.Api.md`, `modules/VizArchitect.Domain.Common.md`, and `components/vizarchitect-app-desktop/` (`conventions.md`, `components.md`, `component-diagram.md`, `README.md`).
+  - Note: Applied as planned, except that the .NET SDK is described as found by `MSBuildWorkspace` rather than `MSBuildLocator` (see T002).
 - [ ] T197 [P] Run `/mich-docs-init-domain-concept` for Language Adapter (`Adapters`), Namespace, Code Folder, Code File, Type, Member (`Map/Code`) and External Package (`Map`), then apply the request's **Domain changes** to `docs/domain/map/build-unit.md`, `integration/integration.md`, `integration/integration-pattern.md`, `integration/source-integration-point.md`, `integration/target-integration-point.md`, `map/actual-state.md`, `map/component.md`, `map/system.md`, `docs/domain/README.md` and `docs/domain/ontology.ttl`.
 - [ ] T198 Remove anything left unused (search the repo for `IsExternal`, the old `AddBuildUnit` / `EditBuildUnit` signatures and `CanOpenBuildUnit => false`), and check the working tree for stray files.
 - [ ] T199 Run `dotnet test VizArchitect.sln`; every suite passes.

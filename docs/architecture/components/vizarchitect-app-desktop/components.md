@@ -12,8 +12,9 @@ desktop lifetime. `Program.BuildAvaloniaApp` is also used by Avalonia's design-t
 `App.CreateMainWindow` (`src/Apps/VizArchitect.App.Desktop/App.axaml.cs`) is the only place the
 real pieces are chosen:
 
-- It makes a `ServiceCollection`, calls `AddVizArchitectCore` (from `VizArchitect.Core`'s
-  `ApiAdapters/`) with the settings file path, builds the provider, and takes `ISystemSessions`
+- It makes a `ServiceCollection`, calls `services.AddCSharpCodeAdapter()` (from
+  [`VizArchitect.CodePort.Net`](../../modules/VizArchitect.CodePort.Net.md)) and then
+  `AddVizArchitectCore` (from `VizArchitect.Core`'s `ApiAdapters/`) with the settings file path, builds the provider, and takes `ISystemSessions`
   from it. The settings file is `<ApplicationData>/VizArchitect/code-locations.json`, from
   `Environment.SpecialFolder.ApplicationData`. Core registers its own store and settings.
 - It builds, with `new`, `AvaloniaDialogService` (given a function that returns the main window as
@@ -30,10 +31,10 @@ Avalonia XAML files with a small code-behind each, in `src/Apps/VizArchitect.App
 
 | File | Purpose |
 |---|---|
-| `MainWindow.axaml(.cs)` | The only main window: the File menu (New system, Open system, Save, Exit), the Edit menu (Edit System Code Location), the View menu (Fit to View, Reset Layout) and the map panel, shown once a system is open. The code-behind cancels the first close so the unsaved-work question can be asked, and sets each menu item's shortcut from the platform's command key (a window key binding bound to the item's command, plus the item's `InputGesture`). |
-| `SystemMapView.axaml(.cs)` | The open system: the button row (Edit system), the breadcrumbs, the `MapCanvas` with the current level's three right-click menus (map, box and line, built from the level's menu items), the empty hint over it, the Delete and Backspace key bindings (bound to the level's remove command), and the status bar (last refreshed, code location in use). |
+| `MainWindow.axaml(.cs)` | The only main window: the File menu (New system, Open system, Save, Exit), the Edit menu (Edit System Code Location, Refresh All Code), the View menu (Fit to View, Reset Layout, and the checkable Group Code by Folder and Show Platform Libraries) and the map panel, shown once a system is open. The code-behind cancels the first close so the unsaved-work question can be asked, and sets each menu item's shortcut from the platform's command key (a window key binding bound to the item's command, plus the item's `InputGesture`). |
+| `SystemMapView.axaml(.cs)` | The open system: the button row (Edit system, Refresh all code), the breadcrumbs, the mismatch bar with Refresh (shown while a mismatched line is selected), the busy overlay while code is generating (the rest of the view is disabled), the Ctrl+E (Cmd+E) key binding for expand / collapse, the `MapCanvas` with the current level's three right-click menus (map, box and line, built from the level's menu items), the empty hint over it, the Delete and Backspace key bindings (bound to the level's remove command), and the status bar (last refreshed, code location in use). |
 | `RenameDialog.axaml(.cs)` | Renames a component, build unit or external system: ID and name. Binds to `RenameDialogViewModel`. Inherits `RuleCheckedDialog`. |
-| `BuildUnitDialog.axaml(.cs)` | Adds or edits a build unit: ID, name, description, code path. Inherits `RuleCheckedDialog`. |
+| `BuildUnitDialog.axaml(.cs)` | Adds or edits a build unit: ID, name, description, code path, and the language adapter picker. Inherits `RuleCheckedDialog`. |
 | `CodePathDialog.axaml(.cs)` | Edit Code: a build unit's code path. Inherits `RuleCheckedDialog`. |
 | `CodePathField.axaml(.cs)` | User control: the code path box with Browse file… and Browse folder…, used by the two dialogs above. |
 | `ItemDetailsDialog.axaml(.cs)` | One dialog for ID, name and description, used for New system, Edit system, Add component, Edit component, Add external system and Edit external system. |
@@ -59,9 +60,15 @@ messages.
   `MapLevelViewModel`) through one zoom-and-pan transform. It selects a box when it's clicked or
   right-clicked (writing the level's `SelectedBox`), runs `BoxOpenCommand` on a double-click (the
   press's `ClickCount`), pans on a drag over empty space, moves a box on a drag that starts on it,
-  zooms on the mouse wheel, and opens `MapMenu` or `BoxMenu` on a right-click. It fills a box with
-  `ExternalBoxFill` (gray, `#E2E2E2`) when its `IsExternal` is set, and with `OwnedBoxFill` (very
-  light blue, `#E8F0FA`) otherwise; the looks only change the border. Both are public static fields.
+  zooms on the mouse wheel, and opens `MapMenu` or `BoxMenu` on a right-click. It fills a box by its
+  `Ownership`: `OwnedBoxFill` (very light blue, `#E8F0FA`), `OtherOwnedBoxFill` (a slightly darker
+  light blue, `#CFDDF0`, for other build units on a code level) or `ExternalBoxFill` (gray,
+  `#E2E2E2`); the looks only change the border. All three are public static fields. It draws boxes
+  inside expanded ones, a «kind» label above a code box's name, types square-cornered and members as
+  pills, the +/− toggle (a click on it expands or collapses), and, in the partial file
+  `MapCanvas.Status.cs`, a build unit's status line and its "code not found" and "new" badges
+  (`StatusTextOf`, `BadgesOf`, `KindLabelOf`, `ShapeOf` and `ToggleSpotOf` are there for the UI
+  tests). Only top boxes can be dragged.
   It keeps a
   `LevelScreenState` per level in a weak table: switching to a deeper level resets that level's
   view, switching to a shallower one restores it. `LaidOutBoxes` and `Viewport` are the current
@@ -72,11 +79,13 @@ messages.
   or the window being deactivated. `DrawnLines`, `ShownIcons`, `IsLinking`, `ArrowEnd`, `LookOf`,
   `FillOf(boxKey)` and `ShownReason` are there for the UI tests.
 - `LinkGeometry.cs` works out icon spots, line ends (side by side for several links between the
-  same boxes), arrowheads, label spots and whether a point is near a line. `LineEnds`, `ArrowHead`,
+  same boxes), self-loops (`SelfLoop`, for a line from a box back to itself), arrowheads, label
+  spots and whether a point is near a line. Lines are labeled "pattern (n)" when they stand for
+  several links, and a mismatched line gets a warning marker. `LineEnds`, `ArrowHead`,
   `DrawnLine`, `ShownIcon` and `BoxLook` are its small value types.
 - `LinkGesture.cs` tells a drag from a click when linking, and a pan from an activation
   (`LinkGestureResult`, `LinkGestureStep`).
-- `IntegrationIcons.cs` draws each `IntegrationIcon`.
+- `IntegrationIcons.cs` draws each `IntegrationIcon`: package, arrow, call, inherits and implements.
 - `LevelScreenState.cs` holds one level's `BoxPlacements` and `MapViewport`.
 - `MapViewport.cs` holds zoom (0.25 to 4) and pan, and turns screen points into map points and
   back. `FitTo` zooms (never past the starting zoom) and pans so a rectangle of the map is centred
@@ -85,7 +94,9 @@ messages.
   keeps known keys' spots, gives a box with a `PreviousKey` that key's spot, puts the first new box
   after a right-click at that spot, and uses `BoxLayout` for boxes with no spot (every box, when a
   system opens), passing the level's links so linked boxes go in layers. `Clear` forgets every spot,
-  for View → Reset Layout. The canvas syncs it once, the next time positions are read, because the map view
+  for View → Reset Layout. It keeps spots for top boxes only and places the boxes inside expanded
+  ones from them, keyed by their own full keys, with `NestedBoxLayout.cs`, which lays out an
+  expanded box's children with `BoxLayout` and sizes the box around them. The canvas syncs it once, the next time positions are read, because the map view
   model rebuilds the box list by clearing and refilling it.
 - `BoxLayout.cs` places boxes so none overlap, using MSAGL's Sugiyama layout (the `Msagl` NuGet
   package, external). Links between the boxes (`LayoutEdge`) go in as edges, so each link's source
@@ -104,14 +115,15 @@ All built on CommunityToolkit.Mvvm (`ObservableObject`, `[ObservableProperty]`,
 
 | Class | Purpose |
 |---|---|
-| `MainWindowViewModel` | The window title (with `* ` while there's unsaved work), the File menu commands, and Edit → Edit System Code Location (`EditSystemCodeLocationCommand`, which runs the map's `SetCodeLocationCommand` and is disabled with no system open), and View → Fit to View and Reset Layout (`FitToViewCommand`, `ResetLayoutCommand`, which ask the level shown, also disabled with no system open; Reset Layout confirms first). Holds `SaveOpenSystem()`, which asks for a usable folder on the first save and shows save errors. Swaps in a new `SystemMapViewModel` when a system is created or opened. |
-| `SystemMapViewModel` | What's on every level: status bar text, the Edit system and set code location commands (the latter run from the Edit menu), `Breadcrumbs` (World, the system, then the component shown), and the current `Level`, which starts at the System level. `GoToWorldCommand` shows the world level; `OpenComponent` shows a component's level (cached per component, re-keyed on an ID change, dropped on remove); `GoToSystemLevelCommand` goes back. |
+| `MainWindowViewModel` | The window title (with `* ` while there's unsaved work), the File menu commands, Edit → Refresh All Code, View → Group Code by Folder (`GroupByFolderCommand`, checked by `IsGroupedByFolder`) and Show Platform Libraries (`ShowPlatformLibrariesCommand`, checked by `IsShowingPlatformLibraries`); New, Open, Save and the editing commands wait while code is generating; and Edit → Edit System Code Location (`EditSystemCodeLocationCommand`, which runs the map's `SetCodeLocationCommand` and is disabled with no system open), and View → Fit to View and Reset Layout (`FitToViewCommand`, `ResetLayoutCommand`, which ask the level shown, also disabled with no system open; Reset Layout confirms first). Holds `SaveOpenSystem()`, which asks for a usable folder on the first save and shows save errors. Swaps in a new `SystemMapViewModel` when a system is created or opened. |
+| `SystemMapViewModel` | What's on every level: status bar text, the Edit system and set code location commands (the latter run from the Edit menu), `Breadcrumbs` (World, the system, then the component shown), and the current `Level`, which starts at the System level. `GoToWorldCommand` shows the world level; `OpenComponent` shows a component's level (cached per component, re-keyed on an ID change, dropped on remove); `GoToSystemLevelCommand` goes back. `OpenCode` shows a code level (one `CodeLevelViewModel` per scope visited), and the breadcrumbs grow with its path. `GenerateCode` and `RefreshAllCode` run generation with `IsGenerating` set and show any problems in one message. `ShowsPlatformLibraries` is screen state every code-showing level reads. A grouping change closes levels below a build unit. |
 | `MapLevelViewModel` | Base for a map level: `Boxes`, `Lines`, `SelectedBox`, `SelectedLine` (one or the other), `MapMenuItems`, `BoxMenuItems`, `LineMenuItems`, `EmptyHint`, `IsEmpty`, `Depth`, `OpenBoxCommand`, `RemoveSelectedCommand`, and linking: `Linking`, `SourcePointsOf`, `StartLinking`, `FinishLinkingOn`, `FinishLinkingInEmptySpace`, `CancelLinking`, and `RemoveIntegrationCommand` (Remove link, no question). The linking and link-removing commands are shared here: each linking level overrides `LinkEndOf(box)` and `AddItemForLink()`, which adds an item on empty space and returns its `LinkEndRef`. `LinkCountLines` lists links by pattern for remove questions, and `LineFor(IntegrationDto)` builds a link's line. Levels show dialogs through the protected `Dialogs`. Subscribes to `IOpenSystem.Changed` and reloads its boxes from `Current`. |
 | `WorldLevelViewModel` | The world level (`Depth` 0): a box for the open system and one per external system (`IsExternal`), and a line per "calls out to" link. Add, Edit, Rename, Remove external system; Open on the open system's box only, which shows the System level; linking from a system's source points. Its box menu depends on the selected box. Reads `ItemIdChange` (kinds `System` and `ExternalSystem`) to set `PreviousKey`. |
 | `SystemLevelViewModel` | The System level (`Depth` 1): a box per component; Add, Open, Edit, Rename, Remove component. Reads the change event's `ItemIdChange` (kind `Component`) to set `PreviousKey`. |
-| `ComponentLevelViewModel` | One component's level (`Depth` 2): a box per build unit and a line per link between them; Add, Edit, Rename, Edit Code, Remove build unit (the question lists its links by pattern); its `LinkEndOf` and `AddItemForLink` for linking build units. Reads the change event's `ItemIdChange` (kind `BuildUnit`) to set `PreviousKey`. |
-| `MapBoxViewModel` | One box on any level: the item's ID (its layout key), its name, `PreviousKey`, the key it had before an ID change, and `IsExternal`, set for external systems' boxes, which are drawn gray. |
-| `MapLineViewModel` | One link's line: the link, its two box keys, and its label (the pattern's name). |
+| `ComponentLevelViewModel` | One component's level (`Depth` 2): a box per build unit (with its status and badges, and its contents when expanded), the packages its code uses and the rolled-up code lines from `CodeMapFor`, and a line per hand-made link; Open (to the build unit's code), Add, Edit, Rename, Edit Code, Generate / Refresh Code, Expand / Collapse, Remove build unit; after an add or a code path change it offers to generate (the question lists its links by pattern); its `LinkEndOf` and `AddItemForLink` for linking build units. Reads the change event's `ItemIdChange` (kind `BuildUnit`) to set `PreviousKey`. |
+| `CodeLevelViewModel` | One code level (`Depth` 3 and down): shows the `CodeMapDto` `IOpenSystem.CodeMapFor` gives for its scope, and keeps its expanded boxes. Open, Expand / Collapse; Refresh on a mismatched line; no add, rename or remove, and no hand linking (starting a link says links come only from the code). Levels don't work out roll-ups or which nodes show; Core does. |
+| `MapBoxViewModel` | One box on any level: the item's ID (null for a code box), its layout `Key`, its name, `PreviousKey`, the key it had before an ID change, and `Ownership` (`BoxOwnership`); on code levels also `Node`, `KindLabel`, `Shape` (`BoxShape`), `CanExpand`, `IsExpanded`, `Children`, and a build unit's `Status` (`BoxStatus`: status text, "code not found" reason, new mark). |
+| `MapLineViewModel` | One line: a hand-made link (or null for code links rolled up), its two box keys, its label (the pattern's name), its `Count` and its `Mismatch`. |
 | `LinkingViewModel` | The link being drawn: source box, source point, and the verdicts from `IOpenSystem.LinkTargetsFor`. |
 | `MapMenuItemViewModel` | One right-click menu entry: header and command. |
 | `BreadcrumbViewModel` | One breadcrumb: text, command, and whether it's the level shown. |
@@ -132,7 +144,7 @@ All built on CommunityToolkit.Mvvm (`ObservableObject`, `[ObservableProperty]`,
 | `RenameComponentDialogViewModel` | Derives `RenameDialogViewModel`; calls `IOpenSystem.EditComponent`, keeping the component's description. |
 | `RenameExternalSystemDialogViewModel` | Derives `RenameDialogViewModel`; calls `IOpenSystem.EditExternalSystem`, keeping the description. |
 | `RenameBuildUnitDialogViewModel` | ID and name; calls `IOpenSystem.EditBuildUnit`, keeping the description and code path. |
-| `BuildUnitDialogViewModel` | `ForAdd` / `ForEdit`; calls `IOpenSystem.AddBuildUnit` or `EditBuildUnit`, turning the code path text into a `CodePath` with `IOpenSystem.CodePathFor`. `AddedId` is the new build unit's ID after an add. |
+| `BuildUnitDialogViewModel` | `ForAdd` / `ForEdit`; `LanguageAdapters` (with "None" first) and `SelectedAdapter`; calls `IOpenSystem.AddBuildUnit` or `EditBuildUnit`, turning the code path text into a `CodePath` with `IOpenSystem.CodePathFor`. `AddedId` is the new build unit's ID after an add. |
 | `CodePathDialogViewModel` | Edit Code; calls `IOpenSystem.EditBuildUnit`, keeping the ID, name and description. |
 | `CodePathFieldViewModel` | The code path text and the Browse file / Browse folder commands, which start in the code location and are disabled without one. |
 
@@ -180,6 +192,10 @@ that call. Inside Core, in short:
 - **Systems** — `SoftwareSystem`, `Component`, `BuildUnit`, `ExternalSystem` and `ItemName`.
   Every domain rule is checked here and breaks with a `DomainRuleException` whose message is shown
   to the user.
+- **Generating** — `CodeGeneration` reads build units' code through every registered
+  `ICodeAdapter` ([VizArchitect.CodePort](../../modules/VizArchitect.CodePort.md)) and applies a run
+  as one `GenerateCodeChange`.
+- **CodeMaps** — `CodeMapBuilder` works out what each code level shows, for `CodeMapFor`.
 - **Storage** — `JsonSystemFolderStore` reads and writes the system folder; `SafeFileWriter`
   writes each file through a temporary file and a move. A folder that can't be read throws
   `SystemFolderException`, which `MainWindowViewModel` shows as an error.
@@ -189,7 +205,8 @@ that call. Inside Core, in short:
 ## Data stores
 
 - **System folder** — `system.json`, `components/<component-id>.json`,
-  `build-units/<component-id>.<build-unit-id>.json` and `external-systems/<id>.json`, in a folder the user
+  `build-units/<component-id>.<build-unit-id>.json`, `code/<component-id>.<build-unit-id>.json`,
+  `external-packages/<name>@<version>.json` and `external-systems/<id>.json`, in a folder the user
   picks. Written only on File → Save. See
   [External Dependencies](../../external-dependencies.md#system-folder).
 - **Machine settings** — `<app-data>/VizArchitect/code-locations.json`, keyed by each system
@@ -201,6 +218,9 @@ that call. Inside Core, in short:
 Avalonia 12.2 (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Skia`),
 CommunityToolkit.Mvvm 8.4 and MSAGL (`Msagl` 1.2.1) are NuGet packages outside this repo, with
 versions set in `Directory.Packages.props`.
+
+Roslyn (`Microsoft.CodeAnalysis.CSharp.Workspaces`, `Microsoft.CodeAnalysis.Workspaces.MSBuild`) is
+used only by `VizArchitect.CodePort.Net`, with versions in `Directory.Packages.props`.
 
 `Microsoft.Extensions.DependencyInjection` (app) and
 `Microsoft.Extensions.DependencyInjection.Abstractions` (Core), 10.0.10, are NuGet packages too,

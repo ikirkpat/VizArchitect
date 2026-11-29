@@ -1,0 +1,108 @@
+# VizArchitect.CodePort.Net Development Conventions
+
+Applies on top of [Code Style](../../conventions/code-style.md),
+[C# Code Style](../../conventions/csharp-code-style.md) and
+[Service Architecture](../../conventions/service-architecture.md) — those still govern general C#
+style and the rules for adding projects. This doc covers what's specific to
+`VizArchitect.CodePort.Net` (`src/Adapters/VizArchitect.CodePort.Net`), the C# language adapter:
+`CSharpCodeAdapter` implements [VizArchitect.CodePort](VizArchitect.CodePort.md)'s `ICodeAdapter`
+by loading a `.csproj` with MSBuild and reading it with Roslyn. Core reaches it only through the
+port; the desktop app references it only to call `AddCSharpCodeAdapter` at startup. Why it's a
+separate module, and why it uses an MSBuild workspace, is in decisions
+[D1](../../../specs/007-build-unit-code-map/architecture/decisions/new-projects/question.md) and
+[D2](../../../specs/007-build-unit-code-map/architecture/decisions/project-loading/question.md) of
+request 007.
+
+The project file (`VizArchitect.CodePort.Net.csproj`) references `VizArchitect.CodePort` and these
+external NuGet packages, with versions in `Directory.Packages.props`:
+`Microsoft.CodeAnalysis.CSharp.Workspaces` and `Microsoft.CodeAnalysis.Workspaces.MSBuild`
+(Roslyn, [dotnet/roslyn](https://github.com/dotnet/roslyn)), and
+`Microsoft.Extensions.DependencyInjection.Abstractions` (for `AddCSharpCodeAdapter`). It doesn't use
+`Microsoft.Build.Locator`: `MSBuildWorkspace` runs MSBuild in its own build host process and finds
+the installed .NET SDK itself (see task T002 in
+[request 007's tasks](../../../specs/007-build-unit-code-map/tasks.md)).
+
+## Project layout
+
+- **The project root** — every type is in the root folder and the `VizArchitect.CodePort.Net`
+  namespace. Only `CSharpCodeAdapter`, `CSharpKindLabels` and `ServiceCollectionExtensions` are
+  public; everything else is `internal`.
+- **Entry and loading** — `CSharpCodeAdapter` (checks the path, loads, reads), `ProjectLoader`
+  (opens the project and compiles it with `MSBuildWorkspace`) and `LoadedProject` (the project and
+  compilation, or why it couldn't be loaded).
+- **Reading** — `ProjectReader` runs one read: `SymbolReader` (public nodes and both parents),
+  `CallFinder` ("calls" links) and `InheritanceFinder` ("inherits" and "implements" links), which
+  place far ends with `TargetResolver` and `PackageLocation`.
+- **Small helpers** — `CodeKeys` (node keys), `Visibility` (which symbols show), `NodeNames`
+  (names shown), `NodeCollector` (nodes by key, first one wins) and `CSharpKindLabels` (the «…»
+  labels).
+
+Consumers depend on `ICodeAdapter`, never on `CSharpCodeAdapter`: Core gets every registered
+adapter from dependency injection.
+
+## Unreadable code becomes a problem text, never an exception
+
+Every way a read can fail becomes `CodeReadResult.WithProblem(...)` with a message written for the
+user, kept as a constant: a missing file, a file that isn't a project, a project that isn't C#
+(`CSharpCodeAdapter.NotFoundFormat`, `NotAProjectFormat`, `NotCSharpFormat`), and anything MSBuild
+can't load (`CannotLoadFormat`, which tells the user to check the SDK and the restore).
+`ProjectLoader.Load` catches only the I/O and invalid-operation errors a load can raise, and treats
+a workspace `Failure` diagnostic about the project itself as a problem; diagnostics about other
+projects don't stop the read.
+
+## Only public code is shown, and calls through hidden code are credited to public callers
+
+`Visibility.IsShown` decides what becomes a node: written in the code (not compiler-made), not a
+property or event accessor, and public along with every type holding it. `CallFinder` follows uses
+of hidden members of the same project instead of stopping at them, visiting each once, so what a
+private helper calls is credited to every public member that reaches it, and private members
+calling each other end. Members the compiler made (such as a default constructor) aren't link
+targets, since they have no node.
+
+## Keys and names
+
+- Namespaces, types and members are keyed by Roslyn's documentation comment ID of the original
+  definition (`CodeKeys.Of`), such as `M:Calls.Store.Save`; folders and files by their path inside
+  the project with `/` and a `folder:` / `file:` prefix (`CodeKeys.OfFolder`, `OfFile`).
+- Names shown come from `NodeNames`: a type's own name, a method's or indexer's name with its
+  parameter types (so overloads can be told apart), and other members' plain names.
+- Labels come from `CSharpKindLabels.Of`, as constants such as `«abstract class»`, `«record»`,
+  `«enum value»`.
+
+## Each node gets both parents
+
+`SymbolReader` gives every node a namespace parent and a folder parent. A type's namespace parent is
+its namespace (the chain of namespaces is added as nodes) and its folder parent is the file it's
+written in (with the folder chain added); a nested type has its holding type as both, and a member
+has its type as both. A type split over several files goes under the first of them by path order.
+`SymbolReader.AddNamespaceChain` and `MemberNode` are shared with `TargetResolver` for package
+nodes.
+
+## Far ends are placed by assembly
+
+`TargetResolver.Locate` places a link's far end by the symbol's assembly: the project read, another
+project of the loaded solution (matched by assembly name, reported by its project file path), or a
+package. A package is worked out from the referenced assembly's file path by `PackageLocation`:
+`…/<id>/<version>/lib/…` is a NuGet package (its name as written read from the `.nuspec`), and
+`…/packs/<pack>/<version>/ref/…` is a platform reference pack, where each assembly is its own
+platform library named after the assembly. Each package keeps only the nodes touched (the member, its
+types and its namespaces).
+
+## Registration
+
+`ServiceCollectionExtensions.AddCSharpCodeAdapter` registers `CSharpCodeAdapter` as an
+`ICodeAdapter` single shared instance. The desktop app calls it in `App.CreateMainWindow` before
+`AddVizArchitectCore`.
+
+## Testing
+
+- Integration tests in `tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests`, part of the
+  [Integration Tests](../test-suites/integration-tests/README.md) suite: `CSharpCodeAdapterTests`
+  reads real sample projects, and `AddCSharpCodeAdapterTests` checks the registration.
+- Sample projects live in `TestProjects/<case>/`, one per case, copied to the output folder and
+  kept apart from the repo's build settings by their own `Directory.Build.props`,
+  `Directory.Build.targets` and `Directory.Packages.props`. Add a new case there rather than
+  building code in a test.
+- `SampleProjectsFixture` restores the sample projects once per run (a collection fixture shared
+  through `[Collection(SampleProjectsCollection.Name)]`); use `samples.PathOf("<case>/<file>")` for
+  paths. The tests need the .NET SDK and, for the first restore, a network or package cache.

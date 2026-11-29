@@ -16,7 +16,8 @@ module is in [design note D4](../../product/design-notes.md#d4-vizarchitectcore-
 D1](../../../specs/001-initialize-system-components/architecture/decisions/projects-to-create/question.md).
 
 The project file (`VizArchitect.Core.csproj`) references `VizArchitect.Core.Api`,
-`VizArchitect.Domain.Common` and the `Microsoft.Extensions.DependencyInjection.Abstractions` NuGet
+`VizArchitect.Domain.Common`, [`VizArchitect.CodePort`](VizArchitect.CodePort.md) (for
+`ICodeAdapter`) and the `Microsoft.Extensions.DependencyInjection.Abstractions` NuGet
 package (external, for `AddVizArchitectCore`). .NET 10, nullable and implicit usings come from the
 repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json`.
 
@@ -35,10 +36,15 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   units in one component, or between two systems; each end names a build unit or a system, and all
   are held in `SoftwareSystem.Integrations`) and `LinkTargets` / `LinkVerdict` (what a link being drawn can
   reach). `SoftwareSystem`'s link members are in a partial file, `SoftwareSystem.Integrations.cs`.
+  `BuildUnitCode` is a build unit's generated contents (last generated time, "code not found"
+  reason, `CodeNode`s and the code links that start in it); `ExternalPackage` (held in
+  `SoftwareSystem.ExternalPackages`), `CodeOwner` and `BuildUnitKey` go with it, and the code
+  members are in the partial file `SoftwareSystem.Code.cs`. `LinkEnd` can also name a code node
+  (`ForCode`).
   `Systems/Integrations/` holds the built-in integration catalog (`IntegrationCatalog.BuiltIn`,
   `SourceIntegrationPoint`, `TargetIntegrationPoint`, `IntegrationPattern`, `IntegrationPair`,
-  `PatternPair`), with the `package reference` pattern between build units and the `calls out to`
-  pattern between systems; it's fixed in code and never saved, and links refer to its entries by ID. Every
+  `PatternPair`), with the `package reference` pattern between build units, the `calls out to`
+  pattern between systems, and `calls`, `inherits` and `implements` between types and members; it's fixed in code and never saved, and links refer to its entries by ID. Every
   domain rule lives here. It uses `ItemId`, `CodePath` and `DomainRuleException` from
   `VizArchitect.Domain.Common`, and depends on nothing else in the module.
 - **`Editing/`** — the open system and its unsaved work. `SystemSessions` starts or opens a system
@@ -49,14 +55,30 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `EditComponentChange`, `RemoveComponentChange`, `AddBuildUnitChange`, `EditBuildUnitChange`,
   `RemoveBuildUnitChange`, `AddExternalSystemChange`, `EditExternalSystemChange`,
   `RemoveExternalSystemChange`, `AddIntegrationChange`, `RemoveIntegrationChange`,
-  `EditSystemDetailsChange`, `SetSharedCodeLocationChange`,
-  `CreateSystemChange`).
+  `EditSystemDetailsChange`, `SetSharedCodeLocationChange`, `GenerateCodeChange`,
+  `SetCodeGroupingChange`, `CreateSystemChange`), with `GenerateCodeChange`'s inputs
+  (`ReadOutcome`, `PlannedBuildUnit`) and helpers (`PackageMerge`, `CodeFileRefs`).
+- **`Generating/`** — reading build units' code through language adapters. `CodeGeneration`
+  runs one generation (or a Refresh All): `GenerationRun` reads the requested build units, then
+  every build unit their code uses that has never been generated, each at most once, adding missing
+  ones with `BuildUnitNaming`, and applies the whole run as one `GenerateCodeChange`. `ReadMapping`
+  turns an adapter's result into Core's nodes and links, and `RunPackages` merges a run's packages.
+  It uses every `ICodeAdapter` (from `VizArchitect.CodePort`) registered in DI and never a specific
+  one.
+- **`CodeMaps/`** — working out what one code level of the map shows. `CodeMapBuilder` turns a
+  scope, the expanded boxes and the platform-libraries choice into boxes and lines: children in
+  the system's grouping, only the touched nodes of other build units and packages, links rolled
+  up to the nearest shown boxes with a count, boxes at the edge for far ends, mismatches and the
+  breadcrumb path. `CodeIndex` indexes nodes and links for it; `OpenSystemApi` keeps one until
+  the next `Changed`. Read only; it changes nothing.
 - **`Storage/`** — the system folder on disk. `ISystemFolderStore` is the port;
   `JsonSystemFolderStore` is the only implementation. `ItemRef` names one item file (the system's, a
   component's, a build unit's, or an external system's) that a save writes or deletes; changes in `Editing/` use it, and
-  `Storage/` depends on nothing in `Editing/`. `SystemFileDocument`, `ComponentFileDocument`,
-  `BuildUnitFileDocument`, `ExternalSystemFileDocument` and `SystemLinkFileDocument` are the file
-  shapes, `FolderCheck` says whether a folder can take a new
+  `Storage/` depends on nothing in `Editing/`. `ItemRef` also names a build unit's code file and an
+  external package's file (`ForBuildUnitCode`, `ForExternalPackage`). `SystemFileDocument`, `ComponentFileDocument`,
+  `BuildUnitFileDocument`, `ExternalSystemFileDocument`, `SystemLinkFileDocument`,
+  `BuildUnitCodeFileDocument`, `CodeNodeFileDocument`, `CodeLinkFileDocument` and
+  `ExternalPackageFileDocument` are the file shapes (`CodeFiles` maps the code ones), `FolderCheck` says whether a folder can take a new
   system, and `SafeFileWriter` writes files safely. A folder that can't be read throws
   `VizArchitect.Domain.Common`'s `SystemFolderException`.
 - **`Settings/`** — this machine's own code location settings, kept outside every system folder.
@@ -112,7 +134,13 @@ at what changed,
 worked out in `ApplyTo` with `SoftwareSystem.SourcesLinkingTo` / `SourcesLinkingInto` (and the
 `LinkFiles` helper). `EditSystemDetailsChange` with a new ID also rewrites every external system
 file, since each records its owner's ID. `OpenSystem.Save` merges every change's
-lists, drops writes for items that no longer exist, and turns them into deletes. To add a new kind
+lists, drops writes for items that no longer exist, and turns them into deletes. `GenerateCodeChange` writes the code file of each build unit it read, the build unit files of build
+units it added or whose generated "source reference" links changed, and the files of the external
+packages it touched, and deletes the files of packages nothing uses any more; after a Refresh All
+it also writes `system.json`. Removing or re-IDing a build unit or component deletes or renames
+its code files too, and a new ID rewrites the code files of other build units whose code links end
+in it. Reading code is slow, so `CodeGeneration` reads before the change is made and `ApplyTo` only
+applies what was read. To add a new kind
 of edit, add a class in `Editing/Changes/`; don't add a write path that skips `Apply`.
 
 The one exception is this machine's own code location (`OpenSystem.SetMachineCodeLocation` and
@@ -124,8 +152,11 @@ For a system never saved, it's held and written at the first save.
 
 Following [Code Style](../../conventions/code-style.md), every method that changes state returns
 `void` or `Task`: `OpenSystem.Apply`, `Save`, `SetMachineCodeLocation`, `SetSharedCodeLocation`,
-`PickCodeLocationSource`, the `SoftwareSystem` edit methods, and the `Set…` methods on
-`ICodeLocationSettings`. `OpenSystem` raises `Changed` after any of them so screens re-read what
+`PickCodeLocationSource`, the `SoftwareSystem` edit methods, the `Set…` methods on
+`ICodeLocationSettings`, and `CodeGeneration.Run` / `RunAll` (behind `GenerateCode`,
+`RefreshAllCode`); `SetCodeGrouping` is an ordinary change. A run's problems are saved on each
+build unit (`CodeProblem`) for screens to read, not returned. `OpenSystem.MarkedNew` and
+`IsGenerating` are session state that's never saved. `OpenSystem` raises `Changed` after any of them so screens re-read what
 they show. Only reads (`Load`, `Get`, `CheckFolder`, `CodePathFor`) and the factories that make an
 `OpenSystem` (`SystemSessions.CreateNew`, `Open`) return values.
 
@@ -177,6 +208,21 @@ Rules in the code today:
   Removing an external system removes the links touching it; an ID change re-points them.
   `LinkTargetsFor` gives a verdict per build unit in the component, or per system, using the same
   checks, with the reasons as constants on `SoftwareSystem` (`AlreadyLinkedReason`, `LoopReason`, …).
+- A build unit's language adapter, if set, must be one that's registered (checked in
+  `OpenSystemApi`).
+- A build unit's generated contents come only from `GenerateCodeChange`; no other change touches
+  them.
+- Code links follow their own rules, checked in `SetBuildUnitCode`: the source node is in that
+  build unit, the pattern pairs the points, the points are allowed on the ends' kinds (`Type`,
+  `Member`), one link per pair. A "calls" link may join a node to itself. A far end that isn't
+  found is allowed; it's a mismatch, worked out on read and never saved.
+- Hand-made links can't touch code nodes (`FromCodeOnlyReason`), and links found in code can't
+  be removed by hand (`FoundInCodeReason`). "Source reference" links found in code (`IsFromCode`)
+  may join build units in different components; a refresh replaces them, leaving hand-made ones
+  alone.
+- A build unit added by generation goes in the component of the build unit that uses it, with
+  `-2`, `-3`… on a taken ID and " 2", " 3"… on a taken name. A build unit with the same code path
+  anywhere in the system is used instead.
 - A code path (`CodePath`) is relative, uses `/`, and never leaves the code location.
   `OpenSystem.CodePathFor` turns a typed or picked path into one against the code location in use,
   and refuses it when there's no code location or the path is outside it. It doesn't check that the
@@ -209,13 +255,16 @@ the path isn't set.
 A system folder holds `system.json` at the root, one `components/<component-id>.json` per
 component, recording its owner's ID, and one `build-units/<component-id>.<build-unit-id>.json` per
 build unit, recording its owner component's ID, and one `external-systems/<id>.json` per external
-system, recording its owner's ID and its outgoing links
+system, recording its owner's ID and its outgoing links, one `code/<component-id>.<build-unit-id>.json`
+per generated build unit, and one `external-packages/<name>@<version>.json` (lower case) per external
+package
 ([decision D2](../../../specs/001-initialize-system-components/architecture/decisions/system-folder-format/question.md)).
 A build unit's file name carries its component's ID as an exception to "named after the item",
 since build unit IDs are unique only within their component
 ([decision D4](../../../specs/003-component-build-units/architecture/decisions/build-unit-files/question.md)).
 `JsonSystemFolderStore` keeps the file names in constants (`SystemFileName`,
-`ComponentsFolderName`, `BuildUnitsFolderName`, `ExternalSystemsFolderName`, `ItemFileExtension`).
+`ComponentsFolderName`, `BuildUnitsFolderName`, `ExternalSystemsFolderName`, `CodeFolderName`,
+`ExternalPackagesFolderName`, `ItemFileExtension`). Enums are written as camelCase strings.
 
 - What a file holds is a separate record in `Storage/` (`SystemFileDocument`,
   `ComponentFileDocument`, `BuildUnitFileDocument`, `ExternalSystemFileDocument`), with IDs as plain strings. A build unit's
@@ -225,9 +274,10 @@ since build unit IDs are unique only within their component
   never serialized directly; the store maps between the two.
 - Both JSON classes use `JsonSerializerDefaults.Web` (camelCase names) with `WriteIndented = true`
   and `IndentSize = 2`.
-- `system.json` carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `4`; version 1
-  folders, which have no build units, version 2 folders, which have no links, and version 3
-  folders, which have no external systems, still open). `Load` refuses a folder written with a newer
+- `system.json` carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `5`; version 1
+  folders, which have no build units, version 2 folders, which have no links, version 3
+  folders, which have no external systems, and version 4 folders, which have no generated code,
+  still open). `Load` refuses a folder written with a newer
   version, with a `SystemFolderException` asking the user to update the app.
 - An unreadable `code-locations.json` becomes an `IOException` naming the file, which the app shows
   as an error like any other disk problem.
@@ -246,7 +296,8 @@ with a user-facing message naming the file at fault, and keeps the original as t
 exception. It wraps each kind of problem the same way: a missing `system.json`, JSON that can't be
 parsed (`ReadDocument`), a bad ID (`ParseId`), a component file owned by another system, a build
 unit file whose name doesn't match its data or whose component isn't in the system, an external system file owned by another system, a link to
-a system that isn't there, a bad code path, and a domain rule the saved system breaks (around `SoftwareSystem.Restore`).
+a system that isn't there, a code file whose build unit isn't in the system, an external package
+file whose name doesn't match its data, a bad code path, and a domain rule the saved system breaks (around `SoftwareSystem.Restore`).
 
 ```csharp
 catch (DomainRuleException exception)
@@ -289,6 +340,9 @@ on `Systems/SoftwareSystem.cs`). The XML doc comments and user-facing messages a
   (`OpenSystemApiTests.cs`, `SystemSessionsApiTests.cs`, `SystemMapperTests.cs`,
   `ServiceCollectionExtensionsTests.cs`), and `AddVizArchitectCore`'s settings file wiring in
   `tests/Core/VizArchitect.Core.IntegrationTests/ApiAdapters/`.
+- `CodeGeneration` is unit tested with `FakeCodeAdapter` (`tests/Core/VizArchitect.Core.Tests/Fakes/`),
+  which hands back scripted `CodeReadResult`s per path. `CodeMapBuilder` is unit tested in
+  `CodeMaps/`. Code and package files are integration tested in `Storage/`.
 - `ItemIdTests` and `CodePathTests` stay in `Systems/`, testing the types now in
   `VizArchitect.Domain.Common`.
 - `JsonSystemFolderStore` and `JsonCodeLocationSettings` are tested against real files in

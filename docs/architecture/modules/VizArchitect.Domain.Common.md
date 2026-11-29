@@ -19,8 +19,11 @@ depend on another project.
 - **The project root** — every type is in the root folder and the `VizArchitect.Domain.Common`
   namespace: `ItemId`, `CodePath`, `CodeLocationSource`, `ItemKind` (the kinds of map item: component,
   build unit, system and external system; used by the Api's ID change and link ends, and by Core's
-  integration points), `IntegrationIcon` (which icon an integration point shows, package or arrow;
-  the app draws it), `DomainRuleException` and `SystemFolderException`.
+  integration points; also type and member), `IntegrationIcon` (which icon an integration point
+  shows: package, arrow, call, inherits or implements; the app draws it), `CodeKey` (an opaque,
+  non-empty key a language adapter gives a code node), `CodeGrouping` (namespace or folder),
+  `CodeNodeKind` (namespace, folder, file, type, member), `CodeOwnership` (viewed, other owned,
+  external), `DomainRuleException` and `SystemFolderException`.
 
 ## Only value types and errors that cross the boundary
 
@@ -32,8 +35,9 @@ the name rules, stay in Core (request 004, OQ1). Don't add an entity or a Core s
 ## Value types check themselves when they're made
 
 A value type can only be made through a named factory that checks it, and it's immutable:
-`ItemId.Parse` and `CodePath.Parse` (both `sealed record`s with a private constructor) throw
-`DomainRuleException` with a message written for the user.
+`ItemId.Parse`, `CodePath.Parse` and `CodeKey.Parse` (all `sealed record`s with a private
+constructor) throw `DomainRuleException` with a message written for the user; `CodeKey.Parse`
+refuses a blank key.
 
 ```csharp
 public static ItemId Parse(string text)

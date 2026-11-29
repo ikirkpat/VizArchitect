@@ -42,8 +42,9 @@ files it reads and writes through `VizArchitect.Core`.
 ### The screen
 
 - **One main window, one menu bar.** The main window holds the File menu (New system, Open system,
-  Save, Exit), the Edit menu (Edit System Code Location), the View menu (Fit to View, Reset
-  Layout) and, once a system is open, the map of that system. There is no second main window
+  Save, Exit), the Edit menu (Edit System Code Location, Refresh All Code), the View menu (Fit to
+  View, Reset Layout, and the checkable Group Code by Folder and Show Platform Libraries) and, once
+  a system is open, the map of that system. There is no second main window
   and no tabs: one system is open at a time.
 - **The map is driven by the mouse and keyboard.** Drag empty space to pan, scroll to zoom around
   the pointer, drag a box to move it. Zoom, pan and box positions are screen state only: never
@@ -60,13 +61,20 @@ files it reads and writes through `VizArchitect.Core`.
   system starts on the System level. Breadcrumbs above the map, starting with World, show where
   you are; clicking one goes back up. Going down starts at the starting
   view; going back up shows the level as you left it. A level with nothing on it shows a hint
-  saying how to add something.
+  saying how to add something. Double-clicking a build unit, or picking Open in its menu, drills
+  into its code: its top namespaces or folders, depending on the grouping. Any box with contents
+  (build unit, external package, namespace, folder, file, type) opens the same way; members don't.
+  Opening a box of another build unit goes to that build unit's levels. The breadcrumbs grow with
+  each step: World › system › component › build unit › namespace › type. A box with contents can
+  also be expanded in place (Expand in its menu, its +/− toggle, or Ctrl+E), showing its contents
+  inside it; several can be, and inside each other. Expanded boxes are screen state.
 - **Actions on what's under the pointer are in right-click menus.** Right-clicking empty space
   opens the menu for the level shown (World: Add external system; System: Add component; Component: Add build unit), and a new
   box goes where you right-clicked. Right-clicking an item selects it and opens its menu (open system:
   Open; external system: Edit, Rename, Remove; component: Open, Edit, Rename, Remove; build unit:
-  Edit, Rename, Edit Code, Remove). Each later level
-  follows the same pattern.
+  Open, Edit, Rename, Edit Code, Generate Code / Refresh Code, Expand / Collapse, Remove; code
+  boxes: Open, Expand / Collapse; a line with a mismatch: Refresh). Code levels have no Add, Rename
+  or Remove. Each later level follows the same pattern.
 - **Items are linked by dragging or clicking from a hover icon.** Hovering a build unit, or a
   system in the world level, shows
   its source integration points' icons beside it, each named in a tooltip. Dragging from one, or
@@ -74,16 +82,19 @@ files it reads and writes through `VizArchitect.Core`.
   different color from the selection look) or a not-allowed look with Core's reason. Letting go,
   or clicking again, links them; doing it on empty space adds a build unit (or an external system) first. Escape, a
   right-click, or focus moving away cancels. Links are lines with arrowheads, labeled with their
-  pattern's name; right-clicking a line opens its menu (Remove).
-- **Boxes show who owns them.** Boxes owned by the open system are very light blue on every level;
-  external systems are gray. Selection and the linking looks change only the border. The colors
+  pattern's name; right-clicking a line opens its menu (Remove). Types and members show their
+  points' icons on hover too, but code links come only from the code: they can't be drawn or
+  removed by hand.
+- **Boxes show who owns them.** The viewed build unit's boxes, and every owned box on levels
+  above it, are very light blue; other build units of the system shown on a code level are a
+  slightly darker light blue; external systems and external packages are gray. Selection and the linking looks change only the border. The colors
   are drawn by the app and never saved.
-- **Actions on the open system itself are a button above the map (Edit system) or an Edit menu
-  item (Edit System Code Location).**
+- **Actions on the open system itself are buttons above the map (Edit system, Refresh all code)
+  or Edit menu items (Edit System Code Location, Refresh All Code).**
 - **The selected item is removed with Delete or Backspace**, as the menu's Remove does. Removing
   a box asks first; removing a link doesn't. The open system's box can't be removed. One thing (a box or a line) is selected at a time.
 - **Menu items have shortcuts** using the platform's command key (Ctrl on Windows and Linux,
-  Cmd on macOS): New system (N), Open system (O), Save (S), Edit System Code Location (Shift+L), Fit to View (V), Reset Layout (L). The menu shows them, and each runs
+  Cmd on macOS): New system (N), Open system (O), Save (S), Edit System Code Location (Shift+L), Refresh All Code (R), Fit to View (V), Reset Layout (L). Expand / Collapse is Ctrl+E (Cmd+E) on the map. The menu shows them, and each runs
   through a window key binding bound to its menu item's command, so it's greyed out when the
   item is.
 - **Anything that needs input opens a modal dialog owned by the main window.** OK applies the
@@ -100,7 +111,11 @@ files it reads and writes through `VizArchitect.Core`.
 - **Errors the user can act on are shown in a message box**, with the message Core wrote for the
   user. A save that fails keeps the unsaved work.
 - **The status bar shows facts about the open system**: when its code was last read, and the code
-  location in use.
+  location in use. A build unit's box shows when its code was last generated, or "Never
+  generated", a "code not found" badge with the reason in its tooltip, and a "new" badge on build
+  units added or generated along the way, until the system closes. While code is generating, the
+  map shows a busy overlay and editing is disabled. Selecting a mismatched line shows a warning bar
+  with the other build unit's last-generated time and a Refresh button.
 
 ### Text the user sees
 
@@ -124,7 +139,8 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
 
 #### Layers:
 1. **Startup** (`Program.cs`, `App.axaml.cs`) — starts Avalonia, makes the dependency injection
-   container for Core (`AddVizArchitectCore`), and builds every other real object the app uses.
+   container for Core (`AddVizArchitectCore`) and the C# adapter (`AddCSharpCodeAdapter`), and
+   builds every other real object the app uses.
    It's the only place that chooses an implementation (Core, through `AddVizArchitectCore`; the
    Avalonia dialog service). It depends on every other layer.
 2. **Views** (`Views/`, plus `Map/` for custom drawing) — Avalonia windows, user controls and
@@ -146,7 +162,8 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
 #### Thematic Rules:
 
 - Product logic goes in `VizArchitect.Core`, behind `VizArchitect.Core.Api`. The app uses only
-  Core.Api and Domain.Common; its one direct use of Core is `AddVizArchitectCore` in startup. This
+  Core.Api and Domain.Common; its direct uses of Core and `VizArchitect.CodePort.Net` are
+  `AddVizArchitectCore` and `AddCSharpCodeAdapter` in startup. This
   is a convention checked in review: Core's types are public. A view model checks only what a
   screen needs to decide (for example, whether a choice in a dialog makes sense), and leaves domain
   rules to Core, which throws `DomainRuleException`.
@@ -156,7 +173,7 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   through its DTOs (`Current`, `CodeLocations`). They never see a Core type.
 - After a change, screens re-read what they show from `IOpenSystem.Current` when it raises
   `Changed`. A command doesn't patch its own screen state from the result of a change.
-- Only Core is in the dependency injection container. The app asks it for `ISystemSessions` at
+- Only Core and the language adapters it reads code with are in the dependency injection container. The app asks it for `ISystemSessions` at
   startup and passes it down through constructors; the app's own services, view models and windows
   are created with `new` in `App.CreateMainWindow`.
 - The app's tests follow the same rule: they fake Core.Api (`FakeSystemSessions`,
@@ -198,6 +215,7 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   works out automatic positions, `BoxPlacements` keeps each box's position, `MapViewport` keeps
   zoom and pan, `LinkGeometry` places icons, line ends, arrowheads and labels and hit-tests lines,
   and `LinkGesture` tells a drag from a click when linking, and a pan from an activation.
+  `NestedBoxLayout` lays out an expanded box's children inside it with `BoxLayout`.
 
 ### View models
 
@@ -221,6 +239,9 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   `IOpenSystem.Changed` and reloads itself. `SystemMapViewModel` holds what's on every level (status
   bar, system buttons, breadcrumbs) and the current `Level`, and keeps the world level, the System
   level, and one level object per component visited until the system closes. A new level is a new class.
+  `CodeLevelViewModel`, one per code scope visited, shows a `CodeMapDto` from
+  `IOpenSystem.CodeMapFor` and keeps its expanded boxes. Levels don't work out roll-ups or which
+  nodes show; Core does.
 - **Shared fields are their own view model.** A field with behavior used by several dialogs (the
   code path with its Browse buttons, `CodePathFieldViewModel`) is a small view model the dialogs
   hold, shown by a matching user control in `Views/` (`CodePathField`).

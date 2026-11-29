@@ -16,6 +16,8 @@ Each module gets one file, named after the module (e.g. `App.Data.Integration.md
 
 ## Contents
 
+- [VizArchitect.CodePort](VizArchitect.CodePort.md) — the language-neutral port Core reads code through: `ICodeAdapter` and the read result records (`src/Core/VizArchitect.CodePort`), used by VizArchitect.Core and implemented by VizArchitect.CodePort.Net.
+- [VizArchitect.CodePort.Net](VizArchitect.CodePort.Net.md) — the C# language adapter, reading projects with MSBuild and Roslyn (`src/Adapters/VizArchitect.CodePort.Net`), used by VizArchitect.App.Desktop (for `AddCSharpCodeAdapter` only) and VizArchitect.CodePort.Net.IntegrationTests.
 - [VizArchitect.Core](VizArchitect.Core.md) — the product logic shared by every front end: systems, components, build units, unsaved changes, the system folder and machine code location settings (`src/Core/VizArchitect.Core`), implementing VizArchitect.Core.Api; used by VizArchitect.App.Desktop only through that Api.
 - [VizArchitect.Core.Api](VizArchitect.Core.Api.md) — the interfaces and DTOs front ends use to work with Core (`src/Core/VizArchitect.Core.Api`), used by VizArchitect.App.Desktop and implemented by VizArchitect.Core.
 - [VizArchitect.Domain.Common](VizArchitect.Domain.Common.md) — the value types and errors shared across the app–Core boundary (`src/Core/VizArchitect.Domain.Common`), used by VizArchitect.Core, VizArchitect.Core.Api and VizArchitect.App.Desktop.

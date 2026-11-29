@@ -20,7 +20,9 @@ carry. It references no NuGet packages.
   namespace: the two interfaces (`ISystemSessions.cs`, `IOpenSystem.cs`), the DTOs
   (`SystemDto`, `ComponentDto`, `BuildUnitDto`, `CodeLocationsDto`, `FolderCheckDto`,
   `ExternalSystemDto`, `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `LinkEndRef`, `SourcePointDto`, `LinkTargetsDto`,
-  `LinkPairDto`, `LinkTargetDto`), and `OpenSystemChangedEventArgs`. `ItemKind` is in
+  `LinkPairDto`, `LinkTargetDto`, `BuildUnitRef`, `LanguageAdapterDto`, `ExternalPackageDto`,
+  `CodeOwnerRef`, `CodeMapRequest`, `CodeScopeRef`, `CodeBoxRef`, `CodeMapDto`, `CodeBoxDto`,
+  `CodeLineDto`, `MismatchDto`, `CodeCrumbDto`), and `OpenSystemChangedEventArgs`. `ItemKind` is in
   `VizArchitect.Domain.Common`.
 
 Front ends depend on this module and on `VizArchitect.Domain.Common`. Core implements the
@@ -56,9 +58,11 @@ public sealed record BuildUnitDto(
 ([decision D1](../../../specs/004-core-api-boundary/architecture/decisions/api-shape/question.md)).
 Following [Code Style](../../conventions/code-style.md), every write returns `void` or `Task`.
 Screens re-read `Current` when `Changed` is raised, instead of using a value the write returns.
-Only reads return values: `Current`, `CodeLocations`, `CodePathFor`, `SourcePointsOn`,
-`LinkTargetsFor`, `CheckFolder`, and the two
-factories on `ISystemSessions` (`CreateNew`, `Open`). `LinkTargetsFor` takes a `LinkEndRef`, so it
+`GenerateCode` and `RefreshAllCode` are writes that return `Task`, and `SetCodeGrouping` returns
+`void`. Only reads return values: `Current`, `CodeLocations`, `CodePathFor`, `SourcePointsOn`,
+`LinkTargetsFor`, `LanguageAdapters`, `IsGenerating`, `CodeMapFor`, `CheckFolder`, and the two
+factories on `ISystemSessions` (`CreateNew`, `Open`). `CodeMapFor` is a read that does the map's
+thinking: the app passes what's shown and expanded, and draws what comes back. `LinkTargetsFor` takes a `LinkEndRef`, so it
 works for a build unit or a system.
 
 To add an action, add one method to `IOpenSystem` with its exceptions documented. Then implement it
@@ -88,3 +92,7 @@ It carries nothing else about the change; screens re-read `Current` for everythi
 - Front ends test against fakes of the interfaces: `FakeSystemSessions` and `FakeOpenSystem` in
   `tests/Apps/VizArchitect.App.Desktop.Tests/Fakes/`. They keep a `SystemDto` in memory without
   Core's rules; a test scripts a rule failure with `FakeOpenSystem.FailNextWith(message)`.
+  `FakeOpenSystem` also answers scripted `CodeMapDto`s per scope (`ScriptCodeMap`, or
+  `AnswerCodeMap` for answers that depend on the request), records `GenerateCode` calls, and can
+  hold a run open (`GenerateGate`) or give a build unit a "code not found" reason
+  (`FailGenerateWith`).

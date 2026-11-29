@@ -18,7 +18,7 @@ flowchart TB
     end
 
     subgraph VMS["View Models  (ViewModels/)"]
-        MainVm["Main window & map\nMainWindowViewModel, SystemMapViewModel,\nMapLevelViewModel (System / Component),\nMapBoxViewModel, UnsavedWorkGuard"]
+        MainVm["Main window & map (GenerateCode, CodeMapFor)\nMainWindowViewModel, SystemMapViewModel,\nMapLevelViewModel (System / Component),\nMapBoxViewModel, UnsavedWorkGuard"]
         DialogVms["Dialog view models\nRuleCheckedDialogViewModel, ItemDetailsDialogViewModel,\nNewSystem/SystemDetails/Component/\nCodeLocation/Rename (Component, BuildUnit)/\nBuildUnit/CodePath, CodePathField"]
     end
 
@@ -35,8 +35,18 @@ flowchart TB
         Common["ItemId, CodePath, CodeLocationSource,\nDomainRuleException, SystemFolderException"]
     end
 
+    subgraph PORT["VizArchitect.CodePort  (src/Core/VizArchitect.CodePort)"]
+        CodePort["ICodeAdapter\nCodeReadResult, CodeNodeInfo, ..."]
+    end
+
+    subgraph NET["VizArchitect.CodePort.Net  (src/Adapters/VizArchitect.CodePort.Net)"]
+        CSharp["CSharpCodeAdapter\nProjectLoader, SymbolReader, CallFinder"]
+    end
+
     subgraph CORE["VizArchitect.Core  (src/Core/VizArchitect.Core)"]
         Adapters["ApiAdapters/\nSystemSessionsApi, OpenSystemApi,\nSystemMapper, AddVizArchitectCore"]
+        Generating["Generating\nCodeGeneration"]
+        CodeMaps["CodeMaps\nCodeMapBuilder"]
         Sessions["Editing\nSystemSessions, OpenSystem,\nEditing/Changes/*"]
         Domain["Systems\nSoftwareSystem, Component, BuildUnit"]
         Store["Storage\nJsonSystemFolderStore, SafeFileWriter"]
@@ -49,13 +59,20 @@ flowchart TB
         Msagl["MSAGL layout\n(external)"]
     end
 
-    SystemFolder[("System folder\nsystem.json, components/*.json,\nbuild-units/*.json")]
+    SystemFolder[("System folder\nsystem.json, components/*.json,\nbuild-units/*.json, code/*.json,\nexternal-packages/*.json")]
+    UserCode[("The user's code\n.csproj + .cs, read only")]
     MachineSettings[("Machine settings\napp-data/VizArchitect/code-locations.json")]
 
     Composition -->|"creates"| MainVm
     Composition -->|"creates"| Windows
     Composition -->|"creates"| DialogImpl
     Composition -->|"AddVizArchitectCore"| Adapters
+    Composition -->|"AddCSharpCodeAdapter"| CSharp
+    Adapters --> Generating
+    Adapters --> CodeMaps
+    Generating -->|"via ICodeAdapter"| CodePort
+    CSharp -.->|"implements"| CodePort
+    CSharp -->|"read on Generate / Refresh"| UserCode
     Windows -->|"binds to"| MainVm
     Windows -->|"binds to"| DialogVms
     Windows --> Text
@@ -85,8 +102,9 @@ flowchart TB
 
 **Caveats baked into this diagram:**
 - Views and view models both read the static text classes in `Text/` (`WindowText`, `MapText`, `DialogText`), and view models use `VizArchitect.Domain.Common` types directly. Those arrows are left out to keep the diagram readable.
-- Only Core is in the dependency injection container (`AddVizArchitectCore`). `App.CreateMainWindow` (`App.axaml.cs`) builds the app's own pieces with `new`; tests build the same pieces with fakes of `VizArchitect.Core.Api` instead.
+- Only Core and the C# adapter are in the dependency injection container (`AddVizArchitectCore`, `AddCSharpCodeAdapter`). `App.CreateMainWindow` (`App.axaml.cs`) builds the app's own pieces with `new`; tests build the same pieces with fakes of `VizArchitect.Core.Api` instead.
 - The app references `VizArchitect.Core` only for `AddVizArchitectCore`; the boundary is a convention, not enforced by visibility.
+- The app references `VizArchitect.CodePort.Net` only for `AddCSharpCodeAdapter`; all work with the adapter goes through Core.
 - Nothing in the app writes files itself. Every read and write of the system folder and the settings file goes through `VizArchitect.Core.Api` to `VizArchitect.Core`.
 - The system folder isn't written until File → Save. The machine settings file is written as soon as the user sets this machine's code location.
 - MSAGL only places the boxes; `MapCanvas` draws them itself. Box positions are not saved.
