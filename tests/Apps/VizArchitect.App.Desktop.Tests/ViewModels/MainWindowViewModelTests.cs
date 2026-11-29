@@ -475,4 +475,28 @@ public class MainWindowViewModelTests
     Assert.True(viewModel.SaveCommand.CanExecute(null));
     Assert.True(viewModel.EditSystemCodeLocationCommand.CanExecute(null));
   }
+
+  [Fact]
+  public async Task GroupByFolder_TogglesTheGrouping_AndIsChecked()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    MainWindowViewModel viewModel = NewViewModel(dialogs, sessions);
+    bool canGroupBeforeOpen = viewModel.GroupByFolderCommand.CanExecute(null);
+    await CreateSystem(viewModel, dialogs);
+
+    // When
+    viewModel.GroupByFolderCommand.Execute(null);
+    bool isCheckedAfterFirst = viewModel.IsGroupedByFolder;
+    CodeGrouping afterFirst = sessions.Created[0].Current.CodeGrouping;
+    viewModel.GroupByFolderCommand.Execute(null);
+
+    // Then
+    Assert.False(canGroupBeforeOpen);
+    Assert.True(isCheckedAfterFirst);
+    Assert.Equal(CodeGrouping.Folder, afterFirst);
+    Assert.False(viewModel.IsGroupedByFolder);
+    Assert.Equal(CodeGrouping.Namespace, sessions.Created[0].Current.CodeGrouping);
+  }
 }

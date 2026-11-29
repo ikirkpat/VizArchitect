@@ -846,4 +846,23 @@ public class JsonSystemFolderStoreTests
     LinkEnd targetEnd = LinkEnd.ForCode(ItemKind.Member, targetOwner, CodeKey.Parse(targetKey));
     return new Integration(sourceEnd, IntegrationCatalog.ReferenceId, targetEnd, IntegrationCatalog.TargetId, IntegrationCatalog.CallsId);
   }
+
+  [Fact]
+  public async Task Save_ThenLoad_KeepsCodeGrouping()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = new SoftwareSystem(ShopId, "Shop", null);
+    system.SetCodeGrouping(CodeGrouping.Folder);
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    Assert.Equal(CodeGrouping.Folder, loaded.CodeGrouping);
+    using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("system.json")));
+    Assert.Equal("folder", json.RootElement.GetProperty("codeGrouping").GetString());
+  }
 }

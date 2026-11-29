@@ -414,6 +414,14 @@ public sealed class FakeOpenSystem : IOpenSystem
     MarkChanged(IdChange(ItemKind.BuildUnit, componentId, currentId, id));
   }
 
+  /// <inheritdoc />
+  public void SetCodeGrouping(CodeGrouping grouping)
+  {
+    Edit(nameof(SetCodeGrouping));
+    Current = Current with { CodeGrouping = grouping };
+    MarkChanged(null);
+  }
+
   /// <summary>
   /// Makes the next generation of this build unit leave it with this "code not found" reason.
   /// </summary>

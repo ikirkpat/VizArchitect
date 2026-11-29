@@ -295,4 +295,18 @@ public class SystemMapperTests
     // Then
     Assert.True(Assert.Single(dto.Integrations).IsFromCode);
   }
+
+  [Fact]
+  public void ToDto_MapsCodeGrouping()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.SetCodeGrouping(CodeGrouping.Folder);
+
+    // When
+    SystemDto dto = SystemMapper.ToDto(system, NoMarks);
+
+    // Then
+    Assert.Equal(CodeGrouping.Folder, dto.CodeGrouping);
+  }
 }

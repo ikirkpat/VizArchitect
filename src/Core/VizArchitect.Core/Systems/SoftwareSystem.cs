@@ -41,11 +41,13 @@ public sealed partial class SoftwareSystem
     IEnumerable<Component> components,
     IEnumerable<Integration>? integrations = null,
     IEnumerable<ExternalSystem>? externalSystems = null,
-    IEnumerable<ExternalPackage>? externalPackages = null)
+    IEnumerable<ExternalPackage>? externalPackages = null,
+    CodeGrouping codeGrouping = CodeGrouping.Namespace)
   {
     SoftwareSystem system = new SoftwareSystem(id, name, description);
     system.SharedCodeLocation = sharedCodeLocation;
     system.LastRefreshedAt = lastRefreshedAt;
+    system.CodeGrouping = codeGrouping;
 
     foreach (Component component in components)
     {
@@ -115,6 +117,11 @@ public sealed partial class SoftwareSystem
   public DateTimeOffset? LastRefreshedAt { get; private set; }
 
   /// <summary>
+  /// How build units' code is grouped on the map: by namespace (the default) or by folder.
+  /// </summary>
+  public CodeGrouping CodeGrouping { get; private set; } = CodeGrouping.Namespace;
+
+  /// <summary>
   /// The system's components.
   /// </summary>
   public IReadOnlyList<Component> Components => components;
@@ -154,6 +161,14 @@ public sealed partial class SoftwareSystem
   public void SetSharedCodeLocation(string? relativePath)
   {
     SharedCodeLocation = relativePath;
+  }
+
+  /// <summary>
+  /// Sets how build units' code is grouped on the map.
+  /// </summary>
+  public void SetCodeGrouping(CodeGrouping grouping)
+  {
+    CodeGrouping = grouping;
   }
 
   /// <summary>

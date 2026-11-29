@@ -97,7 +97,8 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
         components,
         integrations,
         externalSystems,
-        externalPackages);
+        externalPackages,
+        systemDocument.CodeGrouping);
     }
     catch (DomainRuleException exception)
     {
@@ -536,7 +537,8 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
       system.Description,
       system.SharedCodeLocation,
       system.LastRefreshedAt,
-      outgoing);
+      outgoing,
+      system.CodeGrouping);
 
     return JsonSerializer.Serialize(document, JsonOptions);
   }

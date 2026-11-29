@@ -1,7 +1,10 @@
+using VizArchitect.Domain.Common;
+
 namespace VizArchitect.Core.Storage;
 
 /// <summary>
-/// What <c>system.json</c> holds: the system's details and the links that start at it.
+/// What <c>system.json</c> holds: the system's details, how its code is grouped, and the links
+/// that start at it. Files saved before code grouping existed have no <c>codeGrouping</c>.
 /// </summary>
 public sealed record SystemFileDocument(
   int FormatVersion,
@@ -10,4 +13,5 @@ public sealed record SystemFileDocument(
   string? Description,
   string? CodeLocation,
   DateTimeOffset? LastRefreshedAt,
-  IReadOnlyList<SystemLinkFileDocument>? Integrations = null);
+  IReadOnlyList<SystemLinkFileDocument>? Integrations = null,
+  CodeGrouping CodeGrouping = CodeGrouping.Namespace);

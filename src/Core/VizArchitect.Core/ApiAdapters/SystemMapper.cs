@@ -39,7 +39,7 @@ public static class SystemMapper
       integrations,
       externalSystems,
       externalPackages,
-      CodeGrouping.Namespace);
+      system.CodeGrouping);
   }
 
   /// <summary>

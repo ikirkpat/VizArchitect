@@ -165,4 +165,38 @@ public class ViewMenuTests
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();
   }
+
+  [AvaloniaFact]
+  public void GroupCodeByFolder_RedrawsTheBuildUnitByFolder()
+  {
+    // Given
+    MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
+    StartSystemInOrders(window, viewModel, dialogs, Array.Empty<IntegrationDto>(), "api");
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("api"));
+    CodeScopeRef apiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(api));
+    CodeBoxRef shop = CodeBoxRef.ForNode(api, CodeKey.Parse("N:Shop"));
+    CodeBoxRef ordersFolder = CodeBoxRef.ForNode(api, CodeKey.Parse("folder:Orders"));
+    openSystem.AnswerCodeMap(request =>
+    {
+      bool isByFolder = openSystem.Current.CodeGrouping == CodeGrouping.Folder;
+      CodeBoxRef top = isByFolder ? ordersFolder : shop;
+      CodeNodeKind kind = isByFolder ? CodeNodeKind.Folder : CodeNodeKind.Namespace;
+      CodeBoxDto box = new CodeBoxDto(top, "Orders", "«x»", kind, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+      return new CodeMapDto(new[] { box }, Array.Empty<CodeLineDto>(), new[] { new CodeCrumbDto("api", apiScope) });
+    });
+    viewModel.Map.OpenCode(apiScope);
+    Dispatcher.UIThread.RunJobs();
+    MenuItem groupByFolder = window.FindControl<MenuItem>(MainWindow.GroupCodeByFolderMenuItemName)!;
+
+    // When
+    groupByFolder.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    MapCanvas canvas = CanvasOf(window);
+    Assert.Equal(WindowText.GroupCodeByFolder, groupByFolder.Header);
+    Assert.True(groupByFolder.IsChecked);
+    Assert.Equal(new[] { MapBoxViewModel.KeyOf(ordersFolder) }, canvas.LaidOutBoxes.Keys);
+  }
 }

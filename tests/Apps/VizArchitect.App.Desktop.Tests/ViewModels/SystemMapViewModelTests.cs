@@ -467,4 +467,21 @@ public class SystemMapViewModelTests
     CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id);
     return CodeScopeRef.ForBox(CodeBoxRef.ForOwner(api));
   }
+
+  [Fact]
+  public void GroupingChange_LevelOnANamespace_GoesToItsBuildUnit()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id);
+    CodeScopeRef namespaceScope = CodeScopeRef.ForBox(CodeBoxRef.ForNode(api, CodeKey.Parse("N:Shop")));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+    map.OpenCode(namespaceScope);
+
+    // When
+    openSystem.SetCodeGrouping(CodeGrouping.Folder);
+
+    // Then
+    Assert.Equal(ApiScope(), Assert.IsType<CodeLevelViewModel>(map.Level).Scope);
+  }
 }

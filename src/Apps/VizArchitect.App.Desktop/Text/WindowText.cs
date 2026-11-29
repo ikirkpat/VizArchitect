@@ -46,4 +46,7 @@ public static class WindowText
 
   /// <summary>View → Reset Layout: lays every box on the level shown out again, then fits them in view.</summary>
   public const string ResetLayout = "_Reset Layout";
+
+  /// <summary>View menu: groups every build unit's code by folder instead of by namespace.</summary>
+  public const string GroupCodeByFolder = "_Group Code by Folder";
 }

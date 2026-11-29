@@ -48,7 +48,7 @@ public sealed class OpenSystemApi : IOpenSystem
   public CodeMapDto CodeMapFor(CodeMapRequest request)
   {
     codeIndex ??= new CodeIndex(openSystem.System);
-    CodeMapQuery query = CodeMapMapper.ToQuery(request, CodeGrouping.Namespace);
+    CodeMapQuery query = CodeMapMapper.ToQuery(request, openSystem.System.CodeGrouping);
     CodeMap map = CodeMapBuilder.Build(openSystem.System, codeIndex, query, openSystem.MarkedNew);
     return CodeMapMapper.ToDto(map);
   }
@@ -101,6 +101,9 @@ public sealed class OpenSystemApi : IOpenSystem
   {
     openSystem.Apply(new EditSystemDetailsChange(id, name, description));
   }
+
+  /// <inheritdoc />
+  public void SetCodeGrouping(CodeGrouping grouping) => openSystem.Apply(new SetCodeGroupingChange(grouping));
 
   /// <inheritdoc />
   public void AddExternalSystem(ItemId id, string name, string? description)

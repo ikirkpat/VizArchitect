@@ -57,6 +57,12 @@ public interface IOpenSystem
   CodeMapDto CodeMapFor(CodeMapRequest request);
 
   /// <summary>
+  /// Sets how build units' code is grouped on the map: by namespace or by folder. It's unsaved work,
+  /// saved with the system.
+  /// </summary>
+  void SetCodeGrouping(CodeGrouping grouping);
+
+  /// <summary>
   /// Turns a path the user typed or picked into a code path inside <see cref="CodeLocation"/>.
   /// </summary>
   /// <exception cref="DomainRuleException">There's no code location, or the path is outside it.</exception>

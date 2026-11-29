@@ -283,18 +283,22 @@ saved with the system.
 **Test on its own:** `SetCodeGroupingChange`; a store round trip; the menu command against
 `FakeOpenSystem`.
 
-- [ ] T140 [P] [A7] RED: unit (`SoftwareSystemTests.cs`) `CodeGrouping_IsNamespaceByDefault`, `SetCodeGrouping_ChangesIt`; (`tests/Core/VizArchitect.Core.Tests/Editing/Changes/SetCodeGroupingChangeTests.cs`, new) `ApplyTo_SetsGrouping_WritesSystemFile`. Fails today: no grouping.
-- [ ] T141 [A7] GREEN: add `CodeGrouping` and `SetCodeGrouping` to `SoftwareSystem.cs` (and `Restore`); add `src/Core/VizArchitect.Core/Editing/Changes/SetCodeGroupingChange.cs`.
-- [ ] T142 [P] [A7] RED: integration (`JsonSystemFolderStoreTests.cs`) `Save_ThenLoad_KeepsCodeGrouping`. Fails today: `system.json` has no `codeGrouping`.
-- [ ] T143 [A7] GREEN: add `CodeGrouping` to `src/Core/VizArchitect.Core/Storage/SystemFileDocument.cs` and map it in `JsonSystemFolderStore.cs`.
-- [ ] T144 [P] [A7] RED: unit (`OpenSystemApiTests.cs`) `SetCodeGrouping_RaisesChanged_AndCodeMapUsesIt`; (`SystemMapperTests.cs`) `ToDto_MapsCodeGrouping`. Fails today: no `SetCodeGrouping`.
-- [ ] T145 [A7] GREEN: add `SetCodeGrouping` to `IOpenSystem.cs` and `CodeGrouping` to `SystemDto.cs`; implement in `OpenSystemApi.cs` and `SystemMapper.cs`.
-- [ ] T146 [A7] REFACTOR: tidy T141–T145; run the Core suites.
-- [ ] T147 [P] [A7] RED: unit (`MainWindowViewModelTests.cs`) `GroupByFolder_TogglesTheGrouping_AndIsChecked`; (`SystemMapViewModelTests.cs`) `GroupingChange_LevelOnANamespace_GoesToItsBuildUnit`. Fails today: no command.
-- [ ] T148 [A7] GREEN: add `GroupByFolderCommand` and `IsGroupedByFolder` to `MainWindowViewModel.cs`; handle levels not in the new grouping in `SystemMapViewModel.cs`; add `SetCodeGrouping` to `FakeOpenSystem.cs`.
-- [ ] T149 [P] [A7] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/ViewMenuTests.cs`) `GroupCodeByFolder_RedrawsTheBuildUnitByFolder`. Fails today: no menu item.
-- [ ] T150 [A7] GREEN: add the checkable View menu item to `Views/MainWindow.axaml(.cs)` with `WindowText.GroupCodeByFolder`.
-- [ ] T151 [A7] REFACTOR: tidy T148–T150; run the app suites.
+- [x] T140 [P] [A7] RED: unit (`SoftwareSystemTests.cs`) `CodeGrouping_IsNamespaceByDefault`, `SetCodeGrouping_ChangesIt`; (`tests/Core/VizArchitect.Core.Tests/Editing/Changes/SetCodeGroupingChangeTests.cs`, new) `ApplyTo_SetsGrouping_WritesSystemFile`. Fails today: no grouping.
+- [x] T141 [A7] GREEN: add `CodeGrouping` and `SetCodeGrouping` to `SoftwareSystem.cs` (and `Restore`); add `src/Core/VizArchitect.Core/Editing/Changes/SetCodeGroupingChange.cs`.
+  - Note: `SoftwareSystem.Restore` takes the grouping as an optional last parameter. Added `Restore_KeepsCodeGrouping`.
+- [x] T142 [P] [A7] RED: integration (`JsonSystemFolderStoreTests.cs`) `Save_ThenLoad_KeepsCodeGrouping`. Fails today: `system.json` has no `codeGrouping`.
+- [x] T143 [A7] GREEN: add `CodeGrouping` to `src/Core/VizArchitect.Core/Storage/SystemFileDocument.cs` and map it in `JsonSystemFolderStore.cs`.
+  - Note: Written as a camelCase string (`"codeGrouping": "folder"`); folders without it open grouped by namespace.
+- [x] T144 [P] [A7] RED: unit (`OpenSystemApiTests.cs`) `SetCodeGrouping_RaisesChanged_AndCodeMapUsesIt`; (`SystemMapperTests.cs`) `ToDto_MapsCodeGrouping`. Fails today: no `SetCodeGrouping`.
+- [x] T145 [A7] GREEN: add `SetCodeGrouping` to `IOpenSystem.cs` and `CodeGrouping` to `SystemDto.cs`; implement in `OpenSystemApi.cs` and `SystemMapper.cs`.
+  - Note: `SystemDto.CodeGrouping` already existed from T078; this maps the real value. `CodeMapFor` now uses the system's grouping.
+- [x] T146 [A7] REFACTOR: tidy T141–T145; run the Core suites.
+- [x] T147 [P] [A7] RED: unit (`MainWindowViewModelTests.cs`) `GroupByFolder_TogglesTheGrouping_AndIsChecked`; (`SystemMapViewModelTests.cs`) `GroupingChange_LevelOnANamespace_GoesToItsBuildUnit`. Fails today: no command.
+- [x] T148 [A7] GREEN: add `GroupByFolderCommand` and `IsGroupedByFolder` to `MainWindowViewModel.cs`; handle levels not in the new grouping in `SystemMapViewModel.cs`; add `SetCodeGrouping` to `FakeOpenSystem.cs`.
+  - Note: On a grouping change, `SystemMapViewModel` closes every cached level below a build unit, and a node level shown goes up to its build unit's level.
+- [x] T149 [P] [A7] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/ViewMenuTests.cs`) `GroupCodeByFolder_RedrawsTheBuildUnitByFolder`. Fails today: no menu item.
+- [x] T150 [A7] GREEN: add the checkable View menu item to `Views/MainWindow.axaml(.cs)` with `WindowText.GroupCodeByFolder`.
+- [x] T151 [A7] REFACTOR: tidy T148–T150; run the app suites.
 
 ## Phase 10: A8 — Tell the viewed build unit, other owned build units and outside code apart (breakdown 8, 4.2; flow `ownership-colors.md`)
 

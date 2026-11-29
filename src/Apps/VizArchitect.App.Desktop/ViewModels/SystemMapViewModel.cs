@@ -30,6 +30,8 @@ public partial class SystemMapViewModel : ObservableObject
   [ObservableProperty]
   private bool isGenerating;
 
+  private CodeGrouping shownGrouping;
+
   /// <summary>
   /// Creates the map for an open system.
   /// </summary>
@@ -41,6 +43,7 @@ public partial class SystemMapViewModel : ObservableObject
     worldLevel = new WorldLevelViewModel(openSystem, dialogs, GoToSystemLevel);
     systemLevel = new SystemLevelViewModel(openSystem, dialogs, OpenComponent);
     level = systemLevel;
+    shownGrouping = openSystem.Current.CodeGrouping;
     RebuildBreadcrumbs();
     openSystem.Changed += OnOpenSystemChanged;
   }
@@ -224,6 +227,30 @@ public partial class SystemMapViewModel : ObservableObject
     await dialogs.ShowError(string.Join(Environment.NewLine, message));
   }
 
+  // A new grouping changes what's inside a build unit, so levels below a build unit are closed and
+  // the level shown goes up to its build unit.
+  private void FollowGroupingChange()
+  {
+    CodeGrouping grouping = OpenSystem.Current.CodeGrouping;
+    if (grouping == shownGrouping)
+    {
+      return;
+    }
+
+    shownGrouping = grouping;
+    List<CodeLevelViewModel> nodeLevels = codeLevels.Values.Where(codeLevel => codeLevel.Scope.Box?.Key is not null).ToList();
+    foreach (CodeLevelViewModel nodeLevel in nodeLevels)
+    {
+      codeLevels.Remove(nodeLevel.Scope);
+      nodeLevel.PropertyChanged -= OnCodeLevelPropertyChanged;
+    }
+
+    if (Level is CodeLevelViewModel shown && shown.Scope.Box is CodeBoxRef box && box.Key is not null)
+    {
+      OpenCode(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(box.Owner)));
+    }
+  }
+
   // A component keeps its level, and so its boxes' spots, when its ID changes.
   private void FollowComponentIdChange(ItemIdChange? idChange)
   {
@@ -349,6 +376,7 @@ public partial class SystemMapViewModel : ObservableObject
 
   private void OnOpenSystemChanged(object? sender, OpenSystemChangedEventArgs args)
   {
+    FollowGroupingChange();
     FollowComponentIdChange(args.IdChange);
     DropLevelsOfRemovedComponents();
     RebuildBreadcrumbs();

@@ -37,6 +37,12 @@
         <MenuItem x:Name="ResetLayoutMenuItem"
                   Header="{x:Static text:WindowText.ResetLayout}"
                   Command="{Binding ResetLayoutCommand}" />
+        <Separator />
+        <MenuItem x:Name="GroupCodeByFolderMenuItem"
+                  Header="{x:Static text:WindowText.GroupCodeByFolder}"
+                  ToggleType="CheckBox"
+                  IsChecked="{Binding IsGroupedByFolder, Mode=OneWay}"
+                  Command="{Binding GroupByFolderCommand}" />
       </MenuItem>
     </Menu>
     <Panel IsVisible="{Binding Map, Converter={x:Static ObjectConverters.IsNotNull}}">

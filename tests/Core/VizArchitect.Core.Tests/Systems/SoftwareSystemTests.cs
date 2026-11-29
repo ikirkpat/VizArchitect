@@ -535,4 +535,37 @@ public class SoftwareSystemTests
     BuildUnit restored = Assert.Single(system.Components[0].BuildUnits);
     Assert.Equal(csharp, restored.LanguageAdapterId);
   }
+
+  [Fact]
+  public void CodeGrouping_IsNamespaceByDefault()
+  {
+    // When
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+
+    // Then
+    Assert.Equal(CodeGrouping.Namespace, system.CodeGrouping);
+  }
+
+  [Fact]
+  public void SetCodeGrouping_ChangesIt()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+
+    // When
+    system.SetCodeGrouping(CodeGrouping.Folder);
+
+    // Then
+    Assert.Equal(CodeGrouping.Folder, system.CodeGrouping);
+  }
+
+  [Fact]
+  public void Restore_KeepsCodeGrouping()
+  {
+    // When
+    SoftwareSystem system = SoftwareSystem.Restore(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<Component>(), codeGrouping: CodeGrouping.Folder);
+
+    // Then
+    Assert.Equal(CodeGrouping.Folder, system.CodeGrouping);
+  }
 }

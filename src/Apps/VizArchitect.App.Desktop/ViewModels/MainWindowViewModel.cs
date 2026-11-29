@@ -22,6 +22,8 @@ public partial class MainWindowViewModel : ObservableObject
   [NotifyCanExecuteChangedFor(nameof(FitToViewCommand))]
   [NotifyCanExecuteChangedFor(nameof(ResetLayoutCommand))]
   [NotifyCanExecuteChangedFor(nameof(EditSystemCodeLocationCommand))]
+  [NotifyCanExecuteChangedFor(nameof(GroupByFolderCommand))]
+  [NotifyPropertyChangedFor(nameof(IsGroupedByFolder))]
   private SystemMapViewModel? map;
 
   /// <summary>
@@ -56,6 +58,12 @@ public partial class MainWindowViewModel : ObservableObject
       return unsavedMark + openSystem.Current.Name + WindowText.TitleSeparator + WindowText.AppName;
     }
   }
+
+  /// <summary>
+  /// Whether build units' code is grouped by folder rather than by namespace: View → Group Code by
+  /// Folder is checked.
+  /// </summary>
+  public bool IsGroupedByFolder => Map?.OpenSystem.Current.CodeGrouping == CodeGrouping.Folder;
 
   /// <summary>
   /// Whether the window can close now: asks about unsaved work first, if there is any.
@@ -174,6 +182,14 @@ public partial class MainWindowViewModel : ObservableObject
     Map!.Level.RequestResetLayout();
   }
 
+  // View → Group Code by Folder switches the grouping, as unsaved work saved with the system.
+  [RelayCommand(CanExecute = nameof(CanEditOpenSystem))]
+  private void GroupByFolder()
+  {
+    CodeGrouping grouping = IsGroupedByFolder ? CodeGrouping.Namespace : CodeGrouping.Folder;
+    Map!.OpenSystem.SetCodeGrouping(grouping);
+  }
+
   private bool HasOpenSystem() => Map is not null;
 
   private bool CanSave() => Map?.OpenSystem.HasUnsavedChanges == true && !Map.IsGenerating;
@@ -237,6 +253,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     SaveCommand.NotifyCanExecuteChanged();
     EditSystemCodeLocationCommand.NotifyCanExecuteChanged();
+    GroupByFolderCommand.NotifyCanExecuteChanged();
     NewSystemCommand.NotifyCanExecuteChanged();
     OpenSystemCommand.NotifyCanExecuteChanged();
   }
@@ -244,6 +261,7 @@ public partial class MainWindowViewModel : ObservableObject
   private void OnOpenSystemChanged(object? sender, OpenSystemChangedEventArgs args)
   {
     OnPropertyChanged(nameof(Title));
+    OnPropertyChanged(nameof(IsGroupedByFolder));
     SaveCommand.NotifyCanExecuteChanged();
   }
 }

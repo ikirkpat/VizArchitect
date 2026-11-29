@@ -790,4 +790,34 @@ public class OpenSystemApiTests
     Assert.Equal(new[] { "reference", "derived", "type" }, points.Select(point => point.Id.Value));
     Assert.Equal(new[] { IntegrationIcon.Call, IntegrationIcon.Inherits, IntegrationIcon.Implements }, points.Select(point => point.Icon));
   }
+
+  [Fact]
+  public void SetCodeGrouping_RaisesChanged_AndCodeMapUsesIt()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(null, null);
+    SoftwareSystem system = openSystem.System;
+    ItemId apiId = ItemId.Parse("api");
+    system.AddComponent(OrdersId, "Orders", null);
+    system.AddBuildUnit(OrdersId, apiId, "Orders API", null, null);
+    CodeNode space = new CodeNode(CodeKey.Parse("N:Shop"), CodeNodeKind.Namespace, "«namespace»", "Shop", null, null);
+    CodeNode file = new CodeNode(CodeKey.Parse("file:Order.cs"), CodeNodeKind.File, "«file»", "Order.cs", null, null);
+    CodeNode type = new CodeNode(CodeKey.Parse("T:Shop.Order"), CodeNodeKind.Type, "«class»", "Order", space.Key, file.Key);
+    system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { space, file, type }, Array.Empty<Integration>()));
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    int changedCount = 0;
+    api.Changed += (sender, args) => changedCount++;
+    CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(OrdersId, apiId);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(owner)), Array.Empty<CodeBoxRef>(), false);
+
+    // When
+    api.SetCodeGrouping(CodeGrouping.Folder);
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    Assert.Equal(1, changedCount);
+    Assert.True(api.HasUnsavedChanges);
+    Assert.Equal(CodeGrouping.Folder, api.Current.CodeGrouping);
+    Assert.Equal(file.Key, Assert.Single(map.Boxes).Ref.Key);
+  }
 }
