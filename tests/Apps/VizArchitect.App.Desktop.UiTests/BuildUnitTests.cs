@@ -240,7 +240,7 @@ public class BuildUnitTests
       dialogs,
       viewModel.Map.GenerateCode,
       scope => { },
-      () => false);
+      () => CodeShowOptions.Default);
 
     // When
     Task adding = level.AddBuildUnitCommand.ExecuteAsync(null);

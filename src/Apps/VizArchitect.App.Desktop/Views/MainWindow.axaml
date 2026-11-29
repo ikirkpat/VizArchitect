@@ -46,11 +46,29 @@
                   ToggleType="CheckBox"
                   IsChecked="{Binding IsGroupedByFolder, Mode=OneWay}"
                   Command="{Binding GroupByFolderCommand}" />
+        <MenuItem x:Name="ShowExternalPackagesMenuItem"
+                  Header="{x:Static text:WindowText.ShowExternalPackages}"
+                  ToggleType="CheckBox"
+                  IsChecked="{Binding IsShowingExternalPackages, Mode=OneWay}"
+                  Command="{Binding ShowExternalPackagesCommand}" />
         <MenuItem x:Name="ShowPlatformLibrariesMenuItem"
                   Header="{x:Static text:WindowText.ShowPlatformLibraries}"
                   ToggleType="CheckBox"
                   IsChecked="{Binding IsShowingPlatformLibraries, Mode=OneWay}"
                   Command="{Binding ShowPlatformLibrariesCommand}" />
+        <MenuItem x:Name="LineLabelsMenuItem"
+                  Classes="labelToggles"
+                  Header="{x:Static text:WindowText.LineLabels}"
+                  ItemsSource="{Binding Map.LabelToggles}">
+          <MenuItem.Styles>
+            <Style Selector="MenuItem.labelToggles > MenuItem" x:DataType="vm:LabelToggleViewModel">
+              <Setter Property="Header" Value="{Binding Name}" />
+              <Setter Property="ToggleType" Value="CheckBox" />
+              <Setter Property="IsChecked" Value="{Binding IsShown, Mode=OneWay}" />
+              <Setter Property="Command" Value="{Binding ToggleCommand}" />
+            </Style>
+          </MenuItem.Styles>
+        </MenuItem>
       </MenuItem>
     </Menu>
     <Panel IsVisible="{Binding Map, Converter={x:Static ObjectConverters.IsNotNull}}">

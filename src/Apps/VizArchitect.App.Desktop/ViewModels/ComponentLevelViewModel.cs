@@ -14,7 +14,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
 {
   private readonly Func<IReadOnlyList<BuildUnitRef>, Task> generateCode;
   private readonly Action<CodeScopeRef> openCode;
-  private readonly Func<bool> showsPlatformLibraries;
+  private readonly Func<CodeShowOptions> showOptions;
 
   /// <summary>
   /// Creates the level of the component with the given ID.
@@ -24,20 +24,20 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   /// <param name="dialogs">Asks the user things.</param>
   /// <param name="generateCode">Generates build units' code, showing the map as busy.</param>
   /// <param name="openCode">Shows a code level, such as a build unit's.</param>
-  /// <param name="showsPlatformLibraries">Whether the platform's own libraries are shown.</param>
+  /// <param name="showOptions">What the View menu says to show: platform libraries, external packages.</param>
   public ComponentLevelViewModel(
     IOpenSystem openSystem,
     ItemId componentId,
     IDialogService dialogs,
     Func<IReadOnlyList<BuildUnitRef>, Task> generateCode,
     Action<CodeScopeRef> openCode,
-    Func<bool> showsPlatformLibraries)
+    Func<CodeShowOptions> showOptions)
     : base(openSystem, dialogs)
   {
     ComponentId = componentId;
     this.generateCode = generateCode;
     this.openCode = openCode;
-    this.showsPlatformLibraries = showsPlatformLibraries;
+    this.showOptions = showOptions;
 
     MapMenuItems = new[]
     {
@@ -166,7 +166,14 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   // Core works them out. Empty if the component is gone.
   private CodeMapDto ComponentCodeMap()
   {
-    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForComponent(ComponentId), Expanded.ToList(), showsPlatformLibraries());
+    CodeShowOptions options = showOptions();
+
+    CodeMapRequest request = new CodeMapRequest(
+      CodeScopeRef.ForComponent(ComponentId),
+      Expanded.ToList(),
+      options.ShowsPlatformLibraries,
+      options.ShowsExternalPackages);
+
     try
     {
       return OpenSystem.CodeMapFor(request);

@@ -17,7 +17,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
 
   private readonly Action<CodeScopeRef> openCode;
   private readonly Func<IReadOnlyList<BuildUnitRef>, Task> generateCode;
-  private readonly Func<bool> showsPlatformLibraries;
+  private readonly Func<CodeShowOptions> showOptions;
   private IReadOnlyList<CodeCrumbDto> path = Array.Empty<CodeCrumbDto>();
   private bool isScopeGone;
 
@@ -29,20 +29,20 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   /// <param name="dialogs">Asks the user things.</param>
   /// <param name="openCode">Shows another code level.</param>
   /// <param name="generateCode">Generates build units' code, showing the map as busy.</param>
-  /// <param name="showsPlatformLibraries">Whether the platform's own libraries are shown.</param>
+  /// <param name="showOptions">What the View menu says to show: platform libraries, external packages.</param>
   public CodeLevelViewModel(
     IOpenSystem openSystem,
     CodeScopeRef scope,
     IDialogService dialogs,
     Action<CodeScopeRef> openCode,
     Func<IReadOnlyList<BuildUnitRef>, Task> generateCode,
-    Func<bool> showsPlatformLibraries)
+    Func<CodeShowOptions> showOptions)
     : base(openSystem, dialogs)
   {
     Scope = scope;
     this.openCode = openCode;
     this.generateCode = generateCode;
-    this.showsPlatformLibraries = showsPlatformLibraries;
+    this.showOptions = showOptions;
 
     Reload(null);
   }
@@ -170,7 +170,8 @@ public partial class CodeLevelViewModel : MapLevelViewModel
 
   private CodeMapRequest RequestFor()
   {
-    return new CodeMapRequest(Scope, Expanded.ToList(), showsPlatformLibraries());
+    CodeShowOptions options = showOptions();
+    return new CodeMapRequest(Scope, Expanded.ToList(), options.ShowsPlatformLibraries, options.ShowsExternalPackages);
   }
 
   // Opens the box clicked, or the selected one when the box menu's Open is picked.

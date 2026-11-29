@@ -93,6 +93,14 @@ public sealed class FakeOpenSystem : IOpenSystem
   /// <inheritdoc />
   public bool IsGenerating { get; private set; }
 
+  /// <inheritdoc />
+  public IReadOnlyList<IntegrationPatternDto> IntegrationPatterns { get; set; } = new[]
+  {
+    new IntegrationPatternDto(ItemId.Parse("package-reference"), PackageReferenceName),
+    new IntegrationPatternDto(ItemId.Parse("calls-out-to"), CallsOutToName),
+    new IntegrationPatternDto(ItemId.Parse("calls"), "calls"),
+  };
+
   /// <summary>
   /// Every code level asked for, in order.
   /// </summary>

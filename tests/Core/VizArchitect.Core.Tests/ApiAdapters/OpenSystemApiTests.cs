@@ -843,4 +843,49 @@ public class OpenSystemApiTests
     Assert.NotNull(api.Current.LastRefreshedAt);
     Assert.True(api.Current.Components[0].BuildUnits[0].HasCode);
   }
+
+  [Fact]
+  public void IntegrationPatterns_ListsTheBuiltInCatalogsPatterns()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+
+    // When
+    IReadOnlyList<IntegrationPatternDto> patterns = api.IntegrationPatterns;
+
+    // Then
+    Assert.Equal(
+      new[] { "package reference", "calls out to", "calls", "inherits", "implements" },
+      patterns.Select(pattern => pattern.Name));
+    Assert.Equal(ItemId.Parse("calls"), patterns[2].Id);
+  }
+
+  [Fact]
+  public void CodeMapFor_ExternalPackagesHidden_PassesItToTheBuilder()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(null, null);
+    SoftwareSystem system = openSystem.System;
+    ItemId apiId = ItemId.Parse("api");
+    system.AddComponent(OrdersId, "Orders", null);
+    system.AddBuildUnit(OrdersId, apiId, "Orders API", null, null);
+    CodeOwner owner = CodeOwner.ForBuildUnit(OrdersId, apiId);
+    CodeNode a = new CodeNode(CodeKey.Parse("T:A"), CodeNodeKind.Type, "«class»", "A", null, null);
+    LinkEnd source = LinkEnd.ForCode(ItemKind.Type, owner, a.Key);
+    LinkEnd target = LinkEnd.ForCode(ItemKind.Type, CodeOwner.ForPackage("json@1.0.0"), CodeKey.Parse("T:Json.Convert"));
+    Integration call = new Integration(source, IntegrationCatalog.ReferenceId, target, IntegrationCatalog.TargetId, IntegrationCatalog.CallsId);
+    system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { a }, new[] { call }));
+    CodeNode convert = new CodeNode(CodeKey.Parse("T:Json.Convert"), CodeNodeKind.Type, "«class»", "Convert", null, null);
+    system.SetExternalPackages(new[] { new ExternalPackage("Json", "1.0.0", false, new[] { convert }) });
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    CodeScopeRef scope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, apiId)));
+
+    // When
+    CodeMapDto shown = api.CodeMapFor(new CodeMapRequest(scope, Array.Empty<CodeBoxRef>(), false));
+    CodeMapDto hidden = api.CodeMapFor(new CodeMapRequest(scope, Array.Empty<CodeBoxRef>(), false, false));
+
+    // Then
+    Assert.Single(shown.Lines);
+    Assert.Empty(hidden.Lines);
+  }
 }

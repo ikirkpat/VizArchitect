@@ -41,6 +41,15 @@ public partial class MainWindow : Window
   /// <summary>The name of the Edit menu's Refresh All Code item.</summary>
   public const string RefreshAllCodeMenuItemName = "RefreshAllCodeMenuItem";
 
+  /// <summary>The name of the View menu.</summary>
+  public const string ViewMenuName = "ViewMenu";
+
+  /// <summary>The name of the View menu's Show External Packages item.</summary>
+  public const string ShowExternalPackagesMenuItemName = "ShowExternalPackagesMenuItem";
+
+  /// <summary>The name of the View menu's Line Labels submenu.</summary>
+  public const string LineLabelsMenuItemName = "LineLabelsMenuItem";
+
   /// <summary>The name of the View menu's Show Platform Libraries item.</summary>
   public const string ShowPlatformLibrariesMenuItemName = "ShowPlatformLibrariesMenuItem";
 

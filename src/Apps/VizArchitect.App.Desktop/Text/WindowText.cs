@@ -50,6 +50,12 @@ public static class WindowText
   /// <summary>Edit menu: generates or refreshes every build unit that has a language adapter and a code path.</summary>
   public const string RefreshAllCode = "_Refresh All Code";
 
+  /// <summary>View menu: shows the packages the code uses (platform libraries included) on code levels.</summary>
+  public const string ShowExternalPackages = "Show _External Packages";
+
+  /// <summary>View menu: a submenu with one entry per pattern, each showing or hiding its lines' labels.</summary>
+  public const string LineLabels = "_Line Labels";
+
   /// <summary>View menu: shows the platform's own libraries, such as System.Console, on code levels.</summary>
   public const string ShowPlatformLibraries = "Show _Platform Libraries";
 

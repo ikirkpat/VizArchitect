@@ -159,7 +159,7 @@ public class CodeLevelViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
     openSystem.ScriptCodeMap(ApiScope, MapOf(Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type)));
-    CodeLevelViewModel level = new CodeLevelViewModel(openSystem, ApiScope, dialogs, scope => { }, NoGeneration, () => false);
+    CodeLevelViewModel level = new CodeLevelViewModel(openSystem, ApiScope, dialogs, scope => { }, NoGeneration, () => CodeShowOptions.Default);
     SourcePointDto reference = new SourcePointDto(ItemId.Parse("reference"), "reference", IntegrationIcon.Call);
 
     // When
@@ -317,7 +317,7 @@ public class CodeLevelViewModelTests
         generated.Add(refs);
         return Task.CompletedTask;
       },
-      () => false);
+      () => CodeShowOptions.Default);
 
     level.SelectedLine = level.Lines[0];
 
@@ -388,7 +388,7 @@ public class CodeLevelViewModelTests
   internal static CodeLevelViewModel NewLevel(FakeOpenSystem openSystem, CodeScopeRef scope, Action<CodeScopeRef>? openCode = null)
   {
     Action<CodeScopeRef> open = openCode ?? (opened => { });
-    return new CodeLevelViewModel(openSystem, scope, new ScriptedDialogService(), open, NoGeneration, () => false);
+    return new CodeLevelViewModel(openSystem, scope, new ScriptedDialogService(), open, NoGeneration, () => CodeShowOptions.Default);
   }
 
   internal static CodeMapDto MapOf(params CodeBoxDto[] boxes)

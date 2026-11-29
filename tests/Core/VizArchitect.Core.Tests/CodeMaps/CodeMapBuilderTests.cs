@@ -649,6 +649,43 @@ public class CodeMapBuilderTests
     Assert.Single(map.Lines);
   }
 
+  [Fact]
+  public void ExternalPackages_Hidden_LeavesOutTheirBoxesAndLines()
+  {
+    // Given
+    CodeOwner json = CodeOwner.ForPackage("json@1.0.0");
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Root.Run", json, "M:Json.Convert.Write", ItemKind.Member),
+      Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system);
+    GiveJsonPackage(system);
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"), showsExternalPackages: false);
+    CodeMap componentLevel = Build(system, CodeScope.ForComponent(OrdersId), showsExternalPackages: false);
+
+    // Then
+    Assert.DoesNotContain(map.Boxes, box => box.Key.Owner == json);
+    Assert.Single(map.Lines);
+    Assert.Contains(map.Boxes, box => box.Key.Owner == Core);
+    Assert.DoesNotContain(componentLevel.Boxes, box => box.Key.Owner == json);
+  }
+
+  [Fact]
+  public void ExternalPackages_Hidden_HidesPlatformLibrariesToo()
+  {
+    // Given
+    CodeOwner json = CodeOwner.ForPackage("json@1.0.0");
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", json, "M:Json.Convert.Write", ItemKind.Member));
+    GiveJsonPackage(system, isPlatform: true);
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"), showsPlatformLibraries: true, showsExternalPackages: false);
+
+    // Then
+    Assert.Empty(map.Lines);
+  }
+
   private static IEnumerable<CodeMapBox> Flatten(CodeMapBox box)
   {
     return box.Children.SelectMany(Flatten).Prepend(box);
@@ -724,9 +761,10 @@ public class CodeMapBuilderTests
     CodeGrouping grouping = CodeGrouping.Namespace,
     IReadOnlyCollection<CodeBoxKey>? expanded = null,
     bool showsPlatformLibraries = false,
-    IReadOnlyCollection<BuildUnitKey>? markedNew = null)
+    IReadOnlyCollection<BuildUnitKey>? markedNew = null,
+    bool showsExternalPackages = true)
   {
-    CodeMapQuery query = new CodeMapQuery(scope, expanded ?? Array.Empty<CodeBoxKey>(), showsPlatformLibraries, grouping);
+    CodeMapQuery query = new CodeMapQuery(scope, expanded ?? Array.Empty<CodeBoxKey>(), showsPlatformLibraries, grouping, showsExternalPackages);
     CodeIndex index = new CodeIndex(system);
     return CodeMapBuilder.Build(system, index, query, markedNew ?? Array.Empty<BuildUnitKey>());
   }

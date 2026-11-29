@@ -66,7 +66,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   It uses every `ICodeAdapter` (from `VizArchitect.CodePort`) registered in DI and never a specific
   one.
 - **`CodeMaps/`** — working out what one code level of the map shows. `CodeMapBuilder` turns a
-  scope, the expanded boxes and the platform-libraries choice into boxes and lines: children in
+  scope, the expanded boxes and the external-packages and platform-libraries choices into boxes and
+  lines: children in
   the system's grouping, only the touched nodes of other build units and packages, links rolled
   up to the nearest shown boxes with a count, boxes at the edge for far ends, mismatches and the
   breadcrumb path. `CodeIndex` indexes nodes and links for it; `OpenSystemApi` keeps one until

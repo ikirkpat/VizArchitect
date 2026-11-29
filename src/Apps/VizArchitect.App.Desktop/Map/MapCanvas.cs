@@ -43,6 +43,10 @@ public sealed partial class MapCanvas : Control
   public static readonly StyledProperty<ContextMenu?> LineMenuProperty =
     AvaloniaProperty.Register<MapCanvas, ContextMenu?>(nameof(LineMenu));
 
+  /// <summary>Defines <see cref="HiddenLabels"/>.</summary>
+  public static readonly StyledProperty<IReadOnlyCollection<string>?> HiddenLabelsProperty =
+    AvaloniaProperty.Register<MapCanvas, IReadOnlyCollection<string>?>(nameof(HiddenLabels));
+
   private const double BoxCornerRadius = 6;
   private const double FontSize = 14;
   private const double KindLabelFontSize = 11;
@@ -86,6 +90,7 @@ public sealed partial class MapCanvas : Control
   static MapCanvas()
   {
     FocusableProperty.OverrideDefaultValue<MapCanvas>(true);
+    AffectsRender<MapCanvas>(HiddenLabelsProperty);
   }
 
   private enum PointerDrag
@@ -155,6 +160,15 @@ public sealed partial class MapCanvas : Control
   {
     get => GetValue(LineMenuProperty);
     set => SetValue(LineMenuProperty, value);
+  }
+
+  /// <summary>
+  /// The names of the patterns whose lines are drawn without their label.
+  /// </summary>
+  public IReadOnlyCollection<string>? HiddenLabels
+  {
+    get => GetValue(HiddenLabelsProperty);
+    set => SetValue(HiddenLabelsProperty, value);
   }
 
   /// <summary>

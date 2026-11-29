@@ -558,4 +558,24 @@ public class MainWindowViewModelTests
     // Then
     Assert.False(canRefresh);
   }
+
+  [Fact]
+  public async Task ShowExternalPackages_TogglesIt()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewViewModel(dialogs, new FakeSystemSessions());
+    bool canToggleBeforeOpen = viewModel.ShowExternalPackagesCommand.CanExecute(null);
+    await CreateSystem(viewModel, dialogs);
+    bool isShownAtFirst = viewModel.IsShowingExternalPackages;
+
+    // When
+    viewModel.ShowExternalPackagesCommand.Execute(null);
+
+    // Then
+    Assert.False(canToggleBeforeOpen);
+    Assert.True(isShownAtFirst);
+    Assert.False(viewModel.IsShowingExternalPackages);
+    Assert.False(viewModel.Map!.ShowsExternalPackages);
+  }
 }

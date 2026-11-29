@@ -503,4 +503,58 @@ public class SystemMapViewModelTests
     map.OpenComponent(ApiRef.ComponentId);
     Assert.True(openSystem.CodeMapRequests[^1].ShowsPlatformLibraries);
   }
+
+  [Fact]
+  public void ShowsExternalPackages_TrueByDefault_LevelsPassIt()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+    map.OpenCode(ApiScope());
+    bool shownAtFirst = openSystem.CodeMapRequests[^1].ShowsExternalPackages;
+
+    // When
+    map.ShowsExternalPackages = false;
+
+    // Then
+    Assert.True(shownAtFirst);
+    Assert.False(openSystem.CodeMapRequests[^1].ShowsExternalPackages);
+    map.OpenComponent(ApiRef.ComponentId);
+    Assert.False(openSystem.CodeMapRequests[^1].ShowsExternalPackages);
+  }
+
+  [Fact]
+  public void LabelToggles_OnePerPattern_AllShown()
+  {
+    // When
+    SystemMapViewModel map = new SystemMapViewModel(OpenSystemWithApi(), new ScriptedDialogService());
+
+    // Then
+    Assert.Equal(new[] { "package reference", "calls out to", "calls" }, map.LabelToggles.Select(toggle => toggle.Name));
+    Assert.All(map.LabelToggles, toggle => Assert.True(toggle.IsShown));
+    Assert.Empty(map.HiddenLabelPatterns);
+  }
+
+  [Fact]
+  public void ToggleLabel_HidesThatPatternsLabels_ThenShowsThemAgain()
+  {
+    // Given
+    SystemMapViewModel map = new SystemMapViewModel(OpenSystemWithApi(), new ScriptedDialogService());
+    LabelToggleViewModel calls = map.LabelToggles.Single(toggle => toggle.Name == "calls");
+    List<string?> changed = new List<string?>();
+    map.PropertyChanged += (sender, args) => changed.Add(args.PropertyName);
+
+    // When
+    calls.ToggleCommand.Execute(null);
+    IReadOnlyCollection<string> hidden = map.HiddenLabelPatterns;
+    bool isShownAfterHiding = calls.IsShown;
+    calls.ToggleCommand.Execute(null);
+
+    // Then
+    Assert.Equal(new[] { "calls" }, hidden);
+    Assert.False(isShownAfterHiding);
+    Assert.True(calls.IsShown);
+    Assert.Empty(map.HiddenLabelPatterns);
+    Assert.Contains(nameof(SystemMapViewModel.HiddenLabelPatterns), changed);
+  }
 }

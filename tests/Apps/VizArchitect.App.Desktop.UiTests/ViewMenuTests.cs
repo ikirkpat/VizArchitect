@@ -232,4 +232,67 @@ public class ViewMenuTests
     Assert.True(showPlatform.IsChecked);
     Assert.Equal(new[] { MapBoxViewModel.KeyOf(console) }, canvas.LaidOutBoxes.Keys);
   }
+
+  [AvaloniaFact]
+  public void ShowExternalPackages_Unchecked_HidesThePackageBox()
+  {
+    // Given
+    MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
+    StartSystemInOrders(window, viewModel, dialogs, Array.Empty<IntegrationDto>(), "api");
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("api"));
+    CodeScopeRef apiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(api));
+    CodeBoxRef json = CodeBoxRef.ForOwner(CodeOwnerRef.ForPackage("json@1.0.0"));
+    openSystem.AnswerCodeMap(request =>
+    {
+      CodeBoxDto box = new CodeBoxDto(json, "Json", "«external package»", null, CodeOwnership.External, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+      IReadOnlyList<CodeBoxDto> boxes = request.ShowsExternalPackages ? new[] { box } : Array.Empty<CodeBoxDto>();
+      return new CodeMapDto(boxes, Array.Empty<CodeLineDto>(), new[] { new CodeCrumbDto("api", apiScope) });
+    });
+    viewModel.Map.OpenCode(apiScope);
+    Dispatcher.UIThread.RunJobs();
+    MenuItem showPackages = window.FindControl<MenuItem>(MainWindow.ShowExternalPackagesMenuItemName)!;
+    MapCanvas canvas = CanvasOf(window);
+    bool isCheckedAtFirst = showPackages.IsChecked;
+    int boxesBefore = canvas.LaidOutBoxes.Count;
+
+    // When
+    showPackages.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(WindowText.ShowExternalPackages, showPackages.Header);
+    Assert.True(isCheckedAtFirst);
+    Assert.False(showPackages.IsChecked);
+    Assert.Equal(1, boxesBefore);
+    Assert.Empty(canvas.LaidOutBoxes);
+  }
+
+  [AvaloniaFact]
+  public void LineLabels_UncheckingAPattern_HidesItsLabels()
+  {
+    // Given
+    MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
+    StartSystemInOrders(window, viewModel, dialogs, new[] { PackageLink("web", "domain") }, "web", "domain");
+    MenuItem lineLabels = window.FindControl<MenuItem>(MainWindow.LineLabelsMenuItemName)!;
+    window.FindControl<MenuItem>(MainWindow.ViewMenuName)!.Open();
+    Dispatcher.UIThread.RunJobs();
+    lineLabels.Open();
+    Dispatcher.UIThread.RunJobs();
+    List<MenuItem> patterns = lineLabels.GetRealizedContainers().OfType<MenuItem>().ToList();
+    MenuItem packageReference = patterns.Single(item => Equals(item.Header, "package reference"));
+    MapCanvas canvas = CanvasOf(window);
+    bool isShownAtFirst = canvas.DrawnLines[0].IsLabelShown;
+
+    // When
+    packageReference.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(WindowText.LineLabels, lineLabels.Header);
+    Assert.Equal(3, patterns.Count);
+    Assert.True(isShownAtFirst);
+    Assert.False(canvas.DrawnLines[0].IsLabelShown);
+    Assert.False(packageReference.IsChecked);
+  }
 }

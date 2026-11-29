@@ -436,7 +436,7 @@ public sealed partial class MapCanvas
     return string.Join("\n", keys);
   }
 
-  private static void AddSideBySide(
+  private void AddSideBySide(
     List<DrawnLine> drawn,
     IReadOnlyList<MapLineViewModel> lines,
     IReadOnlyDictionary<string, Rect> boxes)
@@ -449,17 +449,18 @@ public sealed partial class MapCanvas
         continue;
       }
 
+      bool isLabelShown = HiddenLabels?.Contains(line.Label) != true;
       if (line.SourceKey == line.TargetKey)
       {
         SelfLoop loop = LinkGeometry.SelfLoop(from);
-        drawn.Add(new DrawnLine(line, loop.LastLeg, loop.LabelSpot, loop));
+        drawn.Add(new DrawnLine(line, loop.LastLeg, loop.LabelSpot, loop, isLabelShown));
         continue;
       }
 
       double sideOffset = LinkGeometry.SideOffset(index, lines.Count);
       LineEnds ends = LinkGeometry.LineEnds(from, to, sideOffset);
       Point labelSpot = LinkGeometry.LabelSpot(ends, index, lines.Count);
-      drawn.Add(new DrawnLine(line, ends, labelSpot));
+      drawn.Add(new DrawnLine(line, ends, labelSpot, null, isLabelShown));
     }
   }
 
@@ -560,8 +561,16 @@ public sealed partial class MapCanvas
     context.DrawLine(pen, ends.End, head.Right);
   }
 
+  // A line whose pattern's labels are hidden keeps only its mismatch marker, if it has one.
   private static void DrawLabel(DrawingContext context, DrawnLine drawn)
   {
+    if (!drawn.IsLabelShown)
+    {
+      Rect spot = new Rect(drawn.LabelSpot, new Size(0, LabelFontSize));
+      DrawMismatchMarker(context, drawn, spot);
+      return;
+    }
+
     FormattedText label = new FormattedText(
       drawn.LabelText,
       CultureInfo.CurrentUICulture,

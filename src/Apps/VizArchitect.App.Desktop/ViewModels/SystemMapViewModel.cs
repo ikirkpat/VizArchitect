@@ -33,6 +33,11 @@ public partial class SystemMapViewModel : ObservableObject
   [ObservableProperty]
   private bool showsPlatformLibraries;
 
+  [ObservableProperty]
+  private bool showsExternalPackages = true;
+
+  private IReadOnlyCollection<string> hiddenLabelPatterns = Array.Empty<string>();
+
   private CodeGrouping shownGrouping;
 
   /// <summary>
@@ -47,6 +52,10 @@ public partial class SystemMapViewModel : ObservableObject
     systemLevel = new SystemLevelViewModel(openSystem, dialogs, OpenComponent);
     level = systemLevel;
     shownGrouping = openSystem.Current.CodeGrouping;
+    LabelToggles = openSystem.IntegrationPatterns
+      .Select(pattern => new LabelToggleViewModel(pattern.Name, OnLabelToggled))
+      .ToList();
+
     RebuildBreadcrumbs();
     openSystem.Changed += OnOpenSystemChanged;
   }
@@ -55,6 +64,22 @@ public partial class SystemMapViewModel : ObservableObject
   /// The system shown.
   /// </summary>
   public IOpenSystem OpenSystem { get; }
+
+  /// <summary>
+  /// The View → Line Labels entries: one per integration pattern, all shown at first. Screen state:
+  /// never saved.
+  /// </summary>
+  public IReadOnlyList<LabelToggleViewModel> LabelToggles { get; }
+
+  /// <summary>
+  /// The names of the patterns whose lines are drawn without their label. A new collection after
+  /// each change, so the map redraws.
+  /// </summary>
+  public IReadOnlyCollection<string> HiddenLabelPatterns
+  {
+    get => hiddenLabelPatterns;
+    private set => SetProperty(ref hiddenLabelPatterns, value);
+  }
 
   /// <summary>
   /// The path above the map: World, then the system unless the world view is shown, then the
@@ -70,7 +95,7 @@ public partial class SystemMapViewModel : ObservableObject
   {
     if (!componentLevels.TryGetValue(componentId, out ComponentLevelViewModel? componentLevel))
     {
-      componentLevel = new ComponentLevelViewModel(OpenSystem, componentId, dialogs, GenerateCode, OpenCode, () => ShowsPlatformLibraries);
+      componentLevel = new ComponentLevelViewModel(OpenSystem, componentId, dialogs, GenerateCode, OpenCode, ShowOptions);
       componentLevels[componentId] = componentLevel;
     }
 
@@ -85,7 +110,7 @@ public partial class SystemMapViewModel : ObservableObject
   {
     if (!codeLevels.TryGetValue(scope, out CodeLevelViewModel? codeLevel))
     {
-      codeLevel = new CodeLevelViewModel(OpenSystem, scope, dialogs, OpenCode, GenerateCode, () => ShowsPlatformLibraries);
+      codeLevel = new CodeLevelViewModel(OpenSystem, scope, dialogs, OpenCode, GenerateCode, ShowOptions);
       codeLevel.PropertyChanged += OnCodeLevelPropertyChanged;
       codeLevels[scope] = codeLevel;
     }
@@ -242,8 +267,23 @@ public partial class SystemMapViewModel : ObservableObject
 
   partial void OnLevelChanged(MapLevelViewModel value) => RebuildBreadcrumbs();
 
-  // Showing platform libraries or not is screen state: every level showing code reloads with it.
-  partial void OnShowsPlatformLibrariesChanged(bool value)
+  // Showing platform libraries or external packages is screen state: every level showing code
+  // reloads with it.
+  partial void OnShowsPlatformLibrariesChanged(bool value) => RefreshCodeShowingLevels();
+
+  partial void OnShowsExternalPackagesChanged(bool value) => RefreshCodeShowingLevels();
+
+  private CodeShowOptions ShowOptions() => new CodeShowOptions(ShowsPlatformLibraries, ShowsExternalPackages);
+
+  private void OnLabelToggled()
+  {
+    HiddenLabelPatterns = LabelToggles
+      .Where(candidate => !candidate.IsShown)
+      .Select(candidate => candidate.Name)
+      .ToList();
+  }
+
+  private void RefreshCodeShowingLevels()
   {
     IEnumerable<MapLevelViewModel> codeShowingLevels = componentLevels.Values
       .Cast<MapLevelViewModel>()

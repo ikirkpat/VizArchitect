@@ -22,7 +22,7 @@ carry. It references no NuGet packages.
   `ExternalSystemDto`, `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `LinkEndRef`, `SourcePointDto`, `LinkTargetsDto`,
   `LinkPairDto`, `LinkTargetDto`, `BuildUnitRef`, `LanguageAdapterDto`, `ExternalPackageDto`,
   `CodeOwnerRef`, `CodeMapRequest`, `CodeScopeRef`, `CodeBoxRef`, `CodeMapDto`, `CodeBoxDto`,
-  `CodeLineDto`, `MismatchDto`, `CodeCrumbDto`), and `OpenSystemChangedEventArgs`. `ItemKind` is in
+  `CodeLineDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`), and `OpenSystemChangedEventArgs`. `ItemKind` is in
   `VizArchitect.Domain.Common`.
 
 Front ends depend on this module and on `VizArchitect.Domain.Common`. Core implements the
@@ -60,7 +60,7 @@ Following [Code Style](../../conventions/code-style.md), every write returns `vo
 Screens re-read `Current` when `Changed` is raised, instead of using a value the write returns.
 `GenerateCode` and `RefreshAllCode` are writes that return `Task`, and `SetCodeGrouping` returns
 `void`. Only reads return values: `Current`, `CodeLocations`, `CodePathFor`, `SourcePointsOn`,
-`LinkTargetsFor`, `LanguageAdapters`, `IsGenerating`, `CodeMapFor`, `CheckFolder`, and the two
+`LinkTargetsFor`, `LanguageAdapters`, `IntegrationPatterns`, `IsGenerating`, `CodeMapFor`, `CheckFolder`, and the two
 factories on `ISystemSessions` (`CreateNew`, `Open`). `CodeMapFor` is a read that does the map's
 thinking: the app passes what's shown and expanded, and draws what comes back. `LinkTargetsFor` takes a `LinkEndRef`, so it
 works for a build unit or a system.

@@ -102,6 +102,11 @@ public sealed class IntegrationCatalog
   public static IntegrationCatalog BuiltIn { get; } = MakeBuiltIn();
 
   /// <summary>
+  /// Every pattern, in catalog order.
+  /// </summary>
+  public IReadOnlyList<IntegrationPattern> Patterns => patterns;
+
+  /// <summary>
   /// The source points every item of this kind has automatically, in catalog order.
   /// </summary>
   public IReadOnlyList<SourceIntegrationPoint> SourcePointsOn(ItemKind kind)

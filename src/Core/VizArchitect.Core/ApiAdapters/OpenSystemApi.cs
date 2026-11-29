@@ -45,6 +45,17 @@ public sealed class OpenSystemApi : IOpenSystem
   public bool IsGenerating => openSystem.IsGenerating;
 
   /// <inheritdoc />
+  public IReadOnlyList<IntegrationPatternDto> IntegrationPatterns
+  {
+    get
+    {
+      return IntegrationCatalog.BuiltIn.Patterns
+        .Select(pattern => new IntegrationPatternDto(pattern.Id, pattern.Name))
+        .ToList();
+    }
+  }
+
+  /// <inheritdoc />
   public CodeMapDto CodeMapFor(CodeMapRequest request)
   {
     codeIndex ??= new CodeIndex(openSystem.System);

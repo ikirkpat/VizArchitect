@@ -43,7 +43,8 @@ files it reads and writes through `VizArchitect.Core`.
 
 - **One main window, one menu bar.** The main window holds the File menu (New system, Open system,
   Save, Exit), the Edit menu (Edit System Code Location, Refresh All Code), the View menu (Fit to
-  View, Reset Layout, and the checkable Group Code by Folder and Show Platform Libraries) and, once
+  View, Reset Layout, the checkable Group Code by Folder, Show External Packages and Show Platform
+  Libraries, and the Line Labels submenu with a checkable entry per integration pattern) and, once
   a system is open, the map of that system. There is no second main window
   and no tabs: one system is open at a time.
 - **The map is driven by the mouse and keyboard.** Drag empty space to pan, scroll to zoom around
@@ -82,7 +83,9 @@ files it reads and writes through `VizArchitect.Core`.
   different color from the selection look) or a not-allowed look with Core's reason. Letting go,
   or clicking again, links them; doing it on empty space adds a build unit (or an external system) first. Escape, a
   right-click, or focus moving away cancels. Links are lines with arrowheads, labeled with their
-  pattern's name; right-clicking a line opens its menu (Remove). Types and members show their
+  pattern's name (View → Line Labels hides one pattern's labels on every level, keeping the lines
+  and any mismatch marker; screen state, never saved); right-clicking a line opens its menu
+  (Remove). Types and members show their
   points' icons on hover too, but code links come only from the code: they can't be drawn or
   removed by hand.
 - **Boxes show who owns them.** The viewed build unit's boxes, and every owned box on levels

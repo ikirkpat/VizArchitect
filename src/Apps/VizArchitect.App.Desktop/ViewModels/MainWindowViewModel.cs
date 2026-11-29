@@ -26,6 +26,8 @@ public partial class MainWindowViewModel : ObservableObject
   [NotifyCanExecuteChangedFor(nameof(RefreshAllCodeCommand))]
   [NotifyCanExecuteChangedFor(nameof(ShowPlatformLibrariesCommand))]
   [NotifyPropertyChangedFor(nameof(IsShowingPlatformLibraries))]
+  [NotifyCanExecuteChangedFor(nameof(ShowExternalPackagesCommand))]
+  [NotifyPropertyChangedFor(nameof(IsShowingExternalPackages))]
   [NotifyPropertyChangedFor(nameof(IsGroupedByFolder))]
   private SystemMapViewModel? map;
 
@@ -72,6 +74,11 @@ public partial class MainWindowViewModel : ObservableObject
   /// Whether the platform's own libraries are shown: View → Show Platform Libraries is checked.
   /// </summary>
   public bool IsShowingPlatformLibraries => Map?.ShowsPlatformLibraries == true;
+
+  /// <summary>
+  /// Whether external packages are shown: View → Show External Packages is checked.
+  /// </summary>
+  public bool IsShowingExternalPackages => Map?.ShowsExternalPackages == true;
 
   /// <summary>
   /// Whether the window can close now: asks about unsaved work first, if there is any.
@@ -211,6 +218,14 @@ public partial class MainWindowViewModel : ObservableObject
   {
     Map!.ShowsPlatformLibraries = !Map.ShowsPlatformLibraries;
     OnPropertyChanged(nameof(IsShowingPlatformLibraries));
+  }
+
+  // View → Show External Packages: screen state only, never saved.
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private void ShowExternalPackages()
+  {
+    Map!.ShowsExternalPackages = !Map.ShowsExternalPackages;
+    OnPropertyChanged(nameof(IsShowingExternalPackages));
   }
 
   private bool HasOpenSystem() => Map is not null;

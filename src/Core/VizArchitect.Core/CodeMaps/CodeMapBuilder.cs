@@ -175,15 +175,26 @@ public sealed class CodeMapBuilder
     }
   }
 
-  // Links into the platform's own libraries are left out unless they're asked for.
+  // Links into external packages are left out when packages are hidden, and links into the
+  // platform's own libraries unless they're asked for.
   private bool IsShownLink(Integration link)
   {
-    if (query.ShowsPlatformLibraries)
+    return IsShownOwner(link.Source.CodeOwner!) && IsShownOwner(link.Target.CodeOwner!);
+  }
+
+  private bool IsShownOwner(CodeOwner owner)
+  {
+    if (owner.IsBuildUnit)
     {
       return true;
     }
 
-    return !index.IsPlatform(link.Source.CodeOwner!) && !index.IsPlatform(link.Target.CodeOwner!);
+    if (!query.ShowsExternalPackages)
+    {
+      return false;
+    }
+
+    return query.ShowsPlatformLibraries || !index.IsPlatform(owner);
   }
 
   // Whether an end is a node below the scope (the scope's own node doesn't count).

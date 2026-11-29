@@ -45,6 +45,12 @@ public interface IOpenSystem
   IReadOnlyList<LanguageAdapterDto> LanguageAdapters { get; }
 
   /// <summary>
+  /// The integration patterns of the built-in catalog, in catalog order: what lines can be labeled
+  /// with.
+  /// </summary>
+  IReadOnlyList<IntegrationPatternDto> IntegrationPatterns { get; }
+
+  /// <summary>
   /// Whether code is being generated now.
   /// </summary>
   bool IsGenerating { get; }
