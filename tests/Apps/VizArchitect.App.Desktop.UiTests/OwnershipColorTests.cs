@@ -70,6 +70,59 @@ public class OwnershipColorTests
     Assert.Equal(BoxLook.Selected, canvas.LookOf(PaymentsKey));
   }
 
+  [AvaloniaFact]
+  public async Task OtherBuildUnitsBox_IsDarkerLightBlue()
+  {
+    // Given
+    MainWindowViewModel viewModel = NewMainWindowViewModel();
+    MainWindow window = await OpenShop(viewModel);
+    MapCanvas canvas = CanvasOf(window);
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ItemId.Parse(OrdersKey), ItemId.Parse(ApiKey));
+    CodeScopeRef apiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(api));
+    CodeBoxRef order = CodeBoxRef.ForNode(api, CodeKey.Parse("T:Shop.Order"));
+    CodeBoxRef core = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(ItemId.Parse(OrdersKey), ItemId.Parse("core")));
+    ScriptApiLevel(viewModel, apiScope, Box(order, CodeOwnership.Viewed), Box(core, CodeOwnership.OtherOwned));
+
+    // When
+    ShowLevel(window, () => viewModel.Map!.OpenCode(apiScope));
+
+    // Then
+    Assert.Same(MapCanvas.OwnedBoxFill, canvas.FillOf(MapBoxViewModel.KeyOf(order)));
+    Assert.Same(MapCanvas.OtherOwnedBoxFill, canvas.FillOf(MapBoxViewModel.KeyOf(core)));
+    Assert.Equal(Color.FromRgb(0xCF, 0xDD, 0xF0), ((ISolidColorBrush)MapCanvas.OtherOwnedBoxFill).Color);
+  }
+
+  [AvaloniaFact]
+  public async Task PackageBox_IsGray()
+  {
+    // Given
+    MainWindowViewModel viewModel = NewMainWindowViewModel();
+    MainWindow window = await OpenShop(viewModel);
+    MapCanvas canvas = CanvasOf(window);
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ItemId.Parse(OrdersKey), ItemId.Parse(ApiKey));
+    CodeScopeRef apiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(api));
+    CodeBoxRef json = CodeBoxRef.ForOwner(CodeOwnerRef.ForPackage("json@1.0.0"));
+    ScriptApiLevel(viewModel, apiScope, Box(json, CodeOwnership.External));
+
+    // When
+    ShowLevel(window, () => viewModel.Map!.OpenCode(apiScope));
+
+    // Then
+    Assert.Same(MapCanvas.ExternalBoxFill, canvas.FillOf(MapBoxViewModel.KeyOf(json)));
+  }
+
+  private static void ScriptApiLevel(MainWindowViewModel viewModel, CodeScopeRef apiScope, params CodeBoxDto[] boxes)
+  {
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeCrumbDto[] path = { new CodeCrumbDto("Orders API", apiScope) };
+    openSystem.ScriptCodeMap(apiScope, new CodeMapDto(boxes, Array.Empty<CodeLineDto>(), path));
+  }
+
+  private static CodeBoxDto Box(CodeBoxRef box, CodeOwnership ownership)
+  {
+    return new CodeBoxDto(box, "Box", "«x»", null, ownership, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+  }
+
   private static MainWindowViewModel NewMainWindowViewModel()
   {
     string folderPath = Path.GetFullPath("/systems/shop");

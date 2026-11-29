@@ -19,14 +19,14 @@ public sealed class MapBoxViewModel
   /// <param name="id">The item's ID.</param>
   /// <param name="name">The name shown in the box.</param>
   /// <param name="previousKey">The box's key before the item's ID just changed, if it did.</param>
-  /// <param name="isExternal">Whether the item belongs to another system rather than the open one.</param>
-  public MapBoxViewModel(ItemId id, string name, string? previousKey = null, bool isExternal = false)
+  /// <param name="ownership">Who owns the item; the open system unless it's an external system.</param>
+  public MapBoxViewModel(ItemId id, string name, string? previousKey = null, BoxOwnership ownership = BoxOwnership.Owned)
   {
     Id = id;
     Key = id.Value;
     Name = name;
     PreviousKey = previousKey;
-    IsExternal = isExternal;
+    Ownership = ownership;
   }
 
   private MapBoxViewModel(CodeBoxDto box, ItemId? id, string key, string name, string? previousKey, string? kindLabel)
@@ -41,7 +41,7 @@ public sealed class MapBoxViewModel
     CanExpand = box.CanExpand;
     IsExpanded = box.IsExpanded;
     Children = box.Children.Select(ForCode).ToList();
-    IsExternal = box.Ownership == CodeOwnership.External;
+    Ownership = OwnershipOf(box.Ownership);
   }
 
   /// <summary>
@@ -144,10 +144,9 @@ public sealed class MapBoxViewModel
   }
 
   /// <summary>
-  /// Whether the item belongs to another system rather than the open one: an external system's box
-  /// in the world view. Its box is drawn gray.
+  /// Who owns the box's item, which decides its fill.
   /// </summary>
-  public bool IsExternal { get; }
+  public BoxOwnership Ownership { get; }
 
   private static string OwnerKeyOf(CodeOwnerRef owner)
   {
@@ -157,6 +156,19 @@ public sealed class MapBoxViewModel
     }
 
     return PackageKeyPrefix + owner.PackageKey;
+  }
+
+  private static BoxOwnership OwnershipOf(CodeOwnership ownership)
+  {
+    switch (ownership)
+    {
+      case CodeOwnership.OtherOwned:
+        return BoxOwnership.OtherOwned;
+      case CodeOwnership.External:
+        return BoxOwnership.External;
+      default:
+        return BoxOwnership.Owned;
+    }
   }
 
   private static BoxShape ShapeOf(CodeNodeKind? kind)

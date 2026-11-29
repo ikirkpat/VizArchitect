@@ -469,6 +469,55 @@ public class CodeMapBuilderTests
     Assert.Equal(new CodeBoxKey(json, CodeKey.Parse("M:Json.Convert.Write")), Assert.Single(map.Lines).To);
   }
 
+  [Fact]
+  public void Ownership_ViewedBuildUnitsNodes_AreViewed()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Orders.Order.Save", Api, "M:Shop.Root.Run", ItemKind.Member));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"));
+
+    // Then
+    Assert.All(map.Boxes, box => Assert.Equal(CodeOwnership.Viewed, box.Ownership));
+  }
+
+  [Fact]
+  public void Ownership_OtherBuildUnits_AreOtherOwned()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system);
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"));
+
+    // Then
+    CodeMapBox core = map.Boxes.Single(box => box.Key.Owner == Core);
+    Assert.All(core.Children.SelectMany(Flatten).Append(core), box => Assert.Equal(CodeOwnership.OtherOwned, box.Ownership));
+  }
+
+  [Fact]
+  public void Ownership_Packages_AreExternal()
+  {
+    // Given
+    CodeOwner json = CodeOwner.ForPackage("json@1.0.0");
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", json, "M:Json.Convert.Write", ItemKind.Member));
+    GiveJsonPackage(system);
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"));
+
+    // Then
+    CodeMapBox package = map.Boxes.Single(box => box.Key.Owner == json);
+    Assert.All(package.Children.SelectMany(Flatten).Append(package), box => Assert.Equal(CodeOwnership.External, box.Ownership));
+  }
+
+  private static IEnumerable<CodeMapBox> Flatten(CodeMapBox box)
+  {
+    return box.Children.SelectMany(Flatten).Prepend(box);
+  }
+
   internal static void GiveCoreCode(SoftwareSystem system, params Integration[] links)
   {
     CodeNode[] nodes =

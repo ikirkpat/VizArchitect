@@ -63,7 +63,13 @@ public sealed partial class MapCanvas : Control
   /// <summary>The fill of a box whose item belongs to the open system: a very light blue.</summary>
   public static readonly IBrush OwnedBoxFill = new SolidColorBrush(Color.FromRgb(0xE8, 0xF0, 0xFA));
 
-  /// <summary>The fill of an external system's box: gray.</summary>
+  /// <summary>
+  /// The fill of a box of another build unit of the open system, shown on a code level: a slightly
+  /// darker light blue.
+  /// </summary>
+  public static readonly IBrush OtherOwnedBoxFill = new SolidColorBrush(Color.FromRgb(0xCF, 0xDD, 0xF0));
+
+  /// <summary>The fill of an external system's or external package's box: gray.</summary>
   public static readonly IBrush ExternalBoxFill = new SolidColorBrush(Color.FromRgb(0xE2, 0xE2, 0xE2));
 
   private readonly ConditionalWeakTable<MapLevelViewModel, LevelScreenState> levelStates =
@@ -607,12 +613,15 @@ public sealed partial class MapCanvas : Control
 
   private static IBrush FillOf(MapBoxViewModel box)
   {
-    if (box.IsExternal)
+    switch (box.Ownership)
     {
-      return ExternalBoxFill;
+      case BoxOwnership.External:
+        return ExternalBoxFill;
+      case BoxOwnership.OtherOwned:
+        return OtherOwnedBoxFill;
+      default:
+        return OwnedBoxFill;
     }
-
-    return OwnedBoxFill;
   }
 
   private static double BorderThicknessOf(BoxLook look)

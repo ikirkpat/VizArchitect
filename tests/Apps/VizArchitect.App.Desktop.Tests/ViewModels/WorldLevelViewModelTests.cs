@@ -23,7 +23,7 @@ public class WorldLevelViewModelTests
 
     // Then
     Assert.Equal(new[] { "Shop", "Payments", "Email" }, level.Boxes.Select(box => box.Name));
-    Assert.Equal(new[] { false, true, true }, level.Boxes.Select(box => box.IsExternal));
+    Assert.Equal(new[] { BoxOwnership.Owned, BoxOwnership.External, BoxOwnership.External }, level.Boxes.Select(box => box.Ownership));
     Assert.Equal(0, level.Depth);
   }
 
@@ -123,7 +123,7 @@ public class WorldLevelViewModelTests
     // Then
     MapBoxViewModel added = level.Boxes[1];
     Assert.Equal("Payments", added.Name);
-    Assert.True(added.IsExternal);
+    Assert.Equal(BoxOwnership.External, added.Ownership);
   }
 
   [Fact]
@@ -318,7 +318,7 @@ public class WorldLevelViewModelTests
     // Then
     MapBoxViewModel cards = level.Boxes.Single(box => box.Id == cardsId);
     Assert.Equal(PaymentsId.Value, cards.PreviousKey);
-    Assert.True(cards.IsExternal);
+    Assert.Equal(BoxOwnership.External, cards.Ownership);
     Assert.Null(level.Boxes.Single(box => box.Id == EmailId).PreviousKey);
   }
 
@@ -474,5 +474,19 @@ public class WorldLevelViewModelTests
       ItemId.Parse("calls-out-to"));
 
     return new IntegrationDto(link, "calls out to", false);
+  }
+
+  [Fact]
+  public void ExternalSystemBox_OwnershipIsExternal()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
+
+    // When
+    WorldLevelViewModel level = NewLevel(openSystem);
+
+    // Then
+    Assert.Equal(BoxOwnership.Owned, level.Boxes.Single(box => box.Name == "Shop").Ownership);
+    Assert.Equal(BoxOwnership.External, level.Boxes.Single(box => box.Name == "Payments").Ownership);
   }
 }

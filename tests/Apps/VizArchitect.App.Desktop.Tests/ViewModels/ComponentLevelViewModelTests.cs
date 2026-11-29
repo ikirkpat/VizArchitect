@@ -687,7 +687,7 @@ public class ComponentLevelViewModelTests
 
     // Then
     Assert.Equal(new[] { "api", "core", MapBoxViewModel.KeyOf(json) }, level.Boxes.Select(box => box.Key));
-    Assert.True(level.Boxes[2].IsExternal);
+    Assert.Equal(BoxOwnership.External, level.Boxes[2].Ownership);
     Assert.Equal(3, level.Lines.Count);
     Assert.Single(level.Lines, line => line.Link is not null);
     MapLineViewModel toCore = Assert.Single(level.Lines, line => line.Link is null && line.TargetKey == "core");

@@ -85,7 +85,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   /// <inheritdoc />
   protected override LinkEndRef LinkEndOf(MapBoxViewModel box)
   {
-    if (box.IsExternal)
+    if (box.Ownership == BoxOwnership.External)
     {
       return LinkEndRef.ForExternalSystem(box.Id!);
     }
@@ -119,7 +119,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
     foreach (ExternalSystemDto externalSystem in system.ExternalSystems)
     {
       string? previousKey = PreviousKeyOf(ItemKind.ExternalSystem, externalSystem.Id, idChange);
-      boxes.Add(new MapBoxViewModel(externalSystem.Id, externalSystem.Name, previousKey, true));
+      boxes.Add(new MapBoxViewModel(externalSystem.Id, externalSystem.Name, previousKey, BoxOwnership.External));
     }
 
     ReplaceBoxes(boxes);
@@ -215,7 +215,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
 
   private static ItemKind KindOf(MapBoxViewModel box)
   {
-    if (box.IsExternal)
+    if (box.Ownership == BoxOwnership.External)
     {
       return ItemKind.ExternalSystem;
     }
@@ -224,11 +224,11 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   }
 
   // An external system has no level below it.
-  private static bool CanOpenSystemBox(MapBoxViewModel? box) => box is { IsExternal: false };
+  private static bool CanOpenSystemBox(MapBoxViewModel? box) => box is { Ownership: not BoxOwnership.External };
 
   private bool IsOpenSystemSelected() => CanOpenSystemBox(SelectedBox);
 
-  private bool IsExternalSystemSelected() => SelectedBox is { IsExternal: true };
+  private bool IsExternalSystemSelected() => SelectedBox is { Ownership: BoxOwnership.External };
 
   private bool CanRemoveExternalSystem() => IsExternalSystemSelected() && Linking is null;
 
@@ -252,7 +252,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
 
   private bool CanRemoveSelectedItem()
   {
-    bool hasRemovableSelection = SelectedBox is { IsExternal: true } || SelectedLine is not null;
+    bool hasRemovableSelection = SelectedBox is { Ownership: BoxOwnership.External } || SelectedLine is not null;
     return hasRemovableSelection && Linking is null;
   }
 
@@ -270,7 +270,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
       return Array.Empty<MapMenuItemViewModel>();
     }
 
-    if (box.IsExternal)
+    if (box.Ownership == BoxOwnership.External)
     {
       return externalSystemMenuItems;
     }

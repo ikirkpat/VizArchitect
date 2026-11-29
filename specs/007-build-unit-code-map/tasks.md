@@ -306,13 +306,16 @@ saved with the system.
 external systems gray.
 **Test on its own:** the builder's `Ownership`; `MapCanvas.FillOf` in UI tests.
 
-- [ ] T152 [P] [A8] RED: unit (`CodeMapBuilderTests.cs`) `Ownership_ViewedBuildUnitsNodes_AreViewed`, `Ownership_OtherBuildUnits_AreOtherOwned`, `Ownership_Packages_AreExternal`. Fails today: boxes have no ownership.
-- [ ] T153 [A8] GREEN: set `Ownership` in `CodeMapBuilder.cs`; map it to `CodeBoxDto.Ownership` in `SystemMapper.cs`.
-- [ ] T154 [P] [A8] RED: unit (`CodeLevelViewModelTests.cs`) `Reload_MapsOwnershipToBoxes`; (`WorldLevelViewModelTests.cs`) `ExternalSystemBox_OwnershipIsExternal`. Fails today: `MapBoxViewModel` has only `IsExternal`.
-- [ ] T155 [A8] GREEN: add `src/Apps/VizArchitect.App.Desktop/ViewModels/BoxOwnership.cs`; replace `IsExternal` with `Ownership` in `MapBoxViewModel.cs` and every user (`WorldLevelViewModel.cs`, `Map/MapCanvas.cs`, tests).
-- [ ] T156 [P] [A8] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/OwnershipColorTests.cs`) `OtherBuildUnitsBox_IsDarkerLightBlue`, `PackageBox_IsGray`. Fails today: no darker fill.
-- [ ] T157 [A8] GREEN: add `OtherOwnedBoxFill` (`#CFDDF0`) to `Map/MapCanvas.cs` and fill by `Ownership`.
-- [ ] T158 [A8] REFACTOR: tidy T155–T157; run the app suites.
+- [x] T152 [P] [A8] RED: unit (`CodeMapBuilderTests.cs`) `Ownership_ViewedBuildUnitsNodes_AreViewed`, `Ownership_OtherBuildUnits_AreOtherOwned`, `Ownership_Packages_AreExternal`. Fails today: boxes have no ownership.
+  - Note: Passed when first run: the builder has set ownership since T117 (other build units `OtherOwned`, packages `External`). Kept as coverage.
+- [x] T153 [A8] GREEN: set `Ownership` in `CodeMapBuilder.cs`; map it to `CodeBoxDto.Ownership` in `SystemMapper.cs`.
+  - Note: Nothing left to do after T117; `CodeMapMapper` already maps it.
+- [x] T154 [P] [A8] RED: unit (`CodeLevelViewModelTests.cs`) `Reload_MapsOwnershipToBoxes`; (`WorldLevelViewModelTests.cs`) `ExternalSystemBox_OwnershipIsExternal`. Fails today: `MapBoxViewModel` has only `IsExternal`.
+- [x] T155 [A8] GREEN: add `src/Apps/VizArchitect.App.Desktop/ViewModels/BoxOwnership.cs`; replace `IsExternal` with `Ownership` in `MapBoxViewModel.cs` and every user (`WorldLevelViewModel.cs`, `Map/MapCanvas.cs`, tests).
+  - Note: `MapBoxViewModel`'s item constructor takes a `BoxOwnership` (default `Owned`) in place of `isExternal`; code boxes map `CodeOwnership` to it.
+- [x] T156 [P] [A8] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/OwnershipColorTests.cs`) `OtherBuildUnitsBox_IsDarkerLightBlue`, `PackageBox_IsGray`. Fails today: no darker fill.
+- [x] T157 [A8] GREEN: add `OtherOwnedBoxFill` (`#CFDDF0`) to `Map/MapCanvas.cs` and fill by `Ownership`.
+- [x] T158 [A8] REFACTOR: tidy T155–T157; run the app suites.
 
 ## Phase 11: A9 — See a build unit's last-generated time and marks (breakdown 1.3.1, 1.7, 5.6; flow `build-unit-status.md`)
 

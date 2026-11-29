@@ -255,6 +255,25 @@ public class CodeLevelViewModelTests
     Assert.Equal(MapBoxViewModel.KeyOf(save.Ref), Assert.Single(box.Children).Key);
   }
 
+  [Fact]
+  public void Reload_MapsOwnershipToBoxes()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(
+      Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed),
+      Box("T:Core.Store", "Store", "«class»", CodeNodeKind.Type, CodeOwnership.OtherOwned),
+      Box("T:Json.Convert", "Convert", "«class»", CodeNodeKind.Type, CodeOwnership.External)));
+
+    // When
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // Then
+    Assert.Equal(
+      new[] { BoxOwnership.Owned, BoxOwnership.OtherOwned, BoxOwnership.External },
+      level.Boxes.Select(box => box.Ownership));
+  }
+
   internal static FakeOpenSystem OpenSystemWithApi(bool hasCode)
   {
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
