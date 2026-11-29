@@ -39,10 +39,6 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     {
       new MapMenuItemViewModel(MapText.AddBuildUnit, AddBuildUnitCommand),
     };
-    LineMenuItems = new[]
-    {
-      new MapMenuItemViewModel(MapText.RemoveIntegration, RemoveIntegrationCommand),
-    };
 
     Reload(null);
   }
@@ -79,7 +75,22 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
-  public override IReadOnlyList<MapMenuItemViewModel> LineMenuItems { get; }
+  /// <remarks>Remove for a hand-made link; Refresh for a mismatched code line.</remarks>
+  public override IReadOnlyList<MapMenuItemViewModel> LineMenuItems
+  {
+    get
+    {
+      List<MapMenuItemViewModel> items = new List<MapMenuItemViewModel>();
+      bool isCodeLine = SelectedLine is not null && SelectedLine.Link is null;
+      if (!isCodeLine)
+      {
+        items.Add(new MapMenuItemViewModel(MapText.RemoveIntegration, RemoveIntegrationCommand));
+      }
+
+      items.AddRange(RefreshMenuItems());
+      return items;
+    }
+  }
 
   /// <inheritdoc />
   public override string EmptyHint => MapText.EmptyComponentHint;
@@ -243,6 +254,9 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     CodePathDialogViewModel dialog = new CodePathDialogViewModel(OpenSystem, buildUnit, Dialogs);
     await Dialogs.ShowDialog(dialog);
   }
+
+  /// <inheritdoc />
+  protected override Task GenerateBuildUnit(BuildUnitRef buildUnit) => generateCode(new[] { buildUnit });
 
   [RelayCommand(CanExecute = nameof(HasSelectedBox))]
   private async Task GenerateCode()

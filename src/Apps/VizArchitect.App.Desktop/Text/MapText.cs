@@ -38,6 +38,18 @@ public static class MapText
   /// <summary>A rolled-up line's label: {0} is its pattern's name, {1} how many links it stands for.</summary>
   public const string LineCountFormat = "{0} ({1})";
 
+  /// <summary>Reads the code of the build unit a mismatched line points into again: a line menu item.</summary>
+  public const string Refresh = "Refresh";
+
+  /// <summary>
+  /// The warning for a mismatched line: {0} is the other build unit's name, {1} when its code was
+  /// last generated (or "Never generated").
+  /// </summary>
+  public const string MismatchFormat = "This link doesn't match the code of \"{0}\" as it was generated ({1}). Refresh it to update the link.";
+
+  /// <summary>The warning for a mismatched line whose build unit is gone: {0} is its ID.</summary>
+  public const string MismatchGoneFormat = "This link points into \"{0}\", which isn't in the system any more.";
+
   /// <summary>Why links can't be drawn between types and members by hand.</summary>
   public const string FromCodeOnly = "Links between code come only from the code.";
 

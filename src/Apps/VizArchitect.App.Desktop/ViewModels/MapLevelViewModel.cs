@@ -25,6 +25,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private LinkingViewModel? linking;
 
   [ObservableProperty]
+  [NotifyPropertyChangedFor(nameof(MismatchText))]
   private MapLineViewModel? selectedLine;
 
   private readonly List<CodeBoxRef> expanded = new List<CodeBoxRef>();
@@ -64,6 +65,30 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// Every box on this level, with the boxes shown inside expanded ones.
   /// </summary>
   public IEnumerable<MapBoxViewModel> AllBoxes => Boxes.SelectMany(box => box.WithDescendants());
+
+  /// <summary>
+  /// The warning shown above the map while a mismatched line is selected: which build unit its far
+  /// end is in, and when that build unit's code was last generated. Null otherwise.
+  /// </summary>
+  public string? MismatchText
+  {
+    get
+    {
+      MismatchDto? mismatch = SelectedLine?.Mismatch;
+      if (mismatch is null)
+      {
+        return null;
+      }
+
+      if (!mismatch.CanRefresh)
+      {
+        return string.Format(CultureInfo.CurrentCulture, MapText.MismatchGoneFormat, mismatch.BuildUnitName);
+      }
+
+      string generated = BoxStatus.Of(mismatch.LastGeneratedAt, null, false).StatusText;
+      return string.Format(CultureInfo.CurrentCulture, MapText.MismatchFormat, mismatch.BuildUnitName, generated);
+    }
+  }
 
   /// <summary>
   /// The entries of the menu shown when empty space on this level is right-clicked.
@@ -210,6 +235,26 @@ public abstract partial class MapLevelViewModel : ObservableObject
   protected IReadOnlyCollection<CodeBoxRef> Expanded => expanded;
 
   /// <summary>
+  /// The line menu's Refresh entry when the selected line is mismatched with a build unit that's
+  /// still there; otherwise nothing.
+  /// </summary>
+  protected IEnumerable<MapMenuItemViewModel> RefreshMenuItems()
+  {
+    if (!CanRefreshMismatched())
+    {
+      yield break;
+    }
+
+    yield return new MapMenuItemViewModel(MapText.Refresh, RefreshMismatchedCommand);
+  }
+
+  /// <summary>
+  /// Generates (or refreshes) a build unit's code, showing the map as busy. Levels that show code
+  /// lines override it; it does nothing elsewhere.
+  /// </summary>
+  protected virtual Task GenerateBuildUnit(BuildUnitRef buildUnit) => Task.CompletedTask;
+
+  /// <summary>
   /// The box menu entry that expands the selected box, or collapses it when it's expanded.
   /// </summary>
   protected MapMenuItemViewModel ExpandOrCollapseMenuItem()
@@ -271,7 +316,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     string sourceKey = keyOf(line.From);
     string targetKey = keyOf(line.To);
-    return new MapLineViewModel(null, sourceKey, targetKey, line.PatternName, line.Count);
+    return new MapLineViewModel(null, sourceKey, targetKey, line.PatternName, line.Count, line.Mismatch);
   }
 
   /// <summary>
@@ -364,6 +409,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private void NotifySelectionChanged()
   {
     RemoveIntegrationCommand.NotifyCanExecuteChanged();
+    RefreshMismatchedCommand.NotifyCanExecuteChanged();
+    OnPropertyChanged(nameof(LineMenuItems));
     ExpandCommand.NotifyCanExecuteChanged();
     CollapseCommand.NotifyCanExecuteChanged();
     ToggleExpandCommand.NotifyCanExecuteChanged();
@@ -413,6 +460,16 @@ public abstract partial class MapLevelViewModel : ObservableObject
     MapBoxViewModel? target = box ?? SelectedBox;
     return target?.Node is not null && target.IsExpanded;
   }
+
+  // Refreshes the build unit the selected line's far end is in, so the mismatch can clear.
+  [RelayCommand(CanExecute = nameof(CanRefreshMismatched))]
+  private async Task RefreshMismatched()
+  {
+    MismatchDto mismatch = SelectedLine!.Mismatch!;
+    await GenerateBuildUnit(mismatch.BuildUnit);
+  }
+
+  private bool CanRefreshMismatched() => SelectedLine?.Mismatch?.CanRefresh == true;
 
   // Lines of links found in code stand for no one link, so there's nothing to remove.
   private bool HasSelectedHandMadeLine() => SelectedLine?.Link is not null;

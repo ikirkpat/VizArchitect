@@ -74,6 +74,7 @@ public class MapMenuTests
       .GetVisualDescendants()
       .OfType<Button>()
       .Where(button => !button.GetVisualAncestors().Contains(breadcrumbs))
+      .Where(button => button.IsEffectivelyVisible)
       .Select(button => button.Name)
       .ToList();
 

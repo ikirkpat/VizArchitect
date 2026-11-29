@@ -57,6 +57,26 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      <Border x:Name="MismatchBar"
+              DockPanel.Dock="Top"
+              Margin="8,0,8,4"
+              Padding="8,4"
+              Background="#FFF4E0"
+              BorderBrush="#E07A1F"
+              BorderThickness="1"
+              CornerRadius="4"
+              IsVisible="{Binding Level.MismatchText, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <DockPanel>
+          <Button x:Name="MismatchRefreshButton"
+                  DockPanel.Dock="Right"
+                  Content="{x:Static text:MapText.Refresh}"
+                  Command="{Binding Level.RefreshMismatchedCommand}" />
+          <TextBlock x:Name="MismatchText"
+                     Text="{Binding Level.MismatchText}"
+                     TextWrapping="Wrap"
+                     VerticalAlignment="Center" />
+        </DockPanel>
+      </Border>
       <Panel>
         <map:MapCanvas x:Name="Canvas"
                        ClipToBounds="True"

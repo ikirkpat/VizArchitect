@@ -35,6 +35,15 @@ public partial class SystemMapView : UserControl
   /// <summary>The name of the canvas that draws the boxes.</summary>
   public const string CanvasName = "Canvas";
 
+  /// <summary>The name of the warning bar shown while a mismatched line is selected.</summary>
+  public const string MismatchBarName = "MismatchBar";
+
+  /// <summary>The name of the mismatch warning's text.</summary>
+  public const string MismatchTextName = "MismatchText";
+
+  /// <summary>The name of the mismatch warning's Refresh button.</summary>
+  public const string MismatchRefreshButtonName = "MismatchRefreshButton";
+
   /// <summary>The name of the overlay shown over the map while code is generating.</summary>
   public const string BusyOverlayName = "BusyOverlay";
 

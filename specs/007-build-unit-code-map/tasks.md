@@ -346,11 +346,13 @@ unit's last-generated time and a Refresh button that clears it.
   - Note: Passed before T168 too: with no mismatch logic, no line was marked.
 - [x] T168 [A10] GREEN: work out mismatches and stand-in boxes (named from the key) in `CodeMapBuilder.cs`; add `MismatchDto.cs` and `CodeLineDto.Mismatch`; map in `SystemMapper.cs`.
   - Note: A stand-in sits inside its build unit's box, or at the edge when the build unit is gone (named by its ID, can't be refreshed). Stand-ins are labeled `«type not found»` / `«member not found»` and named from the key without its prefix.
-- [ ] T169 [P] [A10] RED: unit (`CodeLevelViewModelTests.cs`) `SelectedMismatchedLine_RefreshGeneratesThatBuildUnit`, `LineMenu_Mismatched_HasRefresh`, `LineMenu_CannotRefresh_HasNone`. Fails today: lines carry no mismatch.
-- [ ] T170 [A10] GREEN: add `Mismatch` to `MapLineViewModel.cs`; add `RefreshMismatchedCommand` and the line menu item to `MapLevelViewModel.cs`; add `MismatchFormat`, `NeverGenerated` reuse and `Refresh` to `MapText.cs`.
-- [ ] T171 [P] [A10] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/MismatchTests.cs`, new) `SelectMismatchedLine_ShowsBarWithTime_RefreshGenerates`. Fails today: no bar.
-- [ ] T172 [A10] GREEN: add the warning bar (`x:Name` constants) to `Views/SystemMapView.axaml(.cs)`, shown for the selected line's `Mismatch`; draw the warning marker on the line in `Map/MapCanvas.Links.cs`.
-- [ ] T173 [A10] REFACTOR: tidy T168–T172; run the Core unit and app suites.
+- [x] T169 [P] [A10] RED: unit (`CodeLevelViewModelTests.cs`) `SelectedMismatchedLine_RefreshGeneratesThatBuildUnit`, `LineMenu_Mismatched_HasRefresh`, `LineMenu_CannotRefresh_HasNone`. Fails today: lines carry no mismatch.
+- [x] T170 [A10] GREEN: add `Mismatch` to `MapLineViewModel.cs`; add `RefreshMismatchedCommand` and the line menu item to `MapLevelViewModel.cs`; add `MismatchFormat`, `NeverGenerated` reuse and `Refresh` to `MapText.cs`.
+  - Note: `MapLevelViewModel` also has `MismatchText` (the bar's warning, with `MismatchGoneFormat` for a build unit that's gone) and a `GenerateBuildUnit` hook the code and component levels fill in. Line menus are worked out from the selected line: Refresh only on a mismatch that can be refreshed, Remove only on hand-made lines.
+- [x] T171 [P] [A10] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/MismatchTests.cs`, new) `SelectMismatchedLine_ShowsBarWithTime_RefreshGenerates`. Fails today: no bar.
+- [x] T172 [A10] GREEN: add the warning bar (`x:Name` constants) to `Views/SystemMapView.axaml(.cs)`, shown for the selected line's `Mismatch`; draw the warning marker on the line in `Map/MapCanvas.Links.cs`.
+  - Note: `ButtonRow_HasOnlyEditSystem` now counts only visible buttons, and `RightClickALine_Remove_RemovesIt` reads the menu header before clicking, since line menus are rebuilt on selection.
+- [x] T173 [A10] REFACTOR: tidy T168–T172; run the Core unit and app suites.
 
 ## Phase 13: A11 — Show or hide platform libraries (breakdown 6.7; flow `platform-libraries.md`)
 

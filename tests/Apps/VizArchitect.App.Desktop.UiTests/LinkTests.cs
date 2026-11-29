@@ -314,11 +314,12 @@ public class LinkTests
     // When
     RightClickAt(window, canvas, middle);
     MenuItem remove = canvas.LineMenu!.GetRealizedContainers().OfType<MenuItem>().Single();
+    object? header = remove.Header;
     remove.Command!.Execute(null);
     Dispatcher.UIThread.RunJobs();
 
     // Then
-    Assert.Equal(MapText.RemoveIntegration, remove.Header);
+    Assert.Equal(MapText.RemoveIntegration, header);
     Assert.Empty(openSystem.Current.Integrations);
   }
 

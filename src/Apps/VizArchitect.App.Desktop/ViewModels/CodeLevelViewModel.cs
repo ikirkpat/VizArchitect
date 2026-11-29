@@ -87,6 +87,10 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
+  /// <remarks>Only a mismatched line has a menu: Refresh.</remarks>
+  public override IReadOnlyList<MapMenuItemViewModel> LineMenuItems => RefreshMenuItems().ToList();
+
+  /// <inheritdoc />
   public override string EmptyHint
   {
     get
@@ -160,6 +164,9 @@ public partial class CodeLevelViewModel : MapLevelViewModel
     OpenCodeBoxCommand.NotifyCanExecuteChanged();
     OnPropertyChanged(nameof(BoxMenuItems));
   }
+
+  /// <inheritdoc />
+  protected override Task GenerateBuildUnit(BuildUnitRef buildUnit) => generateCode(new[] { buildUnit });
 
   private CodeMapRequest RequestFor()
   {

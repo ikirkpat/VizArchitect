@@ -17,13 +17,21 @@ public sealed class MapLineViewModel
   /// <param name="targetKey">The key of the box the arrow points at.</param>
   /// <param name="label">The text shown on the line: the links' pattern name.</param>
   /// <param name="count">How many links it stands for.</param>
-  public MapLineViewModel(IntegrationRef? link, string sourceKey, string targetKey, string label, int count = 1)
+  /// <param name="mismatch">Set when a far end isn't in the other build unit's code now.</param>
+  public MapLineViewModel(
+    IntegrationRef? link,
+    string sourceKey,
+    string targetKey,
+    string label,
+    int count = 1,
+    MismatchDto? mismatch = null)
   {
     Link = link;
     SourceKey = sourceKey;
     TargetKey = targetKey;
     Label = label;
     Count = count;
+    Mismatch = mismatch;
   }
 
   /// <summary>The hand-made link the line shows, or null for links found in code.</summary>
@@ -40,6 +48,9 @@ public sealed class MapLineViewModel
 
   /// <summary>How many links the line stands for.</summary>
   public int Count { get; }
+
+  /// <summary>Set when a far end isn't in the other build unit's code now; drawn with a warning.</summary>
+  public MismatchDto? Mismatch { get; }
 
   /// <summary>Whether it's the same line as another: the same link, or the same boxes and pattern.</summary>
   public bool IsSameLineAs(MapLineViewModel other)

@@ -16,6 +16,7 @@ public sealed partial class MapCanvas
 {
   private const double LineThickness = 1.5;
   private const double LabelFontSize = 11;
+  private const string MismatchMark = "!";
 
   private const double LabelPadding = 2;
   private const double LabelGap = 6;
@@ -24,6 +25,7 @@ public sealed partial class MapCanvas
 
   private static readonly IBrush LineColor = new SolidColorBrush(Color.FromRgb(0x5A, 0x67, 0x78));
   private static readonly IBrush LabelBackground = new SolidColorBrush(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF));
+  private static readonly IBrush MismatchMarkerFill = new SolidColorBrush(Color.FromRgb(0xE0, 0x7A, 0x1F));
   private static readonly IBrush TargetBorder = new SolidColorBrush(Color.FromRgb(0x2E, 0x9E, 0x5B));
   private static readonly IBrush NotAllowedBorder = new SolidColorBrush(Color.FromRgb(0xC6, 0x28, 0x28));
 
@@ -574,5 +576,29 @@ public sealed partial class MapCanvas
     Rect background = new Rect(origin, new Size(label.Width, label.Height)).Inflate(LabelPadding);
     context.DrawRectangle(LabelBackground, null, background, LabelPadding, LabelPadding);
     context.DrawText(label, origin);
+    DrawMismatchMarker(context, drawn, background);
+  }
+
+  // A mismatched line gets a warning dot with "!" just left of its label.
+  private static void DrawMismatchMarker(DrawingContext context, DrawnLine drawn, Rect labelBackground)
+  {
+    if (drawn.Line.Mismatch is null)
+    {
+      return;
+    }
+
+    double radius = labelBackground.Height / 2;
+    Point center = new Point(labelBackground.Left - radius - LabelPadding, labelBackground.Center.Y);
+    context.DrawEllipse(MismatchMarkerFill, null, center, radius, radius);
+
+    FormattedText mark = new FormattedText(
+      MismatchMark,
+      CultureInfo.CurrentUICulture,
+      FlowDirection.LeftToRight,
+      Typeface.Default,
+      LabelFontSize,
+      Brushes.White);
+
+    context.DrawText(mark, new Point(center.X - (mark.Width / 2), center.Y - (mark.Height / 2)));
   }
 }

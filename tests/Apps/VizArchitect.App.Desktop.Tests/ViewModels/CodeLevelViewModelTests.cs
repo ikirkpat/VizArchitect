@@ -299,6 +299,79 @@ public class CodeLevelViewModelTests
     Assert.Null(level.Boxes[2].StatusText);
   }
 
+  [Fact]
+  public async Task SelectedMismatchedLine_RefreshGeneratesThatBuildUnit()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    BuildUnitRef core = new BuildUnitRef(OrdersId, ItemId.Parse("core"));
+    openSystem.ScriptCodeMap(ApiScope, MapWithMismatch(new MismatchDto(core, "Orders Core", null, true)));
+    List<IReadOnlyList<BuildUnitRef>> generated = new List<IReadOnlyList<BuildUnitRef>>();
+    CodeLevelViewModel level = new CodeLevelViewModel(
+      openSystem,
+      ApiScope,
+      new ScriptedDialogService(),
+      scope => { },
+      refs =>
+      {
+        generated.Add(refs);
+        return Task.CompletedTask;
+      },
+      () => false);
+
+    level.SelectedLine = level.Lines[0];
+
+    // When
+    await level.RefreshMismatchedCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(new[] { core }, Assert.Single(generated));
+    Assert.NotNull(level.SelectedLine?.Mismatch);
+  }
+
+  [Fact]
+  public void LineMenu_Mismatched_HasRefresh()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    BuildUnitRef core = new BuildUnitRef(OrdersId, ItemId.Parse("core"));
+    openSystem.ScriptCodeMap(ApiScope, MapWithMismatch(new MismatchDto(core, "Orders Core", null, true)));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // When
+    level.SelectedLine = level.Lines[0];
+
+    // Then
+    MapMenuItemViewModel refresh = Assert.Single(level.LineMenuItems);
+    Assert.Equal(MapText.Refresh, refresh.Header);
+    Assert.True(refresh.Command.CanExecute(null));
+  }
+
+  [Fact]
+  public void LineMenu_CannotRefresh_HasNone()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    BuildUnitRef gone = new BuildUnitRef(OrdersId, ItemId.Parse("gone"));
+    openSystem.ScriptCodeMap(ApiScope, MapWithMismatch(new MismatchDto(gone, "gone", null, false)));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // When
+    level.SelectedLine = level.Lines[0];
+
+    // Then
+    Assert.Empty(level.LineMenuItems);
+    Assert.False(level.RefreshMismatchedCommand.CanExecute(null));
+  }
+
+  private static CodeMapDto MapWithMismatch(MismatchDto mismatch)
+  {
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+    CodeBoxDto line = Box("T:Shop.Line", "Line", "«class»", CodeNodeKind.Type);
+    CodeLineDto calls = new CodeLineDto(order.Ref, line.Ref, "calls", 1, mismatch);
+    return new CodeMapDto(new[] { order, line }, new[] { calls }, ApiPath);
+  }
+
   internal static FakeOpenSystem OpenSystemWithApi(bool hasCode)
   {
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
