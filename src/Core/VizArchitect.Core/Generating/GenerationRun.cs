@@ -1,0 +1,238 @@
+using VizArchitect.CodePort;
+using VizArchitect.Core.Editing;
+using VizArchitect.Core.Editing.Changes;
+using VizArchitect.Core.Systems;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.Core.Generating;
+
+/// <summary>
+/// One generation run: the read queue, the build units planned along the way, and what each read
+/// gave. Reading happens here, before anything changes; <see cref="Apply"/> then makes one change.
+/// </summary>
+internal sealed class GenerationRun
+{
+  private const string ParentFolder = "..";
+
+  private readonly OpenSystem openSystem;
+  private readonly IReadOnlyList<ICodeAdapter> adapters;
+  private readonly DateTimeOffset generatedAt;
+  private readonly Queue<WorkItem> queue = new Queue<WorkItem>();
+  private readonly HashSet<BuildUnitKey> visited = new HashSet<BuildUnitKey>();
+  private readonly List<PlannedBuildUnit> planned = new List<PlannedBuildUnit>();
+  private readonly List<ReadOutcome> outcomes = new List<ReadOutcome>();
+  private readonly HashSet<BuildUnitKey> chained = new HashSet<BuildUnitKey>();
+  private readonly RunPackages packages = new RunPackages();
+
+  public GenerationRun(OpenSystem openSystem, IReadOnlyList<ICodeAdapter> adapters, DateTimeOffset generatedAt)
+  {
+    this.openSystem = openSystem;
+    this.adapters = adapters;
+    this.generatedAt = generatedAt;
+  }
+
+  private SoftwareSystem System => openSystem.System;
+
+  /// <summary>
+  /// Reads the requested build units and everything they chain to.
+  /// </summary>
+  public async Task ReadAll(IEnumerable<BuildUnitKey> requested)
+  {
+    foreach (BuildUnitKey key in requested)
+    {
+      BuildUnit buildUnit = BuildUnitAt(key);
+      Enqueue(WorkItemOf(buildUnit));
+    }
+
+    while (queue.Count > 0)
+    {
+      WorkItem item = queue.Dequeue();
+      ReadOutcome outcome = await Read(item);
+      outcomes.Add(outcome);
+    }
+  }
+
+  /// <summary>
+  /// Applies everything read as one change, marking the added and chained build units new.
+  /// </summary>
+  /// <exception cref="DomainRuleException">What was read breaks a rule; nothing changed.</exception>
+  public void Apply()
+  {
+    GenerateCodeChange change = new GenerateCodeChange(planned, outcomes, packages.All(), generatedAt);
+    openSystem.MarkNew(chained);
+    openSystem.Apply(change);
+  }
+
+  private async Task<ReadOutcome> Read(WorkItem item)
+  {
+    string? problem = ProblemBeforeReading(item);
+    if (problem is not null)
+    {
+      return ReadOutcome.Failed(item.Key.ComponentId, item.Key.Id, problem);
+    }
+
+    ICodeAdapter adapter = adapters.Single(candidate => candidate.Id == item.LanguageAdapterId);
+    string fullPath = FullPathOf(item.CodePath!);
+    CodeReadResult result = await adapter.Read(fullPath);
+    if (result.Problem is not null)
+    {
+      return ReadOutcome.Failed(item.Key.ComponentId, item.Key.Id, result.Problem);
+    }
+
+    return Mapped(item, result);
+  }
+
+  private string? ProblemBeforeReading(WorkItem item)
+  {
+    if (item.LanguageAdapterId is null)
+    {
+      return CodeGeneration.NoAdapterProblem;
+    }
+
+    if (!adapters.Any(adapter => adapter.Id == item.LanguageAdapterId))
+    {
+      return string.Format(CodeGeneration.UnknownAdapterProblemFormat, item.LanguageAdapterId);
+    }
+
+    if (item.CodePath is null)
+    {
+      return CodeGeneration.NoCodePathProblem;
+    }
+
+    if (openSystem.CodeLocation is null)
+    {
+      return CodeGeneration.NoCodeLocationProblem;
+    }
+
+    return null;
+  }
+
+  private ReadOutcome Mapped(WorkItem item, CodeReadResult result)
+  {
+    Dictionary<string, CodeOwner> projectOwners = new Dictionary<string, CodeOwner>();
+    List<LinkEnd> sourceReferences = new List<LinkEnd>();
+    foreach (string projectPath in result.ProjectReferences)
+    {
+      CodeOwner owner = OwnerOfProject(projectPath, item);
+      projectOwners[projectPath] = owner;
+      if (owner.IsBuildUnit)
+      {
+        sourceReferences.Add(LinkEnd.ForBuildUnit(owner.ComponentId!, owner.BuildUnitId!));
+      }
+    }
+
+    packages.AddAll(result.Packages);
+    ReadMapping mapping = new ReadMapping(item.Key, projectOwners, packages);
+    IReadOnlyList<CodeNode> nodes = mapping.Nodes(result.Nodes);
+    IReadOnlyList<Integration> links = mapping.Links(result.Links, result.Nodes);
+    return ReadOutcome.Read(item.Key.ComponentId, item.Key.Id, nodes, links, sourceReferences);
+  }
+
+  // The build unit holding a referenced project: one with its code path anywhere in the system,
+  // one this run already planned, or a new one planned in the user's component. A project outside
+  // the code location can't be a build unit, so it's an external package named after it.
+  private CodeOwner OwnerOfProject(string projectPath, WorkItem user)
+  {
+    string relativePath = Path.GetRelativePath(openSystem.CodeLocation!, projectPath);
+    if (!IsInsideCodeLocation(relativePath))
+    {
+      return CodeOwner.ForPackage(packages.AddLocalProject(projectPath));
+    }
+
+    CodePath codePath = CodePath.Parse(relativePath);
+    BuildUnitKey key = ExistingOrPlanned(codePath, user);
+    return CodeOwner.ForBuildUnit(key.ComponentId, key.Id);
+  }
+
+  private BuildUnitKey ExistingOrPlanned(CodePath codePath, WorkItem user)
+  {
+    BuildUnit? existing = System.BuildUnitWithCodePath(codePath);
+    if (existing is not null)
+    {
+      BuildUnitKey existingKey = new BuildUnitKey(existing.ComponentId, existing.Id);
+      if (existing.Code?.HasBeenGenerated != true && !visited.Contains(existingKey))
+      {
+        chained.Add(existingKey);
+        Enqueue(WorkItemOf(existing));
+      }
+
+      return existingKey;
+    }
+
+    PlannedBuildUnit? alreadyPlanned = planned.FirstOrDefault(candidate => candidate.CodePath == codePath);
+    if (alreadyPlanned is not null)
+    {
+      return new BuildUnitKey(alreadyPlanned.ComponentId, alreadyPlanned.Id);
+    }
+
+    return Plan(codePath, user);
+  }
+
+  private BuildUnitKey Plan(CodePath codePath, WorkItem user)
+  {
+    ItemId componentId = user.Key.ComponentId;
+    Component component = ComponentWithPlanned(componentId);
+    string projectName = Path.GetFileNameWithoutExtension(codePath.Value);
+    BuildUnitName name = BuildUnitNaming.FreeIdAndName(component, projectName);
+
+    PlannedBuildUnit buildUnit = new PlannedBuildUnit(componentId, name.Id, name.Name, codePath, user.LanguageAdapterId!);
+    planned.Add(buildUnit);
+
+    BuildUnitKey key = new BuildUnitKey(componentId, name.Id);
+    chained.Add(key);
+    Enqueue(new WorkItem(key, codePath, buildUnit.LanguageAdapterId));
+    return key;
+  }
+
+  // The component as it will be once this run's planned build units are added, for naming.
+  private Component ComponentWithPlanned(ItemId componentId)
+  {
+    Component component = System.Components.Single(candidate => candidate.Id == componentId);
+    IEnumerable<BuildUnit> plannedHere = planned
+      .Where(buildUnit => buildUnit.ComponentId == componentId)
+      .Select(buildUnit => new BuildUnit(buildUnit.Id, buildUnit.Name, null, buildUnit.CodePath, componentId));
+
+    return component.WithBuildUnits(component.BuildUnits.Concat(plannedHere).ToList());
+  }
+
+  private BuildUnit BuildUnitAt(BuildUnitKey key)
+  {
+    return System.Components
+      .Where(component => component.Id == key.ComponentId)
+      .SelectMany(component => component.BuildUnits)
+      .Single(buildUnit => buildUnit.Id == key.Id);
+  }
+
+  private void Enqueue(WorkItem item)
+  {
+    if (visited.Add(item.Key))
+    {
+      queue.Enqueue(item);
+    }
+  }
+
+  private string FullPathOf(CodePath codePath)
+  {
+    string combined = Path.Combine(openSystem.CodeLocation!, codePath.Value);
+    return Path.GetFullPath(combined);
+  }
+
+  private static bool IsInsideCodeLocation(string relativePath)
+  {
+    if (Path.IsPathRooted(relativePath) || relativePath == ParentFolder)
+    {
+      return false;
+    }
+
+    string parentPrefix = ParentFolder + Path.DirectorySeparatorChar;
+    return !relativePath.StartsWith(parentPrefix, StringComparison.Ordinal);
+  }
+
+  private static WorkItem WorkItemOf(BuildUnit buildUnit)
+  {
+    BuildUnitKey key = new BuildUnitKey(buildUnit.ComponentId, buildUnit.Id);
+    return new WorkItem(key, buildUnit.CodePath, buildUnit.LanguageAdapterId);
+  }
+
+  private sealed record WorkItem(BuildUnitKey Key, CodePath? CodePath, ItemId? LanguageAdapterId);
+}

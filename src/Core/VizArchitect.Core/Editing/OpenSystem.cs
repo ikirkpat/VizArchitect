@@ -20,7 +20,11 @@ public sealed class OpenSystem
   public const string SetCodeLocationFirstReason =
     "Set the system's code location before setting a code path.";
 
+  /// <summary>Why a second generation run can't start while one is running.</summary>
+  public const string AlreadyGeneratingReason = "Code is already being generated. Wait for it to finish.";
+
   private readonly List<ISystemChange> pendingChanges = new List<ISystemChange>();
+  private readonly HashSet<BuildUnitKey> markedNew = new HashSet<BuildUnitKey>();
   private readonly ISystemFolderStore store;
   private readonly ICodeLocationSettings codeLocationSettings;
   private MachineCodeLocation? machineCodeLocation;
@@ -73,6 +77,17 @@ public sealed class OpenSystem
   /// Whether there is work that hasn't been saved.
   /// </summary>
   public bool HasUnsavedChanges => pendingChanges.Count > 0;
+
+  /// <summary>
+  /// Whether code is being generated now. Never saved.
+  /// </summary>
+  public bool IsGenerating { get; private set; }
+
+  /// <summary>
+  /// The build units generating added or read along the way (not the ones the user asked for),
+  /// marked "new" until the system is closed. Never saved.
+  /// </summary>
+  public IReadOnlyCollection<BuildUnitKey> MarkedNew => markedNew;
 
   /// <summary>
   /// What this machine remembers about the system's code location, if anything.
@@ -164,6 +179,36 @@ public sealed class OpenSystem
     string? machinePath = machineCodeLocation?.Path;
     machineCodeLocation = new MachineCodeLocation(machinePath, source);
     await RememberMachineCodeLocation();
+  }
+
+  /// <summary>
+  /// Notes that a generation run has started.
+  /// </summary>
+  /// <exception cref="DomainRuleException">A run is already going.</exception>
+  public void BeginGenerating()
+  {
+    if (IsGenerating)
+    {
+      throw new DomainRuleException(AlreadyGeneratingReason);
+    }
+
+    IsGenerating = true;
+  }
+
+  /// <summary>
+  /// Notes that the generation run has ended, however it ended.
+  /// </summary>
+  public void EndGenerating()
+  {
+    IsGenerating = false;
+  }
+
+  /// <summary>
+  /// Marks build units "new" until the system is closed.
+  /// </summary>
+  public void MarkNew(IEnumerable<BuildUnitKey> buildUnits)
+  {
+    markedNew.UnionWith(buildUnits);
   }
 
   /// <summary>

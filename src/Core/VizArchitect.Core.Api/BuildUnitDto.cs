@@ -11,10 +11,18 @@ namespace VizArchitect.Core.Api;
 /// <param name="CodePath">Where its code is, inside the code location, or null.</param>
 /// <param name="ComponentId">The ID of the component it belongs to.</param>
 /// <param name="LanguageAdapterId">The language adapter that reads its code, or null.</param>
+/// <param name="HasCode">Whether its code has been generated at least once.</param>
+/// <param name="LastGeneratedAt">When its code was last generated, or null if it never was.</param>
+/// <param name="CodeProblem">Why its code couldn't be read the last time it was tried ("code not found"), or null.</param>
+/// <param name="IsMarkedNew">Whether generating added or read it along the way since the system was opened.</param>
 public sealed record BuildUnitDto(
   ItemId Id,
   string Name,
   string? Description,
   CodePath? CodePath,
   ItemId ComponentId,
-  ItemId? LanguageAdapterId);
+  ItemId? LanguageAdapterId,
+  bool HasCode,
+  DateTimeOffset? LastGeneratedAt,
+  string? CodeProblem,
+  bool IsMarkedNew);

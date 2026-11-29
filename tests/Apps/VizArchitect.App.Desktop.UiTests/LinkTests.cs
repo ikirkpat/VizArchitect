@@ -404,7 +404,7 @@ public class LinkTests
       ItemId.Parse("package"),
       ItemId.Parse("package-reference"));
 
-    return new IntegrationDto(link, "package reference");
+    return new IntegrationDto(link, "package reference", false);
   }
 
   private static void DragFrom(MainWindow window, MapCanvas canvas, Point canvasPoint, Vector distance)

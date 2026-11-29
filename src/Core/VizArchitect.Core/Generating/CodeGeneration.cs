@@ -1,0 +1,77 @@
+using VizArchitect.CodePort;
+using VizArchitect.Core.Editing;
+using VizArchitect.Core.Systems;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.Core.Generating;
+
+/// <summary>
+/// Generates build units' code through the registered language adapters. A run reads the build
+/// units asked for, then every build unit their code uses that has never been generated (adding
+/// the ones the system doesn't have yet), each at most once. It applies everything it read as one
+/// <c>GenerateCodeChange</c>, so screens reload once.
+/// </summary>
+public sealed class CodeGeneration
+{
+  /// <summary>Why a build unit with no language adapter can't be generated.</summary>
+  public const string NoAdapterProblem = "Pick a language adapter for this build unit before generating its code.";
+
+  /// <summary>Why a build unit with no code path can't be generated.</summary>
+  public const string NoCodePathProblem = "Set this build unit's code path before generating its code.";
+
+  /// <summary>Why nothing can be generated without a code location.</summary>
+  public const string NoCodeLocationProblem = "Set the system's code location before generating code.";
+
+  /// <summary>Why a build unit whose adapter isn't installed can't be generated: {0} is its ID.</summary>
+  public const string UnknownAdapterProblemFormat = "The language adapter \"{0}\" isn't available.";
+
+  private readonly IReadOnlyList<ICodeAdapter> adapters;
+  private readonly Func<DateTimeOffset> now;
+
+  /// <summary>
+  /// Creates the generator.
+  /// </summary>
+  /// <param name="adapters">Every registered language adapter.</param>
+  /// <param name="now">Gives the time a run reads the code.</param>
+  public CodeGeneration(IReadOnlyList<ICodeAdapter> adapters, Func<DateTimeOffset> now)
+  {
+    this.adapters = adapters;
+    this.now = now;
+  }
+
+  /// <summary>
+  /// Generates (or refreshes) these build units and every never-generated build unit their code
+  /// uses, then applies it all as one change. Problems are saved on each build unit, not thrown.
+  /// </summary>
+  /// <exception cref="DomainRuleException">A build unit isn't in the system, or a run is already going.</exception>
+  public async Task Run(OpenSystem openSystem, IReadOnlyList<BuildUnitKey> requested)
+  {
+    foreach (BuildUnitKey key in requested)
+    {
+      RequireBuildUnit(openSystem.System, key);
+    }
+
+    openSystem.BeginGenerating();
+    try
+    {
+      GenerationRun run = new GenerationRun(openSystem, adapters, now());
+      await run.ReadAll(requested);
+      run.Apply();
+    }
+    finally
+    {
+      openSystem.EndGenerating();
+    }
+  }
+
+  private static void RequireBuildUnit(SoftwareSystem system, BuildUnitKey key)
+  {
+    Component component = system.Components.FirstOrDefault(candidate => candidate.Id == key.ComponentId)
+      ?? throw new DomainRuleException($"There's no component with the ID \"{key.ComponentId}\".");
+
+    if (!component.BuildUnits.Any(buildUnit => buildUnit.Id == key.Id))
+    {
+      throw new DomainRuleException($"\"{component.Name}\" has no build unit with the ID \"{key.Id}\".");
+    }
+  }
+}

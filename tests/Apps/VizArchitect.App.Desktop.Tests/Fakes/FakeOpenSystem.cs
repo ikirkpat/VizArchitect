@@ -29,6 +29,8 @@ public sealed class FakeOpenSystem : IOpenSystem
   private string? machinePath;
   private string? sharedPath;
   private CodeLocationSource? pickedSource;
+  private readonly List<IReadOnlyList<BuildUnitRef>> generateCodeRequests = new List<IReadOnlyList<BuildUnitRef>>();
+  private readonly Dictionary<BuildUnitRef, string> codeProblems = new Dictionary<BuildUnitRef, string>();
 
   /// <summary>
   /// Creates an open system as it would be after starting or opening it.
@@ -85,6 +87,20 @@ public sealed class FakeOpenSystem : IOpenSystem
     new LanguageAdapterDto(ItemId.Parse("csharp"), "C#"),
   };
 
+  /// <inheritdoc />
+  public bool IsGenerating { get; private set; }
+
+  /// <summary>
+  /// The build units each <see cref="GenerateCode"/> call asked for, in order.
+  /// </summary>
+  public IReadOnlyList<IReadOnlyList<BuildUnitRef>> GenerateCodeRequests => generateCodeRequests;
+
+  /// <summary>
+  /// When set, <see cref="GenerateCode"/> waits for it before finishing, so a test can see the run
+  /// while it's going.
+  /// </summary>
+  public TaskCompletionSource? GenerateGate { get; set; }
+
   /// <summary>
   /// The name of every method called on the open system, in order.
   /// </summary>
@@ -122,7 +138,7 @@ public sealed class FakeOpenSystem : IOpenSystem
   /// </summary>
   public static FakeOpenSystem NewSystem(string id = "shop", string name = "Shop")
   {
-    SystemDto system = new SystemDto(ItemId.Parse(id), name, null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>());
+    SystemDto system = new SystemDto(ItemId.Parse(id), name, null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), CodeGrouping.Namespace);
     return new FakeOpenSystem(system, null, true);
   }
 
@@ -320,7 +336,7 @@ public sealed class FakeOpenSystem : IOpenSystem
     ItemId? languageAdapterId)
   {
     Edit(nameof(AddBuildUnit));
-    BuildUnitDto buildUnit = new BuildUnitDto(id, name, description, codePath, componentId, languageAdapterId);
+    BuildUnitDto buildUnit = new BuildUnitDto(id, name, description, codePath, componentId, languageAdapterId, false, null, null, false);
     ReplaceBuildUnits(componentId, buildUnits => buildUnits.Append(buildUnit));
     MarkChanged(null);
   }
@@ -336,9 +352,43 @@ public sealed class FakeOpenSystem : IOpenSystem
     ItemId? languageAdapterId)
   {
     Edit(nameof(EditBuildUnit));
-    BuildUnitDto edited = new BuildUnitDto(id, name, description, codePath, componentId, languageAdapterId);
+    BuildUnitDto edited = new BuildUnitDto(id, name, description, codePath, componentId, languageAdapterId, false, null, null, false);
     ReplaceBuildUnits(componentId, buildUnits => buildUnits.Select(unit => unit.Id == currentId ? edited : unit));
     MarkChanged(IdChange(ItemKind.BuildUnit, componentId, currentId, id));
+  }
+
+  /// <summary>
+  /// Makes the next generation of this build unit leave it with this "code not found" reason.
+  /// </summary>
+  public void FailGenerateWith(BuildUnitRef buildUnit, string problem) => codeProblems[buildUnit] = problem;
+
+  /// <summary>
+  /// Generates every requested build unit as of now, or gives it the reason scripted with
+  /// <see cref="FailGenerateWith"/>. Raises <see cref="Changed"/> once.
+  /// </summary>
+  public async Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits)
+  {
+    Edit(nameof(GenerateCode));
+    generateCodeRequests.Add(buildUnits);
+    IsGenerating = true;
+    try
+    {
+      if (GenerateGate is not null)
+      {
+        await GenerateGate.Task;
+      }
+
+      foreach (BuildUnitRef buildUnit in buildUnits)
+      {
+        MarkGenerated(buildUnit);
+      }
+    }
+    finally
+    {
+      IsGenerating = false;
+    }
+
+    MarkChanged(null);
   }
 
   /// <inheritdoc />
@@ -358,7 +408,7 @@ public sealed class FakeOpenSystem : IOpenSystem
   {
     Edit(nameof(AddIntegration));
     string patternName = link.PatternId == CallsOutToId ? CallsOutToName : PackageReferenceName;
-    IntegrationDto integration = new IntegrationDto(link, patternName);
+    IntegrationDto integration = new IntegrationDto(link, patternName, false);
     Current = Current with { Integrations = Current.Integrations.Append(integration).ToList() };
     MarkChanged(null);
   }
@@ -503,6 +553,16 @@ public sealed class FakeOpenSystem : IOpenSystem
     }
 
     return Path.GetFullPath(Path.Combine(FolderPath, sharedPath));
+  }
+
+  private void MarkGenerated(BuildUnitRef buildUnit)
+  {
+    codeProblems.TryGetValue(buildUnit, out string? problem);
+    DateTimeOffset? generatedAt = problem is null ? DateTimeOffset.Now : null;
+
+    ReplaceBuildUnits(
+      buildUnit.ComponentId,
+      units => units.Select(unit => unit.Id == buildUnit.Id ? unit with { HasCode = problem is null, LastGeneratedAt = generatedAt, CodeProblem = problem } : unit));
   }
 
   private void ReplaceBuildUnits(ItemId componentId, Func<IEnumerable<BuildUnitDto>, IEnumerable<BuildUnitDto>> change)

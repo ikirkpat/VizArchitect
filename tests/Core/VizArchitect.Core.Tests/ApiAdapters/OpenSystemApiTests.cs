@@ -624,4 +624,64 @@ public class OpenSystemApiTests
     // Then
     Assert.Equal(csharp, Assert.Single(api.Current.Components[0].BuildUnits).LanguageAdapterId);
   }
+
+  [Fact]
+  public async Task GenerateCode_RunsAndRaisesChangedOnce()
+  {
+    // Given
+    string codeLocation = Path.GetFullPath("/code/shop");
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    CodeNodeInfo service = new CodeNodeInfo(CodeKey.Parse("T:Orders.Service"), CodeNodeKind.Type, "«class»", "Service", null, null);
+    adapter.Script(Path.Combine(codeLocation, "Api.csproj"), new CodeReadResult(new[] { service }, Array.Empty<CodeLinkInfo>(), Array.Empty<string>(), Array.Empty<CodePackageInfo>(), null));
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, new MachineCodeLocation(codeLocation, null)), new ICodeAdapter[] { adapter });
+    ItemId apiId = ItemId.Parse("api");
+    api.AddComponent(OrdersId, "Orders", null);
+    api.AddBuildUnit(OrdersId, apiId, "Orders API", null, CodePath.Parse("Api.csproj"), adapter.Id);
+    int changedCount = 0;
+    api.Changed += (sender, args) => changedCount++;
+
+    // When
+    await api.GenerateCode(new[] { new BuildUnitRef(OrdersId, apiId) });
+
+    // Then
+    Assert.Equal(1, changedCount);
+    BuildUnitDto buildUnit = api.Current.Components[0].BuildUnits[0];
+    Assert.True(buildUnit.HasCode);
+    Assert.NotNull(buildUnit.LastGeneratedAt);
+    Assert.Null(buildUnit.CodeProblem);
+  }
+
+  [Fact]
+  public async Task GenerateCode_UnknownBuildUnit_Throws()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+    api.AddComponent(OrdersId, "Orders", null);
+
+    // When / Then
+    await Assert.ThrowsAsync<DomainRuleException>(() => api.GenerateCode(new[] { new BuildUnitRef(OrdersId, ItemId.Parse("nope")) }));
+  }
+
+  [Fact]
+  public async Task IsGenerating_FollowsTheRun()
+  {
+    // Given
+    string codeLocation = Path.GetFullPath("/code/shop");
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    adapter.Gate = new TaskCompletionSource();
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, new MachineCodeLocation(codeLocation, null)), new ICodeAdapter[] { adapter });
+    ItemId apiId = ItemId.Parse("api");
+    api.AddComponent(OrdersId, "Orders", null);
+    api.AddBuildUnit(OrdersId, apiId, "Orders API", null, CodePath.Parse("Api.csproj"), adapter.Id);
+
+    // When
+    Task run = api.GenerateCode(new[] { new BuildUnitRef(OrdersId, apiId) });
+    bool isGeneratingDuring = api.IsGenerating;
+    adapter.Gate.SetResult();
+    await run;
+
+    // Then
+    Assert.True(isGeneratingDuring);
+    Assert.False(api.IsGenerating);
+  }
 }

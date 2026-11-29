@@ -118,7 +118,7 @@ public class ViewMenuTests
       ItemId.Parse("package"),
       ItemId.Parse("package-reference"));
 
-    return new IntegrationDto(link, "package reference");
+    return new IntegrationDto(link, "package reference", false);
   }
 
   private static MainWindow ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs)

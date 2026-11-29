@@ -45,6 +45,11 @@ public interface IOpenSystem
   IReadOnlyList<LanguageAdapterDto> LanguageAdapters { get; }
 
   /// <summary>
+  /// Whether code is being generated now.
+  /// </summary>
+  bool IsGenerating { get; }
+
+  /// <summary>
   /// Turns a path the user typed or picked into a code path inside <see cref="CodeLocation"/>.
   /// </summary>
   /// <exception cref="DomainRuleException">There's no code location, or the path is outside it.</exception>
@@ -150,6 +155,17 @@ public interface IOpenSystem
     string? description,
     CodePath? codePath,
     ItemId? languageAdapterId);
+
+  /// <summary>
+  /// Generates (or refreshes) these build units' code, then every build unit their code uses that
+  /// has never been generated, adding the ones the system doesn't have yet. <see cref="Changed"/>
+  /// is raised once, when it's done. A build unit whose code can't be read keeps what it had and
+  /// gets a "code not found" reason (<see cref="BuildUnitDto.CodeProblem"/>); that isn't thrown.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// There's no such build unit, or code is already being generated.
+  /// </exception>
+  Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits);
 
   /// <summary>
   /// Removes a build unit from its component.

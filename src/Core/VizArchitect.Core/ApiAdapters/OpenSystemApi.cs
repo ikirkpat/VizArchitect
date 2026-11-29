@@ -2,6 +2,7 @@ using VizArchitect.CodePort;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
+using VizArchitect.Core.Generating;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
@@ -17,6 +18,7 @@ public sealed class OpenSystemApi : IOpenSystem
 {
   private readonly OpenSystem openSystem;
   private readonly IReadOnlyList<ICodeAdapter> codeAdapters;
+  private readonly CodeGeneration generation;
 
   /// <summary>
   /// Wraps an open system.
@@ -27,6 +29,7 @@ public sealed class OpenSystemApi : IOpenSystem
   {
     this.openSystem = openSystem;
     this.codeAdapters = codeAdapters;
+    generation = new CodeGeneration(codeAdapters, () => DateTimeOffset.Now);
     openSystem.Changed += OnOpenSystemChanged;
   }
 
@@ -34,7 +37,10 @@ public sealed class OpenSystemApi : IOpenSystem
   public event EventHandler<OpenSystemChangedEventArgs>? Changed;
 
   /// <inheritdoc />
-  public SystemDto Current => SystemMapper.ToDto(openSystem.System);
+  public SystemDto Current => SystemMapper.ToDto(openSystem.System, openSystem.MarkedNew);
+
+  /// <inheritdoc />
+  public bool IsGenerating => openSystem.IsGenerating;
 
   /// <inheritdoc />
   public string? FolderPath => openSystem.FolderPath;
@@ -155,6 +161,13 @@ public sealed class OpenSystemApi : IOpenSystem
       languageAdapterId);
 
     openSystem.Apply(change);
+  }
+
+  /// <inheritdoc />
+  public Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits)
+  {
+    List<BuildUnitKey> keys = buildUnits.Select(SystemMapper.ToDomain).ToList();
+    return generation.Run(openSystem, keys);
   }
 
   /// <inheritdoc />

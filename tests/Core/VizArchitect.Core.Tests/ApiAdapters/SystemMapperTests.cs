@@ -9,6 +9,8 @@ namespace VizArchitect.Core.Tests.ApiAdapters;
 
 public class SystemMapperTests
 {
+  private static readonly IReadOnlyCollection<BuildUnitKey> NoMarks = Array.Empty<BuildUnitKey>();
+
   [Fact]
   public void ToDto_CopiesTheSystemItsComponentsAndTheirBuildUnits()
   {
@@ -30,7 +32,7 @@ public class SystemMapperTests
       new[] { orders });
 
     // When
-    SystemDto dto = SystemMapper.ToDto(system);
+    SystemDto dto = SystemMapper.ToDto(system, NoMarks);
 
     // Then
     Assert.Equal(systemId, dto.Id);
@@ -69,7 +71,7 @@ public class SystemMapperTests
       new[] { payments });
 
     // When
-    SystemDto dto = SystemMapper.ToDto(system);
+    SystemDto dto = SystemMapper.ToDto(system, NoMarks);
 
     // Then
     ExternalSystemDto external = Assert.Single(dto.ExternalSystems);
@@ -98,7 +100,7 @@ public class SystemMapperTests
     SoftwareSystem system = SoftwareSystem.Restore(systemId, "Shop", null, null, null, new[] { orders }, new[] { link });
 
     // When
-    SystemDto dto = SystemMapper.ToDto(system);
+    SystemDto dto = SystemMapper.ToDto(system, NoMarks);
 
     // Then
     IntegrationDto integration = Assert.Single(dto.Integrations);
@@ -222,9 +224,75 @@ public class SystemMapperTests
     SoftwareSystem system = SoftwareSystem.Restore(systemId, "Shop", null, null, null, new[] { orders });
 
     // When
-    SystemDto dto = SystemMapper.ToDto(system);
+    SystemDto dto = SystemMapper.ToDto(system, NoMarks);
 
     // Then
     Assert.Equal(csharp, dto.Components[0].BuildUnits[0].LanguageAdapterId);
+  }
+
+  [Fact]
+  public void ToDto_MapsCodeStatusAndMarks()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId apiId = ItemId.Parse("api");
+    ItemId coreId = ItemId.Parse("core");
+    DateTimeOffset generatedAt = new DateTimeOffset(2026, 11, 29, 9, 0, 0, TimeSpan.Zero);
+    system.AddComponent(ordersId, "Orders", null);
+    system.AddBuildUnit(ordersId, apiId, "API", null, null);
+    system.AddBuildUnit(ordersId, coreId, "Core", null, null);
+    system.SetBuildUnitCode(ordersId, apiId, new BuildUnitCode(generatedAt, null, Array.Empty<CodeNode>(), Array.Empty<Integration>()));
+    system.SetBuildUnitCodeProblem(ordersId, coreId, "Not restored.");
+    BuildUnitKey[] marks = { new BuildUnitKey(ordersId, coreId) };
+
+    // When
+    SystemDto dto = SystemMapper.ToDto(system, marks);
+
+    // Then
+    BuildUnitDto api = dto.Components[0].BuildUnits[0];
+    BuildUnitDto core = dto.Components[0].BuildUnits[1];
+    Assert.True(api.HasCode);
+    Assert.Equal(generatedAt, api.LastGeneratedAt);
+    Assert.False(api.IsMarkedNew);
+    Assert.False(core.HasCode);
+    Assert.Null(core.LastGeneratedAt);
+    Assert.Equal("Not restored.", core.CodeProblem);
+    Assert.True(core.IsMarkedNew);
+  }
+
+  [Fact]
+  public void ToDto_MapsExternalPackages()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.SetExternalPackages(new[] { new ExternalPackage("System.Console", "10.0.0", true, Array.Empty<CodeNode>()) });
+
+    // When
+    SystemDto dto = SystemMapper.ToDto(system, NoMarks);
+
+    // Then
+    ExternalPackageDto package = Assert.Single(dto.ExternalPackages);
+    Assert.Equal(new ExternalPackageDto("system.console@10.0.0", "System.Console", "10.0.0", true), package);
+  }
+
+  [Fact]
+  public void ToDto_MapsIsFromCode()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId ordersId = ItemId.Parse("orders");
+    system.AddComponent(ordersId, "Orders", null);
+    system.AddBuildUnit(ordersId, ItemId.Parse("api"), "API", null, null);
+    system.AddBuildUnit(ordersId, ItemId.Parse("core"), "Core", null, null);
+    LinkEnd api = LinkEnd.ForBuildUnit(ordersId, ItemId.Parse("api"));
+    LinkEnd core = LinkEnd.ForBuildUnit(ordersId, ItemId.Parse("core"));
+    system.ReplaceCodeSourceReferences(api, new[] { core });
+
+    // When
+    SystemDto dto = SystemMapper.ToDto(system, NoMarks);
+
+    // Then
+    Assert.True(Assert.Single(dto.Integrations).IsFromCode);
   }
 }

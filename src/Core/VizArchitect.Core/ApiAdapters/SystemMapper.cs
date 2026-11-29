@@ -14,14 +14,20 @@ namespace VizArchitect.Core.ApiAdapters;
 public static class SystemMapper
 {
   /// <summary>
-  /// The system, its components, their build units, its external systems and the links between
-  /// them, as DTOs.
+  /// The system, its components, their build units, its external systems and packages, and the
+  /// links between them, as DTOs.
   /// </summary>
-  public static SystemDto ToDto(SoftwareSystem system)
+  /// <param name="system">The system.</param>
+  /// <param name="markedNew">The build units marked "new" this session.</param>
+  public static SystemDto ToDto(SoftwareSystem system, IReadOnlyCollection<BuildUnitKey> markedNew)
   {
-    List<ComponentDto> components = system.Components.Select(ToDto).ToList();
+    List<ComponentDto> components = system.Components
+      .Select(component => ToDto(component, markedNew))
+      .ToList();
+
     List<IntegrationDto> integrations = system.Integrations.Select(ToDto).ToList();
     List<ExternalSystemDto> externalSystems = system.ExternalSystems.Select(ToDto).ToList();
+    List<ExternalPackageDto> externalPackages = system.ExternalPackages.Select(ToDto).ToList();
 
     return new SystemDto(
       system.Id,
@@ -31,8 +37,15 @@ public static class SystemMapper
       system.LastRefreshedAt,
       components,
       integrations,
-      externalSystems);
+      externalSystems,
+      externalPackages,
+      CodeGrouping.Namespace);
   }
+
+  /// <summary>
+  /// A build unit an Api ref names, in Core's terms.
+  /// </summary>
+  public static BuildUnitKey ToDomain(BuildUnitRef buildUnit) => new BuildUnitKey(buildUnit.ComponentId, buildUnit.Id);
 
   /// <summary>
   /// A source integration point, as a DTO.
@@ -166,7 +179,7 @@ public static class SystemMapper
       integration.PatternId);
 
     string patternName = IntegrationCatalog.BuiltIn.Pattern(integration.PatternId).Name;
-    return new IntegrationDto(link, patternName);
+    return new IntegrationDto(link, patternName, integration.IsFromCode);
   }
 
   private static LinkPairDto ToDto(PatternPair pair)
@@ -192,21 +205,37 @@ public static class SystemMapper
     return new LinkTargetDto(pair, null);
   }
 
-  private static ComponentDto ToDto(Component component)
+  private static ComponentDto ToDto(Component component, IReadOnlyCollection<BuildUnitKey> markedNew)
   {
-    List<BuildUnitDto> buildUnits = component.BuildUnits.Select(ToDto).ToList();
+    List<BuildUnitDto> buildUnits = component.BuildUnits
+      .Select(buildUnit => ToDto(buildUnit, markedNew))
+      .ToList();
+
     return new ComponentDto(component.Id, component.Name, component.Description, buildUnits);
   }
 
-  private static BuildUnitDto ToDto(BuildUnit buildUnit)
+  private static BuildUnitDto ToDto(BuildUnit buildUnit, IReadOnlyCollection<BuildUnitKey> markedNew)
   {
+    BuildUnitKey key = new BuildUnitKey(buildUnit.ComponentId, buildUnit.Id);
+    bool hasCode = buildUnit.Code?.HasBeenGenerated == true;
+    bool isMarkedNew = markedNew.Contains(key);
+
     return new BuildUnitDto(
       buildUnit.Id,
       buildUnit.Name,
       buildUnit.Description,
       buildUnit.CodePath,
       buildUnit.ComponentId,
-      buildUnit.LanguageAdapterId);
+      buildUnit.LanguageAdapterId,
+      hasCode,
+      buildUnit.Code?.LastGeneratedAt,
+      buildUnit.Code?.CodeProblem,
+      isMarkedNew);
+  }
+
+  private static ExternalPackageDto ToDto(ExternalPackage package)
+  {
+    return new ExternalPackageDto(package.Key, package.Name, package.Version, package.IsPlatform);
   }
 
   private static ExternalSystemDto ToDto(ExternalSystem externalSystem)

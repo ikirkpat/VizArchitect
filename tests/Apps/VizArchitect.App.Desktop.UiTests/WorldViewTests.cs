@@ -83,7 +83,9 @@ public class WorldViewTests
       null,
       Array.Empty<ComponentDto>(),
       Array.Empty<IntegrationDto>(),
-      new[] { payments });
+      new[] { payments },
+      Array.Empty<ExternalPackageDto>(),
+      CodeGrouping.Namespace);
 
     FakeSystemSessions sessions = new FakeSystemSessions();
     sessions.PutSystem(folderPath, new FakeOpenSystem(saved, folderPath, false));

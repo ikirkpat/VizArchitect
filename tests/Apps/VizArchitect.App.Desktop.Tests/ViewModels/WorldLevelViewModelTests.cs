@@ -259,7 +259,7 @@ public class WorldLevelViewModelTests
       ItemId.Parse("package"),
       ItemId.Parse("package-reference"));
 
-    openSystem.StartWithIntegrations(new IntegrationDto(buildUnitLink, "package reference"));
+    openSystem.StartWithIntegrations(new IntegrationDto(buildUnitLink, "package reference", false));
 
     // When
     WorldLevelViewModel level = NewLevel(openSystem);
@@ -473,6 +473,6 @@ public class WorldLevelViewModelTests
       ItemId.Parse("system-dependency-target"),
       ItemId.Parse("calls-out-to"));
 
-    return new IntegrationDto(link, "calls out to");
+    return new IntegrationDto(link, "calls out to", false);
   }
 }

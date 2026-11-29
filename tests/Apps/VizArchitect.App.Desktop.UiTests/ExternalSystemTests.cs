@@ -158,7 +158,9 @@ public class ExternalSystemTests
       null,
       Array.Empty<ComponentDto>(),
       links,
-      new[] { payments });
+      new[] { payments },
+      Array.Empty<ExternalPackageDto>(),
+      CodeGrouping.Namespace);
 
     return new FakeOpenSystem(saved, folderPath, false);
   }
@@ -194,7 +196,7 @@ public class ExternalSystemTests
       ItemId.Parse("system-dependency-target"),
       ItemId.Parse("calls-out-to"));
 
-    return new IntegrationDto(link, "calls out to");
+    return new IntegrationDto(link, "calls out to", false);
   }
 
   private static void StartSystemOnTheWorldView(

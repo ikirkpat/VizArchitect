@@ -73,7 +73,7 @@ public class OwnershipColorTests
   private static MainWindowViewModel NewMainWindowViewModel()
   {
     string folderPath = Path.GetFullPath("/systems/shop");
-    BuildUnitDto api = new BuildUnitDto(ItemId.Parse(ApiKey), "Orders API", null, null, ItemId.Parse(OrdersKey), null);
+    BuildUnitDto api = new BuildUnitDto(ItemId.Parse(ApiKey), "Orders API", null, null, ItemId.Parse(OrdersKey), null, false, null, null, false);
     ComponentDto orders = new ComponentDto(ItemId.Parse(OrdersKey), "Orders", null, new[] { api });
     ExternalSystemDto payments = new ExternalSystemDto(ItemId.Parse(PaymentsKey), "Payments", null);
 
@@ -85,7 +85,9 @@ public class OwnershipColorTests
       null,
       new[] { orders },
       Array.Empty<IntegrationDto>(),
-      new[] { payments });
+      new[] { payments },
+      Array.Empty<ExternalPackageDto>(),
+      CodeGrouping.Namespace);
 
     FakeSystemSessions sessions = new FakeSystemSessions();
     sessions.PutSystem(folderPath, new FakeOpenSystem(saved, folderPath, false));

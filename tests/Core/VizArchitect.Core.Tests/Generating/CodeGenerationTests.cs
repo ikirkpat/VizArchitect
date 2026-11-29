@@ -1,0 +1,456 @@
+using VizArchitect.CodePort;
+using VizArchitect.Core.Editing;
+using VizArchitect.Core.Editing.Changes;
+using VizArchitect.Core.Generating;
+using VizArchitect.Core.Settings;
+using VizArchitect.Core.Systems;
+using VizArchitect.Core.Systems.Integrations;
+using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.Core.Tests.Generating;
+
+public class CodeGenerationTests
+{
+  private static readonly ItemId OrdersId = ItemId.Parse("orders");
+  private static readonly ItemId BillingId = ItemId.Parse("billing");
+  private static readonly ItemId ApiId = ItemId.Parse("api");
+  private static readonly ItemId CSharpId = ItemId.Parse("csharp");
+  private static readonly string CodeLocation = Path.GetFullPath("/code/shop");
+  private static readonly string ApiPath = FullPath("src/Orders.Api/Orders.Api.csproj");
+  private static readonly string CorePath = FullPath("src/Orders.Core/Orders.Core.csproj");
+  private static readonly DateTimeOffset Now = new DateTimeOffset(2026, 11, 29, 12, 0, 0, TimeSpan.Zero);
+
+  [Fact]
+  public async Task Run_ReadsTheBuildUnit_AppliesOneChange()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    adapter.Script(ApiPath, Result(new[] { Type("T:Orders.Service") }));
+    OpenSystem openSystem = OpenSystemWithApi();
+    int changedCount = 0;
+    openSystem.Changed += (sender, args) => changedCount++;
+    CodeGeneration generation = NewGeneration(adapter);
+
+    // When
+    await generation.Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    Assert.Equal(new[] { ApiPath }, adapter.ReadPaths);
+    Assert.Equal(1, changedCount);
+    Assert.IsType<GenerateCodeChange>(Assert.Single(openSystem.PendingChanges));
+    BuildUnitCode code = BuildUnitOf(openSystem, ApiId).Code!;
+    Assert.Equal(Now, code.LastGeneratedAt);
+    Assert.Equal("T:Orders.Service", Assert.Single(code.Nodes).Key.Value);
+  }
+
+  [Fact]
+  public async Task Run_NoAdapter_SetsProblem()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi(languageAdapterId: null);
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    Assert.Equal(CodeGeneration.NoAdapterProblem, BuildUnitOf(openSystem, ApiId).Code!.CodeProblem);
+    Assert.Empty(adapter.ReadPaths);
+  }
+
+  [Fact]
+  public async Task Run_NoCodePath_SetsProblem()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi(codePath: null);
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    Assert.Equal(CodeGeneration.NoCodePathProblem, BuildUnitOf(openSystem, ApiId).Code!.CodeProblem);
+  }
+
+  [Fact]
+  public async Task Run_NoCodeLocation_SetsProblem()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi(codeLocation: null);
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    Assert.Equal(CodeGeneration.NoCodeLocationProblem, BuildUnitOf(openSystem, ApiId).Code!.CodeProblem);
+  }
+
+  [Fact]
+  public async Task Run_AdapterProblem_KeepsOldContents()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    DateTimeOffset earlier = Now.AddDays(-1);
+    openSystem.System.SetBuildUnitCode(OrdersId, ApiId, new BuildUnitCode(earlier, null, new[] { Node(Type("T:Orders.Old")) }, Array.Empty<Integration>()));
+    adapter.Script(ApiPath, CodeReadResult.WithProblem("It isn't restored."));
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    BuildUnitCode code = BuildUnitOf(openSystem, ApiId).Code!;
+    Assert.Equal("It isn't restored.", code.CodeProblem);
+    Assert.Equal(earlier, code.LastGeneratedAt);
+    Assert.Single(code.Nodes);
+  }
+
+  [Fact]
+  public async Task Run_UnknownBuildUnit_Throws()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+
+    // When / Then
+    await Assert.ThrowsAsync<DomainRuleException>(
+      () => NewGeneration(new FakeCodeAdapter()).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ItemId.Parse("nope")) }));
+  }
+
+  [Fact]
+  public async Task Run_ReferencedNeverGenerated_ReadsItToo()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, "core", "src/Orders.Core/Orders.Core.csproj");
+    adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
+    adapter.Script(CorePath, Result(new[] { Type("T:Core.Store") }));
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    Assert.Equal(new[] { ApiPath, CorePath }, adapter.ReadPaths);
+    Assert.NotNull(BuildUnitOf(openSystem, ItemId.Parse("core")).Code!.LastGeneratedAt);
+  }
+
+  [Fact]
+  public async Task Run_ReferencedAlreadyGenerated_DoesNotReadIt()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, "core", "src/Orders.Core/Orders.Core.csproj");
+    openSystem.System.SetBuildUnitCode(OrdersId, ItemId.Parse("core"), new BuildUnitCode(Now.AddDays(-1), null, Array.Empty<CodeNode>(), Array.Empty<Integration>()));
+    adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    Assert.Equal(new[] { ApiPath }, adapter.ReadPaths);
+  }
+
+  [Fact]
+  public async Task Run_ReferencedMissing_UsesBuildUnitWithSameCodePath()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    openSystem.System.AddComponent(BillingId, "Billing", null);
+    AddBuildUnit(openSystem, BillingId, "shared-core", "src/Orders.Core/Orders.Core.csproj");
+    adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
+    adapter.Script(CorePath, Result(Array.Empty<CodeNodeInfo>()));
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    Assert.Single(openSystem.System.Components[0].BuildUnits);
+    Integration reference = Assert.Single(openSystem.System.Integrations);
+    Assert.Equal(LinkEnd.ForBuildUnit(BillingId, ItemId.Parse("shared-core")), reference.Target);
+  }
+
+  [Fact]
+  public async Task Run_ReferencedMissing_AddsToUsersComponent()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
+    adapter.Script(CorePath, Result(new[] { Type("T:Core.Store") }));
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    BuildUnit added = BuildUnitOf(openSystem, ItemId.Parse("orders-core"));
+    Assert.Equal("Orders.Core", added.Name);
+    Assert.Equal(OrdersId, added.ComponentId);
+    Assert.Equal("src/Orders.Core/Orders.Core.csproj", added.CodePath!.Value);
+    Assert.Equal(CSharpId, added.LanguageAdapterId);
+    Assert.Single(added.Code!.Nodes);
+  }
+
+  [Fact]
+  public async Task Run_ReferenceOutsideCodeLocation_BecomesExternalPackage()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    string outsidePath = Path.GetFullPath("/elsewhere/Tools/Tools.csproj");
+    CodeTargetInfo target = new CodeTargetInfo(CodeKey.Parse("M:Tools.Helper.Run"), CodeNodeKind.Member, outsidePath, null);
+    adapter.Script(ApiPath, Result(
+      new[] { Type("T:Orders.Service"), Member("M:Orders.Service.Save", "T:Orders.Service") },
+      links: new[] { new CodeLinkInfo(CodeLinkKind.Calls, CodeKey.Parse("M:Orders.Service.Save"), target) },
+      projectReferences: new[] { outsidePath }));
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    Assert.Single(openSystem.System.Components[0].BuildUnits);
+    ExternalPackage package = Assert.Single(openSystem.System.ExternalPackages);
+    Assert.Equal("Tools", package.Name);
+    Integration call = Assert.Single(BuildUnitOf(openSystem, ApiId).Code!.Links);
+    Assert.Equal(CodeOwner.ForPackage(package.Key), call.Target.CodeOwner);
+    Assert.Empty(openSystem.System.Integrations);
+  }
+
+  [Fact]
+  public async Task Run_ReferenceLoop_ReadsEachOnce()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
+    adapter.Script(CorePath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { ApiPath }));
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    Assert.Equal(new[] { ApiPath, CorePath }, adapter.ReadPaths);
+  }
+
+  [Fact]
+  public async Task Run_ChainedBuildUnitFails_CarriesOn()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    string dataPath = FullPath("src/Orders.Data/Orders.Data.csproj");
+    adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath, dataPath }));
+    adapter.Script(CorePath, CodeReadResult.WithProblem("Not restored."));
+    adapter.Script(dataPath, Result(new[] { Type("T:Data.Table") }));
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    Assert.Equal("Not restored.", BuildUnitOf(openSystem, ItemId.Parse("orders-core")).Code!.CodeProblem);
+    Assert.Single(BuildUnitOf(openSystem, ItemId.Parse("orders-data")).Code!.Nodes);
+  }
+
+  [Fact]
+  public async Task Run_LinkTargets_PointAtOwningBuildUnitOrPackage()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    CodeKey save = CodeKey.Parse("M:Orders.Service.Save");
+    CodeLinkInfo inProject = new CodeLinkInfo(CodeLinkKind.Calls, save, new CodeTargetInfo(CodeKey.Parse("M:Orders.Service.Load"), CodeNodeKind.Member, null, null));
+    CodeLinkInfo inCore = new CodeLinkInfo(CodeLinkKind.Calls, save, new CodeTargetInfo(CodeKey.Parse("M:Core.Store.Write"), CodeNodeKind.Member, CorePath, null));
+    CodeLinkInfo inPackage = new CodeLinkInfo(CodeLinkKind.Calls, save, new CodeTargetInfo(CodeKey.Parse("T:Json.Convert"), CodeNodeKind.Type, null, "json@1.0.0"));
+    CodePackageInfo json = new CodePackageInfo("json@1.0.0", "Json", "1.0.0", false, new[] { Type("T:Json.Convert") });
+    adapter.Script(ApiPath, new CodeReadResult(
+      new[] { Type("T:Orders.Service"), Member("M:Orders.Service.Save", "T:Orders.Service"), Member("M:Orders.Service.Load", "T:Orders.Service") },
+      new[] { inProject, inCore, inPackage },
+      new[] { CorePath },
+      new[] { json },
+      null));
+    adapter.Script(CorePath, Result(Array.Empty<CodeNodeInfo>()));
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    IReadOnlyList<Integration> links = BuildUnitOf(openSystem, ApiId).Code!.Links;
+    Assert.Equal(CodeOwner.ForBuildUnit(OrdersId, ApiId), links[0].Target.CodeOwner);
+    Assert.Equal(CodeOwner.ForBuildUnit(OrdersId, ItemId.Parse("orders-core")), links[1].Target.CodeOwner);
+    Assert.Equal(CodeOwner.ForPackage("json@1.0.0"), links[2].Target.CodeOwner);
+    Assert.Equal(ItemKind.Type, links[2].Target.Kind);
+    Assert.All(links, link => Assert.Equal(IntegrationCatalog.CallsId, link.PatternId));
+    Assert.Single(openSystem.System.ExternalPackages);
+  }
+
+  [Fact]
+  public async Task Run_InheritsAndImplements_UseTheirPatterns()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    CodeKey dog = CodeKey.Parse("T:Orders.Dog");
+    CodeLinkInfo inherits = new CodeLinkInfo(CodeLinkKind.Inherits, dog, new CodeTargetInfo(CodeKey.Parse("T:Orders.Animal"), CodeNodeKind.Type, null, null));
+    CodeLinkInfo implements = new CodeLinkInfo(CodeLinkKind.Implements, dog, new CodeTargetInfo(CodeKey.Parse("T:Orders.IPet"), CodeNodeKind.Type, null, null));
+    adapter.Script(ApiPath, Result(new[] { Type("T:Orders.Dog"), Type("T:Orders.Animal"), Type("T:Orders.IPet") }, links: new[] { inherits, implements }));
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    IReadOnlyList<Integration> links = BuildUnitOf(openSystem, ApiId).Code!.Links;
+    Assert.Equal(IntegrationCatalog.InheritsId, links[0].PatternId);
+    Assert.Equal(IntegrationCatalog.BaseId, links[0].TargetPointId);
+    Assert.Equal(IntegrationCatalog.ImplementsId, links[1].PatternId);
+    Assert.Equal(IntegrationCatalog.InterfaceId, links[1].TargetPointId);
+  }
+
+  [Fact]
+  public async Task Run_ProjectReferences_BecomeSourceReferenceLinks()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
+    adapter.Script(CorePath, Result(Array.Empty<CodeNodeInfo>()));
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    Integration reference = Assert.Single(openSystem.System.Integrations);
+    Assert.True(reference.IsFromCode);
+    Assert.Equal(LinkEnd.ForBuildUnit(OrdersId, ApiId), reference.Source);
+    Assert.Equal(LinkEnd.ForBuildUnit(OrdersId, ItemId.Parse("orders-core")), reference.Target);
+    Assert.Equal(IntegrationCatalog.SourceReferenceId, reference.SourcePointId);
+  }
+
+  [Fact]
+  public async Task Run_MarksAddedAndChainedBuildUnitsNew_NotRequestedOnes()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, "data", "src/Orders.Data/Orders.Data.csproj");
+    string dataPath = FullPath("src/Orders.Data/Orders.Data.csproj");
+    adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath, dataPath }));
+    adapter.Script(CorePath, Result(Array.Empty<CodeNodeInfo>()));
+    adapter.Script(dataPath, Result(Array.Empty<CodeNodeInfo>()));
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    Assert.Equal(
+      new[] { new BuildUnitKey(OrdersId, ItemId.Parse("data")), new BuildUnitKey(OrdersId, ItemId.Parse("orders-core")) },
+      openSystem.MarkedNew.OrderBy(key => key.Id.Value, StringComparer.Ordinal));
+  }
+
+  [Fact]
+  public async Task Run_WhileRunning_IsGeneratingIsTrue()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    adapter.Gate = new TaskCompletionSource();
+    adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>()));
+    OpenSystem openSystem = OpenSystemWithApi();
+
+    // When
+    Task run = NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    bool isGeneratingDuring = openSystem.IsGenerating;
+    adapter.Gate.SetResult();
+    await run;
+
+    // Then
+    Assert.True(isGeneratingDuring);
+    Assert.False(openSystem.IsGenerating);
+  }
+
+  [Fact]
+  public async Task Run_SecondRunWhileRunning_Throws()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    adapter.Gate = new TaskCompletionSource();
+    adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>()));
+    OpenSystem openSystem = OpenSystemWithApi();
+    CodeGeneration generation = NewGeneration(adapter);
+    Task first = generation.Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // When
+    DomainRuleException exception = await Assert.ThrowsAsync<DomainRuleException>(
+      () => generation.Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }));
+    adapter.Gate.SetResult();
+    await first;
+
+    // Then
+    Assert.Equal(OpenSystem.AlreadyGeneratingReason, exception.Message);
+  }
+
+  private static CodeGeneration NewGeneration(FakeCodeAdapter adapter)
+  {
+    return new CodeGeneration(new ICodeAdapter[] { adapter }, () => Now);
+  }
+
+  private static OpenSystem OpenSystemWithApi(
+    string? codePath = "src/Orders.Api/Orders.Api.csproj",
+    string? languageAdapterId = "csharp",
+    string? codeLocation = "set")
+  {
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddComponent(OrdersId, "Orders", null);
+    CodePath? path = codePath is null ? null : CodePath.Parse(codePath);
+    ItemId? adapterId = languageAdapterId is null ? null : ItemId.Parse(languageAdapterId);
+    system.AddBuildUnit(OrdersId, ApiId, "Orders API", null, path, adapterId);
+    MachineCodeLocation? machine = codeLocation is null ? null : new MachineCodeLocation(CodeLocation, null);
+    OpenSystem openSystem = new OpenSystem(system, null, new FakeSystemFolderStore(), new FakeCodeLocationSettings(), machine);
+    return openSystem;
+  }
+
+  private static void AddBuildUnit(OpenSystem openSystem, ItemId componentId, string id, string codePath)
+  {
+    openSystem.System.AddBuildUnit(componentId, ItemId.Parse(id), id, null, CodePath.Parse(codePath), CSharpId);
+  }
+
+  private static BuildUnit BuildUnitOf(OpenSystem openSystem, ItemId id)
+  {
+    return openSystem.System.Components.SelectMany(component => component.BuildUnits).Single(buildUnit => buildUnit.Id == id);
+  }
+
+  private static string FullPath(string codePath)
+  {
+    return Path.GetFullPath(Path.Combine(CodeLocation, codePath));
+  }
+
+  private static CodeNodeInfo Type(string key)
+  {
+    return new CodeNodeInfo(CodeKey.Parse(key), CodeNodeKind.Type, "«class»", key, null, null);
+  }
+
+  private static CodeNodeInfo Member(string key, string typeKey)
+  {
+    CodeKey type = CodeKey.Parse(typeKey);
+    return new CodeNodeInfo(CodeKey.Parse(key), CodeNodeKind.Member, "«method»", key, type, type);
+  }
+
+  private static CodeNode Node(CodeNodeInfo info)
+  {
+    return new CodeNode(info.Key, info.Kind, info.KindLabel, info.Name, info.NamespaceParent, info.FolderParent);
+  }
+
+  private static CodeReadResult Result(
+    IReadOnlyList<CodeNodeInfo> nodes,
+    IReadOnlyList<CodeLinkInfo>? links = null,
+    IReadOnlyList<string>? projectReferences = null)
+  {
+    return new CodeReadResult(
+      nodes,
+      links ?? Array.Empty<CodeLinkInfo>(),
+      projectReferences ?? Array.Empty<string>(),
+      Array.Empty<CodePackageInfo>(),
+      null);
+  }
+}

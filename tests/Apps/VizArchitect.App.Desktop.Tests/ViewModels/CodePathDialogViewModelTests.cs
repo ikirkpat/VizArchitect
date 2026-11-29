@@ -72,9 +72,9 @@ public class CodePathDialogViewModelTests
 
   private static FakeOpenSystem NewOpenSystemWithOrdersApi(string? codeLocation)
   {
-    BuildUnitDto api = new BuildUnitDto(ItemId.Parse("api"), "Orders API", "Web API", CodePath.Parse("src/Api"), OrdersId, null);
+    BuildUnitDto api = new BuildUnitDto(ItemId.Parse("api"), "Orders API", "Web API", CodePath.Parse("src/Api"), OrdersId, null, false, null, null, false);
     ComponentDto orders = new ComponentDto(OrdersId, "Orders", null, new[] { api });
-    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, new[] { orders }, Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>());
+    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, new[] { orders }, Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), CodeGrouping.Namespace);
     FakeOpenSystem openSystem = new FakeOpenSystem(system, null, false);
     openSystem.StartWithCodeLocations(codeLocation, null, null);
     return openSystem;

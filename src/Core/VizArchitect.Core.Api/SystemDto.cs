@@ -16,6 +16,8 @@ namespace VizArchitect.Core.Api;
 /// <param name="Components">The system's components.</param>
 /// <param name="Integrations">The links between the system's items.</param>
 /// <param name="ExternalSystems">The systems it talks to, in the order they were added.</param>
+/// <param name="ExternalPackages">The packages its code uses, one per name and version.</param>
+/// <param name="CodeGrouping">How build units' code is grouped on the map.</param>
 public sealed record SystemDto(
   ItemId Id,
   string Name,
@@ -24,4 +26,6 @@ public sealed record SystemDto(
   DateTimeOffset? LastRefreshedAt,
   IReadOnlyList<ComponentDto> Components,
   IReadOnlyList<IntegrationDto> Integrations,
-  IReadOnlyList<ExternalSystemDto> ExternalSystems);
+  IReadOnlyList<ExternalSystemDto> ExternalSystems,
+  IReadOnlyList<ExternalPackageDto> ExternalPackages,
+  CodeGrouping CodeGrouping);

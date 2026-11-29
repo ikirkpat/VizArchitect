@@ -464,7 +464,7 @@ public class ComponentLevelViewModelTests
       ItemId.Parse("system-dependency-target"),
       ItemId.Parse("calls-out-to"));
 
-    openSystem.StartWithIntegrations(new IntegrationDto(systemLink, "calls out to"));
+    openSystem.StartWithIntegrations(new IntegrationDto(systemLink, "calls out to", false));
 
     // When
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService());
@@ -581,7 +581,7 @@ public class ComponentLevelViewModelTests
       ItemId.Parse("package"),
       ItemId.Parse("package-reference"));
 
-    return new IntegrationDto(link, "package reference");
+    return new IntegrationDto(link, "package reference", false);
   }
 
   private static FakeOpenSystem NewOpenSystemWithOrders()

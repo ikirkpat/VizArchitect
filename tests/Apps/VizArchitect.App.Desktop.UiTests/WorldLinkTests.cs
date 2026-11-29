@@ -149,7 +149,7 @@ public class WorldLinkTests
       ItemId.Parse("system-dependency-target"),
       ItemId.Parse("calls-out-to"));
 
-    return new IntegrationDto(link, CallsOutTo);
+    return new IntegrationDto(link, CallsOutTo, false);
   }
 
   private static void RightClickAt(MainWindow window, MapCanvas canvas, Point canvasPoint)
@@ -173,7 +173,9 @@ public class WorldLinkTests
       null,
       Array.Empty<ComponentDto>(),
       links,
-      new[] { payments });
+      new[] { payments },
+      Array.Empty<ExternalPackageDto>(),
+      CodeGrouping.Namespace);
 
     return new FakeOpenSystem(saved, folderPath, false);
   }
