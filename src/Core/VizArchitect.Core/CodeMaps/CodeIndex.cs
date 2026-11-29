@@ -74,10 +74,8 @@ public sealed class CodeIndex
     return code.ChildrenOf(key, GroupingFor(owner, grouping));
   }
 
-  /// <summary>
-  /// The node holding a node in this grouping, or null at the top.
-  /// </summary>
-  public CodeKey? ParentOf(CodeOwner owner, CodeKey key, CodeGrouping grouping)
+  // The node holding a node in this grouping, or null at the top.
+  private CodeKey? ParentOf(CodeOwner owner, CodeKey key, CodeGrouping grouping)
   {
     CodeNode? node = NodeOf(owner, key);
     return node?.ParentIn(GroupingFor(owner, grouping));

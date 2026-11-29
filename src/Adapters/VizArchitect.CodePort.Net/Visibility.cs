@@ -24,8 +24,8 @@ internal static class Visibility
     return IsPublicAllTheWayOut(symbol);
   }
 
-  /// <summary>Whether the symbol and every type holding it are public.</summary>
-  public static bool IsPublicAllTheWayOut(ISymbol symbol)
+  // Whether the symbol and every type holding it are public.
+  private static bool IsPublicAllTheWayOut(ISymbol symbol)
   {
     ISymbol? current = symbol;
     while (current is not null && current is not INamespaceSymbol)

@@ -410,8 +410,10 @@ the app asks "Generate its code now?"; Yes generates it, No does nothing.
 - [x] T196 [P] Apply the rest of [architecture/doc-changes.md](architecture/doc-changes.md) to `docs/architecture/services.md`, `service-level-diagram.md`, `external-dependencies.md`, `modules/VizArchitect.Core.md`, `modules/VizArchitect.Core.Api.md`, `modules/VizArchitect.Domain.Common.md`, and `components/vizarchitect-app-desktop/` (`conventions.md`, `components.md`, `component-diagram.md`, `README.md`).
   - Note: Applied as planned, except that the .NET SDK is described as found by `MSBuildWorkspace` rather than `MSBuildLocator` (see T002).
 - [ ] T197 [P] Run `/mich-docs-init-domain-concept` for Language Adapter (`Adapters`), Namespace, Code Folder, Code File, Type, Member (`Map/Code`) and External Package (`Map`), then apply the request's **Domain changes** to `docs/domain/map/build-unit.md`, `integration/integration.md`, `integration/integration-pattern.md`, `integration/source-integration-point.md`, `integration/target-integration-point.md`, `map/actual-state.md`, `map/component.md`, `map/system.md`, `docs/domain/README.md` and `docs/domain/ontology.ttl`.
-- [ ] T198 Remove anything left unused (search the repo for `IsExternal`, the old `AddBuildUnit` / `EditBuildUnit` signatures and `CanOpenBuildUnit => false`), and check the working tree for stray files.
-- [ ] T199 Run `dotnet test VizArchitect.sln`; every suite passes.
+- [x] T198 Remove anything left unused (search the repo for `IsExternal`, the old `AddBuildUnit` / `EditBuildUnit` signatures and `CanOpenBuildUnit => false`), and check the working tree for stray files.
+  - Note: No `IsExternal` or `CanOpenBuildUnit` left. Made `Visibility.IsPublicAllTheWayOut` and `CodeIndex.ParentOf` private, since only their own classes use them. No stray files.
+- [x] T199 Run `dotnet test VizArchitect.sln`; every suite passes.
+  - Note: Core unit 353, Core integration 43, app unit 230, headless UI 103, adapter integration 16: all pass.
 - [ ] T200 Hand check in the app with the `run` skill: set a code location on a real multi-project C# repo, add one build unit with C#, accept the generate question, check the new marks and added build units, drill down, expand, switch grouping, show platform libraries, refresh another build unit to clear a mismatch, save, reopen without reading code.
 - [ ] T201 Measure generation time on that repo (first generate and a refresh) and write the numbers in this file under T200, for the speed target the request leaves open (G2).
 
