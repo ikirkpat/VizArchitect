@@ -364,4 +364,107 @@ public class SystemMapViewModelTests
     openSystem.AddBuildUnit(ApiRef.ComponentId, ApiRef.Id, "Orders API", null, null, null);
     return openSystem;
   }
+
+  [Fact]
+  public void OpenCode_ShowsACachedLevelPerScope()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+    CodeScopeRef apiScope = ApiScope();
+
+    // When
+    map.OpenCode(apiScope);
+    MapLevelViewModel first = map.Level;
+    map.GoToSystemLevelCommand.Execute(null);
+    map.OpenCode(apiScope);
+
+    // Then
+    CodeLevelViewModel level = Assert.IsType<CodeLevelViewModel>(map.Level);
+    Assert.Same(first, level);
+    Assert.Equal(apiScope, level.Scope);
+  }
+
+  [Fact]
+  public void Breadcrumbs_AddBuildUnitAndPath()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id);
+    CodeScopeRef namespaceScope = CodeScopeRef.ForBox(CodeBoxRef.ForNode(api, CodeKey.Parse("N:Shop")));
+    CodeCrumbDto[] path = { new CodeCrumbDto("Orders API", ApiScope()), new CodeCrumbDto("Shop", namespaceScope) };
+    openSystem.ScriptCodeMap(namespaceScope, new CodeMapDto(Array.Empty<CodeBoxDto>(), path));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+
+    // When
+    map.OpenCode(namespaceScope);
+
+    // Then
+    Assert.Equal(new[] { MapText.World, "Shop", "Orders", "Orders API", "Shop" }, map.Breadcrumbs.Select(crumb => crumb.Text));
+    Assert.True(map.Breadcrumbs[^1].IsCurrent);
+    Assert.False(map.Breadcrumbs[^2].IsCurrent);
+  }
+
+  [Fact]
+  public void BreadcrumbClick_ShowsThatScope()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id);
+    CodeScopeRef namespaceScope = CodeScopeRef.ForBox(CodeBoxRef.ForNode(api, CodeKey.Parse("N:Shop")));
+    CodeCrumbDto[] path = { new CodeCrumbDto("Orders API", ApiScope()), new CodeCrumbDto("Shop", namespaceScope) };
+    openSystem.ScriptCodeMap(namespaceScope, new CodeMapDto(Array.Empty<CodeBoxDto>(), path));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+    map.OpenCode(namespaceScope);
+
+    // When
+    map.Breadcrumbs[3].Command.Execute(null);
+
+    // Then
+    Assert.Equal(ApiScope(), Assert.IsType<CodeLevelViewModel>(map.Level).Scope);
+  }
+
+  [Fact]
+  public void BreadcrumbClick_Component_ShowsItsLevel()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+    map.OpenCode(ApiScope());
+
+    // When
+    map.Breadcrumbs[2].Command.Execute(null);
+
+    // Then
+    Assert.Equal(ApiRef.ComponentId, Assert.IsType<ComponentLevelViewModel>(map.Level).ComponentId);
+  }
+
+  [Fact]
+  public void OpenCode_OtherBuildUnitsNode_UsesThatBuildUnitsPath()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    ItemId billingId = ItemId.Parse("billing");
+    ItemId sharedId = ItemId.Parse("shared");
+    openSystem.AddComponent(billingId, "Billing", null);
+    openSystem.AddBuildUnit(billingId, sharedId, "Shared", null, null, null);
+    CodeOwnerRef shared = CodeOwnerRef.ForBuildUnit(billingId, sharedId);
+    CodeScopeRef typeScope = CodeScopeRef.ForBox(CodeBoxRef.ForNode(shared, CodeKey.Parse("T:Shared.Money")));
+    CodeCrumbDto[] path = { new CodeCrumbDto("Shared", CodeScopeRef.ForBox(CodeBoxRef.ForOwner(shared))), new CodeCrumbDto("Money", typeScope) };
+    openSystem.ScriptCodeMap(typeScope, new CodeMapDto(Array.Empty<CodeBoxDto>(), path));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+    map.OpenCode(ApiScope());
+
+    // When
+    map.OpenCode(typeScope);
+
+    // Then
+    Assert.Equal(new[] { MapText.World, "Shop", "Billing", "Shared", "Money" }, map.Breadcrumbs.Select(crumb => crumb.Text));
+  }
+
+  private static CodeScopeRef ApiScope()
+  {
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id);
+    return CodeScopeRef.ForBox(CodeBoxRef.ForOwner(api));
+  }
 }

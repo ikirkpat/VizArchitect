@@ -210,14 +210,17 @@ scripted `CodeMapDto`s.
 - [x] T104 [A4] GREEN: add `CodeMapFor` to `IOpenSystem.cs`; add `CodeMapRequest.cs`, `CodeMapDto.cs`, `CodeBoxDto.cs`, `CodeCrumbDto.cs` in `src/Core/VizArchitect.Core.Api/`; implement in `OpenSystemApi.cs` (keeps a `CodeIndex` until the next `Changed`) and map in `SystemMapper.cs`.
   - Note: DTO mapping for code levels is its own `ApiAdapters/CodeMapMapper`. `CodeBoxDto` carries every field of the contract now (status fields fill in with A9); `CodeMapDto.Lines` comes with T120.
 - [x] T105 [A4] Extend `FakeOpenSystem.cs`: `ScriptCodeMap(request scope, CodeMapDto)` and the requests it got.
-- [ ] T106 [P] [A4] RED: unit (`tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/CodeLevelViewModelTests.cs`, new) `Reload_BoxesFromCodeMap_WithKindLabelAndShape`, `OpenBox_WithContents_DrillsIn`, `OpenBox_Member_CannotOpen`, `MapMenu_IsEmpty_NoAddRenameRemove`, `EmptyHint_NeverGenerated`. Fails today: no `CodeLevelViewModel`.
-- [ ] T107 [A4] GREEN: add `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLevelViewModel.cs` and `BoxShape.cs`; in `MapBoxViewModel.cs` make `Key` a string first-class property and add `Node: CodeBoxRef?`, `KindLabel`, `Shape`, `CanExpand`; add `NeverGeneratedHint` to `MapText.cs`.
-- [ ] T108 [P] [A4] RED: unit (`SystemMapViewModelTests.cs`) `OpenCode_ShowsACachedLevelPerScope`, `Breadcrumbs_AddBuildUnitAndPath`, `BreadcrumbClick_ShowsThatScope`, `OpenCode_OtherBuildUnitsNode_UsesThatBuildUnitsPath`; (`ComponentLevelViewModelTests.cs`) `OpenBox_BuildUnit_OpensItsCode`. Fails today: build units can't be opened.
-- [ ] T109 [A4] GREEN: add code levels, `OpenCode` and the longer breadcrumbs to `SystemMapViewModel.cs`; make `OpenBuildUnit` / `CanOpenBuildUnit` in `ComponentLevelViewModel.cs` call it.
-- [ ] T110 [A4] REFACTOR: tidy T107–T109; run the app unit suite.
-- [ ] T111 [P] [A4] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/DrillDownTests.cs`) `DoubleClickBuildUnit_ShowsItsNamespaces`, `DoubleClickType_ShowsMembersWithKindLabels`, `BreadcrumbClick_GoesBackUp`. Fails today: build units don't open.
-- [ ] T112 [A4] GREEN: in `src/Apps/VizArchitect.App.Desktop/Map/MapCanvas.cs` draw «kind label» above the name and the type and member shapes; expose `KindLabelOf(boxKey)` for tests.
-- [ ] T113 [A4] REFACTOR: tidy T112; run the UI suite.
+- [x] T106 [P] [A4] RED: unit (`tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/CodeLevelViewModelTests.cs`, new) `Reload_BoxesFromCodeMap_WithKindLabelAndShape`, `OpenBox_WithContents_DrillsIn`, `OpenBox_Member_CannotOpen`, `MapMenu_IsEmpty_NoAddRenameRemove`, `EmptyHint_NeverGenerated`. Fails today: no `CodeLevelViewModel`.
+- [x] T107 [A4] GREEN: add `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLevelViewModel.cs` and `BoxShape.cs`; in `MapBoxViewModel.cs` make `Key` a string first-class property and add `Node: CodeBoxRef?`, `KindLabel`, `Shape`, `CanExpand`; add `NeverGeneratedHint` to `MapText.cs`.
+  - Note: `MapBoxViewModel.Id` is now nullable (code boxes are named by `Node`), so item levels read it with `!`. Code boxes are keyed by `MapBoxViewModel.KeyOf(CodeBoxRef)`. `CodeLevelViewModel` also takes a show-platform-libraries callback now (always false until A11), and empty levels say `NeverGeneratedHint` or the new `NoPublicCodeHint`.
+- [x] T108 [P] [A4] RED: unit (`SystemMapViewModelTests.cs`) `OpenCode_ShowsACachedLevelPerScope`, `Breadcrumbs_AddBuildUnitAndPath`, `BreadcrumbClick_ShowsThatScope`, `OpenCode_OtherBuildUnitsNode_UsesThatBuildUnitsPath`; (`ComponentLevelViewModelTests.cs`) `OpenBox_BuildUnit_OpensItsCode`. Fails today: build units can't be opened.
+- [x] T109 [A4] GREEN: add code levels, `OpenCode` and the longer breadcrumbs to `SystemMapViewModel.cs`; make `OpenBuildUnit` / `CanOpenBuildUnit` in `ComponentLevelViewModel.cs` call it.
+  - Note: `ComponentLevelViewModel` takes an `openCode` callback, and the build unit box menu starts with Open. Removed `OpenBoxCommand_CannotRun` (build units open now) and updated the box menu tests. A code level whose scope is gone after a change closes, going back to its component. Added `BreadcrumbClick_Component_ShowsItsLevel`.
+- [x] T110 [A4] REFACTOR: tidy T107–T109; run the app unit suite.
+- [x] T111 [P] [A4] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/DrillDownTests.cs`) `DoubleClickBuildUnit_ShowsItsNamespaces`, `DoubleClickType_ShowsMembersWithKindLabels`, `BreadcrumbClick_GoesBackUp`. Fails today: build units don't open.
+- [x] T112 [A4] GREEN: in `src/Apps/VizArchitect.App.Desktop/Map/MapCanvas.cs` draw «kind label» above the name and the type and member shapes; expose `KindLabelOf(boxKey)` for tests.
+  - Note: Also exposes `ShapeOf(boxKey)`; types are drawn square-cornered and members as pills.
+- [x] T113 [A4] REFACTOR: tidy T112; run the UI suite.
 
 ## Phase 7: A5 — See code links and their points (breakdown 3.1, 3.2, 3.2.1, 3.5–3.8, 4.1–4.3, 4.5, 6.2, 6.5, 2.3.2, 2.3.3; flow `code-links-and-points.md`)
 

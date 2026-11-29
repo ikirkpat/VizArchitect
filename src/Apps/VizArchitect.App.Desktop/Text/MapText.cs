@@ -32,6 +32,12 @@ public static class MapText
   /// <summary>Shown on a component's level when it has no build units.</summary>
   public const string EmptyComponentHint = "Right-click to add a build unit";
 
+  /// <summary>Shown on a build unit's code level before its code has been generated.</summary>
+  public const string NeverGeneratedHint = "This build unit's code hasn't been generated yet. Right-click its box and pick Generate Code.";
+
+  /// <summary>Shown on a code level with nothing public in it.</summary>
+  public const string NoPublicCodeHint = "There's no public code here.";
+
   /// <summary>Shown between two breadcrumbs above the map.</summary>
   public const string BreadcrumbSeparator = "›";
 

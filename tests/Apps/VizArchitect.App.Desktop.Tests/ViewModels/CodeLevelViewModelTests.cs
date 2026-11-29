@@ -1,0 +1,145 @@
+using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Desktop.Text;
+using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.App.Desktop.Tests.ViewModels;
+
+public class CodeLevelViewModelTests
+{
+  private static readonly ItemId OrdersId = ItemId.Parse("orders");
+  private static readonly ItemId ApiId = ItemId.Parse("api");
+  private static readonly CodeOwnerRef Api = CodeOwnerRef.ForBuildUnit(OrdersId, ApiId);
+  private static readonly CodeScopeRef ApiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(Api));
+  private static readonly Func<IReadOnlyList<BuildUnitRef>, Task> NoGeneration = refs => Task.CompletedTask;
+
+  [Fact]
+  public void Reload_BoxesFromCodeMap_WithKindLabelAndShape()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type), Box("M:Shop.Order.Save", "Save()", "«method»", CodeNodeKind.Member)));
+
+    // When
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // Then
+    Assert.Equal(2, level.Boxes.Count);
+    MapBoxViewModel order = level.Boxes[0];
+    Assert.Equal("Order", order.Name);
+    Assert.Equal("«class»", order.KindLabel);
+    Assert.Equal(BoxShape.Type, order.Shape);
+    Assert.Equal(CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Order")), order.Node);
+    Assert.True(order.CanExpand);
+    Assert.Equal(BoxShape.Member, level.Boxes[1].Shape);
+    Assert.NotEqual(level.Boxes[0].Key, level.Boxes[1].Key);
+    Assert.Equal(ApiScope, Assert.Single(openSystem.CodeMapRequests).Scope);
+  }
+
+  [Fact]
+  public void OpenBox_WithContents_DrillsIn()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type)));
+    List<CodeScopeRef> opened = new List<CodeScopeRef>();
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope, opened.Add);
+
+    // When
+    level.OpenBoxCommand.Execute(level.Boxes[0]);
+
+    // Then
+    Assert.Equal(CodeScopeRef.ForBox(CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Order"))), Assert.Single(opened));
+  }
+
+  [Fact]
+  public void OpenBox_Member_CannotOpen()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(Box("M:Shop.Order.Save", "Save()", "«method»", CodeNodeKind.Member)));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // When
+    bool canOpen = level.OpenBoxCommand.CanExecute(level.Boxes[0]);
+
+    // Then
+    Assert.False(canOpen);
+  }
+
+  [Fact]
+  public void MapMenu_IsEmpty_NoAddRenameRemove()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type)));
+
+    // When
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    level.SelectedBox = level.Boxes[0];
+
+    // Then
+    Assert.Empty(level.MapMenuItems);
+    Assert.Equal(new[] { MapText.Open }, level.BoxMenuItems.Select(item => item.Header));
+    Assert.False(level.RemoveSelectedCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public void EmptyHint_NeverGenerated()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: false);
+
+    // When
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // Then
+    Assert.True(level.IsEmpty);
+    Assert.Equal(MapText.NeverGeneratedHint, level.EmptyHint);
+  }
+
+  [Fact]
+  public void EmptyHint_GeneratedButNoPublicCode()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+
+    // When
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // Then
+    Assert.Equal(MapText.NoPublicCodeHint, level.EmptyHint);
+  }
+
+  internal static FakeOpenSystem OpenSystemWithApi(bool hasCode)
+  {
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    openSystem.AddComponent(OrdersId, "Orders", null);
+    openSystem.AddBuildUnit(OrdersId, ApiId, "Orders API", null, null, null);
+    if (hasCode)
+    {
+      openSystem.GenerateCode(new[] { new BuildUnitRef(OrdersId, ApiId) }).GetAwaiter().GetResult();
+    }
+
+    return openSystem;
+  }
+
+  internal static CodeLevelViewModel NewLevel(FakeOpenSystem openSystem, CodeScopeRef scope, Action<CodeScopeRef>? openCode = null)
+  {
+    Action<CodeScopeRef> open = openCode ?? (opened => { });
+    return new CodeLevelViewModel(openSystem, scope, new ScriptedDialogService(), open, NoGeneration, () => false);
+  }
+
+  internal static CodeMapDto MapOf(params CodeBoxDto[] boxes)
+  {
+    return new CodeMapDto(boxes, new[] { new CodeCrumbDto("Orders API", ApiScope) });
+  }
+
+  internal static CodeBoxDto Box(string key, string name, string kindLabel, CodeNodeKind kind, CodeOwnership ownership = CodeOwnership.Viewed)
+  {
+    CodeBoxRef box = CodeBoxRef.ForNode(Api, CodeKey.Parse(key));
+    bool canExpand = kind != CodeNodeKind.Member;
+    return new CodeBoxDto(box, name, kindLabel, kind, ownership, canExpand, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+  }
+}

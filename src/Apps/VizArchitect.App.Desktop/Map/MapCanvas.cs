@@ -45,6 +45,8 @@ public sealed partial class MapCanvas : Control
 
   private const double BoxCornerRadius = 6;
   private const double FontSize = 14;
+  private const double KindLabelFontSize = 11;
+  private const double KindLabelGap = 2;
   private const double BorderThickness = 1;
   private const double SelectedBorderThickness = 3;
   private const double DragThreshold = LinkGesture.DragThreshold;
@@ -53,6 +55,7 @@ public sealed partial class MapCanvas : Control
   private static readonly IBrush BoxBorder = new SolidColorBrush(Color.FromRgb(0x4A, 0x6F, 0x9C));
   private static readonly IBrush SelectedBorder = new SolidColorBrush(Color.FromRgb(0xE0, 0x7A, 0x1F));
   private static readonly IBrush TextColor = new SolidColorBrush(Color.FromRgb(0x1C, 0x2A, 0x3A));
+  private static readonly IBrush KindLabelColor = new SolidColorBrush(Color.FromRgb(0x5A, 0x67, 0x78));
 
   /// <summary>The fill of a box whose item belongs to the open system: a very light blue.</summary>
   public static readonly IBrush OwnedBoxFill = new SolidColorBrush(Color.FromRgb(0xE8, 0xF0, 0xFA));
@@ -156,6 +159,16 @@ public sealed partial class MapCanvas : Control
       return current.Placements.All;
     }
   }
+
+  /// <summary>
+  /// The «kind» label drawn above a box's name, or null when it has none or isn't on the level.
+  /// </summary>
+  public string? KindLabelOf(string boxKey) => BoxWithKey(boxKey)?.KindLabel;
+
+  /// <summary>
+  /// The shape a box is drawn with, or null when it isn't on the level.
+  /// </summary>
+  public BoxShape? ShapeOf(string boxKey) => BoxWithKey(boxKey)?.Shape;
 
   /// <summary>
   /// How far the level shown is zoomed and panned. Turns map points into screen points and back.
@@ -396,8 +409,10 @@ public sealed partial class MapCanvas : Control
   {
     SyncPlacements();
     string? key = current.Placements.BoxAt(mapPoint);
-    return CurrentBoxes().FirstOrDefault(box => box.Key == key);
+    return BoxWithKey(key);
   }
+
+  private MapBoxViewModel? BoxWithKey(string? key) => CurrentBoxes().FirstOrDefault(box => box.Key == key);
 
   private IEnumerable<MapBoxViewModel> CurrentBoxes()
   {
@@ -552,24 +567,60 @@ public sealed partial class MapCanvas : Control
     double borderThickness = BorderThicknessOf(look);
     Pen border = new Pen(borderBrush, borderThickness);
     IBrush fill = FillOf(box);
-    context.DrawRectangle(fill, border, bounds, BoxCornerRadius, BoxCornerRadius);
+    double cornerRadius = CornerRadiusOf(box.Shape, bounds);
+    context.DrawRectangle(fill, border, bounds, cornerRadius, cornerRadius);
 
-    FormattedText name = new FormattedText(
-      box.Name,
+    FormattedText name = BoxText(box.Name, FontSize, TextColor, bounds, 2);
+    FormattedText? kindLabel = KindLabelText(box, bounds);
+    double kindLabelHeight = kindLabel is null ? 0 : kindLabel.Height + KindLabelGap;
+    double top = bounds.Center.Y - ((name.Height + kindLabelHeight) / 2);
+
+    if (kindLabel is not null)
+    {
+      context.DrawText(kindLabel, new Point(bounds.X + BoxCornerRadius, top));
+    }
+
+    Point nameOrigin = new Point(bounds.X + BoxCornerRadius, top + kindLabelHeight);
+    context.DrawText(name, nameOrigin);
+  }
+
+  private static FormattedText? KindLabelText(MapBoxViewModel box, Rect bounds)
+  {
+    if (box.KindLabel is null)
+    {
+      return null;
+    }
+
+    return BoxText(box.KindLabel, KindLabelFontSize, KindLabelColor, bounds, 1);
+  }
+
+  private static FormattedText BoxText(string text, double fontSize, IBrush color, Rect bounds, int maxLineCount)
+  {
+    FormattedText formatted = new FormattedText(
+      text,
       CultureInfo.CurrentUICulture,
       FlowDirection.LeftToRight,
       Typeface.Default,
-      FontSize,
-      TextColor);
+      fontSize,
+      color);
 
-    name.MaxTextWidth = bounds.Width - (2 * BoxCornerRadius);
-    name.MaxLineCount = 2;
-    name.TextAlignment = TextAlignment.Center;
+    formatted.MaxTextWidth = bounds.Width - (2 * BoxCornerRadius);
+    formatted.MaxLineCount = maxLineCount;
+    formatted.TextAlignment = TextAlignment.Center;
+    return formatted;
+  }
 
-    Point textOrigin = new Point(
-      bounds.X + BoxCornerRadius,
-      bounds.Center.Y - (name.Height / 2));
-
-    context.DrawText(name, textOrigin);
+  // Types are square-cornered and members are pills, so code levels read at a glance.
+  private static double CornerRadiusOf(BoxShape shape, Rect bounds)
+  {
+    switch (shape)
+    {
+      case BoxShape.Type:
+        return 0;
+      case BoxShape.Member:
+        return bounds.Height / 2;
+      default:
+        return BoxCornerRadius;
+    }
   }
 }

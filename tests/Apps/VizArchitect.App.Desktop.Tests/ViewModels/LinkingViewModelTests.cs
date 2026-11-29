@@ -17,8 +17,8 @@ public class LinkingViewModelTests
     LinkPairDto pair = new LinkPairDto(ItemId.Parse("package-reference"), "package reference", ItemId.Parse("package"), "package", IntegrationIcon.Package);
     Dictionary<ItemId, LinkTargetDto> verdicts = new Dictionary<ItemId, LinkTargetDto>
     {
-      [domain.Id] = new LinkTargetDto(pair, null),
-      [data.Id] = new LinkTargetDto(null, "This would make a loop."),
+      [domain.Id!] = new LinkTargetDto(pair, null),
+      [data.Id!] = new LinkTargetDto(null, "This would make a loop."),
     };
     LinkingViewModel linking = new LinkingViewModel(web, packageManager, new LinkTargetsDto(new[] { pair }, verdicts));
 

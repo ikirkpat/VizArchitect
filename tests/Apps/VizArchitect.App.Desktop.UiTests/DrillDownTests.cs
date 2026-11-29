@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.Text;
@@ -17,6 +18,9 @@ namespace VizArchitect.App.Desktop.UiTests;
 public class DrillDownTests
 {
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
+  private static readonly CodeOwnerRef Api = CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("api"));
+  private static readonly CodeScopeRef ApiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(Api));
+  private static readonly CodeCrumbDto[] ApiPath = { new CodeCrumbDto("Orders API", ApiScope) };
 
   [AvaloniaFact]
   public void DoubleClickAComponent_ShowsItsBuildUnits()
@@ -65,6 +69,101 @@ public class DrillDownTests
     Assert.Equal(new object?[] { MapText.Open, MapText.EditComponent, MapText.RenameComponent, MapText.RemoveComponent }, headers);
     ComponentLevelViewModel level = Assert.IsType<ComponentLevelViewModel>(canvas.Level);
     Assert.Equal(OrdersId, level.ComponentId);
+  }
+
+  [AvaloniaFact]
+  public void DoubleClickBuildUnit_ShowsItsNamespaces()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithOrdersAndItsApi(window, viewModel, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(new[] { NodeBox("N:Shop", "Shop", "«namespace»", CodeNodeKind.Namespace) }, ApiPath));
+    viewModel.Map.OpenComponent(OrdersId);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    MapCanvas canvas = CanvasOf(window);
+    Point apiCenter = canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes["api"].Center);
+
+    // When
+    DoubleClickAt(window, canvas, apiCenter);
+
+    // Then
+    CodeLevelViewModel level = Assert.IsType<CodeLevelViewModel>(canvas.Level);
+    Assert.Equal(ApiScope, level.Scope);
+    string shopKey = MapBoxViewModel.KeyOf(CodeBoxRef.ForNode(Api, CodeKey.Parse("N:Shop")));
+    Assert.Equal(new[] { shopKey }, canvas.LaidOutBoxes.Keys);
+    Assert.Equal("«namespace»", canvas.KindLabelOf(shopKey));
+  }
+
+  [AvaloniaFact]
+  public void DoubleClickType_ShowsMembersWithKindLabels()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithOrdersAndItsApi(window, viewModel, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeBoxRef order = CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Order"));
+    CodeScopeRef orderScope = CodeScopeRef.ForBox(order);
+    openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(new[] { NodeBox("T:Shop.Order", "Order", "«record»", CodeNodeKind.Type) }, ApiPath));
+    CodeCrumbDto[] orderPath = { ApiPath[0], new CodeCrumbDto("Order", orderScope) };
+    openSystem.ScriptCodeMap(orderScope, new CodeMapDto(new[] { NodeBox("P:Shop.Order.Total", "Total", "«property»", CodeNodeKind.Member) }, orderPath));
+    viewModel.Map.OpenCode(ApiScope);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    MapCanvas canvas = CanvasOf(window);
+    string orderKey = MapBoxViewModel.KeyOf(order);
+    Point orderCenter = canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes[orderKey].Center);
+
+    // When
+    DoubleClickAt(window, canvas, orderCenter);
+
+    // Then
+    string totalKey = MapBoxViewModel.KeyOf(CodeBoxRef.ForNode(Api, CodeKey.Parse("P:Shop.Order.Total")));
+    Assert.Equal(orderScope, Assert.IsType<CodeLevelViewModel>(canvas.Level).Scope);
+    Assert.Equal("«property»", canvas.KindLabelOf(totalKey));
+    Assert.Equal(BoxShape.Member, canvas.ShapeOf(totalKey));
+  }
+
+  [AvaloniaFact]
+  public void BreadcrumbClick_GoesBackUp()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithOrdersAndItsApi(window, viewModel, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(Array.Empty<CodeBoxDto>(), ApiPath));
+    viewModel.Map.OpenCode(ApiScope);
+    Dispatcher.UIThread.RunJobs();
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    ItemsControl breadcrumbs = mapView.FindControl<ItemsControl>(SystemMapView.BreadcrumbsName)!;
+    List<Button> buttons = breadcrumbs.GetVisualDescendants().OfType<Button>().ToList();
+    List<object?> crumbsShown = buttons.Select(button => button.Content).ToList();
+
+    // When
+    Button component = buttons.Single(button => Equals(button.Content, "Orders"));
+    component.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(new object?[] { MapText.World, "Shop", "Orders", "Orders API" }, crumbsShown);
+    Assert.IsType<ComponentLevelViewModel>(CanvasOf(window).Level);
+  }
+
+  private static CodeBoxDto NodeBox(string key, string name, string kindLabel, CodeNodeKind kind)
+  {
+    CodeBoxRef box = CodeBoxRef.ForNode(Api, CodeKey.Parse(key));
+    bool canExpand = kind != CodeNodeKind.Member;
+    return new CodeBoxDto(box, name, kindLabel, kind, CodeOwnership.Viewed, canExpand, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
   }
 
   private static void DoubleClickAt(MainWindow window, MapCanvas canvas, Point canvasPoint)

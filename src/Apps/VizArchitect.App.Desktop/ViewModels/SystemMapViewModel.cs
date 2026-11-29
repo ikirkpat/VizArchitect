@@ -21,6 +21,8 @@ public partial class SystemMapViewModel : ObservableObject
   private readonly SystemLevelViewModel systemLevel;
   private readonly Dictionary<ItemId, ComponentLevelViewModel> componentLevels =
     new Dictionary<ItemId, ComponentLevelViewModel>();
+  private readonly Dictionary<CodeScopeRef, CodeLevelViewModel> codeLevels =
+    new Dictionary<CodeScopeRef, CodeLevelViewModel>();
 
   [ObservableProperty]
   private MapLevelViewModel level;
@@ -62,11 +64,27 @@ public partial class SystemMapViewModel : ObservableObject
   {
     if (!componentLevels.TryGetValue(componentId, out ComponentLevelViewModel? componentLevel))
     {
-      componentLevel = new ComponentLevelViewModel(OpenSystem, componentId, dialogs, GenerateCode);
+      componentLevel = new ComponentLevelViewModel(OpenSystem, componentId, dialogs, GenerateCode, OpenCode);
       componentLevels[componentId] = componentLevel;
     }
 
     Level = componentLevel;
+  }
+
+  /// <summary>
+  /// Shows a code level: the inside of a build unit, a package or a code node. A scope opened
+  /// before shows the same level again, so its boxes stay where they were.
+  /// </summary>
+  public void OpenCode(CodeScopeRef scope)
+  {
+    if (!codeLevels.TryGetValue(scope, out CodeLevelViewModel? codeLevel))
+    {
+      codeLevel = new CodeLevelViewModel(OpenSystem, scope, dialogs, OpenCode, GenerateCode, () => false);
+      codeLevel.PropertyChanged += OnCodeLevelPropertyChanged;
+      codeLevels[scope] = codeLevel;
+    }
+
+    Level = codeLevel;
   }
 
   /// <summary>
@@ -250,15 +268,83 @@ public partial class SystemMapViewModel : ObservableObject
 
     bool isSystemLevel = Level == systemLevel;
     Breadcrumbs.Add(new BreadcrumbViewModel(OpenSystem.Current.Name, GoToSystemLevelCommand, isSystemLevel));
-    if (Level is not ComponentLevelViewModel componentLevel)
+    if (Level is ComponentLevelViewModel componentLevel)
+    {
+      AddComponentCrumb(componentLevel.ComponentId, true);
+      return;
+    }
+
+    if (Level is CodeLevelViewModel codeLevel)
+    {
+      AddCodeCrumbs(codeLevel);
+    }
+  }
+
+  private void AddComponentCrumb(ItemId componentId, bool isCurrent)
+  {
+    ComponentDto? component = OpenSystem.Current.Components.FirstOrDefault(candidate => candidate.Id == componentId);
+    string componentName = component?.Name ?? componentId.Value;
+    ICommand openComponent = new RelayCommand(() => OpenComponent(componentId));
+    Breadcrumbs.Add(new BreadcrumbViewModel(componentName, openComponent, isCurrent));
+  }
+
+  // A code level's crumbs: its build unit's component, if it has one, then the path Core gave.
+  private void AddCodeCrumbs(CodeLevelViewModel codeLevel)
+  {
+    if (codeLevel.Scope.Box?.Owner.BuildUnit is BuildUnitRef buildUnit)
+    {
+      AddComponentCrumb(buildUnit.ComponentId, false);
+    }
+
+    IReadOnlyList<CodeCrumbDto> path = codeLevel.Path;
+    for (int index = 0; index < path.Count; index++)
+    {
+      CodeScopeRef scope = path[index].Scope;
+      ICommand openScope = new RelayCommand(() => OpenCode(scope));
+      bool isCurrent = index == path.Count - 1;
+      Breadcrumbs.Add(new BreadcrumbViewModel(path[index].Name, openScope, isCurrent));
+    }
+  }
+
+  // A code level keeps the breadcrumbs up to date as it reloads, and is closed when its scope is
+  // gone.
+  private void OnCodeLevelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+  {
+    if (sender is not CodeLevelViewModel codeLevel)
     {
       return;
     }
 
-    ComponentDto? component = OpenSystem.Current.Components.FirstOrDefault(candidate => candidate.Id == componentLevel.ComponentId);
-    string componentName = component?.Name ?? componentLevel.ComponentId.Value;
-    ICommand openComponent = new RelayCommand(() => OpenComponent(componentLevel.ComponentId));
-    Breadcrumbs.Add(new BreadcrumbViewModel(componentName, openComponent, true));
+    if (args.PropertyName == nameof(CodeLevelViewModel.IsScopeGone) && codeLevel.IsScopeGone)
+    {
+      CloseCodeLevel(codeLevel);
+      return;
+    }
+
+    if (args.PropertyName == nameof(CodeLevelViewModel.Path) && Level == codeLevel)
+    {
+      RebuildBreadcrumbs();
+    }
+  }
+
+  private void CloseCodeLevel(CodeLevelViewModel codeLevel)
+  {
+    codeLevels.Remove(codeLevel.Scope);
+    codeLevel.PropertyChanged -= OnCodeLevelPropertyChanged;
+    if (Level != codeLevel)
+    {
+      return;
+    }
+
+    ItemId? componentId = codeLevel.Scope.Box?.Owner.BuildUnit?.ComponentId;
+    bool hasComponent = OpenSystem.Current.Components.Any(component => component.Id == componentId);
+    if (componentId is not null && hasComponent)
+    {
+      OpenComponent(componentId);
+      return;
+    }
+
+    Level = systemLevel;
   }
 
   private void OnOpenSystemChanged(object? sender, OpenSystemChangedEventArgs args)

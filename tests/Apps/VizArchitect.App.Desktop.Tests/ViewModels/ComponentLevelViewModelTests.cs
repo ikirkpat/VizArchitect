@@ -10,6 +10,7 @@ namespace VizArchitect.App.Desktop.Tests.ViewModels;
 public class ComponentLevelViewModelTests
 {
   private static readonly Func<IReadOnlyList<BuildUnitRef>, Task> NoGeneration = refs => Task.CompletedTask;
+  private static readonly Action<CodeScopeRef> NoCode = scope => { };
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
 
   [Fact]
@@ -22,7 +23,7 @@ public class ComponentLevelViewModelTests
     openSystem.AddBuildUnit(ItemId.Parse("billing"), ItemId.Parse("worker"), "Billing worker", null, null, null);
 
     // When
-    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode);
 
     // Then
     MapBoxViewModel box = Assert.Single(level.Boxes);
@@ -35,7 +36,7 @@ public class ComponentLevelViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
-    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode);
 
     // When
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
@@ -45,28 +46,13 @@ public class ComponentLevelViewModelTests
   }
 
   [Fact]
-  public void OpenBoxCommand_CannotRun()
-  {
-    // Given
-    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
-    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
-    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration);
-
-    // When
-    bool canOpen = level.OpenBoxCommand.CanExecute(level.Boxes[0]);
-
-    // Then
-    Assert.False(canOpen);
-  }
-
-  [Fact]
   public void Depth_IsOne()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
 
     // When
-    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode);
 
     // Then
     Assert.Equal(2, level.Depth);
@@ -79,7 +65,7 @@ public class ComponentLevelViewModelTests
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
 
     // When
-    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode);
 
     // Then
     Assert.Equal(MapText.EmptyComponentHint, level.EmptyHint);
@@ -91,7 +77,7 @@ public class ComponentLevelViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
-    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode);
 
     // When
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
@@ -107,7 +93,7 @@ public class ComponentLevelViewModelTests
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
 
     // When
-    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode);
 
     // Then
     MapMenuItemViewModel item = Assert.Single(level.MapMenuItems);
@@ -120,7 +106,7 @@ public class ComponentLevelViewModelTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
-    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration, NoCode);
     string? titleShown = null;
     dialogs.AnswerDialog(dialogViewModel =>
     {
@@ -141,17 +127,17 @@ public class ComponentLevelViewModelTests
   }
 
   [Fact]
-  public void BoxMenuItems_AreEditRenameEditCodeGenerateRemove()
+  public void BoxMenuItems_AreOpenEditRenameEditCodeGenerateRemove()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
 
     // When
-    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode);
 
     // Then
     List<string> headers = level.BoxMenuItems.Select(item => item.Header).ToList();
-    Assert.Equal(new[] { MapText.EditBuildUnit, MapText.RenameBuildUnit, MapText.EditCode, MapText.GenerateCode, MapText.RemoveBuildUnit }, headers);
+    Assert.Equal(new[] { MapText.Open, MapText.EditBuildUnit, MapText.RenameBuildUnit, MapText.EditCode, MapText.GenerateCode, MapText.RemoveBuildUnit }, headers);
   }
 
   [Fact]
@@ -162,7 +148,7 @@ public class ComponentLevelViewModelTests
     dialogs.AnswerConfirm(true);
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
-    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration, NoCode);
     level.SelectedBox = level.Boxes[0];
 
     // When
@@ -183,7 +169,7 @@ public class ComponentLevelViewModelTests
     dialogs.AnswerConfirm(false);
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
-    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration, NoCode);
     level.SelectedBox = level.Boxes[0];
 
     // When
@@ -202,7 +188,7 @@ public class ComponentLevelViewModelTests
     ItemId newId = ItemId.Parse("web-api");
     openSystem.AddBuildUnit(OrdersId, oldId, "Orders API", null, null, null);
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("worker"), "Worker", null, null, null);
-    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode);
 
     // When
     openSystem.EditBuildUnit(OrdersId, oldId, newId, "Web API", null, null, null);
@@ -228,7 +214,7 @@ public class ComponentLevelViewModelTests
 
     // When
     openSystem.StartWithIntegrations(ordersLink, billingLink);
-    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode);
 
     // Then
     MapLineViewModel line = Assert.Single(level.Lines);
@@ -244,7 +230,7 @@ public class ComponentLevelViewModelTests
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null, null);
-    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode);
 
     // When
     IReadOnlyList<SourcePointDto> points = level.SourcePointsOf(level.Boxes[0]);
@@ -260,7 +246,7 @@ public class ComponentLevelViewModelTests
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null, null);
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null, null);
-    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode);
     MapBoxViewModel web = level.Boxes.Single(box => box.Key == "web");
     SourcePointDto packageManager = level.SourcePointsOf(web)[0];
 
@@ -468,7 +454,7 @@ public class ComponentLevelViewModelTests
     openSystem.StartWithIntegrations(new IntegrationDto(systemLink, "calls out to", false));
 
     // When
-    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode);
 
     // Then
     Assert.Empty(level.Lines);
@@ -521,7 +507,7 @@ public class ComponentLevelViewModelTests
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null, null);
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("data"), "Data", null, null, null);
     openSystem.StartWithIntegrations(PackageLink(OrdersId, "web", "domain"), PackageLink(OrdersId, "domain", "data"));
-    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration, NoCode);
     level.SelectedBox = level.Boxes.Single(box => box.Key == "domain");
 
     // When
@@ -558,14 +544,14 @@ public class ComponentLevelViewModelTests
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null, null);
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null, null);
     openSystem.StartWithIntegrations(PackageLink(OrdersId, "web", "domain"));
-    return new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration);
+    return new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration, NoCode);
   }
 
   private static ComponentLevelViewModel LevelLinkingFromWeb(FakeOpenSystem openSystem, ScriptedDialogService dialogs)
   {
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null, null);
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null, null);
-    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration, NoCode);
     MapBoxViewModel web = level.Boxes.Single(box => box.Key == "web");
     level.StartLinking(web, level.SourcePointsOf(web)[0]);
     return level;
@@ -598,7 +584,7 @@ public class ComponentLevelViewModelTests
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
-    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode);
 
     // When
     level.SelectedBox = level.Boxes[0];
@@ -616,7 +602,7 @@ public class ComponentLevelViewModelTests
     ItemId apiId = ItemId.Parse("api");
     openSystem.AddBuildUnit(OrdersId, apiId, "Orders API", null, null, null);
     await openSystem.GenerateCode(new[] { new BuildUnitRef(OrdersId, apiId) });
-    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode);
 
     // When
     level.SelectedBox = level.Boxes[0];
@@ -642,7 +628,8 @@ public class ComponentLevelViewModelTests
       {
         requests.Add(refs);
         return Task.CompletedTask;
-      });
+      },
+      NoCode);
 
     level.SelectedBox = level.Boxes[0];
 
@@ -651,5 +638,25 @@ public class ComponentLevelViewModelTests
 
     // Then
     Assert.Equal(new[] { new BuildUnitRef(OrdersId, apiId) }, Assert.Single(requests));
+  }
+
+  [Fact]
+  public void OpenBox_BuildUnit_OpensItsCode()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ItemId apiId = ItemId.Parse("api");
+    openSystem.AddBuildUnit(OrdersId, apiId, "Orders API", null, null, null);
+    List<CodeScopeRef> opened = new List<CodeScopeRef>();
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, opened.Add);
+
+    // When
+    bool canOpen = level.OpenBoxCommand.CanExecute(level.Boxes[0]);
+    level.OpenBoxCommand.Execute(level.Boxes[0]);
+
+    // Then
+    Assert.True(canOpen);
+    CodeScopeRef expected = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, apiId)));
+    Assert.Equal(expected, Assert.Single(opened));
   }
 }

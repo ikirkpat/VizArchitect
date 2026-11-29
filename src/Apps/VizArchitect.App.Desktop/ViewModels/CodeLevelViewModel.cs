@@ -1,0 +1,180 @@
+using CommunityToolkit.Mvvm.Input;
+using VizArchitect.App.Desktop.Dialogs;
+using VizArchitect.App.Desktop.Text;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.App.Desktop.ViewModels;
+
+/// <summary>
+/// One code level of the map: the inside of a build unit, a package, or a namespace, folder, file
+/// or type in one. Core works out what it shows (<see cref="IOpenSystem.CodeMapFor"/>); this level
+/// only draws it. Code can't be added, renamed or removed here.
+/// </summary>
+public partial class CodeLevelViewModel : MapLevelViewModel
+{
+  private const int DepthOfComponentLevel = 2;
+
+  private readonly Action<CodeScopeRef> openCode;
+  private readonly Func<IReadOnlyList<BuildUnitRef>, Task> generateCode;
+  private readonly Func<bool> showsPlatformLibraries;
+  private IReadOnlyList<CodeCrumbDto> path = Array.Empty<CodeCrumbDto>();
+  private bool isScopeGone;
+
+  /// <summary>
+  /// Creates the level showing the inside of a scope.
+  /// </summary>
+  /// <param name="openSystem">The system shown.</param>
+  /// <param name="scope">What the level shows the inside of.</param>
+  /// <param name="dialogs">Asks the user things.</param>
+  /// <param name="openCode">Shows another code level.</param>
+  /// <param name="generateCode">Generates build units' code, showing the map as busy.</param>
+  /// <param name="showsPlatformLibraries">Whether the platform's own libraries are shown.</param>
+  public CodeLevelViewModel(
+    IOpenSystem openSystem,
+    CodeScopeRef scope,
+    IDialogService dialogs,
+    Action<CodeScopeRef> openCode,
+    Func<IReadOnlyList<BuildUnitRef>, Task> generateCode,
+    Func<bool> showsPlatformLibraries)
+    : base(openSystem, dialogs)
+  {
+    Scope = scope;
+    this.openCode = openCode;
+    this.generateCode = generateCode;
+    this.showsPlatformLibraries = showsPlatformLibraries;
+
+    Reload(null);
+  }
+
+  /// <summary>
+  /// What the level shows the inside of.
+  /// </summary>
+  public CodeScopeRef Scope { get; }
+
+  /// <summary>
+  /// The way down to the level, as Core worked it out at the last reload.
+  /// </summary>
+  public IReadOnlyList<CodeCrumbDto> Path
+  {
+    get => path;
+    private set => SetProperty(ref path, value);
+  }
+
+  /// <summary>
+  /// Whether the scope is no longer in the system, so the level can't show anything.
+  /// </summary>
+  public bool IsScopeGone
+  {
+    get => isScopeGone;
+    private set => SetProperty(ref isScopeGone, value);
+  }
+
+  /// <inheritdoc />
+  public override IReadOnlyList<MapMenuItemViewModel> MapMenuItems { get; } = Array.Empty<MapMenuItemViewModel>();
+
+  /// <inheritdoc />
+  public override IReadOnlyList<MapMenuItemViewModel> BoxMenuItems
+  {
+    get
+    {
+      return new[]
+      {
+        new MapMenuItemViewModel(MapText.Open, OpenCodeBoxCommand),
+      };
+    }
+  }
+
+  /// <inheritdoc />
+  public override string EmptyHint
+  {
+    get
+    {
+      if (ScopeBuildUnit()?.HasCode == false)
+      {
+        return MapText.NeverGeneratedHint;
+      }
+
+      return MapText.NoPublicCodeHint;
+    }
+  }
+
+  /// <inheritdoc />
+  public override int Depth => DepthOfComponentLevel + Math.Max(Path.Count, 1);
+
+  /// <inheritdoc />
+  public override IRelayCommand<MapBoxViewModel?> OpenBoxCommand => OpenCodeBoxCommand;
+
+  /// <inheritdoc />
+  public override IAsyncRelayCommand RemoveSelectedCommand => RemoveNothingCommand;
+
+  /// <inheritdoc />
+  protected override void Reload(ItemIdChange? idChange)
+  {
+    CodeMapDto map;
+    try
+    {
+      map = OpenSystem.CodeMapFor(RequestFor());
+    }
+    catch (DomainRuleException)
+    {
+      IsScopeGone = true;
+      ReplaceBoxes(Array.Empty<MapBoxViewModel>());
+      return;
+    }
+
+    IsScopeGone = false;
+    ReplaceBoxes(map.Boxes.Select(MapBoxViewModel.ForCode));
+    Path = map.Path;
+    OnPropertyChanged(nameof(EmptyHint));
+  }
+
+  /// <inheritdoc />
+  protected override void OnSelectionChanged()
+  {
+    OpenCodeBoxCommand.NotifyCanExecuteChanged();
+    OnPropertyChanged(nameof(BoxMenuItems));
+  }
+
+  private CodeMapRequest RequestFor()
+  {
+    return new CodeMapRequest(Scope, Array.Empty<CodeBoxRef>(), showsPlatformLibraries());
+  }
+
+  // Opens the box clicked, or the selected one when the box menu's Open is picked.
+  [RelayCommand(CanExecute = nameof(CanOpenCodeBox))]
+  private void OpenCodeBox(MapBoxViewModel? box)
+  {
+    MapBoxViewModel? opened = box ?? SelectedBox;
+    if (opened?.Node is not CodeBoxRef node || !opened.CanExpand)
+    {
+      return;
+    }
+
+    openCode(CodeScopeRef.ForBox(node));
+  }
+
+  private bool CanOpenCodeBox(MapBoxViewModel? box)
+  {
+    MapBoxViewModel? opened = box ?? SelectedBox;
+    return opened?.CanExpand == true;
+  }
+
+  [RelayCommand(CanExecute = nameof(CanRemoveNothing))]
+  private static Task RemoveNothing() => Task.CompletedTask;
+
+  private static bool CanRemoveNothing() => false;
+
+  private BuildUnitDto? ScopeBuildUnit()
+  {
+    if (Scope.Box?.Owner.BuildUnit is not BuildUnitRef buildUnit)
+    {
+      return null;
+    }
+
+    return OpenSystem.Current.Components
+      .Where(component => component.Id == buildUnit.ComponentId)
+      .SelectMany(component => component.BuildUnits)
+      .FirstOrDefault(candidate => candidate.Id == buildUnit.Id);
+  }
+}

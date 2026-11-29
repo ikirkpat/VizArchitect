@@ -13,6 +13,7 @@ namespace VizArchitect.App.Desktop.ViewModels;
 public partial class ComponentLevelViewModel : MapLevelViewModel
 {
   private readonly Func<IReadOnlyList<BuildUnitRef>, Task> generateCode;
+  private readonly Action<CodeScopeRef> openCode;
 
   /// <summary>
   /// Creates the level of the component with the given ID.
@@ -21,15 +22,18 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   /// <param name="componentId">The component shown.</param>
   /// <param name="dialogs">Asks the user things.</param>
   /// <param name="generateCode">Generates build units' code, showing the map as busy.</param>
+  /// <param name="openCode">Shows a code level, such as a build unit's.</param>
   public ComponentLevelViewModel(
     IOpenSystem openSystem,
     ItemId componentId,
     IDialogService dialogs,
-    Func<IReadOnlyList<BuildUnitRef>, Task> generateCode)
+    Func<IReadOnlyList<BuildUnitRef>, Task> generateCode,
+    Action<CodeScopeRef> openCode)
     : base(openSystem, dialogs)
   {
     ComponentId = componentId;
     this.generateCode = generateCode;
+    this.openCode = openCode;
 
     MapMenuItems = new[]
     {
@@ -63,6 +67,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
 
       return new[]
       {
+        new MapMenuItemViewModel(MapText.Open, OpenSelectedBuildUnitCommand),
         new MapMenuItemViewModel(MapText.EditBuildUnit, EditBuildUnitCommand),
         new MapMenuItemViewModel(MapText.RenameBuildUnit, RenameBuildUnitCommand),
         new MapMenuItemViewModel(MapText.EditCode, EditCodeCommand),
@@ -103,7 +108,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
-  protected override LinkEndRef LinkEndOf(MapBoxViewModel box) => LinkEndRef.ForBuildUnit(ComponentId, box.Id);
+  protected override LinkEndRef LinkEndOf(MapBoxViewModel box) => LinkEndRef.ForBuildUnit(ComponentId, box.Id!);
 
   /// <inheritdoc />
   protected override async Task<LinkEndRef?> AddItemForLink()
@@ -135,6 +140,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   /// <inheritdoc />
   protected override void OnSelectionChanged()
   {
+    OpenSelectedBuildUnitCommand.NotifyCanExecuteChanged();
     EditBuildUnitCommand.NotifyCanExecuteChanged();
     RenameBuildUnitCommand.NotifyCanExecuteChanged();
     EditCodeCommand.NotifyCanExecuteChanged();
@@ -151,11 +157,21 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     await Dialogs.ShowDialog(dialog);
   }
 
-  // Nothing is shown below a build unit yet.
-  [RelayCommand(CanExecute = nameof(CanOpenBuildUnit))]
+  // A build unit opens to its code level: its top namespaces or folders.
+  [RelayCommand]
   private void OpenBuildUnit(MapBoxViewModel? box)
   {
+    if (box?.Id is not ItemId buildUnitId)
+    {
+      return;
+    }
+
+    CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(ComponentId, buildUnitId);
+    openCode(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(owner)));
   }
+
+  [RelayCommand(CanExecute = nameof(HasSelectedBox))]
+  private void OpenSelectedBuildUnit() => OpenBuildUnit(SelectedBox);
 
   [RelayCommand(CanExecute = nameof(HasSelectedBox))]
   private async Task EditBuildUnit()
@@ -242,8 +258,6 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     return isSource || isTarget;
   }
 
-  private static bool CanOpenBuildUnit(MapBoxViewModel? box) => false;
-
   // A build unit whose ID just changed gets a new box key; the map keeps it where it was by its
   // previous key.
   private static string? PreviousKeyOf(BuildUnitDto buildUnit, ItemIdChange? idChange)
@@ -285,7 +299,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
 
   private BuildUnitDto SelectedBuildUnit()
   {
-    ItemId selectedId = SelectedBox!.Id;
+    ItemId selectedId = SelectedBox!.Id!;
     return BuildUnits().Single(buildUnit => buildUnit.Id == selectedId);
   }
 

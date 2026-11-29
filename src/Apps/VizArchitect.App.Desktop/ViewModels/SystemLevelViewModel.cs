@@ -95,7 +95,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
       return;
     }
 
-    openComponent(box.Id);
+    openComponent(box.Id!);
   }
 
   [RelayCommand(CanExecute = nameof(HasSelectedBox))]
@@ -152,7 +152,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
 
   private ComponentDto SelectedComponent()
   {
-    ItemId selectedId = SelectedBox!.Id;
+    ItemId selectedId = SelectedBox!.Id!;
     return OpenSystem.Current.Components.Single(component => component.Id == selectedId);
   }
 }

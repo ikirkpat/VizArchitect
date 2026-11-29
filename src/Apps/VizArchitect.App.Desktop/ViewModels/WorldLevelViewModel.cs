@@ -87,10 +87,10 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   {
     if (box.IsExternal)
     {
-      return LinkEndRef.ForExternalSystem(box.Id);
+      return LinkEndRef.ForExternalSystem(box.Id!);
     }
 
-    return LinkEndRef.ForSystem(box.Id);
+    return LinkEndRef.ForSystem(box.Id!);
   }
 
   /// <inheritdoc />
@@ -234,7 +234,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
 
   private ExternalSystemDto SelectedExternalSystem()
   {
-    ItemId selectedId = SelectedBox!.Id;
+    ItemId selectedId = SelectedBox!.Id!;
     return OpenSystem.Current.ExternalSystems.Single(externalSystem => externalSystem.Id == selectedId);
   }
 
