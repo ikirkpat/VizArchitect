@@ -1,0 +1,331 @@
+using VizArchitect.CodePort;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.CodePort.Net.IntegrationTests;
+
+[Collection(SampleProjectsCollection.Name)]
+public class CSharpCodeAdapterTests
+{
+  private readonly SampleProjectsFixture samples;
+
+  public CSharpCodeAdapterTests(SampleProjectsFixture samples)
+  {
+    this.samples = samples;
+  }
+
+  [Fact]
+  public async Task Read_MissingFile_ReturnsNotFoundProblem()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+    string missing = samples.PathOf("Missing/Missing.csproj");
+
+    // When
+    CodeReadResult result = await adapter.Read(missing);
+
+    // Then
+    Assert.Equal(string.Format(CSharpCodeAdapter.NotFoundFormat, missing), result.Problem);
+    Assert.Empty(result.Nodes);
+  }
+
+  [Fact]
+  public async Task Read_NotAProjectFile_ReturnsProblem()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+    string sourceFile = samples.PathOf("TypesAndMembers/Shapes.cs");
+
+    // When
+    CodeReadResult result = await adapter.Read(sourceFile);
+
+    // Then
+    Assert.Equal(string.Format(CSharpCodeAdapter.NotAProjectFormat, "Shapes.cs"), result.Problem);
+  }
+
+  [Fact]
+  public async Task Read_FSharpProject_ReturnsNotCSharpProblem()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+    string fSharpProject = samples.PathOf("NotCSharp/NotCSharp.fsproj");
+
+    // When
+    CodeReadResult result = await adapter.Read(fSharpProject);
+
+    // Then
+    Assert.Equal(string.Format(CSharpCodeAdapter.NotCSharpFormat, "NotCSharp.fsproj"), result.Problem);
+  }
+
+  [Fact]
+  public async Task Read_TypesAndMembers_ReturnsOnlyPublicOnesWithKindLabels()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("TypesAndMembers/TypesAndMembers.csproj"));
+
+    // Then
+    Assert.Null(result.Problem);
+    AssertNode(result, "T:Shapes.Circle", CodeNodeKind.Type, CSharpKindLabels.Class, "Circle");
+    AssertNode(result, "T:Shapes.Shape", CodeNodeKind.Type, CSharpKindLabels.AbstractClass, "Shape");
+    AssertNode(result, "T:Shapes.Point", CodeNodeKind.Type, CSharpKindLabels.Struct, "Point");
+    AssertNode(result, "T:Shapes.IDrawable", CodeNodeKind.Type, CSharpKindLabels.Interface, "IDrawable");
+    AssertNode(result, "T:Shapes.Label", CodeNodeKind.Type, CSharpKindLabels.Record, "Label");
+    AssertNode(result, "T:Shapes.Color", CodeNodeKind.Type, CSharpKindLabels.Enum, "Color");
+    AssertNode(result, "F:Shapes.Color.Red", CodeNodeKind.Member, CSharpKindLabels.EnumValue, "Red");
+    AssertNode(result, "T:Shapes.Drawn", CodeNodeKind.Type, CSharpKindLabels.Delegate, "Drawn");
+    AssertNode(result, "M:Shapes.Circle.Area", CodeNodeKind.Member, CSharpKindLabels.Method, "Area()");
+    AssertNode(result, "P:Shapes.Circle.Radius", CodeNodeKind.Member, CSharpKindLabels.Property, "Radius");
+    AssertNode(result, "F:Shapes.Circle.Pi", CodeNodeKind.Member, CSharpKindLabels.Constant, "Pi");
+    AssertNode(result, "F:Shapes.Point.X", CodeNodeKind.Member, CSharpKindLabels.Field, "X");
+    AssertNode(result, "M:Shapes.Circle.#ctor(System.Double)", CodeNodeKind.Member, CSharpKindLabels.Constructor, "Circle(double)");
+    AssertNode(result, "E:Shapes.Circle.Changed", CodeNodeKind.Member, CSharpKindLabels.Event, "Changed");
+    AssertNode(result, "P:Shapes.Circle.Item(System.Int32)", CodeNodeKind.Member, CSharpKindLabels.Indexer, "this[int]");
+    AssertNode(result, "M:Shapes.Circle.op_Addition(Shapes.Circle,Shapes.Circle)", CodeNodeKind.Member, CSharpKindLabels.Operator, "operator +(Circle, Circle)");
+    Assert.DoesNotContain(result.Nodes, node => node.Key.Value.Contains("Hidden"));
+    Assert.DoesNotContain(result.Nodes, node => node.Key.Value.Contains("Internal"));
+    Assert.DoesNotContain(result.Nodes, node => node.Key.Value.Contains("get_"));
+  }
+
+  [Fact]
+  public async Task Read_Groupings_GivesNamespaceAndFolderParents()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("Groupings/Groupings.csproj"));
+
+    // Then
+    CodeNodeInfo shop = NodeOf(result, "N:Shop");
+    CodeNodeInfo orders = NodeOf(result, "N:Shop.Orders");
+    CodeNodeInfo pricing = NodeOf(result, "N:Shop.Orders.Pricing");
+    Assert.Equal(CodeNodeKind.Namespace, shop.Kind);
+    Assert.Null(shop.NamespaceParent);
+    Assert.Equal("Orders", orders.Name);
+    Assert.Equal(shop.Key, orders.NamespaceParent);
+    Assert.Equal(orders.Key, pricing.NamespaceParent);
+
+    CodeNodeInfo ordersFolder = NodeOf(result, "folder:Orders");
+    CodeNodeInfo pricingFolder = NodeOf(result, "folder:Orders/Pricing");
+    CodeNodeInfo orderFile = NodeOf(result, "file:Orders/Order.cs");
+    CodeNodeInfo rootFile = NodeOf(result, "file:Root.cs");
+    Assert.Equal(CodeNodeKind.Folder, ordersFolder.Kind);
+    Assert.Null(ordersFolder.FolderParent);
+    Assert.Equal(ordersFolder.Key, pricingFolder.FolderParent);
+    Assert.Equal(CodeNodeKind.File, orderFile.Kind);
+    Assert.Equal("Order.cs", orderFile.Name);
+    Assert.Equal(ordersFolder.Key, orderFile.FolderParent);
+    Assert.Null(rootFile.FolderParent);
+
+    CodeNodeInfo order = NodeOf(result, "T:Shop.Orders.Order");
+    Assert.Equal(orders.Key, order.NamespaceParent);
+    Assert.Equal(orderFile.Key, order.FolderParent);
+    CodeNodeInfo line = NodeOf(result, "T:Shop.Orders.Order.Line");
+    Assert.Equal(order.Key, line.NamespaceParent);
+    Assert.Equal(order.Key, line.FolderParent);
+    CodeNodeInfo quantity = NodeOf(result, "P:Shop.Orders.Order.Line.Quantity");
+    Assert.Equal(line.Key, quantity.NamespaceParent);
+    Assert.Equal(line.Key, quantity.FolderParent);
+  }
+
+  [Fact]
+  public async Task Read_PartialType_ShowsOnceUnderItsFirstFileWithAllMembers()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("PartialTypes/PartialTypes.csproj"));
+
+    // Then
+    CodeNodeInfo customer = Assert.Single(result.Nodes, node => node.Key.Value == "T:People.Customer");
+    Assert.Equal(CodeKey.Parse("file:Customer.Names.cs"), customer.FolderParent);
+    Assert.Equal(customer.Key, NodeOf(result, "P:People.Customer.Name").NamespaceParent);
+    Assert.Equal(customer.Key, NodeOf(result, "P:People.Customer.OrderCount").NamespaceParent);
+  }
+
+  private static CodeNodeInfo NodeOf(CodeReadResult result, string key)
+  {
+    return Assert.Single(result.Nodes, node => node.Key.Value == key);
+  }
+
+  private static void AssertNode(CodeReadResult result, string key, CodeNodeKind kind, string kindLabel, string name)
+  {
+    CodeNodeInfo node = NodeOf(result, key);
+    Assert.Equal(kind, node.Kind);
+    Assert.Equal(kindLabel, node.KindLabel);
+    Assert.Equal(name, node.Name);
+  }
+
+  [Fact]
+  public async Task Read_Calls_FindsMethodConstructorPropertyAndFieldUse()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("Calls/Calls.csproj"));
+
+    // Then
+    IReadOnlyList<string> targets = CallTargetsFrom(result, "M:Calls.Service.Run");
+    Assert.Contains("M:Calls.Store.#ctor", targets);
+    Assert.Contains("M:Calls.Store.Save", targets);
+    Assert.Contains("P:Calls.Store.Name", targets);
+    Assert.Contains("F:Calls.Store.Count", targets);
+    CodeLinkInfo save = result.Links.First(link => link.Target.Key.Value == "M:Calls.Store.Save");
+    Assert.Null(save.Target.ProjectPath);
+    Assert.Null(save.Target.PackageKey);
+    Assert.Equal(CodeNodeKind.Member, save.Target.Kind);
+  }
+
+  [Fact]
+  public async Task Read_SameMemberCalledTwice_OneLink()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("Calls/Calls.csproj"));
+
+    // Then
+    Assert.Single(CallTargetsFrom(result, "M:Calls.Service.Run"), target => target == "M:Calls.Store.Save");
+  }
+
+  [Fact]
+  public async Task Read_SelfCall_LinksMemberToItself()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("Calls/Calls.csproj"));
+
+    // Then
+    Assert.Equal(
+      new[] { "M:Calls.Service.Countdown(System.Int32)" },
+      CallTargetsFrom(result, "M:Calls.Service.Countdown(System.Int32)"));
+  }
+
+  [Fact]
+  public async Task Read_PublicCallsPrivateThatCallsPublic_CreditsThePublicCaller()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("CallsThroughPrivate/CallsThroughPrivate.csproj"));
+
+    // Then
+    Assert.Equal(new[] { "M:Hidden.Target.Done" }, CallTargetsFrom(result, "M:Hidden.Worker.Start"));
+    Assert.DoesNotContain(result.Links, link => link.SourceKey.Value.Contains("Step"));
+    Assert.DoesNotContain(result.Links, link => link.Target.Key.Value.Contains("Step"));
+  }
+
+  [Fact]
+  public async Task Read_PrivateMembersCallingEachOther_StopsAndCredits()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("CallsThroughPrivate/CallsThroughPrivate.csproj"));
+
+    // Then
+    Assert.Equal(new[] { "M:Hidden.Target.Done" }, CallTargetsFrom(result, "M:Hidden.Worker.Loop"));
+  }
+
+  [Fact]
+  public async Task Read_Inheritance_BaseClassAndBaseInterfacesAreInherits()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("Inheritance/Inheritance.csproj"));
+
+    // Then
+    Assert.Equal(new[] { "T:Animals.Animal" }, TargetsFrom(result, CodeLinkKind.Inherits, "T:Animals.Dog"));
+    Assert.Equal(new[] { "T:Animals.ILiving" }, TargetsFrom(result, CodeLinkKind.Inherits, "T:Animals.IAnimal"));
+    Assert.Empty(TargetsFrom(result, CodeLinkKind.Inherits, "T:Animals.Animal"));
+    CodeLinkInfo inherits = result.Links.First(link => link.Kind == CodeLinkKind.Inherits);
+    Assert.Equal(CodeNodeKind.Type, inherits.Target.Kind);
+  }
+
+  [Fact]
+  public async Task Read_ClassAndStructInterfaces_AreImplements()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("Inheritance/Inheritance.csproj"));
+
+    // Then
+    Assert.Equal(
+      new[] { "T:Animals.IAnimal", "T:Animals.IPet" },
+      TargetsFrom(result, CodeLinkKind.Implements, "T:Animals.Dog").OrderBy(key => key, StringComparer.Ordinal));
+    Assert.Equal(new[] { "T:Animals.IPet" }, TargetsFrom(result, CodeLinkKind.Implements, "T:Animals.Tag"));
+    Assert.Empty(TargetsFrom(result, CodeLinkKind.Implements, "T:Animals.IAnimal"));
+  }
+
+  [Fact]
+  public async Task Read_ProjectReference_ListsItsPathAndTargetsIt()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+    string libPath = samples.PathOf("ProjectReferences/Lib/Lib.csproj");
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("ProjectReferences/App/App.csproj"));
+
+    // Then
+    Assert.Equal(new[] { libPath }, result.ProjectReferences);
+    CodeLinkInfo help = Assert.Single(result.Links, link => link.Target.Key.Value == "M:Lib.Library.Help");
+    Assert.Equal(libPath, help.Target.ProjectPath);
+    Assert.Null(help.Target.PackageKey);
+    Assert.DoesNotContain(result.Nodes, node => node.Key.Value.StartsWith("T:Lib.", StringComparison.Ordinal));
+  }
+
+  [Fact]
+  public async Task Read_PackageCalls_GivesPackageWithTouchedNodesOnly()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("PackageReferences/PackageReferences.csproj"));
+
+    // Then
+    CodePackageInfo json = Assert.Single(result.Packages, package => package.Key == "newtonsoft.json@13.0.3");
+    Assert.Equal("Newtonsoft.Json", json.Name);
+    Assert.Equal("13.0.3", json.Version);
+    Assert.False(json.IsPlatform);
+    Assert.Equal(
+      new[] { "M:Newtonsoft.Json.JsonConvert.SerializeObject(System.Object)", "N:Newtonsoft", "N:Newtonsoft.Json", "T:Newtonsoft.Json.JsonConvert" },
+      json.Nodes.Select(node => node.Key.Value).OrderBy(key => key, StringComparer.Ordinal));
+    CodeNodeInfo convert = Assert.Single(json.Nodes, node => node.Key.Value == "T:Newtonsoft.Json.JsonConvert");
+    Assert.Equal(CodeKey.Parse("N:Newtonsoft.Json"), convert.NamespaceParent);
+
+    CodePackageInfo console = Assert.Single(result.Packages, package => package.Name == "System.Console");
+    Assert.True(console.IsPlatform);
+    Assert.Contains(console.Nodes, node => node.Key.Value == "M:System.Console.WriteLine(System.String)");
+
+    CodeLinkInfo serialize = Assert.Single(result.Links, link => link.Target.Key.Value.StartsWith("M:Newtonsoft.Json.JsonConvert.SerializeObject", StringComparison.Ordinal));
+    Assert.Equal("newtonsoft.json@13.0.3", serialize.Target.PackageKey);
+  }
+
+  private static IReadOnlyList<string> CallTargetsFrom(CodeReadResult result, string sourceKey)
+  {
+    return TargetsFrom(result, CodeLinkKind.Calls, sourceKey);
+  }
+
+  private static IReadOnlyList<string> TargetsFrom(CodeReadResult result, CodeLinkKind kind, string sourceKey)
+  {
+    return result.Links
+      .Where(link => link.Kind == kind && link.SourceKey.Value == sourceKey)
+      .Select(link => link.Target.Key.Value)
+      .ToList();
+  }
+}

@@ -5,6 +5,7 @@ using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
 using Microsoft.Extensions.DependencyInjection;
+using VizArchitect.CodePort.Net;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.ApiAdapters;
 
@@ -37,8 +38,10 @@ public partial class App : Application
 
   private static MainWindow CreateMainWindow(IClassicDesktopStyleApplicationLifetime desktop)
   {
-    // Core is the only thing in the container; everything the app owns is built by hand below.
+    // Core and the language adapters it reads code with are the only things in the container;
+    // everything the app owns is built by hand below.
     ServiceCollection services = new ServiceCollection();
+    services.AddCSharpCodeAdapter();
     services.AddVizArchitectCore(options => options.CodeLocationSettingsFilePath = CodeLocationSettingsPath());
     ServiceProvider provider = services.BuildServiceProvider();
     ISystemSessions sessions = provider.GetRequiredService<ISystemSessions>();

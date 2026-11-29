@@ -18,4 +18,11 @@
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
+
+  <!-- Sample C# projects the adapter reads. They're data, not part of this build. -->
+  <ItemGroup>
+    <Compile Remove="TestProjects/**" />
+    <None Remove="TestProjects/**" />
+    <None Include="TestProjects/**" Exclude="TestProjects/**/bin/**;TestProjects/**/obj/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

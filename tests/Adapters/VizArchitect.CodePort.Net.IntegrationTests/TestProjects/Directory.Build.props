@@ -1,0 +1,4 @@
+<!-- Stops the repo's own build settings from reaching the sample projects, so they build like any
+     user's project would. -->
+<Project>
+</Project>
