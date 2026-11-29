@@ -1,0 +1,32 @@
+namespace VizArchitect.CodePort;
+
+/// <summary>
+/// What a language adapter found in one project: its public nodes, the links between them (with
+/// calls through hidden members credited to the public callers), the other projects it references
+/// and the packages it touches. When <see cref="Problem"/> is set, nothing else is filled.
+/// </summary>
+/// <param name="Nodes">The project's public nodes.</param>
+/// <param name="Links">The links found that start in the project's nodes.</param>
+/// <param name="ProjectReferences">The full paths of the project files it references.</param>
+/// <param name="Packages">The packages it uses, each with only the nodes it touches.</param>
+/// <param name="Problem">Why the code couldn't be read, written for the user, or null.</param>
+public sealed record CodeReadResult(
+  IReadOnlyList<CodeNodeInfo> Nodes,
+  IReadOnlyList<CodeLinkInfo> Links,
+  IReadOnlyList<string> ProjectReferences,
+  IReadOnlyList<CodePackageInfo> Packages,
+  string? Problem)
+{
+  /// <summary>
+  /// A result that says why the code couldn't be read, with nothing else in it.
+  /// </summary>
+  public static CodeReadResult WithProblem(string problem)
+  {
+    return new CodeReadResult(
+      Array.Empty<CodeNodeInfo>(),
+      Array.Empty<CodeLinkInfo>(),
+      Array.Empty<string>(),
+      Array.Empty<CodePackageInfo>(),
+      problem);
+  }
+}

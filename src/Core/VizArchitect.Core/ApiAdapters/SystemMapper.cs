@@ -73,12 +73,41 @@ public static class SystemMapper
     switch (end.Kind)
     {
       case ItemKind.System:
-        return LinkEnd.ForSystem(end.Id);
+        return LinkEnd.ForSystem(end.Id!);
       case ItemKind.ExternalSystem:
-        return LinkEnd.ForExternalSystem(end.Id);
+        return LinkEnd.ForExternalSystem(end.Id!);
+      case ItemKind.Type:
+      case ItemKind.Member:
+        return CodeEndOf(end);
       default:
-        return LinkEnd.ForBuildUnit(end.ComponentId!, end.Id);
+        return LinkEnd.ForBuildUnit(end.ComponentId!, end.Id!);
     }
+  }
+
+  /// <summary>
+  /// The code owner a <see cref="CodeOwnerRef"/> names, in Core's terms.
+  /// </summary>
+  public static CodeOwner ToDomain(CodeOwnerRef owner)
+  {
+    if (owner.BuildUnit is BuildUnitRef buildUnit)
+    {
+      return CodeOwner.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id);
+    }
+
+    return CodeOwner.ForPackage(owner.PackageKey!);
+  }
+
+  /// <summary>
+  /// A code owner, as the Api names it.
+  /// </summary>
+  public static CodeOwnerRef ToRef(CodeOwner owner)
+  {
+    if (owner.IsBuildUnit)
+    {
+      return CodeOwnerRef.ForBuildUnit(owner.ComponentId!, owner.BuildUnitId!);
+    }
+
+    return CodeOwnerRef.ForPackage(owner.PackageKey!);
   }
 
   /// <summary>
@@ -204,5 +233,25 @@ public static class SystemMapper
     return new ItemIdChange(kind, null, currentId, id);
   }
 
-  private static LinkEndRef ToRef(LinkEnd end) => new LinkEndRef(end.Kind, end.ComponentId, end.Id);
+  private static LinkEndRef ToRef(LinkEnd end)
+  {
+    if (end.IsCode)
+    {
+      CodeOwnerRef owner = ToRef(end.CodeOwner!);
+      return LinkEndRef.ForCode(end.Kind, owner, end.CodeKey!);
+    }
+
+    return new LinkEndRef(end.Kind, end.ComponentId, end.Id, null, null);
+  }
+
+  private static LinkEnd CodeEndOf(LinkEndRef end)
+  {
+    if (end.CodeOwner is not CodeOwnerRef ownerRef || end.CodeKey is null)
+    {
+      throw new DomainRuleException("A type or member end needs its owner and key.");
+    }
+
+    CodeOwner owner = ToDomain(ownerRef);
+    return LinkEnd.ForCode(end.Kind, owner, end.CodeKey);
+  }
 }

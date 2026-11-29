@@ -29,9 +29,9 @@ internal static class LinkFiles
       case ItemKind.System:
         return ItemRef.TheSystem;
       case ItemKind.ExternalSystem:
-        return ItemRef.ForExternalSystem(source.Id);
+        return ItemRef.ForExternalSystem(source.Id!);
       default:
-        return ItemRef.ForBuildUnit(source.ComponentId!, source.Id);
+        return ItemRef.ForBuildUnit(source.ComponentId!, source.Id!);
     }
   }
 }

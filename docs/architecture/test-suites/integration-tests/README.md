@@ -1,12 +1,14 @@
 # Integration Tests
 
-The integration tests (`tests/Core/VizArchitect.Core.IntegrationTests`) check
-`VizArchitect.Core`'s file-reading and file-writing code — the JSON system folder store
-(`JsonSystemFolderStore`) and the machine code-location settings (`JsonCodeLocationSettings`) —
-against real files in a temporary folder.
+The integration tests check the code that reads and writes real files: `VizArchitect.Core`'s JSON
+system folder store and machine code-location settings
+(`tests/Core/VizArchitect.Core.IntegrationTests`), and the C# adapter, which reads real C#
+projects (`tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests`).
 
-Run the whole suite with `dotnet test tests/Core/VizArchitect.Core.IntegrationTests`; nothing else
-needs to be running. See [Usage](usage.md) for more.
+Run the Core tests with `dotnet test tests/Core/VizArchitect.Core.IntegrationTests`; nothing else
+needs to be running. Run the adapter tests with
+`dotnet test tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests`, which needs the .NET SDK.
+See [Usage](usage.md) for more.
 
 ## Contents
 

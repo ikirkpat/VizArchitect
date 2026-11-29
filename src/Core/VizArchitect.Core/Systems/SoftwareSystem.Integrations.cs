@@ -99,7 +99,7 @@ public sealed partial class SoftwareSystem
     Dictionary<ItemId, LinkVerdict> verdicts = new Dictionary<ItemId, LinkVerdict>();
     foreach (LinkEnd target in CandidateTargetsFor(source))
     {
-      verdicts[target.Id] = VerdictFor(source, sourcePoint, target, pairs);
+      verdicts[target.Id!] = VerdictFor(source, sourcePoint, target, pairs);
     }
 
     return new LinkTargets(pairs, verdicts);
@@ -196,7 +196,7 @@ public sealed partial class SoftwareSystem
       return end;
     }
 
-    return LinkEnd.ForBuildUnit(toComponentId, end.Id);
+    return LinkEnd.ForBuildUnit(toComponentId, end.Id!);
   }
 
   private void DropLinksTouching(Func<LinkEnd, bool> isGone)
@@ -293,6 +293,10 @@ public sealed partial class SoftwareSystem
         return "the open system";
       case ItemKind.ExternalSystem:
         return "an external system";
+      case ItemKind.Type:
+        return "a type";
+      case ItemKind.Member:
+        return "a member";
       default:
         return "a component";
     }
@@ -307,10 +311,10 @@ public sealed partial class SoftwareSystem
         ComponentHolding(end);
         return;
       case ItemKind.System:
-        RequireIsThisSystem(end.Id);
+        RequireIsThisSystem(end.Id!);
         return;
       case ItemKind.ExternalSystem:
-        IndexOfExternalSystem(end.Id);
+        IndexOfExternalSystem(end.Id!);
         return;
       default:
         throw new DomainRuleException($"A {end.Kind} can't be linked.");
@@ -354,7 +358,7 @@ public sealed partial class SoftwareSystem
   private Component ComponentHolding(LinkEnd buildUnit)
   {
     Component component = components[IndexOfComponent(buildUnit.ComponentId!)];
-    IndexOfBuildUnit(component, buildUnit.Id);
+    IndexOfBuildUnit(component, buildUnit.Id!);
     return component;
   }
 }

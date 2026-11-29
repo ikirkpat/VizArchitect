@@ -231,8 +231,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
   protected static MapLineViewModel LineFor(IntegrationDto integration)
   {
     IntegrationRef link = integration.Link;
-    string sourceKey = link.Source.Id.Value;
-    string targetKey = link.Target.Id.Value;
+    string sourceKey = link.Source.Id!.Value;
+    string targetKey = link.Target.Id!.Value;
     return new MapLineViewModel(link, sourceKey, targetKey, integration.PatternName);
   }
 

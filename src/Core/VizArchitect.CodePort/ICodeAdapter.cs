@@ -1,0 +1,23 @@
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.CodePort;
+
+/// <summary>
+/// Reads the code of one language. Core calls it to generate a build unit's contents; it only
+/// reads, and Core decides what to do with what it found.
+/// </summary>
+public interface ICodeAdapter
+{
+  /// <summary>The adapter's ID, saved on each build unit that uses it, such as <c>csharp</c>.</summary>
+  ItemId Id { get; }
+
+  /// <summary>The name the user sees, such as "C#".</summary>
+  string Name { get; }
+
+  /// <summary>
+  /// Reads the project at this full path. Never throws for code that can't be read: the result's
+  /// <see cref="CodeReadResult.Problem"/> says why instead, written for the user.
+  /// </summary>
+  /// <param name="projectFilePath">The full path of the project file to read.</param>
+  Task<CodeReadResult> Read(string projectFilePath);
+}

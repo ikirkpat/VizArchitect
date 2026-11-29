@@ -445,7 +445,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   {
     return new SystemLinkFileDocument(
       integration.SourcePointId.Value,
-      integration.Target.Id.Value,
+      integration.Target.Id!.Value,
       integration.TargetPointId.Value,
       integration.PatternId.Value);
   }
@@ -485,7 +485,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     return new IntegrationFileDocument(
       integration.SourcePointId.Value,
       integration.Target.ComponentId!.Value,
-      integration.Target.Id.Value,
+      integration.Target.Id!.Value,
       integration.TargetPointId.Value,
       integration.PatternId.Value);
   }

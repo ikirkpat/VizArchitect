@@ -16,6 +16,15 @@ public sealed class IntegrationCatalog
   private const string SystemDependencyName = "system dependency";
   private const string SystemDependencyTargetName = "system dependency target";
   private const string CallsOutToName = "calls out to";
+  private const string ReferenceName = "reference";
+  private const string TargetName = "target";
+  private const string CallsName = "calls";
+  private const string DerivedName = "derived";
+  private const string BaseName = "base";
+  private const string InheritsName = "inherits";
+  private const string TypePointName = "type";
+  private const string InterfaceName = "interface";
+  private const string ImplementsName = "implements";
 
   private readonly IReadOnlyList<SourceIntegrationPoint> sourcePoints;
   private readonly IReadOnlyList<TargetIntegrationPoint> targetPoints;
@@ -55,11 +64,40 @@ public sealed class IntegrationCatalog
   /// <summary>The "calls out to" pattern's ID.</summary>
   public static ItemId CallsOutToId { get; } = ItemId.Parse("calls-out-to");
 
+  /// <summary>The "reference" source point's ID.</summary>
+  public static ItemId ReferenceId { get; } = ItemId.Parse(ReferenceName);
+
+  /// <summary>The "target" target point's ID.</summary>
+  public static ItemId TargetId { get; } = ItemId.Parse(TargetName);
+
+  /// <summary>The "calls" pattern's ID.</summary>
+  public static ItemId CallsId { get; } = ItemId.Parse(CallsName);
+
+  /// <summary>The "derived" source point's ID.</summary>
+  public static ItemId DerivedId { get; } = ItemId.Parse(DerivedName);
+
+  /// <summary>The "base" target point's ID.</summary>
+  public static ItemId BaseId { get; } = ItemId.Parse(BaseName);
+
+  /// <summary>The "inherits" pattern's ID.</summary>
+  public static ItemId InheritsId { get; } = ItemId.Parse(InheritsName);
+
+  /// <summary>The "type" source point's ID.</summary>
+  public static ItemId TypePointId { get; } = ItemId.Parse(TypePointName);
+
+  /// <summary>The "interface" target point's ID.</summary>
+  public static ItemId InterfaceId { get; } = ItemId.Parse(InterfaceName);
+
+  /// <summary>The "implements" pattern's ID.</summary>
+  public static ItemId ImplementsId { get; } = ItemId.Parse(ImplementsName);
+
   /// <summary>
   /// The catalog that ships with the product. "Package reference" pairs package manager → package
   /// and source reference → source code, on build units, blocking loops. "Calls out to" pairs
   /// system dependency → system dependency target, on the open system and external systems, not
-  /// blocking loops. Every point is automatic.
+  /// blocking loops. Between types and members found in code: "calls" pairs reference → target, on
+  /// types and members, not blocking loops; "inherits" pairs derived → base and "implements" pairs
+  /// type → interface, both on types, blocking loops. Every point is automatic.
   /// </summary>
   public static IntegrationCatalog BuiltIn { get; } = MakeBuiltIn();
 
@@ -128,6 +166,9 @@ public sealed class IntegrationCatalog
 
     AddPackageReference(sourcePoints, targetPoints, patterns);
     AddCallsOutTo(sourcePoints, targetPoints, patterns);
+    AddCalls(sourcePoints, targetPoints, patterns);
+    AddInherits(sourcePoints, targetPoints, patterns);
+    AddImplements(sourcePoints, targetPoints, patterns);
 
     return new IntegrationCatalog(sourcePoints, targetPoints, patterns);
   }
@@ -174,4 +215,90 @@ public sealed class IntegrationCatalog
 
     patterns.Add(new IntegrationPattern(CallsOutToId, CallsOutToName, pairs, doesBlockLoops));
   }
+
+  private static void AddCalls(
+    List<SourceIntegrationPoint> sourcePoints,
+    List<TargetIntegrationPoint> targetPoints,
+    List<IntegrationPattern> patterns)
+  {
+    ItemKind[] onTypesAndMembers = { ItemKind.Type, ItemKind.Member };
+    bool doesBlockLoops = false;
+
+    AddCodePattern(
+      new CodePatternShape(ReferenceId, ReferenceName, TargetId, TargetName, CallsId, CallsName),
+      IntegrationIcon.Call,
+      onTypesAndMembers,
+      doesBlockLoops,
+      sourcePoints,
+      targetPoints,
+      patterns);
+  }
+
+  private static void AddInherits(
+    List<SourceIntegrationPoint> sourcePoints,
+    List<TargetIntegrationPoint> targetPoints,
+    List<IntegrationPattern> patterns)
+  {
+    ItemKind[] onTypes = { ItemKind.Type };
+    bool doesBlockLoops = true;
+
+    AddCodePattern(
+      new CodePatternShape(DerivedId, DerivedName, BaseId, BaseName, InheritsId, InheritsName),
+      IntegrationIcon.Inherits,
+      onTypes,
+      doesBlockLoops,
+      sourcePoints,
+      targetPoints,
+      patterns);
+  }
+
+  private static void AddImplements(
+    List<SourceIntegrationPoint> sourcePoints,
+    List<TargetIntegrationPoint> targetPoints,
+    List<IntegrationPattern> patterns)
+  {
+    ItemKind[] onTypes = { ItemKind.Type };
+    bool doesBlockLoops = true;
+
+    AddCodePattern(
+      new CodePatternShape(TypePointId, TypePointName, InterfaceId, InterfaceName, ImplementsId, ImplementsName),
+      IntegrationIcon.Implements,
+      onTypes,
+      doesBlockLoops,
+      sourcePoints,
+      targetPoints,
+      patterns);
+  }
+
+  // Adds one pattern between code nodes with its single source → target pair; both points share
+  // the pattern's icon and kinds, and are automatic.
+  private static void AddCodePattern(
+    CodePatternShape shape,
+    IntegrationIcon icon,
+    ItemKind[] kinds,
+    bool doesBlockLoops,
+    List<SourceIntegrationPoint> sourcePoints,
+    List<TargetIntegrationPoint> targetPoints,
+    List<IntegrationPattern> patterns)
+  {
+    bool isAutomatic = true;
+
+    sourcePoints.Add(new SourceIntegrationPoint(shape.SourceId, shape.SourceName, icon, kinds, isAutomatic, doesBlockLoops));
+    targetPoints.Add(new TargetIntegrationPoint(shape.TargetId, shape.TargetName, icon, kinds, isAutomatic));
+
+    IntegrationPair[] pairs =
+    {
+      new IntegrationPair(shape.SourceId, shape.TargetId),
+    };
+
+    patterns.Add(new IntegrationPattern(shape.PatternId, shape.PatternName, pairs, doesBlockLoops));
+  }
+
+  private sealed record CodePatternShape(
+    ItemId SourceId,
+    string SourceName,
+    ItemId TargetId,
+    string TargetName,
+    ItemId PatternId,
+    string PatternName);
 }

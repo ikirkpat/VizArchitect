@@ -5,6 +5,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../VizArchitect.Core.Api/VizArchitect.Core.Api.csproj" />
+    <ProjectReference Include="../VizArchitect.CodePort/VizArchitect.CodePort.csproj" />
     <ProjectReference Include="../VizArchitect.Domain.Common/VizArchitect.Domain.Common.csproj" />
   </ItemGroup>
 </Project>

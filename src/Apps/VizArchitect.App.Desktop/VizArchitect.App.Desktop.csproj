@@ -22,5 +22,7 @@
     <ProjectReference Include="../../Core/VizArchitect.Domain.Common/VizArchitect.Domain.Common.csproj" />
     <!-- Referenced only for AddVizArchitectCore at startup; everything else goes through Core.Api. -->
     <ProjectReference Include="../../Core/VizArchitect.Core/VizArchitect.Core.csproj" />
+    <!-- Referenced only for AddCSharpCodeAdapter at startup; Core does all the work with it. -->
+    <ProjectReference Include="../../Adapters/VizArchitect.CodePort.Net/VizArchitect.CodePort.Net.csproj" />
   </ItemGroup>
 </Project>

@@ -42,7 +42,11 @@ JsonCodeLocationSettings settings =
   new JsonCodeLocationSettings(Path.Combine(folder.Path, "code-locations.json"));
 ```
 
-Setup is never shared between tests: no shared folder and no class or collection fixture holding
+Adapter tests read sample projects kept under `TestProjects/<case>/` in the test project, copied
+to the output folder and restored once per test run by a fixture (`SampleProjectsFixture`) that
+runs `dotnet restore`. The adapter only reads them, so sharing them is safe.
+
+Apart from those sample projects, setup is never shared between tests: no shared folder and no class or collection fixture holding
 files. Each test starts from an empty folder of its own, so tests can't see each other's files and
 can run in parallel. When a test needs files to already be there (for example, a folder that
 isn't empty), it writes them itself with `File` and `Directory` calls.
@@ -80,6 +84,10 @@ Failures are checked with `Assert.Throws<...>` (for example, loading a folder wi
   `Settings/` tests in `tests/Core/VizArchitect.Core.IntegrationTests/Settings/`.
 - One test class per class under test, named `<Class>Tests` (planned:
   `Storage/JsonSystemFolderStoreTests.cs`, `Settings/JsonCodeLocationSettingsTests.cs`).
+- Adapter tests are in `tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests`: one test class
+  per adapter (`CSharpCodeAdapterTests`), and one sample project per case (`NestedTypes`,
+  `PartialTypes`, `CallsThroughPrivate`, `Inheritance`, `ProjectReferences`, `PackageReferences`,
+  `NotCSharp`).
 - Test methods are named `<Method>_<Scenario or expected result>`, with more underscores only to
   split a long scenario (planned: `CheckFolder_AnEmptyOrMissingFolderIsUsable`,
   `Load_AfterSave_RoundTripsTheSystemItsComponentsSharedCodeLocationAndLastRefreshed`,
@@ -91,6 +99,10 @@ Failures are checked with `Assert.Throws<...>` (for example, loading a folder wi
   task T013) — a disposable that makes a unique folder under the OS temp folder and deletes it on
   dispose. Every test uses one.
 
-There are no fakes, base classes, or fixtures, and none should be added for the file system:
+- **`SampleProjectsFixture`**
+  (`tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests/SampleProjectsFixture.cs`) — restores
+  the sample C# projects once per run and gives each one's full path.
+
+There are no fakes or base classes, and no fixtures other than the sample projects one:
 these tests exist to run against real files. If a test seems to need new shared infrastructure,
 confirm with the user first.

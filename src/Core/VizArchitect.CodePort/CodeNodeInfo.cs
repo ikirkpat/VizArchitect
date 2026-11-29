@@ -1,0 +1,20 @@
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.CodePort;
+
+/// <summary>
+/// One public node a language adapter found: a namespace, folder, file, type or member.
+/// </summary>
+/// <param name="Key">Its key, unique within its project or package.</param>
+/// <param name="Kind">Its language-neutral kind.</param>
+/// <param name="KindLabel">The language's own name for its kind, such as «record».</param>
+/// <param name="Name">The name the user sees.</param>
+/// <param name="NamespaceParent">The node holding it when grouped by namespace, or null at the top.</param>
+/// <param name="FolderParent">The node holding it when grouped by folder, or null at the top.</param>
+public sealed record CodeNodeInfo(
+  CodeKey Key,
+  CodeNodeKind Kind,
+  string KindLabel,
+  string Name,
+  CodeKey? NamespaceParent,
+  CodeKey? FolderParent);

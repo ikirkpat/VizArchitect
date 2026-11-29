@@ -1,0 +1,22 @@
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.Core.Api;
+
+/// <summary>
+/// Names what a code level shows the inside of: a component, or a box (a build unit, package or
+/// node).
+/// </summary>
+/// <param name="ComponentId">The component, for its level; null otherwise.</param>
+/// <param name="Box">The build unit, package or node; null for a component.</param>
+public readonly record struct CodeScopeRef(ItemId? ComponentId, CodeBoxRef? Box)
+{
+  /// <summary>
+  /// The level of the component with this ID.
+  /// </summary>
+  public static CodeScopeRef ForComponent(ItemId id) => new CodeScopeRef(id, null);
+
+  /// <summary>
+  /// The level showing the inside of this box.
+  /// </summary>
+  public static CodeScopeRef ForBox(CodeBoxRef box) => new CodeScopeRef(null, box);
+}

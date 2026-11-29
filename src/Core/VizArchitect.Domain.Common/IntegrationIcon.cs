@@ -10,4 +10,13 @@ public enum IntegrationIcon
 
   /// <summary>An arrow: one system calling another.</summary>
   Arrow,
+
+  /// <summary>A call: code using a type or member.</summary>
+  Call,
+
+  /// <summary>Inheritance: a type built on a base type.</summary>
+  Inherits,
+
+  /// <summary>Implementation: a type fulfilling an interface.</summary>
+  Implements,
 }

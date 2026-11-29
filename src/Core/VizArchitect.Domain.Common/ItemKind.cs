@@ -16,4 +16,10 @@ public enum ItemKind
 
   /// <summary>A system the open system talks to.</summary>
   ExternalSystem,
+
+  /// <summary>A type found in a build unit's or external package's code.</summary>
+  Type,
+
+  /// <summary>A member of a type found in code.</summary>
+  Member,
 }
