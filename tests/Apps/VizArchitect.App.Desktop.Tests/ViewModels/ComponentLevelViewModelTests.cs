@@ -127,7 +127,7 @@ public class ComponentLevelViewModelTests
   }
 
   [Fact]
-  public void BoxMenuItems_AreOpenEditRenameEditCodeGenerateRemove()
+  public void BoxMenuItems_AreOpenEditRenameEditCodeGenerateExpandRemove()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
@@ -137,7 +137,7 @@ public class ComponentLevelViewModelTests
 
     // Then
     List<string> headers = level.BoxMenuItems.Select(item => item.Header).ToList();
-    Assert.Equal(new[] { MapText.Open, MapText.EditBuildUnit, MapText.RenameBuildUnit, MapText.EditCode, MapText.GenerateCode, MapText.RemoveBuildUnit }, headers);
+    Assert.Equal(new[] { MapText.Open, MapText.EditBuildUnit, MapText.RenameBuildUnit, MapText.EditCode, MapText.GenerateCode, MapText.Expand, MapText.RemoveBuildUnit }, headers);
   }
 
   [Fact]
@@ -694,5 +694,32 @@ public class ComponentLevelViewModelTests
     Assert.Equal("api", toCore.SourceKey);
     Assert.Equal(2, toCore.Count);
     Assert.Single(level.Lines, line => line.TargetKey == MapBoxViewModel.KeyOf(json));
+  }
+
+  [Fact]
+  public void Expand_BuildUnit_ReloadsWithIt()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ItemId apiId = ItemId.Parse("api");
+    openSystem.AddBuildUnit(OrdersId, apiId, "Orders API", null, null, null);
+    CodeBoxRef api = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, apiId));
+    CodeBoxRef shop = CodeBoxRef.ForNode(CodeOwnerRef.ForBuildUnit(OrdersId, apiId), CodeKey.Parse("N:Shop"));
+    CodeBoxDto shopBox = new CodeBoxDto(shop, "Shop", "«namespace»", CodeNodeKind.Namespace, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeBoxDto apiBox = new CodeBoxDto(api, "Orders API", "«build unit»", null, CodeOwnership.Viewed, true, true, false, new[] { shopBox }, null, null, false);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(new[] { apiBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode);
+    level.SelectedBox = level.Boxes[0];
+
+    // When
+    level.ExpandCommand.Execute(null);
+
+    // Then
+    Assert.Equal(new[] { api }, openSystem.CodeMapRequests[^1].Expanded);
+    MapBoxViewModel box = Assert.Single(level.Boxes);
+    Assert.Equal("api", box.Key);
+    Assert.True(box.IsExpanded);
+    Assert.Equal(MapBoxViewModel.KeyOf(shop), Assert.Single(box.Children).Key);
+    Assert.Contains(level.BoxMenuItems, item => item.Header == MapText.Collapse);
   }
 }

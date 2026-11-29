@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 
 namespace VizArchitect.App.Desktop.Views;
 
@@ -43,5 +44,14 @@ public partial class SystemMapView : UserControl
   public SystemMapView()
   {
     InitializeComponent();
+    AddExpandShortcut();
+  }
+
+  // Ctrl+E (Cmd+E on macOS) expands the selected box, or collapses it when it's expanded. The
+  // XAML binds it to its command; the platform decides its key.
+  private void AddExpandShortcut()
+  {
+    KeyBinding binding = KeyBindings.Single(candidate => candidate.Gesture?.Key == Key.E);
+    binding.Gesture = new KeyGesture(Key.E, PlatformKeys.CommandModifiers());
   }
 }

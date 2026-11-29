@@ -366,6 +366,109 @@ public class CodeMapBuilderTests
     Assert.Equal(edge.Key, Assert.Single(map.Lines).To);
   }
 
+  [Fact]
+  public void Expanded_BoxHoldsItsChildren()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode();
+    CodeBoxKey orders = new CodeBoxKey(Api, CodeKey.Parse("N:Shop.Orders"));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "N:Shop"), expanded: new[] { orders });
+
+    // Then
+    CodeMapBox box = map.Boxes.Single(candidate => candidate.Key == orders);
+    Assert.True(box.IsExpanded);
+    Assert.Equal(new[] { "T:Shop.Orders.Order" }, KeysOf(box.Children));
+    Assert.False(map.Boxes.Single(candidate => candidate.Key.Key!.Value == "T:Shop.Root").IsExpanded);
+  }
+
+  [Fact]
+  public void Expanded_InsideExpanded_Nests()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode();
+    CodeBoxKey orders = new CodeBoxKey(Api, CodeKey.Parse("N:Shop.Orders"));
+    CodeBoxKey order = new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Orders.Order"));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "N:Shop"), expanded: new[] { orders, order });
+
+    // Then
+    CodeMapBox orderBox = Assert.Single(map.Boxes.Single(box => box.Key == orders).Children);
+    Assert.True(orderBox.IsExpanded);
+    Assert.Equal(new[] { "T:Shop.Orders.Order.Line", "M:Shop.Orders.Order.Save" }, KeysOf(orderBox.Children));
+  }
+
+  [Fact]
+  public void Expanded_LinesStartAtInnerBoxes()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Orders.Order.Save", Api, "M:Shop.Root.Run", ItemKind.Member));
+    CodeBoxKey orders = new CodeBoxKey(Api, CodeKey.Parse("N:Shop.Orders"));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "N:Shop"), expanded: new[] { orders });
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Orders.Order")), line.From);
+    Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Root")), line.To);
+  }
+
+  [Fact]
+  public void Expanded_MemberIsIgnored()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode();
+    CodeBoxKey save = new CodeBoxKey(Api, CodeKey.Parse("M:Shop.Orders.Order.Save"));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"), expanded: new[] { save });
+
+    // Then
+    CodeMapBox box = map.Boxes.Single(candidate => candidate.Key == save);
+    Assert.False(box.IsExpanded);
+    Assert.Empty(box.Children);
+  }
+
+  [Fact]
+  public void ComponentScope_ExpandedBuildUnit_ShowsItsTopGroups()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system);
+    CodeBoxKey api = new CodeBoxKey(Api, null);
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId), expanded: new[] { api });
+
+    // Then
+    CodeMapBox box = map.Boxes.Single(candidate => candidate.Key == api);
+    Assert.True(box.IsExpanded);
+    Assert.Equal(new[] { "N:Shop" }, KeysOf(box.Children));
+    Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("N:Shop")), Assert.Single(map.Lines).From);
+  }
+
+  [Fact]
+  public void ComponentScope_ExpandedPackage_ShowsTouchedNodes()
+  {
+    // Given
+    CodeOwner json = CodeOwner.ForPackage("json@1.0.0");
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", json, "M:Json.Convert.Write", ItemKind.Member));
+    GiveJsonPackage(system);
+    CodeBoxKey package = new CodeBoxKey(json, null);
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId), expanded: new[] { package });
+
+    // Then
+    CodeMapBox box = map.Boxes.Single(candidate => candidate.Key == package);
+    Assert.True(box.IsExpanded);
+    Assert.Equal(new[] { "N:Json" }, KeysOf(box.Children));
+    Assert.Equal(new CodeBoxKey(json, CodeKey.Parse("M:Json.Convert.Write")), Assert.Single(map.Lines).To);
+  }
+
   internal static void GiveCoreCode(SoftwareSystem system, params Integration[] links)
   {
     CodeNode[] nodes =

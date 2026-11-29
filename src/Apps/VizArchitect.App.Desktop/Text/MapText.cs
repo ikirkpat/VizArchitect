@@ -68,6 +68,12 @@ public static class MapText
   /// <summary>Shows the level below the selected item: a box menu item.</summary>
   public const string Open = "Open";
 
+  /// <summary>Shows a box's contents inside it: a box menu item.</summary>
+  public const string Expand = "Expand";
+
+  /// <summary>Hides an expanded box's contents again: a box menu item.</summary>
+  public const string Collapse = "Collapse";
+
   /// <summary>Edits the selected component: a component menu item.</summary>
   public const string EditComponent = "Edit";
 

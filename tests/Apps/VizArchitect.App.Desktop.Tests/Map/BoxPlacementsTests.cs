@@ -194,4 +194,28 @@ public class BoxPlacementsTests
     // Then
     Assert.True(placements.All["orders"].Bottom < placements.All["billing"].Top);
   }
+
+  [Fact]
+  public void Sync_NestedKeys_KeepDraggedSpots()
+  {
+    // Given
+    MapBoxViewModel closedOrder = NestedBoxLayoutTests.Leaf("T:Order");
+    MapBoxViewModel root = NestedBoxLayoutTests.Leaf("T:Root");
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(new[] { closedOrder, root });
+    Point movedTo = new Point(600, 400);
+    placements.Move(root.Key, movedTo);
+    MapBoxViewModel expandedOrder = NestedBoxLayoutTests.Expanded("T:Order", NestedBoxLayoutTests.Leaf("M:Order.Save"));
+    Point orderTopLeft = placements.All[closedOrder.Key].TopLeft;
+
+    // When
+    placements.Sync(new[] { expandedOrder, root });
+
+    // Then
+    Assert.Equal(movedTo, placements.All[root.Key].TopLeft);
+    Assert.Equal(orderTopLeft, placements.All[expandedOrder.Key].TopLeft);
+    Rect save = placements.All[expandedOrder.Children[0].Key];
+    Assert.True(placements.All[expandedOrder.Key].Contains(save));
+    Assert.Equal(expandedOrder.Children[0].Key, placements.BoxAt(save.Center));
+  }
 }

@@ -29,21 +29,38 @@ public sealed class MapBoxViewModel
     IsExternal = isExternal;
   }
 
-  private MapBoxViewModel(CodeBoxDto box)
+  private MapBoxViewModel(CodeBoxDto box, ItemId? id, string key, string name, string? previousKey, string? kindLabel)
   {
-    Key = KeyOf(box.Ref);
-    Name = box.Name;
+    Id = id;
+    Key = key;
+    PreviousKey = previousKey;
+    Name = name;
     Node = box.Ref;
-    KindLabel = box.KindLabel;
+    KindLabel = kindLabel;
     Shape = ShapeOf(box.Kind);
     CanExpand = box.CanExpand;
+    IsExpanded = box.IsExpanded;
+    Children = box.Children.Select(ForCode).ToList();
     IsExternal = box.Ownership == CodeOwnership.External;
   }
 
   /// <summary>
   /// The box for a build unit, package or code node on a code level.
   /// </summary>
-  public static MapBoxViewModel ForCode(CodeBoxDto box) => new MapBoxViewModel(box);
+  public static MapBoxViewModel ForCode(CodeBoxDto box)
+  {
+    string key = KeyOf(box.Ref);
+    return new MapBoxViewModel(box, null, key, box.Name, null, box.KindLabel);
+  }
+
+  /// <summary>
+  /// This item box, standing for the code box Core gave for its item: it keeps its ID, key and
+  /// name, and takes the code box's contents and expand state.
+  /// </summary>
+  public MapBoxViewModel WithCode(CodeBoxDto box)
+  {
+    return new MapBoxViewModel(box, Id, Key, Name, PreviousKey, KindLabel);
+  }
 
   /// <summary>
   /// The key a code box is laid out under: unique across build units, packages and their nodes.
@@ -100,6 +117,31 @@ public sealed class MapBoxViewModel
   /// Whether the box has contents that can be opened or expanded.
   /// </summary>
   public bool CanExpand { get; }
+
+  /// <summary>
+  /// Whether the box shows its contents inside it.
+  /// </summary>
+  public bool IsExpanded { get; }
+
+  /// <summary>
+  /// The boxes shown inside it while it's expanded.
+  /// </summary>
+  public IReadOnlyList<MapBoxViewModel> Children { get; } = Array.Empty<MapBoxViewModel>();
+
+  /// <summary>
+  /// The box and every box inside it, however deep.
+  /// </summary>
+  public IEnumerable<MapBoxViewModel> WithDescendants()
+  {
+    yield return this;
+    foreach (MapBoxViewModel child in Children)
+    {
+      foreach (MapBoxViewModel inner in child.WithDescendants())
+      {
+        yield return inner;
+      }
+    }
+  }
 
   /// <summary>
   /// Whether the item belongs to another system rather than the open one: an external system's box

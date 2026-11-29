@@ -27,6 +27,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
   [ObservableProperty]
   private MapLineViewModel? selectedLine;
 
+  private readonly List<CodeBoxRef> expanded = new List<CodeBoxRef>();
+
   /// <summary>
   /// Creates a level of the open system's map.
   /// </summary>
@@ -57,6 +59,11 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// One line per link between the items on this level.
   /// </summary>
   public ObservableCollection<MapLineViewModel> Lines { get; } = new ObservableCollection<MapLineViewModel>();
+
+  /// <summary>
+  /// Every box on this level, with the boxes shown inside expanded ones.
+  /// </summary>
+  public IEnumerable<MapBoxViewModel> AllBoxes => Boxes.SelectMany(box => box.WithDescendants());
 
   /// <summary>
   /// The entries of the menu shown when empty space on this level is right-clicked.
@@ -198,6 +205,24 @@ public abstract partial class MapLevelViewModel : ObservableObject
   protected IDialogService Dialogs { get; }
 
   /// <summary>
+  /// The boxes expanded in place on this level. Screen state: kept while the system is open.
+  /// </summary>
+  protected IReadOnlyCollection<CodeBoxRef> Expanded => expanded;
+
+  /// <summary>
+  /// The box menu entry that expands the selected box, or collapses it when it's expanded.
+  /// </summary>
+  protected MapMenuItemViewModel ExpandOrCollapseMenuItem()
+  {
+    if (SelectedBox?.IsExpanded == true)
+    {
+      return new MapMenuItemViewModel(MapText.Collapse, CollapseCommand);
+    }
+
+    return new MapMenuItemViewModel(MapText.Expand, ExpandCommand);
+  }
+
+  /// <summary>
   /// The link end a box's item is. Only called on levels whose items have source points, which
   /// override it.
   /// </summary>
@@ -273,7 +298,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
       Boxes.Add(box);
     }
 
-    SelectedBox = Boxes.FirstOrDefault(box => box.Key == selectedKey);
+    SelectedBox = AllBoxes.FirstOrDefault(box => box.Key == selectedKey);
     OnPropertyChanged(nameof(IsEmpty));
   }
 
@@ -339,7 +364,54 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private void NotifySelectionChanged()
   {
     RemoveIntegrationCommand.NotifyCanExecuteChanged();
+    ExpandCommand.NotifyCanExecuteChanged();
+    CollapseCommand.NotifyCanExecuteChanged();
+    ToggleExpandCommand.NotifyCanExecuteChanged();
     OnSelectionChanged();
+  }
+
+  // Shows a box's contents inside it: the box clicked, or the selected one.
+  [RelayCommand(CanExecute = nameof(CanExpand))]
+  private void Expand(MapBoxViewModel? box)
+  {
+    MapBoxViewModel target = (box ?? SelectedBox)!;
+    expanded.Add(target.Node!.Value);
+    Reload(null);
+  }
+
+  [RelayCommand(CanExecute = nameof(CanCollapse))]
+  private void Collapse(MapBoxViewModel? box)
+  {
+    MapBoxViewModel target = (box ?? SelectedBox)!;
+    expanded.Remove(target.Node!.Value);
+    Reload(null);
+  }
+
+  // Ctrl+E: expands the selected box, or collapses it when it's expanded.
+  [RelayCommand(CanExecute = nameof(CanToggleExpand))]
+  private void ToggleExpand()
+  {
+    if (SelectedBox!.IsExpanded)
+    {
+      Collapse(null);
+      return;
+    }
+
+    Expand(null);
+  }
+
+  private bool CanToggleExpand() => CanExpand(null) || CanCollapse(null);
+
+  private bool CanExpand(MapBoxViewModel? box)
+  {
+    MapBoxViewModel? target = box ?? SelectedBox;
+    return target?.Node is not null && target.CanExpand && !target.IsExpanded;
+  }
+
+  private bool CanCollapse(MapBoxViewModel? box)
+  {
+    MapBoxViewModel? target = box ?? SelectedBox;
+    return target?.Node is not null && target.IsExpanded;
   }
 
   // Lines of links found in code stand for no one link, so there's nothing to remove.

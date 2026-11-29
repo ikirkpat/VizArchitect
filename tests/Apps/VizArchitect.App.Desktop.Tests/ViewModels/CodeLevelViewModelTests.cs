@@ -82,7 +82,7 @@ public class CodeLevelViewModelTests
 
     // Then
     Assert.Empty(level.MapMenuItems);
-    Assert.Equal(new[] { MapText.Open }, level.BoxMenuItems.Select(item => item.Header));
+    Assert.Equal(new[] { MapText.Open, MapText.Expand }, level.BoxMenuItems.Select(item => item.Header));
     Assert.False(level.RemoveSelectedCommand.CanExecute(null));
   }
 
@@ -180,6 +180,79 @@ public class CodeLevelViewModelTests
 
     // Then
     Assert.DoesNotContain(level.LineMenuItems, item => item.Header == MapText.RemoveIntegration);
+  }
+
+  [Fact]
+  public void Expand_AddsToExpandedAndReloads()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(order));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    level.SelectedBox = level.Boxes[0];
+
+    // When
+    level.ExpandCommand.Execute(null);
+
+    // Then
+    Assert.Equal(2, openSystem.CodeMapRequests.Count);
+    Assert.Equal(new[] { order.Ref }, openSystem.CodeMapRequests[1].Expanded);
+    Assert.Equal(MapText.Expand, Assert.Single(level.BoxMenuItems, item => item.Command == level.ExpandCommand).Header);
+  }
+
+  [Fact]
+  public void Collapse_RemovesIt()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type) with { IsExpanded = true };
+    openSystem.ScriptCodeMap(ApiScope, MapOf(order));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    level.ExpandCommand.Execute(level.Boxes[0]);
+    level.SelectedBox = level.Boxes[0];
+
+    // When
+    bool canExpand = level.ExpandCommand.CanExecute(null);
+    level.CollapseCommand.Execute(null);
+
+    // Then
+    Assert.False(canExpand);
+    Assert.Empty(openSystem.CodeMapRequests[^1].Expanded);
+    Assert.Contains(level.BoxMenuItems, item => item.Header == MapText.Collapse);
+  }
+
+  [Fact]
+  public void Expand_CannotRunOnMember()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(Box("M:Shop.Order.Save", "Save()", "«method»", CodeNodeKind.Member)));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // When
+    bool canExpand = level.ExpandCommand.CanExecute(level.Boxes[0]);
+
+    // Then
+    Assert.False(canExpand);
+  }
+
+  [Fact]
+  public void Reload_ExpandedBox_HoldsChildBoxes()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    CodeBoxDto save = Box("M:Shop.Order.Save", "Save()", "«method»", CodeNodeKind.Member);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type) with { IsExpanded = true, Children = new[] { save } };
+    openSystem.ScriptCodeMap(ApiScope, MapOf(order));
+
+    // When
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // Then
+    MapBoxViewModel box = Assert.Single(level.Boxes);
+    Assert.True(box.IsExpanded);
+    Assert.Equal(MapBoxViewModel.KeyOf(save.Ref), Assert.Single(box.Children).Key);
   }
 
   internal static FakeOpenSystem OpenSystemWithApi(bool hasCode)

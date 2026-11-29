@@ -66,7 +66,7 @@ public sealed partial class MapCanvas
   /// </summary>
   public IBrush FillOf(string boxKey)
   {
-    MapBoxViewModel box = Level!.Boxes.Single(candidate => candidate.Key == boxKey);
+    MapBoxViewModel box = Level!.AllBoxes.Single(candidate => candidate.Key == boxKey);
     return FillOf(box);
   }
 

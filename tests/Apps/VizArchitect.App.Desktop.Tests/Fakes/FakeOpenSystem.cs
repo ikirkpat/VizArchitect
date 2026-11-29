@@ -33,6 +33,7 @@ public sealed class FakeOpenSystem : IOpenSystem
   private readonly Dictionary<BuildUnitRef, string> codeProblems = new Dictionary<BuildUnitRef, string>();
   private readonly Dictionary<CodeScopeRef, CodeMapDto> codeMaps = new Dictionary<CodeScopeRef, CodeMapDto>();
   private readonly List<CodeMapRequest> codeMapRequests = new List<CodeMapRequest>();
+  private Func<CodeMapRequest, CodeMapDto>? codeMapAnswer;
 
   /// <summary>
   /// Creates an open system as it would be after starting or opening it.
@@ -103,10 +104,21 @@ public sealed class FakeOpenSystem : IOpenSystem
   /// </summary>
   public void ScriptCodeMap(CodeScopeRef scope, CodeMapDto map) => codeMaps[scope] = map;
 
+  /// <summary>
+  /// Makes <see cref="CodeMapFor"/> work out every answer from the request, for tests where the map
+  /// depends on what's expanded or shown. Takes over from <see cref="ScriptCodeMap"/>.
+  /// </summary>
+  public void AnswerCodeMap(Func<CodeMapRequest, CodeMapDto> answer) => codeMapAnswer = answer;
+
   /// <inheritdoc />
   public CodeMapDto CodeMapFor(CodeMapRequest request)
   {
     codeMapRequests.Add(request);
+    if (codeMapAnswer is not null)
+    {
+      return codeMapAnswer(request);
+    }
+
     if (codeMaps.TryGetValue(request.Scope, out CodeMapDto? map))
     {
       return map;

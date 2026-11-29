@@ -47,6 +47,9 @@ public sealed partial class MapCanvas : Control
   private const double FontSize = 14;
   private const double KindLabelFontSize = 11;
   private const double KindLabelGap = 2;
+  private const double ToggleSize = 14;
+  private const double ToggleInset = 4;
+  private const double ToggleStroke = 1.5;
   private const double BorderThickness = 1;
   private const double SelectedBorderThickness = 3;
   private const double DragThreshold = LinkGesture.DragThreshold;
@@ -161,6 +164,21 @@ public sealed partial class MapCanvas : Control
   }
 
   /// <summary>
+  /// Where a box's +/− toggle is drawn, in map units, or null when it has none: only boxes with
+  /// contents on code levels can be expanded in place.
+  /// </summary>
+  public Rect? ToggleSpotOf(string boxKey)
+  {
+    MapBoxViewModel? box = BoxWithKey(boxKey);
+    if (box?.Node is null || !box.CanExpand || !LaidOutBoxes.TryGetValue(boxKey, out Rect bounds))
+    {
+      return null;
+    }
+
+    return new Rect(bounds.Right - ToggleInset - ToggleSize, bounds.Top + ToggleInset, ToggleSize, ToggleSize);
+  }
+
+  /// <summary>
   /// The «kind» label drawn above a box's name, or null when it has none or isn't on the level.
   /// </summary>
   public string? KindLabelOf(string boxKey) => BoxWithKey(boxKey)?.KindLabel;
@@ -183,7 +201,7 @@ public sealed partial class MapCanvas : Control
 
     using DrawingContext.PushedState transform = context.PushTransform(Viewport.Transform);
     DrawLines(context);
-    foreach (MapBoxViewModel box in CurrentBoxes())
+    foreach (MapBoxViewModel box in AllCurrentBoxes())
     {
       if (!LaidOutBoxes.TryGetValue(box.Key, out Rect bounds))
       {
@@ -256,6 +274,11 @@ public sealed partial class MapCanvas : Control
     if (buttons.IsRightButtonPressed)
     {
       OpenMenu(pressedAt, pressedBox);
+      return;
+    }
+
+    if (buttons.IsLeftButtonPressed && HandleTogglePress(pressedBox, pressedAt))
+    {
       return;
     }
 
@@ -378,6 +401,12 @@ public sealed partial class MapCanvas : Control
       return;
     }
 
+    // A box inside an expanded box stays where the layout puts it.
+    if (!current.Placements.IsTopBox(pressedBox.Key))
+    {
+      return;
+    }
+
     drag = PointerDrag.MovingBox;
     draggedBoxStartTopLeft = LaidOutBoxes[pressedBox.Key].TopLeft;
   }
@@ -412,7 +441,43 @@ public sealed partial class MapCanvas : Control
     return BoxWithKey(key);
   }
 
-  private MapBoxViewModel? BoxWithKey(string? key) => CurrentBoxes().FirstOrDefault(box => box.Key == key);
+  private MapBoxViewModel? BoxWithKey(string? key) => AllCurrentBoxes().FirstOrDefault(box => box.Key == key);
+
+  // A click on a box's +/− toggle expands or collapses it. Returns whether there was one there.
+  private bool HandleTogglePress(MapBoxViewModel? pressedBox, Point pressedAt)
+  {
+    if (Level is null || pressedBox is null)
+    {
+      return false;
+    }
+
+    Rect? toggle = ToggleSpotOf(pressedBox.Key);
+    if (toggle is null || !toggle.Value.Contains(pressedAt))
+    {
+      return false;
+    }
+
+    if (pressedBox.IsExpanded)
+    {
+      Level.CollapseCommand.Execute(pressedBox);
+    }
+    else
+    {
+      Level.ExpandCommand.Execute(pressedBox);
+    }
+
+    return true;
+  }
+
+  private IEnumerable<MapBoxViewModel> AllCurrentBoxes()
+  {
+    if (Level is null)
+    {
+      return Enumerable.Empty<MapBoxViewModel>();
+    }
+
+    return Level.AllBoxes;
+  }
 
   private IEnumerable<MapBoxViewModel> CurrentBoxes()
   {
@@ -573,7 +638,7 @@ public sealed partial class MapCanvas : Control
     FormattedText name = BoxText(box.Name, FontSize, TextColor, bounds, 2);
     FormattedText? kindLabel = KindLabelText(box, bounds);
     double kindLabelHeight = kindLabel is null ? 0 : kindLabel.Height + KindLabelGap;
-    double top = bounds.Center.Y - ((name.Height + kindLabelHeight) / 2);
+    double top = TextTopOf(box, bounds, name.Height + kindLabelHeight);
 
     if (kindLabel is not null)
     {
@@ -582,6 +647,45 @@ public sealed partial class MapCanvas : Control
 
     Point nameOrigin = new Point(bounds.X + BoxCornerRadius, top + kindLabelHeight);
     context.DrawText(name, nameOrigin);
+    DrawToggle(context, box);
+  }
+
+  // A closed box has its text in the middle; an expanded one has it at the top, above its children.
+  private static double TextTopOf(MapBoxViewModel box, Rect bounds, double textHeight)
+  {
+    if (box.IsExpanded)
+    {
+      return bounds.Top + ((NestedBoxLayout.HeaderHeight - textHeight) / 2);
+    }
+
+    return bounds.Center.Y - (textHeight / 2);
+  }
+
+  // A small square with + to expand or − to collapse.
+  private void DrawToggle(DrawingContext context, MapBoxViewModel box)
+  {
+    Rect? spot = ToggleSpotOf(box.Key);
+    if (spot is null)
+    {
+      return;
+    }
+
+    Rect toggle = spot.Value;
+    Pen pen = new Pen(BoxBorder, ToggleStroke);
+    context.DrawRectangle(Brushes.White, pen, toggle);
+
+    double inset = toggle.Width / 4;
+    Point left = new Point(toggle.Left + inset, toggle.Center.Y);
+    Point right = new Point(toggle.Right - inset, toggle.Center.Y);
+    context.DrawLine(pen, left, right);
+    if (box.IsExpanded)
+    {
+      return;
+    }
+
+    Point top = new Point(toggle.Center.X, toggle.Top + inset);
+    Point bottom = new Point(toggle.Center.X, toggle.Bottom - inset);
+    context.DrawLine(pen, top, bottom);
   }
 
   private static FormattedText? KindLabelText(MapBoxViewModel box, Rect bounds)

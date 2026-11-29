@@ -4,9 +4,10 @@ using VizArchitect.App.Desktop.ViewModels;
 namespace VizArchitect.App.Desktop.Map;
 
 /// <summary>
-/// Where each box sits on the map, in map units, while the system is open. Boxes keep their spot
-/// when the box list changes; only boxes with no spot are placed by <see cref="BoxLayout"/>.
-/// Spots are never saved.
+/// Where each box sits on the map, in map units, while the system is open. Top boxes keep their
+/// spot when the box list changes, and when they're expanded or collapsed; only boxes with no spot
+/// are placed. Boxes inside an expanded box are placed inside it by <see cref="NestedBoxLayout"/>,
+/// keyed by their own full keys. Spots are never saved.
 /// </summary>
 public sealed class BoxPlacements
 {
@@ -19,13 +20,16 @@ public sealed class BoxPlacements
   private const double GapBelowPlacedBoxes = 40;
 
   private readonly BoxLayout boxLayout = new BoxLayout();
+  private readonly NestedBoxLayout nestedLayout = new NestedBoxLayout();
   private Dictionary<string, Rect> spots = new Dictionary<string, Rect>();
+  private Dictionary<string, Rect> allSpots = new Dictionary<string, Rect>();
+  private IReadOnlyList<MapBoxViewModel> lastBoxes = Array.Empty<MapBoxViewModel>();
   private Point? rightClickSpot;
 
   /// <summary>
-  /// Every box's bounds, in map units, keyed by the box's key.
+  /// Every box's bounds, in map units, keyed by the box's key, boxes inside expanded ones included.
   /// </summary>
-  public IReadOnlyDictionary<string, Rect> All => spots;
+  public IReadOnlyDictionary<string, Rect> All => allSpots;
 
   /// <summary>
   /// Catches up with the box list: boxes already placed keep their spot (a box whose key just
@@ -36,20 +40,24 @@ public sealed class BoxPlacements
   /// <param name="links">The links between them, so new boxes are laid out in layers.</param>
   public void Sync(IReadOnlyList<MapBoxViewModel> boxes, IReadOnlyList<LayoutEdge>? links = null)
   {
+    IReadOnlyList<LayoutEdge> edges = links ?? Array.Empty<LayoutEdge>();
+    nestedLayout.Reset(edges);
+
     Dictionary<string, Rect> keptSpots = new Dictionary<string, Rect>();
     List<MapBoxViewModel> unplacedBoxes = new List<MapBoxViewModel>();
     foreach (MapBoxViewModel box in boxes)
     {
+      Size size = nestedLayout.SizeOf(box);
       Rect? knownSpot = KnownSpotOf(box);
       if (knownSpot is not null)
       {
-        keptSpots.Add(box.Key, knownSpot.Value);
+        keptSpots.Add(box.Key, new Rect(knownSpot.Value.TopLeft, size));
         continue;
       }
 
       if (rightClickSpot is not null)
       {
-        keptSpots.Add(box.Key, new Rect(rightClickSpot.Value, BoxSize));
+        keptSpots.Add(box.Key, new Rect(rightClickSpot.Value, size));
         rightClickSpot = null;
         continue;
       }
@@ -58,8 +66,9 @@ public sealed class BoxPlacements
     }
 
     spots = keptSpots;
-    IReadOnlyList<LayoutEdge> edges = links ?? Array.Empty<LayoutEdge>();
     LayOut(unplacedBoxes, edges);
+    lastBoxes = boxes;
+    PlaceInsideBoxes();
   }
 
   /// <summary>
@@ -84,24 +93,35 @@ public sealed class BoxPlacements
   /// </summary>
   public void Move(string key, Point topLeft)
   {
-    spots[key] = new Rect(topLeft, BoxSize);
+    Size size = spots.TryGetValue(key, out Rect spot) ? spot.Size : BoxSize;
+    spots[key] = new Rect(topLeft, size);
+    PlaceInsideBoxes();
   }
 
   /// <summary>
-  /// The key of the box under a map point, or null if there's none.
+  /// The key of the innermost box under a map point, or null if there's none.
   /// </summary>
   public string? BoxAt(Point mapPoint)
   {
-    foreach (KeyValuePair<string, Rect> spot in spots)
+    string? innermost = null;
+    double innermostArea = double.MaxValue;
+    foreach (KeyValuePair<string, Rect> spot in allSpots)
     {
-      if (spot.Value.Contains(mapPoint))
+      double area = spot.Value.Width * spot.Value.Height;
+      if (spot.Value.Contains(mapPoint) && area < innermostArea)
       {
-        return spot.Key;
+        innermost = spot.Key;
+        innermostArea = area;
       }
     }
 
-    return null;
+    return innermost;
   }
+
+  /// <summary>
+  /// Whether a box is a top box, which can be dragged, rather than one inside an expanded box.
+  /// </summary>
+  public bool IsTopBox(string key) => spots.ContainsKey(key);
 
   /// <summary>
   /// Forgets every spot, and any right-click spot, so the next <see cref="Sync"/> lays out every
@@ -110,6 +130,7 @@ public sealed class BoxPlacements
   public void Clear()
   {
     spots = new Dictionary<string, Rect>();
+    allSpots = new Dictionary<string, Rect>();
     rightClickSpot = null;
   }
 
@@ -136,7 +157,7 @@ public sealed class BoxPlacements
     }
 
     List<LayoutBox> layoutBoxes = unplacedBoxes
-      .Select(box => new LayoutBox(box.Key, BoxSize))
+      .Select(box => new LayoutBox(box.Key, nestedLayout.SizeOf(box)))
       .ToList();
 
     IReadOnlyDictionary<string, Rect> layout = boxLayout.Layout(layoutBoxes, edges);
@@ -145,6 +166,18 @@ public sealed class BoxPlacements
     {
       spots.Add(entry.Key, entry.Value.Translate(offset));
     }
+  }
+
+  // Every top box where it is, and every box inside an expanded one where it belongs inside it.
+  private void PlaceInsideBoxes()
+  {
+    Dictionary<string, Rect> placed = new Dictionary<string, Rect>(spots);
+    foreach (MapBoxViewModel box in lastBoxes.Where(candidate => spots.ContainsKey(candidate.Key)))
+    {
+      nestedLayout.AddSpots(placed, box, spots[box.Key].TopLeft);
+    }
+
+    allSpots = placed;
   }
 
   // A layout starts at (0, 0), so boxes laid out next to boxes that already have a spot go below

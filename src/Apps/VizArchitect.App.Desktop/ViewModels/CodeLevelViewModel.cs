@@ -81,6 +81,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
       return new[]
       {
         new MapMenuItemViewModel(MapText.Open, OpenCodeBoxCommand),
+        ExpandOrCollapseMenuItem(),
       };
     }
   }
@@ -162,7 +163,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
 
   private CodeMapRequest RequestFor()
   {
-    return new CodeMapRequest(Scope, Array.Empty<CodeBoxRef>(), showsPlatformLibraries());
+    return new CodeMapRequest(Scope, Expanded.ToList(), showsPlatformLibraries());
   }
 
   // Opens the box clicked, or the selected one when the box menu's Open is picked.

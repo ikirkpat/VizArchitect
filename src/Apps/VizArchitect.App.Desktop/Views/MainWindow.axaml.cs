@@ -60,7 +60,7 @@ public partial class MainWindow : Window
   // InputGesture shows the shortcut in the menu.
   private void SetMenuShortcuts(MainWindowViewModel viewModel)
   {
-    KeyModifiers commandModifiers = CommandModifiers();
+    KeyModifiers commandModifiers = PlatformKeys.CommandModifiers();
     SetShortcut(NewSystemMenuItem, new KeyGesture(Key.N, commandModifiers), viewModel.NewSystemCommand);
     SetShortcut(OpenSystemMenuItem, new KeyGesture(Key.O, commandModifiers), viewModel.OpenSystemCommand);
     SetShortcut(SaveMenuItem, new KeyGesture(Key.S, commandModifiers), viewModel.SaveCommand);
@@ -72,17 +72,6 @@ public partial class MainWindow : Window
 
     SetShortcut(FitToViewMenuItem, new KeyGesture(Key.V, commandModifiers), viewModel.FitToViewCommand);
     SetShortcut(ResetLayoutMenuItem, new KeyGesture(Key.L, commandModifiers), viewModel.ResetLayoutCommand);
-  }
-
-  private static KeyModifiers CommandModifiers()
-  {
-    KeyModifiers? platformModifiers = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers;
-    if (platformModifiers is null)
-    {
-      return KeyModifiers.Control;
-    }
-
-    return platformModifiers.Value;
   }
 
   private void SetShortcut(MenuItem menuItem, KeyGesture gesture, ICommand command)

@@ -72,6 +72,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
         new MapMenuItemViewModel(MapText.RenameBuildUnit, RenameBuildUnitCommand),
         new MapMenuItemViewModel(MapText.EditCode, EditCodeCommand),
         new MapMenuItemViewModel(generateHeader, GenerateCodeCommand),
+        ExpandOrCollapseMenuItem(),
         new MapMenuItemViewModel(MapText.RemoveBuildUnit, RemoveBuildUnitCommand),
       };
     }
@@ -126,14 +127,16 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   /// <inheritdoc />
   protected override void Reload(ItemIdChange? idChange)
   {
+    CodeMapDto codeMap = ComponentCodeMap();
     List<MapBoxViewModel> boxes = new List<MapBoxViewModel>();
     foreach (BuildUnitDto buildUnit in BuildUnits())
     {
       string? previousKey = PreviousKeyOf(buildUnit, idChange);
-      boxes.Add(new MapBoxViewModel(buildUnit.Id, buildUnit.Name, previousKey));
+      MapBoxViewModel box = new MapBoxViewModel(buildUnit.Id, buildUnit.Name, previousKey);
+      CodeBoxDto? codeBox = codeMap.Boxes.FirstOrDefault(candidate => IsBuildUnit(candidate.Ref, buildUnit.Id));
+      boxes.Add(codeBox is null ? box : box.WithCode(codeBox));
     }
 
-    CodeMapDto codeMap = ComponentCodeMap();
     IEnumerable<MapBoxViewModel> codeBoxes = codeMap.Boxes
       .Where(box => !IsOwnBuildUnit(box.Ref))
       .Select(MapBoxViewModel.ForCode);
@@ -147,7 +150,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   // Core works them out. Empty if the component is gone.
   private CodeMapDto ComponentCodeMap()
   {
-    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForComponent(ComponentId), Array.Empty<CodeBoxRef>(), false);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForComponent(ComponentId), Expanded.ToList(), false);
     try
     {
       return OpenSystem.CodeMapFor(request);
@@ -156,6 +159,11 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     {
       return new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>());
     }
+  }
+
+  private bool IsBuildUnit(CodeBoxRef box, ItemId buildUnitId)
+  {
+    return IsOwnBuildUnit(box) && box.Owner.BuildUnit!.Value.Id == buildUnitId;
   }
 
   // A code box that stands for one of this component's own build units, which already have boxes.

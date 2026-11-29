@@ -260,17 +260,21 @@ user likes; lines start at the inner boxes.
 **Test on its own:** builder with an expanded set; level view model toggling; `NestedBoxLayout`
 alone.
 
-- [ ] T129 [P] [A6] RED: unit (`CodeMapBuilderTests.cs`) `Expanded_BoxHoldsItsChildren`, `Expanded_InsideExpanded_Nests`, `Expanded_LinesStartAtInnerBoxes`, `Expanded_MemberIsIgnored`, `ComponentScope_ExpandedBuildUnit_ShowsItsTopGroups`. Fails today: `Expanded` is ignored.
-- [ ] T130 [A6] GREEN: use `CodeMapRequest.Expanded` in `CodeMapBuilder.cs` (children, `IsExpanded`, roll-up to inner boxes); map `Children` in `SystemMapper.cs`.
-- [ ] T131 [A6] REFACTOR: tidy T130; run the Core unit suite.
-- [ ] T132 [P] [A6] RED: unit (`CodeLevelViewModelTests.cs`) `Expand_AddsToExpandedAndReloads`, `Collapse_RemovesIt`, `Expand_CannotRunOnMember`; (`ComponentLevelViewModelTests.cs`) `Expand_BuildUnit_ReloadsWithIt`. Fails today: no expand commands.
-- [ ] T133 [A6] GREEN: add `ExpandCommand`, `CollapseCommand` and the expanded set to `src/Apps/VizArchitect.App.Desktop/ViewModels/MapLevelViewModel.cs`; add `Children`, `IsExpanded` to `MapBoxViewModel.cs`; add the menu items with `MapText.Expand` / `Collapse` in both levels.
-- [ ] T134 [P] [A6] RED: unit (`tests/Apps/VizArchitect.App.Desktop.Tests/Map/NestedBoxLayoutTests.cs`, new) `Layout_ExpandedBox_HoldsItsChildrenWithoutOverlap`, `Layout_NestedTwice_GrowsBothBoxes`; (`BoxPlacementsTests.cs`) `Sync_NestedKeys_KeepDraggedSpots`. Fails today: no `NestedBoxLayout`.
-- [ ] T135 [A6] GREEN: add `src/Apps/VizArchitect.App.Desktop/Map/NestedBoxLayout.cs` (children with `BoxLayout`, box sized around them, then the level); key nested boxes by full key in `Map/BoxPlacements.cs`.
-- [ ] T136 [A6] REFACTOR: tidy T133–T135; run the app unit suite.
-- [ ] T137 [P] [A6] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/ExpandTests.cs`, new) `ExpandFromMenu_ShowsChildrenInsideTheBox`, `ClickToggle_ExpandsAndCollapses`, `CtrlE_ExpandsTheSelectedBox`. Fails today: nothing draws children.
-- [ ] T138 [A6] GREEN: draw nested boxes and the +/− toggle (hit test runs `ExpandCommand` / `CollapseCommand`) in `Map/MapCanvas.cs` using `NestedBoxLayout`; add the Ctrl+E (Cmd+E) key binding in `Views/SystemMapView.axaml`.
-- [ ] T139 [A6] REFACTOR: tidy T138; run the UI suite.
+- [x] T129 [P] [A6] RED: unit (`CodeMapBuilderTests.cs`) `Expanded_BoxHoldsItsChildren`, `Expanded_InsideExpanded_Nests`, `Expanded_LinesStartAtInnerBoxes`, `Expanded_MemberIsIgnored`, `ComponentScope_ExpandedBuildUnit_ShowsItsTopGroups`. Fails today: `Expanded` is ignored.
+- [x] T130 [A6] GREEN: use `CodeMapRequest.Expanded` in `CodeMapBuilder.cs` (children, `IsExpanded`, roll-up to inner boxes); map `Children` in `SystemMapper.cs`.
+  - Note: Added `ComponentScope_ExpandedPackage_ShowsTouchedNodes`: on a component's level, an expanded package shows the nodes its links touch, so Expand on a package box does something.
+- [x] T131 [A6] REFACTOR: tidy T130; run the Core unit suite.
+- [x] T132 [P] [A6] RED: unit (`CodeLevelViewModelTests.cs`) `Expand_AddsToExpandedAndReloads`, `Collapse_RemovesIt`, `Expand_CannotRunOnMember`; (`ComponentLevelViewModelTests.cs`) `Expand_BuildUnit_ReloadsWithIt`. Fails today: no expand commands.
+- [x] T133 [A6] GREEN: add `ExpandCommand`, `CollapseCommand` and the expanded set to `src/Apps/VizArchitect.App.Desktop/ViewModels/MapLevelViewModel.cs`; add `Children`, `IsExpanded` to `MapBoxViewModel.cs`; add the menu items with `MapText.Expand` / `Collapse` in both levels.
+  - Note: `MapLevelViewModel` also has `ToggleExpandCommand` (for Ctrl+E) and `AllBoxes` (boxes with the ones inside expanded boxes). The component level's build unit boxes take their contents from the component's code map (`MapBoxViewModel.WithCode`). The Expand / Collapse entry sits before Remove on build units and after Open on code boxes; the menu tests changed to match.
+- [x] T134 [P] [A6] RED: unit (`tests/Apps/VizArchitect.App.Desktop.Tests/Map/NestedBoxLayoutTests.cs`, new) `Layout_ExpandedBox_HoldsItsChildrenWithoutOverlap`, `Layout_NestedTwice_GrowsBothBoxes`; (`BoxPlacementsTests.cs`) `Sync_NestedKeys_KeepDraggedSpots`. Fails today: no `NestedBoxLayout`.
+- [x] T135 [A6] GREEN: add `src/Apps/VizArchitect.App.Desktop/Map/NestedBoxLayout.cs` (children with `BoxLayout`, box sized around them, then the level); key nested boxes by full key in `Map/BoxPlacements.cs`.
+  - Note: `BoxPlacements` keeps spots for top boxes only (sized by `NestedBoxLayout`), places boxes inside expanded ones from those, and `BoxAt` finds the innermost box. Only top boxes can be dragged.
+- [x] T136 [A6] REFACTOR: tidy T133–T135; run the app unit suite.
+- [x] T137 [P] [A6] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/ExpandTests.cs`, new) `ExpandFromMenu_ShowsChildrenInsideTheBox`, `ClickToggle_ExpandsAndCollapses`, `CtrlE_ExpandsTheSelectedBox`. Fails today: nothing draws children.
+- [x] T138 [A6] GREEN: draw nested boxes and the +/− toggle (hit test runs `ExpandCommand` / `CollapseCommand`) in `Map/MapCanvas.cs` using `NestedBoxLayout`; add the Ctrl+E (Cmd+E) key binding in `Views/SystemMapView.axaml`.
+  - Note: The shortcut is a XAML `KeyBinding` whose gesture the code-behind sets to the platform's command key; that helper moved to a shared `Views/PlatformKeys`. Expanded boxes draw their label and name at the top. Exposes `ToggleSpotOf(boxKey)` for tests. The test fake gained `AnswerCodeMap` for maps that depend on the request.
+- [x] T139 [A6] REFACTOR: tidy T138; run the UI suite.
 
 ## Phase 9: A7 — Switch between namespace and folder grouping (breakdown 2.1; flow `switch-grouping.md`)
 

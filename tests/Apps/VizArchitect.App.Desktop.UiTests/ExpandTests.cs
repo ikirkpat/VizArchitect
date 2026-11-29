@@ -1,0 +1,125 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Threading;
+using VizArchitect.App.Desktop.Map;
+using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Desktop.Text;
+using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.App.Desktop.Views;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.App.Desktop.UiTests;
+
+public class ExpandTests
+{
+  private static readonly ItemId OrdersId = ItemId.Parse("orders");
+  private static readonly CodeOwnerRef Api = CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("api"));
+  private static readonly CodeScopeRef ApiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(Api));
+  private static readonly CodeBoxRef Order = CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Order"));
+  private static readonly CodeBoxRef Save = CodeBoxRef.ForNode(Api, CodeKey.Parse("M:Shop.Order.Save"));
+
+  [AvaloniaFact]
+  public void ExpandFromMenu_ShowsChildrenInsideTheBox()
+  {
+    // Given
+    MapCanvas canvas = ShowApiLevel(out MainWindow window, out _);
+    Point orderCenter = canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(Order)].Center);
+
+    // When
+    Point windowPoint = canvas.TranslatePoint(orderCenter, window)!.Value;
+    window.MouseDown(windowPoint, MouseButton.Right);
+    window.MouseUp(windowPoint, MouseButton.Right);
+    Dispatcher.UIThread.RunJobs();
+    MenuItem expand = canvas.BoxMenu!.GetRealizedContainers().OfType<MenuItem>().Single(item => Equals(item.Header, MapText.Expand));
+    expand.Command!.Execute(expand.CommandParameter);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Rect order = canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(Order)];
+    Rect save = canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(Save)];
+    Assert.True(order.Contains(save));
+  }
+
+  [AvaloniaFact]
+  public void ClickToggle_ExpandsAndCollapses()
+  {
+    // Given
+    MapCanvas canvas = ShowApiLevel(out MainWindow window, out _);
+    string orderKey = MapBoxViewModel.KeyOf(Order);
+
+    // When
+    ClickAt(window, canvas, canvas.ToggleSpotOf(orderKey)!.Value.Center);
+    bool isShownAfterExpand = canvas.LaidOutBoxes.ContainsKey(MapBoxViewModel.KeyOf(Save));
+    ClickAt(window, canvas, canvas.ToggleSpotOf(orderKey)!.Value.Center);
+
+    // Then
+    Assert.True(isShownAfterExpand);
+    Assert.False(canvas.LaidOutBoxes.ContainsKey(MapBoxViewModel.KeyOf(Save)));
+  }
+
+  [AvaloniaFact]
+  public void CtrlE_ExpandsTheSelectedBox()
+  {
+    // Given
+    MapCanvas canvas = ShowApiLevel(out MainWindow window, out MainWindowViewModel viewModel);
+    viewModel.Map!.Level.SelectedBox = viewModel.Map.Level.Boxes[0];
+    canvas.Focus();
+
+    // When
+    window.KeyPress(Key.E, RawInputModifiers.Control, PhysicalKey.E, "e");
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.True(canvas.LaidOutBoxes.ContainsKey(MapBoxViewModel.KeyOf(Save)));
+  }
+
+  private static void ClickAt(MainWindow window, MapCanvas canvas, Point mapPoint)
+  {
+    Point windowPoint = canvas.TranslatePoint(canvas.Viewport.ToScreenPoint(mapPoint), window)!.Value;
+    window.MouseDown(windowPoint, MouseButton.Left);
+    window.MouseUp(windowPoint, MouseButton.Left);
+    Dispatcher.UIThread.RunJobs();
+  }
+
+  // The fake answers the order box closed, or holding Save once it's asked to expand it.
+  private static MapCanvas ShowApiLevel(out MainWindow window, out MainWindowViewModel viewModel)
+  {
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs);
+    window = new MainWindow(viewModel);
+    window.Show();
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      NewSystemDialogViewModel dialog = (NewSystemDialogViewModel)dialogViewModel;
+      dialog.IdText = "shop";
+      dialog.Name = "Shop";
+      return dialog.Confirm();
+    });
+    window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    openSystem.AddComponent(OrdersId, "Orders", null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    openSystem.AnswerCodeMap(request => MapFor(request));
+    viewModel.Map.OpenCode(ApiScope);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    return mapView.FindControl<MapCanvas>(SystemMapView.CanvasName)!;
+  }
+
+  private static CodeMapDto MapFor(CodeMapRequest request)
+  {
+    CodeBoxDto save = new CodeBoxDto(Save, "Save()", "«method»", CodeNodeKind.Member, CodeOwnership.Viewed, false, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    bool isExpanded = request.Expanded.Contains(Order);
+    IReadOnlyList<CodeBoxDto> children = isExpanded ? new[] { save } : Array.Empty<CodeBoxDto>();
+    CodeBoxDto order = new CodeBoxDto(Order, "Order", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, true, isExpanded, false, children, null, null, false);
+    return new CodeMapDto(new[] { order }, Array.Empty<CodeLineDto>(), new[] { new CodeCrumbDto("Orders API", ApiScope) });
+  }
+}

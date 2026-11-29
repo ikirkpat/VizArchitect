@@ -75,11 +75,10 @@ public sealed class CodeMapBuilder
       .Select(buildUnit => CodeOwner.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id))
       .ToList();
 
-    List<CodeMapBox> boxes = owners.Select(owner => OwnerBox(owner, CodeOwnership.Viewed, false)).ToList();
-    shownInside.UnionWith(boxes.Select(box => box.Key));
+    List<CodeMapBox> boxes = owners.Select(ViewedOwnerBox).ToList();
     AddLines(owners, end => owners.Contains(end.CodeOwner!) && HasNode(end), PlaceOffComponentLevel);
 
-    IEnumerable<CodeMapBox> foreignBoxes = foreign.Owners.Select(owner => OwnerBox(owner, OwnershipOf(owner), owner.IsBuildUnit));
+    IEnumerable<CodeMapBox> foreignBoxes = foreign.Owners.Select(ForeignBoxOnComponentLevel);
     List<CodeMapBox> allBoxes = boxes.Concat(foreignBoxes).ToList();
     return new CodeMap(allBoxes, lines.All(), Array.Empty<CodeCrumb>());
   }
@@ -97,6 +96,21 @@ public sealed class CodeMapBuilder
     }
   }
 
+  // A build unit of the component shown, holding its top groups when it's expanded.
+  private CodeMapBox ViewedOwnerBox(CodeOwner owner)
+  {
+    CodeMapBox box = OwnerBox(owner, CodeOwnership.Viewed, false);
+    shownInside.Add(box.Key);
+    if (!query.Expanded.Contains(box.Key))
+    {
+      return box;
+    }
+
+    List<CodeMapBox> children = ChildBoxesOf(owner, null);
+    return box with { IsExpanded = true, Children = children };
+  }
+
+  // The nodes directly inside a node, each holding its own children when it's expanded.
   private List<CodeMapBox> ChildBoxesOf(CodeOwner owner, CodeKey? key)
   {
     List<CodeMapBox> boxes = new List<CodeMapBox>();
@@ -104,6 +118,11 @@ public sealed class CodeMapBuilder
     {
       CodeMapBox box = NodeBox(owner, node, ScopeOwnershipOf(owner), false, Array.Empty<CodeMapBox>());
       shownInside.Add(box.Key);
+      if (box.CanExpand && query.Expanded.Contains(box.Key))
+      {
+        box = box with { IsExpanded = true, Children = ChildBoxesOf(owner, node.Key) };
+      }
+
       boxes.Add(box);
     }
 
@@ -179,7 +198,8 @@ public sealed class CodeMapBuilder
     return new CodeBoxKey(end.CodeOwner!, end.CodeKey!);
   }
 
-  // Off a component's level, a far end is shown as its whole build unit (at the edge) or package.
+  // Off a component's level, a far end is shown as its whole build unit (at the edge) or package;
+  // an expanded package shows the far end inside it.
   private CodeBoxKey? PlaceOffComponentLevel(LinkEnd end)
   {
     CodeOwner owner = end.CodeOwner!;
@@ -188,8 +208,25 @@ public sealed class CodeMapBuilder
       return null;
     }
 
+    CodeBoxKey ownerBox = new CodeBoxKey(owner, null);
+    if (!owner.IsBuildUnit && HasNode(end) && query.Expanded.Contains(ownerBox))
+    {
+      foreign.Touch(owner, end.CodeKey!);
+      return new CodeBoxKey(owner, end.CodeKey!);
+    }
+
     foreign.Touch(owner, null);
-    return new CodeBoxKey(owner, null);
+    return ownerBox;
+  }
+
+  private CodeMapBox ForeignBoxOnComponentLevel(CodeOwner owner)
+  {
+    if (foreign.TouchedIn(owner).Count > 0)
+    {
+      return TouchedTreeBox(owner);
+    }
+
+    return OwnerBox(owner, OwnershipOf(owner), owner.IsBuildUnit);
   }
 
   // The innermost shown box holding the end's node: the node itself, or the closest box around it.
