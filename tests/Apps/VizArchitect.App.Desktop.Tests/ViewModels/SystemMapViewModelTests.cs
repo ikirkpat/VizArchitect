@@ -9,6 +9,8 @@ namespace VizArchitect.App.Desktop.Tests.ViewModels;
 
 public class SystemMapViewModelTests
 {
+  private static readonly BuildUnitRef ApiRef = new BuildUnitRef(ItemId.Parse("orders"), ItemId.Parse("api"));
+
   [Fact]
   public void StatusText_IsNeverRefreshedWhenTheCodeHasNeverBeenRead()
   {
@@ -298,5 +300,68 @@ public class SystemMapViewModelTests
   private static FakeOpenSystem NewOpenSystem()
   {
     return FakeOpenSystem.NewSystem();
+  }
+
+  [Fact]
+  public async Task GenerateCode_IsGeneratingWhileRunning()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    openSystem.GenerateGate = new TaskCompletionSource();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+
+    // When
+    Task run = map.GenerateCode(new[] { ApiRef });
+    bool isGeneratingDuring = map.IsGenerating;
+    openSystem.GenerateGate.SetResult();
+    await run;
+
+    // Then
+    Assert.True(isGeneratingDuring);
+    Assert.False(map.IsGenerating);
+    Assert.Equal(new[] { ApiRef }, Assert.Single(openSystem.GenerateCodeRequests));
+  }
+
+  [Fact]
+  public async Task GenerateCode_RequestedBuildUnitHasProblem_ShowsIt()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    openSystem.FailGenerateWith(ApiRef, "It isn't restored.");
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs);
+
+    // When
+    await map.GenerateCode(new[] { ApiRef });
+
+    // Then
+    string line = string.Format(CultureInfo.CurrentCulture, DialogText.CodeProblemLineFormat, "Orders API", "It isn't restored.");
+    string expected = DialogText.CodeProblemsHeading + Environment.NewLine + line;
+    Assert.Equal(new[] { expected }, dialogs.ErrorsShown);
+  }
+
+  [Fact]
+  public async Task GenerateCode_DomainRuleException_ShowsError()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    openSystem.FailNextWith("Code is already being generated.");
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs);
+
+    // When
+    await map.GenerateCode(new[] { ApiRef });
+
+    // Then
+    Assert.Equal(new[] { "Code is already being generated." }, dialogs.ErrorsShown);
+    Assert.False(map.IsGenerating);
+  }
+
+  private static FakeOpenSystem OpenSystemWithApi()
+  {
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    openSystem.AddComponent(ApiRef.ComponentId, "Orders", null);
+    openSystem.AddBuildUnit(ApiRef.ComponentId, ApiRef.Id, "Orders API", null, null, null);
+    return openSystem;
   }
 }

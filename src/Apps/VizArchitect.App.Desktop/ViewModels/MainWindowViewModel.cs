@@ -62,7 +62,7 @@ public partial class MainWindowViewModel : ObservableObject
   /// </summary>
   public Task<bool> ConfirmClose() => unsavedWorkGuard.ConfirmLeave(Map?.OpenSystem);
 
-  [RelayCommand]
+  [RelayCommand(CanExecute = nameof(IsNotGenerating))]
   private async Task NewSystem()
   {
     bool canLeave = await unsavedWorkGuard.ConfirmLeave(Map?.OpenSystem);
@@ -81,13 +81,13 @@ public partial class MainWindowViewModel : ObservableObject
     Show(dialog.CreatedSystem);
   }
 
-  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  [RelayCommand(CanExecute = nameof(CanEditOpenSystem))]
   private async Task EditSystemCodeLocation()
   {
     await Map!.SetCodeLocationCommand.ExecuteAsync(null);
   }
 
-  [RelayCommand]
+  [RelayCommand(CanExecute = nameof(IsNotGenerating))]
   private async Task OpenSystem()
   {
     bool canLeave = await unsavedWorkGuard.ConfirmLeave(Map?.OpenSystem);
@@ -176,7 +176,12 @@ public partial class MainWindowViewModel : ObservableObject
 
   private bool HasOpenSystem() => Map is not null;
 
-  private bool CanSave() => Map?.OpenSystem.HasUnsavedChanges == true;
+  private bool CanSave() => Map?.OpenSystem.HasUnsavedChanges == true && !Map.IsGenerating;
+
+  private bool CanEditOpenSystem() => Map is not null && !Map.IsGenerating;
+
+  // While code is generating the system can't change under the run, or be left.
+  private bool IsNotGenerating() => Map?.IsGenerating != true;
 
   private async Task<string?> PickUsableFolder()
   {
@@ -215,10 +220,25 @@ public partial class MainWindowViewModel : ObservableObject
     if (Map is not null)
     {
       Map.OpenSystem.Changed -= OnOpenSystemChanged;
+      Map.PropertyChanged -= OnMapPropertyChanged;
     }
 
     openSystem.Changed += OnOpenSystemChanged;
     Map = new SystemMapViewModel(openSystem, dialogs);
+    Map.PropertyChanged += OnMapPropertyChanged;
+  }
+
+  private void OnMapPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+  {
+    if (args.PropertyName != nameof(SystemMapViewModel.IsGenerating))
+    {
+      return;
+    }
+
+    SaveCommand.NotifyCanExecuteChanged();
+    EditSystemCodeLocationCommand.NotifyCanExecuteChanged();
+    NewSystemCommand.NotifyCanExecuteChanged();
+    OpenSystemCommand.NotifyCanExecuteChanged();
   }
 
   private void OnOpenSystemChanged(object? sender, OpenSystemChangedEventArgs args)

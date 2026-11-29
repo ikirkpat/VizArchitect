@@ -25,6 +25,9 @@ public partial class SystemMapViewModel : ObservableObject
   [ObservableProperty]
   private MapLevelViewModel level;
 
+  [ObservableProperty]
+  private bool isGenerating;
+
   /// <summary>
   /// Creates the map for an open system.
   /// </summary>
@@ -59,11 +62,35 @@ public partial class SystemMapViewModel : ObservableObject
   {
     if (!componentLevels.TryGetValue(componentId, out ComponentLevelViewModel? componentLevel))
     {
-      componentLevel = new ComponentLevelViewModel(OpenSystem, componentId, dialogs);
+      componentLevel = new ComponentLevelViewModel(OpenSystem, componentId, dialogs, GenerateCode);
       componentLevels[componentId] = componentLevel;
     }
 
     Level = componentLevel;
+  }
+
+  /// <summary>
+  /// Generates (or refreshes) these build units' code, showing the map as busy until it's done.
+  /// Afterwards, says why any of them couldn't be read, in one message.
+  /// </summary>
+  public async Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits)
+  {
+    IsGenerating = true;
+    try
+    {
+      await OpenSystem.GenerateCode(buildUnits);
+    }
+    catch (DomainRuleException exception)
+    {
+      await dialogs.ShowError(exception.Message);
+      return;
+    }
+    finally
+    {
+      IsGenerating = false;
+    }
+
+    await ShowCodeProblems(buildUnits);
   }
 
   /// <summary>
@@ -160,6 +187,24 @@ public partial class SystemMapViewModel : ObservableObject
   }
 
   partial void OnLevelChanged(MapLevelViewModel value) => RebuildBreadcrumbs();
+
+  private async Task ShowCodeProblems(IReadOnlyList<BuildUnitRef> buildUnits)
+  {
+    List<string> lines = OpenSystem.Current.Components
+      .SelectMany(component => component.BuildUnits)
+      .Where(buildUnit => buildUnit.CodeProblem is not null)
+      .Where(buildUnit => buildUnits.Contains(new BuildUnitRef(buildUnit.ComponentId, buildUnit.Id)))
+      .Select(buildUnit => string.Format(CultureInfo.CurrentCulture, DialogText.CodeProblemLineFormat, buildUnit.Name, buildUnit.CodeProblem))
+      .ToList();
+
+    if (lines.Count == 0)
+    {
+      return;
+    }
+
+    IEnumerable<string> message = new[] { DialogText.CodeProblemsHeading }.Concat(lines);
+    await dialogs.ShowError(string.Join(Environment.NewLine, message));
+  }
 
   // A component keeps its level, and so its boxes' spots, when its ID changes.
   private void FollowComponentIdChange(ItemIdChange? idChange)

@@ -157,16 +157,20 @@ the app against `FakeOpenSystem.GenerateCode`. Saving comes in A3.
 
 ### App
 
-- [ ] T080 [A2] Extend `tests/Apps/VizArchitect.App.Desktop.Tests/Fakes/FakeOpenSystem.cs`: `GenerateCode` records the refs it got, can be held open, and can set `CodeProblem` on build units; `IsGenerating`; the new DTO fields.
-- [ ] T081 [P] [A2] RED: unit (`tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/SystemMapViewModelTests.cs`) `GenerateCode_IsGeneratingWhileRunning`, `GenerateCode_RequestedBuildUnitHasProblem_ShowsIt`, `GenerateCode_DomainRuleException_ShowsError`. Fails today: no `GenerateCode`.
-- [ ] T082 [A2] GREEN: add `GenerateCode(IReadOnlyList<BuildUnitRef>)` and `IsGenerating` to `src/Apps/VizArchitect.App.Desktop/ViewModels/SystemMapViewModel.cs` (problems in one message from `DialogText.CodeProblemsFormat`).
-- [ ] T083 [P] [A2] RED: unit (`tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/ComponentLevelViewModelTests.cs`) `BoxMenu_NeverGenerated_HasGenerateCode`, `BoxMenu_Generated_HasRefreshCode`, `GenerateCodeCommand_GeneratesTheSelectedBuildUnit`. Fails today: no such menu item.
-- [ ] T084 [A2] GREEN: add the menu item and `GenerateCodeCommand` to `src/Apps/VizArchitect.App.Desktop/ViewModels/ComponentLevelViewModel.cs` (takes `SystemMapViewModel.GenerateCode` as a callback); add `GenerateCode`, `RefreshCode`, `GeneratingCode` to `src/Apps/VizArchitect.App.Desktop/Text/MapText.cs`.
-- [ ] T085 [P] [A2] RED: unit (`tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/MainWindowViewModelTests.cs`) `WhileGenerating_SaveAndEditCommandsAreDisabled`. Fails today: nothing checks `IsGenerating`.
-- [ ] T086 [A2] GREEN: `MainWindowViewModel.cs` and the level commands' `CanExecute` check `SystemMapViewModel.IsGenerating`.
-- [ ] T087 [P] [A2] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/GenerateCodeTests.cs`, new) `GenerateCode_FromBuildUnitMenu_ShowsBusyOverlayThenProblem`. Fails today: no menu item or overlay.
-- [ ] T088 [A2] GREEN: add the busy overlay (`x:Name` constant) over the map in `src/Apps/VizArchitect.App.Desktop/Views/SystemMapView.axaml(.cs)`, bound to `IsGenerating`.
-- [ ] T089 [A2] REFACTOR: tidy T082–T088; run the app unit and UI suites.
+- [x] T080 [A2] Extend `tests/Apps/VizArchitect.App.Desktop.Tests/Fakes/FakeOpenSystem.cs`: `GenerateCode` records the refs it got, can be held open, and can set `CodeProblem` on build units; `IsGenerating`; the new DTO fields.
+- [x] T081 [P] [A2] RED: unit (`tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/SystemMapViewModelTests.cs`) `GenerateCode_IsGeneratingWhileRunning`, `GenerateCode_RequestedBuildUnitHasProblem_ShowsIt`, `GenerateCode_DomainRuleException_ShowsError`. Fails today: no `GenerateCode`.
+- [x] T082 [A2] GREEN: add `GenerateCode(IReadOnlyList<BuildUnitRef>)` and `IsGenerating` to `src/Apps/VizArchitect.App.Desktop/ViewModels/SystemMapViewModel.cs` (problems in one message from `DialogText.CodeProblemsFormat`).
+  - Note: The message is `DialogText.CodeProblemsHeading` plus one `CodeProblemLineFormat` line per build unit, rather than a single `CodeProblemsFormat`.
+- [x] T083 [P] [A2] RED: unit (`tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/ComponentLevelViewModelTests.cs`) `BoxMenu_NeverGenerated_HasGenerateCode`, `BoxMenu_Generated_HasRefreshCode`, `GenerateCodeCommand_GeneratesTheSelectedBuildUnit`. Fails today: no such menu item.
+- [x] T084 [A2] GREEN: add the menu item and `GenerateCodeCommand` to `src/Apps/VizArchitect.App.Desktop/ViewModels/ComponentLevelViewModel.cs` (takes `SystemMapViewModel.GenerateCode` as a callback); add `GenerateCode`, `RefreshCode`, `GeneratingCode` to `src/Apps/VizArchitect.App.Desktop/Text/MapText.cs`.
+  - Note: `BoxMenuItems` is now worked out from the selected build unit (Generate / Refresh), and raises `PropertyChanged` on selection. `ComponentLevelViewModel` takes the generate callback as a constructor parameter. Updated `BoxMenuItems_AreEditRenameEditCodeGenerateRemove` and the matching UI test for the new entry.
+- [x] T085 [P] [A2] RED: unit (`tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/MainWindowViewModelTests.cs`) `WhileGenerating_SaveAndEditCommandsAreDisabled`. Fails today: nothing checks `IsGenerating`.
+- [x] T086 [A2] GREEN: `MainWindowViewModel.cs` and the level commands' `CanExecute` check `SystemMapViewModel.IsGenerating`.
+  - Note: `MainWindowViewModel`'s New, Open, Save and Edit System Code Location wait while generating. The map's own commands are disabled by turning off the whole map view while generating (T088), instead of a check in each level command.
+- [x] T087 [P] [A2] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/GenerateCodeTests.cs`, new) `GenerateCode_FromBuildUnitMenu_ShowsBusyOverlayThenProblem`. Fails today: no menu item or overlay.
+- [x] T088 [A2] GREEN: add the busy overlay (`x:Name` constant) over the map in `src/Apps/VizArchitect.App.Desktop/Views/SystemMapView.axaml(.cs)`, bound to `IsGenerating`.
+  - Note: The overlay sits over the whole map view, whose content is disabled (`IsEnabled=!IsGenerating`) during a run.
+- [x] T089 [A2] REFACTOR: tidy T082–T088; run the app unit and UI suites.
 
 ## Phase 5: A3 — Keep generated contents in the system folder (breakdown 1.8, 1.9; flow `save-and-open.md`)
 

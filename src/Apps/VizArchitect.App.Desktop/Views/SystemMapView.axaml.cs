@@ -34,6 +34,9 @@ public partial class SystemMapView : UserControl
   /// <summary>The name of the canvas that draws the boxes.</summary>
   public const string CanvasName = "Canvas";
 
+  /// <summary>The name of the overlay shown over the map while code is generating.</summary>
+  public const string BusyOverlayName = "BusyOverlay";
+
   /// <summary>
   /// Creates the view. Its data context is a <c>SystemMapViewModel</c>.
   /// </summary>

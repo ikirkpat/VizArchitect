@@ -23,7 +23,7 @@ public class BuildUnitMenuTests
   private static readonly string CodeLocation = Path.GetFullPath("/code/shop");
 
   [AvaloniaFact]
-  public async Task RightClickABuildUnit_ShowsEditRenameEditCodeRemove()
+  public async Task RightClickABuildUnit_ShowsEditRenameEditCodeGenerateRemove()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
@@ -40,7 +40,7 @@ public class BuildUnitMenuTests
     // Then
     Assert.True(canvas.BoxMenu.IsOpen);
     Assert.Equal("api", canvas.Level!.SelectedBox?.Key);
-    Assert.Equal(new object?[] { MapText.EditBuildUnit, MapText.RenameBuildUnit, MapText.EditCode, MapText.RemoveBuildUnit }, headers);
+    Assert.Equal(new object?[] { MapText.EditBuildUnit, MapText.RenameBuildUnit, MapText.EditCode, MapText.GenerateCode, MapText.RemoveBuildUnit }, headers);
   }
 
   [AvaloniaFact]

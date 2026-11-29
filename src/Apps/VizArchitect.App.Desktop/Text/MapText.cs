@@ -74,6 +74,15 @@ public static class MapText
   /// <summary>Changes where the selected build unit's code is: a build unit menu item.</summary>
   public const string EditCode = "Edit Code";
 
+  /// <summary>A build unit's box menu entry that reads its code for the first time.</summary>
+  public const string GenerateCode = "Generate Code";
+
+  /// <summary>A build unit's box menu entry that reads its code again.</summary>
+  public const string RefreshCode = "Refresh Code";
+
+  /// <summary>Shown over the map while code is being generated.</summary>
+  public const string GeneratingCode = "Generating code…";
+
   /// <summary>Removes the selected build unit: a build unit menu item.</summary>
   public const string RemoveBuildUnit = "Remove";
 

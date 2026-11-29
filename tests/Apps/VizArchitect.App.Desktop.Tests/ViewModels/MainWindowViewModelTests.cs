@@ -442,4 +442,37 @@ public class MainWindowViewModelTests
     Assert.Equal(new[] { DialogText.ResetLayoutQuestion }, dialogs.ConfirmQuestionsAsked);
     Assert.Empty(requests);
   }
+
+  [Fact]
+  public async Task WhileGenerating_SaveAndEditCommandsAreDisabled()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    MainWindowViewModel viewModel = NewViewModel(dialogs, sessions);
+    await CreateSystem(viewModel, dialogs);
+    FakeOpenSystem openSystem = sessions.Created[0];
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId apiId = ItemId.Parse("api");
+    openSystem.AddComponent(ordersId, "Orders", null);
+    openSystem.AddBuildUnit(ordersId, apiId, "Orders API", null, null, null);
+    openSystem.GenerateGate = new TaskCompletionSource();
+
+    // When
+    Task run = viewModel.Map!.GenerateCode(new[] { new BuildUnitRef(ordersId, apiId) });
+    bool canSaveDuring = viewModel.SaveCommand.CanExecute(null);
+    bool canEditCodeLocationDuring = viewModel.EditSystemCodeLocationCommand.CanExecute(null);
+    bool canOpenDuring = viewModel.OpenSystemCommand.CanExecute(null);
+    bool canStartNewDuring = viewModel.NewSystemCommand.CanExecute(null);
+    openSystem.GenerateGate.SetResult();
+    await run;
+
+    // Then
+    Assert.False(canSaveDuring);
+    Assert.False(canEditCodeLocationDuring);
+    Assert.False(canOpenDuring);
+    Assert.False(canStartNewDuring);
+    Assert.True(viewModel.SaveCommand.CanExecute(null));
+    Assert.True(viewModel.EditSystemCodeLocationCommand.CanExecute(null));
+  }
 }

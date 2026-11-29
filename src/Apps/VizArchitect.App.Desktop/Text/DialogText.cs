@@ -79,6 +79,12 @@ public static class DialogText
   /// <summary>The label of a build unit's code path field.</summary>
   public const string CodePathLabel = "Code path (inside the code location)";
 
+  /// <summary>The first line of the message listing build units whose code couldn't be read.</summary>
+  public const string CodeProblemsHeading = "Some code couldn't be read:";
+
+  /// <summary>One line of that message: {0} is a build unit's name, {1} why its code couldn't be read.</summary>
+  public const string CodeProblemLineFormat = "{0}: {1}";
+
   /// <summary>Label for the build unit's language adapter picker.</summary>
   public const string LanguageAdapterLabel = "Language adapter (reads the code)";
 

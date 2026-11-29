@@ -12,24 +12,28 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// </summary>
 public partial class ComponentLevelViewModel : MapLevelViewModel
 {
+  private readonly Func<IReadOnlyList<BuildUnitRef>, Task> generateCode;
+
   /// <summary>
   /// Creates the level of the component with the given ID.
   /// </summary>
-  public ComponentLevelViewModel(IOpenSystem openSystem, ItemId componentId, IDialogService dialogs)
+  /// <param name="openSystem">The system shown.</param>
+  /// <param name="componentId">The component shown.</param>
+  /// <param name="dialogs">Asks the user things.</param>
+  /// <param name="generateCode">Generates build units' code, showing the map as busy.</param>
+  public ComponentLevelViewModel(
+    IOpenSystem openSystem,
+    ItemId componentId,
+    IDialogService dialogs,
+    Func<IReadOnlyList<BuildUnitRef>, Task> generateCode)
     : base(openSystem, dialogs)
   {
     ComponentId = componentId;
+    this.generateCode = generateCode;
 
     MapMenuItems = new[]
     {
       new MapMenuItemViewModel(MapText.AddBuildUnit, AddBuildUnitCommand),
-    };
-    BoxMenuItems = new[]
-    {
-      new MapMenuItemViewModel(MapText.EditBuildUnit, EditBuildUnitCommand),
-      new MapMenuItemViewModel(MapText.RenameBuildUnit, RenameBuildUnitCommand),
-      new MapMenuItemViewModel(MapText.EditCode, EditCodeCommand),
-      new MapMenuItemViewModel(MapText.RemoveBuildUnit, RemoveBuildUnitCommand),
     };
     LineMenuItems = new[]
     {
@@ -48,7 +52,25 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   public override IReadOnlyList<MapMenuItemViewModel> MapMenuItems { get; }
 
   /// <inheritdoc />
-  public override IReadOnlyList<MapMenuItemViewModel> BoxMenuItems { get; }
+  /// <remarks>
+  /// Generate Code becomes Refresh Code once the selected build unit has been generated.
+  /// </remarks>
+  public override IReadOnlyList<MapMenuItemViewModel> BoxMenuItems
+  {
+    get
+    {
+      string generateHeader = SelectedBuildUnitOrNull()?.HasCode == true ? MapText.RefreshCode : MapText.GenerateCode;
+
+      return new[]
+      {
+        new MapMenuItemViewModel(MapText.EditBuildUnit, EditBuildUnitCommand),
+        new MapMenuItemViewModel(MapText.RenameBuildUnit, RenameBuildUnitCommand),
+        new MapMenuItemViewModel(MapText.EditCode, EditCodeCommand),
+        new MapMenuItemViewModel(generateHeader, GenerateCodeCommand),
+        new MapMenuItemViewModel(MapText.RemoveBuildUnit, RemoveBuildUnitCommand),
+      };
+    }
+  }
 
   /// <inheritdoc />
   public override IReadOnlyList<MapMenuItemViewModel> LineMenuItems { get; }
@@ -116,8 +138,10 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     EditBuildUnitCommand.NotifyCanExecuteChanged();
     RenameBuildUnitCommand.NotifyCanExecuteChanged();
     EditCodeCommand.NotifyCanExecuteChanged();
+    GenerateCodeCommand.NotifyCanExecuteChanged();
     RemoveBuildUnitCommand.NotifyCanExecuteChanged();
     RemoveSelectedItemCommand.NotifyCanExecuteChanged();
+    OnPropertyChanged(nameof(BoxMenuItems));
   }
 
   [RelayCommand]
@@ -155,6 +179,14 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     BuildUnitDto buildUnit = SelectedBuildUnit();
     CodePathDialogViewModel dialog = new CodePathDialogViewModel(OpenSystem, buildUnit, Dialogs);
     await Dialogs.ShowDialog(dialog);
+  }
+
+  [RelayCommand(CanExecute = nameof(HasSelectedBox))]
+  private async Task GenerateCode()
+  {
+    BuildUnitDto buildUnit = SelectedBuildUnit();
+    BuildUnitRef buildUnitRef = new BuildUnitRef(ComponentId, buildUnit.Id);
+    await generateCode(new[] { buildUnitRef });
   }
 
   [RelayCommand(CanExecute = nameof(CanRemoveSelected))]
@@ -239,6 +271,16 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   {
     bool hasSelection = SelectedBox is not null || SelectedLine is not null;
     return hasSelection && Linking is null;
+  }
+
+  private BuildUnitDto? SelectedBuildUnitOrNull()
+  {
+    if (SelectedBox is null)
+    {
+      return null;
+    }
+
+    return BuildUnits().FirstOrDefault(buildUnit => buildUnit.Id == SelectedBox.Id);
   }
 
   private BuildUnitDto SelectedBuildUnit()
