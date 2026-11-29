@@ -22,16 +22,22 @@ public sealed class CodeMapBuilder
   private readonly SoftwareSystem system;
   private readonly CodeIndex index;
   private readonly CodeMapQuery query;
+  private readonly IReadOnlyCollection<BuildUnitKey> markedNew;
   private readonly HashSet<CodeBoxKey> shownInside = new HashSet<CodeBoxKey>();
   private readonly List<CodeMapBox> edgeBoxes = new List<CodeMapBox>();
   private readonly ForeignCode foreign = new ForeignCode();
   private readonly LineTally lines = new LineTally();
 
-  private CodeMapBuilder(SoftwareSystem system, CodeIndex index, CodeMapQuery query)
+  private CodeMapBuilder(
+    SoftwareSystem system,
+    CodeIndex index,
+    CodeMapQuery query,
+    IReadOnlyCollection<BuildUnitKey> markedNew)
   {
     this.system = system;
     this.index = index;
     this.query = query;
+    this.markedNew = markedNew;
   }
 
   /// <summary>
@@ -44,7 +50,7 @@ public sealed class CodeMapBuilder
     CodeMapQuery query,
     IReadOnlyCollection<BuildUnitKey> markedNew)
   {
-    CodeMapBuilder builder = new CodeMapBuilder(system, index, query);
+    CodeMapBuilder builder = new CodeMapBuilder(system, index, query, markedNew);
     if (query.Scope.ComponentId is not null)
     {
       return builder.BuildComponentLevel(query.Scope.ComponentId);
@@ -332,20 +338,39 @@ public sealed class CodeMapBuilder
       false,
       isAtEdge,
       Array.Empty<CodeMapBox>(),
-      null);
+      StatusOf(owner));
+  }
+
+  // A build unit's box says when its code was last generated, why it wasn't found, and whether
+  // it's marked new; a package's says nothing.
+  private BuildUnitStatus? StatusOf(CodeOwner owner)
+  {
+    if (!owner.IsBuildUnit)
+    {
+      return null;
+    }
+
+    BuildUnit buildUnit = BuildUnitOf(owner);
+    BuildUnitKey key = new BuildUnitKey(buildUnit.ComponentId, buildUnit.Id);
+    bool isMarkedNew = markedNew.Contains(key);
+    return new BuildUnitStatus(buildUnit.Code?.LastGeneratedAt, buildUnit.Code?.CodeProblem, isMarkedNew);
   }
 
   private string OwnerNameOf(CodeOwner owner)
   {
     if (owner.IsBuildUnit)
     {
-      return system.Components
-        .SelectMany(component => component.BuildUnits)
-        .First(buildUnit => buildUnit.ComponentId == owner.ComponentId && buildUnit.Id == owner.BuildUnitId)
-        .Name;
+      return BuildUnitOf(owner).Name;
     }
 
     return system.ExternalPackages.First(package => package.Key == owner.PackageKey).Name;
+  }
+
+  private BuildUnit BuildUnitOf(CodeOwner owner)
+  {
+    return system.Components
+      .SelectMany(component => component.BuildUnits)
+      .First(buildUnit => buildUnit.ComponentId == owner.ComponentId && buildUnit.Id == owner.BuildUnitId);
   }
 
   // The scope's own build unit is the one viewed; a package viewed is still outside the system.

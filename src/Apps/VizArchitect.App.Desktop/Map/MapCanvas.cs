@@ -647,7 +647,8 @@ public sealed partial class MapCanvas : Control
     FormattedText name = BoxText(box.Name, FontSize, TextColor, bounds, 2);
     FormattedText? kindLabel = KindLabelText(box, bounds);
     double kindLabelHeight = kindLabel is null ? 0 : kindLabel.Height + KindLabelGap;
-    double top = TextTopOf(box, bounds, name.Height + kindLabelHeight);
+    Rect textArea = new Rect(bounds.Left, bounds.Top, bounds.Width, bounds.Height - StatusHeightOf(box));
+    double top = TextTopOf(box, textArea, name.Height + kindLabelHeight);
 
     if (kindLabel is not null)
     {
@@ -657,6 +658,7 @@ public sealed partial class MapCanvas : Control
     Point nameOrigin = new Point(bounds.X + BoxCornerRadius, top + kindLabelHeight);
     context.DrawText(name, nameOrigin);
     DrawToggle(context, box);
+    DrawStatus(context, box, bounds);
   }
 
   // A closed box has its text in the middle; an expanded one has it at the top, above its children.

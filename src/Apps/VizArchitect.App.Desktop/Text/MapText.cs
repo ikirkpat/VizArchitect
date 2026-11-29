@@ -68,6 +68,18 @@ public static class MapText
   /// <summary>Shows the level below the selected item: a box menu item.</summary>
   public const string Open = "Open";
 
+  /// <summary>A build unit's box: when its code was last generated. {0} is the local time.</summary>
+  public const string GeneratedFormat = "Generated {0:g}";
+
+  /// <summary>A build unit's box when its code has never been generated.</summary>
+  public const string NeverGenerated = "Never generated";
+
+  /// <summary>The badge on a build unit whose code couldn't be read; its tooltip says why.</summary>
+  public const string CodeNotFound = "code not found";
+
+  /// <summary>The badge on a build unit generating added or read along the way.</summary>
+  public const string New = "new";
+
   /// <summary>Shows a box's contents inside it: a box menu item.</summary>
   public const string Expand = "Expand";
 

@@ -1,0 +1,127 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Media;
+using VizArchitect.App.Desktop.Text;
+using VizArchitect.App.Desktop.ViewModels;
+
+namespace VizArchitect.App.Desktop.Map;
+
+/// <summary>
+/// The status part of the map: a build unit's box shows when its code was last generated along its
+/// bottom, and its "code not found" and "new" badges in its top-left corner. The "code not found"
+/// badge's tooltip says why.
+/// </summary>
+public sealed partial class MapCanvas
+{
+  private const double StatusFontSize = 10;
+  private const double StatusMargin = 3;
+  private const double BadgeFontSize = 9;
+  private const double BadgeInset = 4;
+  private const double BadgeGap = 3;
+  private const double BadgePadding = 3;
+
+  private static readonly IBrush StatusColor = new SolidColorBrush(Color.FromRgb(0x5A, 0x67, 0x78));
+  private static readonly IBrush CodeNotFoundBadgeFill = new SolidColorBrush(Color.FromRgb(0xF8, 0xD7, 0xD3));
+  private static readonly IBrush NewBadgeFill = new SolidColorBrush(Color.FromRgb(0xD6, 0xF0, 0xD6));
+
+  /// <summary>
+  /// The status line drawn along a build unit's box, or null when the box has none.
+  /// </summary>
+  public string? StatusTextOf(string boxKey) => BoxWithKey(boxKey)?.StatusText;
+
+  /// <summary>
+  /// The badges drawn on a box, in map units: none for boxes other than build units'.
+  /// </summary>
+  public IReadOnlyList<ShownBadge> BadgesOf(string boxKey)
+  {
+    MapBoxViewModel? box = BoxWithKey(boxKey);
+    if (box is null || !LaidOutBoxes.TryGetValue(boxKey, out Rect bounds))
+    {
+      return Array.Empty<ShownBadge>();
+    }
+
+    List<ShownBadge> badges = new List<ShownBadge>();
+    double left = bounds.Left + BadgeInset;
+    if (box.IsCodeNotFound)
+    {
+      ShownBadge codeNotFound = BadgeAt(MapText.CodeNotFound, left, bounds.Top + BadgeInset, box.CodeProblem);
+      badges.Add(codeNotFound);
+      left = codeNotFound.Spot.Right + BadgeGap;
+    }
+
+    if (box.IsMarkedNew)
+    {
+      badges.Add(BadgeAt(MapText.New, left, bounds.Top + BadgeInset, null));
+    }
+
+    return badges;
+  }
+
+  // The height the status line takes at the bottom of a box, so its name sits above it.
+  private static double StatusHeightOf(MapBoxViewModel box)
+  {
+    if (box.StatusText is null)
+    {
+      return 0;
+    }
+
+    return StatusText(box.StatusText).Height + StatusMargin;
+  }
+
+  private void DrawStatus(DrawingContext context, MapBoxViewModel box, Rect bounds)
+  {
+    if (box.StatusText is not null && !box.IsExpanded)
+    {
+      FormattedText status = StatusText(box.StatusText);
+      double top = bounds.Bottom - StatusMargin - status.Height;
+      Point origin = new Point(bounds.Center.X - (status.Width / 2), top);
+      context.DrawText(status, origin);
+    }
+
+    foreach (ShownBadge badge in BadgesOf(box.Key))
+    {
+      DrawBadge(context, badge);
+    }
+  }
+
+  private static void DrawBadge(DrawingContext context, ShownBadge badge)
+  {
+    IBrush fill = badge.Text == MapText.New ? NewBadgeFill : CodeNotFoundBadgeFill;
+    context.DrawRectangle(fill, null, badge.Spot, badge.Spot.Height / 2, badge.Spot.Height / 2);
+
+    FormattedText text = BadgeText(badge.Text);
+    Point origin = new Point(badge.Spot.Left + BadgePadding, badge.Spot.Top + BadgePadding / 2);
+    context.DrawText(text, origin);
+  }
+
+  // The tooltip of the badge under a map point, if there's one with a tooltip there.
+  private string? BadgeTooltipAt(Point mapPoint)
+  {
+    return AllCurrentBoxes()
+      .SelectMany(box => BadgesOf(box.Key))
+      .FirstOrDefault(badge => badge.Tooltip is not null && badge.Spot.Contains(mapPoint))
+      ?.Tooltip;
+  }
+
+  private static ShownBadge BadgeAt(string text, double left, double top, string? tooltip)
+  {
+    FormattedText formatted = BadgeText(text);
+    Size size = new Size(formatted.Width + (2 * BadgePadding), formatted.Height + BadgePadding);
+    return new ShownBadge(text, new Rect(new Point(left, top), size), tooltip);
+  }
+
+  private static FormattedText StatusText(string text) => SmallText(text, StatusFontSize, StatusColor);
+
+  private static FormattedText BadgeText(string text) => SmallText(text, BadgeFontSize, TextColor);
+
+  private static FormattedText SmallText(string text, double fontSize, IBrush color)
+  {
+    return new FormattedText(
+      text,
+      CultureInfo.CurrentUICulture,
+      FlowDirection.LeftToRight,
+      Typeface.Default,
+      fontSize,
+      color);
+  }
+}

@@ -132,7 +132,8 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     foreach (BuildUnitDto buildUnit in BuildUnits())
     {
       string? previousKey = PreviousKeyOf(buildUnit, idChange);
-      MapBoxViewModel box = new MapBoxViewModel(buildUnit.Id, buildUnit.Name, previousKey);
+      BoxStatus status = BoxStatus.Of(buildUnit.LastGeneratedAt, buildUnit.CodeProblem, buildUnit.IsMarkedNew);
+      MapBoxViewModel box = new MapBoxViewModel(buildUnit.Id, buildUnit.Name, previousKey, BoxOwnership.Owned, status);
       CodeBoxDto? codeBox = codeMap.Boxes.FirstOrDefault(candidate => IsBuildUnit(candidate.Ref, buildUnit.Id));
       boxes.Add(codeBox is null ? box : box.WithCode(codeBox));
     }

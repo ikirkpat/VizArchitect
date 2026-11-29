@@ -246,7 +246,7 @@ public sealed partial class MapCanvas
       hovered = BoxAt(mapPoint);
     }
 
-    string? tip = iconUnderPointer?.Point.Name;
+    string? tip = iconUnderPointer?.Point.Name ?? BadgeTooltipAt(mapPoint);
     ToolTip.SetTip(this, tip);
 
     if (ReferenceEquals(hovered, hoveredBox))

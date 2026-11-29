@@ -323,13 +323,16 @@ external systems gray.
 the reason, and a "new" badge until the system closes.
 **Test on its own:** level view models against DTO fields; badges in UI tests.
 
-- [ ] T159 [P] [A9] RED: unit (`CodeMapBuilderTests.cs`) `BuildUnitBox_CarriesLastGeneratedProblemAndNewMark`. Fails today: code boxes have no status.
-- [ ] T160 [A9] GREEN: fill `LastGeneratedAt`, `CodeProblem`, `IsMarkedNew` on build unit boxes in `CodeMapBuilder.cs` and `SystemMapper.cs`.
-- [ ] T161 [P] [A9] RED: unit (`ComponentLevelViewModelTests.cs`) `Box_NeverGenerated_SaysSo`, `Box_Generated_ShowsLocalTime`, `Box_CodeProblem_IsCodeNotFound`, `Box_MarkedNew_IsMarkedNew`; same for build unit boxes in `CodeLevelViewModelTests.cs`. Fails today: no status on boxes.
-- [ ] T162 [A9] GREEN: add `StatusText`, `IsCodeNotFound`, `CodeProblem`, `IsMarkedNew` to `MapBoxViewModel.cs`; fill them in both levels; add `GeneratedFormat`, `NeverGenerated`, `CodeNotFound`, `New` to `MapText.cs`.
-- [ ] T163 [P] [A9] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/BuildUnitStatusTests.cs`, new) `BuildUnitBox_ShowsNeverGenerated`, `BuildUnitBox_CodeNotFound_ShowsBadgeWithReason`, `BuildUnitBox_MarkedNew_ShowsNewBadge`. Fails today: nothing drawn.
-- [ ] T164 [A9] GREEN: draw the status line and badges (tooltip with the reason) in `Map/MapCanvas.cs`; expose `StatusTextOf` / `BadgesOf(boxKey)` for tests.
-- [ ] T165 [A9] REFACTOR: tidy T162–T164; run the app suites.
+- [x] T159 [P] [A9] RED: unit (`CodeMapBuilderTests.cs`) `BuildUnitBox_CarriesLastGeneratedProblemAndNewMark`. Fails today: code boxes have no status.
+- [x] T160 [A9] GREEN: fill `LastGeneratedAt`, `CodeProblem`, `IsMarkedNew` on build unit boxes in `CodeMapBuilder.cs` and `SystemMapper.cs`.
+  - Note: Build unit boxes on any code level (the component's own, other components' at the edge, and other build units below a build unit) carry a `BuildUnitStatus`; `CodeMapMapper` already mapped it to the DTO.
+- [x] T161 [P] [A9] RED: unit (`ComponentLevelViewModelTests.cs`) `Box_NeverGenerated_SaysSo`, `Box_Generated_ShowsLocalTime`, `Box_CodeProblem_IsCodeNotFound`, `Box_MarkedNew_IsMarkedNew`; same for build unit boxes in `CodeLevelViewModelTests.cs`. Fails today: no status on boxes.
+- [x] T162 [A9] GREEN: add `StatusText`, `IsCodeNotFound`, `CodeProblem`, `IsMarkedNew` to `MapBoxViewModel.cs`; fill them in both levels; add `GeneratedFormat`, `NeverGenerated`, `CodeNotFound`, `New` to `MapText.cs`.
+  - Note: The three facts are one `BoxStatus` record on `MapBoxViewModel` (with `StatusText`, `CodeProblem`, `IsCodeNotFound`, `IsMarkedNew` read from it). The test fake gained `MarkNew`.
+- [x] T163 [P] [A9] RED: headless UI (`tests/Apps/VizArchitect.App.Desktop.UiTests/BuildUnitStatusTests.cs`, new) `BuildUnitBox_ShowsNeverGenerated`, `BuildUnitBox_CodeNotFound_ShowsBadgeWithReason`, `BuildUnitBox_MarkedNew_ShowsNewBadge`. Fails today: nothing drawn.
+- [x] T164 [A9] GREEN: draw the status line and badges (tooltip with the reason) in `Map/MapCanvas.cs`; expose `StatusTextOf` / `BadgesOf(boxKey)` for tests.
+  - Note: Drawn in a new partial file `Map/MapCanvas.Status.cs`; badges are `ShownBadge` records, and the "code not found" badge's tooltip is the reason.
+- [x] T165 [A9] REFACTOR: tidy T162–T164; run the app suites.
 
 ## Phase 12: A10 — See and fix a link that doesn't match the other build unit's code (breakdown 5.2, 5.2.1, 5.3.2; flow `mismatch-refresh.md`)
 

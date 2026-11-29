@@ -1,3 +1,4 @@
+using System.Globalization;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
@@ -272,6 +273,30 @@ public class CodeLevelViewModelTests
     Assert.Equal(
       new[] { BoxOwnership.Owned, BoxOwnership.OtherOwned, BoxOwnership.External },
       level.Boxes.Select(box => box.Ownership));
+  }
+
+  [Fact]
+  public void BuildUnitBox_CarriesStatusBadges()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    DateTimeOffset generatedAt = new DateTimeOffset(2026, 11, 29, 9, 0, 0, TimeSpan.Zero);
+    CodeBoxRef core = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("core")));
+    CodeBoxRef data = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("data")));
+    CodeBoxDto coreBox = new CodeBoxDto(core, "Core", "«build unit»", null, CodeOwnership.OtherOwned, true, false, false, Array.Empty<CodeBoxDto>(), generatedAt, null, true);
+    CodeBoxDto dataBox = new CodeBoxDto(data, "Data", "«build unit»", null, CodeOwnership.OtherOwned, true, false, false, Array.Empty<CodeBoxDto>(), null, "Not restored.", false);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(coreBox, dataBox, Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type)));
+
+    // When
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // Then
+    string generated = string.Format(CultureInfo.CurrentCulture, MapText.GeneratedFormat, generatedAt.ToLocalTime());
+    Assert.Equal(generated, level.Boxes[0].StatusText);
+    Assert.True(level.Boxes[0].IsMarkedNew);
+    Assert.Equal(MapText.NeverGenerated, level.Boxes[1].StatusText);
+    Assert.True(level.Boxes[1].IsCodeNotFound);
+    Assert.Null(level.Boxes[2].StatusText);
   }
 
   internal static FakeOpenSystem OpenSystemWithApi(bool hasCode)

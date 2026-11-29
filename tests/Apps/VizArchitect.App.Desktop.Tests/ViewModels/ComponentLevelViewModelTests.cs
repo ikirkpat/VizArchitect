@@ -722,4 +722,72 @@ public class ComponentLevelViewModelTests
     Assert.Equal(MapBoxViewModel.KeyOf(shop), Assert.Single(box.Children).Key);
     Assert.Contains(level.BoxMenuItems, item => item.Header == MapText.Collapse);
   }
+
+  [Fact]
+  public void Box_NeverGenerated_SaysSo()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
+
+    // When
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode);
+
+    // Then
+    Assert.Equal(MapText.NeverGenerated, level.Boxes[0].StatusText);
+    Assert.False(level.Boxes[0].IsCodeNotFound);
+    Assert.False(level.Boxes[0].IsMarkedNew);
+  }
+
+  [Fact]
+  public async Task Box_Generated_ShowsLocalTime()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ItemId apiId = ItemId.Parse("api");
+    openSystem.AddBuildUnit(OrdersId, apiId, "Orders API", null, null, null);
+    await openSystem.GenerateCode(new[] { new BuildUnitRef(OrdersId, apiId) });
+    DateTimeOffset generatedAt = openSystem.Current.Components[0].BuildUnits[0].LastGeneratedAt!.Value;
+
+    // When
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode);
+
+    // Then
+    string expected = string.Format(CultureInfo.CurrentCulture, MapText.GeneratedFormat, generatedAt.ToLocalTime());
+    Assert.Equal(expected, level.Boxes[0].StatusText);
+  }
+
+  [Fact]
+  public async Task Box_CodeProblem_IsCodeNotFound()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ItemId apiId = ItemId.Parse("api");
+    BuildUnitRef apiRef = new BuildUnitRef(OrdersId, apiId);
+    openSystem.AddBuildUnit(OrdersId, apiId, "Orders API", null, null, null);
+    openSystem.FailGenerateWith(apiRef, "Not restored.");
+    await openSystem.GenerateCode(new[] { apiRef });
+
+    // When
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode);
+
+    // Then
+    Assert.True(level.Boxes[0].IsCodeNotFound);
+    Assert.Equal("Not restored.", level.Boxes[0].CodeProblem);
+  }
+
+  [Fact]
+  public void Box_MarkedNew_IsMarkedNew()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    openSystem.MarkNew(new BuildUnitRef(OrdersId, ItemId.Parse("api")));
+
+    // When
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode);
+
+    // Then
+    Assert.True(level.Boxes[0].IsMarkedNew);
+  }
 }

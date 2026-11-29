@@ -423,6 +423,17 @@ public sealed class FakeOpenSystem : IOpenSystem
   }
 
   /// <summary>
+  /// Marks a build unit new, as Core does for build units generating adds or reads along the way.
+  /// Raises nothing and records no call.
+  /// </summary>
+  public void MarkNew(BuildUnitRef buildUnit)
+  {
+    ReplaceBuildUnits(
+      buildUnit.ComponentId,
+      units => units.Select(unit => unit.Id == buildUnit.Id ? unit with { IsMarkedNew = true } : unit));
+  }
+
+  /// <summary>
   /// Makes the next generation of this build unit leave it with this "code not found" reason.
   /// </summary>
   public void FailGenerateWith(BuildUnitRef buildUnit, string problem) => codeProblems[buildUnit] = problem;

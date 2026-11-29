@@ -513,6 +513,31 @@ public class CodeMapBuilderTests
     Assert.All(package.Children.SelectMany(Flatten).Append(package), box => Assert.Equal(CodeOwnership.External, box.Ownership));
   }
 
+  [Fact]
+  public void BuildUnitBox_CarriesLastGeneratedProblemAndNewMark()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system);
+    system.SetBuildUnitCodeProblem(OrdersId, CoreId, "Not restored.");
+    BuildUnitKey[] markedNew = { new BuildUnitKey(OrdersId, CoreId) };
+
+    // When
+    CodeMap componentLevel = Build(system, CodeScope.ForComponent(OrdersId), markedNew: markedNew);
+    CodeMap apiLevel = Build(system, NodeScope(Api, "T:Shop.Root"), markedNew: markedNew);
+
+    // Then
+    BuildUnitStatus api = componentLevel.Boxes.Single(box => box.Key.Owner == Api).Status!;
+    Assert.Equal(GeneratedAt, api.LastGeneratedAt);
+    Assert.Null(api.CodeProblem);
+    Assert.False(api.IsMarkedNew);
+    BuildUnitStatus core = componentLevel.Boxes.Single(box => box.Key.Owner == Core).Status!;
+    Assert.Equal("Not restored.", core.CodeProblem);
+    Assert.True(core.IsMarkedNew);
+    Assert.Equal(core, apiLevel.Boxes.Single(box => box.Key.Owner == Core).Status);
+    Assert.Null(apiLevel.Boxes.Single(box => box.Key.Owner == Core).Children[0].Status);
+  }
+
   private static IEnumerable<CodeMapBox> Flatten(CodeMapBox box)
   {
     return box.Children.SelectMany(Flatten).Prepend(box);

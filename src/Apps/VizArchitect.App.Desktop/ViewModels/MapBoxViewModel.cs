@@ -20,17 +20,32 @@ public sealed class MapBoxViewModel
   /// <param name="name">The name shown in the box.</param>
   /// <param name="previousKey">The box's key before the item's ID just changed, if it did.</param>
   /// <param name="ownership">Who owns the item; the open system unless it's an external system.</param>
-  public MapBoxViewModel(ItemId id, string name, string? previousKey = null, BoxOwnership ownership = BoxOwnership.Owned)
+  /// <param name="status">For a build unit, what its box says about its code; otherwise null.</param>
+  public MapBoxViewModel(
+    ItemId id,
+    string name,
+    string? previousKey = null,
+    BoxOwnership ownership = BoxOwnership.Owned,
+    BoxStatus? status = null)
   {
     Id = id;
     Key = id.Value;
     Name = name;
     PreviousKey = previousKey;
     Ownership = ownership;
+    Status = status;
   }
 
-  private MapBoxViewModel(CodeBoxDto box, ItemId? id, string key, string name, string? previousKey, string? kindLabel)
+  private MapBoxViewModel(
+    CodeBoxDto box,
+    ItemId? id,
+    string key,
+    string name,
+    string? previousKey,
+    string? kindLabel,
+    BoxStatus? status)
   {
+    Status = status;
     Id = id;
     Key = key;
     PreviousKey = previousKey;
@@ -50,7 +65,8 @@ public sealed class MapBoxViewModel
   public static MapBoxViewModel ForCode(CodeBoxDto box)
   {
     string key = KeyOf(box.Ref);
-    return new MapBoxViewModel(box, null, key, box.Name, null, box.KindLabel);
+    BoxStatus? status = StatusOf(box);
+    return new MapBoxViewModel(box, null, key, box.Name, null, box.KindLabel, status);
   }
 
   /// <summary>
@@ -59,7 +75,7 @@ public sealed class MapBoxViewModel
   /// </summary>
   public MapBoxViewModel WithCode(CodeBoxDto box)
   {
-    return new MapBoxViewModel(box, Id, Key, Name, PreviousKey, KindLabel);
+    return new MapBoxViewModel(box, Id, Key, Name, PreviousKey, KindLabel, Status);
   }
 
   /// <summary>
@@ -148,6 +164,23 @@ public sealed class MapBoxViewModel
   /// </summary>
   public BoxOwnership Ownership { get; }
 
+  /// <summary>
+  /// For a build unit's box, what it says about its code; null for any other box.
+  /// </summary>
+  public BoxStatus? Status { get; }
+
+  /// <summary>"Generated …" or "Never generated" on a build unit's box; null on others.</summary>
+  public string? StatusText => Status?.StatusText;
+
+  /// <summary>Why a build unit's code wasn't found the last time it was read, or null.</summary>
+  public string? CodeProblem => Status?.CodeProblem;
+
+  /// <summary>Whether the box shows the "code not found" badge.</summary>
+  public bool IsCodeNotFound => CodeProblem is not null;
+
+  /// <summary>Whether the box shows the "new" badge.</summary>
+  public bool IsMarkedNew => Status?.IsMarkedNew == true;
+
   private static string OwnerKeyOf(CodeOwnerRef owner)
   {
     if (owner.BuildUnit is BuildUnitRef buildUnit)
@@ -156,6 +189,17 @@ public sealed class MapBoxViewModel
     }
 
     return PackageKeyPrefix + owner.PackageKey;
+  }
+
+  // Only a build unit's own box has a status.
+  private static BoxStatus? StatusOf(CodeBoxDto box)
+  {
+    if (box.Ref.Key is not null || box.Ref.Owner.BuildUnit is null)
+    {
+      return null;
+    }
+
+    return BoxStatus.Of(box.LastGeneratedAt, box.CodeProblem, box.IsMarkedNew);
   }
 
   private static BoxOwnership OwnershipOf(CodeOwnership ownership)
