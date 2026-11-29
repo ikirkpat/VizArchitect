@@ -8,6 +8,10 @@ namespace VizArchitect.Core.Tests.Editing.Changes;
 
 public class BuildUnitChangeTests
 {
+  private static readonly ItemId Orders = ItemId.Parse("orders");
+  private static readonly ItemId Api = ItemId.Parse("api");
+  private static readonly ItemId Core = ItemId.Parse("core");
+
   [Fact]
   public void AddBuildUnitChange_WritesTheBuildUnitsFile()
   {
@@ -173,5 +177,77 @@ public class BuildUnitChangeTests
 
     // Then
     Assert.Equal(csharp, Assert.Single(system.Components[0].BuildUnits).LanguageAdapterId);
+  }
+
+  [Fact]
+  public void RemoveBuildUnitChange_DeletesCodeFile()
+  {
+    // Given
+    SoftwareSystem system = SystemWithGeneratedApiCallingCore();
+    RemoveBuildUnitChange change = new RemoveBuildUnitChange(Orders, Api);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Contains(ItemRef.ForBuildUnitCode(Orders, Api), change.FilesToDelete);
+  }
+
+  [Fact]
+  public void RemoveBuildUnitChange_NoCode_DeletesNoCodeFile()
+  {
+    // Given
+    SoftwareSystem system = SystemWithGeneratedApiCallingCore();
+    RemoveBuildUnitChange change = new RemoveBuildUnitChange(Orders, Core);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.DoesNotContain(ItemRef.ForBuildUnitCode(Orders, Core), change.FilesToDelete);
+  }
+
+  [Fact]
+  public void EditBuildUnitChange_NewId_MovesCodeFile()
+  {
+    // Given
+    SoftwareSystem system = SystemWithGeneratedApiCallingCore();
+    ItemId newId = ItemId.Parse("web");
+    EditBuildUnitChange change = new EditBuildUnitChange(Orders, Api, newId, "Web", null, null);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Contains(ItemRef.ForBuildUnitCode(Orders, newId), change.FilesToWrite);
+    Assert.Contains(ItemRef.ForBuildUnitCode(Orders, Api), change.FilesToDelete);
+  }
+
+  [Fact]
+  public void EditBuildUnitChange_NewId_RewritesCodeFilesLinkingIntoIt()
+  {
+    // Given
+    SoftwareSystem system = SystemWithGeneratedApiCallingCore();
+    EditBuildUnitChange change = new EditBuildUnitChange(Orders, Core, ItemId.Parse("domain"), "Domain", null, null);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Contains(ItemRef.ForBuildUnitCode(Orders, Api), change.FilesToWrite);
+  }
+
+  internal static SoftwareSystem SystemWithGeneratedApiCallingCore()
+  {
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddComponent(Orders, "Orders", null);
+    system.AddBuildUnit(Orders, Api, "API", null, null);
+    system.AddBuildUnit(Orders, Core, "Core", null, null);
+    CodeNode service = new CodeNode(CodeKey.Parse("T:Api.Service"), CodeNodeKind.Type, "«class»", "Service", null, null);
+    LinkEnd source = LinkEnd.ForCode(ItemKind.Type, CodeOwner.ForBuildUnit(Orders, Api), service.Key);
+    LinkEnd target = LinkEnd.ForCode(ItemKind.Member, CodeOwner.ForBuildUnit(Orders, Core), CodeKey.Parse("M:Core.Store.Write"));
+    Integration call = new Integration(source, IntegrationCatalog.ReferenceId, target, IntegrationCatalog.TargetId, IntegrationCatalog.CallsId);
+    system.SetBuildUnitCode(Orders, Api, new BuildUnitCode(DateTimeOffset.Now, null, new[] { service }, new[] { call }));
+    return system;
   }
 }

@@ -489,4 +489,33 @@ public class OpenSystemTests
       WasApplied = true;
     }
   }
+
+  [Fact]
+  public async Task Save_AfterGenerate_PassesCodeAndPackageFilesToTheStore()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId apiId = ItemId.Parse("api");
+    system.AddComponent(ordersId, "Orders", null);
+    system.AddBuildUnit(ordersId, apiId, "API", null, null);
+    OpenSystem openSystem = new OpenSystem(system, "/systems/shop", store, new FakeCodeLocationSettings());
+    CodeNode service = new CodeNode(CodeKey.Parse("T:Api.Service"), CodeNodeKind.Type, "«class»", "Service", null, null);
+    LinkEnd source = LinkEnd.ForCode(ItemKind.Type, CodeOwner.ForBuildUnit(ordersId, apiId), service.Key);
+    LinkEnd target = LinkEnd.ForCode(ItemKind.Type, CodeOwner.ForPackage("json@1.0.0"), CodeKey.Parse("T:Json.Convert"));
+    Integration call = new Integration(source, IntegrationCatalog.ReferenceId, target, IntegrationCatalog.TargetId, IntegrationCatalog.CallsId);
+    CodeNode convert = new CodeNode(CodeKey.Parse("T:Json.Convert"), CodeNodeKind.Type, "«class»", "Convert", null, null);
+    ReadOutcome outcome = ReadOutcome.Read(ordersId, apiId, new[] { service }, new[] { call }, Array.Empty<LinkEnd>());
+    ExternalPackage package = new ExternalPackage("Json", "1.0.0", false, new[] { convert });
+    openSystem.Apply(new GenerateCodeChange(Array.Empty<PlannedBuildUnit>(), new[] { outcome }, new[] { package }, DateTimeOffset.Now));
+
+    // When
+    await openSystem.Save(null);
+
+    // Then
+    IReadOnlyList<ItemRef> written = Assert.Single(store.SaveCalls).FilesToWrite;
+    Assert.Contains(ItemRef.ForBuildUnitCode(ordersId, apiId), written);
+    Assert.Contains(ItemRef.ForExternalPackage("json@1.0.0"), written);
+  }
 }

@@ -140,4 +140,38 @@ public class ComponentChangeTests
     // Then
     Assert.Empty(change.FilesToWrite);
   }
+
+  [Fact]
+  public void RemoveComponentChange_DeletesCodeFiles()
+  {
+    // Given
+    SoftwareSystem system = BuildUnitChangeTests.SystemWithGeneratedApiCallingCore();
+    ItemId ordersId = ItemId.Parse("orders");
+    RemoveComponentChange change = new RemoveComponentChange(ordersId);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Contains(ItemRef.ForBuildUnitCode(ordersId, ItemId.Parse("api")), change.FilesToDelete);
+    Assert.DoesNotContain(ItemRef.ForBuildUnitCode(ordersId, ItemId.Parse("core")), change.FilesToDelete);
+  }
+
+  [Fact]
+  public void EditComponentChange_NewId_MovesCodeFiles()
+  {
+    // Given
+    SoftwareSystem system = BuildUnitChangeTests.SystemWithGeneratedApiCallingCore();
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId salesId = ItemId.Parse("sales");
+    EditComponentChange change = new EditComponentChange(ordersId, salesId, "Sales", null);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Contains(ItemRef.ForBuildUnitCode(salesId, ItemId.Parse("api")), change.FilesToWrite);
+    Assert.Contains(ItemRef.ForBuildUnitCode(ordersId, ItemId.Parse("api")), change.FilesToDelete);
+    Assert.DoesNotContain(ItemRef.ForBuildUnitCode(salesId, ItemId.Parse("core")), change.FilesToWrite);
+  }
 }

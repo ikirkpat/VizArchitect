@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using VizArchitect.Core.Systems;
 using VizArchitect.Domain.Common;
 
@@ -8,9 +9,11 @@ namespace VizArchitect.Core.Storage;
 /// Keeps a system folder as indented JSON: <c>system.json</c> at the root, which records the links
 /// that start at the open system, one <c>components/&lt;id&gt;.json</c> per component that records
 /// its owner's ID, one <c>build-units/&lt;component-id&gt;.&lt;id&gt;.json</c> per build unit that
-/// records its owner component's ID and the links that start at it, and one
+/// records its owner component's ID and the links that start at it, one
 /// <c>external-systems/&lt;id&gt;.json</c> per external system that records its owner's ID and the
-/// links that start at it.
+/// links that start at it, one <c>code/&lt;component-id&gt;.&lt;id&gt;.json</c> per build unit whose
+/// code was generated, and one <c>external-packages/&lt;name&gt;@&lt;version&gt;.json</c> per
+/// external package.
 /// </summary>
 /// <remarks>
 /// A build unit's ID is unique only within its component, so its file name also carries the
@@ -19,12 +22,14 @@ namespace VizArchitect.Core.Storage;
 public sealed class JsonSystemFolderStore : ISystemFolderStore
 {
   /// <summary>The version of the folder's file format this store writes.</summary>
-  public const int FormatVersion = 4;
+  public const int FormatVersion = 5;
 
   private const string SystemFileName = "system.json";
   private const string ComponentsFolderName = "components";
   private const string BuildUnitsFolderName = "build-units";
   private const string ExternalSystemsFolderName = "external-systems";
+  private const string CodeFolderName = "code";
+  private const string ExternalPackagesFolderName = "external-packages";
   private const string BuildUnitFileNameSeparator = ".";
   private const string ItemFileExtension = ".json";
 
@@ -32,6 +37,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   {
     WriteIndented = true,
     IndentSize = 2,
+    Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
   };
 
   /// <inheritdoc />
@@ -74,6 +80,8 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     List<Component> components = await LoadComponents(folderPath, systemId);
     List<Integration> integrations = new List<Integration>();
     components = await AddBuildUnits(folderPath, components, integrations);
+    components = await AddCode(folderPath, components);
+    List<ExternalPackage> externalPackages = await LoadExternalPackages(folderPath);
     List<SavedExternalSystem> savedExternalSystems = await LoadExternalSystems(folderPath, systemId);
     integrations.AddRange(LoadLinksBetweenSystems(systemDocument, systemFilePath, systemId, savedExternalSystems));
     List<ExternalSystem> externalSystems = savedExternalSystems.Select(saved => saved.ExternalSystem).ToList();
@@ -88,7 +96,8 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
         systemDocument.LastRefreshedAt,
         components,
         integrations,
-        externalSystems);
+        externalSystems,
+        externalPackages);
     }
     catch (DomainRuleException exception)
     {
@@ -107,6 +116,8 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     Directory.CreateDirectory(Path.Combine(folderPath, ComponentsFolderName));
     Directory.CreateDirectory(Path.Combine(folderPath, BuildUnitsFolderName));
     Directory.CreateDirectory(Path.Combine(folderPath, ExternalSystemsFolderName));
+    Directory.CreateDirectory(Path.Combine(folderPath, CodeFolderName));
+    Directory.CreateDirectory(Path.Combine(folderPath, ExternalPackagesFolderName));
 
     foreach (ItemRef item in filesToDelete)
     {
@@ -210,8 +221,85 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
       ItemId targetPoint = ParseId(link.TargetPoint, filePath);
       ItemId pattern = ParseId(link.Pattern, filePath);
 
-      yield return new Integration(sourceEnd, sourcePoint, target, targetPoint, pattern);
+      yield return new Integration(sourceEnd, sourcePoint, target, targetPoint, pattern, link.FromCode);
     }
+  }
+
+  // Reads every code file into its build unit. A code file whose build unit isn't in the system,
+  // or whose name doesn't match it, is refused.
+  private static async Task<List<Component>> AddCode(string folderPath, List<Component> components)
+  {
+    string codeFolder = Path.Combine(folderPath, CodeFolderName);
+    if (!Directory.Exists(codeFolder))
+    {
+      return components;
+    }
+
+    string searchPattern = "*" + ItemFileExtension;
+    foreach (string filePath in Directory.EnumerateFiles(codeFolder, searchPattern))
+    {
+      BuildUnitCodeFileDocument document = await ReadDocument<BuildUnitCodeFileDocument>(filePath);
+      components = WithCodeFrom(document, components, filePath);
+    }
+
+    return components;
+  }
+
+  private static List<Component> WithCodeFrom(BuildUnitCodeFileDocument document, List<Component> components, string filePath)
+  {
+    ItemId componentId = ParseId(document.ComponentId, filePath);
+    ItemId buildUnitId = ParseId(document.BuildUnitId, filePath);
+    string fileName = Path.GetFileName(filePath);
+    string expectedFileName = BuildUnitFileName(componentId, buildUnitId);
+    if (fileName != expectedFileName)
+    {
+      throw new SystemFolderException($"{fileName} holds the code of \"{buildUnitId}\" in \"{componentId}\", so it should be named {expectedFileName}.");
+    }
+
+    Component? component = components.FirstOrDefault(candidate => candidate.Id == componentId);
+    BuildUnit? buildUnit = component?.BuildUnits.FirstOrDefault(candidate => candidate.Id == buildUnitId);
+    if (component is null || buildUnit is null)
+    {
+      throw new SystemFolderException($"{fileName} holds the code of a build unit that isn't in this system, \"{buildUnitId}\" in \"{componentId}\".");
+    }
+
+    CodeOwner owner = CodeOwner.ForBuildUnit(componentId, buildUnitId);
+    BuildUnitCode code = CodeFiles.FromDocument(document, owner, filePath);
+    List<BuildUnit> buildUnits = component.BuildUnits
+      .Select(candidate => candidate.Id == buildUnitId ? candidate.WithCode(code) : candidate)
+      .ToList();
+
+    return components
+      .Select(candidate => candidate.Id == componentId ? candidate.WithBuildUnits(buildUnits) : candidate)
+      .ToList();
+  }
+
+  // Reads every external package file. A file named after another package is refused.
+  private static async Task<List<ExternalPackage>> LoadExternalPackages(string folderPath)
+  {
+    List<ExternalPackage> packages = new List<ExternalPackage>();
+    string packagesFolder = Path.Combine(folderPath, ExternalPackagesFolderName);
+    if (!Directory.Exists(packagesFolder))
+    {
+      return packages;
+    }
+
+    string searchPattern = "*" + ItemFileExtension;
+    foreach (string filePath in Directory.EnumerateFiles(packagesFolder, searchPattern))
+    {
+      ExternalPackageFileDocument document = await ReadDocument<ExternalPackageFileDocument>(filePath);
+      ExternalPackage package = CodeFiles.FromDocument(document, filePath);
+      string fileName = Path.GetFileName(filePath);
+      string expectedFileName = package.Key + ItemFileExtension;
+      if (fileName != expectedFileName)
+      {
+        throw new SystemFolderException($"{fileName} holds the package \"{package.Name}\" {package.Version}, so it should be named {expectedFileName}.");
+      }
+
+      packages.Add(package);
+    }
+
+    return packages;
   }
 
   private static async Task<List<SavedExternalSystem>> LoadExternalSystems(string folderPath, ItemId systemId)
@@ -368,6 +456,18 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
   private static string FilePathOf(string folderPath, ItemRef item)
   {
+    if (item.IsExternalPackage)
+    {
+      string packageFileName = item.PackageKey + ItemFileExtension;
+      return Path.Combine(folderPath, ExternalPackagesFolderName, packageFileName);
+    }
+
+    if (item.IsBuildUnitCode)
+    {
+      string codeFileName = BuildUnitFileName(item.ComponentId!, item.BuildUnitId!);
+      return Path.Combine(folderPath, CodeFolderName, codeFileName);
+    }
+
     if (item.IsExternalSystem)
     {
       string externalSystemFileName = item.ExternalSystemId!.Value + ItemFileExtension;
@@ -391,6 +491,12 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
   private static string SerializeItem(SoftwareSystem system, ItemRef item)
   {
+    if (item.IsExternalPackage)
+    {
+      ExternalPackage package = system.ExternalPackages.Single(candidate => candidate.Key == item.PackageKey);
+      return JsonSerializer.Serialize(CodeFiles.ToDocument(package), JsonOptions);
+    }
+
     if (item.IsExternalSystem)
     {
       ExternalSystem externalSystem = system.ExternalSystems.Single(candidate => candidate.Id == item.ExternalSystemId);
@@ -403,6 +509,12 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     }
 
     Component component = system.Components.Single(candidate => candidate.Id == item.ComponentId);
+    if (item.IsBuildUnitCode)
+    {
+      BuildUnit generated = component.BuildUnits.Single(candidate => candidate.Id == item.BuildUnitId);
+      return JsonSerializer.Serialize(CodeFiles.ToDocument(generated, generated.Code!), JsonOptions);
+    }
+
     if (item.IsBuildUnit)
     {
       BuildUnit buildUnit = component.BuildUnits.Single(candidate => candidate.Id == item.BuildUnitId);
@@ -499,7 +611,8 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
       integration.Target.ComponentId!.Value,
       integration.Target.Id!.Value,
       integration.TargetPointId.Value,
-      integration.PatternId.Value);
+      integration.PatternId.Value,
+      integration.IsFromCode);
   }
 
   // An external system read from its file, with the links that start at it, not yet resolved.

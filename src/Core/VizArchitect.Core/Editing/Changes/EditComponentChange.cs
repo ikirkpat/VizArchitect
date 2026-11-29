@@ -6,8 +6,9 @@ namespace VizArchitect.Core.Editing.Changes;
 
 /// <summary>
 /// Changes a component's ID, name and description. The next save writes its file, and deletes the
-/// file under its old ID if the ID changed. A new ID also rewrites its build units' files under the
-/// new ID and deletes the old ones, since their file names carry the component's ID.
+/// file under its old ID if the ID changed. A new ID also rewrites its build units' files and code
+/// files under the new ID and deletes the old ones, since their file names carry the component's
+/// ID, and rewrites the code files of other build units whose code links end in it.
 /// </summary>
 public sealed class EditComponentChange : ISystemChange
 {
@@ -58,11 +59,22 @@ public sealed class EditComponentChange : ISystemChange
 
     Component component = system.Components.Single(candidate => candidate.Id == Id);
     List<ItemId> buildUnitIds = component.BuildUnits.Select(buildUnit => buildUnit.Id).ToList();
+    IEnumerable<ItemRef> codeFilesLinkingIn = CodeFileRefs.LinkingInto(
+      system,
+      owner => owner.ComponentId == Id,
+      buildUnit => buildUnit.ComponentId == Id);
+
     filesToWrite = filesToWrite
       .Concat(BuildUnitFiles(Id, buildUnitIds))
+      .Concat(CodeFileRefs.Of(Id, component.BuildUnits))
       .Concat(LinkFiles.Of(outsideSources))
+      .Concat(codeFilesLinkingIn)
       .ToList();
-    filesToDelete = filesToDelete.Concat(BuildUnitFiles(CurrentId, buildUnitIds)).ToList();
+
+    filesToDelete = filesToDelete
+      .Concat(BuildUnitFiles(CurrentId, buildUnitIds))
+      .Concat(CodeFileRefs.Of(CurrentId, component.BuildUnits))
+      .ToList();
   }
 
   private static IEnumerable<ItemRef> BuildUnitFiles(ItemId componentId, List<ItemId> buildUnitIds)

@@ -40,7 +40,8 @@ public sealed partial class SoftwareSystem
     DateTimeOffset? lastRefreshedAt,
     IEnumerable<Component> components,
     IEnumerable<Integration>? integrations = null,
-    IEnumerable<ExternalSystem>? externalSystems = null)
+    IEnumerable<ExternalSystem>? externalSystems = null,
+    IEnumerable<ExternalPackage>? externalPackages = null)
   {
     SoftwareSystem system = new SoftwareSystem(id, name, description);
     system.SharedCodeLocation = sharedCodeLocation;
@@ -74,6 +75,9 @@ public sealed partial class SoftwareSystem
     {
       system.AddExternalSystem(externalSystem.Id, externalSystem.Name, externalSystem.Description);
     }
+
+    IEnumerable<ExternalPackage> savedPackages = externalPackages ?? Enumerable.Empty<ExternalPackage>();
+    system.SetExternalPackages(savedPackages);
 
     IEnumerable<Integration> savedIntegrations = integrations ?? Enumerable.Empty<Integration>();
     foreach (Integration integration in savedIntegrations)

@@ -12,6 +12,9 @@ public class JsonSystemFolderStoreTests
   private static readonly ItemId ShopId = ItemId.Parse("shop");
   private static readonly ItemId PaymentsId = ItemId.Parse("payments");
   private static readonly ItemId EmailId = ItemId.Parse("email");
+  private static readonly ItemId OrdersId = ItemId.Parse("orders");
+  private static readonly ItemId ApiId = ItemId.Parse("api");
+  private static readonly ItemId CoreId = ItemId.Parse("core");
 
   [Fact]
   public void CheckFolder_AnEmptyOrMissingFolderIsUsable()
@@ -460,7 +463,7 @@ public class JsonSystemFolderStoreTests
   }
 
   [Fact]
-  public async Task Save_TheSystemFile_ListsTheOpenSystemsOutgoingLinks_AtFormatVersionFour()
+  public async Task Save_TheSystemFile_ListsTheOpenSystemsOutgoingLinks_AtTheCurrentFormatVersion()
   {
     // Given
     using TempFolder temp = new TempFolder();
@@ -474,7 +477,7 @@ public class JsonSystemFolderStoreTests
     // Then
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("system.json")));
     JsonElement root = json.RootElement;
-    Assert.Equal(4, root.GetProperty("formatVersion").GetInt32());
+    Assert.Equal(JsonSystemFolderStore.FormatVersion, root.GetProperty("formatVersion").GetInt32());
     JsonElement saved = Assert.Single(root.GetProperty("integrations").EnumerateArray());
     Assert.Equal("payments", saved.GetProperty("targetSystem").GetString());
   }
@@ -629,5 +632,218 @@ public class JsonSystemFolderStoreTests
     IReadOnlyList<BuildUnit> buildUnits = loaded.Components[0].BuildUnits;
     Assert.Equal(csharp, buildUnits.Single(buildUnit => buildUnit.Id == apiId).LanguageAdapterId);
     Assert.Null(buildUnits.Single(buildUnit => buildUnit.Id == workerId).LanguageAdapterId);
+  }
+
+  [Fact]
+  public async Task Save_GeneratedBuildUnit_WritesCodeFile_LoadReadsIt()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = ShopWithOrdersApiAndCore();
+    DateTimeOffset generatedAt = new DateTimeOffset(2026, 11, 29, 10, 0, 0, TimeSpan.Zero);
+    CodeNode space = new CodeNode(CodeKey.Parse("N:Orders"), CodeNodeKind.Namespace, "«namespace»", "Orders", null, null);
+    CodeNode file = new CodeNode(CodeKey.Parse("file:Service.cs"), CodeNodeKind.File, "«file»", "Service.cs", null, null);
+    CodeNode service = new CodeNode(CodeKey.Parse("T:Orders.Service"), CodeNodeKind.Type, "«class»", "Service", space.Key, file.Key);
+    CodeNode save = new CodeNode(CodeKey.Parse("M:Orders.Service.Save"), CodeNodeKind.Member, "«method»", "Save()", service.Key, service.Key);
+    Integration call = CallTo(save, CodeOwner.ForBuildUnit(OrdersId, CoreId), "M:Core.Store.Write");
+    system.SetBuildUnitCode(OrdersId, ApiId, new BuildUnitCode(generatedAt, null, new[] { space, file, service, save }, new[] { call }));
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    Assert.True(File.Exists(temp.PathOf(Path.Combine("code", "orders.api.json"))));
+    BuildUnitCode code = loaded.Components[0].BuildUnits.Single(buildUnit => buildUnit.Id == ApiId).Code!;
+    Assert.Equal(generatedAt, code.LastGeneratedAt);
+    Assert.Null(code.CodeProblem);
+    CodeNode loadedService = code.Nodes.Single(node => node.Key == service.Key);
+    Assert.Equal(CodeNodeKind.Type, loadedService.Kind);
+    Assert.Equal("«class»", loadedService.KindLabel);
+    Assert.Equal(space.Key, loadedService.NamespaceParent);
+    Assert.Equal(file.Key, loadedService.FolderParent);
+    Assert.Equal(call, Assert.Single(code.Links));
+    Assert.Null(loaded.Components[0].BuildUnits.Single(buildUnit => buildUnit.Id == CoreId).Code);
+  }
+
+  [Fact]
+  public async Task Save_CodeProblem_RoundTrips()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = ShopWithOrdersApiAndCore();
+    system.SetBuildUnitCodeProblem(OrdersId, ApiId, "Not restored.");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    BuildUnitCode code = loaded.Components[0].BuildUnits.Single(buildUnit => buildUnit.Id == ApiId).Code!;
+    Assert.Equal("Not restored.", code.CodeProblem);
+    Assert.Null(code.LastGeneratedAt);
+  }
+
+  [Fact]
+  public async Task Save_ExternalPackage_WritesPackageFile_LoadReadsIt()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = ShopWithOrdersApiAndCore();
+    CodeNode space = new CodeNode(CodeKey.Parse("N:Newtonsoft.Json"), CodeNodeKind.Namespace, "«namespace»", "Json", null, null);
+    CodeNode convert = new CodeNode(CodeKey.Parse("T:Newtonsoft.Json.JsonConvert"), CodeNodeKind.Type, "«static class»", "JsonConvert", space.Key, null);
+    ExternalPackage package = new ExternalPackage("Newtonsoft.Json", "13.0.3", false, new[] { space, convert });
+    system.SetExternalPackages(new[] { package });
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForExternalPackage(package.Key)).ToList(), Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    Assert.True(File.Exists(temp.PathOf(Path.Combine("external-packages", "newtonsoft.json@13.0.3.json"))));
+    ExternalPackage loadedPackage = Assert.Single(loaded.ExternalPackages);
+    Assert.Equal("Newtonsoft.Json", loadedPackage.Name);
+    Assert.Equal("13.0.3", loadedPackage.Version);
+    Assert.False(loadedPackage.IsPlatform);
+    Assert.Equal(new[] { space.Key, convert.Key }, loadedPackage.Nodes.Select(node => node.Key));
+  }
+
+  [Fact]
+  public async Task Save_DeletesUnusedPackageFile()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = ShopWithOrdersApiAndCore();
+    ExternalPackage package = new ExternalPackage("Newtonsoft.Json", "13.0.3", false, Array.Empty<CodeNode>());
+    system.SetExternalPackages(new[] { package });
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForExternalPackage(package.Key)).ToList(), Array.Empty<ItemRef>());
+    system.SetExternalPackages(Array.Empty<ExternalPackage>());
+
+    // When
+    await store.Save(system, temp.Path, Array.Empty<ItemRef>(), new[] { ItemRef.ForExternalPackage(package.Key) });
+
+    // Then
+    Assert.Empty(Directory.EnumerateFiles(temp.PathOf("external-packages")));
+  }
+
+  [Fact]
+  public async Task Save_WritesFormatVersion5()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = ShopWithOrdersApiAndCore();
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+
+    // Then
+    using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("system.json")));
+    Assert.Equal(5, json.RootElement.GetProperty("formatVersion").GetInt32());
+  }
+
+  [Fact]
+  public async Task Save_FromCodeLinkToOtherComponent_RoundTrips()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = ShopWithOrdersApiAndCore();
+    ItemId billingId = ItemId.Parse("billing");
+    ItemId sharedId = ItemId.Parse("shared");
+    system.AddComponent(billingId, "Billing", null);
+    system.AddBuildUnit(billingId, sharedId, "Shared", null, null);
+    system.ReplaceCodeSourceReferences(LinkEnd.ForBuildUnit(OrdersId, ApiId), new[] { LinkEnd.ForBuildUnit(billingId, sharedId) });
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    await store.Save(system, temp.Path, AllFilesOf(system), Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    Integration link = Assert.Single(loaded.Integrations);
+    Assert.True(link.IsFromCode);
+    Assert.Equal(LinkEnd.ForBuildUnit(billingId, sharedId), link.Target);
+  }
+
+  [Fact]
+  public async Task Load_CodeFileForMissingBuildUnit_ThrowsNamingTheFile()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    WriteOrdersWithWebAndDomain(temp, 5, """{ "id": "web", "name": "Web", "componentId": "orders" }""");
+    Directory.CreateDirectory(temp.PathOf("code"));
+    File.WriteAllText(temp.PathOf(Path.Combine("code", "orders.gone.json")), """{ "componentId": "orders", "buildUnitId": "gone", "nodes": [], "links": [] }""");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    SystemFolderException exception = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+
+    // Then
+    Assert.Contains("orders.gone.json", exception.Message);
+  }
+
+  [Fact]
+  public async Task Load_PackageFileNameDoesNotMatch_ThrowsNamingTheFile()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    WriteOrdersWithWebAndDomain(temp, 5, """{ "id": "web", "name": "Web", "componentId": "orders" }""");
+    Directory.CreateDirectory(temp.PathOf("external-packages"));
+    File.WriteAllText(temp.PathOf(Path.Combine("external-packages", "other@1.0.0.json")), """{ "name": "Newtonsoft.Json", "version": "13.0.3", "isPlatform": false, "nodes": [] }""");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    SystemFolderException exception = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+
+    // Then
+    Assert.Contains("other@1.0.0.json", exception.Message);
+  }
+
+  [Fact]
+  public async Task Load_Version4Folder_OpensWithNoCode()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    WriteOrdersWithWebAndDomain(temp, 4, """{ "id": "web", "name": "Web", "componentId": "orders" }""");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    Assert.All(loaded.Components[0].BuildUnits, buildUnit => Assert.Null(buildUnit.Code));
+    Assert.Empty(loaded.ExternalPackages);
+  }
+
+  private static SoftwareSystem ShopWithOrdersApiAndCore()
+  {
+    SoftwareSystem system = new SoftwareSystem(ShopId, "Shop", null);
+    system.AddComponent(OrdersId, "Orders", null);
+    system.AddBuildUnit(OrdersId, ApiId, "Orders API", null, null);
+    system.AddBuildUnit(OrdersId, CoreId, "Orders Core", null, null);
+    return system;
+  }
+
+  private static List<ItemRef> AllFilesOf(SoftwareSystem system)
+  {
+    List<ItemRef> files = new List<ItemRef> { ItemRef.TheSystem };
+    foreach (Component component in system.Components)
+    {
+      files.Add(ItemRef.ForComponent(component.Id));
+      files.AddRange(component.BuildUnits.Select(buildUnit => ItemRef.ForBuildUnit(component.Id, buildUnit.Id)));
+    }
+
+    return files;
+  }
+
+  private static Integration CallTo(CodeNode source, CodeOwner targetOwner, string targetKey)
+  {
+    LinkEnd sourceEnd = LinkEnd.ForCode(ItemKind.Member, CodeOwner.ForBuildUnit(OrdersId, ApiId), source.Key);
+    LinkEnd targetEnd = LinkEnd.ForCode(ItemKind.Member, targetOwner, CodeKey.Parse(targetKey));
+    return new Integration(sourceEnd, IntegrationCatalog.ReferenceId, targetEnd, IntegrationCatalog.TargetId, IntegrationCatalog.CallsId);
   }
 }

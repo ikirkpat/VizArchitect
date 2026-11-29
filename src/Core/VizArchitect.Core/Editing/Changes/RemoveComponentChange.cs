@@ -6,7 +6,7 @@ namespace VizArchitect.Core.Editing.Changes;
 
 /// <summary>
 /// Removes a component, its build units and their links. The next save deletes their files and
-/// rewrites the files of build units outside it whose links pointed in.
+/// code files, and rewrites the files of build units outside it whose links pointed in.
 /// </summary>
 public sealed class RemoveComponentChange : ISystemChange
 {
@@ -40,6 +40,7 @@ public sealed class RemoveComponentChange : ISystemChange
 
     filesToDelete = new[] { ItemRef.ForComponent(id) }
       .Concat(buildUnits.Select(buildUnit => ItemRef.ForBuildUnit(id, buildUnit.Id)))
+      .Concat(CodeFileRefs.Of(id, buildUnits))
       .ToList();
   }
 

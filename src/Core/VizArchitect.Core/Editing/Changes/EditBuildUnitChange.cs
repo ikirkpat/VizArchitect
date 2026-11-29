@@ -6,8 +6,9 @@ namespace VizArchitect.Core.Editing.Changes;
 
 /// <summary>
 /// Changes a build unit's ID, name, description, code path and language adapter. The next save writes its file, and
-/// deletes the file under its old ID if the ID changed. A new ID also rewrites the files of build
-/// units whose links point at it.
+/// deletes the file under its old ID if the ID changed. A new ID also moves its code file, and
+/// rewrites the files of build units whose links point at it and the code files of build units
+/// whose code links end in it.
 /// </summary>
 public sealed class EditBuildUnitChange : ISystemChange
 {
@@ -61,7 +62,7 @@ public sealed class EditBuildUnitChange : ISystemChange
   public IReadOnlyList<ItemRef> FilesToWrite => filesToWrite;
 
   /// <inheritdoc />
-  public IReadOnlyList<ItemRef> FilesToDelete { get; }
+  public IReadOnlyList<ItemRef> FilesToDelete { get; private set; }
 
   /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
@@ -74,7 +75,26 @@ public sealed class EditBuildUnitChange : ISystemChange
       return;
     }
 
-    filesToWrite = filesToWrite.Concat(LinkFiles.Of(sources)).ToList();
+    CodeOwner owner = CodeOwner.ForBuildUnit(ComponentId, Id);
+    BuildUnit edited = system.Components
+      .Single(component => component.Id == ComponentId)
+      .BuildUnits.Single(buildUnit => buildUnit.Id == Id);
+
+    IEnumerable<ItemRef> codeFilesLinkingIn = CodeFileRefs.LinkingInto(
+      system,
+      targetOwner => targetOwner == owner,
+      buildUnit => buildUnit == edited);
+
+    filesToWrite = filesToWrite
+      .Concat(LinkFiles.Of(sources))
+      .Concat(CodeFileRefs.Of(ComponentId, new[] { edited }))
+      .Concat(codeFilesLinkingIn)
+      .ToList();
+
+    if (edited.Code is not null)
+    {
+      FilesToDelete = FilesToDelete.Append(ItemRef.ForBuildUnitCode(ComponentId, CurrentId)).ToList();
+    }
   }
 
   private static IReadOnlyList<ItemRef> FilesDeletedWhenIdChanges(ItemId componentId, ItemId currentId, ItemId id)
