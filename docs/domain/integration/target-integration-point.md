@@ -3,9 +3,11 @@
 A target integration point is where a link can end on an item, such as "package" on a build unit.
 It stands on its own, with a name, an icon, the kinds of map item it can be on, and whether every
 item of those kinds has it automatically. An [Integration Pattern](integration-pattern.md) pairs it
-with the source points a link to it can come from. Today two come built in, "package" and "source
-code", both with the package icon, both on every [Build Unit](../map/build-unit.md) automatically,
-and "system dependency target", with the arrow icon, on every system automatically.
+with the source points a link to it can come from. Today these come built in: "package" and "source
+code", both with the package icon, both on every [Build Unit](../map/build-unit.md) automatically;
+"system dependency target", with the arrow icon, on every system automatically; "target", with the
+call icon, on every type and member automatically; and "base", with the inherits icon, and
+"interface", with the implements icon, on every type automatically.
 While the user draws a link, a build unit that can be the target shows the paired target point's
 icon where the arrow lands.
 
@@ -17,6 +19,7 @@ icon where the arrow lands.
 - A target point marked automatic is on every item of its kinds, and can't be removed from one.
 - Its icon shows only while a link is being drawn, on an item that can be the target.
 - Built-in target points are part of the product and can't be changed.
+- "target" is for types and members only; "base" and "interface" are for types only.
 
 **Watch out:** the product notes describe an integration point as one named place on an item that
 others connect to (Q27, Contradiction A); here source and target points are separate concepts.
@@ -38,10 +41,13 @@ others connect to (Q27, Contradiction A); here source and target points are sepa
 - **is on** [System](../map/system.md) — system dependency target, automatically
 - **is on** [External System](../map/external-system.md) — system dependency target,
   automatically
+- **is on** [Type](../map/code/type.md) — target, base and interface, automatically
+- **is on** [Member](../map/code/member.md) — target, automatically
 - **is paired by** [Integration Pattern](integration-pattern.md)
 - **is the end of** [Integration](integration.md)
 
 **Sources:** [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
+[Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/Integrations/`,
 `src/Apps/VizArchitect.App.Desktop/Map/`, `src/Core/VizArchitect.Core.Api/LinkPairDto.cs`

@@ -1,0 +1,39 @@
+# Code File
+
+A code file is one file of a [Build Unit](../build-unit.md)'s code, such as `Order.cs`. Its
+[Language Adapter](../../adapters/language-adapter.md) finds it when the build unit is generated,
+and it holds the [types](type.md) written in it. Code files are shown only when the map is grouped
+by folder, inside their [Code Folder](code-folder.md), or at the top of the build unit when they
+sit next to its project file.
+
+**Also known as:** shown on the map with the «file» label.
+
+**Rules:**
+- A code file comes only from the code; it can't be added, renamed or removed by hand.
+- Only files that hold a public type are shown.
+- A type split across several files is shown once, under the first of its files.
+- Code files are shown only when the system's code is grouped by folder.
+
+**In code:**
+
+- **Domain** — a `CodeNode` of kind `CodeNodeKind.File`
+  (`src/Core/VizArchitect.Core/Systems/CodeNode.cs`,
+  `src/Core/VizArchitect.Domain.Common/CodeNodeKind.cs`), found by `SymbolReader`
+  (`src/Adapters/VizArchitect.CodePort.Net/SymbolReader.cs`).
+- **Data** — a node in the build unit's `code/<component-id>.<build-unit-id>.json`
+  (`CodeNodeFileDocument`, `src/Core/VizArchitect.Core/Storage/CodeNodeFileDocument.cs`).
+- **UI** — a box on a code level of the map (`CodeLevelViewModel`,
+  `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLevelViewModel.cs`).
+
+**Related:**
+
+- **belongs to** [Build Unit](../build-unit.md)
+- **is part of** [Code Folder](code-folder.md) — or at the top of the build unit
+- **has many** [Type](type.md) — the ones written in it
+- **is found by** [Language Adapter](../../adapters/language-adapter.md)
+
+**Sources:** [Request 007](../../../../specs/007-build-unit-code-map/request.md),
+`src/Core/VizArchitect.Core/Systems/CodeNode.cs`, `src/Core/VizArchitect.Domain.Common/`,
+`src/Adapters/VizArchitect.CodePort.Net/SymbolReader.cs`,
+`src/Core/VizArchitect.Core/Storage/CodeNodeFileDocument.cs`,
+`src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLevelViewModel.cs`

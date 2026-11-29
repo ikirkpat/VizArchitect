@@ -4,11 +4,17 @@ A build unit is a part of a [Component](component.md) that stands for one unit o
 language builds, such as a .NET project. The user adds each one by hand on the component's level of
 the map, which they reach by double-clicking the component (or picking Open in its right-click
 menu), giving it an ID, a name and, if they like, a description and a code path: where its code
-is, inside the system's [Code Location](../storage/code-location.md). It's shown as a box on its
+is, inside the system's [Code Location](../storage/code-location.md), and a
+[language adapter](../adapters/language-adapter.md). It's shown as a box on its
 component's level. Like its component, a build unit added outside a plan describes the system as
-it is now, so it's part of the system's [Actual State](actual-state.md). Later, an adapter will
-read the build unit's code into the levels below it (Folder / Group, Type, Member); for now a build
-unit has nothing below it. A build unit has every integration point that's automatic for build
+it is now, so it's part of the system's [Actual State](actual-state.md). Its language adapter
+reads its code into the levels below it when the user generates or refreshes it: its
+[namespaces](code/namespace.md) or [code folders](code/code-folder.md) (depending on the system's
+grouping), [code files](code/code-file.md), public [types](code/type.md) and
+[members](code/member.md), and the links between them. Only C# is read for now; a build unit in
+another language has nothing below it. The user drills into its box to see them. A build unit can
+also be added automatically, with filled-in details, when another build unit's code uses one that
+doesn't exist yet. A build unit has every integration point that's automatic for build
 units, and can be linked to another build unit on its component's level with an
 [Integration](../integration/integration.md), by dragging or clicking from one of its
 [source points](../integration/source-integration-point.md)' icons, shown when hovering over its box.
@@ -41,11 +47,30 @@ the build unit" in the request, and the item its right-click menu calls **Edit C
 - A change to a build unit is unsaved work until the next File → Save.
 - Users can drag a build unit's box to rearrange its component's level, but its position isn't
   saved.
+- The user picks a build unit's language adapter; one without an adapter can't be generated.
+- A C# build unit's code path must point to a project file.
+- A build unit's contents come only from its code; they can't be added, changed or removed by hand.
+- A build unit's code is read only when the user generates or refreshes it: from its menu, with
+  Refresh all, or after confirming when it's added or its code path is set. A refresh makes its
+  contents match the code exactly.
+- A build unit shows when its code was last generated, or "Never generated".
+- If its code can't be found, nothing is generated, and contents from before are kept and marked
+  "code not found".
+- When generating finds that the code uses another build unit that hasn't been generated, that one
+  is generated first. One that doesn't exist is reused by code path if it exists elsewhere in the
+  system, or else added to the same component with its details filled in, a number added to a
+  taken ID or name.
+- Each build unit is generated at most once per run.
+- A build unit added or generated along the way is marked new until the system is closed.
+- The build unit being viewed is drawn light blue; another owned build unit shown on its map is
+  drawn a darker light blue and shows only the nodes linked with the viewed one.
 
 **Watch out:** **Edit Code** changes where a build unit's code *is*; it never edits the code
 itself. The product notes expect a build unit used by several components to be shown outside them
 as a "module" (U5); that isn't built yet, so today every build unit belongs to one component, and
-two components can each have a build unit with the same ID.
+two components can each have a build unit with the same ID. The request calls other build units
+of the system "external build units"; they're owned, and aren't
+[External Packages](external-package.md).
 
 **In code:**
 
@@ -89,9 +114,16 @@ two components can each have a build unit with the same ID.
 - **is the source of** [Integration](../integration/integration.md) — the build units it links to
 - **is the target of** [Integration](../integration/integration.md) — the build units that link to
   it
+- **has many** [Namespace](code/namespace.md)
+- **has many** [Code Folder](code/code-folder.md)
+- **has many** [Code File](code/code-file.md)
+- **has many** [Type](code/type.md)
+- **is read by** [Language Adapter](../adapters/language-adapter.md) — the one the user picked
+- **uses** [External Package](external-package.md)
 
 **Sources:** [Request 003](../../../specs/003-component-build-units/request.md),
 [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
+[Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/`,
 `src/Core/VizArchitect.Core/Editing/`, `src/Core/VizArchitect.Core/Storage/`,
 `src/Apps/VizArchitect.App.Desktop/ViewModels/`, `src/Apps/VizArchitect.App.Desktop/Views/`

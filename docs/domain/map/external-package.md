@@ -1,0 +1,70 @@
+# External Package
+
+An external package is code a [Build Unit](build-unit.md) uses that the open [System](system.md)
+doesn't own, such as a NuGet package or one of the platform's own libraries (like
+`System.Console`). There's one per package and version. The
+[Language Adapter](../adapters/language-adapter.md) finds it while generating a build unit, and
+keeps only the [types](code/type.md) and [members](code/member.md) the system's code touches,
+with their types and [namespaces](code/namespace.md); nothing else in the package is read. It's
+part of the system's [Actual State](actual-state.md), and is shown in gray on a build unit's map,
+at the far end of the "calls", "inherits" and "implements"
+[Integrations](../integration/integration.md) that reach into it. Platform libraries are hidden
+unless the user turns on View → Show Platform Libraries.
+
+**Also known as:** "external box" in the product notes (Q47). "Package" for short.
+
+**Rules:**
+- An external package comes only from the code; it can't be added, changed or removed by hand.
+- There's one external package per name and version; two build units using the same package at
+  the same version share it.
+- It holds only the types and members the system's code touches, and the namespaces holding them.
+- A project the code refers to that sits outside the system's code location is shown as an
+  external package too, with the version "local".
+- Platform libraries are hidden on the map, with their links, unless View → Show Platform
+  Libraries is on.
+- External packages are drawn gray, like external systems, because the system doesn't own them.
+  The color isn't saved.
+- External packages are part of the actual state, and generating them is unsaved work until the
+  next File → Save.
+
+**Watch out:** "external" means two things. An [External System](external-system.md) is a system in
+the world view that the user adds by hand; an external package is outside code a build unit uses,
+found in the code. Other build units of the same system are owned, so they're never external
+packages, even though the request calls them "external build units". The product notes describe an
+external box as a build unit with no contents (Q47); here it holds the touched types and members.
+
+**In code:**
+
+- **Domain** — `ExternalPackage` (`src/Core/VizArchitect.Core/Systems/ExternalPackage.cs`), with
+  `IsPlatform` for platform libraries; gathered during a run by `RunPackages`
+  (`src/Core/VizArchitect.Core/Generating/RunPackages.cs`). The C# adapter works out which package
+  an assembly came from in `PackageLocation`
+  (`src/Adapters/VizArchitect.CodePort.Net/PackageLocation.cs`) and reports it as
+  `CodePackageInfo` (`src/Core/VizArchitect.CodePort/CodePackageInfo.cs`).
+- **Data** — one `external-packages/<name>@<version>.json` file per package in the system folder
+  (`ExternalPackageFileDocument`,
+  `src/Core/VizArchitect.Core/Storage/ExternalPackageFileDocument.cs`), written by
+  `JsonSystemFolderStore` (`src/Core/VizArchitect.Core/Storage/JsonSystemFolderStore.cs`).
+- **UI** — a gray box on a code level of the map (`CodeLevelViewModel`,
+  `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLevelViewModel.cs`); platform libraries are
+  shown with View → Show Platform Libraries (`WindowText`,
+  `src/Apps/VizArchitect.App.Desktop/Text/WindowText.cs`), filtered in `CodeMapBuilder`
+  (`src/Core/VizArchitect.Core/CodeMaps/CodeMapBuilder.cs`).
+- **API** — `ExternalPackageDto` (`src/Core/VizArchitect.Core.Api/ExternalPackageDto.cs`).
+
+**Related:**
+
+- **is part of** [Actual State](actual-state.md)
+- **is used by** [Build Unit](build-unit.md) — the build units whose code touches it
+- **has many** [Namespace](code/namespace.md) — the ones holding touched types
+- **has many** [Type](code/type.md) — only the touched ones
+- **is found by** [Language Adapter](../adapters/language-adapter.md)
+
+**Sources:** [Request 007](../../../specs/007-build-unit-code-map/request.md),
+[Product discovery](../../product/discovery.md),
+`src/Core/VizArchitect.Core/Systems/ExternalPackage.cs`,
+`src/Core/VizArchitect.Core/Generating/RunPackages.cs`,
+`src/Adapters/VizArchitect.CodePort.Net/PackageLocation.cs`,
+`src/Core/VizArchitect.Core/Storage/ExternalPackageFileDocument.cs`,
+`src/Core/VizArchitect.Core/CodeMaps/CodeMapBuilder.cs`,
+`src/Apps/VizArchitect.App.Desktop/Text/WindowText.cs`

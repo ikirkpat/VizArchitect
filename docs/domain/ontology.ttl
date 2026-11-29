@@ -10,35 +10,44 @@
 # Concepts
 # ---------------------------------------------------------------------------------------------
 
+# Adapters
+:LanguageAdapter a owl:Class ;
+    rdfs:label "Language Adapter" ;
+    rdfs:comment "The part of the product, picked for each build unit, that reads one language's code into the namespaces or folders, files, types and members below the build unit, and finds the links between them; C# is the first." .
+
 # Integration
 :Integration a owl:Class ;
     rdfs:label "Integration" ;
-    rdfs:comment "A link a user makes by hand from a source integration point on one item to a target integration point on another, following a pattern that pairs the two points: between two build units on a component's level, or between two systems in the world view." .
+    rdfs:comment "A link a user makes by hand, or that's found in the code, from a source integration point on one item to a target integration point on another, following a pattern that pairs the two points: between two build units, between two systems in the world view, or between types and members, including ones in external packages." .
 
 :IntegrationPattern a owl:Class ;
     rdfs:label "Integration Pattern" ;
-    rdfs:comment "How two parts of a system work together: the source point to target point pairs it connects, and whether it blocks loops." .
+    rdfs:comment "How two parts of a system work together: the source point to target point pairs it connects, and whether it blocks loops; package reference, calls out to, calls, inherits and implements come built in." .
 
 :SourceIntegrationPoint a owl:Class ;
     rdfs:label "Source Integration Point" ;
-    rdfs:comment "Where a link can start on an item, such as package manager on a build unit or system dependency on a system." .
+    rdfs:comment "Where a link can start on an item, such as package manager on a build unit, system dependency on a system, reference on a type or member, or derived and type on a type." .
 
 :TargetIntegrationPoint a owl:Class ;
     rdfs:label "Target Integration Point" ;
-    rdfs:comment "Where a link can end on an item, such as package on a build unit or system dependency target on a system." .
+    rdfs:comment "Where a link can end on an item, such as package on a build unit, system dependency target on a system, target on a type or member, or base and interface on a type." .
 
 # Map
 :ActualState a owl:Class ;
     rdfs:label "Actual State" ;
-    rdfs:comment "What a system looks like now, as opposed to what a plan proposes." .
+    rdfs:comment "What a system looks like now, as opposed to what a plan proposes, including each build unit's generated contents and links, when each was last generated, and the external packages they use." .
 
 :BuildUnit a owl:Class ;
     rdfs:label "Build Unit" ;
-    rdfs:comment "A part of a component that stands for one unit of code the language builds, added by hand with an ID and name unique in its component and an optional path to its code inside the system's code location." .
+    rdfs:comment "A part of a component that stands for one unit of code the language builds, added by hand (or automatically when other code uses it) with an ID and name unique in its component, a language adapter, and a path to its code inside the system's code location that its adapter reads into its namespaces or folders, files, types and members." .
 
 :Component a owl:Class ;
     rdfs:label "Component" ;
     rdfs:comment "A deployable part of a system, added by hand on the System level of the map and drilled into to see its build units." .
+
+:ExternalPackage a owl:Class ;
+    rdfs:label "External Package" ;
+    rdfs:comment "Code a build unit uses that the open system doesn't own, one per package and version, shown in gray with only the types and members the system's code touches." .
 
 :ExternalSystem a owl:Class ;
     rdfs:label "External System" ;
@@ -47,6 +56,27 @@
 :System a owl:Class ;
     rdfs:label "System" ;
     rdfs:comment "A user-defined system with its own ID, set up by hand to plan changes against, shown as one box in the world view next to the external systems it interacts with and drilled into to see its components." .
+
+# Map/Code
+:CodeFile a owl:Class ;
+    rdfs:label "Code File" ;
+    rdfs:comment "One file of a build unit's code, holding the types written in it, shown when the map is grouped by folder." .
+
+:CodeFolder a owl:Class ;
+    rdfs:label "Code Folder" ;
+    rdfs:comment "A folder of a build unit's code on disk, which can hold other folders and files, shown when the map is grouped by folder." .
+
+:Member a owl:Class ;
+    rdfs:label "Member" ;
+    rdfs:comment "Something public inside a type, such as a method, property, field, constructor, event, indexer, operator or enum value, which can call and be called and has nothing below it." .
+
+:Namespace a owl:Class ;
+    rdfs:label "Namespace" ;
+    rdfs:comment "A logical group of types that a build unit's code declares, which can hold other namespaces, shown when the map is grouped by namespace." .
+
+:Type a owl:Class ;
+    rdfs:label "Type" ;
+    rdfs:comment "A public class, abstract class, struct, interface, record, enum or delegate in a build unit's code or touched in an external package, which holds members and can call, be called, inherit and implement." .
 
 # Storage
 :CodeLocation a owl:Class ;
@@ -66,6 +96,11 @@
     rdfs:domain :ActualState ;
     rdfs:range :Component .
 
+:actualStateHasExternalPackages a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :ActualState ;
+    rdfs:range :ExternalPackage .
+
 :actualStateHasExternalSystems a owl:ObjectProperty ;
     rdfs:label "has many" ;
     rdfs:domain :ActualState ;
@@ -75,6 +110,41 @@
     rdfs:label "has many" ;
     rdfs:domain :ActualState ;
     rdfs:range :Integration .
+
+:buildUnitHasCodeFiles a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :BuildUnit ;
+    rdfs:range :CodeFile .
+
+:buildUnitHasCodeFolders a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :BuildUnit ;
+    rdfs:range :CodeFolder .
+
+:buildUnitHasNamespaces a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :BuildUnit ;
+    rdfs:range :Namespace .
+
+:buildUnitHasTypes a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :BuildUnit ;
+    rdfs:range :Type .
+
+:codeFileHasTypes a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :CodeFile ;
+    rdfs:range :Type .
+
+:codeFolderHasCodeFiles a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :CodeFolder ;
+    rdfs:range :CodeFile .
+
+:codeFolderHasCodeFolders a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :CodeFolder ;
+    rdfs:range :CodeFolder .
 
 :endsAtBuildUnit a owl:ObjectProperty ;
     rdfs:label "ends at" ;
@@ -86,6 +156,11 @@
     rdfs:domain :Integration ;
     rdfs:range :ExternalSystem .
 
+:endsAtMember a owl:ObjectProperty ;
+    rdfs:label "ends at" ;
+    rdfs:domain :Integration ;
+    rdfs:range :Member .
+
 :endsAtSystem a owl:ObjectProperty ;
     rdfs:label "ends at" ;
     rdfs:domain :Integration ;
@@ -96,6 +171,21 @@
     rdfs:domain :Integration ;
     rdfs:range :TargetIntegrationPoint .
 
+:endsAtType a owl:ObjectProperty ;
+    rdfs:label "ends at" ;
+    rdfs:domain :Integration ;
+    rdfs:range :Type .
+
+:externalPackageHasNamespaces a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :ExternalPackage ;
+    rdfs:range :Namespace .
+
+:externalPackageHasTypes a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :ExternalPackage ;
+    rdfs:range :Type .
+
 :externalSystemHasSourceIntegrationPoints a owl:ObjectProperty ;
     rdfs:label "has many" ;
     rdfs:domain :ExternalSystem ;
@@ -105,6 +195,36 @@
     rdfs:label "has many" ;
     rdfs:domain :ExternalSystem ;
     rdfs:range :TargetIntegrationPoint .
+
+:findsCodeFiles a owl:ObjectProperty ;
+    rdfs:label "finds" ;
+    rdfs:domain :LanguageAdapter ;
+    rdfs:range :CodeFile .
+
+:findsCodeFolders a owl:ObjectProperty ;
+    rdfs:label "finds" ;
+    rdfs:domain :LanguageAdapter ;
+    rdfs:range :CodeFolder .
+
+:findsExternalPackages a owl:ObjectProperty ;
+    rdfs:label "finds" ;
+    rdfs:domain :LanguageAdapter ;
+    rdfs:range :ExternalPackage .
+
+:findsMembers a owl:ObjectProperty ;
+    rdfs:label "finds" ;
+    rdfs:domain :LanguageAdapter ;
+    rdfs:range :Member .
+
+:findsNamespaces a owl:ObjectProperty ;
+    rdfs:label "finds" ;
+    rdfs:domain :LanguageAdapter ;
+    rdfs:range :Namespace .
+
+:findsTypes a owl:ObjectProperty ;
+    rdfs:label "finds" ;
+    rdfs:domain :LanguageAdapter ;
+    rdfs:range :Type .
 
 :followsIntegrationPattern a owl:ObjectProperty ;
     rdfs:label "follows" ;
@@ -141,6 +261,11 @@
     rdfs:domain :System ;
     rdfs:range :ExternalSystem .
 
+:hasMembers a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :Type ;
+    rdfs:range :Member .
+
 :hasSourceIntegrationPoints a owl:ObjectProperty ;
     rdfs:label "has many" ;
     rdfs:domain :BuildUnit ;
@@ -166,6 +291,26 @@
     rdfs:domain :SystemFolder ;
     rdfs:range :System .
 
+:memberHasSourceIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :Member ;
+    rdfs:range :SourceIntegrationPoint .
+
+:memberHasTargetIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :Member ;
+    rdfs:range :TargetIntegrationPoint .
+
+:namespaceHasNamespaces a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :Namespace ;
+    rdfs:range :Namespace .
+
+:namespaceHasTypes a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :Namespace ;
+    rdfs:range :Type .
+
 :pairsSourceIntegrationPoints a owl:ObjectProperty ;
     rdfs:label "pairs" ;
     rdfs:domain :IntegrationPattern ;
@@ -181,6 +326,16 @@
     rdfs:domain :SystemFolder ;
     rdfs:range :CodeLocation .
 
+:readsBuildUnit a owl:ObjectProperty ;
+    rdfs:label "reads" ;
+    rdfs:domain :LanguageAdapter ;
+    rdfs:range :BuildUnit .
+
+:readsFromCodeLocation a owl:ObjectProperty ;
+    rdfs:label "reads from" ;
+    rdfs:domain :LanguageAdapter ;
+    rdfs:range :CodeLocation .
+
 :startsAtBuildUnit a owl:ObjectProperty ;
     rdfs:label "starts at" ;
     rdfs:domain :Integration ;
@@ -191,10 +346,20 @@
     rdfs:domain :Integration ;
     rdfs:range :ExternalSystem .
 
+:startsAtMember a owl:ObjectProperty ;
+    rdfs:label "starts at" ;
+    rdfs:domain :Integration ;
+    rdfs:range :Member .
+
 :startsAtSystem a owl:ObjectProperty ;
     rdfs:label "starts at" ;
     rdfs:domain :Integration ;
     rdfs:range :System .
+
+:startsAtType a owl:ObjectProperty ;
+    rdfs:label "starts at" ;
+    rdfs:domain :Integration ;
+    rdfs:range :Type .
 
 :startsFromSourceIntegrationPoint a owl:ObjectProperty ;
     rdfs:label "starts from" ;
@@ -210,3 +375,23 @@
     rdfs:label "has many" ;
     rdfs:domain :System ;
     rdfs:range :TargetIntegrationPoint .
+
+:typeHasSourceIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :Type ;
+    rdfs:range :SourceIntegrationPoint .
+
+:typeHasTargetIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :Type ;
+    rdfs:range :TargetIntegrationPoint .
+
+:typeHasTypes a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :Type ;
+    rdfs:range :Type .
+
+:usesExternalPackage a owl:ObjectProperty ;
+    rdfs:label "uses" ;
+    rdfs:domain :BuildUnit ;
+    rdfs:range :ExternalPackage .

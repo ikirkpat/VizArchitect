@@ -4,9 +4,11 @@ An integration pattern describes how two parts of a system work together, such a
 having another installed in it as a package. It lists the source integration point → target
 integration point pairs it connects; one source point can pair with several target points. Every
 [Integration](integration.md) follows one pattern, and the pattern's name is the label on the
-link's line. Two patterns come built in: "package reference", which pairs "package manager" →
-"package" and "source reference" → "source code", and "calls out to", which pairs "system
-dependency" → "system dependency target". They aren't saved with a system and can't be changed; patterns users define themselves come later.
+link's line. Five patterns come built in: "package reference", which pairs "package manager" →
+"package" and "source reference" → "source code"; "calls out to", which pairs "system
+dependency" → "system dependency target"; "calls", which pairs "reference" → "target" between
+types and members; "inherits", which pairs "derived" → "base" between types; and "implements",
+which pairs "type" → "interface" between types. They aren't saved with a system and can't be changed; patterns users define themselves come later.
 
 **Also known as:** "package reference" was "installs" in the first draft of request 005.
 
@@ -20,6 +22,8 @@ dependency" → "system dependency target". They aren't saved with a system and 
 - The loop check follows only the links of the same pattern, through all of its pairs.
 - Built-in patterns are part of the product: they're not kept in the system folder, and users
   can't see, change or remove them.
+- "Calls" doesn't block loops, so code may call back into code that calls it. "Inherits" and
+  "implements" block loops.
 
 **Watch out:** the product notes describe user-defined patterns that decide which fields each
 integration point records and are stored per system folder (Q27, Q33, Q34). This built-in pattern
@@ -50,6 +54,7 @@ has no fields, isn't stored, and pairs separate source and target points instead
 
 **Sources:** [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
+[Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/Integrations/`,
 `src/Core/VizArchitect.Core/Systems/SoftwareSystem.Integrations.cs`,
 `src/Core/VizArchitect.Core/Storage/IntegrationFileDocument.cs`, `src/Core/VizArchitect.Core.Api/`

@@ -13,17 +13,26 @@ Each domain concept has its own `.md` file, named after the concept and written 
     - [Concept name](area-name/child-area-name/concept-name.md) — what the concept is, in one phrase.
 -->
 
+- Adapters
+  - [Language Adapter](adapters/language-adapter.md) — the part of the product, picked for each build unit, that reads one language's code into the namespaces or folders, files, types and members below the build unit, and finds the links between them; C# is the first.
 - Integration
-  - [Integration](integration/integration.md) — a link a user makes by hand from a source integration point on one build unit or system to a target integration point on another, following a pattern.
-  - [Integration Pattern](integration/integration-pattern.md) — how two parts work together: the source point → target point pairs it connects, and whether it blocks loops; "package reference" and "calls out to" come built in.
-  - [Source Integration Point](integration/source-integration-point.md) — where a link starts on an item; "package manager" and "source reference" are on every build unit; "system dependency" is on every system.
-  - [Target Integration Point](integration/target-integration-point.md) — where a link ends on an item; "package" and "source code" are on every build unit; "system dependency target" is on every system.
+  - [Integration](integration/integration.md) — a link a user makes by hand, or that's found in the code, from a source integration point on one build unit or system to a target integration point on another, following a pattern; "calls", "inherits" and "implements" links join types and members.
+  - [Integration Pattern](integration/integration-pattern.md) — how two parts work together: the source point → target point pairs it connects, and whether it blocks loops; "package reference", "calls out to", "calls", "inherits" and "implements" come built in.
+  - [Source Integration Point](integration/source-integration-point.md) — where a link starts on an item; "package manager" and "source reference" are on every build unit; "system dependency" is on every system; "reference" is on every type and member, "derived" and "type" on every type.
+  - [Target Integration Point](integration/target-integration-point.md) — where a link ends on an item; "package" and "source code" are on every build unit; "system dependency target" is on every system; "target" is on every type and member, "base" and "interface" on every type.
 - Map
   - [Actual State](map/actual-state.md) — what a system looks like now, as opposed to what a plan proposes.
-  - [Build Unit](map/build-unit.md) — a part of a component that stands for one unit of code the language builds, added by hand with an optional path to its code.
+  - [Build Unit](map/build-unit.md) — a part of a component that stands for one unit of code the language builds, added by hand (or automatically when other code uses it), with a path to its code that its language adapter reads into its namespaces or folders, files, types and members.
   - [Component](map/component.md) — a deployable part of a system, added by hand on the System level of the map and drilled into to see its build units.
+  - [External Package](map/external-package.md) — code a build unit uses that the open system doesn't own, one per package and version, shown in gray with only the types and members the system's code touches.
   - [External System](map/external-system.md) — a system the open system doesn't own but interacts with, such as an outside service or another team's system, added by hand in the world view and kept with the open system, with nothing below it.
   - [System](map/system.md) — a user-defined system, set up by hand to plan changes against, shown as a box in the world view and drilled into to see its components.
+  - Code
+    - [Code File](map/code/code-file.md) — one file of a build unit's code, holding the types written in it, shown when the map is grouped by folder.
+    - [Code Folder](map/code/code-folder.md) — a folder of a build unit's code on disk, which can hold other folders and files, shown when the map is grouped by folder.
+    - [Member](map/code/member.md) — something public inside a type, such as a method, property, field, constructor, event, indexer, operator or enum value, which can call and be called and has nothing below it.
+    - [Namespace](map/code/namespace.md) — a logical group of types that a build unit's code declares, which can hold other namespaces, shown when the map is grouped by namespace.
+    - [Type](map/code/type.md) — a public class, abstract class, struct, interface, record, enum or delegate in a build unit's code or touched in an external package, which holds members and can call, be called, inherit and implement.
 - Storage
   - [Code Location](storage/code-location.md) — where a system's code lives, kept on one machine as a full path or shared with the system as a path relative to its folder.
   - [System Folder](storage/system-folder.md) — the folder that holds one system's details, actual state and plans, and that people share to give someone the system.

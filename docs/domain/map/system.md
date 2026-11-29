@@ -30,7 +30,10 @@ namespace).
 - The open system's box can't be removed from the world view.
 - A system's ID and name can't be the same as one of its external systems'.
 - The open system's box, and every box inside it at every level, is drawn light blue to show it's
-  owned by the open system. The color isn't one of the system's details and isn't saved.
+  owned by the open system; another owned build unit shown on a build unit's map is drawn a darker
+  light blue. The color isn't one of the system's details and isn't saved.
+- A system remembers whether its build units' code is grouped by namespace (the default) or by
+  folder; the choice is saved with it.
 
 **Watch out:** the domain says "System" but the code says `SoftwareSystem`, only to avoid a clash
 with .NET's `System` namespace; they're the same thing. Don't confuse the open system with an
@@ -78,6 +81,7 @@ another system it talks to, with nothing below it. The product notes call these 
 
 **Sources:** [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
+[Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/`,
 `src/Core/VizArchitect.Core/Editing/`, `src/Core/VizArchitect.Core/Storage/`,
 `src/Apps/VizArchitect.App.Desktop/ViewModels/`, `src/Apps/VizArchitect.App.Desktop/Views/`

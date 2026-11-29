@@ -9,13 +9,19 @@ system calls the target system. The user makes one on a component's level by dra
 [Source Integration Point](source-integration-point.md)'s icon beside a build unit to another build
 unit, or to empty space, which adds a new build unit first. It's shown as a line with an arrowhead
 from the source box to the target box, labeled with its pattern's name. Made outside a plan, it's
-part of the system's [Actual State](../map/actual-state.md).
+part of the system's [Actual State](../map/actual-state.md). Links can also be found in the code,
+not made by hand: "calls", "inherits" and "implements" links between types and members, in the same
+build unit, another build unit of the system, or an external package, and "source reference" links
+between build units whose projects refer to each other.
 
 **Also known as:** "link" for short. "Installs" integration in the first draft of request 005.
 
 **Rules:**
-- Both ends are [Build Units](../map/build-unit.md) in the same [Component](../map/component.md),
-  or both are systems in the world view, and they're different items.
+- Both ends are [Build Units](../map/build-unit.md) (in the same
+  [Component](../map/component.md), unless the link was found in the code), or both are systems in
+  the world view, or both are [types](../map/code/type.md) or [members](../map/code/member.md), in
+  any build units of the system or in [external packages](../map/external-package.md). The two ends
+  are different items, except that a "calls" link may join a member to itself.
 - The [Integration Pattern](integration-pattern.md) must pair the source point with the target
   point, and each point must be allowed on the kind of item at its end.
 - Between the same two items there's at most one link per pair; two systems may have one each way.
@@ -26,6 +32,10 @@ part of the system's [Actual State](../map/actual-state.md).
   link. An ID change keeps it.
 - Removing a link never asks first. Adding or removing one is unsaved work until File → Save.
 - It's saved in its source build unit's file.
+- Links found in the code come only from the code, can't be made or removed by hand, and a refresh
+  finds them again; hand-made links are left alone.
+- A link found in the code whose far end can't be found in an already generated build unit is kept
+  and shows a mismatch warning, with that build unit's last-generated time and a Refresh button.
 
 **Watch out:** the product notes plan "integration points" that other parts connect to (Q27,
 Contradiction A) and say integration points are never found from the code (Q28). Request 005 makes
@@ -61,11 +71,16 @@ these to be found from the code later; how hand-drawn links fit a refresh is sti
 - **ends at** [External System](../map/external-system.md)
 - **starts from** [Source Integration Point](source-integration-point.md)
 - **ends at** [Target Integration Point](target-integration-point.md)
+- **starts at** [Type](../map/code/type.md)
+- **ends at** [Type](../map/code/type.md)
+- **starts at** [Member](../map/code/member.md)
+- **ends at** [Member](../map/code/member.md)
 - **follows** [Integration Pattern](integration-pattern.md)
 - **is part of** [Actual State](../map/actual-state.md) — when made outside a plan
 
 **Sources:** [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
+[Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Request 005 design](../../../specs/005-build-unit-installs-integration/architecture/system-architecture.md),
 [Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/`,
 `src/Core/VizArchitect.Core/Editing/Changes/`, `src/Core/VizArchitect.Core/Storage/`,

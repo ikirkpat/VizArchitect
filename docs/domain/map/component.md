@@ -5,7 +5,8 @@ A component is a deployable part of a system, and the level of the map just belo
 ID, a name and, if they like, a description; nothing at this level comes from the code. It's shown
 as a box on the System level of the map. Components added outside a plan describe the system as it
 is now, so they're part of the system's actual state. A component holds
-[build units](build-unit.md): the user double-clicks its box (or picks Open in its right-click
+[build units](build-unit.md), which the user adds by hand or generation adds when code uses a build
+unit that doesn't exist yet: the user double-clicks its box (or picks Open in its right-click
 menu) to drill down to its own level of the map, where its build units are shown.
 
 **Also known as:** "Container" in early product discovery, to match C4; renamed to "Component" to
@@ -26,6 +27,8 @@ match `docs/architecture/`.
 - Removing a component removes its build units. Changing its ID keeps them.
 - A change to a component is unsaved work until the next File → Save.
 - Users can drag a component's box to rearrange the map, but its position isn't saved.
+- A build unit added by generation goes in the component of the build unit whose code uses it; a
+  number is added to its ID or name if taken.
 
 **Watch out:** "component" in `docs/architecture/components/` means one of VizArchitect's own
 deployable services, documented for developers of this product. A Component here is a part of
@@ -64,11 +67,13 @@ about different systems.
 - **belongs to** [System](system.md) — one system; the component's ID and name are unique within
   it
 - **is part of** [Actual State](actual-state.md) — when added outside a plan
-- **has many** [Build Unit](build-unit.md) — added by hand on the component's level of the map;
+- **has many** [Build Unit](build-unit.md) — added by hand on the component's level of the map or
+  by generation;
   their IDs and names are unique within the component
 
 **Sources:** [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 003](../../../specs/003-component-build-units/request.md),
+[Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../product/discovery.md), [Design notes](../../product/design-notes.md),
 `src/Core/VizArchitect.Core/Systems/`, `src/Core/VizArchitect.Core/Editing/Changes/`,
 `src/Core/VizArchitect.Core/Storage/`, `src/Apps/VizArchitect.App.Desktop/ViewModels/`,

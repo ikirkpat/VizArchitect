@@ -3,10 +3,12 @@
 A source integration point is where a link can start on an item, such as "package manager" on a
 build unit. It stands on its own, with a name, an icon, the kinds of map item it can be on, and
 whether every item of those kinds has it automatically. An [Integration Pattern](integration-pattern.md)
-pairs it with the target points a link from it can reach. Today two come built in, "package
+pairs it with the target points a link from it can reach. Today these come built in: "package
 manager" and "source reference", both with the package icon, both on every
-[Build Unit](../map/build-unit.md) automatically, and "system dependency", with the arrow icon, on
-every system (the open system and every external system) automatically. The user starts a link by hovering over a build
+[Build Unit](../map/build-unit.md) automatically; "system dependency", with the arrow icon, on
+every system (the open system and every external system) automatically; "reference", with the
+call icon, on every type and member automatically; and "derived", with the inherits icon, and
+"type", with the implements icon, on every type automatically. The user starts a link by hovering over a build
 unit and pressing one of its source points' icons, which appear beside the box; hovering an icon
 shows its name.
 
@@ -20,6 +22,8 @@ shows its name.
   from it that would lead back to its source is refused. "Package manager" and "source
   reference" block loops; "system dependency" doesn't.
 - Built-in source points are part of the product and can't be changed.
+- "reference" is for types and members only; "derived" and "type" are for types only.
+- "reference" doesn't block loops; "derived" and "type" do.
 
 **Watch out:** the product notes describe an integration point as one named place on an item that
 others connect to, with fields set by its pattern (Q27, Q34, Contradiction A). Here a point is
@@ -44,11 +48,14 @@ reference" look the same and differ only by name.
 - **is on** [Build Unit](../map/build-unit.md) — every one, automatically
 - **is on** [System](../map/system.md) — system dependency, automatically
 - **is on** [External System](../map/external-system.md) — system dependency, automatically
+- **is on** [Type](../map/code/type.md) — reference, derived and type, automatically
+- **is on** [Member](../map/code/member.md) — reference, automatically
 - **is paired by** [Integration Pattern](integration-pattern.md)
 - **is the start of** [Integration](integration.md)
 
 **Sources:** [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
+[Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/Integrations/`,
 `src/Core/VizArchitect.Domain.Common/`, `src/Apps/VizArchitect.App.Desktop/Map/`,
 `src/Core/VizArchitect.Core.Api/`

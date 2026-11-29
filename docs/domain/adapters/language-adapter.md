@@ -1,0 +1,78 @@
+# Language Adapter
+
+A language adapter is the part of the product that reads one language's code. The user picks one
+for each [Build Unit](../map/build-unit.md) when adding or editing it. When the user generates or
+refreshes that build unit, its adapter reads the build unit's code from inside the system's
+[Code Location](../storage/code-location.md) and fills in the levels below it: its
+[namespaces](../map/code/namespace.md) or [code folders](../map/code/code-folder.md) (depending on
+the system's grouping), [code files](../map/code/code-file.md), public [types](../map/code/type.md)
+and [members](../map/code/member.md), and the "calls", "inherits" and "implements"
+[Integrations](../integration/integration.md) between them. It also reports the other projects the
+code refers to and the outside code it uses, which become other build units and
+[External Packages](../map/external-package.md). The C# adapter is the first and, for now, the only
+one; it ships with the app. Adapters only read code; they never change it.
+
+**Also known as:** "adapter" for short. `ICodeAdapter` in the code; the C# one is
+`CSharpCodeAdapter`, with the ID `csharp` and the name "C#". "Language adapter (reads the code)" in
+the build unit dialogs.
+
+**Rules:**
+- Each build unit has at most one language adapter, picked by the user. A build unit with no
+  adapter ("None") can't be generated and has nothing below it.
+- Different build units in one system can use different adapters.
+- An adapter reads code only when the user asks to generate or refresh a build unit.
+- The C# adapter reads only C# project files (`.csproj`). A code path that isn't there, isn't a
+  project file, or isn't a C# project is refused with a reason the user can read, and nothing is
+  generated.
+- The C# adapter loads the project the way a build would, using the .NET SDK installed on the
+  machine, which it finds by itself. If the project can't be loaded, the user is told to check the
+  .NET SDK is installed and the project has been restored.
+- Only public types and members are read: ones whose holding types are public too and that are
+  written in the code, not made by the compiler.
+- From outside code (packages and the platform's own libraries), only the types and members the
+  build unit's code touches are kept, with their types and namespaces.
+- A build unit whose adapter isn't installed can't be generated.
+
+**Watch out:** the product notes expect an adapter to also give planning help in its language
+(Q9), to try the other installed adapters on a dependency it can't read (Q47), and to be written by
+people outside the team (Q8). None of that is built yet: today an adapter only reads code, and the
+C# adapter is the only one.
+
+**In code:**
+
+- **Domain** — the contract is `ICodeAdapter` (`src/Core/VizArchitect.CodePort/ICodeAdapter.cs`),
+  which returns a `CodeReadResult` (`src/Core/VizArchitect.CodePort/CodeReadResult.cs`) of
+  `CodeNodeInfo`, `CodeLinkInfo` and `CodePackageInfo`. The C# adapter is `CSharpCodeAdapter`
+  (`src/Adapters/VizArchitect.CodePort.Net/CSharpCodeAdapter.cs`), loading projects with
+  `ProjectLoader` and reading them with `ProjectReader` and `SymbolReader`
+  (`src/Adapters/VizArchitect.CodePort.Net/`). The build unit's pick is `BuildUnit.LanguageAdapterId`
+  (`src/Core/VizArchitect.Core/Systems/BuildUnit.cs`); `CodeGeneration` and `GenerationRun`
+  (`src/Core/VizArchitect.Core/Generating/`) call the adapters.
+- **Data** — the adapter's ID, as `languageAdapter` in the build unit's
+  `build-units/<component-id>.<build-unit-id>.json` (`BuildUnitFileDocument`,
+  `src/Core/VizArchitect.Core/Storage/BuildUnitFileDocument.cs`).
+- **UI** — the "Language adapter (reads the code)" picker in the "Add build unit" and "Edit build
+  unit" dialogs (`LanguageAdapterChoice`,
+  `src/Apps/VizArchitect.App.Desktop/ViewModels/LanguageAdapterChoice.cs`, with wording in
+  `DialogText`, `src/Apps/VizArchitect.App.Desktop/Text/DialogText.cs`).
+- **API** — `LanguageAdapterDto` and `IOpenSystem.LanguageAdapters`
+  (`src/Core/VizArchitect.Core.Api/`).
+
+**Related:**
+
+- **reads** [Build Unit](../map/build-unit.md) — each build unit the user picked it for
+- **reads from** [Code Location](../storage/code-location.md) — the build unit's code path inside it
+- **finds** [Namespace](../map/code/namespace.md), [Code Folder](../map/code/code-folder.md),
+  [Code File](../map/code/code-file.md), [Type](../map/code/type.md) and
+  [Member](../map/code/member.md)
+- **finds** [Integration](../integration/integration.md) — the "calls", "inherits" and
+  "implements" links, and "source reference" links between build units
+- **finds** [External Package](../map/external-package.md) — the outside code the build unit uses
+
+**Sources:** [Request 007](../../../specs/007-build-unit-code-map/request.md),
+[Product discovery](../../product/discovery.md), [Design notes](../../product/design-notes.md),
+`src/Core/VizArchitect.CodePort/`, `src/Adapters/VizArchitect.CodePort.Net/`,
+`src/Core/VizArchitect.Core/Generating/`, `src/Core/VizArchitect.Core/Systems/BuildUnit.cs`,
+`src/Core/VizArchitect.Core/Storage/BuildUnitFileDocument.cs`,
+`src/Apps/VizArchitect.App.Desktop/ViewModels/LanguageAdapterChoice.cs`,
+`src/Apps/VizArchitect.App.Desktop/Text/DialogText.cs`, `src/Core/VizArchitect.Core.Api/`

@@ -4,7 +4,9 @@ The actual state is what a system looks like now, as opposed to what a plan prop
 has one, kept in its system folder next to its plans, and every plan is stored as a difference from
 it: only what the plan adds, changes or removes. Today it's made up of the system's components,
 which the user adds by hand, their build units and the integrations between those build units, its external systems, and the
-integrations between systems, and the time the system's code was last read. Reading the code to
+integrations between systems, each build unit's generated contents (namespaces, code folders,
+code files, types and members) and the links found between them, the external packages they use,
+and when each build unit was last generated, and the time the system's code was last read. Reading the code to
 update it (a "refresh") happens only when the user asks, so the actual state can be out of date
 until someone refreshes it.
 
@@ -12,7 +14,8 @@ until someone refreshes it.
 - A system has exactly one actual state.
 - Components added outside a plan, including during setup, are part of the actual state, not of a
   plan.
-- The actual state is refreshed from the code only when the user asks. Opening a system doesn't
+- The actual state is refreshed from the code only when the user asks, for one build unit or all
+  of them. Opening a system doesn't
   read the code, so opening stays fast.
 - The time of the last refresh is always shown. Before the code has ever been read, it shows
   "Never refreshed".
@@ -20,6 +23,9 @@ until someone refreshes it.
 - Integrations made outside a plan are part of the actual state. Built-in integration patterns and
   points aren't; they're part of the product.
 - Changes to the actual state reach the system folder only at the next File → Save.
+- Generated contents come only from the code and can't be changed by hand in the actual state.
+- Generating is unsaved work until the next File → Save.
+- External packages are part of the actual state.
 - Plans are independent differences from the actual state; one plan can't build on another.
 - After a refresh, plan changes that no longer line up with the actual state are flagged for the
   user to fix by hand, and plan changes the code now matches are marked "built". (Product
@@ -51,6 +57,7 @@ folder is the one as of the last save.
 - **has many** [Component](component.md) — the components added outside a plan
 - **has many** [Integration](../integration/integration.md) — the integrations made outside a plan
 - **has many** [External System](external-system.md) — the ones added outside a plan
+- **has many** [External Package](external-package.md)
 - **is kept in** [System Folder](../storage/system-folder.md) — next to the system's plans
 - **is the base of** Plan — each plan is stored as a difference from the actual state; plans come
   in a later request
@@ -58,6 +65,7 @@ folder is the one as of the last save.
 **Sources:** [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
+[Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/SoftwareSystem.cs`,
 `src/Core/VizArchitect.Core/Storage/`, `src/Core/VizArchitect.Core/Editing/OpenSystem.cs`,
 `src/Apps/VizArchitect.App.Desktop/ViewModels/SystemMapViewModel.cs`,

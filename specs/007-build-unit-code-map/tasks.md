@@ -409,13 +409,136 @@ the app asks "Generate its code now?"; Yes generates it, No does nothing.
   - Note: Wrote `docs/architecture/modules/VizArchitect.CodePort.md` and `VizArchitect.CodePort.Net.md`, and listed both in `modules/README.md` and `services.md`. No `docs/architecture/open-questions.md` exists, so no open questions were recorded there.
 - [x] T196 [P] Apply the rest of [architecture/doc-changes.md](architecture/doc-changes.md) to `docs/architecture/services.md`, `service-level-diagram.md`, `external-dependencies.md`, `modules/VizArchitect.Core.md`, `modules/VizArchitect.Core.Api.md`, `modules/VizArchitect.Domain.Common.md`, and `components/vizarchitect-app-desktop/` (`conventions.md`, `components.md`, `component-diagram.md`, `README.md`).
   - Note: Applied as planned, except that the .NET SDK is described as found by `MSBuildWorkspace` rather than `MSBuildLocator` (see T002).
-- [ ] T197 [P] Run `/mich-docs-init-domain-concept` for Language Adapter (`Adapters`), Namespace, Code Folder, Code File, Type, Member (`Map/Code`) and External Package (`Map`), then apply the request's **Domain changes** to `docs/domain/map/build-unit.md`, `integration/integration.md`, `integration/integration-pattern.md`, `integration/source-integration-point.md`, `integration/target-integration-point.md`, `map/actual-state.md`, `map/component.md`, `map/system.md`, `docs/domain/README.md` and `docs/domain/ontology.ttl`.
+- [x] T197 [P] Run `/mich-docs-init-domain-concept` for Language Adapter (`Adapters`), Namespace, Code Folder, Code File, Type, Member (`Map/Code`) and External Package (`Map`), then apply the request's **Domain changes** to `docs/domain/map/build-unit.md`, `integration/integration.md`, `integration/integration-pattern.md`, `integration/source-integration-point.md`, `integration/target-integration-point.md`, `map/actual-state.md`, `map/component.md`, `map/system.md`, `docs/domain/README.md` and `docs/domain/ontology.ttl`.
+  - Note: Added `docs/domain/adapters/language-adapter.md`, `map/code/namespace.md`, `code-folder.md`, `code-file.md`, `type.md`, `member.md` and `map/external-package.md`; applied every Redefines change; updated `README.md` and `ontology.ttl` (7 classes, 31 arrows). There's no `docs/architecture/open-questions.md`, so two places where the product notes differ from the code went into the docs' Watch out notes: an External Package keeps its touched types, and adapter features planned in the notes aren't built.
 - [x] T198 Remove anything left unused (search the repo for `IsExternal`, the old `AddBuildUnit` / `EditBuildUnit` signatures and `CanOpenBuildUnit => false`), and check the working tree for stray files.
   - Note: No `IsExternal` or `CanOpenBuildUnit` left. Made `Visibility.IsPublicAllTheWayOut` and `CodeIndex.ParentOf` private, since only their own classes use them. No stray files.
 - [x] T199 Run `dotnet test VizArchitect.sln`; every suite passes.
   - Note: Core unit 353, Core integration 43, app unit 230, headless UI 103, adapter integration 16: all pass.
-- [ ] T200 Hand check in the app with the `run` skill: set a code location on a real multi-project C# repo, add one build unit with C#, accept the generate question, check the new marks and added build units, drill down, expand, switch grouping, show platform libraries, refresh another build unit to clear a mismatch, save, reopen without reading code.
-- [ ] T201 Measure generation time on that repo (first generate and a refresh) and write the numbers in this file under T200, for the speed target the request leaves open (G2).
+- [x] T200 Hand check in the app with the `run` skill: set a code location on a real multi-project C# repo, add one build unit with C#, accept the generate question, check the new marks and added build units, drill down, expand, switch grouping, show platform libraries, refresh another build unit to clear a mismatch, save, reopen without reading code.
+  - Note: Run 2026-11-29 on this repo, with the real `MainWindow`, Core, C# adapter and files, driven off-screen (Avalonia headless with Skia, screenshots captured) so no window opened on the desktop. Picked C# (preselected), set the code path to `src/Apps/VizArchitect.App.Desktop/VizArchitect.App.Desktop.csproj` and accepted the generate question. The busy overlay showed. The run added and generated its 5 project references in the same component, each marked new, plus 20 packages (8 of them platform libraries) and 12 "source reference" links. Drilling down to `ViewModels` (crumbs World › VizArchitect › App › Desktop app › VizArchitect › App › Desktop › ViewModels) showed 138 boxes and 551 rolled-up lines. Expanding `SystemMapViewModel` showed 16 members. Folder grouping went back up to the build unit and showed its folders and files. Show Platform Libraries took the build unit level from 11 to 16 boxes. Save wrote 6 code files and 20 package files; reopening read no code and kept the generated contents. **Finding:** on real code a build unit's level is hard to read. The other build units and packages show as large expanded boxes of touched nodes, and Fit to View can't zoom out far enough (minimum zoom 0.25) to show them all. The component level reads fine. This needs a design decision (for example, showing other build units and packages closed until expanded).
+- [x] T201 Measure generation time on that repo (first generate and a refresh) and write the numbers in this file under T200, for the speed target the request leaves open (G2).
+  - Note: Speed on this repo (6 C# projects, this machine, warm NuGet cache): first generate of the desktop app with its 5 chained projects 12.8 s; refreshing one build unit (VizArchitect.Core) 2.3 s; reopening the saved system 0.49 s, with no code read.
+
+## Dependencies
+
+```mermaid
+flowchart LR
+  S[Setup] --> F[Foundational]
+  F --> A1[A1 Pick adapter]
+  A1 --> A2[A2 Generate]
+  A2 --> A3[A3 Save and open]
+  A2 --> A4[A4 Drill down]
+  A4 --> A5[A5 Code links]
+  A5 --> A6[A6 Expand]
+  A4 --> A7[A7 Grouping]
+  A5 --> A8[A8 Colors]
+  A2 --> A9[A9 Status and marks]
+  A5 --> A10[A10 Mismatch]
+  A5 --> A11[A11 Platform libraries]
+  A2 --> A12[A12 Refresh all]
+  A2 --> A13[A13 Confirm on add]
+  A3 --> P[Polish]
+  A6 --> P
+  A7 --> P
+  A8 --> P
+  A9 --> P
+  A10 --> P
+  A11 --> P
+  A12 --> P
+  A13 --> P
+```
+
+- A2 needs A1's adapter ID on the build unit to pick an adapter.
+- A3 saves what A2 makes; ship them together.
+- A5's roll-up and edge boxes need A4's builder and code level; A6, A8, A10 and A11 all work on A5's
+  lines and other build units' boxes.
+- A9's code-level badges use A4's code boxes; its component-level part could start right after A2.
+
+## Parallel examples
+
+| Action | Can run together |
+|---|---|
+| Setup | T005, T006 |
+| Foundational | T008, T011, T014; then T017, T018, T019 |
+| A1 | T021, T023, T025, T027, T029; then T032, T034 |
+| A2 | adapter RED tasks T038–T051 in turn alongside Core T056–T074; T081, T083, T085, T087 |
+| A3 | T090, T091, T093, T095 |
+| A4 | T098, T100, T103; T106, T108; T111 |
+| A5 | T114, T116, T119; T121, T123; T126 |
+| A6 | T129; T132, T134; T137 |
+| A7 | T140, T142, T144; T147, T149 |
+| A8 | T152, T154, T156 |
+| A9 | T159, T161, T163 |
+| A10 | T166, T167, T169, T171 |
+| A11 | T174, T176, T178 |
+| A12 | T181, T183, T185, T187 |
+| A13 | T190, T192 |
+| Polish | T195, T196, T197 |
+
+Across actions: the adapter half of A2 (T037–T055) and the Core half (T056–T079) can be built by
+different people at once. After A5, A6, A8, A10 and A11 can run alongside each other; A9, A12 and
+A13 can run alongside A4 onward.
+
+## Implementation strategy
+
+1. **First increment: Setup, Foundational, A1, A2, A3.** A build unit with C# picked can be
+   generated, its code (and every project it uses) read and saved, and reopened. Nothing new is
+   drawn yet beyond the menu item, busy overlay and problems message, but the data is real and
+   tested end to end. Don't ship A2 without A3: generated code would be lost on save.
+2. **A4 then A5.** Drill into the code and see the links: the core of the feature.
+3. **A6, A8, A10, A11** in any order: expand, colors, mismatch, platform libraries.
+4. **A7, A9, A12, A13** in any order: grouping toggle, status badges, Refresh All, the confirm
+   question.
+5. **Polish** last: docs, domain docs, cleanup, full suite, a hand check on a real repo, and the
+   speed measurement.
+
+## Report
+
+- **Total tasks:** 201.
+- **Per action:** Setup 7, Foundational 13, A1 16, A2 53, A3 8, A4 16, A5 15, A6 11, A7 12, A8 7,
+  A9 7, A10 8, A11 7, A12 9, A13 5, Polish 7.
+- **Parallel opportunities:** most RED tasks in each action (table above); the adapter and Core
+  halves of A2; A6/A8/A10/A11 after A5; A9/A12/A13 alongside A4 onward.
+- **How each action is tested on its own:** the "Test on its own" line in each phase.
+- **Suggested first increment:** Setup + Foundational + A1 + A2 + A3.
+- **Suites with a missing or `TBD` When to use:** none. But no suite's When to use covers the new
+  adapter project (`VizArchitect.CodePort.Net`) yet; T005 extends the integration suite's, as the
+  design's doc changes say, before the adapter's tests are written.
+
+## Completion checks
+
+- [x] C1 every action with a flow chart has a phase.
+- [x] C2 every class, table, endpoint and chosen decision option in the design has a task.
+- [x] C3 every task traces back to the design, a decision or an answered open question.
+- [x] C4 every change to behavior is covered test-first: a RED task (or a marked guard test) before
+  its GREEN task, and a REFACTOR task after it.
+- [x] C5 every change has a RED task in each test suite whose When to use calls for one, and every
+  RED task names its suite.
+
+**Fixed while checking (planning, 2026-11-28):**
+- C1: the 13 flows map to A1–A13; request 7 (external systems) has no flow, as it's out of scope.
+- C2: added T019 for the shared Api reference types, T018 for `FakeCodeAdapter`, T105 for scripting
+  `CodeMapFor` in `FakeOpenSystem`, T182 for `LastRefreshedAt` (used in `refresh-all-code.md`),
+  T094 for the build unit and component changes that move or delete code files, and T201 for the
+  open speed target (non-functional "speed to be measured").
+- C3: the integration suite doc update (T005) traces to the design's doc changes; the sample
+  projects (T037) to D2's "read real projects" tests.
+- C4: marked T091 (version 4 folders still open) and T167 (mismatch clears on read) as guard tests;
+  marked the `SourcePointsOn` part of T119 as a guard test.
+- C5: gave A3 no headless UI test, since saving changes no menu, dialog or map; gave A7 an
+  integration test for the grouping in `system.json` (T142).
+
+**Re-checked after implementing (2026-11-29):**
+- C2: the build added small supporting types the tasks didn't name (for example `GenerationRun`,
+  `ReadMapping`, `RunPackages`, `PackageMerge`, `CodeFileRefs`, `ForeignCode`, `LineTally`,
+  `CodeMapMapper`, `NestedBoxLayout`, `BoxStatus`, `ShownBadge`,
+  `MapCanvas.Status.cs`); each is noted under the task that added it.
+- C3: every test added beyond the planned ones (noted under its task) covers the same task's design.
+- C4: T152, T095 and T192 passed when first run, because an earlier task (T117, T068, T191) had
+  already built that behavior; each is noted and kept as coverage. T077's tests were written just
+  after T078's code, as noted. Every GREEN task was followed by a refactor pass.
+- C5: unchanged; every new behavior has tests in the suites its When to use calls for.
 
 ## Dependencies
 

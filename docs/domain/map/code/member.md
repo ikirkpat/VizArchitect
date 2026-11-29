@@ -1,0 +1,56 @@
+# Member
+
+A member is something public inside a [Type](type.md): a method, property, field (including a
+constant), constructor, event, indexer, operator or enum value. Its
+[Language Adapter](../../adapters/language-adapter.md) finds it when the
+[Build Unit](../build-unit.md) is generated, or keeps it from an
+[External Package](../external-package.md) when the system's code touches it. A member can call
+other types and members and be called by them, through "calls"
+[Integrations](../../integration/integration.md) found in the code. It's the lowest level of the
+map: nothing is below it, so it can't be drilled into or expanded.
+
+**Also known as:** shown on the map with its kind as a label, such as «method», «property»,
+«field», «constant», «constructor», «event», «indexer», «operator» or «enum value».
+
+**Rules:**
+- A member comes only from the code; it can't be added, changed or removed by hand. A refresh
+  makes it match the code.
+- Only public members of public types are shown, and only ones written in the code: property and
+  event accessors and members the compiler makes aren't.
+- A call made through a hidden (non-public) member is credited to the public member that calls it.
+- Every member has the "reference" source point and the "target" target point automatically, and
+  they can't be removed.
+- A "calls" link may join a member to itself.
+- Nothing is below a member.
+
+**In code:**
+
+- **Domain** — a `CodeNode` of kind `CodeNodeKind.Member`
+  (`src/Core/VizArchitect.Core/Systems/CodeNode.cs`,
+  `src/Core/VizArchitect.Domain.Common/CodeNodeKind.cs`), with its item kind `ItemKind.Member`
+  (`src/Core/VizArchitect.Domain.Common/ItemKind.cs`) for its integration points. The C# adapter
+  finds it in `SymbolReader`, labels it with `CSharpKindLabels` and decides it's shown with
+  `Visibility` (`src/Adapters/VizArchitect.CodePort.Net/`); its calls are found by `CallFinder`.
+- **Data** — a node in the build unit's `code/<component-id>.<build-unit-id>.json`, or in an
+  external package's `external-packages/<name>@<version>.json` (`CodeNodeFileDocument`,
+  `src/Core/VizArchitect.Core/Storage/CodeNodeFileDocument.cs`).
+- **UI** — a box on a code level of the map (`CodeLevelViewModel`,
+  `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLevelViewModel.cs`).
+
+**Related:**
+
+- **belongs to** [Type](type.md)
+- **has many** [Source Integration Point](../../integration/source-integration-point.md) —
+  reference, automatically
+- **has many** [Target Integration Point](../../integration/target-integration-point.md) — target,
+  automatically
+- **is the source of** [Integration](../../integration/integration.md) — what it calls
+- **is the target of** [Integration](../../integration/integration.md) — what calls it
+- **is found by** [Language Adapter](../../adapters/language-adapter.md)
+
+**Sources:** [Request 007](../../../../specs/007-build-unit-code-map/request.md),
+`src/Core/VizArchitect.Core/Systems/CodeNode.cs`, `src/Core/VizArchitect.Domain.Common/`,
+`src/Core/VizArchitect.Core/Systems/Integrations/IntegrationCatalog.cs`,
+`src/Adapters/VizArchitect.CodePort.Net/`,
+`src/Core/VizArchitect.Core/Storage/CodeNodeFileDocument.cs`,
+`src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLevelViewModel.cs`

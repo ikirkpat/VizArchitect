@@ -1,0 +1,48 @@
+# Namespace
+
+A namespace is a logical group of types that a [Build Unit](../build-unit.md)'s code declares, such
+as `Orders.Domain`. Its [Language Adapter](../../adapters/language-adapter.md) finds it when the
+build unit is generated, and it can hold other namespaces and [types](type.md). Namespaces are
+shown when the map is grouped by namespace, the default, as boxes the user drills into or expands
+to see what's inside. An [External Package](../external-package.md) also has namespaces: the ones
+holding the types the system's code touches.
+
+**Also known as:** "logical grouping" in the product notes (Q6), and part of the "Folder / Group"
+level (Q10). Shown on the map with the «namespace» label.
+
+**Rules:**
+- A namespace comes only from the code; it can't be added, renamed or removed by hand.
+- Only namespaces that hold a public type, directly or through namespaces inside them, are shown.
+- A namespace inside another one is shown inside it, one box per part of its name.
+- Namespaces are shown only when the system's code is grouped by namespace. Switching grouping
+  changes only how the code is shown, not what's in the build unit.
+
+**Watch out:** a namespace and a [Code Folder](code-folder.md) are two ways of grouping the same
+types. They often match, but don't have to: a type's namespace is what the code says, its folder
+is where its file sits on disk.
+
+**In code:**
+
+- **Domain** — a `CodeNode` of kind `CodeNodeKind.Namespace`
+  (`src/Core/VizArchitect.Core/Systems/CodeNode.cs`,
+  `src/Core/VizArchitect.Domain.Common/CodeNodeKind.cs`), found by `SymbolReader.AddNamespaceChain`
+  (`src/Adapters/VizArchitect.CodePort.Net/SymbolReader.cs`). The grouping is `CodeGrouping`
+  (`src/Core/VizArchitect.Domain.Common/CodeGrouping.cs`).
+- **Data** — a node in the build unit's `code/<component-id>.<build-unit-id>.json`
+  (`CodeNodeFileDocument`, `src/Core/VizArchitect.Core/Storage/CodeNodeFileDocument.cs`).
+- **UI** — a box on a code level of the map (`CodeLevelViewModel`,
+  `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLevelViewModel.cs`).
+
+**Related:**
+
+- **belongs to** [Build Unit](../build-unit.md) — or to an
+  [External Package](../external-package.md)
+- **has many** Namespace — the ones inside it
+- **has many** [Type](type.md)
+- **is found by** [Language Adapter](../../adapters/language-adapter.md)
+
+**Sources:** [Request 007](../../../../specs/007-build-unit-code-map/request.md),
+[Product discovery](../../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/CodeNode.cs`,
+`src/Core/VizArchitect.Domain.Common/`, `src/Adapters/VizArchitect.CodePort.Net/SymbolReader.cs`,
+`src/Core/VizArchitect.Core/Storage/CodeNodeFileDocument.cs`,
+`src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLevelViewModel.cs`
