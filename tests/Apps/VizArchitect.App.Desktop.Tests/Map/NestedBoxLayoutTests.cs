@@ -57,6 +57,37 @@ public class NestedBoxLayoutTests
   }
 
   [Fact]
+  public void SizeOf_ClosedBox_IsTheSizeItsTextNeeds()
+  {
+    // Given
+    MapBoxViewModel order = Leaf("T:Order");
+    Size textSize = new Size(320, 70);
+    NestedBoxLayout layout = new NestedBoxLayout(box => textSize);
+
+    // When
+    Size size = layout.SizeOf(order);
+
+    // Then
+    Assert.Equal(textSize, size);
+  }
+
+  [Fact]
+  public void SizeOf_ExpandedBox_IsAtLeastAsWideAsItsOwnText()
+  {
+    // Given
+    MapBoxViewModel save = Leaf("M:Order.Save");
+    MapBoxViewModel order = Expanded("T:Order", save);
+    Size wideText = new Size(500, 64);
+    NestedBoxLayout layout = new NestedBoxLayout(box => box == order ? wideText : BoxPlacements.BoxSize);
+
+    // When
+    Size size = layout.SizeOf(order);
+
+    // Then
+    Assert.Equal(wideText.Width, size.Width);
+  }
+
+  [Fact]
   public void SizeOf_ClosedBox_IsTheUsualBoxSize()
   {
     // Given

@@ -16,19 +16,29 @@ public sealed class BoxPlacements
   /// <summary>The gap between the map's edge and the boxes the layout places.</summary>
   public const double MapMargin = 24;
 
-  /// <summary>The size of every box.</summary>
+  /// <summary>The usual size of a box, and the smallest: a box grows to fit longer text.</summary>
   public static readonly Size BoxSize = new Size(180, 64);
 
   private const double GapBelowPlacedBoxes = 40;
 
   private readonly BoxLayout boxLayout = new BoxLayout();
-  private readonly NestedBoxLayout nestedLayout = new NestedBoxLayout();
+  private readonly NestedBoxLayout nestedLayout;
   private Dictionary<string, Rect> spots = new Dictionary<string, Rect>();
   private Dictionary<string, Rect> allSpots = new Dictionary<string, Rect>();
   private Dictionary<string, Rect> goneSpots = new Dictionary<string, Rect>();
   private IReadOnlyList<MapBoxViewModel> lastBoxes = Array.Empty<MapBoxViewModel>();
   private IReadOnlyList<LayoutEdge> lastEdges = Array.Empty<LayoutEdge>();
   private Point? rightClickSpot;
+
+  /// <summary>
+  /// Creates placements whose closed boxes are the size <paramref name="closedSizeOf"/> gives, or
+  /// the usual size when it's null.
+  /// </summary>
+  /// <param name="closedSizeOf">How big a box is when closed: big enough for its text.</param>
+  public BoxPlacements(Func<MapBoxViewModel, Size>? closedSizeOf = null)
+  {
+    nestedLayout = new NestedBoxLayout(closedSizeOf);
+  }
 
   /// <summary>
   /// Every box's bounds, in map units, keyed by the box's key, boxes inside expanded ones included.

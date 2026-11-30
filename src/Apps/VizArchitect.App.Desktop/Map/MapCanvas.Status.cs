@@ -120,11 +120,12 @@ public sealed partial class MapCanvas
     return new ShownBadge(text, new Rect(new Point(left, top), size), tooltip);
   }
 
-  private static FormattedText StatusText(string text) => SmallText(text, StatusFontSize, StatusColor);
+  private static FormattedText StatusText(string text) => LineText(text, StatusFontSize, StatusColor);
 
-  private static FormattedText BadgeText(string text) => SmallText(text, BadgeFontSize, TextColor);
+  private static FormattedText BadgeText(string text) => LineText(text, BadgeFontSize, TextColor);
 
-  private static FormattedText SmallText(string text, double fontSize, IBrush color)
+  // One unwrapped line of text in a font size and color.
+  private static FormattedText LineText(string text, double fontSize, IBrush color)
   {
     return new FormattedText(
       text,

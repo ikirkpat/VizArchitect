@@ -72,9 +72,12 @@ messages.
   pills, the +/− toggle (a click on it expands or collapses), and, in the partial file
   `MapCanvas.Status.cs`, a build unit's status line and its "code not found" and "new" badges. A
   type box shows its base types ("inherits …; implements …") on one line under its name, open or
-  closed, cut short with an ellipsis and shown whole in the box's tooltip; its name gets one line
-  so all three fit, and `NestedBoxLayout.HeaderHeightOf` gives an open type box with base types a
-  taller header (`StatusTextOf`, `BaseTypesTextOf`, `BaseTypesSpotOf`, `BadgesOf`, `KindLabelOf`, `ShapeOf` and `ToggleSpotOf` are there for the UI
+  closed, also shown in the box's tooltip, and `NestedBoxLayout.HeaderHeightOf` gives an open type
+  box with base types a taller header. A box is the usual size (`BoxPlacements.BoxSize`) or
+  bigger, so each line of its text (kind label, name, base types, status) fits whole: the canvas
+  measures them (`ClosedSizeOf`) and hands that to `BoxPlacements` and `NestedBoxLayout` through
+  `LevelScreenState`; an expanded box is at least as wide as its own text
+  (`StatusTextOf`, `BaseTypesTextOf`, `BaseTypesSpotOf`, `BadgesOf`, `KindLabelOf`, `NameWidthOf`, `ShapeOf` and `ToggleSpotOf` are there for the UI
   tests). Any box can be dragged: a top box anywhere, a box inside an expanded box within that
   box.
   It keeps a
@@ -99,7 +102,7 @@ messages.
   (`LinkGestureResult`, `LinkGestureStep`).
 - `IntegrationIcons.cs` draws each `IntegrationIcon`: package, arrow, call, inherits and implements.
 - `LevelScreenState.cs` holds one level's `BoxPlacements` and `MapViewport`.
-- `MapViewport.cs` holds zoom (0.25 to 4) and pan, and turns screen points into map points and
+- `MapViewport.cs` holds zoom (0.005 to 4) and pan, and turns screen points into map points and
   back. `FitTo` zooms (never past the starting zoom) and pans so a rectangle of the map is centred
   in view with a margin, for View → Fit to View.
 - `BoxPlacements.cs` keeps each box's position while the system is open. On a box list change it

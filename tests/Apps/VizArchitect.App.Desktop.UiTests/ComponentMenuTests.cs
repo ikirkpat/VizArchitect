@@ -55,7 +55,7 @@ public class ComponentMenuTests
     MapBoxViewModel box = Assert.Single(canvas.Level!.Boxes);
     Assert.Equal(newId, box.Key);
     Assert.Equal(newName, box.Name);
-    Assert.Equal(draggedTo, canvas.LaidOutBoxes[newId]);
+    Assert.Equal(draggedTo.TopLeft, canvas.LaidOutBoxes[newId].TopLeft);
     Assert.StartsWith(WindowText.UnsavedMark, window.Title);
   }
 

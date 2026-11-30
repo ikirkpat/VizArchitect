@@ -60,6 +60,8 @@ public sealed partial class MapCanvas : Control
   private const double BorderThickness = 1;
   private const double SelectedBorderThickness = 3;
   private const double DragThreshold = LinkGesture.DragThreshold;
+  private const double TextSideRoom = (2 * ToggleInset) + ToggleSize;
+  private const double TextVerticalRoom = 12;
   private const int DoubleClickCount = 2;
 
   private static readonly IBrush BoxBorder = new SolidColorBrush(Color.FromRgb(0x4A, 0x6F, 0x9C));
@@ -88,7 +90,7 @@ public sealed partial class MapCanvas : Control
   private readonly ConditionalWeakTable<MapLevelViewModel, LevelScreenState> levelStates =
     new ConditionalWeakTable<MapLevelViewModel, LevelScreenState>();
 
-  private LevelScreenState current = new LevelScreenState();
+  private LevelScreenState current = new LevelScreenState(ClosedSizeOf);
   private MapLevelViewModel? watchedLevel;
   private bool arePlacementsStale;
   private PointerDrag drag = PointerDrag.None;
@@ -539,10 +541,10 @@ public sealed partial class MapCanvas : Control
   {
     if (level is null)
     {
-      return new LevelScreenState();
+      return new LevelScreenState(ClosedSizeOf);
     }
 
-    return levelStates.GetValue(level, _ => new LevelScreenState());
+    return levelStates.GetValue(level, _ => new LevelScreenState(ClosedSizeOf));
   }
 
   private void WatchLevel(MapLevelViewModel? level)
@@ -762,6 +764,20 @@ public sealed partial class MapCanvas : Control
   }
 
   /// <summary>
+  /// How wide a box's name is on one line, in map units, or null when the box isn't on the level.
+  /// </summary>
+  public double? NameWidthOf(string boxKey)
+  {
+    MapBoxViewModel? box = BoxWithKey(boxKey);
+    if (box is null)
+    {
+      return null;
+    }
+
+    return LineText(box.Name, FontSize, TextColor).WidthIncludingTrailingWhitespace;
+  }
+
+  /// <summary>
   /// Where a type box's base types line is drawn, in map units, or null when it shows none or isn't
   /// on the level.
   /// </summary>
@@ -876,6 +892,41 @@ public sealed partial class MapCanvas : Control
     formatted.MaxLineCount = maxLineCount;
     formatted.TextAlignment = TextAlignment.Center;
     return formatted;
+  }
+
+  // How big a closed box is: the usual size, or bigger so each line of its text fits whole, with
+  // room on the sides for the +/− toggle (or a pill's round ends) and room above and below.
+  private static Size ClosedSizeOf(MapBoxViewModel box)
+  {
+    List<FormattedText> lines = OneLineTextsOf(box);
+    double widest = lines.Max(line => line.WidthIncludingTrailingWhitespace);
+    double textHeight = lines.Sum(line => line.Height) + KindLabelGap + BaseTypesGap;
+    double height = Math.Max(BoxPlacements.BoxSize.Height, textHeight + (2 * TextVerticalRoom));
+    double sideRoom = box.Shape == BoxShape.Member ? height / 2 : TextSideRoom;
+    double width = Math.Max(BoxPlacements.BoxSize.Width, widest + (2 * sideRoom));
+    return new Size(width, height);
+  }
+
+  // Each line of a box's text, unwrapped: its kind label, name, base types and status.
+  private static List<FormattedText> OneLineTextsOf(MapBoxViewModel box)
+  {
+    List<FormattedText> lines = new List<FormattedText> { LineText(box.Name, FontSize, TextColor) };
+    if (box.KindLabel is not null)
+    {
+      lines.Add(LineText(box.KindLabel, KindLabelFontSize, KindLabelColor));
+    }
+
+    if (box.BaseTypesText is not null)
+    {
+      lines.Add(LineText(box.BaseTypesText, BaseTypesFontSize, KindLabelColor));
+    }
+
+    if (box.StatusText is not null)
+    {
+      lines.Add(StatusText(box.StatusText));
+    }
+
+    return lines;
   }
 
   // Types are square-cornered and members are pills, so code levels read at a glance.

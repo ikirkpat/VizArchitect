@@ -75,6 +75,24 @@ public class CodeLinkTests
   }
 
   [AvaloniaFact]
+  public void CodeLevel_LongName_GrowsTheBoxToFitIt_AndShortNamesKeepTheUsualSize()
+  {
+    // Given
+    CodeBoxDto longName = TypeBox("T:Shop.Long", "DistrictAssessmentScheduleNotificationPublisherFactory");
+    CodeBoxDto shortName = TypeBox("T:Shop.Order", "Order");
+
+    // When
+    MapCanvas canvas = ShowApiLevel(new CodeMapDto(new[] { longName, shortName }, Array.Empty<CodeLineDto>(), ApiPath), out _);
+
+    // Then
+    Rect longBox = canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(longName.Ref)];
+    Rect shortBox = canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(shortName.Ref)];
+    Assert.True(canvas.NameWidthOf(MapBoxViewModel.KeyOf(longName.Ref)) <= longBox.Width);
+    Assert.True(longBox.Width > BoxPlacements.BoxSize.Width);
+    Assert.Equal(BoxPlacements.BoxSize, shortBox.Size);
+  }
+
+  [AvaloniaFact]
   public void CodeLevel_InheritsLine_HasAHollowArrowHead()
   {
     // Given

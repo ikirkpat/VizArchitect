@@ -31,6 +31,21 @@ public class BoxPlacementsTests
   }
 
   [Fact]
+  public void Sync_BoxesTakeTheSizeTheirTextNeeds()
+  {
+    // Given
+    List<MapBoxViewModel> boxes = Boxes("orders");
+    Size textSize = new Size(260, 64);
+    BoxPlacements placements = new BoxPlacements(box => textSize);
+
+    // When
+    placements.Sync(boxes);
+
+    // Then
+    Assert.Equal(textSize, placements.All["orders"].Size);
+  }
+
+  [Fact]
   public void Sync_KeepsKnownBoxesWhereTheyAre()
   {
     // Given

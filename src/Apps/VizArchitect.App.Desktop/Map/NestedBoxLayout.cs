@@ -6,7 +6,7 @@ namespace VizArchitect.App.Desktop.Map;
 /// <summary>
 /// Lays out boxes that hold other boxes, inside out: an expanded box's children are placed first,
 /// the box is sized around them, and only then is it placed among its own siblings. Closed boxes
-/// are the usual size. Positions are in map units.
+/// are as big as their text needs, and at least the usual size. Positions are in map units.
 /// </summary>
 /// <remarks>
 /// A child keeps its spot inside its box, as an offset from the top-left of the box's content area,
@@ -26,13 +26,25 @@ public sealed class NestedBoxLayout
   /// <summary>The extra room in the header of an expanded type box that shows its base types.</summary>
   public const double BaseTypesLineHeight = 14;
 
-  private readonly BoxLayout boxLayout = new BoxLayout();
   private const double GapBelowPlacedChildren = 40;
+
+  private readonly BoxLayout boxLayout = new BoxLayout();
+  private readonly Func<MapBoxViewModel, Size> closedSizeOf;
 
   private readonly Dictionary<MapBoxViewModel, Measured> measured = new Dictionary<MapBoxViewModel, Measured>();
   private readonly Dictionary<string, Point> childOffsets = new Dictionary<string, Point>();
   private readonly Dictionary<string, Point> contentOrigins = new Dictionary<string, Point>();
   private IReadOnlyList<LayoutEdge> edges = Array.Empty<LayoutEdge>();
+
+  /// <summary>
+  /// Creates a layout whose closed boxes are the size <paramref name="closedSizeOf"/> gives, or the
+  /// usual size when it's null.
+  /// </summary>
+  /// <param name="closedSizeOf">How big a box is when closed: big enough for its text.</param>
+  public NestedBoxLayout(Func<MapBoxViewModel, Size>? closedSizeOf = null)
+  {
+    this.closedSizeOf = closedSizeOf ?? (box => BoxPlacements.BoxSize);
+  }
 
   /// <summary>
   /// Forgets earlier measurements and uses these links when laying out boxes inside each other.
@@ -45,8 +57,8 @@ public sealed class NestedBoxLayout
   }
 
   /// <summary>
-  /// How big a box is: the usual size when it's closed, or big enough to hold its children when
-  /// it's expanded.
+  /// How big a box is: big enough for its text when it's closed, or also big enough to hold its
+  /// children when it's expanded.
   /// </summary>
   public Size SizeOf(MapBoxViewModel box) => Measure(box).Size;
 
@@ -138,7 +150,7 @@ public sealed class NestedBoxLayout
     IReadOnlyList<MapBoxViewModel> children = OpenChildrenOf(box);
     if (children.Count == 0)
     {
-      Measured closed = new Measured(BoxPlacements.BoxSize, new Dictionary<string, Rect>());
+      Measured closed = new Measured(closedSizeOf(box), new Dictionary<string, Rect>());
       measured[box] = closed;
       return closed;
     }
@@ -149,7 +161,7 @@ public sealed class NestedBoxLayout
       child => new Rect(childOffsets[child.Key], SizeOf(child)));
 
     Rect content = childSpots.Values.Aggregate((all, spot) => all.Union(spot));
-    double width = Math.Max(BoxPlacements.BoxSize.Width, content.Right + (2 * Padding));
+    double width = Math.Max(closedSizeOf(box).Width, content.Right + (2 * Padding));
     double height = content.Bottom + HeaderHeightOf(box) + Padding;
 
     Measured expanded = new Measured(new Size(width, height), childSpots);
