@@ -88,8 +88,8 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
-  /// <remarks>Only a mismatched line has a menu: Refresh.</remarks>
-  public override IReadOnlyList<MapMenuItemViewModel> LineMenuItems => RefreshMenuItems().ToList();
+  /// <remarks>Refresh on a mismatched line, and Show Breakdown on a rolled-up one.</remarks>
+  public override IReadOnlyList<MapMenuItemViewModel> LineMenuItems => RefreshMenuItems().Concat(BreakdownMenuItems()).ToList();
 
   /// <inheritdoc />
   public override string EmptyHint

@@ -451,7 +451,7 @@ public sealed partial class MapCanvas
         continue;
       }
 
-      bool isLabelShown = HiddenLabels?.Contains(line.Label) != true;
+      bool isLabelShown = !line.IsRollUp && HiddenLabels?.Contains(line.Label) != true;
       if (line.SourceKey == line.TargetKey)
       {
         SelfLoop loop = LinkGeometry.SelfLoop(from);

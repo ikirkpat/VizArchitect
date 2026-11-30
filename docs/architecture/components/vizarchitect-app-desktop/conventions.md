@@ -84,7 +84,8 @@ files it reads and writes through `VizArchitect.Core`.
   Open; external system: Edit, Rename, Remove; component: Open, Edit, Rename, Remove; build unit:
   Open, Edit, Rename, Edit Code, Generate Code / Refresh Code, Expand / Collapse, Remove; code
   boxes: Open, Expand / Collapse; every box also has Hide, before Remove where there is one; a
-  line with a mismatch: Refresh). Code levels have no Add, Rename
+  line with a mismatch: Refresh; a rolled-up code line: Show Breakdown, which says in a message how
+  many of its links follow each pattern). Code levels have no Add, Rename
   or Remove. Each later level follows the same pattern.
 - **Items are linked by dragging or clicking from a hover icon.** Hovering a build unit, or a
   system in the world level, shows
@@ -96,7 +97,9 @@ files it reads and writes through `VizArchitect.Core`.
   as UML draws it, for the patterns Core marks so: inherits and implements), labeled with their
   pattern's name (View → Line Labels hides one pattern's labels on every level, keeping the lines
   and any mismatch marker; screen state, never saved); right-clicking a line opens its menu
-  (Remove). Types and members show their
+  (Remove). On code levels, links between two boxes that are their own nodes get one labeled line
+  per pattern; links with an end inside a closed box roll up into one plain arrow per pair of
+  boxes, whatever their patterns, with no label or count. Types and members show their
   points' icons on hover too, but code links come only from the code: they can't be drawn or
   removed by hand.
 - **Boxes show who owns them.** The viewed build unit's boxes, and every owned box on levels

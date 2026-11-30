@@ -39,6 +39,24 @@ public class CodeLinkTests
   }
 
   [AvaloniaFact]
+  public void CodeLevel_RolledUpLine_HasNoLabelAndAnOpenArrowHead()
+  {
+    // Given
+    CodeBoxDto order = TypeBox("T:Shop.Order", "Order");
+    CodeBoxDto line = TypeBox("T:Shop.Line", "Line");
+    CodeLineDto rolledUp = new CodeLineDto(order.Ref, line.Ref, null, 5, null);
+
+    // When
+    MapCanvas canvas = ShowApiLevel(new CodeMapDto(new[] { order, line }, new[] { rolledUp }, ApiPath), out _);
+
+    // Then
+    DrawnLine drawn = Assert.Single(canvas.DrawnLines);
+    Assert.True(drawn.Line.IsRollUp);
+    Assert.False(drawn.IsLabelShown);
+    Assert.Equal(ArrowHeadStyle.Open, drawn.Line.ArrowHead);
+  }
+
+  [AvaloniaFact]
   public void CodeLevel_InheritsLine_HasAHollowArrowHead()
   {
     // Given

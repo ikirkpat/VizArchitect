@@ -174,10 +174,10 @@ public class CodeMapBuilderTests
   }
 
   [Fact]
-  public void Lines_BetweenShownNodes_OneLine()
+  public void Lines_BetweenTheLinkedNodesThemselves_KeepTheirPattern()
   {
     // Given
-    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Orders.Order.Save", Api, "M:Shop.Orders.Order.Line.Total", ItemKind.Member));
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Orders.Order.Save", Api, "T:Shop.Orders.Order.Line", ItemKind.Type));
 
     // When
     CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"));
@@ -188,15 +188,17 @@ public class CodeMapBuilderTests
     Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Orders.Order.Line")), line.To);
     Assert.Equal(IntegrationCatalog.CallsId, line.PatternId);
     Assert.Equal(1, line.Count);
+    Assert.Equal(new[] { new CodePatternCount(IntegrationCatalog.CallsId, 1) }, line.Breakdown);
   }
 
   [Fact]
-  public void Lines_EndsInsideClosedBoxes_RollUpWithCount()
+  public void Lines_EndsInsideClosedBoxes_OfEveryPattern_RollUpIntoOneLineWithNoPattern()
   {
     // Given
     SoftwareSystem system = SystemWithApiCode(
       Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Orders.Order.Save", ItemKind.Member),
-      Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Orders.Order.Line.Total", ItemKind.Member));
+      Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Orders.Order.Line.Total", ItemKind.Member),
+      Inherits(Api, "T:Shop.Root", Api, "T:Shop.Orders.Order"));
 
     // When
     CodeMap map = Build(system, NodeScope(Api, "N:Shop"));
@@ -205,7 +207,28 @@ public class CodeMapBuilderTests
     CodeMapLine line = Assert.Single(map.Lines);
     Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Root")), line.From);
     Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("N:Shop.Orders")), line.To);
-    Assert.Equal(2, line.Count);
+    Assert.Null(line.PatternId);
+    Assert.Equal(3, line.Count);
+    CodePatternCount[] breakdown = { new CodePatternCount(IntegrationCatalog.CallsId, 2), new CodePatternCount(IntegrationCatalog.InheritsId, 1) };
+    Assert.Equal(breakdown, line.Breakdown);
+  }
+
+  [Fact]
+  public void Lines_DirectAndRolledUpBetweenTheSameBoxes_StayApart()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(
+      Inherits(Api, "T:Shop.Orders.Order", Api, "T:Shop.Root"),
+      Calls(Api, "M:Shop.Orders.Order.Save", Api, "M:Shop.Root.Run", ItemKind.Member));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "N:Shop.Orders"));
+
+    // Then
+    CodeBoxKey order = new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Orders.Order"));
+    CodeBoxKey root = new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Root"));
+    Assert.All(map.Lines, line => Assert.Equal((order, root), (line.From, line.To)));
+    Assert.Equal(new ItemId?[] { IntegrationCatalog.InheritsId, null }, map.Lines.Select(line => line.PatternId));
   }
 
   [Fact]
@@ -442,6 +465,7 @@ public class CodeMapBuilderTests
     Assert.Equal(CodeOwnership.External, map.Boxes.Single(box => box.Key.Owner == json).Ownership);
     CodeMapLine toCore = Assert.Single(map.Lines, line => line.To == new CodeBoxKey(Core, null));
     Assert.Equal(new CodeBoxKey(Api, null), toCore.From);
+    Assert.Null(toCore.PatternId);
     Assert.Equal(2, toCore.Count);
     Assert.Single(map.Lines, line => line.To == new CodeBoxKey(json, null));
     Assert.Empty(map.Path);

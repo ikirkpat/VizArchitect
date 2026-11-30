@@ -81,6 +81,14 @@ public sealed class AvaloniaDialogService : IDialogService
   }
 
   /// <inheritdoc />
+  public Task ShowInfo(string title, string message)
+  {
+    MessageDialog dialog = new MessageDialog(message);
+    dialog.Title = title;
+    return dialog.ShowDialog(getOwner());
+  }
+
+  /// <inheritdoc />
   public async Task<bool> ShowDialog(object dialogViewModel)
   {
     Window dialog = CreateDialogFor(dialogViewModel);

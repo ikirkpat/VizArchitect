@@ -172,8 +172,24 @@ public sealed class CodeMapBuilder
       }
 
       CodeMismatch? mismatch = isTargetInside ? null : MismatchOf(link.Target);
-      lines.Add(from, to, link.PatternId, mismatch);
+      ItemId? patternId = PatternOfLineFor(link, from, to);
+      lines.Add(from, to, patternId, link.PatternId, mismatch);
     }
+  }
+
+  // A link drawn between its own two nodes keeps its pattern. One rolled up to a box holding
+  // either end has none, so the links of every pattern between two boxes become one line.
+  private static ItemId? PatternOfLineFor(Integration link, CodeBoxKey from, CodeBoxKey to)
+  {
+    CodeBoxKey sourceBox = new CodeBoxKey(link.Source.CodeOwner!, link.Source.CodeKey!);
+    CodeBoxKey targetBox = new CodeBoxKey(link.Target.CodeOwner!, link.Target.CodeKey!);
+    bool isRolledUp = from != sourceBox || to != targetBox;
+    if (isRolledUp)
+    {
+      return null;
+    }
+
+    return link.PatternId;
   }
 
   // Links into external packages are left out when packages are hidden, and links into the

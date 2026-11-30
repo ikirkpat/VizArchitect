@@ -50,6 +50,11 @@ public interface IDialogService
   Task ShowError(string message);
 
   /// <summary>
+  /// Tells the user something that isn't an error, in a message window with this title.
+  /// </summary>
+  Task ShowInfo(string title, string message);
+
+  /// <summary>
   /// Shows the dialog for a dialog view model. Returns true if the user confirmed it.
   /// </summary>
   Task<bool> ShowDialog(object dialogViewModel);

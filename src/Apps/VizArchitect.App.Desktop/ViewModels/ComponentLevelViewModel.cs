@@ -80,7 +80,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
-  /// <remarks>Remove for a hand-made link; Refresh for a mismatched code line.</remarks>
+  /// <remarks>Remove for a hand-made link; Refresh for a mismatched code line; Show Breakdown for a rolled-up one.</remarks>
   public override IReadOnlyList<MapMenuItemViewModel> LineMenuItems
   {
     get
@@ -93,6 +93,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
       }
 
       items.AddRange(RefreshMenuItems());
+      items.AddRange(BreakdownMenuItems());
       return items;
     }
   }

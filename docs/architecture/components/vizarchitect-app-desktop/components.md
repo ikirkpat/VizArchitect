@@ -89,7 +89,9 @@ messages.
 - `LinkGeometry.cs` works out icon spots, line ends (side by side for several links between the
   same boxes), self-loops (`SelfLoop`, for a line from a box back to itself), arrowheads, label
   spots and whether a point is near a line. Lines are labeled "pattern (n)" when they stand for
-  several links, and a mismatched line gets a warning marker. A line's arrowhead is two strokes,
+  several links; a rolled-up line (`MapLineViewModel.IsRollUp`: links of any pattern from inside
+  closed boxes) has no label or count and the open arrowhead. A mismatched line gets a warning
+  marker either way. A line's arrowhead is two strokes,
   or a hollow (closed, white-filled) triangle, as UML draws inheritance, when its `MapLineViewModel.ArrowHead` (from its pattern, through
   `CodeLineDto.ArrowHead`) is `ArrowHeadStyle.Hollow`. `LineEnds`, `ArrowHead`,
   `DrawnLine`, `ShownIcon` and `BoxLook` are its small value types.
@@ -138,7 +140,7 @@ All built on CommunityToolkit.Mvvm (`ObservableObject`, `[ObservableProperty]`,
 | `ComponentLevelViewModel` | One component's level (`Depth` 2): a box per build unit (with its status and badges, and its contents when expanded), the packages its code uses and the rolled-up code lines from `CodeMapFor`, and a line per hand-made link; Open (to the build unit's code), Add, Edit, Rename, Edit Code, Generate / Refresh Code, Expand / Collapse, Remove build unit; after an add or a code path change it offers to generate (the question lists its links by pattern); its `LinkEndOf` and `AddItemForLink` for linking build units. Reads the change event's `ItemIdChange` (kind `BuildUnit`) to set `PreviousKey`. |
 | `CodeLevelViewModel` | One code level (`Depth` 3 and down): shows the `CodeMapDto` `IOpenSystem.CodeMapFor` gives for its scope, and keeps its expanded boxes. Open, Expand / Collapse; Refresh on a mismatched line; no add, rename or remove, and no hand linking (starting a link says links come only from the code). Levels don't work out roll-ups or which nodes show; Core does. |
 | `MapBoxViewModel` | One box on any level: the item's ID (null for a code box), its layout `Key`, its name, `PreviousKey`, the key it had before an ID change, and `Ownership` (`BoxOwnership`); on code levels also `Node`, `KindLabel`, `Shape` (`BoxShape`), `CanExpand`, `IsExpanded`, `Children`, and a build unit's `Status` (`BoxStatus`: status text, "code not found" reason, new mark). |
-| `MapLineViewModel` | One line: a hand-made link (or null for code links rolled up), its two box keys, its label (the pattern's name), its `Count` and its `Mismatch`. |
+| `MapLineViewModel` | One line: a hand-made link (or null for code links), its two box keys, its label (the pattern's name, or empty for a roll-up), its `Count`, its `Mismatch`, its `ArrowHead`, `IsRollUp` for a line rolling up links of any pattern from inside closed boxes, drawn as a plain arrow, and `Breakdown`, its count per pattern, which the line menu's Show Breakdown (`ShowBreakdownCommand` in `MapLevelViewModel`, offered by `BreakdownMenuItems()`) shows through `IDialogService.ShowInfo`. |
 | `LinkingViewModel` | The link being drawn: source box, source point, and the verdicts from `IOpenSystem.LinkTargetsFor`. |
 | `MapMenuItemViewModel` | One right-click menu entry: header and command. |
 | `BreadcrumbViewModel` | One breadcrumb: text, command, and whether it's the level shown. |
@@ -173,7 +175,7 @@ for how a dialog view model, `IOpenSystem` and the map work together.
 - `IDialogService.cs` — everything that asks the user something in a separate window: the three
   folder pickers, the build unit file and folder pickers (`PickBuildUnitFile`,
   `PickBuildUnitFolder`, which start in a given folder), the unsaved-work question, error
-  messages, and `ShowDialog(object)` for the app's own dialogs. View models depend only on this
+  messages, other messages with their own title (`ShowInfo`), and `ShowDialog(object)` for the app's own dialogs. View models depend only on this
   interface.
 - `AvaloniaDialogService.cs` — the real implementation. Pickers use Avalonia's
   `StorageProvider.OpenFolderPickerAsync` and `OpenFilePickerAsync`. `ShowDialog` picks the window

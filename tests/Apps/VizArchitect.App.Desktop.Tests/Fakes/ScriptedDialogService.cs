@@ -18,12 +18,18 @@ public sealed class ScriptedDialogService : IDialogService
   private readonly Queue<Func<object, bool>> dialogAnswers = new Queue<Func<object, bool>>();
   private readonly Queue<bool> confirmAnswers = new Queue<bool>();
   private readonly List<string> errorsShown = new List<string>();
+  private readonly List<ShownInfo> infoShown = new List<ShownInfo>();
   private readonly List<string> confirmQuestionsAsked = new List<string>();
 
   /// <summary>
   /// Every error message shown, in order.
   /// </summary>
   public IReadOnlyList<string> ErrorsShown => errorsShown;
+
+  /// <summary>
+  /// Every message shown that wasn't an error, with its title, in order.
+  /// </summary>
+  public IReadOnlyList<ShownInfo> InfoShown => infoShown;
 
   /// <summary>
   /// Every confirmation question asked, in order.
@@ -128,6 +134,13 @@ public sealed class ScriptedDialogService : IDialogService
   public Task ShowError(string message)
   {
     errorsShown.Add(message);
+    return Task.CompletedTask;
+  }
+
+  /// <inheritdoc />
+  public Task ShowInfo(string title, string message)
+  {
+    infoShown.Add(new ShownInfo(title, message));
     return Task.CompletedTask;
   }
 

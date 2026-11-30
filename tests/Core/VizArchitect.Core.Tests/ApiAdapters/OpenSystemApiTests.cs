@@ -805,8 +805,10 @@ public class OpenSystemApiTests
     CodeLineDto line = Assert.Single(map.Lines);
     Assert.Equal(CodeBoxRef.ForNode(ownerRef, a.Key), line.From);
     Assert.Equal(CodeBoxRef.ForNode(ownerRef, b.Key), line.To);
-    Assert.Equal("calls", line.PatternName);
+    Assert.Null(line.PatternName);
+    Assert.Equal(ArrowHeadStyle.Open, line.ArrowHead);
     Assert.Equal(2, line.Count);
+    Assert.Equal(new[] { new PatternCountDto("calls", 2) }, line.Breakdown);
     Assert.Null(line.Mismatch);
   }
 

@@ -4,7 +4,8 @@ using Avalonia.Interactivity;
 namespace VizArchitect.App.Desktop.Views;
 
 /// <summary>
-/// Tells the user something went wrong.
+/// Tells the user something: by default, that something went wrong. The caller can give it
+/// another title.
 /// </summary>
 public partial class MessageDialog : Window
 {

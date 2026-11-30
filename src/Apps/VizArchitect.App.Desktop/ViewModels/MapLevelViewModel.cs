@@ -278,6 +278,19 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   /// <summary>
+  /// The line menu's Show Breakdown entry when the selected line is a roll-up; otherwise nothing.
+  /// </summary>
+  protected IEnumerable<MapMenuItemViewModel> BreakdownMenuItems()
+  {
+    if (!IsRollUpSelected())
+    {
+      yield break;
+    }
+
+    yield return new MapMenuItemViewModel(MapText.ShowBreakdown, ShowBreakdownCommand);
+  }
+
+  /// <summary>
   /// Generates (or refreshes) a build unit's code, showing the map as busy. Levels that show code
   /// lines override it; it does nothing elsewhere.
   /// </summary>
@@ -341,16 +354,28 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   /// <summary>
-  /// The line for links found in code, between two boxes on a code map, labeled with their pattern
-  /// and count.
+  /// The line for links found in code, between two boxes on a code map: labeled with their pattern
+  /// and count, or, for links rolled up from inside closed boxes, a plain arrow with no label.
   /// </summary>
-  /// <param name="line">The rolled-up line Core gave.</param>
+  /// <param name="line">The line Core gave.</param>
   /// <param name="keyOf">The key of the box shown for a code box.</param>
   protected static MapLineViewModel LineFor(CodeLineDto line, Func<CodeBoxRef, string> keyOf)
   {
     string sourceKey = keyOf(line.From);
     string targetKey = keyOf(line.To);
-    return new MapLineViewModel(null, sourceKey, targetKey, line.PatternName, line.Count, line.Mismatch, line.ArrowHead);
+    bool isRollUp = line.PatternName is null;
+    string label = line.PatternName ?? string.Empty;
+
+    return new MapLineViewModel(
+      null,
+      sourceKey,
+      targetKey,
+      label,
+      line.Count,
+      line.Mismatch,
+      line.ArrowHead,
+      isRollUp,
+      line.Breakdown);
   }
 
   /// <summary>
@@ -454,8 +479,35 @@ public abstract partial class MapLevelViewModel : ObservableObject
     CollapseCommand.NotifyCanExecuteChanged();
     ToggleExpandCommand.NotifyCanExecuteChanged();
     HideCommand.NotifyCanExecuteChanged();
+    ShowBreakdownCommand.NotifyCanExecuteChanged();
     OnSelectionChanged();
   }
+
+  // Says how many of the selected rolled-up line's links follow each pattern, and between which
+  // boxes.
+  [RelayCommand(CanExecute = nameof(IsRollUpSelected))]
+  private async Task ShowBreakdown()
+  {
+    MapLineViewModel line = SelectedLine!;
+    string fromName = NameOfBox(line.SourceKey);
+    string toName = NameOfBox(line.TargetKey);
+    string heading = string.Format(
+      CultureInfo.CurrentCulture,
+      MapText.BreakdownHeadingFormat,
+      line.Count,
+      fromName,
+      toName);
+
+    IEnumerable<string> patternLines = line.Breakdown
+      .Select(count => string.Format(CultureInfo.CurrentCulture, DialogText.LinkCountLineFormat, count.PatternName, count.Count));
+
+    string message = string.Join(Environment.NewLine, patternLines.Prepend(heading));
+    await Dialogs.ShowInfo(DialogText.BreakdownTitle, message);
+  }
+
+  private bool IsRollUpSelected() => SelectedLine?.IsRollUp == true;
+
+  private string NameOfBox(string key) => AllBoxes.First(box => box.Key == key).Name;
 
   // The hidden boxes' keys, with the keys of every box inside them.
   private static HashSet<string> OffScreenKeysOf(List<MapBoxViewModel> boxes, HashSet<string> hiddenKeys)

@@ -20,6 +20,8 @@ public sealed class MapLineViewModel
   /// <param name="count">How many links it stands for.</param>
   /// <param name="mismatch">Set when a far end isn't in the other build unit's code now.</param>
   /// <param name="arrowHead">How the arrowhead at its target end is drawn.</param>
+  /// <param name="isRollUp">Whether it rolls up links of any pattern from inside closed boxes, drawn without a label.</param>
+  /// <param name="breakdown">How many of its links follow each pattern; empty for a hand-made link.</param>
   public MapLineViewModel(
     IntegrationRef? link,
     string sourceKey,
@@ -27,7 +29,9 @@ public sealed class MapLineViewModel
     string label,
     int count = 1,
     MismatchDto? mismatch = null,
-    ArrowHeadStyle arrowHead = ArrowHeadStyle.Open)
+    ArrowHeadStyle arrowHead = ArrowHeadStyle.Open,
+    bool isRollUp = false,
+    IReadOnlyList<PatternCountDto>? breakdown = null)
   {
     Link = link;
     SourceKey = sourceKey;
@@ -36,6 +40,8 @@ public sealed class MapLineViewModel
     Count = count;
     Mismatch = mismatch;
     ArrowHead = arrowHead;
+    IsRollUp = isRollUp;
+    Breakdown = breakdown ?? Array.Empty<PatternCountDto>();
   }
 
   /// <summary>The hand-made link the line shows, or null for links found in code.</summary>
@@ -58,6 +64,15 @@ public sealed class MapLineViewModel
 
   /// <summary>How the arrowhead at its target end is drawn: a hollow triangle for inheriting and implementing.</summary>
   public ArrowHeadStyle ArrowHead { get; }
+
+  /// <summary>
+  /// Whether it rolls up links of any pattern whose ends are inside closed boxes: a plain arrow
+  /// with no label or count, and an empty <see cref="Label"/>.
+  /// </summary>
+  public bool IsRollUp { get; }
+
+  /// <summary>How many of its links follow each pattern, in the order Core found them.</summary>
+  public IReadOnlyList<PatternCountDto> Breakdown { get; }
 
   /// <summary>Whether it's the same line as another: the same link, or the same boxes and pattern.</summary>
   public bool IsSameLineAs(MapLineViewModel other)

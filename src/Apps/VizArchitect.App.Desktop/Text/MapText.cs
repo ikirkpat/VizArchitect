@@ -110,6 +110,15 @@ public static class MapText
   /// <summary>Goes between the inherits and implements parts of a type box's base types.</summary>
   public const string BaseTypesSeparator = "; ";
 
+  /// <summary>Shows how many of a rolled-up line's links follow each pattern: a line menu item.</summary>
+  public const string ShowBreakdown = "Show Breakdown";
+
+  /// <summary>
+  /// The first line of a rolled-up line's breakdown: {0} is how many links it stands for, {1} the
+  /// name of the box they start in, {2} the name of the box they end in.
+  /// </summary>
+  public const string BreakdownHeadingFormat = "{0} links from \"{1}\" to \"{2}\":";
+
   /// <summary>Goes between the names in one part of a type box's base types.</summary>
   public const string BaseTypeNameSeparator = ", ";
 

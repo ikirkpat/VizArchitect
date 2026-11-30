@@ -698,6 +698,35 @@ public class ComponentLevelViewModelTests
   }
 
   [Fact]
+  public void LineMenu_OnARolledUpCodeLine_IsShowBreakdown()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ItemId apiId = ItemId.Parse("api");
+    ItemId coreId = ItemId.Parse("core");
+    openSystem.AddBuildUnit(OrdersId, apiId, "Orders API", null, null, null);
+    openSystem.AddBuildUnit(OrdersId, coreId, "Orders Core", null, null, null);
+    CodeBoxRef api = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, apiId));
+    CodeBoxRef core = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, coreId));
+    CodeBoxDto[] boxes =
+    {
+      new CodeBoxDto(api, "Orders API", "«build unit»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false),
+      new CodeBoxDto(core, "Orders Core", "«build unit»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false),
+    };
+    CodeLineDto[] lines = { new CodeLineDto(api, core, null, 2, null) };
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(boxes, lines, Array.Empty<CodeCrumbDto>()));
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default);
+
+    // When
+    level.SelectedLine = Assert.Single(level.Lines);
+
+    // Then
+    MapMenuItemViewModel item = Assert.Single(level.LineMenuItems);
+    Assert.Equal(MapText.ShowBreakdown, item.Header);
+    Assert.True(item.Command.CanExecute(null));
+  }
+
+  [Fact]
   public void Expand_BuildUnit_ReloadsWithIt()
   {
     // Given

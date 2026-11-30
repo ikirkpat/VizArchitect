@@ -181,6 +181,9 @@ public static class DialogText
   /// <summary>The title of the picker for a build unit's code folder.</summary>
   public const string PickBuildUnitFolderTitle = "Choose the folder the build unit's code is in";
 
+  /// <summary>The title of the message that breaks a rolled-up line down by pattern.</summary>
+  public const string BreakdownTitle = "Connection breakdown";
+
   /// <summary>The title of the dialog that finds and shows hidden boxes.</summary>
   public const string ShowHiddenTitle = "Show hidden boxes";
 

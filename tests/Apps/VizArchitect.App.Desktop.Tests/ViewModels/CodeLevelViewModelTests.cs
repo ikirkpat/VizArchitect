@@ -443,6 +443,53 @@ public class CodeLevelViewModelTests
     Assert.Null(level.Boxes[1].BaseTypesText);
   }
 
+  [Fact]
+  public void LineMenu_OnARolledUpLine_HasShowBreakdown_AndOnAPatternLineDoesNot()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+    CodeBoxDto line = Box("T:Shop.Line", "Line", "«class»", CodeNodeKind.Type);
+    CodeLineDto rolledUp = new CodeLineDto(order.Ref, line.Ref, null, 3, null);
+    CodeLineDto calls = new CodeLineDto(line.Ref, order.Ref, "calls", 1, null);
+    openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(new[] { order, line }, new[] { rolledUp, calls }, ApiPath));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // When
+    level.SelectedLine = level.Lines[0];
+    List<string> rolledUpMenu = level.LineMenuItems.Select(item => item.Header).ToList();
+    level.SelectedLine = level.Lines[1];
+    List<string> callsMenu = level.LineMenuItems.Select(item => item.Header).ToList();
+
+    // Then
+    Assert.Equal(new[] { MapText.ShowBreakdown }, rolledUpMenu);
+    Assert.Empty(callsMenu);
+  }
+
+  [Fact]
+  public async Task ShowBreakdown_ShowsEachPatternsCountBetweenTheTwoBoxes()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    CodeBoxDto root = Box("T:Shop.Root", "Root", "«class»", CodeNodeKind.Type);
+    CodeBoxDto orders = Box("N:Shop.Orders", "Orders", "«namespace»", CodeNodeKind.Namespace);
+    PatternCountDto[] breakdown = { new PatternCountDto("calls", 3), new PatternCountDto("inherits", 2) };
+    CodeLineDto rolledUp = new CodeLineDto(root.Ref, orders.Ref, null, 5, null, ArrowHeadStyle.Open, breakdown);
+    openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(new[] { root, orders }, new[] { rolledUp }, ApiPath));
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    CodeLevelViewModel level = new CodeLevelViewModel(openSystem, ApiScope, dialogs, opened => { }, NoGeneration, () => CodeShowOptions.Default);
+    level.SelectedLine = level.Lines[0];
+
+    // When
+    await level.ShowBreakdownCommand.ExecuteAsync(null);
+
+    // Then
+    ShownInfo info = Assert.Single(dialogs.InfoShown);
+    Assert.Equal(DialogText.BreakdownTitle, info.Title);
+    string expected = string.Join(Environment.NewLine, "5 links from \"Root\" to \"Orders\":", "calls: 3", "inherits: 2");
+    Assert.Equal(expected, info.Message);
+  }
+
   private static CodeMapDto MapWithMismatch(MismatchDto mismatch)
   {
     CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
