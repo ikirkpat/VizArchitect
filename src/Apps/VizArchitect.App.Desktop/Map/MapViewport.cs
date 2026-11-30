@@ -11,8 +11,11 @@ public sealed class MapViewport
   /// <summary>The most the map can be zoomed in.</summary>
   public const double ClosestZoom = 4;
 
-  /// <summary>The most the map can be zoomed out.</summary>
-  public const double FarthestZoom = 0.25;
+  /// <summary>
+  /// The most the map can be zoomed out: far enough to fit even a very large level on screen, while
+  /// never reaching zero.
+  /// </summary>
+  public const double FarthestZoom = 0.005;
 
   /// <summary>The gap, in screen pixels, <see cref="FitTo"/> leaves around the content.</summary>
   public const double FitMargin = 24;

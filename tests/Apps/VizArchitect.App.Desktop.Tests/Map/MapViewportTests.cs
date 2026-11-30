@@ -166,6 +166,24 @@ public class MapViewportTests
   }
 
   [Fact]
+  public void FitTo_VeryLargeContent_ZoomsOutFarEnoughThatItAllShows()
+  {
+    // Given
+    MapViewport viewport = new MapViewport();
+    Rect content = new Rect(0, 0, 40000, 20000);
+    Size view = new Size(1000, 800);
+
+    // When
+    viewport.FitTo(content, view);
+
+    // Then
+    Point topLeft = viewport.ToScreenPoint(content.TopLeft);
+    Point bottomRight = viewport.ToScreenPoint(content.BottomRight);
+    Assert.True(new Rect(view).Contains(topLeft));
+    Assert.True(new Rect(view).Contains(bottomRight));
+  }
+
+  [Fact]
   public void FitTo_ContentLargerThanTheView_ZoomsOutSoItAllShowsWithAMargin()
   {
     // Given
