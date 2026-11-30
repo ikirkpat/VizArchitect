@@ -85,4 +85,10 @@ public static class WindowText
 
   /// <summary>View menu: shows every box hidden on the level shown.</summary>
   public const string ShowAllHidden = "Show _All Hidden";
+
+  /// <summary>View menu: takes every line off the level shown, until Show All Connections.</summary>
+  public const string HideAllConnections = "Hide All _Connections";
+
+  /// <summary>View menu: shows every line on the level shown again.</summary>
+  public const string ShowAllConnections = "Show All Co_nnections";
 }

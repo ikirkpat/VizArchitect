@@ -86,6 +86,8 @@ public partial class CodeLevelViewModel : MapLevelViewModel
         new MapMenuItemViewModel(MapText.Open, OpenCodeBoxCommand),
         ExpandOrCollapseMenuItem(),
         HideMenuItem(),
+        ShowConnectionsToMenuItem(),
+        ShowConnectionsFromMenuItem(),
       };
     }
   }

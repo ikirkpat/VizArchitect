@@ -56,6 +56,12 @@ public partial class MainWindow : Window
   /// <summary>The name of View → Layout → Left to Right.</summary>
   public const string LayoutLeftToRightMenuItemName = "LayoutLeftToRightMenuItem";
 
+  /// <summary>The name of the View menu's Hide All Connections item.</summary>
+  public const string HideAllConnectionsMenuItemName = "HideAllConnectionsMenuItem";
+
+  /// <summary>The name of the View menu's Show All Connections item.</summary>
+  public const string ShowAllConnectionsMenuItemName = "ShowAllConnectionsMenuItem";
+
   /// <summary>The name of the View menu's Find item.</summary>
   public const string FindMenuItemName = "FindMenuItem";
 

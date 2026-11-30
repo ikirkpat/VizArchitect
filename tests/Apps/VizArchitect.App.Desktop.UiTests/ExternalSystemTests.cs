@@ -78,7 +78,7 @@ public class ExternalSystemTests
     window.UpdateLayout();
 
     // Then
-    object?[] expected = { MapText.EditExternalSystem, MapText.RenameExternalSystem, MapText.Hide, MapText.RemoveExternalSystem };
+    object?[] expected = { MapText.EditExternalSystem, MapText.RenameExternalSystem, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveExternalSystem };
     Assert.Equal(expected, menuItems.Select(item => item.Header));
     Assert.Equal("Card payments", canvas.Level!.Boxes.Single(box => box.Key == PaymentsKey).Name);
   }

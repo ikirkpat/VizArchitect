@@ -137,7 +137,7 @@ public class ComponentLevelViewModelTests
 
     // Then
     List<string> headers = level.BoxMenuItems.Select(item => item.Header).ToList();
-    Assert.Equal(new[] { MapText.Open, MapText.EditBuildUnit, MapText.RenameBuildUnit, MapText.EditCode, MapText.GenerateCode, MapText.Expand, MapText.Hide, MapText.RemoveBuildUnit }, headers);
+    Assert.Equal(new[] { MapText.Open, MapText.EditBuildUnit, MapText.RenameBuildUnit, MapText.EditCode, MapText.GenerateCode, MapText.Expand, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveBuildUnit }, headers);
   }
 
   [Fact]

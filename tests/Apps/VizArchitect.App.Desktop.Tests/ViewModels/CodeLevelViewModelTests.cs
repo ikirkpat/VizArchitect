@@ -83,7 +83,7 @@ public class CodeLevelViewModelTests
 
     // Then
     Assert.Empty(level.MapMenuItems);
-    Assert.Equal(new[] { MapText.Open, MapText.Expand, MapText.Hide }, level.BoxMenuItems.Select(item => item.Header));
+    Assert.Equal(new[] { MapText.Open, MapText.Expand, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom }, level.BoxMenuItems.Select(item => item.Header));
     Assert.False(level.RemoveSelectedCommand.CanExecute(null));
   }
 

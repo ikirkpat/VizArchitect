@@ -341,6 +341,138 @@ public class ViewMenuTests
   }
 
   [AvaloniaFact]
+  public void ClickingTheShowItemsOneAfterAnother_KeepsTheViewMenuOpen()
+  {
+    // Given
+    MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
+    StartSystemInOrders(window, viewModel, dialogs, Array.Empty<IntegrationDto>(), "api");
+    MenuItem viewMenu = window.FindControl<MenuItem>(MainWindow.ViewMenuName)!;
+    viewMenu.Open();
+    Dispatcher.UIThread.RunJobs();
+    MenuItem showPackages = window.FindControl<MenuItem>(MainWindow.ShowExternalPackagesMenuItemName)!;
+    MenuItem showOthers = window.FindControl<MenuItem>(MainWindow.ShowOtherBuildUnitsMenuItemName)!;
+
+    // When
+    ClickMenuItem(showPackages);
+    bool isOpenAfterFirst = viewMenu.IsSubMenuOpen;
+    ClickMenuItem(showOthers);
+
+    // Then
+    Assert.True(isOpenAfterFirst);
+    Assert.True(viewMenu.IsSubMenuOpen);
+    Assert.False(viewModel.IsShowingExternalPackages);
+    Assert.False(viewModel.IsShowingOtherBuildUnits);
+  }
+
+  [AvaloniaFact]
+  public void ClickingALineLabelsPattern_KeepsTheMenusOpen()
+  {
+    // Given
+    MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
+    StartSystemInOrders(window, viewModel, dialogs, new[] { PackageLink("web", "domain") }, "web", "domain");
+    MenuItem viewMenu = window.FindControl<MenuItem>(MainWindow.ViewMenuName)!;
+    MenuItem lineLabels = window.FindControl<MenuItem>(MainWindow.LineLabelsMenuItemName)!;
+    viewMenu.Open();
+    Dispatcher.UIThread.RunJobs();
+    lineLabels.Open();
+    Dispatcher.UIThread.RunJobs();
+    MenuItem packageReference = lineLabels.GetRealizedContainers().OfType<MenuItem>().Single(item => Equals(item.Header, "package reference"));
+
+    // When
+    ClickMenuItem(packageReference);
+
+    // Then
+    Assert.True(viewMenu.IsSubMenuOpen);
+    Assert.True(lineLabels.IsSubMenuOpen);
+    Assert.False(packageReference.IsChecked);
+  }
+
+  [AvaloniaFact]
+  public void EveryShowOrHideItem_StaysOpenOnClick_ButTheLayoutChoicesDoNot()
+  {
+    // Given
+    MainWindow window = ShowWindow(out _, out _);
+    string[] toggleNames =
+    {
+      MainWindow.GroupCodeByFolderMenuItemName,
+      MainWindow.ShowExternalPackagesMenuItemName,
+      MainWindow.ShowPlatformLibrariesMenuItemName,
+      MainWindow.ShowOtherBuildUnitsMenuItemName,
+    };
+
+    // When
+    List<MenuItem> toggles = toggleNames.Select(name => window.FindControl<MenuItem>(name)!).ToList();
+    MenuItem topToBottom = window.FindControl<MenuItem>(MainWindow.LayoutTopToBottomMenuItemName)!;
+
+    // Then
+    Assert.All(toggles, item => Assert.True(item.StaysOpenOnClick));
+    Assert.False(topToBottom.StaysOpenOnClick);
+  }
+
+  // Clicks a menu item with the mouse, in the popup that shows it, the way a user does.
+  private static void ClickMenuItem(MenuItem item)
+  {
+    TopLevel popup = TopLevel.GetTopLevel(item)!;
+    Point center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), popup)!.Value;
+    popup.MouseDown(center, MouseButton.Left);
+    popup.MouseUp(center, MouseButton.Left);
+    Dispatcher.UIThread.RunJobs();
+  }
+
+  [AvaloniaFact]
+  public void CtrlApostrophe_HidesEveryConnection_AndShowAllConnectionsBringsThemBack()
+  {
+    // Given
+    MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
+    StartSystemInOrders(window, viewModel, dialogs, new[] { PackageLink("web", "domain"), PackageLink("domain", "data") }, "web", "domain", "data");
+    MapCanvas canvas = CanvasOf(window);
+    MenuItem hideAll = window.FindControl<MenuItem>(MainWindow.HideAllConnectionsMenuItemName)!;
+    MenuItem showAll = window.FindControl<MenuItem>(MainWindow.ShowAllConnectionsMenuItemName)!;
+    int linesBefore = canvas.DrawnLines.Count;
+    canvas.Focus();
+
+    // When
+    window.KeyPress(Key.OemQuotes, RawInputModifiers.Control, PhysicalKey.Quote, "'");
+    Dispatcher.UIThread.RunJobs();
+    int linesWhileHidden = canvas.DrawnLines.Count;
+    showAll.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(WindowText.HideAllConnections, hideAll.Header);
+    Assert.Equal(new KeyGesture(Key.OemQuotes, KeyModifiers.Control), hideAll.InputGesture);
+    Assert.Equal(WindowText.ShowAllConnections, showAll.Header);
+    Assert.Equal(2, linesBefore);
+    Assert.Equal(0, linesWhileHidden);
+    Assert.Equal(2, canvas.DrawnLines.Count);
+  }
+
+  [AvaloniaFact]
+  public void RightClickABox_ShowConnectionsFrom_DrawsOnlyItsOutgoingLines_WhileTheRestAreHidden()
+  {
+    // Given
+    MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
+    StartSystemInOrders(window, viewModel, dialogs, new[] { PackageLink("web", "domain"), PackageLink("domain", "data") }, "web", "domain", "data");
+    MapCanvas canvas = CanvasOf(window);
+    viewModel.Map!.Level.HideAllConnectionsCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    Point domain = canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes["domain"].Center);
+
+    // When
+    Point windowPoint = canvas.TranslatePoint(domain, window)!.Value;
+    window.MouseDown(windowPoint, MouseButton.Right);
+    window.MouseUp(windowPoint, MouseButton.Right);
+    Dispatcher.UIThread.RunJobs();
+    MenuItem showFrom = canvas.BoxMenu!.GetRealizedContainers().OfType<MenuItem>().Single(item => Equals(item.Header, MapText.ShowConnectionsFrom));
+    showFrom.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    DrawnLine drawn = Assert.Single(canvas.DrawnLines);
+    Assert.Equal(("domain", "data"), (drawn.Line.SourceKey, drawn.Line.TargetKey));
+  }
+
+  [AvaloniaFact]
   public void LineLabels_UncheckingAPattern_HidesItsLabels()
   {
     // Given

@@ -43,8 +43,9 @@ files it reads and writes through `VizArchitect.Core`.
 
 - **One main window, one menu bar.** The main window holds the File menu (New system, Open system,
   Save, Exit), the Edit menu (Edit System Code Location, Refresh All Code), the View menu (Fit to
-  View, Reset Layout, the checkable Group Code by Folder, Show External Packages, Show Platform
-  Libraries and Show Other Build Units (on a build unit's code levels only), the Line Labels submenu with a checkable entry per integration pattern, the Layout submenu (Top to Bottom, the default: groups of boxes go down the map, each in rows, with the boxes looked at at the top; or Left to Right: groups go across the map, each in columns, with the boxes looked at on the left; switching asks first, since every level is laid out again; screen state, never saved), Find… (Ctrl+F: finds any component, build unit or code by part of its name, this level's items first, then the ones inside it, then, with Search Entire System checked, the rest; picking one opens its level, selects it and centers the view on it), and Show
+  View, Reset Layout, the checkable Group Code by Folder (it and every other check item, Line
+  Labels' too, keep the menu open when clicked, so several can be changed in a row), Show External Packages, Show Platform
+  Libraries and Show Other Build Units (on a build unit's code levels only), the Line Labels submenu with a checkable entry per integration pattern, the Layout submenu (Top to Bottom, the default: groups of boxes go down the map, each in rows, with the boxes looked at at the top; or Left to Right: groups go across the map, each in columns, with the boxes looked at on the left; switching asks first, since every level is laid out again; screen state, never saved), Hide All Connections (Ctrl+': takes every line off the level shown, kept per level while the system is open and never saved) and Show All Connections, Find… (Ctrl+F: finds any component, build unit or code by part of its name, this level's items first, then the ones inside it, then, with Search Entire System checked, the rest; picking one opens its level, selects it and centers the view on it), and Show
   Hidden… and Show All Hidden) and, once
   a system is open, the map of that system. There is no second main window
   and no tabs: one system is open at a time.
@@ -83,7 +84,9 @@ files it reads and writes through `VizArchitect.Core`.
   box goes where you right-clicked. Right-clicking an item selects it and opens its menu (open system:
   Open; external system: Edit, Rename, Remove; component: Open, Edit, Rename, Remove; build unit:
   Open, Edit, Rename, Edit Code, Generate Code / Refresh Code, Expand / Collapse, Remove; code
-  boxes: Open, Expand / Collapse; every box also has Hide, before Remove where there is one; a
+  boxes: Open, Expand / Collapse; every box also has Hide, then Show Connections To This and Show
+  Connections From This (enabled while the level's connections are hidden), before Remove where
+  there is one; a
   hand-made or saved link: Remove; a line with a mismatch: Refresh; a line with rolled-up code
   links: Show Breakdown, which says in a message the saved link it shows, if any, and how many of
   its links follow each pattern, with the found patterns under each pattern they rolled up

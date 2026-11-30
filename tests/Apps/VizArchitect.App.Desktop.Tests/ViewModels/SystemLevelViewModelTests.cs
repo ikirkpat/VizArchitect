@@ -230,7 +230,7 @@ public class SystemLevelViewModelTests
     List<string> headers = map.Level.BoxMenuItems.Select(item => item.Header).ToList();
 
     // Then
-    Assert.Equal(new[] { MapText.Open, MapText.EditComponent, MapText.RenameComponent, MapText.Hide, MapText.RemoveComponent }, headers);
+    Assert.Equal(new[] { MapText.Open, MapText.EditComponent, MapText.RenameComponent, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveComponent }, headers);
   }
 
   [Fact]

@@ -21,6 +21,7 @@
     <KeyBinding Gesture="Back" Command="{Binding Level.RemoveSelectedCommand}" />
     <KeyBinding Gesture="Ctrl+E" Command="{Binding Level.ToggleExpandCommand}" />
     <KeyBinding Gesture="Ctrl+H" Command="{Binding Level.HideCommand}" />
+    <KeyBinding Gesture="Ctrl+OemQuotes" Command="{Binding Level.HideAllConnectionsCommand}" />
   </UserControl.KeyBindings>
   <Panel>
     <DockPanel IsEnabled="{Binding !IsGenerating}">

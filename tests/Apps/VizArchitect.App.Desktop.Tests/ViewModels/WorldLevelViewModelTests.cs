@@ -69,7 +69,7 @@ public class WorldLevelViewModelTests
     level.SelectedBox = level.Boxes[0];
 
     // Then
-    Assert.Equal(new[] { MapText.Open, MapText.Hide }, level.BoxMenuItems.Select(item => item.Header));
+    Assert.Equal(new[] { MapText.Open, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom }, level.BoxMenuItems.Select(item => item.Header));
     Assert.True(level.BoxMenuItems[0].Command.CanExecute(null));
   }
 
@@ -340,7 +340,7 @@ public class WorldLevelViewModelTests
     level.SelectedBox = level.Boxes[1];
 
     // Then
-    string[] expected = { MapText.EditExternalSystem, MapText.RenameExternalSystem, MapText.Hide, MapText.RemoveExternalSystem };
+    string[] expected = { MapText.EditExternalSystem, MapText.RenameExternalSystem, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveExternalSystem };
     Assert.Equal(expected, level.BoxMenuItems.Select(item => item.Header));
   }
 

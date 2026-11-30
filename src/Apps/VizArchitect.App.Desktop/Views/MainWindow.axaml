@@ -59,21 +59,25 @@
         <MenuItem x:Name="GroupCodeByFolderMenuItem"
                   Header="{x:Static text:WindowText.GroupCodeByFolder}"
                   ToggleType="CheckBox"
+                  StaysOpenOnClick="True"
                   IsChecked="{Binding IsGroupedByFolder, Mode=OneWay}"
                   Command="{Binding GroupByFolderCommand}" />
         <MenuItem x:Name="ShowExternalPackagesMenuItem"
                   Header="{x:Static text:WindowText.ShowExternalPackages}"
                   ToggleType="CheckBox"
+                  StaysOpenOnClick="True"
                   IsChecked="{Binding IsShowingExternalPackages, Mode=OneWay}"
                   Command="{Binding ShowExternalPackagesCommand}" />
         <MenuItem x:Name="ShowPlatformLibrariesMenuItem"
                   Header="{x:Static text:WindowText.ShowPlatformLibraries}"
                   ToggleType="CheckBox"
+                  StaysOpenOnClick="True"
                   IsChecked="{Binding IsShowingPlatformLibraries, Mode=OneWay}"
                   Command="{Binding ShowPlatformLibrariesCommand}" />
         <MenuItem x:Name="ShowOtherBuildUnitsMenuItem"
                   Header="{x:Static text:WindowText.ShowOtherBuildUnits}"
                   ToggleType="CheckBox"
+                  StaysOpenOnClick="True"
                   IsChecked="{Binding IsShowingOtherBuildUnits, Mode=OneWay}"
                   Command="{Binding ShowOtherBuildUnitsCommand}" />
         <MenuItem x:Name="LineLabelsMenuItem"
@@ -84,6 +88,7 @@
             <Style Selector="MenuItem.labelToggles > MenuItem" x:DataType="vm:LabelToggleViewModel">
               <Setter Property="Header" Value="{Binding Name}" />
               <Setter Property="ToggleType" Value="CheckBox" />
+              <Setter Property="StaysOpenOnClick" Value="True" />
               <Setter Property="IsChecked" Value="{Binding IsShown, Mode=OneWay}" />
               <Setter Property="Command" Value="{Binding ToggleCommand}" />
             </Style>
@@ -102,6 +107,16 @@
                   Header="{x:Static text:WindowText.ShowAllHidden}"
                   IsEnabled="{Binding Map, Converter={x:Static ObjectConverters.IsNotNull}}"
                   Command="{Binding Map.Level.ShowAllHiddenCommand}" />
+        <Separator />
+        <MenuItem x:Name="HideAllConnectionsMenuItem"
+                  Header="{x:Static text:WindowText.HideAllConnections}"
+                  InputGesture="Ctrl+OemQuotes"
+                  IsEnabled="{Binding Map, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  Command="{Binding Map.Level.HideAllConnectionsCommand}" />
+        <MenuItem x:Name="ShowAllConnectionsMenuItem"
+                  Header="{x:Static text:WindowText.ShowAllConnections}"
+                  IsEnabled="{Binding Map, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  Command="{Binding Map.Level.ShowAllConnectionsCommand}" />
       </MenuItem>
     </Menu>
     <Panel IsVisible="{Binding Map, Converter={x:Static ObjectConverters.IsNotNull}}">

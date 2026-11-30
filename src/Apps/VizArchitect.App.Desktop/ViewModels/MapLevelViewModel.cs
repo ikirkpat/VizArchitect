@@ -32,6 +32,9 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private readonly List<CodeBoxRef> expanded = new List<CodeBoxRef>();
   private readonly List<HiddenBoxViewModel> hidden = new List<HiddenBoxViewModel>();
   private HashSet<string> offScreenKeys = new HashSet<string>();
+  private readonly HashSet<string> connectionsShownTo = new HashSet<string>();
+  private readonly HashSet<string> connectionsShownFrom = new HashSet<string>();
+  private bool areConnectionsHidden;
 
   /// <summary>
   /// Creates a level of the open system's map.
@@ -355,6 +358,12 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// </summary>
   protected MapMenuItemViewModel HideMenuItem() => new MapMenuItemViewModel(MapText.Hide, HideCommand);
 
+  /// <summary>The box menu's Show Connections To This: enabled while connections are hidden.</summary>
+  protected MapMenuItemViewModel ShowConnectionsToMenuItem() => new MapMenuItemViewModel(MapText.ShowConnectionsTo, ShowConnectionsToCommand);
+
+  /// <summary>The box menu's Show Connections From This: enabled while connections are hidden.</summary>
+  protected MapMenuItemViewModel ShowConnectionsFromMenuItem() => new MapMenuItemViewModel(MapText.ShowConnectionsFrom, ShowConnectionsFromCommand);
+
   /// <summary>
   /// The link end a box's item is. Only called on levels whose items have source points, which
   /// override it.
@@ -461,8 +470,9 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     MapLineViewModel? selected = SelectedLine;
 
+    ConnectionsShown shown = ShownConnections();
     Lines.Clear();
-    foreach (MapLineViewModel line in lines.Where(IsOnScreen))
+    foreach (MapLineViewModel line in lines.Where(IsOnScreen).Where(shown.Includes))
     {
       Lines.Add(line);
     }
@@ -522,6 +532,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
     CollapseCommand.NotifyCanExecuteChanged();
     ToggleExpandCommand.NotifyCanExecuteChanged();
     HideCommand.NotifyCanExecuteChanged();
+    ShowConnectionsToCommand.NotifyCanExecuteChanged();
+    ShowConnectionsFromCommand.NotifyCanExecuteChanged();
     ShowBreakdownCommand.NotifyCanExecuteChanged();
     OnSelectionChanged();
   }
@@ -634,6 +646,78 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
   private bool HasHiddenBoxes() => hidden.Count > 0;
 
+  // View → Hide All Connections (Ctrl+'): takes every line off this level, until View → Show All
+  // Connections, except the ones a box's Show Connections actions bring back. Kept while the
+  // system is open, like hidden boxes, and never saved.
+  [RelayCommand]
+  private void HideAllConnections()
+  {
+    areConnectionsHidden = true;
+    connectionsShownTo.Clear();
+    connectionsShownFrom.Clear();
+    OnConnectionsChanged();
+  }
+
+  // View → Show All Connections: every line on this level again.
+  [RelayCommand]
+  private void ShowAllConnections()
+  {
+    areConnectionsHidden = false;
+    connectionsShownTo.Clear();
+    connectionsShownFrom.Clear();
+    OnConnectionsChanged();
+  }
+
+  // The box menu's Show Connections To This: brings back the lines ending at the selected box or
+  // a box inside it.
+  [RelayCommand(CanExecute = nameof(CanShowConnectionsOfSelected))]
+  private void ShowConnectionsTo()
+  {
+    connectionsShownTo.Add(SelectedBox!.Key);
+    OnConnectionsChanged();
+  }
+
+  // The box menu's Show Connections From This: brings back the lines starting at the selected box
+  // or a box inside it.
+  [RelayCommand(CanExecute = nameof(CanShowConnectionsOfSelected))]
+  private void ShowConnectionsFrom()
+  {
+    connectionsShownFrom.Add(SelectedBox!.Key);
+    OnConnectionsChanged();
+  }
+
+  private bool CanShowConnectionsOfSelected() => areConnectionsHidden && SelectedBox is not null;
+
+  private void OnConnectionsChanged()
+  {
+    ShowConnectionsToCommand.NotifyCanExecuteChanged();
+    ShowConnectionsFromCommand.NotifyCanExecuteChanged();
+    Reload(null);
+  }
+
+  // Which lines show: all of them, or, while connections are hidden, only the ones ending at (or
+  // starting from) a box whose connections were brought back, or a box inside one.
+  private ConnectionsShown ShownConnections()
+  {
+    if (!areConnectionsHidden)
+    {
+      return ConnectionsShown.All;
+    }
+
+    HashSet<string> targetKeys = KeysWithin(connectionsShownTo);
+    HashSet<string> sourceKeys = KeysWithin(connectionsShownFrom);
+    return new ConnectionsShown(false, targetKeys, sourceKeys);
+  }
+
+  private HashSet<string> KeysWithin(HashSet<string> boxKeys)
+  {
+    return AllBoxes
+      .Where(box => boxKeys.Contains(box.Key))
+      .SelectMany(box => box.WithDescendants())
+      .Select(box => box.Key)
+      .ToHashSet();
+  }
+
   private void OnHiddenChanged()
   {
     ShowHiddenCommand.NotifyCanExecuteChanged();
@@ -729,5 +813,16 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     CancelLinking();
     Reload(args.IdChange);
+  }
+
+  // The lines a level shows while its connections may be hidden.
+  private sealed record ConnectionsShown(bool IsEveryLine, HashSet<string> TargetKeys, HashSet<string> SourceKeys)
+  {
+    public static ConnectionsShown All { get; } = new ConnectionsShown(true, new HashSet<string>(), new HashSet<string>());
+
+    public bool Includes(MapLineViewModel line)
+    {
+      return IsEveryLine || TargetKeys.Contains(line.TargetKey) || SourceKeys.Contains(line.SourceKey);
+    }
   }
 }

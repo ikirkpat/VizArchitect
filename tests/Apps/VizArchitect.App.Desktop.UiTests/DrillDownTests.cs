@@ -66,7 +66,7 @@ public class DrillDownTests
     Dispatcher.UIThread.RunJobs();
 
     // Then
-    Assert.Equal(new object?[] { MapText.Open, MapText.EditComponent, MapText.RenameComponent, MapText.Hide, MapText.RemoveComponent }, headers);
+    Assert.Equal(new object?[] { MapText.Open, MapText.EditComponent, MapText.RenameComponent, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveComponent }, headers);
     ComponentLevelViewModel level = Assert.IsType<ComponentLevelViewModel>(canvas.Level);
     Assert.Equal(OrdersId, level.ComponentId);
   }

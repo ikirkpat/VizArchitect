@@ -107,6 +107,18 @@ public static class MapText
   /// <summary>Takes a box, and the lines to it, off the map until it's shown again: a box menu item.</summary>
   public const string Hide = "Hide";
 
+  /// <summary>
+  /// Brings back the lines ending at a box (or a box inside it) while connections are hidden: a box
+  /// menu item.
+  /// </summary>
+  public const string ShowConnectionsTo = "Show Connections To This";
+
+  /// <summary>
+  /// Brings back the lines starting at a box (or a box inside it) while connections are hidden: a
+  /// box menu item.
+  /// </summary>
+  public const string ShowConnectionsFrom = "Show Connections From This";
+
   /// <summary>A type box's base types: {0} is the names of the types it inherits from.</summary>
   public const string InheritsFormat = "inherits {0}";
 

@@ -51,7 +51,7 @@ public class ComponentMenuTests
     // Then
     Assert.True(isMenuOpen);
     Assert.Equal("orders", selectedKey);
-    Assert.Equal(new object?[] { MapText.Open, MapText.EditComponent, MapText.RenameComponent, MapText.Hide, MapText.RemoveComponent }, headers);
+    Assert.Equal(new object?[] { MapText.Open, MapText.EditComponent, MapText.RenameComponent, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveComponent }, headers);
     MapBoxViewModel box = Assert.Single(canvas.Level!.Boxes);
     Assert.Equal(newId, box.Key);
     Assert.Equal(newName, box.Name);
