@@ -18,7 +18,7 @@ public static class CodeMapMapper
   {
     CodeScope scope = ToDomain(request.Scope);
     List<CodeBoxKey> expanded = request.Expanded.Select(ToDomain).ToList();
-    return new CodeMapQuery(scope, expanded, request.ShowsPlatformLibraries, grouping, request.ShowsExternalPackages);
+    return new CodeMapQuery(scope, expanded, request.ShowsPlatformLibraries, grouping, request.ShowsExternalPackages, request.ShowsOtherBuildUnits);
   }
 
   /// <summary>

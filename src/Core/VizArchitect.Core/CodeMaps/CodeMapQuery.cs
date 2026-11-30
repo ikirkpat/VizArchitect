@@ -10,9 +10,14 @@ namespace VizArchitect.Core.CodeMaps;
 /// <param name="ShowsPlatformLibraries">Whether the platform's own libraries are shown.</param>
 /// <param name="Grouping">How the code is grouped: by namespace or by folder.</param>
 /// <param name="ShowsExternalPackages">Whether external packages, platform libraries included, are shown.</param>
+/// <param name="ShowsOtherBuildUnits">
+/// Whether, below a build unit or a node in one, other build units and the links to and from them
+/// are shown. The component level always shows them.
+/// </param>
 public sealed record CodeMapQuery(
   CodeScope Scope,
   IReadOnlyCollection<CodeBoxKey> Expanded,
   bool ShowsPlatformLibraries,
   CodeGrouping Grouping,
-  bool ShowsExternalPackages = true);
+  bool ShowsExternalPackages = true,
+  bool ShowsOtherBuildUnits = true);

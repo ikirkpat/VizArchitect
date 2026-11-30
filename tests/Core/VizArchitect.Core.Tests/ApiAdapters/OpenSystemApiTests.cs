@@ -939,6 +939,36 @@ public class OpenSystemApiTests
   }
 
   [Fact]
+  public void CodeMapFor_OtherBuildUnitsHidden_PassesItToTheBuilder()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(null, null);
+    SoftwareSystem system = openSystem.System;
+    ItemId apiId = ItemId.Parse("api");
+    ItemId coreId = ItemId.Parse("core");
+    system.AddComponent(OrdersId, "Orders", null);
+    system.AddBuildUnit(OrdersId, apiId, "Orders API", null, null);
+    system.AddBuildUnit(OrdersId, coreId, "Orders Core", null, null);
+    CodeNode a = new CodeNode(CodeKey.Parse("T:A"), CodeNodeKind.Type, "«class»", "A", null, null);
+    CodeNode store = new CodeNode(CodeKey.Parse("T:Store"), CodeNodeKind.Type, "«class»", "Store", null, null);
+    LinkEnd source = LinkEnd.ForCode(ItemKind.Type, CodeOwner.ForBuildUnit(OrdersId, apiId), a.Key);
+    LinkEnd target = LinkEnd.ForCode(ItemKind.Type, CodeOwner.ForBuildUnit(OrdersId, coreId), store.Key);
+    Integration call = new Integration(source, IntegrationCatalog.ReferenceId, target, IntegrationCatalog.TargetId, IntegrationCatalog.CallsId);
+    system.SetBuildUnitCode(OrdersId, coreId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { store }, Array.Empty<Integration>()));
+    system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { a }, new[] { call }));
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    CodeScopeRef scope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, apiId)));
+
+    // When
+    CodeMapDto shown = api.CodeMapFor(new CodeMapRequest(scope, Array.Empty<CodeBoxRef>(), false));
+    CodeMapDto hidden = api.CodeMapFor(new CodeMapRequest(scope, Array.Empty<CodeBoxRef>(), false, ShowsOtherBuildUnits: false));
+
+    // Then
+    Assert.Single(shown.Lines);
+    Assert.Empty(hidden.Lines);
+  }
+
+  [Fact]
   public void CodeMapFor_ExternalPackagesHidden_PassesItToTheBuilder()
   {
     // Given

@@ -28,6 +28,8 @@ public partial class MainWindowViewModel : ObservableObject
   [NotifyPropertyChangedFor(nameof(IsShowingPlatformLibraries))]
   [NotifyCanExecuteChangedFor(nameof(ShowExternalPackagesCommand))]
   [NotifyPropertyChangedFor(nameof(IsShowingExternalPackages))]
+  [NotifyCanExecuteChangedFor(nameof(ShowOtherBuildUnitsCommand))]
+  [NotifyPropertyChangedFor(nameof(IsShowingOtherBuildUnits))]
   [NotifyPropertyChangedFor(nameof(IsGroupedByFolder))]
   private SystemMapViewModel? map;
 
@@ -79,6 +81,12 @@ public partial class MainWindowViewModel : ObservableObject
   /// Whether external packages are shown: View → Show External Packages is checked.
   /// </summary>
   public bool IsShowingExternalPackages => Map?.ShowsExternalPackages == true;
+
+  /// <summary>
+  /// Whether a build unit's code levels show other build units and the links to and from them:
+  /// View → Show Other Build Units is checked.
+  /// </summary>
+  public bool IsShowingOtherBuildUnits => Map?.ShowsOtherBuildUnits == true;
 
   /// <summary>
   /// Whether the window can close now: asks about unsaved work first, if there is any.
@@ -226,6 +234,14 @@ public partial class MainWindowViewModel : ObservableObject
   {
     Map!.ShowsExternalPackages = !Map.ShowsExternalPackages;
     OnPropertyChanged(nameof(IsShowingExternalPackages));
+  }
+
+  // View → Show Other Build Units: screen state only, never saved.
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private void ShowOtherBuildUnits()
+  {
+    Map!.ShowsOtherBuildUnits = !Map.ShowsOtherBuildUnits;
+    OnPropertyChanged(nameof(IsShowingOtherBuildUnits));
   }
 
   private bool HasOpenSystem() => Map is not null;

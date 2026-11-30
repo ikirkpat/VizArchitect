@@ -269,6 +269,41 @@ public class ViewMenuTests
   }
 
   [AvaloniaFact]
+  public void ShowOtherBuildUnits_Unchecked_HidesTheOtherBuildUnitsBox()
+  {
+    // Given
+    MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
+    StartSystemInOrders(window, viewModel, dialogs, Array.Empty<IntegrationDto>(), "api", "core");
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("api"));
+    CodeScopeRef apiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(api));
+    CodeBoxRef core = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("core")));
+    openSystem.AnswerCodeMap(request =>
+    {
+      CodeBoxDto box = new CodeBoxDto(core, "core", "«build unit»", null, CodeOwnership.OtherOwned, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+      IReadOnlyList<CodeBoxDto> boxes = request.ShowsOtherBuildUnits ? new[] { box } : Array.Empty<CodeBoxDto>();
+      return new CodeMapDto(boxes, Array.Empty<CodeLineDto>(), new[] { new CodeCrumbDto("api", apiScope) });
+    });
+    viewModel.Map.OpenCode(apiScope);
+    Dispatcher.UIThread.RunJobs();
+    MenuItem showOthers = window.FindControl<MenuItem>(MainWindow.ShowOtherBuildUnitsMenuItemName)!;
+    MapCanvas canvas = CanvasOf(window);
+    bool isCheckedAtFirst = showOthers.IsChecked;
+    int boxesBefore = canvas.LaidOutBoxes.Count;
+
+    // When
+    showOthers.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(WindowText.ShowOtherBuildUnits, showOthers.Header);
+    Assert.True(isCheckedAtFirst);
+    Assert.False(showOthers.IsChecked);
+    Assert.Equal(1, boxesBefore);
+    Assert.Empty(canvas.LaidOutBoxes);
+  }
+
+  [AvaloniaFact]
   public void LineLabels_UncheckingAPattern_HidesItsLabels()
   {
     // Given

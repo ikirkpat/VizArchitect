@@ -264,8 +264,9 @@ public sealed class CodeMapBuilder
     return SoftwareSystem.ItemKindOf(node.Kind);
   }
 
-  // Links into external packages are left out when packages are hidden, and links into the
-  // platform's own libraries unless they're asked for.
+  // Links into external packages are left out when packages are hidden, links into the platform's
+  // own libraries unless they're asked for, and, below a build unit, links to and from other build
+  // units when those are hidden.
   private bool IsShownLink(Integration link)
   {
     return IsShownOwner(link.Source.CodeOwner!) && IsShownOwner(link.Target.CodeOwner!);
@@ -275,7 +276,7 @@ public sealed class CodeMapBuilder
   {
     if (owner.IsBuildUnit)
     {
-      return true;
+      return IsShownBuildUnit(owner);
     }
 
     if (!query.ShowsExternalPackages)
@@ -284,6 +285,19 @@ public sealed class CodeMapBuilder
     }
 
     return query.ShowsPlatformLibraries || !index.IsPlatform(owner);
+  }
+
+  // Every build unit is shown on a component's level; below a build unit or a node, other build
+  // units only when they're asked for.
+  private bool IsShownBuildUnit(CodeOwner owner)
+  {
+    CodeBoxKey? scopeBox = query.Scope.Box;
+    if (scopeBox is null || query.ShowsOtherBuildUnits)
+    {
+      return true;
+    }
+
+    return owner == scopeBox.Owner;
   }
 
   // Whether an end is a node below the scope (the scope's own node doesn't count).

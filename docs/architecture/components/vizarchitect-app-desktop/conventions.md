@@ -43,8 +43,8 @@ files it reads and writes through `VizArchitect.Core`.
 
 - **One main window, one menu bar.** The main window holds the File menu (New system, Open system,
   Save, Exit), the Edit menu (Edit System Code Location, Refresh All Code), the View menu (Fit to
-  View, Reset Layout, the checkable Group Code by Folder, Show External Packages and Show Platform
-  Libraries, the Line Labels submenu with a checkable entry per integration pattern, and Show
+  View, Reset Layout, the checkable Group Code by Folder, Show External Packages, Show Platform
+  Libraries and Show Other Build Units (on a build unit's code levels only), the Line Labels submenu with a checkable entry per integration pattern, and Show
   Hidden… and Show All Hidden) and, once
   a system is open, the map of that system. There is no second main window
   and no tabs: one system is open at a time.

@@ -524,6 +524,23 @@ public class SystemMapViewModelTests
   }
 
   [Fact]
+  public void ShowsOtherBuildUnits_TrueByDefault_CodeLevelsPassIt()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+    map.OpenCode(ApiScope());
+    bool shownAtFirst = openSystem.CodeMapRequests[^1].ShowsOtherBuildUnits;
+
+    // When
+    map.ShowsOtherBuildUnits = false;
+
+    // Then
+    Assert.True(shownAtFirst);
+    Assert.False(openSystem.CodeMapRequests[^1].ShowsOtherBuildUnits);
+  }
+
+  [Fact]
   public void LabelToggles_OnePerPattern_AllShown()
   {
     // When

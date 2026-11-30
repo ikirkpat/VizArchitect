@@ -53,6 +53,12 @@ public static class WindowText
   /// <summary>View menu: shows the packages the code uses (platform libraries included) on code levels.</summary>
   public const string ShowExternalPackages = "Show _External Packages";
 
+  /// <summary>
+  /// View menu: shows other build units, and the links to and from them, on a build unit's code
+  /// levels.
+  /// </summary>
+  public const string ShowOtherBuildUnits = "Show _Other Build Units";
+
   /// <summary>View menu: a submenu with one entry per pattern, each showing or hiding its lines' labels.</summary>
   public const string LineLabels = "_Line Labels";
 

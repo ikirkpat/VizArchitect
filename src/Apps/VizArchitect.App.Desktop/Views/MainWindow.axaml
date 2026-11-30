@@ -56,6 +56,11 @@
                   ToggleType="CheckBox"
                   IsChecked="{Binding IsShowingPlatformLibraries, Mode=OneWay}"
                   Command="{Binding ShowPlatformLibrariesCommand}" />
+        <MenuItem x:Name="ShowOtherBuildUnitsMenuItem"
+                  Header="{x:Static text:WindowText.ShowOtherBuildUnits}"
+                  ToggleType="CheckBox"
+                  IsChecked="{Binding IsShowingOtherBuildUnits, Mode=OneWay}"
+                  Command="{Binding ShowOtherBuildUnitsCommand}" />
         <MenuItem x:Name="LineLabelsMenuItem"
                   Classes="labelToggles"
                   Header="{x:Static text:WindowText.LineLabels}"

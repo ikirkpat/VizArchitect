@@ -857,6 +857,41 @@ public class CodeMapBuilderTests
   }
 
   [Fact]
+  public void OtherBuildUnits_Hidden_LeavesOutTheirBoxesAndLinesToAndFromThem()
+  {
+    // Given
+    CodeOwner json = CodeOwner.ForPackage("json@1.0.0");
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Root.Run", json, "M:Json.Convert.Write", ItemKind.Member),
+      Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system, Calls(Core, "M:Core.Store.Read", Api, "M:Shop.Root.Run", ItemKind.Member));
+    GiveJsonPackage(system);
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "N:Shop"), showsOtherBuildUnits: false);
+
+    // Then
+    Assert.DoesNotContain(map.Boxes, box => box.Key.Owner == Core);
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Equal(json, line.To.Owner);
+  }
+
+  [Fact]
+  public void OtherBuildUnits_Hidden_DoesNotChangeTheComponentLevel()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system);
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId), showsOtherBuildUnits: false);
+
+    // Then
+    Assert.Contains(map.Boxes, box => box.Key.Owner == Core);
+    Assert.Single(map.Lines);
+  }
+
+  [Fact]
   public void ExternalPackages_Hidden_HidesPlatformLibrariesToo()
   {
     // Given
@@ -1196,9 +1231,10 @@ public class CodeMapBuilderTests
     IReadOnlyCollection<CodeBoxKey>? expanded = null,
     bool showsPlatformLibraries = false,
     IReadOnlyCollection<BuildUnitKey>? markedNew = null,
-    bool showsExternalPackages = true)
+    bool showsExternalPackages = true,
+    bool showsOtherBuildUnits = true)
   {
-    CodeMapQuery query = new CodeMapQuery(scope, expanded ?? Array.Empty<CodeBoxKey>(), showsPlatformLibraries, grouping, showsExternalPackages);
+    CodeMapQuery query = new CodeMapQuery(scope, expanded ?? Array.Empty<CodeBoxKey>(), showsPlatformLibraries, grouping, showsExternalPackages, showsOtherBuildUnits);
     CodeIndex index = new CodeIndex(system);
     return CodeMapBuilder.Build(system, index, query, markedNew ?? Array.Empty<BuildUnitKey>());
   }

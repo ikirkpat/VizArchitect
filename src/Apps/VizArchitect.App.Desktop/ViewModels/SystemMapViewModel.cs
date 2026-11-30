@@ -36,6 +36,9 @@ public partial class SystemMapViewModel : ObservableObject
   [ObservableProperty]
   private bool showsExternalPackages = true;
 
+  [ObservableProperty]
+  private bool showsOtherBuildUnits = true;
+
   private IReadOnlyCollection<string> hiddenLabelPatterns = Array.Empty<string>();
 
   private CodeGrouping shownGrouping;
@@ -273,7 +276,9 @@ public partial class SystemMapViewModel : ObservableObject
 
   partial void OnShowsExternalPackagesChanged(bool value) => RefreshCodeShowingLevels();
 
-  private CodeShowOptions ShowOptions() => new CodeShowOptions(ShowsPlatformLibraries, ShowsExternalPackages);
+  partial void OnShowsOtherBuildUnitsChanged(bool value) => RefreshCodeShowingLevels();
+
+  private CodeShowOptions ShowOptions() => new CodeShowOptions(ShowsPlatformLibraries, ShowsExternalPackages, ShowsOtherBuildUnits);
 
   private void OnLabelToggled()
   {

@@ -560,6 +560,26 @@ public class MainWindowViewModelTests
   }
 
   [Fact]
+  public async Task ShowOtherBuildUnits_TogglesIt()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewViewModel(dialogs, new FakeSystemSessions());
+    bool canToggleBeforeOpen = viewModel.ShowOtherBuildUnitsCommand.CanExecute(null);
+    await CreateSystem(viewModel, dialogs);
+    bool isShownAtFirst = viewModel.IsShowingOtherBuildUnits;
+
+    // When
+    viewModel.ShowOtherBuildUnitsCommand.Execute(null);
+
+    // Then
+    Assert.False(canToggleBeforeOpen);
+    Assert.True(isShownAtFirst);
+    Assert.False(viewModel.IsShowingOtherBuildUnits);
+    Assert.False(viewModel.Map!.ShowsOtherBuildUnits);
+  }
+
+  [Fact]
   public async Task ShowExternalPackages_TogglesIt()
   {
     // Given
