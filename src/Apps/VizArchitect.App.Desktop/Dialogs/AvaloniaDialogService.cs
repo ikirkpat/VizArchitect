@@ -116,6 +116,11 @@ public sealed class AvaloniaDialogService : IDialogService
       return new CodePathDialog(codePathDialog);
     }
 
+    if (dialogViewModel is ShowHiddenDialogViewModel showHiddenDialog)
+    {
+      return new ShowHiddenDialog(showHiddenDialog);
+    }
+
     throw new ArgumentException($"No dialog is set up for {dialogViewModel.GetType().Name}.", nameof(dialogViewModel));
   }
 

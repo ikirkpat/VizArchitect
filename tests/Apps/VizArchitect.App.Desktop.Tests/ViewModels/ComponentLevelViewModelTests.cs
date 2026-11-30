@@ -127,7 +127,7 @@ public class ComponentLevelViewModelTests
   }
 
   [Fact]
-  public void BoxMenuItems_AreOpenEditRenameEditCodeGenerateExpandRemove()
+  public void BoxMenuItems_AreOpenEditRenameEditCodeGenerateExpandHideRemove()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
@@ -137,7 +137,7 @@ public class ComponentLevelViewModelTests
 
     // Then
     List<string> headers = level.BoxMenuItems.Select(item => item.Header).ToList();
-    Assert.Equal(new[] { MapText.Open, MapText.EditBuildUnit, MapText.RenameBuildUnit, MapText.EditCode, MapText.GenerateCode, MapText.Expand, MapText.RemoveBuildUnit }, headers);
+    Assert.Equal(new[] { MapText.Open, MapText.EditBuildUnit, MapText.RenameBuildUnit, MapText.EditCode, MapText.GenerateCode, MapText.Expand, MapText.Hide, MapText.RemoveBuildUnit }, headers);
   }
 
   [Fact]

@@ -56,6 +56,12 @@ public partial class MainWindow : Window
   /// <summary>The name of the View menu's Group Code by Folder item.</summary>
   public const string GroupCodeByFolderMenuItemName = "GroupCodeByFolderMenuItem";
 
+  /// <summary>The name of the View menu's Show Hidden item.</summary>
+  public const string ShowHiddenMenuItemName = "ShowHiddenMenuItem";
+
+  /// <summary>The name of the View menu's Show All Hidden item.</summary>
+  public const string ShowAllHiddenMenuItemName = "ShowAllHiddenMenuItem";
+
   private readonly MainWindowViewModel viewModel;
   private bool isCloseConfirmed;
 

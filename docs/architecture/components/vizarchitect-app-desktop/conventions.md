@@ -44,7 +44,8 @@ files it reads and writes through `VizArchitect.Core`.
 - **One main window, one menu bar.** The main window holds the File menu (New system, Open system,
   Save, Exit), the Edit menu (Edit System Code Location, Refresh All Code), the View menu (Fit to
   View, Reset Layout, the checkable Group Code by Folder, Show External Packages and Show Platform
-  Libraries, and the Line Labels submenu with a checkable entry per integration pattern) and, once
+  Libraries, the Line Labels submenu with a checkable entry per integration pattern, and Show
+  Hidden… and Show All Hidden) and, once
   a system is open, the map of that system. There is no second main window
   and no tabs: one system is open at a time.
 - **The map is driven by the mouse and keyboard.** Drag empty space to pan, scroll to zoom around
@@ -69,12 +70,19 @@ files it reads and writes through `VizArchitect.Core`.
   each step: World › system › component › build unit › namespace › type. A box with contents can
   also be expanded in place (Expand in its menu, its +/− toggle, or Ctrl+E), showing its contents
   inside it; several can be, and inside each other. Expanded boxes are screen state.
+- **Boxes can be hidden to narrow the focus.** Hide in any box's menu, or Ctrl+H (Cmd+H), takes
+  the box off its level, with the boxes inside it and every line to any of them. View → Show
+  Hidden… opens a dialog with a search box (matching any part of a box's name or kind label) over a
+  multi-select list of the level's hidden boxes; picking boxes shows them right away. View → Show
+  All Hidden shows every one. A box shown again goes back where it was, and the zoom and pan don't
+  change. Hidden boxes are kept per level while the system is open, and never saved.
 - **Actions on what's under the pointer are in right-click menus.** Right-clicking empty space
   opens the menu for the level shown (World: Add external system; System: Add component; Component: Add build unit), and a new
   box goes where you right-clicked. Right-clicking an item selects it and opens its menu (open system:
   Open; external system: Edit, Rename, Remove; component: Open, Edit, Rename, Remove; build unit:
   Open, Edit, Rename, Edit Code, Generate Code / Refresh Code, Expand / Collapse, Remove; code
-  boxes: Open, Expand / Collapse; a line with a mismatch: Refresh). Code levels have no Add, Rename
+  boxes: Open, Expand / Collapse; every box also has Hide, before Remove where there is one; a
+  line with a mismatch: Refresh). Code levels have no Add, Rename
   or Remove. Each later level follows the same pattern.
 - **Items are linked by dragging or clicking from a hover icon.** Hovering a build unit, or a
   system in the world level, shows
@@ -97,7 +105,7 @@ files it reads and writes through `VizArchitect.Core`.
 - **The selected item is removed with Delete or Backspace**, as the menu's Remove does. Removing
   a box asks first; removing a link doesn't. The open system's box can't be removed. One thing (a box or a line) is selected at a time.
 - **Menu items have shortcuts** using the platform's command key (Ctrl on Windows and Linux,
-  Cmd on macOS): New system (N), Open system (O), Save (S), Edit System Code Location (Shift+L), Refresh All Code (R), Fit to View (V), Reset Layout (L). Expand / Collapse is Ctrl+E (Cmd+E) on the map. The menu shows them, and each runs
+  Cmd on macOS): New system (N), Open system (O), Save (S), Edit System Code Location (Shift+L), Refresh All Code (R), Fit to View (V), Reset Layout (L). Expand / Collapse is Ctrl+E (Cmd+E) and Hide is Ctrl+H (Cmd+H) on the map. The menu shows them, and each runs
   through a window key binding bound to its menu item's command, so it's greyed out when the
   item is.
 - **Anything that needs input opens a modal dialog owned by the main window.** OK applies the

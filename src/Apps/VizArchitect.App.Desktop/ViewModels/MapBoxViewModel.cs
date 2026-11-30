@@ -59,6 +59,23 @@ public sealed class MapBoxViewModel
     Ownership = OwnershipOf(box.Ownership);
   }
 
+  // A copy of a box holding other children.
+  private MapBoxViewModel(MapBoxViewModel source, IReadOnlyList<MapBoxViewModel> children)
+  {
+    Id = source.Id;
+    Key = source.Key;
+    PreviousKey = source.PreviousKey;
+    Name = source.Name;
+    Node = source.Node;
+    KindLabel = source.KindLabel;
+    Shape = source.Shape;
+    CanExpand = source.CanExpand;
+    IsExpanded = source.IsExpanded;
+    Children = children;
+    Ownership = source.Ownership;
+    Status = source.Status;
+  }
+
   /// <summary>
   /// The box for a build unit, package or code node on a code level.
   /// </summary>
@@ -157,6 +174,26 @@ public sealed class MapBoxViewModel
         yield return inner;
       }
     }
+  }
+
+  /// <summary>
+  /// This box without the boxes inside it, however deep, whose keys are in
+  /// <paramref name="hiddenKeys"/>. The box itself if none of them are.
+  /// </summary>
+  public MapBoxViewModel Without(IReadOnlySet<string> hiddenKeys)
+  {
+    bool hasHiddenInside = WithDescendants().Skip(1).Any(box => hiddenKeys.Contains(box.Key));
+    if (!hasHiddenInside)
+    {
+      return this;
+    }
+
+    List<MapBoxViewModel> shownChildren = Children
+      .Where(child => !hiddenKeys.Contains(child.Key))
+      .Select(child => child.Without(hiddenKeys))
+      .ToList();
+
+    return new MapBoxViewModel(this, shownChildren);
   }
 
   /// <summary>

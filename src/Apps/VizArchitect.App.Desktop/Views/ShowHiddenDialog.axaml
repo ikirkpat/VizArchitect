@@ -1,0 +1,38 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:text="using:VizArchitect.App.Desktop.Text"
+        xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
+        x:Class="VizArchitect.App.Desktop.Views.ShowHiddenDialog"
+        x:DataType="vm:ShowHiddenDialogViewModel"
+        Title="{x:Static text:DialogText.ShowHiddenTitle}"
+        Width="420"
+        Height="480"
+        WindowStartupLocation="CenterOwner">
+  <DockPanel Margin="16">
+    <TextBox x:Name="SearchBox"
+             DockPanel.Dock="Top"
+             PlaceholderText="{x:Static text:DialogText.SearchHidden}"
+             Text="{Binding SearchText}" />
+    <TextBlock DockPanel.Dock="Top"
+               Margin="0,8"
+               TextWrapping="Wrap"
+               Text="{x:Static text:DialogText.ShowHiddenHint}" />
+    <Button DockPanel.Dock="Bottom"
+            Margin="0,8,0,0"
+            HorizontalAlignment="Right"
+            Content="{x:Static text:DialogText.Close}"
+            IsDefault="True"
+            IsCancel="True"
+            Click="OnClose" />
+    <ListBox x:Name="HiddenList"
+             ItemsSource="{Binding Matches}"
+             SelectionMode="Multiple"
+             SelectionChanged="OnSelectionChanged">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:HiddenBoxViewModel">
+          <TextBlock Text="{Binding Text}" />
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</Window>

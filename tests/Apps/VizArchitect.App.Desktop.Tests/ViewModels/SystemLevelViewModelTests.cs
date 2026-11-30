@@ -230,7 +230,81 @@ public class SystemLevelViewModelTests
     List<string> headers = map.Level.BoxMenuItems.Select(item => item.Header).ToList();
 
     // Then
-    Assert.Equal(new[] { MapText.Open, MapText.EditComponent, MapText.RenameComponent, MapText.RemoveComponent }, headers);
+    Assert.Equal(new[] { MapText.Open, MapText.EditComponent, MapText.RenameComponent, MapText.Hide, MapText.RemoveComponent }, headers);
+  }
+
+  [Fact]
+  public async Task Hide_TakesTheBoxOffAndLeavesTheSystemSaved()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystem();
+    openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
+    openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
+    await openSystem.Save("shop");
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing);
+    level.SelectedBox = level.Boxes[0];
+
+    // When
+    level.HideCommand.Execute(null);
+
+    // Then
+    Assert.Equal("Billing", Assert.Single(level.Boxes).Name);
+    Assert.False(openSystem.HasUnsavedChanges);
+    Assert.True(level.ShowAllHiddenCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public void Hide_StaysHiddenWhenTheSystemChanges()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystem();
+    openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing);
+    level.SelectedBox = level.Boxes[0];
+    level.HideCommand.Execute(null);
+
+    // When
+    openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
+
+    // Then
+    Assert.Equal("Billing", Assert.Single(level.Boxes).Name);
+  }
+
+  [Fact]
+  public void ShowAllHidden_BringsEveryHiddenBoxBack()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystem();
+    openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
+    openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing);
+    level.SelectedBox = level.Boxes[0];
+    level.HideCommand.Execute(null);
+    level.SelectedBox = level.Boxes[0];
+    level.HideCommand.Execute(null);
+
+    // When
+    level.ShowAllHiddenCommand.Execute(null);
+
+    // Then
+    Assert.Equal(2, level.Boxes.Count);
+    Assert.Empty(level.HiddenBoxes);
+    Assert.False(level.ShowAllHiddenCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public void Hide_WithNothingSelected_CannotRun()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystem();
+    openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing);
+
+    // When
+    bool canHide = level.HideCommand.CanExecute(null);
+
+    // Then
+    Assert.False(canHide);
   }
 
   [Fact]

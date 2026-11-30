@@ -73,6 +73,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
         new MapMenuItemViewModel(MapText.EditCode, EditCodeCommand),
         new MapMenuItemViewModel(generateHeader, GenerateCodeCommand),
         ExpandOrCollapseMenuItem(),
+        HideMenuItem(),
         new MapMenuItemViewModel(MapText.RemoveBuildUnit, RemoveBuildUnitCommand),
       };
     }

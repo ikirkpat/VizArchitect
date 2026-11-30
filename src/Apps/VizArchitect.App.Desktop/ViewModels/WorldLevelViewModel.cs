@@ -36,11 +36,13 @@ public partial class WorldLevelViewModel : MapLevelViewModel
     openSystemMenuItems = new[]
     {
       new MapMenuItemViewModel(MapText.Open, OpenSelectedSystemCommand),
+      HideMenuItem(),
     };
     externalSystemMenuItems = new[]
     {
       new MapMenuItemViewModel(MapText.EditExternalSystem, EditExternalSystemCommand),
       new MapMenuItemViewModel(MapText.RenameExternalSystem, RenameExternalSystemCommand),
+      HideMenuItem(),
       new MapMenuItemViewModel(MapText.RemoveExternalSystem, RemoveExternalSystemCommand),
     };
     LineMenuItems = new[]

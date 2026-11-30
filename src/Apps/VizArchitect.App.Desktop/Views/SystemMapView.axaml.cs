@@ -56,14 +56,15 @@ public partial class SystemMapView : UserControl
   public SystemMapView()
   {
     InitializeComponent();
-    AddExpandShortcut();
+    UseCommandKey(Key.E);
+    UseCommandKey(Key.H);
   }
 
-  // Ctrl+E (Cmd+E on macOS) expands the selected box, or collapses it when it's expanded. The
-  // XAML binds it to its command; the platform decides its key.
-  private void AddExpandShortcut()
+  // Ctrl+E (Cmd+E on macOS) expands the selected box, or collapses it when it's expanded; Ctrl+H
+  // (Cmd+H) hides it. The XAML binds each to its command; the platform decides its modifier key.
+  private void UseCommandKey(Key key)
   {
-    KeyBinding binding = KeyBindings.Single(candidate => candidate.Gesture?.Key == Key.E);
-    binding.Gesture = new KeyGesture(Key.E, PlatformKeys.CommandModifiers());
+    KeyBinding binding = KeyBindings.Single(candidate => candidate.Gesture?.Key == key);
+    binding.Gesture = new KeyGesture(key, PlatformKeys.CommandModifiers());
   }
 }

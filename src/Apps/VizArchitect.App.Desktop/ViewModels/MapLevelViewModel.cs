@@ -29,6 +29,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private MapLineViewModel? selectedLine;
 
   private readonly List<CodeBoxRef> expanded = new List<CodeBoxRef>();
+  private readonly List<HiddenBoxViewModel> hidden = new List<HiddenBoxViewModel>();
+  private HashSet<string> offScreenKeys = new HashSet<string>();
 
   /// <summary>
   /// Creates a level of the open system's map.
@@ -65,6 +67,12 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// Every box on this level, with the boxes shown inside expanded ones.
   /// </summary>
   public IEnumerable<MapBoxViewModel> AllBoxes => Boxes.SelectMany(box => box.WithDescendants());
+
+  /// <summary>
+  /// The boxes hidden on this level, in the order they were hidden. Screen state: kept while the
+  /// system is open, never saved.
+  /// </summary>
+  public IReadOnlyList<HiddenBoxViewModel> HiddenBoxes => hidden;
 
   /// <summary>
   /// The warning shown above the map while a mismatched line is selected: which build unit its far
@@ -231,6 +239,21 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public void CancelLinking() => Linking = null;
 
   /// <summary>
+  /// Shows hidden boxes again, with their lines, right away. Boxes not hidden are ignored.
+  /// </summary>
+  public void Show(IEnumerable<HiddenBoxViewModel> boxes)
+  {
+    List<HiddenBoxViewModel> shown = boxes.ToList();
+    int removedCount = hidden.RemoveAll(shown.Contains);
+    if (removedCount == 0)
+    {
+      return;
+    }
+
+    OnHiddenChanged();
+  }
+
+  /// <summary>
   /// Asks the user things.
   /// </summary>
   protected IDialogService Dialogs { get; }
@@ -272,6 +295,11 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
     return new MapMenuItemViewModel(MapText.Expand, ExpandCommand);
   }
+
+  /// <summary>
+  /// The box menu entry that hides the selected box.
+  /// </summary>
+  protected MapMenuItemViewModel HideMenuItem() => new MapMenuItemViewModel(MapText.Hide, HideCommand);
 
   /// <summary>
   /// The link end a box's item is. Only called on levels whose items have source points, which
@@ -337,16 +365,20 @@ public abstract partial class MapLevelViewModel : ObservableObject
   protected abstract void OnSelectionChanged();
 
   /// <summary>
-  /// Replaces the boxes with new ones, keeping the selection on the box with the same key.
+  /// Replaces the boxes with new ones, keeping the selection on the box with the same key. Hidden
+  /// boxes, and the boxes inside them, are left out.
   /// </summary>
   protected void ReplaceBoxes(IEnumerable<MapBoxViewModel> boxes)
   {
     string? selectedKey = SelectedBox?.Key;
+    List<MapBoxViewModel> allBoxes = boxes.ToList();
+    HashSet<string> hiddenKeys = hidden.Select(box => box.Key).ToHashSet();
+    offScreenKeys = OffScreenKeysOf(allBoxes, hiddenKeys);
 
     Boxes.Clear();
-    foreach (MapBoxViewModel box in boxes)
+    foreach (MapBoxViewModel box in allBoxes.Where(candidate => !hiddenKeys.Contains(candidate.Key)))
     {
-      Boxes.Add(box);
+      Boxes.Add(box.Without(hiddenKeys));
     }
 
     SelectedBox = AllBoxes.FirstOrDefault(box => box.Key == selectedKey);
@@ -354,14 +386,15 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   /// <summary>
-  /// Replaces the lines with new ones, keeping the selection on the line for the same link.
+  /// Replaces the lines with new ones, keeping the selection on the line for the same link. Lines
+  /// to or from a box left out by the last <see cref="ReplaceBoxes"/> are left out too.
   /// </summary>
   protected void ReplaceLines(IEnumerable<MapLineViewModel> lines)
   {
     MapLineViewModel? selected = SelectedLine;
 
     Lines.Clear();
-    foreach (MapLineViewModel line in lines)
+    foreach (MapLineViewModel line in lines.Where(IsOnScreen))
     {
       Lines.Add(line);
     }
@@ -420,7 +453,65 @@ public abstract partial class MapLevelViewModel : ObservableObject
     ExpandCommand.NotifyCanExecuteChanged();
     CollapseCommand.NotifyCanExecuteChanged();
     ToggleExpandCommand.NotifyCanExecuteChanged();
+    HideCommand.NotifyCanExecuteChanged();
     OnSelectionChanged();
+  }
+
+  // The hidden boxes' keys, with the keys of every box inside them.
+  private static HashSet<string> OffScreenKeysOf(List<MapBoxViewModel> boxes, HashSet<string> hiddenKeys)
+  {
+    HashSet<string> keys = boxes
+      .SelectMany(box => box.WithDescendants())
+      .Where(box => hiddenKeys.Contains(box.Key))
+      .SelectMany(box => box.WithDescendants())
+      .Select(box => box.Key)
+      .ToHashSet();
+
+    keys.UnionWith(hiddenKeys);
+    return keys;
+  }
+
+  private bool IsOnScreen(MapLineViewModel line)
+  {
+    return !offScreenKeys.Contains(line.SourceKey) && !offScreenKeys.Contains(line.TargetKey);
+  }
+
+  // Takes the selected box off the level, with the boxes inside it and every line to any of them.
+  // Run by the box menu's Hide and Ctrl+H.
+  [RelayCommand(CanExecute = nameof(CanHide))]
+  private void Hide()
+  {
+    hidden.Add(HiddenBoxViewModel.Of(SelectedBox!));
+    SelectedBox = null;
+    OnHiddenChanged();
+  }
+
+  private bool CanHide() => SelectedBox is not null;
+
+  // View → Show Hidden: finds hidden boxes by name and shows the ones picked.
+  [RelayCommand(CanExecute = nameof(HasHiddenBoxes))]
+  private async Task ShowHidden()
+  {
+    ShowHiddenDialogViewModel dialog = new ShowHiddenDialogViewModel(this);
+    await Dialogs.ShowDialog(dialog);
+  }
+
+  // View → Show All Hidden.
+  [RelayCommand(CanExecute = nameof(HasHiddenBoxes))]
+  private void ShowAllHidden()
+  {
+    hidden.Clear();
+    OnHiddenChanged();
+  }
+
+  private bool HasHiddenBoxes() => hidden.Count > 0;
+
+  private void OnHiddenChanged()
+  {
+    ShowHiddenCommand.NotifyCanExecuteChanged();
+    ShowAllHiddenCommand.NotifyCanExecuteChanged();
+    OnPropertyChanged(nameof(HiddenBoxes));
+    Reload(null);
   }
 
   // Shows a box's contents inside it: the box clicked, or the selected one.

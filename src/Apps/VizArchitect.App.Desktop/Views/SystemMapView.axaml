@@ -20,6 +20,7 @@
     <KeyBinding Gesture="Delete" Command="{Binding Level.RemoveSelectedCommand}" />
     <KeyBinding Gesture="Back" Command="{Binding Level.RemoveSelectedCommand}" />
     <KeyBinding Gesture="Ctrl+E" Command="{Binding Level.ToggleExpandCommand}" />
+    <KeyBinding Gesture="Ctrl+H" Command="{Binding Level.HideCommand}" />
   </UserControl.KeyBindings>
   <Panel>
     <DockPanel IsEnabled="{Binding !IsGenerating}">

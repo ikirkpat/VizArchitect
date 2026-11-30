@@ -64,6 +64,23 @@ public class BoxPlacementsTests
   }
 
   [Fact]
+  public void Sync_BoxThatComesBack_GetsItsOldSpot()
+  {
+    // Given
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(Boxes("orders", "billing"));
+    Point movedTo = new Point(500, 300);
+    placements.Move("billing", movedTo);
+    placements.Sync(Boxes("orders"));
+
+    // When
+    placements.Sync(Boxes("orders", "billing"));
+
+    // Then
+    Assert.Equal(movedTo, placements.All["billing"].TopLeft);
+  }
+
+  [Fact]
   public void BoxAt_FindsTheBoxUnderAMapPoint()
   {
     // Given

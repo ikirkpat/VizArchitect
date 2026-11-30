@@ -59,7 +59,7 @@ public class WorldLevelViewModelTests
   }
 
   [Fact]
-  public void BoxMenuItems_WithTheOpenSystemSelected_IsOpenOnly()
+  public void BoxMenuItems_WithTheOpenSystemSelected_AreOpenHide()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
@@ -69,9 +69,49 @@ public class WorldLevelViewModelTests
     level.SelectedBox = level.Boxes[0];
 
     // Then
-    MapMenuItemViewModel item = Assert.Single(level.BoxMenuItems);
-    Assert.Equal(MapText.Open, item.Header);
-    Assert.True(item.Command.CanExecute(null));
+    Assert.Equal(new[] { MapText.Open, MapText.Hide }, level.BoxMenuItems.Select(item => item.Header));
+    Assert.True(level.BoxMenuItems[0].Command.CanExecute(null));
+  }
+
+  [Fact]
+  public void Hide_TakesTheBoxAndItsLinesOff()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
+    IntegrationDto link = CallsOutToLink(LinkEndRef.ForSystem(ShopId), LinkEndRef.ForExternalSystem(PaymentsId));
+    openSystem.StartWithIntegrations(link);
+    WorldLevelViewModel level = NewLevel(openSystem);
+    level.SelectedBox = level.Boxes.Single(box => box.Id == PaymentsId);
+
+    // When
+    level.HideCommand.Execute(null);
+
+    // Then
+    Assert.DoesNotContain(level.Boxes, box => box.Id == PaymentsId);
+    Assert.Empty(level.Lines);
+    Assert.Null(level.SelectedBox);
+    HiddenBoxViewModel hidden = Assert.Single(level.HiddenBoxes);
+    Assert.Equal("Payments", hidden.Name);
+  }
+
+  [Fact]
+  public void Show_BringsTheBoxAndItsLinesBack()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
+    IntegrationDto link = CallsOutToLink(LinkEndRef.ForSystem(ShopId), LinkEndRef.ForExternalSystem(PaymentsId));
+    openSystem.StartWithIntegrations(link);
+    WorldLevelViewModel level = NewLevel(openSystem);
+    level.SelectedBox = level.Boxes.Single(box => box.Id == PaymentsId);
+    level.HideCommand.Execute(null);
+
+    // When
+    level.Show(level.HiddenBoxes.ToList());
+
+    // Then
+    Assert.Contains(level.Boxes, box => box.Id == PaymentsId);
+    Assert.Single(level.Lines);
+    Assert.Empty(level.HiddenBoxes);
   }
 
   [Fact]
@@ -300,7 +340,7 @@ public class WorldLevelViewModelTests
     level.SelectedBox = level.Boxes[1];
 
     // Then
-    string[] expected = { MapText.EditExternalSystem, MapText.RenameExternalSystem, MapText.RemoveExternalSystem };
+    string[] expected = { MapText.EditExternalSystem, MapText.RenameExternalSystem, MapText.Hide, MapText.RemoveExternalSystem };
     Assert.Equal(expected, level.BoxMenuItems.Select(item => item.Header));
   }
 

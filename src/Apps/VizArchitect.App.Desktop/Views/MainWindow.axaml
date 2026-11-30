@@ -69,6 +69,15 @@
             </Style>
           </MenuItem.Styles>
         </MenuItem>
+        <Separator />
+        <MenuItem x:Name="ShowHiddenMenuItem"
+                  Header="{x:Static text:WindowText.ShowHidden}"
+                  IsEnabled="{Binding Map, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  Command="{Binding Map.Level.ShowHiddenCommand}" />
+        <MenuItem x:Name="ShowAllHiddenMenuItem"
+                  Header="{x:Static text:WindowText.ShowAllHidden}"
+                  IsEnabled="{Binding Map, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  Command="{Binding Map.Level.ShowAllHiddenCommand}" />
       </MenuItem>
     </Menu>
     <Panel IsVisible="{Binding Map, Converter={x:Static ObjectConverters.IsNotNull}}">

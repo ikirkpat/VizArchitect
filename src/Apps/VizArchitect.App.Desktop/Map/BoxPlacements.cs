@@ -5,7 +5,8 @@ namespace VizArchitect.App.Desktop.Map;
 
 /// <summary>
 /// Where each box sits on the map, in map units, while the system is open. Top boxes keep their
-/// spot when the box list changes, and when they're expanded or collapsed; only boxes with no spot
+/// spot when the box list changes, and when they're expanded or collapsed; a top box that leaves
+/// the list (such as one the user hid) gets its spot back if it returns. Only boxes with no spot
 /// are placed. Boxes inside an expanded box are placed inside it by <see cref="NestedBoxLayout"/>,
 /// keyed by their own full keys. Spots are never saved.
 /// </summary>
@@ -23,6 +24,7 @@ public sealed class BoxPlacements
   private readonly NestedBoxLayout nestedLayout = new NestedBoxLayout();
   private Dictionary<string, Rect> spots = new Dictionary<string, Rect>();
   private Dictionary<string, Rect> allSpots = new Dictionary<string, Rect>();
+  private Dictionary<string, Rect> goneSpots = new Dictionary<string, Rect>();
   private IReadOnlyList<MapBoxViewModel> lastBoxes = Array.Empty<MapBoxViewModel>();
   private Point? rightClickSpot;
 
@@ -33,8 +35,8 @@ public sealed class BoxPlacements
 
   /// <summary>
   /// Catches up with the box list: boxes already placed keep their spot (a box whose key just
-  /// changed keeps its previous key's spot), boxes that are gone are forgotten, and new boxes are
-  /// placed.
+  /// changed keeps its previous key's spot), boxes that are gone leave the map but their spots are
+  /// kept for if they come back, and new boxes are placed.
   /// </summary>
   /// <param name="boxes">Every box on the level.</param>
   /// <param name="links">The links between them, so new boxes are laid out in layers.</param>
@@ -65,6 +67,7 @@ public sealed class BoxPlacements
       unplacedBoxes.Add(box);
     }
 
+    RememberGoneSpots(keptSpots);
     spots = keptSpots;
     LayOut(unplacedBoxes, edges);
     lastBoxes = boxes;
@@ -131,6 +134,7 @@ public sealed class BoxPlacements
   {
     spots = new Dictionary<string, Rect>();
     allSpots = new Dictionary<string, Rect>();
+    goneSpots = new Dictionary<string, Rect>();
     rightClickSpot = null;
   }
 
@@ -146,7 +150,20 @@ public sealed class BoxPlacements
       return previousSpot;
     }
 
+    if (goneSpots.Remove(box.Key, out Rect goneSpot))
+    {
+      return goneSpot;
+    }
+
     return null;
+  }
+
+  private void RememberGoneSpots(Dictionary<string, Rect> keptSpots)
+  {
+    foreach (KeyValuePair<string, Rect> spot in spots.Where(candidate => !keptSpots.ContainsKey(candidate.Key)))
+    {
+      goneSpots[spot.Key] = spot.Value;
+    }
   }
 
   private void LayOut(List<MapBoxViewModel> unplacedBoxes, IReadOnlyList<LayoutEdge> edges)

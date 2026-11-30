@@ -98,6 +98,9 @@ public static class MapText
   /// <summary>Hides an expanded box's contents again: a box menu item.</summary>
   public const string Collapse = "Collapse";
 
+  /// <summary>Takes a box, and the lines to it, off the map until it's shown again: a box menu item.</summary>
+  public const string Hide = "Hide";
+
   /// <summary>Edits the selected component: a component menu item.</summary>
   public const string EditComponent = "Edit";
 

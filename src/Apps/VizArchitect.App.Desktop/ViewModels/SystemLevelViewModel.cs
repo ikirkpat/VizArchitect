@@ -34,6 +34,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
       new MapMenuItemViewModel(MapText.Open, OpenSelectedComponentCommand),
       new MapMenuItemViewModel(MapText.EditComponent, EditComponentCommand),
       new MapMenuItemViewModel(MapText.RenameComponent, RenameComponentCommand),
+      HideMenuItem(),
       new MapMenuItemViewModel(MapText.RemoveComponent, RemoveComponentCommand),
     };
 

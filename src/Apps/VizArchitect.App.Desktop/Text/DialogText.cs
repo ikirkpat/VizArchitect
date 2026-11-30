@@ -180,4 +180,16 @@ public static class DialogText
 
   /// <summary>The title of the picker for a build unit's code folder.</summary>
   public const string PickBuildUnitFolderTitle = "Choose the folder the build unit's code is in";
+
+  /// <summary>The title of the dialog that finds and shows hidden boxes.</summary>
+  public const string ShowHiddenTitle = "Show hidden boxes";
+
+  /// <summary>The hint in the hidden boxes dialog's search box.</summary>
+  public const string SearchHidden = "Search hidden boxes";
+
+  /// <summary>How the hidden boxes dialog says what clicking does.</summary>
+  public const string ShowHiddenHint = "Pick a box to show it. Hold Ctrl or Shift to pick several.";
+
+  /// <summary>Closes a dialog whose changes already happened.</summary>
+  public const string Close = "Close";
 }

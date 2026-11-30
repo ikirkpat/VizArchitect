@@ -83,7 +83,7 @@ public class CodeLevelViewModelTests
 
     // Then
     Assert.Empty(level.MapMenuItems);
-    Assert.Equal(new[] { MapText.Open, MapText.Expand }, level.BoxMenuItems.Select(item => item.Header));
+    Assert.Equal(new[] { MapText.Open, MapText.Expand, MapText.Hide }, level.BoxMenuItems.Select(item => item.Header));
     Assert.False(level.RemoveSelectedCommand.CanExecute(null));
   }
 
@@ -362,6 +362,51 @@ public class CodeLevelViewModelTests
     // Then
     Assert.Empty(level.LineMenuItems);
     Assert.False(level.RefreshMismatchedCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public void Hide_BoxInsideAnExpandedBox_TakesItAndItsLinesOff()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    CodeBoxDto save = Box("M:Shop.Order.Save", "Save()", "«method»", CodeNodeKind.Member);
+    CodeBoxDto total = Box("M:Shop.Order.Total", "Total", "«property»", CodeNodeKind.Member);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type) with { IsExpanded = true, Children = new[] { save, total } };
+    CodeBoxDto root = Box("T:Shop.Root", "Root", "«class»", CodeNodeKind.Type);
+    CodeLineDto calls = new CodeLineDto(root.Ref, save.Ref, "calls", 1, null);
+    openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(new[] { order, root }, new[] { calls }, ApiPath));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    level.SelectedBox = level.AllBoxes.Single(box => box.Node == save.Ref);
+
+    // When
+    level.HideCommand.Execute(null);
+
+    // Then
+    MapBoxViewModel orderBox = level.Boxes.Single(box => box.Node == order.Ref);
+    Assert.Equal(new[] { "Total" }, orderBox.Children.Select(child => child.Name));
+    Assert.Empty(level.Lines);
+    Assert.Equal("Save() «method»", Assert.Single(level.HiddenBoxes).Text);
+  }
+
+  [Fact]
+  public void Hide_ExpandedBox_TakesTheLinesOfWhatsInsideItOffToo()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    CodeBoxDto save = Box("M:Shop.Order.Save", "Save()", "«method»", CodeNodeKind.Member);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type) with { IsExpanded = true, Children = new[] { save } };
+    CodeBoxDto root = Box("T:Shop.Root", "Root", "«class»", CodeNodeKind.Type);
+    CodeLineDto calls = new CodeLineDto(root.Ref, save.Ref, "calls", 1, null);
+    openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(new[] { order, root }, new[] { calls }, ApiPath));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    level.SelectedBox = level.Boxes.Single(box => box.Node == order.Ref);
+
+    // When
+    level.HideCommand.Execute(null);
+
+    // Then
+    Assert.Equal("Root", Assert.Single(level.Boxes).Name);
+    Assert.Empty(level.Lines);
   }
 
   private static CodeMapDto MapWithMismatch(MismatchDto mismatch)
