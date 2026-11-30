@@ -90,6 +90,27 @@ public class ExpandTests
   }
 
   [AvaloniaFact]
+  public void DragABoxInsideAnExpandedBox_MovesItWithinThatBox()
+  {
+    // Given
+    MapCanvas canvas = ShowApiLevel(out MainWindow window, out _);
+    string orderKey = MapBoxViewModel.KeyOf(Order);
+    string saveKey = MapBoxViewModel.KeyOf(Save);
+    ClickAt(window, canvas, canvas.ToggleSpotOf(orderKey)!.Value.Center);
+    Rect saveBefore = canvas.LaidOutBoxes[saveKey];
+    Vector screenDistance = new Vector(120, 80);
+
+    // When
+    DragFrom(window, canvas, canvas.Viewport.ToScreenPoint(saveBefore.Center), screenDistance);
+
+    // Then
+    Rect saveAfter = canvas.LaidOutBoxes[saveKey];
+    Vector mapDistance = screenDistance / canvas.Viewport.Zoom;
+    Assert.Equal(saveBefore.TopLeft + mapDistance, saveAfter.TopLeft);
+    Assert.True(canvas.LaidOutBoxes[orderKey].Contains(saveAfter));
+  }
+
+  [AvaloniaFact]
   public void CtrlE_ExpandsTheSelectedBox()
   {
     // Given
@@ -140,6 +161,17 @@ public class ExpandTests
     Assert.NotNull(spot);
     Assert.True(order.Contains(spot.Value));
     Assert.True(spot.Value.Bottom <= save.Top);
+  }
+
+  private static void DragFrom(MainWindow window, MapCanvas canvas, Point canvasPoint, Vector distance)
+  {
+    Point start = canvas.TranslatePoint(canvasPoint, window)!.Value;
+    Point end = start + distance;
+    window.MouseDown(start, MouseButton.Left);
+    window.MouseMove(start + (distance / 2), RawInputModifiers.LeftMouseButton);
+    window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+    window.MouseUp(end, MouseButton.Left);
+    Dispatcher.UIThread.RunJobs();
   }
 
   private static void ClickAt(MainWindow window, MapCanvas canvas, Point mapPoint)

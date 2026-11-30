@@ -49,7 +49,9 @@ files it reads and writes through `VizArchitect.Core`.
   a system is open, the map of that system. There is no second main window
   and no tabs: one system is open at a time.
 - **The map is driven by the mouse and keyboard.** Drag empty space to pan, scroll to zoom around
-  the pointer, drag a box to move it. Zoom, pan and box positions are screen state only: never
+  the pointer, drag a box to move it (a box inside an expanded box moves within that box, which
+  grows to fit it; it keeps its spot inside the box when the box moves, or is collapsed and
+  expanded again). Zoom, pan and box positions are screen state only: never
   saved, kept per level while the system stays open, reset when another system opens. Boxes are
   laid out with their links, each link's source above its target. View → Fit to View zooms and
   pans so every box on the level shown is in view; View → Reset Layout lays them all out again,
@@ -229,7 +231,8 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   works out automatic positions, `BoxPlacements` keeps each box's position, `MapViewport` keeps
   zoom and pan, `LinkGeometry` places icons, line ends, arrowheads and labels and hit-tests lines,
   and `LinkGesture` tells a drag from a click when linking, and a pan from an activation.
-  `NestedBoxLayout` lays out an expanded box's children inside it with `BoxLayout`.
+  `NestedBoxLayout` places an expanded box's children inside it, keeping each child's spot inside
+  its box and laying out new children with `BoxLayout`.
 
 ### View models
 

@@ -8,7 +8,8 @@ namespace VizArchitect.App.Desktop.Map;
 /// spot when the box list changes, and when they're expanded or collapsed; a top box that leaves
 /// the list (such as one the user hid) gets its spot back if it returns. Only boxes with no spot
 /// are placed. Boxes inside an expanded box are placed inside it by <see cref="NestedBoxLayout"/>,
-/// keyed by their own full keys. Spots are never saved.
+/// keyed by their own full keys, and keep their spots inside it the same way. Any box can be moved:
+/// a top box anywhere, a box inside an expanded box within that box. Spots are never saved.
 /// </summary>
 public sealed class BoxPlacements
 {
@@ -26,6 +27,7 @@ public sealed class BoxPlacements
   private Dictionary<string, Rect> allSpots = new Dictionary<string, Rect>();
   private Dictionary<string, Rect> goneSpots = new Dictionary<string, Rect>();
   private IReadOnlyList<MapBoxViewModel> lastBoxes = Array.Empty<MapBoxViewModel>();
+  private IReadOnlyList<LayoutEdge> lastEdges = Array.Empty<LayoutEdge>();
   private Point? rightClickSpot;
 
   /// <summary>
@@ -43,6 +45,7 @@ public sealed class BoxPlacements
   public void Sync(IReadOnlyList<MapBoxViewModel> boxes, IReadOnlyList<LayoutEdge>? links = null)
   {
     IReadOnlyList<LayoutEdge> edges = links ?? Array.Empty<LayoutEdge>();
+    lastEdges = edges;
     nestedLayout.Reset(edges);
 
     Dictionary<string, Rect> keptSpots = new Dictionary<string, Rect>();
@@ -92,10 +95,18 @@ public sealed class BoxPlacements
   }
 
   /// <summary>
-  /// Moves a box so its top-left corner is at <paramref name="topLeft"/>.
+  /// Moves a box so its top-left corner is at <paramref name="topLeft"/>. A box inside an expanded
+  /// box stays within that box's content area, and the box grows to fit it.
   /// </summary>
   public void Move(string key, Point topLeft)
   {
+    if (!spots.ContainsKey(key) && nestedLayout.MoveChild(key, topLeft))
+    {
+      ResizeTopBoxes();
+      PlaceInsideBoxes();
+      return;
+    }
+
     Size size = spots.TryGetValue(key, out Rect spot) ? spot.Size : BoxSize;
     spots[key] = new Rect(topLeft, size);
     PlaceInsideBoxes();
@@ -122,9 +133,9 @@ public sealed class BoxPlacements
   }
 
   /// <summary>
-  /// Whether a box is a top box, which can be dragged, rather than one inside an expanded box.
+  /// Whether a box has a spot, so it can be dragged: a top box, or one inside an expanded box.
   /// </summary>
-  public bool IsTopBox(string key) => spots.ContainsKey(key);
+  public bool CanMove(string key) => allSpots.ContainsKey(key);
 
   /// <summary>
   /// Forgets every spot, and any right-click spot, so the next <see cref="Sync"/> lays out every
@@ -136,6 +147,7 @@ public sealed class BoxPlacements
     allSpots = new Dictionary<string, Rect>();
     goneSpots = new Dictionary<string, Rect>();
     rightClickSpot = null;
+    nestedLayout.ForgetChildSpots();
   }
 
   private Rect? KnownSpotOf(MapBoxViewModel box)
@@ -182,6 +194,17 @@ public sealed class BoxPlacements
     foreach (KeyValuePair<string, Rect> entry in layout)
     {
       spots.Add(entry.Key, entry.Value.Translate(offset));
+    }
+  }
+
+  // A moved child can make its expanded box, and the boxes holding it, bigger.
+  private void ResizeTopBoxes()
+  {
+    nestedLayout.Reset(lastEdges);
+    foreach (MapBoxViewModel box in lastBoxes.Where(candidate => spots.ContainsKey(candidate.Key)))
+    {
+      Size size = nestedLayout.SizeOf(box);
+      spots[box.Key] = new Rect(spots[box.Key].TopLeft, size);
     }
   }
 

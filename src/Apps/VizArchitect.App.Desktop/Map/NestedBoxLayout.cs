@@ -4,10 +4,17 @@ using VizArchitect.App.Desktop.ViewModels;
 namespace VizArchitect.App.Desktop.Map;
 
 /// <summary>
-/// Lays out boxes that hold other boxes, inside out: an expanded box's children are laid out with
-/// <see cref="BoxLayout"/> first, the box is sized around them, and only then is it placed among
-/// its own siblings. Closed boxes are the usual size. Positions are in map units.
+/// Lays out boxes that hold other boxes, inside out: an expanded box's children are placed first,
+/// the box is sized around them, and only then is it placed among its own siblings. Closed boxes
+/// are the usual size. Positions are in map units.
 /// </summary>
+/// <remarks>
+/// A child keeps its spot inside its box, as an offset from the top-left of the box's content area,
+/// while the system is open: when its siblings change, when its box is collapsed and expanded
+/// again, and when its box moves. Only children with no spot yet are laid out with
+/// <see cref="BoxLayout"/>, below the ones already placed. A moved child can't go above or left of
+/// the content area; its box grows to fit it on the right and below.
+/// </remarks>
 public sealed class NestedBoxLayout
 {
   /// <summary>The gap between an expanded box's edge and the boxes inside it.</summary>
@@ -20,12 +27,16 @@ public sealed class NestedBoxLayout
   public const double BaseTypesLineHeight = 14;
 
   private readonly BoxLayout boxLayout = new BoxLayout();
+  private const double GapBelowPlacedChildren = 40;
+
   private readonly Dictionary<MapBoxViewModel, Measured> measured = new Dictionary<MapBoxViewModel, Measured>();
+  private readonly Dictionary<string, Point> childOffsets = new Dictionary<string, Point>();
+  private readonly Dictionary<string, Point> contentOrigins = new Dictionary<string, Point>();
   private IReadOnlyList<LayoutEdge> edges = Array.Empty<LayoutEdge>();
 
   /// <summary>
   /// Forgets earlier measurements and uses these links when laying out boxes inside each other.
-  /// Call before working with a new set of boxes.
+  /// Call before working with a new set of boxes. Children's spots are kept.
   /// </summary>
   public void Reset(IReadOnlyList<LayoutEdge> links)
   {
@@ -58,6 +69,35 @@ public sealed class NestedBoxLayout
   }
 
   /// <summary>
+  /// Moves a box inside an expanded box so its top-left corner is as near <paramref name="topLeft"/>
+  /// as its box's content area allows. Returns false, changing nothing, for a box that isn't inside
+  /// one placed by <see cref="AddSpots"/>.
+  /// </summary>
+  public bool MoveChild(string key, Point topLeft)
+  {
+    if (!contentOrigins.TryGetValue(key, out Point contentOrigin))
+    {
+      return false;
+    }
+
+    double left = Math.Max(0, topLeft.X - contentOrigin.X);
+    double top = Math.Max(0, topLeft.Y - contentOrigin.Y);
+    childOffsets[key] = new Point(left, top);
+    measured.Clear();
+    return true;
+  }
+
+  /// <summary>
+  /// Forgets every child's spot, so children are laid out again.
+  /// </summary>
+  public void ForgetChildSpots()
+  {
+    childOffsets.Clear();
+    contentOrigins.Clear();
+    measured.Clear();
+  }
+
+  /// <summary>
   /// The room at the top of a box, once expanded, for its text: its kind label and name, and its
   /// base types if it shows them.
   /// </summary>
@@ -83,6 +123,7 @@ public sealed class NestedBoxLayout
     foreach (MapBoxViewModel child in OpenChildrenOf(box))
     {
       Rect childSpot = size.ChildSpots[child.Key];
+      contentOrigins[child.Key] = new Point(contentOffset.X, contentOffset.Y);
       AddSpots(spots, child, childSpot.TopLeft + contentOffset);
     }
   }
@@ -102,8 +143,11 @@ public sealed class NestedBoxLayout
       return closed;
     }
 
-    List<LayoutBox> layoutBoxes = children.Select(child => new LayoutBox(child.Key, SizeOf(child))).ToList();
-    IReadOnlyDictionary<string, Rect> childSpots = boxLayout.Layout(layoutBoxes, edges);
+    PlaceNewChildren(children);
+    Dictionary<string, Rect> childSpots = children.ToDictionary(
+      child => child.Key,
+      child => new Rect(childOffsets[child.Key], SizeOf(child)));
+
     Rect content = childSpots.Values.Aggregate((all, spot) => all.Union(spot));
     double width = Math.Max(BoxPlacements.BoxSize.Width, content.Right + (2 * Padding));
     double height = content.Bottom + HeaderHeightOf(box) + Padding;
@@ -111,6 +155,36 @@ public sealed class NestedBoxLayout
     Measured expanded = new Measured(new Size(width, height), childSpots);
     measured[box] = expanded;
     return expanded;
+  }
+
+  // Children with no spot yet are laid out together, below the children already placed.
+  private void PlaceNewChildren(IReadOnlyList<MapBoxViewModel> children)
+  {
+    List<MapBoxViewModel> newChildren = children.Where(child => !childOffsets.ContainsKey(child.Key)).ToList();
+    if (newChildren.Count == 0)
+    {
+      return;
+    }
+
+    List<LayoutBox> layoutBoxes = newChildren.Select(child => new LayoutBox(child.Key, SizeOf(child))).ToList();
+    IReadOnlyDictionary<string, Rect> layout = boxLayout.Layout(layoutBoxes, edges);
+    double top = TopForNewChildren(children);
+    foreach (KeyValuePair<string, Rect> spot in layout)
+    {
+      childOffsets[spot.Key] = new Point(spot.Value.Left, spot.Value.Top + top);
+    }
+  }
+
+  private double TopForNewChildren(IReadOnlyList<MapBoxViewModel> children)
+  {
+    List<MapBoxViewModel> placed = children.Where(child => childOffsets.ContainsKey(child.Key)).ToList();
+    if (placed.Count == 0)
+    {
+      return 0;
+    }
+
+    double bottom = placed.Max(child => childOffsets[child.Key].Y + SizeOf(child).Height);
+    return bottom + GapBelowPlacedChildren;
   }
 
   private static IReadOnlyList<MapBoxViewModel> OpenChildrenOf(MapBoxViewModel box)

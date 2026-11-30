@@ -81,6 +81,128 @@ public class BoxPlacementsTests
   }
 
   [Fact]
+  public void Move_BoxInsideAnExpandedBox_MovesItThereAndGrowsTheBoxToFit()
+  {
+    // Given
+    MapBoxViewModel order = NestedBoxLayoutTests.Expanded("T:Order", NestedBoxLayoutTests.Leaf("M:Order.Save"), NestedBoxLayoutTests.Leaf("M:Order.Load"));
+    string saveKey = order.Children[0].Key;
+    string loadKey = order.Children[1].Key;
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(new[] { order });
+    Rect orderBefore = placements.All[order.Key];
+    Rect loadBefore = placements.All[loadKey];
+    Point movedTo = new Point(orderBefore.Right + 200, orderBefore.Bottom + 100);
+
+    // When
+    placements.Move(saveKey, movedTo);
+
+    // Then
+    Rect orderAfter = placements.All[order.Key];
+    Assert.Equal(movedTo, placements.All[saveKey].TopLeft);
+    Assert.Equal(loadBefore, placements.All[loadKey]);
+    Assert.Equal(orderBefore.TopLeft, orderAfter.TopLeft);
+    Assert.True(orderAfter.Contains(placements.All[saveKey]));
+  }
+
+  [Fact]
+  public void Move_BoxInsideAnExpandedBox_StaysBelowTheHeaderAndInsideTheLeftEdge()
+  {
+    // Given
+    MapBoxViewModel order = NestedBoxLayoutTests.Expanded("T:Order", NestedBoxLayoutTests.Leaf("M:Order.Save"));
+    string saveKey = order.Children[0].Key;
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(new[] { order });
+    Rect orderSpot = placements.All[order.Key];
+
+    // When
+    placements.Move(saveKey, orderSpot.TopLeft - new Vector(300, 300));
+
+    // Then
+    Point contentTopLeft = orderSpot.TopLeft + new Vector(NestedBoxLayout.Padding, NestedBoxLayout.HeaderHeight);
+    Assert.Equal(contentTopLeft, placements.All[saveKey].TopLeft);
+  }
+
+  [Fact]
+  public void Move_ExpandedBox_CarriesTheBoxesMovedInsideItAlong()
+  {
+    // Given
+    MapBoxViewModel order = NestedBoxLayoutTests.Expanded("T:Order", NestedBoxLayoutTests.Leaf("M:Order.Save"));
+    string saveKey = order.Children[0].Key;
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(new[] { order });
+    placements.Move(saveKey, placements.All[saveKey].TopLeft + new Vector(50, 30));
+    Vector saveInsideOrder = placements.All[saveKey].TopLeft - placements.All[order.Key].TopLeft;
+
+    // When
+    placements.Move(order.Key, new Point(800, 600));
+
+    // Then
+    Assert.Equal(new Point(800, 600) + saveInsideOrder, placements.All[saveKey].TopLeft);
+  }
+
+  [Fact]
+  public void Sync_BoxMovedInsideAnExpandedBox_KeepsItsSpotWhenItsBoxIsCollapsedAndExpandedAgain()
+  {
+    // Given
+    MapBoxViewModel order = NestedBoxLayoutTests.Expanded("T:Order", NestedBoxLayoutTests.Leaf("M:Order.Save"));
+    string saveKey = order.Children[0].Key;
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(new[] { order });
+    placements.Move(saveKey, placements.All[saveKey].TopLeft + new Vector(50, 30));
+    Rect movedSpot = placements.All[saveKey];
+    placements.Sync(new[] { NestedBoxLayoutTests.Leaf("T:Order") });
+
+    // When
+    placements.Sync(new[] { order });
+
+    // Then
+    Assert.Equal(movedSpot, placements.All[saveKey]);
+  }
+
+  [Fact]
+  public void Sync_BoxesInsideAnExpandedBox_KeepTheirSpotsWhenASiblingIsAdded()
+  {
+    // Given
+    MapBoxViewModel order = NestedBoxLayoutTests.Expanded("T:Order", NestedBoxLayoutTests.Leaf("M:Order.Save"), NestedBoxLayoutTests.Leaf("M:Order.Load"));
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(new[] { order });
+    Rect saveBefore = placements.All[order.Children[0].Key];
+    Rect loadBefore = placements.All[order.Children[1].Key];
+    MapBoxViewModel withTotal = NestedBoxLayoutTests.Expanded("T:Order", NestedBoxLayoutTests.Leaf("M:Order.Save"), NestedBoxLayoutTests.Leaf("M:Order.Load"), NestedBoxLayoutTests.Leaf("M:Order.Total"));
+
+    // When
+    placements.Sync(new[] { withTotal });
+
+    // Then
+    Rect total = placements.All[withTotal.Children[2].Key];
+    Assert.Equal(saveBefore, placements.All[order.Children[0].Key]);
+    Assert.Equal(loadBefore, placements.All[order.Children[1].Key]);
+    Assert.False(total.Intersects(saveBefore) || total.Intersects(loadBefore));
+    Assert.True(placements.All[withTotal.Key].Contains(total));
+  }
+
+  [Fact]
+  public void Clear_ForgetsWhereBoxesInsideExpandedBoxesWereMoved()
+  {
+    // Given
+    MapBoxViewModel order = NestedBoxLayoutTests.Expanded("T:Order", NestedBoxLayoutTests.Leaf("M:Order.Save"));
+    string saveKey = order.Children[0].Key;
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(new[] { order });
+    Rect laidOut = placements.All[saveKey];
+    placements.Move(saveKey, laidOut.TopLeft + new Vector(50, 30));
+
+    // When
+    placements.Clear();
+    placements.Sync(new[] { order });
+
+    // Then
+    Rect orderSpot = placements.All[order.Key];
+    Vector laidOutInsideOrder = laidOut.TopLeft - new Point(BoxPlacements.MapMargin, BoxPlacements.MapMargin);
+    Assert.Equal(orderSpot.TopLeft + laidOutInsideOrder, placements.All[saveKey].TopLeft);
+  }
+
+  [Fact]
   public void BoxAt_FindsTheBoxUnderAMapPoint()
   {
     // Given

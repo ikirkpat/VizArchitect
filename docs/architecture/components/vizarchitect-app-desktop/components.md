@@ -75,7 +75,8 @@ messages.
   closed, cut short with an ellipsis and shown whole in the box's tooltip; its name gets one line
   so all three fit, and `NestedBoxLayout.HeaderHeightOf` gives an open type box with base types a
   taller header (`StatusTextOf`, `BaseTypesTextOf`, `BaseTypesSpotOf`, `BadgesOf`, `KindLabelOf`, `ShapeOf` and `ToggleSpotOf` are there for the UI
-  tests). Only top boxes can be dragged.
+  tests). Any box can be dragged: a top box anywhere, a box inside an expanded box within that
+  box.
   It keeps a
   `LevelScreenState` per level in a weak table: switching to a deeper level resets that level's
   view, switching to a shallower one restores it. `LaidOutBoxes` and `Viewport` are the current
@@ -104,9 +105,13 @@ messages.
   after a right-click at that spot, and uses `BoxLayout` for boxes with no spot (every box, when a
   system opens), passing the level's links so linked boxes go in layers. `Clear` forgets every spot,
   for View → Reset Layout. A top box that leaves the list (such as one the user hid) keeps its spot
-  for if it comes back, so showing it again doesn't move anything. It keeps spots for top boxes only and places the boxes inside expanded
-  ones from them, keyed by their own full keys, with `NestedBoxLayout.cs`, which lays out an
-  expanded box's children with `BoxLayout` and sizes the box around them. The canvas syncs it once, the next time positions are read, because the map view
+  for if it comes back, so showing it again doesn't move anything. It keeps spots for top boxes and places the boxes inside expanded
+  ones from them, keyed by their own full keys, with `NestedBoxLayout.cs`, which keeps each child's
+  spot as an offset inside its box's content area (kept when siblings change, when the box is
+  collapsed and expanded again, and when it moves), lays out only children with no spot yet with
+  `BoxLayout`, below the placed ones, and sizes the box around them. `Move` moves a top box
+  anywhere, or a child within its box: never above or left of the content area, and the box (and
+  the boxes holding it) grow to fit. `Clear` forgets children's spots too. The canvas syncs it once, the next time positions are read, because the map view
   model rebuilds the box list by clearing and refilling it.
 - `BoxLayout.cs` places boxes so none overlap, using MSAGL's Sugiyama layout (the `Msagl` NuGet
   package, external). Links between the boxes (`LayoutEdge`) go in as edges, so each link's source

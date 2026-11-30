@@ -429,8 +429,8 @@ public sealed partial class MapCanvas : Control
       return;
     }
 
-    // A box inside an expanded box stays where the layout puts it.
-    if (!current.Placements.IsTopBox(pressedBox.Key))
+    // A box inside an expanded box moves within that box.
+    if (!current.Placements.CanMove(pressedBox.Key))
     {
       return;
     }
