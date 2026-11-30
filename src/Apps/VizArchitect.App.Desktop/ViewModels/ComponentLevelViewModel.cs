@@ -99,6 +99,9 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
+  public override CodeScopeRef? FindScope => CodeScopeRef.ForComponent(ComponentId);
+
+  /// <inheritdoc />
   public override string EmptyHint => MapText.EmptyComponentHint;
 
   /// <inheritdoc />

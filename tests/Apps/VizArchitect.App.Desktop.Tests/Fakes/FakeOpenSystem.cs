@@ -33,6 +33,8 @@ public sealed class FakeOpenSystem : IOpenSystem
   private readonly Dictionary<BuildUnitRef, string> codeProblems = new Dictionary<BuildUnitRef, string>();
   private readonly Dictionary<CodeScopeRef, CodeMapDto> codeMaps = new Dictionary<CodeScopeRef, CodeMapDto>();
   private readonly List<CodeMapRequest> codeMapRequests = new List<CodeMapRequest>();
+  private readonly List<FindRequest> findRequests = new List<FindRequest>();
+  private IReadOnlyList<FoundItemDto> foundItems = Array.Empty<FoundItemDto>();
   private Func<CodeMapRequest, CodeMapDto>? codeMapAnswer;
 
   /// <summary>
@@ -105,6 +107,28 @@ public sealed class FakeOpenSystem : IOpenSystem
   /// Every code level asked for, in order.
   /// </summary>
   public IReadOnlyList<CodeMapRequest> CodeMapRequests => codeMapRequests;
+
+  /// <summary>
+  /// Every Find asked for, in order.
+  /// </summary>
+  public IReadOnlyList<FindRequest> FindRequests => findRequests;
+
+  /// <summary>
+  /// Makes <see cref="Find"/> answer these items for every search that isn't blank.
+  /// </summary>
+  public void ScriptFind(params FoundItemDto[] items) => foundItems = items;
+
+  /// <inheritdoc />
+  public IReadOnlyList<FoundItemDto> Find(FindRequest request)
+  {
+    findRequests.Add(request);
+    if (string.IsNullOrWhiteSpace(request.Search))
+    {
+      return Array.Empty<FoundItemDto>();
+    }
+
+    return foundItems;
+  }
 
   /// <summary>
   /// Makes <see cref="CodeMapFor"/> answer this map for this scope. Unscripted scopes get a map with

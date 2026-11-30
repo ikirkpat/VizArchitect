@@ -91,6 +91,13 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   names its inherits and implements links point to, from `CodeIndex.BaseTypeLinksOf`, shown
   whether or not their packages are), mismatches and the breadcrumb path. `CodeIndex` indexes nodes and links for it; `OpenSystemApi` keeps one until
   the next `Changed`. Read only; it changes nothing.
+- **`Finding/`** — View → Find. `ItemFinder.Find` walks the system's components, build units and
+  their code (in the system's grouping, through `CodeIndex`; external packages aren't searched)
+  for names that have the search text in them, ignoring case, and gives at most
+  `ItemFinder.MaxResults` `FoundItem`s: each with its name, kind label, the names holding it from
+  its component down, its `FoundPlace` from the level being looked at (on it, inside it, or
+  elsewhere, found only when the whole system is searched), and the level it's a box on. Read
+  only.
 - **`Storage/`** — the system folder on disk. `ISystemFolderStore` is the port;
   `JsonSystemFolderStore` is the only implementation. `ItemRef` names one item file (the system's, a
   component's, a build unit's, or an external system's) that a save writes or deletes; changes in `Editing/` use it, and

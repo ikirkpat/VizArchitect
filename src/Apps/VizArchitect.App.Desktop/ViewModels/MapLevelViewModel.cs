@@ -241,6 +241,34 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public void RequestResetLayout() => ViewRequested?.Invoke(this, MapViewRequest.ResetLayout);
 
   /// <summary>
+  /// The level View → Find searches from: null for the world and system levels, which search the
+  /// whole system as their inside.
+  /// </summary>
+  public virtual CodeScopeRef? FindScope => null;
+
+  /// <summary>
+  /// Selects the box with this key and asks the map to center on it, showing it first if it's
+  /// hidden. Does nothing when the level has no such box.
+  /// </summary>
+  public void SelectAndCenter(string key)
+  {
+    HiddenBoxViewModel? hiddenBox = hidden.FirstOrDefault(candidate => candidate.Key == key);
+    if (hiddenBox is not null)
+    {
+      Show(new[] { hiddenBox });
+    }
+
+    MapBoxViewModel? box = AllBoxes.FirstOrDefault(candidate => candidate.Key == key);
+    if (box is null)
+    {
+      return;
+    }
+
+    SelectedBox = box;
+    ViewRequested?.Invoke(this, MapViewRequest.CenterOnSelectedBox);
+  }
+
+  /// <summary>
   /// Rebuilds the level from the open system, for a change to how it's shown that the open system
   /// doesn't know about.
   /// </summary>

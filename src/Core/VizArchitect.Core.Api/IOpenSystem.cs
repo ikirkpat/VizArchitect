@@ -63,6 +63,13 @@ public interface IOpenSystem
   CodeMapDto CodeMapFor(CodeMapRequest request);
 
   /// <summary>
+  /// View → Find: the components, build units and code whose name has the search text in it, the
+  /// level's own boxes first, then the items inside them, then, when asked, the rest of the system.
+  /// External packages aren't searched. At most a few hundred items.
+  /// </summary>
+  IReadOnlyList<FoundItemDto> Find(FindRequest request);
+
+  /// <summary>
   /// Sets how build units' code is grouped on the map: by namespace or by folder. It's unsaved work,
   /// saved with the system.
   /// </summary>

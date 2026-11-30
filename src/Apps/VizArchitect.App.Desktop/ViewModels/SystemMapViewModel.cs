@@ -222,6 +222,35 @@ public partial class SystemMapViewModel : ObservableObject
     Level = systemLevel;
   }
 
+  /// <summary>
+  /// Shows the level an item View → Find turned up is a box on, then selects it and centers the
+  /// view on it.
+  /// </summary>
+  public void JumpTo(FoundItemDto item)
+  {
+    string key = OpenLevelOf(item);
+    Level.SelectAndCenter(key);
+  }
+
+  // Shows the item's level and gives its box's key there.
+  private string OpenLevelOf(FoundItemDto item)
+  {
+    if (item.Level is not CodeScopeRef level)
+    {
+      GoToSystemLevel();
+      return item.ItemId!.Value;
+    }
+
+    if (level.ComponentId is ItemId componentId)
+    {
+      OpenComponent(componentId);
+      return item.ItemId!.Value;
+    }
+
+    OpenCode(level);
+    return MapBoxViewModel.KeyOf(item.Box!.Value);
+  }
+
   [RelayCommand]
   private async Task SetCodeLocation()
   {

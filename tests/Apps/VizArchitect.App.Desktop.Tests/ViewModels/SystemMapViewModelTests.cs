@@ -462,6 +462,66 @@ public class SystemMapViewModelTests
     Assert.Equal(new[] { MapText.World, "Shop", "Billing", "Shared", "Money" }, map.Breadcrumbs.Select(crumb => crumb.Text));
   }
 
+  [Fact]
+  public void JumpTo_ACodeNode_OpensTheLevelHoldingItAndSelectsItsBox()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id);
+    CodeScopeRef shopLevel = CodeScopeRef.ForBox(CodeBoxRef.ForNode(api, CodeKey.Parse("N:Shop")));
+    CodeBoxRef store = CodeBoxRef.ForNode(api, CodeKey.Parse("T:Shop.Store"));
+    CodeBoxDto storeBox = new CodeBoxDto(store, "Store", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    openSystem.ScriptCodeMap(shopLevel, new CodeMapDto(new[] { storeBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+    FoundItemDto found = new FoundItemDto("Store", "«class»", new[] { "Orders", "Orders API", "Shop" }, FoundPlace.ElsewhereInSystem, shopLevel, null, store);
+
+    // When
+    map.JumpTo(found);
+
+    // Then
+    CodeLevelViewModel level = Assert.IsType<CodeLevelViewModel>(map.Level);
+    Assert.Equal(shopLevel, level.Scope);
+    Assert.Equal(MapBoxViewModel.KeyOf(store), level.SelectedBox?.Key);
+  }
+
+  [Fact]
+  public void JumpTo_ABuildUnit_OpensItsComponentsLevelAndSelectsIt()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+    FoundItemDto found = new FoundItemDto("Orders API", "«build unit»", new[] { "Orders" }, FoundPlace.InsideCurrentLevel, CodeScopeRef.ForComponent(ApiRef.ComponentId), ApiRef.Id, null);
+
+    // When
+    map.JumpTo(found);
+
+    // Then
+    ComponentLevelViewModel level = Assert.IsType<ComponentLevelViewModel>(map.Level);
+    Assert.Equal(ApiRef.ComponentId, level.ComponentId);
+    Assert.Equal(ApiRef.Id.Value, level.SelectedBox?.Key);
+  }
+
+  [Fact]
+  public void JumpTo_AComponent_GoesToTheSystemLevelAndSelectsIt_AskingTheMapToCenterIt()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+    MapLevelViewModel systemLevel = map.Level;
+    List<MapViewRequest> requests = new List<MapViewRequest>();
+    systemLevel.ViewRequested += (sender, request) => requests.Add(request);
+    map.OpenComponent(ApiRef.ComponentId);
+    FoundItemDto found = new FoundItemDto("Orders", "«component»", Array.Empty<string>(), FoundPlace.ElsewhereInSystem, null, ApiRef.ComponentId, null);
+
+    // When
+    map.JumpTo(found);
+
+    // Then
+    Assert.Same(systemLevel, map.Level);
+    Assert.Equal(ApiRef.ComponentId.Value, map.Level.SelectedBox?.Key);
+    Assert.Equal(new[] { MapViewRequest.CenterOnSelectedBox }, requests);
+  }
+
   private static CodeScopeRef ApiScope()
   {
     CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id);

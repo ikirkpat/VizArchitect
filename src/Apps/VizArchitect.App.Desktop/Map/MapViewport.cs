@@ -89,6 +89,15 @@ public sealed class MapViewport
   }
 
   /// <summary>
+  /// Pans so a map point is in the middle of a view of this size, keeping the zoom.
+  /// </summary>
+  public void CenterOn(Point mapPoint, Size viewSize)
+  {
+    Point viewCenter = new Point(viewSize.Width / 2, viewSize.Height / 2);
+    Pan = viewCenter - (mapPoint * Zoom);
+  }
+
+  /// <summary>
   /// Goes back to the starting view: no zoom and no pan.
   /// </summary>
   public void Reset()

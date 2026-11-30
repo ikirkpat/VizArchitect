@@ -600,6 +600,12 @@ public sealed partial class MapCanvas : Control
 
   private void OnViewRequested(object? sender, MapViewRequest request)
   {
+    if (request == MapViewRequest.CenterOnSelectedBox)
+    {
+      CenterOnSelectedBox();
+      return;
+    }
+
     if (request == MapViewRequest.ResetLayout)
     {
       current.Placements.Clear();
@@ -607,6 +613,19 @@ public sealed partial class MapCanvas : Control
     }
 
     FitToView();
+  }
+
+  // Pans so the selected box is in the middle of the view, keeping the zoom.
+  private void CenterOnSelectedBox()
+  {
+    string? key = Level?.SelectedBox?.Key;
+    if (key is null || !LaidOutBoxes.TryGetValue(key, out Rect box))
+    {
+      return;
+    }
+
+    Viewport.CenterOn(box.Center, Bounds.Size);
+    InvalidateVisual();
   }
 
   // Zooms and pans so every box on the level shown is in view. Does nothing on an empty level.

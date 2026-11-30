@@ -166,6 +166,23 @@ public class MapViewportTests
   }
 
   [Fact]
+  public void CenterOn_PutsTheMapPointInTheMiddleOfTheView_AtTheSameZoom()
+  {
+    // Given
+    MapViewport viewport = new MapViewport();
+    viewport.ZoomAt(new Point(0, 0), 2);
+    double zoom = viewport.Zoom;
+    Size view = new Size(1000, 800);
+
+    // When
+    viewport.CenterOn(new Point(3000, -200), view);
+
+    // Then
+    Assert.Equal(zoom, viewport.Zoom);
+    Assert.Equal(new Point(500, 400), viewport.ToScreenPoint(new Point(3000, -200)));
+  }
+
+  [Fact]
   public void FitTo_VeryLargeContent_ZoomsOutFarEnoughThatItAllShows()
   {
     // Given

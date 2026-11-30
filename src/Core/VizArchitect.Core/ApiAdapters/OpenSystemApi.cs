@@ -3,6 +3,7 @@ using VizArchitect.Core.Api;
 using VizArchitect.Core.CodeMaps;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
+using VizArchitect.Core.Finding;
 using VizArchitect.Core.Generating;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Systems.Integrations;
@@ -62,6 +63,20 @@ public sealed class OpenSystemApi : IOpenSystem
     CodeMapQuery query = CodeMapMapper.ToQuery(request, openSystem.System.CodeGrouping);
     CodeMap map = CodeMapBuilder.Build(openSystem.System, codeIndex, query, openSystem.MarkedNew);
     return CodeMapMapper.ToDto(map);
+  }
+
+  /// <inheritdoc />
+  public IReadOnlyList<FoundItemDto> Find(FindRequest request)
+  {
+    codeIndex ??= new CodeIndex(openSystem.System);
+    CodeScope? scope = null;
+    if (request.Scope is CodeScopeRef scopeRef)
+    {
+      scope = CodeMapMapper.ToDomain(scopeRef);
+    }
+
+    IReadOnlyList<FoundItem> found = ItemFinder.Find(openSystem.System, codeIndex, request.Search, scope, request.SearchesEntireSystem);
+    return found.Select(CodeMapMapper.ToDto).ToList();
   }
 
   /// <inheritdoc />

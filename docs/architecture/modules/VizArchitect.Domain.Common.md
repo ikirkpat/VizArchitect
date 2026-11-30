@@ -22,7 +22,8 @@ depend on another project.
   integration points; also namespace, code folder, code file, type, member and external package),
   `IntegrationIcon` (which icon an integration point shows: package, arrow, call, inherits or
   implements; the app draws it), `PatternOrigin` (whether a pattern's links are explicit, made by
-  hand or found in code, or roll-up only), `CodeKey` (an opaque,
+  hand or found in code, or roll-up only), `FoundPlace` (where an item View → Find turned up is
+  from the level looked at), `CodeKey` (an opaque,
   non-empty key a language adapter gives a code node), `CodeGrouping` (namespace or folder),
   `CodeNodeKind` (namespace, folder, file, type, member), `CodeOwnership` (viewed, other owned,
   external), `DomainRuleException` and `SystemFolderException`.

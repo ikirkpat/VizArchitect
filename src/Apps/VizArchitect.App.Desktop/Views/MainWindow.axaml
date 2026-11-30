@@ -8,6 +8,9 @@
         Width="1200"
         Height="800"
         Title="{Binding Title}">
+  <Window.KeyBindings>
+    <KeyBinding Gesture="Ctrl+F" Command="{Binding FindCommand}" />
+  </Window.KeyBindings>
   <DockPanel>
     <Menu DockPanel.Dock="Top">
       <MenuItem Header="{x:Static text:WindowText.File}">
@@ -75,6 +78,10 @@
           </MenuItem.Styles>
         </MenuItem>
         <Separator />
+        <MenuItem x:Name="FindMenuItem"
+                  Header="{x:Static text:WindowText.Find}"
+                  InputGesture="Ctrl+F"
+                  Command="{Binding FindCommand}" />
         <MenuItem x:Name="ShowHiddenMenuItem"
                   Header="{x:Static text:WindowText.ShowHidden}"
                   IsEnabled="{Binding Map, Converter={x:Static ObjectConverters.IsNotNull}}"

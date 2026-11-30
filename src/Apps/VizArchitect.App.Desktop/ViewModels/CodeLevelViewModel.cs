@@ -52,6 +52,9 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   /// </summary>
   public CodeScopeRef Scope { get; }
 
+  /// <inheritdoc />
+  public override CodeScopeRef? FindScope => Scope;
+
   /// <summary>
   /// The way down to the level, as Core worked it out at the last reload.
   /// </summary>

@@ -29,6 +29,7 @@ public partial class MainWindowViewModel : ObservableObject
   [NotifyCanExecuteChangedFor(nameof(ShowExternalPackagesCommand))]
   [NotifyPropertyChangedFor(nameof(IsShowingExternalPackages))]
   [NotifyCanExecuteChangedFor(nameof(ShowOtherBuildUnitsCommand))]
+  [NotifyCanExecuteChangedFor(nameof(FindCommand))]
   [NotifyPropertyChangedFor(nameof(IsShowingOtherBuildUnits))]
   [NotifyPropertyChangedFor(nameof(IsGroupedByFolder))]
   private SystemMapViewModel? map;
@@ -234,6 +235,20 @@ public partial class MainWindowViewModel : ObservableObject
   {
     Map!.ShowsExternalPackages = !Map.ShowsExternalPackages;
     OnPropertyChanged(nameof(IsShowingExternalPackages));
+  }
+
+  // View → Find (Ctrl+F): searches from the level shown, then jumps to the item picked.
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private async Task Find()
+  {
+    FindDialogViewModel dialog = new FindDialogViewModel(Map!.OpenSystem, Map.Level.FindScope);
+    bool isPicked = await dialogs.ShowDialog(dialog);
+    if (!isPicked || dialog.Picked is null)
+    {
+      return;
+    }
+
+    Map.JumpTo(dialog.Picked);
   }
 
   // View → Show Other Build Units: screen state only, never saved.

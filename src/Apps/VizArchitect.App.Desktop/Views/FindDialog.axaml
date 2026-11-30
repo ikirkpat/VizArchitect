@@ -1,0 +1,49 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:text="using:VizArchitect.App.Desktop.Text"
+        xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
+        x:Class="VizArchitect.App.Desktop.Views.FindDialog"
+        x:DataType="vm:FindDialogViewModel"
+        Title="{x:Static text:DialogText.FindTitle}"
+        Width="560"
+        Height="520"
+        WindowStartupLocation="CenterOwner">
+  <DockPanel Margin="16">
+    <DockPanel DockPanel.Dock="Top">
+      <CheckBox x:Name="SearchEntireSystemBox"
+                DockPanel.Dock="Right"
+                Margin="12,0,0,0"
+                Content="{x:Static text:DialogText.SearchEntireSystem}"
+                IsChecked="{Binding SearchesEntireSystem}" />
+      <TextBox x:Name="SearchBox"
+               PlaceholderText="{x:Static text:DialogText.FindSearchPlaceholder}"
+               Text="{Binding SearchText}" />
+    </DockPanel>
+    <TextBlock DockPanel.Dock="Top"
+               Margin="0,8"
+               TextWrapping="Wrap"
+               Text="{x:Static text:DialogText.FindHint}" />
+    <Button DockPanel.Dock="Bottom"
+            Margin="0,8,0,0"
+            HorizontalAlignment="Right"
+            Content="{x:Static text:DialogText.Close}"
+            IsCancel="True"
+            Click="OnClose" />
+    <ListBox x:Name="ResultList"
+             ItemsSource="{Binding Results}"
+             SelectedItem="{Binding SelectedResult}"
+             DoubleTapped="OnResultDoubleTapped">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:FoundItemViewModel">
+          <StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock FontWeight="SemiBold" Text="{Binding Name}" />
+              <TextBlock Foreground="Gray" FontSize="11" VerticalAlignment="Center" Text="{Binding KindLabel}" />
+            </StackPanel>
+            <TextBlock Foreground="Gray" FontSize="11" Text="{Binding ContextText}" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</Window>

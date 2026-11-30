@@ -1,5 +1,6 @@
 using VizArchitect.Core.Api;
 using VizArchitect.Core.CodeMaps;
+using VizArchitect.Core.Finding;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
@@ -46,7 +47,16 @@ public static class CodeMapMapper
     return new CodeBoxRef(owner, box.Key);
   }
 
-  private static CodeScope ToDomain(CodeScopeRef scope)
+  /// <summary>An item Find turned up, as a DTO.</summary>
+  public static FoundItemDto ToDto(FoundItem item)
+  {
+    CodeScopeRef? level = item.Level is null ? null : ToRef(item.Level);
+    CodeBoxRef? box = item.Box is null ? null : ToRef(item.Box);
+    return new FoundItemDto(item.Name, item.KindLabel, item.Context, item.Place, level, item.ItemId, box);
+  }
+
+  /// <summary>A level an Api ref names, in Core's terms.</summary>
+  public static CodeScope ToDomain(CodeScopeRef scope)
   {
     if (scope.Box is CodeBoxRef box)
     {

@@ -68,6 +68,9 @@ public static class WindowText
   /// <summary>View menu: groups every build unit's code by folder instead of by namespace.</summary>
   public const string GroupCodeByFolder = "_Group Code by Folder";
 
+  /// <summary>View menu: opens a dialog to find any item by part of its name and go to it.</summary>
+  public const string Find = "_Find…";
+
   /// <summary>View menu: opens a dialog to find and show boxes hidden on the level shown.</summary>
   public const string ShowHidden = "Show _Hidden…";
 

@@ -810,7 +810,7 @@ public class OpenSystemApiTests
     CodeLineDto missing = Assert.Single(map.Lines, line => line.Link is null);
     Assert.True(missing.IsMissingReference);
     Assert.Equal("package reference", missing.PatternName);
-    PatternCountDto references = Assert.Single(missing.Breakdown);
+    PatternCountDto references = Assert.Single(missing.Breakdown!);
     Assert.Equal("references", references.PatternName);
     Assert.Equal(new[] { new PatternCountDto("calls", 1) }, references.Parts);
   }
@@ -852,7 +852,7 @@ public class OpenSystemApiTests
     Assert.Equal(ArrowHeadStyle.Open, line.ArrowHead);
     Assert.Equal(2, line.Count);
     Assert.Equal(new[] { new PatternCountDto("calls", 2) }, line.Breakdown);
-    Assert.Empty(line.Breakdown[0].Parts);
+    Assert.Empty(line.Breakdown![0].Parts);
     Assert.Null(line.Mismatch);
   }
 
@@ -936,6 +936,35 @@ public class OpenSystemApiTests
       new[] { "package reference", "calls out to", "calls", "inherits", "implements", "references" },
       patterns.Select(pattern => pattern.Name));
     Assert.Equal(ItemId.Parse("calls"), patterns[2].Id);
+  }
+
+  [Fact]
+  public void Find_GivesEachMatchWithItsContextKindPlaceAndWhereToGo()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(null, null);
+    SoftwareSystem system = openSystem.System;
+    ItemId apiId = ItemId.Parse("api");
+    system.AddComponent(OrdersId, "Orders", null);
+    system.AddBuildUnit(OrdersId, apiId, "Orders API", null, null);
+    CodeNode store = new CodeNode(CodeKey.Parse("T:Store"), CodeNodeKind.Type, "«class»", "Store", null, null);
+    system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { store }, Array.Empty<Integration>()));
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    CodeScopeRef componentLevel = CodeScopeRef.ForComponent(OrdersId);
+
+    // When
+    IReadOnlyList<FoundItemDto> found = api.Find(new FindRequest("st", componentLevel, false));
+
+    // Then
+    FoundItemDto item = Assert.Single(found);
+    CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(OrdersId, apiId);
+    Assert.Equal("Store", item.Name);
+    Assert.Equal("«class»", item.KindLabel);
+    Assert.Equal(new[] { "Orders", "Orders API" }, item.Context);
+    Assert.Equal(FoundPlace.InsideCurrentLevel, item.Place);
+    Assert.Equal(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(owner)), item.Level);
+    Assert.Equal(CodeBoxRef.ForNode(owner, store.Key), item.Box);
+    Assert.Null(item.ItemId);
   }
 
   [Fact]

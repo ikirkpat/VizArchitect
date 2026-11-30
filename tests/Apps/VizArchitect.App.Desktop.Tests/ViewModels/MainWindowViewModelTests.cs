@@ -560,6 +560,35 @@ public class MainWindowViewModelTests
   }
 
   [Fact]
+  public async Task Find_PickingAnItem_JumpsToItFromTheLevelShown()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewViewModel(dialogs, new FakeSystemSessions());
+    bool canFindBeforeOpen = viewModel.FindCommand.CanExecute(null);
+    await CreateSystem(viewModel, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    ItemId ordersId = ItemId.Parse("orders");
+    openSystem.AddComponent(ordersId, "Orders", null);
+    openSystem.ScriptFind(new FoundItemDto("Orders", "«component»", Array.Empty<string>(), FoundPlace.CurrentLevel, null, ordersId, null));
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      FindDialogViewModel find = (FindDialogViewModel)dialogViewModel;
+      find.SearchText = "ord";
+      find.Pick(find.Results[0]);
+      return true;
+    });
+
+    // When
+    await viewModel.FindCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.False(canFindBeforeOpen);
+    Assert.Null(openSystem.FindRequests[^1].Scope);
+    Assert.Equal("orders", viewModel.Map.Level.SelectedBox?.Key);
+  }
+
+  [Fact]
   public async Task ShowOtherBuildUnits_TogglesIt()
   {
     // Given

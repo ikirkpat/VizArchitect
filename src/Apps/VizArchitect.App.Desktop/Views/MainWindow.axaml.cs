@@ -47,6 +47,9 @@ public partial class MainWindow : Window
   /// <summary>The name of the View menu's Show External Packages item.</summary>
   public const string ShowExternalPackagesMenuItemName = "ShowExternalPackagesMenuItem";
 
+  /// <summary>The name of the View menu's Find item.</summary>
+  public const string FindMenuItemName = "FindMenuItem";
+
   /// <summary>The name of the View menu's Show Other Build Units item.</summary>
   public const string ShowOtherBuildUnitsMenuItemName = "ShowOtherBuildUnitsMenuItem";
 

@@ -193,6 +193,21 @@ public static class DialogText
   /// <summary>How the hidden boxes dialog says what clicking does.</summary>
   public const string ShowHiddenHint = "Pick a box to show it. Hold Ctrl or Shift to pick several.";
 
+  /// <summary>The title of View → Find.</summary>
+  public const string FindTitle = "Find";
+
+  /// <summary>The hint in View → Find's search box.</summary>
+  public const string FindSearchPlaceholder = "Part of a name";
+
+  /// <summary>View → Find's check box that also searches outside the level shown.</summary>
+  public const string SearchEntireSystem = "Search Entire System";
+
+  /// <summary>How to pick an item in View → Find.</summary>
+  public const string FindHint = "Use the arrow keys and Enter, or double-click an item, to go to it.";
+
+  /// <summary>What goes between the names of the items holding a found item.</summary>
+  public const string FindContextSeparator = " › ";
+
   /// <summary>Closes a dialog whose changes already happened.</summary>
   public const string Close = "Close";
 }
