@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Tests.Fakes;
@@ -59,6 +60,24 @@ public class ExpandTests
     // Then
     Assert.True(isShownAfterExpand);
     Assert.False(canvas.LaidOutBoxes.ContainsKey(MapBoxViewModel.KeyOf(Save)));
+  }
+
+  [AvaloniaFact]
+  public void ExpandedBox_HasATransparentBackground_AndItsChildrenKeepTheirFill()
+  {
+    // Given
+    MapCanvas canvas = ShowApiLevel(out MainWindow window, out _);
+    string orderKey = MapBoxViewModel.KeyOf(Order);
+    IBrush closedFill = canvas.FillOf(orderKey);
+
+    // When
+    ClickAt(window, canvas, canvas.ToggleSpotOf(orderKey)!.Value.Center);
+
+    // Then
+    Assert.Same(MapCanvas.OwnedBoxFill, closedFill);
+    Assert.Same(MapCanvas.ExpandedBoxFill, canvas.FillOf(orderKey));
+    Assert.Equal(0, ((ISolidColorBrush)MapCanvas.ExpandedBoxFill).Color.A);
+    Assert.Same(MapCanvas.OwnedBoxFill, canvas.FillOf(MapBoxViewModel.KeyOf(Save)));
   }
 
   [AvaloniaFact]

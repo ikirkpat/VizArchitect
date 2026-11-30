@@ -64,7 +64,9 @@ messages.
   zooms on the mouse wheel, and opens `MapMenu` or `BoxMenu` on a right-click. It fills a box by its
   `Ownership`: `OwnedBoxFill` (light blue, `#B8D0EE`), `OtherOwnedBoxFill` (a slightly darker
   blue, `#9DBCE6`, for other build units on a code level) or `ExternalBoxFill` (gray,
-  `#E2E2E2`); the looks only change the border. All three are public static fields. It draws boxes
+  `#E2E2E2`), or, while a box is expanded, `ExpandedBoxFill` (transparent, so the map shows
+  through behind its children); the looks only change the border. All four are public static
+  fields. It draws boxes
   inside expanded ones, a «kind» label above a code box's name, types square-cornered and members as
   pills, the +/− toggle (a click on it expands or collapses), and, in the partial file
   `MapCanvas.Status.cs`, a build unit's status line and its "code not found" and "new" badges. A

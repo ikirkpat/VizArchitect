@@ -75,6 +75,12 @@ public sealed partial class MapCanvas : Control
   /// </summary>
   public static readonly IBrush OtherOwnedBoxFill = new SolidColorBrush(Color.FromRgb(0x9D, 0xBC, 0xE6));
 
+  /// <summary>
+  /// The fill of an expanded box: none, so the map shows through behind the boxes inside it. Its
+  /// border, name and toggle are still drawn.
+  /// </summary>
+  public static readonly IBrush ExpandedBoxFill = Brushes.Transparent;
+
   /// <summary>The fill of an external system's or external package's box: gray.</summary>
   public static readonly IBrush ExternalBoxFill = new SolidColorBrush(Color.FromRgb(0xE2, 0xE2, 0xE2));
 
@@ -629,6 +635,11 @@ public sealed partial class MapCanvas : Control
 
   private static IBrush FillOf(MapBoxViewModel box)
   {
+    if (box.IsExpanded)
+    {
+      return ExpandedBoxFill;
+    }
+
     switch (box.Ownership)
     {
       case BoxOwnership.External:

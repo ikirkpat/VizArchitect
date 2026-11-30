@@ -99,7 +99,8 @@ files it reads and writes through `VizArchitect.Core`.
   removed by hand.
 - **Boxes show who owns them.** The viewed build unit's boxes, and every owned box on levels
   above it, are light blue; other build units of the system shown on a code level are a
-  slightly darker blue; external systems and external packages are gray. Selection and the linking looks change only the border. The colors
+  slightly darker blue; external systems and external packages are gray. An expanded box has no fill at all, so the
+  map shows through behind the boxes inside it; they keep their own colors. Selection and the linking looks change only the border. The colors
   are drawn by the app and never saved.
 - **Actions on the open system itself are buttons above the map (Edit system, Refresh all code)
   or Edit menu items (Edit System Code Location, Refresh All Code).**
