@@ -76,8 +76,8 @@ public sealed partial class MapCanvas : Control
   public static readonly IBrush OtherOwnedBoxFill = new SolidColorBrush(Color.FromRgb(0x9D, 0xBC, 0xE6));
 
   /// <summary>
-  /// The fill of an expanded box: none, so the map shows through behind the boxes inside it. Its
-  /// border, name and toggle are still drawn.
+  /// The fill of an expanded box below its header: none, so the map shows through behind the boxes
+  /// inside it. Its header keeps the box's usual fill.
   /// </summary>
   public static readonly IBrush ExpandedBoxFill = Brushes.Transparent;
 
@@ -633,13 +633,26 @@ public sealed partial class MapCanvas : Control
     current.Placements.Sync(boxes, links);
   }
 
-  private static IBrush FillOf(MapBoxViewModel box)
+  // What's behind a box's contents: its usual fill, or none below the header while it's expanded.
+  private static IBrush ContentFillOf(MapBoxViewModel box)
   {
     if (box.IsExpanded)
     {
       return ExpandedBoxFill;
     }
 
+    return FillOf(box);
+  }
+
+  // An expanded box's header: its full width, from its top down past its text.
+  private static Rect HeaderOf(MapBoxViewModel box, Rect bounds)
+  {
+    double height = NestedBoxLayout.HeaderHeightOf(box);
+    return new Rect(bounds.Left, bounds.Top, bounds.Width, height);
+  }
+
+  private static IBrush FillOf(MapBoxViewModel box)
+  {
     switch (box.Ownership)
     {
       case BoxOwnership.External:
@@ -667,9 +680,18 @@ public sealed partial class MapCanvas : Control
     IBrush borderBrush = BorderOf(look);
     double borderThickness = BorderThicknessOf(look);
     Pen border = new Pen(borderBrush, borderThickness);
-    IBrush fill = FillOf(box);
     double cornerRadius = CornerRadiusOf(box.Shape, bounds);
-    context.DrawRectangle(fill, border, bounds, cornerRadius, cornerRadius);
+    if (box.IsExpanded)
+    {
+      DrawHeaderFill(context, box, bounds, cornerRadius);
+    }
+
+    IBrush contentFill = ContentFillOf(box);
+    context.DrawRectangle(contentFill, border, bounds, cornerRadius, cornerRadius);
+    if (box.IsExpanded)
+    {
+      DrawHeaderDivider(context, box, bounds);
+    }
 
     BoxTexts texts = TextsOf(box, bounds);
     if (texts.KindLabel is not null)
@@ -685,6 +707,51 @@ public sealed partial class MapCanvas : Control
 
     DrawToggle(context, box);
     DrawStatus(context, box, bounds);
+  }
+
+  /// <summary>
+  /// What's behind a box's contents on the level shown: its usual fill while it's closed, or
+  /// <see cref="ExpandedBoxFill"/> below its header while it's expanded.
+  /// </summary>
+  public IBrush ContentFillOf(string boxKey)
+  {
+    MapBoxViewModel box = Level!.AllBoxes.Single(candidate => candidate.Key == boxKey);
+    return ContentFillOf(box);
+  }
+
+  /// <summary>
+  /// The header of an expanded box, in map units, drawn with the box's usual fill and a thin line
+  /// along its bottom; null while the box is closed or isn't on the level.
+  /// </summary>
+  public Rect? HeaderSpotOf(string boxKey)
+  {
+    MapBoxViewModel? box = BoxWithKey(boxKey);
+    if (box is null || !box.IsExpanded || !LaidOutBoxes.TryGetValue(boxKey, out Rect bounds))
+    {
+      return null;
+    }
+
+    return HeaderOf(box, bounds);
+  }
+
+  // The header gets the box's usual fill, kept inside the box's rounded corners.
+  private static void DrawHeaderFill(DrawingContext context, MapBoxViewModel box, Rect bounds, double cornerRadius)
+  {
+    Rect header = HeaderOf(box, bounds);
+    RoundedRect outline = new RoundedRect(bounds, cornerRadius);
+    using (context.PushClip(outline))
+    {
+      context.FillRectangle(FillOf(box), header);
+    }
+  }
+
+  // A thin line under an expanded box's header, in the usual border color whatever its look, so
+  // the header reads apart from the area holding its children.
+  private static void DrawHeaderDivider(DrawingContext context, MapBoxViewModel box, Rect bounds)
+  {
+    Rect header = HeaderOf(box, bounds);
+    Pen divider = new Pen(BoxBorder, BorderThickness);
+    context.DrawLine(divider, header.BottomLeft, header.BottomRight);
   }
 
   /// <summary>

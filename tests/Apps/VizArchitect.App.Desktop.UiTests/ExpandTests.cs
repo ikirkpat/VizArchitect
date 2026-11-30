@@ -63,20 +63,29 @@ public class ExpandTests
   }
 
   [AvaloniaFact]
-  public void ExpandedBox_HasATransparentBackground_AndItsChildrenKeepTheirFill()
+  public void ExpandedBox_KeepsItsFillInTheHeader_AndIsTransparentBehindItsChildren()
   {
     // Given
     MapCanvas canvas = ShowApiLevel(out MainWindow window, out _);
     string orderKey = MapBoxViewModel.KeyOf(Order);
-    IBrush closedFill = canvas.FillOf(orderKey);
+    IBrush closedContentFill = canvas.ContentFillOf(orderKey);
+    Rect? closedHeader = canvas.HeaderSpotOf(orderKey);
 
     // When
     ClickAt(window, canvas, canvas.ToggleSpotOf(orderKey)!.Value.Center);
 
     // Then
-    Assert.Same(MapCanvas.OwnedBoxFill, closedFill);
-    Assert.Same(MapCanvas.ExpandedBoxFill, canvas.FillOf(orderKey));
+    Rect order = canvas.LaidOutBoxes[orderKey];
+    Rect save = canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(Save)];
+    Rect header = canvas.HeaderSpotOf(orderKey)!.Value;
+    Assert.Same(MapCanvas.OwnedBoxFill, closedContentFill);
+    Assert.Null(closedHeader);
+    Assert.Same(MapCanvas.OwnedBoxFill, canvas.FillOf(orderKey));
+    Assert.Same(MapCanvas.ExpandedBoxFill, canvas.ContentFillOf(orderKey));
     Assert.Equal(0, ((ISolidColorBrush)MapCanvas.ExpandedBoxFill).Color.A);
+    Assert.Equal(order.TopLeft, header.TopLeft);
+    Assert.Equal(order.Width, header.Width);
+    Assert.True(header.Bottom <= save.Top);
     Assert.Same(MapCanvas.OwnedBoxFill, canvas.FillOf(MapBoxViewModel.KeyOf(Save)));
   }
 
