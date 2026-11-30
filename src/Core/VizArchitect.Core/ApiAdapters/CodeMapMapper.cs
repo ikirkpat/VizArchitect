@@ -104,19 +104,34 @@ public static class CodeMapMapper
     CodeBoxRef to = ToRef(line.To);
     MismatchDto? mismatch = line.Mismatch is null ? null : ToDto(line.Mismatch);
     List<PatternCountDto> breakdown = line.Breakdown.Select(ToDto).ToList();
+    IntegrationRef? link = line.SavedLink is null ? null : SystemMapper.ToRef(line.SavedLink);
+    LinkPointNamesDto? linkPoints = line.SavedLink is null ? null : PointNamesOf(line.SavedLink);
     if (line.PatternId is null)
     {
-      return new CodeLineDto(from, to, null, line.Count, mismatch, ArrowHeadStyle.Open, breakdown);
+      return new CodeLineDto(from, to, null, line.Count, mismatch, ArrowHeadStyle.Open, breakdown, line.IsRollUp, link, line.IsMissingReference, linkPoints);
     }
 
     IntegrationPattern pattern = IntegrationCatalog.BuiltIn.Pattern(line.PatternId);
-    return new CodeLineDto(from, to, pattern.Name, line.Count, mismatch, pattern.ArrowHead, breakdown);
+    return new CodeLineDto(from, to, pattern.Name, line.Count, mismatch, pattern.ArrowHead, breakdown, line.IsRollUp, link, line.IsMissingReference, linkPoints);
+  }
+
+  private static LinkPointNamesDto PointNamesOf(Integration link)
+  {
+    string sourcePointName = IntegrationCatalog.BuiltIn.SourcePoint(link.SourcePointId).Name;
+    string targetPointName = IntegrationCatalog.BuiltIn.TargetPoint(link.TargetPointId).Name;
+    return new LinkPointNamesDto(sourcePointName, targetPointName);
   }
 
   private static PatternCountDto ToDto(CodePatternCount count)
   {
     string patternName = IntegrationCatalog.BuiltIn.Pattern(count.PatternId).Name;
-    return new PatternCountDto(patternName, count.Count);
+    if (count.Parts.Count == 0)
+    {
+      return new PatternCountDto(patternName, count.Count);
+    }
+
+    List<PatternCountDto> parts = count.Parts.Select(ToDto).ToList();
+    return new PatternCountDto(patternName, count.Count, parts);
   }
 
   private static MismatchDto ToDto(CodeMismatch mismatch)

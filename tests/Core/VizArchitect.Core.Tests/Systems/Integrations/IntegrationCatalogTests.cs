@@ -6,6 +6,283 @@ namespace VizArchitect.Core.Tests.Systems.Integrations;
 public class IntegrationCatalogTests
 {
   [Fact]
+  public void BuiltIn_RollsUpInto_CallsInheritsImplementsIntoReferences_ReferencesIntoPackageReference_OthersNone()
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+
+    // When
+    ItemId? calls = catalog.Pattern(IntegrationCatalog.CallsId).RollsUpInto;
+    ItemId? inherits = catalog.Pattern(IntegrationCatalog.InheritsId).RollsUpInto;
+    ItemId? implements = catalog.Pattern(IntegrationCatalog.ImplementsId).RollsUpInto;
+    ItemId? references = catalog.Pattern(IntegrationCatalog.ReferencesId).RollsUpInto;
+    ItemId? packageReference = catalog.Pattern(IntegrationCatalog.PackageReferenceId).RollsUpInto;
+    ItemId? callsOutTo = catalog.Pattern(IntegrationCatalog.CallsOutToId).RollsUpInto;
+
+    // Then
+    Assert.Equal(IntegrationCatalog.ReferencesId, calls);
+    Assert.Equal(IntegrationCatalog.ReferencesId, inherits);
+    Assert.Equal(IntegrationCatalog.ReferencesId, implements);
+    Assert.Equal(IntegrationCatalog.PackageReferenceId, references);
+    Assert.Null(packageReference);
+    Assert.Null(callsOutTo);
+  }
+
+  [Fact]
+  public void New_RollUpChainThatLoops_Throws()
+  {
+    // Given
+    IntegrationPattern first = PatternRollingUpInto("first", "second");
+    IntegrationPattern second = PatternRollingUpInto("second", "first");
+
+    // When
+    Exception? thrown = Record.Exception(() => CatalogOf(first, second));
+
+    // Then
+    Assert.IsType<InvalidOperationException>(thrown);
+  }
+
+  [Fact]
+  public void New_RollUpIntoAMissingPattern_Throws()
+  {
+    // Given
+    IntegrationPattern pattern = PatternRollingUpInto("first", "missing");
+
+    // When
+    Exception? thrown = Record.Exception(() => CatalogOf(pattern));
+
+    // Then
+    Assert.IsType<InvalidOperationException>(thrown);
+  }
+
+  [Fact]
+  public void New_RollUpIntoItself_Throws()
+  {
+    // Given
+    IntegrationPattern pattern = PatternRollingUpInto("first", "first");
+
+    // When
+    Exception? thrown = Record.Exception(() => CatalogOf(pattern));
+
+    // Then
+    Assert.IsType<InvalidOperationException>(thrown);
+  }
+
+  [Fact]
+  public void BuiltIn_References_PairsReferrerToReferenced_IsRollUpOnly_NeedsACodeEnd_DoesNotBlockLoops()
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+
+    // When
+    IntegrationPattern pattern = catalog.Pattern(IntegrationCatalog.ReferencesId);
+
+    // Then
+    Assert.Equal("references", pattern.Name);
+    Assert.Equal(PatternOrigin.RollUpOnly, pattern.Origin);
+    Assert.True(pattern.DoesNeedCodeEnd);
+    Assert.False(pattern.DoesBlockLoops);
+    Assert.Equal(ArrowHeadStyle.Open, pattern.ArrowHead);
+    IntegrationPair pair = Assert.Single(pattern.Pairs);
+    Assert.Equal(IntegrationCatalog.ReferrerId, pair.SourcePointId);
+    Assert.Equal(IntegrationCatalog.ReferencedId, pair.TargetPointId);
+  }
+
+  [Theory]
+  [InlineData(ItemKind.Namespace)]
+  [InlineData(ItemKind.CodeFolder)]
+  [InlineData(ItemKind.CodeFile)]
+  [InlineData(ItemKind.Type)]
+  [InlineData(ItemKind.Member)]
+  [InlineData(ItemKind.BuildUnit)]
+  [InlineData(ItemKind.ExternalPackage)]
+  public void BuiltIn_ReferrerAndReferenced_AreOnEveryCodeItemBuildUnitAndPackage(ItemKind kind)
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+
+    // When
+    SourceIntegrationPoint referrer = catalog.SourcePoint(IntegrationCatalog.ReferrerId);
+    TargetIntegrationPoint referenced = catalog.TargetPoint(IntegrationCatalog.ReferencedId);
+
+    // Then
+    Assert.True(referrer.IsAllowedOn(kind));
+    Assert.True(referenced.IsAllowedOn(kind));
+  }
+
+  [Fact]
+  public void SourcePointsOn_Namespace_IsEmpty()
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+
+    // When
+    IReadOnlyList<SourceIntegrationPoint> points = catalog.SourcePointsOn(ItemKind.Namespace);
+
+    // Then
+    Assert.Empty(points);
+  }
+
+  [Theory]
+  [InlineData(ItemKind.Type, ItemKind.Type, "references")]
+  [InlineData(ItemKind.Namespace, ItemKind.CodeFile, "references")]
+  [InlineData(ItemKind.Namespace, ItemKind.BuildUnit, "references")]
+  [InlineData(ItemKind.BuildUnit, ItemKind.Namespace, "references")]
+  [InlineData(ItemKind.Member, ItemKind.ExternalPackage, "references")]
+  [InlineData(ItemKind.BuildUnit, ItemKind.BuildUnit, "package-reference")]
+  public void RollUpFor_Calls_PicksTheFirstPatternThatJoinsTheBoxes(ItemKind from, ItemKind to, string expectedId)
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+
+    // When
+    IntegrationPattern? pattern = catalog.RollUpFor(IntegrationCatalog.CallsId, from, to);
+
+    // Then
+    Assert.Equal(ItemId.Parse(expectedId), pattern?.Id);
+  }
+
+  [Fact]
+  public void RollUpFor_BuildUnitToExternalPackage_IsPackageReference_ThroughPackageManagerToPackage()
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+
+    // When
+    IntegrationPattern? pattern = catalog.RollUpFor(IntegrationCatalog.CallsId, ItemKind.BuildUnit, ItemKind.ExternalPackage);
+
+    // Then
+    Assert.Equal(IntegrationCatalog.PackageReferenceId, pattern?.Id);
+  }
+
+  [Fact]
+  public void BuiltIn_PackageTargetPoint_IsOnBuildUnitsAndExternalPackages_AndSourceCodeOnlyOnBuildUnits()
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+
+    // When
+    TargetIntegrationPoint package = catalog.TargetPoint(IntegrationCatalog.PackageId);
+    TargetIntegrationPoint sourceCode = catalog.TargetPoint(IntegrationCatalog.SourceCodeId);
+
+    // Then
+    Assert.True(package.IsAllowedOn(ItemKind.BuildUnit));
+    Assert.True(package.IsAllowedOn(ItemKind.ExternalPackage));
+    Assert.True(sourceCode.IsAllowedOn(ItemKind.BuildUnit));
+    Assert.False(sourceCode.IsAllowedOn(ItemKind.ExternalPackage));
+  }
+
+  [Fact]
+  public void RollUpFor_PatternThatRollsUpIntoNothing_IsNoPattern()
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+
+    // When
+    IntegrationPattern? pattern = catalog.RollUpFor(IntegrationCatalog.PackageReferenceId, ItemKind.BuildUnit, ItemKind.BuildUnit);
+
+    // Then
+    Assert.Null(pattern);
+  }
+
+  [Fact]
+  public void CanJoin_References_TwoBuildUnits_IsFalse()
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+    IntegrationPattern references = catalog.Pattern(IntegrationCatalog.ReferencesId);
+
+    // When
+    bool canJoin = catalog.CanJoin(references, ItemKind.BuildUnit, ItemKind.BuildUnit);
+
+    // Then
+    Assert.False(canJoin);
+  }
+
+  [Fact]
+  public void CanJoin_References_TypeAndBuildUnit_IsTrue()
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+    IntegrationPattern references = catalog.Pattern(IntegrationCatalog.ReferencesId);
+
+    // When
+    bool canJoin = catalog.CanJoin(references, ItemKind.Type, ItemKind.BuildUnit);
+
+    // Then
+    Assert.True(canJoin);
+  }
+
+  [Fact]
+  public void StepBelow_CallsUnderPackageReference_IsReferences()
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+
+    // When
+    ItemId step = catalog.StepBelow(IntegrationCatalog.CallsId, IntegrationCatalog.PackageReferenceId);
+
+    // Then
+    Assert.Equal(IntegrationCatalog.ReferencesId, step);
+  }
+
+  [Fact]
+  public void StepBelow_CallsUnderReferences_IsCalls()
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+
+    // When
+    ItemId step = catalog.StepBelow(IntegrationCatalog.CallsId, IntegrationCatalog.ReferencesId);
+
+    // Then
+    Assert.Equal(IntegrationCatalog.CallsId, step);
+  }
+
+  // A pattern with no pairs that rolls up into another, for checking a catalog's roll-up rules.
+  private static IntegrationPattern PatternRollingUpInto(string id, string rollsUpIntoId)
+  {
+    ItemId patternId = ItemId.Parse(id);
+    ItemId rollsUpInto = ItemId.Parse(rollsUpIntoId);
+
+    return new IntegrationPattern(
+      patternId,
+      id,
+      Array.Empty<IntegrationPair>(),
+      false,
+      ArrowHeadStyle.Open,
+      PatternOrigin.Explicit,
+      false,
+      rollsUpInto);
+  }
+
+  private static IntegrationCatalog CatalogOf(params IntegrationPattern[] patterns)
+  {
+    return new IntegrationCatalog(Array.Empty<SourceIntegrationPoint>(), Array.Empty<TargetIntegrationPoint>(), patterns);
+  }
+
+  [Fact]
+  public void BuiltIn_ExistingPatterns_AreExplicit_AndDoNotNeedACodeEnd()
+  {
+    // Given
+    ItemId[] patternIds =
+    {
+      IntegrationCatalog.PackageReferenceId,
+      IntegrationCatalog.CallsOutToId,
+      IntegrationCatalog.CallsId,
+      IntegrationCatalog.InheritsId,
+      IntegrationCatalog.ImplementsId,
+    };
+
+    // When
+    List<IntegrationPattern> patterns = patternIds.Select(IntegrationCatalog.BuiltIn.Pattern).ToList();
+
+    // Then
+    Assert.All(patterns, pattern => Assert.Equal(PatternOrigin.Explicit, pattern.Origin));
+    Assert.All(patterns, pattern => Assert.False(pattern.DoesNeedCodeEnd));
+  }
+
+  [Fact]
   public void BuiltIn_SourcePointsOnBuildUnits_ArePackageManagerAndSourceReference()
   {
     // Given

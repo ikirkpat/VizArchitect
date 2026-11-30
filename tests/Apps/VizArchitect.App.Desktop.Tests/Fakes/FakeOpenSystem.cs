@@ -107,8 +107,9 @@ public sealed class FakeOpenSystem : IOpenSystem
   public IReadOnlyList<CodeMapRequest> CodeMapRequests => codeMapRequests;
 
   /// <summary>
-  /// Makes <see cref="CodeMapFor"/> answer this map for this scope. Unscripted scopes get an empty
-  /// map with no path.
+  /// Makes <see cref="CodeMapFor"/> answer this map for this scope. Unscripted scopes get a map with
+  /// no boxes or path: for a component, one line per saved link from its build units to a build
+  /// unit, as Core gives them; otherwise no lines.
   /// </summary>
   public void ScriptCodeMap(CodeScopeRef scope, CodeMapDto map) => codeMaps[scope] = map;
 
@@ -132,7 +133,32 @@ public sealed class FakeOpenSystem : IOpenSystem
       return map;
     }
 
-    return new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>());
+    List<CodeLineDto> savedLines = SavedLinesIn(request.Scope.ComponentId);
+    return new CodeMapDto(Array.Empty<CodeBoxDto>(), savedLines, Array.Empty<CodeCrumbDto>());
+  }
+
+  // The lines Core gives a component's level for its saved links between build units.
+  private List<CodeLineDto> SavedLinesIn(ItemId? componentId)
+  {
+    if (componentId is null)
+    {
+      return new List<CodeLineDto>();
+    }
+
+    return Current.Integrations
+      .Where(integration => integration.Link.Source.Kind == ItemKind.BuildUnit && integration.Link.Source.ComponentId == componentId)
+      .Where(integration => integration.Link.Target.Kind == ItemKind.BuildUnit)
+      .Select(SavedLine)
+      .ToList();
+  }
+
+  private static CodeLineDto SavedLine(IntegrationDto integration)
+  {
+    LinkEndRef source = integration.Link.Source;
+    LinkEndRef target = integration.Link.Target;
+    CodeBoxRef from = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(source.ComponentId!, source.Id!));
+    CodeBoxRef to = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(target.ComponentId!, target.Id!));
+    return new CodeLineDto(from, to, integration.PatternName, 1, null, Link: integration.Link);
   }
 
   /// <summary>

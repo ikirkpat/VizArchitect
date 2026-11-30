@@ -22,15 +22,15 @@
 
 :IntegrationPattern a owl:Class ;
     rdfs:label "Integration Pattern" ;
-    rdfs:comment "How two parts of a system work together: the source point to target point pairs it connects, and whether it blocks loops; package reference, calls out to, calls, inherits and implements come built in." .
+    rdfs:comment "How two parts of a system work together: the source point to target point pairs it connects, whether it blocks loops, and the pattern its links roll up into; package reference, calls out to, calls, inherits, implements and references come built in." .
 
 :SourceIntegrationPoint a owl:Class ;
     rdfs:label "Source Integration Point" ;
-    rdfs:comment "Where a link can start on an item, such as package manager on a build unit, system dependency on a system, reference on a type or member, or derived and type on a type." .
+    rdfs:comment "Where a link can start on an item, such as package manager on a build unit, system dependency on a system, reference on a type or member, derived and type on a type, or referrer on any code item, build unit or external package." .
 
 :TargetIntegrationPoint a owl:Class ;
     rdfs:label "Target Integration Point" ;
-    rdfs:comment "Where a link can end on an item, such as package on a build unit, system dependency target on a system, target on a type or member, or base and interface on a type." .
+    rdfs:comment "Where a link can end on an item, such as package on a build unit or external package, system dependency target on a system, target on a type or member, base and interface on a type, or referenced on any code item, build unit or external package." .
 
 # Map
 :ActualState a owl:Class ;
@@ -131,6 +131,16 @@
     rdfs:domain :BuildUnit ;
     rdfs:range :Type .
 
+:codeFileHasSourceIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :CodeFile ;
+    rdfs:range :SourceIntegrationPoint .
+
+:codeFileHasTargetIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :CodeFile ;
+    rdfs:range :TargetIntegrationPoint .
+
 :codeFileHasTypes a owl:ObjectProperty ;
     rdfs:label "has many" ;
     rdfs:domain :CodeFile ;
@@ -145,6 +155,16 @@
     rdfs:label "has many" ;
     rdfs:domain :CodeFolder ;
     rdfs:range :CodeFolder .
+
+:codeFolderHasSourceIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :CodeFolder ;
+    rdfs:range :SourceIntegrationPoint .
+
+:codeFolderHasTargetIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :CodeFolder ;
+    rdfs:range :TargetIntegrationPoint .
 
 :endsAtBuildUnit a owl:ObjectProperty ;
     rdfs:label "ends at" ;
@@ -180,6 +200,16 @@
     rdfs:label "has many" ;
     rdfs:domain :ExternalPackage ;
     rdfs:range :Namespace .
+
+:externalPackageHasSourceIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :ExternalPackage ;
+    rdfs:range :SourceIntegrationPoint .
+
+:externalPackageHasTargetIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :ExternalPackage ;
+    rdfs:range :TargetIntegrationPoint .
 
 :externalPackageHasTypes a owl:ObjectProperty ;
     rdfs:label "has many" ;
@@ -291,6 +321,11 @@
     rdfs:domain :SystemFolder ;
     rdfs:range :System .
 
+:integrationPatternRollsUpIntoIntegrationPattern a owl:ObjectProperty ;
+    rdfs:label "rolls up into" ;
+    rdfs:domain :IntegrationPattern ;
+    rdfs:range :IntegrationPattern .
+
 :memberHasSourceIntegrationPoints a owl:ObjectProperty ;
     rdfs:label "has many" ;
     rdfs:domain :Member ;
@@ -305,6 +340,16 @@
     rdfs:label "has many" ;
     rdfs:domain :Namespace ;
     rdfs:range :Namespace .
+
+:namespaceHasSourceIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :Namespace ;
+    rdfs:range :SourceIntegrationPoint .
+
+:namespaceHasTargetIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :Namespace ;
+    rdfs:range :TargetIntegrationPoint .
 
 :namespaceHasTypes a owl:ObjectProperty ;
     rdfs:label "has many" ;

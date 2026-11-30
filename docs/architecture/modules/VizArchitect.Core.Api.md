@@ -22,7 +22,7 @@ carry. It references no NuGet packages.
   `ExternalSystemDto`, `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `LinkEndRef`, `SourcePointDto`, `LinkTargetsDto`,
   `LinkPairDto`, `LinkTargetDto`, `BuildUnitRef`, `LanguageAdapterDto`, `ExternalPackageDto`,
   `CodeOwnerRef`, `CodeMapRequest`, `CodeScopeRef`, `CodeBoxRef`, `CodeMapDto`, `CodeBoxDto`,
-  `CodeLineDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`), and `OpenSystemChangedEventArgs`. `ItemKind` is in
+  `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`), and `OpenSystemChangedEventArgs`. `ItemKind` is in
   `VizArchitect.Domain.Common`.
 
 Front ends depend on this module and on `VizArchitect.Domain.Common`. Core implements the

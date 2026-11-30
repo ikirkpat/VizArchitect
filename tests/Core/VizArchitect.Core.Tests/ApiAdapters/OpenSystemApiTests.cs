@@ -774,7 +774,49 @@ public class OpenSystemApiTests
   }
 
   [Fact]
-  public void CodeMapFor_MapsLinesWithCounts()
+  public void CodeMapFor_Component_SavedLineCarriesItsLink_AndMissingReferenceIsMapped()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(null, null);
+    SoftwareSystem system = openSystem.System;
+    ItemId apiId = ItemId.Parse("api");
+    ItemId coreId = ItemId.Parse("core");
+    ItemId jobsId = ItemId.Parse("jobs");
+    system.AddComponent(OrdersId, "Orders", null);
+    system.AddBuildUnit(OrdersId, apiId, "Orders API", null, null);
+    system.AddBuildUnit(OrdersId, coreId, "Orders Core", null, null);
+    system.AddBuildUnit(OrdersId, jobsId, "Orders Jobs", null, null);
+    LinkEnd apiEnd = LinkEnd.ForBuildUnit(OrdersId, apiId);
+    LinkEnd coreEnd = LinkEnd.ForBuildUnit(OrdersId, coreId);
+    system.AddIntegration(new Integration(apiEnd, IntegrationCatalog.SourceReferenceId, coreEnd, IntegrationCatalog.SourceCodeId, IntegrationCatalog.PackageReferenceId));
+    CodeOwner jobsOwner = CodeOwner.ForBuildUnit(OrdersId, jobsId);
+    CodeOwner coreOwner = CodeOwner.ForBuildUnit(OrdersId, coreId);
+    CodeNode job = new CodeNode(CodeKey.Parse("T:Job"), CodeNodeKind.Type, "«class»", "Job", null, null);
+    CodeNode store = new CodeNode(CodeKey.Parse("T:Store"), CodeNodeKind.Type, "«class»", "Store", null, null);
+    Integration call = new Integration(LinkEnd.ForCode(ItemKind.Type, jobsOwner, job.Key), IntegrationCatalog.ReferenceId, LinkEnd.ForCode(ItemKind.Type, coreOwner, store.Key), IntegrationCatalog.TargetId, IntegrationCatalog.CallsId);
+    system.SetBuildUnitCode(OrdersId, coreId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { store }, Array.Empty<Integration>()));
+    system.SetBuildUnitCode(OrdersId, jobsId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { job }, new[] { call }));
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForComponent(OrdersId), Array.Empty<CodeBoxRef>(), false);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    CodeLineDto saved = Assert.Single(map.Lines, line => line.Link is not null);
+    Assert.Equal(LinkEndRef.ForBuildUnit(OrdersId, apiId), saved.Link!.Value.Source);
+    Assert.Equal(new LinkPointNamesDto("source reference", "source code"), saved.LinkPoints);
+    Assert.False(saved.IsMissingReference);
+    CodeLineDto missing = Assert.Single(map.Lines, line => line.Link is null);
+    Assert.True(missing.IsMissingReference);
+    Assert.Equal("package reference", missing.PatternName);
+    PatternCountDto references = Assert.Single(missing.Breakdown);
+    Assert.Equal("references", references.PatternName);
+    Assert.Equal(new[] { new PatternCountDto("calls", 1) }, references.Parts);
+  }
+
+  [Fact]
+  public void CodeMapFor_RolledUpLine_HasItsPatternNameAndIsRollUp()
   {
     // Given
     OpenSystem openSystem = NewOpenSystem(null, null);
@@ -805,10 +847,12 @@ public class OpenSystemApiTests
     CodeLineDto line = Assert.Single(map.Lines);
     Assert.Equal(CodeBoxRef.ForNode(ownerRef, a.Key), line.From);
     Assert.Equal(CodeBoxRef.ForNode(ownerRef, b.Key), line.To);
-    Assert.Null(line.PatternName);
+    Assert.Equal("references", line.PatternName);
+    Assert.True(line.IsRollUp);
     Assert.Equal(ArrowHeadStyle.Open, line.ArrowHead);
     Assert.Equal(2, line.Count);
     Assert.Equal(new[] { new PatternCountDto("calls", 2) }, line.Breakdown);
+    Assert.Empty(line.Breakdown[0].Parts);
     Assert.Null(line.Mismatch);
   }
 
@@ -889,7 +933,7 @@ public class OpenSystemApiTests
 
     // Then
     Assert.Equal(
-      new[] { "package reference", "calls out to", "calls", "inherits", "implements" },
+      new[] { "package reference", "calls out to", "calls", "inherits", "implements", "references" },
       patterns.Select(pattern => pattern.Name));
     Assert.Equal(ItemId.Parse("calls"), patterns[2].Id);
   }

@@ -22,4 +22,16 @@ public enum ItemKind
 
   /// <summary>A member of a type found in code.</summary>
   Member,
+
+  /// <summary>A namespace found in a build unit's or external package's code.</summary>
+  Namespace,
+
+  /// <summary>A folder of a build unit's code on disk.</summary>
+  CodeFolder,
+
+  /// <summary>A file of a build unit's code.</summary>
+  CodeFile,
+
+  /// <summary>Code a build unit uses that the open system doesn't own.</summary>
+  ExternalPackage,
 }

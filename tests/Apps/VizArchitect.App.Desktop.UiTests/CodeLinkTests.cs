@@ -39,12 +39,12 @@ public class CodeLinkTests
   }
 
   [AvaloniaFact]
-  public void CodeLevel_RolledUpLine_HasNoLabelAndAnOpenArrowHead()
+  public void CodeLevel_RolledUpReferencesLine_ShowsLabelAndCount_WithAnOpenArrowHead()
   {
     // Given
     CodeBoxDto order = TypeBox("T:Shop.Order", "Order");
     CodeBoxDto line = TypeBox("T:Shop.Line", "Line");
-    CodeLineDto rolledUp = new CodeLineDto(order.Ref, line.Ref, null, 5, null);
+    CodeLineDto rolledUp = new CodeLineDto(order.Ref, line.Ref, "references", 5, null, IsRollUp: true);
 
     // When
     MapCanvas canvas = ShowApiLevel(new CodeMapDto(new[] { order, line }, new[] { rolledUp }, ApiPath), out _);
@@ -52,8 +52,26 @@ public class CodeLinkTests
     // Then
     DrawnLine drawn = Assert.Single(canvas.DrawnLines);
     Assert.True(drawn.Line.IsRollUp);
-    Assert.False(drawn.IsLabelShown);
+    Assert.True(drawn.IsLabelShown);
+    Assert.Equal("references (5)", drawn.LabelText);
     Assert.Equal(ArrowHeadStyle.Open, drawn.Line.ArrowHead);
+  }
+
+  [AvaloniaFact]
+  public void CodeLevel_PlainRolledUpLine_HasNoLabel()
+  {
+    // Given
+    CodeBoxDto order = TypeBox("T:Shop.Order", "Order");
+    CodeBoxDto line = TypeBox("T:Shop.Line", "Line");
+    CodeLineDto plain = new CodeLineDto(order.Ref, line.Ref, null, 5, null, IsRollUp: true);
+
+    // When
+    MapCanvas canvas = ShowApiLevel(new CodeMapDto(new[] { order, line }, new[] { plain }, ApiPath), out _);
+
+    // Then
+    DrawnLine drawn = Assert.Single(canvas.DrawnLines);
+    Assert.True(drawn.Line.IsRollUp);
+    Assert.False(drawn.IsLabelShown);
   }
 
   [AvaloniaFact]

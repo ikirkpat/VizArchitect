@@ -47,6 +47,57 @@ public class MismatchTests
     Assert.Equal(new[] { Core }, Assert.Single(openSystem.GenerateCodeRequests));
   }
 
+  [AvaloniaFact]
+  public void SelectMissingReferenceLine_ShowsBarWithoutRefresh_AndAMarker()
+  {
+    // Given
+    MainWindow window = ShowOrdersLevelWithMissingReference(out MainWindowViewModel viewModel);
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    Control bar = mapView.FindControl<Control>(SystemMapView.MismatchBarName)!;
+    TextBlock text = mapView.FindControl<TextBlock>(SystemMapView.MismatchTextName)!;
+    Button refresh = mapView.FindControl<Button>(SystemMapView.MismatchRefreshButtonName)!;
+    MapCanvas canvas = mapView.FindControl<MapCanvas>(SystemMapView.CanvasName)!;
+
+    // When
+    viewModel.Map!.Level.SelectedLine = viewModel.Map.Level.Lines[0];
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.True(Assert.Single(canvas.DrawnLines).Line.HasWarning);
+    Assert.True(bar.IsVisible);
+    Assert.Equal(string.Format(CultureInfo.CurrentCulture, MapText.MissingReferenceFormat, "Orders API", "Orders Core"), text.Text);
+    Assert.False(refresh.IsVisible);
+  }
+
+  private static MainWindow ShowOrdersLevelWithMissingReference(out MainWindowViewModel viewModel)
+  {
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      NewSystemDialogViewModel dialog = (NewSystemDialogViewModel)dialogViewModel;
+      dialog.IdText = "shop";
+      dialog.Name = "Shop";
+      return dialog.Confirm();
+    });
+    window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    openSystem.AddComponent(OrdersId, "Orders", null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    openSystem.AddBuildUnit(OrdersId, Core.Id, "Orders Core", null, null, null);
+    CodeBoxRef core = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, Core.Id));
+    CodeLineDto missing = new CodeLineDto(CodeBoxRef.ForOwner(Api), core, "package reference", 2, null, IsRollUp: true, IsMissingReference: true);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(Array.Empty<CodeBoxDto>(), new[] { missing }, Array.Empty<CodeCrumbDto>()));
+    viewModel.Map.OpenComponent(OrdersId);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    return window;
+  }
+
   private static MainWindow ShowApiLevel(MismatchDto mismatch, out MainWindowViewModel viewModel, out FakeOpenSystem openSystem)
   {
     ScriptedDialogService dialogs = new ScriptedDialogService();

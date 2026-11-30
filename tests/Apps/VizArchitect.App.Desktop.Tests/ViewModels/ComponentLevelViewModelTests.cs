@@ -199,21 +199,20 @@ public class ComponentLevelViewModelTests
   }
 
   [Fact]
-  public void Reload_MakesALinePerLinkInTheComponent()
+  public void Reload_TakesEveryLineFromTheCodeMap()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
-    ItemId billingId = ItemId.Parse("billing");
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null, null);
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null, null);
-    openSystem.AddComponent(billingId, "Billing", null);
-    openSystem.AddBuildUnit(billingId, ItemId.Parse("worker"), "Worker", null, null, null);
-    openSystem.AddBuildUnit(billingId, ItemId.Parse("jobs"), "Jobs", null, null, null);
     IntegrationDto ordersLink = PackageLink(OrdersId, "web", "domain");
-    IntegrationDto billingLink = PackageLink(billingId, "worker", "jobs");
+    openSystem.StartWithIntegrations(ordersLink);
+    CodeBoxRef web = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("web")));
+    CodeBoxRef domain = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("domain")));
+    CodeLineDto shared = new CodeLineDto(web, domain, "package reference", 3, null, IsRollUp: true, Link: ordersLink.Link);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(Array.Empty<CodeBoxDto>(), new[] { shared }, Array.Empty<CodeCrumbDto>()));
 
     // When
-    openSystem.StartWithIntegrations(ordersLink, billingLink);
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default);
 
     // Then
@@ -222,6 +221,103 @@ public class ComponentLevelViewModelTests
     Assert.Equal("web", line.SourceKey);
     Assert.Equal("domain", line.TargetKey);
     Assert.Equal("package reference", line.Label);
+    Assert.Equal(3, line.Count);
+    Assert.True(line.IsRollUp);
+  }
+
+  [Fact]
+  public async Task ShowBreakdown_SavedLineWithRollUp_ListsTheSavedLinkThenNestedCounts()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null, null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null, null);
+    IntegrationDto saved = PackageLink(OrdersId, "web", "domain");
+    CodeBoxRef web = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("web")));
+    CodeBoxRef domain = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("domain")));
+    PatternCountDto[] found = { new PatternCountDto("calls", 2004), new PatternCountDto("inherits", 3) };
+    PatternCountDto[] breakdown = { new PatternCountDto("references", 2007, found) };
+    LinkPointNamesDto points = new LinkPointNamesDto("source reference", "source code");
+    CodeLineDto shared = new CodeLineDto(web, domain, "package reference", 2007, null, ArrowHeadStyle.Open, breakdown, IsRollUp: true, Link: saved.Link, LinkPoints: points);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(Array.Empty<CodeBoxDto>(), new[] { shared }, Array.Empty<CodeCrumbDto>()));
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration, NoCode, () => CodeShowOptions.Default);
+    level.SelectedLine = Assert.Single(level.Lines);
+
+    // When
+    await level.ShowBreakdownCommand.ExecuteAsync(null);
+
+    // Then
+    string expected = string.Join(
+      Environment.NewLine,
+      "2007 links from \"Web\" to \"Domain\":",
+      "source reference → source code (saved)",
+      "references: 2007 (calls: 2004, inherits: 3)");
+
+    Assert.Equal(expected, Assert.Single(dialogs.InfoShown).Message);
+  }
+
+  [Fact]
+  public void LineMenu_SharedLine_HasRemoveAndShowBreakdown()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null, null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null, null);
+    IntegrationDto saved = PackageLink(OrdersId, "web", "domain");
+    openSystem.StartWithIntegrations(saved);
+    CodeBoxRef web = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("web")));
+    CodeBoxRef domain = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("domain")));
+    CodeLineDto shared = new CodeLineDto(web, domain, "package reference", 2, null, IsRollUp: true, Link: saved.Link);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(Array.Empty<CodeBoxDto>(), new[] { shared }, Array.Empty<CodeCrumbDto>()));
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default);
+
+    // When
+    level.SelectedLine = Assert.Single(level.Lines);
+
+    // Then
+    Assert.Equal(new[] { MapText.RemoveIntegration, MapText.ShowBreakdown }, level.LineMenuItems.Select(item => item.Header));
+  }
+
+  [Fact]
+  public void LineMenu_RollUpOnlyLine_HasShowBreakdownOnly()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null, null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null, null);
+    CodeBoxRef web = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("web")));
+    CodeBoxRef domain = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("domain")));
+    CodeLineDto missing = new CodeLineDto(web, domain, "package reference", 2, null, IsRollUp: true, IsMissingReference: true);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(Array.Empty<CodeBoxDto>(), new[] { missing }, Array.Empty<CodeCrumbDto>()));
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default);
+
+    // When
+    level.SelectedLine = Assert.Single(level.Lines);
+
+    // Then
+    Assert.Equal(new[] { MapText.ShowBreakdown }, level.LineMenuItems.Select(item => item.Header));
+  }
+
+  [Fact]
+  public void SelectedMissingReferenceLine_ShowsTheMissingReferenceText()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null, null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null, null);
+    CodeBoxRef web = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("web")));
+    CodeBoxRef domain = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("domain")));
+    CodeLineDto missing = new CodeLineDto(web, domain, "package reference", 2, null, IsRollUp: true, IsMissingReference: true);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(Array.Empty<CodeBoxDto>(), new[] { missing }, Array.Empty<CodeCrumbDto>()));
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default);
+
+    // When
+    level.SelectedLine = Assert.Single(level.Lines);
+
+    // Then
+    string expected = string.Format(CultureInfo.CurrentCulture, MapText.MissingReferenceFormat, "Web", "Domain");
+    Assert.Equal(expected, level.MismatchText);
   }
 
   [Fact]
@@ -689,9 +785,8 @@ public class ComponentLevelViewModelTests
     // Then
     Assert.Equal(new[] { "api", "core", MapBoxViewModel.KeyOf(json) }, level.Boxes.Select(box => box.Key));
     Assert.Equal(BoxOwnership.External, level.Boxes[2].Ownership);
-    Assert.Equal(3, level.Lines.Count);
-    Assert.Single(level.Lines, line => line.Link is not null);
-    MapLineViewModel toCore = Assert.Single(level.Lines, line => line.Link is null && line.TargetKey == "core");
+    Assert.Equal(2, level.Lines.Count);
+    MapLineViewModel toCore = Assert.Single(level.Lines, line => line.TargetKey == "core");
     Assert.Equal("api", toCore.SourceKey);
     Assert.Equal(2, toCore.Count);
     Assert.Single(level.Lines, line => line.TargetKey == MapBoxViewModel.KeyOf(json));
@@ -713,7 +808,7 @@ public class ComponentLevelViewModelTests
       new CodeBoxDto(api, "Orders API", "«build unit»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false),
       new CodeBoxDto(core, "Orders Core", "«build unit»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false),
     };
-    CodeLineDto[] lines = { new CodeLineDto(api, core, null, 2, null) };
+    CodeLineDto[] lines = { new CodeLineDto(api, core, "package reference", 2, null, IsRollUp: true) };
     openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(boxes, lines, Array.Empty<CodeCrumbDto>()));
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default);
 

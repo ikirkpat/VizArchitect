@@ -504,6 +504,23 @@ public class SoftwareSystemIntegrationTests
   }
 
   [Fact]
+  public void AddIntegration_RollUpOnlyPattern_ThrowsRollUpOnly()
+  {
+    // Given
+    SoftwareSystem system = NewSystemWithOrders("web", "domain");
+    LinkEnd source = LinkEnd.ForBuildUnit(OrdersId, WebId);
+    LinkEnd target = LinkEnd.ForBuildUnit(OrdersId, DomainId);
+    Integration references = new Integration(source, IntegrationCatalog.ReferrerId, target, IntegrationCatalog.ReferencedId, IntegrationCatalog.ReferencesId);
+
+    // When
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(() => system.AddIntegration(references));
+
+    // Then
+    Assert.Equal(SoftwareSystem.RollUpOnlyReason, exception.Message);
+    Assert.Empty(system.Integrations);
+  }
+
+  [Fact]
   public void RemoveIntegration_FoundInCode_Throws()
   {
     // Given

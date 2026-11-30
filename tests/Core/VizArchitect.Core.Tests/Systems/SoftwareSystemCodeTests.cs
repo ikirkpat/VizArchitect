@@ -6,6 +6,24 @@ namespace VizArchitect.Core.Tests.Systems;
 
 public class SoftwareSystemCodeTests
 {
+  [Theory]
+  [InlineData(CodeNodeKind.Namespace, ItemKind.Namespace)]
+  [InlineData(CodeNodeKind.Folder, ItemKind.CodeFolder)]
+  [InlineData(CodeNodeKind.File, ItemKind.CodeFile)]
+  [InlineData(CodeNodeKind.Type, ItemKind.Type)]
+  [InlineData(CodeNodeKind.Member, ItemKind.Member)]
+  public void ItemKindOf_NamespaceFolderAndFile_AreTheirOwnKinds(CodeNodeKind nodeKind, ItemKind expected)
+  {
+    // Given
+    CodeNodeKind kind = nodeKind;
+
+    // When
+    ItemKind itemKind = SoftwareSystem.ItemKindOf(kind);
+
+    // Then
+    Assert.Equal(expected, itemKind);
+  }
+
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
   private static readonly ItemId BillingId = ItemId.Parse("billing");
   private static readonly ItemId ApiId = ItemId.Parse("api");
@@ -78,6 +96,24 @@ public class SoftwareSystemCodeTests
 
     // When / Then
     Assert.Throws<DomainRuleException>(() => system.SetBuildUnitCode(OrdersId, ApiId, code));
+  }
+
+  [Fact]
+  public void SetBuildUnitCode_LinkWithRollUpOnlyPattern_Throws()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiAndCore();
+    CodeNode service = TypeNode("T:Orders.Service");
+    LinkEnd source = CodeEnd(ApiId, service);
+    LinkEnd target = LinkEnd.ForCode(ItemKind.Type, CodeOwner.ForBuildUnit(OrdersId, CoreId), CodeKey.Parse("T:Core.Store"));
+    Integration references = new Integration(source, IntegrationCatalog.ReferrerId, target, IntegrationCatalog.ReferencedId, IntegrationCatalog.ReferencesId);
+    BuildUnitCode code = new BuildUnitCode(GeneratedAt, null, new[] { service }, new[] { references });
+
+    // When
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(() => system.SetBuildUnitCode(OrdersId, ApiId, code));
+
+    // Then
+    Assert.Equal(SoftwareSystem.RollUpOnlyReason, exception.Message);
   }
 
   [Fact]

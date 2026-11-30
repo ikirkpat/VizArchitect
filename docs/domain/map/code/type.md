@@ -19,8 +19,9 @@ also the name of the "implements" pattern's source point.
   it match the code.
 - Only public types are shown, and only when every type holding them is public too.
 - A type split across several files is shown once, under the first of its files.
-- Every type has the "reference" and "derived" and "type" source points, and the "target", "base"
-  and "interface" target points, automatically, and they can't be removed.
+- Every type has the "reference", "derived", "type" and "referrer" source points, and the
+  "target", "base", "interface" and "referenced" target points, automatically, and they can't be
+  removed.
 - From an external package, only the types the system's code touches are kept.
 
 **Watch out:** "Type" is both this concept and the name of the "type" source point that starts an
@@ -52,9 +53,9 @@ also the name of the "implements" pattern's source point.
 - **has many** [Member](member.md)
 - **has many** Type — the types declared inside it
 - **has many** [Source Integration Point](../../integration/source-integration-point.md) —
-  reference, derived and type, automatically
+  reference, derived, type and referrer, automatically
 - **has many** [Target Integration Point](../../integration/target-integration-point.md) — target,
-  base and interface, automatically
+  base, interface and referenced, automatically
 - **is the source of** [Integration](../../integration/integration.md) — what it calls, inherits
   from and implements
 - **is the target of** [Integration](../../integration/integration.md) — what calls it, inherits

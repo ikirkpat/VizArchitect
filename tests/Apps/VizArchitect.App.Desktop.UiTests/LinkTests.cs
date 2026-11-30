@@ -394,6 +394,68 @@ public class LinkTests
     Dispatcher.UIThread.RunJobs();
   }
 
+  [AvaloniaFact]
+  public void ComponentLevel_SavedLinkAndRollUp_DrawOneLabeledLineWithACount()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    IntegrationDto saved = PackageLink("web", "domain");
+    CodeBoxRef web = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("web")));
+    CodeBoxRef domain = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("domain")));
+    CodeLineDto shared = new CodeLineDto(web, domain, "package reference", 3, null, IsRollUp: true, Link: saved.Link);
+    CodeMapDto map = new CodeMapDto(Array.Empty<CodeBoxDto>(), new[] { shared }, Array.Empty<CodeCrumbDto>());
+
+    // When
+    StartSystemInOrders(window, viewModel, dialogs, new[] { saved }, map, "web", "domain");
+
+    // Then
+    DrawnLine drawn = Assert.Single(CanvasOf(window).DrawnLines);
+    Assert.Equal("package reference (3)", drawn.LabelText);
+    Assert.True(drawn.IsLabelShown);
+    Assert.Equal(saved.Link, drawn.Line.Link);
+  }
+
+  [AvaloniaFact]
+  public void ComponentLevel_ShowBreakdownOnASharedLine_ShowsTheSavedLinkAndNestedCounts()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    IntegrationDto saved = PackageLink("web", "domain");
+    CodeBoxRef web = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("web")));
+    CodeBoxRef domain = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("domain")));
+    PatternCountDto[] found = { new PatternCountDto("calls", 2) };
+    PatternCountDto[] breakdown = { new PatternCountDto("references", 2, found) };
+    LinkPointNamesDto points = new LinkPointNamesDto("package manager", "package");
+    CodeLineDto shared = new CodeLineDto(web, domain, "package reference", 2, null, ArrowHeadStyle.Open, breakdown, IsRollUp: true, Link: saved.Link, LinkPoints: points);
+    CodeMapDto map = new CodeMapDto(Array.Empty<CodeBoxDto>(), new[] { shared }, Array.Empty<CodeCrumbDto>());
+    StartSystemInOrders(window, viewModel, dialogs, new[] { saved }, map, "web", "domain");
+    MapCanvas canvas = CanvasOf(window);
+    Point middle = canvas.Viewport.ToScreenPoint(LinkGeometry.LabelSpot(canvas.DrawnLines[0].Ends));
+
+    // When
+    RightClickAt(window, canvas, middle);
+    List<MenuItem> items = canvas.LineMenu!.GetRealizedContainers().OfType<MenuItem>().ToList();
+    MenuItem showBreakdown = items.Single(item => Equals(item.Header, MapText.ShowBreakdown));
+    showBreakdown.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(new object?[] { MapText.RemoveIntegration, MapText.ShowBreakdown }, items.Select(item => item.Header));
+    string expected = string.Join(
+      Environment.NewLine,
+      "2 links from \"web\" to \"domain\":",
+      "package manager → package (saved)",
+      "references: 2 (calls: 2)");
+
+    Assert.Equal(expected, Assert.Single(dialogs.InfoShown).Message);
+  }
+
   private static IntegrationDto PackageLink(string sourceId, string targetId)
   {
     LinkEndRef source = LinkEndRef.ForBuildUnit(OrdersId, ItemId.Parse(sourceId));
@@ -439,6 +501,19 @@ public class LinkTests
     IntegrationDto[] links,
     params string[] buildUnitIds)
   {
+    return StartSystemInOrders(window, viewModel, dialogs, links, null, buildUnitIds);
+  }
+
+  // Starts a system with the Orders component and these build units and links, and shows the
+  // component's level; with a map, the level shows it as Core's answer.
+  private static FakeOpenSystem StartSystemInOrders(
+    MainWindow window,
+    MainWindowViewModel viewModel,
+    ScriptedDialogService dialogs,
+    IntegrationDto[] links,
+    CodeMapDto? componentMap,
+    params string[] buildUnitIds)
+  {
     dialogs.AnswerDialog(dialogViewModel =>
     {
       NewSystemDialogViewModel dialog = (NewSystemDialogViewModel)dialogViewModel;
@@ -457,6 +532,11 @@ public class LinkTests
     }
 
     openSystem.StartWithIntegrations(links);
+    if (componentMap is not null)
+    {
+      openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), componentMap);
+    }
+
     viewModel.Map.OpenComponent(OrdersId);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();

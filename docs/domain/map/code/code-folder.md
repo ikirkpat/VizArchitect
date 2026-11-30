@@ -11,6 +11,8 @@ other code folders and code files. Code folders are shown when the user groups t
 
 **Rules:**
 - A code folder comes only from the code; it can't be added, renamed or removed by hand.
+- Every one has the "referrer" source point and the "referenced" target point automatically, used
+  only by "references" lines when links roll up.
 - Only folders that hold a file with a public type, directly or through folders inside them, are
   shown.
 - Code folders are shown only when the system's code is grouped by folder. Switching grouping
@@ -38,6 +40,10 @@ A code folder is also a different way of grouping the same types as a [Namespace
 - **belongs to** [Build Unit](../build-unit.md)
 - **has many** Code Folder — the ones inside it
 - **has many** [Code File](code-file.md)
+- **has many** [Source Integration Point](../../integration/source-integration-point.md) —
+  referrer, automatically
+- **has many** [Target Integration Point](../../integration/target-integration-point.md) —
+  referenced, automatically
 - **is found by** [Language Adapter](../../adapters/language-adapter.md)
 
 **Sources:** [Request 007](../../../../specs/007-build-unit-code-map/request.md),

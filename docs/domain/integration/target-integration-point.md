@@ -4,22 +4,28 @@ A target integration point is where a link can end on an item, such as "package"
 It stands on its own, with a name, an icon, the kinds of map item it can be on, and whether every
 item of those kinds has it automatically. An [Integration Pattern](integration-pattern.md) pairs it
 with the source points a link to it can come from. Today these come built in: "package" and "source
-code", both with the package icon, both on every [Build Unit](../map/build-unit.md) automatically;
+code", both with the package icon, both on every [Build Unit](../map/build-unit.md) automatically
+("package" is on every [External Package](../map/external-package.md) too, so code links into a
+package roll up into "package reference");
 "system dependency target", with the arrow icon, on every system automatically; "target", with the
-call icon, on every type and member automatically; and "base", with the inherits icon, and
-"interface", with the implements icon, on every type automatically.
+call icon, on every type and member automatically; "base", with the inherits icon, and
+"interface", with the implements icon, on every type automatically; and "referenced", with the
+arrow icon, on every namespace, code folder, code file, type, member, build unit and external
+package automatically, the target point of "references".
 While the user draws a link, a build unit that can be the target shows the paired target point's
 icon where the arrow lands.
 
 **Also known as:** "target point" for short. "installed" in an earlier draft of request 005.
 
 **Rules:**
-- A target point can only be on the kinds of item it's set up for. "package" and "source code"
-  are for build units only; "system dependency target" is for systems.
+- A target point can only be on the kinds of item it's set up for. "package" is for build units
+  and external packages, and "source code" for build units only; "system dependency target" is for
+  systems.
 - A target point marked automatic is on every item of its kinds, and can't be removed from one.
 - Its icon shows only while a link is being drawn, on an item that can be the target.
 - Built-in target points are part of the product and can't be changed.
 - "target" is for types and members only; "base" and "interface" are for types only.
+- "referenced" is on every code item, build unit and external package.
 
 **Watch out:** the product notes describe an integration point as one named place on an item that
 others connect to (Q27, Contradiction A); here source and target points are separate concepts.

@@ -25,12 +25,25 @@ public sealed class IntegrationCatalog
   private const string TypePointName = "type";
   private const string InterfaceName = "interface";
   private const string ImplementsName = "implements";
+  private const string ReferrerName = "referrer";
+  private const string ReferencedName = "referenced";
+  private const string ReferencesName = "references";
 
   private readonly IReadOnlyList<SourceIntegrationPoint> sourcePoints;
   private readonly IReadOnlyList<TargetIntegrationPoint> targetPoints;
   private readonly IReadOnlyList<IntegrationPattern> patterns;
 
-  private IntegrationCatalog(
+  /// <summary>
+  /// Creates a catalog of these points and patterns.
+  /// </summary>
+  /// <param name="sourcePoints">Every source point, in catalog order.</param>
+  /// <param name="targetPoints">Every target point, in catalog order.</param>
+  /// <param name="patterns">Every pattern, in catalog order.</param>
+  /// <exception cref="InvalidOperationException">
+  /// A pattern rolls up into one that isn't in the catalog, into itself, or into a chain that
+  /// leads back to it.
+  /// </exception>
+  public IntegrationCatalog(
     IReadOnlyList<SourceIntegrationPoint> sourcePoints,
     IReadOnlyList<TargetIntegrationPoint> targetPoints,
     IReadOnlyList<IntegrationPattern> patterns)
@@ -38,6 +51,11 @@ public sealed class IntegrationCatalog
     this.sourcePoints = sourcePoints;
     this.targetPoints = targetPoints;
     this.patterns = patterns;
+
+    foreach (IntegrationPattern pattern in patterns)
+    {
+      RequireRollUpChainEnds(pattern);
+    }
   }
 
   /// <summary>The "package manager" source point's ID.</summary>
@@ -91,13 +109,24 @@ public sealed class IntegrationCatalog
   /// <summary>The "implements" pattern's ID.</summary>
   public static ItemId ImplementsId { get; } = ItemId.Parse(ImplementsName);
 
+  /// <summary>The "referrer" source point's ID.</summary>
+  public static ItemId ReferrerId { get; } = ItemId.Parse(ReferrerName);
+
+  /// <summary>The "referenced" target point's ID.</summary>
+  public static ItemId ReferencedId { get; } = ItemId.Parse(ReferencedName);
+
+  /// <summary>The "references" pattern's ID.</summary>
+  public static ItemId ReferencesId { get; } = ItemId.Parse(ReferencesName);
+
   /// <summary>
   /// The catalog that ships with the product. "Package reference" pairs package manager → package
   /// and source reference → source code, on build units, blocking loops. "Calls out to" pairs
   /// system dependency → system dependency target, on the open system and external systems, not
   /// blocking loops. Between types and members found in code: "calls" pairs reference → target, on
   /// types and members, not blocking loops; "inherits" pairs derived → base and "implements" pairs
-  /// type → interface, both on types, blocking loops. Every point is automatic.
+  /// type → interface, both on types, blocking loops. "References" pairs referrer → referenced, on
+  /// every code item, build unit and external package, not blocking loops; it's roll-up only and
+  /// needs a code end. Every point is automatic.
   /// </summary>
   public static IntegrationCatalog BuiltIn { get; } = MakeBuiltIn();
 
@@ -107,12 +136,13 @@ public sealed class IntegrationCatalog
   public IReadOnlyList<IntegrationPattern> Patterns => patterns;
 
   /// <summary>
-  /// The source points every item of this kind has automatically, in catalog order.
+  /// The source points every item of this kind has automatically that a link can be made from, in
+  /// catalog order. A point only roll-up-only patterns use is left out, since no link starts there.
   /// </summary>
   public IReadOnlyList<SourceIntegrationPoint> SourcePointsOn(ItemKind kind)
   {
     return sourcePoints
-      .Where(point => point.IsAutomatic && point.IsAllowedOn(kind))
+      .Where(point => point.IsAutomatic && point.IsAllowedOn(kind) && IsUsedByAnExplicitPattern(point))
       .ToList();
   }
 
@@ -147,6 +177,66 @@ public sealed class IntegrationCatalog
   }
 
   /// <summary>
+  /// Whether a line of this pattern can join an item of one kind to an item of another: one of its
+  /// pairs has its source point on the first kind and its target point on the second, and, when the
+  /// pattern needs a code end, one of the two is a code item.
+  /// </summary>
+  public bool CanJoin(IntegrationPattern pattern, ItemKind fromKind, ItemKind toKind)
+  {
+    if (pattern.DoesNeedCodeEnd && !IsCodeKind(fromKind) && !IsCodeKind(toKind))
+    {
+      return false;
+    }
+
+    return pattern.Pairs.Any(pair => DoesPairJoin(pair, fromKind, toKind));
+  }
+
+  /// <summary>
+  /// The pattern a link of this pattern rolls up into between two boxes of these kinds: the first
+  /// pattern along its roll-up chain that can join them, or null when none can (or the pattern
+  /// rolls up into nothing), for a plain line.
+  /// </summary>
+  public IntegrationPattern? RollUpFor(ItemId patternId, ItemKind fromKind, ItemKind toKind)
+  {
+    ItemId? next = Pattern(patternId).RollsUpInto;
+    while (next is not null)
+    {
+      IntegrationPattern candidate = Pattern(next);
+      if (CanJoin(candidate, fromKind, toKind))
+      {
+        return candidate;
+      }
+
+      next = candidate.RollsUpInto;
+    }
+
+    return null;
+  }
+
+  /// <summary>
+  /// The pattern just below a line's pattern on a link's roll-up chain: the one the link's pattern
+  /// rolls up through into the line's pattern. The link's own pattern when it rolls straight into
+  /// the line's, or when the line is of the link's own pattern or of none.
+  /// </summary>
+  public ItemId StepBelow(ItemId linkPatternId, ItemId linePatternId)
+  {
+    ItemId below = linkPatternId;
+    ItemId? next = Pattern(linkPatternId).RollsUpInto;
+    while (next is not null)
+    {
+      if (next == linePatternId)
+      {
+        return below;
+      }
+
+      below = next;
+      next = Pattern(next).RollsUpInto;
+    }
+
+    return linkPatternId;
+  }
+
+  /// <summary>
   /// Every pair, across all patterns, that starts at this source point, in catalog order.
   /// </summary>
   public IReadOnlyList<PatternPair> PairsFrom(ItemId sourcePointId)
@@ -163,6 +253,61 @@ public sealed class IntegrationCatalog
     return pairs;
   }
 
+  // Follows the pattern's roll-ups until one names nothing; each must be in the catalog, and none
+  // may come round again.
+  private void RequireRollUpChainEnds(IntegrationPattern pattern)
+  {
+    List<ItemId> seen = new List<ItemId> { pattern.Id };
+    ItemId? next = pattern.RollsUpInto;
+    while (next is not null)
+    {
+      if (seen.Contains(next))
+      {
+        throw new InvalidOperationException($"The pattern \"{pattern.Name}\" rolls up into a chain that leads back to \"{next}\".");
+      }
+
+      IntegrationPattern? rolledInto = patterns.FirstOrDefault(candidate => candidate.Id == next);
+      if (rolledInto is null)
+      {
+        throw new InvalidOperationException($"The pattern \"{pattern.Name}\" rolls up into \"{next}\", which isn't in the catalog.");
+      }
+
+      seen.Add(next);
+      next = rolledInto.RollsUpInto;
+    }
+  }
+
+  private bool DoesPairJoin(IntegrationPair pair, ItemKind fromKind, ItemKind toKind)
+  {
+    bool isSourceAllowed = SourcePoint(pair.SourcePointId).IsAllowedOn(fromKind);
+    bool isTargetAllowed = TargetPoint(pair.TargetPointId).IsAllowedOn(toKind);
+    return isSourceAllowed && isTargetAllowed;
+  }
+
+  // A namespace, code folder, code file, type or member: something found inside a build unit's or
+  // package's code.
+  private static bool IsCodeKind(ItemKind kind)
+  {
+    switch (kind)
+    {
+      case ItemKind.Namespace:
+      case ItemKind.CodeFolder:
+      case ItemKind.CodeFile:
+      case ItemKind.Type:
+      case ItemKind.Member:
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  private bool IsUsedByAnExplicitPattern(SourceIntegrationPoint point)
+  {
+    return patterns
+      .Where(pattern => pattern.Origin == PatternOrigin.Explicit)
+      .Any(pattern => pattern.Pairs.Any(pair => pair.SourcePointId == point.Id));
+  }
+
   private static IntegrationCatalog MakeBuiltIn()
   {
     List<SourceIntegrationPoint> sourcePoints = new List<SourceIntegrationPoint>();
@@ -174,6 +319,7 @@ public sealed class IntegrationCatalog
     AddCalls(sourcePoints, targetPoints, patterns);
     AddInherits(sourcePoints, targetPoints, patterns);
     AddImplements(sourcePoints, targetPoints, patterns);
+    AddReferences(sourcePoints, targetPoints, patterns);
 
     return new IntegrationCatalog(sourcePoints, targetPoints, patterns);
   }
@@ -184,12 +330,13 @@ public sealed class IntegrationCatalog
     List<IntegrationPattern> patterns)
   {
     ItemKind[] onBuildUnits = { ItemKind.BuildUnit };
+    ItemKind[] onBuildUnitsAndPackages = { ItemKind.BuildUnit, ItemKind.ExternalPackage };
     bool isAutomatic = true;
     bool doesBlockLoops = true;
 
     sourcePoints.Add(new SourceIntegrationPoint(PackageManagerId, PackageManagerName, IntegrationIcon.Package, onBuildUnits, isAutomatic, doesBlockLoops));
     sourcePoints.Add(new SourceIntegrationPoint(SourceReferenceId, SourceReferenceName, IntegrationIcon.Package, onBuildUnits, isAutomatic, doesBlockLoops));
-    targetPoints.Add(new TargetIntegrationPoint(PackageId, PackageName, IntegrationIcon.Package, onBuildUnits, isAutomatic));
+    targetPoints.Add(new TargetIntegrationPoint(PackageId, PackageName, IntegrationIcon.Package, onBuildUnitsAndPackages, isAutomatic));
     targetPoints.Add(new TargetIntegrationPoint(SourceCodeId, SourceCodeName, IntegrationIcon.Package, onBuildUnits, isAutomatic));
 
     IntegrationPair[] pairs =
@@ -198,7 +345,19 @@ public sealed class IntegrationCatalog
       new IntegrationPair(SourceReferenceId, SourceCodeId),
     };
 
-    patterns.Add(new IntegrationPattern(PackageReferenceId, PackageReferenceName, pairs, doesBlockLoops, ArrowHeadStyle.Open));
+    PatternRules rules = PatternRules.Explicit(null);
+
+    IntegrationPattern pattern = new IntegrationPattern(
+      PackageReferenceId,
+      PackageReferenceName,
+      pairs,
+      doesBlockLoops,
+      ArrowHeadStyle.Open,
+      rules.Origin,
+      rules.DoesNeedCodeEnd,
+      rules.RollsUpInto);
+
+    patterns.Add(pattern);
   }
 
   private static void AddCallsOutTo(
@@ -218,7 +377,19 @@ public sealed class IntegrationCatalog
       new IntegrationPair(SystemDependencyId, SystemDependencyTargetId),
     };
 
-    patterns.Add(new IntegrationPattern(CallsOutToId, CallsOutToName, pairs, doesBlockLoops, ArrowHeadStyle.Open));
+    PatternRules rules = PatternRules.Explicit(null);
+
+    IntegrationPattern pattern = new IntegrationPattern(
+      CallsOutToId,
+      CallsOutToName,
+      pairs,
+      doesBlockLoops,
+      ArrowHeadStyle.Open,
+      rules.Origin,
+      rules.DoesNeedCodeEnd,
+      rules.RollsUpInto);
+
+    patterns.Add(pattern);
   }
 
   private static void AddCalls(
@@ -228,6 +399,7 @@ public sealed class IntegrationCatalog
   {
     ItemKind[] onTypesAndMembers = { ItemKind.Type, ItemKind.Member };
     bool doesBlockLoops = false;
+    PatternRules rules = PatternRules.Explicit(ReferencesId);
 
     AddCodePattern(
       new CodePatternShape(ReferenceId, ReferenceName, TargetId, TargetName, CallsId, CallsName),
@@ -235,6 +407,7 @@ public sealed class IntegrationCatalog
       ArrowHeadStyle.Open,
       onTypesAndMembers,
       doesBlockLoops,
+      rules,
       sourcePoints,
       targetPoints,
       patterns);
@@ -247,6 +420,7 @@ public sealed class IntegrationCatalog
   {
     ItemKind[] onTypes = { ItemKind.Type };
     bool doesBlockLoops = true;
+    PatternRules rules = PatternRules.Explicit(ReferencesId);
 
     AddCodePattern(
       new CodePatternShape(DerivedId, DerivedName, BaseId, BaseName, InheritsId, InheritsName),
@@ -254,6 +428,7 @@ public sealed class IntegrationCatalog
       ArrowHeadStyle.Hollow,
       onTypes,
       doesBlockLoops,
+      rules,
       sourcePoints,
       targetPoints,
       patterns);
@@ -266,6 +441,7 @@ public sealed class IntegrationCatalog
   {
     ItemKind[] onTypes = { ItemKind.Type };
     bool doesBlockLoops = true;
+    PatternRules rules = PatternRules.Explicit(ReferencesId);
 
     AddCodePattern(
       new CodePatternShape(TypePointId, TypePointName, InterfaceId, InterfaceName, ImplementsId, ImplementsName),
@@ -273,6 +449,38 @@ public sealed class IntegrationCatalog
       ArrowHeadStyle.Hollow,
       onTypes,
       doesBlockLoops,
+      rules,
+      sourcePoints,
+      targetPoints,
+      patterns);
+  }
+
+  private static void AddReferences(
+    List<SourceIntegrationPoint> sourcePoints,
+    List<TargetIntegrationPoint> targetPoints,
+    List<IntegrationPattern> patterns)
+  {
+    ItemKind[] onCodeBuildUnitsAndPackages =
+    {
+      ItemKind.Namespace,
+      ItemKind.CodeFolder,
+      ItemKind.CodeFile,
+      ItemKind.Type,
+      ItemKind.Member,
+      ItemKind.BuildUnit,
+      ItemKind.ExternalPackage,
+    };
+
+    bool doesBlockLoops = false;
+    PatternRules rules = PatternRules.RollUpOnly(PackageReferenceId);
+
+    AddCodePattern(
+      new CodePatternShape(ReferrerId, ReferrerName, ReferencedId, ReferencedName, ReferencesId, ReferencesName),
+      IntegrationIcon.Arrow,
+      ArrowHeadStyle.Open,
+      onCodeBuildUnitsAndPackages,
+      doesBlockLoops,
+      rules,
       sourcePoints,
       targetPoints,
       patterns);
@@ -286,6 +494,7 @@ public sealed class IntegrationCatalog
     ArrowHeadStyle arrowHead,
     ItemKind[] kinds,
     bool doesBlockLoops,
+    PatternRules rules,
     List<SourceIntegrationPoint> sourcePoints,
     List<TargetIntegrationPoint> targetPoints,
     List<IntegrationPattern> patterns)
@@ -300,7 +509,27 @@ public sealed class IntegrationCatalog
       new IntegrationPair(shape.SourceId, shape.TargetId),
     };
 
-    patterns.Add(new IntegrationPattern(shape.PatternId, shape.PatternName, pairs, doesBlockLoops, arrowHead));
+    IntegrationPattern pattern = new IntegrationPattern(
+      shape.PatternId,
+      shape.PatternName,
+      pairs,
+      doesBlockLoops,
+      arrowHead,
+      rules.Origin,
+      rules.DoesNeedCodeEnd,
+      rules.RollsUpInto);
+
+    patterns.Add(pattern);
+  }
+
+  // Where a pattern's links come from, whether it needs a code end, and what it rolls up into.
+  private sealed record PatternRules(PatternOrigin Origin, bool DoesNeedCodeEnd, ItemId? RollsUpInto)
+  {
+    // A pattern whose links are made, with no code end needed.
+    public static PatternRules Explicit(ItemId? rollsUpInto) => new PatternRules(PatternOrigin.Explicit, false, rollsUpInto);
+
+    // A pattern whose links are never made, drawn only when others roll up, with a code end.
+    public static PatternRules RollUpOnly(ItemId? rollsUpInto) => new PatternRules(PatternOrigin.RollUpOnly, true, rollsUpInto);
   }
 
   private sealed record CodePatternShape(

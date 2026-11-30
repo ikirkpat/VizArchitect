@@ -84,8 +84,10 @@ files it reads and writes through `VizArchitect.Core`.
   Open; external system: Edit, Rename, Remove; component: Open, Edit, Rename, Remove; build unit:
   Open, Edit, Rename, Edit Code, Generate Code / Refresh Code, Expand / Collapse, Remove; code
   boxes: Open, Expand / Collapse; every box also has Hide, before Remove where there is one; a
-  line with a mismatch: Refresh; a rolled-up code line: Show Breakdown, which says in a message how
-  many of its links follow each pattern). Code levels have no Add, Rename
+  hand-made or saved link: Remove; a line with a mismatch: Refresh; a line with rolled-up code
+  links: Show Breakdown, which says in a message the saved link it shows, if any, and how many of
+  its links follow each pattern, with the found patterns under each pattern they rolled up
+  through). Code levels have no Add, Rename
   or Remove. Each later level follows the same pattern.
 - **Items are linked by dragging or clicking from a hover icon.** Hovering a build unit, or a
   system in the world level, shows
@@ -98,8 +100,11 @@ files it reads and writes through `VizArchitect.Core`.
   pattern's name (View → Line Labels hides one pattern's labels on every level, keeping the lines
   and any mismatch marker; screen state, never saved); right-clicking a line opens its menu
   (Remove). On code levels, links between two boxes that are their own nodes get one labeled line
-  per pattern; links with an end inside a closed box roll up into one plain arrow per pair of
-  boxes, whatever their patterns, with no label or count. Types and members show their
+  per pattern; links with an end inside a closed box roll up into one labeled line per pair of
+  boxes and the pattern Core picks for them ("references" between code boxes, or a code box and a
+  build unit or package; "package reference" between build units and packages), with a count. On a
+  component's level, a saved link and the rolled-up "package reference" links between the same
+  two build units share one line. Types and members show their
   points' icons on hover too, but code links come only from the code: they can't be drawn or
   removed by hand.
 - **Boxes show who owns them.** The viewed build unit's boxes, and every owned box on levels
@@ -134,7 +139,9 @@ files it reads and writes through `VizArchitect.Core`.
   generated", a "code not found" badge with the reason in its tooltip, and a "new" badge on build
   units added or generated along the way, until the system closes. While code is generating, the
   map shows a busy overlay and editing is disabled. Selecting a mismatched line shows a warning bar
-  with the other build unit's last-generated time and a Refresh button.
+  with the other build unit's last-generated time and a Refresh button. Selecting a rolled-up
+  "package reference" line between two build units that no saved link joins shows the same bar,
+  saying the code uses a build unit nothing references, without a Refresh button.
 
 ### Text the user sees
 

@@ -18,7 +18,8 @@ map: nothing is below it, so it can't be drilled into or expanded.
 - Only public members of public types are shown, and only ones written in the code: property and
   event accessors and members the compiler makes aren't.
 - A call made through a hidden (non-public) member is credited to the public member that calls it.
-- Every member has the "reference" source point and the "target" target point automatically, and
+- Every member has the "reference" and "referrer" source points and the "target" and "referenced"
+  target points automatically, and
   they can't be removed.
 - A "calls" link may join a member to itself.
 - Nothing is below a member.
@@ -41,9 +42,9 @@ map: nothing is below it, so it can't be drilled into or expanded.
 
 - **belongs to** [Type](type.md)
 - **has many** [Source Integration Point](../../integration/source-integration-point.md) —
-  reference, automatically
-- **has many** [Target Integration Point](../../integration/target-integration-point.md) — target,
-  automatically
+  reference and referrer, automatically
+- **has many** [Target Integration Point](../../integration/target-integration-point.md) — target
+  and referenced, automatically
 - **is the source of** [Integration](../../integration/integration.md) — what it calls
 - **is the target of** [Integration](../../integration/integration.md) — what calls it
 - **is found by** [Language Adapter](../../adapters/language-adapter.md)

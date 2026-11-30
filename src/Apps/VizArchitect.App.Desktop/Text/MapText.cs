@@ -47,6 +47,12 @@ public static class MapText
   /// </summary>
   public const string MismatchFormat = "This link doesn't match the code of \"{0}\" as it was generated ({1}). Refresh it to update the link.";
 
+  /// <summary>
+  /// The warning for a rolled-up line between two build units that no saved link joins: {0} is the
+  /// build unit whose code uses the other, {1} the other.
+  /// </summary>
+  public const string MissingReferenceFormat = "The code of \"{0}\" uses \"{1}\", but no package reference joins them.";
+
   /// <summary>The warning for a mismatched line whose build unit is gone: {0} is its ID.</summary>
   public const string MismatchGoneFormat = "This link points into \"{0}\", which isn't in the system any more.";
 
@@ -118,6 +124,21 @@ public static class MapText
   /// name of the box they start in, {2} the name of the box they end in.
   /// </summary>
   public const string BreakdownHeadingFormat = "{0} links from \"{1}\" to \"{2}\":";
+
+  /// <summary>
+  /// The breakdown line for the saved link a line shows: {0} is its source point's name, {1} its
+  /// target point's.
+  /// </summary>
+  public const string BreakdownSavedLinkFormat = "{0} → {1} (saved)";
+
+  /// <summary>
+  /// The breakdown line for a pattern links rolled up through: {0} is its name, {1} how many links,
+  /// {2} the count of each of their own patterns.
+  /// </summary>
+  public const string BreakdownWithPartsFormat = "{0}: {1} ({2})";
+
+  /// <summary>What goes between the counts of the links' own patterns in a breakdown line.</summary>
+  public const string BreakdownPartsSeparator = ", ";
 
   /// <summary>Goes between the names in one part of a type box's base types.</summary>
   public const string BaseTypeNameSeparator = ", ";

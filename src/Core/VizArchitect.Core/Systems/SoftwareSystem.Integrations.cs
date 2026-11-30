@@ -16,6 +16,9 @@ public sealed partial class SoftwareSystem
   /// <summary>Why a build unit can't be linked to again through the same pair.</summary>
   public const string AlreadyLinkedReason = "Already linked.";
 
+  /// <summary>Why a link of a roll-up-only pattern, such as "references", can't be made.</summary>
+  public const string RollUpOnlyReason = "These lines only appear when links inside closed boxes roll up; they can't be made.";
+
   /// <summary>Why a build unit can't be linked to when the link would lead back to its source.</summary>
   public const string LoopReason = "This would make a loop.";
 
@@ -145,6 +148,7 @@ public sealed partial class SoftwareSystem
     SourceIntegrationPoint sourcePoint = SourcePointOn(link.SourcePointId, link.Source.Kind);
     TargetIntegrationPoint targetPoint = TargetPointOn(link.TargetPointId, link.Target.Kind);
     IntegrationPattern pattern = IntegrationCatalog.BuiltIn.Pattern(link.PatternId);
+    RequireNotRollUpOnly(pattern);
     if (!pattern.HasPair(sourcePoint.Id, targetPoint.Id))
     {
       throw new DomainRuleException($"\"{pattern.Name}\" doesn't link \"{sourcePoint.Name}\" to \"{targetPoint.Name}\".");
@@ -154,6 +158,14 @@ public sealed partial class SoftwareSystem
     if (refusedReason is not null)
     {
       throw new DomainRuleException(refusedReason);
+    }
+  }
+
+  private static void RequireNotRollUpOnly(IntegrationPattern pattern)
+  {
+    if (pattern.Origin == PatternOrigin.RollUpOnly)
+    {
+      throw new DomainRuleException(RollUpOnlyReason);
     }
   }
 
@@ -314,6 +326,14 @@ public sealed partial class SoftwareSystem
         return "a type";
       case ItemKind.Member:
         return "a member";
+      case ItemKind.Namespace:
+        return "a namespace";
+      case ItemKind.CodeFolder:
+        return "a code folder";
+      case ItemKind.CodeFile:
+        return "a code file";
+      case ItemKind.ExternalPackage:
+        return "an external package";
       default:
         return "a component";
     }

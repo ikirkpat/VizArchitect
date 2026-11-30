@@ -26,6 +26,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
   [ObservableProperty]
   [NotifyPropertyChangedFor(nameof(MismatchText))]
+  [NotifyPropertyChangedFor(nameof(IsMismatchRefreshShown))]
   private MapLineViewModel? selectedLine;
 
   private readonly List<CodeBoxRef> expanded = new List<CodeBoxRef>();
@@ -76,12 +77,18 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
   /// <summary>
   /// The warning shown above the map while a mismatched line is selected: which build unit its far
-  /// end is in, and when that build unit's code was last generated. Null otherwise.
+  /// end is in, and when that build unit's code was last generated. For a selected line whose code
+  /// uses a build unit no saved link joins it to, says so. Null otherwise.
   /// </summary>
   public string? MismatchText
   {
     get
     {
+      if (SelectedLine?.IsMissingReference == true)
+      {
+        return MissingReferenceText(SelectedLine);
+      }
+
       MismatchDto? mismatch = SelectedLine?.Mismatch;
       if (mismatch is null)
       {
@@ -97,6 +104,12 @@ public abstract partial class MapLevelViewModel : ObservableObject
       return string.Format(CultureInfo.CurrentCulture, MapText.MismatchFormat, mismatch.BuildUnitName, generated);
     }
   }
+
+  /// <summary>
+  /// Whether the warning above the map offers Refresh: only for a mismatched line, since refreshing
+  /// doesn't add a missing reference.
+  /// </summary>
+  public bool IsMismatchRefreshShown => SelectedLine?.Mismatch is not null;
 
   /// <summary>
   /// The entries of the menu shown when empty space on this level is right-clicked.
@@ -354,8 +367,9 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   /// <summary>
-  /// The line for links found in code, between two boxes on a code map: labeled with their pattern
-  /// and count, or, for links rolled up from inside closed boxes, a plain arrow with no label.
+  /// The line for links found in code, between two boxes on a code map, labeled with its pattern
+  /// and count: the links' own pattern, or the one they roll up into from inside closed boxes. A
+  /// plain rolled-up line, which no pattern can join, has no label.
   /// </summary>
   /// <param name="line">The line Core gave.</param>
   /// <param name="keyOf">The key of the box shown for a code box.</param>
@@ -363,19 +377,20 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     string sourceKey = keyOf(line.From);
     string targetKey = keyOf(line.To);
-    bool isRollUp = line.PatternName is null;
     string label = line.PatternName ?? string.Empty;
 
     return new MapLineViewModel(
-      null,
+      line.Link,
       sourceKey,
       targetKey,
       label,
       line.Count,
       line.Mismatch,
       line.ArrowHead,
-      isRollUp,
-      line.Breakdown);
+      line.IsRollUp,
+      line.Breakdown,
+      line.IsMissingReference,
+      line.LinkPoints);
   }
 
   /// <summary>
@@ -483,31 +498,64 @@ public abstract partial class MapLevelViewModel : ObservableObject
     OnSelectionChanged();
   }
 
-  // Says how many of the selected rolled-up line's links follow each pattern, and between which
-  // boxes.
+  // Says between which boxes the selected rolled-up line runs, the saved link it shows if any, and
+  // how many of its links follow each pattern, with their own patterns under those they rolled up
+  // through.
   [RelayCommand(CanExecute = nameof(IsRollUpSelected))]
   private async Task ShowBreakdown()
   {
     MapLineViewModel line = SelectedLine!;
+    List<string> messageLines = new List<string> { BreakdownHeading(line) };
+    if (line.LinkPoints is not null)
+    {
+      string savedLink = string.Format(CultureInfo.CurrentCulture, MapText.BreakdownSavedLinkFormat, line.LinkPoints.SourcePointName, line.LinkPoints.TargetPointName);
+      messageLines.Add(savedLink);
+    }
+
+    messageLines.AddRange(line.Breakdown.Select(BreakdownLine));
+    string message = string.Join(Environment.NewLine, messageLines);
+    await Dialogs.ShowInfo(DialogText.BreakdownTitle, message);
+  }
+
+  private string BreakdownHeading(MapLineViewModel line)
+  {
     string fromName = NameOfBox(line.SourceKey);
     string toName = NameOfBox(line.TargetKey);
-    string heading = string.Format(
+
+    return string.Format(
       CultureInfo.CurrentCulture,
       MapText.BreakdownHeadingFormat,
       line.Count,
       fromName,
       toName);
+  }
 
-    IEnumerable<string> patternLines = line.Breakdown
-      .Select(count => string.Format(CultureInfo.CurrentCulture, DialogText.LinkCountLineFormat, count.PatternName, count.Count));
+  private static string BreakdownLine(PatternCountDto count)
+  {
+    if (count.Parts.Count == 0)
+    {
+      return PatternCountText(count);
+    }
 
-    string message = string.Join(Environment.NewLine, patternLines.Prepend(heading));
-    await Dialogs.ShowInfo(DialogText.BreakdownTitle, message);
+    string parts = string.Join(MapText.BreakdownPartsSeparator, count.Parts.Select(PatternCountText));
+    return string.Format(CultureInfo.CurrentCulture, MapText.BreakdownWithPartsFormat, count.PatternName, count.Count, parts);
+  }
+
+  private static string PatternCountText(PatternCountDto count)
+  {
+    return string.Format(CultureInfo.CurrentCulture, DialogText.LinkCountLineFormat, count.PatternName, count.Count);
   }
 
   private bool IsRollUpSelected() => SelectedLine?.IsRollUp == true;
 
   private string NameOfBox(string key) => AllBoxes.First(box => box.Key == key).Name;
+
+  private string MissingReferenceText(MapLineViewModel line)
+  {
+    string userName = NameOfBox(line.SourceKey);
+    string usedName = NameOfBox(line.TargetKey);
+    return string.Format(CultureInfo.CurrentCulture, MapText.MissingReferenceFormat, userName, usedName);
+  }
 
   // The hidden boxes' keys, with the keys of every box inside them.
   private static HashSet<string> OffScreenKeysOf(List<MapBoxViewModel> boxes, HashSet<string> hiddenKeys)

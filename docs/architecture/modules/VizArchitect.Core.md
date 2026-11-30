@@ -43,8 +43,16 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   (`ForCode`).
   `Systems/Integrations/` holds the built-in integration catalog (`IntegrationCatalog.BuiltIn`,
   `SourceIntegrationPoint`, `TargetIntegrationPoint`, `IntegrationPattern`, `IntegrationPair`,
-  `PatternPair`), with the `package reference` pattern between build units, the `calls out to`
-  pattern between systems, and `calls`, `inherits` and `implements` between types and members; it's fixed in code and never saved, and links refer to its entries by ID. Every
+  `PatternPair`), with the `package reference` pattern between build units (its "package" point
+  is on external packages too), the `calls out to` pattern between systems, `calls`, `inherits` and
+  `implements` between types and members, and `references`, which joins any code item to another
+  or to a build unit or package and is only ever drawn when links roll up. Each pattern has an
+  `Origin` (`Explicit`, or `RollUpOnly` for `references`), `DoesNeedCodeEnd`, and `RollsUpInto`,
+  the pattern its links roll up into (calls, inherits, implements → references → package
+  reference). `RollUpFor` climbs that chain to the first pattern that `CanJoin` two kinds of box,
+  and `StepBelow` gives the pattern just below a line's for its breakdown; the catalog refuses a
+  roll-up chain that loops when it's made. `SourcePointsOn` leaves out points only roll-up-only
+  patterns use. It's fixed in code and never saved, and links refer to its entries by ID. Every
   domain rule lives here. It uses `ItemId`, `CodePath` and `DomainRuleException` from
   `VizArchitect.Domain.Common`, and depends on nothing else in the module.
 - **`Editing/`** — the open system and its unsaved work. `SystemSessions` starts or opens a system
@@ -71,8 +79,12 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   the system's grouping, other build units and packages closed (or holding only their touched
   nodes once expanded, each closed until it's expanded too), links between
   their own two nodes as one line per pattern with a count, links with an end inside a closed box
-  rolled up to the nearest shown boxes as one line per pair of boxes with no pattern (whatever
-  patterns they follow), boxes at the edge for far ends (a member
+  rolled up to the nearest shown boxes, under the pattern `IntegrationCatalog.RollUpFor` picks for
+  the two boxes' kinds, one line per pair and pattern with a count and a nested breakdown (a plain
+  line, with no pattern, only when no pattern in the chain fits); on a component's level, the saved
+  links that start at its build units, with the rolled-up lines of the same boxes and pattern merged
+  into them (`LineTally`, on every such saved line) and a missing-reference mark on a rolled-up line
+  between build units that no saved link shares; boxes at the edge for far ends (a member
   shown as its nearest parent, holding it once expanded), each type box's base types (the
   names its inherits and implements links point to, from `CodeIndex.BaseTypeLinksOf`, shown
   whether or not their packages are), mismatches and the breadcrumb path. `CodeIndex` indexes nodes and links for it; `OpenSystemApi` keeps one until
@@ -218,6 +230,8 @@ Rules in the code today:
   `OpenSystemApi`).
 - A build unit's generated contents come only from `GenerateCodeChange`; no other change touches
   them.
+- A link whose pattern is roll-up only ("references") is never made, by hand or from code
+  (`RollUpOnlyReason`).
 - Code links follow their own rules, checked in `SetBuildUnitCode`: the source node is in that
   build unit, the pattern pairs the points, the points are allowed on the ends' kinds (`Type`,
   `Member`), one link per pair. A "calls" link may join a node to itself. A far end that isn't

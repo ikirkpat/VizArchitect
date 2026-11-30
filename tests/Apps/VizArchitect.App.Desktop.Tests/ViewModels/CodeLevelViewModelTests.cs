@@ -444,13 +444,33 @@ public class CodeLevelViewModelTests
   }
 
   [Fact]
+  public void Reload_RolledUpReferencesLine_IsLabeledAndIsARollUp()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    CodeBoxDto root = Box("T:Shop.Root", "Root", "«class»", CodeNodeKind.Type);
+    CodeBoxDto orders = Box("N:Shop.Orders", "Orders", "«namespace»", CodeNodeKind.Namespace);
+    CodeLineDto references = new CodeLineDto(root.Ref, orders.Ref, "references", 4, null, IsRollUp: true);
+    openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(new[] { root, orders }, new[] { references }, ApiPath));
+
+    // When
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // Then
+    MapLineViewModel line = Assert.Single(level.Lines);
+    Assert.Equal("references", line.Label);
+    Assert.Equal(4, line.Count);
+    Assert.True(line.IsRollUp);
+  }
+
+  [Fact]
   public void LineMenu_OnARolledUpLine_HasShowBreakdown_AndOnAPatternLineDoesNot()
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
     CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
     CodeBoxDto line = Box("T:Shop.Line", "Line", "«class»", CodeNodeKind.Type);
-    CodeLineDto rolledUp = new CodeLineDto(order.Ref, line.Ref, null, 3, null);
+    CodeLineDto rolledUp = new CodeLineDto(order.Ref, line.Ref, "references", 3, null, IsRollUp: true);
     CodeLineDto calls = new CodeLineDto(line.Ref, order.Ref, "calls", 1, null);
     openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(new[] { order, line }, new[] { rolledUp, calls }, ApiPath));
     CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
@@ -467,14 +487,14 @@ public class CodeLevelViewModelTests
   }
 
   [Fact]
-  public async Task ShowBreakdown_ShowsEachPatternsCountBetweenTheTwoBoxes()
+  public async Task ShowBreakdown_OnAReferencesLine_ShowsEachFoundPatternsCount()
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
     CodeBoxDto root = Box("T:Shop.Root", "Root", "«class»", CodeNodeKind.Type);
     CodeBoxDto orders = Box("N:Shop.Orders", "Orders", "«namespace»", CodeNodeKind.Namespace);
     PatternCountDto[] breakdown = { new PatternCountDto("calls", 3), new PatternCountDto("inherits", 2) };
-    CodeLineDto rolledUp = new CodeLineDto(root.Ref, orders.Ref, null, 5, null, ArrowHeadStyle.Open, breakdown);
+    CodeLineDto rolledUp = new CodeLineDto(root.Ref, orders.Ref, "references", 5, null, ArrowHeadStyle.Open, breakdown, IsRollUp: true);
     openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(new[] { root, orders }, new[] { rolledUp }, ApiPath));
     ScriptedDialogService dialogs = new ScriptedDialogService();
     CodeLevelViewModel level = new CodeLevelViewModel(openSystem, ApiScope, dialogs, opened => { }, NoGeneration, () => CodeShowOptions.Default);

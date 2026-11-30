@@ -192,7 +192,7 @@ public class CodeMapBuilderTests
   }
 
   [Fact]
-  public void Lines_EndsInsideClosedBoxes_OfEveryPattern_RollUpIntoOneLineWithNoPattern()
+  public void Lines_EndsInsideClosedTypes_OfEveryPattern_RollUpIntoOneReferencesLine()
   {
     // Given
     SoftwareSystem system = SystemWithApiCode(
@@ -207,10 +207,26 @@ public class CodeMapBuilderTests
     CodeMapLine line = Assert.Single(map.Lines);
     Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Root")), line.From);
     Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("N:Shop.Orders")), line.To);
-    Assert.Null(line.PatternId);
+    Assert.Equal(IntegrationCatalog.ReferencesId, line.PatternId);
+    Assert.True(line.IsRollUp);
     Assert.Equal(3, line.Count);
     CodePatternCount[] breakdown = { new CodePatternCount(IntegrationCatalog.CallsId, 2), new CodePatternCount(IntegrationCatalog.InheritsId, 1) };
     Assert.Equal(breakdown, line.Breakdown);
+  }
+
+  [Fact]
+  public void Lines_DirectLineBetweenOwnNodes_IsNotARollUp()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Orders.Order.Save", Api, "T:Shop.Orders.Order.Line", ItemKind.Type));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"));
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Equal(IntegrationCatalog.CallsId, line.PatternId);
+    Assert.False(line.IsRollUp);
   }
 
   [Fact]
@@ -228,7 +244,8 @@ public class CodeMapBuilderTests
     CodeBoxKey order = new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Orders.Order"));
     CodeBoxKey root = new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Root"));
     Assert.All(map.Lines, line => Assert.Equal((order, root), (line.From, line.To)));
-    Assert.Equal(new ItemId?[] { IntegrationCatalog.InheritsId, null }, map.Lines.Select(line => line.PatternId));
+    Assert.Equal(new ItemId?[] { IntegrationCatalog.InheritsId, IntegrationCatalog.ReferencesId }, map.Lines.Select(line => line.PatternId));
+    Assert.Equal(new[] { false, true }, map.Lines.Select(line => line.IsRollUp));
   }
 
   [Fact]
@@ -465,9 +482,11 @@ public class CodeMapBuilderTests
     Assert.Equal(CodeOwnership.External, map.Boxes.Single(box => box.Key.Owner == json).Ownership);
     CodeMapLine toCore = Assert.Single(map.Lines, line => line.To == new CodeBoxKey(Core, null));
     Assert.Equal(new CodeBoxKey(Api, null), toCore.From);
-    Assert.Null(toCore.PatternId);
+    Assert.Equal(IntegrationCatalog.PackageReferenceId, toCore.PatternId);
+    Assert.True(toCore.IsRollUp);
     Assert.Equal(2, toCore.Count);
-    Assert.Single(map.Lines, line => line.To == new CodeBoxKey(json, null));
+    CodeMapLine toJson = Assert.Single(map.Lines, line => line.To == new CodeBoxKey(json, null));
+    Assert.Equal(IntegrationCatalog.PackageReferenceId, toJson.PatternId);
     Assert.Empty(map.Path);
   }
 
@@ -577,6 +596,42 @@ public class CodeMapBuilderTests
     Assert.True(box.IsExpanded);
     Assert.Equal(new[] { "N:Shop" }, KeysOf(box.Children));
     Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("N:Shop")), Assert.Single(map.Lines).From);
+  }
+
+  [Fact]
+  public void ComponentScope_ExpandedBuildUnitNamespaceToClosedBuildUnit_IsAReferencesLine()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system);
+    CodeBoxKey api = new CodeBoxKey(Api, null);
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId), expanded: new[] { api });
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("N:Shop")), line.From);
+    Assert.Equal(new CodeBoxKey(Core, null), line.To);
+    Assert.Equal(IntegrationCatalog.ReferencesId, line.PatternId);
+    Assert.True(line.IsRollUp);
+  }
+
+  [Fact]
+  public void BoxScope_ClosedNamespaceToEdgeBuildUnit_IsAReferencesLine()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system);
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForBox(new CodeBoxKey(Api, null)));
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("N:Shop")), line.From);
+    Assert.Equal(new CodeBoxKey(Core, null), line.To);
+    Assert.Equal(IntegrationCatalog.ReferencesId, line.PatternId);
   }
 
   [Fact]
@@ -864,6 +919,205 @@ public class CodeMapBuilderTests
 
     // Then
     Assert.All(map.Boxes, box => Assert.Null(box.BaseTypes));
+  }
+
+  [Fact]
+  public void ComponentScope_SavedLinkAndRollUpBetweenTheSameBuildUnits_AreOneLine()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Orders.Order.Save", Core, "M:Core.Store.Write", ItemKind.Member),
+      Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system);
+    Integration saved = SourceReference(ApiId, CoreId);
+    system.AddIntegration(saved);
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId));
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Equal(new CodeBoxKey(Api, null), line.From);
+    Assert.Equal(new CodeBoxKey(Core, null), line.To);
+    Assert.Equal(saved, line.SavedLink);
+    Assert.Equal(IntegrationCatalog.PackageReferenceId, line.PatternId);
+    Assert.True(line.IsRollUp);
+    Assert.Equal(2, line.Count);
+    Assert.False(line.IsMissingReference);
+  }
+
+  [Fact]
+  public void ComponentScope_TwoSavedLinksBetweenTheSameBuildUnits_EachGetsTheRollUp()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system);
+    Integration sourceReference = SourceReference(ApiId, CoreId);
+    Integration packageManager = new Integration(LinkEnd.ForBuildUnit(OrdersId, ApiId), IntegrationCatalog.PackageManagerId, LinkEnd.ForBuildUnit(OrdersId, CoreId), IntegrationCatalog.PackageId, IntegrationCatalog.PackageReferenceId);
+    system.AddIntegration(sourceReference);
+    system.AddIntegration(packageManager);
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId));
+
+    // Then
+    Assert.Equal(new[] { packageManager, sourceReference }.OrderBy(link => link.SourcePointId.Value), map.Lines.Select(line => line.SavedLink!).OrderBy(link => link.SourcePointId.Value));
+    Assert.All(map.Lines, line => Assert.Equal(1, line.Count));
+    Assert.All(map.Lines, line => Assert.True(line.IsRollUp));
+  }
+
+  [Fact]
+  public void ComponentScope_SavedLinkWithNoCodeLinks_IsItsOwnLine()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode();
+    GiveCoreCode(system);
+    Integration saved = SourceReference(ApiId, CoreId);
+    system.AddIntegration(saved);
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId));
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Equal(saved, line.SavedLink);
+    Assert.Equal(IntegrationCatalog.PackageReferenceId, line.PatternId);
+    Assert.False(line.IsRollUp);
+    Assert.Equal(1, line.Count);
+  }
+
+  [Fact]
+  public void ComponentScope_SavedLinkToAnotherComponentsBuildUnit_EndsAtItsEdgeBox()
+  {
+    // Given
+    ItemId billingId = ItemId.Parse("billing");
+    ItemId sharedId = ItemId.Parse("shared");
+    SoftwareSystem system = SystemWithApiCode();
+    system.AddComponent(billingId, "Billing", null);
+    system.AddBuildUnit(billingId, sharedId, "Shared", null, null);
+    system.ReplaceCodeSourceReferences(LinkEnd.ForBuildUnit(OrdersId, ApiId), new[] { LinkEnd.ForBuildUnit(billingId, sharedId) });
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId));
+
+    // Then
+    CodeBoxKey shared = new CodeBoxKey(CodeOwner.ForBuildUnit(billingId, sharedId), null);
+    CodeMapBox edge = Assert.Single(map.Boxes, box => box.IsAtEdge);
+    Assert.Equal(shared, edge.Key);
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Equal(shared, line.To);
+    Assert.NotNull(line.SavedLink);
+  }
+
+  [Fact]
+  public void ComponentScope_RollUpBetweenBuildUnitsWithNoSavedLink_IsMissingReference()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system);
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId));
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Null(line.SavedLink);
+    Assert.True(line.IsMissingReference);
+  }
+
+  [Fact]
+  public void ComponentScope_RollUpIntoAPackage_IsNotMissingReference()
+  {
+    // Given
+    CodeOwner json = CodeOwner.ForPackage("json@1.0.0");
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", json, "M:Json.Convert.Write", ItemKind.Member));
+    GiveJsonPackage(system);
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId));
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Equal(IntegrationCatalog.PackageReferenceId, line.PatternId);
+    Assert.False(line.IsMissingReference);
+  }
+
+  [Fact]
+  public void ComponentScope_PackageReferenceBreakdown_IsReferencesWithItsFoundPatternsUnderIt()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Orders.Order.Save", Core, "M:Core.Store.Write", ItemKind.Member),
+      Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member),
+      Inherits(Api, "T:Shop.Orders.Order", Core, "T:Core.Store"));
+    GiveCoreCode(system);
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId));
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    CodePatternCount references = Assert.Single(line.Breakdown);
+    Assert.Equal(IntegrationCatalog.ReferencesId, references.PatternId);
+    Assert.Equal(3, references.Count);
+    Assert.Equal(new[] { new CodePatternCount(IntegrationCatalog.CallsId, 2), new CodePatternCount(IntegrationCatalog.InheritsId, 1) }, references.Parts);
+  }
+
+  [Fact]
+  public void BoxScope_ReferencesBreakdown_IsTheFoundPatternsWithNoParts()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Orders.Order.Save", ItemKind.Member),
+      Inherits(Api, "T:Shop.Root", Api, "T:Shop.Orders.Order"));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "N:Shop"));
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Equal(new[] { IntegrationCatalog.CallsId, IntegrationCatalog.InheritsId }, line.Breakdown.Select(count => count.PatternId));
+    Assert.All(line.Breakdown, count => Assert.Empty(count.Parts));
+  }
+
+  [Fact]
+  public void ComponentScope_AfterTheSavedLinkIsRemoved_TheRollUpIsMissingReference()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system);
+    Integration saved = SourceReference(ApiId, CoreId);
+    system.AddIntegration(saved);
+
+    // When
+    system.RemoveIntegration(saved);
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId));
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Null(line.SavedLink);
+    Assert.Equal(IntegrationCatalog.PackageReferenceId, line.PatternId);
+    Assert.True(line.IsMissingReference);
+  }
+
+  [Fact]
+  public void ComponentScope_SelfCallInsideAClosedBuildUnit_IsNotShown()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Root.Run", ItemKind.Member));
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId));
+
+    // Then
+    Assert.Empty(map.Lines);
+  }
+
+  private static Integration SourceReference(ItemId sourceId, ItemId targetId)
+  {
+    LinkEnd source = LinkEnd.ForBuildUnit(OrdersId, sourceId);
+    LinkEnd target = LinkEnd.ForBuildUnit(OrdersId, targetId);
+    return new Integration(source, IntegrationCatalog.SourceReferenceId, target, IntegrationCatalog.SourceCodeId, IntegrationCatalog.PackageReferenceId);
   }
 
   private static IEnumerable<CodeMapBox> Flatten(CodeMapBox box)

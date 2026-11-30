@@ -12,7 +12,10 @@ from the source box to the target box, labeled with its pattern's name. Made out
 part of the system's [Actual State](../map/actual-state.md). Links can also be found in the code,
 not made by hand: "calls", "inherits" and "implements" links between types and members, in the same
 build unit, another build unit of the system, or an external package, and "source reference" links
-between build units whose projects refer to each other.
+between build units whose projects refer to each other. When a link found in code has its ends
+hidden inside two shown boxes, it's drawn under the first pattern in its roll-up chain that can join
+them, on the same line as any saved links of that pattern between them; with two such saved links,
+it's counted on both. No link ever follows "references"; it's only a roll-up.
 
 **Also known as:** "link" for short. "Installs" integration in the first draft of request 005.
 
@@ -28,6 +31,12 @@ between build units whose projects refer to each other.
 - If the source point or the pattern blocks loops, a link that would lead back to its source
   through that pattern's links is refused ("This would make a loop.").
 - It has no name or other details of its own.
+- No link follows a roll-up-only pattern ("references"): it can't be made by hand or found in code.
+- A rolled-up "package reference" line between two build units that no saved "package reference"
+  link joins carries a warning; one into an external package, and any "references" line, doesn't.
+- Removing a saved link that shares its line with rolled-up links leaves the line, now warned.
+- A line's breakdown lists its saved link, if any, each pattern its links climbed through with a
+  count, and the found patterns under each.
 - Removing either build unit, or their component, or removing either external system, removes the
   link. An ID change keeps it.
 - Removing a link never asks first. Adding or removing one is unsaved work until File → Save.

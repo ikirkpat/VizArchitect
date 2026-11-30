@@ -166,18 +166,25 @@ public static class SystemMapper
     return null;
   }
 
-  private static IntegrationDto ToDto(Integration integration)
+  /// <summary>
+  /// A link, as the Api names it.
+  /// </summary>
+  public static IntegrationRef ToRef(Integration integration)
   {
     LinkEndRef source = ToRef(integration.Source);
     LinkEndRef target = ToRef(integration.Target);
 
-    IntegrationRef link = new IntegrationRef(
+    return new IntegrationRef(
       source,
       integration.SourcePointId,
       target,
       integration.TargetPointId,
       integration.PatternId);
+  }
 
+  private static IntegrationDto ToDto(Integration integration)
+  {
+    IntegrationRef link = ToRef(integration);
     string patternName = IntegrationCatalog.BuiltIn.Pattern(integration.PatternId).Name;
     return new IntegrationDto(link, patternName, integration.IsFromCode);
   }

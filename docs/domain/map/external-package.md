@@ -15,6 +15,10 @@ unless the user turns on View → Show Platform Libraries.
 
 **Rules:**
 - An external package comes only from the code; it can't be added, changed or removed by hand.
+- Every one has the "referrer" source point and the "referenced" and "package" target points
+  automatically. They're used only when links roll up: "references" lines from code items, and
+  "package reference" lines from build units whose code uses it. No saved link ends at one, so a
+  "package reference" line into it never warns.
 - There's one external package per name and version; two build units using the same package at
   the same version share it.
 - It holds only the types and members the system's code touches, and the namespaces holding them.
@@ -59,6 +63,10 @@ holds the touched types and members, each closed until it's expanded too.
 - **is used by** [Build Unit](build-unit.md) — the build units whose code touches it
 - **has many** [Namespace](code/namespace.md) — the ones holding touched types
 - **has many** [Type](code/type.md) — only the touched ones
+- **has many** [Source Integration Point](../integration/source-integration-point.md) — referrer,
+  automatically
+- **has many** [Target Integration Point](../integration/target-integration-point.md) —
+  referenced and package, automatically
 - **is found by** [Language Adapter](../adapters/language-adapter.md)
 
 **Sources:** [Request 007](../../../specs/007-build-unit-code-map/request.md),

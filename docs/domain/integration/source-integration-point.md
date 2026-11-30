@@ -7,8 +7,11 @@ pairs it with the target points a link from it can reach. Today these come built
 manager" and "source reference", both with the package icon, both on every
 [Build Unit](../map/build-unit.md) automatically; "system dependency", with the arrow icon, on
 every system (the open system and every external system) automatically; "reference", with the
-call icon, on every type and member automatically; and "derived", with the inherits icon, and
-"type", with the implements icon, on every type automatically. The user starts a link by hovering over a build
+call icon, on every type and member automatically; "derived", with the inherits icon, and
+"type", with the implements icon, on every type automatically; and "referrer", with the arrow
+icon, on every namespace, code folder, code file, type, member, build unit and
+[External Package](../map/external-package.md) automatically, the source point of "references".
+The user starts a link by hovering over a build
 unit and pressing one of its source points' icons, which appear beside the box; hovering an icon
 shows its name.
 
@@ -24,6 +27,9 @@ shows its name.
 - Built-in source points are part of the product and can't be changed.
 - "reference" is for types and members only; "derived" and "type" are for types only.
 - "reference" doesn't block loops; "derived" and "type" do.
+- "referrer" is on every code item, build unit and external package; it doesn't block loops.
+- A point is offered for drawing a link by hand only if a pattern whose links are made uses it, so
+  "referrer" is never offered: only the roll-up-only "references" uses it.
 
 **Watch out:** the product notes describe an integration point as one named place on an item that
 others connect to, with fields set by its pattern (Q27, Q34, Contradiction A). Here a point is

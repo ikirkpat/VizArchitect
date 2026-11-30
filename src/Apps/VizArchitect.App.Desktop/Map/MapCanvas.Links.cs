@@ -451,7 +451,7 @@ public sealed partial class MapCanvas
         continue;
       }
 
-      bool isLabelShown = !line.IsRollUp && HiddenLabels?.Contains(line.Label) != true;
+      bool isLabelShown = line.Label.Length > 0 && HiddenLabels?.Contains(line.Label) != true;
       if (line.SourceKey == line.TargetKey)
       {
         SelfLoop loop = LinkGeometry.SelfLoop(from);
@@ -612,10 +612,11 @@ public sealed partial class MapCanvas
     DrawMismatchMarker(context, drawn, background);
   }
 
-  // A mismatched line gets a warning dot with "!" just left of its label.
+  // A mismatched line, or one missing a reference, gets a warning dot with "!" just left of its
+  // label.
   private static void DrawMismatchMarker(DrawingContext context, DrawnLine drawn, Rect labelBackground)
   {
-    if (drawn.Line.Mismatch is null)
+    if (!drawn.Line.HasWarning)
     {
       return;
     }

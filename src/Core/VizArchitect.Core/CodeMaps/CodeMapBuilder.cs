@@ -90,10 +90,34 @@ public sealed class CodeMapBuilder
 
     List<CodeMapBox> boxes = owners.Select(ViewedOwnerBox).ToList();
     AddLines(owners, end => owners.Contains(end.CodeOwner!) && HasNode(end), PlaceOffComponentLevel);
+    AddSavedLinks(componentId, owners);
 
     IEnumerable<CodeMapBox> foreignBoxes = foreign.Owners.Select(ForeignBoxOnComponentLevel);
     List<CodeMapBox> allBoxes = boxes.Concat(foreignBoxes).ToList();
     return new CodeMap(allBoxes, lines.All(), Array.Empty<CodeCrumb>());
+  }
+
+  // Every saved link from one of the component's build units to a build unit gets a line between
+  // their boxes; a build unit in another component is shown at the edge, as code links show it.
+  private void AddSavedLinks(ItemId componentId, IReadOnlyCollection<CodeOwner> owners)
+  {
+    IEnumerable<Integration> savedLinks = system.Integrations
+      .Where(link => link.Source.Kind == ItemKind.BuildUnit && link.Source.ComponentId == componentId)
+      .Where(link => link.Target.Kind == ItemKind.BuildUnit);
+
+    foreach (Integration link in savedLinks)
+    {
+      CodeOwner source = CodeOwner.ForBuildUnit(link.Source.ComponentId!, link.Source.Id!);
+      CodeOwner target = CodeOwner.ForBuildUnit(link.Target.ComponentId!, link.Target.Id!);
+      if (!owners.Contains(target))
+      {
+        foreign.Touch(target, null);
+      }
+
+      CodeBoxKey from = new CodeBoxKey(source, null);
+      CodeBoxKey to = new CodeBoxKey(target, null);
+      lines.AddSaved(from, to, link);
+    }
   }
 
   private void RequireScope(CodeBoxKey box)
@@ -165,31 +189,79 @@ public sealed class CodeMapBuilder
         continue;
       }
 
-      bool isSelfLink = link.Source == link.Target;
-      if (from == to && !isSelfLink)
+      if (from == to && !IsShownSelfLink(link, from))
       {
         continue;
       }
 
       CodeMismatch? mismatch = isTargetInside ? null : MismatchOf(link.Target);
-      ItemId? patternId = PatternOfLineFor(link, from, to);
-      lines.Add(from, to, patternId, link.PatternId, mismatch);
+      LineShape shape = LineShapeFor(link, from, to);
+      ItemId step = StepFor(link, shape);
+      lines.Add(from, to, shape.PatternId, shape.IsRollUp, step, link.PatternId, mismatch);
     }
   }
 
+  // A link from a node to itself, shown as a loop on that node's own box. One rolled up to a box
+  // around it is inside one closed box, like any other link within it, and isn't shown.
+  private static bool IsShownSelfLink(Integration link, CodeBoxKey box)
+  {
+    CodeBoxKey ownBox = new CodeBoxKey(link.Source.CodeOwner!, link.Source.CodeKey!);
+    return link.Source == link.Target && box == ownBox;
+  }
+
   // A link drawn between its own two nodes keeps its pattern. One rolled up to a box holding
-  // either end has none, so the links of every pattern between two boxes become one line.
-  private static ItemId? PatternOfLineFor(Integration link, CodeBoxKey from, CodeBoxKey to)
+  // either end takes the pattern its pattern rolls up into for those two boxes, or none (a plain
+  // line) when nothing along its roll-up chain can join them.
+  private LineShape LineShapeFor(Integration link, CodeBoxKey from, CodeBoxKey to)
   {
     CodeBoxKey sourceBox = new CodeBoxKey(link.Source.CodeOwner!, link.Source.CodeKey!);
     CodeBoxKey targetBox = new CodeBoxKey(link.Target.CodeOwner!, link.Target.CodeKey!);
     bool isRolledUp = from != sourceBox || to != targetBox;
-    if (isRolledUp)
+    if (!isRolledUp)
     {
-      return null;
+      return new LineShape(link.PatternId, false);
     }
 
-    return link.PatternId;
+    ItemKind fromKind = KindOf(from, link.Source);
+    ItemKind toKind = KindOf(to, link.Target);
+    IntegrationPattern? rolledInto = IntegrationCatalog.BuiltIn.RollUpFor(link.PatternId, fromKind, toKind);
+    return new LineShape(rolledInto?.Id, true);
+  }
+
+  // The pattern a link is counted under in its line's breakdown: just below the line's on the link's
+  // roll-up chain, or its own on a line of its own pattern or a plain one.
+  private static ItemId StepFor(Integration link, LineShape shape)
+  {
+    if (shape.PatternId is null)
+    {
+      return link.PatternId;
+    }
+
+    return IntegrationCatalog.BuiltIn.StepBelow(link.PatternId, shape.PatternId);
+  }
+
+  // The kind of item a shown box is, for picking the pattern a line between boxes rolls up into: a
+  // build unit or package for an owner's own box, otherwise its node's kind. A stand-in for a node
+  // that isn't found takes the kind of the link end it stands for.
+  private ItemKind KindOf(CodeBoxKey box, LinkEnd end)
+  {
+    if (box.Key is null && box.Owner.IsBuildUnit)
+    {
+      return ItemKind.BuildUnit;
+    }
+
+    if (box.Key is null)
+    {
+      return ItemKind.ExternalPackage;
+    }
+
+    CodeNode? node = index.NodeOf(box.Owner, box.Key);
+    if (node is null)
+    {
+      return end.Kind;
+    }
+
+    return SoftwareSystem.ItemKindOf(node.Kind);
   }
 
   // Links into external packages are left out when packages are hidden, and links into the
@@ -299,6 +371,9 @@ public sealed class CodeMapBuilder
     foreign.Touch(owner, end.CodeKey!);
     return new CodeBoxKey(owner, end.CodeKey!);
   }
+
+  // The pattern a line shows (null for a plain one), and whether its links were rolled up.
+  private sealed record LineShape(ItemId? PatternId, bool IsRollUp);
 
   private CodeMapBox ForeignBoxOnComponentLevel(CodeOwner owner)
   {

@@ -10,6 +10,8 @@ sit next to its project file.
 
 **Rules:**
 - A code file comes only from the code; it can't be added, renamed or removed by hand.
+- Every one has the "referrer" source point and the "referenced" target point automatically, used
+  only by "references" lines when links roll up.
 - Only files that hold a public type are shown.
 - A type split across several files is shown once, under the first of its files.
 - Code files are shown only when the system's code is grouped by folder.
@@ -30,6 +32,10 @@ sit next to its project file.
 - **belongs to** [Build Unit](../build-unit.md)
 - **is part of** [Code Folder](code-folder.md) — or at the top of the build unit
 - **has many** [Type](type.md) — the ones written in it
+- **has many** [Source Integration Point](../../integration/source-integration-point.md) —
+  referrer, automatically
+- **has many** [Target Integration Point](../../integration/target-integration-point.md) —
+  referenced, automatically
 - **is found by** [Language Adapter](../../adapters/language-adapter.md)
 
 **Sources:** [Request 007](../../../../specs/007-build-unit-code-map/request.md),

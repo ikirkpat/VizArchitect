@@ -202,6 +202,7 @@ public sealed partial class SoftwareSystem
     SourceIntegrationPoint sourcePoint = SourcePointOn(link.SourcePointId, link.Source.Kind);
     TargetIntegrationPoint targetPoint = TargetPointOn(link.TargetPointId, link.Target.Kind);
     IntegrationPattern pattern = IntegrationCatalog.BuiltIn.Pattern(link.PatternId);
+    RequireNotRollUpOnly(pattern);
     if (!pattern.HasPair(sourcePoint.Id, targetPoint.Id))
     {
       throw new DomainRuleException($"\"{pattern.Name}\" doesn't link \"{sourcePoint.Name}\" to \"{targetPoint.Name}\".");
@@ -213,12 +214,19 @@ public sealed partial class SoftwareSystem
   /// </summary>
   public static ItemKind ItemKindOf(CodeNodeKind kind)
   {
-    if (kind == CodeNodeKind.Member)
+    switch (kind)
     {
-      return ItemKind.Member;
+      case CodeNodeKind.Namespace:
+        return ItemKind.Namespace;
+      case CodeNodeKind.Folder:
+        return ItemKind.CodeFolder;
+      case CodeNodeKind.File:
+        return ItemKind.CodeFile;
+      case CodeNodeKind.Member:
+        return ItemKind.Member;
+      default:
+        return ItemKind.Type;
     }
-
-    return ItemKind.Type;
   }
 
   private static CodeOwner CodeOwnerMovedToComponent(CodeOwner owner, ItemId fromComponentId, ItemId toComponentId)

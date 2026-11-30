@@ -161,11 +161,12 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
 
     IEnumerable<MapLineViewModel> codeLines = codeMap.Lines.Select(line => LineFor(line, KeyOfCodeBox));
     ReplaceBoxes(boxes.Concat(codeBoxes));
-    ReplaceLines(LinesInThisComponent().Concat(codeLines));
+    ReplaceLines(codeLines);
   }
 
-  // The component's build units, the packages their code uses, and the rolled-up code lines, as
-  // Core works them out. Empty if the component is gone.
+  // The component's build units, the packages their code uses, and every line (rolled-up code
+  // lines and saved links, merged where they join the same boxes), as Core works them out. Empty if
+  // the component is gone.
   private CodeMapDto ComponentCodeMap()
   {
     CodeShowOptions options = showOptions();
@@ -414,13 +415,6 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   {
     ItemId selectedId = SelectedBox!.Id!;
     return BuildUnits().Single(buildUnit => buildUnit.Id == selectedId);
-  }
-
-  private IEnumerable<MapLineViewModel> LinesInThisComponent()
-  {
-    return OpenSystem.Current.Integrations
-      .Where(integration => integration.Link.Source.ComponentId == ComponentId)
-      .Select(LineFor);
   }
 
   private IReadOnlyList<BuildUnitDto> BuildUnits()

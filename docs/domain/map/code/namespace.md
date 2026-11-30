@@ -12,6 +12,8 @@ level (Q10). Shown on the map with the «namespace» label.
 
 **Rules:**
 - A namespace comes only from the code; it can't be added, renamed or removed by hand.
+- Every one has the "referrer" source point and the "referenced" target point automatically, used
+  only by "references" lines when links roll up.
 - Only namespaces that hold a public type, directly or through namespaces inside them, are shown.
 - A namespace inside another one is shown inside it, one box per part of its name.
 - Namespaces are shown only when the system's code is grouped by namespace. Switching grouping
@@ -39,6 +41,10 @@ is where its file sits on disk.
   [External Package](../external-package.md)
 - **has many** Namespace — the ones inside it
 - **has many** [Type](type.md)
+- **has many** [Source Integration Point](../../integration/source-integration-point.md) —
+  referrer, automatically
+- **has many** [Target Integration Point](../../integration/target-integration-point.md) —
+  referenced, automatically
 - **is found by** [Language Adapter](../../adapters/language-adapter.md)
 
 **Sources:** [Request 007](../../../../specs/007-build-unit-code-map/request.md),
