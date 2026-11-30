@@ -62,8 +62,9 @@ the build unit" in the request, and the item its right-click menu calls **Edit C
   taken ID or name.
 - Each build unit is generated at most once per run.
 - A build unit added or generated along the way is marked new until the system is closed.
-- The build unit being viewed is drawn light blue; another owned build unit shown on its map is
-  drawn a slightly darker blue. It starts closed; expanded, it shows only the nodes linked with the
+- The nodes inside the scope being viewed are drawn a slightly darker blue; another owned build
+  unit shown on its map, and nodes from elsewhere in the same build unit shown at its edge, are
+  drawn light blue. It starts closed; expanded, it shows only the nodes linked with the
   viewed one, each closed until it's expanded too.
 
 **Watch out:** **Edit Code** changes where a build unit's code *is*; it never edits the code

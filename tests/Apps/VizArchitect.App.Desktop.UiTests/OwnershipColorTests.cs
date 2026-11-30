@@ -71,7 +71,7 @@ public class OwnershipColorTests
   }
 
   [AvaloniaFact]
-  public async Task OtherBuildUnitsBox_IsDarkerLightBlue()
+  public async Task OtherBuildUnitsBox_IsLighterThanTheViewedBuildUnitsBoxes()
   {
     // Given
     MainWindowViewModel viewModel = NewMainWindowViewModel();
@@ -89,8 +89,8 @@ public class OwnershipColorTests
     // Then
     Assert.Same(MapCanvas.OwnedBoxFill, canvas.FillOf(MapBoxViewModel.KeyOf(order)));
     Assert.Same(MapCanvas.OtherOwnedBoxFill, canvas.FillOf(MapBoxViewModel.KeyOf(core)));
-    Assert.Equal(Color.FromRgb(0xB8, 0xD0, 0xEE), ((ISolidColorBrush)MapCanvas.OwnedBoxFill).Color);
-    Assert.Equal(Color.FromRgb(0x9D, 0xBC, 0xE6), ((ISolidColorBrush)MapCanvas.OtherOwnedBoxFill).Color);
+    Assert.Equal(Color.FromRgb(0x9D, 0xBC, 0xE6), ((ISolidColorBrush)MapCanvas.OwnedBoxFill).Color);
+    Assert.Equal(Color.FromRgb(0xB8, 0xD0, 0xEE), ((ISolidColorBrush)MapCanvas.OtherOwnedBoxFill).Color);
   }
 
   [AvaloniaFact]

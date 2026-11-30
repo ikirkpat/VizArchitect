@@ -654,7 +654,7 @@ public class CodeMapBuilderTests
   }
 
   [Fact]
-  public void Ownership_ViewedBuildUnitsNodes_AreViewed()
+  public void Ownership_NodesInTheScopeAreViewed_AndEdgeNodesElsewhereInTheBuildUnitAreOtherOwned()
   {
     // Given
     SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Orders.Order.Save", Api, "M:Shop.Root.Run", ItemKind.Member));
@@ -663,7 +663,10 @@ public class CodeMapBuilderTests
     CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"));
 
     // Then
-    Assert.All(map.Boxes, box => Assert.Equal(CodeOwnership.Viewed, box.Ownership));
+    Assert.All(map.Boxes.Where(box => !box.IsAtEdge), box => Assert.Equal(CodeOwnership.Viewed, box.Ownership));
+    CodeMapBox root = Assert.Single(map.Boxes, box => box.IsAtEdge);
+    Assert.Equal("T:Shop.Root", root.Key.Key!.Value);
+    Assert.Equal(CodeOwnership.OtherOwned, root.Ownership);
   }
 
   [Fact]

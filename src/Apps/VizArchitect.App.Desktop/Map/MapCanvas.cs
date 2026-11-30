@@ -69,14 +69,17 @@ public sealed partial class MapCanvas : Control
   private static readonly IBrush TextColor = new SolidColorBrush(Color.FromRgb(0x1C, 0x2A, 0x3A));
   private static readonly IBrush KindLabelColor = new SolidColorBrush(Color.FromRgb(0x5A, 0x67, 0x78));
 
-  /// <summary>The fill of a box whose item belongs to the open system: a light blue.</summary>
-  public static readonly IBrush OwnedBoxFill = new SolidColorBrush(Color.FromRgb(0xB8, 0xD0, 0xEE));
+  /// <summary>
+  /// The fill of a box in the scope looked at, of the open system: the system's and a component's
+  /// boxes, and on a code level the nodes inside its scope. A slightly darker blue.
+  /// </summary>
+  public static readonly IBrush OwnedBoxFill = new SolidColorBrush(Color.FromRgb(0x9D, 0xBC, 0xE6));
 
   /// <summary>
-  /// The fill of a box of another build unit of the open system, shown on a code level: a slightly
-  /// darker blue.
+  /// The fill of a box from elsewhere in the open system, outside the scope looked at: another
+  /// build unit, or a node elsewhere in the same build unit. A light blue.
   /// </summary>
-  public static readonly IBrush OtherOwnedBoxFill = new SolidColorBrush(Color.FromRgb(0x9D, 0xBC, 0xE6));
+  public static readonly IBrush OtherOwnedBoxFill = new SolidColorBrush(Color.FromRgb(0xB8, 0xD0, 0xEE));
 
   /// <summary>
   /// The fill of an expanded box below its header: none, so the map shows through behind the boxes

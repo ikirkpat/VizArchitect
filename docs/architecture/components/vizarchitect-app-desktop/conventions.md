@@ -107,9 +107,10 @@ files it reads and writes through `VizArchitect.Core`.
   two build units share one line. Types and members show their
   points' icons on hover too, but code links come only from the code: they can't be drawn or
   removed by hand.
-- **Boxes show who owns them.** The viewed build unit's boxes, and every owned box on levels
-  above it, are light blue; other build units of the system shown on a code level are a
-  slightly darker blue; external systems and external packages are gray. An expanded box keeps its color in its header
+- **Boxes show who owns them.** Boxes in the scope looked at (the nodes inside a code level's
+  scope, and every owned box on levels above it) are a slightly darker blue; boxes from elsewhere
+  in the system (other build units, and nodes at the edge of a code level from elsewhere in the
+  same build unit) are light blue; external systems and external packages are gray. An expanded box keeps its color in its header
   (kind label, name, base types), with a thin line under it, and has no fill below it, so the map shows through behind the
   boxes inside it; they keep their own colors. Selection and the linking looks change only the border. The colors
   are drawn by the app and never saved.

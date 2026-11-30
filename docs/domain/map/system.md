@@ -29,9 +29,10 @@ namespace).
 - A system can be the source or target of "calls out to" links.
 - The open system's box can't be removed from the world view.
 - A system's ID and name can't be the same as one of its external systems'.
-- The open system's box, and every box inside it at every level, is drawn light blue to show it's
-  owned by the open system; another owned build unit shown on a build unit's map is drawn a darker
-  light blue. The color isn't one of the system's details and isn't saved.
+- The open system's box, and every box inside it at every level, is drawn blue to show it's
+  owned by the open system: a slightly darker blue in the scope being looked at, and a lighter blue
+  for owned boxes from elsewhere (another build unit, or a node elsewhere in the same build unit)
+  shown on a code level. The color isn't one of the system's details and isn't saved.
 - A system remembers whether its build units' code is grouped by namespace (the default) or by
   folder; the choice is saved with it.
 

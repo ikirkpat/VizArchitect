@@ -564,7 +564,7 @@ public sealed class CodeMapBuilder
       return memberKey;
     }
 
-    CodeMapBox memberBox = NodeBox(owner, node, ScopeOwnershipOf(owner), false, Array.Empty<CodeMapBox>());
+    CodeMapBox memberBox = NodeBox(owner, node, OwnershipOf(owner), false, Array.Empty<CodeMapBox>());
     List<CodeMapBox> children = parentBox.Children.Append(memberBox).ToList();
     int parentAt = edgeBoxes.IndexOf(parentBox);
     edgeBoxes[parentAt] = parentBox with { Children = children };
@@ -590,6 +590,7 @@ public sealed class CodeMapBuilder
   }
 
   // The node's box at the edge, added closed (or expanded, if it's been expanded) the first time.
+  // It's outside the scope, so it's colored like another build unit's nodes (or a package's).
   private CodeMapBox AddEdgeBox(CodeOwner owner, CodeNode node)
   {
     CodeBoxKey key = new CodeBoxKey(owner, node.Key);
@@ -599,7 +600,7 @@ public sealed class CodeMapBuilder
       return existing;
     }
 
-    CodeMapBox box = NodeBox(owner, node, ScopeOwnershipOf(owner), true, Array.Empty<CodeMapBox>());
+    CodeMapBox box = NodeBox(owner, node, OwnershipOf(owner), true, Array.Empty<CodeMapBox>());
     bool isExpanded = box.CanExpand && query.Expanded.Contains(key);
     box = box with { IsExpanded = isExpanded };
     edgeBoxes.Add(box);
