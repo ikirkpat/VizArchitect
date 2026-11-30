@@ -87,6 +87,7 @@
                        ClipToBounds="True"
                        Level="{Binding Level}"
                        HiddenLabels="{Binding HiddenLabelPatterns}"
+                       LayoutOrientation="{Binding LayoutOrientation}"
                        BoxOpenCommand="{Binding Level.OpenBoxCommand}">
           <map:MapCanvas.MapMenu>
             <ContextMenu x:Name="MapMenu" ItemsSource="{Binding Level.MapMenuItems}" />

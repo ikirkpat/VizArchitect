@@ -109,23 +109,31 @@ messages.
   in view with a margin, for View → Fit to View.
 - `BoxPlacements.cs` keeps each box's position while the system is open. On a box list change it
   keeps known keys' spots, gives a box with a `PreviousKey` that key's spot, puts the first new box
-  after a right-click at that spot, and uses `BoxLayout` for boxes with no spot (every box, when a
-  system opens), passing the level's links so linked boxes go in layers: the boxes in the scope
-  looked at (`BoxOwnership.Owned`) are laid out first, at the top, and the rest below them past
-  `ScopeGap` (three times `BoxLayout.LayerSpacing`). `Clear` forgets every spot,
+  after a right-click at that spot, and uses `GroupLayout` for boxes with no spot (every box, when
+  a system opens), not by their links but by where they are: the boxes in the scope looked at
+  (`MapBoxViewModel.Distance` is `InScope`) are one group, laid out first; then each build unit
+  (or package) outside the scope is a group of its own (`MapBoxViewModel.LayoutGroupKey`), nearest
+  the scope first by `ScopeDistance` (elsewhere in the same build unit, another build unit of the
+  component, another component, outside the system) and then by key. `ScopeGap` (three times
+  `GroupGap`) follows the scope's group, and `GroupGap` each group after. Top to bottom
+  (`Orientation` `TopToBottom`, the default) the groups go down the map; left to right
+  (`LeftToRight`) they go across it. Changing `Orientation` forgets every spot, so the level is laid out again; the
+  canvas sets it from its `LayoutOrientation` (bound to `SystemMapViewModel.LayoutOrientation`)
+  before each sync, so each level is laid out again the next time it's shown. `Clear` forgets every spot,
   for View → Reset Layout. A top box that leaves the list (such as one the user hid) keeps its spot
   for if it comes back, so showing it again doesn't move anything. It keeps spots for top boxes and places the boxes inside expanded
   ones from them, keyed by their own full keys, with `NestedBoxLayout.cs`, which keeps each child's
   spot as an offset inside its box's content area (kept when siblings change, when the box is
-  collapsed and expanded again, and when it moves), lays out only children with no spot yet with
-  `BoxLayout`, below the placed ones, and sizes the box around them. `Move` moves a top box
+  collapsed and expanded again, and when it moves), lays out only children with no spot yet, as
+  one group with `GroupLayout` in the same orientation, below the placed ones, and sizes the box around them. `Move` moves a top box
   anywhere, or a child within its box: never above or left of the content area, and the box (and
   the boxes holding it) grow to fit. `Clear` forgets children's spots too. The canvas syncs it once, the next time positions are read, because the map view
   model rebuilds the box list by clearing and refilling it.
-- `BoxLayout.cs` places boxes so none overlap, using MSAGL's Sugiyama layout (the `Msagl` NuGet
-  package, external). Links between the boxes (`LayoutEdge`) go in as edges, so each link's source
-  is a layer above its target, with `LayerSpacing` between layers for the arrows and labels.
-  `LayoutBox.cs` is its input.
+- `GroupLayout.cs` places boxes group by group (`LayoutGroup`: its `LayoutBox`es in order and the
+  gap before it) so none overlap. Top to bottom a group spreads its boxes in rows and the groups go
+  down the map; left to right a group stacks them in columns and the groups go across it. A
+  group's rows (or columns) hold about the square root of its box count, so a big group stays
+  roughly square, with `BoxSpacing` between boxes and between rows or columns.
 
 Boxes are laid out automatically the first time a level is shown. After that they stay where they
 are or where the user drags them, while the system stays open. Positions aren't saved.
@@ -139,7 +147,7 @@ All built on CommunityToolkit.Mvvm (`ObservableObject`, `[ObservableProperty]`,
 
 | Class | Purpose |
 |---|---|
-| `MainWindowViewModel` | The window title (with `* ` while there's unsaved work), the File menu commands, Edit → Refresh All Code, View → Group Code by Folder (`GroupByFolderCommand`, checked by `IsGroupedByFolder`), Show External Packages (`ShowExternalPackagesCommand`, checked by `IsShowingExternalPackages`) Show Platform Libraries (`ShowPlatformLibrariesCommand`, checked by `IsShowingPlatformLibraries`) and Show Other Build Units (`ShowOtherBuildUnitsCommand`, checked by `IsShowingOtherBuildUnits`), the Line Labels submenu, built from the map's `LabelToggles`, and View → Find (`FindCommand`, Ctrl+F, which opens `FindDialogViewModel` from the level shown and calls `Map.JumpTo` with the item picked); New, Open, Save and the editing commands wait while code is generating; and Edit → Edit System Code Location (`EditSystemCodeLocationCommand`, which runs the map's `SetCodeLocationCommand` and is disabled with no system open), and View → Fit to View and Reset Layout (`FitToViewCommand`, `ResetLayoutCommand`, which ask the level shown, also disabled with no system open; Reset Layout confirms first). Holds `SaveOpenSystem()`, which asks for a usable folder on the first save and shows save errors. Swaps in a new `SystemMapViewModel` when a system is created or opened. |
+| `MainWindowViewModel` | The window title (with `* ` while there's unsaved work), the File menu commands, Edit → Refresh All Code, View → Group Code by Folder (`GroupByFolderCommand`, checked by `IsGroupedByFolder`), Show External Packages (`ShowExternalPackagesCommand`, checked by `IsShowingExternalPackages`) Show Platform Libraries (`ShowPlatformLibrariesCommand`, checked by `IsShowingPlatformLibraries`) and Show Other Build Units (`ShowOtherBuildUnitsCommand`, checked by `IsShowingOtherBuildUnits`), the Line Labels submenu, built from the map's `LabelToggles`, View → Layout (`LayOutTopToBottomCommand` and `LayOutLeftToRightCommand`, checked by `IsLayingOutTopToBottom` and `IsLayingOutLeftToRight`, which set `Map.LayoutOrientation` after confirming, like Reset Layout, since every level is laid out again; picking the orientation already used asks nothing), and View → Find (`FindCommand`, Ctrl+F, which opens `FindDialogViewModel` from the level shown and calls `Map.JumpTo` with the item picked); New, Open, Save and the editing commands wait while code is generating; and Edit → Edit System Code Location (`EditSystemCodeLocationCommand`, which runs the map's `SetCodeLocationCommand` and is disabled with no system open), and View → Fit to View and Reset Layout (`FitToViewCommand`, `ResetLayoutCommand`, which ask the level shown, also disabled with no system open; Reset Layout confirms first). Holds `SaveOpenSystem()`, which asks for a usable folder on the first save and shows save errors. Swaps in a new `SystemMapViewModel` when a system is created or opened. |
 | `SystemMapViewModel` | What's on every level: status bar text, the Edit system and set code location commands (the latter run from the Edit menu), `Breadcrumbs` (World, the system, then the component shown), and the current `Level`, which starts at the System level. `GoToWorldCommand` shows the world level; `OpenComponent` shows a component's level (cached per component, re-keyed on an ID change, dropped on remove); `GoToSystemLevelCommand` goes back. `OpenCode` shows a code level (one `CodeLevelViewModel` per scope visited), and the breadcrumbs grow with its path. `JumpTo(item)` shows the level an item View → Find turned up is a box on (the system level, a component's, or a code level) and has it select and center that box. `GenerateCode` and `RefreshAllCode` run generation with `IsGenerating` set and show any problems in one message. `ShowsPlatformLibraries`, `ShowsExternalPackages` and `ShowsOtherBuildUnits` are screen state every code-showing level reads (as a `CodeShowOptions`); the component level doesn't pass `ShowsOtherBuildUnits`, since it always shows its build units. `LabelToggles` (one `LabelToggleViewModel` per pattern from `IOpenSystem.IntegrationPatterns`) set `HiddenLabelPatterns`, which the map view binds to `MapCanvas.HiddenLabels`. A grouping change closes levels below a build unit. |
 | `MapLevelViewModel` | Base for a map level: `Boxes`, `Lines`, `SelectedBox`, `SelectedLine` (one or the other), `MapMenuItems`, `BoxMenuItems`, `LineMenuItems`, `EmptyHint`, `IsEmpty`, `Depth`, `OpenBoxCommand`, `RemoveSelectedCommand`, and linking: `Linking`, `SourcePointsOf`, `StartLinking`, `FinishLinkingOn`, `FinishLinkingInEmptySpace`, `CancelLinking`, and `RemoveIntegrationCommand` (Remove link, no question). The linking and link-removing commands are shared here: each linking level overrides `LinkEndOf(box)` and `AddItemForLink()`, which adds an item on empty space and returns its `LinkEndRef`. Hiding: `HiddenBoxes`, `HideCommand` (box menu Hide, via the protected `HideMenuItem()`, and Ctrl+H), `Show(boxes)`, `ShowHiddenCommand` (opens `ShowHiddenDialogViewModel`) and `ShowAllHiddenCommand`; `FindScope` (null for the world and system levels, the component for a component's level, the scope for a code level) is the level View → Find searches from, and `SelectAndCenter(key)` selects a box (showing it first if hidden) and raises `ViewRequested` with `CenterOnSelectedBox`; `ReplaceBoxes` leaves hidden boxes and the boxes inside them out, and `ReplaceLines` leaves out every line to any of them. Hidden boxes are kept per level, by box key, while the system is open, and never saved. `LinkCountLines` lists links by pattern for remove questions, and `LineFor(IntegrationDto)` builds a link's line. Levels show dialogs through the protected `Dialogs`. Subscribes to `IOpenSystem.Changed` and reloads its boxes from `Current`. |
 | `WorldLevelViewModel` | The world level (`Depth` 0): a box for the open system and one per external system (`IsExternal`), and a line per "calls out to" link. Add, Edit, Rename, Remove external system; Open on the open system's box only, which shows the System level; linking from a system's source points. Its box menu depends on the selected box. Reads `ItemIdChange` (kinds `System` and `ExternalSystem`) to set `PreviousKey`. |
@@ -242,8 +250,8 @@ that call. Inside Core, in short:
 
 ## External packages
 
-Avalonia 12.2 (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Skia`),
-CommunityToolkit.Mvvm 8.4 and MSAGL (`Msagl` 1.2.1) are NuGet packages outside this repo, with
+Avalonia 12.2 (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Skia`)
+and CommunityToolkit.Mvvm 8.4 are NuGet packages outside this repo, with
 versions set in `Directory.Packages.props`.
 
 Roslyn (`Microsoft.CodeAnalysis.CSharp.Workspaces`, `Microsoft.CodeAnalysis.Workspaces.MSBuild`) is

@@ -14,7 +14,7 @@ flowchart TB
     subgraph VIEWS["Views  (Views/, Map/)"]
         Windows["Windows & dialogs\nMainWindow, SystemMapView,\nItemDetailsDialog, CodeLocationDialog, RenameDialog,\nBuildUnitDialog, CodePathDialog, CodePathField,\nMessageDialog, UnsavedChangesDialog"]
         Text["UI text\nWindowText, MapText, DialogText"]
-        Canvas["Map drawing\nMapCanvas, LevelScreenState, MapViewport,\nBoxPlacements, BoxLayout"]
+        Canvas["Map drawing\nMapCanvas, LevelScreenState, MapViewport,\nBoxPlacements, GroupLayout"]
     end
 
     subgraph VMS["View Models  (ViewModels/)"]
@@ -56,7 +56,6 @@ flowchart TB
     subgraph EXT["External packages"]
         Avalonia["Avalonia 12 + Fluent theme\n(external)"]
         Toolkit["CommunityToolkit.Mvvm\n(external)"]
-        Msagl["MSAGL layout\n(external)"]
     end
 
     SystemFolder[("System folder\nsystem.json, components/*.json,\nbuild-units/*.json, code/*.json,\nexternal-packages/*.json")]
@@ -77,7 +76,6 @@ flowchart TB
     Windows -->|"binds to"| DialogVms
     Windows --> Text
     Windows --> Canvas
-    Canvas --> Msagl
     MainVm -->|"shows dialogs via"| DialogPort
     MainVm -->|"creates"| DialogVms
     DialogVms --> DialogPort
@@ -107,7 +105,7 @@ flowchart TB
 - The app references `VizArchitect.CodePort.Net` only for `AddCSharpCodeAdapter`; all work with the adapter goes through Core.
 - Nothing in the app writes files itself. Every read and write of the system folder and the settings file goes through `VizArchitect.Core.Api` to `VizArchitect.Core`.
 - The system folder isn't written until File → Save. The machine settings file is written as soon as the user sets this machine's code location.
-- MSAGL only places the boxes; `MapCanvas` draws them itself. Box positions are not saved.
+- `GroupLayout` only places the boxes; `MapCanvas` draws them itself. Box positions are not saved.
 
 ## Request Flow Example — Add a component from the right-click menu, then File → Save
 
@@ -179,7 +177,7 @@ Real files behind each hop:
 - The change: `src/Core/VizArchitect.Core/Editing/Changes/AddComponentChange.cs`
 - Open system and save: `src/Core/VizArchitect.Core/Editing/OpenSystem.cs`
 - Domain rules: `src/Core/VizArchitect.Core/Systems/SoftwareSystem.cs`
-- Map drawing: `src/Apps/VizArchitect.App.Desktop/Map/MapCanvas.cs`, `src/Apps/VizArchitect.App.Desktop/Map/MapViewport.cs`, `src/Apps/VizArchitect.App.Desktop/Map/BoxPlacements.cs`, `src/Apps/VizArchitect.App.Desktop/Map/BoxLayout.cs`
+- Map drawing: `src/Apps/VizArchitect.App.Desktop/Map/MapCanvas.cs`, `src/Apps/VizArchitect.App.Desktop/Map/MapViewport.cs`, `src/Apps/VizArchitect.App.Desktop/Map/BoxPlacements.cs`, `src/Apps/VizArchitect.App.Desktop/Map/GroupLayout.cs`
 - Main window, title and Save: `src/Apps/VizArchitect.App.Desktop/ViewModels/MainWindowViewModel.cs`
 - Folder store and safe writes: `src/Core/VizArchitect.Core/Storage/JsonSystemFolderStore.cs`, `src/Core/VizArchitect.Core/Storage/SafeFileWriter.cs`
 

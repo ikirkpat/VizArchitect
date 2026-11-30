@@ -75,7 +75,12 @@ public sealed class CodeMapBuilder
     AddLines(owners, end => IsBelow(end, scopeBox), end => PlaceOffBoxLevel(end, scopeBox));
 
     IEnumerable<CodeMapBox> foreignBoxes = foreign.Owners.Select(ForeignBoxOnBoxLevel);
-    List<CodeMapBox> allBoxes = boxes.Concat(edgeBoxes).Concat(foreignBoxes).ToList();
+    List<CodeMapBox> allBoxes = boxes
+      .Concat(edgeBoxes)
+      .Concat(foreignBoxes)
+      .Select(box => box with { Distance = DistanceOnBoxLevel(box, scopeBox.Owner) })
+      .ToList();
+
     return new CodeMap(allBoxes, lines.All(), PathTo(scopeBox));
   }
 
@@ -93,7 +98,10 @@ public sealed class CodeMapBuilder
     AddSavedLinks(componentId, owners);
 
     IEnumerable<CodeMapBox> foreignBoxes = foreign.Owners.Select(ForeignBoxOnComponentLevel);
-    List<CodeMapBox> allBoxes = boxes.Concat(foreignBoxes).ToList();
+    List<CodeMapBox> allBoxes = boxes
+      .Concat(foreignBoxes)
+      .Select(box => box with { Distance = DistanceOnComponentLevel(box.Key.Owner, componentId) })
+      .ToList();
     return new CodeMap(allBoxes, lines.All(), Array.Empty<CodeCrumb>());
   }
 
@@ -118,6 +126,50 @@ public sealed class CodeMapBuilder
       CodeBoxKey to = new CodeBoxKey(target, null);
       lines.AddSaved(from, to, link);
     }
+  }
+
+  // Below a box, its own nodes are in the scope, and the rest of its build unit (or package) at the
+  // edge is just outside it; other owners are as far as the system's tree puts them.
+  private static ScopeDistance DistanceOnBoxLevel(CodeMapBox box, CodeOwner scopeOwner)
+  {
+    CodeOwner owner = box.Key.Owner;
+    if (owner == scopeOwner && box.IsAtEdge)
+    {
+      return ScopeDistance.ElsewhereInBuildUnit;
+    }
+
+    if (owner == scopeOwner)
+    {
+      return ScopeDistance.InScope;
+    }
+
+    if (owner.IsBuildUnit && owner.ComponentId == scopeOwner.ComponentId)
+    {
+      return ScopeDistance.OtherBuildUnit;
+    }
+
+    return DistanceOutsideTheComponent(owner);
+  }
+
+  // On a component's level, its build units are in the scope.
+  private static ScopeDistance DistanceOnComponentLevel(CodeOwner owner, ItemId componentId)
+  {
+    if (owner.IsBuildUnit && owner.ComponentId == componentId)
+    {
+      return ScopeDistance.InScope;
+    }
+
+    return DistanceOutsideTheComponent(owner);
+  }
+
+  private static ScopeDistance DistanceOutsideTheComponent(CodeOwner owner)
+  {
+    if (owner.IsBuildUnit)
+    {
+      return ScopeDistance.OtherComponent;
+    }
+
+    return ScopeDistance.OutsideSystem;
   }
 
   private void RequireScope(CodeBoxKey box)

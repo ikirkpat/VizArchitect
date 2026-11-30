@@ -803,6 +803,7 @@ public class OpenSystemApiTests
     CodeMapDto map = api.CodeMapFor(request);
 
     // Then
+    Assert.All(map.Boxes, box => Assert.Equal(ScopeDistance.InScope, box.Distance));
     CodeLineDto saved = Assert.Single(map.Lines, line => line.Link is not null);
     Assert.Equal(LinkEndRef.ForBuildUnit(OrdersId, apiId), saved.Link!.Value.Source);
     Assert.Equal(new LinkPointNamesDto("source reference", "source code"), saved.LinkPoints);

@@ -19,7 +19,7 @@ public class ViewMenuTests
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
 
   [AvaloniaFact]
-  public void ComponentLevel_WithLinks_LaysEachSourceOutAboveItsTarget()
+  public void ComponentLevel_SpreadsItsBuildUnitsInRows_ByDefault_WhateverTheirLinks()
   {
     // Given
     MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
@@ -29,8 +29,13 @@ public class ViewMenuTests
     MapCanvas canvas = CanvasOf(window);
 
     // Then
-    Assert.True(canvas.LaidOutBoxes["web"].Bottom < canvas.LaidOutBoxes["domain"].Top);
-    Assert.True(canvas.LaidOutBoxes["domain"].Bottom < canvas.LaidOutBoxes["data"].Top);
+    Rect data = canvas.LaidOutBoxes["data"];
+    Rect domain = canvas.LaidOutBoxes["domain"];
+    Rect web = canvas.LaidOutBoxes["web"];
+    Assert.Equal(data.Top, domain.Top);
+    Assert.True(data.Right < domain.Left);
+    Assert.True(data.Bottom < web.Top);
+    Assert.Equal(data.Left, web.Left);
   }
 
   [AvaloniaFact]
@@ -301,6 +306,38 @@ public class ViewMenuTests
     Assert.False(showOthers.IsChecked);
     Assert.Equal(1, boxesBefore);
     Assert.Empty(canvas.LaidOutBoxes);
+  }
+
+  [AvaloniaFact]
+  public void Layout_LeftToRight_LaysTheLevelOutAgainInColumns()
+  {
+    // Given
+    MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
+    StartSystemInOrders(window, viewModel, dialogs, Array.Empty<IntegrationDto>(), "data", "domain", "web");
+    MapCanvas canvas = CanvasOf(window);
+    MenuItem layout = window.FindControl<MenuItem>(MainWindow.LayoutMenuItemName)!;
+    MenuItem topToBottom = window.FindControl<MenuItem>(MainWindow.LayoutTopToBottomMenuItemName)!;
+    MenuItem leftToRight = window.FindControl<MenuItem>(MainWindow.LayoutLeftToRightMenuItemName)!;
+    bool isInARowAtFirst = canvas.LaidOutBoxes["data"].Top == canvas.LaidOutBoxes["domain"].Top;
+    bool isTopToBottomCheckedAtFirst = topToBottom.IsChecked;
+    dialogs.AnswerConfirm(true);
+
+    // When
+    leftToRight.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(new[] { DialogText.ChangeLayoutQuestion }, dialogs.ConfirmQuestionsAsked);
+    Assert.Equal(WindowText.Layout, layout.Header);
+    Assert.True(isInARowAtFirst);
+    Assert.True(isTopToBottomCheckedAtFirst);
+    Assert.True(leftToRight.IsChecked);
+    Assert.False(topToBottom.IsChecked);
+    Rect data = canvas.LaidOutBoxes["data"];
+    Rect domain = canvas.LaidOutBoxes["domain"];
+    Assert.Equal(data.Left, domain.Left);
+    Assert.True(data.Bottom < domain.Top);
+    Assert.True(data.Right < canvas.LaidOutBoxes["web"].Left);
   }
 
   [AvaloniaFact]

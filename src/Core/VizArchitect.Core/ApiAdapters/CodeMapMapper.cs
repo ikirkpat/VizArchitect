@@ -95,7 +95,8 @@ public static class CodeMapMapper
       box.Status?.LastGeneratedAt,
       box.Status?.CodeProblem,
       isMarkedNew,
-      baseTypes);
+      baseTypes,
+      box.Distance);
   }
 
   private static BaseTypesDto? ToDto(CodeBaseTypes? baseTypes)

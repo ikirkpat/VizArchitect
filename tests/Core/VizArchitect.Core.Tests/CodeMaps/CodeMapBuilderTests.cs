@@ -1151,6 +1151,58 @@ public class CodeMapBuilderTests
     Assert.Empty(map.Lines);
   }
 
+  [Fact]
+  public void Distance_OnACodeLevel_RunsFromTheScopeOutThroughTheSystemTree()
+  {
+    // Given
+    ItemId billingId = ItemId.Parse("billing");
+    CodeOwner shared = CodeOwner.ForBuildUnit(billingId, ItemId.Parse("shared"));
+    CodeOwner json = CodeOwner.ForPackage("json@1.0.0");
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Orders.Order.Save", Api, "M:Shop.Root.Run", ItemKind.Member),
+      Calls(Api, "M:Shop.Orders.Order.Save", Core, "M:Core.Store.Write", ItemKind.Member),
+      Calls(Api, "M:Shop.Orders.Order.Save", shared, "M:Shared.Money.Add", ItemKind.Member),
+      Calls(Api, "M:Shop.Orders.Order.Save", json, "M:Json.Convert.Write", ItemKind.Member));
+    GiveCoreCode(system);
+    GiveJsonPackage(system);
+    system.AddComponent(billingId, "Billing", null);
+    system.AddBuildUnit(billingId, ItemId.Parse("shared"), "Shared", null, null);
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"));
+
+    // Then
+    Assert.All(map.Boxes.Where(box => box.Key.Owner == Api && !box.IsAtEdge), box => Assert.Equal(ScopeDistance.InScope, box.Distance));
+    Assert.Equal(ScopeDistance.ElsewhereInBuildUnit, map.Boxes.Single(box => box.Key.Owner == Api && box.IsAtEdge).Distance);
+    Assert.Equal(ScopeDistance.OtherBuildUnit, map.Boxes.Single(box => box.Key.Owner == Core).Distance);
+    Assert.Equal(ScopeDistance.OtherComponent, map.Boxes.Single(box => box.Key.Owner == shared).Distance);
+    Assert.Equal(ScopeDistance.OutsideSystem, map.Boxes.Single(box => box.Key.Owner == json).Distance);
+  }
+
+  [Fact]
+  public void Distance_OnAComponentLevel_ItsBuildUnitsAreInScope_OtherComponentsAndPackagesFarther()
+  {
+    // Given
+    ItemId billingId = ItemId.Parse("billing");
+    CodeOwner shared = CodeOwner.ForBuildUnit(billingId, ItemId.Parse("shared"));
+    CodeOwner json = CodeOwner.ForPackage("json@1.0.0");
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Root.Run", shared, "M:Shared.Money.Add", ItemKind.Member),
+      Calls(Api, "M:Shop.Root.Run", json, "M:Json.Convert.Write", ItemKind.Member));
+    GiveJsonPackage(system);
+    system.AddComponent(billingId, "Billing", null);
+    system.AddBuildUnit(billingId, ItemId.Parse("shared"), "Shared", null, null);
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId));
+
+    // Then
+    Assert.Equal(ScopeDistance.InScope, map.Boxes.Single(box => box.Key.Owner == Api).Distance);
+    Assert.Equal(ScopeDistance.InScope, map.Boxes.Single(box => box.Key.Owner == Core).Distance);
+    Assert.Equal(ScopeDistance.OtherComponent, map.Boxes.Single(box => box.Key.Owner == shared).Distance);
+    Assert.Equal(ScopeDistance.OutsideSystem, map.Boxes.Single(box => box.Key.Owner == json).Distance);
+  }
+
   private static Integration SourceReference(ItemId sourceId, ItemId targetId)
   {
     LinkEnd source = LinkEnd.ForBuildUnit(OrdersId, sourceId);

@@ -145,6 +145,15 @@ public static class DialogText
   /// <summary>Confirms resetting the layout.</summary>
   public const string ResetLayoutConfirm = "Reset";
 
+  /// <summary>The View → Layout confirmation's title.</summary>
+  public const string ChangeLayoutTitle = "Change layout";
+
+  /// <summary>The View → Layout question: changing which way boxes are laid out resets every level.</summary>
+  public const string ChangeLayoutQuestion = "Lay out every level again this way? Boxes you moved will move back.";
+
+  /// <summary>Confirms changing which way boxes are laid out.</summary>
+  public const string ChangeLayoutConfirm = "Change";
+
   /// <summary>Confirms removing something.</summary>
   public const string Remove = "Remove";
 

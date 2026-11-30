@@ -44,7 +44,7 @@ files it reads and writes through `VizArchitect.Core`.
 - **One main window, one menu bar.** The main window holds the File menu (New system, Open system,
   Save, Exit), the Edit menu (Edit System Code Location, Refresh All Code), the View menu (Fit to
   View, Reset Layout, the checkable Group Code by Folder, Show External Packages, Show Platform
-  Libraries and Show Other Build Units (on a build unit's code levels only), the Line Labels submenu with a checkable entry per integration pattern, Find… (Ctrl+F: finds any component, build unit or code by part of its name, this level's items first, then the ones inside it, then, with Search Entire System checked, the rest; picking one opens its level, selects it and centers the view on it), and Show
+  Libraries and Show Other Build Units (on a build unit's code levels only), the Line Labels submenu with a checkable entry per integration pattern, the Layout submenu (Top to Bottom, the default: groups of boxes go down the map, each in rows, with the boxes looked at at the top; or Left to Right: groups go across the map, each in columns, with the boxes looked at on the left; switching asks first, since every level is laid out again; screen state, never saved), Find… (Ctrl+F: finds any component, build unit or code by part of its name, this level's items first, then the ones inside it, then, with Search Entire System checked, the rest; picking one opens its level, selects it and centers the view on it), and Show
   Hidden… and Show All Hidden) and, once
   a system is open, the map of that system. There is no second main window
   and no tabs: one system is open at a time.
@@ -238,12 +238,12 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   level's lines and, while linking, the arrow and the target and not-allowed looks, and hands
   pointer input for linking to the level view model. It keeps a
   `LevelScreenState` (positions and view) per level object, held weakly so a closed system's
-  levels go away. The math lives in plain classes in `Map/`, so it can be unit tested: `BoxLayout`
-  works out automatic positions, `BoxPlacements` keeps each box's position, `MapViewport` keeps
+  levels go away. The math lives in plain classes in `Map/`, so it can be unit tested: `GroupLayout`
+  works out automatic positions, group by group, `BoxPlacements` keeps each box's position, `MapViewport` keeps
   zoom and pan, `LinkGeometry` places icons, line ends, arrowheads and labels and hit-tests lines,
   and `LinkGesture` tells a drag from a click when linking, and a pan from an activation.
   `NestedBoxLayout` places an expanded box's children inside it, keeping each child's spot inside
-  its box and laying out new children with `BoxLayout`.
+  its box and laying out new children with `GroupLayout`.
 
 ### View models
 

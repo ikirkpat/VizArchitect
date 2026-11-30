@@ -19,7 +19,7 @@ public class NestedBoxLayoutTests
     NestedBoxLayout layout = new NestedBoxLayout();
 
     // When
-    IReadOnlyDictionary<string, Rect> spots = layout.Layout(new[] { order, root }, Array.Empty<LayoutEdge>());
+    IReadOnlyDictionary<string, Rect> spots = layout.Layout(new[] { order, root });
 
     // Then
     Rect orderSpot = spots[order.Key];
@@ -47,7 +47,7 @@ public class NestedBoxLayoutTests
     NestedBoxLayout layout = new NestedBoxLayout();
 
     // When
-    IReadOnlyDictionary<string, Rect> spots = layout.Layout(new[] { space }, Array.Empty<LayoutEdge>());
+    IReadOnlyDictionary<string, Rect> spots = layout.Layout(new[] { space });
 
     // Then
     Assert.True(spots[space.Key].Contains(spots[order.Key]));
@@ -109,8 +109,8 @@ public class NestedBoxLayoutTests
     NestedBoxLayout layout = new NestedBoxLayout();
 
     // When
-    IReadOnlyDictionary<string, Rect> plainSpots = layout.Layout(new[] { plain }, Array.Empty<LayoutEdge>());
-    IReadOnlyDictionary<string, Rect> baseTypeSpots = layout.Layout(new[] { withBaseTypes }, Array.Empty<LayoutEdge>());
+    IReadOnlyDictionary<string, Rect> plainSpots = layout.Layout(new[] { plain });
+    IReadOnlyDictionary<string, Rect> baseTypeSpots = layout.Layout(new[] { withBaseTypes });
 
     // Then
     string saveKey = plain.Children[0].Key;

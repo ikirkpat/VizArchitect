@@ -36,6 +36,8 @@ public sealed class MapBoxViewModel
     PreviousKey = previousKey;
     Ownership = ownership;
     Status = status;
+    Distance = DistanceOf(ownership);
+    LayoutGroupKey = ownership.ToString();
   }
 
   private MapBoxViewModel(
@@ -60,6 +62,8 @@ public sealed class MapBoxViewModel
     Children = box.Children.Select(ForCode).ToList();
     Ownership = OwnershipOf(box.Ownership);
     BaseTypesText = BaseTypesTextOf(box.BaseTypes);
+    Distance = box.Distance;
+    LayoutGroupKey = KeyOf(CodeBoxRef.ForOwner(box.Ref.Owner));
   }
 
   // A copy of a box holding other children.
@@ -78,6 +82,8 @@ public sealed class MapBoxViewModel
     Ownership = source.Ownership;
     Status = source.Status;
     BaseTypesText = source.BaseTypesText;
+    Distance = source.Distance;
+    LayoutGroupKey = source.LayoutGroupKey;
   }
 
   /// <summary>
@@ -203,6 +209,18 @@ public sealed class MapBoxViewModel
   /// <summary>
   /// Who owns the box's item, which decides its fill.
   /// </summary>
+  /// <summary>
+  /// How far the box is from the scope looked at, through the system's tree: the layout puts the
+  /// nearest first.
+  /// </summary>
+  public ScopeDistance Distance { get; }
+
+  /// <summary>
+  /// Which group the layout puts the box in, outside the scope: its build unit or package on a
+  /// code level, its ownership elsewhere.
+  /// </summary>
+  public string LayoutGroupKey { get; }
+
   public BoxOwnership Ownership { get; }
 
   /// <summary>
@@ -275,6 +293,20 @@ public sealed class MapBoxViewModel
     }
 
     return BoxStatus.Of(box.LastGeneratedAt, box.CodeProblem, box.IsMarkedNew);
+  }
+
+  // An item box's distance: an owned item is in the scope; an external system is outside it.
+  private static ScopeDistance DistanceOf(BoxOwnership ownership)
+  {
+    switch (ownership)
+    {
+      case BoxOwnership.External:
+        return ScopeDistance.OutsideSystem;
+      case BoxOwnership.OtherOwned:
+        return ScopeDistance.OtherBuildUnit;
+      default:
+        return ScopeDistance.InScope;
+    }
   }
 
   private static BoxOwnership OwnershipOf(CodeOwnership ownership)

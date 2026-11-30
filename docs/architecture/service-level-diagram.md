@@ -39,7 +39,7 @@ flowchart LR
 ```
 
 **Caveats baked into this diagram:**
-- None drawn: the desktop app talks to no external systems. Its only outside dependencies are NuGet packages built into it (Avalonia, CommunityToolkit.Mvvm, MSAGL).
+- None drawn: the desktop app talks to no external systems. Its only outside dependencies are NuGet packages built into it (Avalonia, CommunityToolkit.Mvvm).
 
 ## Relationship Reference
 

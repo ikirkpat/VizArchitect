@@ -7,7 +7,7 @@ Every deployable or independently-run project in the repo, what it does, and how
 
 | Service | Purpose | Tech Stack | Source | Deployment |
 |---|---|---|---|---|
-| **VizArchitect.App.Desktop** | Desktop app for creating, opening, editing and saving systems, the external systems they talk to, their components and the components' build units, and for reading a build unit's C# code into a map of its namespaces or folders, files, types and members | .NET 10, Avalonia 12, CommunityToolkit.Mvvm, MSAGL, Roslyn (through VizArchitect.CodePort.Net) | `src/Apps/VizArchitect.App.Desktop` | Desktop app each user runs on their own machine; no packaging or CI yet (run from source with `dotnet run`) |
+| **VizArchitect.App.Desktop** | Desktop app for creating, opening, editing and saving systems, the external systems they talk to, their components and the components' build units, and for reading a build unit's C# code into a map of its namespaces or folders, files, types and members | .NET 10, Avalonia 12, CommunityToolkit.Mvvm, Roslyn (through VizArchitect.CodePort.Net) | `src/Apps/VizArchitect.App.Desktop` | Desktop app each user runs on their own machine; no packaging or CI yet (run from source with `dotnet run`) |
 
 ## Manually-Run CLI Tools
 

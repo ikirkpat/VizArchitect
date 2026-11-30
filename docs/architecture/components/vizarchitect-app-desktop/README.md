@@ -39,7 +39,7 @@ they can be tested without a screen. `App.axaml.cs` wires everything together by
 | `Program.cs`, `App.axaml(.cs)` | Startup: makes a `ServiceCollection`, calls `AddVizArchitectCore`, takes `ISystemSessions` from it, and builds the dialog service, the main window's view model and the main window by hand. |
 | `Views/` | Avalonia windows and controls (`.axaml` plus code-behind). |
 | `Text/` | The static text classes (`WindowText`, `MapText`, `DialogText`), used by both views and view models. |
-| `Map/` | The map drawing: `MapCanvas` draws the current level's boxes and handles pan, zoom, dragging, double-click and right-click menus; `LevelScreenState` keeps one level's `MapViewport` (zoom and pan) and `BoxPlacements` (box positions); `BoxLayout` places boxes with MSAGL. |
+| `Map/` | The map drawing: `MapCanvas` draws the current level's boxes and handles pan, zoom, dragging, double-click and right-click menus; `LevelScreenState` keeps one level's `MapViewport` (zoom and pan) and `BoxPlacements` (box positions); `GroupLayout` places boxes group by group in columns or rows. |
 | `ViewModels/` | Screen state and commands (CommunityToolkit.Mvvm): the main window, the map, each dialog, and the unsaved-work guard. |
 | `Dialogs/` | `IDialogService` and its real Avalonia implementation (folder pickers, message boxes, the app's dialogs). |
 | `VizArchitect.Core.Api` (separate module) | The interfaces and DTOs the app calls: `ISystemSessions`, `IOpenSystem`, `SystemDto` and the rest. |

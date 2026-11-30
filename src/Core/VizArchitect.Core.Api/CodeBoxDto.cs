@@ -18,6 +18,7 @@ namespace VizArchitect.Core.Api;
 /// <param name="CodeProblem">For a build unit's box, why its code wasn't found; otherwise null.</param>
 /// <param name="IsMarkedNew">For a build unit's box, whether it's marked new this session.</param>
 /// <param name="BaseTypes">For a type's box, what it inherits from and implements; null for other boxes and types with neither.</param>
+/// <param name="Distance">How far it is from the scope looked at, through the system's tree; the map lays boxes out nearest first.</param>
 public sealed record CodeBoxDto(
   CodeBoxRef Ref,
   string Name,
@@ -31,4 +32,5 @@ public sealed record CodeBoxDto(
   DateTimeOffset? LastGeneratedAt,
   string? CodeProblem,
   bool IsMarkedNew,
-  BaseTypesDto? BaseTypes = null);
+  BaseTypesDto? BaseTypes = null,
+  ScopeDistance Distance = ScopeDistance.InScope);

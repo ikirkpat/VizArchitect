@@ -30,6 +30,10 @@ public partial class MainWindowViewModel : ObservableObject
   [NotifyPropertyChangedFor(nameof(IsShowingExternalPackages))]
   [NotifyCanExecuteChangedFor(nameof(ShowOtherBuildUnitsCommand))]
   [NotifyCanExecuteChangedFor(nameof(FindCommand))]
+  [NotifyCanExecuteChangedFor(nameof(LayOutTopToBottomCommand))]
+  [NotifyCanExecuteChangedFor(nameof(LayOutLeftToRightCommand))]
+  [NotifyPropertyChangedFor(nameof(IsLayingOutTopToBottom))]
+  [NotifyPropertyChangedFor(nameof(IsLayingOutLeftToRight))]
   [NotifyPropertyChangedFor(nameof(IsShowingOtherBuildUnits))]
   [NotifyPropertyChangedFor(nameof(IsGroupedByFolder))]
   private SystemMapViewModel? map;
@@ -88,6 +92,12 @@ public partial class MainWindowViewModel : ObservableObject
   /// View → Show Other Build Units is checked.
   /// </summary>
   public bool IsShowingOtherBuildUnits => Map?.ShowsOtherBuildUnits == true;
+
+  /// <summary>Whether boxes are laid out top to bottom: View → Layout → Top to Bottom is checked.</summary>
+  public bool IsLayingOutTopToBottom => Map?.LayoutOrientation == LayoutOrientation.TopToBottom;
+
+  /// <summary>Whether boxes are laid out left to right: View → Layout → Left to Right is checked.</summary>
+  public bool IsLayingOutLeftToRight => Map?.LayoutOrientation == LayoutOrientation.LeftToRight;
 
   /// <summary>
   /// Whether the window can close now: asks about unsaved work first, if there is any.
@@ -249,6 +259,43 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     Map.JumpTo(dialog.Picked);
+  }
+
+  // View → Layout → Top to Bottom: screen state only, never saved.
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private Task LayOutTopToBottom() => LayOut(LayoutOrientation.TopToBottom);
+
+  // View → Layout → Left to Right: screen state only, never saved.
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private Task LayOutLeftToRight() => LayOut(LayoutOrientation.LeftToRight);
+
+  // Changing which way boxes are laid out lays every level out again, so it asks first, like
+  // Reset Layout. The menu's checks are refreshed either way, since clicking one moves its check.
+  private async Task LayOut(LayoutOrientation orientation)
+  {
+    if (Map!.LayoutOrientation == orientation)
+    {
+      RefreshLayoutChecks();
+      return;
+    }
+
+    bool isConfirmed = await dialogs.Confirm(
+      DialogText.ChangeLayoutTitle,
+      DialogText.ChangeLayoutQuestion,
+      DialogText.ChangeLayoutConfirm);
+
+    if (isConfirmed)
+    {
+      Map.LayoutOrientation = orientation;
+    }
+
+    RefreshLayoutChecks();
+  }
+
+  private void RefreshLayoutChecks()
+  {
+    OnPropertyChanged(nameof(IsLayingOutTopToBottom));
+    OnPropertyChanged(nameof(IsLayingOutLeftToRight));
   }
 
   // View → Show Other Build Units: screen state only, never saved.

@@ -68,6 +68,15 @@ public static class WindowText
   /// <summary>View menu: groups every build unit's code by folder instead of by namespace.</summary>
   public const string GroupCodeByFolder = "_Group Code by Folder";
 
+  /// <summary>View menu: a submenu choosing which way boxes are laid out.</summary>
+  public const string Layout = "La_yout";
+
+  /// <summary>View → Layout: groups of boxes go down the map in rows, and the boxes looked at go at the top.</summary>
+  public const string LayoutTopToBottom = "_Top to Bottom";
+
+  /// <summary>View → Layout: groups of boxes go across the map in columns, and the boxes looked at go on the left.</summary>
+  public const string LayoutLeftToRight = "_Left to Right";
+
   /// <summary>View menu: opens a dialog to find any item by part of its name and go to it.</summary>
   public const string Find = "_Find…";
 

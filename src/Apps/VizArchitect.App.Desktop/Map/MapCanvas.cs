@@ -48,6 +48,10 @@ public sealed partial class MapCanvas : Control
   public static readonly StyledProperty<IReadOnlyCollection<string>?> HiddenLabelsProperty =
     AvaloniaProperty.Register<MapCanvas, IReadOnlyCollection<string>?>(nameof(HiddenLabels));
 
+  /// <summary>Defines <see cref="LayoutOrientation"/>.</summary>
+  public static readonly StyledProperty<LayoutOrientation> LayoutOrientationProperty =
+    AvaloniaProperty.Register<MapCanvas, LayoutOrientation>(nameof(LayoutOrientation));
+
   private const double BoxCornerRadius = 6;
   private const double FontSize = 14;
   private const double KindLabelFontSize = 11;
@@ -186,6 +190,16 @@ public sealed partial class MapCanvas : Control
   }
 
   /// <summary>
+  /// Which way View → Layout lays boxes out. Each level is laid out again that way the next time
+  /// it's shown after a change.
+  /// </summary>
+  public LayoutOrientation LayoutOrientation
+  {
+    get => GetValue(LayoutOrientationProperty);
+    set => SetValue(LayoutOrientationProperty, value);
+  }
+
+  /// <summary>
   /// Where each box on the level shown is, in map units, keyed by the box's key.
   /// </summary>
   public IReadOnlyDictionary<string, Rect> LaidOutBoxes
@@ -258,6 +272,12 @@ public sealed partial class MapCanvas : Control
     if (change.Property == MapMenuProperty || change.Property == BoxMenuProperty || change.Property == LineMenuProperty)
     {
       ClosesOnItemClick(change.GetOldValue<ContextMenu?>(), change.GetNewValue<ContextMenu?>());
+      return;
+    }
+
+    if (change.Property == LayoutOrientationProperty)
+    {
+      MarkPlacementsStale();
       return;
     }
 
@@ -589,18 +609,6 @@ public sealed partial class MapCanvas : Control
 
   private void OnLinesChanged(object? sender, NotifyCollectionChangedEventArgs args) => InvalidateVisual();
 
-  private List<LayoutEdge> CurrentLinks()
-  {
-    if (Level is null)
-    {
-      return new List<LayoutEdge>();
-    }
-
-    return Level.Lines
-      .Select(line => new LayoutEdge(line.SourceKey, line.TargetKey))
-      .ToList();
-  }
-
   private void OnViewRequested(object? sender, MapViewRequest request)
   {
     if (request == MapViewRequest.CenterOnSelectedBox)
@@ -660,8 +668,8 @@ public sealed partial class MapCanvas : Control
 
     arePlacementsStale = false;
     List<MapBoxViewModel> boxes = CurrentBoxes().ToList();
-    List<LayoutEdge> links = CurrentLinks();
-    current.Placements.Sync(boxes, links);
+    current.Placements.Orientation = LayoutOrientation;
+    current.Placements.Sync(boxes);
   }
 
   // What's behind a box's contents: its usual fill, or none below the header while it's expanded.

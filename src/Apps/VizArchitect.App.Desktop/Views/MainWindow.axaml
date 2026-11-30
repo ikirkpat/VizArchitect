@@ -43,6 +43,18 @@
         <MenuItem x:Name="ResetLayoutMenuItem"
                   Header="{x:Static text:WindowText.ResetLayout}"
                   Command="{Binding ResetLayoutCommand}" />
+        <MenuItem x:Name="LayoutMenuItem" Header="{x:Static text:WindowText.Layout}">
+          <MenuItem x:Name="LayoutTopToBottomMenuItem"
+                    Header="{x:Static text:WindowText.LayoutTopToBottom}"
+                    ToggleType="Radio"
+                    IsChecked="{Binding IsLayingOutTopToBottom, Mode=OneWay}"
+                    Command="{Binding LayOutTopToBottomCommand}" />
+          <MenuItem x:Name="LayoutLeftToRightMenuItem"
+                    Header="{x:Static text:WindowText.LayoutLeftToRight}"
+                    ToggleType="Radio"
+                    IsChecked="{Binding IsLayingOutLeftToRight, Mode=OneWay}"
+                    Command="{Binding LayOutLeftToRightCommand}" />
+        </MenuItem>
         <Separator />
         <MenuItem x:Name="GroupCodeByFolderMenuItem"
                   Header="{x:Static text:WindowText.GroupCodeByFolder}"

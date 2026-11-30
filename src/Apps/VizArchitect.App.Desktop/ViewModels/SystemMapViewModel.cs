@@ -39,6 +39,9 @@ public partial class SystemMapViewModel : ObservableObject
   [ObservableProperty]
   private bool showsOtherBuildUnits = true;
 
+  [ObservableProperty]
+  private LayoutOrientation layoutOrientation = LayoutOrientation.TopToBottom;
+
   private IReadOnlyCollection<string> hiddenLabelPatterns = Array.Empty<string>();
 
   private CodeGrouping shownGrouping;

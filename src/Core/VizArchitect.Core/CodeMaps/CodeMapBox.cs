@@ -16,6 +16,7 @@ namespace VizArchitect.Core.CodeMaps;
 /// <param name="Children">The boxes it holds when expanded.</param>
 /// <param name="Status">For a build unit's box, its generated code's status; otherwise null.</param>
 /// <param name="BaseTypes">For a type's box, what it inherits from and implements; null for other boxes and types with neither.</param>
+/// <param name="Distance">For a box at the top of the level, how far it is from the scope; set once the level's boxes are known.</param>
 public sealed record CodeMapBox(
   CodeBoxKey Key,
   string Name,
@@ -27,4 +28,5 @@ public sealed record CodeMapBox(
   bool IsAtEdge,
   IReadOnlyList<CodeMapBox> Children,
   BuildUnitStatus? Status,
-  CodeBaseTypes? BaseTypes = null);
+  CodeBaseTypes? BaseTypes = null,
+  ScopeDistance Distance = ScopeDistance.InScope);

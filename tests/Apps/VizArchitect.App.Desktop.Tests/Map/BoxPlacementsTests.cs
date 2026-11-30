@@ -1,6 +1,7 @@
 using Avalonia;
 using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.Core.Api;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.Tests.Map;
@@ -8,7 +9,7 @@ namespace VizArchitect.App.Desktop.Tests.Map;
 public class BoxPlacementsTests
 {
   [Fact]
-  public void Sync_WithNoSpotsYet_LaysOutEveryBoxWithBoxLayout()
+  public void Sync_WithNoSpotsYet_LaysOutEveryBoxWithGroupLayout()
   {
     // Given
     List<MapBoxViewModel> boxes = Boxes("orders", "billing", "shipping");
@@ -17,7 +18,7 @@ public class BoxPlacementsTests
       .Select(box => new LayoutBox(box.Key, BoxPlacements.BoxSize))
       .ToList();
 
-    IReadOnlyDictionary<string, Rect> layout = new BoxLayout().Layout(layoutBoxes);
+    IReadOnlyDictionary<string, Rect> layout = new GroupLayout().Layout(new[] { new LayoutGroup(layoutBoxes, 0) }, placements.Orientation);
 
     // When
     placements.Sync(boxes);
@@ -324,24 +325,104 @@ public class BoxPlacementsTests
   }
 
   [Fact]
-  public void Sync_BoxesInTheScopeGoAtTheTop_AndTheRestBelowThemWithATripleGap()
+  public void Sync_LeftToRight_PutsTheScopeOnTheLeft_ThenOneGroupPerBuildUnitRightOfIt_NearestFirst()
   {
     // Given
-    MapBoxViewModel api = new MapBoxViewModel(ItemId.Parse("api"), "api", null, BoxOwnership.Owned);
-    MapBoxViewModel core = new MapBoxViewModel(ItemId.Parse("core"), "core", null, BoxOwnership.Owned);
-    MapBoxViewModel shared = new MapBoxViewModel(ItemId.Parse("shared"), "shared", null, BoxOwnership.OtherOwned);
-    MapBoxViewModel json = new MapBoxViewModel(ItemId.Parse("json"), "json", null, BoxOwnership.External);
-    LayoutEdge sharedUsesApi = new LayoutEdge("shared", "api");
     BoxPlacements placements = new BoxPlacements();
+    placements.Orientation = LayoutOrientation.LeftToRight;
+    List<MapBoxViewModel> boxes = ScopeAndOthers();
 
     // When
-    placements.Sync(new[] { shared, api, json, core }, new[] { sharedUsesApi });
+    placements.Sync(boxes);
 
     // Then
-    double scopeBottom = Math.Max(placements.All["api"].Bottom, placements.All["core"].Bottom);
-    double othersTop = Math.Min(placements.All["shared"].Top, placements.All["json"].Top);
-    Assert.Equal(scopeBottom + BoxPlacements.ScopeGap, othersTop);
-    Assert.Equal(3 * BoxLayout.LayerSpacing, BoxPlacements.ScopeGap);
+    Rect Spot(string name) => placements.All[boxes.Single(box => box.Name == name).Key];
+    Rect scope = Spot("Scope A").Union(Spot("Scope B"));
+    Assert.Equal(scope.Right + BoxPlacements.ScopeGap, Spot("Elsewhere").Left);
+    Assert.Equal(Spot("Elsewhere").Right + BoxPlacements.GroupGap, Spot("core").Left);
+    Assert.Equal(Spot("core").Right + BoxPlacements.GroupGap, Spot("jobs").Left);
+    Assert.Equal(Spot("jobs").Right + BoxPlacements.GroupGap, Spot("shared").Left);
+    Assert.Equal(Spot("shared").Right + BoxPlacements.GroupGap, Spot("json").Left);
+    Assert.All(new[] { "Elsewhere", "core", "jobs", "shared", "json" }, name => Assert.Equal(scope.Top, Spot(name).Top));
+    Assert.Equal(3 * BoxPlacements.GroupGap, BoxPlacements.ScopeGap);
+  }
+
+  [Fact]
+  public void Sync_TopToBottom_PutsTheScopeAtTheTop_ThenOneGroupPerBuildUnitBelowIt_NearestFirst()
+  {
+    // Given
+    BoxPlacements placements = new BoxPlacements();
+    List<MapBoxViewModel> boxes = ScopeAndOthers();
+
+    // When
+    placements.Sync(boxes);
+
+    // Then
+    Rect Spot(string name) => placements.All[boxes.Single(box => box.Name == name).Key];
+    Rect scope = Spot("Scope A").Union(Spot("Scope B"));
+    Assert.Equal(LayoutOrientation.TopToBottom, placements.Orientation);
+    Assert.Equal(scope.Bottom + BoxPlacements.ScopeGap, Spot("Elsewhere").Top);
+    Assert.Equal(Spot("Elsewhere").Bottom + BoxPlacements.GroupGap, Spot("core").Top);
+    Assert.Equal(Spot("shared").Bottom + BoxPlacements.GroupGap, Spot("json").Top);
+  }
+
+  [Fact]
+  public void Orientation_Changed_LaysEveryBoxOutAgainAtTheNextSync()
+  {
+    // Given
+    BoxPlacements placements = new BoxPlacements();
+    List<MapBoxViewModel> boxes = Boxes("orders", "billing");
+    placements.Sync(boxes);
+    Point movedTo = new Point(900, 900);
+    placements.Move("orders", movedTo);
+
+    // When
+    placements.Orientation = LayoutOrientation.LeftToRight;
+    placements.Sync(boxes);
+
+    // Then
+    Assert.NotEqual(movedTo, placements.All["orders"].TopLeft);
+  }
+
+  [Fact]
+  public void Orientation_SetToTheSameOne_KeepsEverySpot()
+  {
+    // Given
+    BoxPlacements placements = new BoxPlacements();
+    List<MapBoxViewModel> boxes = Boxes("orders", "billing");
+    placements.Sync(boxes);
+    Point movedTo = new Point(900, 900);
+    placements.Move("orders", movedTo);
+
+    // When
+    placements.Orientation = LayoutOrientation.TopToBottom;
+    placements.Sync(boxes);
+
+    // Then
+    Assert.Equal(movedTo, placements.All["orders"].TopLeft);
+  }
+
+  // Two boxes in the scope (Api's T:Scope), and one box from each place farther out, out of order.
+  private static List<MapBoxViewModel> ScopeAndOthers()
+  {
+    ItemId ordersId = ItemId.Parse("orders");
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ordersId, ItemId.Parse("api"));
+    return new List<MapBoxViewModel>
+    {
+      CodeBox(CodeBoxRef.ForOwner(CodeOwnerRef.ForPackage("json")), "json", ScopeDistance.OutsideSystem),
+      CodeBox(CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(ItemId.Parse("billing"), ItemId.Parse("shared"))), "shared", ScopeDistance.OtherComponent),
+      CodeBox(CodeBoxRef.ForNode(api, CodeKey.Parse("T:Scope.A")), "Scope A", ScopeDistance.InScope),
+      CodeBox(CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(ordersId, ItemId.Parse("jobs"))), "jobs", ScopeDistance.OtherBuildUnit),
+      CodeBox(CodeBoxRef.ForNode(api, CodeKey.Parse("T:Api.Elsewhere")), "Elsewhere", ScopeDistance.ElsewhereInBuildUnit),
+      CodeBox(CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(ordersId, ItemId.Parse("core"))), "core", ScopeDistance.OtherBuildUnit),
+      CodeBox(CodeBoxRef.ForNode(api, CodeKey.Parse("T:Scope.B")), "Scope B", ScopeDistance.InScope),
+    };
+  }
+
+  private static MapBoxViewModel CodeBox(CodeBoxRef box, string name, ScopeDistance distance)
+  {
+    CodeBoxDto dto = new CodeBoxDto(box, name, "«x»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false, null, distance);
+    return MapBoxViewModel.ForCode(dto);
   }
 
   private static List<MapBoxViewModel> Boxes(params string[] itemIds)
@@ -354,20 +435,6 @@ public class BoxPlacementsTests
     }
 
     return boxes;
-  }
-
-  [Fact]
-  public void Sync_WithLinks_LaysLinkedBoxesOutSourceAboveTarget()
-  {
-    // Given
-    BoxPlacements placements = new BoxPlacements();
-    List<LayoutEdge> links = new List<LayoutEdge> { new LayoutEdge("orders", "billing") };
-
-    // When
-    placements.Sync(Boxes("billing", "orders"), links);
-
-    // Then
-    Assert.True(placements.All["orders"].Bottom < placements.All["billing"].Top);
   }
 
   [Fact]

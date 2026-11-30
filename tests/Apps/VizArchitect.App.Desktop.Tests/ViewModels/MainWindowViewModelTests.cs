@@ -589,6 +589,65 @@ public class MainWindowViewModelTests
   }
 
   [Fact]
+  public async Task Layout_IsTopToBottomAtFirst_AndLeftToRightSwitchesItOnceConfirmed()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewViewModel(dialogs, new FakeSystemSessions());
+    bool canSwitchBeforeOpen = viewModel.LayOutLeftToRightCommand.CanExecute(null);
+    await CreateSystem(viewModel, dialogs);
+    bool isTopToBottomAtFirst = viewModel.IsLayingOutTopToBottom && !viewModel.IsLayingOutLeftToRight;
+    dialogs.AnswerConfirm(true);
+
+    // When
+    await viewModel.LayOutLeftToRightCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.False(canSwitchBeforeOpen);
+    Assert.True(isTopToBottomAtFirst);
+    Assert.Equal(new[] { DialogText.ChangeLayoutQuestion }, dialogs.ConfirmQuestionsAsked);
+    Assert.True(viewModel.IsLayingOutLeftToRight);
+    Assert.False(viewModel.IsLayingOutTopToBottom);
+    Assert.Equal(LayoutOrientation.LeftToRight, viewModel.Map!.LayoutOrientation);
+  }
+
+  [Fact]
+  public async Task Layout_SwitchNotConfirmed_KeepsTheLayoutAndItsCheck()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewViewModel(dialogs, new FakeSystemSessions());
+    await CreateSystem(viewModel, dialogs);
+    dialogs.AnswerConfirm(false);
+    List<string?> changed = new List<string?>();
+    viewModel.PropertyChanged += (sender, args) => changed.Add(args.PropertyName);
+
+    // When
+    await viewModel.LayOutLeftToRightCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(LayoutOrientation.TopToBottom, viewModel.Map!.LayoutOrientation);
+    Assert.True(viewModel.IsLayingOutTopToBottom);
+    Assert.Contains(nameof(MainWindowViewModel.IsLayingOutLeftToRight), changed);
+  }
+
+  [Fact]
+  public async Task Layout_PickingTheOneAlreadyUsed_AsksNothing()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewViewModel(dialogs, new FakeSystemSessions());
+    await CreateSystem(viewModel, dialogs);
+
+    // When
+    await viewModel.LayOutTopToBottomCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Empty(dialogs.ConfirmQuestionsAsked);
+    Assert.Equal(LayoutOrientation.TopToBottom, viewModel.Map!.LayoutOrientation);
+  }
+
+  [Fact]
   public async Task ShowOtherBuildUnits_TogglesIt()
   {
     // Given

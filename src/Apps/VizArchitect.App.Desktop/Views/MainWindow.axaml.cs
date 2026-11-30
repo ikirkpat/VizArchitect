@@ -47,6 +47,15 @@ public partial class MainWindow : Window
   /// <summary>The name of the View menu's Show External Packages item.</summary>
   public const string ShowExternalPackagesMenuItemName = "ShowExternalPackagesMenuItem";
 
+  /// <summary>The name of the View menu's Layout submenu.</summary>
+  public const string LayoutMenuItemName = "LayoutMenuItem";
+
+  /// <summary>The name of View → Layout → Top to Bottom.</summary>
+  public const string LayoutTopToBottomMenuItemName = "LayoutTopToBottomMenuItem";
+
+  /// <summary>The name of View → Layout → Left to Right.</summary>
+  public const string LayoutLeftToRightMenuItemName = "LayoutLeftToRightMenuItem";
+
   /// <summary>The name of the View menu's Find item.</summary>
   public const string FindMenuItemName = "FindMenuItem";
 

@@ -1,5 +1,6 @@
 using Avalonia;
 using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.Map;
 
@@ -16,25 +17,28 @@ public sealed class BoxPlacements
   /// <summary>The gap between the map's edge and the boxes the layout places.</summary>
   public const double MapMargin = 24;
 
+  /// <summary>The gap the layout leaves between two groups of boxes from outside the scope.</summary>
+  public const double GroupGap = 90;
+
   /// <summary>
-  /// The gap the layout leaves between the boxes in the scope looked at, laid out at the top, and
-  /// the boxes from elsewhere below them: three times the gap between layers of linked boxes.
+  /// The gap the layout leaves between the boxes in the scope looked at, laid out first, and the
+  /// groups from elsewhere after them: three times the gap between those groups.
   /// </summary>
-  public const double ScopeGap = 3 * BoxLayout.LayerSpacing;
+  public const double ScopeGap = 3 * GroupGap;
 
   /// <summary>The usual size of a box, and the smallest: a box grows to fit longer text.</summary>
   public static readonly Size BoxSize = new Size(180, 64);
 
   private const double GapBelowPlacedBoxes = 40;
 
-  private readonly BoxLayout boxLayout = new BoxLayout();
+  private readonly GroupLayout groupLayout = new GroupLayout();
   private readonly NestedBoxLayout nestedLayout;
   private Dictionary<string, Rect> spots = new Dictionary<string, Rect>();
   private Dictionary<string, Rect> allSpots = new Dictionary<string, Rect>();
   private Dictionary<string, Rect> goneSpots = new Dictionary<string, Rect>();
   private IReadOnlyList<MapBoxViewModel> lastBoxes = Array.Empty<MapBoxViewModel>();
-  private IReadOnlyList<LayoutEdge> lastEdges = Array.Empty<LayoutEdge>();
   private Point? rightClickSpot;
+  private LayoutOrientation orientation = LayoutOrientation.TopToBottom;
 
   /// <summary>
   /// Creates placements whose closed boxes are the size <paramref name="closedSizeOf"/> gives, or
@@ -44,6 +48,26 @@ public sealed class BoxPlacements
   public BoxPlacements(Func<MapBoxViewModel, Size>? closedSizeOf = null)
   {
     nestedLayout = new NestedBoxLayout(closedSizeOf);
+  }
+
+  /// <summary>
+  /// Which way boxes are laid out. Changing it forgets every spot, so the next sync lays every box
+  /// out again that way.
+  /// </summary>
+  public LayoutOrientation Orientation
+  {
+    get => orientation;
+    set
+    {
+      if (value == orientation)
+      {
+        return;
+      }
+
+      orientation = value;
+      nestedLayout.Orientation = value;
+      Clear();
+    }
   }
 
   /// <summary>
@@ -57,12 +81,9 @@ public sealed class BoxPlacements
   /// kept for if they come back, and new boxes are placed.
   /// </summary>
   /// <param name="boxes">Every box on the level.</param>
-  /// <param name="links">The links between them, so new boxes are laid out in layers.</param>
-  public void Sync(IReadOnlyList<MapBoxViewModel> boxes, IReadOnlyList<LayoutEdge>? links = null)
+  public void Sync(IReadOnlyList<MapBoxViewModel> boxes)
   {
-    IReadOnlyList<LayoutEdge> edges = links ?? Array.Empty<LayoutEdge>();
-    lastEdges = edges;
-    nestedLayout.Reset(edges);
+    nestedLayout.Reset();
 
     Dictionary<string, Rect> keptSpots = new Dictionary<string, Rect>();
     List<MapBoxViewModel> unplacedBoxes = new List<MapBoxViewModel>();
@@ -88,7 +109,7 @@ public sealed class BoxPlacements
 
     RememberGoneSpots(keptSpots);
     spots = keptSpots;
-    LayOut(unplacedBoxes, edges);
+    LayOut(unplacedBoxes);
     lastBoxes = boxes;
     PlaceInsideBoxes();
   }
@@ -194,51 +215,59 @@ public sealed class BoxPlacements
     }
   }
 
-  // New boxes in the scope looked at are laid out first, at the top, so they're easy to find; the
-  // rest go below them, past a wider gap. Links between the two groups don't shape either layout.
-  private void LayOut(List<MapBoxViewModel> unplacedBoxes, IReadOnlyList<LayoutEdge> edges)
+  // New boxes in the scope looked at are laid out first, so they're easy to find, then one group
+  // per build unit (or package) they come from, nearest the scope first, each past a gap: a wide
+  // one after the scope, a narrower one between the rest.
+  private void LayOut(List<MapBoxViewModel> unplacedBoxes)
   {
     if (unplacedBoxes.Count == 0)
     {
       return;
     }
 
-    List<MapBoxViewModel> inScope = unplacedBoxes.Where(box => box.Ownership == BoxOwnership.Owned).ToList();
-    List<MapBoxViewModel> others = unplacedBoxes.Where(box => box.Ownership != BoxOwnership.Owned).ToList();
-
-    Vector offset = LayoutOffset();
-    double scopeBottom = LayOutGroup(inScope, edges, offset);
-    if (inScope.Count > 0)
-    {
-      offset = new Vector(MapMargin, scopeBottom + ScopeGap);
-    }
-
-    LayOutGroup(others, edges, offset);
-  }
-
-  // Lays out one group of boxes from an offset, and gives the bottom of the lowest one.
-  private double LayOutGroup(List<MapBoxViewModel> boxes, IReadOnlyList<LayoutEdge> edges, Vector offset)
-  {
-    List<LayoutBox> layoutBoxes = boxes
-      .Select(box => new LayoutBox(box.Key, nestedLayout.SizeOf(box)))
+    List<IGrouping<GroupKey, MapBoxViewModel>> grouped = unplacedBoxes
+      .GroupBy(GroupKeyOf)
+      .OrderBy(group => group.Key.Distance)
+      .ThenBy(group => group.Key.Name, StringComparer.Ordinal)
       .ToList();
 
-    IReadOnlyDictionary<string, Rect> layout = boxLayout.Layout(layoutBoxes, edges);
-    double bottom = offset.Y;
-    foreach (KeyValuePair<string, Rect> entry in layout)
+    List<LayoutGroup> groups = new List<LayoutGroup>();
+    foreach (IGrouping<GroupKey, MapBoxViewModel> group in grouped)
     {
-      Rect spot = entry.Value.Translate(offset);
-      spots.Add(entry.Key, spot);
-      bottom = Math.Max(bottom, spot.Bottom);
+      List<LayoutBox> boxes = group.Select(box => new LayoutBox(box.Key, nestedLayout.SizeOf(box))).ToList();
+      bool isRightAfterTheScope = groups.Count == 1 && grouped[0].Key.Distance == ScopeDistance.InScope;
+      double gap = GroupGap;
+      if (isRightAfterTheScope)
+      {
+        gap = ScopeGap;
+      }
+
+      groups.Add(new LayoutGroup(boxes, gap));
     }
 
-    return bottom;
+    IReadOnlyDictionary<string, Rect> layout = groupLayout.Layout(groups, orientation);
+    Vector offset = LayoutOffset();
+    foreach (KeyValuePair<string, Rect> entry in layout)
+    {
+      spots.Add(entry.Key, entry.Value.Translate(offset));
+    }
+  }
+
+  // Every box in the scope is in one group; outside it, each build unit or package is its own.
+  private static GroupKey GroupKeyOf(MapBoxViewModel box)
+  {
+    if (box.Distance == ScopeDistance.InScope)
+    {
+      return new GroupKey(ScopeDistance.InScope, string.Empty);
+    }
+
+    return new GroupKey(box.Distance, box.LayoutGroupKey);
   }
 
   // A moved child can make its expanded box, and the boxes holding it, bigger.
   private void ResizeTopBoxes()
   {
-    nestedLayout.Reset(lastEdges);
+    nestedLayout.Reset();
     foreach (MapBoxViewModel box in lastBoxes.Where(candidate => spots.ContainsKey(candidate.Key)))
     {
       Size size = nestedLayout.SizeOf(box);
@@ -270,4 +299,7 @@ public sealed class BoxPlacements
     double bottomOfPlacedBoxes = spots.Values.Max(bounds => bounds.Bottom);
     return new Vector(MapMargin, bottomOfPlacedBoxes + GapBelowPlacedBoxes);
   }
+
+  // Which group a box is laid out in: how far from the scope, and whose it is.
+  private sealed record GroupKey(ScopeDistance Distance, string Name);
 }
