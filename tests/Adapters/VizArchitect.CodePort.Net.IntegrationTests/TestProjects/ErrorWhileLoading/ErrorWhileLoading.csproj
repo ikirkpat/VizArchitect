@@ -1,0 +1,10 @@
+<!-- Raises an error while MSBuild loads the project, so it can't be compiled. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <Target Name="FailWhileLoading" BeforeTargets="ResolveAssemblyReferences">
+    <Error Code="VZ0002" Text="This project can't be built." />
+  </Target>
+</Project>

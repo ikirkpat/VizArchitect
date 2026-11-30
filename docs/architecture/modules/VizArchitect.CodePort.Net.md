@@ -46,9 +46,14 @@ Every way a read can fail becomes `CodeReadResult.WithProblem(...)` with a messa
 user, kept as a constant: a missing file, a file that isn't a project, a project that isn't C#
 (`CSharpCodeAdapter.NotFoundFormat`, `NotAProjectFormat`, `NotCSharpFormat`), and anything MSBuild
 can't load (`CannotLoadFormat`, which tells the user to check the SDK and the restore).
-`ProjectLoader.Load` catches only the I/O and invalid-operation errors a load can raise, and treats
-a workspace `Failure` diagnostic about the project itself as a problem; diagnostics about other
-projects don't stop the read.
+`ProjectLoader.Load` catches only the I/O and invalid-operation errors a load can raise. Warnings
+never stop a read: it loads with warnings-as-errors switched off (`TreatWarningsAsErrors`,
+`WarningsAsErrors`, `MSBuildTreatWarningsAsErrors`, `MSBuildWarningsAsErrors`,
+`CodeAnalysisTreatWarningsAsErrors`), since a read never produces a build, and because the
+workspace reports MSBuild's warnings as `Failure` diagnostics too, a `Failure` about the project
+itself is a problem only when MSBuild never got as far as compiling: the project resolved no
+references at all. Diagnostics about other projects don't stop the read. The sample projects
+`WarningsAsErrors` and `ErrorWhileLoading` test both sides.
 
 ## Only public code is shown, and calls through hidden code are credited to public callers
 

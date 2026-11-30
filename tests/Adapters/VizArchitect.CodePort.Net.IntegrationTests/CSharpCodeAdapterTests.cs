@@ -160,6 +160,33 @@ public class CSharpCodeAdapterTests
   }
 
   [Fact]
+  public async Task Read_ProjectThatTreatsWarningsAsErrors_StillReadsItsCode()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("WarningsAsErrors/WarningsAsErrors.csproj"));
+
+    // Then
+    Assert.True(result.Problem is null, result.Problem);
+    Assert.Contains(result.Nodes, node => node.Key.Value == "T:WarningsAsErrors.Ledger");
+  }
+
+  [Fact]
+  public async Task Read_ProjectWithAnErrorThatStopsItsBuild_ReturnsProblem()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("ErrorWhileLoading/ErrorWhileLoading.csproj"));
+
+    // Then
+    Assert.StartsWith("ErrorWhileLoading.csproj couldn't be loaded", result.Problem);
+  }
+
+  [Fact]
   public async Task Read_Calls_FindsMethodConstructorPropertyAndFieldUse()
   {
     // Given

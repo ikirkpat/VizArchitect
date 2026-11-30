@@ -1,0 +1,14 @@
+<!-- Treats every warning as an error, and raises a warning while MSBuild loads the project, the way
+     a NuGet audit or analyzer warning would in a project with TreatWarningsAsErrors on. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <MSBuildTreatWarningsAsErrors>true</MSBuildTreatWarningsAsErrors>
+  </PropertyGroup>
+  <Target Name="WarnWhileLoading" BeforeTargets="ResolveAssemblyReferences">
+    <Warning Code="VZ0001" Text="A warning raised while the project loads." />
+  </Target>
+</Project>
