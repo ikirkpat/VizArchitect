@@ -758,6 +758,102 @@ public class ComponentLevelViewModelTests
   }
 
   [Fact]
+  public void OpenBox_BuildUnitOfAnotherComponent_OpensItsCode()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ItemId billingId = ItemId.Parse("billing");
+    CodeOwnerRef shared = CodeOwnerRef.ForBuildUnit(billingId, ItemId.Parse("shared"));
+    CodeBoxDto sharedBox = new CodeBoxDto(CodeBoxRef.ForOwner(shared), "Shared", "«build unit»", null, CodeOwnership.OtherOwned, true, false, true, Array.Empty<CodeBoxDto>(), null, null, false);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(new[] { sharedBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    List<CodeScopeRef> opened = new List<CodeScopeRef>();
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, opened.Add, () => CodeShowOptions.Default);
+    MapBoxViewModel box = Assert.Single(level.Boxes);
+
+    // When
+    bool canOpen = level.OpenBoxCommand.CanExecute(box);
+    level.OpenBoxCommand.Execute(box);
+
+    // Then
+    Assert.True(canOpen);
+    Assert.Equal(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(shared)), Assert.Single(opened));
+  }
+
+  [Fact]
+  public void BoxMenu_OnABuildUnitOfAnotherComponent_CanOpenAndExpandButNotEditOrRemove()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    CodeOwnerRef shared = CodeOwnerRef.ForBuildUnit(ItemId.Parse("billing"), ItemId.Parse("shared"));
+    CodeBoxDto sharedBox = new CodeBoxDto(CodeBoxRef.ForOwner(shared), "Shared", "«build unit»", null, CodeOwnership.OtherOwned, true, false, true, Array.Empty<CodeBoxDto>(), null, null, false);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(new[] { sharedBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default);
+
+    // When
+    level.SelectedBox = Assert.Single(level.Boxes);
+
+    // Then
+    IEnumerable<string> enabled = level.BoxMenuItems.Where(item => item.Command.CanExecute(null)).Select(item => item.Header);
+    Assert.Equal(new[] { MapText.Open, MapText.Expand, MapText.Hide }, enabled);
+  }
+
+  [Fact]
+  public void IsConnectedToSelectedBox_LinesToFromAndInsideTheSelectedBox()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ItemId apiId = ItemId.Parse("api");
+    ItemId coreId = ItemId.Parse("core");
+    openSystem.AddBuildUnit(OrdersId, apiId, "Orders API", null, null, null);
+    openSystem.AddBuildUnit(OrdersId, coreId, "Orders Core", null, null, null);
+    CodeBoxRef api = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, apiId));
+    CodeBoxRef shop = CodeBoxRef.ForNode(CodeOwnerRef.ForBuildUnit(OrdersId, apiId), CodeKey.Parse("N:Shop"));
+    CodeBoxRef core = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, coreId));
+    CodeBoxRef json = CodeBoxRef.ForOwner(CodeOwnerRef.ForPackage("json@1.0.0"));
+    CodeBoxDto shopBox = new CodeBoxDto(shop, "Shop", "«namespace»", CodeNodeKind.Namespace, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeBoxDto[] boxes =
+    {
+      new CodeBoxDto(api, "Orders API", "«build unit»", null, CodeOwnership.Viewed, true, true, false, new[] { shopBox }, null, null, false),
+      new CodeBoxDto(core, "Orders Core", "«build unit»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false),
+      new CodeBoxDto(json, "Json", "«external package»", null, CodeOwnership.External, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false),
+    };
+    CodeLineDto[] lines =
+    {
+      new CodeLineDto(shop, json, "calls", 1, null),
+      new CodeLineDto(core, api, "calls", 1, null),
+      new CodeLineDto(core, json, "calls", 1, null),
+    };
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(boxes, lines, Array.Empty<CodeCrumbDto>()));
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default);
+
+    // When
+    level.SelectedBox = level.Boxes.Single(box => box.Key == "api");
+
+    // Then
+    IEnumerable<bool> connected = level.Lines.Select(level.IsConnectedToSelectedBox);
+    Assert.Equal(new[] { true, true, false }, connected);
+  }
+
+  [Fact]
+  public void IsConnectedToSelectedBox_NothingSelected_IsFalse()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ItemId apiId = ItemId.Parse("api");
+    ItemId coreId = ItemId.Parse("core");
+    openSystem.AddBuildUnit(OrdersId, apiId, "Orders API", null, null, null);
+    openSystem.AddBuildUnit(OrdersId, coreId, "Orders Core", null, null, null);
+    openSystem.StartWithIntegrations(PackageLink(OrdersId, "api", "core"));
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default);
+
+    // When
+    bool isConnected = level.IsConnectedToSelectedBox(Assert.Single(level.Lines));
+
+    // Then
+    Assert.False(isConnected);
+  }
+
+  [Fact]
   public void Reload_ShowsPackagesAndCodeLines()
   {
     // Given

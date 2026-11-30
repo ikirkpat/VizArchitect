@@ -74,6 +74,21 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public IEnumerable<MapBoxViewModel> AllBoxes => Boxes.SelectMany(box => box.WithDescendants());
 
   /// <summary>
+  /// Whether the line goes to or from the selected box, or a box shown inside it. False when no
+  /// box is selected.
+  /// </summary>
+  public bool IsConnectedToSelectedBox(MapLineViewModel line)
+  {
+    if (SelectedBox is null)
+    {
+      return false;
+    }
+
+    HashSet<string> selectedKeys = SelectedBox.WithDescendants().Select(box => box.Key).ToHashSet();
+    return selectedKeys.Contains(line.SourceKey) || selectedKeys.Contains(line.TargetKey);
+  }
+
+  /// <summary>
   /// The boxes hidden on this level, in the order they were hidden. Screen state: kept while the
   /// system is open, never saved.
   /// </summary>

@@ -45,6 +45,32 @@ public class LinkTests
   }
 
   [AvaloniaFact]
+  public void ClickABox_HighlightsTheLinesToAndFromIt()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    IntegrationDto[] links = { PackageLink("web", "domain"), PackageLink("domain", "data"), PackageLink("web", "data") };
+    StartSystemInOrders(window, viewModel, dialogs, links, "web", "domain", "data");
+    MapCanvas canvas = CanvasOf(window);
+    Point domainCenter = canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes["domain"].Center);
+
+    // When
+    PressAt(window, canvas, domainCenter);
+    ReleaseAt(window, canvas, domainCenter);
+
+    // Then
+    Dictionary<string, LineLook> looks = canvas.DrawnLines.ToDictionary(
+      drawn => drawn.Line.SourceKey + ">" + drawn.Line.TargetKey,
+      drawn => canvas.LineLookOf(drawn.Line));
+    Assert.Equal(LineLook.Connected, looks["web>domain"]);
+    Assert.Equal(LineLook.Connected, looks["domain>data"]);
+    Assert.Equal(LineLook.Normal, looks["web>data"]);
+  }
+
+  [AvaloniaFact]
   public void HoverBuildUnit_ShowsTwoIconsWithNames_PressingOneSelectsItAndStartsAnArrow()
   {
     // Given

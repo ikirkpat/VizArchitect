@@ -261,23 +261,28 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     await generateCode(new[] { buildUnitRef });
   }
 
-  // A build unit opens to its code level: its top namespaces or folders.
+  // A build unit opens to its code level: its top namespaces or folders. A box from elsewhere (a
+  // package, or another component or its build unit) opens to its own level.
   [RelayCommand]
   private void OpenBuildUnit(MapBoxViewModel? box)
   {
-    if (box?.Id is not ItemId buildUnitId)
+    if (box?.Id is ItemId buildUnitId)
     {
+      CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(ComponentId, buildUnitId);
+      openCode(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(owner)));
       return;
     }
 
-    CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(ComponentId, buildUnitId);
-    openCode(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(owner)));
+    if (box?.Node is CodeBoxRef node && box.CanExpand)
+    {
+      openCode(CodeScopeRef.ForBox(node));
+    }
   }
 
   [RelayCommand(CanExecute = nameof(HasSelectedBox))]
   private void OpenSelectedBuildUnit() => OpenBuildUnit(SelectedBox);
 
-  [RelayCommand(CanExecute = nameof(HasSelectedBox))]
+  [RelayCommand(CanExecute = nameof(HasSelectedBuildUnit))]
   private async Task EditBuildUnit()
   {
     BuildUnitDto buildUnit = SelectedBuildUnit();
@@ -292,7 +297,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     await OfferToGenerate(editedId, buildUnit.CodePath);
   }
 
-  [RelayCommand(CanExecute = nameof(HasSelectedBox))]
+  [RelayCommand(CanExecute = nameof(HasSelectedBuildUnit))]
   private async Task RenameBuildUnit()
   {
     BuildUnitDto buildUnit = SelectedBuildUnit();
@@ -300,7 +305,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     await Dialogs.ShowDialog(dialog);
   }
 
-  [RelayCommand(CanExecute = nameof(HasSelectedBox))]
+  [RelayCommand(CanExecute = nameof(HasSelectedBuildUnit))]
   private async Task EditCode()
   {
     BuildUnitDto buildUnit = SelectedBuildUnit();
@@ -317,7 +322,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   /// <inheritdoc />
   protected override Task GenerateBuildUnit(BuildUnitRef buildUnit) => generateCode(new[] { buildUnit });
 
-  [RelayCommand(CanExecute = nameof(HasSelectedBox))]
+  [RelayCommand(CanExecute = nameof(HasSelectedBuildUnit))]
   private async Task GenerateCode()
   {
     BuildUnitDto buildUnit = SelectedBuildUnit();
@@ -399,17 +404,20 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
 
   private bool HasSelectedBox() => SelectedBox is not null;
 
-  private bool CanRemoveSelected() => SelectedBox is not null && Linking is null;
+  // Only this component's own build units can be edited, generated or removed here.
+  private bool HasSelectedBuildUnit() => SelectedBuildUnitOrNull() is not null;
+
+  private bool CanRemoveSelected() => HasSelectedBuildUnit() && Linking is null;
 
   private bool CanRemoveSelectedItem()
   {
-    bool hasSelection = SelectedBox is not null || SelectedLine is not null;
+    bool hasSelection = HasSelectedBuildUnit() || SelectedLine is not null;
     return hasSelection && Linking is null;
   }
 
   private BuildUnitDto? SelectedBuildUnitOrNull()
   {
-    if (SelectedBox is null)
+    if (SelectedBox?.Id is null)
     {
       return null;
     }

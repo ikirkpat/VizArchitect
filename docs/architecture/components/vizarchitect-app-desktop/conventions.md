@@ -120,7 +120,7 @@ files it reads and writes through `VizArchitect.Core`.
   in the system (other build units, and nodes at the edge of a code level from elsewhere in the
   same build unit) are light blue; external systems and external packages are gray. An expanded box keeps its color in its header
   (kind label, name, base types), with a thin line under it, and has no fill below it, so the map shows through behind the
-  boxes inside it; they keep their own colors. Selection and the linking looks change only the border. The colors
+  boxes inside it; they keep their own colors. Selection and the linking looks change only the border. The lines going to and from the selected box (or a box inside it) are drawn in the selection color, a little thicker, on top of the others. The colors
   are drawn by the app and never saved.
 - **Actions on the open system itself are buttons above the map (Edit system, Refresh all code)
   or Edit menu items (Edit System Code Location, Refresh All Code).**

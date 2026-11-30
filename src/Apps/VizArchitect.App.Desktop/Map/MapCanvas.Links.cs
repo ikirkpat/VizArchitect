@@ -16,6 +16,7 @@ namespace VizArchitect.App.Desktop.Map;
 public sealed partial class MapCanvas
 {
   private const double LineThickness = 1.5;
+  private const double ConnectedLineThickness = 2.5;
   private const double LabelFontSize = 11;
   private const string MismatchMark = "!";
 
@@ -97,6 +98,30 @@ public sealed partial class MapCanvas
     }
 
     return BoxLook.Normal;
+  }
+
+  /// <summary>
+  /// How a line on the level shown is drawn now: picked out when it's selected, or when it goes to
+  /// or from the selected box.
+  /// </summary>
+  public LineLook LineLookOf(MapLineViewModel line)
+  {
+    if (Level is null)
+    {
+      return LineLook.Normal;
+    }
+
+    if (ReferenceEquals(line, Level.SelectedLine))
+    {
+      return LineLook.Selected;
+    }
+
+    if (Level.IsConnectedToSelectedBox(line))
+    {
+      return LineLook.Connected;
+    }
+
+    return LineLook.Normal;
   }
 
   /// <summary>
@@ -466,21 +491,49 @@ public sealed partial class MapCanvas
     }
   }
 
+  // Picked-out lines are drawn last, so the lines they cross don't cover them.
   private void DrawLines(DrawingContext context)
   {
-    Pen pen = new Pen(LineColor, LineThickness);
-    Pen selectedPen = new Pen(SelectedBorder, SelectedBorderThickness);
+    List<DrawnLine> pickedOut = new List<DrawnLine>();
     foreach (DrawnLine drawn in DrawnLines)
     {
-      Pen linePen = pen;
-      if (ReferenceEquals(drawn.Line, Level?.SelectedLine))
+      LineLook look = LineLookOf(drawn.Line);
+      if (look != LineLook.Normal)
       {
-        linePen = selectedPen;
+        pickedOut.Add(drawn);
+        continue;
       }
 
-      DrawLoop(context, drawn.Loop, linePen);
-      DrawArrow(context, drawn.Ends, linePen, drawn.Line.ArrowHead);
+      DrawLine(context, drawn, look);
     }
+
+    foreach (DrawnLine drawn in pickedOut)
+    {
+      LineLook look = LineLookOf(drawn.Line);
+      DrawLine(context, drawn, look);
+    }
+  }
+
+  private static void DrawLine(DrawingContext context, DrawnLine drawn, LineLook look)
+  {
+    Pen pen = PenFor(look);
+    DrawLoop(context, drawn.Loop, pen);
+    DrawArrow(context, drawn.Ends, pen, drawn.Line.ArrowHead);
+  }
+
+  private static Pen PenFor(LineLook look)
+  {
+    if (look == LineLook.Selected)
+    {
+      return new Pen(SelectedBorder, SelectedBorderThickness);
+    }
+
+    if (look == LineLook.Connected)
+    {
+      return new Pen(SelectedBorder, ConnectedLineThickness);
+    }
+
+    return new Pen(LineColor, LineThickness);
   }
 
   // A loop's first two legs; its last leg is drawn as the arrow.

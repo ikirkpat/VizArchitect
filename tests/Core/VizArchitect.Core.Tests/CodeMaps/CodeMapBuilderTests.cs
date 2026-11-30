@@ -1341,6 +1341,35 @@ public class CodeMapBuilderTests
   }
 
   [Fact]
+  public void ComponentScope_ExpandedBuildUnitOfAnotherComponent_ShowsTouchedNodes()
+  {
+    // Given
+    ItemId billingId = ItemId.Parse("billing");
+    ItemId sharedId = ItemId.Parse("shared");
+    CodeOwner shared = CodeOwner.ForBuildUnit(billingId, sharedId);
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", shared, "M:Shared.Money.Add", ItemKind.Member));
+    system.AddComponent(billingId, "Billing", null);
+    system.AddBuildUnit(billingId, sharedId, "Shared", null, null);
+    CodeNode[] sharedNodes =
+    {
+      Node("N:Shared", CodeNodeKind.Namespace, "«namespace»", "Shared", null, null),
+      Node("T:Shared.Money", CodeNodeKind.Type, "«class»", "Money", "N:Shared", null),
+      Node("M:Shared.Money.Add", CodeNodeKind.Member, "«method»", "Add()", "T:Shared.Money", "T:Shared.Money"),
+    };
+    system.SetBuildUnitCode(billingId, sharedId, new BuildUnitCode(GeneratedAt, null, sharedNodes, Array.Empty<Integration>()));
+    CodeBoxKey sharedBox = new CodeBoxKey(shared, null);
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId), expanded: new[] { sharedBox });
+
+    // Then
+    CodeMapBox box = map.Boxes.SelectMany(Flatten).Single(candidate => candidate.Key == sharedBox);
+    Assert.True(box.IsExpanded);
+    Assert.Equal(new[] { "N:Shared" }, KeysOf(box.Children));
+    Assert.Equal(new CodeBoxKey(shared, CodeKey.Parse("N:Shared")), Assert.Single(map.Lines).To);
+  }
+
+  [Fact]
   public void SystemScope_CodeLinksBetweenComponents_RollUpIntoReferencesCodeInLines()
   {
     // Given
