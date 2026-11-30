@@ -67,8 +67,11 @@ messages.
   `#E2E2E2`); the looks only change the border. All three are public static fields. It draws boxes
   inside expanded ones, a «kind» label above a code box's name, types square-cornered and members as
   pills, the +/− toggle (a click on it expands or collapses), and, in the partial file
-  `MapCanvas.Status.cs`, a build unit's status line and its "code not found" and "new" badges
-  (`StatusTextOf`, `BadgesOf`, `KindLabelOf`, `ShapeOf` and `ToggleSpotOf` are there for the UI
+  `MapCanvas.Status.cs`, a build unit's status line and its "code not found" and "new" badges. A
+  type box shows its base types ("inherits …; implements …") on one line under its name, open or
+  closed, cut short with an ellipsis and shown whole in the box's tooltip; its name gets one line
+  so all three fit, and `NestedBoxLayout.HeaderHeightOf` gives an open type box with base types a
+  taller header (`StatusTextOf`, `BaseTypesTextOf`, `BaseTypesSpotOf`, `BadgesOf`, `KindLabelOf`, `ShapeOf` and `ToggleSpotOf` are there for the UI
   tests). Only top boxes can be dragged.
   It keeps a
   `LevelScreenState` per level in a weak table: switching to a deeper level resets that level's

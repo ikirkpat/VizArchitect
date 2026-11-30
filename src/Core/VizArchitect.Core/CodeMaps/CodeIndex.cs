@@ -1,4 +1,5 @@
 using VizArchitect.Core.Systems;
+using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.CodeMaps;
@@ -12,6 +13,7 @@ public sealed class CodeIndex
 {
   private readonly Dictionary<CodeOwner, OwnerCode> owners = new Dictionary<CodeOwner, OwnerCode>();
   private readonly List<Integration> links = new List<Integration>();
+  private readonly ILookup<CodeBoxKey, Integration> baseTypeLinks;
 
   /// <summary>
   /// Indexes the system's code as it is now.
@@ -31,6 +33,18 @@ public sealed class CodeIndex
     }
 
     links.AddRange(system.AllLinks().Where(link => link.Source.IsCode));
+    baseTypeLinks = links
+      .Where(link => link.PatternId == IntegrationCatalog.InheritsId || link.PatternId == IntegrationCatalog.ImplementsId)
+      .ToLookup(link => new CodeBoxKey(link.Source.CodeOwner!, link.Source.CodeKey!));
+  }
+
+  /// <summary>
+  /// The inherits and implements links from a type, in the order they were found, whatever
+  /// build unit or package their targets are in.
+  /// </summary>
+  public IEnumerable<Integration> BaseTypeLinksOf(CodeOwner owner, CodeKey key)
+  {
+    return baseTypeLinks[new CodeBoxKey(owner, key)];
   }
 
   /// <summary>

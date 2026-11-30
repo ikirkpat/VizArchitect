@@ -70,6 +70,7 @@ public static class CodeMapMapper
   {
     List<CodeBoxDto> children = box.Children.Select(ToDto).ToList();
     bool isMarkedNew = box.Status?.IsMarkedNew == true;
+    BaseTypesDto? baseTypes = ToDto(box.BaseTypes);
 
     return new CodeBoxDto(
       ToRef(box.Key),
@@ -83,7 +84,18 @@ public static class CodeMapMapper
       children,
       box.Status?.LastGeneratedAt,
       box.Status?.CodeProblem,
-      isMarkedNew);
+      isMarkedNew,
+      baseTypes);
+  }
+
+  private static BaseTypesDto? ToDto(CodeBaseTypes? baseTypes)
+  {
+    if (baseTypes is null)
+    {
+      return null;
+    }
+
+    return new BaseTypesDto(baseTypes.Inherits, baseTypes.Implements);
   }
 
   private static CodeLineDto ToDto(CodeMapLine line)

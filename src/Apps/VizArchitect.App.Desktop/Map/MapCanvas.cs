@@ -51,6 +51,8 @@ public sealed partial class MapCanvas : Control
   private const double FontSize = 14;
   private const double KindLabelFontSize = 11;
   private const double KindLabelGap = 2;
+  private const double BaseTypesFontSize = 10;
+  private const double BaseTypesGap = 1;
   private const double ToggleSize = 14;
   private const double ToggleInset = 4;
   private const double ToggleStroke = 1.5;
@@ -658,21 +660,61 @@ public sealed partial class MapCanvas : Control
     double cornerRadius = CornerRadiusOf(box.Shape, bounds);
     context.DrawRectangle(fill, border, bounds, cornerRadius, cornerRadius);
 
-    FormattedText name = BoxText(box.Name, FontSize, TextColor, bounds, 2);
-    FormattedText? kindLabel = KindLabelText(box, bounds);
-    double kindLabelHeight = kindLabel is null ? 0 : kindLabel.Height + KindLabelGap;
-    Rect textArea = new Rect(bounds.Left, bounds.Top, bounds.Width, bounds.Height - StatusHeightOf(box));
-    double top = TextTopOf(box, textArea, name.Height + kindLabelHeight);
-
-    if (kindLabel is not null)
+    BoxTexts texts = TextsOf(box, bounds);
+    if (texts.KindLabel is not null)
     {
-      context.DrawText(kindLabel, new Point(bounds.X + BoxCornerRadius, top));
+      context.DrawText(texts.KindLabel, texts.KindLabelOrigin);
     }
 
-    Point nameOrigin = new Point(bounds.X + BoxCornerRadius, top + kindLabelHeight);
-    context.DrawText(name, nameOrigin);
+    context.DrawText(texts.Name, texts.NameOrigin);
+    if (texts.BaseTypes is not null)
+    {
+      context.DrawText(texts.BaseTypes, texts.BaseTypesOrigin);
+    }
+
     DrawToggle(context, box);
     DrawStatus(context, box, bounds);
+  }
+
+  /// <summary>
+  /// Where a type box's base types line is drawn, in map units, or null when it shows none or isn't
+  /// on the level.
+  /// </summary>
+  public Rect? BaseTypesSpotOf(string boxKey)
+  {
+    MapBoxViewModel? box = BoxWithKey(boxKey);
+    if (box is null || !LaidOutBoxes.TryGetValue(boxKey, out Rect bounds))
+    {
+      return null;
+    }
+
+    BoxTexts texts = TextsOf(box, bounds);
+    if (texts.BaseTypes is null)
+    {
+      return null;
+    }
+
+    return new Rect(texts.BaseTypesOrigin, new Size(texts.BaseTypes.WidthIncludingTrailingWhitespace, texts.BaseTypes.Height));
+  }
+
+  // A box's text, top to bottom: its kind label, its name, and a type's base types. The name gets
+  // one line when there are base types, so all three fit in a closed box.
+  private static BoxTexts TextsOf(MapBoxViewModel box, Rect bounds)
+  {
+    FormattedText? baseTypes = BaseTypesText(box, bounds);
+    int nameLineCount = baseTypes is null ? 2 : 1;
+    FormattedText name = BoxText(box.Name, FontSize, TextColor, bounds, nameLineCount);
+    FormattedText? kindLabel = KindLabelText(box, bounds);
+    double kindLabelHeight = kindLabel is null ? 0 : kindLabel.Height + KindLabelGap;
+    double baseTypesHeight = baseTypes is null ? 0 : baseTypes.Height + BaseTypesGap;
+    Rect textArea = new Rect(bounds.Left, bounds.Top, bounds.Width, bounds.Height - StatusHeightOf(box));
+    double top = TextTopOf(box, textArea, kindLabelHeight + name.Height + baseTypesHeight);
+
+    double left = bounds.X + BoxCornerRadius;
+    Point kindLabelOrigin = new Point(left, top);
+    Point nameOrigin = new Point(left, top + kindLabelHeight);
+    Point baseTypesOrigin = new Point(left, nameOrigin.Y + name.Height + BaseTypesGap);
+    return new BoxTexts(kindLabel, kindLabelOrigin, name, nameOrigin, baseTypes, baseTypesOrigin);
   }
 
   // A closed box has its text in the middle; an expanded one has it at the top, above its children.
@@ -680,10 +722,22 @@ public sealed partial class MapCanvas : Control
   {
     if (box.IsExpanded)
     {
-      return bounds.Top + ((NestedBoxLayout.HeaderHeight - textHeight) / 2);
+      return bounds.Top + ((NestedBoxLayout.HeaderHeightOf(box) - textHeight) / 2);
     }
 
     return bounds.Center.Y - (textHeight / 2);
+  }
+
+  private static FormattedText? BaseTypesText(MapBoxViewModel box, Rect bounds)
+  {
+    if (box.BaseTypesText is null)
+    {
+      return null;
+    }
+
+    FormattedText text = BoxText(box.BaseTypesText, BaseTypesFontSize, KindLabelColor, bounds, 1);
+    text.Trimming = TextTrimming.CharacterEllipsis;
+    return text;
   }
 
   // A small square with + to expand or − to collapse.
@@ -752,4 +806,13 @@ public sealed partial class MapCanvas : Control
         return BoxCornerRadius;
     }
   }
+
+  // A box's text pieces and where each is drawn, in map units.
+  private sealed record BoxTexts(
+    FormattedText? KindLabel,
+    Point KindLabelOrigin,
+    FormattedText Name,
+    Point NameOrigin,
+    FormattedText? BaseTypes,
+    Point BaseTypesOrigin);
 }

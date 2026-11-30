@@ -409,6 +409,40 @@ public class CodeLevelViewModelTests
     Assert.Empty(level.Lines);
   }
 
+  [Fact]
+  public void Reload_TypeBox_SaysWhatItInheritsAndImplements()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    BaseTypesDto baseTypes = new BaseTypesDto(new[] { "Entity" }, new[] { "IOrder", "IAudited" });
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type) with { BaseTypes = baseTypes };
+    openSystem.ScriptCodeMap(ApiScope, MapOf(order));
+
+    // When
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // Then
+    Assert.Equal("inherits Entity; implements IOrder, IAudited", level.Boxes[0].BaseTypesText);
+  }
+
+  [Fact]
+  public void Reload_TypeBox_OnlyImplementing_SaysJustThat()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    BaseTypesDto baseTypes = new BaseTypesDto(Array.Empty<string>(), new[] { "IOrder" });
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type) with { BaseTypes = baseTypes };
+    CodeBoxDto root = Box("T:Shop.Root", "Root", "«class»", CodeNodeKind.Type);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(order, root));
+
+    // When
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // Then
+    Assert.Equal("implements IOrder", level.Boxes[0].BaseTypesText);
+    Assert.Null(level.Boxes[1].BaseTypesText);
+  }
+
   private static CodeMapDto MapWithMismatch(MismatchDto mismatch)
   {
     CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);

@@ -9,7 +9,8 @@ namespace VizArchitect.App.Desktop.Map;
 /// <summary>
 /// The status part of the map: a build unit's box shows when its code was last generated along its
 /// bottom, and its "code not found" and "new" badges in its top-left corner. The "code not found"
-/// badge's tooltip says why.
+/// badge's tooltip says why. A type box's base types, drawn under its name and cut short to fit,
+/// are shown whole in the box's tooltip.
 /// </summary>
 public sealed partial class MapCanvas
 {
@@ -28,6 +29,12 @@ public sealed partial class MapCanvas
   /// The status line drawn along a build unit's box, or null when the box has none.
   /// </summary>
   public string? StatusTextOf(string boxKey) => BoxWithKey(boxKey)?.StatusText;
+
+  /// <summary>
+  /// What a type's box says under its name about what it inherits from and implements, or null
+  /// when the box has none.
+  /// </summary>
+  public string? BaseTypesTextOf(string boxKey) => BoxWithKey(boxKey)?.BaseTypesText;
 
   /// <summary>
   /// The badges drawn on a box, in map units: none for boxes other than build units'.
@@ -93,6 +100,9 @@ public sealed partial class MapCanvas
     Point origin = new Point(badge.Spot.Left + BadgePadding, badge.Spot.Top + BadgePadding / 2);
     context.DrawText(text, origin);
   }
+
+  // The base types of the type box under a map point, so a line cut short can be read whole.
+  private string? BaseTypesTooltipAt(Point mapPoint) => BoxAt(mapPoint)?.BaseTypesText;
 
   // The tooltip of the badge under a map point, if there's one with a tooltip there.
   private string? BadgeTooltipAt(Point mapPoint)

@@ -1,4 +1,5 @@
 using VizArchitect.Core.Systems;
+using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.CodeMaps;
@@ -629,7 +630,7 @@ public sealed class CodeMapBuilder
     return CodeOwnership.External;
   }
 
-  private static CodeMapBox NodeBox(
+  private CodeMapBox NodeBox(
     CodeOwner owner,
     CodeNode node,
     CodeOwnership ownership,
@@ -638,6 +639,7 @@ public sealed class CodeMapBuilder
   {
     CodeBoxKey key = new CodeBoxKey(owner, node.Key);
     bool canExpand = node.Kind != CodeNodeKind.Member;
+    CodeBaseTypes? baseTypes = BaseTypesOf(owner, node);
 
     return new CodeMapBox(
       key,
@@ -649,6 +651,51 @@ public sealed class CodeMapBuilder
       false,
       isAtEdge,
       children,
-      null);
+      null,
+      baseTypes);
+  }
+
+  // A type's base types are shown whether or not their packages are, so the box always says what
+  // it's built on.
+  private CodeBaseTypes? BaseTypesOf(CodeOwner owner, CodeNode node)
+  {
+    if (node.Kind != CodeNodeKind.Type)
+    {
+      return null;
+    }
+
+    List<string> inherits = new List<string>();
+    List<string> implements = new List<string>();
+    foreach (Integration link in index.BaseTypeLinksOf(owner, node.Key))
+    {
+      string name = TargetNameOf(link.Target);
+      if (link.PatternId == IntegrationCatalog.InheritsId)
+      {
+        inherits.Add(name);
+      }
+      else
+      {
+        implements.Add(name);
+      }
+    }
+
+    if (inherits.Count == 0 && implements.Count == 0)
+    {
+      return null;
+    }
+
+    return new CodeBaseTypes(inherits, implements);
+  }
+
+  // The far end's name, or its key's text when its code doesn't have it.
+  private string TargetNameOf(LinkEnd end)
+  {
+    CodeNode? node = index.NodeOf(end.CodeOwner!, end.CodeKey!);
+    if (node is null)
+    {
+      return NameFromKey(end.CodeKey!);
+    }
+
+    return node.Name;
   }
 }

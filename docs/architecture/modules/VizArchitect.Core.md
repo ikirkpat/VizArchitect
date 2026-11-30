@@ -71,8 +71,9 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   the system's grouping, other build units and packages closed (or holding only their touched
   nodes once expanded, each closed until it's expanded too), links rolled
   up to the nearest shown boxes with a count, boxes at the edge for far ends (a member
-  shown as its nearest parent, holding it once expanded), mismatches and the
-  breadcrumb path. `CodeIndex` indexes nodes and links for it; `OpenSystemApi` keeps one until
+  shown as its nearest parent, holding it once expanded), each type box's base types (the
+  names its inherits and implements links point to, from `CodeIndex.BaseTypeLinksOf`, shown
+  whether or not their packages are), mismatches and the breadcrumb path. `CodeIndex` indexes nodes and links for it; `OpenSystemApi` keeps one until
   the next `Changed`. Read only; it changes nothing.
 - **`Storage/`** — the system folder on disk. `ISystemFolderStore` is the port;
   `JsonSystemFolderStore` is the only implementation. `ItemRef` names one item file (the system's, a

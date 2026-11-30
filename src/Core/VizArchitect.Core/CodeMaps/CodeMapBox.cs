@@ -15,6 +15,7 @@ namespace VizArchitect.Core.CodeMaps;
 /// <param name="IsAtEdge">Whether it stands for a far end off this level.</param>
 /// <param name="Children">The boxes it holds when expanded.</param>
 /// <param name="Status">For a build unit's box, its generated code's status; otherwise null.</param>
+/// <param name="BaseTypes">For a type's box, what it inherits from and implements; null for other boxes and types with neither.</param>
 public sealed record CodeMapBox(
   CodeBoxKey Key,
   string Name,
@@ -25,4 +26,5 @@ public sealed record CodeMapBox(
   bool IsExpanded,
   bool IsAtEdge,
   IReadOnlyList<CodeMapBox> Children,
-  BuildUnitStatus? Status);
+  BuildUnitStatus? Status,
+  CodeBaseTypes? BaseTypes = null);

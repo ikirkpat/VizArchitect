@@ -39,7 +39,9 @@ also the name of the "implements" pattern's source point.
   external package's `external-packages/<name>@<version>.json` (`CodeNodeFileDocument`,
   `src/Core/VizArchitect.Core/Storage/CodeNodeFileDocument.cs`).
 - **UI** — a box on a code level of the map (`CodeLevelViewModel`,
-  `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLevelViewModel.cs`).
+  `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLevelViewModel.cs`). A type's box says, under
+  its name and whether it's open or closed, what it inherits from and implements, from its inherits and implements links,
+  even when those types' packages are hidden.
 
 **Related:**
 

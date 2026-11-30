@@ -69,6 +69,25 @@ public class NestedBoxLayoutTests
     Assert.Equal(BoxPlacements.BoxSize, size);
   }
 
+  [Fact]
+  public void Layout_ExpandedBoxWithBaseTypes_HasATallerHeader()
+  {
+    // Given
+    MapBoxViewModel plain = Expanded("T:Order", Leaf("M:Order.Save"));
+    MapBoxViewModel withBaseTypes = Expanded("T:Order", new BaseTypesDto(new[] { "Entity" }, Array.Empty<string>()), Leaf("M:Order.Save"));
+    NestedBoxLayout layout = new NestedBoxLayout();
+
+    // When
+    IReadOnlyDictionary<string, Rect> plainSpots = layout.Layout(new[] { plain }, Array.Empty<LayoutEdge>());
+    IReadOnlyDictionary<string, Rect> baseTypeSpots = layout.Layout(new[] { withBaseTypes }, Array.Empty<LayoutEdge>());
+
+    // Then
+    string saveKey = plain.Children[0].Key;
+    double plainHeader = plainSpots[saveKey].Top - plainSpots[plain.Key].Top;
+    double baseTypeHeader = baseTypeSpots[saveKey].Top - baseTypeSpots[withBaseTypes.Key].Top;
+    Assert.Equal(NestedBoxLayout.BaseTypesLineHeight, baseTypeHeader - plainHeader);
+  }
+
   internal static MapBoxViewModel Leaf(string key)
   {
     CodeNodeKind kind = key.StartsWith("M:", StringComparison.Ordinal) ? CodeNodeKind.Member : CodeNodeKind.Type;
@@ -78,8 +97,13 @@ public class NestedBoxLayoutTests
 
   internal static MapBoxViewModel Expanded(string key, params MapBoxViewModel[] children)
   {
+    return Expanded(key, null, children);
+  }
+
+  internal static MapBoxViewModel Expanded(string key, BaseTypesDto? baseTypes, params MapBoxViewModel[] children)
+  {
     CodeBoxDto[] childDtos = children.Select(DtoOf).ToArray();
-    CodeBoxDto box = new CodeBoxDto(CodeBoxRef.ForNode(Api, CodeKey.Parse(key)), key, "«x»", CodeNodeKind.Type, CodeOwnership.Viewed, true, true, false, childDtos, null, null, false);
+    CodeBoxDto box = new CodeBoxDto(CodeBoxRef.ForNode(Api, CodeKey.Parse(key)), key, "«x»", CodeNodeKind.Type, CodeOwnership.Viewed, true, true, false, childDtos, null, null, false, baseTypes);
     return MapBoxViewModel.ForCode(box);
   }
 

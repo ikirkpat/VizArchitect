@@ -792,6 +792,56 @@ public class CodeMapBuilderTests
     Assert.Empty(map.Lines);
   }
 
+  [Fact]
+  public void TypeBox_CarriesWhatItInheritsAndImplements()
+  {
+    // Given
+    CodeOwner json = CodeOwner.ForPackage("json@1.0.0");
+    SoftwareSystem system = SystemWithApiCode(
+      Inherits(Api, "T:Shop.Orders.Order", Core, "T:Core.Store"),
+      Implements(Api, "T:Shop.Orders.Order", json, "T:Json.Convert"),
+      Implements(Api, "T:Shop.Orders.Order", Core, "T:Core.IGone"));
+    GiveCoreCode(system);
+    GiveJsonPackage(system);
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "N:Shop.Orders"));
+
+    // Then
+    CodeBaseTypes baseTypes = map.Boxes.Single(box => box.Key.Key?.Value == "T:Shop.Orders.Order").BaseTypes!;
+    Assert.Equal(new[] { "Store" }, baseTypes.Inherits);
+    Assert.Equal(new[] { "Convert", "Core.IGone" }, baseTypes.Implements);
+  }
+
+  [Fact]
+  public void TypeBox_ShowsItsBaseTypes_EvenWhenExternalPackagesAreHidden()
+  {
+    // Given
+    CodeOwner json = CodeOwner.ForPackage("json@1.0.0");
+    SoftwareSystem system = SystemWithApiCode(Implements(Api, "T:Shop.Orders.Order", json, "T:Json.Convert"));
+    GiveJsonPackage(system, isPlatform: true);
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "N:Shop.Orders"), showsExternalPackages: false);
+
+    // Then
+    CodeMapBox order = map.Boxes.Single(box => box.Key.Key?.Value == "T:Shop.Orders.Order");
+    Assert.Equal(new[] { "Convert" }, order.BaseTypes!.Implements);
+  }
+
+  [Fact]
+  public void TypeBox_WithNoBaseTypes_AndOtherBoxes_HaveNone()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode();
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"));
+
+    // Then
+    Assert.All(map.Boxes, box => Assert.Null(box.BaseTypes));
+  }
+
   private static IEnumerable<CodeMapBox> Flatten(CodeMapBox box)
   {
     return box.Children.SelectMany(Flatten).Prepend(box);
@@ -885,6 +935,20 @@ public class CodeMapBuilderTests
     LinkEnd source = LinkEnd.ForCode(SourceKindOf(sourceKey), sourceOwner, CodeKey.Parse(sourceKey));
     LinkEnd target = LinkEnd.ForCode(targetKind, targetOwner, CodeKey.Parse(targetKey));
     return new Integration(source, IntegrationCatalog.ReferenceId, target, IntegrationCatalog.TargetId, IntegrationCatalog.CallsId);
+  }
+
+  internal static Integration Inherits(CodeOwner sourceOwner, string sourceKey, CodeOwner targetOwner, string targetKey)
+  {
+    LinkEnd source = LinkEnd.ForCode(ItemKind.Type, sourceOwner, CodeKey.Parse(sourceKey));
+    LinkEnd target = LinkEnd.ForCode(ItemKind.Type, targetOwner, CodeKey.Parse(targetKey));
+    return new Integration(source, IntegrationCatalog.DerivedId, target, IntegrationCatalog.BaseId, IntegrationCatalog.InheritsId);
+  }
+
+  internal static Integration Implements(CodeOwner sourceOwner, string sourceKey, CodeOwner targetOwner, string targetKey)
+  {
+    LinkEnd source = LinkEnd.ForCode(ItemKind.Type, sourceOwner, CodeKey.Parse(sourceKey));
+    LinkEnd target = LinkEnd.ForCode(ItemKind.Type, targetOwner, CodeKey.Parse(targetKey));
+    return new Integration(source, IntegrationCatalog.TypePointId, target, IntegrationCatalog.InterfaceId, IntegrationCatalog.ImplementsId);
   }
 
   private static ItemKind SourceKindOf(string key)

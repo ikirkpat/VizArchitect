@@ -1,3 +1,5 @@
+using System.Globalization;
+using VizArchitect.App.Desktop.Text;
 using VizArchitect.Core.Api;
 using VizArchitect.Domain.Common;
 
@@ -57,6 +59,7 @@ public sealed class MapBoxViewModel
     IsExpanded = box.IsExpanded;
     Children = box.Children.Select(ForCode).ToList();
     Ownership = OwnershipOf(box.Ownership);
+    BaseTypesText = BaseTypesTextOf(box.BaseTypes);
   }
 
   // A copy of a box holding other children.
@@ -74,6 +77,7 @@ public sealed class MapBoxViewModel
     Children = children;
     Ownership = source.Ownership;
     Status = source.Status;
+    BaseTypesText = source.BaseTypesText;
   }
 
   /// <summary>
@@ -217,6 +221,40 @@ public sealed class MapBoxViewModel
 
   /// <summary>Whether the box shows the "new" badge.</summary>
   public bool IsMarkedNew => Status?.IsMarkedNew == true;
+
+  /// <summary>
+  /// On a type's box, what it inherits from and implements, such as "inherits Entity; implements
+  /// IOrder"; null for other boxes and types with neither.
+  /// </summary>
+  public string? BaseTypesText { get; }
+
+  private static string? BaseTypesTextOf(BaseTypesDto? baseTypes)
+  {
+    if (baseTypes is null)
+    {
+      return null;
+    }
+
+    List<string> parts = new List<string>();
+    if (baseTypes.Inherits.Count > 0)
+    {
+      string names = string.Join(MapText.BaseTypeNameSeparator, baseTypes.Inherits);
+      parts.Add(string.Format(CultureInfo.CurrentCulture, MapText.InheritsFormat, names));
+    }
+
+    if (baseTypes.Implements.Count > 0)
+    {
+      string names = string.Join(MapText.BaseTypeNameSeparator, baseTypes.Implements);
+      parts.Add(string.Format(CultureInfo.CurrentCulture, MapText.ImplementsFormat, names));
+    }
+
+    if (parts.Count == 0)
+    {
+      return null;
+    }
+
+    return string.Join(MapText.BaseTypesSeparator, parts);
+  }
 
   private static string OwnerKeyOf(CodeOwnerRef owner)
   {

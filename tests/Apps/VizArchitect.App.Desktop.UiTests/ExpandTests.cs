@@ -77,6 +77,43 @@ public class ExpandTests
     Assert.True(canvas.LaidOutBoxes.ContainsKey(MapBoxViewModel.KeyOf(Save)));
   }
 
+  [AvaloniaFact]
+  public void ClosedTypeBox_ShowsWhatItInheritsAndImplements_InItsTopHalf()
+  {
+    // Given
+    MapCanvas canvas = ShowApiLevel(out _, out _);
+    string orderKey = MapBoxViewModel.KeyOf(Order);
+
+    // When
+    Rect? spot = canvas.BaseTypesSpotOf(orderKey);
+
+    // Then
+    Rect order = canvas.LaidOutBoxes[orderKey];
+    Assert.Equal("inherits Entity; implements IOrder", canvas.BaseTypesTextOf(orderKey));
+    Assert.NotNull(spot);
+    Assert.True(order.Contains(spot.Value));
+    Assert.True(spot.Value.Top < order.Center.Y + order.Height / 4);
+  }
+
+  [AvaloniaFact]
+  public void ExpandedTypeBox_StillShowsItsBaseTypes_InItsHeaderAboveItsChildren()
+  {
+    // Given
+    MapCanvas canvas = ShowApiLevel(out MainWindow window, out _);
+    string orderKey = MapBoxViewModel.KeyOf(Order);
+
+    // When
+    ClickAt(window, canvas, canvas.ToggleSpotOf(orderKey)!.Value.Center);
+    Rect? spot = canvas.BaseTypesSpotOf(orderKey);
+
+    // Then
+    Rect order = canvas.LaidOutBoxes[orderKey];
+    Rect save = canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(Save)];
+    Assert.NotNull(spot);
+    Assert.True(order.Contains(spot.Value));
+    Assert.True(spot.Value.Bottom <= save.Top);
+  }
+
   private static void ClickAt(MainWindow window, MapCanvas canvas, Point mapPoint)
   {
     Point windowPoint = canvas.TranslatePoint(canvas.Viewport.ToScreenPoint(mapPoint), window)!.Value;
@@ -119,7 +156,8 @@ public class ExpandTests
     CodeBoxDto save = new CodeBoxDto(Save, "Save()", "«method»", CodeNodeKind.Member, CodeOwnership.Viewed, false, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
     bool isExpanded = request.Expanded.Contains(Order);
     IReadOnlyList<CodeBoxDto> children = isExpanded ? new[] { save } : Array.Empty<CodeBoxDto>();
-    CodeBoxDto order = new CodeBoxDto(Order, "Order", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, true, isExpanded, false, children, null, null, false);
+    BaseTypesDto baseTypes = new BaseTypesDto(new[] { "Entity" }, new[] { "IOrder" });
+    CodeBoxDto order = new CodeBoxDto(Order, "Order", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, true, isExpanded, false, children, null, null, false, baseTypes);
     return new CodeMapDto(new[] { order }, Array.Empty<CodeLineDto>(), new[] { new CodeCrumbDto("Orders API", ApiScope) });
   }
 }

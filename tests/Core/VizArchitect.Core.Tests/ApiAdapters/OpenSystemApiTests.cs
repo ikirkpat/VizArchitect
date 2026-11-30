@@ -718,6 +718,37 @@ public class OpenSystemApiTests
   }
 
   [Fact]
+  public void CodeMapFor_MapsATypesBaseTypes()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(null, null);
+    SoftwareSystem system = openSystem.System;
+    ItemId apiId = ItemId.Parse("api");
+    system.AddComponent(OrdersId, "Orders", null);
+    system.AddBuildUnit(OrdersId, apiId, "Orders API", null, null);
+    CodeOwner apiOwner = CodeOwner.ForBuildUnit(OrdersId, apiId);
+    CodeNode space = new CodeNode(CodeKey.Parse("N:Shop"), CodeNodeKind.Namespace, "«namespace»", "Shop", null, null);
+    CodeNode order = new CodeNode(CodeKey.Parse("T:Shop.Order"), CodeNodeKind.Type, "«class»", "Order", space.Key, null);
+    CodeNode entity = new CodeNode(CodeKey.Parse("T:Shop.Entity"), CodeNodeKind.Type, "«class»", "Entity", space.Key, null);
+    LinkEnd orderEnd = LinkEnd.ForCode(ItemKind.Type, apiOwner, order.Key);
+    LinkEnd entityEnd = LinkEnd.ForCode(ItemKind.Type, apiOwner, entity.Key);
+    Integration inherits = new Integration(orderEnd, IntegrationCatalog.DerivedId, entityEnd, IntegrationCatalog.BaseId, IntegrationCatalog.InheritsId);
+    system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { space, order, entity }, new[] { inherits }));
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(OrdersId, apiId);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForNode(owner, space.Key)), Array.Empty<CodeBoxRef>(), false);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    CodeBoxDto orderBox = map.Boxes.Single(box => box.Name == "Order");
+    Assert.Equal(new[] { "Entity" }, orderBox.BaseTypes!.Inherits);
+    Assert.Empty(orderBox.BaseTypes.Implements);
+    Assert.Null(map.Boxes.Single(box => box.Name == "Entity").BaseTypes);
+  }
+
+  [Fact]
   public void CodeMapFor_AfterChanged_ReadsNewContents()
   {
     // Given

@@ -16,6 +16,9 @@ public sealed class NestedBoxLayout
   /// <summary>The room at the top of an expanded box for its kind label and name.</summary>
   public const double HeaderHeight = 44;
 
+  /// <summary>The extra room in the header of an expanded type box that shows its base types.</summary>
+  public const double BaseTypesLineHeight = 14;
+
   private readonly BoxLayout boxLayout = new BoxLayout();
   private readonly Dictionary<MapBoxViewModel, Measured> measured = new Dictionary<MapBoxViewModel, Measured>();
   private IReadOnlyList<LayoutEdge> edges = Array.Empty<LayoutEdge>();
@@ -55,6 +58,20 @@ public sealed class NestedBoxLayout
   }
 
   /// <summary>
+  /// The room at the top of a box, once expanded, for its text: its kind label and name, and its
+  /// base types if it shows them.
+  /// </summary>
+  public static double HeaderHeightOf(MapBoxViewModel box)
+  {
+    if (box.BaseTypesText is null)
+    {
+      return HeaderHeight;
+    }
+
+    return HeaderHeight + BaseTypesLineHeight;
+  }
+
+  /// <summary>
   /// Puts a box with its top-left corner at a point, and every box inside it where it belongs.
   /// </summary>
   public void AddSpots(Dictionary<string, Rect> spots, MapBoxViewModel box, Point topLeft)
@@ -62,7 +79,7 @@ public sealed class NestedBoxLayout
     Measured size = Measure(box);
     spots[box.Key] = new Rect(topLeft, size.Size);
 
-    Vector contentOffset = new Vector(topLeft.X + Padding, topLeft.Y + HeaderHeight);
+    Vector contentOffset = new Vector(topLeft.X + Padding, topLeft.Y + HeaderHeightOf(box));
     foreach (MapBoxViewModel child in OpenChildrenOf(box))
     {
       Rect childSpot = size.ChildSpots[child.Key];
@@ -89,7 +106,7 @@ public sealed class NestedBoxLayout
     IReadOnlyDictionary<string, Rect> childSpots = boxLayout.Layout(layoutBoxes, edges);
     Rect content = childSpots.Values.Aggregate((all, spot) => all.Union(spot));
     double width = Math.Max(BoxPlacements.BoxSize.Width, content.Right + (2 * Padding));
-    double height = content.Bottom + HeaderHeight + Padding;
+    double height = content.Bottom + HeaderHeightOf(box) + Padding;
 
     Measured expanded = new Measured(new Size(width, height), childSpots);
     measured[box] = expanded;

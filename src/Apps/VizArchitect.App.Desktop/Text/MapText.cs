@@ -101,6 +101,18 @@ public static class MapText
   /// <summary>Takes a box, and the lines to it, off the map until it's shown again: a box menu item.</summary>
   public const string Hide = "Hide";
 
+  /// <summary>A type box's base types: {0} is the names of the types it inherits from.</summary>
+  public const string InheritsFormat = "inherits {0}";
+
+  /// <summary>A type box's base types: {0} is the names of the interfaces it implements.</summary>
+  public const string ImplementsFormat = "implements {0}";
+
+  /// <summary>Goes between the inherits and implements parts of a type box's base types.</summary>
+  public const string BaseTypesSeparator = "; ";
+
+  /// <summary>Goes between the names in one part of a type box's base types.</summary>
+  public const string BaseTypeNameSeparator = ", ";
+
   /// <summary>Edits the selected component: a component menu item.</summary>
   public const string EditComponent = "Edit";
 
