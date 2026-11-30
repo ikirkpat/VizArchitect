@@ -93,7 +93,16 @@ product.
          take the folder's (OQ9). **C**
       4. *What if both apps read the same build unit's code?* The most recent read is kept, with
          no question (OQ10). **C**
-      5. *What happens to what the user is looking at?* The desktop stays on the level shown, with
+      5. *What if the merged system would break a rule?* (for example, the user kept their edit to
+         a build unit whose component the command line removed, or both apps added a component
+         with the same name) The desktop shows the broken rule and the items involved, and the
+         user picks again for just those items. If no choice works, the folder's version is taken
+         for them (OQ11). **C**
+      6. *How does the user learn what the merge changed?* A note says the system was updated from
+         the folder, and opens to list every item that changed. Double-clicking an item in the
+         list goes to it, as picking a Find result does; an item that was removed is listed but
+         can't be gone to (OQ12). **C**
+      7. *What happens to what the user is looking at?* The desktop stays on the level shown, with
          its boxes where they were. If the item that level shows is gone, it goes up to the
          nearest level that still exists. **C**
    3. *What happens when the desktop saves after the folder changed?*
@@ -159,8 +168,10 @@ product.
   machine.
 - *Policies:* a change only one app made is kept. If both changed the same item (the system's
   details, a component, a build unit, an external system or a link), the user picks per item. The
-  newest read of a build unit's code wins. A desktop save merges first, so it never wipes out
-  outside changes.
+  newest read of a build unit's code wins. A merge that would break a rule shows the rule and the
+  items involved, and the user picks again for them; if nothing works, the folder's version is
+  taken. A desktop save merges first, so it never wipes out outside changes. After a merge, a note
+  lists what changed, and each listed item that still exists can be gone to.
 - *Events:* when the folder changes while the desktop has it open, the desktop merges. Before
   every desktop save, the desktop merges.
 
@@ -185,7 +196,11 @@ adds a concept or a relationship.
   - When merging, a change only one app made to an item (the system's details, a component, a
     build unit, an external system or a link) is kept. When both changed the same item, the user
     picks, item by item, whether to keep theirs or take the folder's. The newest read of a build
-    unit's code is kept, with no question.
+    unit's code is kept, with no question. If the merged system would break a rule, the user is
+    shown the rule and the items involved and picks again for them; if no choice works, the
+    folder's version is taken for them.
+  - After a merge, the desktop says the system was updated from the folder, with a list of every
+    item that changed.
   - In the command-line app, a system can be created straight into a folder that's empty or
     doesn't exist yet.
 - **Concept doc, Rules:** "Merge conflicts in a shared folder are the team's to resolve" gets: "(in
@@ -268,6 +283,20 @@ made for AI agents, are the front ends."
 - **OQ10** (breakdown 5.2.4; raised by OQ3's answer): When both apps read the same build unit's
   code, which read is kept?
   - **Answer:** The newest, with no question.
+- **OQ11** (breakdown 5.2.3; raised while designing): Sometimes the merged system would break a
+  rule. Examples:
+  - the command line removed a component while the desktop edited a build unit inside it, and the
+    user picks "keep mine" for the build unit;
+  - both apps added a component with the same name but different IDs.
+
+  What should the desktop do then?
+  - **Answer:** Show the broken rule and the items involved, and let the user pick again for just
+    those items. If no choice works, take the folder's version for them.
+- **OQ12** (breakdown 5.2.2; raised while designing): When the desktop merges changes that only
+  the command line made, with no question to ask, should it tell the user (for example, a short
+  note saying what changed), or merge silently?
+  - **Answer:** Tell them with a note that opens to list every item that changed. Double-clicking
+    an item goes to it, as picking a Find result does.
 
 ## Completion checks
 
@@ -280,6 +309,9 @@ made for AI agents, are the front ends."
   domain language.
 
 **Fixed while checking:**
+- C1: `/mich-architect` raised OQ11 and OQ12, now answered; breakdown 5.2.5 (a merge that breaks a
+  rule) and 5.2.6 (the note listing what changed) were added. A removed item in the note's list
+  can't be gone to, since it no longer exists.
 - C1: OQ3's merge answer raised two new questions, OQ9 and OQ10, which were asked and answered.
   Breakdown 4.4.1–4.4.2 (a broken rule, a failed save) and 5.2.5 (keeping the user's place) were
   added and answered.
