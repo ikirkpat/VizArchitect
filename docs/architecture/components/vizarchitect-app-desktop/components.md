@@ -61,8 +61,8 @@ messages.
   right-clicked (writing the level's `SelectedBox`), runs `BoxOpenCommand` on a double-click (the
   press's `ClickCount`), pans on a drag over empty space, moves a box on a drag that starts on it,
   zooms on the mouse wheel, and opens `MapMenu` or `BoxMenu` on a right-click. It fills a box by its
-  `Ownership`: `OwnedBoxFill` (very light blue, `#E8F0FA`), `OtherOwnedBoxFill` (a slightly darker
-  light blue, `#CFDDF0`, for other build units on a code level) or `ExternalBoxFill` (gray,
+  `Ownership`: `OwnedBoxFill` (light blue, `#B8D0EE`), `OtherOwnedBoxFill` (a slightly darker
+  blue, `#9DBCE6`, for other build units on a code level) or `ExternalBoxFill` (gray,
   `#E2E2E2`); the looks only change the border. All three are public static fields. It draws boxes
   inside expanded ones, a «kind» label above a code box's name, types square-cornered and members as
   pills, the +/− toggle (a click on it expands or collapses), and, in the partial file

@@ -89,8 +89,8 @@ files it reads and writes through `VizArchitect.Core`.
   points' icons on hover too, but code links come only from the code: they can't be drawn or
   removed by hand.
 - **Boxes show who owns them.** The viewed build unit's boxes, and every owned box on levels
-  above it, are very light blue; other build units of the system shown on a code level are a
-  slightly darker light blue; external systems and external packages are gray. Selection and the linking looks change only the border. The colors
+  above it, are light blue; other build units of the system shown on a code level are a
+  slightly darker blue; external systems and external packages are gray. Selection and the linking looks change only the border. The colors
   are drawn by the app and never saved.
 - **Actions on the open system itself are buttons above the map (Edit system, Refresh all code)
   or Edit menu items (Edit System Code Location, Refresh All Code).**
