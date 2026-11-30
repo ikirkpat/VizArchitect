@@ -240,21 +240,60 @@ public class CodeMapBuilderTests
   public void Lines_EndOffThisLevel_GoesToAnEdgeBox()
   {
     // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Orders.Order.Save", Api, "T:Shop.Root", ItemKind.Type));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"));
+
+    // Then
+    CodeBoxKey root = new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Root"));
+    CodeMapBox edge = Assert.Single(map.Boxes, box => box.IsAtEdge);
+    Assert.Equal(root, edge.Key);
+    Assert.Equal("Root", edge.Name);
+    Assert.Equal(root, Assert.Single(map.Lines).To);
+  }
+
+  [Fact]
+  public void Lines_EndOffThisLevel_AtAMember_GoToItsClosedParentAtTheEdge()
+  {
+    // Given
     SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Orders.Order.Save", Api, "M:Shop.Root.Run", ItemKind.Member));
 
     // When
     CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"));
 
     // Then
+    CodeBoxKey root = new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Root"));
+    CodeMapBox edge = Assert.Single(map.Boxes, box => box.IsAtEdge);
+    Assert.Equal(root, edge.Key);
+    Assert.False(edge.IsExpanded);
+    Assert.Empty(edge.Children);
+    Assert.Equal(root, Assert.Single(map.Lines).To);
+  }
+
+  [Fact]
+  public void Lines_EndOffThisLevel_AtAMember_ShowItInsideItsParent_WhenExpanded()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Orders.Order.Save", Api, "M:Shop.Root.Run", ItemKind.Member));
+    CodeBoxKey root = new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Root"));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"), expanded: new[] { root });
+
+    // Then
     CodeBoxKey run = new CodeBoxKey(Api, CodeKey.Parse("M:Shop.Root.Run"));
     CodeMapBox edge = Assert.Single(map.Boxes, box => box.IsAtEdge);
-    Assert.Equal(run, edge.Key);
-    Assert.Equal("Run()", edge.Name);
+    Assert.Equal(root, edge.Key);
+    Assert.True(edge.IsExpanded);
+    CodeMapBox member = Assert.Single(edge.Children);
+    Assert.Equal(run, member.Key);
+    Assert.Equal("Run()", member.Name);
     Assert.Equal(run, Assert.Single(map.Lines).To);
   }
 
   [Fact]
-  public void OtherBuildUnit_ShowsOnlyLinkedNodes_InTheirHoldingBoxes()
+  public void OtherBuildUnit_ClosedByDefault_LinesEndAtItsBox()
   {
     // Given
     SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Orders.Order.Save", Core, "M:Core.Store.Write", ItemKind.Member));
@@ -262,6 +301,66 @@ public class CodeMapBuilderTests
 
     // When
     CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"));
+
+    // Then
+    CodeMapBox core = Assert.Single(map.Boxes, box => box.Key == new CodeBoxKey(Core, null));
+    Assert.False(core.IsExpanded);
+    Assert.Empty(core.Children);
+    Assert.Equal(core.Key, Assert.Single(map.Lines).To);
+  }
+
+  [Fact]
+  public void Package_ClosedByDefault_LinesEndAtItsBox()
+  {
+    // Given
+    CodeOwner json = CodeOwner.ForPackage("json@1.0.0");
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", json, "M:Json.Convert.Write", ItemKind.Member));
+    GiveJsonPackage(system);
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"));
+
+    // Then
+    CodeMapBox package = Assert.Single(map.Boxes, box => box.Key == new CodeBoxKey(json, null));
+    Assert.False(package.IsExpanded);
+    Assert.Empty(package.Children);
+    Assert.Equal(package.Key, Assert.Single(map.Lines).To);
+  }
+
+  [Fact]
+  public void OtherBuildUnit_Expanded_InnerBoxesStartClosed()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Orders.Order.Save", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system);
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"), expanded: new[] { new CodeBoxKey(Core, null) });
+
+    // Then
+    CodeMapBox core = Assert.Single(map.Boxes, box => box.Key == new CodeBoxKey(Core, null));
+    CodeMapBox space = Assert.Single(core.Children);
+    Assert.Equal("N:Core", space.Key.Key!.Value);
+    Assert.False(space.IsExpanded);
+    Assert.Empty(space.Children);
+    Assert.Equal(space.Key, Assert.Single(map.Lines).To);
+  }
+
+  [Fact]
+  public void OtherBuildUnit_Expanded_ShowsOnlyLinkedNodes_InTheirHoldingBoxes()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Orders.Order.Save", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system);
+    CodeBoxKey[] expanded =
+    {
+      new CodeBoxKey(Core, null),
+      new CodeBoxKey(Core, CodeKey.Parse("N:Core")),
+      new CodeBoxKey(Core, CodeKey.Parse("T:Core.Store")),
+    };
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"), expanded: expanded);
 
     // Then
     CodeMapBox core = Assert.Single(map.Boxes, box => box.Key == new CodeBoxKey(Core, null));
@@ -289,20 +388,26 @@ public class CodeMapBuilderTests
 
     // Then
     CodeMapLine line = Assert.Single(map.Lines);
-    Assert.Equal(new CodeBoxKey(Core, CodeKey.Parse("M:Core.Store.Write")), line.From);
+    Assert.Equal(new CodeBoxKey(Core, null), line.From);
     Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("N:Shop")), line.To);
   }
 
   [Fact]
-  public void Package_ShowsOnlyTouchedNodes()
+  public void Package_Expanded_ShowsOnlyTouchedNodes()
   {
     // Given
     CodeOwner json = CodeOwner.ForPackage("json@1.0.0");
     SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", json, "M:Json.Convert.Write", ItemKind.Member));
     GiveJsonPackage(system);
+    CodeBoxKey[] expanded =
+    {
+      new CodeBoxKey(json, null),
+      new CodeBoxKey(json, CodeKey.Parse("N:Json")),
+      new CodeBoxKey(json, CodeKey.Parse("T:Json.Convert")),
+    };
 
     // When
-    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"));
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"), expanded: expanded);
 
     // Then
     CodeMapBox package = Assert.Single(map.Boxes, box => box.Key == new CodeBoxKey(json, null));
@@ -466,7 +571,7 @@ public class CodeMapBuilderTests
     CodeMapBox box = map.Boxes.Single(candidate => candidate.Key == package);
     Assert.True(box.IsExpanded);
     Assert.Equal(new[] { "N:Json" }, KeysOf(box.Children));
-    Assert.Equal(new CodeBoxKey(json, CodeKey.Parse("M:Json.Convert.Write")), Assert.Single(map.Lines).To);
+    Assert.Equal(new CodeBoxKey(json, CodeKey.Parse("N:Json")), Assert.Single(map.Lines).To);
   }
 
   [Fact]
@@ -490,7 +595,7 @@ public class CodeMapBuilderTests
     GiveCoreCode(system);
 
     // When
-    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"));
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"), expanded: new[] { new CodeBoxKey(Core, null) });
 
     // Then
     CodeMapBox core = map.Boxes.Single(box => box.Key.Owner == Core);
@@ -506,7 +611,7 @@ public class CodeMapBuilderTests
     GiveJsonPackage(system);
 
     // When
-    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"));
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"), expanded: new[] { new CodeBoxKey(json, null) });
 
     // Then
     CodeMapBox package = map.Boxes.Single(box => box.Key.Owner == json);
@@ -524,7 +629,8 @@ public class CodeMapBuilderTests
 
     // When
     CodeMap componentLevel = Build(system, CodeScope.ForComponent(OrdersId), markedNew: markedNew);
-    CodeMap apiLevel = Build(system, NodeScope(Api, "T:Shop.Root"), markedNew: markedNew);
+    CodeBoxKey[] expanded = { new CodeBoxKey(Core, null) };
+    CodeMap apiLevel = Build(system, NodeScope(Api, "T:Shop.Root"), expanded: expanded, markedNew: markedNew);
 
     // Then
     BuildUnitStatus api = componentLevel.Boxes.Single(box => box.Key.Owner == Api).Status!;
@@ -546,7 +652,7 @@ public class CodeMapBuilderTests
     GiveCoreCode(system);
 
     // When
-    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"));
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"), expanded: new[] { new CodeBoxKey(Core, null) });
 
     // Then
     CodeMapLine line = Assert.Single(map.Lines);

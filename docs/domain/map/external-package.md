@@ -31,7 +31,8 @@ unless the user turns on View → Show Platform Libraries.
 the world view that the user adds by hand; an external package is outside code a build unit uses,
 found in the code. Other build units of the same system are owned, so they're never external
 packages, even though the request calls them "external build units". The product notes describe an
-external box as a build unit with no contents (Q47); here it holds the touched types and members.
+external box as a build unit with no contents (Q47); here it starts closed and, once expanded,
+holds the touched types and members, each closed until it's expanded too.
 
 **In code:**
 

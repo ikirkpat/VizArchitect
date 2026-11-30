@@ -63,7 +63,8 @@ the build unit" in the request, and the item its right-click menu calls **Edit C
 - Each build unit is generated at most once per run.
 - A build unit added or generated along the way is marked new until the system is closed.
 - The build unit being viewed is drawn light blue; another owned build unit shown on its map is
-  drawn a darker light blue and shows only the nodes linked with the viewed one.
+  drawn a slightly darker blue. It starts closed; expanded, it shows only the nodes linked with the
+  viewed one, each closed until it's expanded too.
 
 **Watch out:** **Edit Code** changes where a build unit's code *is*; it never edits the code
 itself. The product notes expect a build unit used by several components to be shown outside them

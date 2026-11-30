@@ -68,8 +68,10 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
 - **`CodeMaps/`** — working out what one code level of the map shows. `CodeMapBuilder` turns a
   scope, the expanded boxes and the external-packages and platform-libraries choices into boxes and
   lines: children in
-  the system's grouping, only the touched nodes of other build units and packages, links rolled
-  up to the nearest shown boxes with a count, boxes at the edge for far ends, mismatches and the
+  the system's grouping, other build units and packages closed (or holding only their touched
+  nodes once expanded, each closed until it's expanded too), links rolled
+  up to the nearest shown boxes with a count, boxes at the edge for far ends (a member
+  shown as its nearest parent, holding it once expanded), mismatches and the
   breadcrumb path. `CodeIndex` indexes nodes and links for it; `OpenSystemApi` keeps one until
   the next `Changed`. Read only; it changes nothing.
 - **`Storage/`** — the system folder on disk. `ISystemFolderStore` is the port;
