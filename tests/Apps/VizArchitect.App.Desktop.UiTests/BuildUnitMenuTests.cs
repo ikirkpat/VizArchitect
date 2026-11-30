@@ -44,6 +44,27 @@ public class BuildUnitMenuTests
   }
 
   [AvaloniaFact]
+  public async Task ClickHide_HidesTheBuildUnitAndClosesTheMenu()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    await StartSystemInOrdersWithItsApi(window, viewModel, dialogs);
+    MapCanvas canvas = CanvasOf(window);
+    RightClickAt(window, canvas, canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes["api"].Center));
+    MenuItem hide = canvas.BoxMenu!.GetRealizedContainers().OfType<MenuItem>().Single(item => Equals(item.Header, MapText.Hide));
+
+    // When
+    ClickMenuItem(hide);
+
+    // Then
+    Assert.DoesNotContain("api", canvas.LaidOutBoxes.Keys);
+    Assert.False(canvas.BoxMenu.IsOpen);
+  }
+
+  [AvaloniaFact]
   public async Task EditCode_ChangesTheCodePath()
   {
     // Given
@@ -140,6 +161,16 @@ public class BuildUnitMenuTests
   {
     Button ok = dialog.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, DialogText.Ok));
     ok.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    Dispatcher.UIThread.RunJobs();
+  }
+
+  // Clicks a menu item with the mouse, in the popup that shows it, the way a user does.
+  private static void ClickMenuItem(MenuItem item)
+  {
+    TopLevel popup = TopLevel.GetTopLevel(item)!;
+    Point center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), popup)!.Value;
+    popup.MouseDown(center, MouseButton.Left);
+    popup.MouseUp(center, MouseButton.Left);
     Dispatcher.UIThread.RunJobs();
   }
 

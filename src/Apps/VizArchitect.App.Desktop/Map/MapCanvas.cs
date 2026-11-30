@@ -6,6 +6,7 @@ using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using VizArchitect.App.Desktop.ViewModels;
 
@@ -248,6 +249,12 @@ public sealed partial class MapCanvas : Control
   protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
   {
     base.OnPropertyChanged(change);
+
+    if (change.Property == MapMenuProperty || change.Property == BoxMenuProperty || change.Property == LineMenuProperty)
+    {
+      ClosesOnItemClick(change.GetOldValue<ContextMenu?>(), change.GetNewValue<ContextMenu?>());
+      return;
+    }
 
     if (change.Property != LevelProperty)
     {
@@ -893,4 +900,19 @@ public sealed partial class MapCanvas : Control
     Point NameOrigin,
     FormattedText? BaseTypes,
     Point BaseTypesOrigin);
+
+  // A menu closes once one of its items is clicked. Its own closing can miss when running the item's
+  // command changes the menu's items (Hide clears the selection, which rebuilds the box menu), so
+  // the item it would close from is already gone.
+  private void ClosesOnItemClick(ContextMenu? oldMenu, ContextMenu? newMenu)
+  {
+    oldMenu?.RemoveHandler(MenuItem.ClickEvent, CloseMenuOnItemClick);
+    newMenu?.AddHandler(MenuItem.ClickEvent, CloseMenuOnItemClick, RoutingStrategies.Bubble, true);
+  }
+
+  private static void CloseMenuOnItemClick(object? sender, RoutedEventArgs args)
+  {
+    ContextMenu menu = (ContextMenu)sender!;
+    menu.Close();
+  }
 }
