@@ -85,7 +85,9 @@ messages.
 - `LinkGeometry.cs` works out icon spots, line ends (side by side for several links between the
   same boxes), self-loops (`SelfLoop`, for a line from a box back to itself), arrowheads, label
   spots and whether a point is near a line. Lines are labeled "pattern (n)" when they stand for
-  several links, and a mismatched line gets a warning marker. `LineEnds`, `ArrowHead`,
+  several links, and a mismatched line gets a warning marker. A line's arrowhead is two strokes,
+  or a hollow (closed, white-filled) triangle, as UML draws inheritance, when its `MapLineViewModel.ArrowHead` (from its pattern, through
+  `CodeLineDto.ArrowHead`) is `ArrowHeadStyle.Hollow`. `LineEnds`, `ArrowHead`,
   `DrawnLine`, `ShownIcon` and `BoxLook` are its small value types.
 - `LinkGesture.cs` tells a drag from a click when linking, and a pan from an activation
   (`LinkGestureResult`, `LinkGestureStep`).

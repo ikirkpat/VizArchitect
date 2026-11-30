@@ -198,7 +198,7 @@ public sealed class IntegrationCatalog
       new IntegrationPair(SourceReferenceId, SourceCodeId),
     };
 
-    patterns.Add(new IntegrationPattern(PackageReferenceId, PackageReferenceName, pairs, doesBlockLoops));
+    patterns.Add(new IntegrationPattern(PackageReferenceId, PackageReferenceName, pairs, doesBlockLoops, ArrowHeadStyle.Open));
   }
 
   private static void AddCallsOutTo(
@@ -218,7 +218,7 @@ public sealed class IntegrationCatalog
       new IntegrationPair(SystemDependencyId, SystemDependencyTargetId),
     };
 
-    patterns.Add(new IntegrationPattern(CallsOutToId, CallsOutToName, pairs, doesBlockLoops));
+    patterns.Add(new IntegrationPattern(CallsOutToId, CallsOutToName, pairs, doesBlockLoops, ArrowHeadStyle.Open));
   }
 
   private static void AddCalls(
@@ -232,6 +232,7 @@ public sealed class IntegrationCatalog
     AddCodePattern(
       new CodePatternShape(ReferenceId, ReferenceName, TargetId, TargetName, CallsId, CallsName),
       IntegrationIcon.Call,
+      ArrowHeadStyle.Open,
       onTypesAndMembers,
       doesBlockLoops,
       sourcePoints,
@@ -250,6 +251,7 @@ public sealed class IntegrationCatalog
     AddCodePattern(
       new CodePatternShape(DerivedId, DerivedName, BaseId, BaseName, InheritsId, InheritsName),
       IntegrationIcon.Inherits,
+      ArrowHeadStyle.Hollow,
       onTypes,
       doesBlockLoops,
       sourcePoints,
@@ -268,6 +270,7 @@ public sealed class IntegrationCatalog
     AddCodePattern(
       new CodePatternShape(TypePointId, TypePointName, InterfaceId, InterfaceName, ImplementsId, ImplementsName),
       IntegrationIcon.Implements,
+      ArrowHeadStyle.Hollow,
       onTypes,
       doesBlockLoops,
       sourcePoints,
@@ -280,6 +283,7 @@ public sealed class IntegrationCatalog
   private static void AddCodePattern(
     CodePatternShape shape,
     IntegrationIcon icon,
+    ArrowHeadStyle arrowHead,
     ItemKind[] kinds,
     bool doesBlockLoops,
     List<SourceIntegrationPoint> sourcePoints,
@@ -296,7 +300,7 @@ public sealed class IntegrationCatalog
       new IntegrationPair(shape.SourceId, shape.TargetId),
     };
 
-    patterns.Add(new IntegrationPattern(shape.PatternId, shape.PatternName, pairs, doesBlockLoops));
+    patterns.Add(new IntegrationPattern(shape.PatternId, shape.PatternName, pairs, doesBlockLoops, arrowHead));
   }
 
   private sealed record CodePatternShape(

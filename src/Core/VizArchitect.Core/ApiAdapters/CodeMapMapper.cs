@@ -102,9 +102,9 @@ public static class CodeMapMapper
   {
     CodeBoxRef from = ToRef(line.From);
     CodeBoxRef to = ToRef(line.To);
-    string patternName = IntegrationCatalog.BuiltIn.Pattern(line.PatternId).Name;
+    IntegrationPattern pattern = IntegrationCatalog.BuiltIn.Pattern(line.PatternId);
     MismatchDto? mismatch = line.Mismatch is null ? null : ToDto(line.Mismatch);
-    return new CodeLineDto(from, to, patternName, line.Count, mismatch);
+    return new CodeLineDto(from, to, pattern.Name, line.Count, mismatch, pattern.ArrowHead);
   }
 
   private static MismatchDto ToDto(CodeMismatch mismatch)

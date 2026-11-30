@@ -35,6 +35,23 @@ public class CodeLinkTests
     DrawnLine drawn = Assert.Single(canvas.DrawnLines);
     Assert.Equal("calls (3)", drawn.LabelText);
     Assert.Null(drawn.Loop);
+    Assert.Equal(ArrowHeadStyle.Open, drawn.Line.ArrowHead);
+  }
+
+  [AvaloniaFact]
+  public void CodeLevel_InheritsLine_HasAHollowArrowHead()
+  {
+    // Given
+    CodeBoxDto order = TypeBox("T:Shop.Order", "Order");
+    CodeBoxDto entity = TypeBox("T:Shop.Entity", "Entity");
+    CodeLineDto inherits = new CodeLineDto(order.Ref, entity.Ref, "inherits", 1, null, ArrowHeadStyle.Hollow);
+
+    // When
+    MapCanvas canvas = ShowApiLevel(new CodeMapDto(new[] { order, entity }, new[] { inherits }, ApiPath), out _);
+
+    // Then
+    DrawnLine drawn = Assert.Single(canvas.DrawnLines);
+    Assert.Equal(ArrowHeadStyle.Hollow, drawn.Line.ArrowHead);
   }
 
   [AvaloniaFact]

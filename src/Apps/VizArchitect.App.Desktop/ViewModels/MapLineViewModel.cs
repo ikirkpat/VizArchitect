@@ -1,4 +1,5 @@
 using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
@@ -18,13 +19,15 @@ public sealed class MapLineViewModel
   /// <param name="label">The text shown on the line: the links' pattern name.</param>
   /// <param name="count">How many links it stands for.</param>
   /// <param name="mismatch">Set when a far end isn't in the other build unit's code now.</param>
+  /// <param name="arrowHead">How the arrowhead at its target end is drawn.</param>
   public MapLineViewModel(
     IntegrationRef? link,
     string sourceKey,
     string targetKey,
     string label,
     int count = 1,
-    MismatchDto? mismatch = null)
+    MismatchDto? mismatch = null,
+    ArrowHeadStyle arrowHead = ArrowHeadStyle.Open)
   {
     Link = link;
     SourceKey = sourceKey;
@@ -32,6 +35,7 @@ public sealed class MapLineViewModel
     Label = label;
     Count = count;
     Mismatch = mismatch;
+    ArrowHead = arrowHead;
   }
 
   /// <summary>The hand-made link the line shows, or null for links found in code.</summary>
@@ -51,6 +55,9 @@ public sealed class MapLineViewModel
 
   /// <summary>Set when a far end isn't in the other build unit's code now; drawn with a warning.</summary>
   public MismatchDto? Mismatch { get; }
+
+  /// <summary>How the arrowhead at its target end is drawn: a hollow triangle for inheriting and implementing.</summary>
+  public ArrowHeadStyle ArrowHead { get; }
 
   /// <summary>Whether it's the same line as another: the same link, or the same boxes and pattern.</summary>
   public bool IsSameLineAs(MapLineViewModel other)

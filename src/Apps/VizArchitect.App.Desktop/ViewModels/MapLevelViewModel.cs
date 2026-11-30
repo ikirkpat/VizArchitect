@@ -350,7 +350,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     string sourceKey = keyOf(line.From);
     string targetKey = keyOf(line.To);
-    return new MapLineViewModel(null, sourceKey, targetKey, line.PatternName, line.Count, line.Mismatch);
+    return new MapLineViewModel(null, sourceKey, targetKey, line.PatternName, line.Count, line.Mismatch, line.ArrowHead);
   }
 
   /// <summary>

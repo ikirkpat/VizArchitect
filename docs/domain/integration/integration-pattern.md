@@ -24,6 +24,9 @@ which pairs "type" → "interface" between types. They aren't saved with a syste
   can't see, change or remove them.
 - "Calls" doesn't block loops, so code may call back into code that calls it. "Inherits" and
   "implements" block loops.
+- Each pattern says how the arrowhead on its lines is drawn (`ArrowHeadStyle`): "inherits" and
+  "implements" have a hollow triangle, as UML draws them, so a type built on another reads
+  differently from a call; every other pattern has an open one.
 
 **Watch out:** the product notes describe user-defined patterns that decide which fields each
 integration point records and are stored per system folder (Q27, Q33, Q34). This built-in pattern

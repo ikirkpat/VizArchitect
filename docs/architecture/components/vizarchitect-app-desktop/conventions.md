@@ -90,7 +90,8 @@ files it reads and writes through `VizArchitect.Core`.
   clicking it and moving, draws an arrow. Build units under the pointer show a target look (a
   different color from the selection look) or a not-allowed look with Core's reason. Letting go,
   or clicking again, links them; doing it on empty space adds a build unit (or an external system) first. Escape, a
-  right-click, or focus moving away cancels. Links are lines with arrowheads, labeled with their
+  right-click, or focus moving away cancels. Links are lines with arrowheads (open, or a hollow triangle,
+  as UML draws it, for the patterns Core marks so: inherits and implements), labeled with their
   pattern's name (View → Line Labels hides one pattern's labels on every level, keeping the lines
   and any mismatch marker; screen state, never saved); right-clicking a line opens its menu
   (Remove). Types and members show their

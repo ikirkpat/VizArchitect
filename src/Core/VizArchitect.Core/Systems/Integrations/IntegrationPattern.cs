@@ -15,12 +15,19 @@ public sealed class IntegrationPattern
   /// <param name="name">The name the user sees, also the label on its links.</param>
   /// <param name="pairs">The pairs it connects.</param>
   /// <param name="doesBlockLoops">Whether its links may not lead back to their source.</param>
-  public IntegrationPattern(ItemId id, string name, IReadOnlyList<IntegrationPair> pairs, bool doesBlockLoops)
+  /// <param name="arrowHead">How the arrowhead on its lines is drawn.</param>
+  public IntegrationPattern(
+    ItemId id,
+    string name,
+    IReadOnlyList<IntegrationPair> pairs,
+    bool doesBlockLoops,
+    ArrowHeadStyle arrowHead)
   {
     Id = id;
     Name = name;
     Pairs = pairs;
     DoesBlockLoops = doesBlockLoops;
+    ArrowHead = arrowHead;
   }
 
   /// <summary>Its ID, which saved links refer to.</summary>
@@ -34,6 +41,9 @@ public sealed class IntegrationPattern
 
   /// <summary>Whether its links may not lead back to their source.</summary>
   public bool DoesBlockLoops { get; }
+
+  /// <summary>How the arrowhead on its lines is drawn.</summary>
+  public ArrowHeadStyle ArrowHead { get; }
 
   /// <summary>Whether it connects this source point to this target point.</summary>
   public bool HasPair(ItemId sourcePointId, ItemId targetPointId)

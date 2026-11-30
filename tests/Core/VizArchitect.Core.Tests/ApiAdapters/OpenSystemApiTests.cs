@@ -746,6 +746,7 @@ public class OpenSystemApiTests
     Assert.Equal(new[] { "Entity" }, orderBox.BaseTypes!.Inherits);
     Assert.Empty(orderBox.BaseTypes.Implements);
     Assert.Null(map.Boxes.Single(box => box.Name == "Entity").BaseTypes);
+    Assert.Equal(ArrowHeadStyle.Hollow, Assert.Single(map.Lines).ArrowHead);
   }
 
   [Fact]

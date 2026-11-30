@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.Map;
 
@@ -24,6 +25,7 @@ public sealed partial class MapCanvas
   private const double ReasonOffset = 14;
 
   private static readonly IBrush LineColor = new SolidColorBrush(Color.FromRgb(0x5A, 0x67, 0x78));
+  private static readonly IBrush HollowArrowFill = Brushes.White;
   private static readonly IBrush LabelBackground = new SolidColorBrush(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF));
   private static readonly IBrush MismatchMarkerFill = new SolidColorBrush(Color.FromRgb(0xE0, 0x7A, 0x1F));
   private static readonly IBrush TargetBorder = new SolidColorBrush(Color.FromRgb(0x2E, 0x9E, 0x5B));
@@ -477,7 +479,7 @@ public sealed partial class MapCanvas
       }
 
       DrawLoop(context, drawn.Loop, linePen);
-      DrawArrow(context, drawn.Ends, linePen);
+      DrawArrow(context, drawn.Ends, linePen, drawn.Line.ArrowHead);
     }
   }
 
@@ -554,11 +556,33 @@ public sealed partial class MapCanvas
 
   private static void DrawArrow(DrawingContext context, LineEnds ends, Pen pen)
   {
+    DrawArrow(context, ends, pen, ArrowHeadStyle.Open);
+  }
+
+  // An open arrowhead is two strokes; a hollow one is a closed triangle, as UML draws inheritance,
+  // filled with the map's white so the line doesn't show through it.
+  private static void DrawArrow(DrawingContext context, LineEnds ends, Pen pen, ArrowHeadStyle style)
+  {
     context.DrawLine(pen, ends.Start, ends.End);
 
     ArrowHead head = LinkGeometry.ArrowHead(ends);
-    context.DrawLine(pen, ends.End, head.Left);
-    context.DrawLine(pen, ends.End, head.Right);
+    if (style == ArrowHeadStyle.Open)
+    {
+      context.DrawLine(pen, ends.End, head.Left);
+      context.DrawLine(pen, ends.End, head.Right);
+      return;
+    }
+
+    StreamGeometry triangle = new StreamGeometry();
+    using (StreamGeometryContext outline = triangle.Open())
+    {
+      outline.BeginFigure(ends.End, true);
+      outline.LineTo(head.Left);
+      outline.LineTo(head.Right);
+      outline.EndFigure(true);
+    }
+
+    context.DrawGeometry(HollowArrowFill, pen, triangle);
   }
 
   // A line whose pattern's labels are hidden keeps only its mismatch marker, if it has one.

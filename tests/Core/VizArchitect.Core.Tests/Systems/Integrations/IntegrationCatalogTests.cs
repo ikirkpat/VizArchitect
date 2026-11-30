@@ -36,6 +36,25 @@ public class IntegrationCatalogTests
   }
 
   [Fact]
+  public void BuiltIn_InheritsAndImplements_HaveHollowArrowHeads_AndTheRestOpen()
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+
+    // When
+    ArrowHeadStyle inherits = catalog.Pattern(IntegrationCatalog.InheritsId).ArrowHead;
+    ArrowHeadStyle implements = catalog.Pattern(IntegrationCatalog.ImplementsId).ArrowHead;
+    ArrowHeadStyle calls = catalog.Pattern(IntegrationCatalog.CallsId).ArrowHead;
+    ArrowHeadStyle packageReference = catalog.Pattern(IntegrationCatalog.PackageReferenceId).ArrowHead;
+
+    // Then
+    Assert.Equal(ArrowHeadStyle.Hollow, inherits);
+    Assert.Equal(ArrowHeadStyle.Hollow, implements);
+    Assert.Equal(ArrowHeadStyle.Open, calls);
+    Assert.Equal(ArrowHeadStyle.Open, packageReference);
+  }
+
+  [Fact]
   public void BuiltIn_PackageReference_PairsPackageManagerToPackageAndSourceReferenceToSourceCode()
   {
     // Given

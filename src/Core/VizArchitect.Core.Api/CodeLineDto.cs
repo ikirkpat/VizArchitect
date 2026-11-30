@@ -1,3 +1,5 @@
+using VizArchitect.Domain.Common;
+
 namespace VizArchitect.Core.Api;
 
 /// <summary>
@@ -8,9 +10,11 @@ namespace VizArchitect.Core.Api;
 /// <param name="PatternName">Their pattern's name, shown as the line's label.</param>
 /// <param name="Count">How many links it stands for.</param>
 /// <param name="Mismatch">Set when a far end isn't in the other build unit's code now.</param>
+/// <param name="ArrowHead">How the arrowhead at its end is drawn, as its pattern says.</param>
 public sealed record CodeLineDto(
   CodeBoxRef From,
   CodeBoxRef To,
   string PatternName,
   int Count,
-  MismatchDto? Mismatch);
+  MismatchDto? Mismatch,
+  ArrowHeadStyle ArrowHead = ArrowHeadStyle.Open);
