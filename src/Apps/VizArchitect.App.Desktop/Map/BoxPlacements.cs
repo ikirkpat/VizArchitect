@@ -16,6 +16,12 @@ public sealed class BoxPlacements
   /// <summary>The gap between the map's edge and the boxes the layout places.</summary>
   public const double MapMargin = 24;
 
+  /// <summary>
+  /// The gap the layout leaves between the boxes in the scope looked at, laid out at the top, and
+  /// the boxes from elsewhere below them: three times the gap between layers of linked boxes.
+  /// </summary>
+  public const double ScopeGap = 3 * BoxLayout.LayerSpacing;
+
   /// <summary>The usual size of a box, and the smallest: a box grows to fit longer text.</summary>
   public static readonly Size BoxSize = new Size(180, 64);
 
@@ -188,6 +194,8 @@ public sealed class BoxPlacements
     }
   }
 
+  // New boxes in the scope looked at are laid out first, at the top, so they're easy to find; the
+  // rest go below them, past a wider gap. Links between the two groups don't shape either layout.
   private void LayOut(List<MapBoxViewModel> unplacedBoxes, IReadOnlyList<LayoutEdge> edges)
   {
     if (unplacedBoxes.Count == 0)
@@ -195,16 +203,36 @@ public sealed class BoxPlacements
       return;
     }
 
-    List<LayoutBox> layoutBoxes = unplacedBoxes
+    List<MapBoxViewModel> inScope = unplacedBoxes.Where(box => box.Ownership == BoxOwnership.Owned).ToList();
+    List<MapBoxViewModel> others = unplacedBoxes.Where(box => box.Ownership != BoxOwnership.Owned).ToList();
+
+    Vector offset = LayoutOffset();
+    double scopeBottom = LayOutGroup(inScope, edges, offset);
+    if (inScope.Count > 0)
+    {
+      offset = new Vector(MapMargin, scopeBottom + ScopeGap);
+    }
+
+    LayOutGroup(others, edges, offset);
+  }
+
+  // Lays out one group of boxes from an offset, and gives the bottom of the lowest one.
+  private double LayOutGroup(List<MapBoxViewModel> boxes, IReadOnlyList<LayoutEdge> edges, Vector offset)
+  {
+    List<LayoutBox> layoutBoxes = boxes
       .Select(box => new LayoutBox(box.Key, nestedLayout.SizeOf(box)))
       .ToList();
 
     IReadOnlyDictionary<string, Rect> layout = boxLayout.Layout(layoutBoxes, edges);
-    Vector offset = LayoutOffset();
+    double bottom = offset.Y;
     foreach (KeyValuePair<string, Rect> entry in layout)
     {
-      spots.Add(entry.Key, entry.Value.Translate(offset));
+      Rect spot = entry.Value.Translate(offset);
+      spots.Add(entry.Key, spot);
+      bottom = Math.Max(bottom, spot.Bottom);
     }
+
+    return bottom;
   }
 
   // A moved child can make its expanded box, and the boxes holding it, bigger.

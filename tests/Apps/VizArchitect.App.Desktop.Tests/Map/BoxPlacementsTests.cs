@@ -323,6 +323,27 @@ public class BoxPlacementsTests
     Assert.False(placements.All.ContainsKey("orders"));
   }
 
+  [Fact]
+  public void Sync_BoxesInTheScopeGoAtTheTop_AndTheRestBelowThemWithATripleGap()
+  {
+    // Given
+    MapBoxViewModel api = new MapBoxViewModel(ItemId.Parse("api"), "api", null, BoxOwnership.Owned);
+    MapBoxViewModel core = new MapBoxViewModel(ItemId.Parse("core"), "core", null, BoxOwnership.Owned);
+    MapBoxViewModel shared = new MapBoxViewModel(ItemId.Parse("shared"), "shared", null, BoxOwnership.OtherOwned);
+    MapBoxViewModel json = new MapBoxViewModel(ItemId.Parse("json"), "json", null, BoxOwnership.External);
+    LayoutEdge sharedUsesApi = new LayoutEdge("shared", "api");
+    BoxPlacements placements = new BoxPlacements();
+
+    // When
+    placements.Sync(new[] { shared, api, json, core }, new[] { sharedUsesApi });
+
+    // Then
+    double scopeBottom = Math.Max(placements.All["api"].Bottom, placements.All["core"].Bottom);
+    double othersTop = Math.Min(placements.All["shared"].Top, placements.All["json"].Top);
+    Assert.Equal(scopeBottom + BoxPlacements.ScopeGap, othersTop);
+    Assert.Equal(3 * BoxLayout.LayerSpacing, BoxPlacements.ScopeGap);
+  }
+
   private static List<MapBoxViewModel> Boxes(params string[] itemIds)
   {
     List<MapBoxViewModel> boxes = new List<MapBoxViewModel>();

@@ -63,8 +63,9 @@ messages.
   right-clicked (writing the level's `SelectedBox`), runs `BoxOpenCommand` on a double-click (the
   press's `ClickCount`), pans on a drag over empty space, moves a box on a drag that starts on it,
   zooms on the mouse wheel, and opens `MapMenu` or `BoxMenu` on a right-click. It fills a box by its
-  `Ownership`: `OwnedBoxFill` (light blue, `#B8D0EE`), `OtherOwnedBoxFill` (a slightly darker
-  blue, `#9DBCE6`, for other build units on a code level) or `ExternalBoxFill` (gray,
+  `Ownership`: `OwnedBoxFill` (a slightly darker blue, `#9DBCE6`, for the scope looked at),
+  `OtherOwnedBoxFill` (light blue, `#B8D0EE`, for other build units and, on a code level, nodes
+  at the edge from elsewhere in the same build unit) or `ExternalBoxFill` (gray,
   `#E2E2E2`), and, while a box is expanded, keeps that fill only in its header
   (`HeaderSpotOf`, with a thin line in the border color along its bottom) and uses `ExpandedBoxFill` (transparent) below it (`ContentFillOf`), so the map
   shows through behind its children; the looks only change the border. All four are public static
@@ -109,7 +110,9 @@ messages.
 - `BoxPlacements.cs` keeps each box's position while the system is open. On a box list change it
   keeps known keys' spots, gives a box with a `PreviousKey` that key's spot, puts the first new box
   after a right-click at that spot, and uses `BoxLayout` for boxes with no spot (every box, when a
-  system opens), passing the level's links so linked boxes go in layers. `Clear` forgets every spot,
+  system opens), passing the level's links so linked boxes go in layers: the boxes in the scope
+  looked at (`BoxOwnership.Owned`) are laid out first, at the top, and the rest below them past
+  `ScopeGap` (three times `BoxLayout.LayerSpacing`). `Clear` forgets every spot,
   for View → Reset Layout. A top box that leaves the list (such as one the user hid) keeps its spot
   for if it comes back, so showing it again doesn't move anything. It keeps spots for top boxes and places the boxes inside expanded
   ones from them, keyed by their own full keys, with `NestedBoxLayout.cs`, which keeps each child's
