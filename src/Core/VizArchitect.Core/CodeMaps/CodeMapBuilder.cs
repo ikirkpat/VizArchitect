@@ -17,6 +17,9 @@ public sealed class CodeMapBuilder
   /// <summary>The label shown above a build unit's name on a code level.</summary>
   public const string BuildUnitKindLabel = "«build unit»";
 
+  /// <summary>The label shown above a component's name, on the box around its build units on a code level.</summary>
+  public const string ComponentKindLabel = "«component»";
+
   /// <summary>The label shown above an external package's name on a code level.</summary>
   public const string PackageKindLabel = "«external package»";
 
@@ -34,6 +37,7 @@ public sealed class CodeMapBuilder
   private readonly List<CodeMapBox> edgeBoxes = new List<CodeMapBox>();
   private readonly ForeignCode foreign = new ForeignCode();
   private readonly LineTally lines = new LineTally();
+  private readonly HashSet<CodeBoxKey> collapsed;
 
   private CodeMapBuilder(
     SoftwareSystem system,
@@ -45,6 +49,7 @@ public sealed class CodeMapBuilder
     this.index = index;
     this.query = query;
     this.markedNew = markedNew;
+    collapsed = new HashSet<CodeBoxKey>(query.Collapsed ?? Array.Empty<CodeBoxKey>());
   }
 
   /// <summary>
@@ -63,22 +68,37 @@ public sealed class CodeMapBuilder
       return builder.BuildComponentLevel(query.Scope.ComponentId);
     }
 
-    return builder.BuildBoxLevel(query.Scope.Box!);
+    if (query.Scope.Box is not null)
+    {
+      return builder.BuildBoxLevel(query.Scope.Box);
+    }
+
+    return builder.BuildSystemLevel();
   }
 
   private CodeMap BuildBoxLevel(CodeBoxKey scopeBox)
   {
     RequireScope(scopeBox);
 
-    List<CodeMapBox> boxes = ChildBoxesOf(scopeBox.Owner, scopeBox.Key);
-    CodeOwner[] owners = { scopeBox.Owner };
-    AddLines(owners, end => IsBelow(end, scopeBox), end => PlaceOffBoxLevel(end, scopeBox));
+    CodeOwner scopeOwner = scopeBox.Owner;
+    List<CodeMapBox> boxes = ChildBoxesOf(scopeOwner, scopeBox.Key);
+    CodeOwner[] owners = { scopeOwner };
+    AddLines(owners, end => IsBelow(end, scopeBox), end => InContext(PlaceOffBoxLevel(end, scopeBox), scopeOwner));
 
-    IEnumerable<CodeMapBox> foreignBoxes = foreign.Owners.Select(ForeignBoxOnBoxLevel);
+    List<CodeMapBox> outside = new List<CodeMapBox>();
+    CodeMapBox? ownContext = OwnContextBox(scopeOwner);
+    if (ownContext is not null)
+    {
+      outside.Add(ownContext);
+    }
+
+    outside.AddRange(edgeBoxes.Where(box => box.Key.Owner != scopeOwner));
+    outside.AddRange(foreign.Owners.Where(owner => owner != scopeOwner).Select(ForeignBoxOnBoxLevel));
+    bool hasOwnContext = ownContext is not null;
+
     List<CodeMapBox> allBoxes = boxes
-      .Concat(edgeBoxes)
-      .Concat(foreignBoxes)
-      .Select(box => box with { Distance = DistanceOnBoxLevel(box, scopeBox.Owner) })
+      .Concat(InComponentBoxes(outside))
+      .Select(box => box with { Distance = DistanceOnBoxLevel(box, scopeOwner, hasOwnContext) })
       .ToList();
 
     return new CodeMap(allBoxes, lines.All(), PathTo(scopeBox));
@@ -94,46 +114,117 @@ public sealed class CodeMapBuilder
       .ToList();
 
     List<CodeMapBox> boxes = owners.Select(ViewedOwnerBox).ToList();
-    AddLines(owners, end => owners.Contains(end.CodeOwner!) && HasNode(end), PlaceOffComponentLevel);
+    AddLines(owners, end => owners.Contains(end.CodeOwner!) && HasNode(end), end => InContext(PlaceOffComponentLevel(end), null));
     AddSavedLinks(componentId, owners);
 
-    IEnumerable<CodeMapBox> foreignBoxes = foreign.Owners.Select(ForeignBoxOnComponentLevel);
+    List<CodeMapBox> foreignBoxes = foreign.Owners.Select(ForeignBoxOnComponentLevel).ToList();
     List<CodeMapBox> allBoxes = boxes
-      .Concat(foreignBoxes)
+      .Concat(InComponentBoxes(foreignBoxes))
       .Select(box => box with { Distance = DistanceOnComponentLevel(box.Key.Owner, componentId) })
       .ToList();
     return new CodeMap(allBoxes, lines.All(), Array.Empty<CodeCrumb>());
   }
 
-  // Every saved link from one of the component's build units to a build unit gets a line between
-  // their boxes; a build unit in another component is shown at the edge, as code links show it.
+  // The system's level: a box per component, and every code link from one component's build units
+  // to another's rolled up into a line between their boxes. Packages aren't shown.
+  private CodeMap BuildSystemLevel()
+  {
+    List<CodeOwner> owners = system.Components
+      .SelectMany(component => component.BuildUnits)
+      .Select(buildUnit => CodeOwner.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id))
+      .ToList();
+
+    List<CodeMapBox> boxes = system.Components.Select(SystemLevelComponentBox).ToList();
+    foreach (Integration link in index.LinksTouching(owners))
+    {
+      AddLineBetweenComponents(link);
+    }
+
+    return new CodeMap(boxes, lines.All(), Array.Empty<CodeCrumb>());
+  }
+
+  private static CodeMapBox SystemLevelComponentBox(Component component)
+  {
+    return new CodeMapBox(
+      ComponentBoxKey(component.Id),
+      component.Name,
+      ComponentKindLabel,
+      null,
+      CodeOwnership.Viewed,
+      true,
+      false,
+      false,
+      Array.Empty<CodeMapBox>(),
+      null);
+  }
+
+  // A link from a build unit of one component to a build unit of another, as part of the line
+  // between their components' boxes.
+  private void AddLineBetweenComponents(Integration link)
+  {
+    CodeOwner source = link.Source.CodeOwner!;
+    CodeOwner target = link.Target.CodeOwner!;
+    if (!source.IsBuildUnit || !target.IsBuildUnit || source.ComponentId == target.ComponentId)
+    {
+      return;
+    }
+
+    CodeBoxKey from = ComponentBoxKey(source.ComponentId!);
+    CodeBoxKey to = ComponentBoxKey(target.ComponentId!);
+    LineShape shape = LineShapeFor(link, from, to);
+    ItemId step = StepFor(link, shape);
+    lines.Add(from, to, shape.PatternId, shape.IsRollUp, step, link.PatternId, null);
+  }
+
+  // Every saved link between build units with an end in the component, going out of it or coming
+  // in, gets a line between their boxes; a build unit in another component is shown in its
+  // component's box, as code links show it.
   private void AddSavedLinks(ItemId componentId, IReadOnlyCollection<CodeOwner> owners)
   {
     IEnumerable<Integration> savedLinks = system.Integrations
-      .Where(link => link.Source.Kind == ItemKind.BuildUnit && link.Source.ComponentId == componentId)
-      .Where(link => link.Target.Kind == ItemKind.BuildUnit);
+      .Where(link => link.Source.Kind == ItemKind.BuildUnit && link.Target.Kind == ItemKind.BuildUnit)
+      .Where(link => link.Source.ComponentId == componentId || link.Target.ComponentId == componentId);
 
     foreach (Integration link in savedLinks)
     {
-      CodeOwner source = CodeOwner.ForBuildUnit(link.Source.ComponentId!, link.Source.Id!);
-      CodeOwner target = CodeOwner.ForBuildUnit(link.Target.ComponentId!, link.Target.Id!);
-      if (!owners.Contains(target))
-      {
-        foreign.Touch(target, null);
-      }
-
-      CodeBoxKey from = new CodeBoxKey(source, null);
-      CodeBoxKey to = new CodeBoxKey(target, null);
+      CodeBoxKey from = SavedLinkEndBox(link.Source, owners);
+      CodeBoxKey to = SavedLinkEndBox(link.Target, owners);
       lines.AddSaved(from, to, link);
     }
   }
 
+  // A saved link's end: its build unit's own box, or, for one in another component, that box in
+  // its component's box (or the component's box, when it's collapsed).
+  private CodeBoxKey SavedLinkEndBox(LinkEnd end, IReadOnlyCollection<CodeOwner> owners)
+  {
+    CodeOwner owner = CodeOwner.ForBuildUnit(end.ComponentId!, end.Id!);
+    CodeBoxKey box = new CodeBoxKey(owner, null);
+    if (owners.Contains(owner))
+    {
+      return box;
+    }
+
+    foreign.Touch(owner, null);
+    return InContext(box, null)!;
+  }
+
   // Below a box, its own nodes are in the scope, and the rest of its build unit (or package) at the
-  // edge is just outside it; other owners are as far as the system's tree puts them.
-  private static ScopeDistance DistanceOnBoxLevel(CodeMapBox box, CodeOwner scopeOwner)
+  // edge, with the boxes around it, is just outside it; other owners are as far as the system's
+  // tree puts them. The scope's component's box is as near as the nearest thing it holds.
+  private static ScopeDistance DistanceOnBoxLevel(CodeMapBox box, CodeOwner scopeOwner, bool hasOwnContext)
   {
     CodeOwner owner = box.Key.Owner;
-    if (owner == scopeOwner && box.IsAtEdge)
+    if (owner.IsComponent && owner.ComponentId == scopeOwner.ComponentId && hasOwnContext)
+    {
+      return ScopeDistance.ElsewhereInBuildUnit;
+    }
+
+    if (owner.IsComponent && owner.ComponentId == scopeOwner.ComponentId)
+    {
+      return ScopeDistance.OtherBuildUnit;
+    }
+
+    if (owner == scopeOwner && (box.IsAtEdge || box.IsContext))
     {
       return ScopeDistance.ElsewhereInBuildUnit;
     }
@@ -164,13 +255,164 @@ public sealed class CodeMapBuilder
 
   private static ScopeDistance DistanceOutsideTheComponent(CodeOwner owner)
   {
-    if (owner.IsBuildUnit)
+    if (owner.IsBuildUnit || owner.IsComponent)
     {
       return ScopeDistance.OtherComponent;
     }
 
     return ScopeDistance.OutsideSystem;
   }
+
+  // A far end placed off the level, or the context box around it when the user collapsed one: its
+  // component's box, and for the scope's own build unit, the build unit's box or a namespace or
+  // folder holding it.
+  private CodeBoxKey? InContext(CodeBoxKey? placed, CodeOwner? scopeOwner)
+  {
+    if (placed is null)
+    {
+      return null;
+    }
+
+    CodeOwner owner = placed.Owner;
+    if (owner.IsBuildUnit && collapsed.Contains(ComponentBoxKey(owner.ComponentId!)))
+    {
+      return ComponentBoxKey(owner.ComponentId!);
+    }
+
+    if (owner != scopeOwner || placed.Key is null)
+    {
+      return placed;
+    }
+
+    CodeBoxKey ownerBox = new CodeBoxKey(owner, null);
+    if (collapsed.Contains(ownerBox))
+    {
+      return ownerBox;
+    }
+
+    foreach (CodeKey ancestor in index.AncestorsOf(owner, placed.Key, query.Grouping))
+    {
+      CodeBoxKey ancestorBox = new CodeBoxKey(owner, ancestor);
+      if (collapsed.Contains(ancestorBox))
+      {
+        return ancestorBox;
+      }
+    }
+
+    return placed;
+  }
+
+  // The scope's own build unit (or package), holding the nodes of it shown at the edge inside the
+  // namespaces or folders that hold them, or null when none are shown.
+  private CodeMapBox? OwnContextBox(CodeOwner owner)
+  {
+    List<CodeMapBox> leaves = edgeBoxes.Where(box => box.Key.Owner == owner).ToList();
+    List<CodeMapBox> standIns = new List<CodeMapBox>();
+    if (foreign.Owners.Contains(owner))
+    {
+      standIns.AddRange(foreign.MissingIn(owner).Select(end => StandInBox(end, true)));
+    }
+
+    if (leaves.Count == 0 && standIns.Count == 0)
+    {
+      return null;
+    }
+
+    Dictionary<CodeKey, CodeMapBox> leafByKey = leaves.ToDictionary(box => box.Key.Key!);
+    HashSet<CodeKey> shown = new HashSet<CodeKey>(leafByKey.Keys);
+    foreach (CodeKey key in leafByKey.Keys)
+    {
+      shown.UnionWith(index.AncestorsOf(owner, key, query.Grouping));
+    }
+
+    List<CodeMapBox> children = ContextChildren(owner, null, shown, leafByKey).Concat(standIns).ToList();
+    CodeMapBox ownerBox = OwnerBox(owner, OwnershipOf(owner), false);
+    return AsContext(ownerBox, children);
+  }
+
+  // The nodes inside a node (or at the top, for a null key) that hold, or are, an edge node.
+  private IEnumerable<CodeMapBox> ContextChildren(
+    CodeOwner owner,
+    CodeKey? parentKey,
+    HashSet<CodeKey> shown,
+    Dictionary<CodeKey, CodeMapBox> leafByKey)
+  {
+    foreach (CodeNode node in index.ChildrenOf(owner, parentKey, query.Grouping).Where(node => shown.Contains(node.Key)))
+    {
+      if (leafByKey.TryGetValue(node.Key, out CodeMapBox? leaf))
+      {
+        yield return leaf;
+        continue;
+      }
+
+      CodeMapBox box = NodeBox(owner, node, OwnershipOf(owner), false, Array.Empty<CodeMapBox>());
+      List<CodeMapBox> children = ContextChildren(owner, node.Key, shown, leafByKey).ToList();
+      yield return AsContext(box, children);
+    }
+  }
+
+  // Build units from outside the scope go inside a box for their component; packages stay apart.
+  private List<CodeMapBox> InComponentBoxes(IReadOnlyList<CodeMapBox> outside)
+  {
+    List<ItemId> componentOrder = new List<ItemId>();
+    Dictionary<ItemId, List<CodeMapBox>> byComponent = new Dictionary<ItemId, List<CodeMapBox>>();
+    List<CodeMapBox> rest = new List<CodeMapBox>();
+    foreach (CodeMapBox box in outside)
+    {
+      CodeOwner owner = box.Key.Owner;
+      if (!owner.IsBuildUnit)
+      {
+        rest.Add(box);
+        continue;
+      }
+
+      ItemId componentId = owner.ComponentId!;
+      if (!byComponent.TryGetValue(componentId, out List<CodeMapBox>? children))
+      {
+        children = new List<CodeMapBox>();
+        byComponent[componentId] = children;
+        componentOrder.Add(componentId);
+      }
+
+      children.Add(box);
+    }
+
+    IEnumerable<CodeMapBox> components = componentOrder.Select(id => ComponentBox(id, byComponent[id]));
+    return components.Concat(rest).ToList();
+  }
+
+  private CodeMapBox ComponentBox(ItemId componentId, IReadOnlyList<CodeMapBox> children)
+  {
+    Component? component = system.Components.FirstOrDefault(candidate => candidate.Id == componentId);
+    string name = component?.Name ?? componentId.Value;
+
+    CodeMapBox box = new CodeMapBox(
+      ComponentBoxKey(componentId),
+      name,
+      ComponentKindLabel,
+      null,
+      CodeOwnership.OtherOwned,
+      true,
+      false,
+      false,
+      Array.Empty<CodeMapBox>(),
+      null);
+
+    return AsContext(box, children);
+  }
+
+  // A context box starts open, holding these children, unless the user collapsed it.
+  private CodeMapBox AsContext(CodeMapBox box, IReadOnlyList<CodeMapBox> children)
+  {
+    if (collapsed.Contains(box.Key))
+    {
+      return box with { IsContext = true, IsExpanded = false, Children = Array.Empty<CodeMapBox>() };
+    }
+
+    return box with { IsContext = true, IsExpanded = true, Children = children };
+  }
+
+  private static CodeBoxKey ComponentBoxKey(ItemId componentId) => new CodeBoxKey(CodeOwner.ForComponent(componentId), null);
 
   private void RequireScope(CodeBoxKey box)
   {
@@ -297,6 +539,11 @@ public sealed class CodeMapBuilder
   // that isn't found takes the kind of the link end it stands for.
   private ItemKind KindOf(CodeBoxKey box, LinkEnd end)
   {
+    if (box.Key is null && box.Owner.IsComponent)
+    {
+      return ItemKind.Component;
+    }
+
     if (box.Key is null && box.Owner.IsBuildUnit)
     {
       return ItemKind.BuildUnit;

@@ -177,7 +177,13 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   private CodeMapRequest RequestFor()
   {
     CodeShowOptions options = showOptions();
-    return new CodeMapRequest(Scope, Expanded.ToList(), options.ShowsPlatformLibraries, options.ShowsExternalPackages, options.ShowsOtherBuildUnits);
+    return new CodeMapRequest(
+      Scope,
+      Expanded.ToList(),
+      options.ShowsPlatformLibraries,
+      options.ShowsExternalPackages,
+      options.ShowsOtherBuildUnits,
+      Collapsed.ToList());
   }
 
   // Opens the box clicked, or the selected one when the box menu's Open is picked.

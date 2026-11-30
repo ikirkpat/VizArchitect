@@ -287,7 +287,7 @@ public class CodeMapBuilderTests
 
     // Then
     CodeBoxKey root = new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Root"));
-    CodeMapBox edge = Assert.Single(map.Boxes, box => box.IsAtEdge);
+    CodeMapBox edge = Assert.Single(AllBoxesOf(map), box => box.IsAtEdge);
     Assert.Equal(root, edge.Key);
     Assert.Equal("Root", edge.Name);
     Assert.Equal(root, Assert.Single(map.Lines).To);
@@ -304,7 +304,7 @@ public class CodeMapBuilderTests
 
     // Then
     CodeBoxKey root = new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Root"));
-    CodeMapBox edge = Assert.Single(map.Boxes, box => box.IsAtEdge);
+    CodeMapBox edge = Assert.Single(AllBoxesOf(map), box => box.IsAtEdge);
     Assert.Equal(root, edge.Key);
     Assert.False(edge.IsExpanded);
     Assert.Empty(edge.Children);
@@ -323,7 +323,7 @@ public class CodeMapBuilderTests
 
     // Then
     CodeBoxKey run = new CodeBoxKey(Api, CodeKey.Parse("M:Shop.Root.Run"));
-    CodeMapBox edge = Assert.Single(map.Boxes, box => box.IsAtEdge);
+    CodeMapBox edge = Assert.Single(AllBoxesOf(map), box => box.IsAtEdge);
     Assert.Equal(root, edge.Key);
     Assert.True(edge.IsExpanded);
     CodeMapBox member = Assert.Single(edge.Children);
@@ -343,7 +343,7 @@ public class CodeMapBuilderTests
     CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"));
 
     // Then
-    CodeMapBox core = Assert.Single(map.Boxes, box => box.Key == new CodeBoxKey(Core, null));
+    CodeMapBox core = Assert.Single(AllBoxesOf(map), box => box.Key == new CodeBoxKey(Core, null));
     Assert.False(core.IsExpanded);
     Assert.Empty(core.Children);
     Assert.Equal(core.Key, Assert.Single(map.Lines).To);
@@ -378,7 +378,7 @@ public class CodeMapBuilderTests
     CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"), expanded: new[] { new CodeBoxKey(Core, null) });
 
     // Then
-    CodeMapBox core = Assert.Single(map.Boxes, box => box.Key == new CodeBoxKey(Core, null));
+    CodeMapBox core = Assert.Single(AllBoxesOf(map), box => box.Key == new CodeBoxKey(Core, null));
     CodeMapBox space = Assert.Single(core.Children);
     Assert.Equal("N:Core", space.Key.Key!.Value);
     Assert.False(space.IsExpanded);
@@ -403,7 +403,7 @@ public class CodeMapBuilderTests
     CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"), expanded: expanded);
 
     // Then
-    CodeMapBox core = Assert.Single(map.Boxes, box => box.Key == new CodeBoxKey(Core, null));
+    CodeMapBox core = Assert.Single(AllBoxesOf(map), box => box.Key == new CodeBoxKey(Core, null));
     Assert.Equal("Orders Core", core.Name);
     Assert.Equal(CodeOwnership.OtherOwned, core.Ownership);
     Assert.True(core.IsExpanded);
@@ -507,7 +507,7 @@ public class CodeMapBuilderTests
     CodeMap map = Build(system, CodeScope.ForComponent(OrdersId));
 
     // Then
-    CodeMapBox edge = Assert.Single(map.Boxes, box => box.IsAtEdge);
+    CodeMapBox edge = Assert.Single(AllBoxesOf(map), box => box.IsAtEdge);
     Assert.Equal(new CodeBoxKey(shared, null), edge.Key);
     Assert.Equal("Shared", edge.Name);
     Assert.Equal(CodeOwnership.OtherOwned, edge.Ownership);
@@ -663,10 +663,12 @@ public class CodeMapBuilderTests
     CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"));
 
     // Then
-    Assert.All(map.Boxes.Where(box => !box.IsAtEdge), box => Assert.Equal(CodeOwnership.Viewed, box.Ownership));
-    CodeMapBox root = Assert.Single(map.Boxes, box => box.IsAtEdge);
+    IEnumerable<CodeMapBox> inScope = map.Boxes.Where(box => !box.Key.Owner.IsComponent).SelectMany(Flatten);
+    Assert.All(inScope, box => Assert.Equal(CodeOwnership.Viewed, box.Ownership));
+    IEnumerable<CodeMapBox> outside = map.Boxes.Where(box => box.Key.Owner.IsComponent).SelectMany(Flatten);
+    Assert.All(outside, box => Assert.Equal(CodeOwnership.OtherOwned, box.Ownership));
+    CodeMapBox root = Assert.Single(AllBoxesOf(map), box => box.IsAtEdge);
     Assert.Equal("T:Shop.Root", root.Key.Key!.Value);
-    Assert.Equal(CodeOwnership.OtherOwned, root.Ownership);
   }
 
   [Fact]
@@ -680,7 +682,7 @@ public class CodeMapBuilderTests
     CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"), expanded: new[] { new CodeBoxKey(Core, null) });
 
     // Then
-    CodeMapBox core = map.Boxes.Single(box => box.Key.Owner == Core);
+    CodeMapBox core = AllBoxesOf(map).Single(box => box.Key == new CodeBoxKey(Core, null));
     Assert.All(core.Children.SelectMany(Flatten).Append(core), box => Assert.Equal(CodeOwnership.OtherOwned, box.Ownership));
   }
 
@@ -715,15 +717,16 @@ public class CodeMapBuilderTests
     CodeMap apiLevel = Build(system, NodeScope(Api, "T:Shop.Root"), expanded: expanded, markedNew: markedNew);
 
     // Then
-    BuildUnitStatus api = componentLevel.Boxes.Single(box => box.Key.Owner == Api).Status!;
+    BuildUnitStatus api = AllBoxesOf(componentLevel).Single(box => box.Key == new CodeBoxKey(Api, null)).Status!;
     Assert.Equal(GeneratedAt, api.LastGeneratedAt);
     Assert.Null(api.CodeProblem);
     Assert.False(api.IsMarkedNew);
-    BuildUnitStatus core = componentLevel.Boxes.Single(box => box.Key.Owner == Core).Status!;
+    BuildUnitStatus core = AllBoxesOf(componentLevel).Single(box => box.Key == new CodeBoxKey(Core, null)).Status!;
     Assert.Equal("Not restored.", core.CodeProblem);
     Assert.True(core.IsMarkedNew);
-    Assert.Equal(core, apiLevel.Boxes.Single(box => box.Key.Owner == Core).Status);
-    Assert.Null(apiLevel.Boxes.Single(box => box.Key.Owner == Core).Children[0].Status);
+    CodeMapBox coreOnApiLevel = AllBoxesOf(apiLevel).Single(box => box.Key == new CodeBoxKey(Core, null));
+    Assert.Equal(core, coreOnApiLevel.Status);
+    Assert.Null(coreOnApiLevel.Children[0].Status);
   }
 
   [Fact]
@@ -744,7 +747,7 @@ public class CodeMapBuilderTests
     Assert.Equal("Orders Core", mismatch.BuildUnitName);
     Assert.Equal(GeneratedAt, mismatch.LastGeneratedAt);
     Assert.True(mismatch.CanRefresh);
-    CodeMapBox core = map.Boxes.Single(box => box.Key == new CodeBoxKey(Core, null));
+    CodeMapBox core = AllBoxesOf(map).Single(box => box.Key == new CodeBoxKey(Core, null));
     CodeMapBox standIn = Assert.Single(core.Children);
     Assert.Equal(line.To, standIn.Key);
     Assert.Equal("Core.Store.Gone", standIn.Name);
@@ -784,7 +787,7 @@ public class CodeMapBuilderTests
     CodeMismatch mismatch = line.Mismatch;
     Assert.False(mismatch.CanRefresh);
     Assert.Equal("gone", mismatch.BuildUnitName);
-    CodeMapBox standIn = map.Boxes.Single(box => box.Key == line.To);
+    CodeMapBox standIn = AllBoxesOf(map).Single(box => box.Key == line.To);
     Assert.True(standIn.IsAtEdge);
     Assert.NotNull(Assert.Single(componentLevel.Lines).Mismatch);
   }
@@ -853,10 +856,10 @@ public class CodeMapBuilderTests
     CodeMap componentLevel = Build(system, CodeScope.ForComponent(OrdersId), showsExternalPackages: false);
 
     // Then
-    Assert.DoesNotContain(map.Boxes, box => box.Key.Owner == json);
+    Assert.DoesNotContain(AllBoxesOf(map), box => box.Key.Owner == json);
     Assert.Single(map.Lines);
-    Assert.Contains(map.Boxes, box => box.Key.Owner == Core);
-    Assert.DoesNotContain(componentLevel.Boxes, box => box.Key.Owner == json);
+    Assert.Contains(AllBoxesOf(map), box => box.Key.Owner == Core);
+    Assert.DoesNotContain(AllBoxesOf(componentLevel), box => box.Key.Owner == json);
   }
 
   [Fact]
@@ -1040,7 +1043,7 @@ public class CodeMapBuilderTests
 
     // Then
     CodeBoxKey shared = new CodeBoxKey(CodeOwner.ForBuildUnit(billingId, sharedId), null);
-    CodeMapBox edge = Assert.Single(map.Boxes, box => box.IsAtEdge);
+    CodeMapBox edge = Assert.Single(AllBoxesOf(map), box => box.IsAtEdge);
     Assert.Equal(shared, edge.Key);
     CodeMapLine line = Assert.Single(map.Lines);
     Assert.Equal(shared, line.To);
@@ -1172,10 +1175,9 @@ public class CodeMapBuilderTests
     CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"));
 
     // Then
-    Assert.All(map.Boxes.Where(box => box.Key.Owner == Api && !box.IsAtEdge), box => Assert.Equal(ScopeDistance.InScope, box.Distance));
-    Assert.Equal(ScopeDistance.ElsewhereInBuildUnit, map.Boxes.Single(box => box.Key.Owner == Api && box.IsAtEdge).Distance);
-    Assert.Equal(ScopeDistance.OtherBuildUnit, map.Boxes.Single(box => box.Key.Owner == Core).Distance);
-    Assert.Equal(ScopeDistance.OtherComponent, map.Boxes.Single(box => box.Key.Owner == shared).Distance);
+    Assert.All(map.Boxes.Where(box => box.Key.Owner == Api), box => Assert.Equal(ScopeDistance.InScope, box.Distance));
+    Assert.Equal(ScopeDistance.ElsewhereInBuildUnit, map.Boxes.Single(box => box.Key == ComponentBox(OrdersId)).Distance);
+    Assert.Equal(ScopeDistance.OtherComponent, map.Boxes.Single(box => box.Key == ComponentBox(billingId)).Distance);
     Assert.Equal(ScopeDistance.OutsideSystem, map.Boxes.Single(box => box.Key.Owner == json).Distance);
   }
 
@@ -1199,9 +1201,226 @@ public class CodeMapBuilderTests
     // Then
     Assert.Equal(ScopeDistance.InScope, map.Boxes.Single(box => box.Key.Owner == Api).Distance);
     Assert.Equal(ScopeDistance.InScope, map.Boxes.Single(box => box.Key.Owner == Core).Distance);
-    Assert.Equal(ScopeDistance.OtherComponent, map.Boxes.Single(box => box.Key.Owner == shared).Distance);
+    Assert.Equal(ScopeDistance.OtherComponent, map.Boxes.Single(box => box.Key == ComponentBox(billingId)).Distance);
     Assert.Equal(ScopeDistance.OutsideSystem, map.Boxes.Single(box => box.Key.Owner == json).Distance);
   }
+
+  [Fact]
+  public void Context_EdgeNodeElsewhereInItsBuildUnit_SitsInItsNamespace_InItsBuildUnit_InItsComponent()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Orders.Order.Save", Api, "T:Shop.Root", ItemKind.Type));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"));
+
+    // Then
+    CodeMapBox orders = Assert.Single(map.Boxes, box => box.Key == ComponentBox(OrdersId));
+    Assert.Equal("Orders", orders.Name);
+    Assert.Equal(CodeMapBuilder.ComponentKindLabel, orders.KindLabel);
+    Assert.True(orders.IsContext);
+    Assert.True(orders.IsExpanded);
+    CodeMapBox api = Assert.Single(orders.Children);
+    Assert.Equal(new CodeBoxKey(Api, null), api.Key);
+    Assert.True(api.IsContext);
+    Assert.True(api.IsExpanded);
+    CodeMapBox shop = Assert.Single(api.Children);
+    Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("N:Shop")), shop.Key);
+    Assert.True(shop.IsContext);
+    CodeMapBox root = Assert.Single(shop.Children);
+    Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Root")), root.Key);
+    Assert.False(root.IsContext);
+    Assert.True(root.IsAtEdge);
+    Assert.Equal(root.Key, Assert.Single(map.Lines).To);
+  }
+
+  [Fact]
+  public void Context_OtherBuildUnitOfTheSameComponent_SitsClosedInTheSameComponentBox()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Orders.Order.Save", Api, "M:Shop.Root.Run", ItemKind.Member),
+      Calls(Api, "M:Shop.Orders.Order.Save", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system);
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"));
+
+    // Then
+    CodeMapBox orders = Assert.Single(map.Boxes, box => box.Key == ComponentBox(OrdersId));
+    Assert.Equal(new[] { new CodeBoxKey(Api, null), new CodeBoxKey(Core, null) }, orders.Children.Select(box => box.Key));
+    CodeMapBox core = orders.Children[1];
+    Assert.False(core.IsExpanded);
+    Assert.False(core.IsContext);
+    Assert.Contains(map.Lines, line => line.To == core.Key);
+  }
+
+  [Fact]
+  public void Context_OtherComponentsBuildUnit_SitsInItsOwnComponentBox_AndPackagesStayOnTheirOwn()
+  {
+    // Given
+    ItemId billingId = ItemId.Parse("billing");
+    CodeOwner shared = CodeOwner.ForBuildUnit(billingId, ItemId.Parse("shared"));
+    CodeOwner json = CodeOwner.ForPackage("json@1.0.0");
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Orders.Order.Save", shared, "M:Shared.Money.Add", ItemKind.Member),
+      Calls(Api, "M:Shop.Orders.Order.Save", json, "M:Json.Convert.Write", ItemKind.Member));
+    GiveJsonPackage(system);
+    system.AddComponent(billingId, "Billing", null);
+    system.AddBuildUnit(billingId, ItemId.Parse("shared"), "Shared", null, null);
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"));
+
+    // Then
+    CodeMapBox billing = Assert.Single(map.Boxes, box => box.Key == ComponentBox(billingId));
+    Assert.Equal("Billing", billing.Name);
+    Assert.Equal(new CodeBoxKey(shared, null), Assert.Single(billing.Children).Key);
+    Assert.Contains(map.Boxes, box => box.Key == new CodeBoxKey(json, null));
+    Assert.Equal(ScopeDistance.OtherComponent, billing.Distance);
+  }
+
+  [Fact]
+  public void Context_CollapsedComponentBox_HoldsNothing_AndItsLinesEndAtIt()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Orders.Order.Save", Api, "M:Shop.Root.Run", ItemKind.Member),
+      Calls(Api, "M:Shop.Orders.Order.Save", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system);
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"), collapsed: new[] { ComponentBox(OrdersId) });
+
+    // Then
+    CodeMapBox orders = Assert.Single(map.Boxes, box => box.Key == ComponentBox(OrdersId));
+    Assert.False(orders.IsExpanded);
+    Assert.Empty(orders.Children);
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Equal(orders.Key, line.To);
+    Assert.Equal(2, line.Count);
+  }
+
+  [Fact]
+  public void Context_CollapsedNamespace_HoldsNothing_AndItsLinesEndAtIt()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Orders.Order.Save", Api, "M:Shop.Root.Run", ItemKind.Member));
+    CodeBoxKey shop = new CodeBoxKey(Api, CodeKey.Parse("N:Shop"));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Orders.Order"), collapsed: new[] { shop });
+
+    // Then
+    CodeMapBox shopBox = map.Boxes.SelectMany(Flatten).Single(box => box.Key == shop);
+    Assert.False(shopBox.IsExpanded);
+    Assert.Empty(shopBox.Children);
+    Assert.Equal(shop, Assert.Single(map.Lines).To);
+  }
+
+  [Fact]
+  public void Context_OnAComponentLevel_OtherComponentsBuildUnitSitsInItsComponentBox()
+  {
+    // Given
+    ItemId billingId = ItemId.Parse("billing");
+    CodeOwner shared = CodeOwner.ForBuildUnit(billingId, ItemId.Parse("shared"));
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", shared, "M:Shared.Money.Add", ItemKind.Member));
+    system.AddComponent(billingId, "Billing", null);
+    system.AddBuildUnit(billingId, ItemId.Parse("shared"), "Shared", null, null);
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId));
+    CodeMap collapsed = Build(system, CodeScope.ForComponent(OrdersId), collapsed: new[] { ComponentBox(billingId) });
+
+    // Then
+    CodeMapBox billing = Assert.Single(map.Boxes, box => box.Key == ComponentBox(billingId));
+    Assert.Equal(new CodeBoxKey(shared, null), Assert.Single(billing.Children).Key);
+    Assert.Equal(new CodeBoxKey(shared, null), Assert.Single(map.Lines).To);
+    Assert.Equal(ComponentBox(billingId), Assert.Single(collapsed.Lines).To);
+    Assert.DoesNotContain(map.Boxes, box => box.Key == ComponentBox(OrdersId));
+  }
+
+  [Fact]
+  public void SystemScope_CodeLinksBetweenComponents_RollUpIntoReferencesCodeInLines()
+  {
+    // Given
+    ItemId billingId = ItemId.Parse("billing");
+    CodeOwner shared = CodeOwner.ForBuildUnit(billingId, ItemId.Parse("shared"));
+    CodeOwner json = CodeOwner.ForPackage("json@1.0.0");
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Root.Run", shared, "M:Shared.Money.Add", ItemKind.Member),
+      Inherits(Api, "T:Shop.Root", shared, "T:Shared.Money"),
+      Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member),
+      Calls(Api, "M:Shop.Root.Run", json, "M:Json.Convert.Write", ItemKind.Member));
+    GiveCoreCode(system);
+    GiveJsonPackage(system);
+    system.AddComponent(billingId, "Billing", null);
+    system.AddBuildUnit(billingId, ItemId.Parse("shared"), "Shared", null, null);
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForSystem());
+
+    // Then
+    Assert.Equal(new[] { ComponentBox(OrdersId), ComponentBox(billingId) }, map.Boxes.Select(box => box.Key));
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Equal((ComponentBox(OrdersId), ComponentBox(billingId)), (line.From, line.To));
+    Assert.Equal(IntegrationCatalog.ReferencesCodeInId, line.PatternId);
+    Assert.True(line.IsRollUp);
+    Assert.Equal(2, line.Count);
+    CodePatternCount packageReference = Assert.Single(line.Breakdown);
+    Assert.Equal(IntegrationCatalog.PackageReferenceId, packageReference.PatternId);
+    Assert.Equal(new[] { IntegrationCatalog.CallsId, IntegrationCatalog.InheritsId }, packageReference.Parts.Select(part => part.PatternId));
+  }
+
+  [Fact]
+  public void ComponentScope_SavedLinkComingInFromAnotherComponent_SharesTheRolledUpLine_WithNoWarning()
+  {
+    // Given
+    ItemId billingId = ItemId.Parse("billing");
+    ItemId sharedId = ItemId.Parse("shared");
+    CodeOwner shared = CodeOwner.ForBuildUnit(billingId, sharedId);
+    SoftwareSystem system = SystemWithApiCode();
+    system.AddComponent(billingId, "Billing", null);
+    system.AddBuildUnit(billingId, sharedId, "Shared", null, null);
+    CodeNode money = Node("T:Shared.Money", CodeNodeKind.Type, "«class»", "Money", null, null);
+    Integration call = Calls(shared, "T:Shared.Money", Api, "T:Shop.Root", ItemKind.Type);
+    system.SetBuildUnitCode(billingId, sharedId, new BuildUnitCode(GeneratedAt, null, new[] { money }, new[] { call }));
+    system.ReplaceCodeSourceReferences(LinkEnd.ForBuildUnit(billingId, sharedId), new[] { LinkEnd.ForBuildUnit(OrdersId, ApiId) });
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId));
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Equal((new CodeBoxKey(shared, null), new CodeBoxKey(Api, null)), (line.From, line.To));
+    Assert.NotNull(line.SavedLink);
+    Assert.False(line.IsMissingReference);
+    Assert.True(line.IsRollUp);
+  }
+
+  [Fact]
+  public void ComponentScope_SavedLinkComingInFromAnotherComponent_WithNoCode_IsStillDrawn()
+  {
+    // Given
+    ItemId billingId = ItemId.Parse("billing");
+    ItemId sharedId = ItemId.Parse("shared");
+    SoftwareSystem system = SystemWithApiCode();
+    system.AddComponent(billingId, "Billing", null);
+    system.AddBuildUnit(billingId, sharedId, "Shared", null, null);
+    system.ReplaceCodeSourceReferences(LinkEnd.ForBuildUnit(billingId, sharedId), new[] { LinkEnd.ForBuildUnit(OrdersId, CoreId) });
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId));
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Equal((new CodeBoxKey(CodeOwner.ForBuildUnit(billingId, sharedId), null), new CodeBoxKey(Core, null)), (line.From, line.To));
+    Assert.NotNull(line.SavedLink);
+    CodeMapBox billing = Assert.Single(map.Boxes, box => box.Key == ComponentBox(billingId));
+    Assert.Equal(new CodeBoxKey(CodeOwner.ForBuildUnit(billingId, sharedId), null), Assert.Single(billing.Children).Key);
+  }
+
+  private static CodeBoxKey ComponentBox(ItemId componentId) => new CodeBoxKey(CodeOwner.ForComponent(componentId), null);
 
   private static Integration SourceReference(ItemId sourceId, ItemId targetId)
   {
@@ -1209,6 +1428,9 @@ public class CodeMapBuilderTests
     LinkEnd target = LinkEnd.ForBuildUnit(OrdersId, targetId);
     return new Integration(source, IntegrationCatalog.SourceReferenceId, target, IntegrationCatalog.SourceCodeId, IntegrationCatalog.PackageReferenceId);
   }
+
+  // Every box on a level, at any depth: boxes from outside the scope sit inside their context.
+  private static List<CodeMapBox> AllBoxesOf(CodeMap map) => map.Boxes.SelectMany(Flatten).ToList();
 
   private static IEnumerable<CodeMapBox> Flatten(CodeMapBox box)
   {
@@ -1287,9 +1509,10 @@ public class CodeMapBuilderTests
     bool showsPlatformLibraries = false,
     IReadOnlyCollection<BuildUnitKey>? markedNew = null,
     bool showsExternalPackages = true,
-    bool showsOtherBuildUnits = true)
+    bool showsOtherBuildUnits = true,
+    IReadOnlyCollection<CodeBoxKey>? collapsed = null)
   {
-    CodeMapQuery query = new CodeMapQuery(scope, expanded ?? Array.Empty<CodeBoxKey>(), showsPlatformLibraries, grouping, showsExternalPackages, showsOtherBuildUnits);
+    CodeMapQuery query = new CodeMapQuery(scope, expanded ?? Array.Empty<CodeBoxKey>(), showsPlatformLibraries, grouping, showsExternalPackages, showsOtherBuildUnits, collapsed ?? Array.Empty<CodeBoxKey>());
     CodeIndex index = new CodeIndex(system);
     return CodeMapBuilder.Build(system, index, query, markedNew ?? Array.Empty<BuildUnitKey>());
   }

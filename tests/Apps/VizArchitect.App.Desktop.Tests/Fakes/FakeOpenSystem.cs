@@ -132,8 +132,8 @@ public sealed class FakeOpenSystem : IOpenSystem
 
   /// <summary>
   /// Makes <see cref="CodeMapFor"/> answer this map for this scope. Unscripted scopes get a map with
-  /// no boxes or path: for a component, one line per saved link from its build units to a build
-  /// unit, as Core gives them; otherwise no lines.
+  /// no boxes or path: for a component, one line per saved link between build units with an end
+  /// in it, as Core gives them; otherwise no lines.
   /// </summary>
   public void ScriptCodeMap(CodeScopeRef scope, CodeMapDto map) => codeMaps[scope] = map;
 
@@ -170,8 +170,8 @@ public sealed class FakeOpenSystem : IOpenSystem
     }
 
     return Current.Integrations
-      .Where(integration => integration.Link.Source.Kind == ItemKind.BuildUnit && integration.Link.Source.ComponentId == componentId)
-      .Where(integration => integration.Link.Target.Kind == ItemKind.BuildUnit)
+      .Where(integration => integration.Link.Source.Kind == ItemKind.BuildUnit && integration.Link.Target.Kind == ItemKind.BuildUnit)
+      .Where(integration => integration.Link.Source.ComponentId == componentId || integration.Link.Target.ComponentId == componentId)
       .Select(SavedLine)
       .ToList();
   }

@@ -25,7 +25,7 @@ public class ItemFinderTests
   }
 
   [Fact]
-  public void Find_OnACodeLevel_ListsTheLevelsOwnItemsFirst_ThenTheOnesNestedInIt()
+  public void Find_OnACodeLevel_TellsTheLevelsOwnItemsFromTheOnesNestedInIt()
   {
     // Given
     SoftwareSystem system = SystemWithApiCode();
@@ -35,8 +35,42 @@ public class ItemFinderTests
     IReadOnlyList<FoundItem> found = Find(system, "ORDER", shop, false);
 
     // Then
-    Assert.Equal(new[] { "Orders", "Order" }, found.Select(item => item.Name));
-    Assert.Equal(new[] { FoundPlace.CurrentLevel, FoundPlace.InsideCurrentLevel }, found.Select(item => item.Place));
+    Assert.Equal(FoundPlace.CurrentLevel, found.Single(item => item.Name == "Orders").Place);
+    Assert.Equal(FoundPlace.InsideCurrentLevel, found.Single(item => item.Name == "Order").Place);
+  }
+
+  [Fact]
+  public void Find_OrdersByHowMuchOfTheNameTheSearchCovers_ThenByPlace()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode();
+    CodeScope shop = CodeScope.ForBox(new CodeBoxKey(Api, CodeKey.Parse("N:Shop")));
+
+    // When
+    IReadOnlyList<FoundItem> found = Find(system, "order", shop, true);
+
+    // Then
+    List<string> names = found.Select(item => item.Name).ToList();
+    Assert.Equal("Order", names[0]);
+    Assert.True(names.IndexOf("Orders") < names.IndexOf("Orders API"));
+    Assert.Equal(100, ItemFinder.MatchPercentOf("order", "Order"));
+    Assert.Equal(50, ItemFinder.MatchPercentOf("ord", "Orders"));
+  }
+
+  [Fact]
+  public void Find_SameMatch_KeepsThisLevelBeforeInsideItBeforeElsewhere()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode();
+    GiveCoreCode(system);
+    CodeScope shop = CodeScope.ForBox(new CodeBoxKey(Api, CodeKey.Parse("N:Shop")));
+
+    // When
+    IReadOnlyList<FoundItem> found = Find(system, "o", shop, true);
+
+    // Then
+    List<FoundItem> sameMatch = found.Where(item => item.Name.Length == 5).ToList();
+    Assert.Equal(sameMatch.OrderBy(item => item.Place).Select(item => item.Name), sameMatch.Select(item => item.Name));
   }
 
   [Fact]

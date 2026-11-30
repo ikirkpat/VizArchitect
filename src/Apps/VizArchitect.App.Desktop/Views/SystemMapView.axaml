@@ -78,6 +78,7 @@
                   IsVisible="{Binding Level.IsMismatchRefreshShown}"
                   Command="{Binding Level.RefreshMismatchedCommand}" />
           <TextBlock x:Name="MismatchText"
+                     Foreground="Black"
                      Text="{Binding Level.MismatchText}"
                      TextWrapping="Wrap"
                      VerticalAlignment="Center" />

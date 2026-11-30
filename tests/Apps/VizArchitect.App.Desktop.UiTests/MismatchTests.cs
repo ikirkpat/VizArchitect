@@ -1,6 +1,8 @@
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Tests.Fakes;
@@ -67,6 +69,24 @@ public class MismatchTests
     Assert.True(bar.IsVisible);
     Assert.Equal(string.Format(CultureInfo.CurrentCulture, MapText.MissingReferenceFormat, "Orders API", "Orders Core"), text.Text);
     Assert.False(refresh.IsVisible);
+  }
+
+  [AvaloniaFact]
+  public void WarningBarText_IsBlack_WhateverTheThemesTextColor()
+  {
+    // Given
+    MainWindow window = ShowOrdersLevelWithMissingReference(out MainWindowViewModel viewModel);
+    window.RequestedThemeVariant = ThemeVariant.Dark;
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    TextBlock text = mapView.FindControl<TextBlock>(SystemMapView.MismatchTextName)!;
+
+    // When
+    viewModel.Map!.Level.SelectedLine = viewModel.Map.Level.Lines[0];
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    ISolidColorBrush foreground = Assert.IsAssignableFrom<ISolidColorBrush>(text.Foreground);
+    Assert.Equal(Colors.Black, foreground.Color);
   }
 
   private static MainWindow ShowOrdersLevelWithMissingReference(out MainWindowViewModel viewModel)

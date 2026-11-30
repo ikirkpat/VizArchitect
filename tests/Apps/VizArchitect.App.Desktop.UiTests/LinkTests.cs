@@ -456,6 +456,41 @@ public class LinkTests
     Assert.Equal(expected, Assert.Single(dialogs.InfoShown).Message);
   }
 
+  [AvaloniaFact]
+  public void SystemLevel_DrawsAReferencesCodeInLineBetweenComponents_WithItsCount()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      NewSystemDialogViewModel dialog = (NewSystemDialogViewModel)dialogViewModel;
+      dialog.IdText = "shop";
+      dialog.Name = "Shop";
+      return dialog.Confirm();
+    });
+    window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    ItemId billingId = ItemId.Parse("billing");
+    CodeBoxRef orders = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(OrdersId));
+    CodeBoxRef billing = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(billingId));
+    CodeLineDto line = new CodeLineDto(orders, billing, "references code in", 2, null, IsRollUp: true);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForSystem(), new CodeMapDto(Array.Empty<CodeBoxDto>(), new[] { line }, Array.Empty<CodeCrumbDto>()));
+
+    // When
+    openSystem.AddComponent(OrdersId, "Orders", null);
+    openSystem.AddComponent(billingId, "Billing", null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    DrawnLine drawn = Assert.Single(CanvasOf(window).DrawnLines);
+    Assert.Equal("references code in (2)", drawn.LabelText);
+    Assert.Equal(("orders", "billing"), (drawn.Line.SourceKey, drawn.Line.TargetKey));
+  }
+
   private static IntegrationDto PackageLink(string sourceId, string targetId)
   {
     LinkEndRef source = LinkEndRef.ForBuildUnit(OrdersId, ItemId.Parse(sourceId));

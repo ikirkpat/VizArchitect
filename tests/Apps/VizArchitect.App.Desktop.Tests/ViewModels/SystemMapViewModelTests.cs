@@ -601,6 +601,22 @@ public class SystemMapViewModelTests
   }
 
   [Fact]
+  public void OpenCode_OnAComponentsBox_ShowsThatComponentsLevel()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+    CodeScopeRef componentBox = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(ApiRef.ComponentId)));
+
+    // When
+    map.OpenCode(componentBox);
+
+    // Then
+    ComponentLevelViewModel level = Assert.IsType<ComponentLevelViewModel>(map.Level);
+    Assert.Equal(ApiRef.ComponentId, level.ComponentId);
+  }
+
+  [Fact]
   public void LabelToggles_OnePerPattern_AllShown()
   {
     // When

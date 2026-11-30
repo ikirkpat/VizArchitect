@@ -5,22 +5,20 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.Core.Finding;
 
 /// <summary>
-/// Finds the system's components, build units and their code by part of a name, from the level
-/// being looked at: its own boxes first, then the items inside them, then, when asked, everything
-/// else. Code follows the system's grouping. External packages aren't searched. Read only.
+/// Finds the system's components, build units and their code by part of a name, best match first:
+/// the more of a name the search covers, the better. Among equal matches, the level's own boxes
+/// come first, then the items inside them, then, when asked, everything else. Code follows the
+/// system's grouping. External packages aren't searched. Read only.
 /// </summary>
 public static class ItemFinder
 {
-  /// <summary>The label shown for a component's kind.</summary>
-  public const string ComponentKindLabel = "«component»";
-
   /// <summary>The most items one search gives, so a short search stays quick to show.</summary>
   public const int MaxResults = 200;
 
   /// <summary>
   /// The items whose name has <paramref name="search"/> in it, ignoring case and the spaces around
-  /// it, in the order <see cref="FoundPlace"/> lists them, and within that in the system's order.
-  /// Nothing for a blank search.
+  /// it, by <see cref="MatchPercentOf"/>, highest first; then in the order <see cref="FoundPlace"/>
+  /// lists them, and then in the system's order. Nothing for a blank search.
   /// </summary>
   /// <param name="system">The system searched.</param>
   /// <param name="index">The system's code, indexed.</param>
@@ -43,9 +41,25 @@ public static class ItemFinder
     Search run = new Search(system, index, text, scope);
     return run.Items()
       .Where(item => searchesEntireSystem || item.Place != FoundPlace.ElsewhereInSystem)
-      .OrderBy(item => item.Place)
+      .OrderByDescending(item => MatchPercentOf(text, item.Name))
+      .ThenBy(item => item.Place)
       .Take(MaxResults)
       .ToList();
+  }
+
+  /// <summary>
+  /// How much of a name a search covers, as a whole percentage: 100 when the search is the whole
+  /// name, less the more of the name it leaves out. Ignores the spaces around the search.
+  /// </summary>
+  public static int MatchPercentOf(string search, string name)
+  {
+    if (name.Length == 0)
+    {
+      return 0;
+    }
+
+    double covered = (double)search.Trim().Length / name.Length;
+    return (int)Math.Round(Math.Min(covered, 1) * 100);
   }
 
   // One search: walks every component, its build units and their code, keeping the matches.
@@ -80,7 +94,7 @@ public static class ItemFinder
       if (IsMatch(component.Name))
       {
         FoundPlace place = scope is null ? FoundPlace.CurrentLevel : FoundPlace.ElsewhereInSystem;
-        found.Add(new FoundItem(component.Name, ComponentKindLabel, Array.Empty<string>(), place, null, component.Id, null));
+        found.Add(new FoundItem(component.Name, CodeMapBuilder.ComponentKindLabel, Array.Empty<string>(), place, null, component.Id, null));
       }
 
       foreach (BuildUnit buildUnit in component.BuildUnits)

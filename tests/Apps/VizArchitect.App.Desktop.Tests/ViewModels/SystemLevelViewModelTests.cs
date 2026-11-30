@@ -2,6 +2,7 @@ using VizArchitect.App.Desktop.Text;
 using System.Globalization;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.Core.Api;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.Tests.ViewModels;
@@ -336,6 +337,32 @@ public class SystemLevelViewModelTests
     // Then
     Assert.False(level.IsEmpty);
     Assert.Contains(nameof(MapLevelViewModel.IsEmpty), changedProperties);
+  }
+
+  [Fact]
+  public void Reload_ShowsTheReferencesCodeInLinesBetweenComponents_WithShowBreakdown()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystem();
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId billingId = ItemId.Parse("billing");
+    openSystem.AddComponent(ordersId, "Orders", null);
+    openSystem.AddComponent(billingId, "Billing", null);
+    CodeBoxRef orders = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(ordersId));
+    CodeBoxRef billing = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(billingId));
+    CodeLineDto line = new CodeLineDto(orders, billing, "references code in", 3, null, IsRollUp: true);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForSystem(), new CodeMapDto(Array.Empty<CodeBoxDto>(), new[] { line }, Array.Empty<CodeCrumbDto>()));
+
+    // When
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing);
+    level.SelectedLine = Assert.Single(level.Lines);
+
+    // Then
+    MapLineViewModel shown = level.Lines[0];
+    Assert.Equal(("orders", "billing"), (shown.SourceKey, shown.TargetKey));
+    Assert.Equal("references code in", shown.Label);
+    Assert.Equal(3, shown.Count);
+    Assert.Equal(new[] { MapText.ShowBreakdown }, level.LineMenuItems.Select(item => item.Header));
   }
 
   private static void OpenNothing(ItemId componentId)

@@ -110,10 +110,17 @@ public partial class SystemMapViewModel : ObservableObject
 
   /// <summary>
   /// Shows a code level: the inside of a build unit, a package or a code node. A scope opened
-  /// before shows the same level again, so its boxes stay where they were.
+  /// before shows the same level again, so its boxes stay where they were. A component's box (the
+  /// context around outside build units) opens that component's level instead.
   /// </summary>
   public void OpenCode(CodeScopeRef scope)
   {
+    if (scope.Box?.Owner.ComponentId is ItemId componentId)
+    {
+      OpenComponent(componentId);
+      return;
+    }
+
     if (!codeLevels.TryGetValue(scope, out CodeLevelViewModel? codeLevel))
     {
       codeLevel = new CodeLevelViewModel(OpenSystem, scope, dialogs, OpenCode, GenerateCode, ShowOptions);

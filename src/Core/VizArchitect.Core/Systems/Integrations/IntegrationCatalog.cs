@@ -28,6 +28,8 @@ public sealed class IntegrationCatalog
   private const string ReferrerName = "referrer";
   private const string ReferencedName = "referenced";
   private const string ReferencesName = "references";
+  private const string ReferencesCodeInName = "references code in";
+  private const string ReferencesCodeInIdText = "references-code-in";
 
   private readonly IReadOnlyList<SourceIntegrationPoint> sourcePoints;
   private readonly IReadOnlyList<TargetIntegrationPoint> targetPoints;
@@ -117,6 +119,9 @@ public sealed class IntegrationCatalog
 
   /// <summary>The "references" pattern's ID.</summary>
   public static ItemId ReferencesId { get; } = ItemId.Parse(ReferencesName);
+
+  /// <summary>The "references code in" pattern's ID.</summary>
+  public static ItemId ReferencesCodeInId { get; } = ItemId.Parse(ReferencesCodeInIdText);
 
   /// <summary>
   /// The catalog that ships with the product. "Package reference" pairs package manager → package
@@ -320,6 +325,7 @@ public sealed class IntegrationCatalog
     AddInherits(sourcePoints, targetPoints, patterns);
     AddImplements(sourcePoints, targetPoints, patterns);
     AddReferences(sourcePoints, targetPoints, patterns);
+    AddReferencesCodeIn(patterns);
 
     return new IntegrationCatalog(sourcePoints, targetPoints, patterns);
   }
@@ -345,7 +351,7 @@ public sealed class IntegrationCatalog
       new IntegrationPair(SourceReferenceId, SourceCodeId),
     };
 
-    PatternRules rules = PatternRules.Explicit(null);
+    PatternRules rules = PatternRules.Explicit(ReferencesCodeInId);
 
     IntegrationPattern pattern = new IntegrationPattern(
       PackageReferenceId,
@@ -469,6 +475,7 @@ public sealed class IntegrationCatalog
       ItemKind.Member,
       ItemKind.BuildUnit,
       ItemKind.ExternalPackage,
+      ItemKind.Component,
     };
 
     bool doesBlockLoops = false;
@@ -484,6 +491,31 @@ public sealed class IntegrationCatalog
       sourcePoints,
       targetPoints,
       patterns);
+  }
+
+  // "References code in" joins components, on the "referrer" and "referenced" points "references"
+  // adds: package references roll up into it, so every code link between two components does.
+  private static void AddReferencesCodeIn(List<IntegrationPattern> patterns)
+  {
+    IntegrationPair[] pairs =
+    {
+      new IntegrationPair(ReferrerId, ReferencedId),
+    };
+
+    bool doesBlockLoops = false;
+    bool doesNeedCodeEnd = false;
+
+    IntegrationPattern pattern = new IntegrationPattern(
+      ReferencesCodeInId,
+      ReferencesCodeInName,
+      pairs,
+      doesBlockLoops,
+      ArrowHeadStyle.Open,
+      PatternOrigin.RollUpOnly,
+      doesNeedCodeEnd,
+      null);
+
+    patterns.Add(pattern);
   }
 
   // Adds one pattern between code nodes with its single source → target pair; both points share

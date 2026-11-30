@@ -4,18 +4,20 @@ An integration pattern describes how two parts of a system work together, such a
 having another installed in it as a package. It lists the source integration point → target
 integration point pairs it connects; one source point can pair with several target points. Every
 [Integration](integration.md) follows one pattern, and the pattern's name is the label on the
-link's line. Six patterns come built in: "package reference", which pairs "package manager" →
+link's line. Seven patterns come built in: "package reference", which pairs "package manager" →
 "package" and "source reference" → "source code"; "calls out to", which pairs "system
 dependency" → "system dependency target"; "calls", which pairs "reference" → "target" between
 types and members; "inherits", which pairs "derived" → "base" between types; "implements",
 which pairs "type" → "interface" between types; and "references", which pairs "referrer" →
 "referenced" between code items, or a code item and a build unit or external package, and is seen
-only when links roll up. Each pattern can name one other pattern its links roll up into when the
+only when links roll up; and "references code in", which pairs the same "referrer" → "referenced"
+between components and is also seen only when links roll up, on the System level and where
+component boxes meet on code levels. Each pattern can name one other pattern its links roll up into when the
 map hides their ends inside closed boxes; the built-in "calls", "inherits" and "implements" roll up
-into "references", "references" rolls up into "package reference", and "package reference" and
-"calls out to" roll up into nothing. Each pattern's links are either explicit (made by hand or
-found in code) or roll-up only (never made, only drawn when links roll up); only "references" is
-roll-up only. They aren't saved with a system and can't be changed; patterns users define themselves come later.
+into "references", "references" rolls up into "package reference", "package reference" rolls up
+into "references code in", and "references code in" and "calls out to" roll up into nothing. Each pattern's links are either explicit (made by hand or
+found in code) or roll-up only (never made, only drawn when links roll up); "references" and
+"references code in" are roll-up only. They aren't saved with a system and can't be changed; patterns users define themselves come later.
 
 **Also known as:** "package reference" was "installs" in the first draft of request 005.
 

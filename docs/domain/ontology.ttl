@@ -22,7 +22,7 @@
 
 :IntegrationPattern a owl:Class ;
     rdfs:label "Integration Pattern" ;
-    rdfs:comment "How two parts of a system work together: the source point to target point pairs it connects, whether it blocks loops, and the pattern its links roll up into; package reference, calls out to, calls, inherits, implements and references come built in." .
+    rdfs:comment "How two parts of a system work together: the source point to target point pairs it connects, whether it blocks loops, and the pattern its links roll up into; package reference, calls out to, calls, inherits, implements, references and references code in come built in." .
 
 :SourceIntegrationPoint a owl:Class ;
     rdfs:label "Source Integration Point" ;

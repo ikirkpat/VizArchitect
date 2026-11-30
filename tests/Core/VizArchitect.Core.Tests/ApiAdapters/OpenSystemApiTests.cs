@@ -934,7 +934,7 @@ public class OpenSystemApiTests
 
     // Then
     Assert.Equal(
-      new[] { "package reference", "calls out to", "calls", "inherits", "implements", "references" },
+      new[] { "package reference", "calls out to", "calls", "inherits", "implements", "references", "references code in" },
       patterns.Select(pattern => pattern.Name));
     Assert.Equal(ItemId.Parse("calls"), patterns[2].Id);
   }
@@ -966,6 +966,39 @@ public class OpenSystemApiTests
     Assert.Equal(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(owner)), item.Level);
     Assert.Equal(CodeBoxRef.ForNode(owner, store.Key), item.Box);
     Assert.Null(item.ItemId);
+  }
+
+  [Fact]
+  public void CodeMapFor_System_GivesLinesBetweenComponentsBoxes()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(null, null);
+    SoftwareSystem system = openSystem.System;
+    ItemId billingId = ItemId.Parse("billing");
+    ItemId apiId = ItemId.Parse("api");
+    ItemId sharedId = ItemId.Parse("shared");
+    system.AddComponent(OrdersId, "Orders", null);
+    system.AddComponent(billingId, "Billing", null);
+    system.AddBuildUnit(OrdersId, apiId, "Orders API", null, null);
+    system.AddBuildUnit(billingId, sharedId, "Shared", null, null);
+    CodeNode a = new CodeNode(CodeKey.Parse("T:A"), CodeNodeKind.Type, "«class»", "A", null, null);
+    CodeNode money = new CodeNode(CodeKey.Parse("T:Money"), CodeNodeKind.Type, "«class»", "Money", null, null);
+    LinkEnd source = LinkEnd.ForCode(ItemKind.Type, CodeOwner.ForBuildUnit(OrdersId, apiId), a.Key);
+    LinkEnd target = LinkEnd.ForCode(ItemKind.Type, CodeOwner.ForBuildUnit(billingId, sharedId), money.Key);
+    Integration call = new Integration(source, IntegrationCatalog.ReferenceId, target, IntegrationCatalog.TargetId, IntegrationCatalog.CallsId);
+    system.SetBuildUnitCode(billingId, sharedId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { money }, Array.Empty<Integration>()));
+    system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { a }, new[] { call }));
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(new CodeMapRequest(CodeScopeRef.ForSystem(), Array.Empty<CodeBoxRef>(), false));
+
+    // Then
+    CodeLineDto line = Assert.Single(map.Lines);
+    Assert.Equal(CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(OrdersId)), line.From);
+    Assert.Equal(CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(billingId)), line.To);
+    Assert.Equal("references code in", line.PatternName);
+    Assert.True(line.IsRollUp);
   }
 
   [Fact]

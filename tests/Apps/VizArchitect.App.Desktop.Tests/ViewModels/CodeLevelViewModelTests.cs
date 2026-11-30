@@ -518,6 +518,51 @@ public class CodeLevelViewModelTests
     return new CodeMapDto(new[] { order, line }, new[] { calls }, ApiPath);
   }
 
+  [Fact]
+  public void Collapse_AContextBoxThatStartsOpen_AsksCoreToKeepItCollapsed_AndExpandOpensItAgain()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    CodeBoxRef orders = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(OrdersId));
+    openSystem.AnswerCodeMap(request =>
+    {
+      bool isOpen = request.Collapsed?.Contains(orders) != true;
+      CodeBoxDto box = new CodeBoxDto(orders, "Orders", "«component»", null, CodeOwnership.OtherOwned, true, isOpen, false, Array.Empty<CodeBoxDto>(), null, null, false);
+      return MapOf(box);
+    });
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    MapBoxViewModel ordersBox = Assert.Single(level.Boxes);
+    bool isOpenAtFirst = ordersBox.IsExpanded;
+
+    // When
+    level.CollapseCommand.Execute(ordersBox);
+    bool isOpenAfterCollapse = level.Boxes[0].IsExpanded;
+    IReadOnlyCollection<CodeBoxRef>? collapsedAsked = openSystem.CodeMapRequests[^1].Collapsed;
+    level.ExpandCommand.Execute(level.Boxes[0]);
+
+    // Then
+    Assert.True(isOpenAtFirst);
+    Assert.False(isOpenAfterCollapse);
+    Assert.Equal(new[] { orders }, collapsedAsked);
+    Assert.True(level.Boxes[0].IsExpanded);
+    Assert.Empty(openSystem.CodeMapRequests[^1].Collapsed!);
+  }
+
+  [Fact]
+  public void ComponentBox_HasAKeyOfItsOwn()
+  {
+    // Given
+    CodeBoxRef orders = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(OrdersId));
+    CodeBoxRef api = CodeBoxRef.ForOwner(Api);
+
+    // When
+    string ordersKey = MapBoxViewModel.KeyOf(orders);
+
+    // Then
+    Assert.NotEqual(MapBoxViewModel.KeyOf(api), ordersKey);
+    Assert.Contains(OrdersId.Value, ordersKey);
+  }
+
   internal static FakeOpenSystem OpenSystemWithApi(bool hasCode)
   {
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();

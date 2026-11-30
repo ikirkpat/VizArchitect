@@ -6,7 +6,7 @@ namespace VizArchitect.Core.Tests.Systems.Integrations;
 public class IntegrationCatalogTests
 {
   [Fact]
-  public void BuiltIn_RollsUpInto_CallsInheritsImplementsIntoReferences_ReferencesIntoPackageReference_OthersNone()
+  public void BuiltIn_RollsUpInto_CodeIntoReferences_IntoPackageReference_IntoReferencesCodeIn_OthersNone()
   {
     // Given
     IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
@@ -18,13 +18,15 @@ public class IntegrationCatalogTests
     ItemId? references = catalog.Pattern(IntegrationCatalog.ReferencesId).RollsUpInto;
     ItemId? packageReference = catalog.Pattern(IntegrationCatalog.PackageReferenceId).RollsUpInto;
     ItemId? callsOutTo = catalog.Pattern(IntegrationCatalog.CallsOutToId).RollsUpInto;
+    ItemId? referencesCodeIn = catalog.Pattern(IntegrationCatalog.ReferencesCodeInId).RollsUpInto;
 
     // Then
     Assert.Equal(IntegrationCatalog.ReferencesId, calls);
     Assert.Equal(IntegrationCatalog.ReferencesId, inherits);
     Assert.Equal(IntegrationCatalog.ReferencesId, implements);
     Assert.Equal(IntegrationCatalog.PackageReferenceId, references);
-    Assert.Null(packageReference);
+    Assert.Equal(IntegrationCatalog.ReferencesCodeInId, packageReference);
+    Assert.Null(referencesCodeIn);
     Assert.Null(callsOutTo);
   }
 
@@ -179,7 +181,7 @@ public class IntegrationCatalogTests
     IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
 
     // When
-    IntegrationPattern? pattern = catalog.RollUpFor(IntegrationCatalog.PackageReferenceId, ItemKind.BuildUnit, ItemKind.BuildUnit);
+    IntegrationPattern? pattern = catalog.RollUpFor(IntegrationCatalog.CallsOutToId, ItemKind.System, ItemKind.System);
 
     // Then
     Assert.Null(pattern);
@@ -237,6 +239,43 @@ public class IntegrationCatalogTests
 
     // Then
     Assert.Equal(IntegrationCatalog.CallsId, step);
+  }
+
+  [Fact]
+  public void BuiltIn_ReferencesCodeIn_PairsReferrerToReferenced_IsRollUpOnly_DoesNotBlockLoops()
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+
+    // When
+    IntegrationPattern pattern = catalog.Pattern(IntegrationCatalog.ReferencesCodeInId);
+
+    // Then
+    Assert.Equal("references code in", pattern.Name);
+    Assert.Equal(PatternOrigin.RollUpOnly, pattern.Origin);
+    Assert.False(pattern.DoesBlockLoops);
+    IntegrationPair pair = Assert.Single(pattern.Pairs);
+    Assert.Equal(IntegrationCatalog.ReferrerId, pair.SourcePointId);
+    Assert.Equal(IntegrationCatalog.ReferencedId, pair.TargetPointId);
+    Assert.True(catalog.SourcePoint(IntegrationCatalog.ReferrerId).IsAllowedOn(ItemKind.Component));
+    Assert.True(catalog.TargetPoint(IntegrationCatalog.ReferencedId).IsAllowedOn(ItemKind.Component));
+  }
+
+  [Theory]
+  [InlineData(ItemKind.Component, ItemKind.Component, "references-code-in")]
+  [InlineData(ItemKind.BuildUnit, ItemKind.Component, "references-code-in")]
+  [InlineData(ItemKind.Namespace, ItemKind.Component, "references")]
+  [InlineData(ItemKind.BuildUnit, ItemKind.BuildUnit, "package-reference")]
+  public void RollUpFor_Calls_ReachesReferencesCodeIn_OnlyWhenAComponentIsAnEnd(ItemKind from, ItemKind to, string expectedId)
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+
+    // When
+    IntegrationPattern? pattern = catalog.RollUpFor(IntegrationCatalog.CallsId, from, to);
+
+    // Then
+    Assert.Equal(ItemId.Parse(expectedId), pattern?.Id);
   }
 
   // A pattern with no pairs that rolls up into another, for checking a catalog's roll-up rules.

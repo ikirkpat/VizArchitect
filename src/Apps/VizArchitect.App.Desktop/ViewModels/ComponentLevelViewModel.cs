@@ -180,7 +180,8 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
       CodeScopeRef.ForComponent(ComponentId),
       Expanded.ToList(),
       options.ShowsPlatformLibraries,
-      options.ShowsExternalPackages);
+      options.ShowsExternalPackages,
+      Collapsed: Collapsed.ToList());
 
     try
     {

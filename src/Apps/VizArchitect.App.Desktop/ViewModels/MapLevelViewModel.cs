@@ -30,6 +30,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private MapLineViewModel? selectedLine;
 
   private readonly List<CodeBoxRef> expanded = new List<CodeBoxRef>();
+  private readonly List<CodeBoxRef> collapsed = new List<CodeBoxRef>();
   private readonly List<HiddenBoxViewModel> hidden = new List<HiddenBoxViewModel>();
   private HashSet<string> offScreenKeys = new HashSet<string>();
   private readonly HashSet<string> connectionsShownTo = new HashSet<string>();
@@ -306,6 +307,12 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// The boxes expanded in place on this level. Screen state: kept while the system is open.
   /// </summary>
   protected IReadOnlyCollection<CodeBoxRef> Expanded => expanded;
+
+  /// <summary>
+  /// The boxes collapsed on this level, so the ones that start open (the context boxes around nodes
+  /// from outside the scope) stay closed. Screen state: kept while the system is open.
+  /// </summary>
+  protected IReadOnlyCollection<CodeBoxRef> Collapsed => collapsed;
 
   /// <summary>
   /// The line menu's Refresh entry when the selected line is mismatched with a build unit that's
@@ -732,6 +739,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     MapBoxViewModel target = (box ?? SelectedBox)!;
     expanded.Add(target.Node!.Value);
+    collapsed.Remove(target.Node!.Value);
     Reload(null);
   }
 
@@ -740,6 +748,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     MapBoxViewModel target = (box ?? SelectedBox)!;
     expanded.Remove(target.Node!.Value);
+    collapsed.Add(target.Node!.Value);
     Reload(null);
   }
 

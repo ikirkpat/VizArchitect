@@ -72,7 +72,32 @@ public partial class SystemLevelViewModel : MapLevelViewModel
     }
 
     ReplaceBoxes(boxes);
+    ReplaceLines(CodeLinesBetweenComponents());
   }
+
+  /// <inheritdoc />
+  /// <remarks>Show Breakdown on a "references code in" line.</remarks>
+  public override IReadOnlyList<MapMenuItemViewModel> LineMenuItems => BreakdownMenuItems().ToList();
+
+  // The "references code in" lines Core rolls up from the code links between components, drawn
+  // between their boxes, which are keyed by the components' IDs.
+  private IEnumerable<MapLineViewModel> CodeLinesBetweenComponents()
+  {
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForSystem(), Array.Empty<CodeBoxRef>(), false);
+    CodeMapDto map;
+    try
+    {
+      map = OpenSystem.CodeMapFor(request);
+    }
+    catch (DomainRuleException)
+    {
+      return Array.Empty<MapLineViewModel>();
+    }
+
+    return map.Lines.Select(line => LineFor(line, KeyOfComponentBox));
+  }
+
+  private static string KeyOfComponentBox(CodeBoxRef box) => box.Owner.ComponentId!.Value;
 
   /// <inheritdoc />
   protected override void OnSelectionChanged()

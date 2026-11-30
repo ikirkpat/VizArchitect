@@ -10,8 +10,8 @@ package roll up into "package reference");
 "system dependency target", with the arrow icon, on every system automatically; "target", with the
 call icon, on every type and member automatically; "base", with the inherits icon, and
 "interface", with the implements icon, on every type automatically; and "referenced", with the
-arrow icon, on every namespace, code folder, code file, type, member, build unit and external
-package automatically, the target point of "references".
+arrow icon, on every namespace, code folder, code file, type, member, build unit, external
+package and component automatically, the target point of "references" and "references code in".
 While the user draws a link, a build unit that can be the target shows the paired target point's
 icon where the arrow lands.
 

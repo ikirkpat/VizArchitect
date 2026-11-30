@@ -9,8 +9,9 @@ manager" and "source reference", both with the package icon, both on every
 every system (the open system and every external system) automatically; "reference", with the
 call icon, on every type and member automatically; "derived", with the inherits icon, and
 "type", with the implements icon, on every type automatically; and "referrer", with the arrow
-icon, on every namespace, code folder, code file, type, member, build unit and
-[External Package](../map/external-package.md) automatically, the source point of "references".
+icon, on every namespace, code folder, code file, type, member, build unit,
+[External Package](../map/external-package.md) and component automatically, the source point of
+"references" and "references code in".
 The user starts a link by hovering over a build
 unit and pressing one of its source points' icons, which appear beside the box; hovering an icon
 shows its name.

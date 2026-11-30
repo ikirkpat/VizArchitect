@@ -19,7 +19,17 @@ public static class CodeMapMapper
   {
     CodeScope scope = ToDomain(request.Scope);
     List<CodeBoxKey> expanded = request.Expanded.Select(ToDomain).ToList();
-    return new CodeMapQuery(scope, expanded, request.ShowsPlatformLibraries, grouping, request.ShowsExternalPackages, request.ShowsOtherBuildUnits);
+    IReadOnlyCollection<CodeBoxRef> collapsedRefs = request.Collapsed ?? Array.Empty<CodeBoxRef>();
+    List<CodeBoxKey> collapsed = collapsedRefs.Select(ToDomain).ToList();
+
+    return new CodeMapQuery(
+      scope,
+      expanded,
+      request.ShowsPlatformLibraries,
+      grouping,
+      request.ShowsExternalPackages,
+      request.ShowsOtherBuildUnits,
+      collapsed);
   }
 
   /// <summary>
@@ -63,7 +73,12 @@ public static class CodeMapMapper
       return CodeScope.ForBox(ToDomain(box));
     }
 
-    return CodeScope.ForComponent(scope.ComponentId!);
+    if (scope.ComponentId is ItemId componentId)
+    {
+      return CodeScope.ForComponent(componentId);
+    }
+
+    return CodeScope.ForSystem();
   }
 
   private static CodeScopeRef ToRef(CodeScope scope)
@@ -73,7 +88,12 @@ public static class CodeMapMapper
       return CodeScopeRef.ForBox(ToRef(scope.Box));
     }
 
-    return CodeScopeRef.ForComponent(scope.ComponentId!);
+    if (scope.ComponentId is ItemId componentId)
+    {
+      return CodeScopeRef.ForComponent(componentId);
+    }
+
+    return CodeScopeRef.ForSystem();
   }
 
   private static CodeBoxDto ToDto(CodeMapBox box)

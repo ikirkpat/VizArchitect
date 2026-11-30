@@ -17,6 +17,10 @@ namespace VizArchitect.Core.CodeMaps;
 /// <param name="Status">For a build unit's box, its generated code's status; otherwise null.</param>
 /// <param name="BaseTypes">For a type's box, what it inherits from and implements; null for other boxes and types with neither.</param>
 /// <param name="Distance">For a box at the top of the level, how far it is from the scope; set once the level's boxes are known.</param>
+/// <param name="IsContext">
+/// Whether it's a box around nodes from outside the scope (their component, build unit, namespace
+/// or folder), shown to say where they are. It starts open, until the user collapses it.
+/// </param>
 public sealed record CodeMapBox(
   CodeBoxKey Key,
   string Name,
@@ -29,4 +33,5 @@ public sealed record CodeMapBox(
   IReadOnlyList<CodeMapBox> Children,
   BuildUnitStatus? Status,
   CodeBaseTypes? BaseTypes = null,
-  ScopeDistance Distance = ScopeDistance.InScope);
+  ScopeDistance Distance = ScopeDistance.InScope,
+  bool IsContext = false);

@@ -93,6 +93,32 @@ public class CodeLinkTests
   }
 
   [AvaloniaFact]
+  public void CodeLevel_OutsideNode_IsDrawnInsideItsNamespaceBuildUnitAndComponentBoxes()
+  {
+    // Given
+    CodeBoxDto order = TypeBox("T:Shop.Order", "Order");
+    CodeBoxDto root = TypeBox("T:Shop.Root", "Root");
+    CodeBoxRef shopRef = CodeBoxRef.ForNode(Api, CodeKey.Parse("N:Shop"));
+    CodeBoxDto shop = new CodeBoxDto(shopRef, "Shop", "«namespace»", CodeNodeKind.Namespace, CodeOwnership.OtherOwned, true, true, false, new[] { root }, null, null, false);
+    CodeBoxDto apiBox = new CodeBoxDto(CodeBoxRef.ForOwner(Api), "Orders API", "«build unit»", null, CodeOwnership.OtherOwned, true, true, false, new[] { shop }, null, null, false);
+    CodeBoxDto orders = new CodeBoxDto(CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(OrdersId)), "Orders", "«component»", null, CodeOwnership.OtherOwned, true, true, false, new[] { apiBox }, null, null, false);
+    CodeLineDto calls = new CodeLineDto(order.Ref, root.Ref, "calls", 1, null);
+
+    // When
+    MapCanvas canvas = ShowApiLevel(new CodeMapDto(new[] { order, orders }, new[] { calls }, ApiPath), out _);
+
+    // Then
+    Rect ordersSpot = canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(orders.Ref)];
+    Rect apiSpot = canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(apiBox.Ref)];
+    Rect shopSpot = canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(shopRef)];
+    Rect rootSpot = canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(root.Ref)];
+    Assert.True(ordersSpot.Contains(apiSpot));
+    Assert.True(apiSpot.Contains(shopSpot));
+    Assert.True(shopSpot.Contains(rootSpot));
+    Assert.Equal(MapBoxViewModel.KeyOf(root.Ref), Assert.Single(canvas.DrawnLines).Line.TargetKey);
+  }
+
+  [AvaloniaFact]
   public void CodeLevel_InheritsLine_HasAHollowArrowHead()
   {
     // Given

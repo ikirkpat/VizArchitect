@@ -45,11 +45,12 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `SourceIntegrationPoint`, `TargetIntegrationPoint`, `IntegrationPattern`, `IntegrationPair`,
   `PatternPair`), with the `package reference` pattern between build units (its "package" point
   is on external packages too), the `calls out to` pattern between systems, `calls`, `inherits` and
-  `implements` between types and members, and `references`, which joins any code item to another
-  or to a build unit or package and is only ever drawn when links roll up. Each pattern has an
+  `implements` between types and members, `references`, which joins any code item to another or to
+  a build unit or package, and `references code in`, which joins components; the last two are only
+  ever drawn when links roll up. Each pattern has an
   `Origin` (`Explicit`, or `RollUpOnly` for `references`), `DoesNeedCodeEnd`, and `RollsUpInto`,
   the pattern its links roll up into (calls, inherits, implements → references → package
-  reference). `RollUpFor` climbs that chain to the first pattern that `CanJoin` two kinds of box,
+  reference → references code in). `RollUpFor` climbs that chain to the first pattern that `CanJoin` two kinds of box,
   and `StepBelow` gives the pattern just below a line's for its breakdown; the catalog refuses a
   roll-up chain that loops when it's made. `SourcePointsOn` leaves out points only roll-up-only
   patterns use. It's fixed in code and never saved, and links refer to its entries by ID. Every
@@ -73,7 +74,9 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   turns an adapter's result into Core's nodes and links, and `RunPackages` merges a run's packages.
   It uses every `ICodeAdapter` (from `VizArchitect.CodePort`) registered in DI and never a specific
   one.
-- **`CodeMaps/`** — working out what one code level of the map shows. `CodeMapBuilder` turns a
+- **`CodeMaps/`** — working out what one code level of the map shows (and, for the System level,
+  `CodeScope.ForSystem`: a box per component and every code link between two components' build
+  units rolled up into a "references code in" line between them; packages aren't shown). `CodeMapBuilder` turns a
   scope, the expanded boxes and the external-packages, platform-libraries and other-build-units
   choices (other build units and the links to and from them are left out below a build unit when
   hidden; the component level always shows them) into boxes and
@@ -84,17 +87,23 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   rolled up to the nearest shown boxes, under the pattern `IntegrationCatalog.RollUpFor` picks for
   the two boxes' kinds, one line per pair and pattern with a count and a nested breakdown (a plain
   line, with no pattern, only when no pattern in the chain fits); on a component's level, the saved
-  links that start at its build units, with the rolled-up lines of the same boxes and pattern merged
+  links between build units with an end in it, going out or coming in, with the rolled-up lines of the same boxes and pattern merged
   into them (`LineTally`, on every such saved line) and a missing-reference mark on a rolled-up line
   between build units that no saved link shares; boxes at the edge for far ends (a member
-  shown as its nearest parent, holding it once expanded), each type box's base types (the
+  shown as its nearest parent, holding it once expanded), each shown in its context: an edge node
+  of the scope's own build unit inside the namespaces or folders holding it, inside its build
+  unit's box, and every build unit from outside the scope inside a box for its component
+  (`CodeOwner.ForComponent`, `ComponentKindLabel`). Those context boxes (`CodeMapBox.IsContext`)
+  start open and close when the query lists them in `Collapsed`; a line into a collapsed one ends
+  at it. Packages stay on their own, each type box's base types (the
   names its inherits and implements links point to, from `CodeIndex.BaseTypeLinksOf`, shown
   whether or not their packages are), mismatches and the breadcrumb path. `CodeIndex` indexes nodes and links for it; `OpenSystemApi` keeps one until
   the next `Changed`. Read only; it changes nothing.
 - **`Finding/`** — View → Find. `ItemFinder.Find` walks the system's components, build units and
   their code (in the system's grouping, through `CodeIndex`; external packages aren't searched)
   for names that have the search text in them, ignoring case, and gives at most
-  `ItemFinder.MaxResults` `FoundItem`s: each with its name, kind label, the names holding it from
+  `ItemFinder.MaxResults` `FoundItem`s, best match first (`MatchPercentOf`: how much of the name
+  the search covers), then by place: each with its name, kind label, the names holding it from
   its component down, its `FoundPlace` from the level being looked at (on it, inside it, or
   elsewhere, found only when the whole system is searched), and the level it's a box on. Read
   only.

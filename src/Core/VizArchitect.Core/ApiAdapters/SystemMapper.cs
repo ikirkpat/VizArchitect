@@ -107,6 +107,11 @@ public static class SystemMapper
       return CodeOwner.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id);
     }
 
+    if (owner.ComponentId is ItemId componentId)
+    {
+      return CodeOwner.ForComponent(componentId);
+    }
+
     return CodeOwner.ForPackage(owner.PackageKey!);
   }
 
@@ -118,6 +123,11 @@ public static class SystemMapper
     if (owner.IsBuildUnit)
     {
       return CodeOwnerRef.ForBuildUnit(owner.ComponentId!, owner.BuildUnitId!);
+    }
+
+    if (owner.IsComponent)
+    {
+      return CodeOwnerRef.ForComponent(owner.ComponentId!);
     }
 
     return CodeOwnerRef.ForPackage(owner.PackageKey!);

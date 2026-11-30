@@ -13,6 +13,7 @@ public sealed class MapBoxViewModel
 {
   private const string BuildUnitKeyPrefix = "unit:";
   private const string PackageKeyPrefix = "package:";
+  private const string ComponentKeyPrefix = "component:";
   private const string NodeKeySeparator = "#";
 
   /// <summary>
@@ -279,6 +280,11 @@ public sealed class MapBoxViewModel
     if (owner.BuildUnit is BuildUnitRef buildUnit)
     {
       return BuildUnitKeyPrefix + buildUnit.ComponentId.Value + "." + buildUnit.Id.Value;
+    }
+
+    if (owner.ComponentId is ItemId componentId)
+    {
+      return ComponentKeyPrefix + componentId.Value;
     }
 
     return PackageKeyPrefix + owner.PackageKey;

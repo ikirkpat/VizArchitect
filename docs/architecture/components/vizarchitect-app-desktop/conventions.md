@@ -45,7 +45,7 @@ files it reads and writes through `VizArchitect.Core`.
   Save, Exit), the Edit menu (Edit System Code Location, Refresh All Code), the View menu (Fit to
   View, Reset Layout, the checkable Group Code by Folder (it and every other check item, Line
   Labels' too, keep the menu open when clicked, so several can be changed in a row), Show External Packages, Show Platform
-  Libraries and Show Other Build Units (on a build unit's code levels only), the Line Labels submenu with a checkable entry per integration pattern, the Layout submenu (Top to Bottom, the default: groups of boxes go down the map, each in rows, with the boxes looked at at the top; or Left to Right: groups go across the map, each in columns, with the boxes looked at on the left; switching asks first, since every level is laid out again; screen state, never saved), Hide All Connections (Ctrl+': takes every line off the level shown, kept per level while the system is open and never saved) and Show All Connections, Find… (Ctrl+F: finds any component, build unit or code by part of its name, this level's items first, then the ones inside it, then, with Search Entire System checked, the rest; picking one opens its level, selects it and centers the view on it), and Show
+  Libraries and Show Other Build Units (on a build unit's code levels only), the Line Labels submenu with a checkable entry per integration pattern, the Layout submenu (Top to Bottom, the default: groups of boxes go down the map, each in rows, with the boxes looked at at the top; or Left to Right: groups go across the map, each in columns, with the boxes looked at on the left; switching asks first, since every level is laid out again; screen state, never saved), Hide All Connections (Ctrl+': takes every line off the level shown, kept per level while the system is open and never saved) and Show All Connections, Find… (Ctrl+F: finds any component, build unit or code by part of its name, best match first (how much of the name the search covers), and among equal matches this level's items first, then the ones inside it, then, with Search Entire System checked, the rest; picking one opens its level, selects it and centers the view on it), and Show
   Hidden… and Show All Hidden) and, once
   a system is open, the map of that system. There is no second main window
   and no tabs: one system is open at a time.
@@ -110,6 +110,11 @@ files it reads and writes through `VizArchitect.Core`.
   two build units share one line. Types and members show their
   points' icons on hover too, but code links come only from the code: they can't be drawn or
   removed by hand.
+- **Outside boxes show where they are.** Below the system level, a box from outside the scope
+  sits in its context: a node from elsewhere in the same build unit inside its namespaces or
+  folders and its build unit, and every outside build unit inside its component's box. These
+  context boxes start open and collapse like any box (the level sends Core its collapsed boxes as
+  well as its expanded ones); Open on a component's box shows that component's level.
 - **Boxes show who owns them.** Boxes in the scope looked at (the nodes inside a code level's
   scope, and every owned box on levels above it) are a slightly darker blue; boxes from elsewhere
   in the system (other build units, and nodes at the edge of a code level from elsewhere in the
