@@ -18,13 +18,18 @@ public sealed class CodeNode
   /// <param name="name">The name the user sees.</param>
   /// <param name="namespaceParent">The node holding it when grouped by namespace, or null at the top.</param>
   /// <param name="folderParent">The node holding it when grouped by folder, or null at the top.</param>
+  /// <param name="spot">
+  /// Where it's written, for a type or member of a build unit; null for other nodes, and for ones
+  /// generated before places were noted.
+  /// </param>
   public CodeNode(
     CodeKey key,
     CodeNodeKind kind,
     string kindLabel,
     string name,
     CodeKey? namespaceParent,
-    CodeKey? folderParent)
+    CodeKey? folderParent,
+    CodeSpot? spot = null)
   {
     Key = key;
     Kind = kind;
@@ -32,6 +37,7 @@ public sealed class CodeNode
     Name = name;
     NamespaceParent = namespaceParent;
     FolderParent = folderParent;
+    Spot = spot;
   }
 
   /// <summary>Its key, unique within its build unit or package.</summary>
@@ -51,6 +57,9 @@ public sealed class CodeNode
 
   /// <summary>The node holding it when grouped by folder, or null at the top.</summary>
   public CodeKey? FolderParent { get; }
+
+  /// <summary>Where it's written, or null when that isn't known.</summary>
+  public CodeSpot? Spot { get; }
 
   /// <summary>The node holding it in this grouping, or null at the top.</summary>
   public CodeKey? ParentIn(CodeGrouping grouping)

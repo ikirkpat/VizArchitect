@@ -67,12 +67,15 @@ internal sealed class SymbolReader
   /// <summary>
   /// The node for a member of a type that's already a node.
   /// </summary>
-  public static CodeNodeInfo MemberNode(ISymbol member, CodeKey typeKey)
+  /// <param name="member">The member.</param>
+  /// <param name="typeKey">The key of the type holding it.</param>
+  /// <param name="spot">Where it's written, for a member of the project read; null otherwise.</param>
+  public static CodeNodeInfo MemberNode(ISymbol member, CodeKey typeKey, CodeSpotInfo? spot = null)
   {
     CodeKey key = CodeKeys.Of(member);
     string label = CSharpKindLabels.Of(member);
     string name = NodeNames.Of(member);
-    return new CodeNodeInfo(key, CodeNodeKind.Member, label, name, typeKey, typeKey);
+    return new CodeNodeInfo(key, CodeNodeKind.Member, label, name, typeKey, typeKey, spot);
   }
 
   private static IEnumerable<INamedTypeSymbol> TypesIn(INamespaceSymbol space)
@@ -113,8 +116,9 @@ internal sealed class SymbolReader
     CodeKey? folderParent = FolderParentOf(type);
     string label = CSharpKindLabels.Of(type);
     string name = NodeNames.Of(type);
+    CodeSpotInfo? spot = SpotOf(type);
 
-    nodes.Add(new CodeNodeInfo(key, CodeNodeKind.Type, label, name, namespaceParent, folderParent));
+    nodes.Add(new CodeNodeInfo(key, CodeNodeKind.Type, label, name, namespaceParent, folderParent, spot));
     AddMembers(type, key);
   }
 
@@ -126,7 +130,8 @@ internal sealed class SymbolReader
 
     foreach (ISymbol member in members)
     {
-      nodes.Add(MemberNode(member, typeKey));
+      CodeSpotInfo? spot = SpotOf(member);
+      nodes.Add(MemberNode(member, typeKey, spot));
     }
   }
 
@@ -147,18 +152,38 @@ internal sealed class SymbolReader
       return CodeKeys.Of(type.ContainingType);
     }
 
-    string? firstFile = type.Locations
-      .Where(location => location.IsInSource)
-      .Select(location => RelativePathOf(location.SourceTree!.FilePath))
-      .OrderBy(path => path, StringComparer.Ordinal)
-      .FirstOrDefault();
-
-    if (firstFile is null)
+    Location? firstLocation = FirstSourceLocationOf(type);
+    if (firstLocation is null)
     {
       return null;
     }
 
+    string firstFile = RelativePathOf(firstLocation.SourceTree!.FilePath);
     return AddFileChain(firstFile);
+  }
+
+  // Where a symbol is written: its first place in source by file path order, so a type split
+  // over several files is written in the same file it's shown under.
+  private CodeSpotInfo? SpotOf(ISymbol symbol)
+  {
+    Location? location = FirstSourceLocationOf(symbol);
+    if (location is null)
+    {
+      return null;
+    }
+
+    string filePath = location.SourceTree!.FilePath;
+    int line = location.GetLineSpan().StartLinePosition.Line + 1;
+    return new CodeSpotInfo(filePath, line);
+  }
+
+  private Location? FirstSourceLocationOf(ISymbol symbol)
+  {
+    return symbol.Locations
+      .Where(location => location.IsInSource)
+      .OrderBy(location => RelativePathOf(location.SourceTree!.FilePath), StringComparer.Ordinal)
+      .ThenBy(location => location.SourceSpan.Start)
+      .FirstOrDefault();
   }
 
   private CodeKey AddFileChain(string relativePath)

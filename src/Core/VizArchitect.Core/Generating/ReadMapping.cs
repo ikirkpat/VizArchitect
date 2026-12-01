@@ -8,31 +8,62 @@ namespace VizArchitect.Core.Generating;
 /// <summary>
 /// Turns what a language adapter read for one build unit into Core's code nodes and code links:
 /// each link gets its pattern and points from its kind, and its far end's owner (this build unit,
-/// the build unit holding another project, or a package).
+/// the build unit holding another project, or a package). Each node keeps where it's written as a
+/// path inside the code location.
 /// </summary>
 internal sealed class ReadMapping
 {
   private readonly CodeOwner owner;
+  private readonly string codeLocation;
   private readonly IReadOnlyDictionary<string, CodeOwner> projectOwners;
   private readonly RunPackages packages;
 
-  public ReadMapping(BuildUnitKey buildUnit, IReadOnlyDictionary<string, CodeOwner> projectOwners, RunPackages packages)
+  public ReadMapping(
+    BuildUnitKey buildUnit,
+    string codeLocation,
+    IReadOnlyDictionary<string, CodeOwner> projectOwners,
+    RunPackages packages)
   {
     owner = CodeOwner.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id);
+    this.codeLocation = codeLocation;
     this.projectOwners = projectOwners;
     this.packages = packages;
   }
 
-  /// <summary>A node the adapter found, as Core's code node.</summary>
+  /// <summary>A node the adapter found in a package, as Core's code node. It has no spot.</summary>
   public static CodeNode NodeOf(CodeNodeInfo node)
   {
     return new CodeNode(node.Key, node.Kind, node.KindLabel, node.Name, node.NamespaceParent, node.FolderParent);
   }
 
-  /// <summary>The build unit's nodes.</summary>
+  /// <summary>
+  /// The build unit's nodes, each with where it's written when that's inside the code location.
+  /// </summary>
   public IReadOnlyList<CodeNode> Nodes(IReadOnlyList<CodeNodeInfo> nodes)
   {
-    return nodes.Select(NodeOf).ToList();
+    return nodes.Select(BuildUnitNodeOf).ToList();
+  }
+
+  private CodeNode BuildUnitNodeOf(CodeNodeInfo node)
+  {
+    CodeSpot? spot = SpotOf(node.Spot);
+    return new CodeNode(node.Key, node.Kind, node.KindLabel, node.Name, node.NamespaceParent, node.FolderParent, spot);
+  }
+
+  private CodeSpot? SpotOf(CodeSpotInfo? readSpot)
+  {
+    if (readSpot is null)
+    {
+      return null;
+    }
+
+    CodePath? file = CodeLocationPaths.Inside(codeLocation, readSpot.FilePath);
+    if (file is null)
+    {
+      return null;
+    }
+
+    return new CodeSpot(file, readSpot.Line);
   }
 
   /// <summary>

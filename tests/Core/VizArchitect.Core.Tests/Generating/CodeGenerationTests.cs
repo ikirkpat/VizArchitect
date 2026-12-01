@@ -46,6 +46,43 @@ public class CodeGenerationTests
   }
 
   [Fact]
+  public async Task Run_KeepsEachNodesSpotAsAPathInsideTheCodeLocation()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    CodeSpotInfo readSpot = new CodeSpotInfo(FullPath("src/Orders.Api/Order.cs"), 12);
+    CodeNodeInfo order = new CodeNodeInfo(CodeKey.Parse("T:Orders.Order"), CodeNodeKind.Type, "«class»", "Order", null, null, readSpot);
+    adapter.Script(ApiPath, Result(new[] { order }));
+    OpenSystem openSystem = OpenSystemWithApi();
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    CodeNode node = Assert.Single(BuildUnitOf(openSystem, ApiId).Code!.Nodes);
+    Assert.Equal(new CodeSpot(CodePath.Parse("src/Orders.Api/Order.cs"), 12), node.Spot);
+  }
+
+  [Fact]
+  public async Task Run_WhenANodesFileIsOutsideTheCodeLocation_KeepsNoSpot()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    string outsideFile = Path.GetFullPath("/elsewhere/Generated.cs");
+    CodeSpotInfo readSpot = new CodeSpotInfo(outsideFile, 3);
+    CodeNodeInfo order = new CodeNodeInfo(CodeKey.Parse("T:Orders.Order"), CodeNodeKind.Type, "«class»", "Order", null, null, readSpot);
+    adapter.Script(ApiPath, Result(new[] { order }));
+    OpenSystem openSystem = OpenSystemWithApi();
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    CodeNode node = Assert.Single(BuildUnitOf(openSystem, ApiId).Code!.Nodes);
+    Assert.Null(node.Spot);
+  }
+
+  [Fact]
   public async Task Run_NoAdapter_SetsProblem()
   {
     // Given

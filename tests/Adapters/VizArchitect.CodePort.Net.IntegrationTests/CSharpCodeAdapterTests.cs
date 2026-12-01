@@ -146,6 +146,54 @@ public class CSharpCodeAdapterTests
     Assert.Equal(customer.Key, NodeOf(result, "P:People.Customer.OrderCount").NamespaceParent);
   }
 
+  [Fact]
+  public async Task Read_TypesAndMembers_GivesEachTypeAndMemberItsFileAndLine()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+    string shapesFile = samples.PathOf("TypesAndMembers/Shapes.cs");
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("TypesAndMembers/TypesAndMembers.csproj"));
+
+    // Then
+    Assert.Equal(new CodeSpotInfo(shapesFile, 5), NodeOf(result, "T:Shapes.Circle").Spot);
+    Assert.Equal(new CodeSpotInfo(shapesFile, 20), NodeOf(result, "M:Shapes.Circle.Area").Spot);
+    Assert.Equal(new CodeSpotInfo(shapesFile, 52), NodeOf(result, "F:Shapes.Color.Red").Spot);
+  }
+
+  [Fact]
+  public async Task Read_PartialType_GivesTheTypeItsFirstFileAndEachMemberItsOwnFile()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+    string namesFile = samples.PathOf("PartialTypes/Customer.Names.cs");
+    string ordersFile = samples.PathOf("PartialTypes/Customer.Orders.cs");
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("PartialTypes/PartialTypes.csproj"));
+
+    // Then
+    Assert.Equal(new CodeSpotInfo(namesFile, 3), NodeOf(result, "T:People.Customer").Spot);
+    Assert.Equal(new CodeSpotInfo(namesFile, 5), NodeOf(result, "P:People.Customer.Name").Spot);
+    Assert.Equal(new CodeSpotInfo(ordersFile, 5), NodeOf(result, "P:People.Customer.OrderCount").Spot);
+  }
+
+  [Fact]
+  public async Task Read_NamespacesFoldersAndFiles_HaveNoSpot()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("Groupings/Groupings.csproj"));
+
+    // Then
+    Assert.Null(NodeOf(result, "N:Shop.Orders").Spot);
+    Assert.Null(NodeOf(result, "folder:Orders").Spot);
+    Assert.Null(NodeOf(result, "file:Orders/Order.cs").Spot);
+  }
+
   private static CodeNodeInfo NodeOf(CodeReadResult result, string key)
   {
     return Assert.Single(result.Nodes, node => node.Key.Value == key);

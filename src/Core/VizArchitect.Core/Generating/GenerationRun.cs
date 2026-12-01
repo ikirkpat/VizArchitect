@@ -12,8 +12,6 @@ namespace VizArchitect.Core.Generating;
 /// </summary>
 internal sealed class GenerationRun
 {
-  private const string ParentFolder = "..";
-
   private readonly OpenSystem openSystem;
   private readonly IReadOnlyList<ICodeAdapter> adapters;
   private readonly DateTimeOffset generatedAt;
@@ -123,7 +121,7 @@ internal sealed class GenerationRun
     }
 
     packages.AddAll(result.Packages);
-    ReadMapping mapping = new ReadMapping(item.Key, projectOwners, packages);
+    ReadMapping mapping = new ReadMapping(item.Key, openSystem.CodeLocation!, projectOwners, packages);
     IReadOnlyList<CodeNode> nodes = mapping.Nodes(result.Nodes);
     IReadOnlyList<Integration> links = mapping.Links(result.Links, result.Nodes);
     return ReadOutcome.Read(item.Key.ComponentId, item.Key.Id, nodes, links, sourceReferences);
@@ -134,13 +132,12 @@ internal sealed class GenerationRun
   // the code location can't be a build unit, so it's an external package named after it.
   private CodeOwner OwnerOfProject(string projectPath, WorkItem user)
   {
-    string relativePath = Path.GetRelativePath(openSystem.CodeLocation!, projectPath);
-    if (!IsInsideCodeLocation(relativePath))
+    CodePath? codePath = CodeLocationPaths.Inside(openSystem.CodeLocation!, projectPath);
+    if (codePath is null)
     {
       return CodeOwner.ForPackage(packages.AddLocalProject(projectPath));
     }
 
-    CodePath codePath = CodePath.Parse(relativePath);
     BuildUnitKey key = ExistingOrPlanned(codePath, user);
     return CodeOwner.ForBuildUnit(key.ComponentId, key.Id);
   }
@@ -216,17 +213,6 @@ internal sealed class GenerationRun
   {
     string combined = Path.Combine(openSystem.CodeLocation!, codePath.Value);
     return Path.GetFullPath(combined);
-  }
-
-  private static bool IsInsideCodeLocation(string relativePath)
-  {
-    if (Path.IsPathRooted(relativePath) || relativePath == ParentFolder)
-    {
-      return false;
-    }
-
-    string parentPrefix = ParentFolder + Path.DirectorySeparatorChar;
-    return !relativePath.StartsWith(parentPrefix, StringComparison.Ordinal);
   }
 
   private static WorkItem WorkItemOf(BuildUnit buildUnit)

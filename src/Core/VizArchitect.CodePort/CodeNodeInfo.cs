@@ -11,10 +11,15 @@ namespace VizArchitect.CodePort;
 /// <param name="Name">The name the user sees.</param>
 /// <param name="NamespaceParent">The node holding it when grouped by namespace, or null at the top.</param>
 /// <param name="FolderParent">The node holding it when grouped by folder, or null at the top.</param>
+/// <param name="Spot">
+/// Where it's written, for a type or member of the project read; null for other nodes. A type
+/// split over several files is written in the first of them by path order.
+/// </param>
 public sealed record CodeNodeInfo(
   CodeKey Key,
   CodeNodeKind Kind,
   string KindLabel,
   string Name,
   CodeKey? NamespaceParent,
-  CodeKey? FolderParent);
+  CodeKey? FolderParent,
+  CodeSpotInfo? Spot = null);
