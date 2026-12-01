@@ -668,6 +668,35 @@ public class ComponentLevelViewModelTests
     return new IntegrationDto(link, "package reference", false);
   }
 
+  [Fact]
+  public void WhileReadOnly_AddEditRemoveAndLinkingAreOff_OpenExpandAndHideStayOn()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default);
+    level.SelectedBox = level.Boxes[0];
+    bool couldExpand = level.ExpandCommand.CanExecute(null);
+
+    // When
+    openSystem.LockBy(EditLockHolder.CliSession, new DateTimeOffset(2026, 11, 30, 10, 42, 0, TimeSpan.Zero));
+    level.SelectedBox = level.Boxes[0];
+    MapBoxViewModel box = level.Boxes[0];
+
+    // Then
+    Assert.True(level.IsReadOnly);
+    Assert.False(level.AddBuildUnitCommand.CanExecute(null));
+    Assert.False(level.EditBuildUnitCommand.CanExecute(null));
+    Assert.False(level.RenameBuildUnitCommand.CanExecute(null));
+    Assert.False(level.EditCodeCommand.CanExecute(null));
+    Assert.False(level.GenerateCodeCommand.CanExecute(null));
+    Assert.False(level.RemoveSelectedCommand.CanExecute(null));
+    Assert.Empty(level.SourcePointsOf(box));
+    Assert.True(level.OpenBoxCommand.CanExecute(box));
+    Assert.Equal(couldExpand, level.ExpandCommand.CanExecute(null));
+    Assert.True(level.HideCommand.CanExecute(null));
+  }
+
   private static FakeOpenSystem NewOpenSystemWithOrders()
   {
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();

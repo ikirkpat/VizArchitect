@@ -36,9 +36,29 @@ public static class ServiceCollectionExtensions
     services.AddSingleton<ICodeLocationSettings>(codeLocationSettings);
     services.AddSingleton<IEditLockStore, JsonEditLockStore>();
     services.AddSingleton<IClock, SystemClock>();
-    services.AddSingleton<OpenSystemPorts>();
-    services.AddSingleton(provider => new SystemSessions(provider.GetRequiredService<OpenSystemPorts>(), frontEnd));
+    services.AddSingleton<IFolderWatcher, FileSystemFolderWatcher>();
+    services.AddSingleton<IHeartbeat, PeriodicHeartbeat>();
+    string? settingsFolderPath = Path.GetDirectoryName(options.CodeLocationSettingsFilePath);
+    services.AddSingleton(provider => PortsFrom(provider, settingsFolderPath));
+    services.AddSingleton(provider => SessionsFrom(provider, frontEnd));
     services.AddSingleton<ISystemSessions, SystemSessionsApi>();
     return services;
+  }
+
+  private static OpenSystemPorts PortsFrom(IServiceProvider provider, string? settingsFolderPath)
+  {
+    ISystemFolderStore store = provider.GetRequiredService<ISystemFolderStore>();
+    ICodeLocationSettings settings = provider.GetRequiredService<ICodeLocationSettings>();
+    IEditLockStore editLockStore = provider.GetRequiredService<IEditLockStore>();
+    IClock clock = provider.GetRequiredService<IClock>();
+    IFolderWatcher folderWatcher = provider.GetRequiredService<IFolderWatcher>();
+    IHeartbeat heartbeat = provider.GetRequiredService<IHeartbeat>();
+    return new OpenSystemPorts(store, settings, editLockStore, clock, folderWatcher, heartbeat, settingsFolderPath);
+  }
+
+  private static SystemSessions SessionsFrom(IServiceProvider provider, FrontEnd frontEnd)
+  {
+    OpenSystemPorts ports = provider.GetRequiredService<OpenSystemPorts>();
+    return new SystemSessions(ports, frontEnd);
   }
 }

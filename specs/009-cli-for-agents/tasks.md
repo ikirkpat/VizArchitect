@@ -141,6 +141,7 @@ The CLI's skeleton every command runs through, and the settings path both apps s
 - [x] T081 [P] [A5] RED (Unit): `LockCommandsTests.Lock_PrintsTheSessionToken` and `Unlock_EndsTheSession` in `tests/Apps/VizArchitect.App.Cli.Tests/Commands/LockCommandsTests.cs`. Fail today: no `lock` / `unlock`.
 - [x] T082 [P] [A5] RED (Unit): `SessionTokenTests.From_PrefersTheOptionThenTheEnvironmentVariable` and `SystemFolderRunnerTests.Change_WithASession_OpensAsThatSession`. Fail today: no `SessionToken`.
 - [x] T083 [A5] GREEN: `src/Apps/VizArchitect.App.Cli/Commands/LockCommands.cs`, `Running/SessionToken.cs` (`--session`, then `VIZARCHITECT_SESSION`, the name a constant), `SystemFolderRunner.Change` passes the token; `--session` on change commands.
+  - *Changed while building:* Core needs to know which app it runs in to name a one-off command's lock `cli-command` rather than `desktop`, so `VizArchitectCoreOptions.FrontEnd` was added (default: the desktop) and the CLI's `Startup` sets it to `CommandLine` (done during A8).
 - [x] T084 [A5] REFACTOR: `LockCommands`, `SessionToken`, `SystemFolderRunner`.
 
 ## Phase 8: A6 The desktop goes read-only, and takes over a session
@@ -148,51 +149,57 @@ The CLI's skeleton every command runs through, and the settings path both apps s
 **Goal:** while another app holds the edit lock, the desktop can't change anything and shows a banner naming the holder, with Take Over for a session; the desktop holds the lock while it has unsaved work, refreshing it every 30 seconds.
 **Test on its own:** desktop view models over `FakeOpenSystem.LockBy`; headless UI over the same; Core's take-over, heartbeat and watcher with fakes; the real watcher against a temp folder.
 
-- [ ] T085 [A6] RED (Unit): `OpenSystemTests.TakeOverEditLock_BreaksASessionsLock_AndRefusesADesktopsOrCommands`. Fails today: no take-over.
-- [ ] T086 [A6] RED (Unit): `OpenSystemTests.WhileTheDesktopHoldsTheLock_EachHeartbeatRefreshesItsLastActivity` (a `FakeHeartbeat` ticks). Fails today: no heartbeat.
-- [ ] T087 [A6] RED (Unit): `OpenSystemTests.WhenTheFolderIsTouched_ReReadsTheLock_AndRaisesChangedIfTheHolderChanged` (with `FakeFolderWatcher`). Fails today: no watcher.
-- [ ] T088 [A6] RED (Unit): `OpenSystemTests.Close_LetsGoOfTheLockAndStopsWatching`. Fails today: no `Close`.
-- [ ] T089 [A6] GREEN: `OpenSystem.TakeOverEditLock`, `Close`, the 30-second heartbeat (an `IHeartbeat` port, a `PeriodicTimer` in production), `src/Core/VizArchitect.Core/Storage/IFolderWatcher.cs` hooked up on open; `IOpenSystem.TakeOverEditLock` / `Close`; `OpenSystemApi`; `FakeOpenSystem` records them; `AddVizArchitectCore` registers the watcher and heartbeat (D2, D7).
-- [ ] T090 [A6] REFACTOR: `OpenSystem`, `EditLock`.
-- [ ] T091 [A6] RED (Integration): `FileSystemFolderWatcherTests.Watch_RaisesTouchedOnceAfterFilesInTheFolderAreWritten` in `tests/Core/VizArchitect.Core.IntegrationTests/Storage/FileSystemFolderWatcherTests.cs`. Fails today: no watcher.
-- [ ] T092 [A6] GREEN: `src/Core/VizArchitect.Core/Storage/FileSystemFolderWatcher.cs` (subfolders included; one `Touched` after writes settle).
-- [ ] T093 [A6] REFACTOR: `FileSystemFolderWatcher`.
-- [ ] T094 [A6] RED (Unit): `MainWindowViewModelTests.WhenAnotherAppHoldsTheLock_IsReadOnlyAndTheBannerNamesItAndSince` in `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/MainWindowViewModelTests.cs`. Fails today: no `IsReadOnly` / `LockBannerText`.
-- [ ] T095 [A6] RED (Unit): `MainWindowViewModelTests.WhileReadOnly_EditingCommandsAreDisabled_ReadingCommandsAreNot` (Edit System Code Location, Refresh All Code, Find and View items). Fails today: commands ignore the lock.
-- [ ] T096 [A6] RED (Unit): `ComponentLevelViewModelTests.WhileReadOnly_AddEditRemoveAndLinkingAreOff_OpenExpandAndHideStayOn` (and the same for the World, System and code levels' own edit items, one test each). Fail today: levels ignore the lock.
-- [ ] T097 [A6] RED (Unit): `MainWindowViewModelTests.TakeOver_AsksFirst_ThenTakesOverTheSession` and `TakeOver_Cancelled_DoesNothing`. Fail today: no Take Over.
-- [ ] T098 [A6] RED (Unit): `MainWindowViewModelTests.OpeningAnotherSystem_ClosesTheOldOne`. Fails today: the old system is dropped without `Close`.
-- [ ] T099 [A6] GREEN: `MainWindowViewModel` (`IsReadOnly` from `CanEdit`, `LockBannerText`, `TakeOverCommand`, `CanEditOpenSystem` also needs `!IsReadOnly`, `Close` on replace and window close), `SystemMapViewModel.IsReadOnly`, `MapLevelViewModel.IsReadOnly` (editing menu items, linking, Delete off) and each level's edit commands; banner text in `src/Apps/VizArchitect.App.Desktop/Text/WindowText.cs`; confirmation text in `DialogText`.
-- [ ] T100 [A6] REFACTOR: the view models (one `IsReadOnly` check, not one per command).
-- [ ] T101 [A6] RED (Headless UI): `ReadOnlyTests.WhenAnotherAppHoldsTheLock_TheBannerShowsWithTakeOver_AndEditMenuItemsAreDisabled` in `tests/Apps/VizArchitect.App.Desktop.UiTests/ReadOnlyTests.cs`. Fails today: no banner.
-- [ ] T102 [A6] RED (Headless UI): `ReadOnlyTests.TakeOver_ConfirmedHidesTheBannerAndEnablesEditing`. Fails today: no Take Over button.
-- [ ] T103 [A6] GREEN: the banner in `src/Apps/VizArchitect.App.Desktop/Views/MainWindow.axaml` (above the map; text and Take Over button bound to the view model; named controls exposed as constants); the map's hover icons and right-click edit items respect `IsReadOnly` in `Map/MapCanvas*.cs`.
-- [ ] T104 [A6] REFACTOR: `MainWindow.axaml`, the canvas checks.
+- [x] T085 [A6] RED (Unit): `OpenSystemTests.TakeOverEditLock_BreaksASessionsLock_AndRefusesADesktopsOrCommands`. Fails today: no take-over.
+- [x] T086 [A6] RED (Unit): `OpenSystemTests.WhileTheDesktopHoldsTheLock_EachHeartbeatRefreshesItsLastActivity` (a `FakeHeartbeat` ticks). Fails today: no heartbeat.
+- [x] T087 [A6] RED (Unit): `OpenSystemTests.WhenTheFolderIsTouched_ReReadsTheLock_AndRaisesChangedIfTheHolderChanged` (with `FakeFolderWatcher`). Fails today: no watcher.
+- [x] T088 [A6] RED (Unit): `OpenSystemTests.Close_LetsGoOfTheLockAndStopsWatching`. Fails today: no `Close`.
+- [x] T089 [A6] GREEN: `OpenSystem.TakeOverEditLock`, `Close`, the 30-second heartbeat (an `IHeartbeat` port, a `PeriodicTimer` in production), `src/Core/VizArchitect.Core/Storage/IFolderWatcher.cs` hooked up on open; `IOpenSystem.TakeOverEditLock` / `Close`; `OpenSystemApi`; `FakeOpenSystem` records them; `AddVizArchitectCore` registers the watcher and heartbeat (D2, D7).
+- [x] T090 [A6] REFACTOR: `OpenSystem`, `EditLock`.
+- [x] T091 [A6] RED (Integration): `FileSystemFolderWatcherTests.Watch_RaisesTouchedOnceAfterFilesInTheFolderAreWritten` in `tests/Core/VizArchitect.Core.IntegrationTests/Storage/FileSystemFolderWatcherTests.cs`. Fails today: no watcher.
+- [x] T092 [A6] GREEN: `src/Core/VizArchitect.Core/Storage/FileSystemFolderWatcher.cs` (subfolders included; one `Touched` after writes settle).
+- [x] T093 [A6] REFACTOR: `FileSystemFolderWatcher`.
+- [x] T094 [A6] RED (Unit): `MainWindowViewModelTests.WhenAnotherAppHoldsTheLock_IsReadOnlyAndTheBannerNamesItAndSince` in `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/MainWindowViewModelTests.cs`. Fails today: no `IsReadOnly` / `LockBannerText`.
+- [x] T095 [A6] RED (Unit): `MainWindowViewModelTests.WhileReadOnly_EditingCommandsAreDisabled_ReadingCommandsAreNot` (Edit System Code Location, Refresh All Code, Find and View items). Fails today: commands ignore the lock.
+- [x] T096 [A6] RED (Unit): `ComponentLevelViewModelTests.WhileReadOnly_AddEditRemoveAndLinkingAreOff_OpenExpandAndHideStayOn` (and the same for the World, System and code levels' own edit items, one test each). Fail today: levels ignore the lock.
+- [x] T097 [A6] RED (Unit): `MainWindowViewModelTests.TakeOver_AsksFirst_ThenTakesOverTheSession` and `TakeOver_Cancelled_DoesNothing`. Fail today: no Take Over.
+- [x] T098 [A6] RED (Unit): `MainWindowViewModelTests.OpeningAnotherSystem_ClosesTheOldOne`. Fails today: the old system is dropped without `Close`.
+- [x] T099 [A6] GREEN: `MainWindowViewModel` (`IsReadOnly` from `CanEdit`, `LockBannerText`, `TakeOverCommand`, `CanEditOpenSystem` also needs `!IsReadOnly`, `Close` on replace and window close), `SystemMapViewModel.IsReadOnly`, `MapLevelViewModel.IsReadOnly` (editing menu items, linking, Delete off) and each level's edit commands; banner text in `src/Apps/VizArchitect.App.Desktop/Text/WindowText.cs`; confirmation text in `DialogText`.
+- [x] T100 [A6] REFACTOR: the view models (one `IsReadOnly` check, not one per command).
+- [x] T101 [A6] RED (Headless UI): `ReadOnlyTests.WhenAnotherAppHoldsTheLock_TheBannerShowsWithTakeOver_AndEditMenuItemsAreDisabled` in `tests/Apps/VizArchitect.App.Desktop.UiTests/ReadOnlyTests.cs`. Fails today: no banner.
+- [x] T102 [A6] RED (Headless UI): `ReadOnlyTests.TakeOver_ConfirmedHidesTheBannerAndEnablesEditing`. Fails today: no Take Over button.
+- [x] T103 [A6] GREEN: the banner in `src/Apps/VizArchitect.App.Desktop/Views/MainWindow.axaml` (above the map; text and Take Over button bound to the view model; named controls exposed as constants); the map's hover icons and right-click edit items respect `IsReadOnly` in `Map/MapCanvas*.cs`.
+  - *Changed while building:* `MapCanvas` needed no change: its hover icons come from `MapLevelViewModel.SourcePointsOf`, which is empty while read only, and its right-click items are bound to commands that are off while read only.
+- [x] T104 [A6] REFACTOR: `MainWindow.axaml`, the canvas checks.
 
 ## Phase 9: A7 The desktop reloads outside changes
 
 **Goal:** with nothing unsaved, the desktop shows what another app saves, keeping the user's place.
 **Test on its own:** Core with `FakeFolderWatcher` and `FakeSystemFolderStore`; desktop view models and headless UI with `FakeOpenSystem` raising `FolderChanged`.
 
-- [ ] T105 [A7] RED (Unit): `OpenSystemTests.WhenTheFolderChanges_WithNoUnsavedWork_ReloadsAndRaisesFolderChanged` and `WithUnsavedWork_KeepsIt`. Fail today: no reload.
-- [ ] T106 [A7] GREEN: `OpenSystem` reloads on a new stamp with no pending changes and raises `FolderChanged`; `IOpenSystem.FolderChanged`; `OpenSystemApi` (marshals nothing; the app moves to the UI thread); `FakeOpenSystem.RaiseFolderChanged(newSystem)`.
-- [ ] T107 [A7] REFACTOR: `OpenSystem`.
-- [ ] T108 [A7] RED (Unit): `SystemMapViewModelTests.OnFolderChanged_ReloadsEveryLevel_AndGoesUpWhenTheShownLevelsItemIsGone` in `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/SystemMapViewModelTests.cs`. Fails today: `FolderChanged` isn't handled.
-- [ ] T109 [A7] GREEN: `SystemMapViewModel` handles `FolderChanged` on the UI thread: reloads levels (positions stay, keyed by box), and goes up to the nearest level that exists.
-- [ ] T110 [A7] REFACTOR: `SystemMapViewModel`.
-- [ ] T111 [A7] RED (Headless UI): `ReloadTests.WhenAnotherAppAddsAComponent_TheMapShowsIt_AndTheOtherBoxesStayPut` in `tests/Apps/VizArchitect.App.Desktop.UiTests/ReloadTests.cs`. Fails today: the map doesn't reload.
-- [ ] T112 [A7] GREEN: any canvas wiring T111 still needs (the level reload already redraws).
-- [ ] T113 [A7] REFACTOR: as needed.
+- [x] T105 [A7] RED (Unit): `OpenSystemTests.WhenTheFolderChanges_WithNoUnsavedWork_ReloadsAndRaisesFolderChanged` and `WithUnsavedWork_KeepsIt`. Fail today: no reload.
+- [x] T106 [A7] GREEN: `OpenSystem` reloads on a new stamp with no pending changes and raises `FolderChanged`; `IOpenSystem.FolderChanged`; `OpenSystemApi` (marshals nothing; the app moves to the UI thread); `FakeOpenSystem.RaiseFolderChanged(newSystem)`.
+  - *Changed while building:* the reload raises `Changed` first (so every screen reloads, as for any change), then `FolderChanged`. Watcher and heartbeat callbacks run on the thread that opened the system (`OpenSystem` posts them to its `SynchronizationContext`), so both events reach the desktop on its UI thread and no app code marshals anything.
+- [x] T107 [A7] REFACTOR: `OpenSystem`.
+- [x] T108 [A7] RED (Unit): `SystemMapViewModelTests.OnFolderChanged_ReloadsEveryLevel_AndGoesUpWhenTheShownLevelsItemIsGone` in `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/SystemMapViewModelTests.cs`. Fails today: `FolderChanged` isn't handled.
+  - *Changed while building:* passed as soon as written, so it's a guard test: since T106 raises `Changed` on a reload, the map's existing `Changed` handling already reloads every level and steps up from a level whose item is gone.
+- [x] T109 [A7] GREEN: `SystemMapViewModel` handles `FolderChanged` on the UI thread: reloads levels (positions stay, keyed by box), and goes up to the nearest level that exists.
+  - *Changed while building:* no code needed (see T108): levels reload on `Changed`, keeping positions and selection by box key, and the map already steps up. `FolderChanged` stays on the Api as designed; the desktop doesn't need to handle it.
+- [x] T110 [A7] REFACTOR: `SystemMapViewModel`.
+- [x] T111 [A7] RED (Headless UI): `ReloadTests.WhenAnotherAppAddsAComponent_TheMapShowsIt_AndTheOtherBoxesStayPut` in `tests/Apps/VizArchitect.App.Desktop.UiTests/ReloadTests.cs`. Fails today: the map doesn't reload.
+  - *Changed while building:* passed as soon as written, so it's a guard test (see T108).
+- [x] T112 [A7] GREEN: any canvas wiring T111 still needs (the level reload already redraws).
+  - *Changed while building:* none needed; the canvas keeps each box's position by key across a reload.
+- [x] T113 [A7] REFACTOR: as needed.
 
 ## Phase 10: A8 Both apps share one machine code location
 
 **Goal:** a code location set in one app is used by the other.
 **Test on its own:** Core with a `FakeFolderWatcher` on the settings folder and `FakeCodeLocationSettings`.
 
-- [ ] T114 [A8] RED (Unit): `OpenSystemTests.WhenTheSettingsFileChanges_ReReadsThisMachinesCodeLocationAndRaisesChanged`. Fails today: the machine code location is read once at open.
-- [ ] T115 [A8] GREEN: `OpenSystem` watches the settings file's folder (path from options) and re-reads its machine code location on `Touched`.
-- [ ] T116 [A8] REFACTOR: `OpenSystem`.
-- [ ] T117 [A8] RED (Unit, guard test): `SystemMapViewModelTests.StatusBar_ReReadsTheCodeLocationOnChanged`. Passes as soon as written: the status bar already re-reads on `Changed`.
+- [x] T114 [A8] RED (Unit): `OpenSystemTests.WhenTheSettingsFileChanges_ReReadsThisMachinesCodeLocationAndRaisesChanged`. Fails today: the machine code location is read once at open.
+- [x] T115 [A8] GREEN: `OpenSystem` watches the settings file's folder (path from options) and re-reads its machine code location on `Touched`.
+- [x] T116 [A8] REFACTOR: `OpenSystem`.
+- [x] T117 [A8] RED (Unit, guard test): `SystemMapViewModelTests.StatusBar_ReReadsTheCodeLocationOnChanged`. Passes as soon as written: the status bar already re-reads on `Changed`.
 
 ## Final phase: Polish
 

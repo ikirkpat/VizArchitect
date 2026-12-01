@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using VizArchitect.CodePort.Net;
 using VizArchitect.Core.ApiAdapters;
+using VizArchitect.Core.Editing;
 
 namespace VizArchitect.App.Cli;
 
@@ -19,7 +20,11 @@ public static class Startup
     ServiceCollection services = new ServiceCollection();
     services.AddCSharpCodeAdapter();
     string settingsFilePath = VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath();
-    services.AddVizArchitectCore(options => options.CodeLocationSettingsFilePath = settingsFilePath);
+    services.AddVizArchitectCore(options =>
+    {
+      options.CodeLocationSettingsFilePath = settingsFilePath;
+      options.FrontEnd = FrontEnd.CommandLine;
+    });
     return services.BuildServiceProvider();
   }
 }

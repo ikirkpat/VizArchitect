@@ -61,6 +61,9 @@ public sealed class FakeOpenSystem : IOpenSystem
   public event EventHandler<OpenSystemChangedEventArgs>? Changed;
 
   /// <inheritdoc />
+  public event EventHandler? FolderChanged;
+
+  /// <inheritdoc />
   public SystemDto Current { get; private set; }
 
   /// <inheritdoc />
@@ -84,6 +87,17 @@ public sealed class FakeOpenSystem : IOpenSystem
     bool canTakeOver = holder == EditLockHolder.CliSession;
     editLock = new EditLockDto(holder, since, LockMachine, false, canTakeOver);
     Changed?.Invoke(this, new OpenSystemChangedEventArgs(null));
+  }
+
+  /// <summary>
+  /// Acts as if another app saved <paramref name="saved"/> to the folder and Core read it again:
+  /// raises <see cref="Changed"/>, then <see cref="FolderChanged"/>. Records no call.
+  /// </summary>
+  public void RaiseFolderChanged(SystemDto saved)
+  {
+    Current = saved;
+    Changed?.Invoke(this, new OpenSystemChangedEventArgs(null));
+    FolderChanged?.Invoke(this, EventArgs.Empty);
   }
 
   /// <summary>
@@ -670,6 +684,27 @@ public sealed class FakeOpenSystem : IOpenSystem
     Changed?.Invoke(this, new OpenSystemChangedEventArgs(null));
     return Task.CompletedTask;
   }
+
+  /// <summary>
+  /// Takes over the other app's session: the edit lock becomes this system's. Raises
+  /// <see cref="Changed"/>.
+  /// </summary>
+  public void TakeOverEditLock()
+  {
+    Record(nameof(TakeOverEditLock));
+    editLock = null;
+    Changed?.Invoke(this, new OpenSystemChangedEventArgs(null));
+  }
+
+  /// <summary>
+  /// Whether <see cref="Close"/> was called.
+  /// </summary>
+  public bool IsClosed { get; private set; }
+
+  /// <summary>
+  /// Notes that the system was closed. Not recorded in <see cref="Calls"/>.
+  /// </summary>
+  public void Close() => IsClosed = true;
 
   // The built-in pairs: package manager → package, source reference → source code, and system
   // dependency → system dependency target.

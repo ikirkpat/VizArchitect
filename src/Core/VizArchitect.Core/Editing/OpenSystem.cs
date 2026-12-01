@@ -20,6 +20,9 @@ public sealed class OpenSystem
   public const string SetCodeLocationFirstReason =
     "Set the system's code location before setting a code path.";
 
+  /// <summary>How often a held edit lock is refreshed while there's work it protects.</summary>
+  public const int HeartbeatSeconds = 30;
+
   /// <summary>Why a second generation run can't start while one is running.</summary>
   public const string AlreadyGeneratingReason = "Code is already being generated. Wait for it to finish.";
 
@@ -28,6 +31,12 @@ public sealed class OpenSystem
   private readonly ISystemFolderStore store;
   private readonly ICodeLocationSettings codeLocationSettings;
   private readonly EditLock editLock;
+  private readonly IFolderWatcher folderWatcher;
+  private readonly SynchronizationContext? ownerContext;
+  private readonly IDisposable heartbeat;
+  private IDisposable? folderWatch;
+  private readonly IDisposable? settingsWatch;
+  private bool isClosed;
   private MachineCodeLocation? machineCodeLocation;
   private bool isMachineCodeLocationHeld;
 
@@ -53,9 +62,20 @@ public sealed class OpenSystem
     store = ports.Store;
     codeLocationSettings = ports.CodeLocationSettings;
     editLock = new EditLock(ports.EditLockStore, ports.Clock, editor);
+    folderWatcher = ports.FolderWatcher;
     this.machineCodeLocation = machineCodeLocation;
     LoadedStamp = loadedStamp;
+    ownerContext = SynchronizationContext.Current;
     ReadLock();
+    WatchFolder();
+
+    TimeSpan interval = TimeSpan.FromSeconds(HeartbeatSeconds);
+    heartbeat = ports.Heartbeat.Start(interval, () => OnOwnerThread(Beat));
+
+    if (ports.SettingsFolderPath is not null)
+    {
+      settingsWatch = folderWatcher.Watch(ports.SettingsFolderPath, () => OnOwnerThread(OnSettingsTouched));
+    }
   }
 
   /// <summary>
@@ -63,6 +83,12 @@ public sealed class OpenSystem
   /// the change just applied, if any.
   /// </summary>
   public event EventHandler<SystemChangedEventArgs>? Changed;
+
+  /// <summary>
+  /// Raised after the system was read again because another app saved to its folder, just after
+  /// <see cref="Changed"/>. Raised on the thread that opened the system.
+  /// </summary>
+  public event EventHandler? FolderChanged;
 
   /// <summary>
   /// Who is changing the system, as the edit lock names them.
@@ -280,6 +306,7 @@ public sealed class OpenSystem
     await store.Save(System, targetFolder, filesToWrite, filesToDelete);
 
     FolderPath = targetFolder;
+    WatchFolder();
     pendingChanges.Clear();
     LoadedStamp = store.StampOf(targetFolder);
     if (!Editor.IsSession)
@@ -291,6 +318,70 @@ public sealed class OpenSystem
 
     await RememberHeldMachineCodeLocation();
     RaiseChanged(null);
+  }
+
+  /// <summary>
+  /// Ends an agent's session so this app can edit: takes the edit lock from the session (or from a
+  /// holder that's gone stale). Raises <see cref="Changed"/>.
+  /// </summary>
+  /// <exception cref="DomainRuleException">Another app that's still working holds it, not a session.</exception>
+  public void TakeOverEditLock()
+  {
+    if (FolderPath is null)
+    {
+      return;
+    }
+
+    editLock.TakeOver(FolderPath);
+    ReadLock();
+    RaiseChanged(null);
+  }
+
+  /// <summary>
+  /// Reads the system again if another app saved to its folder since it was read, as long as
+  /// there's no unsaved work and no generation run. Raises <see cref="Changed"/> and
+  /// <see cref="FolderChanged"/> when it does.
+  /// </summary>
+  /// <exception cref="SystemFolderException">The folder can't be read now.</exception>
+  public async Task ReloadIfFolderChanged()
+  {
+    if (!CanReload())
+    {
+      return;
+    }
+
+    string folderPath = FolderPath!;
+    FolderStamp stamp = store.StampOf(folderPath);
+    if (stamp.Equals(LoadedStamp))
+    {
+      return;
+    }
+
+    StampedSystem reloaded = await SystemSessions.LoadSteady(store, folderPath);
+    if (!CanReload())
+    {
+      return;
+    }
+
+    UseReloaded(reloaded);
+  }
+
+  /// <summary>
+  /// Closes the system: stops watching its folder and lets go of the edit lock. Any unsaved work
+  /// is dropped.
+  /// </summary>
+  public void Close()
+  {
+    isClosed = true;
+    folderWatch?.Dispose();
+    folderWatch = null;
+    settingsWatch?.Dispose();
+    heartbeat.Dispose();
+
+    if (FolderPath is not null)
+    {
+      editLock.Release(FolderPath);
+    }
   }
 
   // A system never saved has no folder, so no lock: its first save takes one.
@@ -325,6 +416,98 @@ public sealed class OpenSystem
     ReadLock();
   }
 
+  private void WatchFolder()
+  {
+    if (FolderPath is null || folderWatch is not null)
+    {
+      return;
+    }
+
+    folderWatch = folderWatcher.Watch(FolderPath, () => OnOwnerThread(OnFolderTouched));
+  }
+
+  // Watches and heartbeats call back on a worker thread; their work runs on the thread that opened
+  // the system (the desktop's UI thread), so screens only ever hear from Core on it.
+  private void OnOwnerThread(Action action)
+  {
+    if (ownerContext is null)
+    {
+      action();
+      return;
+    }
+
+    ownerContext.Post(_ => action(), null);
+  }
+
+  private void OnFolderTouched()
+  {
+    if (isClosed)
+    {
+      return;
+    }
+
+    EditLockRecord? before = LockRecord;
+    ReadLock();
+    if (before?.HolderId != LockRecord?.HolderId)
+    {
+      RaiseChanged(null);
+    }
+
+    _ = ReloadWhenReadable();
+  }
+
+  private void OnSettingsTouched()
+  {
+    if (isClosed)
+    {
+      return;
+    }
+
+    _ = RereadMachineCodeLocation();
+  }
+
+  // Another app on this machine may have set the code location or the pick between the two.
+  private async Task RereadMachineCodeLocation()
+  {
+    if (FolderPath is null)
+    {
+      return;
+    }
+
+    MachineCodeLocation? read;
+    try
+    {
+      read = await codeLocationSettings.Get(FolderPath);
+    }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+    {
+      return;
+    }
+
+    bool isSamePath = read?.Path == machineCodeLocation?.Path;
+    bool isSamePick = read?.PickedSource == machineCodeLocation?.PickedSource;
+    if (isSamePath && isSamePick)
+    {
+      return;
+    }
+
+    machineCodeLocation = read;
+    RaiseChanged(null);
+  }
+
+  // Keeps the lock fresh while it protects unsaved work or a generation run.
+  private void Beat()
+  {
+    bool isHeld = LockRecord?.HolderId == Editor.Id;
+    bool hasWorkToProtect = HasUnsavedChanges || IsGenerating;
+    if (isClosed || FolderPath is null || !isHeld || !hasWorkToProtect)
+    {
+      return;
+    }
+
+    editLock.Refresh(FolderPath);
+  }
+
   private void ReadLock()
   {
     if (FolderPath is null)
@@ -353,9 +536,36 @@ public sealed class OpenSystem
     // worker thread: a read continuing on the blocked UI thread would never finish.
     Task<StampedSystem> reading = Task.Run(() => SystemSessions.LoadSteady(store, folderPath));
     StampedSystem reloaded = reading.GetAwaiter().GetResult();
+    UseReloaded(reloaded);
+  }
+
+  // Only a system read from a folder, with nothing of its own that a reload would lose.
+  private bool CanReload()
+  {
+    bool hasOwnWork = HasUnsavedChanges || IsGenerating;
+    return !isClosed && !hasOwnWork && FolderPath is not null && LoadedStamp is not null;
+  }
+
+  private void UseReloaded(StampedSystem reloaded)
+  {
     System = reloaded.System;
     LoadedStamp = reloaded.Stamp;
     RaiseChanged(null);
+    FolderChanged?.Invoke(this, EventArgs.Empty);
+  }
+
+  // A folder caught half way through another app's save can't be read; its next write calls back
+  // again, and the reload is tried then.
+  private async Task ReloadWhenReadable()
+  {
+    try
+    {
+      await ReloadIfFolderChanged();
+    }
+    catch (Exception exception) when (exception is SystemFolderException or IOException or UnauthorizedAccessException)
+    {
+      return;
+    }
   }
 
   private void RaiseChanged(ISystemChange? change)

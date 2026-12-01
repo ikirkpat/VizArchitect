@@ -1,3 +1,4 @@
+using System.Globalization;
 using VizArchitect.App.Desktop.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -36,6 +37,10 @@ public partial class MainWindowViewModel : ObservableObject
   [NotifyPropertyChangedFor(nameof(IsLayingOutLeftToRight))]
   [NotifyPropertyChangedFor(nameof(IsShowingOtherBuildUnits))]
   [NotifyPropertyChangedFor(nameof(IsGroupedByFolder))]
+  [NotifyPropertyChangedFor(nameof(IsReadOnly))]
+  [NotifyPropertyChangedFor(nameof(LockBannerText))]
+  [NotifyPropertyChangedFor(nameof(IsTakeOverShown))]
+  [NotifyCanExecuteChangedFor(nameof(TakeOverCommand))]
   private SystemMapViewModel? map;
 
   /// <summary>
@@ -72,6 +77,42 @@ public partial class MainWindowViewModel : ObservableObject
   }
 
   /// <summary>
+  /// Whether the open system can only be looked at: another app holds its edit lock, so every
+  /// command that would change it is off.
+  /// </summary>
+  public bool IsReadOnly => Map?.IsReadOnly == true;
+
+  /// <summary>
+  /// The banner across the top while read only: which app holds the edit lock, and since when.
+  /// Null while the system can be edited.
+  /// </summary>
+  public string? LockBannerText
+  {
+    get
+    {
+      EditLockDto? editLock = Map?.OpenSystem.EditLock;
+      if (!IsReadOnly || editLock is null)
+      {
+        return null;
+      }
+
+      string holderName = WindowText.CommandLineAppName;
+      if (editLock.Holder == EditLockHolder.Desktop)
+      {
+        holderName = WindowText.DesktopAppName;
+      }
+
+      DateTimeOffset since = editLock.Since.ToLocalTime();
+      return string.Format(CultureInfo.CurrentCulture, WindowText.ReadOnlyBannerFormat, holderName, since);
+    }
+  }
+
+  /// <summary>
+  /// Whether the banner offers Take Over: the edit lock is held by a command-line session.
+  /// </summary>
+  public bool IsTakeOverShown => IsReadOnly && Map?.OpenSystem.EditLock?.CanTakeOver == true;
+
+  /// <summary>
   /// Whether build units' code is grouped by folder rather than by namespace: View → Group Code by
   /// Folder is checked.
   /// </summary>
@@ -103,6 +144,36 @@ public partial class MainWindowViewModel : ObservableObject
   /// Whether the window can close now: asks about unsaved work first, if there is any.
   /// </summary>
   public Task<bool> ConfirmClose() => unsavedWorkGuard.ConfirmLeave(Map?.OpenSystem);
+
+  /// <summary>
+  /// Closes the open system as the window closes, letting go of its edit lock. Unsaved work has
+  /// already been dealt with.
+  /// </summary>
+  public void CloseOpenSystem() => Map?.OpenSystem.Close();
+
+  // Take Over ends the agent's session after asking, so this app can edit.
+  [RelayCommand(CanExecute = nameof(IsTakeOverShown))]
+  private async Task TakeOver()
+  {
+    bool isConfirmed = await dialogs.Confirm(
+      DialogText.TakeOverTitle,
+      DialogText.TakeOverQuestion,
+      DialogText.TakeOverConfirm);
+
+    if (!isConfirmed)
+    {
+      return;
+    }
+
+    try
+    {
+      Map!.OpenSystem.TakeOverEditLock();
+    }
+    catch (Exception exception) when (exception is DomainRuleException or IOException or UnauthorizedAccessException)
+    {
+      await dialogs.ShowError(exception.Message);
+    }
+  }
 
   [RelayCommand(CanExecute = nameof(IsNotGenerating))]
   private async Task NewSystem()
@@ -310,7 +381,7 @@ public partial class MainWindowViewModel : ObservableObject
 
   private bool CanSave() => Map?.OpenSystem.HasUnsavedChanges == true && !Map.IsGenerating;
 
-  private bool CanEditOpenSystem() => Map is not null && !Map.IsGenerating;
+  private bool CanEditOpenSystem() => Map is not null && !Map.IsGenerating && !IsReadOnly;
 
   // While code is generating the system can't change under the run, or be left.
   private bool IsNotGenerating() => Map?.IsGenerating != true;
@@ -353,6 +424,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
       Map.OpenSystem.Changed -= OnOpenSystemChanged;
       Map.PropertyChanged -= OnMapPropertyChanged;
+      Map.OpenSystem.Close();
     }
 
     openSystem.Changed += OnOpenSystemChanged;
@@ -379,6 +451,13 @@ public partial class MainWindowViewModel : ObservableObject
   {
     OnPropertyChanged(nameof(Title));
     OnPropertyChanged(nameof(IsGroupedByFolder));
+    OnPropertyChanged(nameof(IsReadOnly));
+    OnPropertyChanged(nameof(LockBannerText));
+    OnPropertyChanged(nameof(IsTakeOverShown));
     SaveCommand.NotifyCanExecuteChanged();
+    EditSystemCodeLocationCommand.NotifyCanExecuteChanged();
+    GroupByFolderCommand.NotifyCanExecuteChanged();
+    RefreshAllCodeCommand.NotifyCanExecuteChanged();
+    TakeOverCommand.NotifyCanExecuteChanged();
   }
 }

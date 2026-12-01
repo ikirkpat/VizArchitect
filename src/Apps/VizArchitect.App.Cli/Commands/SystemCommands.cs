@@ -131,8 +131,15 @@ public sealed class SystemCommands
       }
 
       IOpenSystem openSystem = sessions.CreateNew(id, name, description);
-      await openSystem.Save(folderPath);
-      return OutputMapper.SystemOf(openSystem);
+      try
+      {
+        await openSystem.Save(folderPath);
+        return OutputMapper.SystemOf(openSystem);
+      }
+      finally
+      {
+        openSystem.Close();
+      }
     });
   }
 }

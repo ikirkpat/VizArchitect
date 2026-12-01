@@ -52,8 +52,15 @@ public sealed class SystemFolderRunner
   {
     return Run(call, async () =>
     {
-      IOpenSystem openSystem = await Open(call);
-      return answer(openSystem);
+      IOpenSystem openSystem = await Open(call, null);
+      try
+      {
+        return answer(openSystem);
+      }
+      finally
+      {
+        openSystem.Close();
+      }
     });
   }
 
@@ -85,11 +92,17 @@ public sealed class SystemFolderRunner
   {
     return Run(call, async () =>
     {
-      string folderPath = FolderPathOf(call);
-      IOpenSystem openSystem = await sessions.Open(folderPath, call.SessionId);
-      await change(openSystem);
-      await openSystem.Save(null);
-      return answer(openSystem);
+      IOpenSystem openSystem = await Open(call, call.SessionId);
+      try
+      {
+        await change(openSystem);
+        await openSystem.Save(null);
+        return answer(openSystem);
+      }
+      finally
+      {
+        openSystem.Close();
+      }
     });
   }
 
@@ -103,9 +116,16 @@ public sealed class SystemFolderRunner
   {
     return Run(call, async () =>
     {
-      IOpenSystem openSystem = await Open(call);
-      await change(openSystem);
-      return answer(openSystem);
+      IOpenSystem openSystem = await Open(call, null);
+      try
+      {
+        await change(openSystem);
+        return answer(openSystem);
+      }
+      finally
+      {
+        openSystem.Close();
+      }
     });
   }
 
@@ -150,10 +170,12 @@ public sealed class SystemFolderRunner
     }
   }
 
-  private Task<IOpenSystem> Open(CommandCall call)
+  // Every command closes the system it opened, which lets go of a one-off command's lock even
+  // when the change failed.
+  private Task<IOpenSystem> Open(CommandCall call, string? sessionId)
   {
     string folderPath = FolderPathOf(call);
-    return sessions.Open(folderPath, null);
+    return sessions.Open(folderPath, sessionId);
   }
 
   private static int Fail(AnswerWriter writer, CommandCall call, string kind, Exception exception)

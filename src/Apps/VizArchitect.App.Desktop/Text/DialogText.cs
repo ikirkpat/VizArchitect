@@ -219,4 +219,14 @@ public static class DialogText
 
   /// <summary>Closes a dialog whose changes already happened.</summary>
   public const string Close = "Close";
+
+  /// <summary>The Take Over confirmation's title.</summary>
+  public const string TakeOverTitle = "Take over";
+
+  /// <summary>The Take Over question.</summary>
+  public const string TakeOverQuestion =
+    "End the command-line session and edit the system here? The agent's next change will be refused.";
+
+  /// <summary>Confirms Take Over.</summary>
+  public const string TakeOverConfirm = "Take Over";
 }

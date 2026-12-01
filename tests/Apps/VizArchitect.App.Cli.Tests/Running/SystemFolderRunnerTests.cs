@@ -71,6 +71,7 @@ public class SystemFolderRunnerTests
     Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
     Assert.Equal(new[] { nameof(IOpenSystem.AddComponent), nameof(IOpenSystem.Save) }, openSystem.Calls);
     Assert.Equal(WorkingFolder, openSystem.SavedTo);
+    Assert.True(openSystem.IsClosed);
     Assert.Equal("shipping", answer.Result.GetProperty("id").GetString());
   }
 
@@ -101,6 +102,7 @@ public class SystemFolderRunnerTests
     Assert.Equal(since, writtenLock.GetProperty("since").GetDateTimeOffset());
     Assert.Equal(FakeOpenSystem.LockMachine, writtenLock.GetProperty("machine").GetString());
     Assert.DoesNotContain(nameof(IOpenSystem.Save), openSystem.Calls);
+    Assert.True(openSystem.IsClosed);
   }
 
   [Fact]

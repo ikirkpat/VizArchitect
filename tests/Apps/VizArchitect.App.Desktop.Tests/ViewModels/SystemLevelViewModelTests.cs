@@ -366,6 +366,28 @@ public class SystemLevelViewModelTests
     Assert.Equal(new[] { MapText.ShowBreakdown }, level.LineMenuItems.Select(item => item.Header));
   }
 
+  [Fact]
+  public void WhileReadOnly_AddEditRenameAndRemoveAreOff_OpenAndHideStayOn()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystem();
+    openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing);
+
+    // When
+    openSystem.LockBy(EditLockHolder.CliCommand, new DateTimeOffset(2026, 11, 30, 10, 42, 0, TimeSpan.Zero));
+    level.SelectedBox = level.Boxes[0];
+
+    // Then
+    Assert.True(level.IsReadOnly);
+    Assert.False(level.AddComponentCommand.CanExecute(null));
+    Assert.False(level.EditComponentCommand.CanExecute(null));
+    Assert.False(level.RenameComponentCommand.CanExecute(null));
+    Assert.False(level.RemoveComponentCommand.CanExecute(null));
+    Assert.True(level.OpenBoxCommand.CanExecute(level.Boxes[0]));
+    Assert.True(level.HideCommand.CanExecute(null));
+  }
+
   private static void OpenNothing(ItemId componentId)
   {
   }

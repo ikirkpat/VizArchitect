@@ -15,6 +15,13 @@ public interface IOpenSystem
   event EventHandler<OpenSystemChangedEventArgs>? Changed;
 
   /// <summary>
+  /// Raised after the system was read again because another app saved to its folder, just after
+  /// <see cref="Changed"/>. It happens only while there's no unsaved work. Raised on the thread
+  /// that opened the system.
+  /// </summary>
+  event EventHandler? FolderChanged;
+
+  /// <summary>
   /// The system as it is now, with every unsaved edit.
   /// </summary>
   SystemDto Current { get; }
@@ -279,4 +286,18 @@ public interface IOpenSystem
   /// </summary>
   /// <exception cref="IOException">This machine's settings file can't be written.</exception>
   Task PickCodeLocationSource(CodeLocationSource source);
+
+  /// <summary>
+  /// Take Over: ends another app's command-line session and takes the edit lock, so this app can
+  /// edit. Raises <see cref="Changed"/>.
+  /// </summary>
+  /// <exception cref="DomainRuleException">The holder isn't a session: another app that's still working holds it.</exception>
+  /// <exception cref="IOException">The lock file can't be written.</exception>
+  void TakeOverEditLock();
+
+  /// <summary>
+  /// Closes the system: stops noticing outside changes and lets go of the edit lock. Unsaved work
+  /// is dropped. Call it when the system is replaced or the app closes.
+  /// </summary>
+  void Close();
 }

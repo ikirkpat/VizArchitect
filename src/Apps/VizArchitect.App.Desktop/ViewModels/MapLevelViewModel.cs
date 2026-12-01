@@ -147,6 +147,13 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public virtual IReadOnlyList<MapMenuItemViewModel> LineMenuItems { get; } = Array.Empty<MapMenuItemViewModel>();
 
   /// <summary>
+  /// Whether the system can only be looked at: another app holds its edit lock. Every item that
+  /// changes the system is off (adding, editing, removing, generating code and linking); opening,
+  /// expanding and hiding stay on.
+  /// </summary>
+  public bool IsReadOnly => !OpenSystem.CanEdit;
+
+  /// <summary>
   /// What's shown on the level while it has no boxes: how to add one.
   /// </summary>
   public abstract string EmptyHint { get; }
@@ -174,9 +181,17 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
   /// <summary>
   /// The source points a box's item has: where links can start from. None on levels whose items
-  /// can't be linked.
+  /// can't be linked, and none while the level is read only.
   /// </summary>
-  public virtual IReadOnlyList<SourcePointDto> SourcePointsOf(MapBoxViewModel box) => Array.Empty<SourcePointDto>();
+  public IReadOnlyList<SourcePointDto> SourcePointsOf(MapBoxViewModel box)
+  {
+    if (IsReadOnly)
+    {
+      return Array.Empty<SourcePointDto>();
+    }
+
+    return ItemSourcePointsOf(box);
+  }
 
   /// <summary>
   /// Starts drawing a link from a box's source point: selects the box and asks Core what each other
@@ -184,6 +199,11 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// </summary>
   public virtual void StartLinking(MapBoxViewModel box, SourcePointDto sourcePoint)
   {
+    if (IsReadOnly)
+    {
+      return;
+    }
+
     SelectedBox = box;
     LinkEndRef source = LinkEndOf(box);
     LinkTargetsDto targets = OpenSystem.LinkTargetsFor(source, sourcePoint.Id);
@@ -355,6 +375,17 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
     yield return new MapMenuItemViewModel(MapText.ShowBreakdown, ShowBreakdownCommand);
   }
+
+  /// <summary>
+  /// The source points a box's item has. Levels whose items can be linked override it.
+  /// </summary>
+  protected virtual IReadOnlyList<SourcePointDto> ItemSourcePointsOf(MapBoxViewModel box) => Array.Empty<SourcePointDto>();
+
+  /// <summary>
+  /// Whether the system can be changed from this level now: no other app holds its edit lock.
+  /// Every command that changes the system checks it.
+  /// </summary>
+  protected bool CanEdit() => !IsReadOnly;
 
   /// <summary>
   /// Generates (or refreshes) a build unit's code, showing the map as busy. Levels that show code
@@ -802,10 +833,10 @@ public abstract partial class MapLevelViewModel : ObservableObject
     await GenerateBuildUnit(mismatch.BuildUnit);
   }
 
-  private bool CanRefreshMismatched() => SelectedLine?.Mismatch?.CanRefresh == true;
+  private bool CanRefreshMismatched() => SelectedLine?.Mismatch?.CanRefresh == true && CanEdit();
 
   // Lines of links found in code stand for no one link, so there's nothing to remove.
-  private bool HasSelectedHandMadeLine() => SelectedLine?.Link is not null;
+  private bool HasSelectedHandMadeLine() => SelectedLine?.Link is not null && CanEdit();
 
   private IntegrationRef LinkFrom(LinkingViewModel linking, LinkEndRef target, LinkPairDto pair)
   {
@@ -837,6 +868,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     CancelLinking();
     Reload(args.IdChange);
+    OnPropertyChanged(nameof(IsReadOnly));
+    NotifySelectionChanged();
   }
 
   // The lines a level shows while its connections may be hidden.

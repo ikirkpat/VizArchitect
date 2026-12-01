@@ -16,10 +16,14 @@ public static class CorePorts
     ISystemFolderStore store,
     ICodeLocationSettings settings,
     IEditLockStore? editLockStore = null,
-    IClock? clock = null)
+    IClock? clock = null,
+    IFolderWatcher? folderWatcher = null,
+    IHeartbeat? heartbeat = null)
   {
     IEditLockStore lockStore = editLockStore ?? new FakeEditLockStore();
     IClock usedClock = clock ?? FakeClock.AtTen();
-    return new OpenSystemPorts(store, settings, lockStore, usedClock);
+    IFolderWatcher watcher = folderWatcher ?? new FakeFolderWatcher();
+    IHeartbeat usedHeartbeat = heartbeat ?? new FakeHeartbeat();
+    return new OpenSystemPorts(store, settings, lockStore, usedClock, watcher, usedHeartbeat);
   }
 }

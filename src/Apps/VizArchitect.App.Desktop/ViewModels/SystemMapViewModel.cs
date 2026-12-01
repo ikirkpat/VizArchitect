@@ -148,7 +148,7 @@ public partial class SystemMapViewModel : ObservableObject
 
   // Refresh All: generates (or refreshes) every build unit that has a language adapter and a code
   // path, showing the map as busy until it's done, then says why any couldn't be read.
-  [RelayCommand]
+  [RelayCommand(CanExecute = nameof(CanEdit))]
   private async Task RefreshAllCode()
   {
     bool isDone = await RunGeneration(OpenSystem.RefreshAllCode);
@@ -184,6 +184,11 @@ public partial class SystemMapViewModel : ObservableObject
       IsGenerating = false;
     }
   }
+
+  /// <summary>
+  /// Whether the system can only be looked at: another app holds its edit lock.
+  /// </summary>
+  public bool IsReadOnly => !OpenSystem.CanEdit;
 
   /// <summary>
   /// The status bar text: when the code was last read.
@@ -261,7 +266,7 @@ public partial class SystemMapViewModel : ObservableObject
     return MapBoxViewModel.KeyOf(item.Box!.Value);
   }
 
-  [RelayCommand]
+  [RelayCommand(CanExecute = nameof(CanEdit))]
   private async Task SetCodeLocation()
   {
     CodeLocationDialogViewModel dialog = new CodeLocationDialogViewModel(OpenSystem, dialogs);
@@ -281,7 +286,7 @@ public partial class SystemMapViewModel : ObservableObject
     }
   }
 
-  [RelayCommand]
+  [RelayCommand(CanExecute = nameof(CanEdit))]
   private async Task EditSystemDetails()
   {
     SystemDetailsDialogViewModel dialog = new SystemDetailsDialogViewModel(OpenSystem);
@@ -316,6 +321,8 @@ public partial class SystemMapViewModel : ObservableObject
   partial void OnShowsExternalPackagesChanged(bool value) => RefreshCodeShowingLevels();
 
   partial void OnShowsOtherBuildUnitsChanged(bool value) => RefreshCodeShowingLevels();
+
+  private bool CanEdit() => !IsReadOnly;
 
   private CodeShowOptions ShowOptions() => new CodeShowOptions(ShowsPlatformLibraries, ShowsExternalPackages, ShowsOtherBuildUnits);
 
@@ -512,5 +519,9 @@ public partial class SystemMapViewModel : ObservableObject
     RebuildBreadcrumbs();
     OnPropertyChanged(nameof(StatusText));
     OnPropertyChanged(nameof(CodeLocationText));
+    OnPropertyChanged(nameof(IsReadOnly));
+    RefreshAllCodeCommand.NotifyCanExecuteChanged();
+    SetCodeLocationCommand.NotifyCanExecuteChanged();
+    EditSystemDetailsCommand.NotifyCanExecuteChanged();
   }
 }

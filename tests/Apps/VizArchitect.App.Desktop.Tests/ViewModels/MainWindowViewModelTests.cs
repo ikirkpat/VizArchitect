@@ -11,6 +11,8 @@ namespace VizArchitect.App.Desktop.Tests.ViewModels;
 
 public class MainWindowViewModelTests
 {
+  private static readonly DateTimeOffset TwentyToEleven = new DateTime(2026, 11, 30, 10, 42, 0, DateTimeKind.Local);
+
   [Fact]
   public void WithNoSystemOpen_TitleIsAppNameAndSaveCannotExecute()
   {
@@ -362,6 +364,126 @@ public class MainWindowViewModelTests
     // Then
     Assert.Equal(codePath, viewModel.Map!.OpenSystem.CodeLocation);
   }
+
+  [Fact]
+  public async Task WhenAnotherAppHoldsTheLock_IsReadOnlyAndTheBannerNamesItAndSince()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    OpenedSystem opened = await OpenSavedSystem(dialogs);
+    MainWindowViewModel viewModel = opened.ViewModel;
+    FakeOpenSystem openSystem = opened.OpenSystem;
+    bool wasReadOnly = viewModel.IsReadOnly;
+
+    // When
+    openSystem.LockBy(EditLockHolder.CliSession, TwentyToEleven);
+
+    // Then
+    Assert.False(wasReadOnly);
+    Assert.True(viewModel.IsReadOnly);
+    Assert.Equal("Read only: the command-line app is editing this system (since 10:42).", viewModel.LockBannerText);
+    Assert.True(viewModel.IsTakeOverShown);
+  }
+
+  [Fact]
+  public async Task WhileReadOnly_EditingCommandsAreDisabled_ReadingCommandsAreNot()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    OpenedSystem opened = await OpenSavedSystem(dialogs);
+    MainWindowViewModel viewModel = opened.ViewModel;
+    FakeOpenSystem openSystem = opened.OpenSystem;
+
+    // When
+    openSystem.LockBy(EditLockHolder.Desktop, TwentyToEleven);
+
+    // Then
+    Assert.False(viewModel.EditSystemCodeLocationCommand.CanExecute(null));
+    Assert.False(viewModel.RefreshAllCodeCommand.CanExecute(null));
+    Assert.False(viewModel.GroupByFolderCommand.CanExecute(null));
+    Assert.False(viewModel.Map!.EditSystemDetailsCommand.CanExecute(null));
+    Assert.False(viewModel.IsTakeOverShown);
+    Assert.True(viewModel.FindCommand.CanExecute(null));
+    Assert.True(viewModel.FitToViewCommand.CanExecute(null));
+    Assert.True(viewModel.ShowExternalPackagesCommand.CanExecute(null));
+    Assert.True(viewModel.OpenSystemCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public async Task TakeOver_AsksFirst_ThenTakesOverTheSession()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    OpenedSystem opened = await OpenSavedSystem(dialogs);
+    MainWindowViewModel viewModel = opened.ViewModel;
+    FakeOpenSystem openSystem = opened.OpenSystem;
+    openSystem.LockBy(EditLockHolder.CliSession, TwentyToEleven);
+    dialogs.AnswerConfirm(true);
+
+    // When
+    await viewModel.TakeOverCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Contains(nameof(IOpenSystem.TakeOverEditLock), openSystem.Calls);
+    Assert.False(viewModel.IsReadOnly);
+    Assert.Null(viewModel.LockBannerText);
+  }
+
+  [Fact]
+  public async Task TakeOver_Cancelled_DoesNothing()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    OpenedSystem opened = await OpenSavedSystem(dialogs);
+    MainWindowViewModel viewModel = opened.ViewModel;
+    FakeOpenSystem openSystem = opened.OpenSystem;
+    openSystem.LockBy(EditLockHolder.CliSession, TwentyToEleven);
+    dialogs.AnswerConfirm(false);
+
+    // When
+    await viewModel.TakeOverCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.DoesNotContain(nameof(IOpenSystem.TakeOverEditLock), openSystem.Calls);
+    Assert.True(viewModel.IsReadOnly);
+  }
+
+  [Fact]
+  public async Task OpeningAnotherSystem_ClosesTheOldOne()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    OpenedSystem opened = await OpenSavedSystem(dialogs);
+    MainWindowViewModel viewModel = opened.ViewModel;
+    FakeOpenSystem first = opened.OpenSystem;
+    FakeSystemSessions sessions = opened.Sessions;
+    string otherFolder = "/systems/other";
+    sessions.PutSystem(otherFolder, new FakeOpenSystem(first.Current, otherFolder, false));
+    dialogs.AnswerFolderToOpen(otherFolder);
+
+    // When
+    await viewModel.OpenSystemCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.True(first.IsClosed);
+    Assert.Equal(otherFolder, viewModel.Map!.OpenSystem.FolderPath);
+  }
+
+  // Opens a saved system with no unsaved work, through File → Open.
+  private static async Task<OpenedSystem> OpenSavedSystem(ScriptedDialogService dialogs)
+  {
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    string folderPath = "/systems/shop";
+    FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, folderPath, false);
+    sessions.PutSystem(folderPath, openSystem);
+    MainWindowViewModel viewModel = NewViewModel(dialogs, sessions);
+    dialogs.AnswerFolderToOpen(folderPath);
+
+    await viewModel.OpenSystemCommand.ExecuteAsync(null);
+    return new OpenedSystem(viewModel, openSystem, sessions);
+  }
+
+  private sealed record OpenedSystem(MainWindowViewModel ViewModel, FakeOpenSystem OpenSystem, FakeSystemSessions Sessions);
 
   private static async Task CreateSystem(MainWindowViewModel viewModel, ScriptedDialogService dialogs)
   {

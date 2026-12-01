@@ -83,6 +83,15 @@ public partial class MainWindow : Window
   /// <summary>The name of the View menu's Show All Hidden item.</summary>
   public const string ShowAllHiddenMenuItemName = "ShowAllHiddenMenuItem";
 
+  /// <summary>The name of the read-only banner above the map.</summary>
+  public const string LockBannerName = "LockBanner";
+
+  /// <summary>The name of the read-only banner's text.</summary>
+  public const string LockBannerTextName = "LockBannerText";
+
+  /// <summary>The name of the read-only banner's Take Over button.</summary>
+  public const string TakeOverButtonName = "TakeOverButton";
+
   private readonly MainWindowViewModel viewModel;
   private bool isCloseConfirmed;
 
@@ -137,11 +146,13 @@ public partial class MainWindow : Window
   }
 
   // Closing can't wait for the user's answer, so it's cancelled, and the window closes again
-  // once the unsaved-work question says it may.
+  // once the unsaved-work question says it may. Then the open system is closed, letting go of its
+  // edit lock.
   private async void OnClosing(object? sender, WindowClosingEventArgs args)
   {
     if (isCloseConfirmed)
     {
+      viewModel.CloseOpenSystem();
       return;
     }
 

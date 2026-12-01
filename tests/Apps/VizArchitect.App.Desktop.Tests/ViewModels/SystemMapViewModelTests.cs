@@ -289,6 +289,46 @@ public class SystemMapViewModelTests
     Assert.Equal(newId, firstLevel.ComponentId);
   }
 
+  [Fact]
+  public void OnFolderChanged_ReloadsEveryLevel_AndGoesUpWhenTheShownLevelsItemIsGone()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewSavedOpenSystem(null, null);
+    ItemId ordersId = ItemId.Parse("orders");
+    openSystem.AddComponent(ordersId, "Orders", null);
+    openSystem.Save(null);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+    MapLevelViewModel systemLevel = map.Level;
+    map.OpenComponent(ordersId);
+    ComponentDto billing = new ComponentDto(ItemId.Parse("billing"), "Billing", null, Array.Empty<BuildUnitDto>());
+    SystemDto savedByOtherApp = openSystem.Current with { Components = new[] { billing } };
+
+    // When
+    openSystem.RaiseFolderChanged(savedByOtherApp);
+
+    // Then
+    Assert.Same(systemLevel, map.Level);
+    Assert.Equal(new[] { "billing" }, map.Level.Boxes.Select(box => box.Key));
+    Assert.Equal(2, map.Breadcrumbs.Count);
+  }
+
+  [Fact]
+  public async Task StatusBar_ReReadsTheCodeLocationOnChanged()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewSavedOpenSystem(null, null);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+    List<string?> changedProperties = new List<string?>();
+    map.PropertyChanged += (sender, args) => changedProperties.Add(args.PropertyName);
+
+    // When
+    await openSystem.SetMachineCodeLocation("/code/shop");
+
+    // Then
+    Assert.Contains(nameof(SystemMapViewModel.CodeLocationText), changedProperties);
+    Assert.Contains("/code/shop", map.CodeLocationText);
+  }
+
   private static FakeOpenSystem NewSavedOpenSystem(string? machinePath, string? sharedPath)
   {
     SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), CodeGrouping.Namespace);
