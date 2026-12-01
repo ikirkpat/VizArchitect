@@ -166,15 +166,18 @@ None. Each shared piece lands in the first action that needs it: A1 gives nodes 
 **Goal:** the box menu shows Open in Editor, with Ctrl+G / Cmd+G next to it, only on boxes with a spot (problems included), before Hide.
 **Test on its own:** level view model menu tests with scripted boxes; one headless UI test.
 
-- [ ] T076 [P] [A6] RED (Unit): `CodeLevelViewModelTests.BoxMenuItems_TypeWithASpot_IncludeOpenInEditorBeforeHideWithShortcutG`. Fails today: no such item.
-- [ ] T077 [P] [A6] RED (Unit), **guard test**: `CodeLevelViewModelTests.BoxMenuItems_NamespaceWithNoSpot_LeaveOutOpenInEditor`. Passes today; guards the hide rule.
-- [ ] T078 [P] [A6] RED (Unit): `CodeLevelViewModelTests.BoxMenuItems_TypeWithAProblem_StillIncludeOpenInEditor`. Fails today: no item.
-- [ ] T079 [P] [A6] RED (Unit): `ComponentLevelViewModelTests.BoxMenuItems_BuildUnitWithAFileCodePath_IncludeOpenInEditor` and, as a **guard test**, `BoxMenuItems_BuildUnitWithAFolderCodePath_LeaveOutOpenInEditor`. The first fails today: no item.
-- [ ] T080 [A6] GREEN: add `string? ShortcutKey` to `src/Apps/VizArchitect.App.Desktop/ViewModels/MapMenuItemViewModel.cs`; add the protected `OpenInEditorMenuItem()` (yields the item only when the selected box has a spot) to `MapLevelViewModel.cs`; add it before Hide in `CodeLevelViewModel.BoxMenuItems` and `ComponentLevelViewModel.BoxMenuItems`; `MapText.OpenInEditor`.
-- [ ] T081 [A6] REFACTOR: run `dotnet test tests/Apps/VizArchitect.App.Desktop.Tests`.
-- [ ] T082 [A6] RED (Headless UI): `MapMenuTests.RightClickType_ShowsOpenInEditorWithItsShortcut` in `tests/Apps/VizArchitect.App.Desktop.UiTests/MapMenuTests.cs`. Fails today: the menu shows no shortcut and no item.
-- [ ] T083 [A6] GREEN: in `src/Apps/VizArchitect.App.Desktop/Views/SystemMapView.axaml`'s `ContextMenu > MenuItem` style, bind `InputGesture` to `ShortcutKey` through a new `src/Apps/VizArchitect.App.Desktop/Views/ShortcutKeyConverter.cs`, which makes a `KeyGesture` with `PlatformKeys.CommandModifiers()`.
-- [ ] T084 [A6] REFACTOR: run the headless UI suite.
+- [x] T076 [P] [A6] RED (Unit): `CodeLevelViewModelTests.BoxMenuItems_TypeWithASpot_IncludeOpenInEditorBeforeHideWithShortcutG`. Fails today: no such item.
+- [x] T077 [P] [A6] RED (Unit), **guard test**: `CodeLevelViewModelTests.BoxMenuItems_NamespaceWithNoSpot_LeaveOutOpenInEditor`. Passes today; guards the hide rule.
+  - *Changed:* with `MapMenuItemViewModel.ShortcutKey` missing, the test file didn't compile until T080; once it did, the guard passed as expected.
+- [x] T078 [P] [A6] RED (Unit): `CodeLevelViewModelTests.BoxMenuItems_TypeWithAProblem_StillIncludeOpenInEditor`. Fails today: no item.
+- [x] T079 [P] [A6] RED (Unit): `ComponentLevelViewModelTests.BoxMenuItems_BuildUnitWithAFileCodePath_IncludeOpenInEditor` and, as a **guard test**, `BoxMenuItems_BuildUnitWithAFolderCodePath_LeaveOutOpenInEditor`. The first fails today: no item.
+- [x] T080 [A6] GREEN: add `string? ShortcutKey` to `src/Apps/VizArchitect.App.Desktop/ViewModels/MapMenuItemViewModel.cs`; add the protected `OpenInEditorMenuItem()` (yields the item only when the selected box has a spot) to `MapLevelViewModel.cs`; add it before Hide in `CodeLevelViewModel.BoxMenuItems` and `ComponentLevelViewModel.BoxMenuItems`; `MapText.OpenInEditor`.
+  - *Changed:* the item comes from `MapLevelViewModel.OpenInEditorMenuItems()` (yields it only while `OpenInEditorCommand` can run), and both levels now build their box menu as a list so it can be added before Hide.
+- [x] T081 [A6] REFACTOR: run `dotnet test tests/Apps/VizArchitect.App.Desktop.Tests`.
+- [x] T082 [A6] RED (Headless UI): `MapMenuTests.RightClickType_ShowsOpenInEditorWithItsShortcut` in `tests/Apps/VizArchitect.App.Desktop.UiTests/MapMenuTests.cs`. Fails today: the menu shows no shortcut and no item.
+- [x] T083 [A6] GREEN: in `src/Apps/VizArchitect.App.Desktop/Views/SystemMapView.axaml`'s `ContextMenu > MenuItem` style, bind `InputGesture` to `ShortcutKey` through a new `src/Apps/VizArchitect.App.Desktop/Views/ShortcutKeyConverter.cs`, which makes a `KeyGesture` with `PlatformKeys.CommandModifiers()`.
+  - *Changed:* `ShortcutKeyConverter` (the app's first value converter) is used through its static `Instance` in the `ContextMenu > MenuItem` style's `InputGesture` setter.
+- [x] T084 [A6] REFACTOR: run the headless UI suite.
 
 ---
 

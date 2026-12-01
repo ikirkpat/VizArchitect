@@ -706,6 +706,20 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
   private bool CanOpenInEditor() => openInEditor is not null && SelectedBox?.Spot is not null;
 
+  /// <summary>
+  /// Open in Editor, with its shortcut, for a box menu, when the selected box has code to open
+  /// (even code Core says can't be opened, so picking it says why); nothing otherwise.
+  /// </summary>
+  protected IEnumerable<MapMenuItemViewModel> OpenInEditorMenuItems()
+  {
+    if (!CanOpenInEditor())
+    {
+      yield break;
+    }
+
+    yield return new MapMenuItemViewModel(MapText.OpenInEditor, OpenInEditorCommand, MapText.OpenInEditorShortcutKey);
+  }
+
   // View → Show Hidden: finds hidden boxes by name and shows the ones picked.
   [RelayCommand(CanExecute = nameof(HasHiddenBoxes))]
   private async Task ShowHidden()

@@ -727,6 +727,51 @@ public class CodeLevelViewModelTests
     Assert.False(canRun);
   }
 
+  [Fact]
+  public void BoxMenuItems_TypeWithASpot_IncludeOpenInEditorBeforeHideWithShortcutG()
+  {
+    // Given
+    CodeLevelViewModel level = LevelWithOrderBox(OrderSpotAtLine(12), new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new ScriptedDialogService());
+
+    // When
+    IReadOnlyList<MapMenuItemViewModel> items = level.BoxMenuItems;
+
+    // Then
+    Assert.Equal(
+      new[] { MapText.Open, MapText.Expand, MapText.OpenInEditor, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom },
+      items.Select(item => item.Header));
+    MapMenuItemViewModel openInEditor = items.Single(item => item.Header == MapText.OpenInEditor);
+    Assert.Equal(MapText.OpenInEditorShortcutKey, openInEditor.ShortcutKey);
+    Assert.Same(level.OpenInEditorCommand, openInEditor.Command);
+  }
+
+  [Fact]
+  public void BoxMenuItems_NamespaceWithNoSpot_LeaveOutOpenInEditor()
+  {
+    // Given
+    CodeLevelViewModel level = LevelWithOrderBox(null, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new ScriptedDialogService());
+
+    // When
+    IReadOnlyList<MapMenuItemViewModel> items = level.BoxMenuItems;
+
+    // Then
+    Assert.DoesNotContain(items, item => item.Header == MapText.OpenInEditor);
+  }
+
+  [Fact]
+  public void BoxMenuItems_TypeWithAProblem_StillIncludeOpenInEditor()
+  {
+    // Given
+    CodeSpotDto problem = new CodeSpotDto(null, null, null, "Refresh first.");
+    CodeLevelViewModel level = LevelWithOrderBox(problem, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new ScriptedDialogService());
+
+    // When
+    IReadOnlyList<MapMenuItemViewModel> items = level.BoxMenuItems;
+
+    // Then
+    Assert.Contains(items, item => item.Header == MapText.OpenInEditor);
+  }
+
   private static CodeSpotDto OrderSpotAtLine(int line)
   {
     string filePath = Path.GetFullPath("/code/shop/src/Order.cs");

@@ -725,6 +725,48 @@ public class ComponentLevelViewModelTests
     Assert.Equal(spot, Assert.Single(launcher.Opened).Spot);
   }
 
+  [Fact]
+  public void BoxMenuItems_BuildUnitWithAFileCodePath_IncludeOpenInEditor()
+  {
+    // Given
+    CodeSpotDto spot = new CodeSpotDto(Path.GetFullPath("/code/shop/src/Api/Api.csproj"), CodePath.Parse("src/Api/Api.csproj"), null, null);
+    ComponentLevelViewModel level = LevelWithApiBox(spot);
+
+    // When
+    IReadOnlyList<MapMenuItemViewModel> items = level.BoxMenuItems;
+
+    // Then
+    Assert.Contains(items, item => item.Header == MapText.OpenInEditor);
+  }
+
+  [Fact]
+  public void BoxMenuItems_BuildUnitWithAFolderCodePath_LeaveOutOpenInEditor()
+  {
+    // Given
+    ComponentLevelViewModel level = LevelWithApiBox(null);
+
+    // When
+    IReadOnlyList<MapMenuItemViewModel> items = level.BoxMenuItems;
+
+    // Then
+    Assert.DoesNotContain(items, item => item.Header == MapText.OpenInEditor);
+  }
+
+  // The Orders component's level with its Orders API build unit selected, whose code box Core
+  // gives this spot (null for a build unit whose code path is a folder).
+  private static ComponentLevelViewModel LevelWithApiBox(CodeSpotDto? spot)
+  {
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ItemId apiId = ItemId.Parse("api");
+    openSystem.AddBuildUnit(OrdersId, apiId, "Orders API", null, null, null);
+    CodeBoxRef apiRef = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, apiId));
+    CodeBoxDto apiBox = new CodeBoxDto(apiRef, "Orders API", "«build unit»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false, Spot: spot);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(new[] { apiBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open);
+    level.SelectedBox = level.Boxes.Single(box => box.Id == apiId);
+    return level;
+  }
+
   private static FakeOpenSystem NewOpenSystemWithOrders()
   {
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();

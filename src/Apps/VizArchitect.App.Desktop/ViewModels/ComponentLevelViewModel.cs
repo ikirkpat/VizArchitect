@@ -67,7 +67,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     {
       string generateHeader = SelectedBuildUnitOrNull()?.HasCode == true ? MapText.RefreshCode : MapText.GenerateCode;
 
-      return new[]
+      List<MapMenuItemViewModel> items = new List<MapMenuItemViewModel>
       {
         new MapMenuItemViewModel(MapText.Open, OpenSelectedBuildUnitCommand),
         new MapMenuItemViewModel(MapText.EditBuildUnit, EditBuildUnitCommand),
@@ -75,11 +75,14 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
         new MapMenuItemViewModel(MapText.EditCode, EditCodeCommand),
         new MapMenuItemViewModel(generateHeader, GenerateCodeCommand),
         ExpandOrCollapseMenuItem(),
-        HideMenuItem(),
-        ShowConnectionsToMenuItem(),
-        ShowConnectionsFromMenuItem(),
-        new MapMenuItemViewModel(MapText.RemoveBuildUnit, RemoveBuildUnitCommand),
       };
+
+      items.AddRange(OpenInEditorMenuItems());
+      items.Add(HideMenuItem());
+      items.Add(ShowConnectionsToMenuItem());
+      items.Add(ShowConnectionsFromMenuItem());
+      items.Add(new MapMenuItemViewModel(MapText.RemoveBuildUnit, RemoveBuildUnitCommand));
+      return items;
     }
   }
 

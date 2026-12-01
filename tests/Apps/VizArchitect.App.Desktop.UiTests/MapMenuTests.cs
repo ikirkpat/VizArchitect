@@ -11,6 +11,8 @@ using VizArchitect.App.Fakes;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.UiTests;
 
@@ -80,6 +82,42 @@ public class MapMenuTests
       .ToList();
 
     Assert.Equal(new[] { SystemMapView.EditSystemDetailsButtonName, SystemMapView.RefreshAllCodeButtonName }, buttonNames);
+  }
+
+  [AvaloniaFact]
+  public void RightClickType_ShowsOpenInEditorWithItsShortcut()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystem(window, dialogs);
+    ItemId ordersId = ItemId.Parse("orders");
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ordersId, ItemId.Parse("api"));
+    CodeScopeRef apiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(api));
+    CodeSpotDto spot = new CodeSpotDto(Path.GetFullPath("/code/shop/src/Order.cs"), CodePath.Parse("src/Order.cs"), 12, null);
+    CodeBoxRef orderRef = CodeBoxRef.ForNode(api, CodeKey.Parse("T:Shop.Order"));
+    CodeBoxDto order = new CodeBoxDto(orderRef, "Order", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false, Spot: spot);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    openSystem.AddComponent(ordersId, "Orders", null);
+    openSystem.AddBuildUnit(ordersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    openSystem.ScriptCodeMap(apiScope, new CodeMapDto(new[] { order }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    viewModel.Map.OpenCode(apiScope);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    MapCanvas canvas = CanvasOf(window);
+    Rect orderBox = canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(orderRef)];
+    Point orderSpot = canvas.Viewport.ToScreenPoint(orderBox.Center);
+
+    // When
+    RightClickAt(window, canvas, orderSpot);
+    List<MenuItem> menuItems = canvas.BoxMenu!.GetRealizedContainers().OfType<MenuItem>().ToList();
+
+    // Then
+    MenuItem openInEditor = Assert.Single(menuItems, item => Equals(item.Header, MapText.OpenInEditor));
+    KeyModifiers commandModifiers = PlatformKeys.CommandModifiers();
+    Assert.Equal(new KeyGesture(Key.G, commandModifiers), openInEditor.InputGesture);
   }
 
   private static MapCanvas CanvasOf(MainWindow window)

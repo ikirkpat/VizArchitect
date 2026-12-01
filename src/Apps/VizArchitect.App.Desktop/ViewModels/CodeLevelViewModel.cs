@@ -83,14 +83,17 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   {
     get
     {
-      return new[]
+      List<MapMenuItemViewModel> items = new List<MapMenuItemViewModel>
       {
         new MapMenuItemViewModel(MapText.Open, OpenCodeBoxCommand),
         ExpandOrCollapseMenuItem(),
-        HideMenuItem(),
-        ShowConnectionsToMenuItem(),
-        ShowConnectionsFromMenuItem(),
       };
+
+      items.AddRange(OpenInEditorMenuItems());
+      items.Add(HideMenuItem());
+      items.Add(ShowConnectionsToMenuItem());
+      items.Add(ShowConnectionsFromMenuItem());
+      return items;
     }
   }
 

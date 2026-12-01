@@ -14,6 +14,7 @@
     <Style Selector="ContextMenu > MenuItem" x:DataType="vm:MapMenuItemViewModel">
       <Setter Property="Header" Value="{Binding Header}" />
       <Setter Property="Command" Value="{Binding Command}" />
+      <Setter Property="InputGesture" Value="{Binding ShortcutKey, Converter={x:Static views:ShortcutKeyConverter.Instance}}" />
     </Style>
   </UserControl.Styles>
   <UserControl.KeyBindings>
