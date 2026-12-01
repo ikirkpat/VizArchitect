@@ -7,7 +7,8 @@ refreshes that build unit, its adapter reads the build unit's code from inside t
 [namespaces](../map/code/namespace.md) or [code folders](../map/code/code-folder.md) (depending on
 the system's grouping), [code files](../map/code/code-file.md), public [types](../map/code/type.md)
 and [members](../map/code/member.md), and the "calls", "inherits" and "implements"
-[Integrations](../integration/integration.md) between them. It also reports the other projects the
+[Integrations](../integration/integration.md) between them. It also notes where each type and
+member is written: its file and the line where it's declared. It also reports the other projects the
 code refers to and the outside code it uses, which become other build units and
 [External Packages](../map/external-package.md). The C# adapter is the first and, for now, the only
 one; it ships with the app. Adapters only read code; they never change it.
@@ -42,7 +43,8 @@ C# adapter is the only one.
 
 - **Domain** — the contract is `ICodeAdapter` (`src/Core/VizArchitect.CodePort/ICodeAdapter.cs`),
   which returns a `CodeReadResult` (`src/Core/VizArchitect.CodePort/CodeReadResult.cs`) of
-  `CodeNodeInfo`, `CodeLinkInfo` and `CodePackageInfo`. The C# adapter is `CSharpCodeAdapter`
+  `CodeNodeInfo`, `CodeLinkInfo` and `CodePackageInfo`; where a type or member is written is a
+  `CodeSpotInfo` (`src/Core/VizArchitect.CodePort/CodeSpotInfo.cs`). The C# adapter is `CSharpCodeAdapter`
   (`src/Adapters/VizArchitect.CodePort.Net/CSharpCodeAdapter.cs`), loading projects with
   `ProjectLoader` and reading them with `ProjectReader` and `SymbolReader`
   (`src/Adapters/VizArchitect.CodePort.Net/`). The build unit's pick is `BuildUnit.LanguageAdapterId`

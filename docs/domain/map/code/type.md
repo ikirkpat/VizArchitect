@@ -8,7 +8,9 @@ A type holds its public [members](member.md) and any public types declared insid
 [Namespace](namespace.md) or, when the map is grouped by folder, in a [Code File](code-file.md).
 Types are where the code's connections show: a type can call and be called, inherit from another
 type and implement an interface, through "calls", "inherits" and "implements"
-[Integrations](../../integration/integration.md) found in the code.
+[Integrations](../../integration/integration.md) found in the code. Each type knows where it's
+written, its file and the line where it's declared, whichever way the map is grouped, so the
+architect can open it in their [code editor](../../tools/code-editor.md).
 
 **Also known as:** shown on the map with its kind as a label, such as «class», «abstract class»,
 «static class», «struct», «interface», «record», «record struct», «enum» or «delegate». "Type" is
@@ -23,6 +25,11 @@ also the name of the "implements" pattern's source point.
   "target", "base", "interface" and "referenced" target points, automatically, and they can't be
   removed.
 - From an external package, only the types the system's code touches are kept.
+- A type is written in one code file; a type split across several files counts as written in the
+  first of them, the same one it's shown under.
+- Open in Editor opens the type's file at the line where it's declared. If the build unit hasn't
+  been refreshed since types started noting where they're written, it must be refreshed first.
+- Where a type is written is noted only when its build unit is generated or refreshed.
 
 **Watch out:** "Type" is both this concept and the name of the "type" source point that starts an
 "implements" link. The point is on every type; it isn't a type itself.
@@ -35,21 +42,29 @@ also the name of the "implements" pattern's source point.
   (`src/Core/VizArchitect.Domain.Common/ItemKind.cs`) for its integration points. The C# adapter
   finds it in `SymbolReader`, labels it with `CSharpKindLabels` and decides it's shown with
   `Visibility` (`src/Adapters/VizArchitect.CodePort.Net/`); its links are found by `CallFinder` and
-  `InheritanceFinder`.
+  `InheritanceFinder`. Where it's written is `CodeNode.Spot`, a `CodeSpot`
+  (`src/Core/VizArchitect.Core/Systems/CodeSpot.cs`), read by `SymbolReader` as `CodeSpotInfo`
+  (`src/Core/VizArchitect.CodePort/CodeSpotInfo.cs`) and made a path inside the code location by
+  `ReadMapping` with `CodeLocationPaths` (`src/Core/VizArchitect.Core/Generating/`).
 - **Data** — a node in the build unit's `code/<component-id>.<build-unit-id>.json`, or in an
   external package's `external-packages/<name>@<version>.json` (`CodeNodeFileDocument`,
-  `src/Core/VizArchitect.Core/Storage/CodeNodeFileDocument.cs`).
+  `src/Core/VizArchitect.Core/Storage/CodeNodeFileDocument.cs`). In the build unit's file, its
+  `file` and `line` say where it's written.
 - **UI** — a box on a code level of the map (`CodeLevelViewModel`,
   `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLevelViewModel.cs`). A type's box says, under
   its name and whether it's open or closed, what it inherits from and implements, from its inherits and implements links,
-  even when those types' packages are hidden.
+  even when those types' packages are hidden. Its right-click menu offers Open in Editor (Ctrl+G).
+- **API** — where its code is on this machine, as `CodeSpotDto` on its `CodeBoxDto`
+  (`src/Core/VizArchitect.Core.Api/`), found by `CodeSpotFinder`
+  (`src/Core/VizArchitect.Core/CodeSpots/CodeSpotFinder.cs`).
 
 **Related:**
 
 - **belongs to** [Build Unit](../build-unit.md) — or to an
   [External Package](../external-package.md)
 - **is part of** [Namespace](namespace.md) — when grouped by namespace
-- **is part of** [Code File](code-file.md) — when grouped by folder
+- **is part of** [Code File](code-file.md) — the one it's written in (the first, if split); shown
+  under it when grouped by folder
 - **has many** [Member](member.md)
 - **has many** Type — the types declared inside it
 - **has many** [Source Integration Point](../../integration/source-integration-point.md) —
@@ -61,8 +76,10 @@ also the name of the "implements" pattern's source point.
 - **is the target of** [Integration](../../integration/integration.md) — what calls it, inherits
   from it or implements it
 - **is found by** [Language Adapter](../../adapters/language-adapter.md)
+- **is opened in** [Code Editor](../../tools/code-editor.md)
 
 **Sources:** [Request 007](../../../../specs/007-build-unit-code-map/request.md),
+[Request 011](../../../../specs/011-jump-to-code/request.md),
 `src/Core/VizArchitect.Core/Systems/CodeNode.cs`, `src/Core/VizArchitect.Domain.Common/`,
 `src/Core/VizArchitect.Core/Systems/Integrations/IntegrationCatalog.cs`,
 `src/Adapters/VizArchitect.CodePort.Net/`,

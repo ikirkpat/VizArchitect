@@ -32,7 +32,8 @@ The app is MVVM (Model–View–ViewModel) on Avalonia, organized in technical-l
 are Avalonia XAML windows and controls that only bind to view models. View models hold the screen
 state and commands, and call `VizArchitect.Core.Api` (`ISystemSessions`, `IOpenSystem`) for every product rule and every file read or
 write. They never touch a window directly: they ask the user things through `IDialogService`, so
-they can be tested without a screen. `App.axaml.cs` wires everything together by hand.
+they can be tested without a screen. The app also opens a box's code in the architect's code
+editor (`Launching/`). `App.axaml.cs` wires everything together by hand.
 
 | Layer folder | Holds |
 |---|---|
@@ -41,6 +42,7 @@ they can be tested without a screen. `App.axaml.cs` wires everything together by
 | `Text/` | The static text classes (`WindowText`, `MapText`, `DialogText`), used by both views and view models. |
 | `Map/` | The map drawing: `MapCanvas` draws the current level's boxes and handles pan, zoom, dragging, double-click and right-click menus; `LevelScreenState` keeps one level's `MapViewport` (zoom and pan) and `BoxPlacements` (box positions); `GroupLayout` places boxes group by group in columns or rows. |
 | `ViewModels/` | Screen state and commands (CommunityToolkit.Mvvm): the main window, the map, each dialog, and the unsaved-work guard. |
+| `Launching/` | `ICodeEditorLauncher` and `ProcessCodeEditorLauncher`, which open a file at a line in the code editor picked on this machine (`KnownCodeEditors`) or the OS default app. |
 | `Dialogs/` | `IDialogService` and its real Avalonia implementation (folder pickers, message boxes, the app's dialogs). |
 | `VizArchitect.Core.Api` (separate module) | The interfaces and DTOs the app calls: `ISystemSessions`, `IOpenSystem`, `SystemDto` and the rest. |
 | `VizArchitect.CodePort` (separate module) | The language-neutral port Core reads code through: `ICodeAdapter` and the read result records. |

@@ -7,7 +7,9 @@ constant), constructor, event, indexer, operator or enum value. Its
 [External Package](../external-package.md) when the system's code touches it. A member can call
 other types and members and be called by them, through "calls"
 [Integrations](../../integration/integration.md) found in the code. It's the lowest level of the
-map: nothing is below it, so it can't be drilled into or expanded.
+map: nothing is below it, so it can't be drilled into or expanded. Each member knows where it's
+written, its file and the line where it's declared, so the architect can open it in their
+[code editor](../../tools/code-editor.md).
 
 **Also known as:** shown on the map with its kind as a label, such as «method», «property»,
 «field», «constant», «constructor», «event», «indexer», «operator» or «enum value».
@@ -23,6 +25,11 @@ map: nothing is below it, so it can't be drilled into or expanded.
   they can't be removed.
 - A "calls" link may join a member to itself.
 - Nothing is below a member.
+- A member is written in one code file, which for a type split across several files may not be the
+  file its type is shown under.
+- Open in Editor opens the member's file at the line where it's declared. If the build unit hasn't
+  been refreshed since members started noting where they're written, it must be refreshed first.
+- Where a member is written is noted only when its build unit is generated or refreshed.
 
 **In code:**
 
@@ -32,11 +39,20 @@ map: nothing is below it, so it can't be drilled into or expanded.
   (`src/Core/VizArchitect.Domain.Common/ItemKind.cs`) for its integration points. The C# adapter
   finds it in `SymbolReader`, labels it with `CSharpKindLabels` and decides it's shown with
   `Visibility` (`src/Adapters/VizArchitect.CodePort.Net/`); its calls are found by `CallFinder`.
+  Where it's written is `CodeNode.Spot`, a `CodeSpot`
+  (`src/Core/VizArchitect.Core/Systems/CodeSpot.cs`), read by `SymbolReader` as `CodeSpotInfo`
+  (`src/Core/VizArchitect.CodePort/CodeSpotInfo.cs`) and made a path inside the code location by
+  `ReadMapping` with `CodeLocationPaths` (`src/Core/VizArchitect.Core/Generating/`).
 - **Data** — a node in the build unit's `code/<component-id>.<build-unit-id>.json`, or in an
   external package's `external-packages/<name>@<version>.json` (`CodeNodeFileDocument`,
-  `src/Core/VizArchitect.Core/Storage/CodeNodeFileDocument.cs`).
+  `src/Core/VizArchitect.Core/Storage/CodeNodeFileDocument.cs`). In the build unit's file, its
+  `file` and `line` say where it's written.
 - **UI** — a box on a code level of the map (`CodeLevelViewModel`,
-  `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLevelViewModel.cs`).
+  `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLevelViewModel.cs`). Its right-click menu
+  offers Open in Editor (Ctrl+G).
+- **API** — where its code is on this machine, as `CodeSpotDto` on its `CodeBoxDto`
+  (`src/Core/VizArchitect.Core.Api/`), found by `CodeSpotFinder`
+  (`src/Core/VizArchitect.Core/CodeSpots/CodeSpotFinder.cs`).
 
 **Related:**
 
@@ -48,8 +64,11 @@ map: nothing is below it, so it can't be drilled into or expanded.
 - **is the source of** [Integration](../../integration/integration.md) — what it calls
 - **is the target of** [Integration](../../integration/integration.md) — what calls it
 - **is found by** [Language Adapter](../../adapters/language-adapter.md)
+- **is written in** [Code File](code-file.md)
+- **is opened in** [Code Editor](../../tools/code-editor.md)
 
 **Sources:** [Request 007](../../../../specs/007-build-unit-code-map/request.md),
+[Request 011](../../../../specs/011-jump-to-code/request.md),
 `src/Core/VizArchitect.Core/Systems/CodeNode.cs`, `src/Core/VizArchitect.Domain.Common/`,
 `src/Core/VizArchitect.Core/Systems/Integrations/IntegrationCatalog.cs`,
 `src/Adapters/VizArchitect.CodePort.Net/`,

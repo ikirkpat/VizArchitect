@@ -90,7 +90,8 @@ called (folder, text, output, session).
 
 `OutputMapper` turns Core.Api DTOs into the app's records (`SystemOutput`, `ComponentOutput`,
 `BuildUnitOutput`, `CodeMapOutput` with `BoxOutput` / `LineOutput` / `BreakdownOutput`, and so
-on): plain strings, numbers, booleans and lists, with scopes and boxes written by `ScopeText` and
+on; `BoxOutput.Code` is a `CodeOutput` (`File`, `Path`, `Line`, `Problem`) from the box's
+`CodeSpotDto`, null when the box has nothing to open): plain strings, numbers, booleans and lists, with scopes and boxes written by `ScopeText` and
 enums in camelCase. List results are wrapped (`ComponentsOutput`, …), single results too
 (`SingleComponentOutput`, …), and a command with nothing to report prints `EmptyOutput` (`{}`).
 

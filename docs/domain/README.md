@@ -14,7 +14,7 @@ Each domain concept has its own `.md` file, named after the concept and written 
 -->
 
 - Adapters
-  - [Language Adapter](adapters/language-adapter.md) — the part of the product, picked for each build unit, that reads one language's code into the namespaces or folders, files, types and members below the build unit, and finds the links between them; C# is the first.
+  - [Language Adapter](adapters/language-adapter.md) — the part of the product, picked for each build unit, that reads one language's code into the namespaces or folders, files, types and members below the build unit, and finds the links between them, and notes where each type and member is written; C# is the first.
 - Integration
   - [Integration](integration/integration.md) — a link a user makes by hand, or that's found in the code, from a source integration point on one build unit or system to a target integration point on another, following a pattern; "calls", "inherits" and "implements" links join types and members.
   - [Integration Pattern](integration/integration-pattern.md) — how two parts work together: the source point → target point pairs it connects, whether it blocks loops, and the pattern its links roll up into; "package reference", "calls out to", "calls", "inherits", "implements", "references" and "references code in" come built in.
@@ -37,6 +37,8 @@ Each domain concept has its own `.md` file, named after the concept and written 
   - [Code Location](storage/code-location.md) — where a system's code lives, kept on one machine as a full path or shared with the system as a path relative to its folder.
   - [Edit Lock](storage/edit-lock.md) — which app may change a system right now: one app at a time holds it, and while one does, every other app can only read the system.
   - [System Folder](storage/system-folder.md) — the folder that holds one system's details, actual state and plans, worked on by the desktop and command-line apps, one at a time, and that people share to give someone the system.
+- Tools
+  - [Code Editor](tools/code-editor.md) — the app on the architect's machine where they read and change code, picked once per machine (or the computer's default app until they do), which the product opens a build unit's, code file's, type's or member's file in, at the line where it's written.
 
 ## Ontology Graph
 

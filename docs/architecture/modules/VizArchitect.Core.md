@@ -26,10 +26,14 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
 - **`ApiAdapters/`** — the `VizArchitect.Core.Api` implementation and registration (namespace
   `VizArchitect.Core.ApiAdapters`, kept apart from the Api's own namespace): `SystemSessionsApi`,
   `OpenSystemApi` (builds change classes and calls `OpenSystem.Apply`, maps to DTOs, and turns
-  `Changed` into the Api's event with an `ItemIdChange`), `SystemMapper`,
+  `Changed` into the Api's event with an `ItemIdChange`), `SystemMapper`, `MachineSettingsApi`
+  (`IMachineSettings` over `ICodeEditorSettings`),
   `ServiceCollectionExtensions.AddVizArchitectCore` and `VizArchitectCoreOptions` (with
-  `DefaultCodeLocationSettingsFilePath()`, the settings file both apps use, and `FrontEnd`, which
-  app Core runs in). Depends on
+  `DefaultCodeLocationSettingsFilePath()`, the settings file both apps use, the optional
+  `CodeEditorSettingsFilePath` (when unset, `CodeEditorSettingsFilePathInUse()` puts
+  `code-editor.json` beside the code location settings file), `DefaultCodeEditorSettingsFilePath()`,
+  and `FrontEnd`, which app Core runs in). `OpenSystemApi` and `SystemSessionsApi` take an
+  `IDiskProbe` as a constructor parameter (DI passes the registered one). Depends on
   everything else in the module; nothing else depends on it.
 - **`Systems/`** — the domain model: `SoftwareSystem`, `Component`, `BuildUnit` and `ItemName`,
   plus `ExternalSystem` (a system the open system talks to, held in
@@ -39,7 +43,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   are held in `SoftwareSystem.Integrations`) and `LinkTargets` / `LinkVerdict` (what a link being drawn can
   reach). `SoftwareSystem`'s link members are in a partial file, `SoftwareSystem.Integrations.cs`.
   `BuildUnitCode` is a build unit's generated contents (last generated time, "code not found"
-  reason, `CodeNode`s and the code links that start in it); `ExternalPackage` (held in
+  reason, `CodeNode`s and the code links that start in it); `CodeSpot` (a node's file inside the
+  code location and line) is held on `CodeNode`; `ExternalPackage` (held in
   `SoftwareSystem.ExternalPackages`), `CodeOwner` and `BuildUnitKey` go with it, and the code
   members are in the partial file `SoftwareSystem.Code.cs`. `LinkEnd` can also name a code node
   (`ForCode`).
@@ -84,7 +89,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   ones with `BuildUnitNaming`, and applies the whole run as one `GenerateCodeChange`. `ReadMapping`
   turns an adapter's result into Core's nodes and links, and `RunPackages` merges a run's packages.
   It uses every `ICodeAdapter` (from `VizArchitect.CodePort`) registered in DI and never a specific
-  one.
+  one. `CodeLocationPaths.Inside(codeLocation, fullPath)` turns a full path into one inside the code
+  location, shared by `GenerationRun` and `ReadMapping`.
 - **`CodeMaps/`** — working out what one code level of the map shows (and, for the System level,
   `CodeScope.ForSystem`: a box per component and every code link between two components' build
   units rolled up into a "references code in" line between them; packages aren't shown). `CodeMapBuilder` turns a
@@ -109,7 +115,12 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   at it. Packages stay on their own, each type box's base types (the
   names its inherits and implements links point to, from `CodeIndex.BaseTypeLinksOf`, shown
   whether or not their packages are), mismatches and the breadcrumb path. `CodeIndex` indexes nodes and links for it; `OpenSystemApi` keeps one until
-  the next `Changed`. Read only; it changes nothing.
+  the next `Changed`. Read only; it changes nothing, and never reads the disk.
+- **`CodeSpots/`** — `CodeSpotFinder` fills each box of a worked-out code map with its spot (`WithSpots`),
+  or a problem (`NoCodeLocationProblem`, `CodeNotFoundProblemFormat`, which names the missing path,
+  `RefreshNeededProblem`), or none when the box has nothing to open. It builds its own `CodeIndex`
+  and reads the disk only through `IDiskProbe`. `OpenSystemApi.CodeMapFor` calls it right after
+  `CodeMapBuilder`, keeping one finder until the next `Changed`. Read only.
 - **`Finding/`** — View → Find. `ItemFinder.Find` walks the system's components, build units and
   their code (in the system's grouping, through `CodeIndex`; external packages aren't searched)
   for names that have the search text in them, ignoring case, and gives at most
@@ -129,11 +140,14 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   system, and `SafeFileWriter` writes files safely. `IEditLockStore` (`JsonEditLockStore`, the
   `.vizarchitect.lock` record, `EditLockRecord`, `EditLockFileDocument`), `IFolderWatcher`
   (`FileSystemFolderWatcher`), `FolderStamp` and `ISystemFolderStore.StampOf` let apps take turns
-  and notice each other's saves. A folder that can't be read throws
+  and notice each other's saves. `IDiskProbe` (`FileSystemDiskProbe`) says whether a path is a file
+  or a folder. `CodeNodeFileDocument` holds a type's or member's `file` and `line`. A folder that can't be read throws
   `VizArchitect.Domain.Common`'s `SystemFolderException`.
 - **`Settings/`** — this machine's own code location settings, kept outside every system folder.
   `ICodeLocationSettings` is the port; `JsonCodeLocationSettings` is the only implementation. Which
   code location is used is `VizArchitect.Domain.Common`'s `CodeLocationSource`.
+  `ICodeEditorSettings` / `JsonCodeEditorSettings` keep this machine's code editor pick (a
+  `CodeEditorChoice`) and whether the hint was shown, in their own file, `code-editor.json`.
 
 Front ends work through `VizArchitect.Core.Api`, which `ApiAdapters/` implements over
 `SystemSessions` and `OpenSystem`. `AddVizArchitectCore` picks the store and settings
@@ -219,7 +233,7 @@ Following [Code Style](../../conventions/code-style.md), every method that chang
 `void` or `Task`: `OpenSystem.Apply`, `Save`, `SetMachineCodeLocation`, `SetSharedCodeLocation`,
 `PickCodeLocationSource`, `TakeOverEditLock`, `Close`, `SystemSessions.EndEditSession`, the
 `SoftwareSystem` edit methods, the `Set…` methods on
-`ICodeLocationSettings`, and `CodeGeneration.Run` / `RunAll` (behind `GenerateCode`,
+`ICodeLocationSettings` and `ICodeEditorSettings`, and `CodeGeneration.Run` / `RunAll` (behind `GenerateCode`,
 `RefreshAllCode`); `SetCodeGrouping` is an ordinary change. A run's problems are saved on each
 build unit (`CodeProblem`) for screens to read, not returned. `OpenSystem.MarkedNew` and
 `IsGenerating` are session state that's never saved. `OpenSystem` raises `Changed` after any of them so screens re-read what
@@ -305,7 +319,8 @@ making one, so a folder edited by hand can't load a system that breaks them.
 ## Ports with one JSON implementation each, registered by `AddVizArchitectCore`
 
 Anything that touches disk sits behind an interface in this module: `ISystemFolderStore`,
-`IEditLockStore` and `IFolderWatcher` (`Storage/`), `ICodeLocationSettings` (`Settings/`), and,
+`IEditLockStore`, `IFolderWatcher` and `IDiskProbe` (`Storage/`), `ICodeLocationSettings` and
+`ICodeEditorSettings` (`Settings/`), and,
 for time, `IClock` and `IHeartbeat` (`Editing/`). `Editing/` depends only on the interfaces.
 `ApiAdapters/ServiceCollectionExtensions.AddVizArchitectCore` registers the real ones as single
 shared instances; front ends call it once at startup, and unit tests pass fakes instead.
@@ -320,7 +335,10 @@ services.AddSingleton<ISystemSessions, SystemSessionsApi>();
 
 `JsonCodeLocationSettings` takes its file path from `VizArchitectCoreOptions`; both apps pass
 `VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath()`
-(`<app-data>/VizArchitect/code-locations.json`), and an open system watches its folder. `AddVizArchitectCore` throws `ArgumentException` if
+(`<app-data>/VizArchitect/code-locations.json`), and an open system watches its folder.
+`JsonCodeEditorSettings` takes `CodeEditorSettingsFilePathInUse()`; neither app sets
+`CodeEditorSettingsFilePath`, so it's `code-editor.json` in the same folder. `AddVizArchitectCore`
+also registers `IMachineSettings` (`MachineSettingsApi`). `AddVizArchitectCore` throws `ArgumentException` if
 the path isn't set.
 
 ## The system folder: one JSON file per item, with its own file shapes
@@ -355,6 +373,8 @@ and a folder holding only it is still empty enough for a new system.
   folders, which have no external systems, and version 4 folders, which have no generated code,
   still open). `Load` refuses a folder written with a newer
   version, with a `SystemFolderException` asking the user to update the app.
+- A code node's `file` and `line` are optional (written as `null` when absent); nodes saved before
+  they existed load without them (format version 5 unchanged).
 - An unreadable `code-locations.json` becomes an `IOException` naming the file, which the app shows
   as an error like any other disk problem.
 
@@ -412,7 +432,8 @@ on `Systems/SoftwareSystem.cs`). The XML doc comments and user-facing messages a
   library: `FakeSystemFolderStore` records each save and can be told to fail a load or save, or
   answer a folder check, and scripts stamps; `FakeCodeLocationSettings` keeps settings in memory;
   `FakeEditLockStore`, `FakeFolderWatcher`, `FakeHeartbeat` and `FakeClock` stand in for the lock
-  file, the watcher, the heartbeat and the clock, and `CorePorts.With` builds an
+  file, the watcher, the heartbeat and the clock, `FakeDiskProbe` and `FakeCodeEditorSettings` for
+  the disk checks and the code editor pick, and `CorePorts.With` builds an
   `OpenSystemPorts` from fakes. `EditLock` is unit tested in `Editing/`. Only Core's own tests
   use them: the app's tests fake `VizArchitect.Core.Api` instead.
 - `ApiAdapters/` is unit tested in `tests/Core/VizArchitect.Core.Tests/ApiAdapters/`
@@ -421,13 +442,14 @@ on `Systems/SoftwareSystem.cs`). The XML doc comments and user-facing messages a
   `tests/Core/VizArchitect.Core.IntegrationTests/ApiAdapters/`.
 - `CodeGeneration` is unit tested with `FakeCodeAdapter` (`tests/Core/VizArchitect.Core.Tests/Fakes/`),
   which hands back scripted `CodeReadResult`s per path. `CodeMapBuilder` is unit tested in
-  `CodeMaps/`. Code and package files are integration tested in `Storage/`.
+  `CodeMaps/`, and `CodeSpotFinder` in `CodeSpots/`. Code and package files are integration tested in `Storage/`.
 - `ItemIdTests` and `CodePathTests` stay in `Systems/`, testing the types now in
   `VizArchitect.Domain.Common`.
 - `JsonSystemFolderStore` and `JsonCodeLocationSettings` are tested against real files in
   `tests/Core/VizArchitect.Core.IntegrationTests` (`Storage/`, `Settings/`), each test in its own
-  `TempFolder`. `JsonEditLockStore`, `FileSystemFolderWatcher`, `StampOf` and the folder check are
-  integration tested in `Storage/` too. See [Integration Tests](../test-suites/integration-tests/README.md).
+  `TempFolder`. `JsonEditLockStore`, `FileSystemFolderWatcher`, `FileSystemDiskProbe`, `StampOf`
+  and the folder check are integration tested in `Storage/` too, and `JsonCodeEditorSettings` in
+  `Settings/`. See [Integration Tests](../test-suites/integration-tests/README.md).
 - Test names are `Method_WhatHappens` (for example
   `Save_WhenTheFolderCannotBeWritten_ThrowsAndLeavesExistingFilesWhole`), and each test is split
   with `// Given`, `// When`, `// Then` comments.

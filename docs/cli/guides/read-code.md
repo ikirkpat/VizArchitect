@@ -70,3 +70,24 @@ $ vizarchitect map show --scope build-unit:orders/api
 
 `code grouping folder` shows code by folder and file instead of by namespace; `code grouping
 namespace` switches back. See [look-around-the-map.md](look-around-the-map.md).
+
+## 6. Find a box's code
+
+Boxes with code to open (a build unit whose code path is a file, a code file, a type or a member)
+carry `code`: where that code is on this machine. A type box looks like this:
+
+```console
+$ vizarchitect map show --scope node:build-unit:orders/api#N:Orders.Api
+{ "ok": true, "result": { "scope": "node:build-unit:orders/api#N:Orders.Api", ...,
+  "boxes": [
+    { "key": "node:build-unit:orders/api#T:Orders.Api.OrdersController", "kind": "«class»", "name": "OrdersController",
+      "ownership": "viewed", "canOpen": true, "isOpen": false, "children": [],
+      "code": { "file": "/home/me/src/shop/Orders.Api/OrdersController.cs", "path": "Orders.Api/OrdersController.cs", "line": 12 } },
+    ... ] } }
+```
+
+To read the type, open `code.file` at `code.line`. `code.path` is the same file inside the code
+location, the same on every machine. When the code can't be opened, `code` has a `problem`
+instead of `file`, saying why: no code location set on this machine, the file isn't there, or the
+build unit needs refreshing first (`code generate` again). See
+[answers-and-failures.md](../answers-and-failures.md#map-level).

@@ -15,6 +15,7 @@ sit next to its project file.
 - Only files that hold a public type are shown.
 - A type split across several files is shown once, under the first of its files.
 - Code files are shown only when the system's code is grouped by folder.
+- Open in Editor opens the file at the top in the architect's code editor.
 
 **In code:**
 
@@ -25,20 +26,27 @@ sit next to its project file.
 - **Data** — a node in the build unit's `code/<component-id>.<build-unit-id>.json`
   (`CodeNodeFileDocument`, `src/Core/VizArchitect.Core/Storage/CodeNodeFileDocument.cs`).
 - **UI** — a box on a code level of the map (`CodeLevelViewModel`,
-  `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLevelViewModel.cs`).
+  `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLevelViewModel.cs`). Its right-click menu
+  offers Open in Editor (Ctrl+G).
+- **API** — where it is on this machine, as `CodeSpotDto` on its `CodeBoxDto`
+  (`src/Core/VizArchitect.Core.Api/`), found by `CodeSpotFinder`
+  (`src/Core/VizArchitect.Core/CodeSpots/CodeSpotFinder.cs`).
 
 **Related:**
 
 - **belongs to** [Build Unit](../build-unit.md)
 - **is part of** [Code Folder](code-folder.md) — or at the top of the build unit
 - **has many** [Type](type.md) — the ones written in it
+- **has many** [Member](member.md) — the ones written in it
 - **has many** [Source Integration Point](../../integration/source-integration-point.md) —
   referrer, automatically
 - **has many** [Target Integration Point](../../integration/target-integration-point.md) —
   referenced, automatically
 - **is found by** [Language Adapter](../../adapters/language-adapter.md)
+- **is opened in** [Code Editor](../../tools/code-editor.md)
 
 **Sources:** [Request 007](../../../../specs/007-build-unit-code-map/request.md),
+[Request 011](../../../../specs/011-jump-to-code/request.md),
 `src/Core/VizArchitect.Core/Systems/CodeNode.cs`, `src/Core/VizArchitect.Domain.Common/`,
 `src/Adapters/VizArchitect.CodePort.Net/SymbolReader.cs`,
 `src/Core/VizArchitect.Core/Storage/CodeNodeFileDocument.cs`,

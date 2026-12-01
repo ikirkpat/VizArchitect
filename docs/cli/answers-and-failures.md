@@ -205,7 +205,7 @@ nothing to report.
 
 ```text
 { scope, path: [{ name, scope }],
-  boxes: [{ key, kind, name, ownership, canOpen, isOpen, children: [...] }],
+  boxes: [{ key, kind, name, ownership, canOpen, isOpen, children: [...], code?: { file?, path?, line?, problem? } }],
   lines: [{ from, to, pattern?, count, isRollUp, breakdown: [{ pattern, count, below: [...] }], mismatch?, isMissingReference }] }
 ```
 
@@ -223,6 +223,11 @@ nothing to report.
 | `boxes.canOpen` | Whether it has contents to open. |
 | `boxes.isOpen` | Whether it's shown open, with its contents inside it. |
 | `boxes.children` | The boxes inside it, when it's open, in the same shape. |
+| `boxes.code` | Where its code is, to open it in an editor: on a build unit whose code path is a file, a code file, a type or a member. Left out on boxes with no code to open. |
+| `boxes.code.file` | The full path of its file on this machine. Left out when there's a problem. |
+| `boxes.code.path` | Its file as a path inside the system's code location, the same on every machine. |
+| `boxes.code.line` | The line of its name in that file, starting at 1. Only on types and members. |
+| `boxes.code.problem` | Why its code can't be opened: no code location set on this machine, the file isn't there, or its build unit needs refreshing first. |
 | `lines` | The lines between the boxes. |
 | `lines.from`, `lines.to` | The boxes it starts and ends at. |
 | `lines.pattern` | The name of the pattern it follows, if any. |

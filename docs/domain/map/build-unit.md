@@ -66,6 +66,8 @@ the build unit" in the request, and the item its right-click menu calls **Edit C
   unit shown on its map, and nodes from elsewhere in the same build unit shown at its edge, are
   drawn light blue. It starts closed; expanded, it shows only the nodes linked with the
   viewed one, each closed until it's expanded too.
+- Open in Editor opens the file the code path points to, at the top, in the architect's code
+  editor. It isn't offered when the code path points to a folder or isn't set.
 
 **Watch out:** **Edit Code** changes where a build unit's code *is*; it never edits the code
 itself. The product notes expect a build unit used by several components to be shown outside them
@@ -101,7 +103,11 @@ of the system "external build units"; they're owned, and aren't
   `src/Apps/VizArchitect.App.Desktop/Views/CodePathDialog.axaml`). The code path field, with Browse
   file… and Browse folder…, is `CodePathFieldViewModel`
   (`src/Apps/VizArchitect.App.Desktop/ViewModels/CodePathFieldViewModel.cs`) and `CodePathField`
-  (`src/Apps/VizArchitect.App.Desktop/Views/CodePathField.axaml`).
+  (`src/Apps/VizArchitect.App.Desktop/Views/CodePathField.axaml`). The box's right-click menu
+  also offers Open in Editor (Ctrl+G).
+- **API** — where the file its code path points to is on this machine, as `CodeSpotDto` on its
+  `CodeBoxDto` (`src/Core/VizArchitect.Core.Api/`), found by `CodeSpotFinder`
+  (`src/Core/VizArchitect.Core/CodeSpots/CodeSpotFinder.cs`).
 
 **Related:**
 
@@ -122,10 +128,12 @@ of the system "external build units"; they're owned, and aren't
 - **has many** [Type](code/type.md)
 - **is read by** [Language Adapter](../adapters/language-adapter.md) — the one the user picked
 - **uses** [External Package](external-package.md)
+- **is opened in** [Code Editor](../tools/code-editor.md) — the file its code path points to
 
 **Sources:** [Request 003](../../../specs/003-component-build-units/request.md),
 [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
+[Request 011](../../../specs/011-jump-to-code/request.md),
 [Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/`,
 `src/Core/VizArchitect.Core/Editing/`, `src/Core/VizArchitect.Core/Storage/`,
 `src/Apps/VizArchitect.App.Desktop/ViewModels/`, `src/Apps/VizArchitect.App.Desktop/Views/`

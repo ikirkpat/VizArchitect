@@ -432,7 +432,9 @@ freshly opened map level does.
   the map does; give it once per box), `--packages` (show external packages),
   `--platform-libraries` (show platform libraries among the packages), `--no-other-build-units`
   (below a build unit, leave out other build units and their links).
-- **Prints:** `{ scope, path, boxes, lines }`. See
+- **Prints:** `{ scope, path, boxes, lines }`. Boxes with code to open (a build unit whose code
+  path is a file, a code file, a type or a member) carry `code`: its `file` and `path`, the `line`
+  of a type or member, or the `problem` that stops it opening. See
   [answers-and-failures.md](answers-and-failures.md#map-level).
 - **Fails with:** `usage`, `folder`, `disk`.
 

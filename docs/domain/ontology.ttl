@@ -13,7 +13,7 @@
 # Adapters
 :LanguageAdapter a owl:Class ;
     rdfs:label "Language Adapter" ;
-    rdfs:comment "The part of the product, picked for each build unit, that reads one language's code into the namespaces or folders, files, types and members below the build unit, and finds the links between them; C# is the first." .
+    rdfs:comment "The part of the product, picked for each build unit, that reads one language's code into the namespaces or folders, files, types and members below the build unit, and finds the links between them, and notes where each type and member is written; C# is the first." .
 
 # Integration
 :Integration a owl:Class ;
@@ -91,6 +91,11 @@
     rdfs:label "System Folder" ;
     rdfs:comment "The folder that holds one system's details, actual state and plans, and that people share to give someone the system." .
 
+# Tools
+:CodeEditor a owl:Class ;
+    rdfs:label "Code Editor" ;
+    rdfs:comment "The app on the architect's machine where they read and change code, picked once per machine (or the computer's default app until they do), which the product opens a build unit's, code file's, type's or member's file in, at the line where it's written." .
+
 # ---------------------------------------------------------------------------------------------
 # Relationships
 # ---------------------------------------------------------------------------------------------
@@ -134,6 +139,11 @@
     rdfs:label "has many" ;
     rdfs:domain :BuildUnit ;
     rdfs:range :Type .
+
+:codeFileHasMembers a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :CodeFile ;
+    rdfs:range :Member .
 
 :codeFileHasSourceIntegrationPoints a owl:ObjectProperty ;
     rdfs:label "has many" ;
@@ -368,6 +378,26 @@
 :namespaceHasTypes a owl:ObjectProperty ;
     rdfs:label "has many" ;
     rdfs:domain :Namespace ;
+    rdfs:range :Type .
+
+:opensBuildUnit a owl:ObjectProperty ;
+    rdfs:label "opens" ;
+    rdfs:domain :CodeEditor ;
+    rdfs:range :BuildUnit .
+
+:opensCodeFile a owl:ObjectProperty ;
+    rdfs:label "opens" ;
+    rdfs:domain :CodeEditor ;
+    rdfs:range :CodeFile .
+
+:opensMember a owl:ObjectProperty ;
+    rdfs:label "opens" ;
+    rdfs:domain :CodeEditor ;
+    rdfs:range :Member .
+
+:opensType a owl:ObjectProperty ;
+    rdfs:label "opens" ;
+    rdfs:domain :CodeEditor ;
     rdfs:range :Type .
 
 :pairsSourceIntegrationPoints a owl:ObjectProperty ;

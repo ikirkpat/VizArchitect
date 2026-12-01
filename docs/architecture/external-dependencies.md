@@ -19,7 +19,8 @@ found in code is marked `fromCode` and may point at a build unit in another comp
 `code/<component-id>.<build-unit-id>.json` per generated build unit, recording when it was last
 generated, why its code wasn't found if it wasn't, its public namespaces, folders, files, types and
 members (each by a key the language adapter makes, with its kind, kind label, name and its
-namespace and folder parents), and the "calls", "inherits" and "implements" links that start in it,
+namespace and folder parents, and for types and members the file they're written in (a path inside
+the code location) and the line, written as `null` when absent), and the "calls", "inherits" and "implements" links that start in it,
 one `external-packages/<name>@<version>.json` per external package, recording its name, version,
 whether it's a platform library, and only the namespaces, types and members the system's code
 touches, and one
@@ -50,13 +51,25 @@ its folder while a system is open and re-reads it when the other app changes it.
 in a temporary folder or an in-memory fake. Used by VizArchitect.App.Desktop and
 VizArchitect.App.Cli.
 
+### Machine code editor settings (`code-editor.json`)
+One JSON file per user at `<app-data>/VizArchitect/code-editor.json`, never shared. Holds the code
+editor the user picked on this machine (an editor ID and, for Other…, the command they typed) and
+whether the "pick an editor" hint has been shown. Written right away by `JsonCodeEditorSettings`
+(`src/Core/VizArchitect.Core/Settings/`) through `SafeFileWriter`; read on each Open in Editor.
+The path is `VizArchitectCoreOptions.CodeEditorSettingsFilePathInUse()`: the
+`CodeEditorSettingsFilePath` option if set, else `code-editor.json` beside the code location
+settings file (neither app sets it, so it's the same place as
+`DefaultCodeEditorSettingsFilePath()`). Tests use a temporary file, `FakeCodeEditorSettings` or
+`FakeMachineSettings`. Used by VizArchitect.App.Desktop.
+
 ### The user's code
 The code each build unit's code path points to, inside the system's code location: for C#, a
 `.csproj` and the `.cs` files it compiles. Read only, and only when the user generates or
 refreshes a build unit; never written. Read by `CSharpCodeAdapter`
 (`src/Adapters/VizArchitect.CodePort.Net/`) through MSBuild and Roslyn. Its integration tests
 use sample projects in `tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests/TestProjects/`.
-Used by VizArchitect.App.Desktop and VizArchitect.App.Cli.
+Each code level also checks that its boxes' files exist (and whether a build unit's code path is a
+folder), through `IDiskProbe` (`FileSystemDiskProbe`). Used by VizArchitect.App.Desktop and VizArchitect.App.Cli.
 
 ## External Systems
 
@@ -66,3 +79,11 @@ build host process to evaluate a C# project exactly as `dotnet build` does. No n
 it's missing, or the project hasn't been restored, the build unit gets a "code not found" reason
 instead of contents. Used by VizArchitect.App.Desktop and VizArchitect.App.Cli through
 `VizArchitect.CodePort.Net`.
+
+### The architect's code editor
+The editor the architect picked on this machine (VS Code, Rider, Visual Studio, or another one's
+command), or the OS's default app for the file. The desktop starts it as a process, with the file
+and line, on Open in Editor (`ProcessCodeEditorLauncher` in
+`src/Apps/VizArchitect.App.Desktop/Launching/`), and never talks to it afterwards. Not found or
+not startable → an error message pointing to Edit → Code Editor…. Used by
+VizArchitect.App.Desktop.

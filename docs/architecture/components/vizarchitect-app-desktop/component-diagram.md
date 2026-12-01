@@ -27,8 +27,12 @@ flowchart TB
         DialogImpl["AvaloniaDialogService\nOS folder pickers, app dialogs"]
     end
 
+    subgraph LAUNCH["Launching  (Launching/)"]
+        Launcher["ICodeEditorLauncher\nProcessCodeEditorLauncher, KnownCodeEditors"]
+    end
+
     subgraph API["VizArchitect.Core.Api  (src/Core/VizArchitect.Core.Api)"]
-        ApiPorts["ISystemSessions, IOpenSystem\nSystemDto, ComponentDto, BuildUnitDto, ..."]
+        ApiPorts["ISystemSessions, IOpenSystem, IMachineSettings\nSystemDto, ComponentDto, BuildUnitDto, ..."]
     end
 
     subgraph COMMON["VizArchitect.Domain.Common  (src/Core/VizArchitect.Domain.Common)"]
@@ -61,6 +65,7 @@ flowchart TB
     SystemFolder[("System folder\nsystem.json, components/*.json,\nbuild-units/*.json, code/*.json,\nexternal-packages/*.json")]
     UserCode[("The user's code\n.csproj + .cs, read only")]
     MachineSettings[("Machine settings\napp-data/VizArchitect/code-locations.json")]
+    CodeEditor[["Architect's code editor\n(separate process)"]]
 
     Composition -->|"creates"| MainVm
     Composition -->|"creates"| Windows
@@ -84,6 +89,10 @@ flowchart TB
     MainVm -->|"CreateNew, Open, Save, edits"| ApiPorts
     DialogVms -->|"CreateNew, edits"| ApiPorts
     MainVm -.->|"listens to IOpenSystem.Changed"| ApiPorts
+    MainVm -->|"code editor pick via IMachineSettings"| ApiPorts
+    MainVm -->|"Open in Editor"| Launcher
+    Launcher -.->|"starts a process with file + line"| CodeEditor
+    Composition -->|"creates"| Launcher
     Adapters -.->|"implements"| ApiPorts
     Adapters --> Sessions
     ApiPorts --> Common
@@ -103,6 +112,7 @@ flowchart TB
 - Only Core and the C# adapter are in the dependency injection container (`AddVizArchitectCore`, `AddCSharpCodeAdapter`). `App.CreateMainWindow` (`App.axaml.cs`) builds the app's own pieces with `new`; tests build the same pieces with fakes of `VizArchitect.Core.Api` instead.
 - The app references `VizArchitect.Core` only for `AddVizArchitectCore`; the boundary is a convention, not enforced by visibility.
 - The app references `VizArchitect.CodePort.Net` only for `AddCSharpCodeAdapter`; all work with the adapter goes through Core.
+- `Launching/` is the only place the app starts another program: the code editor, which it never talks to after starting it. Core's `CodeSpotFinder` and the code editor settings file (`code-editor.json`) sit behind `IOpenSystem.CodeMapFor` and `IMachineSettings` and are left out of the Core box to keep the diagram readable.
 - Nothing in the app writes files itself. Every read and write of the system folder and the settings file goes through `VizArchitect.Core.Api` to `VizArchitect.Core`.
 - The system folder isn't written until File → Save. The machine settings file is written as soon as the user sets this machine's code location.
 - `GroupLayout` only places the boxes; `MapCanvas` draws them itself. Box positions are not saved.

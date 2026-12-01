@@ -42,7 +42,8 @@ files it reads and writes through `VizArchitect.Core`.
 ### The screen
 
 - **One main window, one menu bar.** The main window holds the File menu (New system, Open system,
-  Save, Exit), the Edit menu (Edit System Code Location, Refresh All Code), the View menu (Fit to
+  Save, Exit), the Edit menu (Edit System Code Location, Refresh All Code, Code Editor… (pick the
+  editor Open in Editor uses on this machine; works with no system open and while read-only)), the View menu (Fit to
   View, Reset Layout, the checkable Group Code by Folder (it and every other check item, Line
   Labels' too, keep the menu open when clicked, so several can be changed in a row), Show External Packages, Show Platform
   Libraries and Show Other Build Units (on a build unit's code levels only), the Line Labels submenu with a checkable entry per integration pattern, the Layout submenu (Top to Bottom, the default: groups of boxes go down the map, each in rows, with the boxes looked at at the top; or Left to Right: groups go across the map, each in columns, with the boxes looked at on the left; switching asks first, since every level is laid out again; screen state, never saved), Hide All Connections (Ctrl+': takes every line off the level shown, kept per level while the system is open and never saved) and Show All Connections, Find… (Ctrl+F: finds any component, build unit or code by part of its name, best match first (how much of the name the search covers), and among equal matches this level's items first, then the ones inside it, then, with Search Entire System checked, the rest; picking one opens its level, selects it and centers the view on it), and Show
@@ -84,7 +85,9 @@ files it reads and writes through `VizArchitect.Core`.
   box goes where you right-clicked. Right-clicking an item selects it and opens its menu (open system:
   Open; external system: Edit, Rename, Remove; component: Open, Edit, Rename, Remove; build unit:
   Open, Edit, Rename, Edit Code, Generate Code / Refresh Code, Expand / Collapse, Remove; code
-  boxes: Open, Expand / Collapse; every box also has Hide, then Show Connections To This and Show
+  boxes: Open, Expand / Collapse; Open in Editor (Ctrl+G / Cmd+G) on build units whose code path is
+  a file, code files, types and members of owned build units, shown before Hide; not on
+  namespaces, folders, packages or components; every box also has Hide, then Show Connections To This and Show
   Connections From This (enabled while the level's connections are hidden), before Remove where
   there is one; a
   hand-made or saved link: Remove; a line with a mismatch: Refresh; a line with rolled-up code
@@ -127,7 +130,8 @@ files it reads and writes through `VizArchitect.Core`.
 - **The selected item is removed with Delete or Backspace**, as the menu's Remove does. Removing
   a box asks first; removing a link doesn't. The open system's box can't be removed. One thing (a box or a line) is selected at a time.
 - **Menu items have shortcuts** using the platform's command key (Ctrl on Windows and Linux,
-  Cmd on macOS): New system (N), Open system (O), Save (S), Edit System Code Location (Shift+L), Refresh All Code (R), Fit to View (V), Reset Layout (L). Expand / Collapse is Ctrl+E (Cmd+E) and Hide is Ctrl+H (Cmd+H) on the map. The menu shows them, and each runs
+  Cmd on macOS): New system (N), Open system (O), Save (S), Edit System Code Location (Shift+L), Refresh All Code (R), Fit to View (V), Reset Layout (L). Expand / Collapse is Ctrl+E (Cmd+E), Hide is Ctrl+H (Cmd+H) and Open in Editor is Ctrl+G
+  (Cmd+G) on the map, shown in the box menu. The menu shows them, and each runs
   through a window key binding bound to its menu item's command, so it's greyed out when the
   item is.
 - **Anything that needs input opens a modal dialog owned by the main window.** OK applies the
@@ -142,7 +146,7 @@ files it reads and writes through `VizArchitect.Core`.
   desktop) holds the system's edit lock, the app is read only: every command that would change
   the system is off (Edit System Code Location, Refresh All Code, Group Code by Folder, the
   buttons above the map, every Add / Edit / Rename / Remove / Generate menu item, linking and
-  Delete), and opening, expanding, hiding, Find and the View menu stay on. A banner above the map
+  Delete), and opening, expanding, hiding, Find, Open in Editor and the View menu stay on. A banner above the map
   names the app holding the lock and since when; for a command-line session it offers Take Over,
   which asks first. With nothing unsaved, the app reloads what other apps save, keeping the
   user's place.
@@ -202,6 +206,10 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
    which the app never calls directly except `AddVizArchitectCore` at startup.
    `VizArchitect.Domain.Common` holds the value types and errors both sides share. Core knows
    nothing about the app.
+6. **Launching** (`Launching/`) — starts outside programs the app hands off to:
+   `ICodeEditorLauncher` and `ProcessCodeEditorLauncher`, which opens a file at a line in the
+   picked code editor (`KnownCodeEditors`) or the OS default app. The interface depends on
+   Core.Api DTOs only; view models use it so they can be tested with a fake.
 
 #### Thematic Rules:
 
@@ -217,7 +225,7 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   through its DTOs (`Current`, `CodeLocations`). They never see a Core type.
 - After a change, screens re-read what they show from `IOpenSystem.Current` when it raises
   `Changed`. A command doesn't patch its own screen state from the result of a change.
-- Only Core and the language adapters it reads code with are in the dependency injection container. The app asks it for `ISystemSessions` at
+- Only Core and the language adapters it reads code with are in the dependency injection container. The app asks it for `ISystemSessions` and `IMachineSettings` at
   startup and passes it down through constructors; the app's own services, view models and windows
   are created with `new` in `App.CreateMainWindow`.
 - The app's tests follow the same rule: they fake Core.Api (`FakeSystemSessions`,
@@ -311,6 +319,12 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   `IDialogService.ShowError`. Anything else is left to crash.
 - **Guard before leaving.** Every action that leaves the open system first awaits
   `UnsavedWorkGuard.ConfirmLeave` and stops if it returns false.
+
+### Launching
+
+- **Behind an interface, failures as `IOException`.** A launcher turns a program that can't be
+  started into an `IOException` with a message for the user (`MapText.CodeEditorCannotStartFormat`),
+  so commands catch it like any file error.
 
 ### Dialog service
 

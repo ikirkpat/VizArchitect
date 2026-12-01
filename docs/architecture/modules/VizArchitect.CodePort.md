@@ -18,7 +18,7 @@ The project file (`VizArchitect.CodePort.csproj`) references only
 
 - **The project root** — every type is in the root folder and the `VizArchitect.CodePort`
   namespace: the port `ICodeAdapter.cs`, the read result `CodeReadResult.cs` and the records it
-  holds (`CodeNodeInfo.cs`, `CodeLinkInfo.cs`, `CodeTargetInfo.cs`, `CodePackageInfo.cs`), and the
+  holds (`CodeNodeInfo.cs`, `CodeLinkInfo.cs`, `CodeTargetInfo.cs`, `CodePackageInfo.cs`, `CodeSpotInfo.cs`), and the
   `CodeLinkKind.cs` enum.
 
 Core depends on this module only through `ICodeAdapter`, and never names an adapter class: it
@@ -50,7 +50,10 @@ with a `<param>` tag (`CodeNodeInfo.cs`, `CodeLinkInfo.cs`, `CodeTargetInfo.cs`,
 file, type, member), which decides its place in each grouping and its points; the language's own
 word for it goes in `KindLabel` (such as «record»), which Core only shows. A node names both of its
 parents (`NamespaceParent`, `FolderParent`), so one tree serves both groupings. Nodes are named by
-`CodeKey`, an opaque string the adapter makes and only it reads.
+`CodeKey`, an opaque string the adapter makes and only it reads. A type or member names where it's
+written (`Spot`, a `CodeSpotInfo`: the file's full path and the 1-based line of its name); for a
+type split over several files, the first by path order, the same file its folder parent is. Other
+nodes have none.
 
 A link's far end says where it is (`CodeTargetInfo`): in the project read (neither `ProjectPath`
 nor `PackageKey` set), in another project (`ProjectPath`, a full path), or in a package

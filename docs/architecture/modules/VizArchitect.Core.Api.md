@@ -17,12 +17,12 @@ carry. It references no NuGet packages.
 ## Project layout
 
 - **The project root** — every type is in the root folder and the `VizArchitect.Core.Api`
-  namespace: the two interfaces (`ISystemSessions.cs`, `IOpenSystem.cs`), the DTOs
+  namespace: the three interfaces (`ISystemSessions.cs`, `IOpenSystem.cs`, `IMachineSettings.cs`), the DTOs
   (`SystemDto`, `ComponentDto`, `BuildUnitDto`, `CodeLocationsDto`, `FolderCheckDto`,
   `ExternalSystemDto`, `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `LinkEndRef`, `SourcePointDto`, `LinkTargetsDto`,
   `LinkPairDto`, `LinkTargetDto`, `BuildUnitRef`, `LanguageAdapterDto`, `ExternalPackageDto`,
   `CodeOwnerRef`, `CodeMapRequest`, `CodeScopeRef`, `CodeBoxRef`, `CodeMapDto`, `CodeBoxDto`,
-  `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`), `EditLockHolder`, and `OpenSystemChangedEventArgs`. `ItemKind` is in
+  `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`), `EditLockHolder`, and `OpenSystemChangedEventArgs`. `ItemKind` is in
   `VizArchitect.Domain.Common`.
 
 Front ends depend on this module and on `VizArchitect.Domain.Common`. Core implements the
@@ -65,8 +65,14 @@ factories on `ISystemSessions` (`CreateNew`, `Open`, which takes an optional edi
 token, or null for the desktop or a one-off command), and `StartEditSession`, which returns the
 session's token. `TakeOverEditLock`, `Close` and `EndEditSession` are writes like the rest, and
 every write may throw `EditLockedException`. `CodeMapFor` is a read that does the map's
-thinking: the app passes what's shown and expanded, and draws what comes back. `LinkTargetsFor` takes a `LinkEndRef`, so it
+thinking: the app passes what's shown and expanded, and draws what comes back. Each box carries
+its `Spot`: where its code is on this machine (full path, path inside the code location, line) or
+why not (`Problem`), or null when it has nothing to open. `LinkTargetsFor` takes a `LinkEndRef`, so it
 works for a build unit or a system.
+
+`IMachineSettings` holds this machine's code editor pick: `CodeEditor` and `HasShownEditorHint`
+are reads; `SetCodeEditor` and `MarkEditorHintShown` are writes returning `Task`. It needs no open
+system.
 
 To add an action, add one method to `IOpenSystem` with its exceptions documented. Then implement it
 in Core's `OpenSystemApi`, and add it to the app's test fake (`FakeOpenSystem`).
@@ -95,12 +101,12 @@ to its folder, just after `Changed`; both are raised on the thread that opened t
   (`OpenSystemApiTests.cs`, `SystemSessionsApiTests.cs`, `SystemMapperTests.cs`). How
   `AddVizArchitectCore` wires the settings file is integration tested in
   `tests/Core/VizArchitect.Core.IntegrationTests/ApiAdapters/AddVizArchitectCoreTests.cs`.
-- Front ends test against fakes of the interfaces: `FakeSystemSessions` and `FakeOpenSystem` in
-  `tests/Apps/VizArchitect.App.Fakes/`, used by the desktop's and the command-line app's tests.
+- Front ends test against fakes of the interfaces: `FakeSystemSessions`, `FakeOpenSystem` and
+  `FakeMachineSettings` in `tests/Apps/VizArchitect.App.Fakes/`, used by the desktop's and the command-line app's tests.
   `FakeOpenSystem.LockBy(holder, since)` makes another app hold the edit lock (writes then throw
   `EditLockedException`), and `RaiseFolderChanged(system)` acts out another app's save. They keep a `SystemDto` in memory without
   Core's rules; a test scripts a rule failure with `FakeOpenSystem.FailNextWith(message)`.
   `FakeOpenSystem` also answers scripted `CodeMapDto`s per scope (`ScriptCodeMap`, or
   `AnswerCodeMap` for answers that depend on the request), records `GenerateCode` calls, and can
   hold a run open (`GenerateGate`) or give a build unit a "code not found" reason
-  (`FailGenerateWith`).
+  (`FailGenerateWith`). Its scripted boxes can carry a `Spot`.
