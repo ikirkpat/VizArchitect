@@ -190,4 +190,24 @@ public static class MapText
 
   /// <summary>Removes the selected link: a link line's menu item.</summary>
   public const string RemoveIntegration = "Remove";
+
+  /// <summary>Opens the selected box's code in the code editor: a box menu item.</summary>
+  public const string OpenInEditor = "Open in Editor";
+
+  /// <summary>The key, with the platform's command key, that runs Open in Editor.</summary>
+  public const string OpenInEditorShortcutKey = "G";
+
+  /// <summary>Why the code editor didn't open: {0} is the program, {1} what went wrong.</summary>
+  public const string CodeEditorCannotStartFormat =
+    "The code editor couldn't be started ({0}): {1} Check that it's installed and on the path, or pick another with Edit → Code Editor….";
+
+  /// <summary>The title of the hint shown the first time code opens in the computer's default app.</summary>
+  public const string EditorHintTitle = "Pick a code editor";
+
+  /// <summary>The hint shown the first time code opens in the computer's default app.</summary>
+  public const string EditorHintQuestion =
+    "The file opened in your computer's default app, at the top. Pick a code editor to open code at the line it's written on.";
+
+  /// <summary>Confirms the code editor hint, opening Edit → Code Editor….</summary>
+  public const string EditorHintConfirm = "Pick Editor…";
 }

@@ -272,6 +272,49 @@ public class KeyboardTests
     Assert.Equal(new[] { MapViewRequest.ResetLayout }, requests);
   }
 
+  [AvaloniaFact]
+  public void CtrlG_OnASelectedType_OpensItInTheEditor()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeMachineSettings settings = new FakeMachineSettings();
+    settings.Editor = new CodeEditorDto("vscode", null);
+    ScriptedCodeEditorLauncher launcher = new ScriptedCodeEditorLauncher();
+    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, settings, launcher);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      NewSystemDialogViewModel dialog = (NewSystemDialogViewModel)dialogViewModel;
+      dialog.IdText = "shop";
+      dialog.Name = "Shop";
+      return dialog.Confirm();
+    });
+    window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    ItemId ordersId = ItemId.Parse("orders");
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ordersId, ItemId.Parse("api"));
+    CodeScopeRef apiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(api));
+    CodeSpotDto spot = new CodeSpotDto(Path.GetFullPath("/code/shop/src/Order.cs"), CodePath.Parse("src/Order.cs"), 12, null);
+    CodeBoxRef orderRef = CodeBoxRef.ForNode(api, CodeKey.Parse("T:Shop.Order"));
+    CodeBoxDto order = new CodeBoxDto(orderRef, "Order", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false, Spot: spot);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    openSystem.AddComponent(ordersId, "Orders", null);
+    openSystem.AddBuildUnit(ordersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    openSystem.ScriptCodeMap(apiScope, new CodeMapDto(new[] { order }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    viewModel.Map.OpenCode(apiScope);
+    Dispatcher.UIThread.RunJobs();
+    viewModel.Map.Level.SelectedBox = viewModel.Map.Level.Boxes[0];
+    CanvasOf(window).Focus();
+
+    // When
+    PressCommandKey(window, Key.G, PhysicalKey.G);
+
+    // Then
+    Assert.Equal(spot, Assert.Single(launcher.Opened).Spot);
+  }
+
   private static void PressCommandKey(
     MainWindow window,
     Key key,
@@ -286,13 +329,13 @@ public class KeyboardTests
 
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs, FakeSystemSessions sessions)
   {
-    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings());
+    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
   }
 
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
   {
     FakeSystemSessions sessions = new FakeSystemSessions();
-    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings());
+    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
   }
 
   private static void StartSystemWithComponent(

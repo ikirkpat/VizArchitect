@@ -25,14 +25,16 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   /// <param name="generateCode">Generates build units' code, showing the map as busy.</param>
   /// <param name="openCode">Shows a code level, such as a build unit's.</param>
   /// <param name="showOptions">What the View menu says to show: platform libraries, external packages.</param>
+  /// <param name="openInEditor">Opens a build unit's code in the code editor, or shows why it can't be opened.</param>
   public ComponentLevelViewModel(
     IOpenSystem openSystem,
     ItemId componentId,
     IDialogService dialogs,
     Func<IReadOnlyList<BuildUnitRef>, Task> generateCode,
     Action<CodeScopeRef> openCode,
-    Func<CodeShowOptions> showOptions)
-    : base(openSystem, dialogs)
+    Func<CodeShowOptions> showOptions,
+    Func<CodeSpotDto, Task> openInEditor)
+    : base(openSystem, dialogs, openInEditor)
   {
     ComponentId = componentId;
     this.generateCode = generateCode;

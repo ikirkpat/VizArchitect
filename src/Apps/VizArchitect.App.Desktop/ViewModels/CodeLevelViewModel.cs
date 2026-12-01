@@ -30,14 +30,16 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   /// <param name="openCode">Shows another code level.</param>
   /// <param name="generateCode">Generates build units' code, showing the map as busy.</param>
   /// <param name="showOptions">What the View menu says to show: platform libraries, external packages.</param>
+  /// <param name="openInEditor">Opens a box's code in the code editor, or shows why it can't be opened.</param>
   public CodeLevelViewModel(
     IOpenSystem openSystem,
     CodeScopeRef scope,
     IDialogService dialogs,
     Action<CodeScopeRef> openCode,
     Func<IReadOnlyList<BuildUnitRef>, Task> generateCode,
-    Func<CodeShowOptions> showOptions)
-    : base(openSystem, dialogs)
+    Func<CodeShowOptions> showOptions,
+    Func<CodeSpotDto, Task> openInEditor)
+    : base(openSystem, dialogs, openInEditor)
   {
     Scope = scope;
     this.openCode = openCode;

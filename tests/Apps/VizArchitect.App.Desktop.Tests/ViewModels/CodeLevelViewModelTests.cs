@@ -1,4 +1,5 @@
 using System.Globalization;
+using VizArchitect.App.Desktop.Launching;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Fakes;
 using VizArchitect.App.Desktop.Text;
@@ -160,7 +161,7 @@ public class CodeLevelViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
     openSystem.ScriptCodeMap(ApiScope, MapOf(Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type)));
-    CodeLevelViewModel level = new CodeLevelViewModel(openSystem, ApiScope, dialogs, scope => { }, NoGeneration, () => CodeShowOptions.Default);
+    CodeLevelViewModel level = new CodeLevelViewModel(openSystem, ApiScope, dialogs, scope => { }, NoGeneration, () => CodeShowOptions.Default, NoCodeEditor.Open);
     SourcePointDto reference = new SourcePointDto(ItemId.Parse("reference"), "reference", IntegrationIcon.Call);
 
     // When
@@ -318,7 +319,8 @@ public class CodeLevelViewModelTests
         generated.Add(refs);
         return Task.CompletedTask;
       },
-      () => CodeShowOptions.Default);
+      () => CodeShowOptions.Default,
+      NoCodeEditor.Open);
 
     level.SelectedLine = level.Lines[0];
 
@@ -498,7 +500,7 @@ public class CodeLevelViewModelTests
     CodeLineDto rolledUp = new CodeLineDto(root.Ref, orders.Ref, "references", 5, null, ArrowHeadStyle.Open, breakdown, IsRollUp: true);
     openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(new[] { root, orders }, new[] { rolledUp }, ApiPath));
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    CodeLevelViewModel level = new CodeLevelViewModel(openSystem, ApiScope, dialogs, opened => { }, NoGeneration, () => CodeShowOptions.Default);
+    CodeLevelViewModel level = new CodeLevelViewModel(openSystem, ApiScope, dialogs, opened => { }, NoGeneration, () => CodeShowOptions.Default, NoCodeEditor.Open);
     level.SelectedLine = level.Lines[0];
 
     // When
@@ -587,6 +589,177 @@ public class CodeLevelViewModelTests
     Assert.Contains(OrdersId.Value, ordersKey);
   }
 
+  [Fact]
+  public async Task OpenInEditor_TypeWithSpotAndPickedEditor_OpensItsFileAtItsLineInThatEditor()
+  {
+    // Given
+    FakeMachineSettings settings = new FakeMachineSettings();
+    CodeEditorDto vsCode = new CodeEditorDto(KnownCodeEditors.VsCodeId, null);
+    settings.Editor = vsCode;
+    ScriptedCodeEditorLauncher launcher = new ScriptedCodeEditorLauncher();
+    CodeSpotDto spot = OrderSpotAtLine(12);
+    CodeLevelViewModel level = LevelWithOrderBox(spot, settings, launcher, new ScriptedDialogService());
+
+    // When
+    await level.OpenInEditorCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(new OpenedCode(spot, vsCode), Assert.Single(launcher.Opened));
+  }
+
+  [Fact]
+  public async Task OpenInEditor_BoxWithAProblem_ShowsTheProblemAndOpensNothing()
+  {
+    // Given
+    ScriptedCodeEditorLauncher launcher = new ScriptedCodeEditorLauncher();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    CodeSpotDto spot = new CodeSpotDto(null, null, null, "Refresh first.");
+    CodeLevelViewModel level = LevelWithOrderBox(spot, new FakeMachineSettings(), launcher, dialogs);
+
+    // When
+    await level.OpenInEditorCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(new[] { "Refresh first." }, dialogs.ErrorsShown);
+    Assert.Empty(launcher.Opened);
+  }
+
+  [Fact]
+  public async Task OpenInEditor_NoEditorPicked_OpensWithTheDefaultAppAndOffersTheHintOnce()
+  {
+    // Given
+    FakeMachineSettings settings = new FakeMachineSettings();
+    ScriptedCodeEditorLauncher launcher = new ScriptedCodeEditorLauncher();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerConfirm(false);
+    CodeLevelViewModel level = LevelWithOrderBox(OrderSpotAtLine(12), settings, launcher, dialogs);
+
+    // When
+    await level.OpenInEditorCommand.ExecuteAsync(null);
+    await level.OpenInEditorCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(2, launcher.Opened.Count);
+    Assert.All(launcher.Opened, opened => Assert.Null(opened.Editor));
+    Assert.Equal(new[] { MapText.EditorHintQuestion }, dialogs.ConfirmQuestionsAsked);
+    Assert.True(settings.IsHintShown);
+  }
+
+  [Fact]
+  public async Task OpenInEditor_HintAccepted_OpensTheCodeEditorDialog()
+  {
+    // Given
+    FakeMachineSettings settings = new FakeMachineSettings();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerConfirm(true);
+    dialogs.AnswerDialog(dialog => ((CodeEditorDialogViewModel)dialog).Confirm());
+    CodeLevelViewModel level = LevelWithOrderBox(OrderSpotAtLine(12), settings, new ScriptedCodeEditorLauncher(), dialogs);
+
+    // When
+    await level.OpenInEditorCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.NotNull(settings.Editor);
+  }
+
+  [Fact]
+  public async Task OpenInEditor_WhenTheEditorCannotStart_ShowsTheError()
+  {
+    // Given
+    FakeMachineSettings settings = new FakeMachineSettings();
+    settings.Editor = new CodeEditorDto(KnownCodeEditors.RiderId, null);
+    ScriptedCodeEditorLauncher launcher = new ScriptedCodeEditorLauncher();
+    launcher.FailNextWith("Rider isn't installed.");
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    CodeLevelViewModel level = LevelWithOrderBox(OrderSpotAtLine(12), settings, launcher, dialogs);
+
+    // When
+    await level.OpenInEditorCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(new[] { "Rider isn't installed." }, dialogs.ErrorsShown);
+  }
+
+  [Fact]
+  public async Task OpenInEditor_WhileAnotherAppHoldsTheEditLock_StillOpens()
+  {
+    // Given
+    FakeMachineSettings settings = new FakeMachineSettings();
+    settings.Editor = new CodeEditorDto(KnownCodeEditors.VsCodeId, null);
+    ScriptedCodeEditorLauncher launcher = new ScriptedCodeEditorLauncher();
+    CodeLevelViewModel level = LevelWithOrderBox(OrderSpotAtLine(12), settings, launcher, new ScriptedDialogService());
+    FakeOpenSystem openSystem = (FakeOpenSystem)level.OpenSystem;
+    openSystem.LockBy(EditLockHolder.CliSession, new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero));
+
+    // When
+    bool canRun = level.OpenInEditorCommand.CanExecute(null);
+    await level.OpenInEditorCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.True(canRun);
+    Assert.Single(launcher.Opened);
+  }
+
+  [Fact]
+  public void OpenInEditor_SelectedBoxWithNoSpot_CannotRun()
+  {
+    // Given
+    CodeLevelViewModel level = LevelWithOrderBox(null, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new ScriptedDialogService());
+
+    // When
+    bool canRun = level.OpenInEditorCommand.CanExecute(null);
+
+    // Then
+    Assert.False(canRun);
+  }
+
+  [Fact]
+  public void OpenInEditor_NothingSelected_CannotRun()
+  {
+    // Given
+    CodeLevelViewModel level = LevelWithOrderBox(OrderSpotAtLine(12), new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new ScriptedDialogService());
+    level.SelectedBox = null;
+
+    // When
+    bool canRun = level.OpenInEditorCommand.CanExecute(null);
+
+    // Then
+    Assert.False(canRun);
+  }
+
+  private static CodeSpotDto OrderSpotAtLine(int line)
+  {
+    string filePath = Path.GetFullPath("/code/shop/src/Order.cs");
+    return new CodeSpotDto(filePath, CodePath.Parse("src/Order.cs"), line, null);
+  }
+
+  // A code level showing the Order type, with the given spot, selected, whose Open in Editor uses
+  // a real CodeEditorOpener over these fakes.
+  private static CodeLevelViewModel LevelWithOrderBox(
+    CodeSpotDto? spot,
+    FakeMachineSettings settings,
+    ScriptedCodeEditorLauncher launcher,
+    ScriptedDialogService dialogs)
+  {
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type) with { Spot = spot };
+    openSystem.ScriptCodeMap(ApiScope, MapOf(order));
+    CodeEditorPicker picker = new CodeEditorPicker(settings, dialogs);
+    CodeEditorOpener opener = new CodeEditorOpener(settings, launcher, picker, dialogs);
+
+    CodeLevelViewModel level = new CodeLevelViewModel(
+      openSystem,
+      ApiScope,
+      dialogs,
+      scope => { },
+      NoGeneration,
+      () => CodeShowOptions.Default,
+      opener.Open);
+
+    level.SelectedBox = level.Boxes[0];
+    return level;
+  }
+
   internal static FakeOpenSystem OpenSystemWithApi(bool hasCode)
   {
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
@@ -603,7 +776,7 @@ public class CodeLevelViewModelTests
   internal static CodeLevelViewModel NewLevel(FakeOpenSystem openSystem, CodeScopeRef scope, Action<CodeScopeRef>? openCode = null)
   {
     Action<CodeScopeRef> open = openCode ?? (opened => { });
-    return new CodeLevelViewModel(openSystem, scope, new ScriptedDialogService(), open, NoGeneration, () => CodeShowOptions.Default);
+    return new CodeLevelViewModel(openSystem, scope, new ScriptedDialogService(), open, NoGeneration, () => CodeShowOptions.Default, NoCodeEditor.Open);
   }
 
   internal static CodeMapDto MapOf(params CodeBoxDto[] boxes)

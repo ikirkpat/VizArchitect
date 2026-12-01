@@ -130,7 +130,7 @@ public class ViewMenuTests
   private static MainWindow ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs)
   {
     dialogs = new ScriptedDialogService();
-    viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings());
+    viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     return window;

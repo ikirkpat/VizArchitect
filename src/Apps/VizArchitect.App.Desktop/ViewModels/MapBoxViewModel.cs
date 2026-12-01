@@ -65,6 +65,7 @@ public sealed class MapBoxViewModel
     BaseTypesText = BaseTypesTextOf(box.BaseTypes);
     Distance = box.Distance;
     LayoutGroupKey = KeyOf(CodeBoxRef.ForOwner(box.Ref.Owner));
+    Spot = box.Spot;
   }
 
   // A copy of a box holding other children.
@@ -85,6 +86,7 @@ public sealed class MapBoxViewModel
     BaseTypesText = source.BaseTypesText;
     Distance = source.Distance;
     LayoutGroupKey = source.LayoutGroupKey;
+    Spot = source.Spot;
   }
 
   /// <summary>
@@ -146,6 +148,12 @@ public sealed class MapBoxViewModel
   /// The build unit, package or code node a code level's box stands for; null on other levels.
   /// </summary>
   public CodeBoxRef? Node { get; }
+
+  /// <summary>
+  /// Where the box's code is on this machine, or why it can't be opened, as Core gave it; null when
+  /// the box has no code to open (and on levels above a component's).
+  /// </summary>
+  public CodeSpotDto? Spot { get; }
 
   /// <summary>
   /// The label shown above the name, such as «class», or null for no label.

@@ -36,15 +36,28 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private readonly HashSet<string> connectionsShownTo = new HashSet<string>();
   private readonly HashSet<string> connectionsShownFrom = new HashSet<string>();
   private bool areConnectionsHidden;
+  private readonly Func<CodeSpotDto, Task>? openInEditor;
 
   /// <summary>
-  /// Creates a level of the open system's map.
+  /// Creates a level of the open system's map whose boxes have no code to open.
   /// </summary>
   protected MapLevelViewModel(IOpenSystem openSystem, IDialogService dialogs)
   {
     OpenSystem = openSystem;
     Dialogs = dialogs;
     openSystem.Changed += OnOpenSystemChanged;
+  }
+
+  /// <summary>
+  /// Creates a level of the open system's map whose boxes can open their code in the code editor.
+  /// </summary>
+  /// <param name="openSystem">The system shown.</param>
+  /// <param name="dialogs">Shows dialogs and messages.</param>
+  /// <param name="openInEditor">Opens a box's code, or shows why it can't be opened.</param>
+  protected MapLevelViewModel(IOpenSystem openSystem, IDialogService dialogs, Func<CodeSpotDto, Task> openInEditor)
+    : this(openSystem, dialogs)
+  {
+    this.openInEditor = openInEditor;
   }
 
   /// <summary>
@@ -585,6 +598,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
     CollapseCommand.NotifyCanExecuteChanged();
     ToggleExpandCommand.NotifyCanExecuteChanged();
     HideCommand.NotifyCanExecuteChanged();
+    OpenInEditorCommand.NotifyCanExecuteChanged();
     ShowConnectionsToCommand.NotifyCanExecuteChanged();
     ShowConnectionsFromCommand.NotifyCanExecuteChanged();
     ShowBreakdownCommand.NotifyCanExecuteChanged();
@@ -680,6 +694,17 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   private bool CanHide() => SelectedBox is not null;
+
+  // Opens the selected box's code in the code editor, or says why it can't. Run by the box menu's
+  // Open in Editor and Ctrl+G. It only reads, so it stays on while the system is read only.
+  [RelayCommand(CanExecute = nameof(CanOpenInEditor))]
+  private Task OpenInEditor()
+  {
+    CodeSpotDto spot = SelectedBox!.Spot!;
+    return openInEditor!(spot);
+  }
+
+  private bool CanOpenInEditor() => openInEditor is not null && SelectedBox?.Spot is not null;
 
   // View → Show Hidden: finds hidden boxes by name and shows the ones picked.
   [RelayCommand(CanExecute = nameof(HasHiddenBoxes))]

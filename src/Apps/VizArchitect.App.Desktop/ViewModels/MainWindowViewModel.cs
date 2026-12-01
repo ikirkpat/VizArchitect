@@ -3,6 +3,7 @@ using VizArchitect.App.Desktop.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Dialogs;
+using VizArchitect.App.Desktop.Launching;
 using VizArchitect.Core.Api;
 using VizArchitect.Domain.Common;
 
@@ -16,6 +17,7 @@ public partial class MainWindowViewModel : ObservableObject
   private readonly ISystemSessions sessions;
   private readonly IDialogService dialogs;
   private readonly CodeEditorPicker codeEditorPicker;
+  private readonly CodeEditorOpener codeEditorOpener;
   private readonly UnsavedWorkGuard unsavedWorkGuard;
 
   [ObservableProperty]
@@ -50,11 +52,17 @@ public partial class MainWindowViewModel : ObservableObject
   /// <param name="sessions">Starts and opens systems.</param>
   /// <param name="dialogs">Shows dialogs, pickers and messages.</param>
   /// <param name="machineSettings">This machine's settings, such as the code editor picked.</param>
-  public MainWindowViewModel(ISystemSessions sessions, IDialogService dialogs, IMachineSettings machineSettings)
+  /// <param name="codeEditorLauncher">Starts the code editor for Open in Editor.</param>
+  public MainWindowViewModel(
+    ISystemSessions sessions,
+    IDialogService dialogs,
+    IMachineSettings machineSettings,
+    ICodeEditorLauncher codeEditorLauncher)
   {
     this.sessions = sessions;
     this.dialogs = dialogs;
     codeEditorPicker = new CodeEditorPicker(machineSettings, dialogs);
+    codeEditorOpener = new CodeEditorOpener(machineSettings, codeEditorLauncher, codeEditorPicker, dialogs);
     unsavedWorkGuard = new UnsavedWorkGuard(dialogs, SaveOpenSystem);
   }
 
@@ -438,7 +446,7 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     openSystem.Changed += OnOpenSystemChanged;
-    Map = new SystemMapViewModel(openSystem, dialogs);
+    Map = new SystemMapViewModel(openSystem, dialogs, codeEditorOpener.Open);
     Map.PropertyChanged += OnMapPropertyChanged;
   }
 

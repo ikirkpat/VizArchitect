@@ -187,7 +187,7 @@ public class WorldLinkTests
     FakeSystemSessions sessions = new FakeSystemSessions();
     sessions.PutSystem(folderPath, openSystem);
     dialogs.AnswerFolderToOpen(folderPath);
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings());
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
     MainWindow window = new MainWindow(viewModel);
     window.Show();
 

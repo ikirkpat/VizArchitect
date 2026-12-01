@@ -505,7 +505,7 @@ public class MainWindowViewModelTests
 
   private static MainWindowViewModel NewViewModel(ScriptedDialogService dialogs, FakeSystemSessions sessions)
   {
-    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings());
+    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
   }
 
   [Fact]
@@ -514,7 +514,7 @@ public class MainWindowViewModelTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeMachineSettings settings = new FakeMachineSettings();
-    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, settings);
+    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, settings, new ScriptedCodeEditorLauncher());
     dialogs.AnswerDialog(dialog => ((CodeEditorDialogViewModel)dialog).Confirm());
 
     // When

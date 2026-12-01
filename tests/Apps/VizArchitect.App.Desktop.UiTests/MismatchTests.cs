@@ -93,7 +93,7 @@ public class MismatchTests
   private static MainWindow ShowOrdersLevelWithMissingReference(out MainWindowViewModel viewModel)
   {
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings());
+    viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     dialogs.AnswerDialog(dialogViewModel =>
@@ -122,7 +122,7 @@ public class MismatchTests
   private static MainWindow ShowApiLevel(MismatchDto mismatch, out MainWindowViewModel viewModel, out FakeOpenSystem openSystem)
   {
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings());
+    viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     dialogs.AnswerDialog(dialogViewModel =>

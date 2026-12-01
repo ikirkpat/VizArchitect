@@ -19,7 +19,7 @@ public class CodeEditorTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeMachineSettings settings = new FakeMachineSettings();
-    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, settings);
+    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, settings, new ScriptedCodeEditorLauncher());
     MainWindow window = new MainWindow(viewModel);
     dialogs.AnswerDialog(dialogViewModel =>
     {

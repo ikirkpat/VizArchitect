@@ -17,6 +17,7 @@ namespace VizArchitect.App.Desktop.ViewModels;
 public partial class SystemMapViewModel : ObservableObject
 {
   private readonly IDialogService dialogs;
+  private readonly Func<CodeSpotDto, Task> openInEditor;
   private readonly WorldLevelViewModel worldLevel;
   private readonly SystemLevelViewModel systemLevel;
   private readonly Dictionary<ItemId, ComponentLevelViewModel> componentLevels =
@@ -49,10 +50,14 @@ public partial class SystemMapViewModel : ObservableObject
   /// <summary>
   /// Creates the map for an open system.
   /// </summary>
-  public SystemMapViewModel(IOpenSystem openSystem, IDialogService dialogs)
+  /// <param name="openSystem">The system shown.</param>
+  /// <param name="dialogs">Shows dialogs and messages.</param>
+  /// <param name="openInEditor">Opens a box's code in the code editor, or shows why it can't be opened.</param>
+  public SystemMapViewModel(IOpenSystem openSystem, IDialogService dialogs, Func<CodeSpotDto, Task> openInEditor)
   {
     OpenSystem = openSystem;
     this.dialogs = dialogs;
+    this.openInEditor = openInEditor;
 
     worldLevel = new WorldLevelViewModel(openSystem, dialogs, GoToSystemLevel);
     systemLevel = new SystemLevelViewModel(openSystem, dialogs, OpenComponent);
@@ -101,7 +106,7 @@ public partial class SystemMapViewModel : ObservableObject
   {
     if (!componentLevels.TryGetValue(componentId, out ComponentLevelViewModel? componentLevel))
     {
-      componentLevel = new ComponentLevelViewModel(OpenSystem, componentId, dialogs, GenerateCode, OpenCode, ShowOptions);
+      componentLevel = new ComponentLevelViewModel(OpenSystem, componentId, dialogs, GenerateCode, OpenCode, ShowOptions, openInEditor);
       componentLevels[componentId] = componentLevel;
     }
 
@@ -123,7 +128,7 @@ public partial class SystemMapViewModel : ObservableObject
 
     if (!codeLevels.TryGetValue(scope, out CodeLevelViewModel? codeLevel))
     {
-      codeLevel = new CodeLevelViewModel(OpenSystem, scope, dialogs, OpenCode, GenerateCode, ShowOptions);
+      codeLevel = new CodeLevelViewModel(OpenSystem, scope, dialogs, OpenCode, GenerateCode, ShowOptions, openInEditor);
       codeLevel.PropertyChanged += OnCodeLevelPropertyChanged;
       codeLevels[scope] = codeLevel;
     }

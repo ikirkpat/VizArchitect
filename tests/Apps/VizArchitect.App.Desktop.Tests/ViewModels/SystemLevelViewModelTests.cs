@@ -210,7 +210,7 @@ public class SystemLevelViewModelTests
     FakeOpenSystem openSystem = NewOpenSystem();
     ItemId ordersId = ItemId.Parse("orders");
     openSystem.AddComponent(ordersId, "Orders", null);
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
     MapBoxViewModel ordersBox = map.Level.Boxes[0];
 
     // When
@@ -226,7 +226,7 @@ public class SystemLevelViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystem();
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService());
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
 
     // When
     List<string> headers = map.Level.BoxMenuItems.Select(item => item.Header).ToList();

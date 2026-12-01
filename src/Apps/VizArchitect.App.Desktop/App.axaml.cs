@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using VizArchitect.App.Desktop.Dialogs;
+using VizArchitect.App.Desktop.Launching;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -46,8 +47,9 @@ public partial class App : Application
     IMachineSettings machineSettings = provider.GetRequiredService<IMachineSettings>();
 
     AvaloniaDialogService dialogs = new AvaloniaDialogService(() => desktop.MainWindow!);
+    ProcessCodeEditorLauncher codeEditorLauncher = new ProcessCodeEditorLauncher();
 
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, machineSettings);
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, machineSettings, codeEditorLauncher);
     return new MainWindow(viewModel);
   }
 }
