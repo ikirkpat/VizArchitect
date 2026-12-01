@@ -56,10 +56,12 @@ None. Each shared piece lands in the first action that needs it: A1 gives nodes 
 - [x] T011 [A1] GREEN: make `src/Core/VizArchitect.Core/Generating/ReadMapping.cs` take the code location (from `GenerationRun`, which already uses `openSystem.CodeLocation`) and turn `CodeSpotInfo` into `CodeSpot` with `CodePath.Parse` of the path relative to it, or null when it's outside; `NodeOf` stops being static if it needs the location.
 - [x] T012 [A1] REFACTOR: reuse `GenerationRun`'s existing "inside the code location" check (`IsInsideCodeLocation`) rather than a second copy; re-run `CodeGenerationTests`.
   - *Changed:* the check moved into a new shared helper, `src/Core/VizArchitect.Core/Generating/CodeLocationPaths.cs` (`Inside(codeLocation, fullPath)`), used by both `GenerationRun.OwnerOfProject` and `ReadMapping`.
-- [ ] T013 [P] [A1] RED (Integration): `JsonSystemFolderStoreTests.SaveThenLoad_KeepsEachCodeNodesFileAndLine` in `tests/Core/VizArchitect.Core.IntegrationTests/Storage/JsonSystemFolderStoreTests.cs`. Fails today: `CodeNodeFileDocument` has no `file` / `line`.
-- [ ] T014 [P] [A1] RED (Integration), **guard test**: `JsonSystemFolderStoreTests.Load_CodeFileWrittenWithoutFileAndLine_LoadsNodesWithNoSpot` (a hand-written format-5 `code/*.json` without the fields). Passes today; guards that older folders still open.
-- [ ] T015 [A1] GREEN: add `string? File` and `int? Line` to `src/Core/VizArchitect.Core/Storage/CodeNodeFileDocument.cs` and map them both ways in `src/Core/VizArchitect.Core/Storage/CodeFiles.cs` (a spot only when both are present); nulls left out of the JSON. `FormatVersion` stays 5.
-- [ ] T016 [A1] REFACTOR: tidy `CodeFiles` mapping; run `dotnet test tests/Core/VizArchitect.Core.IntegrationTests`.
+- [x] T013 [P] [A1] RED (Integration): `JsonSystemFolderStoreTests.SaveThenLoad_KeepsEachCodeNodesFileAndLine` in `tests/Core/VizArchitect.Core.IntegrationTests/Storage/JsonSystemFolderStoreTests.cs`. Fails today: `CodeNodeFileDocument` has no `file` / `line`.
+- [x] T014 [P] [A1] RED (Integration), **guard test**: `JsonSystemFolderStoreTests.Load_CodeFileWrittenWithoutFileAndLine_LoadsNodesWithNoSpot` (a hand-written format-5 `code/*.json` without the fields). Passes today; guards that older folders still open.
+  - *Changed:* the test saves a code file, then removes `file` and `line` from its JSON, rather than writing the whole file by hand.
+- [x] T015 [A1] GREEN: add `string? File` and `int? Line` to `src/Core/VizArchitect.Core/Storage/CodeNodeFileDocument.cs` and map them both ways in `src/Core/VizArchitect.Core/Storage/CodeFiles.cs` (a spot only when both are present); nulls left out of the JSON. `FormatVersion` stays 5.
+  - *Changed:* nulls are written as `null`, like every other optional field in the system folder's files (the store doesn't leave nulls out), so the format stays consistent. A bad saved path becomes a `SystemFolderException` naming the file.
+- [x] T016 [A1] REFACTOR: tidy `CodeFiles` mapping; run `dotnet test tests/Core/VizArchitect.Core.IntegrationTests`.
 
 ## Phase 4: A2, work out each box's place
 

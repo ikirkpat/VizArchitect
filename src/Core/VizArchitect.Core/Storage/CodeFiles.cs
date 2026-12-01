@@ -58,7 +58,9 @@ internal static class CodeFiles
       node.KindLabel,
       node.Name,
       node.NamespaceParent?.Value,
-      node.FolderParent?.Value);
+      node.FolderParent?.Value,
+      node.Spot?.File.Value,
+      node.Spot?.Line);
   }
 
   private static CodeLinkFileDocument ToDocument(Integration link)
@@ -83,7 +85,27 @@ internal static class CodeFiles
     CodeKey key = ParseKey(node.Key, filePath);
     CodeKey? namespaceParent = ParseOptionalKey(node.NamespaceParent, filePath);
     CodeKey? folderParent = ParseOptionalKey(node.FolderParent, filePath);
-    return new CodeNode(key, node.Kind, node.KindLabel, node.Name, namespaceParent, folderParent);
+    CodeSpot? spot = SpotOf(node, filePath);
+    return new CodeNode(key, node.Kind, node.KindLabel, node.Name, namespaceParent, folderParent, spot);
+  }
+
+  // A node has a spot only when both its file and its line were saved.
+  private static CodeSpot? SpotOf(CodeNodeFileDocument node, string filePath)
+  {
+    if (node.File is null || node.Line is null)
+    {
+      return null;
+    }
+
+    try
+    {
+      CodePath file = CodePath.Parse(node.File);
+      return new CodeSpot(file, node.Line.Value);
+    }
+    catch (DomainRuleException exception)
+    {
+      throw new SystemFolderException($"{Path.GetFileName(filePath)} has a bad code file path: {exception.Message}", exception);
+    }
   }
 
   private static Integration FromDocument(CodeLinkFileDocument link, CodeOwner owner, string filePath)

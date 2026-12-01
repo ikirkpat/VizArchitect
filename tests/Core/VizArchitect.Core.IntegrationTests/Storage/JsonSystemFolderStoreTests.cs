@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
@@ -665,6 +666,56 @@ public class JsonSystemFolderStoreTests
     Assert.Equal(file.Key, loadedService.FolderParent);
     Assert.Equal(call, Assert.Single(code.Links));
     Assert.Null(loaded.Components[0].BuildUnits.Single(buildUnit => buildUnit.Id == CoreId).Code);
+  }
+
+  [Fact]
+  public async Task SaveThenLoad_KeepsEachCodeNodesFileAndLine()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = ShopWithOrdersApiAndCore();
+    DateTimeOffset generatedAt = new DateTimeOffset(2026, 11, 29, 10, 0, 0, TimeSpan.Zero);
+    CodeSpot spot = new CodeSpot(CodePath.Parse("src/Orders.Api/Service.cs"), 7);
+    CodeNode service = new CodeNode(CodeKey.Parse("T:Orders.Service"), CodeNodeKind.Type, "«class»", "Service", null, null, spot);
+    system.SetBuildUnitCode(OrdersId, ApiId, new BuildUnitCode(generatedAt, null, new[] { service }, Array.Empty<Integration>()));
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    BuildUnitCode code = loaded.Components[0].BuildUnits.Single(buildUnit => buildUnit.Id == ApiId).Code!;
+    Assert.Equal(spot, Assert.Single(code.Nodes).Spot);
+  }
+
+  [Fact]
+  public async Task Load_CodeFileWrittenWithoutFileAndLine_LoadsNodesWithNoSpot()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = ShopWithOrdersApiAndCore();
+    DateTimeOffset generatedAt = new DateTimeOffset(2026, 11, 29, 10, 0, 0, TimeSpan.Zero);
+    CodeNode service = new CodeNode(CodeKey.Parse("T:Orders.Service"), CodeNodeKind.Type, "«class»", "Service", null, null);
+    system.SetBuildUnitCode(OrdersId, ApiId, new BuildUnitCode(generatedAt, null, new[] { service }, Array.Empty<Integration>()));
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
+    string codeFilePath = temp.PathOf(Path.Combine("code", "orders.api.json"));
+    JsonNode codeFile = JsonNode.Parse(File.ReadAllText(codeFilePath))!;
+    foreach (JsonNode? node in codeFile["nodes"]!.AsArray())
+    {
+      node!.AsObject().Remove("file");
+      node.AsObject().Remove("line");
+    }
+
+    File.WriteAllText(codeFilePath, codeFile.ToJsonString());
+
+    // When
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    BuildUnitCode code = loaded.Components[0].BuildUnits.Single(buildUnit => buildUnit.Id == ApiId).Code!;
+    Assert.Null(Assert.Single(code.Nodes).Spot);
   }
 
   [Fact]
