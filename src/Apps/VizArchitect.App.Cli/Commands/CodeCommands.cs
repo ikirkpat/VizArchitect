@@ -51,7 +51,18 @@ public sealed class CodeCommands
       Arity = ArgumentArity.OneOrMore,
     };
 
-    CliCommand command = new CliCommand(GenerateName, CliText.CodeGenerateCommand, CliText.BuildUnitListResult);
+    CliCommand command = new CliCommand(
+
+      GenerateName,
+
+      CliText.CodeGenerateCommand,
+
+      CliText.BuildUnitListResult,
+
+      ResultFields.BuildUnits,
+
+      CommandFailures.Change);
+
     command.Add(buildUnitsArgument);
     command.Add(options.Session);
     command.SetAction(parseResult =>
@@ -70,7 +81,13 @@ public sealed class CodeCommands
 
   private Command BuildRefreshAll()
   {
-    CliCommand command = new CliCommand(RefreshAllName, CliText.CodeRefreshAllCommand, CliText.BuildUnitListResult);
+    CliCommand command = new CliCommand(
+      RefreshAllName,
+      CliText.CodeRefreshAllCommand,
+      CliText.BuildUnitListResult,
+      ResultFields.BuildUnits,
+      CommandFailures.Change);
+
     command.Add(options.Session);
     command.SetAction(parseResult =>
     {
@@ -88,7 +105,18 @@ public sealed class CodeCommands
   {
     Argument<CodeGrouping> groupingArgument = new Argument<CodeGrouping>(GroupingArgumentName) { Description = CliText.GroupingArgument };
 
-    CliCommand command = new CliCommand(GroupingName, CliText.CodeGroupingCommand, CliText.CodeGroupingResult);
+    CliCommand command = new CliCommand(
+
+      GroupingName,
+
+      CliText.CodeGroupingCommand,
+
+      CliText.CodeGroupingResult,
+
+      ResultFields.CodeGrouping,
+
+      CommandFailures.Change);
+
     command.Add(groupingArgument);
     command.Add(options.Session);
     command.SetAction(parseResult =>

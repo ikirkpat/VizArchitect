@@ -1,0 +1,341 @@
+.TH VIZARCHITECT 1 "2026-12-01" "VizArchitect" "User Commands"
+.SH NAME
+vizarchitect \- look at and change a VizArchitect system from the command line
+.SH SYNOPSIS
+.B vizarchitect
+.I group verb
+.RI [ arguments ]
+.RI [ options ]
+.br
+.B vizarchitect
+.BR describe " | " find " | " lock " | " unlock " | " man
+.RI [ options ]
+.SH DESCRIPTION
+Agents: run
+.B vizarchitect man \-\-json
+to get this page inside the usual JSON answer.
+.PP
+.B vizarchitect
+is VizArchitect's command-line app, made for AI agents.
+Each run is one command: it works on one system folder, prints one answer, and exits.
+A system folder holds one system: its components, build units, external systems and the links
+between them.
+The desktop app can have the same folder open at the same time; the two apps take turns changing
+it through the system's edit lock (see
+.BR "THE EDIT LOCK" ).
+.PP
+Every answer is one JSON object on standard output:
+.PP
+.RS
+.nf
+{ "ok": true, "result": { ... } }
+{ "ok": false, "error": { "kind": "...", "message": "...", "lock": { ... } } }
+.fi
+.RE
+.PP
+Field names are camelCase, and fields with no value are left out.
+A list result is wrapped in an object named for what it holds, such as
+.BR "{ \(dqcomponents\(dq: [...] }" ;
+a single item in one named for the item, such as
+.BR "{ \(dqcomponent\(dq: {...} }" ;
+and a command with nothing to report gives
+.BR {} .
+The only exception is
+.B man
+without
+.BR \-\-json ,
+which prints this page as it is.
+.PP
+Each change is saved to the folder as soon as the command runs; there is no unsaved work.
+A change that breaks one of the product's rules saves nothing, and the answer says which rule.
+.PP
+.B describe
+lists every command with its arguments, options, result shape, what each result field means, and
+the failures it can give.
+Use it to check the details of any command below.
+.SH COMMANDS
+An item's identity is an argument; everything else is an option.
+An
+.B edit
+keeps any field it isn't given, and an empty value clears an optional one.
+.SS System
+.TP
+.B system show
+Show the system's details.
+.TP
+.BI "system create " folder " \-\-id " id " \-\-name " name
+Create a system and save it straight into a folder that's empty or doesn't exist yet.
+.TP
+.B system edit
+Change the system's ID, name or description.
+.SS Components and external systems
+.TP
+.BR "component list" ", " "external-system list"
+List every component, or every external system.
+.TP
+.BI "component add " id " \-\-name " name
+.TQ
+.BI "external-system add " id " \-\-name " name
+Add one.
+.TP
+.BI "component edit " id
+.TQ
+.BI "external-system edit " id
+Change or rename one
+.RB ( \-\-new-id ).
+.TP
+.BI "component remove " id
+.TQ
+.BI "external-system remove " id
+Remove one; a component takes its build units with it.
+.SS Build units
+.TP
+.B build-unit list
+List build units, with where their code is, when it was last read, and why it couldn't be.
+.TP
+.BI "build-unit add " "component id" " \-\-name " name
+Add a build unit to a component;
+.B \-\-code-path
+and
+.B \-\-adapter
+say where its code is and which language adapter reads it.
+.TP
+.BI "build-unit edit " "component id"
+Change, rename or move its code path.
+.TP
+.BI "build-unit remove " "component id"
+Remove a build unit and its links.
+.SS Links and patterns
+.TP
+.B link list
+List the saved links, or only those touching
+.BR \-\-scope .
+.TP
+.BI "link targets " source " \-\-point " point
+List what a link from a source point could end at, and why not when it can't.
+.TP
+.BI "link add " "source target"
+.TQ
+.BI "link remove " "source target"
+Add or remove a link; both need
+.BR \-\-source-point ", " \-\-target-point " and " \-\-pattern .
+.TP
+.B patterns list
+List the integration patterns, and the source points on each kind of item.
+.SS Code
+.TP
+.BI "code generate " build-units
+Read (generate or refresh) build units' code, and any build unit it uses that was never read.
+.TP
+.B code refresh-all
+Read every build unit that has a language adapter and a code path.
+.TP
+.BI "code grouping " grouping
+Set how code is grouped on the map: by namespace or by folder.
+.TP
+.B code-location show
+Show both code locations, which one is picked, and the one in use.
+.TP
+.BI "code-location set " path " \-\-machine" " | " \-\-shared
+Set the code location kept on this machine only (written right away, no lock), or the one
+shared with the system (saved).
+.TP
+.BI "code-location pick " source
+Pick which code location this machine uses when the system has both.
+.SS Looking around
+.TP
+.BI "map show \-\-scope " scope
+Show one map level: its boxes and lines, rolled up to the boxes directly inside the scope.
+.BI \-\-open " box"
+opens a box, as expanding it on the map does.
+.TP
+.BI "find " text
+Find components, build units and code by part of their name, best match first.
+.SS Sessions and help
+.TP
+.B lock
+Start a session: take the system's edit lock and print the session's token.
+.TP
+.B unlock
+End a session and let go of the edit lock.
+.TP
+.B describe
+List every command in full. Needs no system folder.
+.TP
+.B man
+Print this page.
+.SH OPTIONS
+.TP
+.BI \-\-folder " path"
+The system folder to work on. Defaults to the current folder. Every command takes it.
+.TP
+.B \-\-text
+Print readable text for a person instead of JSON. Every command takes it.
+.TP
+.BI \-\-session " token"
+The session a change runs in, from
+.BR lock .
+Every command that changes the system takes it. Defaults to
+.BR VIZARCHITECT_SESSION .
+.TP
+.B \-\-json
+.RB ( man " only)"
+Print this page inside the usual JSON answer, as
+.BR "{ \(dqpage\(dq: \(dq...\(dq }" .
+.TP
+.B \-\-install
+.RB ( man " only)"
+Copy this page to your own man folder so
+.B man vizarchitect
+opens it. Needs no admin rights.
+.SH TEXT FORMS
+Scopes, boxes and link ends are written the same way going in and coming out, so a box a command
+prints can be passed straight back:
+.PP
+.RS
+.nf
+system
+component:<id>
+build-unit:<component>/<id>
+package:<name>@<version>
+node:<owner>#<code key>
+external-system:<id>      (link ends only)
+.fi
+.RE
+.SH THE EDIT LOCK
+Only one app at a time may change a system.
+Reads never need the lock.
+.PP
+A change run outside a session holds the lock only while it runs.
+To make several changes in a row, start a session with
+.BR lock ,
+pass its token to each change with
+.B \-\-session
+or
+.BR VIZARCHITECT_SESSION ,
+and end it with
+.BR unlock .
+While a session is open the desktop app is read-only.
+A session lapses after 10 minutes with no command, and the desktop user can take it over.
+.PP
+A change made while another app holds the lock fails at once with
+.BR "\(dqkind\(dq: \(dqlocked\(dq" ,
+and
+.B error.lock
+says who holds it and since when.
+The command-line app can't take the lock from the desktop; wait for its user to save or
+discard, then try again.
+.SH EXIT STATUS
+.TP
+.B 0
+The command worked.
+.TP
+.B 1
+The command failed: see
+.BR error.kind :
+.B rule
+(a change broke a rule; nothing was saved),
+.B folder
+(not a system folder, or it can't be read),
+.B locked
+(another app holds the edit lock), or
+.B disk
+(a file couldn't be read or written).
+.TP
+.B 2
+The command line itself is wrong
+.RB ( error.kind " is " usage ):
+an unknown command, a missing argument, or text that can't be read.
+.SH ENVIRONMENT
+.TP
+.B VIZARCHITECT_SESSION
+The session token change commands use when
+.B \-\-session
+isn't given.
+.TP
+.B XDG_DATA_HOME
+Where
+.B man \-\-install
+puts this page:
+.IR $XDG_DATA_HOME/man/man1 .
+Without it,
+.IR ~/.local/share/man/man1 .
+.SH FILES
+.TP
+.I docs/
+Beside the
+.B vizarchitect
+executable: the reference docs.
+.B describe
+prints the full path as
+.BR result.docs.folder .
+It holds
+.I README.md
+(start here),
+.I commands.md
+(every command, with examples),
+.I answers-and-failures.md
+(every answer shape, failure kind and exit code),
+.I guides/
+(walk-throughs of common tasks), and this page,
+.IR vizarchitect.1 .
+.TP
+.I <system folder>/.vizarchitect.lock
+The system's edit lock. Keep it out of version control.
+.TP
+.I ~/.local/share/man/man1/vizarchitect.1
+This page, once installed. If
+.B man vizarchitect
+doesn't find it, add the folder
+.B man \-\-install
+names as
+.B result.manPath
+to
+.BR MANPATH .
+.SH EXAMPLES
+Learn every command:
+.PP
+.RS
+.nf
+vizarchitect describe
+.fi
+.RE
+.PP
+Make several changes in one session:
+.PP
+.RS
+.nf
+$ vizarchitect lock --folder ~/systems/shop
+{ "ok": true, "result": { "session": "3f9c...", "since": "2026-12-01T10:42:00+00:00" } }
+$ export VIZARCHITECT_SESSION=3f9c...
+$ vizarchitect component add billing --name Billing --folder ~/systems/shop
+{ "ok": true, "result": { "component": { "id": "billing", "name": "Billing" } } }
+$ vizarchitect unlock --folder ~/systems/shop
+{ "ok": true, "result": {} }
+.fi
+.RE
+.PP
+Look at what's inside a component:
+.PP
+.RS
+.nf
+vizarchitect map show --scope component:billing
+.fi
+.RE
+.PP
+Install this page:
+.PP
+.RS
+.nf
+vizarchitect man --install
+.fi
+.RE
+.SH SEE ALSO
+.BR man (1),
+and, in the
+.I docs/
+folder beside the executable:
+.IR README.md ,
+.IR commands.md ,
+.IR answers-and-failures.md ,
+.IR guides/ .

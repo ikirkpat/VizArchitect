@@ -88,6 +88,16 @@ public sealed class AnswerWriter
     return ErrorExitCode;
   }
 
+  /// <summary>
+  /// Prints <paramref name="text"/> exactly as it is, not as an answer, and returns
+  /// <see cref="OkExitCode"/>.
+  /// </summary>
+  public int Page(string text)
+  {
+    output.Write(text);
+    return OkExitCode;
+  }
+
   private void WriteJson(object answer)
   {
     string json = JsonSerializer.Serialize(answer, JsonOptions);

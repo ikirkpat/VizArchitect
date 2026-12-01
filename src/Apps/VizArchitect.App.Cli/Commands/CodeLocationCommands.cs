@@ -44,7 +44,13 @@ public sealed class CodeLocationCommands
 
   private Command BuildShow()
   {
-    CliCommand command = new CliCommand(CommandNames.Show, CliText.CodeLocationShowCommand, CliText.CodeLocationResult);
+    CliCommand command = new CliCommand(
+      CommandNames.Show,
+      CliText.CodeLocationShowCommand,
+      CliText.CodeLocationResult,
+      ResultFields.CodeLocation,
+      CommandFailures.Read);
+
     command.SetAction(parseResult =>
     {
       CommandCall call = options.CallFrom(parseResult);
@@ -60,7 +66,18 @@ public sealed class CodeLocationCommands
     Option<bool> machineOption = new Option<bool>("--machine") { Description = CliText.MachineOption };
     Option<bool> sharedOption = new Option<bool>("--shared") { Description = CliText.SharedOption };
 
-    CliCommand command = new CliCommand(SetName, CliText.CodeLocationSetCommand, CliText.CodeLocationResult);
+    CliCommand command = new CliCommand(
+
+      SetName,
+
+      CliText.CodeLocationSetCommand,
+
+      CliText.CodeLocationResult,
+
+      ResultFields.CodeLocation,
+
+      CommandFailures.Change);
+
     command.Add(pathArgument);
     command.Add(machineOption);
     command.Add(sharedOption);
@@ -102,7 +119,18 @@ public sealed class CodeLocationCommands
   {
     Argument<CodeLocationSource> sourceArgument = new Argument<CodeLocationSource>(SourceArgumentName) { Description = CliText.PickArgument };
 
-    CliCommand command = new CliCommand(PickName, CliText.CodeLocationPickCommand, CliText.CodeLocationResult);
+    CliCommand command = new CliCommand(
+
+      PickName,
+
+      CliText.CodeLocationPickCommand,
+
+      CliText.CodeLocationResult,
+
+      ResultFields.CodeLocation,
+
+      CommandFailures.Read);
+
     command.Add(sourceArgument);
     command.SetAction(parseResult =>
     {

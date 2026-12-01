@@ -1,0 +1,214 @@
+using VizArchitect.App.Cli.Text;
+
+namespace VizArchitect.App.Cli.Commands;
+
+/// <summary>
+/// The fields of each result shape and what they mean, for <c>describe</c> to list. A field
+/// inside a list or object is named by its path, such as <c>components.id</c>.
+/// </summary>
+public static class ResultFields
+{
+  private const string PathSeparator = ".";
+
+  private static readonly IReadOnlyList<ResultField> ComponentItem = new[]
+  {
+    new ResultField("id", CliText.IdField),
+    new ResultField("name", CliText.NameField),
+    new ResultField("description", CliText.DescriptionField),
+  };
+
+  private static readonly IReadOnlyList<ResultField> ExternalSystemItem = ComponentItem;
+
+  private static readonly IReadOnlyList<ResultField> BuildUnitItem = new[]
+  {
+    new ResultField("componentId", CliText.ComponentIdField),
+    new ResultField("id", CliText.BuildUnitIdField),
+    new ResultField("name", CliText.NameField),
+    new ResultField("description", CliText.DescriptionField),
+    new ResultField("codePath", CliText.CodePathField),
+    new ResultField("languageAdapter", CliText.LanguageAdapterField),
+    new ResultField("lastGeneratedAt", CliText.LastGeneratedAtField),
+    new ResultField("codeProblem", CliText.CodeProblemField),
+  };
+
+  private static readonly IReadOnlyList<ResultField> LinkItem = new[]
+  {
+    new ResultField("source", CliText.LinkSourceField),
+    new ResultField("sourcePoint", CliText.LinkSourcePointField),
+    new ResultField("target", CliText.LinkTargetField),
+    new ResultField("targetPoint", CliText.LinkTargetPointField),
+    new ResultField("pattern", CliText.LinkPatternField),
+    new ResultField("patternId", CliText.LinkPatternIdField),
+    new ResultField("isFromCode", CliText.LinkIsFromCodeField),
+  };
+
+  /// <summary>A command with nothing to report: <c>{}</c>.</summary>
+  public static readonly IReadOnlyList<ResultField> Empty = Array.Empty<ResultField>();
+
+  /// <summary><c>describe</c>'s result.</summary>
+  public static readonly IReadOnlyList<ResultField> Describe = new[]
+  {
+    new ResultField("commands", CliText.CommandsField),
+    new ResultField("commands.path", CliText.CommandPathField),
+    new ResultField("commands.description", CliText.CommandDescriptionField),
+    new ResultField("commands.arguments", CliText.CommandArgumentsField),
+    new ResultField("commands.options", CliText.CommandOptionsField),
+    new ResultField("commands.result", CliText.CommandResultField),
+    new ResultField("commands.resultFields", CliText.CommandResultFieldsField),
+    new ResultField("commands.failures", CliText.CommandFailuresField),
+    new ResultField("docs", CliText.DocsField),
+    new ResultField("docs.manPage", CliText.DocsManPageField),
+    new ResultField("docs.folder", CliText.DocsFolderField),
+  };
+
+  /// <summary>A system's details.</summary>
+  public static readonly IReadOnlyList<ResultField> System = new[]
+  {
+    new ResultField("id", CliText.IdField),
+    new ResultField("name", CliText.NameField),
+    new ResultField("description", CliText.DescriptionField),
+    new ResultField("codeGrouping", CliText.CodeGroupingField),
+    new ResultField("lastRefreshedAt", CliText.LastRefreshedAtField),
+    new ResultField("codeLocation", CliText.SystemCodeLocationField),
+  };
+
+  /// <summary>A list of components.</summary>
+  public static readonly IReadOnlyList<ResultField> Components =
+    With(new ResultField("components", CliText.ComponentsField), Under("components", ComponentItem));
+
+  /// <summary>One component.</summary>
+  public static readonly IReadOnlyList<ResultField> Component =
+    With(new ResultField("component", CliText.ComponentField), Under("component", ComponentItem));
+
+  /// <summary>A list of external systems.</summary>
+  public static readonly IReadOnlyList<ResultField> ExternalSystems =
+    With(new ResultField("externalSystems", CliText.ExternalSystemsField), Under("externalSystems", ExternalSystemItem));
+
+  /// <summary>One external system.</summary>
+  public static readonly IReadOnlyList<ResultField> ExternalSystem =
+    With(new ResultField("externalSystem", CliText.ExternalSystemField), Under("externalSystem", ExternalSystemItem));
+
+  /// <summary>A list of build units.</summary>
+  public static readonly IReadOnlyList<ResultField> BuildUnits =
+    With(new ResultField("buildUnits", CliText.BuildUnitsField), Under("buildUnits", BuildUnitItem));
+
+  /// <summary>One build unit.</summary>
+  public static readonly IReadOnlyList<ResultField> BuildUnit =
+    With(new ResultField("buildUnit", CliText.BuildUnitField), Under("buildUnit", BuildUnitItem));
+
+  /// <summary>A list of links.</summary>
+  public static readonly IReadOnlyList<ResultField> Links =
+    With(new ResultField("links", CliText.LinksField), Under("links", LinkItem));
+
+  /// <summary>One link.</summary>
+  public static readonly IReadOnlyList<ResultField> Link =
+    With(new ResultField("link", CliText.LinkField), Under("link", LinkItem));
+
+  /// <summary><c>link targets</c>' result.</summary>
+  public static readonly IReadOnlyList<ResultField> LinkTargets = new[]
+  {
+    new ResultField("targets", CliText.TargetsField),
+    new ResultField("targets.item", CliText.TargetItemField),
+    new ResultField("targets.pairs", CliText.TargetPairsField),
+    new ResultField("targets.pairs.targetPoint", CliText.TargetPairPointField),
+    new ResultField("targets.pairs.pattern", CliText.TargetPairPatternField),
+    new ResultField("targets.refusedReason", CliText.TargetRefusedReasonField),
+  };
+
+  /// <summary><c>map show</c>'s result.</summary>
+  public static readonly IReadOnlyList<ResultField> Map = new[]
+  {
+    new ResultField("scope", CliText.MapScopeField),
+    new ResultField("path", CliText.MapPathField),
+    new ResultField("path.name", CliText.MapPathNameField),
+    new ResultField("path.scope", CliText.MapPathScopeField),
+    new ResultField("boxes", CliText.BoxesField),
+    new ResultField("boxes.key", CliText.BoxKeyField),
+    new ResultField("boxes.kind", CliText.BoxKindField),
+    new ResultField("boxes.name", CliText.NameField),
+    new ResultField("boxes.ownership", CliText.BoxOwnershipField),
+    new ResultField("boxes.canOpen", CliText.BoxCanOpenField),
+    new ResultField("boxes.isOpen", CliText.BoxIsOpenField),
+    new ResultField("boxes.children", CliText.BoxChildrenField),
+    new ResultField("lines", CliText.LinesField),
+    new ResultField("lines.from", CliText.LineFromField),
+    new ResultField("lines.to", CliText.LineToField),
+    new ResultField("lines.pattern", CliText.LinePatternField),
+    new ResultField("lines.count", CliText.LineCountField),
+    new ResultField("lines.isRollUp", CliText.LineIsRollUpField),
+    new ResultField("lines.breakdown", CliText.LineBreakdownField),
+    new ResultField("lines.breakdown.pattern", CliText.BreakdownPatternField),
+    new ResultField("lines.breakdown.count", CliText.BreakdownCountField),
+    new ResultField("lines.breakdown.below", CliText.BreakdownBelowField),
+    new ResultField("lines.mismatch", CliText.LineMismatchField),
+    new ResultField("lines.isMissingReference", CliText.LineIsMissingReferenceField),
+  };
+
+  /// <summary><c>find</c>'s result.</summary>
+  public static readonly IReadOnlyList<ResultField> Find = new[]
+  {
+    new ResultField("items", CliText.FoundItemsField),
+    new ResultField("items.name", CliText.NameField),
+    new ResultField("items.kind", CliText.FoundKindField),
+    new ResultField("items.context", CliText.FoundContextField),
+    new ResultField("items.place", CliText.FoundPlaceField),
+    new ResultField("items.level", CliText.FoundLevelField),
+  };
+
+  /// <summary><c>patterns list</c>' result.</summary>
+  public static readonly IReadOnlyList<ResultField> Patterns = new[]
+  {
+    new ResultField("patterns", CliText.PatternsField),
+    new ResultField("patterns.id", CliText.PatternIdField),
+    new ResultField("patterns.name", CliText.NameField),
+    new ResultField("points", CliText.PointsField),
+    new ResultField("points.itemKind", CliText.PointsItemKindField),
+    new ResultField("points.sourcePoints", CliText.SourcePointsField),
+    new ResultField("points.sourcePoints.id", CliText.SourcePointIdField),
+    new ResultField("points.sourcePoints.name", CliText.NameField),
+  };
+
+  /// <summary>The code locations.</summary>
+  public static readonly IReadOnlyList<ResultField> CodeLocation = new[]
+  {
+    new ResultField("inUse", CliText.CodeLocationInUseField),
+    new ResultField("machine", CliText.CodeLocationMachineField),
+    new ResultField("shared", CliText.CodeLocationSharedField),
+    new ResultField("picked", CliText.CodeLocationPickedField),
+  };
+
+  /// <summary><c>code grouping</c>'s result.</summary>
+  public static readonly IReadOnlyList<ResultField> CodeGrouping = new[]
+  {
+    new ResultField("codeGrouping", CliText.CodeGroupingField),
+  };
+
+  /// <summary><c>lock</c>'s result.</summary>
+  public static readonly IReadOnlyList<ResultField> Session = new[]
+  {
+    new ResultField("session", CliText.SessionField),
+    new ResultField("since", CliText.SessionSinceField),
+  };
+
+  /// <summary><c>man</c>'s result, with <c>--json</c> or <c>--install</c>.</summary>
+  public static readonly IReadOnlyList<ResultField> Man = new[]
+  {
+    new ResultField("page", CliText.ManPageField),
+    new ResultField("installedTo", CliText.ManInstalledToField),
+    new ResultField("manPath", CliText.ManPathField),
+  };
+
+  private static IReadOnlyList<ResultField> With(ResultField parent, IReadOnlyList<ResultField> children)
+  {
+    List<ResultField> fields = new List<ResultField> { parent };
+    fields.AddRange(children);
+    return fields;
+  }
+
+  private static IReadOnlyList<ResultField> Under(string parentName, IReadOnlyList<ResultField> fields)
+  {
+    return fields
+      .Select(field => new ResultField(parentName + PathSeparator + field.Name, field.Meaning))
+      .ToList();
+  }
+}

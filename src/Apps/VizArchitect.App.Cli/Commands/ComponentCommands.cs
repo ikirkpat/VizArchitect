@@ -41,7 +41,13 @@ public sealed class ComponentCommands
 
   private Command BuildList()
   {
-    CliCommand command = new CliCommand(CommandNames.List, CliText.ComponentListCommand, CliText.ComponentListResult);
+    CliCommand command = new CliCommand(
+      CommandNames.List,
+      CliText.ComponentListCommand,
+      CliText.ComponentListResult,
+      ResultFields.Components,
+      CommandFailures.Read);
+
     command.SetAction(parseResult =>
     {
       CommandCall call = options.CallFrom(parseResult);
@@ -61,7 +67,18 @@ public sealed class ComponentCommands
     Option<string?> nameOption = ItemOptions.Name(true);
     Option<string?> descriptionOption = ItemOptions.Description();
 
-    CliCommand command = new CliCommand(CommandNames.Add, CliText.ComponentAddCommand, CliText.ComponentResult);
+    CliCommand command = new CliCommand(
+
+      CommandNames.Add,
+
+      CliText.ComponentAddCommand,
+
+      CliText.ComponentResult,
+
+      ResultFields.Component,
+
+      CommandFailures.Change);
+
     command.Add(idArgument);
     command.Add(nameOption);
     command.Add(descriptionOption);
@@ -90,7 +107,18 @@ public sealed class ComponentCommands
     Option<string?> nameOption = ItemOptions.Name(false);
     Option<string?> descriptionOption = ItemOptions.Description();
 
-    CliCommand command = new CliCommand(CommandNames.Edit, CliText.ComponentEditCommand, CliText.ComponentResult);
+    CliCommand command = new CliCommand(
+
+      CommandNames.Edit,
+
+      CliText.ComponentEditCommand,
+
+      CliText.ComponentResult,
+
+      ResultFields.Component,
+
+      CommandFailures.Change);
+
     command.Add(idArgument);
     command.Add(newIdOption);
     command.Add(nameOption);
@@ -126,7 +154,18 @@ public sealed class ComponentCommands
   {
     Argument<string> idArgument = ItemOptions.IdArgument();
 
-    CliCommand command = new CliCommand(CommandNames.Remove, CliText.ComponentRemoveCommand, CliText.EmptyResult);
+    CliCommand command = new CliCommand(
+
+      CommandNames.Remove,
+
+      CliText.ComponentRemoveCommand,
+
+      CliText.EmptyResult,
+
+      ResultFields.Empty,
+
+      CommandFailures.Change);
+
     command.Add(idArgument);
     command.Add(options.Session);
     command.SetAction(parseResult =>

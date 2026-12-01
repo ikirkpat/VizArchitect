@@ -62,12 +62,18 @@ product from outside. Each run is one command; it prints one answer to standard 
 - **Failures are kinds, not exit codes.** `error.kind` is `usage`, `rule`, `folder`, `locked` or
   `disk`; the exit code is only 0 (ok), 1 (error) or 2 (usage). `locked` carries the holder of the
   edit lock.
-- **The interface describes itself.** `describe` lists every command with its arguments, options
-  and the shape of its result, so an agent needs no other docs.
+- **The interface describes itself.** `describe` lists every command with its arguments,
+  options, the shape of its result, what each result field means and the failures it can give,
+  and says where the reference docs are.
+- **Reference docs ship with the app.** They're written by hand in `docs/cli/` (the man page
+  `vizarchitect.1` in roff, the rest in Markdown) and copied to `docs/` beside the executable on
+  build. A change to a command's interface updates them in the same change.
 
 Exceptions: `system create` takes the new folder as an argument instead of `--folder`;
 `code-location set --machine` and `code-location pick` change only this machine's settings, so
-they don't save the system and take no edit lock.
+they don't save the system and take no edit lock. `man` prints the man page's roff text, not a
+JSON answer, unless `--json` is given; its failures are JSON as usual (decision D2 of
+`specs/010-cli-reference-docs`).
 
 ## Organization
 
@@ -114,8 +120,10 @@ The VizArchitect.App.Cli architecture is organized with the following approach:
   two lambdas: the change (or read), and the answer built from the open system afterwards. Text
   that needs parsing (IDs, scopes) is parsed inside the lambdas, so a bad value becomes an
   answer, not a crash.
-- **Every result shape is declared next to its command** (`CliCommand.Result`, text in
-  `CliText`), so `describe` stays true without a separate list.
+- **Every result shape, its fields' meanings and the command's failures are declared next to
+  the command** (`CliCommand.Result`, `ResultFields`, `Failures`; text in `CliText`; shared
+  lists in `ResultFields` and `CommandFailures`), so `describe` stays true without a separate
+  list.
 
 ### Running
 

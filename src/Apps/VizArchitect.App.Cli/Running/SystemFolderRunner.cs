@@ -133,14 +133,37 @@ public sealed class SystemFolderRunner
   /// Runs <paramref name="work"/> and prints the result it gives, or the failure it throws.
   /// </summary>
   /// <returns>The command's exit code.</returns>
-  public async Task<int> Run(CommandCall call, Func<Task<object>> work)
+  public Task<int> Run(CommandCall call, Func<Task<object>> work)
+  {
+    return Answer(call, async writer =>
+    {
+      object result = await work();
+      return writer.Ok(result, call.IsText);
+    });
+  }
+
+  /// <summary>
+  /// Prints the text <paramref name="page"/> gives exactly as it is, not as an answer; a failure it
+  /// throws is printed as the usual answer, as <see cref="Run"/> prints it.
+  /// </summary>
+  /// <returns>The command's exit code.</returns>
+  public Task<int> RunPage(CommandCall call, Func<string> page)
+  {
+    return Answer(call, writer =>
+    {
+      string text = page();
+      int exitCode = writer.Page(text);
+      return Task.FromResult(exitCode);
+    });
+  }
+
+  private static async Task<int> Answer(CommandCall call, Func<AnswerWriter, Task<int>> printResult)
   {
     AnswerWriter writer = new AnswerWriter(call.Output);
 
     try
     {
-      object result = await work();
-      return writer.Ok(result, call.IsText);
+      return await printResult(writer);
     }
     catch (FormatException exception)
     {

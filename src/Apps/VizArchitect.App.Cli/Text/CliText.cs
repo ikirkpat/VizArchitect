@@ -9,7 +9,7 @@ public static class CliText
 {
   /// <summary>The app's own description, at the root of the command tree.</summary>
   public const string AppDescription =
-    "VizArchitect's command-line app: look at and change a system folder. Every answer is JSON unless --text is given.";
+    "VizArchitect's command-line app: look at and change a system folder. Every answer is JSON unless --text is given. Read `vizarchitect man` (or `man vizarchitect` after `vizarchitect man --install`) and the docs folder beside the app; `describe` gives its path.";
 
   /// <summary>Describes the <c>--folder</c> option.</summary>
   public const string FolderOption = "The system folder to work on. Defaults to the current folder.";
@@ -23,7 +23,7 @@ public static class CliText
 
   /// <summary>The shape of <c>describe</c>'s result.</summary>
   public const string DescribeResult =
-    "{ commands: [{ path, description, arguments: [{ name, isRequired, description }], options: [...], result }] }";
+    "{ commands: [{ path, description, arguments: [{ name, isRequired, description }], options: [...], result, resultFields: [{ name, meaning }], failures: [{ kind, when }] }], docs: { manPage, folder } }";
 
   /// <summary>Describes the <c>system</c> command group.</summary>
   public const string SystemGroup = "The system's own details.";
@@ -328,4 +328,395 @@ public static class CliText
   /// <summary>Why <c>unlock</c> needs a session.</summary>
   public const string NoSessionToEndReason =
     "There's no session to end: pass --session or set the VIZARCHITECT_SESSION environment variable.";
+
+  /// <summary>Describes <c>man</c>.</summary>
+  public const string ManCommand =
+    "Print the man page as roff text, or, with --json, inside the usual answer; with --install, copy it into your own man folder so `man vizarchitect` opens it. Needs no system folder.";
+
+  /// <summary>Describes <c>man</c>'s <c>--json</c> option.</summary>
+  public const string ManJsonOption = "Print the page inside the usual JSON answer instead of as it is.";
+
+  /// <summary>Describes <c>man</c>'s <c>--install</c> option.</summary>
+  public const string ManInstallOption =
+    "Copy the page into $XDG_DATA_HOME/man/man1 (default ~/.local/share/man/man1), for you only; needs no admin rights.";
+
+  /// <summary>The shape of <c>man</c>'s result.</summary>
+  public const string ManResult = "The page's roff text; with --json, { page }; with --install, { installedTo, manPath }.";
+
+  // What each result field means, for describe.
+
+  /// <summary>When a command gives this failure, and what to do next.</summary>
+  public const string UsageFailureWhen =
+    "The command line is wrong: an unknown command or option, a missing argument, or text such as a scope or ID that can't be read. Fix the command line. Exit code 2.";
+
+  /// <summary>When a command gives this failure, and what to do next.</summary>
+  public const string FolderFailureWhen =
+    "The folder isn't a system folder (it has no root index file), or can't be read. Check --folder.";
+
+  /// <summary>When a command gives this failure, and what to do next.</summary>
+  public const string DiskFailureWhen =
+    "A file couldn't be read or written. Check the path and its permissions, then try again.";
+
+  /// <summary>When a command gives this failure, and what to do next.</summary>
+  public const string RuleFailureWhen =
+    "The change breaks one of the product's rules, such as an ID already in use or a link its pattern doesn't allow. Nothing was saved; the message says which rule.";
+
+  /// <summary>When a command gives this failure, and what to do next.</summary>
+  public const string LockedFailureWhen =
+    "Another app holds the system's edit lock; error.lock says which and since when. Nothing was saved. Wait for it to let go and try again, or pass your own session's token.";
+
+  /// <summary>When a command gives this failure, and what to do next.</summary>
+  public const string CreateRuleFailureWhen =
+    "The folder already holds a system or isn't empty, or the ID or name breaks a rule. Nothing was saved; pick an empty or new folder, or fix the ID or name.";
+
+  /// <summary>What this result field means.</summary>
+  public const string IdField =
+    "Its ID.";
+
+  /// <summary>What this result field means.</summary>
+  public const string NameField =
+    "Its name.";
+
+  /// <summary>What this result field means.</summary>
+  public const string DescriptionField =
+    "Its description, if any.";
+
+  /// <summary>What this result field means.</summary>
+  public const string ComponentIdField =
+    "The ID of the component holding it.";
+
+  /// <summary>What this result field means.</summary>
+  public const string BuildUnitIdField =
+    "Its ID, unique within its component.";
+
+  /// <summary>What this result field means.</summary>
+  public const string CodePathField =
+    "Where its code is, relative to the code location, if set.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LanguageAdapterField =
+    "The ID of the language adapter that reads its code, if set.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LastGeneratedAtField =
+    "When its code was last read, if ever.";
+
+  /// <summary>What this result field means.</summary>
+  public const string CodeProblemField =
+    "Why its code couldn't be read the last time, if it couldn't.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LinkSourceField =
+    "The item it starts at, written as link add takes it.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LinkSourcePointField =
+    "The ID of the source integration point.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LinkTargetField =
+    "The item it ends at, written as link add takes it.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LinkTargetPointField =
+    "The ID of the target integration point.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LinkPatternField =
+    "The name of the integration pattern it follows.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LinkPatternIdField =
+    "The ID of that pattern, as link add --pattern takes it.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LinkIsFromCodeField =
+    "Whether it was found in code, rather than made by hand; only links made by hand can be removed.";
+
+  /// <summary>What this result field means.</summary>
+  public const string CommandsField =
+    "Every command, in the order the tree holds them.";
+
+  /// <summary>What this result field means.</summary>
+  public const string CommandPathField =
+    "What to type, such as component add.";
+
+  /// <summary>What this result field means.</summary>
+  public const string CommandDescriptionField =
+    "What it does.";
+
+  /// <summary>What this result field means.</summary>
+  public const string CommandArgumentsField =
+    "Its arguments, in order, each { name, isRequired, description }.";
+
+  /// <summary>What this result field means.</summary>
+  public const string CommandOptionsField =
+    "Its options, including the ones every command takes, each { name, isRequired, description }.";
+
+  /// <summary>What this result field means.</summary>
+  public const string CommandResultField =
+    "The shape of the result it prints; ? marks a field that's left out when it has no value.";
+
+  /// <summary>What this result field means.</summary>
+  public const string CommandResultFieldsField =
+    "Each field of its result and what it means, each { name, meaning }; a field inside a list or object is named by its path, such as components.id.";
+
+  /// <summary>What this result field means.</summary>
+  public const string CommandFailuresField =
+    "Each kind of failure it can give, and when, each { kind, when }.";
+
+  /// <summary>What this result field means.</summary>
+  public const string DocsField =
+    "Where the reference docs are.";
+
+  /// <summary>What this result field means.</summary>
+  public const string DocsManPageField =
+    "How to open the man page once vizarchitect man --install has run.";
+
+  /// <summary>What this result field means.</summary>
+  public const string DocsFolderField =
+    "The full path of the docs folder beside the app: start with its README.md.";
+
+  /// <summary>What this result field means.</summary>
+  public const string CodeGroupingField =
+    "How code is grouped on the map: namespace or folder.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LastRefreshedAtField =
+    "When Refresh All last ran, if ever.";
+
+  /// <summary>What this result field means.</summary>
+  public const string SystemCodeLocationField =
+    "Where its code is on this machine (the code location in use), if set.";
+
+  /// <summary>What this result field means.</summary>
+  public const string ComponentsField =
+    "Every component, in the system's order.";
+
+  /// <summary>What this result field means.</summary>
+  public const string ComponentField =
+    "The component as it is now.";
+
+  /// <summary>What this result field means.</summary>
+  public const string ExternalSystemsField =
+    "Every external system, in the system's order.";
+
+  /// <summary>What this result field means.</summary>
+  public const string ExternalSystemField =
+    "The external system as it is now.";
+
+  /// <summary>What this result field means.</summary>
+  public const string BuildUnitsField =
+    "The build units, in the system's order.";
+
+  /// <summary>What this result field means.</summary>
+  public const string BuildUnitField =
+    "The build unit as it is now.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LinksField =
+    "The saved links.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LinkField =
+    "The link as it was saved.";
+
+  /// <summary>What this result field means.</summary>
+  public const string TargetsField =
+    "Every item the link could end at, and whether it can.";
+
+  /// <summary>What this result field means.</summary>
+  public const string TargetItemField =
+    "The item, written as link add takes it.";
+
+  /// <summary>What this result field means.</summary>
+  public const string TargetPairsField =
+    "The target points and patterns the link could use; none when it's refused.";
+
+  /// <summary>What this result field means.</summary>
+  public const string TargetPairPointField =
+    "The target integration point's ID.";
+
+  /// <summary>What this result field means.</summary>
+  public const string TargetPairPatternField =
+    "The integration pattern's ID.";
+
+  /// <summary>What this result field means.</summary>
+  public const string TargetRefusedReasonField =
+    "Why the item can't be the target, if it can't.";
+
+  /// <summary>What this result field means.</summary>
+  public const string MapScopeField =
+    "The scope shown.";
+
+  /// <summary>What this result field means.</summary>
+  public const string MapPathField =
+    "The steps down to it, from the system.";
+
+  /// <summary>What this result field means.</summary>
+  public const string MapPathNameField =
+    "The step's name.";
+
+  /// <summary>What this result field means.</summary>
+  public const string MapPathScopeField =
+    "The scope it opens, written as map show --scope takes it.";
+
+  /// <summary>What this result field means.</summary>
+  public const string BoxesField =
+    "The boxes on the level.";
+
+  /// <summary>What this result field means.</summary>
+  public const string BoxKeyField =
+    "The box, written as map show --open and --scope take it.";
+
+  /// <summary>What this result field means.</summary>
+  public const string BoxKindField =
+    "What kind of item it is, such as «component», «namespace» or «class».";
+
+  /// <summary>What this result field means.</summary>
+  public const string BoxOwnershipField =
+    "Whose it is: viewed, otherOwned or external.";
+
+  /// <summary>What this result field means.</summary>
+  public const string BoxCanOpenField =
+    "Whether it has contents to open.";
+
+  /// <summary>What this result field means.</summary>
+  public const string BoxIsOpenField =
+    "Whether it's shown open, with its contents inside it.";
+
+  /// <summary>What this result field means.</summary>
+  public const string BoxChildrenField =
+    "The boxes inside it, when it's open, in the same shape.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LinesField =
+    "The lines between the boxes.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LineFromField =
+    "The box it starts at.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LineToField =
+    "The box it ends at.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LinePatternField =
+    "The name of the pattern it follows, if any.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LineCountField =
+    "How many links it stands for.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LineIsRollUpField =
+    "Whether it rolls up links with an end inside a closed box.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LineBreakdownField =
+    "What its links follow, for a rolled-up line.";
+
+  /// <summary>What this result field means.</summary>
+  public const string BreakdownPatternField =
+    "The pattern's name.";
+
+  /// <summary>What this result field means.</summary>
+  public const string BreakdownCountField =
+    "How many links follow it.";
+
+  /// <summary>What this result field means.</summary>
+  public const string BreakdownBelowField =
+    "The patterns they rolled up from, in the same shape.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LineMismatchField =
+    "Why its far end wasn't found, if it wasn't: the other build unit, its name, and when its code was last read.";
+
+  /// <summary>What this result field means.</summary>
+  public const string LineIsMissingReferenceField =
+    "Whether code uses a build unit that no saved link references.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FoundItemsField =
+    "The items found, best match first.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FoundKindField =
+    "What kind of item it is.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FoundContextField =
+    "The names holding it, from its component down.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FoundPlaceField =
+    "Where it is from the scope looked at: currentLevel, insideCurrentLevel or elsewhereInSystem.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FoundLevelField =
+    "The map level it's a box on, if it's on one.";
+
+  /// <summary>What this result field means.</summary>
+  public const string PatternsField =
+    "The built-in integration patterns, in catalog order.";
+
+  /// <summary>What this result field means.</summary>
+  public const string PatternIdField =
+    "Its ID, as link add --pattern takes it.";
+
+  /// <summary>What this result field means.</summary>
+  public const string PointsField =
+    "The source points on each kind of item that has any.";
+
+  /// <summary>What this result field means.</summary>
+  public const string PointsItemKindField =
+    "The kind of item, such as buildUnit.";
+
+  /// <summary>What this result field means.</summary>
+  public const string SourcePointsField =
+    "Its source points, in the order they're shown.";
+
+  /// <summary>What this result field means.</summary>
+  public const string SourcePointIdField =
+    "Its ID, as link add and link targets take it.";
+
+  /// <summary>What this result field means.</summary>
+  public const string CodeLocationInUseField =
+    "The code location in use, as a full path, if there's one.";
+
+  /// <summary>What this result field means.</summary>
+  public const string CodeLocationMachineField =
+    "The code location kept on this machine only, if set.";
+
+  /// <summary>What this result field means.</summary>
+  public const string CodeLocationSharedField =
+    "The code location shared with the system, relative to its folder, if set.";
+
+  /// <summary>What this result field means.</summary>
+  public const string CodeLocationPickedField =
+    "Which one this machine picked: machine or shared, if either.";
+
+  /// <summary>What this result field means.</summary>
+  public const string SessionField =
+    "The session's token: pass it with --session, or set it in VIZARCHITECT_SESSION.";
+
+  /// <summary>What this result field means.</summary>
+  public const string SessionSinceField =
+    "When the session took the edit lock.";
+
+  /// <summary>What this result field means.</summary>
+  public const string ManPageField =
+    "With --json: the man page's roff text.";
+
+  /// <summary>What this result field means.</summary>
+  public const string ManInstalledToField =
+    "With --install: the installed page's full path.";
+
+  /// <summary>What this result field means.</summary>
+  public const string ManPathField =
+    "With --install: the man folder it's in; add it to MANPATH if man vizarchitect doesn't find the page.";
+
+  /// <summary>How <c>describe</c> says to open the man page.</summary>
+  public const string ManPageCommandLine = "man vizarchitect";
 }

@@ -15,19 +15,27 @@ public sealed class CliRun
   private readonly Dictionary<string, string> environment = new Dictionary<string, string>();
 
   /// <summary>
-  /// Creates a run over these sessions, in this working folder.
+  /// Creates a run over these sessions, in this working folder, with the app's docs in
+  /// <paramref name="docsFolder"/> (by default, the docs copied beside the tests).
   /// </summary>
-  public CliRun(FakeSystemSessions sessions, string workingFolder = DefaultWorkingFolder)
+  public CliRun(FakeSystemSessions sessions, string workingFolder = DefaultWorkingFolder, string? docsFolder = null)
   {
     Sessions = sessions;
     WorkingFolder = workingFolder;
+    DocsFolder = docsFolder ?? ShippedDocsFolder;
   }
+
+  /// <summary>The docs folder the build copies beside the tests, as it does beside the app.</summary>
+  public static string ShippedDocsFolder => Path.Combine(AppContext.BaseDirectory, Program.DocsFolderName);
 
   /// <summary>The sessions every command opens systems through.</summary>
   public FakeSystemSessions Sessions { get; }
 
   /// <summary>The folder commands run in.</summary>
   public string WorkingFolder { get; }
+
+  /// <summary>The folder the app reads its docs and man page from.</summary>
+  public string DocsFolder { get; }
 
   /// <summary>
   /// Sets an environment variable the commands will see.
@@ -40,7 +48,7 @@ public sealed class CliRun
   public async Task<CliAnswer> Run(params string[] args)
   {
     StringWriter output = new StringWriter();
-    CommandTree tree = new CommandTree(Sessions, WorkingFolder, ReadEnvironment);
+    CommandTree tree = new CommandTree(Sessions, WorkingFolder, ReadEnvironment, DocsFolder);
 
     int exitCode = await tree.Run(args, output);
 

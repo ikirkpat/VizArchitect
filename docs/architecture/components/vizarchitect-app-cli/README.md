@@ -38,6 +38,9 @@ Core.Api's DTOs to the app's own records and prints them as JSON (or text).
 |---|---|
 | `Program.cs`, `Startup.cs` | The entry point and the composition root: Core and the C# adapter in a DI container, the rest built with `new`. |
 | `Commands/` | The command tree: one class per item group building its System.CommandLine commands, plus the options every command shares. |
-| `Running/` | Running a command against a system folder (`SystemFolderRunner`), and reading the command line's own text forms (scopes, link ends, the session token). |
+| `Running/` | Running a command against a system folder (`SystemFolderRunner`), reading the command line's own text forms (scopes, link ends, the session token), and reading or installing the man page (`ManPage`). |
 | `Output/` | The output records the app prints, `OutputMapper` (DTO → record), `AnswerWriter` (JSON or text, exit codes) and the error kinds. |
 | `Text/` | `CliText`: every description and message the app itself prints. |
+
+The app's reference docs (a man page, a command reference, an answers and failures reference, and
+how-to guides) are in `docs/cli/`, copied beside the executable as `docs/` on build.

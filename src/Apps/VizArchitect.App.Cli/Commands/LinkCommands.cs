@@ -40,14 +40,20 @@ public sealed class LinkCommands
     Command group = new Command(GroupName, CliText.LinkGroup);
     group.Add(BuildList());
     group.Add(BuildTargets());
-    group.Add(BuildAddOrRemove(CommandNames.Add, CliText.LinkAddCommand, CliText.LinkResult));
-    group.Add(BuildAddOrRemove(CommandNames.Remove, CliText.LinkRemoveCommand, CliText.EmptyResult));
+    group.Add(BuildAddOrRemove(CommandNames.Add, CliText.LinkAddCommand, CliText.LinkResult, ResultFields.Link));
+    group.Add(BuildAddOrRemove(CommandNames.Remove, CliText.LinkRemoveCommand, CliText.EmptyResult, ResultFields.Empty));
     return group;
   }
 
   private Command BuildList()
   {
-    CliCommand command = new CliCommand(CommandNames.List, CliText.LinkListCommand, CliText.LinkListResult);
+    CliCommand command = new CliCommand(
+      CommandNames.List,
+      CliText.LinkListCommand,
+      CliText.LinkListResult,
+      ResultFields.Links,
+      CommandFailures.Read);
+
     command.Add(scopeOption);
     command.SetAction(parseResult =>
     {
@@ -61,7 +67,13 @@ public sealed class LinkCommands
 
   private Command BuildTargets()
   {
-    CliCommand command = new CliCommand(TargetsName, CliText.LinkTargetsCommand, CliText.LinkTargetsResult);
+    CliCommand command = new CliCommand(
+      TargetsName,
+      CliText.LinkTargetsCommand,
+      CliText.LinkTargetsResult,
+      ResultFields.LinkTargets,
+      CommandFailures.Read);
+
     command.Add(sourceArgument);
     command.Add(pointOption);
     command.SetAction(parseResult =>
@@ -76,7 +88,11 @@ public sealed class LinkCommands
   }
 
   // Add and remove take the same link: its two ends, its two points and its pattern.
-  private Command BuildAddOrRemove(string name, string description, string result)
+  private Command BuildAddOrRemove(
+    string name,
+    string description,
+    string result,
+    IReadOnlyList<ResultField> resultFields)
   {
     Argument<string> sourceArgument = new Argument<string>(SourceArgumentName) { Description = CliText.LinkSourceArgument };
     Argument<string> targetArgument = new Argument<string>(TargetArgumentName) { Description = CliText.LinkTargetArgument };
@@ -85,7 +101,13 @@ public sealed class LinkCommands
     Option<string> patternOption = RequiredOption(OptionNames.Pattern, CliText.PatternOption);
     bool isAdd = name == CommandNames.Add;
 
-    CliCommand command = new CliCommand(name, description, result);
+    CliCommand command = new CliCommand(
+      name,
+      description,
+      result,
+      resultFields,
+      CommandFailures.Change);
+
     command.Add(sourceArgument);
     command.Add(targetArgument);
     command.Add(sourcePointOption);

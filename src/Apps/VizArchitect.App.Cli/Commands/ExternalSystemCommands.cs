@@ -41,7 +41,13 @@ public sealed class ExternalSystemCommands
 
   private Command BuildList()
   {
-    CliCommand command = new CliCommand(CommandNames.List, CliText.ExternalSystemListCommand, CliText.ExternalSystemListResult);
+    CliCommand command = new CliCommand(
+      CommandNames.List,
+      CliText.ExternalSystemListCommand,
+      CliText.ExternalSystemListResult,
+      ResultFields.ExternalSystems,
+      CommandFailures.Read);
+
     command.SetAction(parseResult =>
     {
       CommandCall call = options.CallFrom(parseResult);
@@ -61,7 +67,18 @@ public sealed class ExternalSystemCommands
     Option<string?> nameOption = ItemOptions.Name(true);
     Option<string?> descriptionOption = ItemOptions.Description();
 
-    CliCommand command = new CliCommand(CommandNames.Add, CliText.ExternalSystemAddCommand, CliText.ExternalSystemResult);
+    CliCommand command = new CliCommand(
+
+      CommandNames.Add,
+
+      CliText.ExternalSystemAddCommand,
+
+      CliText.ExternalSystemResult,
+
+      ResultFields.ExternalSystem,
+
+      CommandFailures.Change);
+
     command.Add(idArgument);
     command.Add(nameOption);
     command.Add(descriptionOption);
@@ -90,7 +107,18 @@ public sealed class ExternalSystemCommands
     Option<string?> nameOption = ItemOptions.Name(false);
     Option<string?> descriptionOption = ItemOptions.Description();
 
-    CliCommand command = new CliCommand(CommandNames.Edit, CliText.ExternalSystemEditCommand, CliText.ExternalSystemResult);
+    CliCommand command = new CliCommand(
+
+      CommandNames.Edit,
+
+      CliText.ExternalSystemEditCommand,
+
+      CliText.ExternalSystemResult,
+
+      ResultFields.ExternalSystem,
+
+      CommandFailures.Change);
+
     command.Add(idArgument);
     command.Add(newIdOption);
     command.Add(nameOption);
@@ -124,7 +152,18 @@ public sealed class ExternalSystemCommands
   {
     Argument<string> idArgument = ItemOptions.IdArgument();
 
-    CliCommand command = new CliCommand(CommandNames.Remove, CliText.ExternalSystemRemoveCommand, CliText.EmptyResult);
+    CliCommand command = new CliCommand(
+
+      CommandNames.Remove,
+
+      CliText.ExternalSystemRemoveCommand,
+
+      CliText.EmptyResult,
+
+      ResultFields.Empty,
+
+      CommandFailures.Change);
+
     command.Add(idArgument);
     command.Add(options.Session);
     command.SetAction(parseResult =>

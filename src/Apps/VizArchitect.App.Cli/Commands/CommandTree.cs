@@ -22,7 +22,12 @@ public sealed class CommandTree
   /// <param name="sessions">Opens and starts systems.</param>
   /// <param name="workingFolder">The folder the app was run in: the system folder when none is named.</param>
   /// <param name="environment">Reads an environment variable, or null when it isn't set.</param>
-  public CommandTree(ISystemSessions sessions, string workingFolder, Func<string, string?> environment)
+  /// <param name="docsFolder">The folder beside the app that holds its reference docs and man page.</param>
+  public CommandTree(
+    ISystemSessions sessions,
+    string workingFolder,
+    Func<string, string?> environment,
+    string docsFolder)
   {
     options = new CliOptions(environment);
     Root = new RootCommand(CliText.AppDescription);
@@ -30,7 +35,7 @@ public sealed class CommandTree
     Root.Add(options.Text);
 
     SystemFolderRunner runner = new SystemFolderRunner(sessions, workingFolder);
-    Root.Add(new DescribeCommand(options, runner).Build());
+    Root.Add(new DescribeCommand(options, runner, docsFolder).Build());
     Root.Add(new SystemCommands(options, runner, sessions).Build());
     Root.Add(new ComponentCommands(options, runner).Build());
     Root.Add(new BuildUnitCommands(options, runner).Build());
@@ -45,6 +50,9 @@ public sealed class CommandTree
     LockCommands lockCommands = new LockCommands(options, runner, sessions);
     Root.Add(lockCommands.BuildLock());
     Root.Add(lockCommands.BuildUnlock());
+
+    ManPage manPage = new ManPage(docsFolder, environment);
+    Root.Add(new ManCommand(options, runner, manPage).Build());
   }
 
   /// <summary>The root of every command.</summary>

@@ -16,6 +16,7 @@ flowchart TB
         Tree["CommandTree\nroot command, parse errors → usage"]
         Groups["Command groups\nSystemCommands, ComponentCommands, BuildUnitCommands,\nExternalSystemCommands, LinkCommands, CodeCommands,\nCodeLocationCommands, MapCommands, FindCommand,\nPatternCommands, LockCommands"]
         Describe["DescribeCommand\nwalks the tree"]
+        ManCmd["ManCommand\nman, --install, --json"]
         Shared["Shared options\nCliOptions, ItemOptions, OptionNames,\nCommandNames, CliCommand"]
         SCL["System.CommandLine\n(external)"]
     end
@@ -23,6 +24,7 @@ flowchart TB
     subgraph RUN["Running (Running/)"]
         Runner["SystemFolderRunner\nRead / Change / ChangeThisMachine / Run"]
         TextForms["Text forms\nScopeText, LinkText, SessionToken,\nOptionalText, CommandCall"]
+        ManPageBox["ManPage\nreads and installs vizarchitect.1"]
     end
 
     subgraph OUT["Output (Output/, Text/)"]
@@ -39,11 +41,18 @@ flowchart TB
 
     Folder[("System folder\n+ .vizarchitect.lock")]
     Settings[("Machine code location settings")]
+    Docs[("docs/ beside the app\nreference docs, vizarchitect.1")]
+    UserMan[("~/.local/share/man/man1")]
 
     Program --> Startup
     Program --> Tree
     Tree --> Groups
     Tree --> Describe
+    Tree --> ManCmd
+    ManCmd --> Runner
+    ManCmd --> ManPageBox
+    ManPageBox --> Docs
+    ManPageBox -->|"--install"| UserMan
     Groups --> Shared
     Tree -.->|"built on"| SCL
     Groups --> Runner
@@ -69,6 +78,8 @@ flowchart TB
   the files: the system folder, its lock file and the settings file.
 - Parsing, `--help` and typo suggestions come from System.CommandLine (external); the app only
   turns a parse error into a `usage` answer.
+- `man` without `--json` is the one command that prints something other than a JSON answer on
+  success.
 
 ## Request Flow Example — Add a component in a session
 

@@ -7,8 +7,8 @@ Detail behind each box in the [Component Diagram](component-diagram.md).
 ### `Program.cs`, `Startup.cs`
 
 `Program.Main` builds the DI container with `Startup.Services()`, asks it for `ISystemSessions`,
-and runs one command line through a new `CommandTree` over the current folder and the process's
-environment variables, printing to standard output and returning the exit code. `Startup` is the
+and runs one command line through a new `CommandTree` over the current folder, the process's
+environment variables and the `docs` folder beside the executable (`AppContext.BaseDirectory`), printing to standard output and returning the exit code. `Startup` is the
 only place the app touches Core and the C# adapter directly: `AddCSharpCodeAdapter` and
 `AddVizArchitectCore`, with the settings file both apps share
 (`VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath()`) and `FrontEnd.CommandLine`, so
@@ -42,14 +42,19 @@ reads its arguments, makes a `CommandCall` with `CliOptions.CallFrom`, and hands
 | `FindCommand` | `find` |
 | `PatternCommands` | `patterns list` |
 | `LockCommands` | `lock`, `unlock` |
-| `DescribeCommand` | `describe`: walks the tree and lists every `CliCommand` |
+| `ManCommand` | `man` (`--install`, `--json`) |
+| `DescribeCommand` | `describe`: walks the tree and lists every `CliCommand`, with its result fields and failures, and where the docs are |
 
 ### Shared options
 
 `CliOptions` holds the options shared by instance (`--folder`, `--text`, `--session`) and reads a
 `CommandCall` from a parse result. `ItemOptions` builds the per-command ID / new ID / name /
 description options, `OptionNames` and `CommandNames` hold repeated names, and `CliCommand` is a
-System.CommandLine `Command` that keeps the description of the result it prints, for `describe`.
+System.CommandLine `Command` that keeps the description of the result it prints, what each of its
+fields means and the failures it can give, for `describe`. `ResultField` and `CommandFailure` are
+those two declarations; `ResultFields` holds the field lists by result shape (nested fields named
+by path, such as `components.id`), and `CommandFailures` the failure lists several commands share
+(`NoFolder`, `Read`, `Change`, `Create`, `Lock`).
 
 ## Running (`Running/`)
 
@@ -62,6 +67,13 @@ machine's settings (no save, no lock); `Run` runs any work and maps Core's error
 (`FormatException` → `usage`, `EditLockedException` → `locked` with the holder,
 `DomainRuleException` → `rule`, `SystemFolderException` → `folder`, `IOException` /
 `UnauthorizedAccessException` → `disk`). Every system it opens is closed afterwards.
+
+### `ManPage`
+
+Reads `vizarchitect.1` from the docs folder beside the app (passed in by `Program`), and installs
+it by copying it to `$XDG_DATA_HOME/man/man1` (default `~/.local/share/man/man1`).
+`SystemFolderRunner.RunPage` runs it for `man`: the same error handling as `Run`, but a success
+prints the page through `AnswerWriter.Page`.
 
 ### Text forms
 
@@ -86,7 +98,8 @@ enums in camelCase. List results are wrapped (`ComponentsOutput`, …), single r
 
 Prints `{ ok: true, result }` or `{ ok: false, error: { kind, message, lock? } }` as indented
 camelCase JSON, leaving out nulls, or, with `--text`, the same content as indented `name: value`
-lines. It owns the exit codes: 0 ok, 1 error, 2 usage. `ErrorKinds` holds the five kinds.
+lines. It owns the exit codes: 0 ok, 1 error, 2 usage. `ErrorKinds` holds the five kinds. `Page` prints
+text as is, for `man` without `--json`.
 
 ### `CliText`
 

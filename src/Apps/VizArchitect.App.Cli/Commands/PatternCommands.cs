@@ -38,7 +38,13 @@ public sealed class PatternCommands
 
   private Command BuildList()
   {
-    CliCommand command = new CliCommand(CommandNames.List, CliText.PatternsListCommand, CliText.PatternsListResult);
+    CliCommand command = new CliCommand(
+      CommandNames.List,
+      CliText.PatternsListCommand,
+      CliText.PatternsListResult,
+      ResultFields.Patterns,
+      CommandFailures.Read);
+
     command.SetAction(parseResult =>
     {
       CommandCall call = options.CallFrom(parseResult);

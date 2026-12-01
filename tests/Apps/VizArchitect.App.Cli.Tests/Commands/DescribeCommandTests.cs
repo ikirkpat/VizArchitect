@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using VizArchitect.App.Cli.Output;
 using VizArchitect.App.Fakes;
 
@@ -6,6 +7,8 @@ namespace VizArchitect.App.Cli.Tests.Commands;
 
 public class DescribeCommandTests
 {
+  private const string EmptyResult = "{}";
+
   [Fact]
   public async Task Describe_ListsEveryCommandWithItsArgumentsOptionsAndResult()
   {
@@ -27,5 +30,119 @@ public class DescribeCommandTests
     Assert.Contains("--folder", optionNames);
     Assert.Contains("--text", optionNames);
     Assert.All(commands, command => Assert.False(string.IsNullOrWhiteSpace(command.GetProperty("result").GetString())));
+  }
+
+  [Fact]
+  public async Task Describe_GivesEachCommandsResultFieldsWithTheirMeanings()
+  {
+    // Given
+    CliRun run = new CliRun(new FakeSystemSessions());
+
+    // When
+    CliAnswer answer = await run.Run("describe");
+
+    // Then
+    List<JsonElement> commands = answer.Result.GetProperty("commands").EnumerateArray().ToList();
+    List<JsonElement> commandsWithAResult = commands
+      .Where(command => command.GetProperty("result").GetString() != EmptyResult)
+      .ToList();
+
+    Assert.All(commandsWithAResult, command =>
+    {
+      List<JsonElement> fields = command.GetProperty("resultFields").EnumerateArray().ToList();
+      Assert.NotEmpty(fields);
+      Assert.All(fields, field =>
+      {
+        Assert.False(string.IsNullOrWhiteSpace(field.GetProperty("name").GetString()));
+        Assert.False(string.IsNullOrWhiteSpace(field.GetProperty("meaning").GetString()));
+      });
+    });
+
+    List<string?> componentAddFields = FieldNamesOf(CommandAt(commands, "component add"));
+    Assert.Contains("component", componentAddFields);
+  }
+
+  [Fact]
+  public async Task Describe_ResultFieldsAreFieldsOfTheResultShape()
+  {
+    // Given
+    CliRun run = new CliRun(new FakeSystemSessions());
+
+    // When
+    CliAnswer answer = await run.Run("describe");
+
+    // Then
+    List<JsonElement> commands = answer.Result.GetProperty("commands").EnumerateArray().ToList();
+    Assert.All(commands, command =>
+    {
+      string result = command.GetProperty("result").GetString() ?? string.Empty;
+      IEnumerable<string> pathParts = FieldNamesOf(command)
+        .SelectMany(name => (name ?? string.Empty).Split('.'));
+
+      Assert.All(pathParts, part => Assert.Matches($@"\b{Regex.Escape(part)}\b", result));
+    });
+  }
+
+  [Fact]
+  public async Task Describe_GivesEachCommandsFailures()
+  {
+    // Given
+    CliRun run = new CliRun(new FakeSystemSessions());
+
+    // When
+    CliAnswer answer = await run.Run("describe");
+
+    // Then
+    List<JsonElement> commands = answer.Result.GetProperty("commands").EnumerateArray().ToList();
+    Assert.All(commands, command => Assert.All(command.GetProperty("failures").EnumerateArray(), failure =>
+    {
+      Assert.False(string.IsNullOrWhiteSpace(failure.GetProperty("when").GetString()));
+    }));
+
+    List<string?> componentAddKinds = FailureKindsOf(CommandAt(commands, "component add"));
+    Assert.Equivalent(new[] { ErrorKinds.Usage, ErrorKinds.Folder, ErrorKinds.Disk, ErrorKinds.Rule, ErrorKinds.Locked }, componentAddKinds);
+
+    List<string?> componentListKinds = FailureKindsOf(CommandAt(commands, "component list"));
+    Assert.Equivalent(new[] { ErrorKinds.Usage, ErrorKinds.Folder, ErrorKinds.Disk }, componentListKinds);
+
+    List<string?> describeKinds = FailureKindsOf(CommandAt(commands, "describe"));
+    Assert.Equivalent(new[] { ErrorKinds.Usage, ErrorKinds.Disk }, describeKinds);
+
+    List<string?> manKinds = FailureKindsOf(CommandAt(commands, "man"));
+    Assert.Equivalent(new[] { ErrorKinds.Usage, ErrorKinds.Disk }, manKinds);
+  }
+
+  [Fact]
+  public async Task Describe_SaysWhereTheDocsAre()
+  {
+    // Given
+    CliRun run = new CliRun(new FakeSystemSessions(), docsFolder: "/opt/vizarchitect/docs");
+
+    // When
+    CliAnswer answer = await run.Run("describe");
+
+    // Then
+    JsonElement docs = answer.Result.GetProperty("docs");
+    Assert.Equal("man vizarchitect", docs.GetProperty("manPage").GetString());
+    Assert.Equal("/opt/vizarchitect/docs", docs.GetProperty("folder").GetString());
+  }
+
+  private static JsonElement CommandAt(List<JsonElement> commands, string path)
+  {
+    return commands.Single(command => command.GetProperty("path").GetString() == path);
+  }
+
+  private static List<string?> FieldNamesOf(JsonElement command)
+  {
+    return command.GetProperty("resultFields").EnumerateArray()
+      .Select(field => field.GetProperty("name").GetString())
+      .ToList();
+  }
+
+  private static List<string?> FailureKindsOf(JsonElement command)
+  {
+    return command.GetProperty("failures").EnumerateArray()
+      .Select(failure => failure.GetProperty("kind").GetString())
+      .ToList();
   }
 }

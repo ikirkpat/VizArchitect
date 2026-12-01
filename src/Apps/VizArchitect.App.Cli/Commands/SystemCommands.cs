@@ -44,7 +44,13 @@ public sealed class SystemCommands
 
   private Command BuildShow()
   {
-    CliCommand command = new CliCommand(CommandNames.Show, CliText.SystemShowCommand, CliText.SystemResult);
+    CliCommand command = new CliCommand(
+      CommandNames.Show,
+      CliText.SystemShowCommand,
+      CliText.SystemResult,
+      ResultFields.System,
+      CommandFailures.Read);
+
     command.SetAction(parseResult =>
     {
       CommandCall call = options.CallFrom(parseResult);
@@ -61,7 +67,18 @@ public sealed class SystemCommands
     Option<string?> nameOption = ItemOptions.Name(true);
     Option<string?> descriptionOption = ItemOptions.Description();
 
-    CliCommand command = new CliCommand(CreateName, CliText.SystemCreateCommand, CliText.SystemResult);
+    CliCommand command = new CliCommand(
+
+      CreateName,
+
+      CliText.SystemCreateCommand,
+
+      CliText.SystemResult,
+
+      ResultFields.System,
+
+      CommandFailures.Create);
+
     command.Add(folderArgument);
     command.Add(idOption);
     command.Add(nameOption);
@@ -86,7 +103,18 @@ public sealed class SystemCommands
     Option<string?> nameOption = ItemOptions.Name(false);
     Option<string?> descriptionOption = ItemOptions.Description();
 
-    CliCommand command = new CliCommand(CommandNames.Edit, CliText.SystemEditCommand, CliText.SystemResult);
+    CliCommand command = new CliCommand(
+
+      CommandNames.Edit,
+
+      CliText.SystemEditCommand,
+
+      CliText.SystemResult,
+
+      ResultFields.System,
+
+      CommandFailures.Change);
+
     command.Add(idOption);
     command.Add(nameOption);
     command.Add(descriptionOption);

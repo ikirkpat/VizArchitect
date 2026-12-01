@@ -1,0 +1,338 @@
+# Answers and failures
+
+Every `vizarchitect` command prints one answer: a JSON object on standard output. This page
+explains its shape, every result, every kind of failure, and the exit codes.
+
+`describe` gives the same facts for one command at a time: its `result` shape, its
+`resultFields` (each field's meaning) and its `failures`.
+
+## The answer
+
+A command that worked:
+
+```json
+{ "ok": true, "result": { ... } }
+```
+
+A command that failed:
+
+```json
+{ "ok": false, "error": { "kind": "rule", "message": "Another component already has the ID \"billing\"." } }
+```
+
+- Field names are camelCase.
+- A field with no value is left out. In the shapes below, `?` marks a field that can be left out.
+- Dates and times are ISO 8601 with an offset, such as `2026-12-01T10:00:37.3486599-05:00`.
+- `error.message` is written for the reader, in the same words the desktop app would show.
+- `error.lock` is there only for a `locked` failure.
+
+The one exception is `vizarchitect man` without `--json`, which prints the man page's roff text
+and nothing else. Its failures are still JSON answers.
+
+`--text` prints the same content as indented `name: value` lines, for a person at the terminal.
+Agents should leave it off.
+
+## Exit codes
+
+| Code | Means | `error.kind` |
+|---|---|---|
+| 0 | The command worked. | none |
+| 1 | The command failed. | `rule`, `folder`, `locked` or `disk` |
+| 2 | The command line itself is wrong. | `usage` |
+
+## Failure kinds
+
+| Kind | What causes it | What to do next |
+|---|---|---|
+| `usage` | The command line is wrong: an unknown command or option, a missing argument, or text such as a scope or ID that can't be read. | Fix the command line. Check it with `describe`. |
+| `folder` | The folder isn't a system folder (it has no root index file, `system.json`), or can't be read. | Check `--folder`, or run the command in the system folder. |
+| `rule` | A change breaks one of the product's rules: an ID already in use, an item that doesn't exist, a link its pattern doesn't allow, or a folder that already holds a system. | Nothing was saved. Read `error.message`; it says which rule. Fix the input and try again. |
+| `locked` | Another app holds the system's edit lock. | Nothing was saved. Read `error.lock` (below). If it's your own session, pass its token with `--session` or `VIZARCHITECT_SESSION`. If it's the desktop, wait for its user to save or discard. See [guides/edit-lock.md](guides/edit-lock.md). |
+| `disk` | A file couldn't be read or written. | Check the path and its permissions, then try again. |
+
+A `locked` failure:
+
+```json
+{
+  "ok": false,
+  "error": {
+    "kind": "locked",
+    "message": "The command-line app is editing this system (since 10:00).",
+    "lock": {
+      "holder": "cli-session",
+      "since": "2026-12-01T10:00:37.3412284-05:00",
+      "machine": "build-box"
+    }
+  }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `lock.holder` | Which app holds it: `desktop`, `cli-session` (an agent's session) or `cli-command` (one change command, just while it runs). |
+| `lock.since` | When it was taken. |
+| `lock.machine` | The machine it was taken on. |
+
+Which failures each command can give:
+
+| Commands | Failures |
+|---|---|
+| `describe`, `man` | `usage`, `disk` |
+| Reads: `system show`, every `list`, `link targets`, `map show`, `find`, `patterns list`, `code-location show`; and `code-location pick`, `unlock` | `usage`, `folder`, `disk` |
+| Changes: `system edit`, every `add`, `edit` and `remove`, `code generate`, `code refresh-all`, `code grouping`, `code-location set` | `usage`, `folder`, `disk`, `rule`, `locked` |
+| `system create` | `usage`, `disk`, `rule` |
+| `lock` | `usage`, `folder`, `disk`, `locked` |
+
+A build unit whose code can't be read is **not** a failure: `code generate` and
+`code refresh-all` still work, and the build unit's `codeProblem` says why.
+
+## Text forms
+
+Scopes, boxes and link ends are written as text, the same way going in and coming out. A `key`,
+`level`, `item`, `source` or `target` a command prints can be passed straight back to
+`map show --scope`, `--open`, `link add` or `link targets`.
+
+| Form | Names |
+|---|---|
+| `system` | The open system. |
+| `component:<id>` | A component. |
+| `build-unit:<component>/<id>` | A build unit. |
+| `package:<name>@<version>` | An external package a build unit uses. |
+| `node:<owner>#<code key>` | A namespace, folder, file, type or member inside a build unit or package, such as `node:build-unit:orders/api#N:VizArchitect`. |
+| `external-system:<id>` | An external system (link ends only). |
+
+## Results
+
+### `{}`
+
+`component remove`, `build-unit remove`, `external-system remove`, `link remove` and `unlock` have
+nothing to report.
+
+### System details
+
+`system show`, `system create`, `system edit`.
+
+```text
+{ id, name, description?, codeGrouping, lastRefreshedAt?, codeLocation? }
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | Its ID. |
+| `name` | Its name. |
+| `description` | Its description, if any. |
+| `codeGrouping` | How code is grouped on the map: `namespace` or `folder`. |
+| `lastRefreshedAt` | When Refresh All last ran, if ever. |
+| `codeLocation` | Where its code is on this machine (the code location in use), if set. |
+
+### Components and external systems
+
+`component list` gives `{ components: [...] }`; `component add` and `edit` give
+`{ component: {...} }`. External systems are the same with `externalSystems` and
+`externalSystem`.
+
+```text
+{ components: [{ id, name, description? }] }
+{ component: { id, name, description? } }
+```
+
+| Field | Meaning |
+|---|---|
+| `components` | Every component, in the system's order. |
+| `component` | The component as it is now. |
+| `id` | Its ID. |
+| `name` | Its name. |
+| `description` | Its description, if any. |
+
+### Build units
+
+`build-unit list`, `code generate` and `code refresh-all` give `{ buildUnits: [...] }`;
+`build-unit add` and `edit` give `{ buildUnit: {...} }`.
+
+```text
+{ buildUnits: [{ componentId, id, name, description?, codePath?, languageAdapter?, lastGeneratedAt?, codeProblem? }] }
+```
+
+| Field | Meaning |
+|---|---|
+| `componentId` | The ID of the component holding it. |
+| `id` | Its ID, unique within its component. |
+| `name` | Its name. |
+| `description` | Its description, if any. |
+| `codePath` | Where its code is, relative to the code location, if set. |
+| `languageAdapter` | The ID of the language adapter that reads its code, if set (`csharp`). |
+| `lastGeneratedAt` | When its code was last read, if ever. |
+| `codeProblem` | Why its code couldn't be read the last time, if it couldn't. |
+
+### Links
+
+`link list` gives `{ links: [...] }`; `link add` gives `{ link: {...} }`.
+
+```text
+{ links: [{ source, sourcePoint, target, targetPoint, pattern, patternId, isFromCode }] }
+```
+
+| Field | Meaning |
+|---|---|
+| `source` | The item it starts at, written as `link add` takes it. |
+| `sourcePoint` | The ID of the source integration point. |
+| `target` | The item it ends at, written as `link add` takes it. |
+| `targetPoint` | The ID of the target integration point. |
+| `pattern` | The name of the integration pattern it follows. |
+| `patternId` | The ID of that pattern, as `link add --pattern` takes it. |
+| `isFromCode` | Whether it was found in code, rather than made by hand. Only links made by hand can be removed. |
+
+### Link targets
+
+`link targets`.
+
+```text
+{ targets: [{ item, pairs: [{ targetPoint, pattern }], refusedReason? }] }
+```
+
+| Field | Meaning |
+|---|---|
+| `targets` | Every item the link could end at, and whether it can. |
+| `targets.item` | The item, written as `link add` takes it. |
+| `targets.pairs` | The target points and patterns the link could use; none when it's refused. |
+| `targets.pairs.targetPoint` | The target integration point's ID. |
+| `targets.pairs.pattern` | The integration pattern's ID. |
+| `targets.refusedReason` | Why the item can't be the target, if it can't. |
+
+### Map level
+
+`map show`.
+
+```text
+{ scope, path: [{ name, scope }],
+  boxes: [{ key, kind, name, ownership, canOpen, isOpen, children: [...] }],
+  lines: [{ from, to, pattern?, count, isRollUp, breakdown: [{ pattern, count, below: [...] }], mismatch?, isMissingReference }] }
+```
+
+| Field | Meaning |
+|---|---|
+| `scope` | The scope shown. |
+| `path` | The steps down to it, from the system. Empty at the system and component levels. |
+| `path.name` | The step's name. |
+| `path.scope` | The scope it opens. |
+| `boxes` | The boxes on the level. |
+| `boxes.key` | The box, written as `map show --open` and `--scope` take it. |
+| `boxes.kind` | What kind of item it is, such as `«component»`, `«build unit»`, `«namespace»` or `«class»`. |
+| `boxes.name` | Its name. |
+| `boxes.ownership` | Whose it is: `viewed` (inside the scope), `otherOwned` (elsewhere in the system) or `external` (a package). |
+| `boxes.canOpen` | Whether it has contents to open. |
+| `boxes.isOpen` | Whether it's shown open, with its contents inside it. |
+| `boxes.children` | The boxes inside it, when it's open, in the same shape. |
+| `lines` | The lines between the boxes. |
+| `lines.from`, `lines.to` | The boxes it starts and ends at. |
+| `lines.pattern` | The name of the pattern it follows, if any. |
+| `lines.count` | How many links it stands for. |
+| `lines.isRollUp` | Whether it rolls up links with an end inside a closed box. |
+| `lines.breakdown` | What its links follow, for a rolled-up line: `pattern`, `count`, and `below` (the patterns they rolled up from, in the same shape). |
+| `lines.mismatch` | Why its far end wasn't found, if it wasn't: the other build unit, its name, and when its code was last read. |
+| `lines.isMissingReference` | Whether code uses a build unit that no saved link references. |
+
+### Found items
+
+`find`.
+
+```text
+{ items: [{ name, kind, context, place, level? }] }
+```
+
+| Field | Meaning |
+|---|---|
+| `items` | The items found, best match first. |
+| `items.name` | Its name. |
+| `items.kind` | What kind of item it is. |
+| `items.context` | The names holding it, from its component down. |
+| `items.place` | Where it is from the scope looked at: `currentLevel`, `insideCurrentLevel` or `elsewhereInSystem`. |
+| `items.level` | The map level it's a box on, if it's on one; pass it to `map show --scope`. |
+
+### Patterns and points
+
+`patterns list`.
+
+```text
+{ patterns: [{ id, name }], points: [{ itemKind, sourcePoints: [{ id, name }] }] }
+```
+
+| Field | Meaning |
+|---|---|
+| `patterns` | The built-in integration patterns, in catalog order. |
+| `patterns.id` | Its ID, as `link add --pattern` takes it. |
+| `patterns.name` | Its name. |
+| `points` | The source points on each kind of item that has any. |
+| `points.itemKind` | The kind of item, such as `buildUnit`. |
+| `points.sourcePoints` | Its source points: `id` (as `link add` and `link targets` take it) and `name`. |
+
+### Code location
+
+`code-location show`, `set` and `pick`.
+
+```text
+{ inUse?, machine?, shared?, picked? }
+```
+
+| Field | Meaning |
+|---|---|
+| `inUse` | The code location in use, as a full path, if there's one. |
+| `machine` | The code location kept on this machine only, if set. |
+| `shared` | The code location shared with the system, relative to its folder, if set. |
+| `picked` | Which one this machine picked: `machine` or `shared`, if either. |
+
+### Code grouping
+
+`code grouping`.
+
+```text
+{ codeGrouping }
+```
+
+| Field | Meaning |
+|---|---|
+| `codeGrouping` | How code is grouped on the map now: `namespace` or `folder`. |
+
+### Session
+
+`lock`.
+
+```text
+{ session, since }
+```
+
+| Field | Meaning |
+|---|---|
+| `session` | The session's token: pass it with `--session`, or set it in `VIZARCHITECT_SESSION`. |
+| `since` | When the session took the edit lock. |
+
+### Man page
+
+`man --json` gives `{ page }`; `man --install` gives `{ installedTo, manPath }`.
+
+| Field | Meaning |
+|---|---|
+| `page` | The man page's roff text. |
+| `installedTo` | The installed page's full path. |
+| `manPath` | The man folder it's in; add it to `MANPATH` if `man vizarchitect` doesn't find the page. |
+
+### Describe
+
+`describe`.
+
+```text
+{ commands: [{ path, description, arguments: [{ name, isRequired, description }], options: [...],
+               result, resultFields: [{ name, meaning }], failures: [{ kind, when }] }],
+  docs: { manPage, folder } }
+```
+
+| Field | Meaning |
+|---|---|
+| `commands` | Every command, in the order the app holds them. |
+| `commands.path` | What to type, such as `component add`. |
+| `commands.arguments`, `commands.options` | Its arguments (in order) and options, each `{ name, isRequired, description }`. |
+| `commands.result` | The shape of the result it prints. |
+| `commands.resultFields` | Each field of its result and what it means. A field inside a list or object is named by its path, such as `components.id`. |
+| `commands.failures` | Each kind of failure it can give, and when. |
+| `docs.manPage` | How to open the man page once `vizarchitect man --install` has run. |
+| `docs.folder` | The full path of this docs folder. |

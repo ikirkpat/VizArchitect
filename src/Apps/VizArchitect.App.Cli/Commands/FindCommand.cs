@@ -34,7 +34,13 @@ public sealed class FindCommand
   /// </summary>
   public Command Build()
   {
-    CliCommand command = new CliCommand(Name, CliText.FindCommand, CliText.FindResult);
+    CliCommand command = new CliCommand(
+      Name,
+      CliText.FindCommand,
+      CliText.FindResult,
+      ResultFields.Find,
+      CommandFailures.Read);
+
     command.Add(textArgument);
     command.Add(scopeOption);
     command.Add(everywhereOption);

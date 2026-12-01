@@ -10,6 +10,11 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
   </ItemGroup>
 
+  <!-- The reference docs, kept in docs/cli/, ship in a docs folder beside the executable. -->
+  <ItemGroup>
+    <None Include="../../../docs/cli/**/*" Link="docs/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="../../Core/VizArchitect.Core.Api/VizArchitect.Core.Api.csproj" />
     <ProjectReference Include="../../Core/VizArchitect.Domain.Common/VizArchitect.Domain.Common.csproj" />

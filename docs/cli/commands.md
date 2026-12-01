@@ -1,0 +1,494 @@
+# Command reference
+
+Every `vizarchitect` command, in the order `describe` lists them. Each entry says what the command
+does, what it takes, what it prints, how it can fail, and gives a real example.
+
+How to read the entries:
+
+- **Takes:** arguments in `<angle brackets>` are required. Options marked **required** must be
+  given. Every command also takes `--folder <path>` (the system folder; defaults to the current
+  folder) and `--text` (readable text for a person instead of JSON).
+- **Prints:** the result's shape. See [answers-and-failures.md](answers-and-failures.md) for what
+  each field means, or run `describe`.
+- **Fails with:** the failure kinds it can give. See
+  [answers-and-failures.md](answers-and-failures.md#failure-kinds) for what each one means and
+  what to do.
+- An item's ID uses `a-z`, `0-9` and `-`, and starts with a letter.
+- Every change saves straight away. Change commands take `--session <token>` (default:
+  `VIZARCHITECT_SESSION`); without a session, the change holds the edit lock only while it runs.
+  See [guides/edit-lock.md](guides/edit-lock.md).
+
+The examples run in a system folder called `shop`, so they leave out `--folder`.
+
+## Help
+
+### `describe`
+
+Lists every command, with its arguments, options, result shape, what each result field means, and
+the failures it can give. Also says where these docs are. Needs no system folder.
+
+- **Takes:** nothing.
+- **Prints:** `{ commands: [{ path, description, arguments, options, result, resultFields, failures }], docs: { manPage, folder } }`
+- **Fails with:** `usage`, `disk`.
+- **Use it:** to check a command's exact options before calling it.
+
+```console
+$ vizarchitect describe
+{ "ok": true, "result": { "commands": [ { "path": "describe", ... }, ... ],
+  "docs": { "manPage": "man vizarchitect", "folder": "/opt/vizarchitect/docs" } } }
+```
+
+### `man`
+
+Prints the man page. Needs no system folder.
+
+- **Takes:** `--json` (print the page inside the usual answer), `--install` (copy the page into
+  `$XDG_DATA_HOME/man/man1`, default `~/.local/share/man/man1`, so `man vizarchitect` opens it;
+  needs no admin rights).
+- **Prints:** the page's roff text, not JSON. With `--json`: `{ page }`. With `--install`:
+  `{ installedTo, manPath }`.
+- **Fails with:** `usage`, `disk` (as a JSON answer, even without `--json`).
+- **Use it:** `--json` when you want the page as a JSON string; `--install` once per machine.
+
+```console
+$ vizarchitect man --install
+{ "ok": true, "result": { "installedTo": "/home/me/.local/share/man/man1/vizarchitect.1", "manPath": "/home/me/.local/share/man" } }
+```
+
+## System
+
+### `system show`
+
+Shows the system's details.
+
+- **Takes:** nothing.
+- **Prints:** `{ id, name, description?, codeGrouping, lastRefreshedAt?, codeLocation? }`
+- **Fails with:** `usage`, `folder`, `disk`.
+
+```console
+$ vizarchitect system show
+{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "The online shop", "codeGrouping": "namespace" } }
+```
+
+### `system create <folder>`
+
+Creates a system and saves it straight into a folder that's empty or doesn't exist yet. Takes no
+edit lock.
+
+- **Takes:** `<folder>` (the new system's folder), `--id` **required**, `--name` **required**,
+  `--description`.
+- **Prints:** the system's details, as `system show`.
+- **Fails with:** `usage`, `disk`, `rule` (the folder already holds a system or isn't empty, or
+  the ID or name breaks a rule).
+
+```console
+$ vizarchitect system create ~/systems/shop --id shop --name Shop --description "The online shop"
+{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "The online shop", "codeGrouping": "namespace" } }
+```
+
+### `system edit`
+
+Changes the system's ID, name or description. Options left out keep what's there.
+
+- **Takes:** `--id`, `--name`, `--description`, `--session`.
+- **Prints:** the system's details, as `system show`.
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+```console
+$ vizarchitect system edit --description "Sells things online"
+{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "Sells things online", "codeGrouping": "namespace", "codeLocation": "/home/me/src/shop" } }
+```
+
+## Components
+
+A component is a deployable part of the system. It holds build units.
+
+### `component list`
+
+Lists every component.
+
+- **Takes:** nothing.
+- **Prints:** `{ components: [{ id, name, description? }] }`
+- **Fails with:** `usage`, `folder`, `disk`.
+
+```console
+$ vizarchitect component list
+{ "ok": true, "result": { "components": [
+  { "id": "orders", "name": "Orders", "description": "Takes orders" },
+  { "id": "billing", "name": "Billing" } ] } }
+```
+
+### `component add <id>`
+
+Adds a component.
+
+- **Takes:** `<id>`, `--name` **required**, `--description`, `--session`.
+- **Prints:** `{ component: { id, name, description? } }`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (such as an ID already in use), `locked`.
+
+```console
+$ vizarchitect component add billing --name Billing
+{ "ok": true, "result": { "component": { "id": "billing", "name": "Billing" } } }
+```
+
+### `component edit <id>`
+
+Changes or renames a component. Its build units stay with it. Options left out keep what's there.
+
+- **Takes:** `<id>`, `--new-id`, `--name`, `--description`, `--session`.
+- **Prints:** `{ component: { id, name, description? } }`
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+```console
+$ vizarchitect component edit payments --new-id pay
+{ "ok": true, "result": { "component": { "id": "pay", "name": "Payments" } } }
+```
+
+### `component remove <id>`
+
+Removes a component and its build units.
+
+- **Takes:** `<id>`, `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (such as no component with that ID),
+  `locked`.
+
+```console
+$ vizarchitect component remove pay
+{ "ok": true, "result": {} }
+```
+
+## Build units
+
+A build unit is one unit of code the language builds, such as a C# project, inside a component.
+
+### `build-unit list`
+
+Lists build units, with where their code is, when it was last read, and why it couldn't be.
+
+- **Takes:** `--component <id>` (only that component's build units).
+- **Prints:** `{ buildUnits: [{ componentId, id, name, description?, codePath?, languageAdapter?, lastGeneratedAt?, codeProblem? }] }`
+- **Fails with:** `usage`, `folder`, `disk`.
+
+```console
+$ vizarchitect build-unit list --component orders
+{ "ok": true, "result": { "buildUnits": [
+  { "componentId": "orders", "id": "api", "name": "Orders API",
+    "codePath": "Orders.Api/Orders.Api.csproj", "languageAdapter": "csharp",
+    "lastGeneratedAt": "2026-12-01T10:00:59.3852327-05:00" } ] } }
+```
+
+### `build-unit add <component> <id>`
+
+Adds a build unit to a component.
+
+- **Takes:** `<component>`, `<id>`, `--name` **required**, `--description`, `--code-path` (a full
+  path inside the code location, or one relative to it), `--adapter` (the language adapter that
+  reads its code: `csharp`), `--session`.
+- **Prints:** `{ buildUnit: { ... } }`, the same fields as `build-unit list`.
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+```console
+$ vizarchitect build-unit add orders api --name "Orders API"
+{ "ok": true, "result": { "buildUnit": { "componentId": "orders", "id": "api", "name": "Orders API" } } }
+```
+
+### `build-unit edit <component> <id>`
+
+Changes or renames a build unit, or sets its code path or language adapter. Options left out keep
+what's there; an empty `--code-path` or `--adapter` clears it.
+
+- **Takes:** `<component>`, `<id>`, `--new-id`, `--name`, `--description`, `--code-path`,
+  `--adapter`, `--session`.
+- **Prints:** `{ buildUnit: { ... } }`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (such as a code path outside the code
+  location), `locked`.
+
+```console
+$ vizarchitect build-unit edit orders api --code-path Orders.Api/Orders.Api.csproj --adapter csharp
+{ "ok": true, "result": { "buildUnit": { "componentId": "orders", "id": "api", "name": "Orders API",
+  "codePath": "Orders.Api/Orders.Api.csproj", "languageAdapter": "csharp" } } }
+```
+
+### `build-unit remove <component> <id>`
+
+Removes a build unit and its links.
+
+- **Takes:** `<component>`, `<id>`, `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+```console
+$ vizarchitect build-unit remove billing core
+{ "ok": true, "result": {} }
+```
+
+## External systems
+
+An external system is one the system talks to but doesn't own, such as an outside service.
+
+### `external-system list`
+
+Lists every external system.
+
+- **Takes:** nothing.
+- **Prints:** `{ externalSystems: [{ id, name, description? }] }`
+- **Fails with:** `usage`, `folder`, `disk`.
+
+### `external-system add <id>`
+
+Adds an external system.
+
+- **Takes:** `<id>`, `--name` **required**, `--description`, `--session`.
+- **Prints:** `{ externalSystem: { id, name, description? } }`
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+```console
+$ vizarchitect external-system add stripe --name Stripe
+{ "ok": true, "result": { "externalSystem": { "id": "stripe", "name": "Stripe" } } }
+```
+
+### `external-system edit <id>`
+
+Changes or renames an external system. Its links follow a new ID.
+
+- **Takes:** `<id>`, `--new-id`, `--name`, `--description`, `--session`.
+- **Prints:** `{ externalSystem: { id, name, description? } }`
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+```console
+$ vizarchitect external-system edit stripe --description "Card payments"
+{ "ok": true, "result": { "externalSystem": { "id": "stripe", "name": "Stripe", "description": "Card payments" } } }
+```
+
+### `external-system remove <id>`
+
+Removes an external system and its links.
+
+- **Takes:** `<id>`, `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+## Links
+
+A link joins two items through an integration pattern, from a source point on one to a target
+point on the other. You can make links between two build units in one component, or between two
+systems (the open system and an external system). Links between code are found in code.
+
+### `link list`
+
+Lists the saved links.
+
+- **Takes:** `--scope <scope>` (only links with an end in this scope).
+- **Prints:** `{ links: [{ source, sourcePoint, target, targetPoint, pattern, patternId, isFromCode }] }`
+- **Fails with:** `usage`, `folder`, `disk`.
+
+```console
+$ vizarchitect link list --scope component:orders
+{ "ok": true, "result": { "links": [ { "source": "build-unit:orders/api", "sourcePoint": "source-reference",
+  "target": "build-unit:orders/domain", "targetPoint": "source-code", "pattern": "package reference",
+  "patternId": "package-reference", "isFromCode": false } ] } }
+```
+
+### `link targets <source>`
+
+Lists what a link from a source point could end at, through which target points and patterns, or
+why not. Run it before `link add` to find a valid target point and pattern.
+
+- **Takes:** `<source>` (`system`, `external-system:<id>` or `build-unit:<component>/<id>`),
+  `--point` **required** (the source point's ID, from `patterns list`).
+- **Prints:** `{ targets: [{ item, pairs: [{ targetPoint, pattern }], refusedReason? }] }`
+- **Fails with:** `usage`, `folder`, `disk`.
+
+```console
+$ vizarchitect link targets system --point system-dependency
+{ "ok": true, "result": { "targets": [ { "item": "external-system:stripe",
+  "pairs": [ { "targetPoint": "system-dependency-target", "pattern": "calls-out-to" } ] } ] } }
+```
+
+### `link add <source> <target>`
+
+Adds a link.
+
+- **Takes:** `<source>`, `<target>`, `--source-point` **required**, `--target-point`
+  **required**, `--pattern` **required** (the pattern's ID), `--session`.
+- **Prints:** `{ link: { ... } }`, the same fields as `link list`.
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (such as a pattern that doesn't pair those
+  points, or a link that would make a loop), `locked`.
+
+```console
+$ vizarchitect link add system external-system:stripe --source-point system-dependency --target-point system-dependency-target --pattern calls-out-to
+{ "ok": true, "result": { "link": { "source": "system", "sourcePoint": "system-dependency",
+  "target": "external-system:stripe", "targetPoint": "system-dependency-target",
+  "pattern": "calls out to", "patternId": "calls-out-to", "isFromCode": false } } }
+```
+
+### `link remove <source> <target>`
+
+Removes a link made by hand. Links found in code can't be removed.
+
+- **Takes:** the same as `link add`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+### `patterns list`
+
+Lists the integration patterns, and the source points on each kind of item.
+
+- **Takes:** nothing.
+- **Prints:** `{ patterns: [{ id, name }], points: [{ itemKind, sourcePoints: [{ id, name }] }] }`
+- **Fails with:** `usage`, `folder`, `disk`.
+
+```console
+$ vizarchitect patterns list
+{ "ok": true, "result": {
+  "patterns": [ { "id": "package-reference", "name": "package reference" }, { "id": "calls-out-to", "name": "calls out to" }, ... ],
+  "points": [ { "itemKind": "buildUnit", "sourcePoints": [ { "id": "package-manager", "name": "package manager" },
+                                                           { "id": "source-reference", "name": "source reference" } ] },
+              { "itemKind": "system", "sourcePoints": [ { "id": "system-dependency", "name": "system dependency" } ] }, ... ] } }
+```
+
+## Code
+
+### `code generate <build-units>...`
+
+Reads (generates or refreshes) the build units' code through their language adapters, plus any
+build unit their code uses that was never read.
+
+- **Takes:** one or more `build-unit:<component>/<id>`, `--session`.
+- **Prints:** `{ buildUnits: [...] }`, the build units named. A build unit whose code couldn't be
+  read has a `codeProblem`; that's not a failure.
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+```console
+$ vizarchitect code generate build-unit:orders/api
+{ "ok": true, "result": { "buildUnits": [ { "componentId": "orders", "id": "api", "name": "Orders API",
+  "codePath": "Orders.Api/Orders.Api.csproj", "languageAdapter": "csharp",
+  "lastGeneratedAt": "2026-12-01T10:00:59.3852327-05:00" } ] } }
+```
+
+### `code refresh-all`
+
+Reads every build unit that has a language adapter and a code path.
+
+- **Takes:** `--session`.
+- **Prints:** `{ buildUnits: [...] }`, every build unit.
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+### `code grouping <grouping>`
+
+Sets how code is grouped on the map: `namespace` or `folder`.
+
+- **Takes:** `<grouping>`, `--session`.
+- **Prints:** `{ codeGrouping }`
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+```console
+$ vizarchitect code grouping folder
+{ "ok": true, "result": { "codeGrouping": "folder" } }
+```
+
+### `code-location show`
+
+Shows both code locations, which one is picked, and the one in use.
+
+- **Takes:** nothing.
+- **Prints:** `{ inUse?, machine?, shared?, picked? }`
+- **Fails with:** `usage`, `folder`, `disk`.
+
+### `code-location set <path>`
+
+Sets the code location: the folder build units' code paths are inside.
+
+- **Takes:** `<path>`, and one of `--machine` (kept on this machine only, for both apps; written
+  right away, takes no lock) or `--shared` (shared with the system, saved relative to its folder),
+  `--session`.
+- **Prints:** `{ inUse?, machine?, shared?, picked? }`
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked` (with `--shared` only).
+
+```console
+$ vizarchitect code-location set ../shop-code --shared
+{ "ok": true, "result": { "inUse": "/home/me/systems/shop-code", "machine": "/home/me/src/shop",
+  "shared": "../shop-code", "picked": "shared" } }
+```
+
+### `code-location pick <source>`
+
+Picks which code location this machine uses when the system has both: `machine` or `shared`.
+Written right away; takes no lock.
+
+- **Takes:** `<source>`.
+- **Prints:** `{ inUse?, machine?, shared?, picked? }`
+- **Fails with:** `usage`, `folder`, `disk`.
+
+## Looking around
+
+### `map show`
+
+Shows one map level: its boxes and lines, rolled up to the boxes directly inside the scope, as a
+freshly opened map level does.
+
+- **Takes:** `--scope <scope>` **required**, `--open <box>` (show a box open, as expanding it on
+  the map does; give it once per box), `--packages` (show external packages),
+  `--platform-libraries` (show platform libraries among the packages), `--no-other-build-units`
+  (below a build unit, leave out other build units and their links).
+- **Prints:** `{ scope, path, boxes, lines }`. See
+  [answers-and-failures.md](answers-and-failures.md#map-level).
+- **Fails with:** `usage`, `folder`, `disk`.
+
+```console
+$ vizarchitect map show --scope component:orders
+{ "ok": true, "result": { "scope": "component:orders", "path": [],
+  "boxes": [
+    { "key": "build-unit:orders/api", "kind": "«build unit»", "name": "Orders API", "ownership": "viewed", "canOpen": true, "isOpen": false, "children": [] },
+    { "key": "build-unit:orders/domain", "kind": "«build unit»", "name": "Orders domain", "ownership": "viewed", "canOpen": true, "isOpen": false, "children": [] } ],
+  "lines": [
+    { "from": "build-unit:orders/api", "to": "build-unit:orders/domain", "pattern": "package reference",
+      "count": 1, "isRollUp": false, "breakdown": [], "isMissingReference": false } ] } }
+```
+
+### `find <text>`
+
+Finds components, build units and code by part of their name, best match first, as View → Find
+does in the desktop app.
+
+- **Takes:** `<text>`, `--scope <scope>` (the level looked from; default `system`),
+  `--everywhere` (also look in the rest of the system).
+- **Prints:** `{ items: [{ name, kind, context, place, level? }] }`
+- **Fails with:** `usage`, `folder`, `disk`.
+
+```console
+$ vizarchitect find ord
+{ "ok": true, "result": { "items": [
+  { "name": "Orders", "kind": "«component»", "context": [], "place": "currentLevel" },
+  { "name": "Orders API", "kind": "«build unit»", "context": ["Orders"], "place": "insideCurrentLevel", "level": "component:orders" } ] } }
+```
+
+## Sessions
+
+### `lock`
+
+Starts a session: takes the system's edit lock so only this agent can change it, and prints the
+session's token. The session lapses after 10 minutes with no command.
+
+- **Takes:** nothing.
+- **Prints:** `{ session, since }`
+- **Fails with:** `usage`, `folder`, `disk`, `locked` (another app already holds the lock).
+
+```console
+$ vizarchitect lock
+{ "ok": true, "result": { "session": "4535b425d0b44d0bb96f5c3d5cd3c368", "since": "2026-12-01T10:00:37.3486599-05:00" } }
+```
+
+### `unlock`
+
+Ends a session, letting go of the edit lock.
+
+- **Takes:** `--session` (or `VIZARCHITECT_SESSION`; one of them is needed).
+- **Prints:** `{}`
+- **Fails with:** `usage` (no session given), `folder`, `disk`.
+
+```console
+$ vizarchitect unlock --session 4535b425d0b44d0bb96f5c3d5cd3c368
+{ "ok": true, "result": {} }
+```

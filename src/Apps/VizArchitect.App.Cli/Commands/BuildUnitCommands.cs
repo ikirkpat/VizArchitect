@@ -44,7 +44,18 @@ public sealed class BuildUnitCommands
   {
     Option<string?> componentOption = new Option<string?>("--component") { Description = CliText.ComponentFilterOption };
 
-    CliCommand command = new CliCommand(CommandNames.List, CliText.BuildUnitListCommand, CliText.BuildUnitListResult);
+    CliCommand command = new CliCommand(
+
+      CommandNames.List,
+
+      CliText.BuildUnitListCommand,
+
+      CliText.BuildUnitListResult,
+
+      ResultFields.BuildUnits,
+
+      CommandFailures.Read);
+
     command.Add(componentOption);
     command.SetAction(parseResult =>
     {
@@ -65,7 +76,18 @@ public sealed class BuildUnitCommands
     Option<string?> codePathOption = CodePathOption();
     Option<string?> adapterOption = AdapterOption();
 
-    CliCommand command = new CliCommand(CommandNames.Add, CliText.BuildUnitAddCommand, CliText.BuildUnitResult);
+    CliCommand command = new CliCommand(
+
+      CommandNames.Add,
+
+      CliText.BuildUnitAddCommand,
+
+      CliText.BuildUnitResult,
+
+      ResultFields.BuildUnit,
+
+      CommandFailures.Change);
+
     command.Add(componentArgument);
     command.Add(idArgument);
     command.Add(nameOption);
@@ -110,7 +132,18 @@ public sealed class BuildUnitCommands
     Option<string?> codePathOption = CodePathOption();
     Option<string?> adapterOption = AdapterOption();
 
-    CliCommand command = new CliCommand(CommandNames.Edit, CliText.BuildUnitEditCommand, CliText.BuildUnitResult);
+    CliCommand command = new CliCommand(
+
+      CommandNames.Edit,
+
+      CliText.BuildUnitEditCommand,
+
+      CliText.BuildUnitResult,
+
+      ResultFields.BuildUnit,
+
+      CommandFailures.Change);
+
     command.Add(componentArgument);
     command.Add(idArgument);
     command.Add(newIdOption);
@@ -154,7 +187,18 @@ public sealed class BuildUnitCommands
     Argument<string> componentArgument = ComponentArgument();
     Argument<string> idArgument = ItemOptions.IdArgument();
 
-    CliCommand command = new CliCommand(CommandNames.Remove, CliText.BuildUnitRemoveCommand, CliText.EmptyResult);
+    CliCommand command = new CliCommand(
+
+      CommandNames.Remove,
+
+      CliText.BuildUnitRemoveCommand,
+
+      CliText.EmptyResult,
+
+      ResultFields.Empty,
+
+      CommandFailures.Change);
+
     command.Add(componentArgument);
     command.Add(idArgument);
     command.Add(options.Session);

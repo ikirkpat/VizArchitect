@@ -34,7 +34,13 @@ public sealed class LockCommands
   /// </summary>
   public Command BuildLock()
   {
-    CliCommand command = new CliCommand(LockName, CliText.LockCommand, CliText.LockResult);
+    CliCommand command = new CliCommand(
+      LockName,
+      CliText.LockCommand,
+      CliText.LockResult,
+      ResultFields.Session,
+      CommandFailures.Lock);
+
     command.SetAction(parseResult =>
     {
       CommandCall call = options.CallFrom(parseResult);
@@ -55,7 +61,13 @@ public sealed class LockCommands
   /// </summary>
   public Command BuildUnlock()
   {
-    CliCommand command = new CliCommand(UnlockName, CliText.UnlockCommand, CliText.EmptyResult);
+    CliCommand command = new CliCommand(
+      UnlockName,
+      CliText.UnlockCommand,
+      CliText.EmptyResult,
+      ResultFields.Empty,
+      CommandFailures.Read);
+
     command.Add(options.Session);
     command.SetAction(parseResult =>
     {

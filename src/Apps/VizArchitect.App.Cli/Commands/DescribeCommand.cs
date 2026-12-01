@@ -7,7 +7,8 @@ using VizArchitect.App.Cli.Text;
 namespace VizArchitect.App.Cli.Commands;
 
 /// <summary>
-/// <c>describe</c>: lists every command in the tree, so an agent can learn them without other docs.
+/// <c>describe</c>: lists every command in the tree, with what its result's fields mean and the
+/// failures it can give, and says where the reference docs are.
 /// </summary>
 public sealed class DescribeCommand
 {
@@ -16,14 +17,19 @@ public sealed class DescribeCommand
 
   private readonly CliOptions options;
   private readonly SystemFolderRunner runner;
+  private readonly string docsFolder;
 
   /// <summary>
   /// Creates the command's builder.
   /// </summary>
-  public DescribeCommand(CliOptions options, SystemFolderRunner runner)
+  /// <param name="options">The options every command takes.</param>
+  /// <param name="runner">Runs the command and prints its answer.</param>
+  /// <param name="docsFolder">The folder beside the app that holds its reference docs.</param>
+  public DescribeCommand(CliOptions options, SystemFolderRunner runner, string docsFolder)
   {
     this.options = options;
     this.runner = runner;
+    this.docsFolder = docsFolder;
   }
 
   /// <summary>
@@ -31,7 +37,13 @@ public sealed class DescribeCommand
   /// </summary>
   public Command Build()
   {
-    CliCommand command = new CliCommand(Name, CliText.DescribeCommand, CliText.DescribeResult);
+    CliCommand command = new CliCommand(
+      Name,
+      CliText.DescribeCommand,
+      CliText.DescribeResult,
+      ResultFields.Describe,
+      CommandFailures.NoFolder);
+
     command.SetAction(parseResult => Describe(parseResult));
     return command;
   }
@@ -45,7 +57,8 @@ public sealed class DescribeCommand
     {
       List<CommandOutput> commands = new List<CommandOutput>();
       AddCommands(root, string.Empty, commands);
-      object result = new DescribeOutput(commands);
+      DocsOutput docs = new DocsOutput(CliText.ManPageCommandLine, docsFolder);
+      object result = new DescribeOutput(commands, docs);
       return Task.FromResult(result);
     });
   }
@@ -86,8 +99,24 @@ public sealed class DescribeCommand
       .Select(DescribeOption)
       .ToList();
 
+    List<FieldOutput> resultFields = command.ResultFields
+      .Select(field => new FieldOutput(field.Name, field.Meaning))
+      .ToList();
+
+    List<FailureOutput> failures = command.Failures
+      .Select(failure => new FailureOutput(failure.Kind, failure.When))
+      .ToList();
+
     string description = command.Description ?? string.Empty;
-    return new CommandOutput(path, description, arguments, commandOptions, command.Result);
+
+    return new CommandOutput(
+      path,
+      description,
+      arguments,
+      commandOptions,
+      command.Result,
+      resultFields,
+      failures);
   }
 
   private static ParameterOutput DescribeArgument(Argument argument)

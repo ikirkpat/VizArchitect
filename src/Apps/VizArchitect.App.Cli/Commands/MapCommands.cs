@@ -42,7 +42,13 @@ public sealed class MapCommands
 
   private Command BuildShow()
   {
-    CliCommand command = new CliCommand(CommandNames.Show, CliText.MapShowCommand, CliText.MapShowResult);
+    CliCommand command = new CliCommand(
+      CommandNames.Show,
+      CliText.MapShowCommand,
+      CliText.MapShowResult,
+      ResultFields.Map,
+      CommandFailures.Read);
+
     command.Add(scopeOption);
     command.Add(openOption);
     command.Add(packagesOption);
