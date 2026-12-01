@@ -10,6 +10,7 @@ namespace VizArchitect.App.Cli.Output;
 /// <param name="CanOpen">Whether it has contents to open.</param>
 /// <param name="IsOpen">Whether it's shown open, with its contents inside it.</param>
 /// <param name="Children">The boxes inside it, when it's open.</param>
+/// <param name="Code">Where its code is on this machine, or why it can't be opened; null when it has no code to open.</param>
 public sealed record BoxOutput(
   string Key,
   string Kind,
@@ -17,4 +18,5 @@ public sealed record BoxOutput(
   string Ownership,
   bool CanOpen,
   bool IsOpen,
-  IReadOnlyList<BoxOutput> Children);
+  IReadOnlyList<BoxOutput> Children,
+  CodeOutput? Code);

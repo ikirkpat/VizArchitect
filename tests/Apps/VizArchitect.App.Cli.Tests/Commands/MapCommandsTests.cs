@@ -52,4 +52,86 @@ public class MapCommandsTests
     Assert.Equal("references", breakdown.GetProperty("pattern").GetString());
     Assert.Equal("calls", Assert.Single(breakdown.GetProperty("below").EnumerateArray()).GetProperty("pattern").GetString());
   }
+
+  [Fact]
+  public async Task MapShow_BoxWithASpot_PrintsCodeWithFilePathAndLine()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    CodeSpotDto spot = new CodeSpotDto("/code/shop/src/Order.cs", CodePath.Parse("src/Order.cs"), 12, null);
+    CodeScopeRef scope = ScriptOneTypeBox(openSystem, spot);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("map", "show", "--scope", "build-unit:core/api");
+
+    // Then
+    JsonElement code = Assert.Single(answer.Result.GetProperty("boxes").EnumerateArray()).GetProperty("code");
+    Assert.Equal("/code/shop/src/Order.cs", code.GetProperty("file").GetString());
+    Assert.Equal("src/Order.cs", code.GetProperty("path").GetString());
+    Assert.Equal(12, code.GetProperty("line").GetInt32());
+    Assert.False(code.TryGetProperty("problem", out _));
+  }
+
+  [Fact]
+  public async Task MapShow_BoxWithAProblem_PrintsOnlyTheProblem()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    CodeSpotDto spot = new CodeSpotDto(null, null, null, "Refresh first.");
+    ScriptOneTypeBox(openSystem, spot);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("map", "show", "--scope", "build-unit:core/api");
+
+    // Then
+    JsonElement code = Assert.Single(answer.Result.GetProperty("boxes").EnumerateArray()).GetProperty("code");
+    Assert.Equal("Refresh first.", code.GetProperty("problem").GetString());
+    Assert.Equal(new[] { "problem" }, code.EnumerateObject().Select(property => property.Name));
+  }
+
+  [Fact]
+  public async Task MapShow_BoxWithNoSpot_LeavesCodeOut()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    ScriptOneTypeBox(openSystem, null);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("map", "show", "--scope", "build-unit:core/api");
+
+    // Then
+    JsonElement box = Assert.Single(answer.Result.GetProperty("boxes").EnumerateArray());
+    Assert.False(box.TryGetProperty("code", out _));
+  }
+
+  private static CodeScopeRef ScriptOneTypeBox(FakeOpenSystem openSystem, CodeSpotDto? spot)
+  {
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(SampleSystem.CoreId, SampleSystem.ApiId);
+    CodeScopeRef scope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(api));
+    CodeBoxRef order = CodeBoxRef.ForNode(api, CodeKey.Parse("T:Shop.Order"));
+
+    CodeBoxDto orderBox = new CodeBoxDto(
+      order,
+      "Order",
+      "class",
+      CodeNodeKind.Type,
+      CodeOwnership.Viewed,
+      true,
+      false,
+      false,
+      Array.Empty<CodeBoxDto>(),
+      null,
+      null,
+      false,
+      Spot: spot);
+
+    openSystem.ScriptCodeMap(scope, new CodeMapDto(new[] { orderBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    return scope;
+  }
 }

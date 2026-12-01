@@ -117,7 +117,7 @@ public static class CliText
 
   /// <summary>The shape of <c>map show</c>'s result.</summary>
   public const string MapShowResult =
-    "{ scope, path: [{ name, scope }], boxes: [{ key, kind, name, ownership, canOpen, isOpen, children: [...] }], lines: [{ from, to, pattern?, count, isRollUp, breakdown: [{ pattern, count, below: [...] }], mismatch?, isMissingReference }] }";
+    "{ scope, path: [{ name, scope }], boxes: [{ key, kind, name, ownership, canOpen, isOpen, children: [...], code?: { file?, path?, line?, problem? } }], lines: [{ from, to, pattern?, count, isRollUp, breakdown: [{ pattern, count, below: [...] }], mismatch?, isMissingReference }] }";
 
   /// <summary>Describes <c>map show --scope</c>.</summary>
   public const string MapScopeOption = "The level to show: " + ScopeForms;
@@ -588,6 +588,26 @@ public static class CliText
   /// <summary>What this result field means.</summary>
   public const string BoxChildrenField =
     "The boxes inside it, when it's open, in the same shape.";
+
+  /// <summary>What this result field means.</summary>
+  public const string BoxCodeField =
+    "Where its code is, to open it in an editor: on a build unit whose code path is a file, a code file, a type or a member. Left out on boxes with no code to open.";
+
+  /// <summary>What this result field means.</summary>
+  public const string BoxCodeFileField =
+    "The full path of its file on this machine. Left out when there's a problem.";
+
+  /// <summary>What this result field means.</summary>
+  public const string BoxCodePathField =
+    "Its file as a path inside the system's code location, the same on every machine.";
+
+  /// <summary>What this result field means.</summary>
+  public const string BoxCodeLineField =
+    "The line of its name in that file, starting at 1. Only on types and members.";
+
+  /// <summary>What this result field means.</summary>
+  public const string BoxCodeProblemField =
+    "Why its code can't be opened: no code location set on this machine, the file isn't there, or its build unit needs refreshing first.";
 
   /// <summary>What this result field means.</summary>
   public const string LinesField =

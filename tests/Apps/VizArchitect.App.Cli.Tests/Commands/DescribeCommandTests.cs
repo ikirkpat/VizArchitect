@@ -63,6 +63,25 @@ public class DescribeCommandTests
   }
 
   [Fact]
+  public async Task Describe_MapShowResultFields_IncludeEachBoxsCode()
+  {
+    // Given
+    CliRun run = new CliRun(new FakeSystemSessions());
+
+    // When
+    CliAnswer answer = await run.Run("describe");
+
+    // Then
+    List<JsonElement> commands = answer.Result.GetProperty("commands").EnumerateArray().ToList();
+    List<string?> mapShowFields = FieldNamesOf(CommandAt(commands, "map show"));
+    Assert.Contains("boxes.code", mapShowFields);
+    Assert.Contains("boxes.code.file", mapShowFields);
+    Assert.Contains("boxes.code.path", mapShowFields);
+    Assert.Contains("boxes.code.line", mapShowFields);
+    Assert.Contains("boxes.code.problem", mapShowFields);
+  }
+
+  [Fact]
   public async Task Describe_ResultFieldsAreFieldsOfTheResultShape()
   {
     // Given

@@ -94,14 +94,14 @@ None. Each shared piece lands in the first action that needs it: A1 gives nodes 
 **Goal:** `map show` prints `code: { file, path, line | problem }` on each box that has something to open.
 **Test on its own:** CLI tests against `FakeOpenSystem` with scripted boxes that carry a `Spot`.
 
-- [ ] T035 [P] [A3] RED (Unit): `MapCommandsTests.MapShow_BoxWithASpot_PrintsCodeWithFilePathAndLine` in `tests/Apps/VizArchitect.App.Cli.Tests/Commands/MapCommandsTests.cs` (script a box with `Spot` through `FakeOpenSystem.ScriptCodeMap`). Fails today: `BoxOutput` has no `code`.
-- [ ] T036 [P] [A3] RED (Unit): `MapCommandsTests.MapShow_BoxWithAProblem_PrintsOnlyTheProblem`. Fails today: no `code`.
-- [ ] T037 [P] [A3] RED (Unit), **guard test**: `MapCommandsTests.MapShow_BoxWithNoSpot_LeavesCodeOut`. Passes today; guards nulls left out.
-- [ ] T038 [P] [A3] RED (Unit): `DescribeCommandTests.Describe_MapShowResultFields_IncludeEachBoxsCode` in `tests/Apps/VizArchitect.App.Cli.Tests/Commands/DescribeCommandTests.cs`: `map show`'s described fields include `boxes.code`, `boxes.code.file`, `boxes.code.path`, `boxes.code.line` and `boxes.code.problem`, each with a meaning. Fails today: `ResultFields.Map` doesn't list them.
+- [x] T035 [P] [A3] RED (Unit): `MapCommandsTests.MapShow_BoxWithASpot_PrintsCodeWithFilePathAndLine` in `tests/Apps/VizArchitect.App.Cli.Tests/Commands/MapCommandsTests.cs` (script a box with `Spot` through `FakeOpenSystem.ScriptCodeMap`). Fails today: `BoxOutput` has no `code`.
+- [x] T036 [P] [A3] RED (Unit): `MapCommandsTests.MapShow_BoxWithAProblem_PrintsOnlyTheProblem`. Fails today: no `code`.
+- [x] T037 [P] [A3] RED (Unit), **guard test**: `MapCommandsTests.MapShow_BoxWithNoSpot_LeavesCodeOut`. Passes today; guards nulls left out.
+- [x] T038 [P] [A3] RED (Unit): `DescribeCommandTests.Describe_MapShowResultFields_IncludeEachBoxsCode` in `tests/Apps/VizArchitect.App.Cli.Tests/Commands/DescribeCommandTests.cs`: `map show`'s described fields include `boxes.code`, `boxes.code.file`, `boxes.code.path`, `boxes.code.line` and `boxes.code.problem`, each with a meaning. Fails today: `ResultFields.Map` doesn't list them.
   - *Changed:* request 010 (now on `main`) made `describe` list each command's result fields from `ResultFields`, so the test targets those fields instead of a result shape text.
-- [ ] T039 [A3] GREEN: add `src/Apps/VizArchitect.App.Cli/Output/CodeOutput.cs` (`sealed record CodeOutput(string? File, string? Path, int? Line, string? Problem)`, documented); add `CodeOutput? Code` to `src/Apps/VizArchitect.App.Cli/Output/BoxOutput.cs`; map it in `OutputMapper.BoxOf` (`src/Apps/VizArchitect.App.Cli/Output/OutputMapper.cs`); add the five `boxes.code…` entries to `ResultFields.Map` (`src/Apps/VizArchitect.App.Cli/Commands/ResultFields.cs`) with their meanings as constants in `src/Apps/VizArchitect.App.Cli/Text/CliText.cs`; update `map show`'s result shape text in `CliText` if it lists box fields. `Describe_ResultFieldsAreFieldsOfTheResultShape` must still pass.
+- [x] T039 [A3] GREEN: add `src/Apps/VizArchitect.App.Cli/Output/CodeOutput.cs` (`sealed record CodeOutput(string? File, string? Path, int? Line, string? Problem)`, documented); add `CodeOutput? Code` to `src/Apps/VizArchitect.App.Cli/Output/BoxOutput.cs`; map it in `OutputMapper.BoxOf` (`src/Apps/VizArchitect.App.Cli/Output/OutputMapper.cs`); add the five `boxes.code…` entries to `ResultFields.Map` (`src/Apps/VizArchitect.App.Cli/Commands/ResultFields.cs`) with their meanings as constants in `src/Apps/VizArchitect.App.Cli/Text/CliText.cs`; update `map show`'s result shape text in `CliText` if it lists box fields. `Describe_ResultFieldsAreFieldsOfTheResultShape` must still pass.
   - *Changed:* adds `ResultFields` and its `CliText` meanings, from request 010.
-- [ ] T040 [A3] REFACTOR: tidy `OutputMapper`; run `dotnet test tests/Apps/VizArchitect.App.Cli.Tests`.
+- [x] T040 [A3] REFACTOR: tidy `OutputMapper`; run `dotnet test tests/Apps/VizArchitect.App.Cli.Tests`.
 
 ## Phase 6: A4, pick a code editor
 

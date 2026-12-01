@@ -178,7 +178,18 @@ public static class OutputMapper
     string key = ScopeText.Format(box.Ref);
     string ownership = NameOf(box.Ownership);
     List<BoxOutput> children = box.Children.Select(BoxOf).ToList();
-    return new BoxOutput(key, box.KindLabel, box.Name, ownership, box.CanExpand, box.IsExpanded, children);
+    CodeOutput? code = CodeOf(box.Spot);
+    return new BoxOutput(key, box.KindLabel, box.Name, ownership, box.CanExpand, box.IsExpanded, children, code);
+  }
+
+  private static CodeOutput? CodeOf(CodeSpotDto? spot)
+  {
+    if (spot is null)
+    {
+      return null;
+    }
+
+    return new CodeOutput(spot.FilePath, spot.Path?.Value, spot.Line, spot.Problem);
   }
 
   private static LineOutput LineOf(CodeLineDto line)
