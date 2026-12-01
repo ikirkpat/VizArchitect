@@ -43,10 +43,11 @@ public partial class App : Application
     services.AddVizArchitectCore(options => options.CodeLocationSettingsFilePath = settingsFilePath);
     ServiceProvider provider = services.BuildServiceProvider();
     ISystemSessions sessions = provider.GetRequiredService<ISystemSessions>();
+    IMachineSettings machineSettings = provider.GetRequiredService<IMachineSettings>();
 
     AvaloniaDialogService dialogs = new AvaloniaDialogService(() => desktop.MainWindow!);
 
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs);
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, machineSettings);
     return new MainWindow(viewModel);
   }
 }

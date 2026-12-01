@@ -165,7 +165,7 @@ public class BuildUnitTests
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
   {
     FakeSystemSessions sessions = new FakeSystemSessions();
-    return new MainWindowViewModel(sessions, dialogs);
+    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings());
   }
 
   private static async Task StartSystemInOrders(

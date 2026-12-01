@@ -22,7 +22,7 @@ public class CodeLocationTests
     string folderPath = Path.GetFullPath("/systems/shop");
     SystemDto saved = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), CodeGrouping.Namespace);
     sessions.PutSystem(folderPath, new FakeOpenSystem(saved, folderPath, false));
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs);
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings());
     MainWindow window = new MainWindow(viewModel);
     string codePath = Path.GetFullPath("/code/shop");
     dialogs.AnswerFolderToOpen(folderPath);

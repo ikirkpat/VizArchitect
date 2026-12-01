@@ -28,7 +28,7 @@ public class ReloadTests
     sessions.PutSystem(folderPath, openSystem);
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerFolderToOpen(folderPath);
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs);
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings());
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     IAsyncRelayCommand openSystemCommand = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenSystemMenuItemName)!.Command!;

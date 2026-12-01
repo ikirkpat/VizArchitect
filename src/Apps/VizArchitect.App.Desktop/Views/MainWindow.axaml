@@ -35,6 +35,10 @@
         <MenuItem x:Name="RefreshAllCodeMenuItem"
                   Header="{x:Static text:WindowText.RefreshAllCode}"
                   Command="{Binding RefreshAllCodeCommand}" />
+        <Separator />
+        <MenuItem x:Name="CodeEditorMenuItem"
+                  Header="{x:Static text:WindowText.CodeEditor}"
+                  Command="{Binding PickCodeEditorCommand}" />
       </MenuItem>
       <MenuItem x:Name="ViewMenu" Header="{x:Static text:WindowText.View}">
         <MenuItem x:Name="FitToViewMenuItem"

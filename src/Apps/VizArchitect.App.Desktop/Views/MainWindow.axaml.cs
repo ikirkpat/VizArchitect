@@ -29,6 +29,9 @@ public partial class MainWindow : Window
   /// <summary>The name of the Edit → Edit System Code Location menu item.</summary>
   public const string EditSystemCodeLocationMenuItemName = "EditSystemCodeLocationMenuItem";
 
+  /// <summary>The name of the Edit → Code Editor… menu item.</summary>
+  public const string CodeEditorMenuItemName = "CodeEditorMenuItem";
+
   /// <summary>The name of View → Fit to View.</summary>
   public const string FitToViewMenuItemName = "FitToViewMenuItem";
 

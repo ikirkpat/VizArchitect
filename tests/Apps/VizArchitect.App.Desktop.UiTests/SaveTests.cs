@@ -19,7 +19,7 @@ public class SaveTests
     string systemFolder = Path.GetFullPath("/systems/shop");
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeSystemSessions sessions = new FakeSystemSessions();
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs);
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings());
     MainWindow window = new MainWindow(viewModel);
     string name = "Shop";
     dialogs.AnswerDialog(dialogViewModel =>

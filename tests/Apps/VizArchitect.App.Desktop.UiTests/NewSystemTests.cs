@@ -16,7 +16,7 @@ public class NewSystemTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeSystemSessions sessions = new FakeSystemSessions();
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs);
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings());
     MainWindow window = new MainWindow(viewModel);
     string name = "Shop";
     dialogs.AnswerDialog(dialogViewModel =>

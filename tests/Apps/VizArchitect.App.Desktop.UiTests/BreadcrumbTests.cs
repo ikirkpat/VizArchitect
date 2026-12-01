@@ -138,7 +138,7 @@ public class BreadcrumbTests
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
   {
     FakeSystemSessions sessions = new FakeSystemSessions();
-    return new MainWindowViewModel(sessions, dialogs);
+    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings());
   }
 
   private static void StartSystem(MainWindow window, ScriptedDialogService dialogs, string systemId)

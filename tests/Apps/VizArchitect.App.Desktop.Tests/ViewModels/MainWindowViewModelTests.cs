@@ -505,7 +505,25 @@ public class MainWindowViewModelTests
 
   private static MainWindowViewModel NewViewModel(ScriptedDialogService dialogs, FakeSystemSessions sessions)
   {
-    return new MainWindowViewModel(sessions, dialogs);
+    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings());
+  }
+
+  [Fact]
+  public async Task PickCodeEditorCommand_WithNoSystemOpen_CanRunAndOpensTheDialog()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeMachineSettings settings = new FakeMachineSettings();
+    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, settings);
+    dialogs.AnswerDialog(dialog => ((CodeEditorDialogViewModel)dialog).Confirm());
+
+    // When
+    bool canRun = viewModel.PickCodeEditorCommand.CanExecute(null);
+    await viewModel.PickCodeEditorCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.True(canRun);
+    Assert.NotNull(settings.Editor);
   }
 
   [Fact]

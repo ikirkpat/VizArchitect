@@ -174,7 +174,7 @@ public class CodeLinkTests
   private static MapCanvas ShowApiLevel(CodeMapDto map, out MainWindow window)
   {
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs);
+    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings());
     window = new MainWindow(viewModel);
     window.Show();
     dialogs.AnswerDialog(dialogViewModel =>

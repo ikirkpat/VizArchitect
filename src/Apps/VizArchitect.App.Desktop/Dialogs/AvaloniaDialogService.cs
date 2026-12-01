@@ -134,6 +134,11 @@ public sealed class AvaloniaDialogService : IDialogService
       return new FindDialog(findDialog);
     }
 
+    if (dialogViewModel is CodeEditorDialogViewModel codeEditorDialog)
+    {
+      return new CodeEditorDialog(codeEditorDialog);
+    }
+
     throw new ArgumentException($"No dialog is set up for {dialogViewModel.GetType().Name}.", nameof(dialogViewModel));
   }
 

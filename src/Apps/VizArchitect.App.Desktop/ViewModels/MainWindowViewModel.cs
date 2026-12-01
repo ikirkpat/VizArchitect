@@ -15,6 +15,7 @@ public partial class MainWindowViewModel : ObservableObject
 {
   private readonly ISystemSessions sessions;
   private readonly IDialogService dialogs;
+  private readonly CodeEditorPicker codeEditorPicker;
   private readonly UnsavedWorkGuard unsavedWorkGuard;
 
   [ObservableProperty]
@@ -46,10 +47,14 @@ public partial class MainWindowViewModel : ObservableObject
   /// <summary>
   /// Creates the main window's view model with no system open.
   /// </summary>
-  public MainWindowViewModel(ISystemSessions sessions, IDialogService dialogs)
+  /// <param name="sessions">Starts and opens systems.</param>
+  /// <param name="dialogs">Shows dialogs, pickers and messages.</param>
+  /// <param name="machineSettings">This machine's settings, such as the code editor picked.</param>
+  public MainWindowViewModel(ISystemSessions sessions, IDialogService dialogs, IMachineSettings machineSettings)
   {
     this.sessions = sessions;
     this.dialogs = dialogs;
+    codeEditorPicker = new CodeEditorPicker(machineSettings, dialogs);
     unsavedWorkGuard = new UnsavedWorkGuard(dialogs, SaveOpenSystem);
   }
 
@@ -199,6 +204,11 @@ public partial class MainWindowViewModel : ObservableObject
   {
     await Map!.SetCodeLocationCommand.ExecuteAsync(null);
   }
+
+  // Edit → Code Editor…: this machine's setting, not the system's, so it works with no system
+  // open and while the system is read only.
+  [RelayCommand]
+  private Task PickCodeEditor() => codeEditorPicker.Pick();
 
   [RelayCommand(CanExecute = nameof(IsNotGenerating))]
   private async Task OpenSystem()

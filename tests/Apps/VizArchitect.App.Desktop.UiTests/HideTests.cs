@@ -118,7 +118,7 @@ public class HideTests
   private static MainWindow ShowSystemLevel(out MainWindowViewModel viewModel, params string[] componentIds)
   {
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs);
+    viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings());
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     dialogs.AnswerDialog(dialogViewModel =>

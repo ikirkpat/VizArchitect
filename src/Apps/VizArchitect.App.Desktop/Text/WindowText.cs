@@ -50,6 +50,9 @@ public static class WindowText
   /// <summary>Edit menu: generates or refreshes every build unit that has a language adapter and a code path.</summary>
   public const string RefreshAllCode = "_Refresh All Code";
 
+  /// <summary>Edit → Code Editor…, which picks the editor Open in Editor uses on this machine.</summary>
+  public const string CodeEditor = "Code E_ditor…";
+
   /// <summary>View menu: shows the packages the code uses (platform libraries included) on code levels.</summary>
   public const string ShowExternalPackages = "Show _External Packages";
 

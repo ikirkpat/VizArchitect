@@ -229,4 +229,37 @@ public static class DialogText
 
   /// <summary>Confirms Take Over.</summary>
   public const string TakeOverConfirm = "Take Over";
+
+  /// <summary>The Code Editor dialog's title.</summary>
+  public const string CodeEditorTitle = "Code editor";
+
+  /// <summary>What the Code Editor dialog is for.</summary>
+  public const string CodeEditorIntro =
+    "Open in Editor opens code in this editor, at the line it's written on. It's kept on this machine only.";
+
+  /// <summary>The label of the Code Editor dialog's editor picker.</summary>
+  public const string CodeEditorLabel = "Editor";
+
+  /// <summary>The label of the Code Editor dialog's command field, for Other….</summary>
+  public const string CodeEditorCommandLabel = "Command";
+
+  /// <summary>The hint under the Code Editor dialog's command field.</summary>
+  public const string CodeEditorCommandHint =
+    "The command that starts your editor. {file} is replaced by the file's full path and {line} by its line, for example: subl {file}:{line}";
+
+  /// <summary>Why Other… can't be picked with a command that doesn't say where the file goes.</summary>
+  public const string CodeEditorCommandNeedsFile =
+    "The command must contain {file}, where the file's path goes.";
+
+  /// <summary>Visual Studio Code's name in the editor picker.</summary>
+  public const string VsCodeEditorName = "Visual Studio Code";
+
+  /// <summary>JetBrains Rider's name in the editor picker.</summary>
+  public const string RiderEditorName = "JetBrains Rider";
+
+  /// <summary>Visual Studio's name in the editor picker.</summary>
+  public const string VisualStudioEditorName = "Visual Studio";
+
+  /// <summary>The editor picker's entry for an editor given by its command.</summary>
+  public const string OtherEditorName = "Other…";
 }
