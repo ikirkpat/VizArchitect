@@ -22,7 +22,7 @@ public class OpenSystemApiTests
   {
     // Given
     OpenSystem openSystem = NewOpenSystem(null, null);
-    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
 
     // When
     openSystem.Apply(new AddComponentChange(OrdersId, "Orders", null));
@@ -43,7 +43,7 @@ public class OpenSystemApiTests
     OpenSystem openSystem = NewOpenSystem(folderPath, machine);
 
     // When
-    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
 
     // Then
     Assert.Equal(folderPath, api.FolderPath);
@@ -57,7 +57,7 @@ public class OpenSystemApiTests
     // Given
     OpenSystem openSystem = NewOpenSystem(Path.GetFullPath("/systems/shop"), null);
     openSystem.Apply(new AddComponentChange(OrdersId, "Orders", null));
-    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
     List<ItemIdChange?> idChanges = new List<ItemIdChange?>();
     api.Changed += (sender, args) => idChanges.Add(args.IdChange);
     ItemId newId = ItemId.Parse("orders-service");
@@ -82,8 +82,8 @@ public class OpenSystemApiTests
     saved.System.SetSharedCodeLocation("../code");
 
     // When
-    CodeLocationsDto neverSavedLocations = new OpenSystemApi(neverSaved, Adapters).CodeLocations;
-    CodeLocationsDto savedLocations = new OpenSystemApi(saved, Adapters).CodeLocations;
+    CodeLocationsDto neverSavedLocations = new OpenSystemApi(neverSaved, Adapters, new FakeDiskProbe()).CodeLocations;
+    CodeLocationsDto savedLocations = new OpenSystemApi(saved, Adapters, new FakeDiskProbe()).CodeLocations;
 
     // Then
     Assert.Equal(OpenSystem.SaveBeforeSharingReason, neverSavedLocations.CannotShareReason);
@@ -99,7 +99,7 @@ public class OpenSystemApiTests
     // Given
     FakeSystemFolderStore store = new FakeSystemFolderStore();
     SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
-    OpenSystemApi api = new OpenSystemApi(sessions.CreateNew("shop", "Shop", null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(sessions.CreateNew("shop", "Shop", null), Adapters, new FakeDiskProbe());
     List<ItemIdChange?> idChanges = new List<ItemIdChange?>();
     api.Changed += (sender, args) => idChanges.Add(args.IdChange);
     string folderPath = Path.GetFullPath("/systems/shop");
@@ -122,7 +122,7 @@ public class OpenSystemApiTests
     FakeSystemFolderStore store = new FakeSystemFolderStore();
     store.SaveFailure = new IOException("The disk is full.");
     SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
-    OpenSystemApi api = new OpenSystemApi(sessions.CreateNew("shop", "Shop", null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(sessions.CreateNew("shop", "Shop", null), Adapters, new FakeDiskProbe());
 
     // When / Then
     await Assert.ThrowsAsync<IOException>(() => api.Save(Path.GetFullPath("/systems/shop")));
@@ -133,7 +133,7 @@ public class OpenSystemApiTests
   public void EditSystemDetails_ChangesTheSystemAsUnsavedWork()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters, new FakeDiskProbe());
     ItemId newId = ItemId.Parse("store");
 
     // When
@@ -150,7 +150,7 @@ public class OpenSystemApiTests
   public void EditSystemDetails_WithABlankName_ThrowsAndChangesNothing()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters, new FakeDiskProbe());
 
     // When / Then
     Assert.Throws<DomainRuleException>(() => api.EditSystemDetails(ItemId.Parse("store"), " ", null));
@@ -162,7 +162,7 @@ public class OpenSystemApiTests
   public async Task SetMachineCodeLocation_IsUsedAndRaisesChanged()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters, new FakeDiskProbe());
     int timesChanged = 0;
     api.Changed += (sender, args) => timesChanged++;
     string codePath = Path.GetFullPath("/code/shop");
@@ -181,7 +181,7 @@ public class OpenSystemApiTests
   public async Task SetSharedCodeLocation_OnANeverSavedSystem_ThrowsTheSaveFirstReason()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters, new FakeDiskProbe());
 
     // When
     DomainRuleException error = await Assert.ThrowsAsync<DomainRuleException>(
@@ -199,7 +199,7 @@ public class OpenSystemApiTests
     string machinePath = Path.GetFullPath("/code/mine");
     OpenSystem openSystem = NewOpenSystem(folderPath, new MachineCodeLocation(machinePath, CodeLocationSource.Machine));
     openSystem.System.SetSharedCodeLocation("../shared-code");
-    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
 
     // When
     await api.PickCodeLocationSource(CodeLocationSource.Shared);
@@ -214,7 +214,7 @@ public class OpenSystemApiTests
   {
     // Given
     string codeLocation = Path.GetFullPath("/code/shop");
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, new MachineCodeLocation(codeLocation, null)), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, new MachineCodeLocation(codeLocation, null)), Adapters, new FakeDiskProbe());
     string fullPath = Path.Combine(codeLocation, "src", "Orders.Api");
 
     // When
@@ -228,7 +228,7 @@ public class OpenSystemApiTests
   public void AddExternalSystem_ShowsItInCurrent()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters, new FakeDiskProbe());
     ItemId paymentsId = ItemId.Parse("payments");
 
     // When
@@ -244,7 +244,7 @@ public class OpenSystemApiTests
   public void EditExternalSystem_ShowsTheChangeInCurrent()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters, new FakeDiskProbe());
     ItemId paymentsId = ItemId.Parse("payments");
     ItemId cardsId = ItemId.Parse("cards");
     api.AddExternalSystem(paymentsId, "Payments", null);
@@ -263,7 +263,7 @@ public class OpenSystemApiTests
   public void RemoveExternalSystem_TakesItOutOfCurrent()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters, new FakeDiskProbe());
     ItemId paymentsId = ItemId.Parse("payments");
     api.AddExternalSystem(paymentsId, "Payments", null);
 
@@ -278,7 +278,7 @@ public class OpenSystemApiTests
   public void AddComponent_AddsItAsUnsavedWork()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters, new FakeDiskProbe());
 
     // When
     api.AddComponent(OrdersId, "Orders", "Takes orders");
@@ -294,7 +294,7 @@ public class OpenSystemApiTests
   public void AddComponent_WithATakenName_Throws()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters, new FakeDiskProbe());
     api.AddComponent(OrdersId, "Orders", null);
 
     // When / Then
@@ -306,7 +306,7 @@ public class OpenSystemApiTests
   public void EditComponent_WithANewId_RaisesChangedWithTheIdChange()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters, new FakeDiskProbe());
     api.AddComponent(OrdersId, "Orders", null);
     List<ItemIdChange?> idChanges = new List<ItemIdChange?>();
     api.Changed += (sender, args) => idChanges.Add(args.IdChange);
@@ -328,7 +328,7 @@ public class OpenSystemApiTests
     openSystem.Apply(new AddComponentChange(OrdersId, "Orders", null));
     openSystem.Apply(new AddBuildUnitChange(OrdersId, ItemId.Parse("api"), "API", null, null));
     openSystem.Apply(new AddComponentChange(ItemId.Parse("billing"), "Billing", null));
-    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
 
     // When
     api.RemoveComponent(OrdersId);
@@ -341,7 +341,7 @@ public class OpenSystemApiTests
   public void AddBuildUnit_AddsItToItsComponent()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters, new FakeDiskProbe());
     api.AddComponent(OrdersId, "Orders", null);
     CodePath codePath = CodePath.Parse("src/Orders.Api");
 
@@ -360,7 +360,7 @@ public class OpenSystemApiTests
   public void AddBuildUnit_WithATakenIdInTheComponent_Throws()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters, new FakeDiskProbe());
     ItemId apiId = ItemId.Parse("api");
     api.AddComponent(OrdersId, "Orders", null);
     api.AddBuildUnit(OrdersId, apiId, "Orders API", null, null, null);
@@ -374,7 +374,7 @@ public class OpenSystemApiTests
   public void EditBuildUnit_WithANewId_RaisesChangedNamingItsComponent()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters, new FakeDiskProbe());
     ItemId oldId = ItemId.Parse("api");
     ItemId newId = ItemId.Parse("web-api");
     api.AddComponent(OrdersId, "Orders", null);
@@ -394,7 +394,7 @@ public class OpenSystemApiTests
   public void RemoveBuildUnit_RemovesIt()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters, new FakeDiskProbe());
     ItemId apiId = ItemId.Parse("api");
     api.AddComponent(OrdersId, "Orders", null);
     api.AddBuildUnit(OrdersId, apiId, "API", null, null, null);
@@ -410,7 +410,7 @@ public class OpenSystemApiTests
   public void SourcePointsOn_BuildUnit_ReturnsTheBuiltInSourcePointsAsDtos()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters, new FakeDiskProbe());
 
     // When
     IReadOnlyList<SourcePointDto> points = api.SourcePointsOn(ItemKind.BuildUnit);
@@ -429,7 +429,7 @@ public class OpenSystemApiTests
   public void LinkTargetsFor_ReturnsPairsAndATargetPerBuildUnit()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters, new FakeDiskProbe());
     ItemId webId = ItemId.Parse("web");
     ItemId domainId = ItemId.Parse("domain");
     ItemId packageManagerId = ItemId.Parse("package-manager");
@@ -458,7 +458,7 @@ public class OpenSystemApiTests
   public void AddIntegration_BetweenSystems_ShowsInCurrentWithSystemEnds()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters, new FakeDiskProbe());
     ItemId paymentsId = ItemId.Parse("payments");
     api.AddExternalSystem(paymentsId, "Payments", null);
     LinkEndRef shop = LinkEndRef.ForSystem(api.Current.Id);
@@ -484,7 +484,7 @@ public class OpenSystemApiTests
   public void LinkTargetsFor_FromASystem_KeysTargetsBySystemId()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters, new FakeDiskProbe());
     ItemId paymentsId = ItemId.Parse("payments");
     api.AddExternalSystem(paymentsId, "Payments", null);
     LinkEndRef payments = LinkEndRef.ForExternalSystem(paymentsId);
@@ -502,7 +502,7 @@ public class OpenSystemApiTests
   public void AddIntegration_AppliesAPendingChangeAndRaisesChanged()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters, new FakeDiskProbe());
     api.AddComponent(OrdersId, "Orders", null);
     api.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null, null);
     api.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null, null);
@@ -530,7 +530,7 @@ public class OpenSystemApiTests
   public void RemoveIntegration_AppliesAPendingChange()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(Path.GetFullPath("/systems/shop"), null), Adapters, new FakeDiskProbe());
     api.AddComponent(OrdersId, "Orders", null);
     api.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Web", null, null, null);
     api.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null, null);
@@ -563,7 +563,7 @@ public class OpenSystemApiTests
     lockStore.Put(folderPath, new EditLockRecord(EditLockRecord.SessionHolder, "session-1", "build-box", since, clock.Now));
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     OpenSystemPorts ports = CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings(), lockStore, clock);
-    OpenSystemApi api = new OpenSystemApi(new OpenSystem(system, folderPath, ports, Editor.Desktop()), Array.Empty<ICodeAdapter>());
+    OpenSystemApi api = new OpenSystemApi(new OpenSystem(system, folderPath, ports, Editor.Desktop()), Array.Empty<ICodeAdapter>(), new FakeDiskProbe());
 
     // When
     EditLockDto? editLock = api.EditLock;
@@ -588,7 +588,7 @@ public class OpenSystemApiTests
     FakeCodeAdapter typeScript = new FakeCodeAdapter();
     typeScript.Id = ItemId.Parse("typescript");
     typeScript.Name = "TypeScript";
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), new ICodeAdapter[] { csharp, typeScript });
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), new ICodeAdapter[] { csharp, typeScript }, new FakeDiskProbe());
 
     // When
     IReadOnlyList<LanguageAdapterDto> adapters = api.LanguageAdapters;
@@ -607,7 +607,7 @@ public class OpenSystemApiTests
   public void AddBuildUnit_UnknownLanguageAdapter_Throws()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters, new FakeDiskProbe());
     api.AddComponent(OrdersId, "Orders", null);
     ItemId unknown = ItemId.Parse("cobol");
 
@@ -624,7 +624,7 @@ public class OpenSystemApiTests
   public void EditBuildUnit_UnknownLanguageAdapter_Throws()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters, new FakeDiskProbe());
     ItemId apiId = ItemId.Parse("api");
     api.AddComponent(OrdersId, "Orders", null);
     api.AddBuildUnit(OrdersId, apiId, "Orders API", null, null, null);
@@ -638,7 +638,7 @@ public class OpenSystemApiTests
   public void AddBuildUnit_KnownLanguageAdapter_KeepsIt()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters, new FakeDiskProbe());
     api.AddComponent(OrdersId, "Orders", null);
     ItemId csharp = ItemId.Parse("csharp");
 
@@ -657,7 +657,7 @@ public class OpenSystemApiTests
     FakeCodeAdapter adapter = new FakeCodeAdapter();
     CodeNodeInfo service = new CodeNodeInfo(CodeKey.Parse("T:Orders.Service"), CodeNodeKind.Type, "«class»", "Service", null, null);
     adapter.Script(Path.Combine(codeLocation, "Api.csproj"), new CodeReadResult(new[] { service }, Array.Empty<CodeLinkInfo>(), Array.Empty<string>(), Array.Empty<CodePackageInfo>(), null));
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, new MachineCodeLocation(codeLocation, null)), new ICodeAdapter[] { adapter });
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, new MachineCodeLocation(codeLocation, null)), new ICodeAdapter[] { adapter }, new FakeDiskProbe());
     ItemId apiId = ItemId.Parse("api");
     api.AddComponent(OrdersId, "Orders", null);
     api.AddBuildUnit(OrdersId, apiId, "Orders API", null, CodePath.Parse("Api.csproj"), adapter.Id);
@@ -679,7 +679,7 @@ public class OpenSystemApiTests
   public async Task GenerateCode_UnknownBuildUnit_Throws()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters, new FakeDiskProbe());
     api.AddComponent(OrdersId, "Orders", null);
 
     // When / Then
@@ -693,7 +693,7 @@ public class OpenSystemApiTests
     string codeLocation = Path.GetFullPath("/code/shop");
     FakeCodeAdapter adapter = new FakeCodeAdapter();
     adapter.Gate = new TaskCompletionSource();
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, new MachineCodeLocation(codeLocation, null)), new ICodeAdapter[] { adapter });
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, new MachineCodeLocation(codeLocation, null)), new ICodeAdapter[] { adapter }, new FakeDiskProbe());
     ItemId apiId = ItemId.Parse("api");
     api.AddComponent(OrdersId, "Orders", null);
     api.AddBuildUnit(OrdersId, apiId, "Orders API", null, CodePath.Parse("Api.csproj"), adapter.Id);
@@ -721,7 +721,7 @@ public class OpenSystemApiTests
     CodeNode space = new CodeNode(CodeKey.Parse("N:Shop"), CodeNodeKind.Namespace, "«namespace»", "Shop", null, null);
     CodeNode type = new CodeNode(CodeKey.Parse("T:Shop.Order"), CodeNodeKind.Type, "«class»", "Order", space.Key, null);
     system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { space, type }, Array.Empty<Integration>()));
-    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
     CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(OrdersId, apiId);
     CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForNode(owner, space.Key)), Array.Empty<CodeBoxRef>(), false);
 
@@ -741,6 +741,34 @@ public class OpenSystemApiTests
   }
 
   [Fact]
+  public void CodeMapFor_GivesEveryBoxItsSpot()
+  {
+    // Given
+    string codeLocation = Path.GetFullPath("/code/shop");
+    OpenSystem openSystem = NewOpenSystem(null, new MachineCodeLocation(codeLocation, null));
+    SoftwareSystem system = openSystem.System;
+    ItemId apiId = ItemId.Parse("api");
+    CodePath orderFile = CodePath.Parse("src/Orders.Api/Order.cs");
+    system.AddComponent(OrdersId, "Orders", null);
+    system.AddBuildUnit(OrdersId, apiId, "Orders API", null, CodePath.Parse("src/Orders.Api/Orders.Api.csproj"));
+    CodeNode space = new CodeNode(CodeKey.Parse("N:Shop"), CodeNodeKind.Namespace, "«namespace»", "Shop", null, null);
+    CodeNode type = new CodeNode(CodeKey.Parse("T:Shop.Order"), CodeNodeKind.Type, "«class»", "Order", space.Key, null, new CodeSpot(orderFile, 4));
+    system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { space, type }, Array.Empty<Integration>()));
+    FakeDiskProbe disk = new FakeDiskProbe();
+    string orderFullPath = Path.Combine(codeLocation, "src", "Orders.Api", "Order.cs");
+    disk.AddFile(orderFullPath);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, disk);
+    CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(OrdersId, apiId);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForNode(owner, space.Key)), Array.Empty<CodeBoxRef>(), false);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    Assert.Equal(new CodeSpotDto(Path.GetFullPath(orderFullPath), orderFile, 4, null), Assert.Single(map.Boxes).Spot);
+  }
+
+  [Fact]
   public void CodeMapFor_MapsATypesBaseTypes()
   {
     // Given
@@ -757,7 +785,7 @@ public class OpenSystemApiTests
     LinkEnd entityEnd = LinkEnd.ForCode(ItemKind.Type, apiOwner, entity.Key);
     Integration inherits = new Integration(orderEnd, IntegrationCatalog.DerivedId, entityEnd, IntegrationCatalog.BaseId, IntegrationCatalog.InheritsId);
     system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { space, order, entity }, new[] { inherits }));
-    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
     CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(OrdersId, apiId);
     CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForNode(owner, space.Key)), Array.Empty<CodeBoxRef>(), false);
 
@@ -780,7 +808,7 @@ public class OpenSystemApiTests
     ItemId apiId = ItemId.Parse("api");
     openSystem.Apply(new AddComponentChange(OrdersId, "Orders", null));
     openSystem.Apply(new AddBuildUnitChange(OrdersId, apiId, "Orders API", null, null));
-    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
     CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(OrdersId, apiId);
     CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(owner)), Array.Empty<CodeBoxRef>(), false);
     CodeMapDto before = api.CodeMapFor(request);
@@ -819,7 +847,7 @@ public class OpenSystemApiTests
     Integration call = new Integration(LinkEnd.ForCode(ItemKind.Type, jobsOwner, job.Key), IntegrationCatalog.ReferenceId, LinkEnd.ForCode(ItemKind.Type, coreOwner, store.Key), IntegrationCatalog.TargetId, IntegrationCatalog.CallsId);
     system.SetBuildUnitCode(OrdersId, coreId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { store }, Array.Empty<Integration>()));
     system.SetBuildUnitCode(OrdersId, jobsId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { job }, new[] { call }));
-    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
     CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForComponent(OrdersId), Array.Empty<CodeBoxRef>(), false);
 
     // When
@@ -860,7 +888,7 @@ public class OpenSystemApiTests
       new Integration(LinkEnd.ForCode(ItemKind.Member, owner, run.Key), IntegrationCatalog.ReferenceId, LinkEnd.ForCode(ItemKind.Member, owner, two.Key), IntegrationCatalog.TargetId, IntegrationCatalog.CallsId),
     };
     system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { a, run, b, one, two }, calls));
-    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
     CodeOwnerRef ownerRef = CodeOwnerRef.ForBuildUnit(OrdersId, apiId);
     CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(ownerRef)), Array.Empty<CodeBoxRef>(), false);
 
@@ -884,7 +912,7 @@ public class OpenSystemApiTests
   public void SourcePointsOn_Type_GivesReferenceDerivedType()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters, new FakeDiskProbe());
 
     // When
     IReadOnlyList<SourcePointDto> points = api.SourcePointsOn(ItemKind.Type);
@@ -907,7 +935,7 @@ public class OpenSystemApiTests
     CodeNode file = new CodeNode(CodeKey.Parse("file:Order.cs"), CodeNodeKind.File, "«file»", "Order.cs", null, null);
     CodeNode type = new CodeNode(CodeKey.Parse("T:Shop.Order"), CodeNodeKind.Type, "«class»", "Order", space.Key, file.Key);
     system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { space, file, type }, Array.Empty<Integration>()));
-    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
     int changedCount = 0;
     api.Changed += (sender, args) => changedCount++;
     CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(OrdersId, apiId);
@@ -931,7 +959,7 @@ public class OpenSystemApiTests
     string codeLocation = Path.GetFullPath("/code/shop");
     FakeCodeAdapter adapter = new FakeCodeAdapter();
     adapter.Script(Path.Combine(codeLocation, "Api.csproj"), new CodeReadResult(Array.Empty<CodeNodeInfo>(), Array.Empty<CodeLinkInfo>(), Array.Empty<string>(), Array.Empty<CodePackageInfo>(), null));
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, new MachineCodeLocation(codeLocation, null)), new ICodeAdapter[] { adapter });
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, new MachineCodeLocation(codeLocation, null)), new ICodeAdapter[] { adapter }, new FakeDiskProbe());
     api.AddComponent(OrdersId, "Orders", null);
     api.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, CodePath.Parse("Api.csproj"), adapter.Id);
     int changedCount = 0;
@@ -950,7 +978,7 @@ public class OpenSystemApiTests
   public void IntegrationPatterns_ListsTheBuiltInCatalogsPatterns()
   {
     // Given
-    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters);
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters, new FakeDiskProbe());
 
     // When
     IReadOnlyList<IntegrationPatternDto> patterns = api.IntegrationPatterns;
@@ -973,7 +1001,7 @@ public class OpenSystemApiTests
     system.AddBuildUnit(OrdersId, apiId, "Orders API", null, null);
     CodeNode store = new CodeNode(CodeKey.Parse("T:Store"), CodeNodeKind.Type, "«class»", "Store", null, null);
     system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { store }, Array.Empty<Integration>()));
-    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
     CodeScopeRef componentLevel = CodeScopeRef.ForComponent(OrdersId);
 
     // When
@@ -1011,7 +1039,7 @@ public class OpenSystemApiTests
     Integration call = new Integration(source, IntegrationCatalog.ReferenceId, target, IntegrationCatalog.TargetId, IntegrationCatalog.CallsId);
     system.SetBuildUnitCode(billingId, sharedId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { money }, Array.Empty<Integration>()));
     system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { a }, new[] { call }));
-    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
 
     // When
     CodeMapDto map = api.CodeMapFor(new CodeMapRequest(CodeScopeRef.ForSystem(), Array.Empty<CodeBoxRef>(), false));
@@ -1042,7 +1070,7 @@ public class OpenSystemApiTests
     Integration call = new Integration(source, IntegrationCatalog.ReferenceId, target, IntegrationCatalog.TargetId, IntegrationCatalog.CallsId);
     system.SetBuildUnitCode(OrdersId, coreId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { store }, Array.Empty<Integration>()));
     system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { a }, new[] { call }));
-    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
     CodeScopeRef scope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, apiId)));
 
     // When
@@ -1071,7 +1099,7 @@ public class OpenSystemApiTests
     system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { a }, new[] { call }));
     CodeNode convert = new CodeNode(CodeKey.Parse("T:Json.Convert"), CodeNodeKind.Type, "«class»", "Convert", null, null);
     system.SetExternalPackages(new[] { new ExternalPackage("Json", "1.0.0", false, new[] { convert }) });
-    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
     CodeScopeRef scope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, apiId)));
 
     // When

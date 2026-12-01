@@ -1,10 +1,12 @@
 using VizArchitect.CodePort;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.CodeMaps;
+using VizArchitect.Core.CodeSpots;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Finding;
 using VizArchitect.Core.Generating;
+using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
@@ -20,18 +22,22 @@ public sealed class OpenSystemApi : IOpenSystem
 {
   private readonly OpenSystem openSystem;
   private readonly IReadOnlyList<ICodeAdapter> codeAdapters;
+  private readonly IDiskProbe disk;
   private readonly CodeGeneration generation;
   private CodeIndex? codeIndex;
+  private CodeSpotFinder? spotFinder;
 
   /// <summary>
   /// Wraps an open system.
   /// </summary>
   /// <param name="openSystem">The open system.</param>
   /// <param name="codeAdapters">Every language adapter build units can use.</param>
-  public OpenSystemApi(OpenSystem openSystem, IReadOnlyList<ICodeAdapter> codeAdapters)
+  /// <param name="disk">What's on this machine's disk, for where each code map box's code is.</param>
+  public OpenSystemApi(OpenSystem openSystem, IReadOnlyList<ICodeAdapter> codeAdapters, IDiskProbe disk)
   {
     this.openSystem = openSystem;
     this.codeAdapters = codeAdapters;
+    this.disk = disk;
     generation = new CodeGeneration(codeAdapters, () => DateTimeOffset.Now);
     openSystem.Changed += OnOpenSystemChanged;
     openSystem.FolderChanged += OnFolderChanged;
@@ -66,7 +72,10 @@ public sealed class OpenSystemApi : IOpenSystem
     codeIndex ??= new CodeIndex(openSystem.System);
     CodeMapQuery query = CodeMapMapper.ToQuery(request, openSystem.System.CodeGrouping);
     CodeMap map = CodeMapBuilder.Build(openSystem.System, codeIndex, query, openSystem.MarkedNew);
-    return CodeMapMapper.ToDto(map);
+    CodeMapDto mapDto = CodeMapMapper.ToDto(map);
+
+    spotFinder ??= new CodeSpotFinder(openSystem.System, openSystem.CodeLocation, disk);
+    return spotFinder.WithSpots(mapDto);
   }
 
   /// <inheritdoc />
@@ -276,10 +285,12 @@ public sealed class OpenSystemApi : IOpenSystem
 
   private void OnFolderChanged(object? sender, EventArgs args) => FolderChanged?.Invoke(this, args);
 
-  // The code index is rebuilt on the next read after any change.
+  // The code index and spot finder are rebuilt on the next read after any change, code location
+  // changes included.
   private void OnOpenSystemChanged(object? sender, SystemChangedEventArgs args)
   {
     codeIndex = null;
+    spotFinder = null;
     ItemIdChange? idChange = SystemMapper.IdChangeOf(args.Change);
     Changed?.Invoke(this, new OpenSystemChangedEventArgs(idChange));
   }

@@ -38,6 +38,7 @@ public static class ServiceCollectionExtensions
     services.AddSingleton<IClock, SystemClock>();
     services.AddSingleton<IFolderWatcher, FileSystemFolderWatcher>();
     services.AddSingleton<IHeartbeat, PeriodicHeartbeat>();
+    services.AddSingleton<IDiskProbe, FileSystemDiskProbe>();
     string? settingsFolderPath = Path.GetDirectoryName(options.CodeLocationSettingsFilePath);
     services.AddSingleton(provider => PortsFrom(provider, settingsFolderPath));
     services.AddSingleton(provider => SessionsFrom(provider, frontEnd));

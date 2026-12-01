@@ -97,7 +97,7 @@ public class SystemSessionsApiTests
     store.PutSystem(folderPath, new SoftwareSystem(ItemId.Parse("shop"), "Shop", null));
     lockStore.Put(folderPath, new EditLockRecord(EditLockRecord.SessionHolder, "session-1", "build-box", clock.Now, clock.Now));
     SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings(), lockStore, clock), FrontEnd.CommandLine);
-    SystemSessionsApi api = new SystemSessionsApi(sessions, Array.Empty<ICodeAdapter>());
+    SystemSessionsApi api = new SystemSessionsApi(sessions, Array.Empty<ICodeAdapter>(), new FakeDiskProbe());
 
     // When
     IOpenSystem openSystem = await api.Open(folderPath, "session-1");
@@ -112,6 +112,6 @@ public class SystemSessionsApiTests
   private static SystemSessionsApi NewSessions(FakeSystemFolderStore store)
   {
     SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
-    return new SystemSessionsApi(sessions, Array.Empty<ICodeAdapter>());
+    return new SystemSessionsApi(sessions, Array.Empty<ICodeAdapter>(), new FakeDiskProbe());
   }
 }

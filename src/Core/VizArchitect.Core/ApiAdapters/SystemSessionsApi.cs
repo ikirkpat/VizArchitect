@@ -13,16 +13,19 @@ public sealed class SystemSessionsApi : ISystemSessions
 {
   private readonly SystemSessions sessions;
   private readonly IReadOnlyList<ICodeAdapter> codeAdapters;
+  private readonly IDiskProbe disk;
 
   /// <summary>
   /// Wraps Core's sessions.
   /// </summary>
   /// <param name="sessions">Core's sessions.</param>
   /// <param name="codeAdapters">Every language adapter build units can use.</param>
-  public SystemSessionsApi(SystemSessions sessions, IEnumerable<ICodeAdapter> codeAdapters)
+  /// <param name="disk">What's on this machine's disk, for where each code map box's code is.</param>
+  public SystemSessionsApi(SystemSessions sessions, IEnumerable<ICodeAdapter> codeAdapters, IDiskProbe disk)
   {
     this.sessions = sessions;
     this.codeAdapters = codeAdapters.ToList();
+    this.disk = disk;
   }
 
   /// <inheritdoc />
@@ -36,14 +39,14 @@ public sealed class SystemSessionsApi : ISystemSessions
   public IOpenSystem CreateNew(string idText, string name, string? description)
   {
     OpenSystem openSystem = sessions.CreateNew(idText, name, description);
-    return new OpenSystemApi(openSystem, codeAdapters);
+    return new OpenSystemApi(openSystem, codeAdapters, disk);
   }
 
   /// <inheritdoc />
   public async Task<IOpenSystem> Open(string folderPath, string? editorId)
   {
     OpenSystem openSystem = await sessions.Open(folderPath, editorId);
-    return new OpenSystemApi(openSystem, codeAdapters);
+    return new OpenSystemApi(openSystem, codeAdapters, disk);
   }
 
   /// <inheritdoc />
