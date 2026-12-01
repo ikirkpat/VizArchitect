@@ -1,0 +1,22 @@
+namespace VizArchitect.App.Cli.Commands;
+
+/// <summary>
+/// The verbs more than one command group uses.
+/// </summary>
+public static class CommandNames
+{
+  /// <summary>Lists a group's items.</summary>
+  public const string List = "list";
+
+  /// <summary>Shows one thing.</summary>
+  public const string Show = "show";
+
+  /// <summary>Adds an item.</summary>
+  public const string Add = "add";
+
+  /// <summary>Changes an item.</summary>
+  public const string Edit = "edit";
+
+  /// <summary>Removes an item.</summary>
+  public const string Remove = "remove";
+}

@@ -1,6 +1,7 @@
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.Core.Api;
 using VizArchitect.App.Desktop.Views;

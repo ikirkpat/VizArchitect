@@ -40,9 +40,15 @@ public sealed class SystemSessionsApi : ISystemSessions
   }
 
   /// <inheritdoc />
-  public async Task<IOpenSystem> Open(string folderPath)
+  public async Task<IOpenSystem> Open(string folderPath, string? editorId)
   {
-    OpenSystem openSystem = await sessions.Open(folderPath);
+    OpenSystem openSystem = await sessions.Open(folderPath, editorId);
     return new OpenSystemApi(openSystem, codeAdapters);
   }
+
+  /// <inheritdoc />
+  public Task<string> StartEditSession(string folderPath) => sessions.StartEditSession(folderPath);
+
+  /// <inheritdoc />
+  public void EndEditSession(string folderPath, string sessionId) => sessions.EndEditSession(folderPath, sessionId);
 }

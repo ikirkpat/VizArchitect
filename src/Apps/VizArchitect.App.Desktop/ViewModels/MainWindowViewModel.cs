@@ -147,7 +147,7 @@ public partial class MainWindowViewModel : ObservableObject
     IOpenSystem openSystem;
     try
     {
-      openSystem = await sessions.Open(folderPath);
+      openSystem = await sessions.Open(folderPath, null);
     }
     catch (Exception exception) when (exception is SystemFolderException or IOException or UnauthorizedAccessException)
     {

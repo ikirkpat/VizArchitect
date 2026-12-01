@@ -27,6 +27,7 @@ public sealed class OpenSystem
   private readonly HashSet<BuildUnitKey> markedNew = new HashSet<BuildUnitKey>();
   private readonly ISystemFolderStore store;
   private readonly ICodeLocationSettings codeLocationSettings;
+  private readonly EditLock editLock;
   private MachineCodeLocation? machineCodeLocation;
   private bool isMachineCodeLocationHeld;
 
@@ -35,21 +36,26 @@ public sealed class OpenSystem
   /// </summary>
   /// <param name="system">The system as it is now.</param>
   /// <param name="folderPath">Its system folder, or null if it has never been saved.</param>
-  /// <param name="store">Writes the system folder when saving.</param>
-  /// <param name="codeLocationSettings">This machine's code location settings.</param>
+  /// <param name="ports">What it reads, writes or waits on.</param>
+  /// <param name="editor">Who is changing it, as the edit lock names them.</param>
   /// <param name="machineCodeLocation">What this machine remembers for the system, if anything.</param>
+  /// <param name="loadedStamp">The folder's stamp when the system was read from it, if it was.</param>
   public OpenSystem(
     SoftwareSystem system,
     string? folderPath,
-    ISystemFolderStore store,
-    ICodeLocationSettings codeLocationSettings,
-    MachineCodeLocation? machineCodeLocation = null)
+    OpenSystemPorts ports,
+    Editor editor,
+    MachineCodeLocation? machineCodeLocation = null,
+    FolderStamp? loadedStamp = null)
   {
     System = system;
     FolderPath = folderPath;
-    this.store = store;
-    this.codeLocationSettings = codeLocationSettings;
+    store = ports.Store;
+    codeLocationSettings = ports.CodeLocationSettings;
+    editLock = new EditLock(ports.EditLockStore, ports.Clock, editor);
     this.machineCodeLocation = machineCodeLocation;
+    LoadedStamp = loadedStamp;
+    ReadLock();
   }
 
   /// <summary>
@@ -59,14 +65,37 @@ public sealed class OpenSystem
   public event EventHandler<SystemChangedEventArgs>? Changed;
 
   /// <summary>
+  /// Who is changing the system, as the edit lock names them.
+  /// </summary>
+  public Editor Editor => editLock.Editor;
+
+  /// <summary>
+  /// The folder's edit lock record as last read, or null when nobody holds it (or the system has
+  /// never been saved).
+  /// </summary>
+  public EditLockRecord? LockRecord { get; private set; }
+
+  /// <summary>
+  /// Whether this open system can change the system: no other app that's still working holds the
+  /// edit lock.
+  /// </summary>
+  public bool CanEdit => !editLock.IsHeldByOther(LockRecord);
+
+  /// <summary>
   /// The system, with every pending change already applied.
   /// </summary>
-  public SoftwareSystem System { get; }
+  public SoftwareSystem System { get; private set; }
 
   /// <summary>
   /// The system folder, or null if the system has never been saved.
   /// </summary>
   public string? FolderPath { get; private set; }
+
+  /// <summary>
+  /// The folder's stamp as of the last time the system was read from it or saved to it, or null
+  /// for a system never saved.
+  /// </summary>
+  public FolderStamp? LoadedStamp { get; private set; }
 
   /// <summary>
   /// The changes made since the last save, oldest first.
@@ -182,9 +211,11 @@ public sealed class OpenSystem
   }
 
   /// <summary>
-  /// Notes that a generation run has started.
+  /// Notes that a generation run has started, taking the edit lock first, since the run ends in a
+  /// change.
   /// </summary>
   /// <exception cref="DomainRuleException">A run is already going.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock.</exception>
   public void BeginGenerating()
   {
     if (IsGenerating)
@@ -192,6 +223,7 @@ public sealed class OpenSystem
       throw new DomainRuleException(AlreadyGeneratingReason);
     }
 
+    TakeEditLock();
     IsGenerating = true;
   }
 
@@ -212,11 +244,15 @@ public sealed class OpenSystem
   }
 
   /// <summary>
-  /// Makes a change to the system and keeps it for the next save.
+  /// Makes a change to the system and keeps it for the next save. A saved system's edit lock is
+  /// taken first; if another app saved since the system was read, it's read again before the
+  /// change is made.
   /// </summary>
   /// <exception cref="DomainRuleException">The change would break a rule; nothing was changed.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   public void Apply(ISystemChange change)
   {
+    TakeEditLock();
     change.ApplyTo(System);
 
     pendingChanges.Add(change);
@@ -225,24 +261,100 @@ public sealed class OpenSystem
 
   /// <summary>
   /// Writes every pending change to the system folder, then empties the pending list. Only the
-  /// files the changes touch are written or deleted.
+  /// files the changes touch are written or deleted. The edit lock is held while writing; after,
+  /// the desktop and a one-off command let go of it, and a session keeps it.
   /// </summary>
   /// <param name="folderPath">
   /// Where to save. Needed the first time; after that, null saves to the system's folder.
   /// </param>
   /// <exception cref="InvalidOperationException">The system has never been saved and no folder was given.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was written.</exception>
   public async Task Save(string? folderPath)
   {
     string targetFolder = folderPath ?? FolderPath
       ?? throw new InvalidOperationException("A system's first save needs a folder.");
 
+    TakeEditLockIn(targetFolder);
     List<ItemRef> filesToWrite = GatherFilesToWrite();
     List<ItemRef> filesToDelete = GatherFilesToDelete(filesToWrite);
     await store.Save(System, targetFolder, filesToWrite, filesToDelete);
 
     FolderPath = targetFolder;
     pendingChanges.Clear();
+    LoadedStamp = store.StampOf(targetFolder);
+    if (!Editor.IsSession)
+    {
+      editLock.Release(targetFolder);
+    }
+
+    ReadLock();
+
     await RememberHeldMachineCodeLocation();
+    RaiseChanged(null);
+  }
+
+  // A system never saved has no folder, so no lock: its first save takes one.
+  private void TakeEditLock()
+  {
+    if (FolderPath is null)
+    {
+      return;
+    }
+
+    TakeEditLockIn(FolderPath);
+    if (!HasUnsavedChanges)
+    {
+      ReloadIfFolderChanged(FolderPath);
+    }
+  }
+
+  // A refused take shows who holds the lock, so screens can go read-only.
+  private void TakeEditLockIn(string folderPath)
+  {
+    try
+    {
+      editLock.Take(folderPath);
+    }
+    catch (DomainRuleException)
+    {
+      ReadLock();
+      RaiseChanged(null);
+      throw;
+    }
+
+    ReadLock();
+  }
+
+  private void ReadLock()
+  {
+    if (FolderPath is null)
+    {
+      LockRecord = null;
+      return;
+    }
+
+    LockRecord = editLock.Read(FolderPath);
+  }
+
+  private void ReloadIfFolderChanged(string folderPath)
+  {
+    if (LoadedStamp is null)
+    {
+      return;
+    }
+
+    FolderStamp stamp = store.StampOf(folderPath);
+    if (stamp.Equals(LoadedStamp))
+    {
+      return;
+    }
+
+    // Apply is synchronous and the desktop calls it on its UI thread, so the folder is read on a
+    // worker thread: a read continuing on the blocked UI thread would never finish.
+    Task<StampedSystem> reading = Task.Run(() => SystemSessions.LoadSteady(store, folderPath));
+    StampedSystem reloaded = reading.GetAwaiter().GetResult();
+    System = reloaded.System;
+    LoadedStamp = reloaded.Stamp;
     RaiseChanged(null);
   }
 

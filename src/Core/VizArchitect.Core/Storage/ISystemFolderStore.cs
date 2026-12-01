@@ -13,6 +13,12 @@ public interface ISystemFolderStore
   FolderCheck CheckFolder(string folderPath);
 
   /// <summary>
+  /// What the folder's files look like now, leaving out the edit lock file and half-written
+  /// files, so another app's save can be noticed. A folder that isn't there has the empty stamp.
+  /// </summary>
+  FolderStamp StampOf(string folderPath);
+
+  /// <summary>
   /// Reads the system in this folder.
   /// </summary>
   Task<SoftwareSystem> Load(string folderPath);

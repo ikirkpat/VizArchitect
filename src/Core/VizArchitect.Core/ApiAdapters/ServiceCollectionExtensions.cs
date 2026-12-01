@@ -31,9 +31,13 @@ public static class ServiceCollectionExtensions
     }
 
     JsonCodeLocationSettings codeLocationSettings = new JsonCodeLocationSettings(options.CodeLocationSettingsFilePath);
+    FrontEnd frontEnd = options.FrontEnd;
     services.AddSingleton<ISystemFolderStore, JsonSystemFolderStore>();
     services.AddSingleton<ICodeLocationSettings>(codeLocationSettings);
-    services.AddSingleton<SystemSessions>();
+    services.AddSingleton<IEditLockStore, JsonEditLockStore>();
+    services.AddSingleton<IClock, SystemClock>();
+    services.AddSingleton<OpenSystemPorts>();
+    services.AddSingleton(provider => new SystemSessions(provider.GetRequiredService<OpenSystemPorts>(), frontEnd));
     services.AddSingleton<ISystemSessions, SystemSessionsApi>();
     return services;
   }

@@ -3,6 +3,7 @@ using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Generating;
 using VizArchitect.Core.Settings;
+using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Core.Tests.Fakes;
@@ -448,6 +449,27 @@ public class CodeGenerationTests
     return new CodeGeneration(new ICodeAdapter[] { adapter }, () => Now);
   }
 
+  [Fact]
+  public async Task GenerateCode_WhenAnotherAppHoldsTheLock_ThrowsBeforeReadingAnyCode()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    adapter.Script(ApiPath, Result(new[] { Type("T:Orders.Service") }));
+    FakeEditLockStore lockStore = new FakeEditLockStore();
+    FakeClock clock = FakeClock.AtTen();
+    string folderPath = "/systems/shop";
+    lockStore.Put(folderPath, new EditLockRecord(EditLockRecord.SessionHolder, "session-1", "build-box", clock.Now, clock.Now));
+    OpenSystem withApi = OpenSystemWithApi();
+    OpenSystemPorts ports = CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings(), lockStore, clock);
+    MachineCodeLocation machine = new MachineCodeLocation(CodeLocation, null);
+    OpenSystem openSystem = new OpenSystem(withApi.System, folderPath, ports, Editor.Desktop(), machine);
+
+    // When / Then
+    await Assert.ThrowsAsync<EditLockedException>(() => NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }));
+    Assert.Empty(adapter.ReadPaths);
+    Assert.False(openSystem.IsGenerating);
+  }
+
   private static OpenSystem OpenSystemWithApi(
     string? codePath = "src/Orders.Api/Orders.Api.csproj",
     string? languageAdapterId = "csharp",
@@ -459,7 +481,7 @@ public class CodeGenerationTests
     ItemId? adapterId = languageAdapterId is null ? null : ItemId.Parse(languageAdapterId);
     system.AddBuildUnit(OrdersId, ApiId, "Orders API", null, path, adapterId);
     MachineCodeLocation? machine = codeLocation is null ? null : new MachineCodeLocation(CodeLocation, null);
-    OpenSystem openSystem = new OpenSystem(system, null, new FakeSystemFolderStore(), new FakeCodeLocationSettings(), machine);
+    OpenSystem openSystem = new OpenSystem(system, null, CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings()), Editor.Desktop(), machine);
     return openSystem;
   }
 

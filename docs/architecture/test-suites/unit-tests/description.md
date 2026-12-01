@@ -41,6 +41,7 @@ Where the line falls:
 
 Add a unit test for any new or changed logic in a single class in `VizArchitect.Core` or
 `VizArchitect.Domain.Common` (tested in `VizArchitect.Core.Tests`), or in a view model in
-`VizArchitect.App.Desktop`. Don't use this suite for file I/O against the real disk
+`VizArchitect.App.Desktop`, or a command or output mapping in `VizArchitect.App.Cli` (tested in
+`VizArchitect.App.Cli.Tests`). Don't use this suite for file I/O against the real disk
 (that goes in the integration suite) or for real Avalonia windows (that goes in the headless UI
 suite).

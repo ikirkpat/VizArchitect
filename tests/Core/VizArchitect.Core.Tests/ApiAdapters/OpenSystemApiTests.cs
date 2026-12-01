@@ -4,6 +4,7 @@ using VizArchitect.Core.ApiAdapters;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Settings;
+using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Core.Tests.Fakes;
@@ -97,7 +98,7 @@ public class OpenSystemApiTests
   {
     // Given
     FakeSystemFolderStore store = new FakeSystemFolderStore();
-    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
     OpenSystemApi api = new OpenSystemApi(sessions.CreateNew("shop", "Shop", null), Adapters);
     List<ItemIdChange?> idChanges = new List<ItemIdChange?>();
     api.Changed += (sender, args) => idChanges.Add(args.IdChange);
@@ -120,7 +121,7 @@ public class OpenSystemApiTests
     // Given
     FakeSystemFolderStore store = new FakeSystemFolderStore();
     store.SaveFailure = new IOException("The disk is full.");
-    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
     OpenSystemApi api = new OpenSystemApi(sessions.CreateNew("shop", "Shop", null), Adapters);
 
     // When / Then
@@ -551,10 +552,32 @@ public class OpenSystemApiTests
     Assert.True(api.HasUnsavedChanges);
   }
 
+  [Fact]
+  public void EditLockAndCanEdit_ShowAnotherHoldersLock()
+  {
+    // Given
+    FakeEditLockStore lockStore = new FakeEditLockStore();
+    FakeClock clock = FakeClock.AtTen();
+    string folderPath = "/systems/shop";
+    DateTimeOffset since = clock.Now.AddMinutes(-5);
+    lockStore.Put(folderPath, new EditLockRecord(EditLockRecord.SessionHolder, "session-1", "build-box", since, clock.Now));
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    OpenSystemPorts ports = CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings(), lockStore, clock);
+    OpenSystemApi api = new OpenSystemApi(new OpenSystem(system, folderPath, ports, Editor.Desktop()), Array.Empty<ICodeAdapter>());
+
+    // When
+    EditLockDto? editLock = api.EditLock;
+    bool canEdit = api.CanEdit;
+
+    // Then
+    Assert.Equal(new EditLockDto(EditLockHolder.CliSession, since, "build-box", false, true), editLock);
+    Assert.False(canEdit);
+  }
+
   private static OpenSystem NewOpenSystem(string? folderPath, MachineCodeLocation? machine)
   {
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
-    return new OpenSystem(system, folderPath, new FakeSystemFolderStore(), new FakeCodeLocationSettings(), machine);
+    return new OpenSystem(system, folderPath, CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings()), Editor.Desktop(), machine);
   }
 
   [Fact]

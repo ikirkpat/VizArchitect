@@ -11,6 +11,8 @@ namespace VizArchitect.Core.Tests.Editing;
 
 public class OpenSystemTests
 {
+  private const string SavedFolderPath = "/systems/shop";
+
   [Fact]
   public void Apply_AddsChangeToPendingAndRaisesChanged()
   {
@@ -61,7 +63,7 @@ public class OpenSystemTests
   {
     // Given
     FakeSystemFolderStore store = new FakeSystemFolderStore();
-    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
     OpenSystem openSystem = sessions.CreateNew("shop", "Shop", null);
     ItemId ordersId = ItemId.Parse("orders");
     openSystem.Apply(new AddComponentChange(ordersId, "Orders", null));
@@ -85,7 +87,7 @@ public class OpenSystemTests
   {
     // Given
     FakeSystemFolderStore store = new FakeSystemFolderStore();
-    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
     OpenSystem openSystem = sessions.CreateNew("shop", "Shop", null);
     ItemId ordersId = ItemId.Parse("orders");
     ItemId apiId = ItemId.Parse("api");
@@ -106,7 +108,7 @@ public class OpenSystemTests
   {
     // Given
     FakeSystemFolderStore store = new FakeSystemFolderStore();
-    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
     OpenSystem openSystem = sessions.CreateNew("shop", "Shop", null);
     await openSystem.Save("/systems/shop");
     ItemId paymentsId = ItemId.Parse("payments");
@@ -126,7 +128,7 @@ public class OpenSystemTests
   {
     // Given
     FakeSystemFolderStore store = new FakeSystemFolderStore();
-    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
     OpenSystem openSystem = sessions.CreateNew("shop", "Shop", null);
     ItemId ordersId = ItemId.Parse("orders");
     ItemId webId = ItemId.Parse("web");
@@ -161,7 +163,7 @@ public class OpenSystemTests
     ItemId firstId = ItemId.Parse("a");
     ItemId secondId = ItemId.Parse("b");
     system.AddComponent(firstId, "Orders", null);
-    OpenSystem openSystem = new OpenSystem(system, "/systems/shop", store, new FakeCodeLocationSettings());
+    OpenSystem openSystem = new OpenSystem(system, "/systems/shop", CorePorts.With(store, new FakeCodeLocationSettings()), Editor.Desktop());
     openSystem.Apply(new EditComponentChange(firstId, secondId, "Orders", null));
     openSystem.Apply(new EditComponentChange(secondId, firstId, "Orders", null));
 
@@ -179,7 +181,7 @@ public class OpenSystemTests
   {
     // Given
     FakeSystemFolderStore store = new FakeSystemFolderStore();
-    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
     OpenSystem openSystem = sessions.CreateNew("shop", "Shop", null);
     string folderPath = "/systems/shop";
     await openSystem.Save(folderPath);
@@ -199,7 +201,7 @@ public class OpenSystemTests
     // Given
     FakeSystemFolderStore store = new FakeSystemFolderStore();
     store.SaveFailure = new IOException("Disk full");
-    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
     OpenSystem openSystem = sessions.CreateNew("shop", "Shop", null);
 
     // When
@@ -217,7 +219,7 @@ public class OpenSystemTests
     FakeCodeLocationSettings settings = new FakeCodeLocationSettings();
     string folderPath = "/systems/shop";
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
-    OpenSystem openSystem = new OpenSystem(system, folderPath, new FakeSystemFolderStore(), settings);
+    OpenSystem openSystem = new OpenSystem(system, folderPath, CorePorts.With(new FakeSystemFolderStore(), settings), Editor.Desktop());
     string codePath = "/code/shop";
 
     // When
@@ -235,7 +237,7 @@ public class OpenSystemTests
   {
     // Given
     FakeCodeLocationSettings settings = new FakeCodeLocationSettings();
-    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), settings);
+    SystemSessions sessions = new SystemSessions(CorePorts.With(new FakeSystemFolderStore(), settings), FrontEnd.Desktop);
     OpenSystem openSystem = sessions.CreateNew("shop", "Shop", null);
     string codePath = "/code/shop";
     string folderPath = "/systems/shop";
@@ -258,7 +260,7 @@ public class OpenSystemTests
     string folderPath = Path.GetFullPath("/systems/shop");
     string codePath = Path.GetFullPath("/systems/shop-code");
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
-    OpenSystem openSystem = new OpenSystem(system, folderPath, new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    OpenSystem openSystem = new OpenSystem(system, folderPath, CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings()), Editor.Desktop());
 
     // When
     await openSystem.SetSharedCodeLocation(codePath);
@@ -273,7 +275,7 @@ public class OpenSystemTests
   public async Task SetSharedCodeLocation_OnANeverSavedSystem_IsRefused()
   {
     // Given
-    SystemSessions sessions = new SystemSessions(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    SystemSessions sessions = new SystemSessions(CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings()), FrontEnd.Desktop);
     OpenSystem openSystem = sessions.CreateNew("shop", "Shop", null);
 
     // When / Then
@@ -288,7 +290,7 @@ public class OpenSystemTests
     FakeCodeLocationSettings settings = new FakeCodeLocationSettings();
     string folderPath = "/systems/shop";
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
-    OpenSystem openSystem = new OpenSystem(system, folderPath, new FakeSystemFolderStore(), settings);
+    OpenSystem openSystem = new OpenSystem(system, folderPath, CorePorts.With(new FakeSystemFolderStore(), settings), Editor.Desktop());
 
     // When
     await openSystem.PickCodeLocationSource(CodeLocationSource.Shared);
@@ -319,7 +321,7 @@ public class OpenSystemTests
     MachineCodeLocation machine = new MachineCodeLocation(machinePath, pickedSource);
 
     // When
-    OpenSystem openSystem = new OpenSystem(system, folderPath, new FakeSystemFolderStore(), new FakeCodeLocationSettings(), machine);
+    OpenSystem openSystem = new OpenSystem(system, folderPath, CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings()), Editor.Desktop(), machine);
 
     // Then
     string? expected = expectedSource switch
@@ -445,11 +447,116 @@ public class OpenSystemTests
     Assert.Equal("not-written-yet", codePath.Value);
   }
 
+  [Fact]
+  public void Apply_TakesTheEditLockAsItsEditor()
+  {
+    // Given
+    FakeEditLockStore lockStore = new FakeEditLockStore();
+    OpenSystem openSystem = NewSavedOpenSystem(lockStore);
+
+    // When
+    openSystem.Apply(new ChangeForTest(false));
+
+    // Then
+    EditLockRecord? record = lockStore.RecordIn(SavedFolderPath);
+    Assert.Equal(openSystem.Editor.Id, record?.HolderId);
+    Assert.Equal(EditLockRecord.DesktopHolder, record?.Holder);
+  }
+
+  [Fact]
+  public void Apply_WhenAnotherAppHoldsTheLock_ThrowsAndChangesNothing()
+  {
+    // Given
+    FakeEditLockStore lockStore = new FakeEditLockStore();
+    FakeClock clock = FakeClock.AtTen();
+    EditLockRecord session = new EditLockRecord(EditLockRecord.SessionHolder, "session-1", "build-box", clock.Now, clock.Now);
+    lockStore.Put(SavedFolderPath, session);
+    OpenSystem openSystem = NewSavedOpenSystem(lockStore, clock);
+    ChangeForTest change = new ChangeForTest(false);
+
+    // When / Then
+    Assert.Throws<EditLockedException>(() => openSystem.Apply(change));
+    Assert.False(change.WasApplied);
+    Assert.Empty(openSystem.PendingChanges);
+    Assert.Same(session, lockStore.RecordIn(SavedFolderPath));
+  }
+
+  [Fact]
+  public void Apply_WhenTheFolderChangedSinceItWasLoaded_ReadsItAgainFirst()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    SoftwareSystem saved = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    SoftwareSystem savedByOtherApp = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    savedByOtherApp.AddComponent(ItemId.Parse("billing"), "Billing", null);
+    store.PutSystem(SavedFolderPath, savedByOtherApp);
+    FolderStamp loadedStamp = FolderStamp.Of(new[] { new FolderStampEntry("system.json", 10, DateTime.UnixEpoch) });
+    FolderStamp newStamp = FolderStamp.Of(new[] { new FolderStampEntry("system.json", 20, DateTime.UnixEpoch) });
+    store.ScriptStamps(newStamp);
+    OpenSystemPorts ports = CorePorts.With(store, new FakeCodeLocationSettings());
+    OpenSystem openSystem = new OpenSystem(saved, SavedFolderPath, ports, Editor.Desktop(), null, loadedStamp);
+
+    // When
+    openSystem.Apply(new AddComponentChange(ItemId.Parse("orders"), "Orders", null));
+
+    // Then
+    Assert.Equal(new[] { "billing", "orders" }, openSystem.System.Components.Select(component => component.Id.Value));
+    Assert.Equal(newStamp, openSystem.LoadedStamp);
+  }
+
+  [Fact]
+  public async Task Save_AsADesktopOrOneOffCommand_LetsGoOfTheLock()
+  {
+    // Given
+    FakeEditLockStore lockStore = new FakeEditLockStore();
+    OpenSystem openSystem = NewSavedOpenSystem(lockStore);
+    openSystem.Apply(new ChangeForTest(false));
+    bool wasHeld = lockStore.RecordIn(SavedFolderPath) is not null;
+
+    // When
+    await openSystem.Save(null);
+
+    // Then
+    Assert.True(wasHeld);
+    Assert.Null(lockStore.RecordIn(SavedFolderPath));
+  }
+
+  [Fact]
+  public async Task Save_InASession_KeepsTheLockAndRefreshesItsLastActivity()
+  {
+    // Given
+    FakeEditLockStore lockStore = new FakeEditLockStore();
+    FakeClock clock = FakeClock.AtTen();
+    DateTimeOffset started = clock.Now;
+    lockStore.Put(SavedFolderPath, new EditLockRecord(EditLockRecord.SessionHolder, "session-1", "build-box", started, started));
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    OpenSystemPorts ports = CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings(), lockStore, clock);
+    OpenSystem openSystem = new OpenSystem(system, SavedFolderPath, ports, Editor.Session("session-1"));
+    openSystem.Apply(new ChangeForTest(false));
+    clock.Advance(TimeSpan.FromMinutes(3));
+
+    // When
+    await openSystem.Save(null);
+
+    // Then
+    EditLockRecord? record = lockStore.RecordIn(SavedFolderPath);
+    Assert.Equal("session-1", record?.HolderId);
+    Assert.Equal(started, record?.Since);
+    Assert.Equal(clock.Now, record?.LastActivity);
+  }
+
+  private static OpenSystem NewSavedOpenSystem(FakeEditLockStore lockStore, FakeClock? clock = null)
+  {
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    OpenSystemPorts ports = CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings(), lockStore, clock);
+    return new OpenSystem(system, SavedFolderPath, ports, Editor.Desktop());
+  }
+
   private static OpenSystem NewOpenSystemWithCodeLocation(string codeLocation)
   {
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     MachineCodeLocation machine = new MachineCodeLocation(codeLocation, null);
-    return new OpenSystem(system, null, new FakeSystemFolderStore(), new FakeCodeLocationSettings(), machine);
+    return new OpenSystem(system, null, CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings()), Editor.Desktop(), machine);
   }
 
   private static OpenSystem NewOpenSystem()
@@ -457,7 +564,7 @@ public class OpenSystemTests
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     FakeSystemFolderStore store = new FakeSystemFolderStore();
     FakeCodeLocationSettings settings = new FakeCodeLocationSettings();
-    return new OpenSystem(system, null, store, settings);
+    return new OpenSystem(system, null, CorePorts.With(store, settings), Editor.Desktop());
   }
 
   /// <summary>
@@ -500,7 +607,7 @@ public class OpenSystemTests
     ItemId apiId = ItemId.Parse("api");
     system.AddComponent(ordersId, "Orders", null);
     system.AddBuildUnit(ordersId, apiId, "API", null, null);
-    OpenSystem openSystem = new OpenSystem(system, "/systems/shop", store, new FakeCodeLocationSettings());
+    OpenSystem openSystem = new OpenSystem(system, "/systems/shop", CorePorts.With(store, new FakeCodeLocationSettings()), Editor.Desktop());
     CodeNode service = new CodeNode(CodeKey.Parse("T:Api.Service"), CodeNodeKind.Type, "«class»", "Service", null, null);
     LinkEnd source = LinkEnd.ForCode(ItemKind.Type, CodeOwner.ForBuildUnit(ordersId, apiId), service.Key);
     LinkEnd target = LinkEnd.ForCode(ItemKind.Type, CodeOwner.ForPackage("json@1.0.0"), CodeKey.Parse("T:Json.Convert"));

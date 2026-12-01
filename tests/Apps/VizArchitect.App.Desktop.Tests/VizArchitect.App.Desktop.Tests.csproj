@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../../src/Apps/VizArchitect.App.Desktop/VizArchitect.App.Desktop.csproj" />
+    <ProjectReference Include="../VizArchitect.App.Fakes/VizArchitect.App.Fakes.csproj" />
   </ItemGroup>
 
   <ItemGroup>

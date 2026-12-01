@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
 using VizArchitect.Core.Api;

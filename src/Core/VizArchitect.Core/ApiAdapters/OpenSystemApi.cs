@@ -86,6 +86,12 @@ public sealed class OpenSystemApi : IOpenSystem
   public bool HasUnsavedChanges => openSystem.HasUnsavedChanges;
 
   /// <inheritdoc />
+  public EditLockDto? EditLock => SystemMapper.EditLockOf(openSystem);
+
+  /// <inheritdoc />
+  public bool CanEdit => openSystem.CanEdit;
+
+  /// <inheritdoc />
   public string? CodeLocation => openSystem.CodeLocation;
 
   /// <inheritdoc />

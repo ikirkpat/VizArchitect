@@ -6,7 +6,8 @@ namespace VizArchitect.Core.Storage;
 /// </summary>
 public static class SafeFileWriter
 {
-  private const string TemporarySuffix = ".saving";
+  /// <summary>The ending of the temporary file a write goes to first.</summary>
+  public const string TemporarySuffix = ".saving";
 
   /// <summary>
   /// Writes the text to the file, replacing what was there.

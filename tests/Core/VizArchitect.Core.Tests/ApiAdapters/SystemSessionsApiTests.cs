@@ -48,7 +48,7 @@ public class SystemSessionsApiTests
     SystemSessionsApi sessions = NewSessions(store);
 
     // When
-    IOpenSystem openSystem = await sessions.Open(folderPath);
+    IOpenSystem openSystem = await sessions.Open(folderPath, null);
 
     // Then
     Assert.Equal("Shop", openSystem.Current.Name);
@@ -65,7 +65,7 @@ public class SystemSessionsApiTests
     SystemSessionsApi sessions = NewSessions(store);
 
     // When / Then
-    await Assert.ThrowsAsync<SystemFolderException>(() => sessions.Open(Path.GetFullPath("/systems/none")));
+    await Assert.ThrowsAsync<SystemFolderException>(() => sessions.Open(Path.GetFullPath("/systems/none"), null));
   }
 
   [Fact]
@@ -86,9 +86,32 @@ public class SystemSessionsApiTests
     Assert.Equal(new FolderCheckDto(false, "This folder isn't empty."), notUsable);
   }
 
+  [Fact]
+  public async Task Open_WithAnEditorId_OpensAsThatEditor()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    FakeEditLockStore lockStore = new FakeEditLockStore();
+    FakeClock clock = FakeClock.AtTen();
+    string folderPath = Path.GetFullPath("/systems/shop");
+    store.PutSystem(folderPath, new SoftwareSystem(ItemId.Parse("shop"), "Shop", null));
+    lockStore.Put(folderPath, new EditLockRecord(EditLockRecord.SessionHolder, "session-1", "build-box", clock.Now, clock.Now));
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings(), lockStore, clock), FrontEnd.CommandLine);
+    SystemSessionsApi api = new SystemSessionsApi(sessions, Array.Empty<ICodeAdapter>());
+
+    // When
+    IOpenSystem openSystem = await api.Open(folderPath, "session-1");
+    openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
+
+    // Then
+    Assert.True(openSystem.CanEdit);
+    Assert.True(openSystem.EditLock?.IsMine);
+    Assert.Equal(EditLockHolder.CliSession, openSystem.EditLock?.Holder);
+  }
+
   private static SystemSessionsApi NewSessions(FakeSystemFolderStore store)
   {
-    SystemSessions sessions = new SystemSessions(store, new FakeCodeLocationSettings());
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
     return new SystemSessionsApi(sessions, Array.Empty<ICodeAdapter>());
   }
 }

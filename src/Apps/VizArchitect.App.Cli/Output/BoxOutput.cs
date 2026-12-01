@@ -1,0 +1,20 @@
+namespace VizArchitect.App.Cli.Output;
+
+/// <summary>
+/// One box on a map level.
+/// </summary>
+/// <param name="Key">The box, written as <c>map show --open</c> and <c>--scope</c> take it.</param>
+/// <param name="Kind">What kind of item it is, such as <c>namespace</c> or <c>class</c>.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Ownership">Whose it is: <c>viewed</c>, <c>otherOwned</c> or <c>external</c>.</param>
+/// <param name="CanOpen">Whether it has contents to open.</param>
+/// <param name="IsOpen">Whether it's shown open, with its contents inside it.</param>
+/// <param name="Children">The boxes inside it, when it's open.</param>
+public sealed record BoxOutput(
+  string Key,
+  string Kind,
+  string Name,
+  string Ownership,
+  bool CanOpen,
+  bool IsOpen,
+  IReadOnlyList<BoxOutput> Children);

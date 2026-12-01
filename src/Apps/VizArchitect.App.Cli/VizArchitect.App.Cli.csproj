@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>vizarchitect</AssemblyName>
+    <RootNamespace>VizArchitect.App.Cli</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Core/VizArchitect.Core.Api/VizArchitect.Core.Api.csproj" />
+    <ProjectReference Include="../../Core/VizArchitect.Domain.Common/VizArchitect.Domain.Common.csproj" />
+    <!-- Referenced only for AddVizArchitectCore at startup; everything else goes through Core.Api. -->
+    <ProjectReference Include="../../Core/VizArchitect.Core/VizArchitect.Core.csproj" />
+    <!-- Referenced only for AddCSharpCodeAdapter at startup; Core does all the work with it. -->
+    <ProjectReference Include="../../Adapters/VizArchitect.CodePort.Net/VizArchitect.CodePort.Net.csproj" />
+  </ItemGroup>
+</Project>
