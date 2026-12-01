@@ -84,7 +84,8 @@ product.
 1. **How will a planner start a plan?**
    1. **How will an architect start one in the desktop app?** From a new menu item (such as
       **Plan → New Plan…**), giving the plan its ID and details (see 1.3). The new plan opens
-      straight away, so the architect's next changes go into it. **C**
+      straight away, so the architect's next changes go into it. Starting one first asks to save
+      unsaved work, as leaving a plan does (see 2.7) (OQ24, OQ25). **C**
    2. **How will an agent start one in the command-line app?** With an option on an existing
       command, not a new command group, giving its ID and details; the exact option is settled in
       design (OQ21). It's saved straight away, like every command-line change. **C**
@@ -109,7 +110,8 @@ product.
 2. **How will a planner or reviewer open an existing plan?**
    1. **In the desktop app?** From a new menu item (such as **Plan → Open Plan…**), which lists the
       folder's plans to pick from. One plan is open at a time. The architect can close it (such as
-      **Plan → Close Plan**) to go back to the actual state. **C**
+      **Plan → Close Plan**) to go back to the actual state. Opening and closing first ask to save
+      unsaved work (see 2.7) (OQ24, OQ25). **C**
    2. **How does the architect know which plan is open?** Its title shows in the window title and
       at the top of the change panel (OQ2). **C**
    3. **In the command-line app?** There's no plan command group. Every existing command takes the
@@ -135,6 +137,14 @@ product.
       **C**
    6. **Can the actual state still be changed by hand?** Yes. With no plan open, changes go to the
       actual state, as today (OQ2). **A**
+   7. **What happens to unsaved work when the architect leaves a plan, or the actual state, in the
+      desktop?** Whenever the plan being looked at is about to change (closing it, opening another,
+      starting a new one, or opening or starting one while looking at the actual state), and there's
+      unsaved work, the app first asks Save / Discard / Cancel, the same question it asks before
+      leaving the system today. Save saves everything, then goes on; Discard throws the unsaved work
+      away, then goes on; Cancel stays where it is. So unsaved work always belongs to the plan (or
+      the actual state) on screen, and never sits unseen in a closed plan. Deleting a plan is the
+      exception (see 8) (OQ24, OQ25). **B** (the question exists for leaving the system)
 3. **How will a planner add, remove and edit things within a plan?**
    1. **What can a plan change?** (OQ4) **C**
       - Components, build units and external systems.
@@ -264,8 +274,11 @@ product.
    3. **When is it checked?** Whenever a plan is opened or read, so it reflects the actual state
       at that moment. **C**
 8. **How will a plan be deleted?** In the desktop, from a menu item (such as **Plan → Delete
-   Plan…**), after asking; in the command-line app, with an option on an existing command (OQ21). Deleting a plan
-   needs the edit lock and doesn't touch the actual state or other plans (OQ16). **C**
+   Plan…**), which deletes the **open** plan (it's off with no plan open), after asking. Once
+   confirmed, the plan is deleted from the system folder straight away, without waiting for File →
+   Save, and its unsaved changes go with it; it doesn't ask to save them first (OQ26). In the
+   command-line app, with an option on an existing command (OQ21). Deleting a plan needs the edit
+   lock and doesn't touch the actual state or other plans (OQ16). **C**
 
 ## Domain model
 
@@ -308,15 +321,17 @@ product.
   be changed by hand. There's no author. Starting, editing or deleting a plan changes the system,
   so **only** the app holding the Edit Lock can do it. Plans are independent; one can't build on
   another. Deleting a plan **never** touches the Actual State or other plans. The desktop asks
-  before deleting.
+  before deleting, deletes **only** the open plan, and deletes it from the folder straight away,
+  dropping its unsaved changes without asking to save them.
 - Events: **when** an architect starts a plan in the desktop, it opens straight away. **When** an
   agent starts one, it's saved straight away. **When** a plan changes, its updated date changes.
 
 **Open a plan** (2)
 - Relationships: an architect opens one Plan of the System; an agent runs each command under one
   Plan, named by the plan option or, failing that, the environment variable.
-- Policies: **at most one** plan is open in the desktop at a time. Opening or reading a plan never
-  needs the Edit Lock. **If** no plan is open, changes go to the Actual State as today. In the
+- Policies: **at most one** plan is open in the desktop at a time. **Whenever** the plan on screen
+  is about to change (open, start, close), and there's unsaved work, the desktop first asks Save /
+  Discard / Cancel. Opening or reading a plan never needs the Edit Lock. **If** no plan is open, changes go to the Actual State as today. In the
   command-line app, the plan option wins over the environment variable, and `--no-plan` ignores
   the variable. **Every** answer given under a plan, success or failure, carries the plan's
   `planId` at its root; answers given without a plan don't. **If** the named plan doesn't exist,
@@ -503,7 +518,8 @@ Plan status and flags are part of Plan Change, not their own concepts.
   ran under a plan, and which one, so a forgotten environment variable is noticed quickly
   (OQ23).
 - **Nothing lost by accident**: reverting a box with changes inside it, and deleting a plan, ask
-  first in the desktop (from OQ16 and OQ17).
+  first in the desktop (from OQ16 and OQ17); leaving a plan, or the actual state, with unsaved work
+  asks to save first, so no unsaved work sits in a plan that isn't on screen (OQ24, OQ25).
 
 ## Open questions
 
@@ -599,6 +615,16 @@ Plan status and flags are part of Plan Change, not their own concepts.
   because it forgot the environment variable is set?
   - **Answer:** Every answer given under a plan carries a `planId` at its root. "Every" includes
     failure answers (such as a change refused by the edit lock, or an unknown plan).
+- **OQ24** (2.1, 2.7, from feedback): What happens to unsaved work when the architect leaves a
+  plan in the desktop?
+  - **Answer:** Any time the architect is about to leave a plan (closing it, opening another,
+    starting a new one), the app first asks to save. Deleting is the exception: once confirmed, the
+    plan is deleted straight away and its unsaved work goes with it.
+- **OQ25** (1.1, 2.1, 2.7, from OQ24): Should opening or starting a plan while looking at the actual
+  state, with unsaved changes to it, also ask to save first?
+  - **Answer:** Yes, the same question.
+- **OQ26** (8, from OQ24): Which plan does Delete Plan… delete?
+  - **Answer:** Only the open plan; it's off with no plan open.
 
 ## Completion checks
 
@@ -619,4 +645,6 @@ everywhere it's described once OQ20 was answered. After the plan-option feedback
 `plan <planId> …` command with the plan option or an option on an existing command, marked 3.3 as
 **B**, added 2.3.1 and 2.3.2 (listing plans, unknown plan), and added OQ21 and OQ22. After the `planId`
 feedback: added 2.3.3 and OQ23 (with "all responses" clarified to include failures), and the
-matching policy, help coverage and non-functional requirements.
+matching policy, help coverage and non-functional requirements. After the leaving-a-plan feedback:
+added 2.7 and OQ24 to OQ26, and changed 1.1, 2.1, 8, the plan behaviors and "Nothing lost by
+accident" to match.
