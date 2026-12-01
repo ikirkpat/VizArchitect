@@ -28,4 +28,24 @@ public class AddVizArchitectCoreTests
     Assert.True(File.Exists(settingsFile));
     Assert.Contains("shop-code", await File.ReadAllTextAsync(settingsFile, TestContext.Current.CancellationToken));
   }
+
+  [Fact]
+  public async Task AddVizArchitectCore_WritesTheCodeEditorNextToTheCodeLocationSettingsFile()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    string codeLocationsFile = temp.PathOf(Path.Combine("app-data", "code-locations.json"));
+    string codeEditorFile = temp.PathOf(Path.Combine("app-data", "code-editor.json"));
+    ServiceCollection services = new ServiceCollection();
+    services.AddVizArchitectCore(options => options.CodeLocationSettingsFilePath = codeLocationsFile);
+    using ServiceProvider provider = services.BuildServiceProvider();
+    IMachineSettings settings = provider.GetRequiredService<IMachineSettings>();
+
+    // When
+    await settings.SetCodeEditor(new CodeEditorDto("vscode", null));
+
+    // Then
+    Assert.True(File.Exists(codeEditorFile));
+    Assert.Contains("vscode", await File.ReadAllTextAsync(codeEditorFile, TestContext.Current.CancellationToken));
+  }
 }

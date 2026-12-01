@@ -39,6 +39,9 @@ public static class ServiceCollectionExtensions
     services.AddSingleton<IFolderWatcher, FileSystemFolderWatcher>();
     services.AddSingleton<IHeartbeat, PeriodicHeartbeat>();
     services.AddSingleton<IDiskProbe, FileSystemDiskProbe>();
+    JsonCodeEditorSettings codeEditorSettings = new JsonCodeEditorSettings(options.CodeEditorSettingsFilePathInUse());
+    services.AddSingleton<ICodeEditorSettings>(codeEditorSettings);
+    services.AddSingleton<IMachineSettings, MachineSettingsApi>();
     string? settingsFolderPath = Path.GetDirectoryName(options.CodeLocationSettingsFilePath);
     services.AddSingleton(provider => PortsFrom(provider, settingsFolderPath));
     services.AddSingleton(provider => SessionsFrom(provider, frontEnd));

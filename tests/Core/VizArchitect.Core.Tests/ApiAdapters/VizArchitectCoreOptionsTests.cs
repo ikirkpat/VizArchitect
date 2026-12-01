@@ -17,4 +17,18 @@ public class VizArchitectCoreOptionsTests
     // Then
     Assert.Equal(expected, path);
   }
+
+  [Fact]
+  public void DefaultCodeEditorSettingsFilePath_IsCodeEditorJsonNextToTheCodeLocationsFile()
+  {
+    // Given
+    string appDataFolder = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+    string expected = Path.Combine(appDataFolder, "VizArchitect", "code-editor.json");
+
+    // When
+    string path = VizArchitectCoreOptions.DefaultCodeEditorSettingsFilePath();
+
+    // Then
+    Assert.Equal(expected, path);
+  }
 }

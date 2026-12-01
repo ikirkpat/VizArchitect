@@ -9,11 +9,18 @@ public sealed class VizArchitectCoreOptions
 {
   private const string AppDataFolderName = "VizArchitect";
   private const string CodeLocationSettingsFileName = "code-locations.json";
+  private const string CodeEditorSettingsFileName = "code-editor.json";
 
   /// <summary>
   /// The full path of this machine's code location settings file. Required.
   /// </summary>
   public string CodeLocationSettingsFilePath { get; set; } = string.Empty;
+
+  /// <summary>
+  /// The full path of this machine's code editor settings file. When it isn't set, it's
+  /// <c>code-editor.json</c> in the same folder as the code location settings file.
+  /// </summary>
+  public string CodeEditorSettingsFilePath { get; set; } = string.Empty;
 
   /// <summary>
   /// Which app Core runs in, so the edit lock can name it. The desktop app unless set.
@@ -28,5 +35,35 @@ public sealed class VizArchitectCoreOptions
   {
     string appDataFolder = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
     return Path.Combine(appDataFolder, AppDataFolderName, CodeLocationSettingsFileName);
+  }
+
+  /// <summary>
+  /// The code editor settings file every front end on this machine uses:
+  /// <c>&lt;app-data&gt;/VizArchitect/code-editor.json</c>, next to the code location settings.
+  /// </summary>
+  public static string DefaultCodeEditorSettingsFilePath()
+  {
+    string codeLocationSettingsFilePath = DefaultCodeLocationSettingsFilePath();
+    return CodeEditorSettingsFilePathBeside(codeLocationSettingsFilePath);
+  }
+
+  /// <summary>
+  /// The code editor settings file to use: the one set, or <c>code-editor.json</c> beside the code
+  /// location settings file.
+  /// </summary>
+  public string CodeEditorSettingsFilePathInUse()
+  {
+    if (!string.IsNullOrEmpty(CodeEditorSettingsFilePath))
+    {
+      return CodeEditorSettingsFilePath;
+    }
+
+    return CodeEditorSettingsFilePathBeside(CodeLocationSettingsFilePath);
+  }
+
+  private static string CodeEditorSettingsFilePathBeside(string codeLocationSettingsFilePath)
+  {
+    string folder = Path.GetDirectoryName(codeLocationSettingsFilePath) ?? string.Empty;
+    return Path.Combine(folder, CodeEditorSettingsFileName);
   }
 }

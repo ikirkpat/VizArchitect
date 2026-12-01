@@ -30,6 +30,24 @@ public class ServiceCollectionExtensionsTests
   }
 
   [Fact]
+  public void AddVizArchitectCore_RegistersMachineSettings()
+  {
+    // Given
+    ServiceCollection services = new ServiceCollection();
+    string settingsPath = Path.Combine(Path.GetTempPath(), "never-written", "code-locations.json");
+    services.AddVizArchitectCore(options => options.CodeLocationSettingsFilePath = settingsPath);
+    using ServiceProvider provider = services.BuildServiceProvider();
+
+    // When
+    IMachineSettings first = provider.GetRequiredService<IMachineSettings>();
+    IMachineSettings second = provider.GetRequiredService<IMachineSettings>();
+
+    // Then
+    Assert.IsType<MachineSettingsApi>(first);
+    Assert.Same(first, second);
+  }
+
+  [Fact]
   public void AddVizArchitectCore_RegistersTheDiskProbe()
   {
     // Given

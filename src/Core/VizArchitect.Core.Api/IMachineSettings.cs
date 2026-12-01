@@ -1,0 +1,36 @@
+namespace VizArchitect.Core.Api;
+
+/// <summary>
+/// Settings kept on this machine only, for every system: the code editor picked to open code in.
+/// They're never part of a system and never unsaved work; changes are written right away. No
+/// system needs to be open.
+/// </summary>
+public interface IMachineSettings
+{
+  /// <summary>
+  /// The code editor picked on this machine, or null if none has been.
+  /// </summary>
+  /// <exception cref="IOException">The settings file can't be read.</exception>
+  Task<CodeEditorDto?> CodeEditor();
+
+  /// <summary>
+  /// Picks the code editor this machine opens code in.
+  /// </summary>
+  /// <param name="editor">The editor picked.</param>
+  /// <exception cref="IOException">The settings file can't be read or written.</exception>
+  /// <exception cref="UnauthorizedAccessException">The settings file can't be written.</exception>
+  Task SetCodeEditor(CodeEditorDto editor);
+
+  /// <summary>
+  /// Whether the hint about picking a code editor has been shown on this machine.
+  /// </summary>
+  /// <exception cref="IOException">The settings file can't be read.</exception>
+  Task<bool> HasShownEditorHint();
+
+  /// <summary>
+  /// Remembers that the hint about picking a code editor has been shown on this machine.
+  /// </summary>
+  /// <exception cref="IOException">The settings file can't be read or written.</exception>
+  /// <exception cref="UnauthorizedAccessException">The settings file can't be written.</exception>
+  Task MarkEditorHintShown();
+}
