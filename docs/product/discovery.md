@@ -157,7 +157,8 @@ the code; the user can override them", along with Q5 and Q35._
 - **Q44: VizArchitect will have several front ends** sharing one core, for example a desktop app
   and IDE extensions.
 - **The desktop app comes first, in v1.** It works the same whatever IDE a developer uses (Visual
-  Studio, Rider, VS Code). IDE extensions come later.
+  Studio, Rider, VS Code). IDE extensions come later. A desktop app and a command-line app, made
+  for AI agents, are the front ends.
 
 ### How a system is stored and opened
 
@@ -277,7 +278,7 @@ the code; the user can override them", along with Q5 and Q35._
   - **Refresh on request**, with plan mismatches flagged.
   - **Abstract systems, integration patterns, and integration points.**
   - **Build spec export** as a structured file.
-  - **A desktop app** as the only front end (Q44).
+  - **A desktop app and a command-line app, made for AI agents,** as the front ends (Q44).
   - **Integration points at any level**, owned by systems or by any item inside them (Q45,
     Contradiction A).
   - **Not in v1:** the logic dimension, AI help, review comments, multiple code locations, and

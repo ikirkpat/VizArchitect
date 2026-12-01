@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Core/VizArchitect.Core.Api/VizArchitect.Core.Api.csproj" />
+    <ProjectReference Include="../../../src/Core/VizArchitect.Domain.Common/VizArchitect.Domain.Common.csproj" />
+  </ItemGroup>
+</Project>

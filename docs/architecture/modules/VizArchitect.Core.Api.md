@@ -6,7 +6,7 @@ Applies on top of [Code Style](../../conventions/code-style.md),
 style and the rules for adding projects. This doc covers what's specific to `VizArchitect.Core.Api`
 (`src/Core/VizArchitect.Core.Api`): the contract front ends use to work with Core. It holds only
 interfaces and DTOs. [VizArchitect.Core](VizArchitect.Core.md) implements it, and
-`VizArchitect.App.Desktop` calls it. Why the boundary exists, and what may cross it, is in
+`VizArchitect.App.Desktop` and `VizArchitect.App.Cli` call it. Why the boundary exists, and what may cross it, is in
 [request 004](../../../specs/004-core-api-boundary/request.md) and its
 [design](../../../specs/004-core-api-boundary/architecture/system-architecture.md).
 
@@ -22,7 +22,7 @@ carry. It references no NuGet packages.
   `ExternalSystemDto`, `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `LinkEndRef`, `SourcePointDto`, `LinkTargetsDto`,
   `LinkPairDto`, `LinkTargetDto`, `BuildUnitRef`, `LanguageAdapterDto`, `ExternalPackageDto`,
   `CodeOwnerRef`, `CodeMapRequest`, `CodeScopeRef`, `CodeBoxRef`, `CodeMapDto`, `CodeBoxDto`,
-  `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`), and `OpenSystemChangedEventArgs`. `ItemKind` is in
+  `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`), `EditLockHolder`, and `OpenSystemChangedEventArgs`. `ItemKind` is in
   `VizArchitect.Domain.Common`.
 
 Front ends depend on this module and on `VizArchitect.Domain.Common`. Core implements the
@@ -60,8 +60,11 @@ Following [Code Style](../../conventions/code-style.md), every write returns `vo
 Screens re-read `Current` when `Changed` is raised, instead of using a value the write returns.
 `GenerateCode` and `RefreshAllCode` are writes that return `Task`, and `SetCodeGrouping` returns
 `void`. Only reads return values: `Current`, `CodeLocations`, `CodePathFor`, `SourcePointsOn`,
-`LinkTargetsFor`, `LanguageAdapters`, `IntegrationPatterns`, `IsGenerating`, `CodeMapFor`, `CheckFolder`, and the two
-factories on `ISystemSessions` (`CreateNew`, `Open`). `CodeMapFor` is a read that does the map's
+`LinkTargetsFor`, `LanguageAdapters`, `IntegrationPatterns`, `IsGenerating`, `CodeMapFor`, `EditLock`, `CanEdit`, `CheckFolder`, the two
+factories on `ISystemSessions` (`CreateNew`, `Open`, which takes an optional editor ID: a session's
+token, or null for the desktop or a one-off command), and `StartEditSession`, which returns the
+session's token. `TakeOverEditLock`, `Close` and `EndEditSession` are writes like the rest, and
+every write may throw `EditLockedException`. `CodeMapFor` is a read that does the map's
 thinking: the app passes what's shown and expanded, and draws what comes back. `LinkTargetsFor` takes a `LinkEndRef`, so it
 works for a build unit or a system.
 
@@ -81,6 +84,9 @@ lists the exceptions it throws in `<exception>` tags (`IOpenSystem.cs`, `ISystem
 `OpenSystemChangedEventArgs.IdChange` is non-null only when an item's ID changed. It says the
 item's kind (component, build unit, system or external system) and, for a build unit, its component, so screens can keep that item's box where it was.
 It carries nothing else about the change; screens re-read `Current` for everything they show.
+`Changed` is also raised when the edit lock's holder changes, so screens re-read `EditLock` and
+`CanEdit`. `FolderChanged` is raised after Core reads the system again because another app saved
+to its folder, just after `Changed`; both are raised on the thread that opened the system.
 
 ## Testing
 
@@ -90,7 +96,9 @@ It carries nothing else about the change; screens re-read `Current` for everythi
   `AddVizArchitectCore` wires the settings file is integration tested in
   `tests/Core/VizArchitect.Core.IntegrationTests/ApiAdapters/AddVizArchitectCoreTests.cs`.
 - Front ends test against fakes of the interfaces: `FakeSystemSessions` and `FakeOpenSystem` in
-  `tests/Apps/VizArchitect.App.Desktop.Tests/Fakes/`. They keep a `SystemDto` in memory without
+  `tests/Apps/VizArchitect.App.Fakes/`, used by the desktop's and the command-line app's tests.
+  `FakeOpenSystem.LockBy(holder, since)` makes another app hold the edit lock (writes then throw
+  `EditLockedException`), and `RaiseFolderChanged(system)` acts out another app's save. They keep a `SystemDto` in memory without
   Core's rules; a test scripts a rule failure with `FakeOpenSystem.FailNextWith(message)`.
   `FakeOpenSystem` also answers scripted `CodeMapDto`s per scope (`ScriptCodeMap`, or
   `AnswerCodeMap` for answers that depend on the request), records `GenerateCode` calls, and can

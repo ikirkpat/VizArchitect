@@ -116,7 +116,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   public override IAsyncRelayCommand RemoveSelectedCommand => RemoveSelectedItemCommand;
 
   /// <inheritdoc />
-  public override IReadOnlyList<SourcePointDto> SourcePointsOf(MapBoxViewModel box)
+  protected override IReadOnlyList<SourcePointDto> ItemSourcePointsOf(MapBoxViewModel box)
   {
     return OpenSystem.SourcePointsOn(ItemKind.BuildUnit);
   }
@@ -225,10 +225,11 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     GenerateCodeCommand.NotifyCanExecuteChanged();
     RemoveBuildUnitCommand.NotifyCanExecuteChanged();
     RemoveSelectedItemCommand.NotifyCanExecuteChanged();
+    AddBuildUnitCommand.NotifyCanExecuteChanged();
     OnPropertyChanged(nameof(BoxMenuItems));
   }
 
-  [RelayCommand]
+  [RelayCommand(CanExecute = nameof(CanAddBuildUnit))]
   private async Task AddBuildUnit()
   {
     BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForAdd(OpenSystem, ComponentId, Dialogs);
@@ -282,7 +283,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   [RelayCommand(CanExecute = nameof(HasSelectedBox))]
   private void OpenSelectedBuildUnit() => OpenBuildUnit(SelectedBox);
 
-  [RelayCommand(CanExecute = nameof(HasSelectedBuildUnit))]
+  [RelayCommand(CanExecute = nameof(CanEditSelectedBuildUnit))]
   private async Task EditBuildUnit()
   {
     BuildUnitDto buildUnit = SelectedBuildUnit();
@@ -297,7 +298,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     await OfferToGenerate(editedId, buildUnit.CodePath);
   }
 
-  [RelayCommand(CanExecute = nameof(HasSelectedBuildUnit))]
+  [RelayCommand(CanExecute = nameof(CanEditSelectedBuildUnit))]
   private async Task RenameBuildUnit()
   {
     BuildUnitDto buildUnit = SelectedBuildUnit();
@@ -305,7 +306,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     await Dialogs.ShowDialog(dialog);
   }
 
-  [RelayCommand(CanExecute = nameof(HasSelectedBuildUnit))]
+  [RelayCommand(CanExecute = nameof(CanEditSelectedBuildUnit))]
   private async Task EditCode()
   {
     BuildUnitDto buildUnit = SelectedBuildUnit();
@@ -322,7 +323,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   /// <inheritdoc />
   protected override Task GenerateBuildUnit(BuildUnitRef buildUnit) => generateCode(new[] { buildUnit });
 
-  [RelayCommand(CanExecute = nameof(HasSelectedBuildUnit))]
+  [RelayCommand(CanExecute = nameof(CanEditSelectedBuildUnit))]
   private async Task GenerateCode()
   {
     BuildUnitDto buildUnit = SelectedBuildUnit();
@@ -407,12 +408,16 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   // Only this component's own build units can be edited, generated or removed here.
   private bool HasSelectedBuildUnit() => SelectedBuildUnitOrNull() is not null;
 
-  private bool CanRemoveSelected() => HasSelectedBuildUnit() && Linking is null;
+  private bool CanAddBuildUnit() => CanEdit();
+
+  private bool CanEditSelectedBuildUnit() => HasSelectedBuildUnit() && CanEdit();
+
+  private bool CanRemoveSelected() => CanEditSelectedBuildUnit() && Linking is null;
 
   private bool CanRemoveSelectedItem()
   {
     bool hasSelection = HasSelectedBuildUnit() || SelectedLine is not null;
-    return hasSelection && Linking is null;
+    return hasSelection && Linking is null && CanEdit();
   }
 
   private BuildUnitDto? SelectedBuildUnitOrNull()

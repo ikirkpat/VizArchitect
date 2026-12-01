@@ -1,0 +1,26 @@
+using VizArchitect.Core.Settings;
+using VizArchitect.Core.Storage;
+
+namespace VizArchitect.Core.Editing;
+
+/// <summary>
+/// Everything outside the system that an open system reads, writes or waits on.
+/// </summary>
+/// <param name="Store">Reads and writes the system folder.</param>
+/// <param name="CodeLocationSettings">This machine's code location settings.</param>
+/// <param name="EditLockStore">Reads and writes the folder's edit lock record.</param>
+/// <param name="Clock">Tells the time, for the edit lock.</param>
+/// <param name="FolderWatcher">Says when other apps write to the system folder.</param>
+/// <param name="Heartbeat">Keeps a held edit lock fresh.</param>
+/// <param name="SettingsFolderPath">
+/// The folder holding this machine's code location settings file, watched so a code location set
+/// in another app is used here too; null to not watch it.
+/// </param>
+public sealed record OpenSystemPorts(
+  ISystemFolderStore Store,
+  ICodeLocationSettings CodeLocationSettings,
+  IEditLockStore EditLockStore,
+  IClock Clock,
+  IFolderWatcher FolderWatcher,
+  IHeartbeat Heartbeat,
+  string? SettingsFolderPath = null);

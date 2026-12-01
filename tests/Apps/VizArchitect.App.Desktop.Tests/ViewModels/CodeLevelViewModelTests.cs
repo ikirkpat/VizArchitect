@@ -1,5 +1,6 @@
 using System.Globalization;
 using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Fakes;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.Core.Api;
@@ -508,6 +509,29 @@ public class CodeLevelViewModelTests
     Assert.Equal(DialogText.BreakdownTitle, info.Title);
     string expected = string.Join(Environment.NewLine, "5 links from \"Root\" to \"Orders\":", "calls: 3", "inherits: 2");
     Assert.Equal(expected, info.Message);
+  }
+
+  [Fact]
+  public void WhileReadOnly_RefreshAndLinkingAreOff_OpenAndHideStayOn()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    BuildUnitRef core = new BuildUnitRef(OrdersId, ItemId.Parse("core"));
+    openSystem.ScriptCodeMap(ApiScope, MapWithMismatch(new MismatchDto(core, "Orders Core", null, true)));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // When
+    openSystem.LockBy(EditLockHolder.CliSession, new DateTimeOffset(2026, 11, 30, 10, 42, 0, TimeSpan.Zero));
+    level.SelectedLine = level.Lines[0];
+    bool canRefresh = level.RefreshMismatchedCommand.CanExecute(null);
+    level.SelectedBox = level.Boxes[0];
+
+    // Then
+    Assert.True(level.IsReadOnly);
+    Assert.False(canRefresh);
+    Assert.Empty(level.SourcePointsOf(level.Boxes[0]));
+    Assert.True(level.OpenBoxCommand.CanExecute(level.Boxes[0]));
+    Assert.True(level.HideCommand.CanExecute(null));
   }
 
   private static CodeMapDto MapWithMismatch(MismatchDto mismatch)

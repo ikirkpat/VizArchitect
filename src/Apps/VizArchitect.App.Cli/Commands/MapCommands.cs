@@ -1,0 +1,74 @@
+using System.CommandLine;
+using VizArchitect.App.Cli.Output;
+using VizArchitect.App.Cli.Running;
+using VizArchitect.App.Cli.Text;
+using VizArchitect.Core.Api;
+
+namespace VizArchitect.App.Cli.Commands;
+
+/// <summary>
+/// The <c>map</c> commands.
+/// </summary>
+public sealed class MapCommands
+{
+  private const string GroupName = "map";
+
+  private readonly CliOptions options;
+  private readonly SystemFolderRunner runner;
+  private readonly Option<string> scopeOption = new Option<string>(OptionNames.Scope) { Description = CliText.MapScopeOption, Required = true };
+  private readonly Option<string[]> openOption = new Option<string[]>("--open") { Description = CliText.OpenOption };
+  private readonly Option<bool> packagesOption = new Option<bool>("--packages") { Description = CliText.PackagesOption };
+  private readonly Option<bool> platformLibrariesOption = new Option<bool>("--platform-libraries") { Description = CliText.PlatformLibrariesOption };
+  private readonly Option<bool> noOtherBuildUnitsOption = new Option<bool>("--no-other-build-units") { Description = CliText.NoOtherBuildUnitsOption };
+
+  /// <summary>
+  /// Creates the commands' builder.
+  /// </summary>
+  public MapCommands(CliOptions options, SystemFolderRunner runner)
+  {
+    this.options = options;
+    this.runner = runner;
+  }
+
+  /// <summary>
+  /// Builds the <c>map</c> group and its commands.
+  /// </summary>
+  public Command Build()
+  {
+    Command group = new Command(GroupName, CliText.MapGroup);
+    group.Add(BuildShow());
+    return group;
+  }
+
+  private Command BuildShow()
+  {
+    CliCommand command = new CliCommand(CommandNames.Show, CliText.MapShowCommand, CliText.MapShowResult);
+    command.Add(scopeOption);
+    command.Add(openOption);
+    command.Add(packagesOption);
+    command.Add(platformLibrariesOption);
+    command.Add(noOtherBuildUnitsOption);
+    command.SetAction(parseResult => Show(parseResult));
+    return command;
+  }
+
+  private Task<int> Show(ParseResult parseResult)
+  {
+    CommandCall call = options.CallFrom(parseResult);
+    string scopeText = parseResult.GetRequiredValue(scopeOption);
+    string[] openTexts = parseResult.GetValue(openOption) ?? Array.Empty<string>();
+    bool showsPackages = parseResult.GetValue(packagesOption);
+    bool showsPlatformLibraries = parseResult.GetValue(platformLibrariesOption);
+    bool hidesOtherBuildUnits = parseResult.GetValue(noOtherBuildUnitsOption);
+
+    return runner.Read(call, openSystem =>
+    {
+      CodeScopeRef scope = ScopeText.ParseScope(scopeText);
+      List<CodeBoxRef> expanded = openTexts.Select(ScopeText.ParseBox).ToList();
+      CodeMapRequest request = new CodeMapRequest(scope, expanded, showsPlatformLibraries, showsPackages, !hidesOtherBuildUnits);
+
+      CodeMapDto map = openSystem.CodeMapFor(request);
+      return OutputMapper.CodeMapOf(scope, map);
+    });
+  }
+}

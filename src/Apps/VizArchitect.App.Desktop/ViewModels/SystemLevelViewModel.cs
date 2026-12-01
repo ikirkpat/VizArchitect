@@ -106,9 +106,10 @@ public partial class SystemLevelViewModel : MapLevelViewModel
     EditComponentCommand.NotifyCanExecuteChanged();
     RenameComponentCommand.NotifyCanExecuteChanged();
     RemoveComponentCommand.NotifyCanExecuteChanged();
+    AddComponentCommand.NotifyCanExecuteChanged();
   }
 
-  [RelayCommand]
+  [RelayCommand(CanExecute = nameof(CanAddComponent))]
   private async Task AddComponent()
   {
     ComponentDialogViewModel dialog = ComponentDialogViewModel.ForAdd(OpenSystem);
@@ -129,7 +130,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   [RelayCommand(CanExecute = nameof(HasSelectedBox))]
   private void OpenSelectedComponent() => OpenComponent(SelectedBox);
 
-  [RelayCommand(CanExecute = nameof(HasSelectedBox))]
+  [RelayCommand(CanExecute = nameof(CanEditSelectedComponent))]
   private async Task EditComponent()
   {
     ComponentDto component = SelectedComponent();
@@ -137,7 +138,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
     await Dialogs.ShowDialog(dialog);
   }
 
-  [RelayCommand(CanExecute = nameof(HasSelectedBox))]
+  [RelayCommand(CanExecute = nameof(CanEditSelectedComponent))]
   private async Task RenameComponent()
   {
     ComponentDto component = SelectedComponent();
@@ -145,7 +146,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
     await Dialogs.ShowDialog(dialog);
   }
 
-  [RelayCommand(CanExecute = nameof(HasSelectedBox))]
+  [RelayCommand(CanExecute = nameof(CanEditSelectedComponent))]
   private async Task RemoveComponent()
   {
     ComponentDto component = SelectedComponent();
@@ -177,6 +178,10 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   }
 
   private bool HasSelectedBox() => SelectedBox is not null;
+
+  private bool CanAddComponent() => CanEdit();
+
+  private bool CanEditSelectedComponent() => HasSelectedBox() && CanEdit();
 
   private ComponentDto SelectedComponent()
   {

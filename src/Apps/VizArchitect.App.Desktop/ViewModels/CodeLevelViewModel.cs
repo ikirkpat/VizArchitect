@@ -121,7 +121,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
 
   /// <inheritdoc />
   /// <remarks>Types and members show their points, though links come only from the code.</remarks>
-  public override IReadOnlyList<SourcePointDto> SourcePointsOf(MapBoxViewModel box)
+  protected override IReadOnlyList<SourcePointDto> ItemSourcePointsOf(MapBoxViewModel box)
   {
     switch (box.Shape)
     {

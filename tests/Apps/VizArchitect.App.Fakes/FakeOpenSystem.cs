@@ -1,7 +1,7 @@
 using VizArchitect.Core.Api;
 using VizArchitect.Domain.Common;
 
-namespace VizArchitect.App.Desktop.Tests.Fakes;
+namespace VizArchitect.App.Fakes;
 
 /// <summary>
 /// An open system kept in memory for the app's tests. Edits change <see cref="Current"/> and raise
@@ -15,6 +15,12 @@ public sealed class FakeOpenSystem : IOpenSystem
 
   /// <summary>The reason a code path is refused with no code location.</summary>
   public const string NoCodeLocationReason = "Set the system's code location first.";
+
+  /// <summary>The machine another app's edit lock names.</summary>
+  public const string LockMachine = "build-box";
+
+  /// <summary>The reason a write is refused while another app holds the edit lock.</summary>
+  public const string LockedReason = "Another app is editing this system.";
 
   private const string PackageReferenceName = "package reference";
   private const string CallsOutToName = "calls out to";
@@ -36,6 +42,7 @@ public sealed class FakeOpenSystem : IOpenSystem
   private readonly List<FindRequest> findRequests = new List<FindRequest>();
   private IReadOnlyList<FoundItemDto> foundItems = Array.Empty<FoundItemDto>();
   private Func<CodeMapRequest, CodeMapDto>? codeMapAnswer;
+  private EditLockDto? editLock;
 
   /// <summary>
   /// Creates an open system as it would be after starting or opening it.
@@ -54,6 +61,9 @@ public sealed class FakeOpenSystem : IOpenSystem
   public event EventHandler<OpenSystemChangedEventArgs>? Changed;
 
   /// <inheritdoc />
+  public event EventHandler? FolderChanged;
+
+  /// <inheritdoc />
   public SystemDto Current { get; private set; }
 
   /// <inheritdoc />
@@ -61,6 +71,43 @@ public sealed class FakeOpenSystem : IOpenSystem
 
   /// <inheritdoc />
   public bool HasUnsavedChanges { get; private set; }
+
+  /// <inheritdoc />
+  public EditLockDto? EditLock => editLock;
+
+  /// <inheritdoc />
+  public bool CanEdit => editLock is null || editLock.IsMine;
+
+  /// <summary>
+  /// Makes another app hold the edit lock, as if it had just taken it: every write then throws
+  /// <see cref="EditLockedException"/>, as Core does. Raises <see cref="Changed"/>.
+  /// </summary>
+  public void LockBy(EditLockHolder holder, DateTimeOffset since)
+  {
+    bool canTakeOver = holder == EditLockHolder.CliSession;
+    editLock = new EditLockDto(holder, since, LockMachine, false, canTakeOver);
+    Changed?.Invoke(this, new OpenSystemChangedEventArgs(null));
+  }
+
+  /// <summary>
+  /// Acts as if another app saved <paramref name="saved"/> to the folder and Core read it again:
+  /// raises <see cref="Changed"/>, then <see cref="FolderChanged"/>. Records no call.
+  /// </summary>
+  public void RaiseFolderChanged(SystemDto saved)
+  {
+    Current = saved;
+    Changed?.Invoke(this, new OpenSystemChangedEventArgs(null));
+    FolderChanged?.Invoke(this, EventArgs.Empty);
+  }
+
+  /// <summary>
+  /// Makes the other app let go of the edit lock. Raises <see cref="Changed"/>.
+  /// </summary>
+  public void Unlock()
+  {
+    editLock = null;
+    Changed?.Invoke(this, new OpenSystemChangedEventArgs(null));
+  }
 
   /// <inheritdoc />
   public string? CodeLocation
@@ -587,6 +634,7 @@ public sealed class FakeOpenSystem : IOpenSystem
   public Task Save(string? folderPath)
   {
     Record(nameof(Save));
+    RequireCanEdit();
     if (saveFailure is not null)
     {
       Exception failure = saveFailure;
@@ -615,6 +663,7 @@ public sealed class FakeOpenSystem : IOpenSystem
   public Task SetSharedCodeLocation(string absolutePath)
   {
     Record(nameof(SetSharedCodeLocation));
+    RequireCanEdit();
     if (FolderPath is null)
     {
       throw new DomainRuleException(SaveBeforeSharingReason);
@@ -635,6 +684,27 @@ public sealed class FakeOpenSystem : IOpenSystem
     Changed?.Invoke(this, new OpenSystemChangedEventArgs(null));
     return Task.CompletedTask;
   }
+
+  /// <summary>
+  /// Takes over the other app's session: the edit lock becomes this system's. Raises
+  /// <see cref="Changed"/>.
+  /// </summary>
+  public void TakeOverEditLock()
+  {
+    Record(nameof(TakeOverEditLock));
+    editLock = null;
+    Changed?.Invoke(this, new OpenSystemChangedEventArgs(null));
+  }
+
+  /// <summary>
+  /// Whether <see cref="Close"/> was called.
+  /// </summary>
+  public bool IsClosed { get; private set; }
+
+  /// <summary>
+  /// Notes that the system was closed. Not recorded in <see cref="Calls"/>.
+  /// </summary>
+  public void Close() => IsClosed = true;
 
   // The built-in pairs: package manager → package, source reference → source code, and system
   // dependency → system dependency target.
@@ -739,6 +809,7 @@ public sealed class FakeOpenSystem : IOpenSystem
   private void Edit(string methodName)
   {
     Record(methodName);
+    RequireCanEdit();
     if (nextFailure is null)
     {
       return;
@@ -750,6 +821,35 @@ public sealed class FakeOpenSystem : IOpenSystem
   }
 
   private void Record(string methodName) => calls.Add(methodName);
+
+  private void RequireCanEdit()
+  {
+    if (editLock is null || editLock.IsMine)
+    {
+      return;
+    }
+
+    string holder = HolderNameOf(editLock.Holder);
+    throw new EditLockedException(LockedReason, holder, editLock.Since, editLock.Machine);
+  }
+
+  /// <summary>
+  /// The holder as Core's lock record names it, such as <c>cli-session</c>.
+  /// </summary>
+  public static string HolderNameOf(EditLockHolder holder)
+  {
+    if (holder == EditLockHolder.CliSession)
+    {
+      return "cli-session";
+    }
+
+    if (holder == EditLockHolder.CliCommand)
+    {
+      return "cli-command";
+    }
+
+    return "desktop";
+  }
 
   private void MarkChanged(ItemIdChange? idChange)
   {

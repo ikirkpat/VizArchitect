@@ -12,12 +12,18 @@ public sealed class FakeSystemFolderStore : ISystemFolderStore
   private readonly List<SaveCall> saveCalls = new List<SaveCall>();
   private readonly Dictionary<string, SoftwareSystem> systemsByFolder = new Dictionary<string, SoftwareSystem>();
   private readonly Queue<FolderCheck> folderCheckAnswers = new Queue<FolderCheck>();
+  private readonly Queue<FolderStamp> stamps = new Queue<FolderStamp>();
+  private FolderStamp lastStamp = FolderStamp.Empty;
 
   /// <summary>
   /// Every save, in order.
   /// </summary>
   public IReadOnlyList<SaveCall> SaveCalls => saveCalls;
 
+  /// <summary>
+  /// How many times <see cref="Load"/> was called.
+  /// </summary>
+  public int LoadCount { get; private set; }
 
   /// <summary>
   /// When set, every save throws this.
@@ -33,6 +39,18 @@ public sealed class FakeSystemFolderStore : ISystemFolderStore
   /// Queues the answer to the next folder check. With nothing queued, every folder is usable.
   /// </summary>
   public void AnswerFolderCheck(FolderCheck answer) => folderCheckAnswers.Enqueue(answer);
+
+  /// <summary>
+  /// Queues the answers to the next stamps, in order. Once they run out, the last one is given
+  /// again; with none ever queued, every stamp is <see cref="FolderStamp.Empty"/>.
+  /// </summary>
+  public void ScriptStamps(params FolderStamp[] answers)
+  {
+    foreach (FolderStamp answer in answers)
+    {
+      stamps.Enqueue(answer);
+    }
+  }
 
   /// <summary>
   /// Makes <see cref="Load"/> return this system for this folder.
@@ -51,8 +69,20 @@ public sealed class FakeSystemFolderStore : ISystemFolderStore
   }
 
   /// <inheritdoc />
+  public FolderStamp StampOf(string folderPath)
+  {
+    if (stamps.Count > 0)
+    {
+      lastStamp = stamps.Dequeue();
+    }
+
+    return lastStamp;
+  }
+
+  /// <inheritdoc />
   public Task<SoftwareSystem> Load(string folderPath)
   {
+    LoadCount++;
     if (LoadFailure is not null)
     {
       throw LoadFailure;

@@ -44,7 +44,7 @@ the build unit" in the request, and the item its right-click menu calls **Edit C
 - A build unit can't be linked to itself.
 - Removing a build unit removes its links, both ways, and the remove question lists them by
   pattern; changing its ID or name keeps them.
-- A change to a build unit is unsaved work until the next File → Save.
+- A change to a build unit is unsaved work until the next File → Save in the desktop app; the command-line app saves it straight away.
 - Users can drag a build unit's box to rearrange its component's level, but its position isn't
   saved.
 - The user picks a build unit's language adapter; one without an adapter can't be generated.

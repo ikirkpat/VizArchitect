@@ -486,3 +486,5 @@ $RECYCLE.BIN/
 
 # Project specific
 sample_systems/
+# The edit lock an app holds in a system folder while it changes the system.
+.vizarchitect.lock

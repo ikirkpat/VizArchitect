@@ -2,6 +2,7 @@ using VizArchitect.App.Desktop.Text;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
 

@@ -7,7 +7,7 @@ the rules for adding projects. This doc covers what's specific to `VizArchitect.
 (`src/Core/VizArchitect.Core`), the product logic shared by every front end: systems, their
 components and the components' build units, the domain rules they must follow, unsaved work held
 until File → Save, reading and writing the system folder, and this machine's code location settings.
-It has no screen code; `VizArchitect.App.Desktop` is its only front end today. It implements
+It has no screen code; its front ends are `VizArchitect.App.Desktop` and `VizArchitect.App.Cli`, each running its own copy. It implements
 [VizArchitect.Core.Api](VizArchitect.Core.Api.md), which is what front ends call; front ends
 reference Core only for `AddVizArchitectCore`. The value types and errors it shares with front ends
 are in [VizArchitect.Domain.Common](VizArchitect.Domain.Common.md). Why it's a separate
@@ -27,7 +27,9 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `VizArchitect.Core.ApiAdapters`, kept apart from the Api's own namespace): `SystemSessionsApi`,
   `OpenSystemApi` (builds change classes and calls `OpenSystem.Apply`, maps to DTOs, and turns
   `Changed` into the Api's event with an `ItemIdChange`), `SystemMapper`,
-  `ServiceCollectionExtensions.AddVizArchitectCore` and `VizArchitectCoreOptions`. Depends on
+  `ServiceCollectionExtensions.AddVizArchitectCore` and `VizArchitectCoreOptions` (with
+  `DefaultCodeLocationSettingsFilePath()`, the settings file both apps use, and `FrontEnd`, which
+  app Core runs in). Depends on
   everything else in the module; nothing else depends on it.
 - **`Systems/`** — the domain model: `SoftwareSystem`, `Component`, `BuildUnit` and `ItemName`,
   plus `ExternalSystem` (a system the open system talks to, held in
@@ -60,6 +62,15 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   and hands back an `OpenSystem`; `OpenSystem` holds the system with every change applied plus the
   list of pending changes, and saves them. `ISystemChange` is here too, and
   `SystemChangedEventArgs`, which `OpenSystem.Changed` raises with the change just applied.
+  `EditLock` takes, refreshes (a 30-second heartbeat while it protects unsaved work or a
+  generation run, through the `IHeartbeat` port, `PeriodicHeartbeat` in production), lets go of
+  and breaks the system's edit lock, and says whether another live app holds it; `Editor` names
+  who holds it and `IClock` (`SystemClock`) tells the time. `OpenSystem` is opened as an editor
+  (the desktop, a session or a one-off command), takes the lock on its first change (re-reading
+  the folder first if it changed since it was read), lets go on `Save` and
+  `Close` (except for a session, which keeps it until it ends), and reloads on outside changes when it has no unsaved work. Its ports come in one
+  `OpenSystemPorts` record. `SystemSessions` also starts and ends edit sessions, and reads a
+  folder steadily (`LoadSteady`: again if its stamp moved while reading).
 - **`Editing/Changes/`** — one class per kind of change (`AddComponentChange`,
   `EditComponentChange`, `RemoveComponentChange`, `AddBuildUnitChange`, `EditBuildUnitChange`,
   `RemoveBuildUnitChange`, `AddExternalSystemChange`, `EditExternalSystemChange`,
@@ -115,7 +126,10 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `BuildUnitFileDocument`, `ExternalSystemFileDocument`, `SystemLinkFileDocument`,
   `BuildUnitCodeFileDocument`, `CodeNodeFileDocument`, `CodeLinkFileDocument` and
   `ExternalPackageFileDocument` are the file shapes (`CodeFiles` maps the code ones), `FolderCheck` says whether a folder can take a new
-  system, and `SafeFileWriter` writes files safely. A folder that can't be read throws
+  system, and `SafeFileWriter` writes files safely. `IEditLockStore` (`JsonEditLockStore`, the
+  `.vizarchitect.lock` record, `EditLockRecord`, `EditLockFileDocument`), `IFolderWatcher`
+  (`FileSystemFolderWatcher`), `FolderStamp` and `ISystemFolderStore.StampOf` let apps take turns
+  and notice each other's saves. A folder that can't be read throws
   `VizArchitect.Domain.Common`'s `SystemFolderException`.
 - **`Settings/`** — this machine's own code location settings, kept outside every system folder.
   `ICodeLocationSettings` is the port; `JsonCodeLocationSettings` is the only implementation. Which
@@ -128,7 +142,9 @@ directly.
 
 ## Every change goes through `OpenSystem.Apply` as an `ISystemChange`
 
-Nothing writes to the system folder until File → Save. So a front end never changes a
+Nothing writes to the system folder until `Save`: the desktop calls it on File → Save, the
+command-line app after each change. `Apply` first takes the edit lock and throws
+`EditLockedException` if another live app holds it. So a front end never changes a
 `SoftwareSystem` directly. It makes an `ISystemChange` and passes it to `OpenSystem.Apply`, which
 applies it to the in-memory system, adds it to `PendingChanges`, and raises `Changed` with a
 `SystemChangedEventArgs` whose `Change` is that change (`Editing/OpenSystem.cs`). Why: the design keeps a list of pending changes so a save writes only
@@ -184,17 +200,34 @@ The one exception is this machine's own code location (`OpenSystem.SetMachineCod
 ([decision D4](../../../specs/001-initialize-system-components/architecture/decisions/code-location-storage/question.md)).
 For a system never saved, it's held and written at the first save.
 
+## Only the edit lock's holder writes
+
+A system folder holds at most one edit lock record, `.vizarchitect.lock`
+(`Storage/EditLockRecord.cs`): the holder (`desktop`, `cli-session` or `cli-command`), its ID,
+machine, since and last activity. Taking the lock writes the record only if there's none
+(`IEditLockStore.TryTake`); letting go deletes it only with the holder's ID (`Release`); a
+stale record, whose holder has done nothing for longer than its limit (2 minutes for the desktop
+or a one-off command, 10 for a session, constants on `EditLockRecord`), is broken by the next app
+to take the lock. A session takes the lock once, when it starts, and after that only keeps it
+fresh; only a session can be taken over (`EditLock.TakeOver`, which then takes the lock for the
+taker). Every write goes through `EditLock.Take` first, and a refused take throws
+`EditLockedException` naming the holder. Times come from `IClock`, so tests use `FakeClock`.
+
 ## Write methods return nothing; screens reload on `Changed`
 
 Following [Code Style](../../conventions/code-style.md), every method that changes state returns
 `void` or `Task`: `OpenSystem.Apply`, `Save`, `SetMachineCodeLocation`, `SetSharedCodeLocation`,
-`PickCodeLocationSource`, the `SoftwareSystem` edit methods, the `Set…` methods on
+`PickCodeLocationSource`, `TakeOverEditLock`, `Close`, `SystemSessions.EndEditSession`, the
+`SoftwareSystem` edit methods, the `Set…` methods on
 `ICodeLocationSettings`, and `CodeGeneration.Run` / `RunAll` (behind `GenerateCode`,
 `RefreshAllCode`); `SetCodeGrouping` is an ordinary change. A run's problems are saved on each
 build unit (`CodeProblem`) for screens to read, not returned. `OpenSystem.MarkedNew` and
 `IsGenerating` are session state that's never saved. `OpenSystem` raises `Changed` after any of them so screens re-read what
-they show. Only reads (`Load`, `Get`, `CheckFolder`, `CodePathFor`) and the factories that make an
-`OpenSystem` (`SystemSessions.CreateNew`, `Open`) return values.
+they show. Only reads (`Load`, `Get`, `CheckFolder`, `CodePathFor`), the factories that make an
+`OpenSystem` (`SystemSessions.CreateNew`, `Open`) and `SystemSessions.StartEditSession` (which
+returns the session's token, like a factory) return values. Watcher and heartbeat callbacks run
+on the thread that opened the system (posted to its `SynchronizationContext`), so `Changed` and
+`FolderChanged` reach a front end on that thread.
 
 `Changed` is an `EventHandler<SystemChangedEventArgs>`. `Change` is the change `Apply` just
 applied, or null after `Save` and the code location methods. Screens still re-read everything;
@@ -271,8 +304,9 @@ making one, so a folder edited by hand can't load a system that breaks them.
 
 ## Ports with one JSON implementation each, registered by `AddVizArchitectCore`
 
-Anything that touches disk sits behind an interface in this module: `ISystemFolderStore`
-(`Storage/`) and `ICodeLocationSettings` (`Settings/`). `Editing/` depends only on the interfaces.
+Anything that touches disk sits behind an interface in this module: `ISystemFolderStore`,
+`IEditLockStore` and `IFolderWatcher` (`Storage/`), `ICodeLocationSettings` (`Settings/`), and,
+for time, `IClock` and `IHeartbeat` (`Editing/`). `Editing/` depends only on the interfaces.
 `ApiAdapters/ServiceCollectionExtensions.AddVizArchitectCore` registers the real ones as single
 shared instances; front ends call it once at startup, and unit tests pass fakes instead.
 
@@ -284,8 +318,9 @@ services.AddSingleton<SystemSessions>();
 services.AddSingleton<ISystemSessions, SystemSessionsApi>();
 ```
 
-`JsonCodeLocationSettings` takes its file path from `VizArchitectCoreOptions`; the app passes
-`<app-data>/VizArchitect/code-locations.json`. `AddVizArchitectCore` throws `ArgumentException` if
+`JsonCodeLocationSettings` takes its file path from `VizArchitectCoreOptions`; both apps pass
+`VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath()`
+(`<app-data>/VizArchitect/code-locations.json`), and an open system watches its folder. `AddVizArchitectCore` throws `ArgumentException` if
 the path isn't set.
 
 ## The system folder: one JSON file per item, with its own file shapes
@@ -300,6 +335,9 @@ package
 A build unit's file name carries its component's ID as an exception to "named after the item",
 since build unit IDs are unique only within their component
 ([decision D4](../../../specs/003-component-build-units/architecture/decisions/build-unit-files/question.md)).
+The folder may also hold `.vizarchitect.lock` (`JsonSystemFolderStore.EditLockFileName`), which
+isn't part of the system: the store leaves it, and half-written `*.saving` files, out of stamps,
+and a folder holding only it is still empty enough for a new system.
 `JsonSystemFolderStore` keeps the file names in constants (`SystemFileName`,
 `ComponentsFolderName`, `BuildUnitsFolderName`, `ExternalSystemsFolderName`, `CodeFolderName`,
 `ExternalPackagesFolderName`, `ItemFileExtension`). Enums are written as camelCase strings.
@@ -372,7 +410,10 @@ on `Systems/SoftwareSystem.cs`). The XML doc comments and user-facing messages a
   `Editing/Changes/ComponentChangeTests.cs`, and so on. See [Unit Tests](../test-suites/unit-tests/README.md).
 - Use the hand-written fakes in `tests/Core/VizArchitect.Core.Tests/Fakes/` instead of a mocking
   library: `FakeSystemFolderStore` records each save and can be told to fail a load or save, or
-  answer a folder check; `FakeCodeLocationSettings` keeps settings in memory. Only Core's own tests
+  answer a folder check, and scripts stamps; `FakeCodeLocationSettings` keeps settings in memory;
+  `FakeEditLockStore`, `FakeFolderWatcher`, `FakeHeartbeat` and `FakeClock` stand in for the lock
+  file, the watcher, the heartbeat and the clock, and `CorePorts.With` builds an
+  `OpenSystemPorts` from fakes. `EditLock` is unit tested in `Editing/`. Only Core's own tests
   use them: the app's tests fake `VizArchitect.Core.Api` instead.
 - `ApiAdapters/` is unit tested in `tests/Core/VizArchitect.Core.Tests/ApiAdapters/`
   (`OpenSystemApiTests.cs`, `SystemSessionsApiTests.cs`, `SystemMapperTests.cs`,
@@ -385,7 +426,8 @@ on `Systems/SoftwareSystem.cs`). The XML doc comments and user-facing messages a
   `VizArchitect.Domain.Common`.
 - `JsonSystemFolderStore` and `JsonCodeLocationSettings` are tested against real files in
   `tests/Core/VizArchitect.Core.IntegrationTests` (`Storage/`, `Settings/`), each test in its own
-  `TempFolder`. See [Integration Tests](../test-suites/integration-tests/README.md).
+  `TempFolder`. `JsonEditLockStore`, `FileSystemFolderWatcher`, `StampOf` and the folder check are
+  integration tested in `Storage/` too. See [Integration Tests](../test-suites/integration-tests/README.md).
 - Test names are `Method_WhatHappens` (for example
   `Save_WhenTheFolderCannotBeWritten_ThrowsAndLeavesExistingFilesWhole`), and each test is split
   with `// Given`, `// When`, `// Then` comments.

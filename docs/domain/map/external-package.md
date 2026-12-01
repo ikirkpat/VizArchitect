@@ -29,7 +29,7 @@ unless the user turns on View → Show Platform Libraries.
 - External packages are drawn gray, like external systems, because the system doesn't own them.
   The color isn't saved.
 - External packages are part of the actual state, and generating them is unsaved work until the
-  next File → Save.
+  next File → Save in the desktop app; the command-line app saves it straight away.
 
 **Watch out:** "external" means two things. An [External System](external-system.md) is a system in
 the world view that the user adds by hand; an external package is outside code a build unit uses,

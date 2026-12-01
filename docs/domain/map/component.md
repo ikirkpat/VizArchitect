@@ -25,7 +25,7 @@ match `docs/architecture/`.
 - The user can rename a component, change its description, or remove it at any time. Removing asks
   first, and anything the component owns is removed with it.
 - Removing a component removes its build units. Changing its ID keeps them.
-- A change to a component is unsaved work until the next File → Save.
+- A change to a component is unsaved work until the next File → Save in the desktop app; the command-line app saves it straight away.
 - Users can drag a component's box to rearrange the map, but its position isn't saved.
 - A build unit added by generation goes in the component of the build unit whose code uses it; a
   number is added to its ID or name if taken.

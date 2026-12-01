@@ -15,6 +15,13 @@ public interface IOpenSystem
   event EventHandler<OpenSystemChangedEventArgs>? Changed;
 
   /// <summary>
+  /// Raised after the system was read again because another app saved to its folder, just after
+  /// <see cref="Changed"/>. It happens only while there's no unsaved work. Raised on the thread
+  /// that opened the system.
+  /// </summary>
+  event EventHandler? FolderChanged;
+
+  /// <summary>
   /// The system as it is now, with every unsaved edit.
   /// </summary>
   SystemDto Current { get; }
@@ -28,6 +35,18 @@ public interface IOpenSystem
   /// Whether there's work not saved yet.
   /// </summary>
   bool HasUnsavedChanges { get; }
+
+  /// <summary>
+  /// Who holds the edit lock, or null when nobody does. Re-read it when <see cref="Changed"/> is
+  /// raised: it's raised when the holder changes.
+  /// </summary>
+  EditLockDto? EditLock { get; }
+
+  /// <summary>
+  /// Whether this open system can change the system: no other app that's still working holds the
+  /// edit lock.
+  /// </summary>
+  bool CanEdit { get; }
 
   /// <summary>
   /// Where the system's code is on this machine (the code location in use), or null.
@@ -73,6 +92,7 @@ public interface IOpenSystem
   /// Sets how build units' code is grouped on the map: by namespace or by folder. It's unsaved work,
   /// saved with the system.
   /// </summary>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void SetCodeGrouping(CodeGrouping grouping);
 
   /// <summary>
@@ -100,6 +120,7 @@ public interface IOpenSystem
   /// Changes the system's ID, name and description.
   /// </summary>
   /// <exception cref="DomainRuleException">The name is blank.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void EditSystemDetails(ItemId id, string name, string? description);
 
   /// <summary>
@@ -108,6 +129,7 @@ public interface IOpenSystem
   /// <exception cref="DomainRuleException">
   /// The name is blank, or the open system or another external system has the ID or name.
   /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void AddExternalSystem(ItemId id, string name, string? description);
 
   /// <summary>
@@ -117,18 +139,21 @@ public interface IOpenSystem
   /// There's no external system with <paramref name="currentId"/>, the name is blank, or the open
   /// system or another external system has the new ID or name.
   /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void EditExternalSystem(ItemId currentId, ItemId id, string name, string? description);
 
   /// <summary>
   /// Removes an external system, with the links to and from it.
   /// </summary>
   /// <exception cref="DomainRuleException">There's no external system with that ID.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void RemoveExternalSystem(ItemId id);
 
   /// <summary>
   /// Adds a component.
   /// </summary>
   /// <exception cref="DomainRuleException">The name is blank, or another component has the ID or name.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void AddComponent(ItemId id, string name, string? description);
 
   /// <summary>
@@ -137,12 +162,14 @@ public interface IOpenSystem
   /// <exception cref="DomainRuleException">
   /// There's no such component, the name is blank, or another component has the new ID or name.
   /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void EditComponent(ItemId currentId, ItemId id, string name, string? description);
 
   /// <summary>
   /// Removes a component and its build units.
   /// </summary>
   /// <exception cref="DomainRuleException">There's no such component.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void RemoveComponent(ItemId id);
 
   /// <summary>
@@ -158,6 +185,7 @@ public interface IOpenSystem
   /// There's no such component, the name is blank, another build unit in it has the ID or name, or
   /// there's no such language adapter.
   /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void AddBuildUnit(
     ItemId componentId,
     ItemId id,
@@ -173,6 +201,7 @@ public interface IOpenSystem
   /// There's no such build unit, the name is blank, another build unit in the component has the
   /// new ID or name, or there's no such language adapter.
   /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void EditBuildUnit(
     ItemId componentId,
     ItemId currentId,
@@ -191,6 +220,7 @@ public interface IOpenSystem
   /// <exception cref="DomainRuleException">
   /// There's no such build unit, or code is already being generated.
   /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits);
 
   /// <summary>
@@ -200,12 +230,14 @@ public interface IOpenSystem
   /// raised once, when it's done.
   /// </summary>
   /// <exception cref="DomainRuleException">Code is already being generated.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   Task RefreshAllCode();
 
   /// <summary>
   /// Removes a build unit from its component.
   /// </summary>
   /// <exception cref="DomainRuleException">There's no such build unit.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void RemoveBuildUnit(ItemId componentId, ItemId id);
 
   /// <summary>
@@ -216,12 +248,14 @@ public interface IOpenSystem
   /// or the pattern is unknown or doesn't pair the points, the link is already there, or it would
   /// make a loop.
   /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void AddIntegration(IntegrationRef link);
 
   /// <summary>
   /// Removes a link between two build units.
   /// </summary>
   /// <exception cref="DomainRuleException">There's no such link.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void RemoveIntegration(IntegrationRef link);
 
   /// <summary>
@@ -230,6 +264,7 @@ public interface IOpenSystem
   /// </summary>
   /// <exception cref="IOException">The folder can't be written.</exception>
   /// <exception cref="UnauthorizedAccessException">The folder can't be written.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   Task Save(string? folderPath);
 
   /// <summary>
@@ -243,6 +278,7 @@ public interface IOpenSystem
   /// Shares the code location with the system, as a path relative to its folder, and uses it.
   /// </summary>
   /// <exception cref="DomainRuleException">The system has never been saved.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   Task SetSharedCodeLocation(string absolutePath);
 
   /// <summary>
@@ -250,4 +286,19 @@ public interface IOpenSystem
   /// </summary>
   /// <exception cref="IOException">This machine's settings file can't be written.</exception>
   Task PickCodeLocationSource(CodeLocationSource source);
+
+  /// <summary>
+  /// Take Over: ends another app's command-line session and takes the edit lock, so this app can
+  /// edit. Raises <see cref="Changed"/>.
+  /// </summary>
+  /// <exception cref="DomainRuleException">The holder isn't a session: another app that's still working holds it.</exception>
+  /// <exception cref="IOException">The lock file can't be written.</exception>
+  void TakeOverEditLock();
+
+  /// <summary>
+  /// Closes the system: stops noticing outside changes and lets go of the edit lock, unless it was
+  /// opened in a command-line session, which keeps the lock until <c>EndEditSession</c>. Unsaved
+  /// work is dropped. Call it when the system is replaced or the app closes.
+  /// </summary>
+  void Close();
 }

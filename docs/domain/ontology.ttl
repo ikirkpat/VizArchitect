@@ -83,6 +83,10 @@
     rdfs:label "Code Location" ;
     rdfs:comment "Where a system's code lives: kept on one machine as a full path, or shared with the system as a path relative to its folder, with the person picking which is used." .
 
+:EditLock a owl:Class ;
+    rdfs:label "Edit Lock" ;
+    rdfs:comment "Which app may change a system right now: one app at a time holds it, and while one does, every other app can only read the system." .
+
 :SystemFolder a owl:Class ;
     rdfs:label "System Folder" ;
     rdfs:comment "The folder that holds one system's details, actual state and plans, and that people share to give someone the system." .
@@ -165,6 +169,11 @@
     rdfs:label "has many" ;
     rdfs:domain :CodeFolder ;
     rdfs:range :TargetIntegrationPoint .
+
+:controlsWhoMayChangeSystem a owl:ObjectProperty ;
+    rdfs:label "controls who may change" ;
+    rdfs:domain :EditLock ;
+    rdfs:range :System .
 
 :endsAtBuildUnit a owl:ObjectProperty ;
     rdfs:label "ends at" ;
@@ -310,6 +319,11 @@
     rdfs:label "holds one" ;
     rdfs:domain :SystemFolder ;
     rdfs:range :ActualState .
+
+:holdsEditLock a owl:ObjectProperty ;
+    rdfs:label "holds one" ;
+    rdfs:domain :SystemFolder ;
+    rdfs:range :EditLock .
 
 :holdsExternalSystems a owl:ObjectProperty ;
     rdfs:label "holds many" ;

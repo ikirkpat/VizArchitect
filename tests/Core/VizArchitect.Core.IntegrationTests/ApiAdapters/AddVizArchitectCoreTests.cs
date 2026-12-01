@@ -19,7 +19,7 @@ public class AddVizArchitectCoreTests
     using ServiceProvider provider = services.BuildServiceProvider();
     ISystemSessions sessions = provider.GetRequiredService<ISystemSessions>();
     await sessions.CreateNew("shop", "Shop", null).Save(systemFolder);
-    IOpenSystem openSystem = await sessions.Open(systemFolder);
+    IOpenSystem openSystem = await sessions.Open(systemFolder, null);
 
     // When
     await openSystem.SetMachineCodeLocation(codePath);

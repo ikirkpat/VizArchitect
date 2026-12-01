@@ -26,12 +26,12 @@ depend on another project.
   from the level looked at), `CodeKey` (an opaque,
   non-empty key a language adapter gives a code node), `CodeGrouping` (namespace or folder),
   `CodeNodeKind` (namespace, folder, file, type, member), `CodeOwnership` (viewed, other owned,
-  external), `DomainRuleException` and `SystemFolderException`.
+  external), `DomainRuleException`, `EditLockedException` and `SystemFolderException`.
 
 ## Only value types and errors that cross the boundary
 
 The module holds only what front ends and Core both need to name: the item ID and code path
-values, the "which code location is used" choice, and the two errors front ends catch. Domain
+values, the "which code location is used" choice, and the errors front ends catch. Domain
 entities (system, component, build unit) and rules that aren't part of making a value, such as
 the name rules, stay in Core (request 004, OQ1). Don't add an entity or a Core service here.
 
@@ -60,8 +60,11 @@ OS.
 
 ## Errors carry a message for the user
 
-`DomainRuleException` (a broken rule) and `SystemFolderException` (a folder that can't be read,
-with the original error kept as the inner exception) are the two exception classes. Their message
+`DomainRuleException` (a broken rule), `EditLockedException` (a write refused because another
+app holds the edit lock; it derives from `DomainRuleException`, so anything that shows a broken
+rule shows it too, and it carries the holder, since when and the machine) and
+`SystemFolderException` (a folder that can't be read, with the original error kept as the inner
+exception) are the exception classes. Their message
 is shown to the user as it is, so write it in plain English and name what's wrong.
 
 ## Testing

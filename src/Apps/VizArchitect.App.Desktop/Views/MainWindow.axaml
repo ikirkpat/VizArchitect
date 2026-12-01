@@ -119,6 +119,28 @@
                   Command="{Binding Map.Level.ShowAllConnectionsCommand}" />
       </MenuItem>
     </Menu>
+    <Border x:Name="LockBanner"
+            DockPanel.Dock="Top"
+            Margin="8,4,8,0"
+            Padding="8,4"
+            Background="#FFF4E0"
+            BorderBrush="#E07A1F"
+            BorderThickness="1"
+            CornerRadius="4"
+            IsVisible="{Binding IsReadOnly}">
+      <DockPanel>
+        <Button x:Name="TakeOverButton"
+                DockPanel.Dock="Right"
+                Content="{x:Static text:WindowText.TakeOver}"
+                IsVisible="{Binding IsTakeOverShown}"
+                Command="{Binding TakeOverCommand}" />
+        <TextBlock x:Name="LockBannerText"
+                   Foreground="Black"
+                   Text="{Binding LockBannerText}"
+                   TextWrapping="Wrap"
+                   VerticalAlignment="Center" />
+      </DockPanel>
+    </Border>
     <Panel IsVisible="{Binding Map, Converter={x:Static ObjectConverters.IsNotNull}}">
       <views:SystemMapView x:Name="MapView" DataContext="{Binding Map}" />
     </Panel>

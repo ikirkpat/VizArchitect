@@ -82,7 +82,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   public override IAsyncRelayCommand RemoveSelectedCommand => RemoveSelectedItemCommand;
 
   /// <inheritdoc />
-  public override IReadOnlyList<SourcePointDto> SourcePointsOf(MapBoxViewModel box)
+  protected override IReadOnlyList<SourcePointDto> ItemSourcePointsOf(MapBoxViewModel box)
   {
     ItemKind kind = KindOf(box);
     return OpenSystem.SourcePointsOn(kind);
@@ -140,17 +140,18 @@ public partial class WorldLevelViewModel : MapLevelViewModel
     RenameExternalSystemCommand.NotifyCanExecuteChanged();
     RemoveExternalSystemCommand.NotifyCanExecuteChanged();
     RemoveSelectedItemCommand.NotifyCanExecuteChanged();
+    AddExternalSystemCommand.NotifyCanExecuteChanged();
     ChangeBoxMenuItems(MenuItemsFor(SelectedBox));
   }
 
-  [RelayCommand]
+  [RelayCommand(CanExecute = nameof(CanAddExternalSystem))]
   private async Task AddExternalSystem()
   {
     ExternalSystemDialogViewModel dialog = ExternalSystemDialogViewModel.ForAdd(OpenSystem);
     await Dialogs.ShowDialog(dialog);
   }
 
-  [RelayCommand(CanExecute = nameof(IsExternalSystemSelected))]
+  [RelayCommand(CanExecute = nameof(CanEditSelectedExternalSystem))]
   private async Task EditExternalSystem()
   {
     ExternalSystemDto externalSystem = SelectedExternalSystem();
@@ -158,7 +159,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
     await Dialogs.ShowDialog(dialog);
   }
 
-  [RelayCommand(CanExecute = nameof(IsExternalSystemSelected))]
+  [RelayCommand(CanExecute = nameof(CanEditSelectedExternalSystem))]
   private async Task RenameExternalSystem()
   {
     ExternalSystemDto externalSystem = SelectedExternalSystem();
@@ -236,7 +237,11 @@ public partial class WorldLevelViewModel : MapLevelViewModel
 
   private bool IsExternalSystemSelected() => SelectedBox is { Ownership: BoxOwnership.External };
 
-  private bool CanRemoveExternalSystem() => IsExternalSystemSelected() && Linking is null;
+  private bool CanAddExternalSystem() => CanEdit();
+
+  private bool CanEditSelectedExternalSystem() => IsExternalSystemSelected() && CanEdit();
+
+  private bool CanRemoveExternalSystem() => CanEditSelectedExternalSystem() && Linking is null;
 
   private ExternalSystemDto SelectedExternalSystem()
   {
@@ -259,7 +264,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   private bool CanRemoveSelectedItem()
   {
     bool hasRemovableSelection = SelectedBox is { Ownership: BoxOwnership.External } || SelectedLine is not null;
-    return hasRemovableSelection && Linking is null;
+    return hasRemovableSelection && Linking is null && CanEdit();
   }
 
   private IEnumerable<MapLineViewModel> LinesBetweenSystems()

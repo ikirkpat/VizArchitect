@@ -16,9 +16,6 @@ namespace VizArchitect.App.Desktop;
 /// </summary>
 public partial class App : Application
 {
-  private const string AppDataFolderName = "VizArchitect";
-  private const string CodeLocationSettingsFileName = "code-locations.json";
-
   /// <inheritdoc />
   public override void Initialize()
   {
@@ -42,7 +39,8 @@ public partial class App : Application
     // everything the app owns is built by hand below.
     ServiceCollection services = new ServiceCollection();
     services.AddCSharpCodeAdapter();
-    services.AddVizArchitectCore(options => options.CodeLocationSettingsFilePath = CodeLocationSettingsPath());
+    string settingsFilePath = VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath();
+    services.AddVizArchitectCore(options => options.CodeLocationSettingsFilePath = settingsFilePath);
     ServiceProvider provider = services.BuildServiceProvider();
     ISystemSessions sessions = provider.GetRequiredService<ISystemSessions>();
 
@@ -50,12 +48,6 @@ public partial class App : Application
 
     MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs);
     return new MainWindow(viewModel);
-  }
-
-  private static string CodeLocationSettingsPath()
-  {
-    string appDataFolder = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-    return Path.Combine(appDataFolder, AppDataFolderName, CodeLocationSettingsFileName);
   }
 }
 

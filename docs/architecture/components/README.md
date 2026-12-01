@@ -9,4 +9,5 @@ Each subdirectory covers one service/container, or a tightly-coupled pair/pipeli
 splitting the two wouldn't make sense on its own. [component.template](component.template/) is
 the template each one starts from (see the `mich-docs-init-component-architecture` skill).
 
+- [vizarchitect-app-cli](vizarchitect-app-cli/README.md) — the VizArchitect command-line app for AI agents (`src/Apps/VizArchitect.App.Cli`).
 - [vizarchitect-app-desktop](vizarchitect-app-desktop/README.md) — the VizArchitect desktop app (`src/Apps/VizArchitect.App.Desktop`).

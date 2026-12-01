@@ -34,10 +34,14 @@ public sealed class OpenSystemApi : IOpenSystem
     this.codeAdapters = codeAdapters;
     generation = new CodeGeneration(codeAdapters, () => DateTimeOffset.Now);
     openSystem.Changed += OnOpenSystemChanged;
+    openSystem.FolderChanged += OnFolderChanged;
   }
 
   /// <inheritdoc />
   public event EventHandler<OpenSystemChangedEventArgs>? Changed;
+
+  /// <inheritdoc />
+  public event EventHandler? FolderChanged;
 
   /// <inheritdoc />
   public SystemDto Current => SystemMapper.ToDto(openSystem.System, openSystem.MarkedNew);
@@ -84,6 +88,12 @@ public sealed class OpenSystemApi : IOpenSystem
 
   /// <inheritdoc />
   public bool HasUnsavedChanges => openSystem.HasUnsavedChanges;
+
+  /// <inheritdoc />
+  public EditLockDto? EditLock => SystemMapper.EditLockOf(openSystem);
+
+  /// <inheritdoc />
+  public bool CanEdit => openSystem.CanEdit;
 
   /// <inheritdoc />
   public string? CodeLocation => openSystem.CodeLocation;
@@ -245,6 +255,12 @@ public sealed class OpenSystemApi : IOpenSystem
   /// <inheritdoc />
   public Task PickCodeLocationSource(CodeLocationSource source) => openSystem.PickCodeLocationSource(source);
 
+  /// <inheritdoc />
+  public void TakeOverEditLock() => openSystem.TakeOverEditLock();
+
+  /// <inheritdoc />
+  public void Close() => openSystem.Close();
+
   private void RequireKnownAdapter(ItemId? languageAdapterId)
   {
     if (languageAdapterId is null)
@@ -257,6 +273,8 @@ public sealed class OpenSystemApi : IOpenSystem
       throw new DomainRuleException($"There's no language adapter with the ID \"{languageAdapterId}\".");
     }
   }
+
+  private void OnFolderChanged(object? sender, EventArgs args) => FolderChanged?.Invoke(this, args);
 
   // The code index is rebuilt on the next read after any change.
   private void OnOpenSystemChanged(object? sender, SystemChangedEventArgs args)

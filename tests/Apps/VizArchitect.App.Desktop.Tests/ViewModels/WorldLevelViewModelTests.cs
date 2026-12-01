@@ -1,4 +1,5 @@
 using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Fakes;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.Core.Api;
@@ -484,6 +485,30 @@ public class WorldLevelViewModelTests
     Assert.Equal(webShopId, systemBox.Id);
     Assert.Equal(ShopId.Value, systemBox.PreviousKey);
     Assert.Null(level.Boxes[1].PreviousKey);
+  }
+
+  [Fact]
+  public void WhileReadOnly_AddEditRemoveAndLinkingAreOff_OpenAndHideStayOn()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
+    WorldLevelViewModel level = NewLevel(openSystem);
+
+    // When
+    openSystem.LockBy(EditLockHolder.Desktop, new DateTimeOffset(2026, 11, 30, 10, 42, 0, TimeSpan.Zero));
+    MapBoxViewModel payments = level.Boxes.Single(box => box.Key == "payments");
+    MapBoxViewModel shop = level.Boxes.Single(box => box.Key == "shop");
+    level.SelectedBox = payments;
+
+    // Then
+    Assert.True(level.IsReadOnly);
+    Assert.False(level.AddExternalSystemCommand.CanExecute(null));
+    Assert.False(level.EditExternalSystemCommand.CanExecute(null));
+    Assert.False(level.RenameExternalSystemCommand.CanExecute(null));
+    Assert.False(level.RemoveSelectedCommand.CanExecute(null));
+    Assert.Empty(level.SourcePointsOf(shop));
+    Assert.True(level.OpenBoxCommand.CanExecute(shop));
+    Assert.True(level.HideCommand.CanExecute(null));
   }
 
   private static WorldLevelViewModel NewLevel(FakeOpenSystem openSystem)

@@ -1,0 +1,252 @@
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.App.Cli.Running;
+
+/// <summary>
+/// How a scope, a box or a link end is written on the command line and in answers:
+/// <c>system</c>, <c>component:&lt;id&gt;</c>, <c>build-unit:&lt;component&gt;/&lt;id&gt;</c>,
+/// <c>package:&lt;name&gt;@&lt;version&gt;</c>, <c>node:&lt;owner&gt;#&lt;code key&gt;</c> (where
+/// the owner is a <c>build-unit:</c> or <c>package:</c> box) and, for link ends,
+/// <c>external-system:&lt;id&gt;</c>.
+/// </summary>
+public static class ScopeText
+{
+  /// <summary>The open system.</summary>
+  public const string SystemText = "system";
+
+  private const string ComponentPrefix = "component:";
+  private const string BuildUnitPrefix = "build-unit:";
+  private const string PackagePrefix = "package:";
+  private const string NodePrefix = "node:";
+  private const string ExternalSystemPrefix = "external-system:";
+  private const char BuildUnitSeparator = '/';
+  private const char NodeKeySeparator = '#';
+
+  /// <summary>How each form is written, for error messages.</summary>
+  public const string Forms =
+    "system, component:<id>, build-unit:<component>/<id>, package:<name>@<version> or node:<build-unit or package>#<code key>";
+
+  /// <summary>
+  /// Reads a scope: the system, a component, or a box.
+  /// </summary>
+  /// <exception cref="FormatException">The text isn't one of the forms.</exception>
+  /// <exception cref="DomainRuleException">An ID or code key in it isn't valid.</exception>
+  public static CodeScopeRef ParseScope(string text)
+  {
+    string trimmed = text.Trim();
+    if (trimmed == SystemText)
+    {
+      return CodeScopeRef.ForSystem();
+    }
+
+    if (trimmed.StartsWith(ComponentPrefix, StringComparison.Ordinal))
+    {
+      string idText = trimmed.Substring(ComponentPrefix.Length);
+      ItemId componentId = ItemId.Parse(idText);
+      return CodeScopeRef.ForComponent(componentId);
+    }
+
+    CodeBoxRef box = ParseBox(trimmed);
+    return CodeScopeRef.ForBox(box);
+  }
+
+  /// <summary>
+  /// Reads a box: a component, a build unit, a package or a code node.
+  /// </summary>
+  /// <exception cref="FormatException">The text isn't one of the forms.</exception>
+  /// <exception cref="DomainRuleException">An ID or code key in it isn't valid.</exception>
+  public static CodeBoxRef ParseBox(string text)
+  {
+    string trimmed = text.Trim();
+    if (trimmed.StartsWith(ComponentPrefix, StringComparison.Ordinal))
+    {
+      string idText = trimmed.Substring(ComponentPrefix.Length);
+      ItemId componentId = ItemId.Parse(idText);
+      CodeOwnerRef component = CodeOwnerRef.ForComponent(componentId);
+      return CodeBoxRef.ForOwner(component);
+    }
+
+    if (trimmed.StartsWith(NodePrefix, StringComparison.Ordinal))
+    {
+      return ParseNode(trimmed.Substring(NodePrefix.Length));
+    }
+
+    CodeOwnerRef owner = ParseOwner(trimmed);
+    return CodeBoxRef.ForOwner(owner);
+  }
+
+  /// <summary>
+  /// Reads a build unit, written <c>build-unit:&lt;component&gt;/&lt;id&gt;</c>.
+  /// </summary>
+  /// <exception cref="FormatException">The text isn't a build unit.</exception>
+  /// <exception cref="DomainRuleException">An ID in it isn't valid.</exception>
+  public static BuildUnitRef ParseBuildUnit(string text)
+  {
+    string trimmed = text.Trim();
+    if (!trimmed.StartsWith(BuildUnitPrefix, StringComparison.Ordinal))
+    {
+      throw NotABuildUnit(text);
+    }
+
+    string ids = trimmed.Substring(BuildUnitPrefix.Length);
+    string[] parts = ids.Split(BuildUnitSeparator);
+    if (parts.Length != 2)
+    {
+      throw NotABuildUnit(text);
+    }
+
+    ItemId componentId = ItemId.Parse(parts[0]);
+    ItemId id = ItemId.Parse(parts[1]);
+    return new BuildUnitRef(componentId, id);
+  }
+
+  /// <summary>
+  /// Reads one end of a link: <c>system</c> (the open system, whose ID is
+  /// <paramref name="systemId"/>), <c>external-system:&lt;id&gt;</c> or a build unit.
+  /// </summary>
+  /// <exception cref="FormatException">The text isn't a link end.</exception>
+  /// <exception cref="DomainRuleException">An ID in it isn't valid.</exception>
+  public static LinkEndRef ParseLinkEnd(string text, ItemId systemId)
+  {
+    string trimmed = text.Trim();
+    if (trimmed == SystemText)
+    {
+      return LinkEndRef.ForSystem(systemId);
+    }
+
+    if (trimmed.StartsWith(ExternalSystemPrefix, StringComparison.Ordinal))
+    {
+      string idText = trimmed.Substring(ExternalSystemPrefix.Length);
+      ItemId externalSystemId = ItemId.Parse(idText);
+      return LinkEndRef.ForExternalSystem(externalSystemId);
+    }
+
+    BuildUnitRef buildUnit = ParseBuildUnit(trimmed);
+    return LinkEndRef.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id);
+  }
+
+  /// <summary>
+  /// Writes a scope the way <see cref="ParseScope"/> reads it.
+  /// </summary>
+  public static string Format(CodeScopeRef scope)
+  {
+    if (scope.Box is CodeBoxRef box)
+    {
+      return Format(box);
+    }
+
+    if (scope.ComponentId is ItemId componentId)
+    {
+      return ComponentPrefix + componentId.Value;
+    }
+
+    return SystemText;
+  }
+
+  /// <summary>
+  /// Writes a box the way <see cref="ParseBox"/> reads it.
+  /// </summary>
+  public static string Format(CodeBoxRef box)
+  {
+    string owner = Format(box.Owner);
+    if (box.Key is CodeKey key)
+    {
+      return NodePrefix + owner + NodeKeySeparator + key.Value;
+    }
+
+    return owner;
+  }
+
+  /// <summary>
+  /// Writes a build unit the way <see cref="ParseBuildUnit"/> reads it.
+  /// </summary>
+  public static string Format(BuildUnitRef buildUnit)
+  {
+    return BuildUnitPrefix + buildUnit.ComponentId.Value + BuildUnitSeparator + buildUnit.Id.Value;
+  }
+
+  /// <summary>
+  /// Writes a link end the way <see cref="ParseLinkEnd"/> reads it; an end on code is written as
+  /// its node.
+  /// </summary>
+  public static string Format(LinkEndRef end)
+  {
+    if (end.Kind == ItemKind.System)
+    {
+      return SystemText;
+    }
+
+    if (end.Kind == ItemKind.ExternalSystem)
+    {
+      return ExternalSystemPrefix + end.Id?.Value;
+    }
+
+    if (end.Kind == ItemKind.BuildUnit)
+    {
+      BuildUnitRef buildUnit = new BuildUnitRef(end.ComponentId!, end.Id!);
+      return Format(buildUnit);
+    }
+
+    CodeBoxRef node = CodeBoxRef.ForNode(end.CodeOwner!.Value, end.CodeKey!);
+    return Format(node);
+  }
+
+  private static string Format(CodeOwnerRef owner)
+  {
+    if (owner.BuildUnit is BuildUnitRef buildUnit)
+    {
+      return Format(buildUnit);
+    }
+
+    if (owner.PackageKey is string packageKey)
+    {
+      return PackagePrefix + packageKey;
+    }
+
+    return ComponentPrefix + owner.ComponentId?.Value;
+  }
+
+  private static FormatException NotABuildUnit(string text)
+  {
+    return new FormatException($"\"{text}\" isn't a build unit. Write it as build-unit:<component>/<id>.");
+  }
+
+  private static CodeBoxRef ParseNode(string text)
+  {
+    int separator = text.IndexOf(NodeKeySeparator);
+    if (separator < 0)
+    {
+      throw new FormatException($"\"{NodePrefix}{text}\" has no code key. Write it as node:<build-unit or package>#<code key>.");
+    }
+
+    string ownerText = text.Substring(0, separator);
+    string keyText = text.Substring(separator + 1);
+    CodeOwnerRef owner = ParseOwner(ownerText);
+    CodeKey key = CodeKey.Parse(keyText);
+    return CodeBoxRef.ForNode(owner, key);
+  }
+
+  // A code node's owner: a build unit or a package.
+  private static CodeOwnerRef ParseOwner(string text)
+  {
+    if (text.StartsWith(PackagePrefix, StringComparison.Ordinal))
+    {
+      string packageKey = text.Substring(PackagePrefix.Length);
+      if (packageKey.Length == 0)
+      {
+        throw new FormatException($"\"{text}\" names no package. Write it as package:<name>@<version>.");
+      }
+
+      return CodeOwnerRef.ForPackage(packageKey);
+    }
+
+    if (text.StartsWith(BuildUnitPrefix, StringComparison.Ordinal))
+    {
+      BuildUnitRef buildUnit = ParseBuildUnit(text);
+      return CodeOwnerRef.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id);
+    }
+
+    throw new FormatException($"\"{text}\" isn't a scope or box. Write one of: {Forms}.");
+  }
+}

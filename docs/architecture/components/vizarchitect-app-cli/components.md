@@ -1,0 +1,101 @@
+# Components
+
+Detail behind each box in the [Component Diagram](component-diagram.md).
+
+## Startup
+
+### `Program.cs`, `Startup.cs`
+
+`Program.Main` builds the DI container with `Startup.Services()`, asks it for `ISystemSessions`,
+and runs one command line through a new `CommandTree` over the current folder and the process's
+environment variables, printing to standard output and returning the exit code. `Startup` is the
+only place the app touches Core and the C# adapter directly: `AddCSharpCodeAdapter` and
+`AddVizArchitectCore`, with the settings file both apps share
+(`VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath()`) and `FrontEnd.CommandLine`, so
+Core names the app's locks `cli-command` or `cli-session`.
+
+## Commands (`Commands/`)
+
+### `CommandTree`
+
+Holds the System.CommandLine `RootCommand`, adds the global `--folder` and `--text` options and
+every command group, and runs one command line: a command line with parse errors is answered with
+a `usage` error (exit 2) before anything runs; otherwise the parsed command's action runs with the
+output writer as System.CommandLine's output.
+
+### Command groups
+
+One class per item group builds its commands with a `Build()` method (`LockCommands` builds `lock`
+and `unlock` separately, `DescribeCommand` and `FindCommand` build one command each). Each action
+reads its arguments, makes a `CommandCall` with `CliOptions.CallFrom`, and hands the work to
+`SystemFolderRunner`, mapping what Core gives back with `OutputMapper`.
+
+| Class | Commands |
+|---|---|
+| `SystemCommands` | `system show`, `create`, `edit` |
+| `ComponentCommands`, `ExternalSystemCommands` | `list`, `add`, `edit`, `remove` |
+| `BuildUnitCommands` | `build-unit list`, `add`, `edit`, `remove` |
+| `LinkCommands` | `link list`, `targets`, `add`, `remove` |
+| `CodeCommands` | `code generate`, `refresh-all`, `grouping` |
+| `CodeLocationCommands` | `code-location show`, `set`, `pick` |
+| `MapCommands` | `map show` |
+| `FindCommand` | `find` |
+| `PatternCommands` | `patterns list` |
+| `LockCommands` | `lock`, `unlock` |
+| `DescribeCommand` | `describe`: walks the tree and lists every `CliCommand` |
+
+### Shared options
+
+`CliOptions` holds the options shared by instance (`--folder`, `--text`, `--session`) and reads a
+`CommandCall` from a parse result. `ItemOptions` builds the per-command ID / new ID / name /
+description options, `OptionNames` and `CommandNames` hold repeated names, and `CliCommand` is a
+System.CommandLine `Command` that keeps the description of the result it prints, for `describe`.
+
+## Running (`Running/`)
+
+### `SystemFolderRunner`
+
+Runs a command's work against a system folder and prints the answer. `Read` opens the system and
+prints what a function reads from it; `Change` opens it (as the command's session, if any), makes
+one change, saves it straight away and prints the result; `ChangeThisMachine` changes only this
+machine's settings (no save, no lock); `Run` runs any work and maps Core's errors to `error.kind`
+(`FormatException` → `usage`, `EditLockedException` → `locked` with the holder,
+`DomainRuleException` → `rule`, `SystemFolderException` → `folder`, `IOException` /
+`UnauthorizedAccessException` → `disk`). Every system it opens is closed afterwards.
+
+### Text forms
+
+`ScopeText` reads and writes scopes, boxes, build units and link ends (`system`,
+`component:<id>`, `build-unit:<component>/<id>`, `package:<name>@<version>`,
+`node:<owner>#<key>`, `external-system:<id>`); `LinkText` holds a link's five parts as typed;
+`SessionToken` picks `--session` or `VIZARCHITECT_SESSION`; `OptionalText` reads optional text
+(blank means none, left out of an edit keeps what's there); `CommandCall` is how a command was
+called (folder, text, output, session).
+
+## Output (`Output/`, `Text/`)
+
+### `OutputMapper`, output records
+
+`OutputMapper` turns Core.Api DTOs into the app's records (`SystemOutput`, `ComponentOutput`,
+`BuildUnitOutput`, `CodeMapOutput` with `BoxOutput` / `LineOutput` / `BreakdownOutput`, and so
+on): plain strings, numbers, booleans and lists, with scopes and boxes written by `ScopeText` and
+enums in camelCase. List results are wrapped (`ComponentsOutput`, …), single results too
+(`SingleComponentOutput`, …), and a command with nothing to report prints `EmptyOutput` (`{}`).
+
+### `AnswerWriter`
+
+Prints `{ ok: true, result }` or `{ ok: false, error: { kind, message, lock? } }` as indented
+camelCase JSON, leaving out nulls, or, with `--text`, the same content as indented `name: value`
+lines. It owns the exit codes: 0 ok, 1 error, 2 usage. `ErrorKinds` holds the five kinds.
+
+### `CliText`
+
+Every command and option description, every result shape `describe` prints, and every message the
+app itself writes. Broken-rule and folder messages come from Core and are printed as they are.
+
+## Core.Api / Core
+
+`ISystemSessions` (`Open(folder, editorId)`, `CreateNew`, `CheckFolder`, `StartEditSession`,
+`EndEditSession`) and `IOpenSystem` (reads, writes, `Save`, `Close`) from
+`src/Core/VizArchitect.Core.Api`, implemented in `src/Core/VizArchitect.Core/ApiAdapters`. See the
+[Core module doc](../../modules/VizArchitect.Core.md) for the edit lock and how the folder is read.

@@ -21,7 +21,29 @@ public interface ISystemSessions
   /// <summary>
   /// Opens the system saved in a folder, with no unsaved work.
   /// </summary>
+  /// <param name="folderPath">The system folder.</param>
+  /// <param name="editorId">
+  /// The token of the command-line session to change the system in, or null: the desktop, or one
+  /// command-line change.
+  /// </param>
   /// <exception cref="SystemFolderException">The folder isn't a system folder or can't be read.</exception>
   /// <exception cref="IOException">This machine's settings file can't be read.</exception>
-  Task<IOpenSystem> Open(string folderPath);
+  Task<IOpenSystem> Open(string folderPath, string? editorId);
+
+  /// <summary>
+  /// Starts an agent's command-line session: takes the system's edit lock for it, and gives back
+  /// its token. Changes made with the token (see <see cref="Open"/>) keep the lock; it lapses after
+  /// ten minutes with none.
+  /// </summary>
+  /// <exception cref="SystemFolderException">The folder isn't a system folder or can't be read.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock.</exception>
+  /// <exception cref="IOException">The lock file can't be written.</exception>
+  Task<string> StartEditSession(string folderPath);
+
+  /// <summary>
+  /// Ends an agent's command-line session, letting go of the edit lock.
+  /// </summary>
+  /// <exception cref="EditLockedException">Another app holds the edit lock, not this session.</exception>
+  /// <exception cref="IOException">The lock file can't be deleted.</exception>
+  void EndEditSession(string folderPath, string sessionId);
 }

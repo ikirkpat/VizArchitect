@@ -91,4 +91,19 @@ public static class WindowText
 
   /// <summary>View menu: shows every line on the level shown again.</summary>
   public const string ShowAllConnections = "Show All Co_nnections";
+
+  /// <summary>
+  /// The banner shown while another app holds the system's edit lock: {0} names the app, {1} is
+  /// when it took the lock.
+  /// </summary>
+  public const string ReadOnlyBannerFormat = "Read only: {0} is editing this system (since {1:HH:mm}).";
+
+  /// <summary>How the banner names the command-line app, in a session or running one change.</summary>
+  public const string CommandLineAppName = "the command-line app";
+
+  /// <summary>How the banner names another desktop app.</summary>
+  public const string DesktopAppName = "the desktop app";
+
+  /// <summary>The banner's button that ends a command-line session so this app can edit.</summary>
+  public const string TakeOver = "Take Over";
 }

@@ -2,6 +2,7 @@ using VizArchitect.Core.Api;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Settings;
+using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
@@ -131,6 +132,38 @@ public static class SystemMapper
     }
 
     return CodeOwnerRef.ForPackage(owner.PackageKey!);
+  }
+
+  /// <summary>
+  /// Who holds the open system's edit lock, or null when nobody does.
+  /// </summary>
+  public static EditLockDto? EditLockOf(OpenSystem openSystem)
+  {
+    EditLockRecord? record = openSystem.LockRecord;
+    if (record is null)
+    {
+      return null;
+    }
+
+    EditLockHolder holder = HolderOf(record);
+    bool isMine = record.HolderId == openSystem.Editor.Id;
+    bool canTakeOver = record.IsSession && !isMine;
+    return new EditLockDto(holder, record.Since, record.Machine, isMine, canTakeOver);
+  }
+
+  private static EditLockHolder HolderOf(EditLockRecord record)
+  {
+    if (record.Holder == EditLockRecord.SessionHolder)
+    {
+      return EditLockHolder.CliSession;
+    }
+
+    if (record.Holder == EditLockRecord.CommandHolder)
+    {
+      return EditLockHolder.CliCommand;
+    }
+
+    return EditLockHolder.Desktop;
   }
 
   /// <summary>

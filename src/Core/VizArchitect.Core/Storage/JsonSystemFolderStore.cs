@@ -24,6 +24,14 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   /// <summary>The version of the folder's file format this store writes.</summary>
   public const int FormatVersion = 5;
 
+  /// <summary>
+  /// The edit lock file in the root of a system folder. It isn't part of the system: the store
+  /// leaves it out of stamps and of the check for an empty folder.
+  /// </summary>
+  public const string EditLockFileName = ".vizarchitect.lock";
+
+  private const char StampPathSeparator = '/';
+
   private const string SystemFileName = "system.json";
   private const string ComponentsFolderName = "components";
   private const string BuildUnitsFolderName = "build-units";
@@ -53,12 +61,32 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
       return FolderCheck.NotUsable("This folder already holds a system. Choose an empty folder or a new one.");
     }
 
-    if (Directory.EnumerateFileSystemEntries(folderPath).Any())
+    bool hasOtherEntries = Directory
+      .EnumerateFileSystemEntries(folderPath)
+      .Any(entry => Path.GetFileName(entry) != EditLockFileName);
+
+    if (hasOtherEntries)
     {
       return FolderCheck.NotUsable("This folder isn't empty. Choose an empty folder or a new one.");
     }
 
     return FolderCheck.Usable();
+  }
+
+  /// <inheritdoc />
+  public FolderStamp StampOf(string folderPath)
+  {
+    if (!Directory.Exists(folderPath))
+    {
+      return FolderStamp.Empty;
+    }
+
+    IEnumerable<FolderStampEntry> files = Directory
+      .EnumerateFiles(folderPath, "*", SearchOption.AllDirectories)
+      .Where(filePath => IsSystemFile(folderPath, filePath))
+      .Select(filePath => StampEntryOf(folderPath, filePath));
+
+    return FolderStamp.Of(files);
   }
 
   /// <inheritdoc />
@@ -130,6 +158,25 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
       string json = SerializeItem(system, item);
       await SafeFileWriter.Write(FilePathOf(folderPath, item), json);
     }
+  }
+
+  private static bool IsSystemFile(string folderPath, string filePath)
+  {
+    string relativePath = Path.GetRelativePath(folderPath, filePath);
+    if (relativePath == EditLockFileName)
+    {
+      return false;
+    }
+
+    return !filePath.EndsWith(SafeFileWriter.TemporarySuffix, StringComparison.Ordinal);
+  }
+
+  private static FolderStampEntry StampEntryOf(string folderPath, string filePath)
+  {
+    FileInfo file = new FileInfo(filePath);
+    string systemPath = Path.GetRelativePath(folderPath, filePath);
+    string relativePath = systemPath.Replace(Path.DirectorySeparatorChar, StampPathSeparator);
+    return new FolderStampEntry(relativePath, file.Length, file.LastWriteTimeUtc);
   }
 
   private static async Task<List<Component>> LoadComponents(string folderPath, ItemId systemId)
