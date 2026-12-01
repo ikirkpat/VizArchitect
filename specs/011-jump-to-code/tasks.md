@@ -1,0 +1,221 @@
+# Tasks: request 011, Open in Editor
+
+**Design:** [request.md](request.md), [architecture/system-architecture.md](architecture/system-architecture.md)
+(decisions D1 Core machine settings, D2 on every box, D3 launcher interface).
+
+**Test commands**
+- Focused: `dotnet test <test project> --filter "FullyQualifiedName~<TestClass>.<TestName>"`, for example
+  `dotnet test tests/Core/VizArchitect.Core.Tests --filter "FullyQualifiedName~CodeSpotFinderTests"`
+- Full suite: `dotnet test VizArchitect.sln`
+
+> A RED task whose test fails for the reason it states has succeeded. It isn't a failure to stop on.
+
+**Suites** (from each suite's **When to use**):
+- **Unit**: new or changed logic in one class of Core or Domain.Common (`tests/Core/VizArchitect.Core.Tests`), a desktop view model (`tests/Apps/VizArchitect.App.Desktop.Tests`), or a CLI command or output mapping (`tests/Apps/VizArchitect.App.Cli.Tests`).
+- **Integration**: Core code that reads or writes files (`Storage/`, `Settings/`, in `tests/Core/VizArchitect.Core.IntegrationTests`), and language adapter code that reads real code (`tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests`).
+- **Headless UI**: each user action that adds or changes a menu item, a dialog or what the map shows (`tests/Apps/VizArchitect.App.Desktop.UiTests`), one test per action.
+
+**Actions** (from the flows):
+
+| ID | Action | Flow |
+|---|---|---|
+| A1 | Note where code is written | [note-where-code-is-written.md](architecture/core/flows/note-where-code-is-written.md) |
+| A2 | Work out each box's place | [work-out-box-spots.md](architecture/core/flows/work-out-box-spots.md) |
+| A3 | Tell an agent where code is | [tell-agent-where-code-is.md](architecture/cli/flows/tell-agent-where-code-is.md) |
+| A4 | Pick a code editor | [pick-code-editor.md](architecture/desktop/flows/pick-code-editor.md) |
+| A5 | Open in Editor (command, Ctrl+G, hint) | [open-in-editor.md](architecture/desktop/flows/open-in-editor.md) |
+| A6 | Offer Open in Editor on the right-click menu | [offer-open-in-editor.md](architecture/desktop/flows/offer-open-in-editor.md) |
+
+---
+
+## Phase 1: Setup
+
+- [ ] T001 Run `dotnet test VizArchitect.sln` on this branch (on top of `main`, request 009 merged) and confirm the suite is green before any change, so later failures are ours.
+
+## Phase 2: Foundational
+
+None. Each shared piece lands in the first action that needs it: A1 gives nodes a place, which A2 needs; A2 gives boxes a `Spot`, which A3, A5 and A6 need; A4 gives `IMachineSettings` and `CodeEditorPicker`, which A5 needs.
+
+---
+
+## Phase 3: A1, note where code is written
+
+**Goal:** generating a build unit notes each type's and member's file (a path inside the code location) and line, and the system folder keeps them.
+**Test on its own:** generate the sample projects through the adapter and Core with fakes; save and load a code file with places; no app needed.
+
+- [ ] T002 [A1] Add the port record `src/Core/VizArchitect.CodePort/CodeSpotInfo.cs` (`sealed record CodeSpotInfo(string FilePath, int Line)`, each `<param>` documented: full path, 1-based line of the name) and the defaulted last parameter `CodeSpotInfo? Spot = null` on `src/Core/VizArchitect.CodePort/CodeNodeInfo.cs`. Contract only; build the solution.
+- [ ] T003 [P] [A1] RED (Integration): `CSharpCodeAdapterTests.Read_TypesAndMembers_GivesEachTypeAndMemberItsFileAndLine` in `tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests/CSharpCodeAdapterTests.cs`, reading `TestProjects/TypesAndMembers`: a named type's `Spot.FilePath` is its `.cs` file's full path and `Spot.Line` is the line of its name; same for a method. Fails today: `SymbolReader` never sets `Spot`.
+- [ ] T004 [P] [A1] RED (Integration): `CSharpCodeAdapterTests.Read_PartialType_GivesTheTypeItsFirstFileAndEachMemberItsOwnFile` reading `TestProjects/PartialTypes`: the type's spot is the first file by path order (the same file as its `FolderParent`), and a member declared in the second file has that second file. Fails today: no spots.
+- [ ] T005 [P] [A1] RED (Integration), **guard test**: `CSharpCodeAdapterTests.Read_NamespacesFoldersAndFiles_HaveNoSpot`. Passes today (no node has a spot); guards that only types and members get one.
+- [ ] T006 [A1] GREEN: in `src/Adapters/VizArchitect.CodePort.Net/SymbolReader.cs`, give each type node the `Spot` of its first in-source location by path order (reuse the ordering in `FolderParentOf`) and each member node its own first in-source location; line = `GetLineSpan().StartLinePosition.Line + 1`. Package nodes (`TargetResolver`) stay without a spot.
+- [ ] T007 [A1] REFACTOR: share the "first location by path order" lookup between `FolderParentOf` and the spot code in `SymbolReader.cs`; re-run the adapter integration tests.
+- [ ] T008 [A1] Add `src/Core/VizArchitect.Core/Systems/CodeSpot.cs` (`sealed record CodeSpot(CodePath File, int Line)`, documented) and a `CodeSpot? Spot` constructor parameter and property on `src/Core/VizArchitect.Core/Systems/CodeNode.cs` (passed as null by every current caller: `ReadMapping.NodeOf`, `RunPackages`, `CodeFiles`). No behavior yet; build and run `dotnet test tests/Core/VizArchitect.Core.Tests`.
+- [ ] T009 [P] [A1] RED (Unit): `CodeGenerationTests.Run_KeepsEachNodesSpotAsAPathInsideTheCodeLocation` in `tests/Core/VizArchitect.Core.Tests/Generating/CodeGenerationTests.cs`: `FakeCodeAdapter` returns a type whose `Spot.FilePath` is `<code location>/src/App/Order.cs`, line 12; the generated node's `Spot` is `CodePath` `src/App/Order.cs`, line 12. Fails today: `ReadMapping.NodeOf` passes null.
+- [ ] T010 [P] [A1] RED (Unit): `CodeGenerationTests.Run_WhenANodesFileIsOutsideTheCodeLocation_KeepsNoSpot`. Fails today because T009's mapping doesn't exist yet; it must stay passing once it does.
+- [ ] T011 [A1] GREEN: make `src/Core/VizArchitect.Core/Generating/ReadMapping.cs` take the code location (from `GenerationRun`, which already uses `openSystem.CodeLocation`) and turn `CodeSpotInfo` into `CodeSpot` with `CodePath.Parse` of the path relative to it, or null when it's outside; `NodeOf` stops being static if it needs the location.
+- [ ] T012 [A1] REFACTOR: reuse `GenerationRun`'s existing "inside the code location" check (`IsInsideCodeLocation`) rather than a second copy; re-run `CodeGenerationTests`.
+- [ ] T013 [P] [A1] RED (Integration): `JsonSystemFolderStoreTests.SaveThenLoad_KeepsEachCodeNodesFileAndLine` in `tests/Core/VizArchitect.Core.IntegrationTests/Storage/JsonSystemFolderStoreTests.cs`. Fails today: `CodeNodeFileDocument` has no `file` / `line`.
+- [ ] T014 [P] [A1] RED (Integration), **guard test**: `JsonSystemFolderStoreTests.Load_CodeFileWrittenWithoutFileAndLine_LoadsNodesWithNoSpot` (a hand-written format-5 `code/*.json` without the fields). Passes today; guards that older folders still open.
+- [ ] T015 [A1] GREEN: add `string? File` and `int? Line` to `src/Core/VizArchitect.Core/Storage/CodeNodeFileDocument.cs` and map them both ways in `src/Core/VizArchitect.Core/Storage/CodeFiles.cs` (a spot only when both are present); nulls left out of the JSON. `FormatVersion` stays 5.
+- [ ] T016 [A1] REFACTOR: tidy `CodeFiles` mapping; run `dotnet test tests/Core/VizArchitect.Core.IntegrationTests`.
+
+## Phase 4: A2, work out each box's place
+
+**Goal:** every box of every code map carries a `Spot`: full path, path inside the code location, line, or a problem; null when there's nothing to open.
+**Test on its own:** `CodeSpotFinder` with `FakeDiskProbe` and a system built in memory; `OpenSystemApi.CodeMapFor` with Core fakes; `FileSystemDiskProbe` against a temp folder.
+
+- [ ] T017 [A2] Contract: add `src/Core/VizArchitect.Core.Api/CodeSpotDto.cs` (`sealed record CodeSpotDto(string? FilePath, CodePath? Path, int? Line, string? Problem)`, documented) and the defaulted last parameter `CodeSpotDto? Spot = null` on `src/Core/VizArchitect.Core.Api/CodeBoxDto.cs`; add the port `src/Core/VizArchitect.Core/Storage/IDiskProbe.cs` (`bool IsFile(string path)`, `bool IsFolder(string path)`) and `tests/Core/VizArchitect.Core.Tests/Fakes/FakeDiskProbe.cs` (files and folders given by full path). Build.
+- [ ] T018 [P] [A2] RED (Unit): in a new `tests/Core/VizArchitect.Core.Tests/CodeSpots/CodeSpotFinderTests.cs`: `WithSpots_ComponentPackageNamespaceAndFolderBoxes_GetNoSpot`. Fails today: `CodeSpotFinder` doesn't exist.
+- [ ] T019 [P] [A2] RED (Unit): `CodeSpotFinderTests.WithSpots_BuildUnitWhoseCodePathIsAFile_GivesItsFullPathAndNoLine`. Fails today: no finder.
+- [ ] T020 [P] [A2] RED (Unit): `CodeSpotFinderTests.WithSpots_BuildUnitWithNoCodePathOrAFolderCodePath_GetsNoSpot`. Fails today: no finder.
+- [ ] T021 [P] [A2] RED (Unit): `CodeSpotFinderTests.WithSpots_BuildUnitWhoseCodePathIsMissing_GivesCodeNotFound` (offered, since a missing path can't be told from a folder). Fails today: no finder.
+- [ ] T022 [P] [A2] RED (Unit): `CodeSpotFinderTests.WithSpots_CodeFile_GivesItsPathFromItsFoldersUnderTheProjectFolderAndNoLine` (project file `src/App/App.csproj`, folders `Orders/Domain`, file `Order.cs` → `src/App/Orders/Domain/Order.cs`). Fails today: no finder.
+- [ ] T023 [P] [A2] RED (Unit): `CodeSpotFinderTests.WithSpots_TypeAndMemberWithNotedPlaces_GiveFullPathPathAndLine`. Fails today: no finder.
+- [ ] T024 [P] [A2] RED (Unit): `CodeSpotFinderTests.WithSpots_TypeWithNoNotedPlace_GivesRefreshNeeded`. Fails today: no finder.
+- [ ] T025 [P] [A2] RED (Unit): `CodeSpotFinderTests.WithSpots_WhenThisMachineHasNoCodeLocation_GivesNoCodeLocationSetOnOfferedBoxes`. Fails today: no finder.
+- [ ] T026 [P] [A2] RED (Unit): `CodeSpotFinderTests.WithSpots_WhenAFileIsMissing_GivesCodeNotFound`. Fails today: no finder.
+- [ ] T027 [P] [A2] RED (Unit): `CodeSpotFinderTests.WithSpots_BoxesInsideExpandedAndContextBoxes_GetSpotsToo` (children, other owned build units' nodes). Fails today: no finder.
+- [ ] T028 [A2] GREEN: add `src/Core/VizArchitect.Core/CodeSpots/CodeSpotFinder.cs` (`WithSpots(CodeMapDto)` over the system, its code location and `IDiskProbe`), with `NoCodeLocationProblem`, `CodeNotFoundProblem` and `RefreshNeededProblem` as documented constants written for the user, following the table in [core/class-diagram.md](architecture/core/class-diagram.md).
+- [ ] T029 [A2] REFACTOR: split `CodeSpotFinder` into one small method per box kind; no long functions; re-run `CodeSpotFinderTests`.
+- [ ] T030 [P] [A2] RED (Unit): `OpenSystemApiTests.CodeMapFor_GivesEveryBoxItsSpot` in `tests/Core/VizArchitect.Core.Tests/ApiAdapters/OpenSystemApiTests.cs`. Fails today: `CodeMapFor` returns boxes with no spot.
+- [ ] T031 [P] [A2] RED (Unit): `ServiceCollectionExtensionsTests.AddVizArchitectCore_RegistersTheDiskProbe` in `tests/Core/VizArchitect.Core.Tests/ApiAdapters/ServiceCollectionExtensionsTests.cs`. Fails today: nothing registers `IDiskProbe`.
+- [ ] T032 [P] [A2] RED (Integration): new `tests/Core/VizArchitect.Core.IntegrationTests/Storage/FileSystemDiskProbeTests.cs`: `IsFile_FileInATempFolder_IsTrue`, `IsFolder_FolderInATempFolder_IsTrue`, `IsFile_MissingPath_IsFalse` (each in its own `TempFolder`). Fail today: no `FileSystemDiskProbe`.
+- [ ] T033 [A2] GREEN: add `src/Core/VizArchitect.Core/Storage/FileSystemDiskProbe.cs`; register it in `src/Core/VizArchitect.Core/ApiAdapters/ServiceCollectionExtensions.cs`; pass `IDiskProbe` into `OpenSystemApi` (through `SystemSessionsApi`) and have `OpenSystemApi.CodeMapFor` run `CodeSpotFinder.WithSpots` on `CodeMapBuilder`'s result. `CodeMapBuilder` doesn't change. Update the Core tests' construction helpers (`CorePorts` or wherever `OpenSystemApi` is built) to pass `FakeDiskProbe`.
+- [ ] T034 [A2] REFACTOR: tidy the constructor wiring; run `dotnet test tests/Core/VizArchitect.Core.Tests` and `tests/Core/VizArchitect.Core.IntegrationTests`.
+
+## Phase 5: A3, tell an agent where code is
+
+**Goal:** `map show` prints `code: { file, path, line | problem }` on each box that has something to open.
+**Test on its own:** CLI tests against `FakeOpenSystem` with scripted boxes that carry a `Spot`.
+
+- [ ] T035 [P] [A3] RED (Unit): `MapCommandsTests.MapShow_BoxWithASpot_PrintsCodeWithFilePathAndLine` in `tests/Apps/VizArchitect.App.Cli.Tests/Commands/MapCommandsTests.cs` (script a box with `Spot` through `FakeOpenSystem.ScriptCodeMap`). Fails today: `BoxOutput` has no `code`.
+- [ ] T036 [P] [A3] RED (Unit): `MapCommandsTests.MapShow_BoxWithAProblem_PrintsOnlyTheProblem`. Fails today: no `code`.
+- [ ] T037 [P] [A3] RED (Unit), **guard test**: `MapCommandsTests.MapShow_BoxWithNoSpot_LeavesCodeOut`. Passes today; guards nulls left out.
+- [ ] T038 [P] [A3] RED (Unit): `DescribeCommandTests.Describe_MapShow_ListsEachBoxsCodeField` in `tests/Apps/VizArchitect.App.Cli.Tests/Commands/DescribeCommandTests.cs`. Fails today: the result shape doesn't mention it.
+- [ ] T039 [A3] GREEN: add `src/Apps/VizArchitect.App.Cli/Output/CodeOutput.cs` (`sealed record CodeOutput(string? File, string? Path, int? Line, string? Problem)`, documented); add `CodeOutput? Code` to `src/Apps/VizArchitect.App.Cli/Output/BoxOutput.cs`; map it in `OutputMapper.BoxOf` (`src/Apps/VizArchitect.App.Cli/Output/OutputMapper.cs`); update `map show`'s result text in `src/Apps/VizArchitect.App.Cli/Text/CliText.cs` (as `MapCommands` declares it).
+- [ ] T040 [A3] REFACTOR: tidy `OutputMapper`; run `dotnet test tests/Apps/VizArchitect.App.Cli.Tests`.
+
+## Phase 6: A4, pick a code editor
+
+**Goal:** Edit → Code Editor… lets the architect pick VS Code, Rider, Visual Studio or Other… (a command containing `{file}`), kept per machine through Core (D1).
+**Test on its own:** settings file integration tests, `MachineSettingsApi` and the dialog / picker view models with fakes, one headless UI test of the menu and dialog.
+
+- [ ] T041 [A4] Contract: add `src/Core/VizArchitect.Core.Api/IMachineSettings.cs` (`CodeEditor()`, `SetCodeEditor(CodeEditorDto)`, `HasShownEditorHint()`, `MarkEditorHintShown()`, exceptions in `<exception>` tags) and `src/Core/VizArchitect.Core.Api/CodeEditorDto.cs` (`sealed record CodeEditorDto(string EditorId, string? Command)`); add the port `src/Core/VizArchitect.Core/Settings/ICodeEditorSettings.cs` and `tests/Core/VizArchitect.Core.Tests/Fakes/FakeCodeEditorSettings.cs`; add `tests/Apps/VizArchitect.App.Fakes/FakeMachineSettings.cs` (in memory; can fail the next write with an `IOException`). Build.
+- [ ] T042 [P] [A4] RED (Integration): new `tests/Core/VizArchitect.Core.IntegrationTests/Settings/JsonCodeEditorSettingsTests.cs`: `SetCodeEditor_ThenRead_GivesItBack`, `Read_WhenThereIsNoFile_GivesNoEditorAndHintNotShown`, `MarkHintShown_ThenRead_IsShown`, `Read_WhenTheFileIsNotJson_ThrowsIOExceptionNamingTheFile`. Fail today: no `JsonCodeEditorSettings`.
+- [ ] T043 [A4] GREEN: add `src/Core/VizArchitect.Core/Settings/JsonCodeEditorSettings.cs` (its own `code-editor.json`, written through `SafeFileWriter`, `JsonSerializerDefaults.Web`, indented), following `JsonCodeLocationSettings`.
+- [ ] T044 [A4] REFACTOR: share the JSON options / unreadable-file handling with `JsonCodeLocationSettings` if it repeats; run the `Settings/` integration tests.
+- [ ] T045 [P] [A4] RED (Unit): new `tests/Core/VizArchitect.Core.Tests/ApiAdapters/MachineSettingsApiTests.cs`: `SetCodeEditor_SendsTheEditorToTheSettings`, `CodeEditor_GivesTheSettingsPick`, `MarkEditorHintShown_SendsItToTheSettings`. Fail today: no `MachineSettingsApi`.
+- [ ] T046 [P] [A4] RED (Unit): `VizArchitectCoreOptionsTests.DefaultCodeEditorSettingsFilePath_IsCodeEditorJsonNextToTheCodeLocationsFile` and `ServiceCollectionExtensionsTests.AddVizArchitectCore_RegistersMachineSettings` (`tests/Core/VizArchitect.Core.Tests/ApiAdapters/`). Fail today: no option, no registration.
+- [ ] T047 [P] [A4] RED (Integration): `AddVizArchitectCoreTests.AddVizArchitectCore_WritesTheCodeEditorToTheConfiguredFile` in `tests/Core/VizArchitect.Core.IntegrationTests/ApiAdapters/AddVizArchitectCoreTests.cs`. Fails today: nothing registered.
+- [ ] T048 [A4] GREEN: add `src/Core/VizArchitect.Core/ApiAdapters/MachineSettingsApi.cs`; add `CodeEditorSettingsFilePath` and `DefaultCodeEditorSettingsFilePath()` to `VizArchitectCoreOptions.cs`; register both in `ServiceCollectionExtensions.AddVizArchitectCore`.
+- [ ] T049 [A4] REFACTOR: run `dotnet test tests/Core/VizArchitect.Core.Tests` and the integration suite.
+- [ ] T050 [P] [A4] RED (Unit): new `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/CodeEditorDialogViewModelTests.cs`: `Editors_ListVsCodeRiderVisualStudioAndOther`, `ForCurrent_PreselectsTheCurrentPick`, `Confirm_KnownEditor_GivesItAsPicked`, `Confirm_OtherWithoutFilePlaceholder_ShowsTheReasonAndStaysOpen`, `Confirm_OtherWithFilePlaceholder_GivesTheCommandAsPicked`. Fail today: no view model.
+- [ ] T051 [A4] GREEN: add `src/Apps/VizArchitect.App.Desktop/Launching/KnownCodeEditors.cs` (IDs, names, and an `Other` ID; start commands come in A5) and `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeEditorDialogViewModel.cs` (derives from `RuleCheckedDialogViewModel`, collects only; `Picked`), with its text in `src/Apps/VizArchitect.App.Desktop/Text/DialogText.cs`.
+- [ ] T052 [P] [A4] RED (Unit): new `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/CodeEditorPickerTests.cs`: `Pick_WhenConfirmed_SavesThePick` (asserts on `FakeMachineSettings`), `Pick_WhenSavingFails_ShowsTheError` (`ScriptedDialogService`). Fail today: no `CodeEditorPicker`.
+- [ ] T053 [P] [A4] RED (Unit): `MainWindowViewModelTests.PickCodeEditorCommand_WithNoSystemOpen_CanRunAndOpensTheDialog` in `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/MainWindowViewModelTests.cs`. Fails today: no command.
+- [ ] T054 [A4] GREEN: add `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeEditorPicker.cs` (reads the current pick, shows the dialog, saves after OK, catches `IOException` / `UnauthorizedAccessException` into `ShowError`); give `MainWindowViewModel` an `IMachineSettings` constructor parameter and `PickCodeEditorCommand`; in `App.axaml.cs` get `IMachineSettings` from the container and pass it in; update the desktop tests' construction of `MainWindowViewModel`.
+- [ ] T055 [A4] REFACTOR: run `dotnet test tests/Apps/VizArchitect.App.Desktop.Tests`.
+- [ ] T056 [A4] RED (Headless UI): new `tests/Apps/VizArchitect.App.Desktop.UiTests/CodeEditorTests.cs`: `EditCodeEditor_PickVsCodeAndOk_SavesThePick`. Fails today: no Edit → Code Editor… item or dialog.
+- [ ] T057 [A4] GREEN: add the Edit → Code Editor… item to `src/Apps/VizArchitect.App.Desktop/Views/MainWindow.axaml` (text in `WindowText`, named control exposed as a constant); add `src/Apps/VizArchitect.App.Desktop/Views/CodeEditorDialog.axaml(.cs)` (a `RuleCheckedDialog`, compiled bindings) and its branch in `AvaloniaDialogService.CreateDialogFor`; pass `FakeMachineSettings` in `TestAppBuilder.cs`.
+- [ ] T058 [A4] REFACTOR: run the headless UI suite.
+
+## Phase 7: A5, Open in Editor (command, Ctrl+G, hint)
+
+**Goal:** on the selected box, Open in Editor shows its problem, or opens its file at its line in the picked editor (or the default app at the file), offers the "pick an editor" hint once per machine, and reports a failed start. It works while read-only. Ctrl+G / Cmd+G runs it.
+**Test on its own:** level view models with `FakeOpenSystem` (boxes with spots), `FakeMachineSettings` and `ScriptedCodeEditorLauncher`; `KnownCodeEditors` / launcher start info as pure logic; one headless UI test for Ctrl+G.
+
+- [ ] T059 [A5] Contract: add `src/Apps/VizArchitect.App.Desktop/Launching/ICodeEditorLauncher.cs` (`Task Open(CodeSpotDto spot, CodeEditorDto? editor)`, documents that a start failure is an `IOException`) and `tests/Apps/VizArchitect.App.Desktop.Tests/Fakes/ScriptedCodeEditorLauncher.cs` (records opens; can fail the next one). Build.
+- [ ] T060 [P] [A5] RED (Unit): new `tests/Apps/VizArchitect.App.Desktop.Tests/Launching/ProcessCodeEditorLauncherTests.cs`: `StartInfoFor_VsCode_GoesToTheFileAndLine`, `StartInfoFor_Rider_GoesToTheFileAndLine`, `StartInfoFor_VisualStudio_OpensTheFile`, `StartInfoFor_OtherCommand_ReplacesFileAndLine`, `StartInfoFor_NoLine_LeavesTheLineOut`, `StartInfoFor_NoEditorPicked_OpensTheFileThroughTheShell`. Fail today: no launcher. (The unit suite's When to use names view models; this pure start-info logic is a single class with no I/O, so it's unit tested here; see the report.)
+- [ ] T061 [A5] GREEN: give `KnownCodeEditors` each editor's start command (`code --goto "{file}:{line}"`, `rider --line {line} "{file}"`, `devenv /Edit "{file}"`), and add `src/Apps/VizArchitect.App.Desktop/Launching/ProcessCodeEditorLauncher.cs` with a public `StartInfoFor(spot, editor)` and `Open`, which starts `Process.Start(StartInfoFor(...))` and turns `Win32Exception` / a null process into an `IOException` with a `MapText` message pointing to Edit → Code Editor….
+- [ ] T062 [A5] REFACTOR: keep `StartInfoFor` short (one method per editor kind if needed); run the launcher tests.
+- [ ] T063 [P] [A5] RED (Unit): in `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/CodeLevelViewModelTests.cs`: `OpenInEditor_TypeWithSpotAndPickedEditor_OpensItsFileAtItsLineInThatEditor`. Fails today: no `OpenInEditorCommand`.
+- [ ] T064 [P] [A5] RED (Unit): `CodeLevelViewModelTests.OpenInEditor_BoxWithAProblem_ShowsTheProblemAndOpensNothing`. Fails today: no command.
+- [ ] T065 [P] [A5] RED (Unit): `CodeLevelViewModelTests.OpenInEditor_NoEditorPicked_OpensWithTheDefaultAppAndOffersTheHintOnce` (second run shows no hint; `FakeMachineSettings` marked shown). Fails today: no command.
+- [ ] T066 [P] [A5] RED (Unit): `CodeLevelViewModelTests.OpenInEditor_HintAccepted_OpensTheCodeEditorDialog`. Fails today: no command.
+- [ ] T067 [P] [A5] RED (Unit): `CodeLevelViewModelTests.OpenInEditor_WhenTheEditorCannotStart_ShowsTheError`. Fails today: no command.
+- [ ] T068 [P] [A5] RED (Unit): `CodeLevelViewModelTests.OpenInEditor_WhileAnotherAppHoldsTheEditLock_StillOpens` (`FakeOpenSystem.LockBy`). Fails today: no command.
+- [ ] T069 [P] [A5] RED (Unit): `CodeLevelViewModelTests.OpenInEditor_SelectedBoxWithNoSpot_CannotRun` and `OpenInEditor_NothingSelected_CannotRun`. Fail today: no command.
+- [ ] T070 [P] [A5] RED (Unit): `ComponentLevelViewModelTests.OpenInEditor_BuildUnitWithAProjectFile_OpensThatFile` in `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/ComponentLevelViewModelTests.cs`. Fails today: no command, and the build unit box doesn't keep its spot.
+- [ ] T071 [A5] GREEN: add `CodeSpotDto? Spot` to `src/Apps/VizArchitect.App.Desktop/ViewModels/MapBoxViewModel.cs` (set by `ForCode` and `WithCode`); add `OpenInEditorCommand` (async, `CanExecute` = selected box has a spot, not tied to `CanEdit()`) to `MapLevelViewModel.cs`, using `IMachineSettings`, `ICodeEditorLauncher` and `CodeEditorPicker` passed through `SystemMapViewModel` (and `MainWindowViewModel`, which creates it) to the levels; hint text in `MapText`. Update the tests' construction helpers.
+- [ ] T072 [A5] REFACTOR: break `OpenInEditor` into "show problem", "open", "offer hint" methods; run `dotnet test tests/Apps/VizArchitect.App.Desktop.Tests`.
+- [ ] T073 [A5] RED (Headless UI): `KeyboardTests.CtrlG_OnASelectedType_OpensItInTheEditor` in `tests/Apps/VizArchitect.App.Desktop.UiTests/KeyboardTests.cs` (asserts on the scripted launcher). Fails today: no key binding.
+- [ ] T074 [A5] GREEN: add `<KeyBinding Gesture="Ctrl+G" Command="{Binding Level.OpenInEditorCommand}" />` to `src/Apps/VizArchitect.App.Desktop/Views/SystemMapView.axaml` and `UseCommandKey(Key.G)` in `SystemMapView.axaml.cs`; build `ProcessCodeEditorLauncher` with `new` in `App.axaml.cs`; pass `ScriptedCodeEditorLauncher` in `TestAppBuilder.cs`.
+- [ ] T075 [A5] REFACTOR: run the headless UI suite.
+
+## Phase 8: A6, offer Open in Editor on the right-click menu
+
+**Goal:** the box menu shows Open in Editor, with Ctrl+G / Cmd+G next to it, only on boxes with a spot (problems included), before Hide.
+**Test on its own:** level view model menu tests with scripted boxes; one headless UI test.
+
+- [ ] T076 [P] [A6] RED (Unit): `CodeLevelViewModelTests.BoxMenuItems_TypeWithASpot_IncludeOpenInEditorBeforeHideWithShortcutG`. Fails today: no such item.
+- [ ] T077 [P] [A6] RED (Unit), **guard test**: `CodeLevelViewModelTests.BoxMenuItems_NamespaceWithNoSpot_LeaveOutOpenInEditor`. Passes today; guards the hide rule.
+- [ ] T078 [P] [A6] RED (Unit): `CodeLevelViewModelTests.BoxMenuItems_TypeWithAProblem_StillIncludeOpenInEditor`. Fails today: no item.
+- [ ] T079 [P] [A6] RED (Unit): `ComponentLevelViewModelTests.BoxMenuItems_BuildUnitWithAFileCodePath_IncludeOpenInEditor` and, as a **guard test**, `BoxMenuItems_BuildUnitWithAFolderCodePath_LeaveOutOpenInEditor`. The first fails today: no item.
+- [ ] T080 [A6] GREEN: add `string? ShortcutKey` to `src/Apps/VizArchitect.App.Desktop/ViewModels/MapMenuItemViewModel.cs`; add the protected `OpenInEditorMenuItem()` (yields the item only when the selected box has a spot) to `MapLevelViewModel.cs`; add it before Hide in `CodeLevelViewModel.BoxMenuItems` and `ComponentLevelViewModel.BoxMenuItems`; `MapText.OpenInEditor`.
+- [ ] T081 [A6] REFACTOR: run `dotnet test tests/Apps/VizArchitect.App.Desktop.Tests`.
+- [ ] T082 [A6] RED (Headless UI): `MapMenuTests.RightClickType_ShowsOpenInEditorWithItsShortcut` in `tests/Apps/VizArchitect.App.Desktop.UiTests/MapMenuTests.cs`. Fails today: the menu shows no shortcut and no item.
+- [ ] T083 [A6] GREEN: in `src/Apps/VizArchitect.App.Desktop/Views/SystemMapView.axaml`'s `ContextMenu > MenuItem` style, bind `InputGesture` to `ShortcutKey` through a new `src/Apps/VizArchitect.App.Desktop/Views/ShortcutKeyConverter.cs`, which makes a `KeyGesture` with `PlatformKeys.CommandModifiers()`.
+- [ ] T084 [A6] REFACTOR: run the headless UI suite.
+
+---
+
+## Final phase: Polish
+
+- [ ] T085 [P] Domain docs, from `request.md`'s Domain changes: run `/mich-docs-init-domain-concept "Code Editor" Tools`, then update `docs/domain/map/code/type.md`, `member.md`, `code-file.md`, `docs/domain/map/build-unit.md`, `docs/domain/adapters/language-adapter.md`, `docs/domain/README.md` and `docs/domain/ontology.ttl` (`:codeFileHasMembers`, the Language Adapter comment) as it says.
+- [ ] T086 [P] Architecture docs, from [architecture/doc-changes.md](architecture/doc-changes.md): `docs/architecture/services.md`, `service-level-diagram.md`, `external-dependencies.md`, the four module docs, `components/vizarchitect-app-desktop/{conventions,components,component-diagram,README}.md` and `components/vizarchitect-app-cli/components.md`.
+- [ ] T087 [P] If request 010's command reference (its man page or reference docs) is on `main` by now, add `map show`'s new `code` field to it, following that request's "keep the docs true" rule.
+- [ ] T088 Try Open in Editor by hand on this machine (`dotnet run --project src/Apps/VizArchitect.App.Desktop`), against a real C# build unit: VS Code and Rider land on the line; Visual Studio and the default app open the file; Other… with `{file}`/`{line}`; a missing file and no code location show their messages. Fix any wrong start command in `KnownCodeEditors` test-first (add a RED case to `ProcessCodeEditorLauncherTests`).
+- [ ] T089 Run `dotnet test VizArchitect.sln`; every suite passes.
+
+---
+
+## Dependencies (action completion order)
+
+```text
+Setup → A1 → A2 → A3
+              └─→ A5 → A6
+A4 ──────────────→ A5
+```
+
+- A2 needs A1's noted places (`CodeNode.Spot`).
+- A3, A5 and A6 need A2's `CodeBoxDto.Spot`.
+- A5 needs A4's `IMachineSettings` and `CodeEditorPicker` (for the hint).
+- A6 binds to A5's `OpenInEditorCommand`.
+- A4 doesn't depend on A1–A3, so it can be built alongside them.
+
+## Parallel examples
+
+- **A1:** T003, T004 and T005 (adapter tests) together; T009 and T010 together; T013 and T014 together.
+- **A2:** T018–T027 (all in `CodeSpotFinderTests.cs`, written as one batch) while T032 (`FileSystemDiskProbeTests`) is written alongside; T030 and T031 together.
+- **A3:** T035–T038 together (two test files).
+- **A4:** T042 alongside T045–T047; T050, T052 and T053 together. A4 as a whole can run in parallel with A1–A3.
+- **A5:** T060 alongside T063–T070.
+- **A6:** T076–T079 together.
+- **Polish:** T085, T086 and T087 together.
+
+## Implementation strategy
+
+1. **First increment: A1 + A2 + A3.** Core notes and works out every box's place, and an agent can see it in `map show`. That's useful on its own and proves the hardest part (lines and paths) with no UI.
+2. **Second: A4.** Picking an editor stands alone and can land in any order with step 1.
+3. **Third: A5.** Ctrl+G opens the editor. A usable feature for keyboard users.
+4. **Fourth: A6.** The menu item with its shortcut finishes the request.
+5. **Polish** after the behavior is done; T088 is the real-machine check for the editor commands.
+
+## Report
+
+- **Tasks:** 89 in total: Setup 1, A1 15, A2 18, A3 6, A4 18, A5 17, A6 9, Polish 5.
+- **Test suites with a missing or TBD When to use:** none. One gap to note: the unit suite's When to use names Core classes, desktop view models and CLI commands, but not other single desktop classes such as `ProcessCodeEditorLauncher`. T060 puts its pure start-info logic in the unit suite as the closest fit; consider adding "or a single class in the desktop app with no I/O" to that suite's **When to use**.
+
+## Completion checks
+
+- [x] C1 every action with a flow chart has a phase.
+- [x] C2 every class, table, endpoint and chosen decision option in the design has a task.
+- [x] C3 every task traces back to the design, a decision or an answered open question.
+- [x] C4 every change to behavior is covered test-first: a RED task (or a marked guard test) before its GREEN task, and a REFACTOR task after it, as step 2 lays out.
+- [x] C5 every change has a RED task in each test suite whose When to use calls for one, and every RED task names its suite.
+
+**Fixed while checking:**
+- C2: `ShortcutKeyConverter` (needed to show Cmd+G vs Ctrl+G without Avalonia types in view models) had no task; added T083. `FakeMachineSettings` and `FakeDiskProbe` were folded into contract tasks T041 and T017.
+- C4: `ProcessCodeEditorLauncher` started a process with no test; split out the pure `StartInfoFor` and gave it RED tasks (T060).
+- C5: the Edit → Code Editor… menu item and dialog had no headless UI test; added T056. Ctrl+G got T073 and the menu item T082, one per action.
+- Ordering: the menu action (A6) was moved after Open in Editor (A5), so the menu item binds to a finished command instead of a placeholder.
