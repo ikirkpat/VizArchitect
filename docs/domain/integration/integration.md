@@ -39,7 +39,7 @@ it's counted on both. No link ever follows "references"; it's only a roll-up.
   count, and the found patterns under each.
 - Removing either build unit, or their component, or removing either external system, removes the
   link. An ID change keeps it.
-- Removing a link never asks first. Adding or removing one is unsaved work until File → Save.
+- Removing a link never asks first. Adding or removing one is unsaved work until File → Save in the desktop app; the command-line app saves it straight away.
 - It's saved in its source build unit's file.
 - Links found in the code come only from the code, can't be made or removed by hand, and a refresh
   finds them again; hand-made links are left alone.

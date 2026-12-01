@@ -138,7 +138,16 @@ files it reads and writes through `VizArchitect.Core`.
   build unit use the ID / name dialog. Add and Edit build unit use the build unit dialog (ID, name,
   description, code path); Edit Code uses the code path dialog. Each has its own title and view
   model.
-- **Unsaved work is shown, not hidden.** The title starts with `* ` while there's unsaved work,
+- **Only one app edits a system at a time.** While another app (the command-line app, or another
+  desktop) holds the system's edit lock, the app is read only: every command that would change
+  the system is off (Edit System Code Location, Refresh All Code, Group Code by Folder, the
+  buttons above the map, every Add / Edit / Rename / Remove / Generate menu item, linking and
+  Delete), and opening, expanding, hiding, Find and the View menu stay on. A banner above the map
+  names the app holding the lock and since when; for a command-line session it offers Take Over,
+  which asks first. With nothing unsaved, the app reloads what other apps save, keeping the
+  user's place.
+- **Unsaved work is shown, not hidden.** The first unsaved change takes the edit lock, and Save
+  or Discard lets go. The title starts with `* ` while there's unsaved work,
   and Save is enabled only then. Leaving the open system (new, open, exit or closing the window)
   first asks Save / Discard / Cancel.
 - **Errors the user can act on are shown in a message box**, with the message Core wrote for the

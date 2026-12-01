@@ -5,7 +5,8 @@ its plans. It points to where the system's code lives but doesn't contain the co
 it at the system's first **File → Save**, in a place the user picks, and the user comes back to the
 system later by opening the folder from the File menu. Sharing the folder is how people give
 someone the system: the team shares it however it likes, for example by committing it to the
-repository, and VizArchitect just opens it.
+repository, and VizArchitect just opens it. Both the desktop app and the command-line app work on
+it, and can do so at the same time.
 
 **Rules:**
 - A system folder holds exactly one system, and each system has its own folder.
@@ -17,9 +18,24 @@ repository, and VizArchitect just opens it.
 - A folder is recognized as a system folder by its root index file, which describes the system.
   A folder without one can't be opened as a system.
 - Nothing specific to one machine is saved in the folder, so it works on any team member's machine.
-  A code location is only kept in it as a path relative to the folder.
-- Work reaches the folder only when the user chooses File → Save, and a save writes all unsaved
-  work at once. If a save fails, the user is told why and the unsaved work stays in the app.
+  A code location is only kept in it as a path relative to the folder. The one exception is the
+  lock file the apps use to take turns editing (the [Edit Lock](edit-lock.md)): it's ignored when
+  checking a folder is empty, and should be kept out of version control.
+- In the desktop app, work reaches the folder only when the user chooses File → Save, and a save
+  writes all unsaved work at once. In the command-line app, each change reaches the folder as soon
+  as the command runs. Either way, a save that fails leaves the folder as it was and says why.
+- One app at a time holds the system's edit lock, and only that app can change the system. The
+  desktop app holds it from its first unsaved change until it saves or discards. The command-line
+  app holds it for a session an agent starts and ends, or, outside a session, while one change
+  command runs. A session lapses after 10 minutes with no command.
+- While another app holds the lock, the command-line app refuses changes at once, naming which app
+  holds it and since when, and the desktop app is read-only, with a banner saying the same. The
+  desktop can take over an agent's session, after asking; the command-line app can't take the lock
+  from the desktop.
+- When the folder changes and the desktop has no unsaved work, the desktop reloads the system,
+  keeping the user's place.
+- In the command-line app, a system can be created straight into a folder that's empty or doesn't
+  exist yet.
 - System folders never refer to each other.
 - Opening the folder doesn't read the code, so it stays fast. The app never reopens the last
   folder on its own; it starts with no system open.
@@ -55,6 +71,7 @@ system's Code Location points; the system folder may sit inside it, but only poi
 - **holds one** [Actual State](../map/actual-state.md)
 - **holds many** [External System](../map/external-system.md) — one `external-systems/<id>.json`
   file each
+- **holds one** [Edit Lock](edit-lock.md) — which app may change the system right now
 - **holds many** Plan — each as a difference from the actual state; plans come in a later request
 - **points to** [Code Location](code-location.md) — where the code lives; a shared code location is kept in the
   folder as a path relative to it

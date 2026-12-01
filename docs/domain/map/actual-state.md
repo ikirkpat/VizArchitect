@@ -22,9 +22,10 @@ until someone refreshes it.
 - External systems added outside a plan are part of the actual state.
 - Integrations made outside a plan are part of the actual state. Built-in integration patterns and
   points aren't; they're part of the product.
-- Changes to the actual state reach the system folder only at the next File → Save.
+- Changes to the actual state reach the system folder only at the next File → Save in the desktop
+  app; the command-line app saves them straight away.
 - Generated contents come only from the code and can't be changed by hand in the actual state.
-- Generating is unsaved work until the next File → Save.
+- Generating is unsaved work until the next File → Save in the desktop app; the command-line app saves it straight away.
 - External packages are part of the actual state.
 - Plans are independent differences from the actual state; one plan can't build on another.
 - After a refresh, plan changes that no longer line up with the actual state are flagged for the

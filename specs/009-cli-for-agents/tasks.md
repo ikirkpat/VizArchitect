@@ -40,10 +40,12 @@ The CLI's skeleton every command runs through, and the settings path both apps s
 - [x] T011 GREEN: `src/Apps/VizArchitect.App.Cli/Output/AnswerWriter.cs` (writes `{ ok, result }` / `{ ok, error: { kind, message, lock? } }` with `JsonSerializerDefaults.Web`, indented; or text lines) and `Output/ErrorOutput.cs`; the error kinds as constants in `Output/ErrorKinds.cs` (D5).
 - [x] T012 REFACTOR: `AnswerWriter`.
 - [x] T013 RED (Unit): `CliRunTests.UnknownCommand_ExitsTwoWithAUsageError` in `tests/Apps/VizArchitect.App.Cli.Tests/CommandTreeTests.cs`, using a new test helper `tests/Apps/VizArchitect.App.Cli.Tests/CliRun.cs` (builds the command tree over a `FakeSystemSessions`, a working folder and an environment lookup, runs an argument list, and captures output and exit code). Fails today: there's no command tree.
+  - *Changed while building:* the test class is `CommandTreeTests`, matching its file, rather than `CliRunTests`.
 - [x] T014 GREEN: `src/Apps/VizArchitect.App.Cli/Commands/CommandTree.cs` (root command; global `--folder` and `--text`; parse errors → `usage`, exit 2), `Text/CliText.cs` (every message the app prints), `Startup.cs` (`AddCSharpCodeAdapter`, `AddVizArchitectCore` with `DefaultCodeLocationSettingsFilePath()`), `Program.cs` (builds the services and runs the tree).
 - [x] T015 REFACTOR: `CommandTree`, `Startup`, `Program`.
 - [x] T016 RED (Unit): `SystemFolderRunnerTests.Read_WithoutFolder_OpensTheCurrentFolder` and `Read_WhenTheFolderCantBeRead_FailsWithKindFolder` in `tests/Apps/VizArchitect.App.Cli.Tests/Running/SystemFolderRunnerTests.cs`. Fail today: `SystemFolderRunner` doesn't exist.
 - [x] T017 GREEN: `src/Apps/VizArchitect.App.Cli/Running/SystemFolderRunner.cs` `Read` (folder from `--folder` or the working folder; `ISystemSessions.Open`; `SystemFolderException` → `folder`, `IOException` / `UnauthorizedAccessException` → `disk`).
+  - *Changed while building:* commands hand the runner a `CommandCall` (folder, text flag, output, session) instead of a System.CommandLine parse result, so the runner is tested on its own; `CliOptions.CallFrom` builds it. The runner also maps `FormatException` (text it can't read, such as a scope) to `usage`.
 - [x] T018 REFACTOR: `SystemFolderRunner`.
 
 ## Phase 3: A1 Reach the product and learn its commands
@@ -53,6 +55,7 @@ The CLI's skeleton every command runs through, and the settings path both apps s
 
 - [x] T019 [A1] RED (Unit): `DescribeCommandTests.Describe_ListsEveryCommandWithItsArgumentsOptionsAndResult` in `tests/Apps/VizArchitect.App.Cli.Tests/Commands/DescribeCommandTests.cs`. Fails today: there's no `describe` command.
 - [x] T020 [A1] GREEN: `src/Apps/VizArchitect.App.Cli/Commands/DescribeCommand.cs` walks `CommandTree`'s commands; each command's result description is kept with it (a small `CommandResult` note set where it's built).
+  - *Changed while building:* the result note is a `CliCommand` subclass of System.CommandLine's `Command` with a `Result` property, since System.CommandLine already has a `CommandResult` type. `describe` writes each parameter's `isRequired` (the repo's boolean naming rule) where the contract shows `required`.
 - [x] T021 [A1] REFACTOR: `DescribeCommand`, `CommandTree`.
 
 ## Phase 4: A2 Pick a system folder, or create a system
@@ -86,6 +89,7 @@ The CLI's skeleton every command runs through, and the settings path both apps s
 - [x] T039 [P] [A3] RED (Unit): `PatternCommandsTests.List_PrintsPatternsAndThePointsOnEachKind` in `.../Commands/PatternCommandsTests.cs`. Fails today: no `patterns list`.
 - [x] T040 [P] [A3] RED (Unit): `CodeLocationCommandsTests.Show_PrintsInUseMachineSharedAndPicked` in `.../Commands/CodeLocationCommandsTests.cs`. Fails today: no `code-location show`.
 - [x] T041 [A3] GREEN: the read commands in `src/Apps/VizArchitect.App.Cli/Commands/` (`ComponentCommands`, `BuildUnitCommands`, `ExternalSystemCommands`, `LinkCommands`, `MapCommands`, `FindCommand`, `PatternCommands`, `CodeLocationCommands`), each through `SystemFolderRunner.Read`; their output records in `Output/` (`ComponentOutput`, `BuildUnitOutput`, `ExternalSystemOutput`, `LinkOutput`, `LinkTargetOutput`, `CodeMapOutput`, `BoxOutput`, `LineOutput`, `BreakdownOutput`, `FoundItemOutput`, `PatternOutput`, `CodeLocationOutput`) and their `OutputMapper` methods; registered in `CommandTree`.
+  - *Changed while building:* `patterns list` prints `{ patterns: [{ id, name }], points: [{ itemKind, sourcePoints: [{ id, name }] }] }`: Core.Api gives no pattern pairs, loop blocking, roll-up or target points, and the design keeps it unchanged (recorded in the CLI's open questions). `link list` also prints each link's `patternId`, which `link remove` needs. Every `edit` keeps the fields left out.
 - [x] T042 [A3] REFACTOR: the read commands and `OutputMapper` (shared option building, no repeated literals).
 
 ## Phase 6: A4 Change the system
@@ -102,6 +106,7 @@ The CLI's skeleton every command runs through, and the settings path both apps s
 - [x] T049 [A4] RED (Integration): `JsonEditLockStoreTests.TryTake_CreatesTheFileOnlyIfItsMissing`, `Release_DeletesOnlyWithTheHoldersId` and `Read_RoundTripsTheRecord` in `tests/Core/VizArchitect.Core.IntegrationTests/Storage/JsonEditLockStoreTests.cs`. Fail today: `JsonEditLockStore` doesn't exist.
 - [x] T050 [A4] RED (Integration): `FolderCheckTests.CheckFolder_WithOnlyTheLockFile_IsUsable` in `tests/Core/VizArchitect.Core.IntegrationTests/Storage/`. Fails today: a folder with any file isn't usable.
 - [x] T051 [A4] GREEN: `src/Core/VizArchitect.Core/Storage/JsonEditLockStore.cs` (`.vizarchitect.lock`, created with `FileMode.CreateNew`, JSON like the other files; the file name a constant); `FolderCheck`/`JsonSystemFolderStore.CheckFolder` ignore the lock file (D3).
+  - *Changed while building:* taking the lock writes the record to a temporary file and moves it into place only if no lock file is there (`File.Move` without overwrite) rather than `FileMode.CreateNew`, so another app never reads half a record.
 - [x] T052 [A4] REFACTOR: `JsonEditLockStore`, `JsonSystemFolderStore`.
 - [x] T053 [A4] RED (Unit): `OpenSystemTests.Apply_TakesTheEditLockAsItsEditor` in `tests/Core/VizArchitect.Core.Tests/Editing/OpenSystemTests.cs`. Fails today: `Apply` doesn't touch a lock.
 - [x] T054 [A4] RED (Unit): `OpenSystemTests.Apply_WhenAnotherAppHoldsTheLock_ThrowsAndChangesNothing`. Fails today: `Apply` always applies.
@@ -112,6 +117,7 @@ The CLI's skeleton every command runs through, and the settings path both apps s
 - [x] T059 [A4] REFACTOR: `OpenSystem`, `SystemSessions`.
 - [x] T060 [A4] RED (Unit): `OpenSystemApiTests.EditLockAndCanEdit_ShowAnotherHoldersLock` and `SystemSessionsApiTests.Open_WithAnEditorId_OpensAsThatEditor` in `tests/Core/VizArchitect.Core.Tests/ApiAdapters/`. Fail today: no `EditLock`, `CanEdit` or editor ID on the Api.
 - [x] T061 [A4] GREEN: `src/Core/VizArchitect.Core.Api/IOpenSystem.cs` (`EditLock`, `CanEdit`, `<exception>` tags for `EditLockedException` on every write), `ISystemSessions.Open(folderPath, editorId)`, `EditLockDto.cs`, `EditLockHolder.cs`; `OpenSystemApi`, `SystemSessionsApi`, `SystemMapper`; `AddVizArchitectCore` registers `JsonEditLockStore` and a system clock; `FakeOpenSystem` / `FakeSystemSessions` gain `EditLock`, `CanEdit` and `LockBy(holder, since)` (writes then throw `EditLockedException`).
+  - *Changed while building:* `ISystemSessions.Open` takes the editor ID as a required second parameter (callers pass null). `EditLockedException` also carries the machine, for the CLI's `lock` output. `FakeOpenSystem` and `FakeSystemSessions` record closing as `IsClosed` and sessions as `SessionsByFolder` / `EndedSessions`.
 - [x] T062 [A4] REFACTOR: the Api adapters and the fakes.
 - [x] T063 [A4] RED (Unit): `SystemFolderRunnerTests.Change_AppliesSavesAndPrintsTheResult` in `tests/Apps/VizArchitect.App.Cli.Tests/Running/SystemFolderRunnerTests.cs`. Fails today: no `Change`.
 - [x] T064 [A4] RED (Unit): `SystemFolderRunnerTests.Change_WhenLocked_FailsAtOnceWithKindLockedAndTheHolder`. Fails today: no `Change`.
@@ -154,6 +160,7 @@ The CLI's skeleton every command runs through, and the settings path both apps s
 - [x] T087 [A6] RED (Unit): `OpenSystemTests.WhenTheFolderIsTouched_ReReadsTheLock_AndRaisesChangedIfTheHolderChanged` (with `FakeFolderWatcher`). Fails today: no watcher.
 - [x] T088 [A6] RED (Unit): `OpenSystemTests.Close_LetsGoOfTheLockAndStopsWatching`. Fails today: no `Close`.
 - [x] T089 [A6] GREEN: `OpenSystem.TakeOverEditLock`, `Close`, the 30-second heartbeat (an `IHeartbeat` port, a `PeriodicTimer` in production), `src/Core/VizArchitect.Core/Storage/IFolderWatcher.cs` hooked up on open; `IOpenSystem.TakeOverEditLock` / `Close`; `OpenSystemApi`; `FakeOpenSystem` records them; `AddVizArchitectCore` registers the watcher and heartbeat (D2, D7).
+  - *Changed while building:* `IFolderWatcher.Watch(path, touched)` returns a disposable watch rather than raising a `Touched` event, so one watcher serves the system folder and the settings folder; `IHeartbeat.Start(interval, beat)` the same (`PeriodicHeartbeat` in production). The heartbeat refreshes the lock only while it protects unsaved work or a generation run. `TakeOverEditLock` breaks the session's lock and takes it for the desktop, so the agent's next command is told the desktop took over. The CLI's runner closes every system it opens.
 - [x] T090 [A6] REFACTOR: `OpenSystem`, `EditLock`.
 - [x] T091 [A6] RED (Integration): `FileSystemFolderWatcherTests.Watch_RaisesTouchedOnceAfterFilesInTheFolderAreWritten` in `tests/Core/VizArchitect.Core.IntegrationTests/Storage/FileSystemFolderWatcherTests.cs`. Fails today: no watcher.
 - [x] T092 [A6] GREEN: `src/Core/VizArchitect.Core/Storage/FileSystemFolderWatcher.cs` (subfolders included; one `Touched` after writes settle).
@@ -164,6 +171,7 @@ The CLI's skeleton every command runs through, and the settings path both apps s
 - [x] T097 [A6] RED (Unit): `MainWindowViewModelTests.TakeOver_AsksFirst_ThenTakesOverTheSession` and `TakeOver_Cancelled_DoesNothing`. Fail today: no Take Over.
 - [x] T098 [A6] RED (Unit): `MainWindowViewModelTests.OpeningAnotherSystem_ClosesTheOldOne`. Fails today: the old system is dropped without `Close`.
 - [x] T099 [A6] GREEN: `MainWindowViewModel` (`IsReadOnly` from `CanEdit`, `LockBannerText`, `TakeOverCommand`, `CanEditOpenSystem` also needs `!IsReadOnly`, `Close` on replace and window close), `SystemMapViewModel.IsReadOnly`, `MapLevelViewModel.IsReadOnly` (editing menu items, linking, Delete off) and each level's edit commands; banner text in `src/Apps/VizArchitect.App.Desktop/Text/WindowText.cs`; confirmation text in `DialogText`.
+  - *Changed while building:* the read-only check is one `IsReadOnly` (from `CanEdit`) on `MapLevelViewModel`, with a protected `CanEdit()` each level's edit commands check; `SourcePointsOf` is empty while read only, with levels overriding `ItemSourcePointsOf`. `SystemMapViewModel`'s Edit system, Refresh all code and set code location commands are off too. `MainWindowViewModel.CloseOpenSystem()` closes the system when the window closes.
 - [x] T100 [A6] REFACTOR: the view models (one `IsReadOnly` check, not one per command).
 - [x] T101 [A6] RED (Headless UI): `ReadOnlyTests.WhenAnotherAppHoldsTheLock_TheBannerShowsWithTakeOver_AndEditMenuItemsAreDisabled` in `tests/Apps/VizArchitect.App.Desktop.UiTests/ReadOnlyTests.cs`. Fails today: no banner.
 - [x] T102 [A6] RED (Headless UI): `ReadOnlyTests.TakeOver_ConfirmedHidesTheBannerAndEnablesEditing`. Fails today: no Take Over button.
@@ -198,17 +206,23 @@ The CLI's skeleton every command runs through, and the settings path both apps s
 
 - [x] T114 [A8] RED (Unit): `OpenSystemTests.WhenTheSettingsFileChanges_ReReadsThisMachinesCodeLocationAndRaisesChanged`. Fails today: the machine code location is read once at open.
 - [x] T115 [A8] GREEN: `OpenSystem` watches the settings file's folder (path from options) and re-reads its machine code location on `Touched`.
+  - *Changed while building:* the settings folder comes to `OpenSystem` as `OpenSystemPorts.SettingsFolderPath`, set by `AddVizArchitectCore` from the settings file path.
 - [x] T116 [A8] REFACTOR: `OpenSystem`.
 - [x] T117 [A8] RED (Unit, guard test): `SystemMapViewModelTests.StatusBar_ReReadsTheCodeLocationOnChanged`. Passes as soon as written: the status bar already re-reads on `Changed`.
 
 ## Final phase: Polish
 
-- [ ] T118 Add `.vizarchitect.lock` to the repo's `.gitignore` (D3).
-- [ ] T119 Run `/mich-docs-init-component-architecture "VizArchitect.App.Cli" src/Apps/VizArchitect.App.Cli`.
-- [ ] T120 Apply `architecture/doc-changes.md` to `docs/architecture/` (`services.md`, `service-level-diagram.md`, `external-dependencies.md`, `modules/VizArchitect.Core.md`, `modules/VizArchitect.Core.Api.md`, `modules/VizArchitect.Domain.Common.md`, `components/vizarchitect-app-desktop/conventions.md` and `components.md`).
-- [ ] T121 Run `/mich-docs-init-domain-concept "Edit Lock" Storage`, and apply the request's other **Domain changes** (System Folder, Code Location, System, Component, Build Unit, External System, Integration, Actual State, External Package; `README.md`) and the product note (discovery Q44).
-- [ ] T122 Run the full suite: `dotnet test VizArchitect.sln`.
-- [ ] T123 Check by hand on `sample_systems/MiRead`: `describe`, `component list`, `map show --scope component:core`, `lock`, a `component add` with the token while the desktop is open (it goes read-only, shows the change), `unlock`, then delete the added component.
+- [x] T118 Add `.vizarchitect.lock` to the repo's `.gitignore` (D3).
+- [x] T119 Run `/mich-docs-init-component-architecture "VizArchitect.App.Cli" src/Apps/VizArchitect.App.Cli`.
+- [x] T120 Apply `architecture/doc-changes.md` to `docs/architecture/` (`services.md`, `service-level-diagram.md`, `external-dependencies.md`, `modules/VizArchitect.Core.md`, `modules/VizArchitect.Core.Api.md`, `modules/VizArchitect.Domain.Common.md`, `components/vizarchitect-app-desktop/conventions.md` and `components.md`).
+  - *Changed while building:* also updated the headless UI suite's doc (`test-suites/headless-ui-tests/architecture.md`), which named the fakes' old project.
+- [x] T121 Run `/mich-docs-init-domain-concept "Edit Lock" Storage`, and apply the request's other **Domain changes** (System Folder, Code Location, System, Component, Build Unit, External System, Integration, Actual State, External Package; `README.md`) and the product note (discovery Q44).
+- [x] T122 Run the full suite: `dotnet test VizArchitect.sln`.
+- [x] T123 Check by hand on `sample_systems/MiRead`: `describe`, `component list`, `map show --scope component:core`, `lock`, a `component add` with the token while the desktop is open (it goes read-only, shows the change), `unlock`, then delete the added component.
+  - *Changed while building:* run on a scratch copy of `sample_systems/MiRead`, so the real folder isn't touched. Every command-line step worked: `describe` (31 commands), `component list --text`, `map show --scope component:core` (12 boxes, 64 lines with breakdowns), `lock` (lock file written as `cli-session`), a `component add` outside the session refused as `locked` naming the session, the same add with `VIZARCHITECT_SESSION` saved, `unlock` removed the lock file, `component remove` left no lock behind, and bad command lines answered `usage` with exit 2. The desktop half (open at the same time: read-only banner, then showing the change) couldn't be driven from the terminal; it's covered by `ReadOnlyTests` and `ReloadTests` (headless UI) and is left for a person to try. It surfaced T124–T126.
+- [x] T124 RED (Unit): `AnswerWriterTests.Fail_WritesQuotesApostrophesAndAngleBracketsAsTheyAre` in `tests/Apps/VizArchitect.App.Cli.Tests/Output/AnswerWriterTests.cs`. Fails today: messages are written with `\u0022`, `\u0027` and `\u003C` escapes (found during T123).
+- [x] T125 GREEN: `AnswerWriter` writes JSON with `JavaScriptEncoder.UnsafeRelaxedJsonEscaping`: the answer goes to a terminal or an agent, never into HTML.
+- [x] T126 REFACTOR: `AnswerWriter`.
 
 ## Dependencies
 
@@ -251,8 +265,8 @@ Commit after each increment; run the full suite at each.
 
 ## Report
 
-- **Total tasks:** 123.
-- **Per action:** Setup 5, Foundational 13, A1 3, A2 5, A3 16, A4 34, A5 8, A6 20, A7 9, A8 4, Polish 6.
+- **Total tasks:** 126 (T124–T126 added while building, from the hand check in T123).
+- **Per action:** Setup 5, Foundational 13, A1 3, A2 5, A3 16, A4 34, A5 8, A6 20, A7 9, A8 4, Polish 9.
 - **Test suites:** every suite's **When to use** is filled in; none is missing or `TBD`.
 
 ## Completion checks
@@ -265,7 +279,7 @@ Commit after each increment; run the full suite at each.
 - [x] C5 every change has a RED task in each test suite whose When to use calls for one, and every
   RED task names its suite.
 
-**Fixed while checking:**
+**Fixed while checking (planning):**
 - C2: `ScopeText`, `SessionToken`, `IClock` and the settings-folder watcher had no tasks; T031–T032,
   T082–T083, T043/T047 and T114–T115 added. `EditLockHolder` added to T061.
 - C5: the edit lock file and `FolderCheck` change are Storage code, so they got Integration REDs
@@ -274,3 +288,13 @@ Commit after each increment; run the full suite at each.
 - C4: T117 is a guard test (the status bar already re-reads on `Changed`); it's marked so.
 - C3: the heartbeat port (`IHeartbeat`, T089) isn't drawn in the class diagram; it traces to D7's
   30-second refresh, as the way to test it.
+
+**Checked again after building:**
+- C2: the classes added while building (`CommandCall`, `OptionalText`, `LinkText`, `CliCommand`,
+  `ItemOptions`, `OpenSystemPorts`, `Editor`, `FrontEnd`, `StampedSystem`, `PeriodicHeartbeat`, the
+  extra output records) are each recorded under the task that needed them.
+- C3: T124–T126 trace to the request's "Readable by an agent" requirement, found during T123.
+- C4: T078, T108 and T111 passed as soon as written, because earlier GREEN tasks (T058, T106)
+  already built what they check; each is now marked a guard test. T124 is a RED before T125, with
+  T126 after it.
+- C5: T124 names its suite (Unit), the suite whose When to use covers the CLI's output mapping.

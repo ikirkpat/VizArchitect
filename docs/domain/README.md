@@ -35,7 +35,8 @@ Each domain concept has its own `.md` file, named after the concept and written 
     - [Type](map/code/type.md) — a public class, abstract class, struct, interface, record, enum or delegate in a build unit's code or touched in an external package, which holds members and can call, be called, inherit and implement.
 - Storage
   - [Code Location](storage/code-location.md) — where a system's code lives, kept on one machine as a full path or shared with the system as a path relative to its folder.
-  - [System Folder](storage/system-folder.md) — the folder that holds one system's details, actual state and plans, and that people share to give someone the system.
+  - [Edit Lock](storage/edit-lock.md) — which app may change a system right now: one app at a time holds it, and while one does, every other app can only read the system.
+  - [System Folder](storage/system-folder.md) — the folder that holds one system's details, actual state and plans, worked on by the desktop and command-line apps, one at a time, and that people share to give someone the system.
 
 ## Ontology Graph
 

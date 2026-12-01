@@ -11,24 +11,31 @@ each node, and [Open Questions](open-questions.md) for caveats called out inline
 flowchart TB
     subgraph Clients["Clients"]
         DesktopApp["VizArchitect.App.Desktop\n(Avalonia desktop app)"]
+        CliApp["VizArchitect.App.Cli\n(command-line app)"]
     end
 
     subgraph Stores["Data Stores"]
-        SystemFolder[("System folder\nsystem.json + components/ + build-units/ + code/ + external-packages/ + external-systems/")]
+        SystemFolder[("System folder\nsystem.json + components/ + build-units/ + code/ + external-packages/ + external-systems/ + .vizarchitect.lock")]
         CodeLocations[("Machine code location settings\ncode-locations.json")]
         UserCode[("The user's code\n.csproj + .cs, read only")]
         DotNetSdk[(".NET SDK\nfound by MSBuildWorkspace")]
     end
 
-    DesktopApp -->|"local file I/O: read on Open, write on Save"| SystemFolder
+    DesktopApp -->|"local file I/O: read on Open and when it changes, write on Save while holding the edit lock"| SystemFolder
     DesktopApp -->|"local file I/O: read on Open, write right away"| CodeLocations
     DesktopApp -->|"local file I/O: read only, on Generate / Refresh"| UserCode
     DesktopApp -.->|"MSBuild evaluates projects"| DotNetSdk
+    CliApp -->|"local file I/O: read per command, write after each change while holding the edit lock"| SystemFolder
+    CliApp -->|"local file I/O: read, write right away"| CodeLocations
+    CliApp -->|"local file I/O: read only, on code generate / refresh-all"| UserCode
+    CliApp -.->|"MSBuild evaluates projects"| DotNetSdk
 ```
 
 **Caveats baked into this diagram:**
-- Everything runs in one process on the user's own machine. There's no server, no network call, and no shared database: both data stores are plain files on local disk, read and written through the `VizArchitect.Core` module.
-- Each user has their own machine code location settings file in their app-data folder; it's never shared. A system folder can be shared between people (through git, a file share, a zip), but that happens outside the app.
+- Each app runs in its own process on the user's machine; the two share only the files. There's no server, no network call, and no shared database: the data stores are plain files on local disk, read and written through each app's own copy of the `VizArchitect.Core` module.
+- Both apps may have one system folder open at once, but only the holder of the system's edit lock (`.vizarchitect.lock`) may change it. The desktop holds it while it has unsaved work; the command-line app holds it for an agent's session or one change command. The other app can only read; the desktop shows a read-only banner. A lock whose holder has gone quiet past its limit (2 minutes, or 10 for a session) is stale and is replaced by the next app to take it.
+- Both apps on a machine share the machine code location settings file, so a code location set in one is used by the other.
+- Each user has their own machine code location settings file in their app-data folder; it's never shared between people. A system folder can be shared between people (through git, a file share, a zip), but that happens outside the app.
 - The app isn't packaged or run by any CI pipeline yet; it's run from source.
 - The app reads the user's code only when they generate or refresh a build unit, through the C# adapter (`VizArchitect.CodePort.Net`); it never writes it. Reading needs the .NET SDK installed and the project restored.
 
@@ -39,13 +46,17 @@ flowchart LR
 ```
 
 **Caveats baked into this diagram:**
-- None drawn: the desktop app talks to no external systems. Its only outside dependencies are NuGet packages built into it (Avalonia, CommunityToolkit.Mvvm).
+- None drawn: neither app talks to an external system. Its only outside dependencies are NuGet packages built into it (Avalonia, CommunityToolkit.Mvvm).
 
 ## Relationship Reference
 
 | From | To | Mechanism | Notes |
 |---|---|---|---|
-| VizArchitect.App.Desktop | System folder | Local file I/O (JSON) | `JsonSystemFolderStore` in `VizArchitect.Core`; folder picked by the user |
-| VizArchitect.App.Desktop | Machine code location settings | Local file I/O (JSON) | `JsonCodeLocationSettings` in `VizArchitect.Core`; path built in `App.axaml.cs` |
+| VizArchitect.App.Desktop | System folder | Local file I/O (JSON) + edit lock file + folder watcher | `JsonSystemFolderStore`, `JsonEditLockStore` and `FileSystemFolderWatcher` in `VizArchitect.Core`; folder picked by the user, watched while open |
+| VizArchitect.App.Desktop | Machine code location settings | Local file I/O (JSON) | `JsonCodeLocationSettings` in `VizArchitect.Core`; path from `VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath`, watched while a system is open |
 | VizArchitect.App.Desktop | The user's code | Local file I/O (read only) | `CSharpCodeAdapter` in `VizArchitect.CodePort.Net`, called by Core's `CodeGeneration`; path = code location + code path |
 | VizArchitect.App.Desktop | .NET SDK | MSBuild in its own build host process (`MSBuildWorkspace`) | Found on the machine; missing SDK or unrestored project → the build unit's "code not found" reason |
+| VizArchitect.App.Cli | System folder | Local file I/O (JSON) + edit lock file | `JsonSystemFolderStore` and `JsonEditLockStore` in `VizArchitect.Core`; folder from `--folder` or the current folder |
+| VizArchitect.App.Cli | Machine code location settings | Local file I/O (JSON) | Same file as the desktop, from `VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath` |
+| VizArchitect.App.Cli | The user's code | Local file I/O (read only) | `CSharpCodeAdapter`, as for the desktop |
+| VizArchitect.App.Cli | .NET SDK | MSBuild in its own build host process (`MSBuildWorkspace`) | As for the desktop |

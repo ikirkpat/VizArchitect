@@ -16,7 +16,7 @@ location points to.
   set it.
 - A system uses only one code location at a time in v1: its code is in one place.
 - A code location kept on this machine only is a full path, is never saved in the system folder,
-  and is remembered right away. It never counts as unsaved work.
+  and is remembered right away, for both apps on this machine. It never counts as unsaved work.
 - A shared code location is kept in the system folder only as a path relative to it, so it holds
   nothing specific to one machine. It's part of the system, so it's unsaved work until the next
   File → Save. It works for others as long as the code sits in the same place relative to the
@@ -26,7 +26,8 @@ location points to.
   open system and is remembered on the machine at the first save; if the new system is
   discarded, so is its code location.
 - Setting a code location makes it the one used. When a system has both kinds, the user can switch
-  which is used, and that pick is remembered on this machine.
+  which is used, and that pick is remembered on this machine, for both apps.
+- In the command-line app, setting the shared code location saves it straight away.
 - With nothing picked, whichever one exists is used; if both exist, this machine's own is used.
 - A build unit's code path must be inside the code location, and is kept relative to it, so it
   works on every machine whose code location points at the same code. A code path can't be set

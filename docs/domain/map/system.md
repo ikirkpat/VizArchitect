@@ -3,7 +3,8 @@
 A system is a user-defined system that a team sets up by hand so it can plan changes against it.
 It's shown as one box in the world view, the top level of the map, next to the external systems it
 interacts with; drilling into that box shows the System level, made up of components. Any developer on the team creates one in the
-desktop app with **File → New system**, giving it an ID, a name and, if they like, a description.
+desktop app with **File → New system**, or with the command-line app's create command, which saves
+it into its folder straight away, giving it an ID, a name and, if they like, a description.
 The system exists only as unsaved work in the app until its first save, when the person picks the
 system folder that will hold it from then on. Nothing at the System level comes from the code; the
 user controls everything about a system.
@@ -19,8 +20,10 @@ namespace).
 - The ID, name and description can all be changed later. When the ID changes, the system's
   components move with it.
 - Each system has its own system folder, and a system folder holds one system.
-- A new system is unsaved work until its first save; nothing is written to disk before then.
-- Only one system can be open in the app at a time.
+- In the desktop app, a new system is unsaved work until its first save; nothing is written to
+  disk before then.
+- Only one system can be open in the desktop app at a time; each command-line command works on one
+  system.
 - A system uses at most one code location at a time in v1, and it doesn't need one: a system can
   be created, opened and viewed without its code.
 - Opening a system doesn't read its code, so opening stays fast.

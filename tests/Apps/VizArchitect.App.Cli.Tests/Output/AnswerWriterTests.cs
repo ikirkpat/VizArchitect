@@ -61,4 +61,20 @@ public class AnswerWriterTests
     string[] lines = output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
     Assert.Equal(new[] { "id: billing", "name: Billing", "description: Takes payments" }, lines);
   }
+
+  [Fact]
+  public void Fail_WritesQuotesApostrophesAndAngleBracketsAsTheyAre()
+  {
+    // Given
+    StringWriter output = new StringWriter();
+    AnswerWriter writer = new AnswerWriter(output);
+    string message = "\"core\" isn't a scope. Write one of: component:<id>.";
+    ErrorOutput error = new ErrorOutput(ErrorKinds.Usage, message, null);
+
+    // When
+    writer.Fail(error, false);
+
+    // Then
+    Assert.Contains(message.Replace("\"", "\\\""), output.ToString());
+  }
 }

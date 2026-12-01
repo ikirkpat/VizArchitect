@@ -115,7 +115,7 @@ Planned in `specs/001-initialize-system-components/tasks.md`:
   It lives in the unit test project and is shared with this suite through a project reference;
   don't write a second dialog fake here.
 - **Core.Api fakes** — `FakeSystemSessions` and `FakeOpenSystem` from
-  `VizArchitect.App.Desktop.Tests`; save and open tests check what the fake recorded (`SavedTo`, the
+  `VizArchitect.App.Fakes` (`tests/Apps/VizArchitect.App.Fakes`); save and open tests check what the fake recorded (`SavedTo`, the
   opened fake). Real file reading and writing is covered by the integration tests. This project
   doesn't reference Core or Core's test projects.
 

@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -23,11 +24,14 @@ public sealed class AnswerWriter
   private const string ListItemMark = "- ";
   private const string EmptyAnswerText = "ok";
 
+  // Answers go to a terminal or an agent, never into a web page, so quotes, apostrophes and angle
+  // brackets are written as they are rather than escaped for HTML.
   private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
   {
     WriteIndented = true,
     IndentSize = 2,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
   };
 
   private readonly TextWriter output;

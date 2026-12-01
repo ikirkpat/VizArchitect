@@ -30,7 +30,7 @@ light-blue box, can be linked to and from other systems with "calls out to"
   ways. Changing its ID or name keeps its links.
 - It has no level below it, for now: double-clicking its box does nothing, and its menu has no
   Open.
-- A change to an external system is unsaved work until the next File → Save.
+- A change to an external system is unsaved work until the next File → Save in the desktop app; the command-line app saves it straight away.
 
 **Watch out:** an external system isn't another system folder. Even when it stands for a system
 another team maps in VizArchitect, it's only the open system's own description of it, and system
