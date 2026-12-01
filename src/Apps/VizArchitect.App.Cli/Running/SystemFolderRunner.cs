@@ -171,7 +171,7 @@ public sealed class SystemFolderRunner
   }
 
   // Every command closes the system it opened, which lets go of a one-off command's lock even
-  // when the change failed.
+  // when the change failed; a session's lock stays until unlock.
   private Task<IOpenSystem> Open(CommandCall call, string? sessionId)
   {
     string folderPath = FolderPathOf(call);

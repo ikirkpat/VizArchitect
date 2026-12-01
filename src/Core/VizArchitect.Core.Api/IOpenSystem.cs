@@ -296,8 +296,9 @@ public interface IOpenSystem
   void TakeOverEditLock();
 
   /// <summary>
-  /// Closes the system: stops noticing outside changes and lets go of the edit lock. Unsaved work
-  /// is dropped. Call it when the system is replaced or the app closes.
+  /// Closes the system: stops noticing outside changes and lets go of the edit lock, unless it was
+  /// opened in a command-line session, which keeps the lock until <c>EndEditSession</c>. Unsaved
+  /// work is dropped. Call it when the system is replaced or the app closes.
   /// </summary>
   void Close();
 }

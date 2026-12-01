@@ -223,6 +223,9 @@ The CLI's skeleton every command runs through, and the settings path both apps s
 - [x] T124 RED (Unit): `AnswerWriterTests.Fail_WritesQuotesApostrophesAndAngleBracketsAsTheyAre` in `tests/Apps/VizArchitect.App.Cli.Tests/Output/AnswerWriterTests.cs`. Fails today: messages are written with `\u0022`, `\u0027` and `\u003C` escapes (found during T123).
 - [x] T125 GREEN: `AnswerWriter` writes JSON with `JavaScriptEncoder.UnsafeRelaxedJsonEscaping`: the answer goes to a terminal or an agent, never into HTML.
 - [x] T126 REFACTOR: `AnswerWriter`.
+- [x] T127 RED (Unit): `OpenSystemTests.Close_InASession_KeepsTheLockUntilTheSessionEnds` in `tests/Core/VizArchitect.Core.Tests/Editing/OpenSystemTests.cs`. Failed: `Close` let go of any editor's lock, so the CLI, which closes the system after every command, ended the session after each one (reported after the run).
+- [x] T128 GREEN: `OpenSystem.Close` lets go only when the editor isn't a session; a session keeps the lock until `unlock` (or it lapses). Doc comments on `OpenSystem.Close`, `IOpenSystem.Close` and the runner, and the Core module doc, updated.
+- [x] T129 REFACTOR: none needed (one condition). Checked by hand on a copy of `sample_systems/MiRead`: the lock file stays through every session command and goes only on `unlock`.
 
 ## Dependencies
 
@@ -265,8 +268,8 @@ Commit after each increment; run the full suite at each.
 
 ## Report
 
-- **Total tasks:** 126 (T124–T126 added while building, from the hand check in T123).
-- **Per action:** Setup 5, Foundational 13, A1 3, A2 5, A3 16, A4 34, A5 8, A6 20, A7 9, A8 4, Polish 9.
+- **Total tasks:** 129 (T124–T126 added from the hand check in T123; T127–T129 from a bug reported after the run).
+- **Per action:** Setup 5, Foundational 13, A1 3, A2 5, A3 16, A4 34, A5 8, A6 20, A7 9, A8 4, Polish 12.
 - **Test suites:** every suite's **When to use** is filled in; none is missing or `TBD`.
 
 ## Completion checks

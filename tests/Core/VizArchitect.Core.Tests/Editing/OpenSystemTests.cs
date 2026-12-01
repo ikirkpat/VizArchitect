@@ -643,6 +643,27 @@ public class OpenSystemTests
   }
 
   [Fact]
+  public async Task Close_InASession_KeepsTheLockUntilTheSessionEnds()
+  {
+    // Given
+    FakeEditLockStore lockStore = new FakeEditLockStore();
+    FakeClock clock = FakeClock.AtTen();
+    EditLockRecord session = new EditLockRecord(EditLockRecord.SessionHolder, "session-1", "build-box", clock.Now, clock.Now);
+    lockStore.Put(SavedFolderPath, session);
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    OpenSystemPorts ports = CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings(), lockStore, clock);
+    OpenSystem openSystem = new OpenSystem(system, SavedFolderPath, ports, Editor.Session("session-1"));
+    openSystem.Apply(new ChangeForTest(false));
+    await openSystem.Save(null);
+
+    // When
+    openSystem.Close();
+
+    // Then
+    Assert.Equal("session-1", lockStore.RecordIn(SavedFolderPath)?.HolderId);
+  }
+
+  [Fact]
   public void WhenTheFolderChanges_WithNoUnsavedWork_ReloadsAndRaisesFolderChanged()
   {
     // Given

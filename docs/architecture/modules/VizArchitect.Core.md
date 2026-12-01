@@ -67,8 +67,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   and breaks the system's edit lock, and says whether another live app holds it; `Editor` names
   who holds it and `IClock` (`SystemClock`) tells the time. `OpenSystem` is opened as an editor
   (the desktop, a session or a one-off command), takes the lock on its first change (re-reading
-  the folder first if it changed since it was read), lets go on `Save` (except for a session) and
-  `Close`, and reloads on outside changes when it has no unsaved work. Its ports come in one
+  the folder first if it changed since it was read), lets go on `Save` and
+  `Close` (except for a session, which keeps it until it ends), and reloads on outside changes when it has no unsaved work. Its ports come in one
   `OpenSystemPorts` record. `SystemSessions` also starts and ends edit sessions, and reads a
   folder steadily (`LoadSteady`: again if its stamp moved while reading).
 - **`Editing/Changes/`** — one class per kind of change (`AddComponentChange`,

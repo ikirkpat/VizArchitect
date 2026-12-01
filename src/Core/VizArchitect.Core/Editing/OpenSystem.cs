@@ -367,8 +367,8 @@ public sealed class OpenSystem
   }
 
   /// <summary>
-  /// Closes the system: stops watching its folder and lets go of the edit lock. Any unsaved work
-  /// is dropped.
+  /// Closes the system: stops watching its folder and lets go of the edit lock, unless it's held
+  /// by a session, which keeps it until the session ends. Any unsaved work is dropped.
   /// </summary>
   public void Close()
   {
@@ -378,7 +378,7 @@ public sealed class OpenSystem
     settingsWatch?.Dispose();
     heartbeat.Dispose();
 
-    if (FolderPath is not null)
+    if (FolderPath is not null && !Editor.IsSession)
     {
       editLock.Release(FolderPath);
     }
