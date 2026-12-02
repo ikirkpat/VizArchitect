@@ -76,6 +76,25 @@ public sealed partial class MapCanvas
   }
 
   /// <summary>
+  /// What a box on the level shown is outlined with now: its look's border, or, for an external
+  /// system or package the open plan changes, its plan color.
+  /// </summary>
+  public IBrush BorderOf(string boxKey)
+  {
+    MapBoxViewModel box = Level!.AllBoxes.Single(candidate => candidate.Key == boxKey);
+    return BorderOf(box, LookOf(boxKey));
+  }
+
+  /// <summary>
+  /// What a line on the level shown is drawn with now: picked out in the selection color, or in
+  /// its plan color, or the usual gray.
+  /// </summary>
+  public IBrush StrokeOf(MapLineViewModel line)
+  {
+    return PenFor(line, LineLookOf(line)).Brush!;
+  }
+
+  /// <summary>
   /// How a box on the level shown is drawn now.
   /// </summary>
   public BoxLook LookOf(string boxKey)
@@ -435,6 +454,17 @@ public sealed partial class MapCanvas
     return linking.VerdictFor(boxUnderArrow);
   }
 
+  // The selection and linking looks are drawn on top of the plan color.
+  private static IBrush BorderOf(MapBoxViewModel box, BoxLook look)
+  {
+    if (look == BoxLook.Normal && box.Ownership == BoxOwnership.External)
+    {
+      return PlanBrushes.BorderOf(box.PlanLook) ?? BoxBorder;
+    }
+
+    return BorderOf(look);
+  }
+
   private static IBrush BorderOf(BoxLook look)
   {
     if (look == BoxLook.Target)
@@ -516,12 +546,12 @@ public sealed partial class MapCanvas
 
   private static void DrawLine(DrawingContext context, DrawnLine drawn, LineLook look)
   {
-    Pen pen = PenFor(look);
+    Pen pen = PenFor(drawn.Line, look);
     DrawLoop(context, drawn.Loop, pen);
     DrawArrow(context, drawn.Ends, pen, drawn.Line.ArrowHead);
   }
 
-  private static Pen PenFor(LineLook look)
+  private static Pen PenFor(MapLineViewModel line, LineLook look)
   {
     if (look == LineLook.Selected)
     {
@@ -533,7 +563,8 @@ public sealed partial class MapCanvas
       return new Pen(SelectedBorder, ConnectedLineThickness);
     }
 
-    return new Pen(LineColor, LineThickness);
+    IBrush stroke = PlanBrushes.LineOf(line.PlanLook) ?? LineColor;
+    return new Pen(stroke, LineThickness);
   }
 
   // A loop's first two legs; its last leg is drawn as the arrow.

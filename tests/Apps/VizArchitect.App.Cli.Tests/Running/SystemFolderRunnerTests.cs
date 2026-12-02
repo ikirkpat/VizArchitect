@@ -11,6 +11,8 @@ public class SystemFolderRunnerTests
 {
   private const string WorkingFolder = "/work/shop";
 
+  private static readonly ItemId PlanId = ItemId.Parse("add-payments");
+
   [Fact]
   public async Task Read_WithoutSystem_OpensTheCurrentFoldersSystemFile()
   {
@@ -122,6 +124,76 @@ public class SystemFolderRunnerTests
     Assert.Equal(FakeOpenSystem.LockMachine, writtenLock.GetProperty("machine").GetString());
     Assert.DoesNotContain(nameof(IOpenSystem.Save), openSystem.Calls);
     Assert.True(openSystem.IsClosed);
+  }
+
+  [Fact]
+  public async Task Read_WithAPlan_OpensItBeforeAnswering()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
+    StringWriter output = new StringWriter();
+    CommandCall call = new CommandCall(null, false, output, null, "add-payments");
+    ItemId? openWhenAnswering = null;
+
+    // When
+    int exitCode = await runner.Read(call, system =>
+    {
+      openWhenAnswering = system.OpenPlanId;
+      return OutputMapper.SystemOf(system);
+    });
+
+    // Then
+    CliAnswer answer = new CliAnswer(exitCode, output.ToString());
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    Assert.Equal(PlanId, openWhenAnswering);
+    Assert.Equal("add-payments", answer.Json.GetProperty("planId").GetString());
+  }
+
+  [Fact]
+  public async Task Read_WithNoSuchPlan_FailsAsRuleWithPlanId()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
+    StringWriter output = new StringWriter();
+    CommandCall call = new CommandCall(null, false, output, null, "add-payments");
+
+    // When
+    int exitCode = await runner.Read(call, system => OutputMapper.SystemOf(system));
+
+    // Then
+    CliAnswer answer = new CliAnswer(exitCode, output.ToString());
+    Assert.Equal(ErrorKinds.Rule, answer.ErrorKind);
+    Assert.Equal("add-payments", answer.Json.GetProperty("planId").GetString());
+    Assert.True(openSystem.IsClosed);
+  }
+
+  [Fact]
+  public async Task Change_WhenLocked_FailsWithPlanId()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.LockBy(EditLockHolder.Desktop, DateTimeOffset.UnixEpoch);
+    SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
+    StringWriter output = new StringWriter();
+    CommandCall call = new CommandCall(null, false, output, null, "add-payments");
+
+    // When
+    int exitCode = await runner.Change(
+      call,
+      system => system.AddComponent(ItemId.Parse("shipping"), "Shipping", null),
+      system => OutputMapper.SystemOf(system));
+
+    // Then
+    CliAnswer answer = new CliAnswer(exitCode, output.ToString());
+    Assert.Equal(ErrorKinds.Locked, answer.ErrorKind);
+    Assert.Equal("add-payments", answer.Json.GetProperty("planId").GetString());
   }
 
   [Fact]

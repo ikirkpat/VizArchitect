@@ -26,7 +26,8 @@ depend on another project.
   from the level looked at), `CodeKey` (an opaque,
   non-empty key a language adapter gives a code node), `CodeGrouping` (namespace or folder),
   `CodeNodeKind` (namespace, folder, file, type, member), `CodeOwnership` (viewed, other owned,
-  external), `DomainRuleException`, `EditLockedException` and `SystemFolderException`.
+  external), `PlanStatus` (`New`, `Removed`, `Modified`, `Renamed`, `Moved`, `Unchanged`: what a
+  plan does to an item), `DomainRuleException`, `EditLockedException` and `SystemFolderException`.
 
 ## Only value types and errors that cross the boundary
 

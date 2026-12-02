@@ -1,3 +1,4 @@
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
@@ -36,44 +37,101 @@ public sealed class CodeMapBuilder
   private readonly HashSet<CodeBoxKey> shownInside = new HashSet<CodeBoxKey>();
   private readonly List<CodeMapBox> edgeBoxes = new List<CodeMapBox>();
   private readonly ForeignCode foreign = new ForeignCode();
-  private readonly LineTally lines = new LineTally();
+  private readonly LineTally lines;
   private readonly HashSet<CodeBoxKey> collapsed;
+  private readonly PlannedSystem? planned;
 
   private CodeMapBuilder(
     SoftwareSystem system,
     CodeIndex index,
     CodeMapQuery query,
-    IReadOnlyCollection<BuildUnitKey> markedNew)
+    IReadOnlyCollection<BuildUnitKey> markedNew,
+    PlannedSystem? planned)
   {
     this.system = system;
     this.index = index;
     this.query = query;
     this.markedNew = markedNew;
+    this.planned = planned;
     collapsed = new HashSet<CodeBoxKey>(query.Collapsed ?? Array.Empty<CodeBoxKey>());
+    Func<Integration, PlanStatusSet>? statusOfLink = null;
+    if (planned is not null)
+    {
+      statusOfLink = link => planned.StatusOf(PlanItemRef.ForLink(link));
+    }
+
+    lines = new LineTally(statusOfLink);
   }
 
   /// <summary>
   /// The code level a query asks for.
   /// </summary>
+  /// <param name="system">The system to draw: under a plan, its shown system.</param>
+  /// <param name="index">The system's code, indexed.</param>
+  /// <param name="query">The level asked for.</param>
+  /// <param name="markedNew">The build units generating marked new.</param>
+  /// <param name="planned">The open plan's planned system, which gives each box and line its statuses; null with no plan open.</param>
   /// <exception cref="DomainRuleException">The scope's component, build unit, package or node isn't there.</exception>
   public static CodeMap Build(
     SoftwareSystem system,
     CodeIndex index,
     CodeMapQuery query,
-    IReadOnlyCollection<BuildUnitKey> markedNew)
+    IReadOnlyCollection<BuildUnitKey> markedNew,
+    PlannedSystem? planned = null)
   {
-    CodeMapBuilder builder = new CodeMapBuilder(system, index, query, markedNew);
+    CodeMapBuilder builder = new CodeMapBuilder(system, index, query, markedNew, planned);
+    CodeMap map = builder.BuildLevel();
+    if (planned is null)
+    {
+      return map;
+    }
+
+    List<CodeMapBox> boxes = map.Boxes.Select(builder.WithPlanStatus).ToList();
+    return map with { Boxes = boxes };
+  }
+
+  private CodeMap BuildLevel()
+  {
     if (query.Scope.ComponentId is not null)
     {
-      return builder.BuildComponentLevel(query.Scope.ComponentId);
+      return BuildComponentLevel(query.Scope.ComponentId);
     }
 
     if (query.Scope.Box is not null)
     {
-      return builder.BuildBoxLevel(query.Scope.Box);
+      return BuildBoxLevel(query.Scope.Box);
     }
 
-    return builder.BuildSystemLevel();
+    return BuildSystemLevel();
+  }
+
+  // A box and everything in it, each with its statuses under the plan.
+  private CodeMapBox WithPlanStatus(CodeMapBox box)
+  {
+    List<CodeMapBox> children = box.Children.Select(WithPlanStatus).ToList();
+    PlanStatusSet status = planned!.StatusOf(PlanItemOf(box));
+    return box with { Children = children, PlanStatus = status };
+  }
+
+  private static PlanItemRef PlanItemOf(CodeMapBox box)
+  {
+    CodeOwner owner = box.Key.Owner;
+    if (box.Key.Key is CodeKey key && box.Kind is CodeNodeKind kind)
+    {
+      return PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(kind), owner, key);
+    }
+
+    if (owner.IsBuildUnit)
+    {
+      return PlanItemRef.ForBuildUnit(owner.ComponentId!, owner.BuildUnitId!);
+    }
+
+    if (owner.IsComponent)
+    {
+      return PlanItemRef.ForComponent(owner.ComponentId!);
+    }
+
+    return PlanItemRef.ForPackage(owner.PackageKey!);
   }
 
   private CodeMap BuildBoxLevel(CodeBoxKey scopeBox)
@@ -173,7 +231,7 @@ public sealed class CodeMapBuilder
     CodeBoxKey to = ComponentBoxKey(target.ComponentId!);
     LineShape shape = LineShapeFor(link, from, to);
     ItemId step = StepFor(link, shape);
-    lines.Add(from, to, shape.PatternId, shape.IsRollUp, step, link.PatternId, null);
+    lines.Add(from, to, shape.PatternId, shape.IsRollUp, step, link, null);
   }
 
   // Every saved link between build units with an end in the component, going out of it or coming
@@ -491,7 +549,7 @@ public sealed class CodeMapBuilder
       CodeMismatch? mismatch = isTargetInside ? null : MismatchOf(link.Target);
       LineShape shape = LineShapeFor(link, from, to);
       ItemId step = StepFor(link, shape);
-      lines.Add(from, to, shape.PatternId, shape.IsRollUp, step, link.PatternId, mismatch);
+      lines.Add(from, to, shape.PatternId, shape.IsRollUp, step, link, mismatch);
     }
   }
 

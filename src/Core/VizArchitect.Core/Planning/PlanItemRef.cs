@@ -1,0 +1,315 @@
+using VizArchitect.Core.Systems;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.Core.Planning;
+
+/// <summary>
+/// Names one item a plan changes: the system, a component, a build unit, an external system, an
+/// external package, a code node, or a link. A plan entry names its item by where the merge finds
+/// it once the entries of the items holding it are applied: for a changed item, its parent as
+/// planned and its own ID or key as it is now; for an added item, its new place.
+/// </summary>
+public sealed record PlanItemRef
+{
+  private PlanItemRef(
+    ItemKind kind,
+    ItemId? componentId,
+    ItemId? id,
+    CodeOwner? codeOwner,
+    CodeKey? codeKey,
+    Integration? link)
+  {
+    Kind = kind;
+    ComponentId = componentId;
+    Id = id;
+    CodeOwner = codeOwner;
+    CodeKey = codeKey;
+    Link = link;
+  }
+
+  /// <summary>What kind of item it is. A link has its source's kind.</summary>
+  public ItemKind Kind { get; }
+
+  /// <summary>The component a build unit is in; null for any other kind.</summary>
+  public ItemId? ComponentId { get; }
+
+  /// <summary>The item's own ID: the system's, a component's, a build unit's or an external system's.</summary>
+  public ItemId? Id { get; }
+
+  /// <summary>The build unit or package holding a code node, or the package itself.</summary>
+  public CodeOwner? CodeOwner { get; }
+
+  /// <summary>A code node's key; null for any other kind.</summary>
+  public CodeKey? CodeKey { get; }
+
+  /// <summary>The link, made by hand or found in code alike; null for any other kind.</summary>
+  public Integration? Link { get; }
+
+  /// <summary>Whether it names a link.</summary>
+  public bool IsLink => Link is not null;
+
+  /// <summary>Whether it names a code node.</summary>
+  public bool IsCodeNode => CodeKey is not null && Link is null;
+
+  /// <summary>
+  /// The open system, by its ID.
+  /// </summary>
+  public static PlanItemRef ForSystem(ItemId id) => new PlanItemRef(ItemKind.System, null, id, null, null, null);
+
+  /// <summary>
+  /// The component with this ID.
+  /// </summary>
+  public static PlanItemRef ForComponent(ItemId id) => new PlanItemRef(ItemKind.Component, null, id, null, null, null);
+
+  /// <summary>
+  /// The build unit with this ID in the component with that ID.
+  /// </summary>
+  public static PlanItemRef ForBuildUnit(ItemId componentId, ItemId id)
+  {
+    return new PlanItemRef(ItemKind.BuildUnit, componentId, id, null, null, null);
+  }
+
+  /// <summary>
+  /// The external system with this ID.
+  /// </summary>
+  public static PlanItemRef ForExternalSystem(ItemId id) => new PlanItemRef(ItemKind.ExternalSystem, null, id, null, null, null);
+
+  /// <summary>
+  /// The external package with this key.
+  /// </summary>
+  public static PlanItemRef ForPackage(string key)
+  {
+    CodeOwner owner = Systems.CodeOwner.ForPackage(key);
+    return new PlanItemRef(ItemKind.ExternalPackage, null, null, owner, null, null);
+  }
+
+  /// <summary>
+  /// The code node with this key, held by this build unit or package.
+  /// </summary>
+  /// <param name="kind">The node's kind of item (<see cref="SoftwareSystem.ItemKindOf"/>).</param>
+  /// <param name="owner">The build unit or package holding it.</param>
+  /// <param name="key">Its key.</param>
+  public static PlanItemRef ForCode(ItemKind kind, CodeOwner owner, CodeKey key)
+  {
+    return new PlanItemRef(kind, null, null, owner, key, null);
+  }
+
+  /// <summary>
+  /// The link, whether it was made by hand or found in code.
+  /// </summary>
+  public static PlanItemRef ForLink(Integration link)
+  {
+    Integration plain = link with { IsFromCode = false };
+    return new PlanItemRef(link.Source.Kind, null, null, null, null, plain);
+  }
+
+  /// <summary>
+  /// The item at one end of a link.
+  /// </summary>
+  public static PlanItemRef ForEnd(LinkEnd end)
+  {
+    if (end.IsCode)
+    {
+      return ForCode(end.Kind, end.CodeOwner!, end.CodeKey!);
+    }
+
+    if (end.Kind == ItemKind.BuildUnit)
+    {
+      return ForBuildUnit(end.ComponentId!, end.Id!);
+    }
+
+    if (end.Kind == ItemKind.ExternalSystem)
+    {
+      return ForExternalSystem(end.Id!);
+    }
+
+    return ForSystem(end.Id!);
+  }
+
+  /// <summary>
+  /// The item holding this one in the system, as the map shows it (code nodes in the system's
+  /// grouping), or null for the system itself. A link is held by its source.
+  /// </summary>
+  /// <param name="system">The system the item is in.</param>
+  public PlanItemRef? ParentOf(SoftwareSystem system)
+  {
+    if (Link is not null)
+    {
+      return ForEnd(Link.Source);
+    }
+
+    if (CodeKey is not null)
+    {
+      return CodeParentOf(system);
+    }
+
+    if (Kind == ItemKind.System)
+    {
+      return null;
+    }
+
+    if (Kind == ItemKind.BuildUnit)
+    {
+      return ForComponent(ComponentId!);
+    }
+
+    return ForSystem(system.Id);
+  }
+
+  /// <summary>
+  /// Whether this item is inside the other, at any depth.
+  /// </summary>
+  /// <param name="other">The item that might hold it.</param>
+  /// <param name="system">The system both are in.</param>
+  public bool IsInside(PlanItemRef other, SoftwareSystem system)
+  {
+    PlanItemRef? parent = ParentOf(system);
+    while (parent is not null)
+    {
+      if (parent == other)
+      {
+        return true;
+      }
+
+      parent = parent.ParentOf(system);
+    }
+
+    return false;
+  }
+
+  /// <summary>
+  /// The same item with each parent it names put through <paramref name="map"/>: a build unit's
+  /// component, a code item's build unit, and a link's two ends. Its own ID stays.
+  /// </summary>
+  public PlanItemRef WithParents(Func<PlanItemRef, PlanItemRef> map)
+  {
+    if (Link is not null)
+    {
+      LinkEnd source = map(ForEnd(Link.Source)).ToEnd();
+      LinkEnd target = map(ForEnd(Link.Target)).ToEnd();
+      return ForLink(Link with { Source = source, Target = target });
+    }
+
+    if (CodeKey is not null && CodeOwner!.IsBuildUnit)
+    {
+      PlanItemRef buildUnit = map(ForBuildUnit(CodeOwner.ComponentId!, CodeOwner.BuildUnitId!));
+      CodeOwner owner = Systems.CodeOwner.ForBuildUnit(buildUnit.ComponentId!, buildUnit.Id!);
+      return ForCode(Kind, owner, CodeKey);
+    }
+
+    if (CodeKey is not null)
+    {
+      PlanItemRef package = map(ForPackage(CodeOwner!.PackageKey!));
+      return ForCode(Kind, package.CodeOwner!, CodeKey);
+    }
+
+    if (Kind == ItemKind.BuildUnit)
+    {
+      ItemId componentId = map(ForComponent(ComponentId!)).Id!;
+      return ForBuildUnit(componentId, Id!);
+    }
+
+    return this;
+  }
+
+  /// <summary>
+  /// The same item with another ID of its own: a component, build unit, external system or the
+  /// system.
+  /// </summary>
+  public PlanItemRef WithId(ItemId id) => new PlanItemRef(Kind, ComponentId, id, CodeOwner, CodeKey, Link);
+
+  /// <summary>
+  /// The same item under a new key written as text: a code item's key, a package's key, or the
+  /// ID of any other item.
+  /// </summary>
+  public PlanItemRef WithKeyText(string text)
+  {
+    if (CodeKey is not null)
+    {
+      return ForCode(Kind, CodeOwner!, CodeKey.Parse(text));
+    }
+
+    if (Kind == ItemKind.ExternalPackage)
+    {
+      return ForPackage(text);
+    }
+
+    return WithId(ItemId.Parse(text));
+  }
+
+  /// <summary>
+  /// The same item named with <paramref name="to"/> wherever it names <paramref name="from"/>, as
+  /// itself or as a parent at any depth.
+  /// </summary>
+  public PlanItemRef Rekeyed(PlanItemRef from, PlanItemRef to)
+  {
+    PlanItemRef Swap(PlanItemRef place) => place == from ? to : place.WithParents(Swap);
+
+    return Swap(this);
+  }
+
+  /// <summary>
+  /// Whether this item sits inside <paramref name="parent"/> at any depth, judged from the names
+  /// alone: a build unit in its component, a code item in its build unit or component, and a link
+  /// at or inside either end.
+  /// </summary>
+  public bool IsUnder(PlanItemRef parent)
+  {
+    if (Link is not null)
+    {
+      return IsAtOrUnder(ForEnd(Link.Source), parent) || IsAtOrUnder(ForEnd(Link.Target), parent);
+    }
+
+    if (CodeKey is not null && CodeOwner!.IsBuildUnit)
+    {
+      PlanItemRef buildUnit = ForBuildUnit(CodeOwner.ComponentId!, CodeOwner.BuildUnitId!);
+      return IsAtOrUnder(buildUnit, parent);
+    }
+
+    if (CodeKey is not null)
+    {
+      return ForPackage(CodeOwner!.PackageKey!) == parent;
+    }
+
+    return Kind == ItemKind.BuildUnit && parent.Kind == ItemKind.Component && !parent.IsLink && ComponentId == parent.Id;
+  }
+
+  /// <summary>
+  /// The link end for this item: a system, build unit, external system, type or member.
+  /// </summary>
+  public LinkEnd ToEnd()
+  {
+    if (CodeKey is not null)
+    {
+      return LinkEnd.ForCode(Kind, CodeOwner!, CodeKey);
+    }
+
+    return Kind switch
+    {
+      ItemKind.BuildUnit => LinkEnd.ForBuildUnit(ComponentId!, Id!),
+      ItemKind.ExternalSystem => LinkEnd.ForExternalSystem(Id!),
+      _ => LinkEnd.ForSystem(Id!),
+    };
+  }
+
+  private static bool IsAtOrUnder(PlanItemRef item, PlanItemRef parent) => item == parent || item.IsUnder(parent);
+
+  private PlanItemRef CodeParentOf(SoftwareSystem system)
+  {
+    CodeNode? node = system.CodeNodeOf(CodeOwner!, CodeKey!);
+    CodeKey? parentKey = node?.ParentIn(system.CodeGrouping);
+    if (parentKey is not null)
+    {
+      CodeNode parentNode = system.CodeNodeOf(CodeOwner!, parentKey)!;
+      ItemKind parentKind = SoftwareSystem.ItemKindOf(parentNode.Kind);
+      return ForCode(parentKind, CodeOwner!, parentKey);
+    }
+
+    if (CodeOwner!.IsBuildUnit)
+    {
+      return ForBuildUnit(CodeOwner.ComponentId!, CodeOwner.BuildUnitId!);
+    }
+
+    return ForPackage(CodeOwner.PackageKey!);
+  }
+}

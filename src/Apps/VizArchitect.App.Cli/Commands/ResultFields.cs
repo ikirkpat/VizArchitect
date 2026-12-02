@@ -59,6 +59,15 @@ public static class ResultFields
     new ResultField("docs", CliText.DocsField),
     new ResultField("docs.manPage", CliText.DocsManPageField),
     new ResultField("docs.folder", CliText.DocsFolderField),
+    new ResultField("planFields", CliText.PlanFieldsField),
+  };
+
+  /// <summary>The fields any answer can carry when a command runs under a plan.</summary>
+  public static readonly IReadOnlyList<ResultField> PlanFields = new[]
+  {
+    new ResultField("planId", CliText.PlanIdAnswerField),
+    new ResultField("planStatus", CliText.PlanStatusAnswerField),
+    new ResultField("planProblem", CliText.PlanProblemAnswerField),
   };
 
   /// <summary>A system's details.</summary>
@@ -70,6 +79,16 @@ public static class ResultFields
     new ResultField("codeGrouping", CliText.CodeGroupingField),
     new ResultField("lastRefreshedAt", CliText.LastRefreshedAtField),
     new ResultField("codeLocation", CliText.SystemCodeLocationField),
+    new ResultField("plans", CliText.PlansField),
+    new ResultField("plans.id", CliText.IdField),
+    new ResultField("plans.title", CliText.PlanTitleField),
+    new ResultField("plan", CliText.PlanField),
+    new ResultField("plan.id", CliText.IdField),
+    new ResultField("plan.title", CliText.PlanTitleField),
+    new ResultField("plan.description", CliText.DescriptionField),
+    new ResultField("plan.links", CliText.PlanLinksField),
+    new ResultField("plan.createdAt", CliText.PlanCreatedAtField),
+    new ResultField("plan.updatedAt", CliText.PlanUpdatedAtField),
   };
 
   /// <summary>A list of components.</summary>
@@ -180,6 +199,39 @@ public static class ResultFields
     new ResultField("machine", CliText.CodeLocationMachineField),
     new ResultField("shared", CliText.CodeLocationSharedField),
     new ResultField("picked", CliText.CodeLocationPickedField),
+  };
+
+  /// <summary><c>package add</c> and <c>package edit</c>'s result.</summary>
+  public static readonly IReadOnlyList<ResultField> Package = new[]
+  {
+    new ResultField("package.key", CliText.PackageKeyField),
+    new ResultField("package.name", CliText.NameField),
+    new ResultField("package.version", CliText.PackageVersionField),
+  };
+
+  /// <summary><c>code kinds</c>' result.</summary>
+  public static readonly IReadOnlyList<ResultField> PlanningKinds = new[]
+  {
+    new ResultField("kinds", CliText.PlanningKindsField),
+    new ResultField("kinds.kind", CliText.PlanningKindField),
+    new ResultField("kinds.labels", CliText.PlanningLabelsField),
+    new ResultField("kinds.details", CliText.PlanningDetailsField),
+    new ResultField("kinds.details.name", CliText.PlanningDetailNameField),
+    new ResultField("kinds.details.label", CliText.PlanningDetailLabelField),
+    new ResultField("kinds.details.isList", CliText.PlanningDetailIsListField),
+  };
+
+  /// <summary>The result of a command that changes one code item.</summary>
+  public static readonly IReadOnlyList<ResultField> Box = new[]
+  {
+    new ResultField("box", CliText.BoxField),
+    new ResultField("box.key", CliText.BoxKeyField),
+    new ResultField("box.kind", CliText.BoxKindField),
+    new ResultField("box.name", CliText.NameField),
+    new ResultField("box.ownership", CliText.BoxOwnershipField),
+    new ResultField("box.canOpen", CliText.BoxCanOpenField),
+    new ResultField("box.isOpen", CliText.BoxIsOpenField),
+    new ResultField("box.children", CliText.BoxChildrenField),
   };
 
   /// <summary><c>code grouping</c>'s result.</summary>

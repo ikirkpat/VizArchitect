@@ -54,6 +54,8 @@ ends it); `EditLock`, `EditLockRecord` and `.vizarchitect.lock` in the code.
 
 - **belongs to** [System Folder](system-folder.md) — kept in it as one file
 - **controls who may change** [System](../map/system.md)
+- **controls who may change** [Plan](../planning/plan.md) — starting, editing, reverting and
+  deleting one
 
 **Sources:** [Request 009](../../../specs/009-cli-for-agents/request.md),
 [Request 009 design](../../../specs/009-cli-for-agents/architecture/system-architecture.md),

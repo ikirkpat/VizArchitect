@@ -41,6 +41,24 @@ public static class WindowText
   /// <summary>Edit → Edit System Code Location: sets where the open system's code is.</summary>
   public const string EditSystemCodeLocation = "Edit System _Code Location";
 
+  /// <summary>The Plan menu.</summary>
+  public const string Plan = "_Plan";
+
+  /// <summary>Plan → New Plan…: starts a plan and opens it.</summary>
+  public const string NewPlan = "_New Plan…";
+
+  /// <summary>Plan → Open Plan…: picks a plan and shows the system as planned.</summary>
+  public const string OpenPlan = "_Open Plan…";
+
+  /// <summary>Plan → Close Plan: shows the actual state again.</summary>
+  public const string ClosePlan = "_Close Plan";
+
+  /// <summary>Plan → Edit Plan…: changes the open plan's details.</summary>
+  public const string EditPlan = "_Edit Plan…";
+
+  /// <summary>Plan → Delete Plan…: deletes the open plan, after asking.</summary>
+  public const string DeletePlan = "_Delete Plan…";
+
   /// <summary>The View menu.</summary>
   public const string View = "_View";
 

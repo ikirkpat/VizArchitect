@@ -128,7 +128,7 @@ public static class ItemFinder
           FoundPlace place = PlaceOfNode(owner, parentKey, ancestors);
           CodeScope level = CodeScope.ForBox(new CodeBoxKey(owner, parentKey));
           CodeBoxKey box = new CodeBoxKey(owner, node.Key);
-          found.Add(new FoundItem(node.Name, node.KindLabel, context, place, level, null, box));
+          found.Add(new FoundItem(node.Name, node.KindLabel, context, place, level, null, box, node.Kind));
         }
 
         List<CodeKey> nodeAncestors = ancestors.Append(node.Key).ToList();

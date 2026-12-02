@@ -21,6 +21,7 @@ namespace VizArchitect.Core.Api;
 /// Set on a rolled-up line between two build units that no saved link of its pattern joins: the
 /// code uses a build unit nothing says it references.
 /// </param>
+/// <param name="PlanStatus">What the open plan does to it; null with no plan open.</param>
 public sealed record CodeLineDto(
   CodeBoxRef From,
   CodeBoxRef To,
@@ -32,4 +33,5 @@ public sealed record CodeLineDto(
   bool IsRollUp = false,
   IntegrationRef? Link = null,
   bool IsMissingReference = false,
-  LinkPointNamesDto? LinkPoints = null);
+  LinkPointNamesDto? LinkPoints = null,
+  PlanStatusDto? PlanStatus = null);

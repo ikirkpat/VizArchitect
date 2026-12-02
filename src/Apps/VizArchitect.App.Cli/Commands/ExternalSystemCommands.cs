@@ -36,6 +36,7 @@ public sealed class ExternalSystemCommands
     group.Add(BuildAdd());
     group.Add(BuildEdit());
     group.Add(BuildRemove());
+    group.Add(BuildRevert());
     return group;
   }
 
@@ -146,6 +147,15 @@ public sealed class ExternalSystemCommands
     });
 
     return command;
+  }
+
+  private Command BuildRevert()
+  {
+    Argument<string> idArgument = ItemOptions.IdArgument();
+    return new RevertVerb(options, runner).Build(
+      CliText.ExternalSystemRevertCommand,
+      (parseResult, openSystem) => PlanItemRef.ForExternalSystem(ItemId.Parse(parseResult.GetRequiredValue(idArgument))),
+      idArgument);
   }
 
   private Command BuildRemove()

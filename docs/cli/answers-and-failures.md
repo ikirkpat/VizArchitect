@@ -25,6 +25,7 @@ A command that failed:
 - Dates and times are ISO 8601 with an offset, such as `2026-12-01T10:00:37.3486599-05:00`.
 - `error.message` is written for the reader, in the same words the desktop app would show.
 - `error.lock` is there only for a `locked` failure.
+- `planId` is there only when the command ran under a plan (see [Plans](#plans)).
 
 The one exception is `vizarchitect man` without `--json`, which prints the man page's roff text
 and nothing else. Its failures are still JSON answers.
@@ -100,20 +101,22 @@ Scopes, boxes and link ends are written as text, the same way going in and comin
 | `package:<name>@<version>` | An external package a build unit uses. |
 | `node:<owner>#<code key>` | A namespace, folder, file, type or member inside a build unit or package, such as `node:build-unit:orders/api#N:VizArchitect`. |
 | `external-system:<id>` | An external system (link ends only). |
+| `link:<source>-><target>` | A link, by its two ends in the forms above (plan change entries only). |
 
 ## Results
 
 ### `{}`
 
-`component remove`, `build-unit remove`, `external-system remove`, `link remove` and `unlock` have
-nothing to report.
+`component remove`, `build-unit remove`, `external-system remove`, `link remove`, `code remove`,
+`package remove`, every `revert` and `unlock` have nothing to report.
 
 ### System details
 
 `system show`, `system create`, `system edit`.
 
 ```text
-{ id, name, description?, codeGrouping, lastRefreshedAt?, codeLocation? }
+{ id, name, description?, codeGrouping, lastRefreshedAt?, codeLocation?,
+  plans?: [{ id, title }], plan?: { ... }, changes?: [{ ... }] }
 ```
 
 | Field | Meaning |
@@ -124,6 +127,9 @@ nothing to report.
 | `codeGrouping` | How code is grouped on the map: `namespace` or `folder`. |
 | `lastRefreshedAt` | When Refresh All last ran, if ever. |
 | `codeLocation` | Where its code is on this machine (the code location in use), if set. |
+| `plans` | `system show` only: every plan, `{ id, title }`. |
+| `plan` | The plan in use, if any (see [Plans](#plans)). |
+| `changes` | `system show` under a plan: the plan's change tree (see [Plans](#plans)). |
 
 ### Components and external systems
 
@@ -328,7 +334,7 @@ nothing to report.
 ```text
 { commands: [{ path, description, arguments: [{ name, isRequired, description }], options: [...],
                result, resultFields: [{ name, meaning }], failures: [{ kind, when }] }],
-  docs: { manPage, folder } }
+  docs: { manPage, folder }, planFields: [{ name, meaning }] }
 ```
 
 | Field | Meaning |
@@ -341,3 +347,45 @@ nothing to report.
 | `commands.failures` | Each kind of failure it can give, and when. |
 | `docs.manPage` | How to open the man page once `vizarchitect man --install` has run. |
 | `docs.folder` | The full path of this docs folder. |
+| `planFields` | The fields a plan adds to every answer and item: `planId`, `planStatus`, `planProblem`. |
+
+## Plans
+
+With `--plan <id>` or `VIZARCHITECT_PLAN` set (and no `--no-plan`), every command runs under that
+plan. Reads show the system as planned; changes go into the plan, and the system itself is left
+alone. See [guides/plans.md](guides/plans.md).
+
+```json
+{ "ok": true, "planId": "add-payments", "result": { ... } }
+```
+
+| Field | Where | Meaning |
+|---|---|---|
+| `planId` | The answer | The plan the command ran under. |
+| `planStatus` | Each item read | What the plan does to it: a list of `new`, `removed`, `modified`, `renamed`, `moved` or `unchanged`, such as `["renamed", "moved"]`. |
+| `planProblem` | Each item read | Why its change no longer lines up with the system, such as `This already exists in the code.` Left out when it does. |
+
+A plan:
+
+```text
+{ id, title, description?, links: [url], createdAt, updatedAt }
+```
+
+A change in `system show`'s `changes` tree:
+
+```text
+{ item, kind, name, planStatus, what?, planProblem?, level?, children: [ ... ] }
+```
+
+| Field | Meaning |
+|---|---|
+| `item` | The item, in its [text form](#text-forms); a link is `link:<source>-><target>`. Pass it to its group's `revert`. |
+| `kind` | Its kind label, such as `«component»` or `«class»`. |
+| `name` | Its name as planned. |
+| `planStatus` | As above. |
+| `what` | What a rename or move was from, such as `renamed from Sales`. |
+| `planProblem` | As above. |
+| `level` | The `map show --scope` that shows it; left out for the system and external systems. |
+| `children` | The changes inside it. The tree follows the map: system, components, build units, namespaces or folders, types. A member's change shows on its type, a removed box without what's inside it, and a link under the box its source is drawn in. |
+
+A command marked **Plan only** in [commands.md](commands.md) fails as `rule` without a plan.

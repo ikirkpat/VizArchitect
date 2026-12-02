@@ -9,4 +9,10 @@ namespace VizArchitect.App.Cli.Running;
 /// <param name="IsText">Whether to print readable text instead of JSON.</param>
 /// <param name="Output">Where to print the answer.</param>
 /// <param name="SessionId">The token of the session a change runs in, or null for none.</param>
-public sealed record CommandCall(string? SystemFilePath, bool IsText, TextWriter Output, string? SessionId = null);
+/// <param name="PlanId">The plan the command runs under, or null for the actual state.</param>
+public sealed record CommandCall(
+  string? SystemFilePath,
+  bool IsText,
+  TextWriter Output,
+  string? SessionId = null,
+  string? PlanId = null);

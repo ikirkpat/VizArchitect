@@ -9,6 +9,8 @@ namespace VizArchitect.Core.Systems;
 /// </summary>
 public sealed class CodeNode
 {
+  private static readonly IReadOnlyDictionary<string, string> NoDetails = new Dictionary<string, string>();
+
   /// <summary>
   /// Creates a code node.
   /// </summary>
@@ -22,6 +24,8 @@ public sealed class CodeNode
   /// Where it's written, for a type or member of a build unit; null for other nodes, and for ones
   /// generated before places were noted.
   /// </param>
+  /// <param name="description">A plan's description of it; null for code that was read.</param>
+  /// <param name="details">A plan's detail fields for it, by name; none for code that was read.</param>
   public CodeNode(
     CodeKey key,
     CodeNodeKind kind,
@@ -29,8 +33,12 @@ public sealed class CodeNode
     string name,
     CodeKey? namespaceParent,
     CodeKey? folderParent,
-    CodeSpot? spot = null)
+    CodeSpot? spot = null,
+    string? description = null,
+    IReadOnlyDictionary<string, string>? details = null)
   {
+    Description = description;
+    Details = details ?? NoDetails;
     Key = key;
     Kind = kind;
     KindLabel = kindLabel;
@@ -42,6 +50,12 @@ public sealed class CodeNode
 
   /// <summary>Its key, unique within its build unit or package.</summary>
   public CodeKey Key { get; }
+
+  /// <summary>A plan's description of it; null for code that was read.</summary>
+  public string? Description { get; }
+
+  /// <summary>A plan's detail fields for it, by name, such as a method's parameters; empty for code that was read.</summary>
+  public IReadOnlyDictionary<string, string> Details { get; }
 
   /// <summary>Its language-neutral kind.</summary>
   public CodeNodeKind Kind { get; }

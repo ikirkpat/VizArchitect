@@ -78,6 +78,15 @@
     rdfs:label "Type" ;
     rdfs:comment "A public class, abstract class, struct, interface, record, enum or delegate in a build unit's code or touched in an external package, which holds members and can call, be called, inherit and implement." .
 
+# Planning
+:Plan a owl:Class ;
+    rdfs:label "Plan" ;
+    rdfs:comment "A named set of proposed changes to one system, kept in its system folder as a difference from its actual state, which a planner starts, changes and deletes and a reviewer opens to see the system as if the changes were built." .
+
+:PlanChange a owl:Class ;
+    rdfs:label "Plan Change" ;
+    rdfs:comment "One thing a plan adds, removes, modifies, renames or moves on the map, marked by its plan status, shown in that status's color on the map and in the plan's change list, and flagged when it no longer lines up with the actual state." .
+
 # Storage
 :CodeLocation a owl:Class ;
     rdfs:label "Code Location" ;
@@ -144,6 +153,61 @@
     rdfs:domain :BuildUnit ;
     rdfs:range :Type .
 
+:changesBuildUnit a owl:ObjectProperty ;
+    rdfs:label "changes" ;
+    rdfs:domain :PlanChange ;
+    rdfs:range :BuildUnit .
+
+:changesCodeFile a owl:ObjectProperty ;
+    rdfs:label "changes" ;
+    rdfs:domain :PlanChange ;
+    rdfs:range :CodeFile .
+
+:changesCodeFolder a owl:ObjectProperty ;
+    rdfs:label "changes" ;
+    rdfs:domain :PlanChange ;
+    rdfs:range :CodeFolder .
+
+:changesComponent a owl:ObjectProperty ;
+    rdfs:label "changes" ;
+    rdfs:domain :PlanChange ;
+    rdfs:range :Component .
+
+:changesExternalPackage a owl:ObjectProperty ;
+    rdfs:label "changes" ;
+    rdfs:domain :PlanChange ;
+    rdfs:range :ExternalPackage .
+
+:changesExternalSystem a owl:ObjectProperty ;
+    rdfs:label "changes" ;
+    rdfs:domain :PlanChange ;
+    rdfs:range :ExternalSystem .
+
+:changesIntegration a owl:ObjectProperty ;
+    rdfs:label "changes" ;
+    rdfs:domain :PlanChange ;
+    rdfs:range :Integration .
+
+:changesMember a owl:ObjectProperty ;
+    rdfs:label "changes" ;
+    rdfs:domain :PlanChange ;
+    rdfs:range :Member .
+
+:changesNamespace a owl:ObjectProperty ;
+    rdfs:label "changes" ;
+    rdfs:domain :PlanChange ;
+    rdfs:range :Namespace .
+
+:changesSystem a owl:ObjectProperty ;
+    rdfs:label "changes" ;
+    rdfs:domain :PlanChange ;
+    rdfs:range :System .
+
+:changesType a owl:ObjectProperty ;
+    rdfs:label "changes" ;
+    rdfs:domain :PlanChange ;
+    rdfs:range :Type .
+
 :codeFileHasMembers a owl:ObjectProperty ;
     rdfs:label "has many" ;
     rdfs:domain :CodeFile ;
@@ -183,6 +247,11 @@
     rdfs:label "has many" ;
     rdfs:domain :CodeFolder ;
     rdfs:range :TargetIntegrationPoint .
+
+:controlsWhoMayChangePlan a owl:ObjectProperty ;
+    rdfs:label "controls who may change" ;
+    rdfs:domain :EditLock ;
+    rdfs:range :Plan .
 
 :controlsWhoMayChangeSystem a owl:ObjectProperty ;
     rdfs:label "controls who may change" ;
@@ -324,6 +393,11 @@
     rdfs:domain :Type ;
     rdfs:range :Member .
 
+:hasPlans a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :System ;
+    rdfs:range :Plan .
+
 :hasSourceIntegrationPoints a owl:ObjectProperty ;
     rdfs:label "has many" ;
     rdfs:domain :BuildUnit ;
@@ -349,6 +423,11 @@
     rdfs:domain :SystemFolder ;
     rdfs:range :ExternalSystem .
 
+:holdsPlans a owl:ObjectProperty ;
+    rdfs:label "holds many" ;
+    rdfs:domain :SystemFolder ;
+    rdfs:range :Plan .
+
 :holdsSystem a owl:ObjectProperty ;
     rdfs:label "holds one" ;
     rdfs:domain :SystemFolder ;
@@ -363,6 +442,16 @@
     rdfs:label "rolls up into" ;
     rdfs:domain :IntegrationPattern ;
     rdfs:range :IntegrationPattern .
+
+:isCheckedAgainstActualState a owl:ObjectProperty ;
+    rdfs:label "is checked against" ;
+    rdfs:domain :PlanChange ;
+    rdfs:range :ActualState .
+
+:isTheBaseOfPlan a owl:ObjectProperty ;
+    rdfs:label "is the base of" ;
+    rdfs:domain :ActualState ;
+    rdfs:range :Plan .
 
 :memberHasSourceIntegrationPoints a owl:ObjectProperty ;
     rdfs:label "has many" ;
@@ -423,6 +512,36 @@
     rdfs:label "pairs with" ;
     rdfs:domain :IntegrationPattern ;
     rdfs:range :TargetIntegrationPoint .
+
+:planHasPlanChanges a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :Plan ;
+    rdfs:range :PlanChange .
+
+:planHoldsBuildUnits a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Plan ;
+    rdfs:range :BuildUnit .
+
+:planHoldsComponents a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Plan ;
+    rdfs:range :Component .
+
+:planHoldsExternalPackages a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Plan ;
+    rdfs:range :ExternalPackage .
+
+:planHoldsExternalSystems a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Plan ;
+    rdfs:range :ExternalSystem .
+
+:planHoldsIntegrations a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Plan ;
+    rdfs:range :Integration .
 
 :pointsToCodeLocation a owl:ObjectProperty ;
     rdfs:label "points to" ;

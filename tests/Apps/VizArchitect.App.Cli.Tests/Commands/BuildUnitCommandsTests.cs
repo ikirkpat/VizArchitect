@@ -8,6 +8,28 @@ namespace VizArchitect.App.Cli.Tests.Commands;
 
 public class BuildUnitCommandsTests
 {
+  private static readonly PlanDto Payments = new PlanDto(ItemId.Parse("add-payments"), "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch);
+
+  [Fact]
+  public async Task Remove_UnderAPlan_ListStillShowsIt()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    openSystem.StartWithPlans(Payments);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer removed = await run.Run("build-unit", "remove", "core", "data", "--plan", "add-payments");
+    CliAnswer listed = await run.Run("build-unit", "list", "--component", "core", "--plan", "add-payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, removed.ExitCode);
+    Assert.Equal("add-payments", removed.Json.GetProperty("planId").GetString());
+    List<JsonElement> buildUnits = listed.Result.GetProperty("buildUnits").EnumerateArray().ToList();
+    Assert.Contains(buildUnits, buildUnit => buildUnit.GetProperty("id").GetString() == "data");
+  }
+
   [Fact]
   public async Task List_WithComponent_PrintsOnlyItsBuildUnits_WithCodeStatus()
   {
@@ -86,5 +108,45 @@ public class BuildUnitCommandsTests
     Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
     Assert.Equal(new[] { nameof(IOpenSystem.RemoveBuildUnit), nameof(IOpenSystem.Save) }, openSystem.Calls);
     Assert.Single(openSystem.Current.Components[0].BuildUnits);
+  }
+
+  [Fact]
+  public async Task Move_UnderAPlan_MovesIt()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    openSystem.StartWithPlans(Payments);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("build-unit", "move", "core", "data", "--to", "billing", "--plan", "add-payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.MoveBuildUnit), write.Method);
+    Assert.Equal(new object?[] { SampleSystem.CoreId, SampleSystem.DataId, SampleSystem.BillingId }, write.Arguments);
+    JsonElement buildUnit = answer.Result.GetProperty("buildUnit");
+    Assert.Equal("data", buildUnit.GetProperty("id").GetString());
+    Assert.Equal("billing", buildUnit.GetProperty("componentId").GetString());
+  }
+
+  [Fact]
+  public async Task Revert_UnderAPlan_RevertsIt()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutInWithAPlan(sessions);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("build-unit", "revert", "core", "data", "--plan", "add-payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.RevertPlanItem), write.Method);
+    Assert.Equal(new object?[] { PlanItemRef.ForBuildUnit(SampleSystem.CoreId, SampleSystem.DataId) }, write.Arguments);
   }
 }

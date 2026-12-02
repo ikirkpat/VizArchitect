@@ -29,7 +29,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
     {
       new MapMenuItemViewModel(MapText.AddComponent, AddComponentCommand),
     };
-    BoxMenuItems = new[]
+    LevelBoxMenuItems = new[]
     {
       new MapMenuItemViewModel(MapText.Open, OpenSelectedComponentCommand),
       new MapMenuItemViewModel(MapText.EditComponent, EditComponentCommand),
@@ -47,7 +47,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   public override IReadOnlyList<MapMenuItemViewModel> MapMenuItems { get; }
 
   /// <inheritdoc />
-  public override IReadOnlyList<MapMenuItemViewModel> BoxMenuItems { get; }
+  protected override IReadOnlyList<MapMenuItemViewModel> LevelBoxMenuItems { get; }
 
   /// <inheritdoc />
   public override string EmptyHint => MapText.EmptySystemHint;
@@ -62,13 +62,16 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   public override IAsyncRelayCommand RemoveSelectedCommand => RemoveComponentCommand;
 
   /// <inheritdoc />
+  protected override PlanItemRef? PlanItemOf(MapBoxViewModel box) => PlanItemRef.ForComponent(box.Id!);
+
+  /// <inheritdoc />
   protected override void Reload(ItemIdChange? idChange)
   {
     List<MapBoxViewModel> boxes = new List<MapBoxViewModel>();
     foreach (ComponentDto component in OpenSystem.Current.Components)
     {
       string? previousKey = PreviousKeyOf(component, idChange);
-      boxes.Add(new MapBoxViewModel(component.Id, component.Name, previousKey));
+      boxes.Add(new MapBoxViewModel(component.Id, component.Name, previousKey, planStatus: component.PlanStatus));
     }
 
     ReplaceBoxes(boxes);
@@ -77,7 +80,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
 
   /// <inheritdoc />
   /// <remarks>Show Breakdown on a "references code in" line.</remarks>
-  public override IReadOnlyList<MapMenuItemViewModel> LineMenuItems => BreakdownMenuItems().ToList();
+  protected override IReadOnlyList<MapMenuItemViewModel> LevelLineMenuItems => BreakdownMenuItems().ToList();
 
   // The "references code in" lines Core rolls up from the code links between components, drawn
   // between their boxes, which are keyed by the components' IDs.

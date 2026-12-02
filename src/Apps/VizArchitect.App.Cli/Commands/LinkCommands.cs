@@ -42,6 +42,7 @@ public sealed class LinkCommands
     group.Add(BuildTargets());
     group.Add(BuildAddOrRemove(CommandNames.Add, CliText.LinkAddCommand, CliText.LinkResult, ResultFields.Link));
     group.Add(BuildAddOrRemove(CommandNames.Remove, CliText.LinkRemoveCommand, CliText.EmptyResult, ResultFields.Empty));
+    group.Add(BuildRevert());
     return group;
   }
 
@@ -128,16 +129,44 @@ public sealed class LinkCommands
       {
         return runner.Change(
           call,
-          openSystem => openSystem.AddIntegration(link.Parse(openSystem.Current.Id)),
+          openSystem => openSystem.AddIntegration(Parse(openSystem, link)),
           openSystem => Added(openSystem, link));
       }
 
       return runner.Change(
         call,
-        openSystem => openSystem.RemoveIntegration(link.Parse(openSystem.Current.Id)),
+        openSystem => openSystem.RemoveIntegration(Parse(openSystem, link)),
         openSystem => new EmptyOutput());
     });
 
+    return command;
+  }
+
+  private Command BuildRevert()
+  {
+    Argument<string> sourceArgument = new Argument<string>(SourceArgumentName) { Description = CliText.LinkSourceArgument };
+    Argument<string> targetArgument = new Argument<string>(TargetArgumentName) { Description = CliText.LinkTargetArgument };
+    Option<string> sourcePointOption = RequiredOption(OptionNames.SourcePoint, CliText.SourcePointOption);
+    Option<string> targetPointOption = RequiredOption(OptionNames.TargetPoint, CliText.TargetPointOption);
+    Option<string> patternOption = RequiredOption(OptionNames.Pattern, CliText.PatternOption);
+
+    CliCommand command = new RevertVerb(options, runner).Build(
+      CliText.LinkRevertCommand,
+      (parseResult, openSystem) =>
+      {
+        LinkText link = new LinkText(
+          parseResult.GetRequiredValue(sourceArgument),
+          parseResult.GetRequiredValue(sourcePointOption),
+          parseResult.GetRequiredValue(targetArgument),
+          parseResult.GetRequiredValue(targetPointOption),
+          parseResult.GetRequiredValue(patternOption));
+        return PlanItemRef.ForLink(Parse(openSystem, link));
+      },
+      sourceArgument,
+      targetArgument);
+    command.Add(sourcePointOption);
+    command.Add(targetPointOption);
+    command.Add(patternOption);
     return command;
   }
 
@@ -150,10 +179,26 @@ public sealed class LinkCommands
     };
   }
 
+  private static IntegrationRef Parse(IOpenSystem openSystem, LinkText link)
+  {
+    return link.Parse(openSystem.Current.Id, node => CodeBoxes.LinkKindOf(openSystem, node));
+  }
+
+  // A link between code isn't one of the system's links, so it's answered as it was given.
   private static SingleLinkOutput Added(IOpenSystem openSystem, LinkText link)
   {
-    IntegrationRef added = link.Parse(openSystem.Current.Id);
-    IntegrationDto integration = openSystem.Current.Integrations.First(candidate => candidate.Link == added);
+    IntegrationRef added = Parse(openSystem, link);
+    IntegrationDto? integration = openSystem.Current.Integrations.FirstOrDefault(candidate => candidate.Link == added);
+    if (integration is null)
+    {
+      string patternName = openSystem.IntegrationPatterns
+        .Where(pattern => pattern.Id == added.PatternId)
+        .Select(pattern => pattern.Name)
+        .FirstOrDefault(added.PatternId.Value);
+
+      integration = new IntegrationDto(added, patternName, false);
+    }
+
     return new SingleLinkOutput(OutputMapper.LinkOf(integration));
   }
 
@@ -173,7 +218,7 @@ public sealed class LinkCommands
   private static LinkTargetsOutput Targets(IOpenSystem openSystem, string sourceText, string pointText)
   {
     ItemId systemId = openSystem.Current.Id;
-    LinkEndRef source = ScopeText.ParseLinkEnd(sourceText, systemId);
+    LinkEndRef source = ScopeText.ParseLinkEnd(sourceText, systemId, node => CodeBoxes.LinkKindOf(openSystem, node));
     ItemId pointId = ItemId.Parse(pointText);
     LinkTargetsDto targets = openSystem.LinkTargetsFor(source, pointId);
 
@@ -183,6 +228,11 @@ public sealed class LinkCommands
       LinkEndRef targetEnd = TargetEndOf(source, target.Key, systemId);
       string item = ScopeText.Format(targetEnd);
       outputs.Add(OutputMapper.LinkTargetOf(item, target.Value));
+    }
+
+    foreach (KeyValuePair<CodeBoxRef, LinkTargetDto> target in targets.CodeTargets ?? new Dictionary<CodeBoxRef, LinkTargetDto>())
+    {
+      outputs.Add(OutputMapper.LinkTargetOf(ScopeText.Format(target.Key), target.Value));
     }
 
     return new LinkTargetsOutput(outputs);

@@ -20,6 +20,9 @@ public partial class BuildUnitDialog : RuleCheckedDialog
   /// <summary>The name of the language adapter picker.</summary>
   public const string LanguageAdapterBoxName = "LanguageAdapterBox";
 
+  /// <summary>The name of the component picker, shown when editing in a plan.</summary>
+  public const string ComponentBoxName = "ComponentBox";
+
   /// <summary>
   /// Creates the dialog for its view model.
   /// </summary>

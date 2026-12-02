@@ -12,7 +12,7 @@
     <TextBlock Text="{x:Static text:DialogText.UnsavedQuestion}" TextWrapping="Wrap" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
       <Button Content="{x:Static text:DialogText.Save}" IsDefault="True" Click="OnSave" />
-      <Button Content="{x:Static text:DialogText.Discard}" Click="OnDiscard" />
+      <Button x:Name="DiscardButton" Content="{x:Static text:DialogText.Discard}" Click="OnDiscard" />
       <Button Content="{x:Static text:DialogText.Cancel}" IsCancel="True" Click="OnCancel" />
     </StackPanel>
   </StackPanel>

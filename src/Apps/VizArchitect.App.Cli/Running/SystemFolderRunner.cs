@@ -10,7 +10,8 @@ namespace VizArchitect.App.Cli.Running;
 /// <see cref="ErrorKinds.Usage"/>, a change refused because another app holds the edit lock is
 /// <see cref="ErrorKinds.Locked"/>, a broken rule is <see cref="ErrorKinds.Rule"/>, a folder
 /// that can't be read is <see cref="ErrorKinds.Folder"/>, and a disk problem is
-/// <see cref="ErrorKinds.Disk"/>.
+/// <see cref="ErrorKinds.Disk"/>. Under a plan, the plan is opened before the command runs, and
+/// every answer, success or failure, carries its ID.
 /// </summary>
 public sealed class SystemFolderRunner
 {
@@ -57,12 +58,12 @@ public sealed class SystemFolderRunner
   /// <returns>The command's exit code.</returns>
   public Task<int> Read(CommandCall call, Func<IOpenSystem, object> answer)
   {
-    return Run(call, async () =>
+    return RunOn(call, async () =>
     {
       IOpenSystem openSystem = await Open(call, null);
       try
       {
-        return answer(openSystem);
+        return AnsweredOn(openSystem, call, answer);
       }
       finally
       {
@@ -97,14 +98,14 @@ public sealed class SystemFolderRunner
   /// <returns>The command's exit code.</returns>
   public Task<int> Change(CommandCall call, Func<IOpenSystem, Task> change, Func<IOpenSystem, object> answer)
   {
-    return Run(call, async () =>
+    return RunOn(call, async () =>
     {
       IOpenSystem openSystem = await Open(call, call.SessionId);
       try
       {
         await change(openSystem);
         await openSystem.Save(null);
-        return answer(openSystem);
+        return AnsweredOn(openSystem, call, answer);
       }
       finally
       {
@@ -121,13 +122,13 @@ public sealed class SystemFolderRunner
   /// <returns>The command's exit code.</returns>
   public Task<int> ChangeThisMachine(CommandCall call, Func<IOpenSystem, Task> change, Func<IOpenSystem, object> answer)
   {
-    return Run(call, async () =>
+    return RunOn(call, async () =>
     {
       IOpenSystem openSystem = await Open(call, null);
       try
       {
         await change(openSystem);
-        return answer(openSystem);
+        return AnsweredOn(openSystem, call, answer);
       }
       finally
       {
@@ -142,10 +143,10 @@ public sealed class SystemFolderRunner
   /// <returns>The command's exit code.</returns>
   public Task<int> Run(CommandCall call, Func<Task<object>> work)
   {
-    return Answer(call, async writer =>
+    return RunOn(call, async () =>
     {
       object result = await work();
-      return writer.Ok(result, call.IsText);
+      return new Answered(result, call.PlanId);
     });
   }
 
@@ -164,6 +165,24 @@ public sealed class SystemFolderRunner
     });
   }
 
+  private Task<int> RunOn(CommandCall call, Func<Task<Answered>> work)
+  {
+    return Answer(call, async writer =>
+    {
+      Answered answered = await work();
+      return writer.Ok(answered.Result, call.IsText, answered.PlanId);
+    });
+  }
+
+  // The plan open after the command, which a command can start, rename or delete; else the one
+  // it was called under.
+  private static Answered AnsweredOn(IOpenSystem openSystem, CommandCall call, Func<IOpenSystem, object> answer)
+  {
+    object result = answer(openSystem);
+    string? planId = openSystem.OpenPlanId?.Value ?? call.PlanId;
+    return new Answered(result, planId);
+  }
+
   private static async Task<int> Answer(CommandCall call, Func<AnswerWriter, Task<int>> printResult)
   {
     AnswerWriter writer = new AnswerWriter(call.Output);
@@ -180,7 +199,7 @@ public sealed class SystemFolderRunner
     {
       LockOutput holder = new LockOutput(exception.Holder, exception.Since, exception.Machine);
       ErrorOutput error = new ErrorOutput(ErrorKinds.Locked, exception.Message, holder);
-      return writer.Fail(error, call.IsText);
+      return writer.Fail(error, call.IsText, call.PlanId);
     }
     catch (DomainRuleException exception)
     {
@@ -201,16 +220,34 @@ public sealed class SystemFolderRunner
   }
 
   // Every command closes the system it opened, which lets go of a one-off command's lock even
-  // when the change failed; a session's lock stays until unlock.
-  private Task<IOpenSystem> Open(CommandCall call, string? sessionId)
+  // when the change failed; a session's lock stays until unlock. So does one whose plan can't be
+  // opened.
+  private async Task<IOpenSystem> Open(CommandCall call, string? sessionId)
   {
     string systemFilePath = SystemFilePathOf(call);
-    return sessions.Open(systemFilePath, sessionId);
+    IOpenSystem openSystem = await sessions.Open(systemFilePath, sessionId);
+    if (call.PlanId is null)
+    {
+      return openSystem;
+    }
+
+    try
+    {
+      openSystem.OpenPlan(ItemId.Parse(call.PlanId));
+      return openSystem;
+    }
+    catch
+    {
+      openSystem.Close();
+      throw;
+    }
   }
 
   private static int Fail(AnswerWriter writer, CommandCall call, string kind, Exception exception)
   {
     ErrorOutput error = new ErrorOutput(kind, exception.Message, null);
-    return writer.Fail(error, call.IsText);
+    return writer.Fail(error, call.IsText, call.PlanId);
   }
+
+  private sealed record Answered(object Result, string? PlanId);
 }

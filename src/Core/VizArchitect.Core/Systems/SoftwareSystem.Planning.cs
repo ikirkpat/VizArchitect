@@ -1,0 +1,518 @@
+using VizArchitect.Core.Systems.Integrations;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.Core.Systems;
+
+/// <summary>
+/// The changes only a plan makes: code items, packages and code links that aren't written yet, and
+/// moving a build unit to another component. They're only ever made on a plan's shown copy; in the
+/// actual state, code still comes only from generating it. They follow the same rules as generated
+/// code: the parent exists, the key is unique in its owner, the kind fits the parent, and code links
+/// pair allowed points.
+/// </summary>
+public sealed partial class SoftwareSystem
+{
+  /// <summary>Why a code item can't go in a parent that isn't there: {0} is the parent's key.</summary>
+  public const string NoCodeParentReasonFormat = "There's no \"{0}\" to put it in.";
+
+  /// <summary>Why a code item can't take a key already used in its owner: {0} is the key.</summary>
+  public const string CodeKeyTakenReasonFormat = "There's already a code item with the key \"{0}\" here.";
+
+  /// <summary>Why a code item can't go where its kind doesn't fit: {0} is its kind, {1} where it'd go.</summary>
+  public const string KindDoesNotFitReasonFormat = "A {0} can't go {1}.";
+
+  /// <summary>Why a code item can't be changed when it isn't there: {0} is its key.</summary>
+  public const string NoSuchCodeItemReasonFormat = "There's no code item with the key \"{0}\".";
+
+  /// <summary>Why a package can't be added twice: {0} is its key.</summary>
+  public const string PackageTakenReasonFormat = "There's already a package \"{0}\".";
+
+  /// <summary>Why a package can't be changed when it isn't there: {0} is its key.</summary>
+  public const string NoSuchPackageReasonFormat = "There's no package \"{0}\".";
+
+  /// <summary>Why a package needs a name and a version.</summary>
+  public const string BlankPackageReason = "A package needs a name and a version.";
+
+  /// <summary>Why a code item can't be moved into itself or an item inside it.</summary>
+  public const string MoveInsideItselfReason = "A code item can't go inside itself.";
+
+  /// <summary>Why a code item needs a name.</summary>
+  public const string BlankCodeNameReason = "A code item needs a name.";
+
+  private const string AtTheTopText = "at the top";
+  private const string InsideFormat = "in a {0}";
+
+  /// <summary>
+  /// Adds a code item that isn't written yet to a build unit's code or a package.
+  /// </summary>
+  /// <param name="owner">The build unit or package.</param>
+  /// <param name="parent">The item to put it in, or null for the top.</param>
+  /// <param name="key">Its key, unique in its owner.</param>
+  /// <param name="kind">Its kind.</param>
+  /// <param name="kindLabel">Its language's label, such as «class».</param>
+  /// <param name="name">Its name.</param>
+  /// <param name="description">An optional description.</param>
+  /// <param name="details">Its detail fields, by name.</param>
+  /// <exception cref="DomainRuleException">
+  /// There's no such owner or parent, the name is blank, the key is taken, or the kind doesn't fit
+  /// the parent.
+  /// </exception>
+  public void AddPlannedCodeNode(
+    CodeOwner owner,
+    CodeKey? parent,
+    CodeKey key,
+    CodeNodeKind kind,
+    string kindLabel,
+    string name,
+    string? description,
+    IReadOnlyDictionary<string, string> details)
+  {
+    List<CodeNode> nodes = PlannableNodesOf(owner);
+    RequireCodeName(name);
+    if (nodes.Any(node => node.Key == key))
+    {
+      throw new DomainRuleException(string.Format(CodeKeyTakenReasonFormat, key));
+    }
+
+    CodeNode? parentNode = ParentNodeIn(nodes, parent);
+    RequireKindFits(kind, parentNode);
+    (CodeKey? namespaceParent, CodeKey? folderParent) = ParentsUnder(parentNode);
+    nodes.Add(new CodeNode(key, kind, kindLabel, name.Trim(), namespaceParent, folderParent, null, description, details));
+    ReplaceNodes(owner, nodes);
+  }
+
+  /// <summary>
+  /// Changes a code item's key, label, name, description and details. The items inside it and the
+  /// code links touching it follow a new key.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// There's no such owner or item, the name is blank, or the new key is taken.
+  /// </exception>
+  public void EditPlannedCodeNode(
+    CodeOwner owner,
+    CodeKey currentKey,
+    CodeKey key,
+    string kindLabel,
+    string name,
+    string? description,
+    IReadOnlyDictionary<string, string> details)
+  {
+    List<CodeNode> nodes = PlannableNodesOf(owner);
+    RequireCodeName(name);
+    int index = IndexOfNode(nodes, currentKey);
+    if (key != currentKey && nodes.Any(node => node.Key == key))
+    {
+      throw new DomainRuleException(string.Format(CodeKeyTakenReasonFormat, key));
+    }
+
+    CodeNode node = nodes[index];
+    nodes[index] = new CodeNode(key, node.Kind, kindLabel, name.Trim(), node.NamespaceParent, node.FolderParent, node.Spot, description, details);
+    List<CodeNode> rePointed = nodes.Select(candidate => WithParentRenamed(candidate, currentKey, key)).ToList();
+    ReplaceNodes(owner, rePointed);
+    if (key != currentKey)
+    {
+      RePointCodeEnds(end => end.CodeOwner == owner && end.CodeKey == currentKey ? LinkEnd.ForCode(end.Kind, owner, key) : end);
+    }
+  }
+
+  /// <summary>
+  /// Moves a code item into another item of the same owner, or to the top.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// There's no such owner, item or new parent, the kind doesn't fit it, or it's the item itself
+  /// or inside it.
+  /// </exception>
+  public void MovePlannedCodeNode(CodeOwner owner, CodeKey key, CodeKey? toParent)
+  {
+    List<CodeNode> nodes = PlannableNodesOf(owner);
+    int index = IndexOfNode(nodes, key);
+    CodeNode node = nodes[index];
+    CodeNode? parentNode = ParentNodeIn(nodes, toParent);
+    RequireKindFits(node.Kind, parentNode);
+    if (toParent is not null && IsAtOrInside(nodes, toParent, key))
+    {
+      throw new DomainRuleException(MoveInsideItselfReason);
+    }
+
+    (CodeKey? namespaceParent, CodeKey? folderParent) = ParentsUnder(parentNode);
+    nodes[index] = new CodeNode(node.Key, node.Kind, node.KindLabel, node.Name, namespaceParent, folderParent, node.Spot, node.Description, node.Details);
+    ReplaceNodes(owner, nodes);
+  }
+
+  /// <summary>
+  /// Adds a package the code doesn't use yet, with no code items.
+  /// </summary>
+  /// <exception cref="DomainRuleException">The name or version is blank, or there's already that package.</exception>
+  public void AddPlannedPackage(string name, string version)
+  {
+    RequirePackageText(name, version);
+    string key = ExternalPackage.KeyOf(name.Trim(), version.Trim());
+    if (externalPackages.Any(package => package.Key == key))
+    {
+      throw new DomainRuleException(string.Format(PackageTakenReasonFormat, key));
+    }
+
+    externalPackages.Add(new ExternalPackage(name.Trim(), version.Trim(), false, Array.Empty<CodeNode>()));
+  }
+
+  /// <summary>
+  /// Changes a package's name and version, keeping its code items. Links to them follow its new key.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// There's no such package, the name or version is blank, or there's already a package with the new key.
+  /// </exception>
+  public void EditPlannedPackage(string currentKey, string name, string version)
+  {
+    RequirePackageText(name, version);
+    int index = IndexOfPackage(currentKey);
+    string key = ExternalPackage.KeyOf(name.Trim(), version.Trim());
+    if (key != currentKey && externalPackages.Any(package => package.Key == key))
+    {
+      throw new DomainRuleException(string.Format(PackageTakenReasonFormat, key));
+    }
+
+    ExternalPackage package = externalPackages[index];
+    externalPackages[index] = new ExternalPackage(name.Trim(), version.Trim(), package.IsPlatform, package.Nodes);
+    CodeOwner before = CodeOwner.ForPackage(currentKey);
+    CodeOwner after = CodeOwner.ForPackage(key);
+    RePointCodeLinks(owner => owner == before ? after : owner);
+  }
+
+  /// <summary>
+  /// Adds a code link that isn't in the code yet to its source's build unit, as if it were found there.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// An end isn't a type or member, the source isn't one of a build unit's own, the target isn't
+  /// there, the points or pattern don't fit, or it's there already.
+  /// </exception>
+  public void AddPlannedCodeLink(Integration link)
+  {
+    if (!link.Source.IsCode || !link.Target.IsCode || !link.Source.CodeOwner!.IsBuildUnit)
+    {
+      throw new DomainRuleException(CodeEndsReason);
+    }
+
+    CodeOwner owner = link.Source.CodeOwner!;
+    BuildUnit buildUnit = BuildUnitAt(owner.ComponentId!, owner.BuildUnitId!);
+    RequireCodeEndExists(link.Source);
+    RequireCodeEndExists(link.Target);
+    RequireCodeLinkFits(link);
+    if (AllLinks().Any(existing => existing.IsSameLinkAs(link)))
+    {
+      throw new DomainRuleException(AlreadyLinkedReason);
+    }
+
+    BuildUnitCode code = CodeOrEmpty(buildUnit);
+    List<Integration> links = code.Links.Append(link).ToList();
+    ReplaceBuildUnit(buildUnit.WithCode(new BuildUnitCode(code.LastGeneratedAt, code.CodeProblem, code.Nodes, links)));
+  }
+
+  /// <summary>
+  /// What a code link a plan adds from a type or member could reach: the pairs it can go through,
+  /// and a verdict for every other type and member of the build units and packages.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// The source isn't a type or member that's there, or the point isn't on its kind.
+  /// </exception>
+  public LinkTargets PlannedCodeLinkTargetsFor(LinkEnd source, ItemId sourcePointId)
+  {
+    RequireCodeEndExists(source);
+    SourceIntegrationPoint sourcePoint = SourcePointOn(sourcePointId, source.Kind);
+    IReadOnlyList<PatternPair> pairs = IntegrationCatalog.BuiltIn.PairsFrom(sourcePointId);
+    List<Integration> links = AllLinks().ToList();
+
+    Dictionary<LinkEnd, LinkVerdict> verdicts = new Dictionary<LinkEnd, LinkVerdict>();
+    foreach (LinkEnd target in CodeEnds().Where(end => end != source))
+    {
+      verdicts[target] = PlannedCodeVerdictFor(source, sourcePoint, target, pairs, links);
+    }
+
+    return new LinkTargets(pairs, new Dictionary<ItemId, LinkVerdict>(), verdicts);
+  }
+
+  /// <summary>
+  /// Moves a build unit, with its code, to another component. Links to it and its code follow it.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// There's no such component or build unit, or the other component already has a build unit
+  /// with its ID or name.
+  /// </exception>
+  public void MoveBuildUnit(ItemId componentId, ItemId id, ItemId toComponentId)
+  {
+    BuildUnit buildUnit = BuildUnitAt(componentId, id);
+    int toIndex = IndexOfComponent(toComponentId);
+    Component to = components[toIndex];
+    RequireBuildUnitIsUnique(to, null, id, buildUnit.Name);
+
+    int fromIndex = IndexOfComponent(componentId);
+    Component from = components[fromIndex];
+    components[fromIndex] = from.WithBuildUnits(from.BuildUnits.Where(candidate => candidate.Id != id).ToList());
+    BuildUnit moved = new BuildUnit(id, buildUnit.Name, buildUnit.Description, buildUnit.CodePath, toComponentId, buildUnit.LanguageAdapterId, buildUnit.Code);
+    components[toIndex] = to.WithBuildUnits(to.BuildUnits.Append(moved).ToList());
+
+    LinkEnd before = LinkEnd.ForBuildUnit(componentId, id);
+    LinkEnd after = LinkEnd.ForBuildUnit(toComponentId, id);
+    RePointLinks(end => Replaced(end, before, after));
+
+    CodeOwner ownerBefore = CodeOwner.ForBuildUnit(componentId, id);
+    CodeOwner ownerAfter = CodeOwner.ForBuildUnit(toComponentId, id);
+    RePointCodeLinks(owner => owner == ownerBefore ? ownerAfter : owner);
+  }
+
+  private static LinkVerdict PlannedCodeVerdictFor(
+    LinkEnd source,
+    SourceIntegrationPoint sourcePoint,
+    LinkEnd target,
+    IReadOnlyList<PatternPair> pairs,
+    List<Integration> links)
+  {
+    PatternPair? pair = pairs.FirstOrDefault(candidate => IsAutomaticOn(candidate, target.Kind));
+    if (pair is null)
+    {
+      return LinkVerdict.Refused(NoPairReason);
+    }
+
+    Integration link = new Integration(source, sourcePoint.Id, target, pair.Pair.TargetPointId, pair.Pattern.Id);
+    if (links.Any(existing => existing.IsSameLinkAs(link)))
+    {
+      return LinkVerdict.Refused(AlreadyLinkedReason);
+    }
+
+    return LinkVerdict.Allowed(pair);
+  }
+
+  // Every type and member of the build units' code and the packages, as link ends.
+  private IEnumerable<LinkEnd> CodeEnds()
+  {
+    IEnumerable<CodeOwner> owners = components
+      .SelectMany(component => component.BuildUnits)
+      .Select(buildUnit => CodeOwner.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id))
+      .Concat(externalPackages.Select(package => CodeOwner.ForPackage(package.Key)));
+
+    foreach (CodeOwner owner in owners)
+    {
+      foreach (CodeNode node in CodeNodesOf(owner).Where(node => node.Kind is CodeNodeKind.Type or CodeNodeKind.Member))
+      {
+        yield return LinkEnd.ForCode(ItemKindOf(node.Kind), owner, node.Key);
+      }
+    }
+  }
+
+  // A copy of the nodes of a build unit's code or a package, to change and put back.
+  private List<CodeNode> PlannableNodesOf(CodeOwner owner)
+  {
+    if (owner.PackageKey is not null)
+    {
+      return externalPackages[IndexOfPackage(owner.PackageKey)].Nodes.ToList();
+    }
+
+    if (!owner.IsBuildUnit)
+    {
+      throw new DomainRuleException(string.Format(KindDoesNotFitReasonFormat, "code item", string.Format(InsideFormat, "component")));
+    }
+
+    BuildUnit buildUnit = BuildUnitAt(owner.ComponentId!, owner.BuildUnitId!);
+    return CodeOrEmpty(buildUnit).Nodes.ToList();
+  }
+
+  private void ReplaceNodes(CodeOwner owner, IReadOnlyList<CodeNode> nodes)
+  {
+    if (owner.PackageKey is not null)
+    {
+      int index = IndexOfPackage(owner.PackageKey);
+      ExternalPackage package = externalPackages[index];
+      externalPackages[index] = new ExternalPackage(package.Name, package.Version, package.IsPlatform, nodes);
+      return;
+    }
+
+    BuildUnit buildUnit = BuildUnitAt(owner.ComponentId!, owner.BuildUnitId!);
+    BuildUnitCode code = CodeOrEmpty(buildUnit);
+    ReplaceBuildUnit(buildUnit.WithCode(new BuildUnitCode(code.LastGeneratedAt, code.CodeProblem, nodes, code.Links)));
+  }
+
+  private static BuildUnitCode CodeOrEmpty(BuildUnit buildUnit)
+  {
+    return buildUnit.Code ?? new BuildUnitCode(null, null, Array.Empty<CodeNode>(), Array.Empty<Integration>());
+  }
+
+  private int IndexOfPackage(string key)
+  {
+    int index = externalPackages.FindIndex(package => package.Key == key);
+    if (index < 0)
+    {
+      throw new DomainRuleException(string.Format(NoSuchPackageReasonFormat, key));
+    }
+
+    return index;
+  }
+
+  private static int IndexOfNode(List<CodeNode> nodes, CodeKey key)
+  {
+    int index = nodes.FindIndex(node => node.Key == key);
+    if (index < 0)
+    {
+      throw new DomainRuleException(string.Format(NoSuchCodeItemReasonFormat, key));
+    }
+
+    return index;
+  }
+
+  private static CodeNode? ParentNodeIn(List<CodeNode> nodes, CodeKey? parent)
+  {
+    if (parent is null)
+    {
+      return null;
+    }
+
+    CodeNode? node = nodes.FirstOrDefault(candidate => candidate.Key == parent);
+    if (node is null)
+    {
+      throw new DomainRuleException(string.Format(NoCodeParentReasonFormat, parent));
+    }
+
+    return node;
+  }
+
+  // Namespaces hold namespaces and types; folders hold folders and files; files and types hold
+  // types; only types hold members.
+  private static void RequireKindFits(CodeNodeKind kind, CodeNode? parent)
+  {
+    CodeNodeKind? parentKind = parent?.Kind;
+    bool fits = kind switch
+    {
+      CodeNodeKind.Namespace => parentKind is null or CodeNodeKind.Namespace,
+      CodeNodeKind.Folder => parentKind is null or CodeNodeKind.Folder,
+      CodeNodeKind.File => parentKind is null or CodeNodeKind.Folder,
+      CodeNodeKind.Member => parentKind is CodeNodeKind.Type,
+      _ => parentKind is null or CodeNodeKind.Namespace or CodeNodeKind.File or CodeNodeKind.Type,
+    };
+
+    if (!fits)
+    {
+      string where = parentKind is null ? AtTheTopText : string.Format(InsideFormat, KindName(parentKind.Value));
+      throw new DomainRuleException(string.Format(KindDoesNotFitReasonFormat, KindName(kind), where));
+    }
+  }
+
+  private static string KindName(CodeNodeKind kind) => kind.ToString().ToLowerInvariant();
+
+  // A planned item's parent in each grouping: a namespace holds it by namespace, a folder or file
+  // by folder, and a type in both.
+  private static (CodeKey? NamespaceParent, CodeKey? FolderParent) ParentsUnder(CodeNode? parent)
+  {
+    if (parent is null)
+    {
+      return (null, null);
+    }
+
+    switch (parent.Kind)
+    {
+      case CodeNodeKind.Namespace:
+        return (parent.Key, null);
+      case CodeNodeKind.Folder:
+      case CodeNodeKind.File:
+        return (null, parent.Key);
+      default:
+        return (parent.Key, parent.Key);
+    }
+  }
+
+  private static CodeNode WithParentRenamed(CodeNode node, CodeKey before, CodeKey after)
+  {
+    CodeKey? namespaceParent = node.NamespaceParent == before ? after : node.NamespaceParent;
+    CodeKey? folderParent = node.FolderParent == before ? after : node.FolderParent;
+    if (namespaceParent == node.NamespaceParent && folderParent == node.FolderParent)
+    {
+      return node;
+    }
+
+    return new CodeNode(node.Key, node.Kind, node.KindLabel, node.Name, namespaceParent, folderParent, node.Spot, node.Description, node.Details);
+  }
+
+  // Whether an item is the given one, or inside it in either grouping.
+  private static bool IsAtOrInside(List<CodeNode> nodes, CodeKey candidate, CodeKey ancestor)
+  {
+    Dictionary<CodeKey, CodeNode> byKey = nodes.ToDictionary(node => node.Key);
+    HashSet<CodeKey> seen = new HashSet<CodeKey>();
+    Queue<CodeKey> waiting = new Queue<CodeKey>();
+    waiting.Enqueue(candidate);
+    while (waiting.Count > 0)
+    {
+      CodeKey current = waiting.Dequeue();
+      if (current == ancestor)
+      {
+        return true;
+      }
+
+      if (!seen.Add(current) || !byKey.TryGetValue(current, out CodeNode? node))
+      {
+        continue;
+      }
+
+      if (node.NamespaceParent is not null)
+      {
+        waiting.Enqueue(node.NamespaceParent);
+      }
+
+      if (node.FolderParent is not null)
+      {
+        waiting.Enqueue(node.FolderParent);
+      }
+    }
+
+    return false;
+  }
+
+  private void RequireCodeEndExists(LinkEnd end)
+  {
+    CodeNode? node = CodeNodeOf(end.CodeOwner!, end.CodeKey!);
+    if (node is null || ItemKindOf(node.Kind) != end.Kind)
+    {
+      throw new DomainRuleException(string.Format(NoSuchCodeItemReasonFormat, end.CodeKey));
+    }
+  }
+
+  private void RePointCodeEnds(Func<LinkEnd, LinkEnd> newEndOf)
+  {
+    for (int componentIndex = 0; componentIndex < components.Count; componentIndex++)
+    {
+      Component component = components[componentIndex];
+      List<BuildUnit> buildUnits = component.BuildUnits
+        .Select(buildUnit => WithCodeEndsRePointed(buildUnit, newEndOf))
+        .ToList();
+
+      components[componentIndex] = component.WithBuildUnits(buildUnits);
+    }
+  }
+
+  private static BuildUnit WithCodeEndsRePointed(BuildUnit buildUnit, Func<LinkEnd, LinkEnd> newEndOf)
+  {
+    BuildUnitCode? code = buildUnit.Code;
+    if (code is null)
+    {
+      return buildUnit;
+    }
+
+    List<Integration> links = code.Links
+      .Select(link => link with { Source = newEndOf(link.Source), Target = newEndOf(link.Target) })
+      .ToList();
+
+    return buildUnit.WithCode(new BuildUnitCode(code.LastGeneratedAt, code.CodeProblem, code.Nodes, links));
+  }
+
+  private static void RequireCodeName(string name)
+  {
+    if (string.IsNullOrWhiteSpace(name))
+    {
+      throw new DomainRuleException(BlankCodeNameReason);
+    }
+  }
+
+  private static void RequirePackageText(string name, string version)
+  {
+    if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(version))
+    {
+      throw new DomainRuleException(BlankPackageReason);
+    }
+  }
+}

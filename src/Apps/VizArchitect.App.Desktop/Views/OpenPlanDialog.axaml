@@ -1,0 +1,30 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:text="using:VizArchitect.App.Desktop.Text"
+        xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
+        xmlns:api="using:VizArchitect.Core.Api"
+        x:Class="VizArchitect.App.Desktop.Views.OpenPlanDialog"
+        x:DataType="vm:OpenPlanDialogViewModel"
+        Title="{x:Static text:DialogText.OpenPlanTitle}"
+        Width="420"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="16" Spacing="8">
+    <ListBox x:Name="PlanList"
+             ItemsSource="{Binding Plans}"
+             SelectedItem="{Binding Selected}"
+             Height="200"
+             DoubleTapped="OnOk">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="api:PlanDto">
+          <TextBlock Text="{Binding Title}" />
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Content="{x:Static text:DialogText.OpenPlanConfirm}" IsDefault="True" Click="OnOk" />
+      <Button Content="{x:Static text:DialogText.Cancel}" IsCancel="True" Click="OnCancel" />
+    </StackPanel>
+  </StackPanel>
+</Window>

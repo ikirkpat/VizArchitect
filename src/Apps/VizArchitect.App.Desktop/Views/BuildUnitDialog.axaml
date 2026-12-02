@@ -33,6 +33,18 @@
         </DataTemplate>
       </ComboBox.ItemTemplate>
     </ComboBox>
+    <TextBlock Text="{x:Static text:DialogText.ComponentLabel}" IsVisible="{Binding IsComponentShown}" />
+    <ComboBox x:Name="ComponentBox"
+              ItemsSource="{Binding Components}"
+              SelectedItem="{Binding SelectedComponent}"
+              IsVisible="{Binding IsComponentShown}"
+              HorizontalAlignment="Stretch">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:ComponentChoice">
+          <TextBlock Text="{Binding Name}" />
+        </DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
     <TextBlock Text="{Binding ErrorMessage}"
                Foreground="Firebrick"
                TextWrapping="Wrap"

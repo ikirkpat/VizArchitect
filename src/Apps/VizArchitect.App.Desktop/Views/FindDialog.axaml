@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:text="using:VizArchitect.App.Desktop.Text"
         xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
+        xmlns:views="using:VizArchitect.App.Desktop.Views"
         x:Class="VizArchitect.App.Desktop.Views.FindDialog"
         x:DataType="vm:FindDialogViewModel"
         Title="{x:Static text:DialogText.FindTitle}"
@@ -37,8 +38,20 @@
         <DataTemplate x:DataType="vm:FoundItemViewModel">
           <StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="6">
+              <Border x:Name="PlanSwatch"
+                      Width="10"
+                      Height="10"
+                      CornerRadius="2"
+                      VerticalAlignment="Center"
+                      IsVisible="{Binding IsChangedByPlan}"
+                      Background="{Binding PlanLook, Converter={x:Static views:PlanLookBrushConverter.Instance}}" />
               <TextBlock FontWeight="SemiBold" Text="{Binding Name}" />
               <TextBlock Foreground="Gray" FontSize="11" VerticalAlignment="Center" Text="{Binding KindLabel}" />
+              <TextBlock x:Name="PlanStatusLabel"
+                         FontSize="11"
+                         VerticalAlignment="Center"
+                         IsVisible="{Binding IsChangedByPlan}"
+                         Text="{Binding PlanStatusText}" />
             </StackPanel>
             <TextBlock Foreground="Gray" FontSize="11" Text="{Binding ContextText}" />
           </StackPanel>

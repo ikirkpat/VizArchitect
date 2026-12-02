@@ -41,6 +41,9 @@
                 Content="{x:Static text:MapText.RefreshAllCode}"
                 Command="{Binding RefreshAllCodeCommand}" />
       </StackPanel>
+      <views:PalettePanel x:Name="Palette"
+                          DockPanel.Dock="Top"
+                          DataContext="{Binding Palette}" />
       <ItemsControl x:Name="Breadcrumbs"
                     DockPanel.Dock="Top"
                     Margin="8,0,8,4"
@@ -86,13 +89,20 @@
                      VerticalAlignment="Center" />
         </DockPanel>
       </Border>
+      <views:PlanChangesPanel x:Name="PlanChanges"
+                              DockPanel.Dock="Left"
+                              DataContext="{Binding PlanChanges}" />
+      <views:PlanItemDetailsPanel x:Name="Details"
+                                  DockPanel.Dock="Right"
+                                  DataContext="{Binding Details}" />
       <Panel>
         <map:MapCanvas x:Name="Canvas"
                        ClipToBounds="True"
                        Level="{Binding Level}"
                        HiddenLabels="{Binding HiddenLabelPatterns}"
                        LayoutOrientation="{Binding LayoutOrientation}"
-                       BoxOpenCommand="{Binding Level.OpenBoxCommand}">
+                       BoxOpenCommand="{Binding Level.OpenBoxCommand}"
+                       PaletteDropCommand="{Binding DropFromPaletteCommand}">
           <map:MapCanvas.MapMenu>
             <ContextMenu x:Name="MapMenu" ItemsSource="{Binding Level.MapMenuItems}" />
           </map:MapCanvas.MapMenu>

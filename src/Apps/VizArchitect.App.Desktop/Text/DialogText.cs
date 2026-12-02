@@ -22,6 +22,42 @@ public static class DialogText
   /// <summary>The description field's label.</summary>
   public const string Description = "Description (optional)";
 
+  /// <summary>The New Plan dialog's title.</summary>
+  public const string NewPlanTitle = "New plan";
+
+  /// <summary>The Open Plan dialog's title.</summary>
+  public const string OpenPlanTitle = "Open plan";
+
+  /// <summary>The Open Plan dialog's button that opens the picked plan.</summary>
+  public const string OpenPlanConfirm = "Open";
+
+  /// <summary>The Edit Plan dialog's title.</summary>
+  public const string EditPlanTitle = "Edit plan";
+
+  /// <summary>The plan title field's label.</summary>
+  public const string PlanTitleLabel = "Title";
+
+  /// <summary>The plan links field's label.</summary>
+  public const string PlanLinksLabel = "Links (optional, one per line)";
+
+  /// <summary>The Delete Plan confirmation's title.</summary>
+  public const string DeletePlanTitle = "Delete plan";
+
+  /// <summary>The Delete Plan confirmation's question: {0} is the plan's title.</summary>
+  public const string DeletePlanQuestionFormat = "Delete the plan \"{0}\" and every change in it? This can't be undone.";
+
+  /// <summary>The Delete Plan confirmation's button.</summary>
+  public const string DeletePlanConfirm = "Delete";
+
+  /// <summary>The Revert Change confirmation's title, when it drops more than one change.</summary>
+  public const string RevertChangesTitle = "Revert changes";
+
+  /// <summary>The Revert Change confirmation's question: {0} is how many changes it drops.</summary>
+  public const string RevertChangesQuestionFormat = "This reverts {0} changes: this item's and those inside it. Revert them?";
+
+  /// <summary>The Revert Change confirmation's button.</summary>
+  public const string RevertChangesConfirm = "Revert";
+
   /// <summary>The New system dialog's title.</summary>
   public const string NewSystemTitle = "New system";
 
@@ -96,6 +132,9 @@ public static class DialogText
 
   /// <summary>Label for the build unit's language adapter picker.</summary>
   public const string LanguageAdapterLabel = "Language adapter (reads the code)";
+
+  /// <summary>The build unit dialog's component label, shown when editing in a plan.</summary>
+  public const string ComponentLabel = "Component";
 
   /// <summary>The language adapter picker's entry for no adapter.</summary>
   public const string NoLanguageAdapter = "None";

@@ -41,7 +41,12 @@ public sealed class LinkingViewModel
       return null;
     }
 
-    if (!Targets.Targets.TryGetValue(box.Id!, out LinkTargetDto verdict))
+    if (box.Node is CodeBoxRef node && Targets.CodeTargets is not null)
+    {
+      return Targets.CodeTargets.TryGetValue(node, out LinkTargetDto codeVerdict) ? codeVerdict : null;
+    }
+
+    if (box.Id is null || !Targets.Targets.TryGetValue(box.Id, out LinkTargetDto verdict))
     {
       return null;
     }

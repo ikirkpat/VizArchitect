@@ -1,3 +1,4 @@
+using VizArchitect.Core.Planning;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Systems;
@@ -42,7 +43,8 @@ public sealed partial class SoftwareSystem
     IEnumerable<Integration>? integrations = null,
     IEnumerable<ExternalSystem>? externalSystems = null,
     IEnumerable<ExternalPackage>? externalPackages = null,
-    CodeGrouping codeGrouping = CodeGrouping.Namespace)
+    CodeGrouping codeGrouping = CodeGrouping.Namespace,
+    IEnumerable<Plan>? plans = null)
   {
     SoftwareSystem system = new SoftwareSystem(id, name, description);
     system.SharedCodeLocation = sharedCodeLocation;
@@ -85,6 +87,12 @@ public sealed partial class SoftwareSystem
     foreach (Integration integration in savedIntegrations)
     {
       system.AddIntegration(integration);
+    }
+
+    IEnumerable<Plan> savedPlans = plans ?? Enumerable.Empty<Plan>();
+    foreach (Plan plan in savedPlans)
+    {
+      system.RestorePlan(plan);
     }
 
     return system;

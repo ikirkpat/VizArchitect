@@ -35,7 +35,10 @@ namespace).
 - The open system's box, and every box inside it at every level, is drawn blue to show it's
   owned by the open system: a slightly darker blue in the scope being looked at, and a lighter blue
   for owned boxes from elsewhere (another build unit, or a node elsewhere in the same build unit)
-  shown on a code level. The color isn't one of the system's details and isn't saved.
+  shown on a code level. The color isn't one of the system's details and isn't saved. While a plan
+  is open, a box the plan changes is drawn green (new), red (removed) or yellow (modified, renamed
+  or moved) instead, darker in scope and lighter outside it. The open system's box is modified
+  whenever the plan changes anything inside it.
 - A system remembers whether its build units' code is grouped by namespace (the default) or by
   folder; the choice is saved with it.
 
@@ -81,10 +84,11 @@ another system it talks to, with nothing below it. The product notes call these 
 - **is kept in** [System Folder](../storage/system-folder.md) — one system per folder
 - **is described by** [System File](../storage/system-file.md) — named after its ID
 - **has one** [Code Location](../storage/code-location.md) — optional; where the system's code is
-- **has many** Plan — planned changes, kept as a difference from the actual state; added by a
-  later request
+- **has many** [Plan](../planning/plan.md) — planned changes, kept as a difference from the actual
+  state
+- **is changed by** [Plan Change](../planning/plan-change.md) — its details
 
-**Sources:** [Request 001](../../../specs/001-initialize-system-components/request.md),
+**Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Request 013](../../../specs/013-system-file-extension/request.md),

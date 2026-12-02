@@ -79,7 +79,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   public override IReadOnlyList<MapMenuItemViewModel> MapMenuItems { get; } = Array.Empty<MapMenuItemViewModel>();
 
   /// <inheritdoc />
-  public override IReadOnlyList<MapMenuItemViewModel> BoxMenuItems
+  protected override IReadOnlyList<MapMenuItemViewModel> LevelBoxMenuItems
   {
     get
     {
@@ -90,6 +90,11 @@ public partial class CodeLevelViewModel : MapLevelViewModel
       };
 
       items.AddRange(OpenInEditorMenuItems());
+      if (IsPlanOpen)
+      {
+        items.Add(new MapMenuItemViewModel(MapText.RemoveCodeItem, RemoveSelectedCommand));
+      }
+
       items.Add(HideMenuItem());
       items.Add(ShowConnectionsToMenuItem());
       items.Add(ShowConnectionsFromMenuItem());
@@ -99,7 +104,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
 
   /// <inheritdoc />
   /// <remarks>Refresh on a mismatched line, and Show Breakdown on a rolled-up one.</remarks>
-  public override IReadOnlyList<MapMenuItemViewModel> LineMenuItems => RefreshMenuItems().Concat(BreakdownMenuItems()).ToList();
+  protected override IReadOnlyList<MapMenuItemViewModel> LevelLineMenuItems => RefreshMenuItems().Concat(BreakdownMenuItems()).ToList();
 
   /// <inheritdoc />
   public override string EmptyHint
@@ -122,7 +127,8 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   public override IRelayCommand<MapBoxViewModel?> OpenBoxCommand => OpenCodeBoxCommand;
 
   /// <inheritdoc />
-  public override IAsyncRelayCommand RemoveSelectedCommand => RemoveNothingCommand;
+  /// <remarks>Only a plan removes code items and packages.</remarks>
+  public override IAsyncRelayCommand RemoveSelectedCommand => RemoveCodeItemCommand;
 
   /// <inheritdoc />
   /// <remarks>Types and members show their points, though links come only from the code.</remarks>
@@ -140,11 +146,39 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
-  /// <remarks>Links between code can't be drawn by hand: this says so instead.</remarks>
+  /// <remarks>Links between code are drawn by hand only in a plan: otherwise this says so instead.</remarks>
   public override void StartLinking(MapBoxViewModel box, SourcePointDto sourcePoint)
   {
+    if (IsPlanOpen)
+    {
+      base.StartLinking(box, sourcePoint);
+      return;
+    }
+
     SelectedBox = box;
     ShowFromCodeOnlyCommand.Execute(null);
+  }
+
+  /// <inheritdoc />
+  protected override LinkEndRef LinkEndOf(MapBoxViewModel box)
+  {
+    ItemKind kind = box.Shape == BoxShape.Member ? ItemKind.Member : ItemKind.Type;
+    return LinkEndRef.ForCode(kind, box.Node!.Value.Owner, box.Node.Value.Key!);
+  }
+
+  /// <inheritdoc />
+  /// <remarks>Dropped on a box, the draft goes inside it; otherwise inside the level's own node.</remarks>
+  protected override PlanDraftPlace DraftPlaceFor(PaletteItemViewModel item, MapBoxViewModel? into)
+  {
+    CodeBoxRef scopeBox = Scope.Box!.Value;
+    CodeKey? parent = into?.Node?.Key ?? scopeBox.Key;
+    return PlanDraftPlace.InCode(scopeBox.Owner, parent);
+  }
+
+  /// <inheritdoc />
+  protected override PlanItemRef? PlanItemOf(MapBoxViewModel box)
+  {
+    return box.Node is CodeBoxRef node ? PlanItemRefs.OfCodeBox(node, box.CodeKind) : null;
   }
 
   /// <inheritdoc />
@@ -173,6 +207,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   protected override void OnSelectionChanged()
   {
     OpenCodeBoxCommand.NotifyCanExecuteChanged();
+    RemoveCodeItemCommand.NotifyCanExecuteChanged();
     OnPropertyChanged(nameof(BoxMenuItems));
   }
 
@@ -213,10 +248,42 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   [RelayCommand]
   private Task ShowFromCodeOnly() => Dialogs.ShowError(MapText.FromCodeOnly);
 
-  [RelayCommand(CanExecute = nameof(CanRemoveNothing))]
-  private static Task RemoveNothing() => Task.CompletedTask;
+  private bool IsPlanOpen => OpenSystem.OpenPlanId is not null;
 
-  private static bool CanRemoveNothing() => false;
+  // Removes the selected code item, or package, in the open plan.
+  [RelayCommand(CanExecute = nameof(CanRemoveCodeItem))]
+  private async Task RemoveCodeItem()
+  {
+    if (SelectedBox?.Node is not CodeBoxRef node)
+    {
+      return;
+    }
+
+    try
+    {
+      if (node.Key is null)
+      {
+        OpenSystem.RemoveExternalPackage(node.Owner.PackageKey!);
+        return;
+      }
+
+      OpenSystem.RemoveCodeNode(node);
+    }
+    catch (DomainRuleException exception)
+    {
+      await Dialogs.ShowError(exception.Message);
+    }
+  }
+
+  private bool CanRemoveCodeItem()
+  {
+    if (!IsPlanOpen || !CanEdit() || SelectedBox?.Node is not CodeBoxRef node)
+    {
+      return false;
+    }
+
+    return node.Key is not null || node.Owner.PackageKey is not null;
+  }
 
   private BuildUnitDto? ScopeBuildUnit()
   {

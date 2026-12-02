@@ -81,9 +81,9 @@ public sealed class AvaloniaDialogService : IDialogService
   }
 
   /// <inheritdoc />
-  public async Task<UnsavedChoice> AskUnsaved()
+  public async Task<UnsavedChoice> AskUnsaved(bool canDiscard)
   {
-    UnsavedChangesDialog dialog = new UnsavedChangesDialog();
+    UnsavedChangesDialog dialog = new UnsavedChangesDialog(canDiscard);
     UnsavedChoice? choice = await dialog.ShowDialog<UnsavedChoice?>(getOwner());
     return choice ?? UnsavedChoice.Cancel;
   }
@@ -130,6 +130,16 @@ public sealed class AvaloniaDialogService : IDialogService
     if (dialogViewModel is ItemDetailsDialogViewModel itemDetailsDialog)
     {
       return new ItemDetailsDialog(itemDetailsDialog);
+    }
+
+    if (dialogViewModel is PlanDialogViewModel planDialog)
+    {
+      return new PlanDialog(planDialog);
+    }
+
+    if (dialogViewModel is OpenPlanDialogViewModel openPlanDialog)
+    {
+      return new OpenPlanDialog(openPlanDialog);
     }
 
     if (dialogViewModel is CodeLocationDialogViewModel codeLocationDialog)

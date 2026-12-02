@@ -107,7 +107,7 @@ public class JsonSystemFolderStoreTests
     // Then
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("orders-api.vas")));
     JsonElement root = json.RootElement;
-    Assert.Equal(5, root.GetProperty("formatVersion").GetInt32());
+    Assert.Equal(6, root.GetProperty("formatVersion").GetInt32());
     Assert.Equal("orders-api", root.GetProperty("id").GetString());
     Assert.Equal("Orders API", root.GetProperty("name").GetString());
     Assert.Equal("Takes orders", root.GetProperty("description").GetString());
@@ -1009,7 +1009,7 @@ public class JsonSystemFolderStoreTests
   }
 
   [Fact]
-  public async Task Save_WritesFormatVersion5()
+  public async Task Save_WritesFormatVersion6()
   {
     // Given
     using TempFolder temp = new TempFolder();
@@ -1021,7 +1021,7 @@ public class JsonSystemFolderStoreTests
 
     // Then
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("shop.vas")));
-    Assert.Equal(5, json.RootElement.GetProperty("formatVersion").GetInt32());
+    Assert.Equal(6, json.RootElement.GetProperty("formatVersion").GetInt32());
   }
 
   [Fact]

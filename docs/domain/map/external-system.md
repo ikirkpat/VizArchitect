@@ -31,6 +31,8 @@ light-blue box, can be linked to and from other systems with "calls out to"
 - It has no level below it, for now: double-clicking its box does nothing, and its menu has no
   Open.
 - A change to an external system is unsaved work until the next File → Save in the desktop app; the command-line app saves it straight away.
+- A plan can add, change, rename or remove one. While the plan is open, one the plan changes keeps
+  its gray fill and takes a green, yellow or red border.
 
 **Watch out:** an external system isn't another system folder. Even when it stands for a system
 another team maps in VizArchitect, it's only the open system's own description of it, and system
@@ -78,8 +80,10 @@ one the user owns and can drill into.
 - **is the source of** [Integration](../integration/integration.md) — the systems it calls out to
 - **is the target of** [Integration](../integration/integration.md) — the systems that call out to
   it
+- **is part of** [Plan](../planning/plan.md) — when added in a plan
+- **is changed by** [Plan Change](../planning/plan-change.md)
 
-**Sources:** [Request 006](../../../specs/006-world-view-external-systems/request.md),
+**Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 006](../../../specs/006-world-view-external-systems/request.md),
 `src/Core/VizArchitect.Core/Systems/ExternalSystem.cs`,
 `src/Core/VizArchitect.Core/Systems/SoftwareSystem.ExternalSystems.cs`,
 `src/Core/VizArchitect.Core/Systems/Integrations/IntegrationCatalog.cs`,

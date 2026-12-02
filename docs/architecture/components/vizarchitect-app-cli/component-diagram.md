@@ -14,7 +14,7 @@ flowchart TB
 
     subgraph CMD["Commands (Commands/)"]
         Tree["CommandTree\nroot command, parse errors → usage"]
-        Groups["Command groups\nSystemCommands, ComponentCommands, BuildUnitCommands,\nExternalSystemCommands, LinkCommands, CodeCommands,\nCodeLocationCommands, MapCommands, FindCommand,\nPatternCommands, LockCommands"]
+        Groups["Command groups\nSystemCommands, ComponentCommands, BuildUnitCommands,\nExternalSystemCommands, LinkCommands, CodeCommands,\nCodeLocationCommands, MapCommands, FindCommand,\nPatternCommands, LockCommands, PackageCommands"]
         Describe["DescribeCommand\nwalks the tree"]
         ManCmd["ManCommand\nman, --install, --json"]
         Shared["Shared options\nCliOptions, ItemOptions, OptionNames,\nCommandNames, CliCommand"]
@@ -23,7 +23,7 @@ flowchart TB
 
     subgraph RUN["Running (Running/)"]
         Runner["SystemFolderRunner\nRead / Change / ChangeThisMachine / Run"]
-        TextForms["Text forms\nScopeText, LinkText, SessionToken,\nOptionalText, CommandCall"]
+        TextForms["Text forms\nScopeText, LinkText, SessionToken, PlanChoice,\nOptionalText, CommandCall"]
         ManPageBox["ManPage\nreads and installs vizarchitect.1"]
     end
 

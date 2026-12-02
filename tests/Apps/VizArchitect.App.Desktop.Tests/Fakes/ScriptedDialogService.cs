@@ -15,6 +15,7 @@ public sealed class ScriptedDialogService : IDialogService
   private readonly Queue<string?> buildUnitFolders = new Queue<string?>();
   private readonly List<string?> buildUnitPickerStartFolders = new List<string?>();
   private readonly Queue<UnsavedChoice> unsavedChoices = new Queue<UnsavedChoice>();
+  private readonly List<bool> unsavedDiscardOffers = new List<bool>();
   private readonly Queue<Func<object, bool>> dialogAnswers = new Queue<Func<object, bool>>();
   private readonly Queue<bool> confirmAnswers = new Queue<bool>();
   private readonly List<string> errorsShown = new List<string>();
@@ -45,6 +46,11 @@ public sealed class ScriptedDialogService : IDialogService
   /// How many times the user was asked about unsaved work.
   /// </summary>
   public int UnsavedQuestionsAsked { get; private set; }
+
+  /// <summary>
+  /// For each "save your work" question, in order, whether it offered Discard.
+  /// </summary>
+  public IReadOnlyList<bool> UnsavedDiscardOffers => unsavedDiscardOffers;
 
   /// <summary>
   /// Queues the answer to the next "where does the folder go" question. Null backs out.
@@ -115,9 +121,10 @@ public sealed class ScriptedDialogService : IDialogService
   }
 
   /// <inheritdoc />
-  public Task<UnsavedChoice> AskUnsaved()
+  public Task<UnsavedChoice> AskUnsaved(bool canDiscard)
   {
     UnsavedQuestionsAsked++;
+    unsavedDiscardOffers.Add(canDiscard);
     UnsavedChoice choice = Next(unsavedChoices, "unsaved choice");
     return Task.FromResult(choice);
   }

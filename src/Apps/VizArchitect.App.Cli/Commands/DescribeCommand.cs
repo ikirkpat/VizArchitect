@@ -58,7 +58,11 @@ public sealed class DescribeCommand
       List<CommandOutput> commands = new List<CommandOutput>();
       AddCommands(root, string.Empty, commands);
       DocsOutput docs = new DocsOutput(CliText.ManPageCommandLine, docsFolder);
-      object result = new DescribeOutput(commands, docs);
+      List<FieldOutput> planFields = ResultFields.PlanFields
+        .Select(field => new FieldOutput(field.Name, field.Meaning))
+        .ToList();
+
+      object result = new DescribeOutput(commands, docs, planFields);
       return Task.FromResult(result);
     });
   }
@@ -93,7 +97,7 @@ public sealed class DescribeCommand
     List<ParameterOutput> arguments = command.Arguments.Select(DescribeArgument).ToList();
 
     List<ParameterOutput> commandOptions = command.Options
-      .Concat(new Option[] { options.System, options.Text })
+      .Concat(new Option[] { options.System, options.Text, options.Plan, options.NoPlan })
       .Where(option => option is not HelpOption && option is not VersionOption)
       .Distinct()
       .Select(DescribeOption)

@@ -10,7 +10,9 @@ other code folders and code files. Code folders are shown when the user groups t
 (Q10). Shown on the map with the «folder» label.
 
 **Rules:**
-- A code folder comes only from the code; it can't be added, renamed or removed by hand.
+- A code folder comes only from the code; it can't be added, renamed or removed by hand
+  outside a plan. A plan can add, change, rename, move or remove one, needing only a name, plus
+  any extra details its language has. It's modified in a plan whenever the plan changes anything inside it.
 - Every one has the "referrer" source point and the "referenced" target point automatically, used
   only by "references" lines when links roll up.
 - Only folders that hold a file with a public type, directly or through folders inside them, are
@@ -45,8 +47,9 @@ A code folder is also a different way of grouping the same types as a [Namespace
 - **has many** [Target Integration Point](../../integration/target-integration-point.md) —
   referenced, automatically
 - **is found by** [Language Adapter](../../adapters/language-adapter.md)
+- **is changed by** [Plan Change](../../planning/plan-change.md)
 
-**Sources:** [Request 007](../../../../specs/007-build-unit-code-map/request.md),
+**Sources:** [Request 012](../../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/CodeNode.cs`,
 `src/Core/VizArchitect.Domain.Common/`, `src/Adapters/VizArchitect.CodePort.Net/SymbolReader.cs`,
 `src/Core/VizArchitect.Core/Storage/CodeNodeFileDocument.cs`,

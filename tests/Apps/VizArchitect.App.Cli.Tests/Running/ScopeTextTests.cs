@@ -38,4 +38,26 @@ public class ScopeTextTests
     Assert.Throws<FormatException>(() => ScopeText.ParseScope("node:system#N:Shop"));
     Assert.Throws<FormatException>(() => ScopeText.ParseBox("system"));
   }
+
+  [Fact]
+  public void ParseLinkEnd_ANodeForm_GivesACodeEnd()
+  {
+    // Given
+    ItemId systemId = ItemId.Parse("shop");
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(CoreId, ApiId);
+    CodeKey cart = CodeKey.Parse("T:Shop.Cart");
+    List<CodeBoxRef> asked = new List<CodeBoxRef>();
+
+    // When
+    LinkEndRef end = ScopeText.ParseLinkEnd("node:build-unit:core/api#T:Shop.Cart", systemId, node =>
+    {
+      asked.Add(node);
+      return ItemKind.Type;
+    });
+
+    // Then
+    Assert.Equal(LinkEndRef.ForCode(ItemKind.Type, api, cart), end);
+    Assert.Equal(new[] { CodeBoxRef.ForNode(api, cart) }, asked);
+    Assert.Equal("node:build-unit:core/api#T:Shop.Cart", ScopeText.Format(end));
+  }
 }

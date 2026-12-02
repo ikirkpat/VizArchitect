@@ -77,4 +77,22 @@ public class ExternalSystemCommandsTests
     Assert.Equal(new[] { nameof(IOpenSystem.RemoveExternalSystem), nameof(IOpenSystem.Save) }, openSystem.Calls);
     Assert.Empty(openSystem.Current.ExternalSystems);
   }
+
+  [Fact]
+  public async Task Revert_UnderAPlan_RevertsIt()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutInWithAPlan(sessions);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("external-system", "revert", "payments", "--plan", "add-payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.RevertPlanItem), write.Method);
+    Assert.Equal(new object?[] { PlanItemRef.ForExternalSystem(SampleSystem.PaymentsId) }, write.Arguments);
+  }
 }

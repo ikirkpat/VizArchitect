@@ -1,6 +1,7 @@
 using VizArchitect.CodePort;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.Editing;
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Storage;
 
 namespace VizArchitect.Core.ApiAdapters;
@@ -14,6 +15,7 @@ public sealed class SystemSessionsApi : ISystemSessions
   private readonly SystemSessions sessions;
   private readonly IReadOnlyList<ICodeAdapter> codeAdapters;
   private readonly IDiskProbe disk;
+  private readonly PlanningHelpFinder planningHelp;
 
   /// <summary>
   /// Wraps Core's sessions.
@@ -21,11 +23,13 @@ public sealed class SystemSessionsApi : ISystemSessions
   /// <param name="sessions">Core's sessions.</param>
   /// <param name="codeAdapters">Every language adapter build units can use.</param>
   /// <param name="disk">What's on this machine's disk, for where each code map box's code is.</param>
-  public SystemSessionsApi(SystemSessions sessions, IEnumerable<ICodeAdapter> codeAdapters, IDiskProbe disk)
+  /// <param name="planningHelp">Finds each build unit's language help for planning code.</param>
+  public SystemSessionsApi(SystemSessions sessions, IEnumerable<ICodeAdapter> codeAdapters, IDiskProbe disk, PlanningHelpFinder planningHelp)
   {
     this.sessions = sessions;
     this.codeAdapters = codeAdapters.ToList();
     this.disk = disk;
+    this.planningHelp = planningHelp;
   }
 
   /// <inheritdoc />
@@ -39,14 +43,14 @@ public sealed class SystemSessionsApi : ISystemSessions
   public IOpenSystem CreateNew(string idText, string name, string? description)
   {
     OpenSystem openSystem = sessions.CreateNew(idText, name, description);
-    return new OpenSystemApi(openSystem, codeAdapters, disk);
+    return new OpenSystemApi(openSystem, codeAdapters, disk, planningHelp);
   }
 
   /// <inheritdoc />
   public async Task<IOpenSystem> Open(string systemFilePath, string? editorId)
   {
     OpenSystem openSystem = await sessions.Open(systemFilePath, editorId);
-    return new OpenSystemApi(openSystem, codeAdapters, disk);
+    return new OpenSystemApi(openSystem, codeAdapters, disk, planningHelp);
   }
 
   /// <inheritdoc />

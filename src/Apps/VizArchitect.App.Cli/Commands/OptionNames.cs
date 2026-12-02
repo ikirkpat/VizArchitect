@@ -28,4 +28,22 @@ public static class OptionNames
 
   /// <summary>An integration pattern.</summary>
   public const string Pattern = "--pattern";
+
+  /// <summary>Starts a plan with this ID, and opens it.</summary>
+  public const string StartPlan = "--start-plan";
+
+  /// <summary>A new ID for the plan.</summary>
+  public const string PlanNewId = "--plan-new-id";
+
+  /// <summary>The plan's title.</summary>
+  public const string PlanTitle = "--plan-title";
+
+  /// <summary>The plan's description.</summary>
+  public const string PlanDescription = "--plan-description";
+
+  /// <summary>A link of the plan's; repeated for several.</summary>
+  public const string PlanLink = "--plan-link";
+
+  /// <summary>Deletes the plan.</summary>
+  public const string DeletePlan = "--delete-plan";
 }

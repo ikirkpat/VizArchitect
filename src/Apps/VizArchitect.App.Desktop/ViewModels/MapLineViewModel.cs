@@ -24,6 +24,7 @@ public sealed class MapLineViewModel
   /// <param name="breakdown">How many of its links follow each pattern; empty for a hand-made link.</param>
   /// <param name="isMissingReference">Whether it's a rolled-up line between two build units that no saved link joins.</param>
   /// <param name="linkPoints">The names of the points its saved link joins, when it has one.</param>
+  /// <param name="planStatus">Its statuses under the open plan; null with no plan open.</param>
   public MapLineViewModel(
     IntegrationRef? link,
     string sourceKey,
@@ -35,8 +36,10 @@ public sealed class MapLineViewModel
     bool isRollUp = false,
     IReadOnlyList<PatternCountDto>? breakdown = null,
     bool isMissingReference = false,
-    LinkPointNamesDto? linkPoints = null)
+    LinkPointNamesDto? linkPoints = null,
+    PlanStatusDto? planStatus = null)
   {
+    PlanStatus = planStatus;
     Link = link;
     SourceKey = sourceKey;
     TargetKey = targetKey;
@@ -49,6 +52,15 @@ public sealed class MapLineViewModel
     IsMissingReference = isMissingReference;
     LinkPoints = linkPoints;
   }
+
+  /// <summary>Its statuses under the open plan; null with no plan open.</summary>
+  public PlanStatusDto? PlanStatus { get; }
+
+  /// <summary>How the map colors it under the open plan.</summary>
+  public PlanLook PlanLook => PlanLooks.Of(PlanStatus);
+
+  /// <summary>Why the open plan's change to it no longer lines up; null when it does.</summary>
+  public string? PlanProblem => PlanStatus?.Problem;
 
   /// <summary>The hand-made or saved link the line shows, or null for a line of code links only.</summary>
   public IntegrationRef? Link { get; }
@@ -90,8 +102,11 @@ public sealed class MapLineViewModel
   /// <summary>The names of the points its saved link joins, when it has one; null otherwise.</summary>
   public LinkPointNamesDto? LinkPoints { get; }
 
-  /// <summary>Whether it's drawn with a warning marker: it's mismatched, or misses a reference.</summary>
-  public bool HasWarning => Mismatch is not null || IsMissingReference;
+  /// <summary>
+  /// Whether it's drawn with a warning marker: it's mismatched, misses a reference, or its change in
+  /// the open plan no longer lines up.
+  /// </summary>
+  public bool HasWarning => Mismatch is not null || IsMissingReference || PlanProblem is not null;
 
   /// <summary>
   /// Whether it's the same line as another: the same link, boxes and pattern, and both rolled up or

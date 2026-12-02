@@ -1,3 +1,4 @@
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
@@ -15,6 +16,16 @@ internal sealed class LineTally
   private readonly Dictionary<LineKey, LineCounts> lines = new Dictionary<LineKey, LineCounts>();
   private readonly List<LineKey> order = new List<LineKey>();
   private readonly List<SavedLine> savedLines = new List<SavedLine>();
+  private readonly Func<Integration, PlanStatusSet>? statusOfLink;
+
+  /// <summary>
+  /// Creates an empty tally.
+  /// </summary>
+  /// <param name="statusOfLink">Each link's statuses under the open plan; null with no plan open.</param>
+  public LineTally(Func<Integration, PlanStatusSet>? statusOfLink)
+  {
+    this.statusOfLink = statusOfLink;
+  }
 
   /// <summary>
   /// Counts one more link between these boxes on the line for <paramref name="linePatternId"/>
@@ -28,7 +39,7 @@ internal sealed class LineTally
     ItemId? linePatternId,
     bool isRollUp,
     ItemId stepPatternId,
-    ItemId linkPatternId,
+    Integration link,
     CodeMismatch? mismatch)
   {
     LineKey key = new LineKey(from, to, linePatternId, isRollUp);
@@ -39,7 +50,7 @@ internal sealed class LineTally
       order.Add(key);
     }
 
-    counts.Add(stepPatternId, linkPatternId, mismatch);
+    counts.Add(stepPatternId, link.PatternId, mismatch, statusOfLink?.Invoke(link));
   }
 
   /// <summary>
@@ -74,21 +85,25 @@ internal sealed class LineTally
   // A code line, or, for a rolled-up line that saved links share, one line per saved link.
   private IEnumerable<CodeMapLine> LinesFor(LineKey key)
   {
-    CodeMapLine line = lines[key].ToLine(key);
+    LineCounts counts = lines[key];
+    CodeMapLine line = counts.ToLine(key);
     List<SavedLine> sharing = savedLines.Where(saved => RolledUpKeyOf(saved) == key).ToList();
     if (sharing.Count == 0)
     {
-      return new[] { line with { IsMissingReference = IsMissingReference(key) } };
+      return new[] { line with { IsMissingReference = IsMissingReference(key), PlanStatus = counts.Status() } };
     }
 
-    return sharing.Select(saved => line with { SavedLink = saved.Link });
+    return sharing.Select(saved => line with { SavedLink = saved.Link, PlanStatus = counts.Status(StatusOf(saved.Link)) });
   }
 
-  private static CodeMapLine SavedOnlyLine(SavedLine saved)
+  private CodeMapLine SavedOnlyLine(SavedLine saved)
   {
     int count = 1;
-    return new CodeMapLine(saved.From, saved.To, saved.Link.PatternId, false, count, null, Array.Empty<CodePatternCount>(), saved.Link);
+    CodeMapLine line = new CodeMapLine(saved.From, saved.To, saved.Link.PatternId, false, count, null, Array.Empty<CodePatternCount>(), saved.Link);
+    return line with { PlanStatus = StatusOf(saved.Link) };
   }
+
+  private PlanStatusSet? StatusOf(Integration link) => statusOfLink?.Invoke(link);
 
   private static LineKey RolledUpKeyOf(SavedLine saved)
   {
@@ -119,12 +134,18 @@ internal sealed class LineTally
   {
     private readonly PatternTally steps = new PatternTally();
     private readonly Dictionary<ItemId, PatternTally> ownPatternsUnder = new Dictionary<ItemId, PatternTally>();
+    private readonly List<PlanStatusSet> statuses = new List<PlanStatusSet>();
     private int total;
     private CodeMismatch? mismatch;
 
-    public void Add(ItemId stepPatternId, ItemId linkPatternId, CodeMismatch? linkMismatch)
+    public void Add(ItemId stepPatternId, ItemId linkPatternId, CodeMismatch? linkMismatch, PlanStatusSet? status)
     {
       total++;
+      if (status is not null)
+      {
+        statuses.Add(status);
+      }
+
       mismatch ??= linkMismatch;
       steps.Add(stepPatternId);
       if (!ownPatternsUnder.TryGetValue(stepPatternId, out PatternTally? ownPatterns))
@@ -143,6 +164,19 @@ internal sealed class LineTally
         .ToList();
 
       return new CodeMapLine(key.From, key.To, key.PatternId, key.IsRollUp, total, mismatch, breakdown);
+    }
+
+    // The line's statuses from its links' and any saved link's; null with no plan open.
+    public PlanStatusSet? Status(PlanStatusSet? savedLinkStatus = null)
+    {
+      IEnumerable<PlanStatusSet> parts = statuses;
+      if (savedLinkStatus is not null)
+      {
+        parts = parts.Append(savedLinkStatus);
+      }
+
+      List<PlanStatusSet> all = parts.ToList();
+      return all.Count == 0 ? null : PlanStatusSet.Combine(all);
     }
 
     // The links' own patterns under a step, or none when the step is their own pattern.

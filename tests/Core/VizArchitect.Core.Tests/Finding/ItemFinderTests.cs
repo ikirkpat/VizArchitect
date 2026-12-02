@@ -1,8 +1,11 @@
 using VizArchitect.Core.CodeMaps;
 using VizArchitect.Core.Finding;
+using VizArchitect.Core.Planning;
+using VizArchitect.Core.Planning.Entries;
 using VizArchitect.Core.Systems;
 using VizArchitect.Domain.Common;
 using static VizArchitect.Core.Tests.CodeMaps.CodeMapBuilderTests;
+using static VizArchitect.Core.Tests.Planning.OverlayMergeTests;
 
 namespace VizArchitect.Core.Tests.Finding;
 
@@ -187,6 +190,22 @@ public class ItemFinderTests
     FoundItem order = found.Single(item => item.Name == "Order");
     Assert.Equal(new[] { "Orders", "Orders API", "Orders", "Order.cs" }, order.Context);
     Assert.DoesNotContain(found, item => item.KindLabel == "«namespace»");
+  }
+
+  [Fact]
+  public void Find_UnderAPlan_FindsNewItemsWithTheirKind()
+  {
+    // Given
+    PlanEntry added = PlanEntry.For(PlanItemRef.ForComponent(ItemId.Parse("billing")), PlanEntryChange.Added, Fields((PlanFields.Name, "Billing")));
+    PlannedSystem planned = OverlayMerge.Build(SystemWithApiCode(), PlanWith(added));
+
+    // When
+    IReadOnlyList<FoundItem> found = Find(planned.Shown, "billing", null, true);
+    FoundItem order = Find(planned.Shown, "order", null, true).Single(item => item.Name == "Order");
+
+    // Then
+    Assert.Equal("Billing", Assert.Single(found).Name);
+    Assert.Equal(CodeNodeKind.Type, order.Kind);
   }
 
   private static IReadOnlyList<FoundItem> Find(SoftwareSystem system, string search, CodeScope? scope, bool searchesEntireSystem)

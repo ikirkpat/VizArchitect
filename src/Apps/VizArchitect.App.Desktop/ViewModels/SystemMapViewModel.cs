@@ -1,5 +1,6 @@
 using VizArchitect.App.Desktop.Text;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -67,6 +68,12 @@ public partial class SystemMapViewModel : ObservableObject
       .Select(pattern => new LabelToggleViewModel(pattern.Name, OnLabelToggled))
       .ToList();
 
+    Palette = new PaletteViewModel(openSystem);
+    Palette.Reload(level);
+    Details = new PlanItemDetailsViewModel(openSystem);
+    PlanChanges = new PlanChangesViewModel(openSystem, dialogs, JumpTo);
+    PlanChanges.Reload();
+    level.PropertyChanged += OnShownLevelPropertyChanged;
     RebuildBreadcrumbs();
     openSystem.Changed += OnOpenSystemChanged;
   }
@@ -75,6 +82,21 @@ public partial class SystemMapViewModel : ObservableObject
   /// The system shown.
   /// </summary>
   public IOpenSystem OpenSystem { get; }
+
+  /// <summary>
+  /// The kinds of item the level shown can hold, offered while a plan is open.
+  /// </summary>
+  public PaletteViewModel Palette { get; }
+
+  /// <summary>
+  /// The fields of a palette draft, or of the code item or package selected under a plan.
+  /// </summary>
+  public PlanItemDetailsViewModel Details { get; }
+
+  /// <summary>
+  /// The open plan's change list.
+  /// </summary>
+  public PlanChangesViewModel PlanChanges { get; }
 
   /// <summary>
   /// The View → Line Labels entries: one per integration pattern, all shown at first. Screen state:
@@ -248,27 +270,55 @@ public partial class SystemMapViewModel : ObservableObject
   /// </summary>
   public void JumpTo(FoundItemDto item)
   {
-    string key = OpenLevelOf(item);
-    Level.SelectAndCenter(key);
+    string key = item.Box is CodeBoxRef box ? MapBoxViewModel.KeyOf(box) : item.ItemId!.Value;
+    GoTo(item.Level, key);
   }
 
-  // Shows the item's level and gives its box's key there.
-  private string OpenLevelOf(FoundItemDto item)
+  /// <summary>
+  /// Shows a level, then selects the box with <paramref name="boxKey"/> on it and centers the view
+  /// on it.
+  /// </summary>
+  /// <param name="level">A component's or a box's level, or null for the system's level.</param>
+  /// <param name="boxKey">The box's key on that level.</param>
+  public void GoTo(CodeScopeRef? level, string boxKey)
   {
-    if (item.Level is not CodeScopeRef level)
+    if (level is not CodeScopeRef scope)
     {
       GoToSystemLevel();
-      return item.ItemId!.Value;
     }
-
-    if (level.ComponentId is ItemId componentId)
+    else if (scope.ComponentId is ItemId componentId)
     {
       OpenComponent(componentId);
-      return item.ItemId!.Value;
+    }
+    else
+    {
+      OpenCode(scope);
     }
 
-    OpenCode(level);
-    return MapBoxViewModel.KeyOf(item.Box!.Value);
+    Level.SelectAndCenter(boxKey);
+  }
+
+  // Goes to a change list entry's item; a link's entry goes to its source, and the system and
+  // external systems are on the world level.
+  private void JumpTo(PlanChangeDto change)
+  {
+    if (change.Box is CodeBoxRef box)
+    {
+      GoTo(change.Level, MapBoxViewModel.KeyOf(box));
+      return;
+    }
+
+    (ItemKind kind, ItemId id) = change.Item.Link is IntegrationRef link
+      ? (link.Source.Kind, link.Source.Id!)
+      : (change.Item.Kind, change.Item.Id!);
+    if (kind is ItemKind.System or ItemKind.ExternalSystem)
+    {
+      GoToWorld();
+      Level.SelectAndCenter(id.Value);
+      return;
+    }
+
+    GoTo(change.Level, id.Value);
   }
 
   [RelayCommand(CanExecute = nameof(CanEdit))]
@@ -317,7 +367,31 @@ public partial class SystemMapViewModel : ObservableObject
     await OpenSystem.SetMachineCodeLocation(newCodePath);
   }
 
-  partial void OnLevelChanged(MapLevelViewModel value) => RebuildBreadcrumbs();
+  partial void OnLevelChanging(MapLevelViewModel value) => value.PropertyChanged -= OnShownLevelPropertyChanged;
+
+  partial void OnLevelChanged(MapLevelViewModel value)
+  {
+    RebuildBreadcrumbs();
+    Palette.Reload(value);
+    Details.Select(value.SelectedBox);
+    value.PropertyChanged += OnShownLevelPropertyChanged;
+  }
+
+  // A palette entry dropped on the level shown starts a draft in the details panel.
+  [RelayCommand]
+  private void DropFromPalette(PaletteDrop drop)
+  {
+    PlanDraftPlace place = Level.DropFromPalette(drop.Item, drop.Spot, drop.Into);
+    Details.StartDraft(drop.Item, place);
+  }
+
+  private void OnShownLevelPropertyChanged(object? sender, PropertyChangedEventArgs args)
+  {
+    if (args.PropertyName == nameof(MapLevelViewModel.SelectedBox))
+    {
+      Details.Select(Level.SelectedBox);
+    }
+  }
 
   // Showing platform libraries or external packages is screen state: every level showing code
   // reloads with it.
@@ -522,6 +596,9 @@ public partial class SystemMapViewModel : ObservableObject
     FollowComponentIdChange(args.IdChange);
     DropLevelsOfRemovedComponents();
     RebuildBreadcrumbs();
+    Palette.Reload(Level);
+    PlanChanges.Reload();
+    Details.ApplyCommand.NotifyCanExecuteChanged();
     OnPropertyChanged(nameof(StatusText));
     OnPropertyChanged(nameof(CodeLocationText));
     OnPropertyChanged(nameof(IsReadOnly));

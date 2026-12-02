@@ -9,7 +9,9 @@ sit next to its project file.
 **Also known as:** shown on the map with the «file» label.
 
 **Rules:**
-- A code file comes only from the code; it can't be added, renamed or removed by hand.
+- A code file comes only from the code; it can't be added, renamed or removed by hand
+  outside a plan. A plan can add, change, rename, move or remove one, needing only a name, plus
+  any extra details its language has. It's modified in a plan whenever the plan changes anything inside it.
 - Every one has the "referrer" source point and the "referenced" target point automatically, used
   only by "references" lines when links roll up.
 - Only files that hold a public type are shown.
@@ -44,8 +46,9 @@ sit next to its project file.
   referenced, automatically
 - **is found by** [Language Adapter](../../adapters/language-adapter.md)
 - **is opened in** [Code Editor](../../tools/code-editor.md)
+- **is changed by** [Plan Change](../../planning/plan-change.md)
 
-**Sources:** [Request 007](../../../../specs/007-build-unit-code-map/request.md),
+**Sources:** [Request 012](../../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../../specs/007-build-unit-code-map/request.md),
 [Request 011](../../../../specs/011-jump-to-code/request.md),
 `src/Core/VizArchitect.Core/Systems/CodeNode.cs`, `src/Core/VizArchitect.Domain.Common/`,
 `src/Adapters/VizArchitect.CodePort.Net/SymbolReader.cs`,

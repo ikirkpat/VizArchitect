@@ -10,6 +10,8 @@ namespace VizArchitect.App.Cli.Output;
 /// <param name="Pattern">The name of the integration pattern it follows.</param>
 /// <param name="PatternId">The ID of that pattern.</param>
 /// <param name="IsFromCode">Whether it was found in code, rather than made by hand.</param>
+/// <param name="PlanStatus">Its statuses under the plan the command ran under, in lower case; left out with no plan.</param>
+/// <param name="PlanProblem">Why its change in the plan no longer lines up, if it doesn't; left out otherwise.</param>
 public sealed record LinkOutput(
   string Source,
   string SourcePoint,
@@ -17,4 +19,6 @@ public sealed record LinkOutput(
   string TargetPoint,
   string Pattern,
   string PatternId,
-  bool IsFromCode);
+  bool IsFromCode,
+  IReadOnlyList<string>? PlanStatus = null,
+  string? PlanProblem = null);

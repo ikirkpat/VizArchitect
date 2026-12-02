@@ -24,13 +24,16 @@ public sealed class MapBoxViewModel
   /// <param name="previousKey">The box's key before the item's ID just changed, if it did.</param>
   /// <param name="ownership">Who owns the item; the open system unless it's an external system.</param>
   /// <param name="status">For a build unit, what its box says about its code; otherwise null.</param>
+  /// <param name="planStatus">The item's statuses under the open plan; null with no plan open.</param>
   public MapBoxViewModel(
     ItemId id,
     string name,
     string? previousKey = null,
     BoxOwnership ownership = BoxOwnership.Owned,
-    BoxStatus? status = null)
+    BoxStatus? status = null,
+    PlanStatusDto? planStatus = null)
   {
+    PlanStatus = planStatus;
     Id = id;
     Key = id.Value;
     Name = name;
@@ -48,8 +51,10 @@ public sealed class MapBoxViewModel
     string name,
     string? previousKey,
     string? kindLabel,
-    BoxStatus? status)
+    BoxStatus? status,
+    PlanStatusDto? planStatus)
   {
+    PlanStatus = planStatus;
     Status = status;
     Id = id;
     Key = key;
@@ -57,6 +62,9 @@ public sealed class MapBoxViewModel
     Name = name;
     Node = box.Ref;
     KindLabel = kindLabel;
+    CodeKind = box.Kind;
+    Description = box.Description;
+    Details = box.Details;
     Shape = ShapeOf(box.Kind);
     CanExpand = box.CanExpand;
     IsExpanded = box.IsExpanded;
@@ -77,6 +85,9 @@ public sealed class MapBoxViewModel
     Name = source.Name;
     Node = source.Node;
     KindLabel = source.KindLabel;
+    CodeKind = source.CodeKind;
+    Description = source.Description;
+    Details = source.Details;
     Shape = source.Shape;
     CanExpand = source.CanExpand;
     IsExpanded = source.IsExpanded;
@@ -87,6 +98,7 @@ public sealed class MapBoxViewModel
     Distance = source.Distance;
     LayoutGroupKey = source.LayoutGroupKey;
     Spot = source.Spot;
+    PlanStatus = source.PlanStatus;
   }
 
   /// <summary>
@@ -96,16 +108,16 @@ public sealed class MapBoxViewModel
   {
     string key = KeyOf(box.Ref);
     BoxStatus? status = StatusOf(box);
-    return new MapBoxViewModel(box, null, key, box.Name, null, box.KindLabel, status);
+    return new MapBoxViewModel(box, null, key, box.Name, null, box.KindLabel, status, box.PlanStatus);
   }
 
   /// <summary>
   /// This item box, standing for the code box Core gave for its item: it keeps its ID, key and
-  /// name, and takes the code box's contents and expand state.
+  /// name and plan statuses, and takes the code box's contents and expand state.
   /// </summary>
   public MapBoxViewModel WithCode(CodeBoxDto box)
   {
-    return new MapBoxViewModel(box, Id, Key, Name, PreviousKey, KindLabel, Status);
+    return new MapBoxViewModel(box, Id, Key, Name, PreviousKey, KindLabel, Status, PlanStatus);
   }
 
   /// <summary>
@@ -121,6 +133,22 @@ public sealed class MapBoxViewModel
 
     return ownerKey + NodeKeySeparator + box.Key.Value;
   }
+
+  /// <summary>
+  /// The item's statuses under the open plan; null with no plan open.
+  /// </summary>
+  public PlanStatusDto? PlanStatus { get; }
+
+  /// <summary>
+  /// How the map colors it under the open plan.
+  /// </summary>
+  public PlanLook PlanLook => PlanLooks.Of(PlanStatus);
+
+  /// <summary>Why the open plan's change to it no longer lines up; null when it does.</summary>
+  public string? PlanProblem => PlanStatus?.Problem;
+
+  /// <summary>Whether it's drawn with a plan warning badge, whose tooltip is <see cref="PlanProblem"/>.</summary>
+  public bool HasPlanProblem => PlanProblem is not null;
 
   /// <summary>
   /// The item's ID, unique within the level it's shown on. Null on a code level's box, which is
@@ -159,6 +187,21 @@ public sealed class MapBoxViewModel
   /// The label shown above the name, such as «class», or null for no label.
   /// </summary>
   public string? KindLabel { get; }
+
+  /// <summary>
+  /// For a code node's box, its language-neutral kind; otherwise null.
+  /// </summary>
+  public CodeNodeKind? CodeKind { get; }
+
+  /// <summary>
+  /// For a code node's box, its description, if it has one; otherwise null.
+  /// </summary>
+  public string? Description { get; }
+
+  /// <summary>
+  /// For a planned code node's box, its detail fields by name; otherwise null.
+  /// </summary>
+  public IReadOnlyDictionary<string, string>? Details { get; }
 
   /// <summary>
   /// How the box is drawn.

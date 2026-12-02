@@ -21,6 +21,12 @@ public partial class FindDialog : Window
   /// <summary>The name of the list of items found.</summary>
   public const string ResultListName = "ResultList";
 
+  /// <summary>The name of the color swatch on a found item the open plan changes.</summary>
+  public const string PlanSwatchName = "PlanSwatch";
+
+  /// <summary>The name of the label naming a found item's plan statuses.</summary>
+  public const string PlanStatusLabelName = "PlanStatusLabel";
+
   private readonly FindDialogViewModel viewModel;
 
   /// <summary>

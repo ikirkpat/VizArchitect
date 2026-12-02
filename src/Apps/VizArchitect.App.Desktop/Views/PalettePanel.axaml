@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:text="using:VizArchitect.App.Desktop.Text"
+             xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
+             x:Class="VizArchitect.App.Desktop.Views.PalettePanel"
+             x:DataType="vm:PaletteViewModel"
+             IsVisible="{Binding IsShown}">
+  <Border Margin="8,0,8,4"
+          Padding="8,4"
+          BorderBrush="Gray"
+          BorderThickness="1"
+          CornerRadius="4">
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <TextBlock Text="{x:Static text:MapText.PaletteHeading}" VerticalAlignment="Center" />
+      <ItemsControl x:Name="PaletteItems" ItemsSource="{Binding Items}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Orientation="Horizontal" Spacing="4" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:PaletteItemViewModel">
+            <Border Classes="paletteItem"
+                    Padding="8,2"
+                    Background="#E8F5E9"
+                    BorderBrush="#2E7D32"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    Cursor="Hand"
+                    PointerPressed="OnItemPressed">
+              <TextBlock Text="{Binding Label}" Foreground="Black" />
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </Border>
+</UserControl>

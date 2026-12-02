@@ -37,7 +37,8 @@ public sealed partial class MapCanvas
   public string? BaseTypesTextOf(string boxKey) => BoxWithKey(boxKey)?.BaseTypesText;
 
   /// <summary>
-  /// The badges drawn on a box, in map units: none for boxes other than build units'.
+  /// The badges drawn on a box, in map units: "code not found" and "new" on build units, and a plan
+  /// warning on any box whose change in the open plan no longer lines up.
   /// </summary>
   public IReadOnlyList<ShownBadge> BadgesOf(string boxKey)
   {
@@ -58,7 +59,14 @@ public sealed partial class MapCanvas
 
     if (box.IsMarkedNew)
     {
-      badges.Add(BadgeAt(MapText.New, left, bounds.Top + BadgeInset, null));
+      ShownBadge isNew = BadgeAt(MapText.New, left, bounds.Top + BadgeInset, null);
+      badges.Add(isNew);
+      left = isNew.Spot.Right + BadgeGap;
+    }
+
+    if (box.HasPlanProblem)
+    {
+      badges.Add(BadgeAt(MapText.PlanProblemBadge, left, bounds.Top + BadgeInset, box.PlanProblem));
     }
 
     return badges;

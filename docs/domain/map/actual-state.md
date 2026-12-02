@@ -24,13 +24,16 @@ until someone refreshes it.
   points aren't; they're part of the product.
 - Changes to the actual state reach the system folder only at the next File → Save in the desktop
   app; the command-line app saves them straight away.
-- Generated contents come only from the code and can't be changed by hand in the actual state.
+- Generated contents come only from the code and can't be changed by hand in the actual state; a
+  plan can add, change and remove them.
 - Generating is unsaved work until the next File → Save in the desktop app; the command-line app saves it straight away.
 - External packages are part of the actual state.
 - Plans are independent differences from the actual state; one plan can't build on another.
-- After a refresh, plan changes that no longer line up with the actual state are flagged for the
-  user to fix by hand, and plan changes the code now matches are marked "built". (Product
-  decision; refreshing and plans aren't built yet.)
+- After a refresh, or a change made by hand outside a plan, plan changes that no longer line up
+  with the actual state are flagged for the user to fix by hand. Plan changes the code now matches
+  are flagged "This already exists in the code." (the request planned a "built" mark instead).
+- While a plan is open, changes go into the plan, not the actual state; with no plan open, they go
+  into the actual state.
 
 **Watch out:** the actual state has no class of its own in the code: it's the system's components
 plus `LastRefreshedAt` on `SoftwareSystem`. The system open in the app (`OpenSystem`) shows the
@@ -60,10 +63,10 @@ folder is the one as of the last save.
 - **has many** [External System](external-system.md) — the ones added outside a plan
 - **has many** [External Package](external-package.md)
 - **is kept in** [System Folder](../storage/system-folder.md) — next to the system's plans
-- **is the base of** Plan — each plan is stored as a difference from the actual state; plans come
-  in a later request
+- **is the base of** [Plan](../planning/plan.md) — each plan is stored as a difference from the
+  actual state
 
-**Sources:** [Request 001](../../../specs/001-initialize-system-components/request.md),
+**Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),

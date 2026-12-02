@@ -241,7 +241,7 @@ public interface IOpenSystem
   void RemoveBuildUnit(ItemId componentId, ItemId id);
 
   /// <summary>
-  /// Links two build units.
+  /// Links two build units or two systems, or, under a plan, two types or members.
   /// </summary>
   /// <exception cref="DomainRuleException">
   /// A build unit is missing, both ends are the same build unit or in different components, a point
@@ -252,11 +252,173 @@ public interface IOpenSystem
   void AddIntegration(IntegrationRef link);
 
   /// <summary>
-  /// Removes a link between two build units.
+  /// Removes a link between two build units or two systems, or, under a plan, two types or members.
   /// </summary>
   /// <exception cref="DomainRuleException">There's no such link.</exception>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void RemoveIntegration(IntegrationRef link);
+
+  /// <summary>
+  /// The system's plans, in the order they were started.
+  /// </summary>
+  IReadOnlyList<PlanDto> Plans { get; }
+
+  /// <summary>
+  /// The plan open now, or null when the map shows the actual state. While a plan is open, the
+  /// writes that change the system's items change the plan instead, and <see cref="Current"/>,
+  /// <see cref="CodeMapFor"/>, <see cref="Find"/> and <see cref="LinkTargetsFor"/> show the system
+  /// as planned. Never saved.
+  /// </summary>
+  ItemId? OpenPlanId { get; }
+
+  /// <summary>
+  /// The open plan's change list: a tree that follows the map. Empty with no plan open.
+  /// </summary>
+  IReadOnlyList<PlanChangeDto> PlanChanges { get; }
+
+  /// <summary>
+  /// What the language of a build unit (or package) offers when planning code in it: the kinds of
+  /// code item, their labels and detail fields. Plain help when it has no language's help.
+  /// </summary>
+  /// <exception cref="DomainRuleException">There's no such build unit or package.</exception>
+  PlanningHelpDto PlanningHelpFor(CodeOwnerRef owner);
+
+  /// <summary>
+  /// Starts a plan and opens it.
+  /// </summary>
+  /// <exception cref="DomainRuleException">The ID isn't valid or is taken, or the title is blank.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void StartPlan(ItemId id, string title, string? description, IReadOnlyList<string> links);
+
+  /// <summary>
+  /// Changes a plan's ID, title, description and links.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// There's no plan with <paramref name="currentId"/>, the new ID is taken, or the title is blank.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void EditPlan(ItemId currentId, ItemId id, string title, string? description, IReadOnlyList<string> links);
+
+  /// <summary>
+  /// Deletes a plan, closing it if it's open.
+  /// </summary>
+  /// <exception cref="DomainRuleException">There's no plan with that ID.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void DeletePlan(ItemId id);
+
+  /// <summary>
+  /// Opens a plan, closing any other. It changes only what this app shows and edits; nothing is
+  /// saved.
+  /// </summary>
+  /// <exception cref="DomainRuleException">There's no plan with that ID.</exception>
+  void OpenPlan(ItemId id);
+
+  /// <summary>
+  /// Closes the open plan, so the map shows the actual state again. Does nothing with no plan open.
+  /// </summary>
+  void ClosePlan();
+
+  /// <summary>
+  /// Drops every unsaved change, reads the system again from its folder (keeping the open plan if
+  /// it's still there) and lets go of the edit lock. Does nothing for a system never saved.
+  /// </summary>
+  /// <exception cref="SystemFolderException">The folder can't be read.</exception>
+  /// <exception cref="IOException">The folder can't be read.</exception>
+  void DiscardUnsavedChanges();
+
+  /// <summary>
+  /// Reverts the open plan's change to an item, and every change inside it.
+  /// </summary>
+  /// <exception cref="DomainRuleException">No plan is open, or the plan doesn't change the item.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void RevertPlanItem(PlanItemRef item);
+
+  /// <summary>
+  /// Moves a build unit, with its code, to another component. Only under a plan.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// No plan is open, there's no such build unit or component, or the other component has a build
+  /// unit with its ID or name.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void MoveBuildUnit(ItemId componentId, ItemId id, ItemId toComponentId);
+
+  /// <summary>
+  /// Adds a code item (namespace, folder, file, type or member) to a build unit's code. Only under
+  /// a plan. Its key comes from the build unit's language, or is made from its parent and name.
+  /// </summary>
+  /// <param name="owner">The build unit (or package) to add it to.</param>
+  /// <param name="parent">The node to put it in, or null for the top of the build unit.</param>
+  /// <param name="kind">The language-neutral kind.</param>
+  /// <param name="kindLabel">The language's label for it, such as "class".</param>
+  /// <param name="name">Its name.</param>
+  /// <param name="description">An optional description.</param>
+  /// <param name="details">Its detail fields, by name, as <see cref="PlanningHelpFor"/> lists them.</param>
+  /// <exception cref="DomainRuleException">
+  /// No plan is open, the owner or parent is missing, the kind doesn't fit the parent, the name is
+  /// blank, or the key is taken.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void AddCodeNode(
+    CodeOwnerRef owner,
+    CodeKey? parent,
+    CodeNodeKind kind,
+    string kindLabel,
+    string name,
+    string? description,
+    IReadOnlyDictionary<string, string> details);
+
+  /// <summary>
+  /// Changes a code item's label, name, description and details. Only under a plan.
+  /// </summary>
+  /// <exception cref="DomainRuleException">No plan is open, there's no such node, or the name is blank.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void EditCodeNode(
+    CodeBoxRef node,
+    string kindLabel,
+    string name,
+    string? description,
+    IReadOnlyDictionary<string, string> details);
+
+  /// <summary>
+  /// Moves a code item into another node of its build unit, or to its top. Only under a plan.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// No plan is open, there's no such node or parent, or the node's kind doesn't fit the parent.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void MoveCodeNode(CodeBoxRef node, CodeKey? toParent);
+
+  /// <summary>
+  /// Removes a code item and everything inside it. Only under a plan.
+  /// </summary>
+  /// <exception cref="DomainRuleException">No plan is open, or there's no such node.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void RemoveCodeNode(CodeBoxRef node);
+
+  /// <summary>
+  /// Adds an external package. Only under a plan.
+  /// </summary>
+  /// <exception cref="DomainRuleException">No plan is open, the name or version is blank, or the package is there already.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void AddExternalPackage(string name, string version);
+
+  /// <summary>
+  /// Changes an external package's name and version. Only under a plan.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// No plan is open, there's no package with <paramref name="key"/>, the name or version is blank,
+  /// or another package has the new name and version.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void EditExternalPackage(string key, string name, string version);
+
+  /// <summary>
+  /// Removes an external package. Only under a plan.
+  /// </summary>
+  /// <exception cref="DomainRuleException">No plan is open, or there's no package with that key.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void RemoveExternalPackage(string key);
 
   /// <summary>
   /// Writes every unsaved edit to the system folder. A system never saved needs

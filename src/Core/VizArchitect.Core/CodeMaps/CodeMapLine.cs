@@ -1,3 +1,4 @@
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Systems;
 using VizArchitect.Domain.Common;
 
@@ -26,6 +27,9 @@ namespace VizArchitect.Core.CodeMaps;
 /// Set on a rolled-up line between two build units when no saved link of its pattern joins them:
 /// the code uses a build unit nothing says it references.
 /// </param>
+/// <param name="PlanStatus">
+/// Its statuses under the open plan, combined from the links it's made of; null with no plan open.
+/// </param>
 public sealed record CodeMapLine(
   CodeBoxKey From,
   CodeBoxKey To,
@@ -35,4 +39,5 @@ public sealed record CodeMapLine(
   CodeMismatch? Mismatch,
   IReadOnlyList<CodePatternCount> Breakdown,
   Integration? SavedLink = null,
-  bool IsMissingReference = false);
+  bool IsMissingReference = false,
+  PlanStatusSet? PlanStatus = null);

@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using VizArchitect.Core.Api;
+using VizArchitect.CodePort;
 using VizArchitect.Core.Editing;
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Settings;
 using VizArchitect.Core.Storage;
 
@@ -14,7 +16,8 @@ public static class ServiceCollectionExtensions
 {
   /// <summary>
   /// Registers <see cref="ISystemSessions"/> and everything it needs, as single shared instances.
-  /// Every <c>ICodeAdapter</c> registered in the container is offered to build units.
+  /// Every <c>ICodeAdapter</c> registered in the container is offered to build units, and every
+  /// <c>ICodePlanningHelp</c> to plans.
   /// </summary>
   /// <param name="services">The container to register into.</param>
   /// <param name="configure">Sets the options; <see cref="VizArchitectCoreOptions.CodeLocationSettingsFilePath"/> is required.</param>
@@ -45,6 +48,7 @@ public static class ServiceCollectionExtensions
     string? settingsFolderPath = Path.GetDirectoryName(options.CodeLocationSettingsFilePath);
     services.AddSingleton(provider => PortsFrom(provider, settingsFolderPath));
     services.AddSingleton(provider => SessionsFrom(provider, frontEnd));
+    services.AddSingleton(provider => new PlanningHelpFinder(provider.GetServices<ICodePlanningHelp>()));
     services.AddSingleton<ISystemSessions, SystemSessionsApi>();
     return services;
   }

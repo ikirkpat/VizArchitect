@@ -28,8 +28,11 @@ one `external-packages/<name>@<version>.json` per external package, recording it
 whether it's a platform library, and only the namespaces, types and members the system's code
 touches, and one
 `external-systems/<id>.json` per external system, recording its owner system's ID and the links
-that start at it, in the same shape as the system's links. The system file's format version is 5;
-folders written as version 1 to 4 still open, with no generated code. Folders with only
+that start at it, in the same shape as the system's links, and one `plans/<plan-id>.json` per plan:
+its ID, title, description, links, created and updated times, and its entries (one per item the
+plan adds, removes or changes, naming the item as the actual state does). The system file's format
+version is 6; folders written as version 1 to 4 still open, with no generated code, and folders
+without `plans/` still open. Folders with only
 `system.json` (from before the `.vas` file) aren't system folders. All files are indented JSON. Written by `JsonSystemFolderStore` (`src/Core/VizArchitect.Core/Storage/`) by the desktop on
 File → Save and by the command-line app after each change command, and only by the holder of the
 edit lock; only the files the changes touch are written, each through a temporary file and a move.

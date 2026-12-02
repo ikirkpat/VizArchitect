@@ -25,6 +25,7 @@ This folder is in the project at `docs/cli/`, and ships beside the `vizarchitect
 | [guides/look-around-the-map.md](guides/look-around-the-map.md) | Move between map levels, open boxes, read lines, find things by name. |
 | [guides/change-the-system.md](guides/change-the-system.md) | Make one change, or several in a session; what to do when a change fails. |
 | [guides/read-code.md](guides/read-code.md) | Set the code location and code paths, read code, check for problems, find a box's file and line. |
+| [guides/plans.md](guides/plans.md) | Start a plan, sketch changes and code under it, see its changes, revert them, and fix changes that no longer line up. |
 | [guides/edit-lock.md](guides/edit-lock.md) | How the two apps take turns, sessions, and what to do about a `locked` failure. |
 
 `vizarchitect describe` gives the same command details as `commands.md`, as JSON, straight from

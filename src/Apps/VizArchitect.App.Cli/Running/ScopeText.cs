@@ -7,8 +7,9 @@ namespace VizArchitect.App.Cli.Running;
 /// How a scope, a box or a link end is written on the command line and in answers:
 /// <c>system</c>, <c>component:&lt;id&gt;</c>, <c>build-unit:&lt;component&gt;/&lt;id&gt;</c>,
 /// <c>package:&lt;name&gt;@&lt;version&gt;</c>, <c>node:&lt;owner&gt;#&lt;code key&gt;</c> (where
-/// the owner is a <c>build-unit:</c> or <c>package:</c> box) and, for link ends,
-/// <c>external-system:&lt;id&gt;</c>.
+/// the owner is a <c>build-unit:</c> or <c>package:</c> box), for link ends,
+/// <c>external-system:&lt;id&gt;</c> and, for a plan's changed links,
+/// <c>link:&lt;source&gt;-&gt;&lt;target&gt;</c>.
 /// </summary>
 public static class ScopeText
 {
@@ -20,6 +21,8 @@ public static class ScopeText
   private const string PackagePrefix = "package:";
   private const string NodePrefix = "node:";
   private const string ExternalSystemPrefix = "external-system:";
+  private const string LinkPrefix = "link:";
+  private const string LinkArrow = "->";
   private const char BuildUnitSeparator = '/';
   private const char NodeKeySeparator = '#';
 
@@ -102,12 +105,41 @@ public static class ScopeText
   }
 
   /// <summary>
+  /// Reads a code node's owner: a build unit, or a package written <c>package:&lt;name&gt;@&lt;version&gt;</c>.
+  /// </summary>
+  /// <exception cref="FormatException">The text isn't a build unit or package.</exception>
+  /// <exception cref="DomainRuleException">An ID in it isn't valid.</exception>
+  public static CodeOwnerRef ParseOwner(string text)
+  {
+    string trimmed = text.Trim();
+    if (trimmed.StartsWith(PackagePrefix, StringComparison.Ordinal))
+    {
+      string packageKey = trimmed.Substring(PackagePrefix.Length);
+      if (packageKey.Length == 0)
+      {
+        throw new FormatException($"\"{trimmed}\" names no package. Write it as package:<name>@<version>.");
+      }
+
+      return CodeOwnerRef.ForPackage(packageKey);
+    }
+
+    if (trimmed.StartsWith(BuildUnitPrefix, StringComparison.Ordinal))
+    {
+      BuildUnitRef buildUnit = ParseBuildUnit(trimmed);
+      return CodeOwnerRef.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id);
+    }
+
+    throw new FormatException($"\"{text}\" isn't a scope or box. Write one of: {Forms}.");
+  }
+
+  /// <summary>
   /// Reads one end of a link: <c>system</c> (the open system, whose ID is
-  /// <paramref name="systemId"/>), <c>external-system:&lt;id&gt;</c> or a build unit.
+  /// <paramref name="systemId"/>), <c>external-system:&lt;id&gt;</c>, a build unit or, for a link
+  /// in a plan, a code node, whose kind <paramref name="codeKindOf"/> gives.
   /// </summary>
   /// <exception cref="FormatException">The text isn't a link end.</exception>
-  /// <exception cref="DomainRuleException">An ID in it isn't valid.</exception>
-  public static LinkEndRef ParseLinkEnd(string text, ItemId systemId)
+  /// <exception cref="DomainRuleException">An ID in it isn't valid, or the node can't be a link end.</exception>
+  public static LinkEndRef ParseLinkEnd(string text, ItemId systemId, Func<CodeBoxRef, ItemKind> codeKindOf)
   {
     string trimmed = text.Trim();
     if (trimmed == SystemText)
@@ -120,6 +152,12 @@ public static class ScopeText
       string idText = trimmed.Substring(ExternalSystemPrefix.Length);
       ItemId externalSystemId = ItemId.Parse(idText);
       return LinkEndRef.ForExternalSystem(externalSystemId);
+    }
+
+    if (trimmed.StartsWith(NodePrefix, StringComparison.Ordinal))
+    {
+      CodeBoxRef node = ParseNode(trimmed.Substring(NodePrefix.Length));
+      return LinkEndRef.ForCode(codeKindOf(node), node.Owner, node.Key!);
     }
 
     BuildUnitRef buildUnit = ParseBuildUnit(trimmed);
@@ -192,6 +230,31 @@ public static class ScopeText
     return Format(node);
   }
 
+  /// <summary>
+  /// Writes an item a plan changes in its group's form; a link is written
+  /// <c>link:&lt;source&gt;-&gt;&lt;target&gt;</c>.
+  /// </summary>
+  public static string Format(PlanItemRef item)
+  {
+    if (item.Link is IntegrationRef link)
+    {
+      return LinkPrefix + Format(link.Source) + LinkArrow + Format(link.Target);
+    }
+
+    if (item.Box is CodeBoxRef box)
+    {
+      return Format(box);
+    }
+
+    return item.Kind switch
+    {
+      ItemKind.System => SystemText,
+      ItemKind.Component => ComponentPrefix + item.Id!.Value,
+      ItemKind.BuildUnit => Format(new BuildUnitRef(item.ComponentId!, item.Id!)),
+      _ => ExternalSystemPrefix + item.Id!.Value,
+    };
+  }
+
   private static string Format(CodeOwnerRef owner)
   {
     if (owner.BuildUnit is BuildUnitRef buildUnit)
@@ -225,28 +288,5 @@ public static class ScopeText
     CodeOwnerRef owner = ParseOwner(ownerText);
     CodeKey key = CodeKey.Parse(keyText);
     return CodeBoxRef.ForNode(owner, key);
-  }
-
-  // A code node's owner: a build unit or a package.
-  private static CodeOwnerRef ParseOwner(string text)
-  {
-    if (text.StartsWith(PackagePrefix, StringComparison.Ordinal))
-    {
-      string packageKey = text.Substring(PackagePrefix.Length);
-      if (packageKey.Length == 0)
-      {
-        throw new FormatException($"\"{text}\" names no package. Write it as package:<name>@<version>.");
-      }
-
-      return CodeOwnerRef.ForPackage(packageKey);
-    }
-
-    if (text.StartsWith(BuildUnitPrefix, StringComparison.Ordinal))
-    {
-      BuildUnitRef buildUnit = ParseBuildUnit(text);
-      return CodeOwnerRef.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id);
-    }
-
-    throw new FormatException($"\"{text}\" isn't a scope or box. Write one of: {Forms}.");
   }
 }

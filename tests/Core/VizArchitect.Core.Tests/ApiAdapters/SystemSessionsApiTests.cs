@@ -2,6 +2,7 @@ using VizArchitect.CodePort;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.ApiAdapters;
 using VizArchitect.Core.Editing;
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Tests.Fakes;
@@ -99,7 +100,7 @@ public class SystemSessionsApiTests
     store.PutSystem(folderPath, new SoftwareSystem(ItemId.Parse("shop"), "Shop", null));
     lockStore.Put(folderPath, new EditLockRecord(EditLockRecord.SessionHolder, "session-1", "build-box", clock.Now, clock.Now));
     SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings(), lockStore, clock), FrontEnd.CommandLine);
-    SystemSessionsApi api = new SystemSessionsApi(sessions, Array.Empty<ICodeAdapter>(), new FakeDiskProbe());
+    SystemSessionsApi api = new SystemSessionsApi(sessions, Array.Empty<ICodeAdapter>(), new FakeDiskProbe(), new PlanningHelpFinder(Array.Empty<ICodePlanningHelp>()));
 
     // When
     IOpenSystem openSystem = await api.Open(systemFilePath, "session-1");
@@ -114,6 +115,6 @@ public class SystemSessionsApiTests
   private static SystemSessionsApi NewSessions(FakeSystemFolderStore store)
   {
     SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
-    return new SystemSessionsApi(sessions, Array.Empty<ICodeAdapter>(), new FakeDiskProbe());
+    return new SystemSessionsApi(sessions, Array.Empty<ICodeAdapter>(), new FakeDiskProbe(), new PlanningHelpFinder(Array.Empty<ICodePlanningHelp>()));
   }
 }

@@ -11,6 +11,8 @@ namespace VizArchitect.App.Cli.Output;
 /// <param name="IsOpen">Whether it's shown open, with its contents inside it.</param>
 /// <param name="Children">The boxes inside it, when it's open.</param>
 /// <param name="Code">Where its code is on this machine, or why it can't be opened; null when it has no code to open.</param>
+/// <param name="PlanStatus">Its statuses under the plan the command ran under, in lower case; left out with no plan.</param>
+/// <param name="PlanProblem">Why its change in the plan no longer lines up, if it doesn't; left out otherwise.</param>
 public sealed record BoxOutput(
   string Key,
   string Kind,
@@ -19,4 +21,6 @@ public sealed record BoxOutput(
   bool CanOpen,
   bool IsOpen,
   IReadOnlyList<BoxOutput> Children,
-  CodeOutput? Code);
+  CodeOutput? Code,
+  IReadOnlyList<string>? PlanStatus = null,
+  string? PlanProblem = null);

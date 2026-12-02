@@ -22,7 +22,7 @@ carry. It references no NuGet packages.
   `ExternalSystemDto`, `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `LinkEndRef`, `SourcePointDto`, `LinkTargetsDto`,
   `LinkPairDto`, `LinkTargetDto`, `BuildUnitRef`, `LanguageAdapterDto`, `ExternalPackageDto`,
   `CodeOwnerRef`, `CodeMapRequest`, `CodeScopeRef`, `CodeBoxRef`, `CodeMapDto`, `CodeBoxDto`,
-  `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`), `EditLockHolder`, `OpenSystemChangedEventArgs`, and `SystemFileFormat` (the system file's extension, `.vas`, a constant the desktop's file picker filters by). `ItemKind` is in
+  `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`, `PlanDto`, `PlanChangeDto`, `PlanItemRef`, `PlanStatusDto`, `PlanningHelpDto`, `PlanningKindDto`, `PlanningDetailDto`), `EditLockHolder`, `OpenSystemChangedEventArgs`, and `SystemFileFormat` (the system file's extension, `.vas`, a constant the desktop's file picker filters by). `ItemKind` is in
   `VizArchitect.Domain.Common`.
 
 Front ends depend on this module and on `VizArchitect.Domain.Common`. Core implements the
@@ -41,6 +41,8 @@ into the Api assembly. Instead, use DTOs in the shape of structs or POCOs."
   documented with a `<param>` tag (`SystemDto.cs`, `ComponentDto.cs`, `BuildUnitDto.cs`,
   `CodeLocationsDto.cs`).
 - Small values are `readonly record struct`s (`FolderCheckDto.cs`, `ItemIdChange.cs`).
+- Every DTO a front end shows carries `PlanStatus` (`PlanStatusDto?`, null with no plan open),
+  worked out by Core.
 
 ```csharp
 public sealed record BuildUnitDto(
@@ -71,6 +73,13 @@ thinking: the app passes what's shown and expanded, and draws what comes back. E
 its `Spot`: where its code is on this machine (full path, path inside the code location, line) or
 why not (`Problem`), or null when it has nothing to open. `LinkTargetsFor` takes a `LinkEndRef`, so it
 works for a build unit or a system.
+
+A plan is a mode of `IOpenSystem`: `OpenPlan` / `ClosePlan` set `OpenPlanId`, and while it's set,
+today's writes change the plan and reads show the system as planned. Plan-only writes (code nodes,
+packages, `MoveBuildUnit`) throw `DomainRuleException` with no plan open. `Plans`, `OpenPlanId`,
+`PlanChanges` and `PlanningHelpFor` are reads; `StartPlan`, `EditPlan`, `DeletePlan`,
+`RevertPlanItem` and `DiscardUnsavedChanges` (drops pending changes and re-reads the folder) are
+writes; `OpenPlan` and `ClosePlan` are session writes that change nothing on disk.
 
 `IMachineSettings` holds this machine's code editor pick: `CodeEditor` and `HasShownEditorHint`
 are reads; `SetCodeEditor` and `MarkEditorHintShown` are writes returning `Task`. It needs no open

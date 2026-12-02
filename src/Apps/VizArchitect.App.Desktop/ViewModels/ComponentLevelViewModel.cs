@@ -61,7 +61,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   /// <remarks>
   /// Generate Code becomes Refresh Code once the selected build unit has been generated.
   /// </remarks>
-  public override IReadOnlyList<MapMenuItemViewModel> BoxMenuItems
+  protected override IReadOnlyList<MapMenuItemViewModel> LevelBoxMenuItems
   {
     get
     {
@@ -88,7 +88,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
 
   /// <inheritdoc />
   /// <remarks>Remove for a hand-made link; Refresh for a mismatched code line; Show Breakdown for a rolled-up one.</remarks>
-  public override IReadOnlyList<MapMenuItemViewModel> LineMenuItems
+  protected override IReadOnlyList<MapMenuItemViewModel> LevelLineMenuItems
   {
     get
     {
@@ -139,6 +139,9 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   protected override LinkEndRef LinkEndOf(MapBoxViewModel box) => LinkEndRef.ForBuildUnit(ComponentId, box.Id!);
 
   /// <inheritdoc />
+  protected override PlanDraftPlace DraftPlaceFor(PaletteItemViewModel item, MapBoxViewModel? into) => PlanDraftPlace.InComponent(ComponentId);
+
+  /// <inheritdoc />
   protected override async Task<LinkEndRef?> AddItemForLink()
   {
     BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForAdd(OpenSystem, ComponentId, Dialogs);
@@ -152,6 +155,17 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
+  protected override PlanItemRef? PlanItemOf(MapBoxViewModel box)
+  {
+    if (box.Node is CodeBoxRef node)
+    {
+      return PlanItemRefs.OfCodeBox(node, box.CodeKind);
+    }
+
+    return PlanItemRef.ForBuildUnit(ComponentId, box.Id!);
+  }
+
+  /// <inheritdoc />
   protected override void Reload(ItemIdChange? idChange)
   {
     CodeMapDto codeMap = ComponentCodeMap();
@@ -160,7 +174,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     {
       string? previousKey = PreviousKeyOf(buildUnit, idChange);
       BoxStatus status = BoxStatus.Of(buildUnit.LastGeneratedAt, buildUnit.CodeProblem, buildUnit.IsMarkedNew);
-      MapBoxViewModel box = new MapBoxViewModel(buildUnit.Id, buildUnit.Name, previousKey, BoxOwnership.Owned, status);
+      MapBoxViewModel box = new MapBoxViewModel(buildUnit.Id, buildUnit.Name, previousKey, BoxOwnership.Owned, status, buildUnit.PlanStatus);
       CodeBoxDto? codeBox = codeMap.Boxes.FirstOrDefault(candidate => IsBuildUnit(candidate.Ref, buildUnit.Id));
       boxes.Add(codeBox is null ? box : box.WithCode(codeBox));
     }

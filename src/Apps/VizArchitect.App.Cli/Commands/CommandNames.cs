@@ -19,4 +19,7 @@ public static class CommandNames
 
   /// <summary>Removes an item.</summary>
   public const string Remove = "remove";
+
+  /// <summary>Reverts the open plan's change to an item, and every change inside it.</summary>
+  public const string Revert = "revert";
 }

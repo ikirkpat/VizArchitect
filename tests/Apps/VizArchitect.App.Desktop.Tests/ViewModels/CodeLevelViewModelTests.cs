@@ -780,6 +780,88 @@ public class CodeLevelViewModelTests
 
   // A code level showing the Order type, with the given spot, selected, whose Open in Editor uses
   // a real CodeEditorOpener over these fakes.
+  [Fact]
+  public async Task BoxMenu_UnderAPlan_HasRemove()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    OpenAPlan(openSystem);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type)));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    level.SelectedBox = level.Boxes[0];
+
+    // When
+    MapMenuItemViewModel remove = Assert.Single(level.BoxMenuItems, item => item.Header == MapText.RemoveCodeItem);
+    await level.RemoveSelectedCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Same(level.RemoveSelectedCommand, remove.Command);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.RemoveCodeNode), write.Method);
+    Assert.Equal(CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Order")), write.Arguments[0]);
+  }
+
+  [Fact]
+  public void BoxMenu_WithNoPlan_HasNoRemove()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type)));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // When
+    level.SelectedBox = level.Boxes[0];
+
+    // Then
+    Assert.DoesNotContain(level.BoxMenuItems, item => item.Header == MapText.RemoveCodeItem);
+    Assert.False(level.RemoveSelectedCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public async Task Link_FromATypeUnderAPlan_AddsALink()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    OpenAPlan(openSystem);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+    CodeBoxDto entity = Box("T:Shop.Entity", "Entity", "«class»", CodeNodeKind.Type);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(order, entity));
+    openSystem.CodeLinkTargets = new[] { entity.Ref };
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    SourcePointDto derived = openSystem.TypeSourcePoints[1];
+
+    // When
+    level.StartLinking(level.Boxes[0], derived);
+    await level.FinishLinkingOn(level.Boxes[1]);
+
+    // Then
+    IntegrationRef link = Assert.Single(openSystem.Current.Integrations).Link;
+    Assert.Equal(LinkEndRef.ForCode(ItemKind.Type, Api, order.Ref.Key!), link.Source);
+    Assert.Equal(LinkEndRef.ForCode(ItemKind.Type, Api, entity.Ref.Key!), link.Target);
+    Assert.Equal(derived.Id, link.SourcePointId);
+  }
+
+  [Fact]
+  public void DropFromPalette_MakesADraftAtTheSpot()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    OpenAPlan(openSystem);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(Box("N:Shop", "Shop", "«namespace»", CodeNodeKind.Namespace)));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    PaletteItemViewModel classItem = new PaletteItemViewModel(PaletteItemKind.Code, "«class»", CodeNodeKind.Type);
+    MapDropSpot spot = new MapDropSpot(40, 60);
+
+    // When
+    PlanDraftPlace intoShop = level.DropFromPalette(classItem, spot, level.Boxes[0]);
+    PlanDraftPlace atTheTop = level.DropFromPalette(classItem, spot, null);
+
+    // Then
+    Assert.Equal(PlanDraftPlace.InCode(Api, CodeKey.Parse("N:Shop")), intoShop);
+    Assert.Equal(PlanDraftPlace.InCode(Api, null), atTheTop);
+    Assert.Equal(spot, level.PendingDropSpot);
+  }
+
   private static CodeLevelViewModel LevelWithOrderBox(
     CodeSpotDto? spot,
     FakeMachineSettings settings,
@@ -803,6 +885,13 @@ public class CodeLevelViewModelTests
 
     level.SelectedBox = level.Boxes[0];
     return level;
+  }
+
+  private static void OpenAPlan(FakeOpenSystem openSystem)
+  {
+    ItemId planId = ItemId.Parse("add-payments");
+    openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.OpenPlan(planId);
   }
 
   internal static FakeOpenSystem OpenSystemWithApi(bool hasCode)

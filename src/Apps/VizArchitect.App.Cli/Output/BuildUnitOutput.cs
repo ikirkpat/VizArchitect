@@ -11,6 +11,8 @@ namespace VizArchitect.App.Cli.Output;
 /// <param name="LanguageAdapter">The ID of the language adapter that reads its code, if set.</param>
 /// <param name="LastGeneratedAt">When its code was last read, if ever.</param>
 /// <param name="CodeProblem">Why its code couldn't be read the last time, if it couldn't.</param>
+/// <param name="PlanStatus">Its statuses under the plan the command ran under, in lower case; left out with no plan.</param>
+/// <param name="PlanProblem">Why its change in the plan no longer lines up, if it doesn't; left out otherwise.</param>
 public sealed record BuildUnitOutput(
   string ComponentId,
   string Id,
@@ -19,4 +21,6 @@ public sealed record BuildUnitOutput(
   string? CodePath,
   string? LanguageAdapter,
   DateTimeOffset? LastGeneratedAt,
-  string? CodeProblem);
+  string? CodeProblem,
+  IReadOnlyList<string>? PlanStatus = null,
+  string? PlanProblem = null);

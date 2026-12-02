@@ -24,7 +24,7 @@ Each domain concept has its own `.md` file, named after the concept and written 
   - [Actual State](map/actual-state.md) — what a system looks like now, as opposed to what a plan proposes.
   - [Build Unit](map/build-unit.md) — a part of a component that stands for one unit of code the language builds, added by hand (or automatically when other code uses it), with a path to its code that its language adapter reads into its namespaces or folders, files, types and members.
   - [Component](map/component.md) — a deployable part of a system, added by hand on the System level of the map and drilled into to see its build units.
-  - [External Package](map/external-package.md) — code a build unit uses that the open system doesn't own, one per package and version, shown in gray with only the types and members the system's code touches.
+  - [External Package](map/external-package.md) — code a build unit uses that the open system doesn't own, one per package and version, shown in gray with only the types and members the system's code touches, or a plan says it will.
   - [External System](map/external-system.md) — a system the open system doesn't own but interacts with, such as an outside service or another team's system, added by hand in the world view and kept with the open system, with nothing below it.
   - [System](map/system.md) — a user-defined system, set up by hand to plan changes against, shown as a box in the world view and drilled into to see its components.
   - Code
@@ -33,6 +33,9 @@ Each domain concept has its own `.md` file, named after the concept and written 
     - [Member](map/code/member.md) — something public inside a type, such as a method, property, field, constructor, event, indexer, operator or enum value, which can call and be called and has nothing below it.
     - [Namespace](map/code/namespace.md) — a logical group of types that a build unit's code declares, which can hold other namespaces, shown when the map is grouped by namespace.
     - [Type](map/code/type.md) — a public class, abstract class, struct, interface, record, enum or delegate in a build unit's code or touched in an external package, which holds members and can call, be called, inherit and implement.
+- Planning
+  - [Plan](planning/plan.md) — a named set of proposed changes to one system, kept in its system folder as a difference from its actual state, which a planner starts, changes and deletes and a reviewer opens to see the system as if the changes were built.
+  - [Plan Change](planning/plan-change.md) — one thing a plan adds, removes, modifies, renames or moves on the map, marked by its plan status, shown in that status's color on the map and in the plan's change list, and flagged when it no longer lines up with the actual state.
 - Storage
   - [Code Location](storage/code-location.md) — where a system's code lives, kept on one machine as a full path or shared with the system as a path relative to its folder.
   - [Edit Lock](storage/edit-lock.md) — which app may change a system right now: one app at a time holds it, and while one does, every other app can only read the system.

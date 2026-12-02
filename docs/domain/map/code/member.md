@@ -15,7 +15,11 @@ written, its file and the line where it's declared, so the architect can open it
 «field», «constant», «constructor», «event», «indexer», «operator» or «enum value».
 
 **Rules:**
-- A member comes only from the code; it can't be added, changed or removed by hand. A refresh
+- A member comes only from the code; it can't be added, changed or removed by hand
+  outside a plan. A plan can add, change, rename, move or remove one, needing only a name, plus
+  any extra details its language has. A member's changes are never listed on their own; its type is listed as
+  modified. A planned method, constructor, indexer or operator is named with its parameter types,
+  as it will be once written, so planned overloads can be told apart. A refresh
   makes it match the code.
 - Only public members of public types are shown, and only ones written in the code: property and
   event accessors and members the compiler makes aren't.
@@ -66,8 +70,9 @@ written, its file and the line where it's declared, so the architect can open it
 - **is found by** [Language Adapter](../../adapters/language-adapter.md)
 - **is written in** [Code File](code-file.md)
 - **is opened in** [Code Editor](../../tools/code-editor.md)
+- **is changed by** [Plan Change](../../planning/plan-change.md)
 
-**Sources:** [Request 007](../../../../specs/007-build-unit-code-map/request.md),
+**Sources:** [Request 012](../../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../../specs/007-build-unit-code-map/request.md),
 [Request 011](../../../../specs/011-jump-to-code/request.md),
 `src/Core/VizArchitect.Core/Systems/CodeNode.cs`, `src/Core/VizArchitect.Domain.Common/`,
 `src/Core/VizArchitect.Core/Systems/Integrations/IntegrationCatalog.cs`,

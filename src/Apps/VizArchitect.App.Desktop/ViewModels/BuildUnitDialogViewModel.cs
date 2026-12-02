@@ -19,6 +19,9 @@ public partial class BuildUnitDialogViewModel : ItemDetailsDialogViewModel
   [ObservableProperty]
   private LanguageAdapterChoice selectedAdapter;
 
+  [ObservableProperty]
+  private ComponentChoice selectedComponent;
+
   private BuildUnitDialogViewModel(
     IOpenSystem openSystem,
     ItemId componentId,
@@ -37,7 +40,20 @@ public partial class BuildUnitDialogViewModel : ItemDetailsDialogViewModel
     CodePath = new CodePathFieldViewModel(openSystem, dialogs, editedBuildUnit?.CodePath?.Value);
     LanguageAdapters = ChoicesFrom(openSystem.LanguageAdapters);
     selectedAdapter = FirstSelected(LanguageAdapters, editedBuildUnit);
+    Components = openSystem.Current.Components.Select(component => new ComponentChoice(component.Id, component.Name)).ToList();
+    selectedComponent = Components.First(choice => choice.Id == componentId);
+    IsComponentShown = editedBuildUnit is not null && openSystem.OpenPlanId is not null;
   }
+
+  /// <summary>
+  /// The components the build unit can be in, to move it to another in a plan.
+  /// </summary>
+  public IReadOnlyList<ComponentChoice> Components { get; }
+
+  /// <summary>
+  /// Whether the component can be changed: when editing a build unit in a plan.
+  /// </summary>
+  public bool IsComponentShown { get; }
 
   /// <summary>
   /// The language adapters to pick from, with "None" first.
@@ -86,6 +102,10 @@ public partial class BuildUnitDialogViewModel : ItemDetailsDialogViewModel
     }
 
     openSystem.EditBuildUnit(componentId, editedBuildUnitId, id, Name, optionalDescription, codePath, languageAdapterId);
+    if (IsComponentShown && SelectedComponent.Id != componentId)
+    {
+      openSystem.MoveBuildUnit(componentId, id, SelectedComponent.Id);
+    }
   }
 
   /// <summary>

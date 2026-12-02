@@ -4,8 +4,8 @@ namespace VizArchitect.Core.Storage;
 
 /// <summary>
 /// Points at one file in the system folder that a save writes or deletes: the system's, one
-/// component's, one build unit's, one build unit's generated code, one external system's, or one
-/// external package's.
+/// component's, one build unit's, one build unit's generated code, one external system's, one
+/// external package's, or one plan's.
 /// </summary>
 public sealed record ItemRef
 {
@@ -14,13 +14,15 @@ public sealed record ItemRef
     ItemId? buildUnitId,
     ItemId? externalSystemId,
     bool isBuildUnitCode,
-    string? packageKey)
+    string? packageKey,
+    ItemId? planId = null)
   {
     ComponentId = componentId;
     BuildUnitId = buildUnitId;
     ExternalSystemId = externalSystemId;
     IsBuildUnitCode = isBuildUnitCode;
     PackageKey = packageKey;
+    PlanId = planId;
   }
 
   /// <summary>
@@ -55,6 +57,11 @@ public sealed record ItemRef
   public static ItemRef ForExternalPackage(string packageKey) => new ItemRef(null, null, null, false, packageKey);
 
   /// <summary>
+  /// The plan with this ID (its <c>plans/&lt;id&gt;.json</c>).
+  /// </summary>
+  public static ItemRef ForPlan(ItemId planId) => new ItemRef(null, null, null, false, null, planId);
+
+  /// <summary>
   /// The component's ID, or the build unit's owner component's ID. Null when this points at the
   /// system, an external system or an external package.
   /// </summary>
@@ -76,6 +83,11 @@ public sealed record ItemRef
   public string? PackageKey { get; }
 
   /// <summary>
+  /// The plan's ID, or null when this doesn't point at a plan.
+  /// </summary>
+  public ItemId? PlanId { get; }
+
+  /// <summary>
   /// Whether this points at a build unit's generated code rather than the build unit itself.
   /// </summary>
   public bool IsBuildUnitCode { get; }
@@ -83,7 +95,7 @@ public sealed record ItemRef
   /// <summary>
   /// Whether this points at the system's own file.
   /// </summary>
-  public bool IsSystem => ComponentId is null && ExternalSystemId is null && PackageKey is null;
+  public bool IsSystem => ComponentId is null && ExternalSystemId is null && PackageKey is null && PlanId is null;
 
   /// <summary>
   /// Whether this points at a build unit's own file.
@@ -99,4 +111,9 @@ public sealed record ItemRef
   /// Whether this points at an external package.
   /// </summary>
   public bool IsExternalPackage => PackageKey is not null;
+
+  /// <summary>
+  /// Whether this points at a plan.
+  /// </summary>
+  public bool IsPlan => PlanId is not null;
 }

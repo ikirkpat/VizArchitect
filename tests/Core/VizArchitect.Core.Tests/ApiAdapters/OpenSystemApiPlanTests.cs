@@ -1,0 +1,630 @@
+using VizArchitect.CodePort;
+using VizArchitect.Core.Api;
+using VizArchitect.Core.ApiAdapters;
+using VizArchitect.Core.Editing;
+using VizArchitect.Core.Settings;
+using VizArchitect.Core.Systems;
+using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.Core.Tests.ApiAdapters;
+
+public class OpenSystemApiPlanTests
+{
+  private const string SavedFolderPath = "/systems/shop";
+
+  private static readonly ItemId PlanId = ItemId.Parse("add-payments");
+  private static readonly ItemId Orders = ItemId.Parse("orders");
+  private static readonly ItemId Payments = ItemId.Parse("payments");
+  private static readonly ItemId ApiId = ItemId.Parse("api");
+  private static readonly ItemId Bank = ItemId.Parse("bank");
+  private static readonly IReadOnlyList<string> Links = new[] { "https://tickets.example/PAY-1" };
+  private static readonly CodeOwnerRef ApiOwner = CodeOwnerRef.ForBuildUnit(Orders, ApiId);
+  private static readonly IReadOnlyDictionary<string, string> NoDetails = new Dictionary<string, string>();
+
+  [Fact]
+  public void StartPlan_AddsThePlanAndOpensIt()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    OpenSystemApi api = NewApi(openSystem);
+
+    // When
+    api.StartPlan(PlanId, "Add payments", null, Links);
+
+    // Then
+    Assert.Single(openSystem.System.Plans);
+    Assert.Equal(PlanId, openSystem.OpenPlanId);
+    Assert.True(api.HasUnsavedChanges);
+  }
+
+  [Fact]
+  public void EditPlan_ChangesItsDetails()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    ItemId newId = ItemId.Parse("card-payments");
+
+    // When
+    api.EditPlan(PlanId, newId, "Card payments", "Cards only", Array.Empty<string>());
+
+    // Then
+    PlanDto plan = Assert.Single(api.Plans);
+    Assert.Equal(newId, plan.Id);
+    Assert.Equal("Card payments", plan.Title);
+    Assert.Equal("Cards only", plan.Description);
+    Assert.Empty(plan.Links);
+    Assert.Equal(newId, openSystem.OpenPlanId);
+  }
+
+  [Fact]
+  public void DeletePlan_RemovesItAndClosesItWhenOpen()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+
+    // When
+    api.DeletePlan(PlanId);
+
+    // Then
+    Assert.Empty(api.Plans);
+    Assert.Null(openSystem.OpenPlanId);
+  }
+
+  [Fact]
+  public void Plans_ListsEveryPlanAsPlanDto()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    DateTimeOffset now = FakeClock.AtTen().Now;
+    openSystem.System.AddPlan(PlanId, "Add payments", "Cards", Links, now);
+    openSystem.System.AddPlan(ItemId.Parse("split-orders"), "Split orders", null, Array.Empty<string>(), now);
+    OpenSystemApi api = NewApi(openSystem);
+
+    // When
+    IReadOnlyList<PlanDto> plans = api.Plans;
+
+    // Then
+    Assert.Equal(2, plans.Count);
+    Assert.Equal(new PlanDto(PlanId, "Add payments", "Cards", Links, now, now), plans[0]);
+    Assert.Equal("Split orders", plans[1].Title);
+  }
+
+  [Fact]
+  public void OpenPlan_ClosePlan_OpenPlanId_DiscardUnsavedChanges_PassThrough()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    store.PutSystem(SavedFolderPath, SystemWithPlan());
+    OpenSystemPorts ports = CorePorts.With(store, new FakeCodeLocationSettings());
+    OpenSystem openSystem = new OpenSystem(SystemWithPlan(), SavedFolderPath, ports, Editor.Desktop());
+    OpenSystemApi api = NewApi(openSystem);
+
+    // When
+    api.OpenPlan(PlanId);
+    ItemId? openedId = api.OpenPlanId;
+    api.ClosePlan();
+    ItemId? closedId = api.OpenPlanId;
+    api.DeletePlan(PlanId);
+    api.DiscardUnsavedChanges();
+
+    // Then
+    Assert.Equal(PlanId, openedId);
+    Assert.Null(closedId);
+    Assert.False(api.HasUnsavedChanges);
+    Assert.Single(api.Plans);
+  }
+
+  [Fact]
+  public void AddComponent_WithAPlanOpen_AddsAPlanEntryNotAComponent()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+
+    // When
+    api.AddComponent(Payments, "Payments", null);
+
+    // Then
+    Assert.Empty(openSystem.System.Components);
+    Assert.Single(openSystem.System.PlanWithId(PlanId).Entries);
+    Assert.Contains(api.Current.Components, component => component.Id == Payments);
+  }
+
+  [Fact]
+  public void EditBuildUnit_WithAPlanOpen_ChangesThePlan()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.System.AddComponent(Orders, "Orders", null);
+    openSystem.System.AddBuildUnit(Orders, ApiId, "Api", null, null);
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+
+    // When
+    api.EditBuildUnit(Orders, ApiId, ApiId, "Orders API", null, null, null);
+
+    // Then
+    Assert.Equal("Api", openSystem.System.BuildUnitWithId(Orders, ApiId).Name);
+    Assert.Equal("Orders API", api.Current.Components[0].BuildUnits[0].Name);
+  }
+
+  [Fact]
+  public void RemoveExternalSystem_WithAPlanOpen_ChangesThePlan()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.System.AddExternalSystem(Bank, "Bank", null);
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+
+    // When
+    api.RemoveExternalSystem(Bank);
+
+    // Then
+    Assert.Single(openSystem.System.ExternalSystems);
+    Assert.Single(api.Current.ExternalSystems);
+    Assert.True(openSystem.PlannedView!.Shown.IsRemoved(Core.Planning.PlanItemRef.ForExternalSystem(Bank)));
+  }
+
+  [Fact]
+  public void EditSystemDetails_WithAPlanOpen_ChangesThePlan()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+
+    // When
+    api.EditSystemDetails(ItemId.Parse("store"), "Store", null);
+
+    // Then
+    Assert.Equal("Shop", openSystem.System.Name);
+    Assert.Equal("Store", api.Current.Name);
+    Assert.Equal(ItemId.Parse("store"), api.Current.Id);
+  }
+
+  [Fact]
+  public void AddIntegration_WithAPlanOpen_ChangesThePlan()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.System.AddExternalSystem(Bank, "Bank", null);
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    IntegrationRef link = new IntegrationRef(
+      LinkEndRef.ForSystem(ItemId.Parse("shop")),
+      ItemId.Parse("system-dependency"),
+      LinkEndRef.ForExternalSystem(Bank),
+      ItemId.Parse("system-dependency-target"),
+      ItemId.Parse("calls-out-to"));
+
+    // When
+    api.AddIntegration(link);
+
+    // Then
+    Assert.Empty(openSystem.System.Integrations);
+    Assert.Equal(link, Assert.Single(api.Current.Integrations).Link);
+  }
+
+  [Fact]
+  public void Current_WithAPlanOpen_ShowsTheShownSystem()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.System.AddComponent(Orders, "Orders", null);
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.AddComponent(Payments, "Payments", null);
+    api.RemoveComponent(Orders);
+
+    // When
+    SystemDto shown = api.Current;
+    api.ClosePlan();
+    SystemDto actual = api.Current;
+
+    // Then
+    Assert.Equal(new[] { Orders, Payments }, shown.Components.Select(component => component.Id));
+    Assert.Equal(new[] { Orders }, actual.Components.Select(component => component.Id));
+  }
+
+  [Fact]
+  public void CodeMapFor_WithAPlanOpen_GivesEachBoxItsStatus()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.System.AddComponent(Orders, "Orders", null);
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.AddComponent(Payments, "Payments", null);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForSystem(), Array.Empty<CodeBoxRef>(), false);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Unchanged }, map.Boxes.Single(box => box.Name == "Orders").PlanStatus?.Statuses);
+    Assert.Equal(new[] { PlanStatus.New }, map.Boxes.Single(box => box.Name == "Payments").PlanStatus?.Statuses);
+  }
+
+  [Fact]
+  public void Find_WithAPlanOpen_GivesEachResultItsStatus()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.System.AddComponent(Orders, "Orders", null);
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.AddComponent(Payments, "Payments", null);
+    api.AddBuildUnit(Payments, ApiId, "Payments API", null, null, null);
+
+    // When
+    IReadOnlyList<FoundItemDto> found = api.Find(new FindRequest("s", null, true));
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Unchanged }, found.Single(item => item.Name == "Orders").PlanStatus?.Statuses);
+    Assert.Equal(new[] { PlanStatus.New }, found.Single(item => item.Name == "Payments").PlanStatus?.Statuses);
+    Assert.Equal(new[] { PlanStatus.New }, found.Single(item => item.Name == "Payments API").PlanStatus?.Statuses);
+  }
+
+  [Fact]
+  public void Find_WithNoPlanOpen_LeavesStatusOut()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.System.AddComponent(Orders, "Orders", null);
+    OpenSystemApi api = NewApi(openSystem);
+
+    // When
+    IReadOnlyList<FoundItemDto> found = api.Find(new FindRequest("orders", null, true));
+
+    // Then
+    Assert.Null(Assert.Single(found).PlanStatus);
+  }
+
+  [Fact]
+  public async Task GenerateCode_WithAPlanOpen_ChangesTheActualState()
+  {
+    // Given
+    string codeLocation = Path.GetFullPath("/code/shop");
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    CodeNodeInfo service = new CodeNodeInfo(CodeKey.Parse("T:Orders.Service"), CodeNodeKind.Type, "«class»", "Service", null, null);
+    adapter.Script(Path.Combine(codeLocation, "Api.csproj"), new CodeReadResult(new[] { service }, Array.Empty<CodeLinkInfo>(), Array.Empty<string>(), Array.Empty<CodePackageInfo>(), null));
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddComponent(Orders, "Orders", null);
+    system.AddBuildUnit(Orders, ApiId, "Api", null, CodePath.Parse("Api.csproj"), adapter.Id);
+    OpenSystemPorts ports = CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings());
+    OpenSystem openSystem = new OpenSystem(system, null, ports, Editor.Desktop(), new MachineCodeLocation(codeLocation, null));
+    OpenSystemApi api = new OpenSystemApi(openSystem, new ICodeAdapter[] { adapter }, new FakeDiskProbe());
+    api.StartPlan(PlanId, "Add payments", null, Links);
+
+    // When
+    await api.GenerateCode(new[] { new BuildUnitRef(Orders, ApiId) });
+
+    // Then
+    Assert.NotNull(openSystem.System.BuildUnitWithId(Orders, ApiId).Code);
+    Assert.Empty(openSystem.System.PlanWithId(PlanId).Entries);
+    Assert.True(api.Current.Components[0].BuildUnits[0].HasCode);
+  }
+
+  [Fact]
+  public void AddCodeNode_WithNoPlan_ThrowsOpenAPlanFirst()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    OpenSystemApi api = NewApiWithHelp(openSystem);
+
+    // When
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(
+      () => api.AddCodeNode(ApiOwner, null, CodeNodeKind.Type, "class", "Invoice", null, NoDetails));
+
+    // Then
+    Assert.Equal(OpenSystemApi.OpenAPlanFirstReason, exception.Message);
+  }
+
+  [Fact]
+  public void AddCodeNode_UnderAPlan_UsesTheHelpsKey()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    openSystem.System.EditBuildUnit(Orders, ApiId, ApiId, "Orders API", null, null, ItemId.Parse("csharp"));
+    OpenSystemApi api = NewApiWithHelp(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    Dictionary<string, string> details = new Dictionary<string, string> { ["modifiers"] = "sealed" };
+
+    // When
+    api.AddCodeNode(ApiOwner, CodeKey.Parse("N:Shop.Orders"), CodeNodeKind.Type, "class", "Invoice", "Bills", details);
+
+    // Then
+    CodeKey key = CodeKey.Parse("N:Shop.Orders.Invoice");
+    CodeNode node = openSystem.PlannedView!.Shown.CodeNodeOf(CodeOwner.ForBuildUnit(Orders, ApiId), key)!;
+    Assert.Equal("Invoice", node.Name);
+    Assert.Equal("sealed", node.Details["modifiers"]);
+    Assert.Null(openSystem.System.CodeNodeOf(CodeOwner.ForBuildUnit(Orders, ApiId), key));
+  }
+
+  [Fact]
+  public void AddCodeNode_AMember_HasTheHelpsName()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    openSystem.System.EditBuildUnit(Orders, ApiId, ApiId, "Orders API", null, null, ItemId.Parse("csharp"));
+    OpenSystemApi api = NewApiWithHelp(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    CodeKey order = CodeKey.Parse("T:Shop.Orders.Order");
+
+    // When
+    api.AddCodeNode(ApiOwner, order, CodeNodeKind.Member, "method", "Pay", null, NoDetails);
+
+    // Then
+    CodeNode node = openSystem.PlannedView!.Shown.CodeNodeOf(CodeOwner.ForBuildUnit(Orders, ApiId), CodeKey.Parse("T:Shop.Orders.Order.Pay"))!;
+    Assert.Equal("Pay()", node.Name);
+  }
+
+  [Fact]
+  public void EditCodeNode_AMemberWithItsShownName_KeepsItsKey()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    openSystem.System.EditBuildUnit(Orders, ApiId, ApiId, "Orders API", null, null, ItemId.Parse("csharp"));
+    OpenSystemApi api = NewApiWithHelp(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    CodeKey pay = CodeKey.Parse("T:Shop.Orders.Order.Pay");
+    api.AddCodeNode(ApiOwner, CodeKey.Parse("T:Shop.Orders.Order"), CodeNodeKind.Member, "method", "Pay", null, NoDetails);
+
+    // When
+    api.EditCodeNode(CodeBoxRef.ForNode(ApiOwner, pay), "method", "Pay()", "Takes money", NoDetails);
+
+    // Then
+    CodeNode node = openSystem.PlannedView!.Shown.CodeNodeOf(CodeOwner.ForBuildUnit(Orders, ApiId), pay)!;
+    Assert.Equal("Pay()", node.Name);
+    Assert.Equal("Takes money", node.Description);
+  }
+
+  [Fact]
+  public void EditCodeNode_MoveCodeNode_RemoveCodeNode_ChangeThePlan()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    OpenSystemApi api = NewApiWithHelp(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    CodeOwner owner = CodeOwner.ForBuildUnit(Orders, ApiId);
+    CodeBoxRef order = CodeBoxRef.ForNode(ApiOwner, CodeKey.Parse("T:Shop.Orders.Order"));
+    CodeBoxRef root = CodeBoxRef.ForNode(ApiOwner, CodeKey.Parse("T:Shop.Root"));
+
+    // When
+    api.EditCodeNode(order, "«class»", "Order", "One order", NoDetails);
+    api.MoveCodeNode(order, CodeKey.Parse("N:Shop"));
+    api.RemoveCodeNode(root);
+
+    // Then
+    SoftwareSystem shown = openSystem.PlannedView!.Shown;
+    CodeNode moved = shown.CodeNodeOf(owner, CodeKey.Parse("T:Shop.Orders.Order"))!;
+    Assert.Equal("One order", moved.Description);
+    Assert.Equal(CodeKey.Parse("N:Shop"), moved.NamespaceParent);
+    Assert.True(shown.IsRemoved(Core.Planning.PlanItemRef.ForCode(ItemKind.Type, owner, CodeKey.Parse("T:Shop.Root"))));
+    Assert.Null(openSystem.System.CodeNodeOf(owner, CodeKey.Parse("T:Shop.Orders.Order"))!.Description);
+  }
+
+  [Fact]
+  public void AddExternalPackage_EditExternalPackage_RemoveExternalPackage_ChangeThePlan()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+
+    // When
+    api.AddExternalPackage("Stripe.net", "45.0.0");
+    api.EditExternalPackage("stripe.net@45.0.0", "Stripe.net", "46.0.0");
+    IReadOnlyList<ExternalPackageDto> afterEdit = api.Current.ExternalPackages;
+    api.RemoveExternalPackage("stripe.net@46.0.0");
+
+    // Then
+    Assert.Equal("46.0.0", Assert.Single(afterEdit).Version);
+    Assert.Empty(api.Current.ExternalPackages);
+    Assert.Empty(openSystem.System.ExternalPackages);
+  }
+
+  [Fact]
+  public void MoveBuildUnit_UnderAPlan_ChangesThePlan()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    openSystem.System.AddComponent(Payments, "Payments", null);
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+
+    // When
+    api.MoveBuildUnit(Orders, ApiId, Payments);
+
+    // Then
+    ComponentDto payments = api.Current.Components.Single(component => component.Id == Payments);
+    BuildUnitDto moved = Assert.Single(payments.BuildUnits);
+    Assert.Equal(ApiId, moved.Id);
+    Assert.Equal(new[] { PlanStatus.Moved }, moved.PlanStatus?.Statuses);
+    Assert.Contains(openSystem.System.ComponentWithId(Orders).BuildUnits, buildUnit => buildUnit.Id == ApiId);
+  }
+
+  [Fact]
+  public void MoveBuildUnit_WithNoPlan_ThrowsOpenAPlanFirst()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    openSystem.System.AddComponent(Payments, "Payments", null);
+    OpenSystemApi api = NewApi(openSystem);
+
+    // When
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(() => api.MoveBuildUnit(Orders, ApiId, Payments));
+
+    // Then
+    Assert.Equal(OpenSystemApi.OpenAPlanFirstReason, exception.Message);
+  }
+
+  [Fact]
+  public void AddIntegration_WithCodeEndsUnderAPlan_ChangesThePlan()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    IntegrationRef calls = new IntegrationRef(
+      LinkEndRef.ForCode(ItemKind.Member, ApiOwner, CodeKey.Parse("M:Shop.Orders.Order.Save")),
+      ItemId.Parse("reference"),
+      LinkEndRef.ForCode(ItemKind.Member, ApiOwner, CodeKey.Parse("M:Shop.Root.Run")),
+      ItemId.Parse("target"),
+      ItemId.Parse("calls"));
+
+    // When
+    api.AddIntegration(calls);
+
+    // Then
+    Assert.Single(openSystem.PlannedView!.Shown.AllLinks());
+    Assert.Empty(openSystem.System.AllLinks());
+  }
+
+  [Fact]
+  public void LinkTargetsFor_ACodeEndUnderAPlan_Answers()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    LinkEndRef save = LinkEndRef.ForCode(ItemKind.Member, ApiOwner, CodeKey.Parse("M:Shop.Orders.Order.Save"));
+
+    // When
+    LinkTargetsDto targets = api.LinkTargetsFor(save, ItemId.Parse("reference"));
+
+    // Then
+    CodeBoxRef run = CodeBoxRef.ForNode(ApiOwner, CodeKey.Parse("M:Shop.Root.Run"));
+    CodeBoxRef saveBox = CodeBoxRef.ForNode(ApiOwner, CodeKey.Parse("M:Shop.Orders.Order.Save"));
+    Assert.NotEmpty(targets.Pairs);
+    Assert.NotNull(targets.CodeTargets![run].Pair);
+    Assert.False(targets.CodeTargets.ContainsKey(saveBox));
+  }
+
+  [Fact]
+  public void PlanningHelpFor_ABuildUnit_MapsTheHelp()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    openSystem.System.EditBuildUnit(Orders, ApiId, ApiId, "Orders API", null, null, ItemId.Parse("csharp"));
+    OpenSystemApi api = NewApiWithHelp(openSystem);
+
+    // When
+    PlanningHelpDto help = api.PlanningHelpFor(ApiOwner);
+
+    // Then
+    PlanningKindDto type = help.Kinds.Single(kind => kind.Kind == CodeNodeKind.Type);
+    Assert.Equal(new[] { "class", "interface" }, type.Labels);
+    Assert.Equal(new PlanningDetailDto("modifiers", "Modifiers", false), Assert.Single(type.Details));
+  }
+
+  [Fact]
+  public void PlanChanges_UnderAPlan_GivesTheTreeWithWhereToGo()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.AddComponent(Payments, "Payments", null);
+    api.AddBuildUnit(Payments, ApiId, "Api", null, null, null);
+
+    // When
+    IReadOnlyList<PlanChangeDto> changes = api.PlanChanges;
+
+    // Then
+    PlanChangeDto system = Assert.Single(changes);
+    Assert.Equal(PlanItemRef.ForSystem(ItemId.Parse("shop")), system.Item);
+    PlanChangeDto component = Assert.Single(system.Children);
+    Assert.Equal(PlanItemRef.ForComponent(Payments), component.Item);
+    Assert.Equal(new[] { PlanStatus.New }, component.Status.Statuses);
+    Assert.Null(component.Level);
+    PlanChangeDto buildUnit = Assert.Single(component.Children);
+    Assert.Equal(PlanItemRef.ForBuildUnit(Payments, ApiId), buildUnit.Item);
+    Assert.Equal(CodeScopeRef.ForComponent(Payments), buildUnit.Level);
+  }
+
+  [Fact]
+  public void PlanChanges_WithNoPlan_IsEmpty()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    OpenSystemApi api = NewApi(openSystem);
+
+    // When
+    IReadOnlyList<PlanChangeDto> changes = api.PlanChanges;
+
+    // Then
+    Assert.Empty(changes);
+  }
+
+  [Fact]
+  public void RevertPlanItem_UnderAPlan_DropsTheChange()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.AddComponent(Payments, "Payments", null);
+    api.AddBuildUnit(Payments, ApiId, "Api", null, null, null);
+
+    // When
+    api.RevertPlanItem(PlanItemRef.ForComponent(Payments));
+
+    // Then
+    Assert.Empty(openSystem.System.PlanWithId(PlanId).Entries);
+    Assert.DoesNotContain(api.Current.Components, component => component.Id == Payments);
+  }
+
+  [Fact]
+  public void RevertPlanItem_WithNoPlan_ThrowsOpenAPlanToRevert()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    OpenSystemApi api = NewApi(openSystem);
+
+    // When
+    Action revert = () => api.RevertPlanItem(PlanItemRef.ForComponent(Payments));
+
+    // Then
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(revert);
+    Assert.Equal(OpenSystemApi.OpenAPlanToRevertReason, exception.Message);
+  }
+
+  private static OpenSystem OpenSystemOn(SoftwareSystem system)
+  {
+    return new OpenSystem(system, null, CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings()), Editor.Desktop());
+  }
+
+  private static OpenSystemApi NewApiWithHelp(OpenSystem openSystem)
+  {
+    IReadOnlyList<ICodeAdapter> adapters = new ICodeAdapter[] { new FakeCodeAdapter() };
+    Core.Planning.PlanningHelpFinder help = new Core.Planning.PlanningHelpFinder(new ICodePlanningHelp[] { new FakeCodePlanningHelp() });
+    return new OpenSystemApi(openSystem, adapters, new FakeDiskProbe(), help);
+  }
+
+  private static SoftwareSystem SystemWithPlan()
+  {
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddPlan(PlanId, "Add payments", null, Links, FakeClock.AtTen().Now);
+    return system;
+  }
+
+  internal static OpenSystem NewOpenSystem()
+  {
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    return new OpenSystem(system, null, CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings()), Editor.Desktop());
+  }
+
+  internal static OpenSystemApi NewApi(OpenSystem openSystem)
+  {
+    IReadOnlyList<ICodeAdapter> adapters = new ICodeAdapter[] { new FakeCodeAdapter() };
+    return new OpenSystemApi(openSystem, adapters, new FakeDiskProbe());
+  }
+}

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using VizArchitect.Core.Api;
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Systems;
 using VizArchitect.Domain.Common;
 
@@ -23,7 +24,7 @@ namespace VizArchitect.Core.Storage;
 public sealed class JsonSystemFolderStore : ISystemFolderStore
 {
   /// <summary>The version of the folder's file format this store writes.</summary>
-  public const int FormatVersion = 5;
+  public const int FormatVersion = 6;
 
   /// <summary>
   /// The edit lock file in the root of a system folder. It isn't part of the system: the store
@@ -55,6 +56,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   private const string ExternalSystemsFolderName = "external-systems";
   private const string CodeFolderName = "code";
   private const string ExternalPackagesFolderName = "external-packages";
+  private const string PlansFolderName = "plans";
   private const string BuildUnitFileNameSeparator = ".";
   private const string ItemFileExtension = ".json";
 
@@ -179,6 +181,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     List<SavedExternalSystem> savedExternalSystems = await LoadExternalSystems(folderPath, systemId);
     integrations.AddRange(LoadLinksBetweenSystems(systemDocument, systemFilePath, systemId, savedExternalSystems));
     List<ExternalSystem> externalSystems = savedExternalSystems.Select(saved => saved.ExternalSystem).ToList();
+    List<Plan> plans = await LoadPlans(folderPath);
 
     try
     {
@@ -192,7 +195,8 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
         integrations,
         externalSystems,
         externalPackages,
-        systemDocument.CodeGrouping);
+        systemDocument.CodeGrouping,
+        plans);
     }
     catch (DomainRuleException exception)
     {
@@ -213,6 +217,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     Directory.CreateDirectory(Path.Combine(folderPath, ExternalSystemsFolderName));
     Directory.CreateDirectory(Path.Combine(folderPath, CodeFolderName));
     Directory.CreateDirectory(Path.Combine(folderPath, ExternalPackagesFolderName));
+    Directory.CreateDirectory(Path.Combine(folderPath, PlansFolderName));
 
     foreach (ItemRef item in filesToDelete)
     {
@@ -453,6 +458,34 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     return packages;
   }
 
+  // Reads every plan file. A file named after another plan is refused.
+  private static async Task<List<Plan>> LoadPlans(string folderPath)
+  {
+    List<Plan> plans = new List<Plan>();
+    string plansFolder = Path.Combine(folderPath, PlansFolderName);
+    if (!Directory.Exists(plansFolder))
+    {
+      return plans;
+    }
+
+    string searchPattern = "*" + ItemFileExtension;
+    foreach (string filePath in Directory.EnumerateFiles(plansFolder, searchPattern))
+    {
+      PlanFileDocument document = await ReadDocument<PlanFileDocument>(filePath);
+      ItemId planId = ParseId(document.Id, filePath);
+      string fileName = Path.GetFileName(filePath);
+      string expectedFileName = planId.Value + ItemFileExtension;
+      if (fileName != expectedFileName)
+      {
+        throw new SystemFolderException($"{fileName} holds the plan \"{planId}\", so it should be named {expectedFileName}.");
+      }
+
+      plans.Add(PlanOf(document, planId, filePath));
+    }
+
+    return plans.OrderBy(plan => plan.CreatedAt).ToList();
+  }
+
   private static async Task<List<SavedExternalSystem>> LoadExternalSystems(string folderPath, ItemId systemId)
   {
     List<SavedExternalSystem> saved = new List<SavedExternalSystem>();
@@ -583,6 +616,18 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     }
   }
 
+  private static Plan PlanOf(PlanFileDocument document, ItemId planId, string filePath)
+  {
+    try
+    {
+      return PlanFiles.FromDocument(document, planId);
+    }
+    catch (DomainRuleException exception)
+    {
+      throw new SystemFolderException($"{Path.GetFileName(filePath)} has a bad plan entry: {exception.Message}", exception);
+    }
+  }
+
   private static ItemId ParseId(string text, string filePath)
   {
     try
@@ -607,6 +652,12 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
   private static string FilePathOf(string folderPath, SoftwareSystem system, ItemRef item)
   {
+    if (item.IsPlan)
+    {
+      string planFileName = item.PlanId!.Value + ItemFileExtension;
+      return Path.Combine(folderPath, PlansFolderName, planFileName);
+    }
+
     if (item.IsExternalPackage)
     {
       string packageFileName = item.PackageKey + ItemFileExtension;
@@ -643,6 +694,12 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
   private static string SerializeItem(SoftwareSystem system, ItemRef item)
   {
+    if (item.IsPlan)
+    {
+      Plan plan = system.PlanWithId(item.PlanId!);
+      return JsonSerializer.Serialize(PlanFiles.ToDocument(plan), JsonOptions);
+    }
+
     if (item.IsExternalPackage)
     {
       ExternalPackage package = system.ExternalPackages.Single(candidate => candidate.Key == item.PackageKey);

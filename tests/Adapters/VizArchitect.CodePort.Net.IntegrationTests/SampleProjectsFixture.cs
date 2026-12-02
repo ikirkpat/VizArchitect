@@ -22,6 +22,7 @@ public sealed class SampleProjectsFixture : IAsyncLifetime
     "PackageReferences/PackageReferences.csproj",
     "WarningsAsErrors/WarningsAsErrors.csproj",
     "ErrorWhileLoading/ErrorWhileLoading.csproj",
+    "PlannedOverloads/PlannedOverloads.csproj",
   };
 
   /// <summary>The folder holding the sample projects.</summary>

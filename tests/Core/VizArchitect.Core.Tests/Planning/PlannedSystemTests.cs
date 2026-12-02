@@ -1,0 +1,303 @@
+using VizArchitect.Core.Planning;
+using VizArchitect.Core.Planning.Entries;
+using VizArchitect.Core.Systems;
+using VizArchitect.Core.Systems.Integrations;
+using VizArchitect.Domain.Common;
+using static VizArchitect.Core.Tests.Planning.OverlayMergeTests;
+
+namespace VizArchitect.Core.Tests.Planning;
+
+public class PlannedSystemTests
+{
+  private static readonly ItemId BillingId = ItemId.Parse("billing");
+  private static readonly PlanItemRef Billing = PlanItemRef.ForComponent(BillingId);
+  private static readonly PlanItemRef Core = PlanItemRef.ForBuildUnit(BillingId, ItemId.Parse("core"));
+  private static readonly PlanItemRef TheSystem = PlanItemRef.ForSystem(ItemId.Parse("shop"));
+  private static readonly CodeOwner Api = CodeOwner.ForBuildUnit(ItemId.Parse("orders"), ItemId.Parse("api"));
+
+  [Fact]
+  public void StatusOf_AddedIsNew()
+  {
+    // Given
+    PlanItemRef shipping = PlanItemRef.ForComponent(ItemId.Parse("shipping"));
+    PlannedSystem planned = PlannedShop(PlanEntry.For(shipping, PlanEntryChange.Added, Fields((PlanFields.Name, "Shipping"))));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(shipping);
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.New }, status.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_RemovedIsRemoved_AndSoIsEverythingInside()
+  {
+    // Given
+    PlannedSystem planned = PlannedShop(PlanEntry.For(Billing, PlanEntryChange.Removed, Fields()));
+
+    // When
+    PlanStatusSet component = planned.StatusOf(Billing);
+    PlanStatusSet inside = planned.StatusOf(Core);
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Removed }, component.Statuses);
+    Assert.Equal(new[] { PlanStatus.Removed }, inside.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_RenamedIsRenamed()
+  {
+    // Given
+    PlannedSystem planned = PlannedShop(PlanEntry.For(Billing, PlanEntryChange.Changed, Fields((PlanFields.Name, "Payments"))));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(Billing);
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Renamed }, status.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_OtherFieldsIsModified()
+  {
+    // Given
+    PlannedSystem planned = PlannedShop(PlanEntry.For(Billing, PlanEntryChange.Changed, Fields((PlanFields.Description, "Bills"))));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(Billing);
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Modified }, status.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_AParentOfAChangeIsModified_UpToTheSystem()
+  {
+    // Given
+    PlannedSystem planned = PlannedShop(PlanEntry.For(Core, PlanEntryChange.Changed, Fields((PlanFields.Name, "Kernel"))));
+
+    // When
+    PlanStatusSet buildUnit = planned.StatusOf(Core);
+    PlanStatusSet component = planned.StatusOf(Billing);
+    PlanStatusSet system = planned.StatusOf(TheSystem);
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Renamed }, buildUnit.Statuses);
+    Assert.Equal(new[] { PlanStatus.Modified }, component.Statuses);
+    Assert.Equal(new[] { PlanStatus.Modified }, system.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_UntouchedIsUnchanged()
+  {
+    // Given
+    PlannedSystem planned = PlannedShop(PlanEntry.For(Billing, PlanEntryChange.Changed, Fields((PlanFields.Name, "Payments"))));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(PlanItemRef.ForComponent(ItemId.Parse("orders")));
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Unchanged }, status.Statuses);
+    Assert.Null(status.Problem);
+  }
+
+  [Fact]
+  public void StatusOf_AnItemWhoseEntryIsFlagged_CarriesTheProblem()
+  {
+    // Given
+    PlannedSystem planned = PlannedShop(PlanEntry.For(Billing, PlanEntryChange.Changed, Fields((PlanFields.Name, "Orders"))));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(Billing);
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Unchanged }, status.Statuses);
+    Assert.Contains("Orders", status.Problem);
+  }
+
+  [Fact]
+  public void StatusOf_MovedIsMoved()
+  {
+    // Given
+    PlannedSystem planned = PlannedShop(PlanEntry.For(Core, PlanEntryChange.Changed, Fields((PlanFields.ComponentId, "orders"))));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(planned.ShownPlaceOf(Core));
+
+    // Then
+    Assert.Equal(PlanItemRef.ForBuildUnit(ItemId.Parse("orders"), ItemId.Parse("core")), planned.ShownPlaceOf(Core));
+    Assert.Equal(new[] { PlanStatus.Moved }, status.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_RenamedAndMovedHasBoth()
+  {
+    // Given
+    PlannedSystem planned = PlannedShop(PlanEntry.For(Core, PlanEntryChange.Changed, Fields((PlanFields.Name, "Kernel"), (PlanFields.ComponentId, "orders"))));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(planned.ShownPlaceOf(Core));
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Renamed, PlanStatus.Moved }, status.Statuses);
+  }
+
+  [Fact]
+  public void ChangeTree_FollowsTheMap()
+  {
+    // Given
+    PlanItemRef shipping = PlanItemRef.ForComponent(ItemId.Parse("shipping"));
+    PlannedSystem planned = PlannedShop(
+      PlanEntry.For(Core, PlanEntryChange.Changed, Fields((PlanFields.Name, "Kernel"))),
+      PlanEntry.For(shipping, PlanEntryChange.Added, Fields((PlanFields.Name, "Shipping"))));
+
+    // When
+    IReadOnlyList<PlanChangeNode> tree = planned.ChangeTree();
+
+    // Then
+    PlanChangeNode system = Assert.Single(tree);
+    Assert.Equal(TheSystem, system.Item);
+    Assert.Equal(new[] { PlanStatus.Modified }, system.Status.Statuses);
+    Assert.Equal(new[] { "Billing", "Shipping" }, system.Children.Select(node => node.Name));
+    PlanChangeNode billing = system.Children[0];
+    Assert.Equal("«component»", billing.KindLabel);
+    PlanChangeNode kernel = Assert.Single(billing.Children);
+    Assert.Equal(Core, kernel.Item);
+    Assert.Equal("Kernel", kernel.Name);
+    Assert.Equal(new[] { PlanStatus.Renamed }, kernel.Status.Statuses);
+    Assert.Equal("renamed from Core", kernel.What);
+    Assert.Equal(new[] { PlanStatus.New }, system.Children[1].Status.Statuses);
+  }
+
+  [Fact]
+  public void ChangeTree_AFlaggedAddedEntry_IsListedWithItsProblem()
+  {
+    // Given
+    PlanItemRef shipping = PlanItemRef.ForComponent(ItemId.Parse("shipping"));
+    PlannedSystem planned = PlannedShop(PlanEntry.For(shipping, PlanEntryChange.Added, Fields((PlanFields.Name, "Billing"))));
+
+    // When
+    IReadOnlyList<PlanChangeNode> tree = planned.ChangeTree();
+
+    // Then
+    PlanChangeNode added = Assert.Single(Assert.Single(tree).Children);
+    Assert.Equal(shipping, added.Item);
+    Assert.Equal("Billing", added.Name);
+    Assert.Equal(new[] { PlanStatus.New }, added.Status.Statuses);
+    Assert.Equal(Assert.Single(planned.Flags).Reason, added.Status.Problem);
+  }
+
+  [Fact]
+  public void ChangeTree_AMemberChange_ShowsItsTypeOnly()
+  {
+    // Given
+    PlanItemRef save = PlanItemRef.ForCode(ItemKind.Member, Api, CodeKey.Parse("M:Shop.Orders.Order.Save"));
+    PlanEntry described = PlanEntry.For(save, PlanEntryChange.Changed, Fields((PlanFields.Description, "Saves the order")));
+    PlannedSystem planned = OverlayMerge.Build(CodeMaps.CodeMapBuilderTests.SystemWithApiCode(), PlanWith(described));
+
+    // When
+    IReadOnlyList<PlanChangeNode> tree = planned.ChangeTree();
+
+    // Then
+    PlanChangeNode order = Leaf(Assert.Single(tree));
+    Assert.Equal(PlanItemRef.ForCode(ItemKind.Type, Api, CodeKey.Parse("T:Shop.Orders.Order")), order.Item);
+    Assert.Equal("Order", order.Name);
+    Assert.Equal("«class»", order.KindLabel);
+    Assert.Equal(new[] { PlanStatus.Modified }, order.Status.Statuses);
+    Assert.Equal(new[] { "Shop", "Orders", "Orders API", "Shop", "Orders", "Order" }, PathTo(Assert.Single(tree), order));
+  }
+
+  [Fact]
+  public void ChangeTree_ARemovedBox_HasNoChildren()
+  {
+    // Given
+    PlannedSystem planned = PlannedShop(
+      PlanEntry.For(Core, PlanEntryChange.Changed, Fields((PlanFields.Name, "Kernel"))),
+      PlanEntry.For(Billing, PlanEntryChange.Removed, Fields()));
+
+    // When
+    IReadOnlyList<PlanChangeNode> tree = planned.ChangeTree();
+
+    // Then
+    PlanChangeNode billing = Assert.Single(Assert.Single(tree).Children);
+    Assert.Equal(Billing, billing.Item);
+    Assert.Equal(new[] { PlanStatus.Removed }, billing.Status.Statuses);
+    Assert.Empty(billing.Children);
+  }
+
+  [Fact]
+  public void ChangeTree_ALine_SitsUnderItsLevelWithItsSourceAsBox()
+  {
+    // Given
+    LinkEnd save = LinkEnd.ForCode(ItemKind.Member, Api, CodeKey.Parse("M:Shop.Orders.Order.Save"));
+    LinkEnd run = LinkEnd.ForCode(ItemKind.Member, Api, CodeKey.Parse("M:Shop.Root.Run"));
+    Integration calls = new Integration(save, IntegrationCatalog.ReferenceId, run, IntegrationCatalog.TargetId, IntegrationCatalog.CallsId);
+    PlanEntry added = PlanEntry.For(PlanItemRef.ForLink(calls), PlanEntryChange.Added, Fields());
+    PlannedSystem planned = OverlayMerge.Build(CodeMaps.CodeMapBuilderTests.SystemWithApiCode(), PlanWith(added));
+
+    // When
+    IReadOnlyList<PlanChangeNode> tree = planned.ChangeTree();
+
+    // Then
+    PlanChangeNode line = Leaf(Assert.Single(tree));
+    Assert.True(line.Item.IsLink);
+    Assert.Equal("Save() → Run()", line.Name);
+    Assert.Equal(new[] { PlanStatus.New }, line.Status.Statuses);
+    Assert.Equal(new[] { "Shop", "Orders", "Orders API", "Shop", "Orders", "Order", "Save() → Run()" }, PathTo(Assert.Single(tree), line));
+  }
+
+  [Fact]
+  public void ChangeTree_RenameAndMove_WhatSaysBoth()
+  {
+    // Given
+    PlannedSystem planned = PlannedShop(PlanEntry.For(Core, PlanEntryChange.Changed, Fields((PlanFields.Name, "Kernel"), (PlanFields.ComponentId, "orders"))));
+
+    // When
+    IReadOnlyList<PlanChangeNode> tree = planned.ChangeTree();
+
+    // Then
+    PlanChangeNode orders = Assert.Single(Assert.Single(tree).Children);
+    PlanChangeNode kernel = Assert.Single(orders.Children);
+    Assert.Equal(new[] { PlanStatus.Renamed, PlanStatus.Moved }, kernel.Status.Statuses);
+    Assert.Equal("renamed from Core, moved from Billing", kernel.What);
+  }
+
+  [Fact]
+  public void ChangeTree_NoChanges_IsEmpty()
+  {
+    // Given
+    PlannedSystem planned = PlannedShop();
+
+    // When
+    IReadOnlyList<PlanChangeNode> tree = planned.ChangeTree();
+
+    // Then
+    Assert.Empty(tree);
+  }
+
+  // The one node at the bottom of a tree with one change.
+  private static PlanChangeNode Leaf(PlanChangeNode node)
+  {
+    while (node.Children.Count > 0)
+    {
+      node = Assert.Single(node.Children);
+    }
+
+    return node;
+  }
+
+  private static IReadOnlyList<string> PathTo(PlanChangeNode root, PlanChangeNode target)
+  {
+    List<string> names = new List<string> { root.Name };
+    PlanChangeNode node = root;
+    while (node != target)
+    {
+      node = Assert.Single(node.Children);
+      names.Add(node.Name);
+    }
+
+    return names;
+  }
+
+  private static PlannedSystem PlannedShop(params PlanEntry[] entries) => OverlayMerge.Build(Shop(), PlanWith(entries));
+}

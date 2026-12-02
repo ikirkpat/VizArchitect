@@ -9,8 +9,10 @@ namespace VizArchitect.Core.Api;
 /// <param name="Name">The component's name.</param>
 /// <param name="Description">An optional description.</param>
 /// <param name="BuildUnits">The component's build units.</param>
+/// <param name="PlanStatus">What the open plan does to it; null with no plan open.</param>
 public sealed record ComponentDto(
   ItemId Id,
   string Name,
   string? Description,
-  IReadOnlyList<BuildUnitDto> BuildUnits);
+  IReadOnlyList<BuildUnitDto> BuildUnits,
+  PlanStatusDto? PlanStatus = null);

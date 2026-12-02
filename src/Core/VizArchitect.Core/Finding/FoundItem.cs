@@ -13,6 +13,7 @@ namespace VizArchitect.Core.Finding;
 /// <param name="Level">The level it's a box on: null for the system's level.</param>
 /// <param name="ItemId">The component's or build unit's ID; null for a code node.</param>
 /// <param name="Box">The code node's box; null for a component or build unit.</param>
+/// <param name="Kind">The code node's kind; null for a component or build unit.</param>
 public sealed record FoundItem(
   string Name,
   string KindLabel,
@@ -20,4 +21,5 @@ public sealed record FoundItem(
   FoundPlace Place,
   CodeScope? Level,
   ItemId? ItemId,
-  CodeBoxKey? Box);
+  CodeBoxKey? Box,
+  CodeNodeKind? Kind = null);

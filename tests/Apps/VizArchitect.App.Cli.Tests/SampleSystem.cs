@@ -43,6 +43,22 @@ public static class SampleSystem
   }
 
   /// <summary>
+  /// The plan <see cref="PutInWithAPlan"/> gives the sample system.
+  /// </summary>
+  public static readonly ItemId PlanId = ItemId.Parse("add-payments");
+
+  /// <summary>
+  /// Puts the sample system in the run's working folder with the plan <see cref="PlanId"/>, for
+  /// commands run with <c>--plan add-payments</c>.
+  /// </summary>
+  public static FakeOpenSystem PutInWithAPlan(FakeSystemSessions sessions)
+  {
+    FakeOpenSystem openSystem = PutIn(sessions);
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    return openSystem;
+  }
+
+  /// <summary>
   /// The sample system, saved in the run's working folder, with no unsaved work.
   /// </summary>
   public static FakeOpenSystem New()

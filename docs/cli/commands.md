@@ -18,6 +18,11 @@ How to read the entries:
 - Every change saves straight away. Change commands take `--session <token>` (default:
   `VIZARCHITECT_SESSION`); without a session, the change holds the edit lock only while it runs.
   See [guides/edit-lock.md](guides/edit-lock.md).
+- Every command also takes `--plan <id>` (default: `VIZARCHITECT_PLAN`) and `--no-plan`. Under a
+  plan, reads show the system as planned and changes go into the plan; the answer carries
+  `planId`, and each item read carries `planStatus` (and `planProblem` when its change no longer
+  lines up). Commands marked **Plan only** fail as `rule` without a plan. See
+  [guides/plans.md](guides/plans.md).
 
 The examples run in a system folder called `shop`, holding `shop.vas`, so they leave out
 `--system`.
@@ -64,12 +69,23 @@ $ vizarchitect man --install
 Shows the system's details.
 
 - **Takes:** nothing.
-- **Prints:** `{ id, name, description?, codeGrouping, lastRefreshedAt?, codeLocation? }`
+- **Prints:** `{ id, name, description?, codeGrouping, lastRefreshedAt?, codeLocation?, plans: [{ id, title }] }`;
+  under a plan also `plan: { id, title, description?, links, createdAt, updatedAt }` and
+  `changes: [{ item, kind, name, planStatus, what?, planProblem?, level?, children }]`, the plan's
+  change tree, which follows the map. `item` is in its group's form (`component:orders`,
+  `build-unit:orders/api`, `node:…`, `package:…`, `external-system:…`, or
+  `link:<source>-><target>`); `level` is the `map show --scope` that shows it.
 - **Fails with:** `usage`, `folder`, `disk`.
 
 ```console
 $ vizarchitect system show
-{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "The online shop", "codeGrouping": "namespace" } }
+{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "The online shop", "codeGrouping": "namespace", "plans": [] } }
+$ vizarchitect system show --plan add-payments
+{ "ok": true, "planId": "add-payments", "result": { "id": "shop", "name": "Shop", "codeGrouping": "namespace",
+  "plans": [{ "id": "add-payments", "title": "Add payments" }], "planStatus": ["modified"],
+  "plan": { "id": "add-payments", "title": "Add payments", "links": [], "createdAt": "2026-12-01T09:00:00-05:00", "updatedAt": "2026-12-01T09:05:00-05:00" },
+  "changes": [{ "item": "system", "kind": "«system»", "name": "Shop", "planStatus": ["modified"], "children": [
+    { "item": "component:payments", "kind": "«component»", "name": "Payments", "planStatus": ["new"], "children": [] } ] }] } }
 ```
 
 ### `system create <folder>`
@@ -94,13 +110,37 @@ Changes the system's ID, name or description. Options left out keep what's there
 renames the system file straight away (`--id store` turns `shop.vas` into `store.vas`), so name
 the new file in later commands that pass `--system`.
 
-- **Takes:** `--id`, `--name`, `--description`, `--session`.
-- **Prints:** the system's details, as `system show`.
-- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+It also starts, changes and deletes plans: `--start-plan <id>` with `--plan-title` starts one
+(and ignores `VIZARCHITECT_PLAN`); with `--plan <id>`, `--plan-new-id`, `--plan-title`,
+`--plan-description` and `--plan-link` (repeat it; the links given replace the plan's) change that
+plan, and `--delete-plan` deletes it.
+
+- **Takes:** `--id`, `--name`, `--description`, `--start-plan`, `--plan-new-id`, `--plan-title`,
+  `--plan-description`, `--plan-link`, `--delete-plan`, `--session`.
+- **Prints:** the system's details, as `system show`; `plan` too when a plan was started or
+  changed.
+- **Fails with:** `usage` (such as `--start-plan` with `--plan`), `folder`, `disk`, `rule`,
+  `locked`.
 
 ```console
 $ vizarchitect system edit --description "Sells things online"
 { "ok": true, "result": { "id": "shop", "name": "Shop", "description": "Sells things online", "codeGrouping": "namespace", "codeLocation": "/home/me/src/shop" } }
+$ vizarchitect system edit --start-plan add-payments --plan-title "Add payments" --plan-link https://tickets.example/PAY-1
+{ "ok": true, "planId": "add-payments", "result": { "id": "shop", "name": "Shop", "codeGrouping": "namespace",
+  "plan": { "id": "add-payments", "title": "Add payments", "links": ["https://tickets.example/PAY-1"], "createdAt": "2026-12-01T09:00:00-05:00", "updatedAt": "2026-12-01T09:00:00-05:00" } } }
+```
+
+### `system revert`
+
+Drops every change in the plan given with `--plan`, which empties it. **Plan only.**
+
+- **Takes:** `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, or nothing to revert), `locked`.
+
+```console
+$ vizarchitect system revert --plan add-payments
+{ "ok": true, "planId": "add-payments", "result": {} }
 ```
 
 ## Components
@@ -161,6 +201,14 @@ Removes a component and its build units.
 $ vizarchitect component remove pay
 { "ok": true, "result": {} }
 ```
+
+### `component revert <id>`
+
+Drops the plan's change to a component and every change inside it (its build units and code). **Plan only.**
+
+- **Takes:** the same arguments as its `remove`, `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, or nothing to revert), `locked`.
 
 ## Build units
 
@@ -227,6 +275,27 @@ $ vizarchitect build-unit remove billing core
 { "ok": true, "result": {} }
 ```
 
+### `build-unit move <component> <id>`
+
+Moves a build unit, with its code, to another component. **Plan only.**
+
+- **Takes:** `<component>`, `<id>`, `--to <component>` **required**, `--session`.
+- **Prints:** `{ buildUnit: { ... } }`, in its new component.
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, or no such component), `locked`.
+
+```console
+$ vizarchitect build-unit move orders api --to billing --plan add-payments
+{ "ok": true, "planId": "add-payments", "result": { "buildUnit": { "componentId": "billing", "id": "api", "name": "Orders API", "planStatus": ["moved"] } } }
+```
+
+### `build-unit revert <component> <id>`
+
+Drops the plan's change to a build unit and every change inside it. **Plan only.**
+
+- **Takes:** the same arguments as its `remove`, `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, or nothing to revert), `locked`.
+
 ## External systems
 
 An external system is one the system talks to but doesn't own, such as an outside service.
@@ -272,6 +341,14 @@ Removes an external system and its links.
 - **Takes:** `<id>`, `--session`.
 - **Prints:** `{}`
 - **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+### `external-system revert <id>`
+
+Drops the plan's change to an external system. **Plan only.**
+
+- **Takes:** the same arguments as its `remove`, `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, or nothing to revert), `locked`.
 
 ## Links
 
@@ -335,6 +412,14 @@ Removes a link made by hand. Links found in code can't be removed.
 - **Prints:** `{}`
 - **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
 
+### `link revert <source> <target>`
+
+Drops the plan's change to a link. **Plan only.** It takes `--source-point`, `--target-point` and `--pattern`, as `link remove` does. A link end can be a code node (`node:…`) under a plan.
+
+- **Takes:** the same arguments as its `remove`, and the same options, `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, or nothing to revert), `locked`.
+
 ### `patterns list`
 
 Lists the integration patterns, and the source points on each kind of item.
@@ -391,6 +476,107 @@ Sets how code is grouped on the map: `namespace` or `folder`.
 $ vizarchitect code grouping folder
 { "ok": true, "result": { "codeGrouping": "folder" } }
 ```
+
+### `code kinds <owner>`
+
+Lists the kinds of code item a build unit or package can plan, from its language adapter, with the
+details each kind takes. `<owner>` is `build-unit:<component>/<id>` or `package:<key>`.
+
+- **Takes:** `<owner>`.
+- **Prints:** `{ kinds: [{ kind, labels, details: [{ name, label, isList }] }] }`
+- **Fails with:** `usage`, `folder`, `rule`.
+
+### `code add <owner> <name>`
+
+Plans a new code item in a build unit or package. **Plan only.**
+
+- **Takes:** `<owner>`, `<name>`, `--kind <label>` **required** (one of `code kinds`'s labels,
+  with or without `«»`), `--parent <node>` (none: the top of its owner), `--description`,
+  `--detail <name=value>` (repeat it; a list detail repeats the name), `--session`.
+- **Prints:** `{ box }`, the new item as `map show` shows it.
+- **Fails with:** `usage` (such as a `--detail` without `=`), `folder`, `disk`, `rule`, `locked`.
+
+```console
+$ vizarchitect code add build-unit:orders/api Invoice --kind class --parent node:build-unit:orders/api#N:Shop.Orders --plan add-payments
+{ "ok": true, "planId": "add-payments", "result": { "box": { "key": "node:build-unit:orders/api#T:Shop.Orders.Invoice", "kind": "«class»", "name": "Invoice", "planStatus": ["new"] } } }
+```
+
+### `code edit <node>`
+
+Changes a planned or existing code item's name, kind, description or details. Options left out
+keep what's there. **Plan only.**
+
+- **Takes:** `<node>`, `--name`, `--kind`, `--description`, `--detail <name=value>`, `--session`.
+- **Prints:** `{ box }`
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+### `code move <node>`
+
+Moves a code item under another parent in the same owner. **Plan only.**
+
+- **Takes:** `<node>`, `--parent <node>` (none: the top of its owner), `--session`.
+- **Prints:** `{ box }`
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+### `code remove <node>`
+
+Plans removing a code item. **Plan only.**
+
+- **Takes:** `<node>`, `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+### `code revert <node>`
+
+Drops the plan's change to a code item and every change inside it. **Plan only.**
+
+- **Takes:** the same arguments as its `remove`, `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, or nothing to revert), `locked`.
+
+## Packages
+
+An external package is a library the code uses, keyed `<name>@<version>`. A plan can add, change
+and remove packages; code items go in them with `code add package:<key> …`.
+
+### `package add <name>`
+
+Plans a new external package. **Plan only.**
+
+- **Takes:** `<name>`, `--version` **required**, `--session`.
+- **Prints:** `{ package: { key, name, version } }`
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+```console
+$ vizarchitect package add Stripe.net --version 45.0.0 --plan add-payments
+{ "ok": true, "planId": "add-payments", "result": { "package": { "key": "Stripe.net@45.0.0", "name": "Stripe.net", "version": "45.0.0", "planStatus": ["new"] } } }
+```
+
+### `package edit <key>`
+
+Changes a package's name or version. **Plan only.**
+
+- **Takes:** `<key>`, `--name`, `--version`, `--session`.
+- **Prints:** `{ package }`
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+### `package remove <key>`
+
+Plans removing a package. **Plan only.**
+
+- **Takes:** `<key>`, `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+### `package revert <key>`
+
+Drops the plan's change to a package and every change inside it. **Plan only.**
+
+- **Takes:** the same arguments as its `remove`, `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, or nothing to revert), `locked`.
+
+## Code locations
 
 ### `code-location show`
 

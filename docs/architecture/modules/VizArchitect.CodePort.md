@@ -19,13 +19,14 @@ The project file (`VizArchitect.CodePort.csproj`) references only
 - **The project root** — every type is in the root folder and the `VizArchitect.CodePort`
   namespace: the port `ICodeAdapter.cs`, the read result `CodeReadResult.cs` and the records it
   holds (`CodeNodeInfo.cs`, `CodeLinkInfo.cs`, `CodeTargetInfo.cs`, `CodePackageInfo.cs`, `CodeSpotInfo.cs`), and the
-  `CodeLinkKind.cs` enum.
+  `CodeLinkKind.cs` enum; and the planning port `ICodePlanningHelp.cs` with the records it gives
+  (`CodePlanningInfo.cs`, `CodeKindHelp.cs`, `CodeDetailField.cs`).
 
 Core depends on this module only through `ICodeAdapter`, and never names an adapter class: it
 receives every registered `ICodeAdapter` from dependency injection (see `SystemSessionsApi` and
 `OpenSystemApi` in Core's `ApiAdapters/`). Nothing in this module knows about any language.
 
-## The port only reads; Core decides
+## The ports only read and describe; Core decides
 
 `ICodeAdapter.Read(projectFilePath)` reads one project and hands back what it found. Everything
 else — which build units to read, matching a referenced project to a build unit, adding build units,
@@ -34,6 +35,11 @@ saving — is Core's (`Generating/GenerationRun.cs`). An adapter keeps no state 
 ```csharp
 Task<CodeReadResult> Read(string projectFilePath);
 ```
+
+`ICodePlanningHelp` describes what can be planned in a language (each `CodeNodeKind`'s labels and
+detail fields), makes the key a planned item will have (`KeyFor`), and the name the map will show
+for it (`NameFor`, such as a method's name with its parameter types). It's matched to an `ICodeAdapter` by
+`AdapterId`; a language may have none. It never changes code.
 
 ## Unreadable code is a result, not an exception
 

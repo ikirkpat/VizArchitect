@@ -110,7 +110,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// <summary>
   /// The warning shown above the map while a mismatched line is selected: which build unit its far
   /// end is in, and when that build unit's code was last generated. For a selected line whose code
-  /// uses a build unit no saved link joins it to, says so. Null otherwise.
+  /// uses a build unit no saved link joins it to, says so. For a selected line whose change in the
+  /// open plan no longer lines up, says why. Null otherwise.
   /// </summary>
   public string? MismatchText
   {
@@ -124,7 +125,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
       MismatchDto? mismatch = SelectedLine?.Mismatch;
       if (mismatch is null)
       {
-        return null;
+        return SelectedLine?.PlanProblem;
       }
 
       if (!mismatch.CanRefresh)
@@ -149,15 +150,49 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public abstract IReadOnlyList<MapMenuItemViewModel> MapMenuItems { get; }
 
   /// <summary>
-  /// The entries of the menu shown when a box on this level is right-clicked.
+  /// The entries of the menu shown when a box on this level is right-clicked: the level's own,
+  /// and Revert Change when the open plan changes the selected box.
   /// </summary>
-  public abstract IReadOnlyList<MapMenuItemViewModel> BoxMenuItems { get; }
+  public IReadOnlyList<MapMenuItemViewModel> BoxMenuItems
+  {
+    get
+    {
+      // The level's own list is kept as is when nothing is added, so the menu isn't rebuilt.
+      if (!IsChangedByOpenPlan(SelectedBox?.PlanLook) || SelectedBox is null || PlanItemOf(SelectedBox) is null)
+      {
+        return LevelBoxMenuItems;
+      }
+
+      return LevelBoxMenuItems.Append(new MapMenuItemViewModel(MapText.RevertChange, RevertSelectedBoxChangeCommand)).ToList();
+    }
+  }
 
   /// <summary>
-  /// The entries of the menu shown when a line on this level is right-clicked. None on levels
-  /// without lines.
+  /// The entries of the menu shown when a line on this level is right-clicked: the level's own,
+  /// and Revert Change when the open plan changes the selected link.
   /// </summary>
-  public virtual IReadOnlyList<MapMenuItemViewModel> LineMenuItems { get; } = Array.Empty<MapMenuItemViewModel>();
+  public IReadOnlyList<MapMenuItemViewModel> LineMenuItems
+  {
+    get
+    {
+      if (!IsChangedByOpenPlan(SelectedLine?.PlanLook) || SelectedLine?.Link is null)
+      {
+        return LevelLineMenuItems;
+      }
+
+      return LevelLineMenuItems.Append(new MapMenuItemViewModel(MapText.RevertChange, RevertSelectedLineChangeCommand)).ToList();
+    }
+  }
+
+  /// <summary>
+  /// The level's own entries of the box menu.
+  /// </summary>
+  protected abstract IReadOnlyList<MapMenuItemViewModel> LevelBoxMenuItems { get; }
+
+  /// <summary>
+  /// The level's own entries of the line menu. None on levels without lines.
+  /// </summary>
+  protected virtual IReadOnlyList<MapMenuItemViewModel> LevelLineMenuItems { get; } = Array.Empty<MapMenuItemViewModel>();
 
   /// <summary>
   /// Whether the system can only be looked at: another app holds its edit lock. Every item that
@@ -221,6 +256,32 @@ public abstract partial class MapLevelViewModel : ObservableObject
     LinkEndRef source = LinkEndOf(box);
     LinkTargetsDto targets = OpenSystem.LinkTargetsFor(source, sourcePoint.Id);
     Linking = new LinkingViewModel(box, sourcePoint, targets);
+  }
+
+  /// <summary>
+  /// Where the last palette drop on this level was, for the box it adds to go there; null once
+  /// the map has placed it, or with no drop pending.
+  /// </summary>
+  public MapDropSpot? PendingDropSpot { get; private set; }
+
+  /// <summary>
+  /// Takes in a palette entry dropped at <paramref name="spot"/>, on <paramref name="into"/> or on
+  /// empty space, and gives where its draft goes once applied.
+  /// </summary>
+  public PlanDraftPlace DropFromPalette(PaletteItemViewModel item, MapDropSpot spot, MapBoxViewModel? into)
+  {
+    PendingDropSpot = spot;
+    return DraftPlaceFor(item, into);
+  }
+
+  /// <summary>
+  /// Gives the pending drop spot to the map, which places the next new box there.
+  /// </summary>
+  public MapDropSpot? TakePendingDropSpot()
+  {
+    MapDropSpot? spot = PendingDropSpot;
+    PendingDropSpot = null;
+    return spot;
   }
 
   /// <summary>
@@ -440,6 +501,18 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   /// <summary>
+  /// The item a box on this level is, as a plan names it, for Revert Change; null on levels whose
+  /// boxes a plan can't revert.
+  /// </summary>
+  protected virtual PlanItemRef? PlanItemOf(MapBoxViewModel box) => null;
+
+  /// <summary>
+  /// Where a palette draft dropped on this level goes once applied: nowhere in particular, unless
+  /// the level says otherwise.
+  /// </summary>
+  protected virtual PlanDraftPlace DraftPlaceFor(PaletteItemViewModel item, MapBoxViewModel? into) => PlanDraftPlace.None;
+
+  /// <summary>
   /// Asks the user for a new item to link to, adds it, and gives its link end, or null if the user
   /// backs out. Only called on levels whose items have source points, which override it.
   /// </summary>
@@ -466,7 +539,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
     IntegrationRef link = integration.Link;
     string sourceKey = link.Source.Id!.Value;
     string targetKey = link.Target.Id!.Value;
-    return new MapLineViewModel(link, sourceKey, targetKey, integration.PatternName);
+    return new MapLineViewModel(link, sourceKey, targetKey, integration.PatternName, planStatus: integration.PlanStatus);
   }
 
   /// <summary>
@@ -493,7 +566,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
       line.IsRollUp,
       line.Breakdown,
       line.IsMissingReference,
-      line.LinkPoints);
+      line.LinkPoints,
+      line.PlanStatus);
   }
 
   /// <summary>
@@ -589,8 +663,29 @@ public abstract partial class MapLevelViewModel : ObservableObject
   // Commands that need a selection also wait until no link is being drawn.
   partial void OnLinkingChanged(LinkingViewModel? value) => NotifySelectionChanged();
 
+  [RelayCommand(CanExecute = nameof(CanEdit))]
+  private async Task RevertSelectedBoxChange()
+  {
+    if (SelectedBox is not null && PlanItemOf(SelectedBox) is PlanItemRef item)
+    {
+      await PlanReverter.Revert(OpenSystem, Dialogs, item);
+    }
+  }
+
+  [RelayCommand(CanExecute = nameof(CanEdit))]
+  private async Task RevertSelectedLineChange()
+  {
+    if (SelectedLine?.Link is IntegrationRef link)
+    {
+      await PlanReverter.Revert(OpenSystem, Dialogs, PlanItemRef.ForLink(link));
+    }
+  }
+
+  private bool IsChangedByOpenPlan(PlanLook? look) => OpenSystem.OpenPlanId is not null && look is PlanLook shown && shown != PlanLook.None;
+
   private void NotifySelectionChanged()
   {
+    OnPropertyChanged(nameof(BoxMenuItems));
     RemoveIntegrationCommand.NotifyCanExecuteChanged();
     RefreshMismatchedCommand.NotifyCanExecuteChanged();
     OnPropertyChanged(nameof(LineMenuItems));

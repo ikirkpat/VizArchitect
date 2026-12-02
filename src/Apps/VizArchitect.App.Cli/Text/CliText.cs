@@ -23,7 +23,7 @@ public static class CliText
 
   /// <summary>The shape of <c>describe</c>'s result.</summary>
   public const string DescribeResult =
-    "{ commands: [{ path, description, arguments: [{ name, isRequired, description }], options: [...], result, resultFields: [{ name, meaning }], failures: [{ kind, when }] }], docs: { manPage, folder } }";
+    "{ commands: [{ path, description, arguments: [{ name, isRequired, description }], options: [...], result, resultFields: [{ name, meaning }], failures: [{ kind, when }] }], docs: { manPage, folder }, planFields: [{ name, meaning }] }";
 
   /// <summary>Describes the <c>system</c> command group.</summary>
   public const string SystemGroup = "The system's own details.";
@@ -36,7 +36,7 @@ public static class CliText
     "Create a system and save it straight into a folder that's empty or doesn't exist yet.";
 
   /// <summary>The shape of a system's details.</summary>
-  public const string SystemResult = "{ id, name, description?, codeGrouping, lastRefreshedAt?, codeLocation? }";
+  public const string SystemResult = "{ id, name, description?, codeGrouping, lastRefreshedAt?, codeLocation?, plans?: [{ id, title }], plan?: { id, title, description?, links, createdAt, updatedAt } }";
 
   /// <summary>Describes the folder argument of <c>system create</c>.</summary>
   public const string NewSystemFolderArgument =
@@ -177,7 +177,47 @@ public static class CliText
   public const string LinkEndForms = "system, external-system:<id> or build-unit:<component>/<id>.";
 
   /// <summary>Describes <c>system edit</c>.</summary>
-  public const string SystemEditCommand = "Change the system's ID, name or description, and save. Options left out keep what's there.";
+  public const string SystemEditCommand =
+    "Change the system's ID, name or description, start a plan (--start-plan), or change or delete the plan given with --plan, and save. Options left out keep what's there.";
+
+  /// <summary>Describes <c>--plan</c>.</summary>
+  public const string PlanOption = "The plan to work under: reads show the system as planned, and changes go into the plan. Defaults to the VIZARCHITECT_PLAN environment variable.";
+
+  /// <summary>Describes <c>--no-plan</c>.</summary>
+  public const string NoPlanOption = "Work on the actual state, ignoring the VIZARCHITECT_PLAN environment variable.";
+
+  /// <summary>Why <c>--plan</c> can't go with <c>--no-plan</c>.</summary>
+  public const string PlanWithNoPlanReason = "--plan and --no-plan can't go together.";
+
+  /// <summary>Describes <c>--start-plan</c>.</summary>
+  public const string StartPlanOption = "Start a plan with this ID and open it; give its title with --plan-title.";
+
+  /// <summary>Describes <c>--plan-new-id</c>.</summary>
+  public const string PlanNewIdOption = "A new ID for the plan given with --plan.";
+
+  /// <summary>Describes <c>--plan-title</c>.</summary>
+  public const string PlanTitleOption = "The plan's title.";
+
+  /// <summary>Describes <c>--plan-description</c>.</summary>
+  public const string PlanDescriptionOption = "The plan's description; empty clears it.";
+
+  /// <summary>Describes <c>--plan-link</c>.</summary>
+  public const string PlanLinkOption = "A link to related work (a ticket, document or pull request). Repeat it for several; the links given replace the plan's.";
+
+  /// <summary>Describes <c>--delete-plan</c>.</summary>
+  public const string DeletePlanOption = "Delete the plan given with --plan.";
+
+  /// <summary>Why <c>--start-plan</c> can't go with <c>--plan</c>.</summary>
+  public const string StartPlanWithPlanReason = "--start-plan starts a new plan, so it can't go with --plan.";
+
+  /// <summary>Why <c>--delete-plan</c> can't go with other plan options.</summary>
+  public const string DeletePlanWithOthersReason = "--delete-plan deletes the plan, so it can't go with --start-plan or other plan options.";
+
+  /// <summary>Why the plan options need a plan.</summary>
+  public const string PlanOptionsNeedAPlanReason = "Name the plan to change or delete with --plan.";
+
+  /// <summary>Why a plan can't be found: {0} is the ID given.</summary>
+  public const string NoPlanFormat = "There's no plan with the ID \"{0}\".";
 
   /// <summary>Describes <c>component add</c>.</summary>
   public const string ComponentAddCommand = "Add a component, and save.";
@@ -201,6 +241,12 @@ public static class CliText
 
   /// <summary>Describes <c>build-unit remove</c>.</summary>
   public const string BuildUnitRemoveCommand = "Remove a build unit and its links, and save.";
+
+  /// <summary>Describes <c>build-unit move</c>.</summary>
+  public const string BuildUnitMoveCommand = "Move a build unit to another component in the plan given with --plan, and save. Plan only.";
+
+  /// <summary>Describes <c>build-unit move</c>'s <c>--to</c>.</summary>
+  public const string MoveToOption = "The ID of the component to move it to.";
 
   /// <summary>The shape of <c>build-unit add</c> and <c>edit</c>'s result.</summary>
   public const string BuildUnitResult =
@@ -258,7 +304,122 @@ public static class CliText
   public const string EmptyResult = "{}";
 
   /// <summary>Describes the <c>code</c> command group.</summary>
-  public const string CodeGroup = "Reading build units' code.";
+  public const string CodeGroup = "Reading build units' code, and planning new code in a plan.";
+
+  /// <summary>Describes the <c>package</c> command group.</summary>
+  public const string PackageGroup = "Planning the external packages the system's code uses. Plan only.";
+
+  /// <summary>Describes <c>package add</c>.</summary>
+  public const string PackageAddCommand = "Add an external package to the plan given with --plan, and save. Plan only.";
+
+  /// <summary>Describes <c>package edit</c>.</summary>
+  public const string PackageEditCommand =
+    "Change an external package's name or version in the plan given with --plan, and save; options left out keep what it has. Plan only.";
+
+  /// <summary>Describes <c>system revert</c>.</summary>
+  public const string SystemRevertCommand = "Revert every change in the plan given with --plan, and save. Plan only.";
+
+  /// <summary>Describes <c>component revert</c>.</summary>
+  public const string ComponentRevertCommand = "Revert a component's change in the plan given with --plan, and every change inside it, and save. Plan only.";
+
+  /// <summary>Describes <c>build-unit revert</c>.</summary>
+  public const string BuildUnitRevertCommand = "Revert a build unit's change in the plan given with --plan, and every change inside it, and save. Plan only.";
+
+  /// <summary>Describes <c>external-system revert</c>.</summary>
+  public const string ExternalSystemRevertCommand = "Revert an external system's change in the plan given with --plan, and save. Plan only.";
+
+  /// <summary>Describes <c>link revert</c>.</summary>
+  public const string LinkRevertCommand = "Revert a link's change in the plan given with --plan, and save. Plan only.";
+
+  /// <summary>Describes <c>code revert</c>.</summary>
+  public const string CodeRevertCommand = "Revert a code item's change in the plan given with --plan, and every change inside it, and save. Plan only.";
+
+  /// <summary>Describes <c>package revert</c>.</summary>
+  public const string PackageRevertCommand = "Revert an external package's change in the plan given with --plan, and every change inside it, and save. Plan only.";
+
+  /// <summary>Describes <c>package remove</c>.</summary>
+  public const string PackageRemoveCommand = "Remove an external package in the plan given with --plan, and save. Plan only.";
+
+  /// <summary>The shape of <c>package add</c> and <c>package edit</c>'s result.</summary>
+  public const string PackageResult = "{ package: { key, name, version } }";
+
+  /// <summary>Describes <c>package add</c>'s name argument.</summary>
+  public const string PackageNameArgument = "The package's name.";
+
+  /// <summary>Describes a package key argument.</summary>
+  public const string PackageKeyArgument = "The package's key, written <name>@<version>.";
+
+  /// <summary>Describes <c>--version</c>.</summary>
+  public const string PackageVersionOption = "The package's version.";
+
+  /// <summary>Says there's no such package; {0} is its key.</summary>
+  public const string NoPackageFormat = "There's no package \"{0}\".";
+
+  /// <summary>Describes <c>package.key</c>.</summary>
+  public const string PackageKeyField = "The package's key, <name>@<version>.";
+
+  /// <summary>Describes <c>package.version</c>.</summary>
+  public const string PackageVersionField = "The package's version.";
+
+  /// <summary>Describes <c>code kinds</c>.</summary>
+  public const string CodeKindsCommand =
+    "List the kinds of code item a plan can add to a build unit or package, with the labels --kind takes and the details --detail takes.";
+
+  /// <summary>The shape of <c>code kinds</c>' result.</summary>
+  public const string PlanningKindsResult = "{ kinds: [{ kind, labels, details: [{ name, label, isList }] }] }";
+
+  /// <summary>Describes <c>code add</c>.</summary>
+  public const string CodeAddCommand = "Add a code item to the plan given with --plan, and save. Plan only.";
+
+  /// <summary>Describes <c>code edit</c>.</summary>
+  public const string CodeEditCommand =
+    "Change a code item in the plan given with --plan, and save; options left out keep what it has. Plan only.";
+
+  /// <summary>Describes <c>code move</c>.</summary>
+  public const string CodeMoveCommand = "Move a code item to another parent in the plan given with --plan, and save. Plan only.";
+
+  /// <summary>Describes <c>code remove</c>.</summary>
+  public const string CodeRemoveCommand = "Remove a code item, and what's inside it, in the plan given with --plan, and save. Plan only.";
+
+  /// <summary>The shape of the result of a command that changes one code item.</summary>
+  public const string BoxResult = "{ box: { key, kind, name, ownership, canOpen, isOpen, children, planStatus } }";
+
+  /// <summary>Describes a code owner argument.</summary>
+  public const string CodeOwnerArgument = "The build unit or package, written build-unit:<component>/<id> or package:<name>@<version>.";
+
+  /// <summary>Describes a code node argument.</summary>
+  public const string CodeNodeArgument = "The code item, written node:<build-unit or package>#<code key> (see map show).";
+
+  /// <summary>Describes <c>code add</c>'s name argument.</summary>
+  public const string CodeNameArgument = "The code item's name.";
+
+  /// <summary>Describes <c>--kind</c>.</summary>
+  public const string KindOption = "The code item's kind, as one of the labels code kinds lists, such as class.";
+
+  /// <summary>Describes <c>code add</c>'s <c>--parent</c>.</summary>
+  public const string ParentOption = "The code item to put it in, written node:<build-unit or package>#<code key>; left out, it goes at the top.";
+
+  /// <summary>Describes <c>code move</c>'s <c>--parent</c>.</summary>
+  public const string MoveParentOption = "The code item to move it into, written node:<build-unit or package>#<code key>; left out, it moves to the top.";
+
+  /// <summary>Describes <c>--detail</c>.</summary>
+  public const string DetailOption =
+    "A detail, written name=value (see code kinds). Repeat it for several; repeat a list detail once per value.";
+
+  /// <summary>Says no kind of code item has the label given; {0} is the label, {1} the labels offered.</summary>
+  public const string NoKindFormat = "There's no kind of code item called \"{0}\" here. Pick one of: {1}.";
+
+  /// <summary>Says a <c>--detail</c> isn't written name=value; {0} is what was given.</summary>
+  public const string DetailWithoutEqualsFormat = "\"{0}\" isn't a detail. Write it as name=value.";
+
+  /// <summary>Says no level shows the code item; {0} is the item.</summary>
+  public const string NoBoxFormat = "There's no code item \"{0}\" here.";
+
+  /// <summary>Says a code item can't be a link end; {0} is the item.</summary>
+  public const string NotALinkEndFormat = "\"{0}\" can't be a link end: only types and members can.";
+
+  /// <summary>Says the text names a build unit or package, not a code item; {0} is the text.</summary>
+  public const string NotANodeFormat = "\"{0}\" isn't a code item. Write it as node:<build-unit or package>#<code key>.";
 
   /// <summary>Describes <c>code generate</c>.</summary>
   public const string CodeGenerateCommand =
@@ -479,6 +640,22 @@ public static class CliText
     "The full path of the docs folder beside the app: start with its README.md.";
 
   /// <summary>What this result field means.</summary>
+  public const string PlanFieldsField =
+    "The fields any answer can carry when a command runs under a plan, each { name, meaning }.";
+
+  /// <summary>What the <c>planId</c> answer field means.</summary>
+  public const string PlanIdAnswerField =
+    "At the root of every answer given under a plan: the plan's ID, from --plan or VIZARCHITECT_PLAN.";
+
+  /// <summary>What the <c>planStatus</c> answer field means.</summary>
+  public const string PlanStatusAnswerField =
+    "On each item read under a plan: how the plan changes it, a list of new, removed, modified, renamed, moved or unchanged.";
+
+  /// <summary>What the <c>planProblem</c> answer field means.</summary>
+  public const string PlanProblemAnswerField =
+    "On an item whose change in the plan no longer lines up with the actual state: why. Left out otherwise.";
+
+  /// <summary>What this result field means.</summary>
   public const string CodeGroupingField =
     "How code is grouped on the map: namespace or folder.";
 
@@ -489,6 +666,48 @@ public static class CliText
   /// <summary>What this result field means.</summary>
   public const string SystemCodeLocationField =
     "Where its code is on this machine (the code location in use), if set.";
+
+  /// <summary>Means the <c>plans</c> field.</summary>
+  public const string PlansField = "The system's plans (system show only).";
+
+  /// <summary>Means the <c>plan</c> field.</summary>
+  public const string PlanField = "The plan the command ran under or started, if any.";
+
+  /// <summary>Means a plan's <c>title</c> field.</summary>
+  public const string PlanTitleField = "The plan's title.";
+
+  /// <summary>Means a plan's <c>links</c> field.</summary>
+  public const string PlanLinksField = "Links to related work.";
+
+  /// <summary>Means a plan's <c>createdAt</c> field.</summary>
+  public const string PlanCreatedAtField = "When the plan was started.";
+
+  /// <summary>Means a plan's <c>updatedAt</c> field.</summary>
+  public const string PlanUpdatedAtField = "When the plan was last changed.";
+
+  /// <summary>Describes <c>kinds</c>.</summary>
+  public const string PlanningKindsField = "The kinds of code item a plan can add to the build unit or package.";
+
+  /// <summary>Describes <c>kinds.kind</c>.</summary>
+  public const string PlanningKindField = "The language-neutral kind: namespace, folder, file, type or member.";
+
+  /// <summary>Describes <c>kinds.labels</c>.</summary>
+  public const string PlanningLabelsField = "The labels --kind takes for it, such as «class».";
+
+  /// <summary>Describes <c>kinds.details</c>.</summary>
+  public const string PlanningDetailsField = "The details --detail takes for it.";
+
+  /// <summary>Describes <c>kinds.details.name</c>.</summary>
+  public const string PlanningDetailNameField = "The name to give with --detail name=value.";
+
+  /// <summary>Describes <c>kinds.details.label</c>.</summary>
+  public const string PlanningDetailLabelField = "What the detail is.";
+
+  /// <summary>Describes <c>kinds.details.isList</c>.</summary>
+  public const string PlanningDetailIsListField = "Whether it's a list: repeat --detail once per value.";
+
+  /// <summary>Describes <c>box</c>.</summary>
+  public const string BoxField = "The code item's box, on the level that shows it; null if no level shows it.";
 
   /// <summary>What this result field means.</summary>
   public const string ComponentsField =

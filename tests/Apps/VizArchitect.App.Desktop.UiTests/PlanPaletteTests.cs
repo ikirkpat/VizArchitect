@@ -1,0 +1,110 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.Input;
+using VizArchitect.App.Desktop.Map;
+using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.App.Desktop.Views;
+using VizArchitect.App.Fakes;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.App.Desktop.UiTests;
+
+public class PlanPaletteTests
+{
+  private static readonly ItemId OrdersId = ItemId.Parse("orders");
+  private static readonly ItemId ApiId = ItemId.Parse("api");
+  private static readonly ItemId PlanId = ItemId.Parse("add-payments");
+  private static readonly CodeOwnerRef Api = CodeOwnerRef.ForBuildUnit(OrdersId, ApiId);
+  private static readonly CodeScopeRef ApiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(Api));
+  private static readonly CodeBoxRef Cart = CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Cart"));
+
+  [AvaloniaFact]
+  public async Task DragClassOntoBuildUnitLevel_FillDetails_Apply_ShowsAGreenClass()
+  {
+    // Given
+    (MainWindowViewModel viewModel, FakeOpenSystem openSystem) = NewShopWithApi();
+    MainWindow window = await OpenShop(viewModel);
+    openSystem.OpenPlan(PlanId);
+    Settle(window, () => viewModel.Map!.OpenCode(ApiScope));
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    MapCanvas canvas = mapView.FindControl<MapCanvas>(SystemMapView.CanvasName)!;
+    PalettePanel palette = mapView.FindControl<PalettePanel>(SystemMapView.PaletteName)!;
+    PlanItemDetailsPanel details = mapView.FindControl<PlanItemDetailsPanel>(SystemMapView.DetailsName)!;
+    PaletteItemViewModel classItem = viewModel.Map!.Palette.Items.Single(item => item.Label == "«class»");
+
+    // When
+    Settle(window, () => canvas.DropPaletteItem(classItem, new Point(200, 150)));
+    bool isDetailsShownForTheDraft = details.IsVisible;
+    details.FindControl<TextBox>(PlanItemDetailsPanel.NameBoxName)!.Text = "Cart";
+    Button apply = details.FindControl<Button>(PlanItemDetailsPanel.ApplyButtonName)!;
+    Settle(window, () => apply.Command!.Execute(null));
+
+    // Then
+    Assert.True(palette.IsVisible);
+    Assert.True(isDetailsShownForTheDraft);
+    Assert.False(details.IsVisible);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.AddCodeNode), write.Method);
+    Assert.Equal("Cart", write.Arguments[4]);
+    Assert.Same(PlanBrushes.NewFill, canvas.FillOf(MapBoxViewModel.KeyOf(Cart)));
+  }
+
+  private static (MainWindowViewModel ViewModel, FakeOpenSystem OpenSystem) NewShopWithApi()
+  {
+    string folderPath = Path.GetFullPath("/systems/shop");
+    FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, folderPath, false);
+    openSystem.AddComponent(OrdersId, "Orders", null);
+    openSystem.AddBuildUnit(OrdersId, ApiId, "Orders API", null, null, null);
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.PlanningHelp = new PlanningHelpDto(new[]
+    {
+      new PlanningKindDto(CodeNodeKind.Type, new[] { "«class»" }, Array.Empty<PlanningDetailDto>()),
+    });
+
+    // Like Core, the class shows, as new, once the plan adds it.
+    openSystem.AnswerCodeMap(request => MapOf(openSystem.PlanWrites.Any(write => write.Method == nameof(IOpenSystem.AddCodeNode))));
+
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    sessions.PutSystem(folderPath, openSystem);
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerSystemFileToOpen(folderPath);
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
+    return (viewModel, openSystem);
+  }
+
+  private static CodeMapDto MapOf(bool hasCart)
+  {
+    CodeCrumbDto[] path = { new CodeCrumbDto("Orders API", ApiScope) };
+    if (!hasCart)
+    {
+      return new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), path);
+    }
+
+    PlanStatusDto isNew = new PlanStatusDto(new[] { PlanStatus.New }, null);
+    CodeBoxDto cart = new CodeBoxDto(Cart, "Cart", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, false, false, false, Array.Empty<CodeBoxDto>(), null, null, false, PlanStatus: isNew);
+    return new CodeMapDto(new[] { cart }, Array.Empty<CodeLineDto>(), path);
+  }
+
+  private static async Task<MainWindow> OpenShop(MainWindowViewModel viewModel)
+  {
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+
+    IAsyncRelayCommand openSystem = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenSystemMenuItemName)!.Command!;
+    await openSystem.ExecuteAsync(null);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    return window;
+  }
+
+  private static void Settle(MainWindow window, Action act)
+  {
+    act();
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+  }
+}

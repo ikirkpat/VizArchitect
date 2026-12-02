@@ -34,7 +34,10 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `code-editor.json` beside the code location settings file), `DefaultCodeEditorSettingsFilePath()`,
   and `FrontEnd`, which app Core runs in). `OpenSystemApi` and `SystemSessionsApi` take an
   `IDiskProbe` as a constructor parameter (DI passes the registered one). Depends on
-  everything else in the module; nothing else depends on it.
+  everything else in the module; nothing else depends on it. `OpenSystemApi.ApplyEdit` sends an
+  edit to the plan when one is open, and a planned code node takes its key and
+  shown name from the language's planning help (`PlanningHelpFinder.KeyFor`, `NameFor`); `PlanMapper` maps plans and the change tree; `SystemMapper`
+  and `CodeMapMapper` fill `PlanStatus`.
 - **`Systems/`** — the domain model: `SoftwareSystem`, `Component`, `BuildUnit` and `ItemName`,
   plus `ExternalSystem` (a system the open system talks to, held in
   `SoftwareSystem.ExternalSystems`, with its members in the partial file
@@ -42,6 +45,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   units in one component, or between two systems; each end names a build unit or a system, and all
   are held in `SoftwareSystem.Integrations`) and `LinkTargets` / `LinkVerdict` (what a link being drawn can
   reach). `SoftwareSystem`'s link members are in a partial file, `SoftwareSystem.Integrations.cs`.
+  For plans, `CodeNode` has `Description` and `Details`, and `SoftwareSystem` has `Plans`, `Copy`,
+  `MarkRemoved`, `MoveBuildUnit` and the `Planned…` code, package and code-link methods.
   `BuildUnitCode` is a build unit's generated contents (last generated time, "code not found"
   reason, `CodeNode`s and the code links that start in it); `CodeSpot` (a node's file inside the
   code location and line) is held on `CodeNode`; `ExternalPackage` (held in
@@ -77,13 +82,33 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   the folder first if it changed since it was read), lets go on `Save` and
   `Close` (except for a session, which keeps it until it ends), and reloads on outside changes when it has no unsaved work. Its ports come in one
   `OpenSystemPorts` record. `SystemSessions` also starts and ends edit sessions, and reads a
-  folder steadily (`LoadSteady`: again if its stamp moved while reading).
+  folder steadily (`LoadSteady`: again if its stamp moved while reading). `OpenSystem` also holds
+  `OpenPlanId` (session state, never saved), `OpenPlan`, `ClosePlan`, `DiscardUnsavedChanges`
+  (clears pending changes, reloads, lets go of the lock) and `PlannedView`, rebuilt on every
+  `Changed` and reload.
+- **`Planning/`** — plans. `Plan` (ID, title, description, links, created and updated times,
+  entries) is held in `SoftwareSystem.Plans` (partial file `SoftwareSystem.Plans.cs`). `PlanEntry`
+  (one record per item kind: `ComponentEntry`, `BuildUnitEntry`, `ExternalSystemEntry`,
+  `SystemDetailsEntry`, `ExternalPackageEntry`, `CodeNodeEntry`, `LinkEntry`) is `Added`,
+  `Removed` or `Changed` for one `PlanItemRef`, the item as the actual state names it.
+  `PlanEditor.Fold` turns an edit made under a plan into that item's entry. `OverlayMerge.Build`
+  copies the actual state and applies the entries through `SoftwareSystem`'s methods by `Rank`
+  (removals marked, not deleted; then renames and moves; then edits; then additions; parents
+  first), flagging any entry whose item is gone, that a rule refuses, or whose added item the code
+  now has (`AlreadyInCodeReason`: the same key, or, for a code node, one of the same kind and shown
+  name under the same parent, since a planned key can't always guess the language's). The result is a `PlannedSystem`: the shown system, `StatusOf`
+  (a `PlanStatusSet`, with ripple-up and the flag's problem), `Flags`, `EntriesInside` and
+  `ChangeTree` (`PlanChangeTree`, which follows the map). `PlanningHelpFinder` picks a build
+  unit's `ICodePlanningHelp` by adapter ID, or plain help. Depends on `Systems/` and
+  `VizArchitect.CodePort`.
 - **`Editing/Changes/`** — one class per kind of change (`AddComponentChange`,
   `EditComponentChange`, `RemoveComponentChange`, `AddBuildUnitChange`, `EditBuildUnitChange`,
   `RemoveBuildUnitChange`, `AddExternalSystemChange`, `EditExternalSystemChange`,
   `RemoveExternalSystemChange`, `AddIntegrationChange`, `RemoveIntegrationChange`,
   `EditSystemDetailsChange`, `SetSharedCodeLocationChange`, `GenerateCodeChange`,
-  `SetCodeGroupingChange`, `CreateSystemChange`), with `GenerateCodeChange`'s inputs
+  `SetCodeGroupingChange`, `CreateSystemChange`, and for plans `StartPlanChange`, `EditPlanChange`,
+  `DeletePlanChange`, `SetPlanEntryChange`, `RevertPlanItemChange`, each writing
+  `ItemRef.ForPlan(id)`), with `GenerateCodeChange`'s inputs
   (`ReadOutcome`, `PlannedBuildUnit`) and helpers (`PackageMerge`, `CodeFileRefs`).
 - **`Generating/`** — reading build units' code through language adapters. `CodeGeneration`
   runs one generation (or a Refresh All): `GenerationRun` reads the requested build units, then
@@ -145,7 +170,9 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `.vizarchitect.lock` record, `EditLockRecord`, `EditLockFileDocument`), `IFolderWatcher`
   (`FileSystemFolderWatcher`), `FolderStamp` and `ISystemFolderStore.StampOf` let apps take turns
   and notice each other's saves. `IDiskProbe` (`FileSystemDiskProbe`) says whether a path is a file
-  or a folder. `CodeNodeFileDocument` holds a type's or member's `file` and `line`. A folder that can't be read throws
+  or a folder. `CodeNodeFileDocument` holds a type's or member's `file` and `line`.
+  `PlanFileDocument` and `PlanEntryFileDocument` are a plan's file shapes, written under
+  `JsonSystemFolderStore.PlansFolderName` and named by `ItemRef.ForPlan`. A folder that can't be read throws
   `VizArchitect.Domain.Common`'s `SystemFolderException`.
 - **`Settings/`** — this machine's own code location settings, kept outside every system folder.
   `ICodeLocationSettings` is the port; `JsonCodeLocationSettings` is the only implementation. Which
@@ -222,6 +249,10 @@ The one exception is this machine's own code location (`OpenSystem.SetMachineCod
 `PickCodeLocationSource`): it's written to the settings file right away and isn't unsaved work
 ([decision D4](../../../specs/001-initialize-system-components/architecture/decisions/code-location-storage/question.md)).
 For a system never saved, it's held and written at the first save.
+
+While a plan is open, `OpenSystemApi` wraps today's edits in a `SetPlanEntryChange`, whose `ApplyTo`
+folds the edit into the plan and refuses it (with the flag's reason) if the merged plan would flag
+it. Generating, Refresh All, the grouping and the code location always change the actual state.
 
 ## Only the edit lock's holder writes
 
@@ -317,6 +348,16 @@ Rules in the code today:
 - A build unit added by generation goes in the component of the build unit that uses it, with
   `-2`, `-3`… on a taken ID and " 2", " 3"… on a taken name. A build unit with the same code path
   anywhere in the system is used instead.
+- A plan's ID follows `ItemId`'s rules and is unique among the system's plans; its title can't be
+  blank.
+- A plan's entries are checked by merging them through `SoftwareSystem`'s own methods; there's no
+  second copy of the rules.
+- Generated contents still come only from `GenerateCodeChange` in the actual state; the `Planned…`
+  methods are only ever called on a plan's shown copy, with the same rules (parent exists, key
+  unique in its owner, kind fits the parent, code links pair allowed points).
+- Hand-made links can touch code nodes, and links found in code can be removed, only in a plan
+  (`FromCodeOnlyReason` and `FoundInCodeReason` apply to the actual state).
+- A removed item stays in the shown system, so a plan can't add another item with its ID or name.
 - A code path (`CodePath`) is relative, uses `/`, and never leaves the code location.
   `OpenSystem.CodePathFor` turns a typed or picked path into one against the code location in use,
   and refuses it when there's no code location or the path is outside it. It doesn't check that the
@@ -358,7 +399,7 @@ component, recording its owner's ID, and one `build-units/<component-id>.<build-
 build unit, recording its owner component's ID, and one `external-systems/<id>.json` per external
 system, recording its owner's ID and its outgoing links, one `code/<component-id>.<build-unit-id>.json`
 per generated build unit, and one `external-packages/<name>@<version>.json` (lower case) per external
-package
+package, and one `plans/<plan-id>.json` per plan
 ([decision D2](../../../specs/001-initialize-system-components/architecture/decisions/system-folder-format/question.md)).
 A build unit's file name carries its component's ID as an exception to "named after the item",
 since build unit IDs are unique only within their component
@@ -381,7 +422,7 @@ holding any `.vas` file as already holding a system. Enums are written as camelC
   never serialized directly; the store maps between the two.
 - Both JSON classes use `JsonSerializerDefaults.Web` (camelCase names) with `WriteIndented = true`
   and `IndentSize = 2`.
-- The system file carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `5`; version 1
+- The system file carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `6`, which adds `plans/`; version 1
   folders, which have no build units, version 2 folders, which have no links, version 3
   folders, which have no external systems, and version 4 folders, which have no generated code,
   still open). `Load` refuses a folder written with a newer
@@ -464,6 +505,10 @@ on `Systems/SoftwareSystem.cs`). The XML doc comments and user-facing messages a
   `TempFolder`. `JsonEditLockStore`, `FileSystemFolderWatcher`, `FileSystemDiskProbe`, `StampOf`
   and the folder check are integration tested in `Storage/` too, and `JsonCodeEditorSettings` in
   `Settings/`. See [Integration Tests](../test-suites/integration-tests/README.md).
+- `Planning/` is unit tested in `tests/Core/VizArchitect.Core.Tests/Planning/` (`OverlayMergeTests`,
+  `PlanEditorTests`, `PlannedSystemTests`), plan changes in `Editing/Changes/PlanChangeTests.cs`,
+  and plan files in `tests/Core/VizArchitect.Core.IntegrationTests/Storage/`.
+  `FakeCodePlanningHelp` stands in for a language's help.
 - Test names are `Method_WhatHappens` (for example
   `Save_WhenTheFolderCannotBeWritten_ThrowsAndLeavesExistingFilesWhole`), and each test is split
   with `// Given`, `// When`, `// Then` comments.

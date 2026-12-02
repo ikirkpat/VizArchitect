@@ -1,0 +1,250 @@
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.App.Fakes;
+
+/// <summary>
+/// The plan members of the fake: plans are kept in <see cref="Plans"/> without Core's rules, and the
+/// plan-only writes are recorded (in <see cref="Calls"/> and <see cref="PlanWrites"/>). Build unit
+/// moves and package writes also show in <see cref="Current"/>, as the plan's view would show them;
+/// code item writes show nowhere.
+/// </summary>
+public sealed partial class FakeOpenSystem
+{
+  /// <summary>The reason a plan-only write is refused with no plan open.</summary>
+  public const string NoPlanOpenReason = "Open a plan first.";
+
+  private readonly List<PlanWrite> planWrites = new List<PlanWrite>();
+  private readonly List<CodeOwnerRef> planningHelpRequests = new List<CodeOwnerRef>();
+  private SystemDto? actualCurrent;
+
+  /// <inheritdoc />
+  public IReadOnlyList<PlanDto> Plans { get; set; } = Array.Empty<PlanDto>();
+
+  /// <inheritdoc />
+  public ItemId? OpenPlanId { get; set; }
+
+  /// <inheritdoc />
+  public IReadOnlyList<PlanChangeDto> PlanChanges { get; set; } = Array.Empty<PlanChangeDto>();
+
+  /// <summary>
+  /// What <see cref="PlanningHelpFor"/> answers, whatever the owner.
+  /// </summary>
+  public PlanningHelpDto PlanningHelp { get; set; } = new PlanningHelpDto(Array.Empty<PlanningKindDto>());
+
+  /// <summary>
+  /// Every owner <see cref="PlanningHelpFor"/> was asked about, in order.
+  /// </summary>
+  public IReadOnlyList<CodeOwnerRef> PlanningHelpRequests => planningHelpRequests;
+
+  /// <summary>
+  /// Every plan write that isn't kept in <see cref="Plans"/> (reverts, moves, code items and
+  /// packages), with its arguments, in order.
+  /// </summary>
+  public IReadOnlyList<PlanWrite> PlanWrites => planWrites;
+
+  /// <summary>
+  /// The time the fake gives a plan it starts or edits.
+  /// </summary>
+  public DateTimeOffset PlanTime { get; set; } = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+
+  /// <summary>
+  /// Starts with these plans, none open.
+  /// </summary>
+  public void StartWithPlans(params PlanDto[] plans) => Plans = plans;
+
+  /// <inheritdoc />
+  public PlanningHelpDto PlanningHelpFor(CodeOwnerRef owner)
+  {
+    planningHelpRequests.Add(owner);
+    return PlanningHelp;
+  }
+
+  /// <inheritdoc />
+  public void StartPlan(ItemId id, string title, string? description, IReadOnlyList<string> links)
+  {
+    Edit(nameof(StartPlan));
+    PlanDto plan = new PlanDto(id, title, description, links, PlanTime, PlanTime);
+    Plans = Plans.Append(plan).ToList();
+    OpenPlanId = id;
+    MarkChanged(null);
+  }
+
+  /// <inheritdoc />
+  public void EditPlan(ItemId currentId, ItemId id, string title, string? description, IReadOnlyList<string> links)
+  {
+    Edit(nameof(EditPlan));
+    Plans = Plans
+      .Select(plan => plan.Id == currentId ? plan with { Id = id, Title = title, Description = description, Links = links, UpdatedAt = PlanTime } : plan)
+      .ToList();
+
+    if (OpenPlanId == currentId)
+    {
+      OpenPlanId = id;
+    }
+
+    MarkChanged(null);
+  }
+
+  /// <inheritdoc />
+  public void DeletePlan(ItemId id)
+  {
+    Edit(nameof(DeletePlan));
+    Plans = Plans.Where(plan => plan.Id != id).ToList();
+    if (OpenPlanId == id)
+    {
+      OpenPlanId = null;
+    }
+
+    MarkChanged(null);
+  }
+
+  /// <inheritdoc />
+  public void OpenPlan(ItemId id)
+  {
+    Record(nameof(OpenPlan));
+    if (!Plans.Any(plan => plan.Id == id))
+    {
+      throw new DomainRuleException($"There's no plan with the ID \"{id}\".");
+    }
+
+    // As in Core, edits made while a plan is open show only until it's closed.
+    actualCurrent ??= Current;
+    OpenPlanId = id;
+    Changed?.Invoke(this, new OpenSystemChangedEventArgs(null));
+  }
+
+  /// <inheritdoc />
+  public void ClosePlan()
+  {
+    Record(nameof(ClosePlan));
+    OpenPlanId = null;
+    Current = actualCurrent ?? Current;
+    actualCurrent = null;
+    Changed?.Invoke(this, new OpenSystemChangedEventArgs(null));
+  }
+
+  /// <inheritdoc />
+  public void DiscardUnsavedChanges()
+  {
+    Record(nameof(DiscardUnsavedChanges));
+    if (FolderPath is null)
+    {
+      return;
+    }
+
+    HasUnsavedChanges = false;
+    Changed?.Invoke(this, new OpenSystemChangedEventArgs(null));
+  }
+
+  /// <inheritdoc />
+  public void RevertPlanItem(PlanItemRef item) => WritePlan(nameof(RevertPlanItem), item);
+
+  /// <inheritdoc />
+  public void MoveBuildUnit(ItemId componentId, ItemId id, ItemId toComponentId)
+  {
+    RecordPlanWrite(nameof(MoveBuildUnit), componentId, id, toComponentId);
+    BuildUnitDto moved = Current.Components
+      .Where(component => component.Id == componentId)
+      .SelectMany(component => component.BuildUnits)
+      .First(buildUnit => buildUnit.Id == id) with { ComponentId = toComponentId };
+
+    List<ComponentDto> components = Current.Components
+      .Select(component => component with { BuildUnits = component.BuildUnits.Where(buildUnit => buildUnit.ComponentId != componentId || buildUnit.Id != id).ToList() })
+      .Select(component => component.Id == toComponentId ? component with { BuildUnits = component.BuildUnits.Append(moved).ToList() } : component)
+      .ToList();
+
+    Current = Current with { Components = components };
+    MarkChanged(null);
+  }
+
+  /// <inheritdoc />
+  public void AddCodeNode(
+    CodeOwnerRef owner,
+    CodeKey? parent,
+    CodeNodeKind kind,
+    string kindLabel,
+    string name,
+    string? description,
+    IReadOnlyDictionary<string, string> details)
+  {
+    WritePlan(nameof(AddCodeNode), owner, parent, kind, kindLabel, name, description, details);
+  }
+
+  /// <inheritdoc />
+  public void EditCodeNode(
+    CodeBoxRef node,
+    string kindLabel,
+    string name,
+    string? description,
+    IReadOnlyDictionary<string, string> details)
+  {
+    WritePlan(nameof(EditCodeNode), node, kindLabel, name, description, details);
+  }
+
+  /// <inheritdoc />
+  public void MoveCodeNode(CodeBoxRef node, CodeKey? toParent) => WritePlan(nameof(MoveCodeNode), node, toParent);
+
+  /// <inheritdoc />
+  public void RemoveCodeNode(CodeBoxRef node) => WritePlan(nameof(RemoveCodeNode), node);
+
+  /// <inheritdoc />
+  public void AddExternalPackage(string name, string version)
+  {
+    RecordPlanWrite(nameof(AddExternalPackage), name, version);
+    ExternalPackageDto package = PackageOf(name, version);
+    Current = Current with { ExternalPackages = Current.ExternalPackages.Append(package).ToList() };
+    MarkChanged(null);
+  }
+
+  /// <inheritdoc />
+  public void EditExternalPackage(string key, string name, string version)
+  {
+    RecordPlanWrite(nameof(EditExternalPackage), key, name, version);
+    List<ExternalPackageDto> packages = Current.ExternalPackages
+      .Select(package => package.Key == key ? PackageOf(name, version) : package)
+      .ToList();
+
+    Current = Current with { ExternalPackages = packages };
+    MarkChanged(null);
+  }
+
+  /// <inheritdoc />
+  public void RemoveExternalPackage(string key)
+  {
+    RecordPlanWrite(nameof(RemoveExternalPackage), key);
+    Current = Current with { ExternalPackages = Current.ExternalPackages.Where(package => package.Key != key).ToList() };
+    MarkChanged(null);
+  }
+
+  // Keyed name@version, as Core keys packages.
+  private static ExternalPackageDto PackageOf(string name, string version)
+  {
+    return new ExternalPackageDto(name.Trim() + "@" + version.Trim(), name.Trim(), version.Trim(), false);
+  }
+
+  private void WritePlan(string methodName, params object?[] arguments)
+  {
+    RecordPlanWrite(methodName, arguments);
+    MarkChanged(null);
+  }
+
+  // Like Core, a plan write needs an open plan; the fake checks nothing else.
+  private void RecordPlanWrite(string methodName, params object?[] arguments)
+  {
+    Edit(methodName);
+    if (OpenPlanId is null)
+    {
+      throw new DomainRuleException(NoPlanOpenReason);
+    }
+
+    planWrites.Add(new PlanWrite(methodName, arguments));
+  }
+}
+
+/// <summary>
+/// One plan write the fake recorded.
+/// </summary>
+/// <param name="Method">The <see cref="IOpenSystem"/> method called.</param>
+/// <param name="Arguments">Its arguments, in order.</param>
+public sealed record PlanWrite(string Method, IReadOnlyList<object?> Arguments);

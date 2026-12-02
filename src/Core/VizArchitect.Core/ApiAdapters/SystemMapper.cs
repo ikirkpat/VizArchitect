@@ -1,6 +1,7 @@
 using VizArchitect.Core.Api;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Settings;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
@@ -20,15 +21,19 @@ public static class SystemMapper
   /// </summary>
   /// <param name="system">The system.</param>
   /// <param name="markedNew">The build units marked "new" this session.</param>
-  public static SystemDto ToDto(SoftwareSystem system, IReadOnlyCollection<BuildUnitKey> markedNew)
+  /// <param name="planned">
+  /// The open plan's view of the system, whose statuses each item carries; null with no plan open.
+  /// </param>
+  public static SystemDto ToDto(SoftwareSystem system, IReadOnlyCollection<BuildUnitKey> markedNew, PlannedSystem? planned = null)
   {
     List<ComponentDto> components = system.Components
-      .Select(component => ToDto(component, markedNew))
+      .Select(component => ToDto(component, markedNew, planned))
       .ToList();
 
-    List<IntegrationDto> integrations = system.Integrations.Select(ToDto).ToList();
-    List<ExternalSystemDto> externalSystems = system.ExternalSystems.Select(ToDto).ToList();
-    List<ExternalPackageDto> externalPackages = system.ExternalPackages.Select(ToDto).ToList();
+    List<IntegrationDto> integrations = system.Integrations.Select(link => ToDto(link, planned)).ToList();
+    List<ExternalSystemDto> externalSystems = system.ExternalSystems.Select(externalSystem => ToDto(externalSystem, planned)).ToList();
+    List<ExternalPackageDto> externalPackages = system.ExternalPackages.Select(package => ToDto(package, planned)).ToList();
+    PlanStatusDto? status = PlanMapper.StatusOf(planned, Planning.PlanItemRef.ForSystem(system.Id));
 
     return new SystemDto(
       system.Id,
@@ -40,7 +45,8 @@ public static class SystemMapper
       integrations,
       externalSystems,
       externalPackages,
-      system.CodeGrouping);
+      system.CodeGrouping,
+      status);
   }
 
   /// <summary>
@@ -66,7 +72,11 @@ public static class SystemMapper
       verdict => verdict.Key,
       verdict => ToDto(verdict.Value));
 
-    return new LinkTargetsDto(pairs, verdicts);
+    Dictionary<CodeBoxRef, LinkTargetDto>? codeVerdicts = targets.CodeVerdicts?.ToDictionary(
+      verdict => new CodeBoxRef(ToRef(verdict.Key.CodeOwner!), verdict.Key.CodeKey!),
+      verdict => ToDto(verdict.Value));
+
+    return new LinkTargetsDto(pairs, verdicts, codeVerdicts);
   }
 
   /// <summary>
@@ -225,11 +235,12 @@ public static class SystemMapper
       integration.PatternId);
   }
 
-  private static IntegrationDto ToDto(Integration integration)
+  private static IntegrationDto ToDto(Integration integration, PlannedSystem? planned)
   {
     IntegrationRef link = ToRef(integration);
     string patternName = IntegrationCatalog.BuiltIn.Pattern(integration.PatternId).Name;
-    return new IntegrationDto(link, patternName, integration.IsFromCode);
+    PlanStatusDto? status = PlanMapper.StatusOf(planned, Planning.PlanItemRef.ForLink(integration));
+    return new IntegrationDto(link, patternName, integration.IsFromCode, status);
   }
 
   private static LinkPairDto ToDto(PatternPair pair)
@@ -255,20 +266,22 @@ public static class SystemMapper
     return new LinkTargetDto(pair, null);
   }
 
-  private static ComponentDto ToDto(Component component, IReadOnlyCollection<BuildUnitKey> markedNew)
+  private static ComponentDto ToDto(Component component, IReadOnlyCollection<BuildUnitKey> markedNew, PlannedSystem? planned)
   {
     List<BuildUnitDto> buildUnits = component.BuildUnits
-      .Select(buildUnit => ToDto(buildUnit, markedNew))
+      .Select(buildUnit => ToDto(buildUnit, markedNew, planned))
       .ToList();
 
-    return new ComponentDto(component.Id, component.Name, component.Description, buildUnits);
+    PlanStatusDto? status = PlanMapper.StatusOf(planned, Planning.PlanItemRef.ForComponent(component.Id));
+    return new ComponentDto(component.Id, component.Name, component.Description, buildUnits, status);
   }
 
-  private static BuildUnitDto ToDto(BuildUnit buildUnit, IReadOnlyCollection<BuildUnitKey> markedNew)
+  private static BuildUnitDto ToDto(BuildUnit buildUnit, IReadOnlyCollection<BuildUnitKey> markedNew, PlannedSystem? planned)
   {
     BuildUnitKey key = new BuildUnitKey(buildUnit.ComponentId, buildUnit.Id);
     bool hasCode = buildUnit.Code?.HasBeenGenerated == true;
     bool isMarkedNew = markedNew.Contains(key);
+    PlanStatusDto? status = PlanMapper.StatusOf(planned, Planning.PlanItemRef.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id));
 
     return new BuildUnitDto(
       buildUnit.Id,
@@ -280,17 +293,20 @@ public static class SystemMapper
       hasCode,
       buildUnit.Code?.LastGeneratedAt,
       buildUnit.Code?.CodeProblem,
-      isMarkedNew);
+      isMarkedNew,
+      status);
   }
 
-  private static ExternalPackageDto ToDto(ExternalPackage package)
+  private static ExternalPackageDto ToDto(ExternalPackage package, PlannedSystem? planned)
   {
-    return new ExternalPackageDto(package.Key, package.Name, package.Version, package.IsPlatform);
+    PlanStatusDto? status = PlanMapper.StatusOf(planned, Planning.PlanItemRef.ForPackage(package.Key));
+    return new ExternalPackageDto(package.Key, package.Name, package.Version, package.IsPlatform, status);
   }
 
-  private static ExternalSystemDto ToDto(ExternalSystem externalSystem)
+  private static ExternalSystemDto ToDto(ExternalSystem externalSystem, PlannedSystem? planned)
   {
-    return new ExternalSystemDto(externalSystem.Id, externalSystem.Name, externalSystem.Description);
+    PlanStatusDto? status = PlanMapper.StatusOf(planned, Planning.PlanItemRef.ForExternalSystem(externalSystem.Id));
+    return new ExternalSystemDto(externalSystem.Id, externalSystem.Name, externalSystem.Description, status);
   }
 
   private static ItemIdChange? BuildUnitIdChangeOf(EditBuildUnitChange edit)

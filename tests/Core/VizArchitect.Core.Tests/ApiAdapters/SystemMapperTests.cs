@@ -1,15 +1,77 @@
 using VizArchitect.Core.Api;
 using VizArchitect.Core.ApiAdapters;
 using VizArchitect.Core.Editing.Changes;
+using VizArchitect.Core.Planning;
+using VizArchitect.Core.Planning.Entries;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
+using static VizArchitect.Core.Tests.Planning.OverlayMergeTests;
 
 namespace VizArchitect.Core.Tests.ApiAdapters;
 
 public class SystemMapperTests
 {
   private static readonly IReadOnlyCollection<BuildUnitKey> NoMarks = Array.Empty<BuildUnitKey>();
+  private static readonly ItemId BillingId = ItemId.Parse("billing");
+  private static readonly ItemId OrdersId = ItemId.Parse("orders");
+
+  [Fact]
+  public void ToDto_UnderAPlan_FillsPlanStatusOnEveryItem()
+  {
+    // Given
+    PlannedSystem planned = OverlayMerge.Build(ShopWithALink(), PlanWith(
+      PlanEntry.For(Core.Planning.PlanItemRef.ForComponent(BillingId), PlanEntryChange.Changed, Fields((PlanFields.Name, "Payments"))),
+      PlanEntry.For(Core.Planning.PlanItemRef.ForComponent(OrdersId), PlanEntryChange.Removed, Fields()),
+      PlanEntry.For(Core.Planning.PlanItemRef.ForExternalSystem(ItemId.Parse("bank")), PlanEntryChange.Added, Fields((PlanFields.Name, "Bank")))));
+
+    // When
+    SystemDto dto = SystemMapper.ToDto(planned.Shown, NoMarks, planned);
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Modified }, dto.PlanStatus?.Statuses);
+    ComponentDto billing = dto.Components.Single(component => component.Id == BillingId);
+    ComponentDto orders = dto.Components.Single(component => component.Id == OrdersId);
+    Assert.Equal(new[] { PlanStatus.Renamed }, billing.PlanStatus?.Statuses);
+    Assert.Equal(new[] { PlanStatus.Unchanged }, Assert.Single(billing.BuildUnits).PlanStatus?.Statuses);
+    Assert.Equal(new[] { PlanStatus.Removed }, orders.PlanStatus?.Statuses);
+    Assert.Equal(new[] { PlanStatus.Removed }, Assert.Single(orders.BuildUnits).PlanStatus?.Statuses);
+    Assert.Equal(new[] { PlanStatus.Removed }, Assert.Single(dto.Integrations).PlanStatus?.Statuses);
+    Assert.Equal(new[] { PlanStatus.New }, Assert.Single(dto.ExternalSystems).PlanStatus?.Statuses);
+  }
+
+  [Fact]
+  public void ToDto_AFlaggedItem_HasItsProblem()
+  {
+    // Given
+    PlannedSystem planned = OverlayMerge.Build(ShopWithALink(), PlanWith(
+      PlanEntry.For(Core.Planning.PlanItemRef.ForComponent(BillingId), PlanEntryChange.Changed, Fields((PlanFields.Name, "Orders")))));
+
+    // When
+    SystemDto dto = SystemMapper.ToDto(planned.Shown, NoMarks, planned);
+
+    // Then
+    string reason = Assert.Single(planned.Flags).Reason;
+    ComponentDto billing = dto.Components.Single(component => component.Id == BillingId);
+    Assert.Equal(reason, billing.PlanStatus?.Problem);
+    Assert.Null(dto.Components.Single(component => component.Id == OrdersId).PlanStatus?.Problem);
+  }
+
+  [Fact]
+  public void ToDto_WithNoPlan_LeavesPlanStatusNull()
+  {
+    // Given
+    SoftwareSystem system = ShopWithALink();
+
+    // When
+    SystemDto dto = SystemMapper.ToDto(system, NoMarks);
+
+    // Then
+    Assert.Null(dto.PlanStatus);
+    Assert.All(dto.Components, component => Assert.Null(component.PlanStatus));
+    Assert.All(dto.Components.SelectMany(component => component.BuildUnits), buildUnit => Assert.Null(buildUnit.PlanStatus));
+    Assert.Null(Assert.Single(dto.Integrations).PlanStatus);
+  }
 
   [Fact]
   public void ToDto_CopiesTheSystemItsComponentsAndTheirBuildUnits()
@@ -308,5 +370,15 @@ public class SystemMapperTests
 
     // Then
     Assert.Equal(CodeGrouping.Folder, dto.CodeGrouping);
+  }
+
+  private static SoftwareSystem ShopWithALink()
+  {
+    SoftwareSystem system = Shop();
+    system.AddBuildUnit(OrdersId, ItemId.Parse("api"), "API", null, null);
+    LinkEnd api = LinkEnd.ForBuildUnit(OrdersId, ItemId.Parse("api"));
+    LinkEnd core = LinkEnd.ForBuildUnit(BillingId, ItemId.Parse("core"));
+    system.ReplaceCodeSourceReferences(api, new[] { core });
+    return system;
   }
 }

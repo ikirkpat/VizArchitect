@@ -109,6 +109,40 @@ public sealed partial class SoftwareSystem
   }
 
   /// <summary>
+  /// The code node with this key in a build unit's code or a package, or null when there's none.
+  /// </summary>
+  public CodeNode? CodeNodeOf(CodeOwner owner, CodeKey key)
+  {
+    IReadOnlyList<CodeNode> nodes = CodeNodesOf(owner);
+    return nodes.FirstOrDefault(node => node.Key == key);
+  }
+
+  /// <summary>
+  /// Every code node of a build unit's code or a package; empty when there's no such owner, or it
+  /// has no code.
+  /// </summary>
+  public IReadOnlyList<CodeNode> CodeNodesOf(CodeOwner owner)
+  {
+    if (owner.PackageKey is not null)
+    {
+      ExternalPackage? package = externalPackages.FirstOrDefault(candidate => candidate.Key == owner.PackageKey);
+      return package?.Nodes ?? Array.Empty<CodeNode>();
+    }
+
+    if (!owner.IsBuildUnit)
+    {
+      return Array.Empty<CodeNode>();
+    }
+
+    BuildUnit? buildUnit = components
+      .Where(component => component.Id == owner.ComponentId)
+      .SelectMany(component => component.BuildUnits)
+      .FirstOrDefault(candidate => candidate.Id == owner.BuildUnitId);
+
+    return buildUnit?.Code?.Nodes ?? Array.Empty<CodeNode>();
+  }
+
+  /// <summary>
   /// The build unit with this code path, in any component, or null.
   /// </summary>
   public BuildUnit? BuildUnitWithCodePath(CodePath codePath)
@@ -226,6 +260,26 @@ public sealed partial class SoftwareSystem
         return ItemKind.Member;
       default:
         return ItemKind.Type;
+    }
+  }
+
+  /// <summary>
+  /// The kind of code node a map item of this kind is: the reverse of <see cref="ItemKindOf"/>.
+  /// </summary>
+  public static CodeNodeKind CodeNodeKindOf(ItemKind kind)
+  {
+    switch (kind)
+    {
+      case ItemKind.Namespace:
+        return CodeNodeKind.Namespace;
+      case ItemKind.CodeFolder:
+        return CodeNodeKind.Folder;
+      case ItemKind.CodeFile:
+        return CodeNodeKind.File;
+      case ItemKind.Member:
+        return CodeNodeKind.Member;
+      default:
+        return CodeNodeKind.Type;
     }
   }
 

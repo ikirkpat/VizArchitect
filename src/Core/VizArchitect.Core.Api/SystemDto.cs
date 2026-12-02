@@ -18,6 +18,7 @@ namespace VizArchitect.Core.Api;
 /// <param name="ExternalSystems">The systems it talks to, in the order they were added.</param>
 /// <param name="ExternalPackages">The packages its code uses, one per name and version.</param>
 /// <param name="CodeGrouping">How build units' code is grouped on the map.</param>
+/// <param name="PlanStatus">What the open plan does to it; null with no plan open.</param>
 public sealed record SystemDto(
   ItemId Id,
   string Name,
@@ -28,4 +29,5 @@ public sealed record SystemDto(
   IReadOnlyList<IntegrationDto> Integrations,
   IReadOnlyList<ExternalSystemDto> ExternalSystems,
   IReadOnlyList<ExternalPackageDto> ExternalPackages,
-  CodeGrouping CodeGrouping);
+  CodeGrouping CodeGrouping,
+  PlanStatusDto? PlanStatus = null);

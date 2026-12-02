@@ -210,4 +210,79 @@ public static class MapText
 
   /// <summary>Confirms the code editor hint, opening Edit → Code Editor….</summary>
   public const string EditorHintConfirm = "Pick Editor…";
+
+  /// <summary>The status of an item the open plan adds.</summary>
+  public const string PlanNew = "New";
+
+  /// <summary>The status of an item the open plan removes.</summary>
+  public const string PlanRemoved = "Removed";
+
+  /// <summary>The status of an item the open plan changes in another way.</summary>
+  public const string PlanModified = "Modified";
+
+  /// <summary>The status of an item the open plan gives a new ID or name.</summary>
+  public const string PlanRenamed = "Renamed";
+
+  /// <summary>The status of an item the open plan moves to another parent.</summary>
+  public const string PlanMoved = "Moved";
+
+  /// <summary>Goes between an item's plan statuses, such as "Renamed, Moved".</summary>
+  public const string PlanStatusSeparator = ", ";
+
+  /// <summary>Reverts the open plan's change to an item and everything inside it: a box, line and change list item.</summary>
+  public const string RevertChange = "Revert Change";
+
+  /// <summary>The badge on a box whose change in the open plan no longer lines up; its tooltip says why.</summary>
+  public const string PlanProblemBadge = "⚠ Plan";
+
+  /// <summary>The change list's heading, above the plan's title.</summary>
+  public const string PlanChangesHeading = "Plan changes";
+
+  /// <summary>The change list's toggle, which hides the tree and keeps the title.</summary>
+  public const string PlanChangesCollapse = "Collapse";
+
+  /// <summary>The change list's text when the plan changes nothing yet.</summary>
+  public const string PlanChangesEmpty = "No changes yet.";
+
+  /// <summary>The palette's heading.</summary>
+  public const string PaletteHeading = "Drag onto the map:";
+
+  /// <summary>The palette entry that adds an external system.</summary>
+  public const string PaletteExternalSystem = "External system";
+
+  /// <summary>The palette entry that adds a component.</summary>
+  public const string PaletteComponent = "Component";
+
+  /// <summary>The palette entry that adds a build unit.</summary>
+  public const string PaletteBuildUnit = "Build unit";
+
+  /// <summary>The palette entry that adds an external package.</summary>
+  public const string PaletteExternalPackage = "External package";
+
+  /// <summary>Removes the selected code item or package in the open plan: a code box menu item.</summary>
+  public const string RemoveCodeItem = "Remove";
+
+  /// <summary>The details panel's title for a palette draft: {0} is the palette entry.</summary>
+  public const string NewItemFormat = "New {0}";
+
+  /// <summary>The details panel's ID label.</summary>
+  public const string DetailsId = "ID";
+
+  /// <summary>The details panel's name label.</summary>
+  public const string DetailsName = "Name";
+
+  /// <summary>The details panel's kind label.</summary>
+  public const string DetailsKind = "Kind";
+
+  /// <summary>The details panel's description label.</summary>
+  public const string DetailsDescription = "Description";
+
+  /// <summary>The details panel's version label.</summary>
+  public const string DetailsVersion = "Version";
+
+  /// <summary>The details panel's parent label.</summary>
+  public const string DetailsParent = "Parent (code key; empty for the top)";
+
+  /// <summary>The details panel's Apply button.</summary>
+  public const string DetailsApply = "Apply";
 }

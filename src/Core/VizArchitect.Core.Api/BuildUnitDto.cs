@@ -15,6 +15,7 @@ namespace VizArchitect.Core.Api;
 /// <param name="LastGeneratedAt">When its code was last generated, or null if it never was.</param>
 /// <param name="CodeProblem">Why its code couldn't be read the last time it was tried ("code not found"), or null.</param>
 /// <param name="IsMarkedNew">Whether generating added or read it along the way since the system was opened.</param>
+/// <param name="PlanStatus">What the open plan does to it; null with no plan open.</param>
 public sealed record BuildUnitDto(
   ItemId Id,
   string Name,
@@ -25,4 +26,5 @@ public sealed record BuildUnitDto(
   bool HasCode,
   DateTimeOffset? LastGeneratedAt,
   string? CodeProblem,
-  bool IsMarkedNew);
+  bool IsMarkedNew,
+  PlanStatusDto? PlanStatus = null);

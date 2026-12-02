@@ -13,19 +13,79 @@ namespace VizArchitect.App.Cli.Output;
 public static class OutputMapper
 {
   /// <summary>
-  /// The open system's details.
+  /// The open system's details, with the open plan's, if a plan is open.
   /// </summary>
   public static SystemOutput SystemOf(IOpenSystem openSystem)
   {
     SystemDto system = openSystem.Current;
     string codeGrouping = NameOf(system.CodeGrouping);
+    PlanOutput? plan = OpenPlanOf(openSystem);
     return new SystemOutput(
       system.Id.Value,
       system.Name,
       system.Description,
       codeGrouping,
       system.LastRefreshedAt,
-      openSystem.CodeLocation);
+      openSystem.CodeLocation,
+      null,
+      plan,
+      PlanStatusText.Of(system.PlanStatus),
+      PlanProblem: PlanStatusText.ProblemOf(system.PlanStatus));
+  }
+
+  /// <summary>
+  /// The open system's details for <c>system show</c>: <see cref="SystemOf"/> and its plans.
+  /// </summary>
+  public static SystemOutput SystemShowOf(IOpenSystem openSystem)
+  {
+    List<PlanSummaryOutput> plans = openSystem.Plans
+      .Select(plan => new PlanSummaryOutput(plan.Id.Value, plan.Title))
+      .ToList();
+
+    List<PlanChangeOutput>? changes = null;
+    if (openSystem.OpenPlanId is not null)
+    {
+      changes = openSystem.PlanChanges.Select(PlanChangeOf).ToList();
+    }
+
+    return SystemOf(openSystem) with { Plans = plans, Changes = changes };
+  }
+
+  /// <summary>
+  /// An entry in a plan's change tree, with the entries inside it.
+  /// </summary>
+  public static PlanChangeOutput PlanChangeOf(PlanChangeDto change)
+  {
+    string? level = change.Level is CodeScopeRef scope ? ScopeText.Format(scope) : null;
+    List<PlanChangeOutput> children = change.Children.Select(PlanChangeOf).ToList();
+    return new PlanChangeOutput(
+      ScopeText.Format(change.Item),
+      change.KindLabel,
+      change.Name,
+      PlanStatusText.Of(change.Status)!,
+      change.What,
+      change.Status.Problem,
+      level,
+      children);
+  }
+
+  /// <summary>
+  /// A plan's details.
+  /// </summary>
+  public static PlanOutput PlanOf(PlanDto plan)
+  {
+    return new PlanOutput(plan.Id.Value, plan.Title, plan.Description, plan.Links, plan.CreatedAt, plan.UpdatedAt);
+  }
+
+  private static PlanOutput? OpenPlanOf(IOpenSystem openSystem)
+  {
+    PlanDto? plan = openSystem.Plans.FirstOrDefault(candidate => candidate.Id == openSystem.OpenPlanId);
+    if (plan is null)
+    {
+      return null;
+    }
+
+    return PlanOf(plan);
   }
 
   /// <summary>
@@ -33,7 +93,7 @@ public static class OutputMapper
   /// </summary>
   public static ComponentOutput ComponentOf(ComponentDto component)
   {
-    return new ComponentOutput(component.Id.Value, component.Name, component.Description);
+    return new ComponentOutput(component.Id.Value, component.Name, component.Description, PlanStatusText.Of(component.PlanStatus), PlanStatusText.ProblemOf(component.PlanStatus));
   }
 
   /// <summary>
@@ -49,7 +109,9 @@ public static class OutputMapper
       buildUnit.CodePath?.Value,
       buildUnit.LanguageAdapterId?.Value,
       buildUnit.LastGeneratedAt,
-      buildUnit.CodeProblem);
+      buildUnit.CodeProblem,
+      PlanStatusText.Of(buildUnit.PlanStatus),
+      PlanStatusText.ProblemOf(buildUnit.PlanStatus));
   }
 
   /// <summary>
@@ -57,7 +119,7 @@ public static class OutputMapper
   /// </summary>
   public static ExternalSystemOutput ExternalSystemOf(ExternalSystemDto externalSystem)
   {
-    return new ExternalSystemOutput(externalSystem.Id.Value, externalSystem.Name, externalSystem.Description);
+    return new ExternalSystemOutput(externalSystem.Id.Value, externalSystem.Name, externalSystem.Description, PlanStatusText.Of(externalSystem.PlanStatus), PlanStatusText.ProblemOf(externalSystem.PlanStatus));
   }
 
   /// <summary>
@@ -75,7 +137,9 @@ public static class OutputMapper
       link.TargetPointId.Value,
       integration.PatternName,
       link.PatternId.Value,
-      integration.IsFromCode);
+      integration.IsFromCode,
+      PlanStatusText.Of(integration.PlanStatus),
+      PlanStatusText.ProblemOf(integration.PlanStatus));
   }
 
   /// <summary>
@@ -118,7 +182,7 @@ public static class OutputMapper
       level = ScopeText.Format(levelScope);
     }
 
-    return new FoundItemOutput(item.Name, item.KindLabel, item.Context, place, level);
+    return new FoundItemOutput(item.Name, item.KindLabel, item.Context, place, level, PlanStatusText.Of(item.PlanStatus), PlanStatusText.ProblemOf(item.PlanStatus));
   }
 
   /// <summary>
@@ -167,19 +231,42 @@ public static class OutputMapper
     return JsonNamingPolicy.CamelCase.ConvertName(name);
   }
 
+  /// <summary>
+  /// Maps one external package.
+  /// </summary>
+  public static PackageOutput PackageOf(ExternalPackageDto package)
+  {
+    return new PackageOutput(package.Key, package.Name, package.Version, PlanStatusText.Of(package.PlanStatus), PlanStatusText.ProblemOf(package.PlanStatus));
+  }
+
+  /// <summary>
+  /// Maps one kind of code item a plan can add.
+  /// </summary>
+  public static PlanningKindOutput PlanningKindOf(PlanningKindDto kind)
+  {
+    List<PlanningDetailOutput> details = kind.Details
+      .Select(detail => new PlanningDetailOutput(detail.Name, detail.Label, detail.IsList))
+      .ToList();
+
+    return new PlanningKindOutput(NameOf(kind.Kind), kind.Labels, details);
+  }
+
   private static CrumbOutput CrumbOf(CodeCrumbDto crumb)
   {
     string scope = ScopeText.Format(crumb.Scope);
     return new CrumbOutput(crumb.Name, scope);
   }
 
-  private static BoxOutput BoxOf(CodeBoxDto box)
+  /// <summary>
+  /// Maps one box on a code level.
+  /// </summary>
+  public static BoxOutput BoxOf(CodeBoxDto box)
   {
     string key = ScopeText.Format(box.Ref);
     string ownership = NameOf(box.Ownership);
     List<BoxOutput> children = box.Children.Select(BoxOf).ToList();
     CodeOutput? code = CodeOf(box.Spot);
-    return new BoxOutput(key, box.KindLabel, box.Name, ownership, box.CanExpand, box.IsExpanded, children, code);
+    return new BoxOutput(key, box.KindLabel, box.Name, ownership, box.CanExpand, box.IsExpanded, children, code, PlanStatusText.Of(box.PlanStatus), PlanStatusText.ProblemOf(box.PlanStatus));
   }
 
   private static CodeOutput? CodeOf(CodeSpotDto? spot)
@@ -205,7 +292,7 @@ public static class OutputMapper
       mismatch = MismatchOf(lineMismatch);
     }
 
-    return new LineOutput(from, to, line.PatternName, line.Count, line.IsRollUp, breakdown, mismatch, line.IsMissingReference);
+    return new LineOutput(from, to, line.PatternName, line.Count, line.IsRollUp, breakdown, mismatch, line.IsMissingReference, PlanStatusText.Of(line.PlanStatus), PlanStatusText.ProblemOf(line.PlanStatus));
   }
 
   private static BreakdownOutput BreakdownOf(PatternCountDto count)

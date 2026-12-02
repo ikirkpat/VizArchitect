@@ -12,6 +12,7 @@ namespace VizArchitect.Core.Api;
 /// <param name="Level">The level it's a box on, to open when it's picked: null for the system's level.</param>
 /// <param name="ItemId">The component's or build unit's ID, its box's key on its level; null for a code node.</param>
 /// <param name="Box">The code node's box on its level; null for a component or build unit.</param>
+/// <param name="PlanStatus">What the open plan does to it; null with no plan open.</param>
 public sealed record FoundItemDto(
   string Name,
   string KindLabel,
@@ -19,4 +20,5 @@ public sealed record FoundItemDto(
   FoundPlace Place,
   CodeScopeRef? Level,
   ItemId? ItemId,
-  CodeBoxRef? Box);
+  CodeBoxRef? Box,
+  PlanStatusDto? PlanStatus = null);

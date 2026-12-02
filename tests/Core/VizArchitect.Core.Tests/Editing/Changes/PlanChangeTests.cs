@@ -1,0 +1,207 @@
+using VizArchitect.Core.Editing.Changes;
+using VizArchitect.Core.Planning;
+using VizArchitect.Core.Planning.Entries;
+using VizArchitect.Core.Storage;
+using VizArchitect.Core.Systems;
+using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.Core.Tests.Editing.Changes;
+
+public class PlanChangeTests
+{
+  private static readonly ItemId PlanId = ItemId.Parse("add-payments");
+  private static readonly IReadOnlyList<string> NoLinks = Array.Empty<string>();
+  private static readonly ItemId Billing = ItemId.Parse("billing");
+  private static readonly ItemId Shipping = ItemId.Parse("shipping");
+  private static readonly PlanEntry BillingRenamed = PlanEntry.For(PlanItemRef.ForComponent(Billing), PlanEntryChange.Changed, NameFields("Bills"));
+  private static readonly PlanEntry ShippingAdded = PlanEntry.For(PlanItemRef.ForComponent(Shipping), PlanEntryChange.Added, NameFields("Shipping"));
+  private static readonly PlanEntry ShippingApiAdded = PlanEntry.For(PlanItemRef.ForBuildUnit(Shipping, ItemId.Parse("api")), PlanEntryChange.Added, NameFields("Api"));
+
+  [Fact]
+  public void StartPlanChange_AddsThePlan_AndWritesItsFile()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    FakeClock clock = FakeClock.AtTen();
+    StartPlanChange change = new StartPlanChange(PlanId, "Add payments", null, NoLinks, clock);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Plan plan = Assert.Single(system.Plans);
+    Assert.Equal(clock.Now, plan.CreatedAt);
+    Assert.Equal(new[] { ItemRef.ForPlan(PlanId) }, change.FilesToWrite);
+    Assert.Empty(change.FilesToDelete);
+  }
+
+  [Fact]
+  public void EditPlanChange_WithANewId_WritesTheNewFileAndDeletesTheOld()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    FakeClock clock = FakeClock.AtTen();
+    system.AddPlan(PlanId, "Add payments", null, NoLinks, clock.Now);
+    ItemId newId = ItemId.Parse("card-payments");
+    EditPlanChange change = new EditPlanChange(PlanId, newId, "Card payments", null, NoLinks, clock);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Equal(newId, system.Plans[0].Id);
+    Assert.Equal(new[] { ItemRef.ForPlan(newId) }, change.FilesToWrite);
+    Assert.Equal(new[] { ItemRef.ForPlan(PlanId) }, change.FilesToDelete);
+  }
+
+  [Fact]
+  public void DeletePlanChange_DeletesItsFile()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddPlan(PlanId, "Add payments", null, NoLinks, FakeClock.AtTen().Now);
+    DeletePlanChange change = new DeletePlanChange(PlanId);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Empty(system.Plans);
+    Assert.Empty(change.FilesToWrite);
+    Assert.Equal(new[] { ItemRef.ForPlan(PlanId) }, change.FilesToDelete);
+  }
+
+  [Fact]
+  public void SetPlanEntryChange_FoldsTheEditAndWritesThePlanFile()
+  {
+    // Given
+    SoftwareSystem system = ShopWithPlan(FakeClock.AtTen());
+    PlanEdit edit = new PlanEdit(PlanEditKind.Add, PlanItemRef.ForComponent(ItemId.Parse("shipping")), NameFields("Shipping"));
+    SetPlanEntryChange change = new SetPlanEntryChange(PlanId, edit, FakeClock.AtTen());
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    PlanEntry entry = Assert.Single(system.PlanWithId(PlanId).Entries);
+    Assert.Equal(PlanEntryChange.Added, entry.Change);
+    Assert.DoesNotContain(system.Components, component => component.Id == ItemId.Parse("shipping"));
+    Assert.Equal(new[] { ItemRef.ForPlan(PlanId) }, change.FilesToWrite);
+    Assert.Empty(change.FilesToDelete);
+  }
+
+  [Fact]
+  public void SetPlanEntryChange_WhenTheMergedEntryWouldBeFlagged_ThrowsAndChangesNothing()
+  {
+    // Given
+    SoftwareSystem system = ShopWithPlan(FakeClock.AtTen());
+    PlanEdit edit = new PlanEdit(PlanEditKind.Add, PlanItemRef.ForComponent(ItemId.Parse("shipping")), NameFields("Billing"));
+    SetPlanEntryChange change = new SetPlanEntryChange(PlanId, edit, FakeClock.AtTen());
+
+    // When
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(() => change.ApplyTo(system));
+
+    // Then
+    Assert.Contains("Billing", exception.Message);
+    Assert.Empty(system.PlanWithId(PlanId).Entries);
+  }
+
+  [Fact]
+  public void SetPlanEntryChange_UpdatesThePlansUpdatedAt()
+  {
+    // Given
+    FakeClock clock = FakeClock.AtTen();
+    SoftwareSystem system = ShopWithPlan(clock);
+    clock.Advance(TimeSpan.FromHours(1));
+    PlanEdit edit = new PlanEdit(PlanEditKind.Remove, PlanItemRef.ForComponent(ItemId.Parse("billing")), new Dictionary<string, string?>());
+    SetPlanEntryChange change = new SetPlanEntryChange(PlanId, edit, clock);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Plan plan = system.PlanWithId(PlanId);
+    Assert.Equal(clock.Now, plan.UpdatedAt);
+    Assert.NotEqual(plan.CreatedAt, plan.UpdatedAt);
+  }
+
+  [Fact]
+  public void RevertPlanItemChange_DropsTheItemsEntry()
+  {
+    // Given
+    SoftwareSystem system = ShopWithEntries(BillingRenamed, ShippingAdded);
+    RevertPlanItemChange change = new RevertPlanItemChange(PlanId, PlanItemRef.ForComponent(Billing), FakeClock.AtTen());
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Equal(new[] { ShippingAdded }, system.PlanWithId(PlanId).Entries);
+    Assert.Equal(new[] { ItemRef.ForPlan(PlanId) }, change.FilesToWrite);
+  }
+
+  [Fact]
+  public void RevertPlanItemChange_ABoxWithChangesInside_DropsThemAll()
+  {
+    // Given
+    SoftwareSystem system = ShopWithEntries(BillingRenamed, ShippingAdded, ShippingApiAdded);
+    RevertPlanItemChange change = new RevertPlanItemChange(PlanId, PlanItemRef.ForComponent(Shipping), FakeClock.AtTen());
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Equal(new[] { BillingRenamed }, system.PlanWithId(PlanId).Entries);
+  }
+
+  [Fact]
+  public void RevertPlanItemChange_TheSystem_EmptiesThePlan()
+  {
+    // Given
+    SoftwareSystem system = ShopWithEntries(BillingRenamed, ShippingAdded, ShippingApiAdded);
+    RevertPlanItemChange change = new RevertPlanItemChange(PlanId, PlanItemRef.ForSystem(system.Id), FakeClock.AtTen());
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Empty(system.PlanWithId(PlanId).Entries);
+  }
+
+  [Fact]
+  public void RevertPlanItemChange_NothingToRevert_Throws()
+  {
+    // Given
+    SoftwareSystem system = ShopWithEntries(ShippingAdded);
+    RevertPlanItemChange change = new RevertPlanItemChange(PlanId, PlanItemRef.ForComponent(Billing), FakeClock.AtTen());
+
+    // When
+    Action revert = () => change.ApplyTo(system);
+
+    // Then
+    Assert.Throws<DomainRuleException>(revert);
+    Assert.Equal(new[] { ShippingAdded }, system.PlanWithId(PlanId).Entries);
+  }
+
+  private static SoftwareSystem ShopWithEntries(params PlanEntry[] entries)
+  {
+    FakeClock clock = FakeClock.AtTen();
+    SoftwareSystem system = ShopWithPlan(clock);
+    system.SetPlanEntries(PlanId, entries, clock.Now);
+    return system;
+  }
+
+  private static SoftwareSystem ShopWithPlan(FakeClock clock)
+  {
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddComponent(ItemId.Parse("billing"), "Billing", null);
+    system.AddPlan(PlanId, "Add payments", null, NoLinks, clock.Now);
+    return system;
+  }
+
+  private static IReadOnlyDictionary<string, string?> NameFields(string name)
+  {
+    return new Dictionary<string, string?> { [PlanFields.Name] = name, [PlanFields.Description] = null };
+  }
+}

@@ -10,6 +10,11 @@ namespace VizArchitect.Core.Systems;
 /// </summary>
 /// <param name="Pairs">Every pair that starts at the source point, in catalog order.</param>
 /// <param name="Verdicts">A verdict per item it could reach, by ID; the source isn't in it.</param>
+/// <param name="CodeVerdicts">
+/// For a link from a type or member under a plan, a verdict per type or member it could reach, by
+/// its end; null otherwise.
+/// </param>
 public sealed record LinkTargets(
   IReadOnlyList<PatternPair> Pairs,
-  IReadOnlyDictionary<ItemId, LinkVerdict> Verdicts);
+  IReadOnlyDictionary<ItemId, LinkVerdict> Verdicts,
+  IReadOnlyDictionary<LinkEnd, LinkVerdict>? CodeVerdicts = null);

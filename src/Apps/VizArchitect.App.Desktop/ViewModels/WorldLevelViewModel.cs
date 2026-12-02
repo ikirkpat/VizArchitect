@@ -49,7 +49,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
       ShowConnectionsFromMenuItem(),
       new MapMenuItemViewModel(MapText.RemoveExternalSystem, RemoveExternalSystemCommand),
     };
-    LineMenuItems = new[]
+    LevelLineMenuItems = new[]
     {
       new MapMenuItemViewModel(MapText.RemoveIntegration, RemoveIntegrationCommand),
     };
@@ -64,10 +64,10 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   /// The entries of the menu for the selected box: Open for the open system's box; Edit, Rename and
   /// Remove for an external system's.
   /// </summary>
-  public override IReadOnlyList<MapMenuItemViewModel> BoxMenuItems => boxMenuItems;
+  protected override IReadOnlyList<MapMenuItemViewModel> LevelBoxMenuItems => boxMenuItems;
 
   /// <inheritdoc />
-  public override IReadOnlyList<MapMenuItemViewModel> LineMenuItems { get; }
+  protected override IReadOnlyList<MapMenuItemViewModel> LevelLineMenuItems { get; }
 
   /// <inheritdoc />
   public override string EmptyHint => MapText.EmptyWorldHint;
@@ -113,19 +113,30 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
+  protected override PlanItemRef? PlanItemOf(MapBoxViewModel box)
+  {
+    if (box.Id == OpenSystem.Current.Id)
+    {
+      return PlanItemRef.ForSystem(box.Id!);
+    }
+
+    return PlanItemRef.ForExternalSystem(box.Id!);
+  }
+
+  /// <inheritdoc />
   protected override void Reload(ItemIdChange? idChange)
   {
     SystemDto system = OpenSystem.Current;
     string? systemPreviousKey = PreviousKeyOf(ItemKind.System, system.Id, idChange);
     List<MapBoxViewModel> boxes = new List<MapBoxViewModel>
     {
-      new MapBoxViewModel(system.Id, system.Name, systemPreviousKey),
+      new MapBoxViewModel(system.Id, system.Name, systemPreviousKey, planStatus: system.PlanStatus),
     };
 
     foreach (ExternalSystemDto externalSystem in system.ExternalSystems)
     {
       string? previousKey = PreviousKeyOf(ItemKind.ExternalSystem, externalSystem.Id, idChange);
-      boxes.Add(new MapBoxViewModel(externalSystem.Id, externalSystem.Name, previousKey, BoxOwnership.External));
+      boxes.Add(new MapBoxViewModel(externalSystem.Id, externalSystem.Name, previousKey, BoxOwnership.External, planStatus: externalSystem.PlanStatus));
     }
 
     ReplaceBoxes(boxes);

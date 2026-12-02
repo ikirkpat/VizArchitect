@@ -32,6 +32,10 @@ public sealed partial class MapCanvas : Control
   public static readonly StyledProperty<ICommand?> BoxOpenCommandProperty =
     AvaloniaProperty.Register<MapCanvas, ICommand?>(nameof(BoxOpenCommand));
 
+  /// <summary>Run with a <see cref="PaletteDrop"/> when a palette entry is dropped on the map.</summary>
+  public static readonly StyledProperty<ICommand?> PaletteDropCommandProperty =
+    AvaloniaProperty.Register<MapCanvas, ICommand?>(nameof(PaletteDropCommand));
+
   /// <summary>The menu a right-click on empty space opens: actions for the map level shown.</summary>
   public static readonly StyledProperty<ContextMenu?> MapMenuProperty =
     AvaloniaProperty.Register<MapCanvas, ContextMenu?>(nameof(MapMenu));
@@ -111,6 +115,16 @@ public sealed partial class MapCanvas : Control
     AffectsRender<MapCanvas>(HiddenLabelsProperty);
   }
 
+  /// <summary>
+  /// Creates the canvas, taking drops from the palette.
+  /// </summary>
+  public MapCanvas()
+  {
+    DragDrop.SetAllowDrop(this, true);
+    AddHandler(DragDrop.DragOverEvent, OnDragOver);
+    AddHandler(DragDrop.DropEvent, OnDrop);
+  }
+
   private enum PointerDrag
   {
     None,
@@ -149,6 +163,15 @@ public sealed partial class MapCanvas : Control
   {
     get => GetValue(BoxOpenCommandProperty);
     set => SetValue(BoxOpenCommandProperty, value);
+  }
+
+  /// <summary>
+  /// Run with a <see cref="PaletteDrop"/> when a palette entry is dropped on the map.
+  /// </summary>
+  public ICommand? PaletteDropCommand
+  {
+    get => GetValue(PaletteDropCommandProperty);
+    set => SetValue(PaletteDropCommandProperty, value);
   }
 
   /// <summary>
@@ -439,6 +462,43 @@ public sealed partial class MapCanvas : Control
     MapMenu.Open(this);
   }
 
+  /// <summary>
+  /// Takes in a palette entry dropped at <paramref name="viewPoint"/>, a point on the canvas: runs
+  /// <see cref="PaletteDropCommand"/>, and the box it adds goes where it was dropped.
+  /// </summary>
+  public void DropPaletteItem(PaletteItemViewModel item, Point viewPoint)
+  {
+    Point mapPoint = Viewport.ToMapPoint(viewPoint);
+    PaletteDrop drop = new PaletteDrop(item, new MapDropSpot(mapPoint.X, mapPoint.Y), BoxAt(mapPoint));
+    if (PaletteDropCommand is null || !PaletteDropCommand.CanExecute(drop))
+    {
+      return;
+    }
+
+    PaletteDropCommand.Execute(drop);
+    if (Level?.TakePendingDropSpot() is MapDropSpot spot)
+    {
+      current.Placements.PlaceNextNewAt(new Point(spot.X, spot.Y));
+    }
+  }
+
+  private void OnDragOver(object? sender, DragEventArgs args)
+  {
+    bool isPaletteItem = args.DataTransfer.Contains(PaletteDragFormat.Item);
+    args.DragEffects = isPaletteItem ? DragDropEffects.Copy : DragDropEffects.None;
+  }
+
+  private void OnDrop(object? sender, DragEventArgs args)
+  {
+    PaletteItemViewModel? item = args.DataTransfer.TryGetValue(PaletteDragFormat.Item);
+    if (item is null)
+    {
+      return;
+    }
+
+    DropPaletteItem(item, args.GetPosition(this));
+  }
+
   private void OpenBox(MapBoxViewModel box)
   {
     if (BoxOpenCommand is null || !BoxOpenCommand.CanExecute(box))
@@ -690,8 +750,17 @@ public sealed partial class MapCanvas : Control
     return new Rect(bounds.Left, bounds.Top, bounds.Width, height);
   }
 
+  // Under a plan, a changed box of the open system takes its plan color; an external one stays
+  // gray and takes a plan-colored border instead.
   private static IBrush FillOf(MapBoxViewModel box)
   {
+    bool isInScope = box.Ownership == BoxOwnership.Owned;
+    IBrush? planFill = PlanBrushes.FillOf(box.PlanLook, isInScope);
+    if (planFill is not null && box.Ownership != BoxOwnership.External)
+    {
+      return planFill;
+    }
+
     switch (box.Ownership)
     {
       case BoxOwnership.External:
@@ -716,7 +785,7 @@ public sealed partial class MapCanvas : Control
   private void DrawBox(DrawingContext context, MapBoxViewModel box, Rect bounds)
   {
     BoxLook look = LookOf(box.Key);
-    IBrush borderBrush = BorderOf(look);
+    IBrush borderBrush = BorderOf(box, look);
     double borderThickness = BorderThicknessOf(look);
     Pen border = new Pen(borderBrush, borderThickness);
     double cornerRadius = CornerRadiusOf(box.Shape, bounds);

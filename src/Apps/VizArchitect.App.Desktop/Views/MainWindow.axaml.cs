@@ -71,6 +71,24 @@ public partial class MainWindow : Window
   /// <summary>The name of the View menu's Find item.</summary>
   public const string FindMenuItemName = "FindMenuItem";
 
+  /// <summary>The Plan menu's name, for tests.</summary>
+  public const string PlanMenuName = "PlanMenu";
+
+  /// <summary>Plan → New Plan…'s name, for tests.</summary>
+  public const string NewPlanMenuItemName = "NewPlanMenuItem";
+
+  /// <summary>Plan → Open Plan…'s name, for tests.</summary>
+  public const string OpenPlanMenuItemName = "OpenPlanMenuItem";
+
+  /// <summary>Plan → Close Plan's name, for tests.</summary>
+  public const string ClosePlanMenuItemName = "ClosePlanMenuItem";
+
+  /// <summary>Plan → Edit Plan…'s name, for tests.</summary>
+  public const string EditPlanMenuItemName = "EditPlanMenuItem";
+
+  /// <summary>Plan → Delete Plan…'s name, for tests.</summary>
+  public const string DeletePlanMenuItemName = "DeletePlanMenuItem";
+
   /// <summary>The name of the View menu's Show Other Build Units item.</summary>
   public const string ShowOtherBuildUnitsMenuItemName = "ShowOtherBuildUnitsMenuItem";
 

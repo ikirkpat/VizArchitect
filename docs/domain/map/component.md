@@ -29,6 +29,8 @@ match `docs/architecture/`.
 - Users can drag a component's box to rearrange the map, but its position isn't saved.
 - A build unit added by generation goes in the component of the build unit whose code uses it; a
   number is added to its ID or name if taken.
+- A plan can add, change, rename, move or remove one; while the plan is open, it's drawn green,
+  yellow or red instead of blue, and it's modified whenever the plan changes anything inside it.
 
 **Watch out:** "component" in `docs/architecture/components/` means one of VizArchitect's own
 deployable services, documented for developers of this product. A Component here is a part of
@@ -70,8 +72,10 @@ about different systems.
 - **has many** [Build Unit](build-unit.md) — added by hand on the component's level of the map or
   by generation;
   their IDs and names are unique within the component
+- **is part of** [Plan](../planning/plan.md) — when added in a plan
+- **is changed by** [Plan Change](../planning/plan-change.md)
 
-**Sources:** [Request 001](../../../specs/001-initialize-system-components/request.md),
+**Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 003](../../../specs/003-component-build-units/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../product/discovery.md), [Design notes](../../product/design-notes.md),

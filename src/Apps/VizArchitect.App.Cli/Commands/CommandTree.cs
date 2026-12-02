@@ -31,8 +31,7 @@ public sealed class CommandTree
   {
     options = new CliOptions(environment);
     Root = new RootCommand(CliText.AppDescription);
-    Root.Add(options.System);
-    Root.Add(options.Text);
+    options.AddTo(Root);
 
     SystemFolderRunner runner = new SystemFolderRunner(sessions, workingFolder);
     Root.Add(new DescribeCommand(options, runner, docsFolder).Build());
@@ -42,6 +41,7 @@ public sealed class CommandTree
     Root.Add(new ExternalSystemCommands(options, runner).Build());
     Root.Add(new LinkCommands(options, runner).Build());
     Root.Add(new CodeCommands(options, runner).Build());
+    Root.Add(new PackageCommands(options, runner).Build());
     Root.Add(new CodeLocationCommands(options, runner).Build());
     Root.Add(new MapCommands(options, runner).Build());
     Root.Add(new FindCommand(options, runner).Build());
@@ -65,9 +65,16 @@ public sealed class CommandTree
   public async Task<int> Run(IReadOnlyList<string> args, TextWriter output)
   {
     ParseResult parseResult = Root.Parse(args);
-    if (parseResult.Errors.Count > 0)
+    IEnumerable<string> messages = parseResult.Errors.Select(error => error.Message);
+    string? misuse = options.MisuseOf(parseResult);
+    if (misuse is not null)
     {
-      return FailUsage(parseResult, output);
+      messages = messages.Append(misuse);
+    }
+
+    if (messages.Any())
+    {
+      return FailUsage(parseResult, messages, output);
     }
 
     InvocationConfiguration configuration = new InvocationConfiguration
@@ -79,10 +86,9 @@ public sealed class CommandTree
     return await parseResult.InvokeAsync(configuration);
   }
 
-  private int FailUsage(ParseResult parseResult, TextWriter output)
+  private int FailUsage(ParseResult parseResult, IEnumerable<string> messages, TextWriter output)
   {
     bool isText = parseResult.GetValue(options.Text);
-    IEnumerable<string> messages = parseResult.Errors.Select(error => error.Message);
     string message = string.Join(ParseErrorSeparator, messages);
     ErrorOutput error = new ErrorOutput(ErrorKinds.Usage, message, null);
 

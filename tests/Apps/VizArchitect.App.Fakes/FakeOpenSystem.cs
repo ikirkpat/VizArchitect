@@ -8,7 +8,7 @@ namespace VizArchitect.App.Fakes;
 /// <see cref="Changed"/> as Core does, but check none of Core's rules: a test that needs a rule to
 /// break says so with <see cref="FailNextWith"/>. Every call is recorded in <see cref="Calls"/>.
 /// </summary>
-public sealed class FakeOpenSystem : IOpenSystem
+public sealed partial class FakeOpenSystem : IOpenSystem
 {
   /// <summary>The reason sharing is refused before the first save.</summary>
   public const string SaveBeforeSharingReason = "Save the system first.";
@@ -387,6 +387,12 @@ public sealed class FakeOpenSystem : IOpenSystem
     return Array.Empty<SourcePointDto>();
   }
 
+  /// <summary>
+  /// The boxes a link from a type or member can reach, each through the source point's pair, as
+  /// Core answers under a plan.
+  /// </summary>
+  public IReadOnlyList<CodeBoxRef> CodeLinkTargets { get; set; } = Array.Empty<CodeBoxRef>();
+
   /// <inheritdoc />
   public LinkTargetsDto LinkTargetsFor(LinkEndRef source, ItemId sourcePointId)
   {
@@ -394,6 +400,12 @@ public sealed class FakeOpenSystem : IOpenSystem
     LinkPairDto pair = PairFrom(sourcePointId);
 
     Dictionary<ItemId, LinkTargetDto> targets = new Dictionary<ItemId, LinkTargetDto>();
+    if (source.Kind is ItemKind.Type or ItemKind.Member)
+    {
+      Dictionary<CodeBoxRef, LinkTargetDto> codeTargets = CodeLinkTargets.ToDictionary(box => box, box => new LinkTargetDto(pair, null));
+      return new LinkTargetsDto(new[] { pair }, targets, codeTargets);
+    }
+
     foreach (ItemId candidateId in CandidateTargetIds(source))
     {
       targets[candidateId] = TargetFor(candidateId, pair);
@@ -604,6 +616,15 @@ public sealed class FakeOpenSystem : IOpenSystem
   public void RemoveBuildUnit(ItemId componentId, ItemId id)
   {
     Edit(nameof(RemoveBuildUnit));
+    if (OpenPlanId is not null)
+    {
+      // As in Core, a plan keeps what it removes, marked removed.
+      PlanStatusDto removed = new PlanStatusDto(new[] { PlanStatus.Removed }, null);
+      ReplaceBuildUnits(componentId, buildUnits => buildUnits.Select(unit => unit.Id == id ? unit with { PlanStatus = removed } : unit));
+      MarkChanged(null);
+      return;
+    }
+
     ReplaceBuildUnits(componentId, buildUnits => buildUnits.Where(unit => unit.Id != id));
     List<IntegrationDto> kept = Current.Integrations
       .Where(integration => !Touches(integration.Link, componentId, id))

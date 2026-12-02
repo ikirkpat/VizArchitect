@@ -36,7 +36,8 @@ public interface IDialogService
   /// <summary>
   /// Asks whether to save, discard or keep unsaved work.
   /// </summary>
-  Task<UnsavedChoice> AskUnsaved();
+  /// <param name="canDiscard">Whether to offer Discard; a system never saved has nothing to go back to.</param>
+  Task<UnsavedChoice> AskUnsaved(bool canDiscard);
 
   /// <summary>
   /// Asks the user to confirm something. Returns true if they chose <paramref name="confirmText"/>,

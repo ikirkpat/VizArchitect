@@ -1,0 +1,155 @@
+using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.App.Fakes;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.App.Desktop.Tests.ViewModels;
+
+public class PlanChangesViewModelTests
+{
+  private static readonly ItemId PlanId = ItemId.Parse("add-payments");
+  private static readonly DateTimeOffset StartedAt = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+  private static readonly ItemId ShopId = ItemId.Parse("shop");
+  private static readonly ItemId OrdersId = ItemId.Parse("orders");
+  private static readonly ItemId ApiId = ItemId.Parse("api");
+  private static readonly CodeOwnerRef Api = CodeOwnerRef.ForBuildUnit(OrdersId, ApiId);
+  private static readonly CodeBoxRef Cart = CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Cart"));
+  private const string CartProblem = "This already exists in the code.";
+
+  [Fact]
+  public void Reload_BuildsTheTreeWithLabelsAndLooks()
+  {
+    // Given
+    FakeOpenSystem openSystem = SystemWithPlanOpen();
+    openSystem.PlanChanges = new[] { SystemChange() };
+    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, new ScriptedDialogService(), change => { });
+
+    // When
+    changes.Reload();
+
+    // Then
+    Assert.True(changes.IsShown);
+    PlanChangeItemViewModel system = Assert.Single(changes.Items);
+    Assert.Equal("Shop", system.Name);
+    Assert.Equal(PlanLook.Changed, system.PlanLook);
+    PlanChangeItemViewModel orders = Assert.Single(system.Children);
+    Assert.Equal("«component»", orders.KindLabel);
+    Assert.Equal("Renamed", orders.PlanStatusText);
+    Assert.Equal("renamed from Sales", orders.What);
+    PlanChangeItemViewModel cart = Assert.Single(Assert.Single(orders.Children).Children);
+    Assert.Equal(PlanLook.New, cart.PlanLook);
+    Assert.Equal(CartProblem, cart.Problem);
+    Assert.True(cart.HasProblem);
+  }
+
+  [Fact]
+  public void Header_IsThePlansTitle()
+  {
+    // Given
+    FakeOpenSystem openSystem = SystemWithPlanOpen();
+    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, new ScriptedDialogService(), change => { });
+
+    // When
+    changes.Reload();
+
+    // Then
+    Assert.Equal("Add payments", changes.Header);
+  }
+
+  [Fact]
+  public void Collapse_HidesTheTree()
+  {
+    // Given
+    FakeOpenSystem openSystem = SystemWithPlanOpen();
+    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, new ScriptedDialogService(), change => { });
+    changes.Reload();
+
+    // When
+    changes.IsCollapsed = true;
+
+    // Then
+    Assert.True(changes.IsShown);
+    Assert.False(changes.IsTreeShown);
+  }
+
+  [Fact]
+  public void Reload_WithNoPlan_HidesThePanel()
+  {
+    // Given
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    openSystem.PlanChanges = new[] { SystemChange() };
+    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, new ScriptedDialogService(), change => { });
+
+    // When
+    changes.Reload();
+
+    // Then
+    Assert.False(changes.IsShown);
+    Assert.Empty(changes.Items);
+  }
+
+  [Fact]
+  public void Entry_Jump_GoesToItsLevelAndSelectsIt()
+  {
+    // Given
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    openSystem.AddComponent(OrdersId, "Orders", null);
+    openSystem.AddBuildUnit(OrdersId, ApiId, "Orders API", null, null, null);
+    OpenAPlan(openSystem);
+    openSystem.PlanChanges = new[] { SystemChange() };
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    map.PlanChanges.Reload();
+    PlanChangeItemViewModel api = map.PlanChanges.Items[0].Children[0].Children[0];
+
+    // When
+    api.JumpCommand.Execute(null);
+
+    // Then
+    ComponentLevelViewModel level = Assert.IsType<ComponentLevelViewModel>(map.Level);
+    Assert.Equal(OrdersId, level.ComponentId);
+    Assert.Equal(ApiId.Value, level.SelectedBox?.Key);
+  }
+
+  private static PlanChangeDto SystemChange()
+  {
+    PlanChangeDto cart = new PlanChangeDto(
+      PlanItemRef.ForBox(ItemKind.Type, Cart),
+      "Cart",
+      "«class»",
+      new PlanStatusDto(new[] { PlanStatus.New }, CartProblem),
+      null,
+      CodeScopeRef.ForBox(CodeBoxRef.ForOwner(Api)),
+      Cart,
+      Array.Empty<PlanChangeDto>());
+    PlanChangeDto api = Change(PlanItemRef.ForBuildUnit(OrdersId, ApiId), "Orders API", "«build unit»", PlanStatus.Unchanged, null, CodeScopeRef.ForComponent(OrdersId), cart);
+    PlanChangeDto orders = Change(PlanItemRef.ForComponent(OrdersId), "Orders", "«component»", PlanStatus.Renamed, "renamed from Sales", null, api);
+    return Change(PlanItemRef.ForSystem(ShopId), "Shop", "«system»", PlanStatus.Modified, null, null, orders);
+  }
+
+  private static PlanChangeDto Change(
+    PlanItemRef item,
+    string name,
+    string kind,
+    PlanStatus status,
+    string? what,
+    CodeScopeRef? level,
+    params PlanChangeDto[] children)
+  {
+    PlanStatusDto planStatus = new PlanStatusDto(new[] { status }, null);
+    return new PlanChangeDto(item, name, kind, planStatus, what, level, null, children);
+  }
+
+  private static FakeOpenSystem SystemWithPlanOpen()
+  {
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    OpenAPlan(openSystem);
+    return openSystem;
+  }
+
+  private static void OpenAPlan(FakeOpenSystem openSystem)
+  {
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt));
+    openSystem.OpenPlan(PlanId);
+  }
+}

@@ -19,6 +19,7 @@ flowchart TB
 
     subgraph VMS["View Models  (ViewModels/)"]
         MainVm["Main window & map (GenerateCode, CodeMapFor)\nMainWindowViewModel, SystemMapViewModel,\nMapLevelViewModel (System / Component),\nMapBoxViewModel, UnsavedWorkGuard"]
+        PlanVms["Plan panels\nPlanChangesViewModel, PaletteViewModel,\nPlanItemDetailsViewModel"]
         DialogVms["Dialog view models\nRuleCheckedDialogViewModel, ItemDetailsDialogViewModel,\nNewSystem/SystemDetails/Component/\nCodeLocation/Rename (Component, BuildUnit)/\nBuildUnit/CodePath, CodePathField"]
     end
 
@@ -62,7 +63,7 @@ flowchart TB
         Toolkit["CommunityToolkit.Mvvm\n(external)"]
     end
 
-    SystemFolder[("System folder\n<system-id>.vas, components/*.json,\nbuild-units/*.json, code/*.json,\nexternal-packages/*.json")]
+    SystemFolder[("System folder\n<system-id>.vas, components/*.json,\nbuild-units/*.json, code/*.json,\nexternal-packages/*.json, plans/*.json")]
     UserCode[("The user's code\n.csproj + .cs, read only")]
     MachineSettings[("Machine settings\napp-data/VizArchitect/code-locations.json")]
     CodeEditor[["Architect's code editor\n(separate process)"]]
@@ -91,6 +92,8 @@ flowchart TB
     MainVm -.->|"listens to IOpenSystem.Changed"| ApiPorts
     MainVm -->|"code editor pick via IMachineSettings"| ApiPorts
     MainVm -->|"Open in Editor"| Launcher
+    MainVm -->|"creates"| PlanVms
+    PlanVms -->|"PlanChanges, RevertPlanItem,\nPlanningHelpFor, plan edits"| ApiPorts
     Launcher -.->|"starts a process with file + line"| CodeEditor
     Composition -->|"creates"| Launcher
     Adapters -.->|"implements"| ApiPorts

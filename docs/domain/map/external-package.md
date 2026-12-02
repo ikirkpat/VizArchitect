@@ -14,7 +14,9 @@ unless the user turns on View → Show Platform Libraries.
 **Also known as:** "external box" in the product notes (Q47). "Package" for short.
 
 **Rules:**
-- An external package comes only from the code; it can't be added, changed or removed by hand.
+- An external package comes only from the code; it can't be added, changed or removed by hand
+  outside a plan. A plan can add, change or remove one, with the types and members of it the code
+  will touch.
 - Every one has the "referrer" source point and the "referenced" and "package" target points
   automatically. They're used only when links roll up: "references" lines from code items, and
   "package reference" lines from build units whose code uses it. No saved link ends at one, so a
@@ -30,6 +32,8 @@ unless the user turns on View → Show Platform Libraries.
   The color isn't saved.
 - External packages are part of the actual state, and generating them is unsaved work until the
   next File → Save in the desktop app; the command-line app saves it straight away.
+- While a plan is open, one the plan changes keeps its gray fill and takes a green, yellow or red
+  border.
 
 **Watch out:** "external" means two things. An [External System](external-system.md) is a system in
 the world view that the user adds by hand; an external package is outside code a build unit uses,
@@ -68,8 +72,10 @@ holds the touched types and members, each closed until it's expanded too.
 - **has many** [Target Integration Point](../integration/target-integration-point.md) —
   referenced and package, automatically
 - **is found by** [Language Adapter](../adapters/language-adapter.md)
+- **is part of** [Plan](../planning/plan.md) — when added in a plan
+- **is changed by** [Plan Change](../planning/plan-change.md)
 
-**Sources:** [Request 007](../../../specs/007-build-unit-code-map/request.md),
+**Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../product/discovery.md),
 `src/Core/VizArchitect.Core/Systems/ExternalPackage.cs`,
 `src/Core/VizArchitect.Core/Generating/RunPackages.cs`,

@@ -151,6 +151,33 @@ public class BuildUnitDialogViewModelTests
     Assert.Equal("src/Web", edited.CodePath?.Value);
   }
 
+  [Fact]
+  public void UnderAPlan_ChangingTheComponent_MovesTheBuildUnit()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders(null);
+    ItemId billingId = ItemId.Parse("billing");
+    openSystem.AddComponent(billingId, "Billing", null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    ItemId planId = ItemId.Parse("add-payments");
+    openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.OpenPlan(planId);
+    BuildUnitDto buildUnit = openSystem.Current.Components[0].BuildUnits[0];
+    BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForEdit(openSystem, buildUnit, new ScriptedDialogService());
+
+    // When
+    bool isComponentShown = dialog.IsComponentShown;
+    dialog.SelectedComponent = dialog.Components.Single(choice => choice.Id == billingId);
+    bool isClosed = dialog.Confirm();
+
+    // Then
+    Assert.True(isComponentShown);
+    Assert.True(isClosed);
+    PlanWrite move = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.MoveBuildUnit), move.Method);
+    Assert.Equal(new object?[] { OrdersId, ItemId.Parse("api"), billingId }, move.Arguments);
+  }
+
   private static FakeOpenSystem NewOpenSystemWithOrders(string? codeLocation)
   {
     ComponentDto orders = new ComponentDto(OrdersId, "Orders", null, Array.Empty<BuildUnitDto>());

@@ -40,7 +40,7 @@ The app's only interface is its command line, made for an AI agent (or a person)
 product from outside. Each run is one command; it prints one answer to standard output and exits.
 
 - **Commands are `<group> <verb>`.** Each item group is a command (`system`, `component`,
-  `build-unit`, `external-system`, `link`, `code`, `code-location`, `map`, `patterns`) with verbs
+  `build-unit`, `external-system`, `link`, `code`, `package`, `code-location`, `map`, `patterns`) with verbs
   under it (`list`, `show`, `add`, `edit`, `remove`, and a few of its own). A few stand alone:
   `describe`, `find`, `lock`, `unlock`.
 - **An item's identity is positional; everything else is an option.** The IDs that pick the item
@@ -51,6 +51,16 @@ product from outside. Each run is one command; it prints one answer to standard 
   out, the command uses the one `.vas` file in the current folder, and fails with `folder` if
   there's none or several. JSON is the default answer. Every command that changes the system also takes `--session`,
   defaulting to the `VIZARCHITECT_SESSION` environment variable.
+- **Any command can run under a plan.** `--plan <planId>` (or `VIZARCHITECT_PLAN`, read like
+  `VIZARCHITECT_SESSION`) runs it under that plan; `--no-plan` ignores the variable. Under a plan,
+  changes go into the plan, reads show the system as planned, every answer (success or failure)
+  carries `planId` at its root, and every item carries `planStatus` (and `planProblem` when
+  flagged).
+- **Plan-level actions are options and verbs on what's there.** They're options on `system edit`
+  (`--start-plan`, `--plan-title`, `--plan-description`, `--plan-link`, `--plan-new-id`,
+  `--delete-plan`) and parts of `system show` (`plans`, `plan`, `changes`); each group with
+  changeable items has a `revert` verb (decision D5 of
+  [request 012](../../../../specs/012-plans-on-the-map/architecture/decisions/cli-plan-actions/question.md)).
 - **Scopes, boxes and link ends are written as text**, the same way going in and coming out:
   `system`, `component:<id>`, `build-unit:<component>/<id>`, `package:<name>@<version>`,
   `node:<owner>#<code key>`, and, for link ends, `external-system:<id>`. A box a command prints can
@@ -135,9 +145,12 @@ The VizArchitect.App.Cli architecture is organized with the following approach:
   which it derives from.
 - **Open, act, close.** Each runner method opens the system, does one thing, and closes it in a
   `finally`.
+- **The plan opens with the system.** `SystemFolderRunner` opens the plan named by the call right
+  after opening the system, and hands its ID to `AnswerWriter` for every answer.
 
 ### Output
 
 - **Output records, never DTOs.** What's printed is a `sealed record` in `Output/` with positional
   parameters documented by `<param>` tags, built by a static `OutputMapper` method from a DTO.
-  IDs are plain strings and enums are their camelCase names.
+  IDs are plain strings and enums are their camelCase names. `OkAnswer` and `FailAnswer` carry an
+  optional `planId`; text answers start with `plan: <id>` under a plan.

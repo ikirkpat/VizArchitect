@@ -39,6 +39,21 @@ public sealed class ManCommandTests : IDisposable
   }
 
   [Fact]
+  public async Task Man_MentionsVizarchitectPlan()
+  {
+    // Given
+    CliRun run = new CliRun(new FakeSystemSessions(), docsFolder: CliRun.ShippedDocsFolder);
+
+    // When
+    CliAnswer answer = await run.Run("man");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    Assert.Contains("VIZARCHITECT_PLAN", answer.Output);
+    Assert.Contains(@"\-\-plan", answer.Output);
+  }
+
+  [Fact]
   public async Task Man_WithJson_PrintsThePageInsideTheAnswer()
   {
     // Given

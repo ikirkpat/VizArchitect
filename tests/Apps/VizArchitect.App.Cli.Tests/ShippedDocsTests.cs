@@ -32,6 +32,7 @@ public class ShippedDocsTests
   [InlineData("guides/change-the-system.md")]
   [InlineData("guides/read-code.md")]
   [InlineData("guides/edit-lock.md")]
+  [InlineData("guides/plans.md")]
   public void Docs_IncludeTheReferenceDocsAndGuides(string docPath)
   {
     // Given

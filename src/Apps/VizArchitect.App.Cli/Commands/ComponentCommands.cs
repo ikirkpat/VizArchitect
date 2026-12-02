@@ -36,6 +36,7 @@ public sealed class ComponentCommands
     group.Add(BuildAdd());
     group.Add(BuildEdit());
     group.Add(BuildRemove());
+    group.Add(BuildRevert());
     return group;
   }
 
@@ -179,6 +180,15 @@ public sealed class ComponentCommands
     });
 
     return command;
+  }
+
+  private Command BuildRevert()
+  {
+    Argument<string> idArgument = ItemOptions.IdArgument();
+    return new RevertVerb(options, runner).Build(
+      CliText.ComponentRevertCommand,
+      (parseResult, openSystem) => PlanItemRef.ForComponent(ItemId.Parse(parseResult.GetRequiredValue(idArgument))),
+      idArgument);
   }
 
   private static SingleComponentOutput Answer(IOpenSystem openSystem, string idText)

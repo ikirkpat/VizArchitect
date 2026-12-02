@@ -1,0 +1,211 @@
+using VizArchitect.Core.Planning;
+using VizArchitect.Core.Planning.Entries;
+using VizArchitect.Core.Systems;
+using VizArchitect.Domain.Common;
+using static VizArchitect.Core.Tests.Planning.OverlayMergeTests;
+
+namespace VizArchitect.Core.Tests.Planning;
+
+public class PlanEditorTests
+{
+  private static readonly PlanItemRef Billing = PlanItemRef.ForComponent(ItemId.Parse("billing"));
+  private static readonly PlanItemRef Shipping = PlanItemRef.ForComponent(ItemId.Parse("shipping"));
+
+  [Fact]
+  public void Fold_AddWithNoEntry_MakesAdded()
+  {
+    // Given
+    PlanEdit edit = new PlanEdit(PlanEditKind.Add, Shipping, Fields((PlanFields.Name, "Shipping"), (PlanFields.Description, null)));
+
+    // When
+    IReadOnlyList<PlanEntry> entries = FoldOnShop(edit);
+
+    // Then
+    PlanEntry entry = Assert.Single(entries);
+    Assert.IsType<ComponentEntry>(entry);
+    Assert.Equal(Shipping, entry.Item);
+    Assert.Equal(PlanEntryChange.Added, entry.Change);
+    Assert.Equal("Shipping", entry.Fields[PlanFields.Name]);
+  }
+
+  [Fact]
+  public void Fold_EditOfAnAddedItem_StaysAdded()
+  {
+    // Given
+    PlanEntry added = Added(Shipping, (PlanFields.Name, "Shipping"));
+    PlanEdit edit = new PlanEdit(PlanEditKind.Edit, Shipping, Fields((PlanFields.Id, "delivery"), (PlanFields.Name, "Delivery"), (PlanFields.Description, null)));
+
+    // When
+    IReadOnlyList<PlanEntry> entries = FoldOnShop(edit, added);
+
+    // Then
+    PlanEntry entry = Assert.Single(entries);
+    Assert.Equal(PlanEntryChange.Added, entry.Change);
+    Assert.Equal(PlanItemRef.ForComponent(ItemId.Parse("delivery")), entry.Item);
+    Assert.Equal("Delivery", entry.Fields[PlanFields.Name]);
+    Assert.False(entry.Fields.ContainsKey(PlanFields.Id));
+  }
+
+  [Fact]
+  public void Fold_RemoveOfAnAddedItem_DropsItAndItsInsideEntries()
+  {
+    // Given
+    PlanEntry added = Added(Shipping, (PlanFields.Name, "Shipping"));
+    PlanEntry addedInside = Added(PlanItemRef.ForBuildUnit(ItemId.Parse("shipping"), ItemId.Parse("api")), (PlanFields.Name, "Api"));
+    PlanEdit edit = new PlanEdit(PlanEditKind.Remove, Shipping, Fields());
+
+    // When
+    IReadOnlyList<PlanEntry> entries = FoldOnShop(edit, added, addedInside);
+
+    // Then
+    Assert.Empty(entries);
+  }
+
+  [Fact]
+  public void Fold_EditOfAnExistingItem_MakesChangedWithOnlyTheDifferingFields()
+  {
+    // Given
+    PlanEdit edit = new PlanEdit(PlanEditKind.Edit, Billing, Fields((PlanFields.Id, "billing"), (PlanFields.Name, "Payments"), (PlanFields.Description, "Takes money")));
+
+    // When
+    IReadOnlyList<PlanEntry> entries = FoldOnShop(edit);
+
+    // Then
+    PlanEntry entry = Assert.Single(entries);
+    Assert.Equal(PlanEntryChange.Changed, entry.Change);
+    Assert.Equal(Billing, entry.Item);
+    Assert.Equal(new[] { PlanFields.Name }, entry.Fields.Keys);
+    Assert.Equal("Payments", entry.Fields[PlanFields.Name]);
+  }
+
+  [Fact]
+  public void Fold_EditBackToTheActualValues_DropsTheEntry()
+  {
+    // Given
+    PlanEntry changed = PlanEntry.For(Billing, PlanEntryChange.Changed, Fields((PlanFields.Name, "Payments")));
+    PlanEdit edit = new PlanEdit(PlanEditKind.Edit, Billing, Fields((PlanFields.Id, "billing"), (PlanFields.Name, "Billing"), (PlanFields.Description, "Takes money")));
+
+    // When
+    IReadOnlyList<PlanEntry> entries = FoldOnShop(edit, changed);
+
+    // Then
+    Assert.Empty(entries);
+  }
+
+  [Fact]
+  public void Fold_RemoveOfAChangedItem_MakesRemoved()
+  {
+    // Given
+    PlanEntry changed = PlanEntry.For(Billing, PlanEntryChange.Changed, Fields((PlanFields.Id, "payments")));
+    PlanEdit edit = new PlanEdit(PlanEditKind.Remove, PlanItemRef.ForComponent(ItemId.Parse("payments")), Fields());
+
+    // When
+    IReadOnlyList<PlanEntry> entries = FoldOnShop(edit, changed);
+
+    // Then
+    PlanEntry entry = Assert.Single(entries);
+    Assert.Equal(PlanEntryChange.Removed, entry.Change);
+    Assert.Equal(Billing, entry.Item);
+  }
+
+  [Fact]
+  public void Fold_RenameOfAParent_RekeysEntriesInsideIt()
+  {
+    // Given
+    PlanEntry added = Added(Shipping, (PlanFields.Name, "Shipping"));
+    PlanEntry addedInside = Added(PlanItemRef.ForBuildUnit(ItemId.Parse("shipping"), ItemId.Parse("api")), (PlanFields.Name, "Api"));
+    PlanEdit edit = new PlanEdit(PlanEditKind.Edit, Shipping, Fields((PlanFields.Id, "delivery"), (PlanFields.Name, "Shipping"), (PlanFields.Description, null)));
+
+    // When
+    IReadOnlyList<PlanEntry> entries = FoldOnShop(edit, added, addedInside);
+
+    // Then
+    Assert.Contains(entries, entry => entry.Item == PlanItemRef.ForComponent(ItemId.Parse("delivery")));
+    Assert.Contains(entries, entry => entry.Item == PlanItemRef.ForBuildUnit(ItemId.Parse("delivery"), ItemId.Parse("api")));
+    Assert.Equal(2, entries.Count);
+  }
+
+  [Fact]
+  public void Fold_EditOfARemovedItem_Throws()
+  {
+    // Given
+    PlanEntry removed = PlanEntry.For(Billing, PlanEntryChange.Removed, Fields());
+    PlanEdit edit = new PlanEdit(PlanEditKind.Edit, Billing, Fields((PlanFields.Name, "Payments")));
+
+    // When
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(() => FoldOnShop(edit, removed));
+
+    // Then
+    Assert.Equal(PlanEditor.RemovedItemReason, exception.Message);
+  }
+
+  [Fact]
+  public void Fold_EditOfAnAddedCodeItemWithANewKey_RekeysItAndTheItemsInsideIt()
+  {
+    // Given
+    CodeOwner core = CodeOwner.ForBuildUnit(ItemId.Parse("billing"), ItemId.Parse("core"));
+    PlanItemRef invoice = PlanItemRef.ForCode(ItemKind.Type, core, CodeKey.Parse("T:Invoice"));
+    PlanItemRef pay = PlanItemRef.ForCode(ItemKind.Member, core, CodeKey.Parse("M:Invoice.Pay"));
+    PlanEntry addedType = Added(invoice, (PlanFields.Name, "Invoice"), (PlanFields.KindLabel, "«class»"), (PlanFields.Parent, null));
+    PlanEntry addedMember = Added(pay, (PlanFields.Name, "Pay"), (PlanFields.KindLabel, "«method»"), (PlanFields.Parent, "T:Invoice"));
+    PlanEdit edit = new PlanEdit(PlanEditKind.Edit, invoice, Fields((PlanFields.Id, "T:Bill"), (PlanFields.Name, "Bill"), (PlanFields.KindLabel, "«class»"), (PlanFields.Parent, null)));
+
+    // When
+    IReadOnlyList<PlanEntry> entries = FoldOnShop(edit, addedType, addedMember);
+
+    // Then
+    PlanEntry type = Assert.Single(entries, entry => entry.Item.Kind == ItemKind.Type);
+    PlanEntry member = Assert.Single(entries, entry => entry.Item.Kind == ItemKind.Member);
+    Assert.Equal(CodeKey.Parse("T:Bill"), type.Item.CodeKey);
+    Assert.Equal("T:Bill", member.Fields[PlanFields.Parent]);
+  }
+
+  [Fact]
+  public void Fold_RemoveOfAnAddedCodeItem_DropsTheItemsInsideIt()
+  {
+    // Given
+    CodeOwner core = CodeOwner.ForBuildUnit(ItemId.Parse("billing"), ItemId.Parse("core"));
+    PlanItemRef invoice = PlanItemRef.ForCode(ItemKind.Type, core, CodeKey.Parse("T:Invoice"));
+    PlanItemRef line = PlanItemRef.ForCode(ItemKind.Type, core, CodeKey.Parse("T:Invoice.Line"));
+    PlanItemRef total = PlanItemRef.ForCode(ItemKind.Member, core, CodeKey.Parse("P:Invoice.Line.Total"));
+    PlanEntry addedType = Added(invoice, (PlanFields.Name, "Invoice"), (PlanFields.Parent, null));
+    PlanEntry addedNested = Added(line, (PlanFields.Name, "Line"), (PlanFields.Parent, "T:Invoice"));
+    PlanEntry addedMember = Added(total, (PlanFields.Name, "Total"), (PlanFields.Parent, "T:Invoice.Line"));
+    PlanEdit edit = new PlanEdit(PlanEditKind.Remove, invoice, Fields());
+
+    // When
+    IReadOnlyList<PlanEntry> entries = FoldOnShop(edit, addedType, addedNested, addedMember);
+
+    // Then
+    Assert.Empty(entries);
+  }
+
+  [Fact]
+  public void Fold_MoveOfAnAddedBuildUnit_RekeysItToTheNewComponent()
+  {
+    // Given
+    PlanItemRef api = PlanItemRef.ForBuildUnit(ItemId.Parse("billing"), ItemId.Parse("api"));
+    PlanEntry added = Added(api, (PlanFields.Name, "Api"));
+    PlanEdit edit = new PlanEdit(PlanEditKind.Edit, api, Fields((PlanFields.Id, "api"), (PlanFields.Name, "Api"), (PlanFields.ComponentId, "orders")));
+
+    // When
+    IReadOnlyList<PlanEntry> entries = FoldOnShop(edit, added);
+
+    // Then
+    PlanEntry entry = Assert.Single(entries);
+    Assert.Equal(PlanEntryChange.Added, entry.Change);
+    Assert.Equal(PlanItemRef.ForBuildUnit(ItemId.Parse("orders"), ItemId.Parse("api")), entry.Item);
+  }
+
+  private static IReadOnlyList<PlanEntry> FoldOnShop(PlanEdit edit, params PlanEntry[] entries)
+  {
+    SoftwareSystem actual = Shop();
+    PlannedSystem planned = OverlayMerge.Build(actual, PlanWith(entries));
+    return PlanEditor.Fold(entries, edit, actual, planned);
+  }
+
+  private static PlanEntry Added(PlanItemRef item, params (string Name, string? Value)[] fields)
+  {
+    return PlanEntry.For(item, PlanEntryChange.Added, Fields(fields));
+  }
+}

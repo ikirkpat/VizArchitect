@@ -7,4 +7,5 @@ namespace VizArchitect.Core.Api;
 /// <param name="Name">The package's name.</param>
 /// <param name="Version">The package's version.</param>
 /// <param name="IsPlatform">Whether it's one of the platform's own libraries.</param>
-public sealed record ExternalPackageDto(string Key, string Name, string Version, bool IsPlatform);
+/// <param name="PlanStatus">What the open plan does to it; null with no plan open.</param>
+public sealed record ExternalPackageDto(string Key, string Name, string Version, bool IsPlatform, PlanStatusDto? PlanStatus = null);

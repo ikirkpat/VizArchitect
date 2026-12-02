@@ -1,3 +1,4 @@
+using VizArchitect.Core.Planning;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.CodeMaps;
@@ -21,6 +22,7 @@ namespace VizArchitect.Core.CodeMaps;
 /// Whether it's a box around nodes from outside the scope (their component, build unit, namespace
 /// or folder), shown to say where they are. It starts open, until the user collapses it.
 /// </param>
+/// <param name="PlanStatus">Its statuses under the open plan; null with no plan open.</param>
 public sealed record CodeMapBox(
   CodeBoxKey Key,
   string Name,
@@ -34,4 +36,5 @@ public sealed record CodeMapBox(
   BuildUnitStatus? Status,
   CodeBaseTypes? BaseTypes = null,
   ScopeDistance Distance = ScopeDistance.InScope,
-  bool IsContext = false);
+  bool IsContext = false,
+  PlanStatusSet? PlanStatus = null);

@@ -25,8 +25,8 @@ the installed .NET SDK itself (see task T002 in
 ## Project layout
 
 - **The project root** — every type is in the root folder and the `VizArchitect.CodePort.Net`
-  namespace. Only `CSharpCodeAdapter`, `CSharpKindLabels` and `ServiceCollectionExtensions` are
-  public; everything else is `internal`.
+  namespace. Only `CSharpCodeAdapter`, `CSharpPlanningHelp` (C# planning help: kinds, details and planned
+  keys), `CSharpKindLabels` and `ServiceCollectionExtensions` are public; everything else is `internal`.
 - **Entry and loading** — `CSharpCodeAdapter` (checks the path, loads, reads), `ProjectLoader`
   (opens the project and compiles it with `MSBuildWorkspace`) and `LoadedProject` (the project and
   compilation, or why it couldn't be loaded).
@@ -36,6 +36,10 @@ the installed .NET SDK itself (see task T002 in
 - **Small helpers** — `CodeKeys` (node keys), `Visibility` (which symbols show), `NodeNames`
   (names shown), `NodeCollector` (nodes by key, first one wins) and `CSharpKindLabels` (the «…»
   labels).
+- **Planning** — `CSharpPlanningHelp` with the helpers for code that isn't written yet:
+  `PlannedParameter` (one typed parameter line), `PlannedTypes` (a typed type in its
+  documentation-comment-ID and shown forms), `PlannedOperator` (operator symbols and metadata names)
+  and `PlannedNames` (planned names in `NodeNames`' form).
 
 Consumers depend on `ICodeAdapter`, never on `CSharpCodeAdapter`: Core gets every registered
 adapter from dependency injection.
@@ -73,6 +77,15 @@ targets, since they have no node.
   parameter types (so overloads can be told apart), and other members' plain names.
 - Labels come from `CSharpKindLabels.Of`, as constants such as `«abstract class»`, `«record»`,
   `«enum value»`.
+- `CodeKeys.For(parent, kind, kindLabel, name, parameters, returnType)` makes a planned item's
+  doc-comment ID, so it matches the key the adapter reads once the code is written: generic arity
+  (`Box`1`, `Map``1`), method type parameters as ``` ``0 ```, `@` for `ref` / `out` / `in`, arrays,
+  `System.Nullable{…}` for nullable value types, `op_` names for operators, and `~` and the return
+  type for conversions. Without the code there's nothing to look a type name up in, so built-in and
+  well-known types (`PlannedTypes`) get their full names and any other unqualified type is taken to
+  be in the namespace of the member's type. `PlannedNames` gives the matching name the map shows
+  (`Pay(string, int)`), and a name read back from the map is planned again from the part before
+  `(`.
 
 ## Each node gets both parents
 
@@ -97,14 +110,17 @@ types and its namespaces).
 ## Registration
 
 `ServiceCollectionExtensions.AddCSharpCodeAdapter` registers `CSharpCodeAdapter` as an
-`ICodeAdapter` single shared instance. The desktop app calls it in `App.CreateMainWindow` before
+`ICodeAdapter` single shared instance, and `CSharpPlanningHelp` as an `ICodePlanningHelp` with the
+adapter's ID. The desktop app calls it in `App.CreateMainWindow` before
 `AddVizArchitectCore`.
 
 ## Testing
 
 - Integration tests in `tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests`, part of the
   [Integration Tests](../test-suites/integration-tests/README.md) suite: `CSharpCodeAdapterTests`
-  reads real sample projects, and `AddCSharpCodeAdapterTests` checks the registration.
+  reads real sample projects, `AddCSharpCodeAdapterTests` checks the registration, and
+  `CSharpPlanningHelpTests` checks planned keys and names against `PlannedOverloads`, a sample of
+  overloads, operators and generics.
 - Sample projects live in `TestProjects/<case>/`, one per case, copied to the output folder and
   kept apart from the repo's build settings by their own `Directory.Build.props`,
   `Directory.Build.targets` and `Directory.Packages.props`. Add a new case there rather than

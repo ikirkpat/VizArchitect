@@ -80,6 +80,23 @@ files it reads and writes through `VizArchitect.Core`.
   multi-select list of the level's hidden boxes; picking boxes shows them right away. View → Show
   All Hidden shows every one. A box shown again goes back where it was, and the zoom and pan don't
   change. Hidden boxes are kept per level while the system is open, and never saved.
+- **Plans have their own menu.** Plan → New Plan…, Open Plan…, Edit Plan…, Close Plan, Delete
+  Plan…. The open plan's title shows in the window title and at the top of the change list.
+- **While a plan is open, the window docks three more parts**: the palette above the map (every
+  kind of item the level shown can hold, dragged onto the map), the change list on the left (a
+  tree; clicking an entry goes to it the way a Find result does; each entry has Revert Change),
+  and the details panel on the right (the fields of a palette draft or a selected planned code
+  item or package). The change list and details panel collapse. All three are hidden with no plan
+  open.
+- **Boxes and lines show plan changes.** Under a plan, new items are green, removed red, and
+  modified, renamed or moved yellow, darker in scope and lighter outside it, instead of blue;
+  external systems and packages keep their gray fill and take the color on their border. A
+  flagged change shows a warning badge ("⚠ Plan") with its reason. Find results show the same color
+  and label.
+- **Leaving a plan asks to save first.** Opening, starting or closing a plan, including opening
+  one from the actual state, asks Save / Discard / Cancel when there's unsaved work (Save /
+  Cancel for a system never saved). Delete Plan… deletes only the open plan, after asking, and
+  saves straight away; its unsaved changes go with it.
 - **Actions on what's under the pointer are in right-click menus.** Right-clicking empty space
   opens the menu for the level shown (World: Add external system; System: Add component; Component: Add build unit), and a new
   box goes where you right-clicked. Right-clicking an item selects it and opens its menu (open system:
@@ -94,7 +111,9 @@ files it reads and writes through `VizArchitect.Core`.
   links: Show Breakdown, which says in a message the saved link it shows, if any, and how many of
   its links follow each pattern, with the found patterns under each pattern they rolled up
   through). Code levels have no Add, Rename
-  or Remove. Each later level follows the same pattern.
+  or Remove. Each later level follows the same pattern. Under a plan, every changed box or line
+  has Revert Change (asking first when it would drop more than one change); code boxes have
+  Remove, and types and members can be linked.
 - **Items are linked by dragging or clicking from a hover icon.** Hovering a build unit, or a
   system in the world level, shows
   its source integration points' icons beside it, each named in a tooltip. Dragging from one, or
@@ -136,7 +155,10 @@ files it reads and writes through `VizArchitect.Core`.
   item is.
 - **Anything that needs input opens a modal dialog owned by the main window.** OK applies the
   change; if it breaks a domain rule, the dialog stays open and shows the reason under the fields,
-  so the user can fix what they typed. Cancel changes nothing.
+  so the user can fix what they typed. Cancel changes nothing. Exception: the planning details
+  panel takes input without a modal dialog, docked beside the map (decision D6 of
+  [request 012](../../../../specs/012-plans-on-the-map/architecture/decisions/details-panel/question.md)).
+  It shows Core's refusal under its fields, as a dialog does.
 - **Dialogs that ask for the same fields share one window.** New system, Edit system, Add
   component and Edit component use the ID / name / description dialog. Rename component and Rename
   build unit use the ID / name dialog. Add and Edit build unit use the build unit dialog (ID, name,
@@ -146,7 +168,8 @@ files it reads and writes through `VizArchitect.Core`.
   desktop) holds the system's edit lock, the app is read only: every command that would change
   the system is off (Edit System Code Location, Refresh All Code, Group Code by Folder, the
   buttons above the map, every Add / Edit / Rename / Remove / Generate menu item, linking and
-  Delete), and opening, expanding, hiding, Find, Open in Editor and the View menu stay on. A banner above the map
+  Delete, the palette, Apply, Revert Change, and New, Edit and Delete Plan), and Open Plan, Close
+  Plan, opening, expanding, hiding, Find, Open in Editor and the View menu stay on. A banner above the map
   names the app holding the lock and since when; for a command-line session it offers Take Over,
   which asks first. With nothing unsaved, the app reloads what other apps save, keeping the
   user's place.

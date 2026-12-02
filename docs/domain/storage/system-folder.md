@@ -73,7 +73,7 @@ system's Code Location points; the system folder may sit inside it, but only poi
 - **holds many** [External System](../map/external-system.md) — one `external-systems/<id>.json`
   file each
 - **holds one** [Edit Lock](edit-lock.md) — which app may change the system right now
-- **holds many** Plan — each as a difference from the actual state; plans come in a later request
+- **holds many** [Plan](../planning/plan.md) — each as a difference from the actual state
 - **points to** [Code Location](code-location.md) — where the code lives; a shared code location is kept in the
   folder as a path relative to it
 

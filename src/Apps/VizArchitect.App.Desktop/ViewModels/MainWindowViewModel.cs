@@ -53,6 +53,12 @@ public partial class MainWindowViewModel : ObservableObject
   [NotifyPropertyChangedFor(nameof(LockBannerText))]
   [NotifyPropertyChangedFor(nameof(IsTakeOverShown))]
   [NotifyCanExecuteChangedFor(nameof(TakeOverCommand))]
+  [NotifyCanExecuteChangedFor(nameof(NewPlanCommand))]
+  [NotifyCanExecuteChangedFor(nameof(EditPlanCommand))]
+  [NotifyCanExecuteChangedFor(nameof(DeletePlanCommand))]
+  [NotifyCanExecuteChangedFor(nameof(OpenPlanCommand))]
+  [NotifyCanExecuteChangedFor(nameof(ClosePlanCommand))]
+  [NotifyPropertyChangedFor(nameof(IsPlanOpen))]
   private SystemMapViewModel? map;
 
   /// <summary>
@@ -87,7 +93,8 @@ public partial class MainWindowViewModel : ObservableObject
   public event EventHandler? CloseRequested;
 
   /// <summary>
-  /// The window title: the open system's name, marked while there's unsaved work.
+  /// The window title: the open system's name, then the open plan's title if a plan is open,
+  /// marked while there's unsaved work.
   /// </summary>
   public string Title
   {
@@ -100,9 +107,21 @@ public partial class MainWindowViewModel : ObservableObject
 
       IOpenSystem openSystem = Map.OpenSystem;
       string unsavedMark = openSystem.HasUnsavedChanges ? WindowText.UnsavedMark : string.Empty;
-      return unsavedMark + openSystem.Current.Name + WindowText.TitleSeparator + WindowText.AppName;
+      string planPart = string.Empty;
+      PlanDto? plan = CurrentPlan();
+      if (plan is not null)
+      {
+        planPart = WindowText.TitleSeparator + plan.Title;
+      }
+
+      return unsavedMark + openSystem.Current.Name + planPart + WindowText.TitleSeparator + WindowText.AppName;
     }
   }
+
+  /// <summary>
+  /// Whether a plan is open, so the map shows the system as planned.
+  /// </summary>
+  public bool IsPlanOpen => CurrentPlan() is not null;
 
   /// <summary>
   /// Whether the open system can only be looked at: another app holds its edit lock, so every
@@ -436,6 +455,129 @@ public partial class MainWindowViewModel : ObservableObject
     OnPropertyChanged(nameof(IsShowingOtherBuildUnits));
   }
 
+  [RelayCommand(CanExecute = nameof(CanEditOpenSystem))]
+  private async Task NewPlan()
+  {
+    bool canSwitch = await ConfirmSwitchPlan();
+    if (!canSwitch)
+    {
+      return;
+    }
+
+    PlanDialogViewModel dialog = PlanDialogViewModel.ForNew(Map!.OpenSystem);
+    await dialogs.ShowDialog(dialog);
+  }
+
+  [RelayCommand(CanExecute = nameof(CanEditOpenPlan))]
+  private async Task EditPlan()
+  {
+    PlanDto plan = CurrentPlan()!;
+    PlanDialogViewModel dialog = PlanDialogViewModel.ForEdit(Map!.OpenSystem, plan);
+    await dialogs.ShowDialog(dialog);
+  }
+
+  // Deleting reaches the folder straight away: the plan's unsaved changes go with it, so there's
+  // nothing to ask about first. A system never saved keeps it as unsaved work.
+  [RelayCommand(CanExecute = nameof(CanEditOpenPlan))]
+  private async Task DeletePlan()
+  {
+    IOpenSystem openSystem = Map!.OpenSystem;
+    PlanDto plan = CurrentPlan()!;
+    string question = string.Format(DialogText.DeletePlanQuestionFormat, plan.Title);
+    bool isConfirmed = await dialogs.Confirm(DialogText.DeletePlanTitle, question, DialogText.DeletePlanConfirm);
+    if (!isConfirmed)
+    {
+      return;
+    }
+
+    try
+    {
+      openSystem.DeletePlan(plan.Id);
+    }
+    catch (DomainRuleException exception)
+    {
+      await dialogs.ShowError(exception.Message);
+      return;
+    }
+
+    if (openSystem.FolderPath is not null)
+    {
+      await SaveOpenSystem();
+    }
+  }
+
+  // Opening or closing a plan only changes what's shown, so it works while read only.
+  [RelayCommand(CanExecute = nameof(CanOpenAPlan))]
+  private async Task OpenPlan()
+  {
+    IOpenSystem openSystem = Map!.OpenSystem;
+    OpenPlanDialogViewModel dialog = new OpenPlanDialogViewModel(openSystem.Plans);
+    bool isConfirmed = await dialogs.ShowDialog(dialog);
+    if (!isConfirmed || dialog.Picked is null)
+    {
+      return;
+    }
+
+    bool canSwitch = await ConfirmSwitchPlan();
+    if (!canSwitch)
+    {
+      return;
+    }
+
+    try
+    {
+      openSystem.OpenPlan(dialog.Picked.Id);
+    }
+    catch (DomainRuleException exception)
+    {
+      await dialogs.ShowError(exception.Message);
+    }
+  }
+
+  [RelayCommand(CanExecute = nameof(CanClosePlan))]
+  private async Task ClosePlan()
+  {
+    bool canSwitch = await ConfirmSwitchPlan();
+    if (!canSwitch)
+    {
+      return;
+    }
+
+    Map!.OpenSystem.ClosePlan();
+  }
+
+  // Unsaved work belongs to the plan, or actual state, it was made in: it's saved or dropped
+  // before switching. A folder that can't be read again for Discard is shown, and nothing switches.
+  private async Task<bool> ConfirmSwitchPlan()
+  {
+    try
+    {
+      return await unsavedWorkGuard.ConfirmSwitchPlan(Map!.OpenSystem);
+    }
+    catch (Exception exception) when (exception is SystemFolderException or IOException or UnauthorizedAccessException)
+    {
+      await dialogs.ShowError(exception.Message);
+      return false;
+    }
+  }
+
+  private PlanDto? CurrentPlan()
+  {
+    IOpenSystem? openSystem = Map?.OpenSystem;
+    if (openSystem?.OpenPlanId is null)
+    {
+      return null;
+    }
+
+    return openSystem.Plans.FirstOrDefault(plan => plan.Id == openSystem.OpenPlanId);
+  }
+
+  private bool CanOpenAPlan() => Map is not null && !Map.IsGenerating && Map.OpenSystem.Plans.Count > 0;
+
+  private bool CanClosePlan() => Map is not null && !Map.IsGenerating && CurrentPlan() is not null;
+
+  private bool CanEditOpenPlan() => CanEditOpenSystem() && CurrentPlan() is not null;
+
   private bool HasOpenSystem() => Map is not null;
 
   private bool CanSave() => Map?.OpenSystem.HasUnsavedChanges == true && !Map.IsGenerating;
@@ -502,6 +644,11 @@ public partial class MainWindowViewModel : ObservableObject
     EditSystemCodeLocationCommand.NotifyCanExecuteChanged();
     GroupByFolderCommand.NotifyCanExecuteChanged();
     RefreshAllCodeCommand.NotifyCanExecuteChanged();
+    NewPlanCommand.NotifyCanExecuteChanged();
+    EditPlanCommand.NotifyCanExecuteChanged();
+    DeletePlanCommand.NotifyCanExecuteChanged();
+    OpenPlanCommand.NotifyCanExecuteChanged();
+    ClosePlanCommand.NotifyCanExecuteChanged();
     NewSystemCommand.NotifyCanExecuteChanged();
     OpenSystemCommand.NotifyCanExecuteChanged();
   }
@@ -509,6 +656,7 @@ public partial class MainWindowViewModel : ObservableObject
   private void OnOpenSystemChanged(object? sender, OpenSystemChangedEventArgs args)
   {
     OnPropertyChanged(nameof(Title));
+    OnPropertyChanged(nameof(IsPlanOpen));
     OnPropertyChanged(nameof(IsGroupedByFolder));
     OnPropertyChanged(nameof(IsReadOnly));
     OnPropertyChanged(nameof(LockBannerText));
@@ -518,5 +666,10 @@ public partial class MainWindowViewModel : ObservableObject
     GroupByFolderCommand.NotifyCanExecuteChanged();
     RefreshAllCodeCommand.NotifyCanExecuteChanged();
     TakeOverCommand.NotifyCanExecuteChanged();
+    NewPlanCommand.NotifyCanExecuteChanged();
+    EditPlanCommand.NotifyCanExecuteChanged();
+    DeletePlanCommand.NotifyCanExecuteChanged();
+    OpenPlanCommand.NotifyCanExecuteChanged();
+    ClosePlanCommand.NotifyCanExecuteChanged();
   }
 }

@@ -1,6 +1,7 @@
 using VizArchitect.Core.Api;
 using VizArchitect.Core.CodeMaps;
 using VizArchitect.Core.Finding;
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
@@ -58,11 +59,14 @@ public static class CodeMapMapper
   }
 
   /// <summary>An item Find turned up, as a DTO.</summary>
-  public static FoundItemDto ToDto(FoundItem item)
+  /// <param name="item">The item.</param>
+  /// <param name="planned">The open plan's view of the system, or null with no plan open.</param>
+  public static FoundItemDto ToDto(FoundItem item, PlannedSystem? planned = null)
   {
     CodeScopeRef? level = item.Level is null ? null : ToRef(item.Level);
     CodeBoxRef? box = item.Box is null ? null : ToRef(item.Box);
-    return new FoundItemDto(item.Name, item.KindLabel, item.Context, item.Place, level, item.ItemId, box);
+    PlanStatusDto? status = planned is null ? null : PlanMapper.StatusOf(planned, PlanItemOf(item));
+    return new FoundItemDto(item.Name, item.KindLabel, item.Context, item.Place, level, item.ItemId, box, status);
   }
 
   /// <summary>A level an Api ref names, in Core's terms.</summary>
@@ -116,7 +120,8 @@ public static class CodeMapMapper
       box.Status?.CodeProblem,
       isMarkedNew,
       baseTypes,
-      box.Distance);
+      box.Distance,
+      PlanStatus: PlanMapper.ToDto(box.PlanStatus));
   }
 
   private static BaseTypesDto? ToDto(CodeBaseTypes? baseTypes)
@@ -137,13 +142,14 @@ public static class CodeMapMapper
     List<PatternCountDto> breakdown = line.Breakdown.Select(ToDto).ToList();
     IntegrationRef? link = line.SavedLink is null ? null : SystemMapper.ToRef(line.SavedLink);
     LinkPointNamesDto? linkPoints = line.SavedLink is null ? null : PointNamesOf(line.SavedLink);
+    PlanStatusDto? status = PlanMapper.ToDto(line.PlanStatus);
     if (line.PatternId is null)
     {
-      return new CodeLineDto(from, to, null, line.Count, mismatch, ArrowHeadStyle.Open, breakdown, line.IsRollUp, link, line.IsMissingReference, linkPoints);
+      return new CodeLineDto(from, to, null, line.Count, mismatch, ArrowHeadStyle.Open, breakdown, line.IsRollUp, link, line.IsMissingReference, linkPoints, status);
     }
 
     IntegrationPattern pattern = IntegrationCatalog.BuiltIn.Pattern(line.PatternId);
-    return new CodeLineDto(from, to, pattern.Name, line.Count, mismatch, pattern.ArrowHead, breakdown, line.IsRollUp, link, line.IsMissingReference, linkPoints);
+    return new CodeLineDto(from, to, pattern.Name, line.Count, mismatch, pattern.ArrowHead, breakdown, line.IsRollUp, link, line.IsMissingReference, linkPoints, status);
   }
 
   private static LinkPointNamesDto PointNamesOf(Integration link)
@@ -174,5 +180,22 @@ public static class CodeMapMapper
   private static CodeCrumbDto ToDto(CodeCrumb crumb)
   {
     return new CodeCrumbDto(crumb.Name, ToRef(crumb.Scope));
+  }
+
+  // A found item's place in the plan: a code node, else a build unit (found on its component's
+  // level), else a component.
+  private static Planning.PlanItemRef PlanItemOf(FoundItem item)
+  {
+    if (item.Box is CodeBoxKey box && box.Key is CodeKey key && item.Kind is CodeNodeKind kind)
+    {
+      return Planning.PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(kind), box.Owner, key);
+    }
+
+    if (item.Level?.ComponentId is ItemId componentId)
+    {
+      return Planning.PlanItemRef.ForBuildUnit(componentId, item.ItemId!);
+    }
+
+    return Planning.PlanItemRef.ForComponent(item.ItemId!);
   }
 }

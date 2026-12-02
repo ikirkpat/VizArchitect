@@ -11,11 +11,21 @@ namespace VizArchitect.App.Desktop.Views;
 public partial class UnsavedChangesDialog : Window
 {
   /// <summary>
-  /// Creates the dialog.
+  /// Creates the dialog, for the designer.
   /// </summary>
   public UnsavedChangesDialog()
+    : this(true)
+  {
+  }
+
+  /// <summary>
+  /// Creates the dialog.
+  /// </summary>
+  /// <param name="canDiscard">Whether to offer Discard.</param>
+  public UnsavedChangesDialog(bool canDiscard)
   {
     InitializeComponent();
+    DiscardButton.IsVisible = canDiscard;
   }
 
   private void OnSave(object? sender, RoutedEventArgs args) => Close(UnsavedChoice.Save);

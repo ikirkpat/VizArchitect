@@ -14,6 +14,8 @@ public sealed class BuildUnitCommands
 {
   private const string GroupName = "build-unit";
   private const string ComponentArgumentName = "component";
+  private const string MoveName = "move";
+  private const string ToOptionName = "--to";
 
   private readonly CliOptions options;
   private readonly SystemFolderRunner runner;
@@ -37,6 +39,8 @@ public sealed class BuildUnitCommands
     group.Add(BuildAdd());
     group.Add(BuildEdit());
     group.Add(BuildRemove());
+    group.Add(BuildMove());
+    group.Add(BuildRevert());
     return group;
   }
 
@@ -182,6 +186,19 @@ public sealed class BuildUnitCommands
     return command;
   }
 
+  private Command BuildRevert()
+  {
+    Argument<string> componentArgument = ComponentArgument();
+    Argument<string> idArgument = ItemOptions.IdArgument();
+    return new RevertVerb(options, runner).Build(
+      CliText.BuildUnitRevertCommand,
+      (parseResult, openSystem) => PlanItemRef.ForBuildUnit(
+        ItemId.Parse(parseResult.GetRequiredValue(componentArgument)),
+        ItemId.Parse(parseResult.GetRequiredValue(idArgument))),
+      componentArgument,
+      idArgument);
+  }
+
   private Command BuildRemove()
   {
     Argument<string> componentArgument = ComponentArgument();
@@ -217,6 +234,49 @@ public sealed class BuildUnitCommands
           openSystem.RemoveBuildUnit(componentId, id);
         },
         openSystem => new EmptyOutput());
+    });
+
+    return command;
+  }
+
+  private Command BuildMove()
+  {
+    Argument<string> componentArgument = ComponentArgument();
+    Argument<string> idArgument = ItemOptions.IdArgument();
+    Option<string> toOption = new Option<string>(ToOptionName)
+    {
+      Description = CliText.MoveToOption,
+      Required = true,
+    };
+
+    CliCommand command = new CliCommand(
+      MoveName,
+      CliText.BuildUnitMoveCommand,
+      CliText.BuildUnitResult,
+      ResultFields.BuildUnit,
+      CommandFailures.Change);
+
+    command.Add(componentArgument);
+    command.Add(idArgument);
+    command.Add(toOption);
+    command.Add(options.Session);
+    command.SetAction(parseResult =>
+    {
+      CommandCall call = options.CallFrom(parseResult);
+      string componentText = parseResult.GetRequiredValue(componentArgument);
+      string idText = parseResult.GetRequiredValue(idArgument);
+      string toText = parseResult.GetRequiredValue(toOption);
+
+      return runner.Change(
+        call,
+        openSystem =>
+        {
+          ItemId componentId = ItemId.Parse(componentText);
+          ItemId id = ItemId.Parse(idText);
+          ItemId toComponentId = ItemId.Parse(toText);
+          openSystem.MoveBuildUnit(componentId, id, toComponentId);
+        },
+        openSystem => Answer(openSystem, toText, idText));
     });
 
     return command;

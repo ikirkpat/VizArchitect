@@ -20,10 +20,20 @@ namespace VizArchitect.Core.ApiAdapters;
 /// </summary>
 public sealed class OpenSystemApi : IOpenSystem
 {
+  /// <summary>Why a change only a plan can make is refused with no plan open.</summary>
+  public const string OpenAPlanFirstReason = "Open a plan first: only a plan can add, change or move code items and packages, or move a build unit.";
+
+  /// <summary>Why a revert with no plan open is refused.</summary>
+  public const string OpenAPlanToRevertReason = "Open a plan first: only a plan has changes to revert.";
+
+  private static readonly IReadOnlyDictionary<string, string?> NoFields = new Dictionary<string, string?>();
+  private static readonly IReadOnlyDictionary<string, string> NoDetails = new Dictionary<string, string>();
+
   private readonly OpenSystem openSystem;
   private readonly IReadOnlyList<ICodeAdapter> codeAdapters;
   private readonly IDiskProbe disk;
   private readonly CodeGeneration generation;
+  private readonly Planning.PlanningHelpFinder planningHelp;
   private CodeIndex? codeIndex;
   private CodeSpotFinder? spotFinder;
 
@@ -33,9 +43,11 @@ public sealed class OpenSystemApi : IOpenSystem
   /// <param name="openSystem">The open system.</param>
   /// <param name="codeAdapters">Every language adapter build units can use.</param>
   /// <param name="disk">What's on this machine's disk, for where each code map box's code is.</param>
-  public OpenSystemApi(OpenSystem openSystem, IReadOnlyList<ICodeAdapter> codeAdapters, IDiskProbe disk)
+  /// <param name="planningHelp">Finds each build unit's language help for planning code; none by default.</param>
+  public OpenSystemApi(OpenSystem openSystem, IReadOnlyList<ICodeAdapter> codeAdapters, IDiskProbe disk, Planning.PlanningHelpFinder? planningHelp = null)
   {
     this.openSystem = openSystem;
+    this.planningHelp = planningHelp ?? new Planning.PlanningHelpFinder(Array.Empty<ICodePlanningHelp>());
     this.codeAdapters = codeAdapters;
     this.disk = disk;
     generation = new CodeGeneration(codeAdapters, () => DateTimeOffset.Now);
@@ -50,7 +62,7 @@ public sealed class OpenSystemApi : IOpenSystem
   public event EventHandler? FolderChanged;
 
   /// <inheritdoc />
-  public SystemDto Current => SystemMapper.ToDto(openSystem.System, openSystem.MarkedNew);
+  public SystemDto Current => SystemMapper.ToDto(ShownSystem, openSystem.MarkedNew, openSystem.PlannedView);
 
   /// <inheritdoc />
   public bool IsGenerating => openSystem.IsGenerating;
@@ -69,27 +81,29 @@ public sealed class OpenSystemApi : IOpenSystem
   /// <inheritdoc />
   public CodeMapDto CodeMapFor(CodeMapRequest request)
   {
-    codeIndex ??= new CodeIndex(openSystem.System);
-    CodeMapQuery query = CodeMapMapper.ToQuery(request, openSystem.System.CodeGrouping);
-    CodeMap map = CodeMapBuilder.Build(openSystem.System, codeIndex, query, openSystem.MarkedNew);
+    SoftwareSystem shown = ShownSystem;
+    codeIndex ??= new CodeIndex(shown);
+    CodeMapQuery query = CodeMapMapper.ToQuery(request, shown.CodeGrouping);
+    CodeMap map = CodeMapBuilder.Build(shown, codeIndex, query, openSystem.MarkedNew, openSystem.PlannedView);
     CodeMapDto mapDto = CodeMapMapper.ToDto(map);
 
-    spotFinder ??= new CodeSpotFinder(openSystem.System, openSystem.CodeLocation, disk);
+    spotFinder ??= new CodeSpotFinder(shown, openSystem.CodeLocation, disk);
     return spotFinder.WithSpots(mapDto);
   }
 
   /// <inheritdoc />
   public IReadOnlyList<FoundItemDto> Find(FindRequest request)
   {
-    codeIndex ??= new CodeIndex(openSystem.System);
+    SoftwareSystem shown = ShownSystem;
+    codeIndex ??= new CodeIndex(shown);
     CodeScope? scope = null;
     if (request.Scope is CodeScopeRef scopeRef)
     {
       scope = CodeMapMapper.ToDomain(scopeRef);
     }
 
-    IReadOnlyList<FoundItem> found = ItemFinder.Find(openSystem.System, codeIndex, request.Search, scope, request.SearchesEntireSystem);
-    return found.Select(CodeMapMapper.ToDto).ToList();
+    IReadOnlyList<FoundItem> found = ItemFinder.Find(shown, codeIndex, request.Search, scope, request.SearchesEntireSystem);
+    return found.Select(item => CodeMapMapper.ToDto(item, openSystem.PlannedView)).ToList();
   }
 
   /// <inheritdoc />
@@ -137,14 +151,20 @@ public sealed class OpenSystemApi : IOpenSystem
   public LinkTargetsDto LinkTargetsFor(LinkEndRef source, ItemId sourcePointId)
   {
     LinkEnd sourceEnd = SystemMapper.ToDomain(source);
-    LinkTargets targets = openSystem.System.LinkTargetsFor(sourceEnd, sourcePointId);
+    if (sourceEnd.IsCode && openSystem.PlannedView is Planning.PlannedSystem planned)
+    {
+      return SystemMapper.ToDto(planned.Shown.PlannedCodeLinkTargetsFor(sourceEnd, sourcePointId));
+    }
+
+    LinkTargets targets = ShownSystem.LinkTargetsFor(sourceEnd, sourcePointId);
     return SystemMapper.ToDto(targets);
   }
 
   /// <inheritdoc />
   public void EditSystemDetails(ItemId id, string name, string? description)
   {
-    openSystem.Apply(new EditSystemDetailsChange(id, name, description));
+    Planning.PlanItemRef item = Planning.PlanItemRef.ForSystem(ShownSystem.Id);
+    ApplyEdit(new EditSystemDetailsChange(id, name, description), Planning.PlanEditKind.Edit, item, DetailsFields(id, name, description));
   }
 
   /// <inheritdoc />
@@ -153,35 +173,42 @@ public sealed class OpenSystemApi : IOpenSystem
   /// <inheritdoc />
   public void AddExternalSystem(ItemId id, string name, string? description)
   {
-    openSystem.Apply(new AddExternalSystemChange(id, name, description));
+    Planning.PlanItemRef item = Planning.PlanItemRef.ForExternalSystem(id);
+    ApplyEdit(new AddExternalSystemChange(id, name, description), Planning.PlanEditKind.Add, item, DetailsFields(id, name, description));
   }
 
   /// <inheritdoc />
   public void EditExternalSystem(ItemId currentId, ItemId id, string name, string? description)
   {
-    openSystem.Apply(new EditExternalSystemChange(currentId, id, name, description));
+    Planning.PlanItemRef item = Planning.PlanItemRef.ForExternalSystem(currentId);
+    ApplyEdit(new EditExternalSystemChange(currentId, id, name, description), Planning.PlanEditKind.Edit, item, DetailsFields(id, name, description));
   }
 
   /// <inheritdoc />
   public void RemoveExternalSystem(ItemId id)
   {
-    openSystem.Apply(new RemoveExternalSystemChange(id));
+    ApplyEdit(new RemoveExternalSystemChange(id), Planning.PlanEditKind.Remove, Planning.PlanItemRef.ForExternalSystem(id), NoFields);
   }
 
   /// <inheritdoc />
   public void AddComponent(ItemId id, string name, string? description)
   {
-    openSystem.Apply(new AddComponentChange(id, name, description));
+    Planning.PlanItemRef item = Planning.PlanItemRef.ForComponent(id);
+    ApplyEdit(new AddComponentChange(id, name, description), Planning.PlanEditKind.Add, item, DetailsFields(id, name, description));
   }
 
   /// <inheritdoc />
   public void EditComponent(ItemId currentId, ItemId id, string name, string? description)
   {
-    openSystem.Apply(new EditComponentChange(currentId, id, name, description));
+    Planning.PlanItemRef item = Planning.PlanItemRef.ForComponent(currentId);
+    ApplyEdit(new EditComponentChange(currentId, id, name, description), Planning.PlanEditKind.Edit, item, DetailsFields(id, name, description));
   }
 
   /// <inheritdoc />
-  public void RemoveComponent(ItemId id) => openSystem.Apply(new RemoveComponentChange(id));
+  public void RemoveComponent(ItemId id)
+  {
+    ApplyEdit(new RemoveComponentChange(id), Planning.PlanEditKind.Remove, Planning.PlanItemRef.ForComponent(id), NoFields);
+  }
 
   /// <inheritdoc />
   public void AddBuildUnit(
@@ -195,7 +222,8 @@ public sealed class OpenSystemApi : IOpenSystem
     RequireKnownAdapter(languageAdapterId);
 
     AddBuildUnitChange change = new AddBuildUnitChange(componentId, id, name, description, codePath, languageAdapterId);
-    openSystem.Apply(change);
+    Planning.PlanItemRef item = Planning.PlanItemRef.ForBuildUnit(componentId, id);
+    ApplyEdit(change, Planning.PlanEditKind.Add, item, BuildUnitFields(id, name, description, codePath, languageAdapterId));
   }
 
   /// <inheritdoc />
@@ -219,7 +247,8 @@ public sealed class OpenSystemApi : IOpenSystem
       codePath,
       languageAdapterId);
 
-    openSystem.Apply(change);
+    Planning.PlanItemRef item = Planning.PlanItemRef.ForBuildUnit(componentId, currentId);
+    ApplyEdit(change, Planning.PlanEditKind.Edit, item, BuildUnitFields(id, name, description, codePath, languageAdapterId));
   }
 
   /// <inheritdoc />
@@ -235,21 +264,181 @@ public sealed class OpenSystemApi : IOpenSystem
   /// <inheritdoc />
   public void RemoveBuildUnit(ItemId componentId, ItemId id)
   {
-    openSystem.Apply(new RemoveBuildUnitChange(componentId, id));
+    Planning.PlanItemRef item = Planning.PlanItemRef.ForBuildUnit(componentId, id);
+    ApplyEdit(new RemoveBuildUnitChange(componentId, id), Planning.PlanEditKind.Remove, item, NoFields);
   }
 
   /// <inheritdoc />
   public void AddIntegration(IntegrationRef link)
   {
     Integration integration = SystemMapper.ToDomain(link);
-    openSystem.Apply(new AddIntegrationChange(integration));
+    ApplyEdit(new AddIntegrationChange(integration), Planning.PlanEditKind.Add, Planning.PlanItemRef.ForLink(integration), NoFields);
   }
 
   /// <inheritdoc />
   public void RemoveIntegration(IntegrationRef link)
   {
     Integration integration = SystemMapper.ToDomain(link);
-    openSystem.Apply(new RemoveIntegrationChange(integration));
+    ApplyEdit(new RemoveIntegrationChange(integration), Planning.PlanEditKind.Remove, Planning.PlanItemRef.ForLink(integration), NoFields);
+  }
+
+  /// <inheritdoc />
+  public IReadOnlyList<PlanDto> Plans => openSystem.System.Plans.Select(PlanMapper.ToDto).ToList();
+
+  /// <inheritdoc />
+  public ItemId? OpenPlanId => openSystem.OpenPlanId;
+
+  /// <inheritdoc />
+  public IReadOnlyList<PlanChangeDto> PlanChanges
+  {
+    get
+    {
+      if (openSystem.PlannedView is not Planning.PlannedSystem planned)
+      {
+        return Array.Empty<PlanChangeDto>();
+      }
+
+      return PlanMapper.ToDto(planned.ChangeTree(), planned.Shown);
+    }
+  }
+
+  /// <inheritdoc />
+  public PlanningHelpDto PlanningHelpFor(CodeOwnerRef owner)
+  {
+    CodePlanningInfo help = planningHelp.HelpFor(AdapterIdOf(SystemMapper.ToDomain(owner)));
+    List<PlanningKindDto> kinds = help.Kinds
+      .Select(kind => new PlanningKindDto(
+        kind.Kind,
+        kind.Labels,
+        kind.Details.Select(detail => new PlanningDetailDto(detail.Name, detail.Label, detail.IsList)).ToList()))
+      .ToList();
+
+    return new PlanningHelpDto(kinds);
+  }
+
+  /// <inheritdoc />
+  public void StartPlan(ItemId id, string title, string? description, IReadOnlyList<string> links)
+  {
+    openSystem.Apply(new StartPlanChange(id, title, description, links, openSystem.Clock));
+    openSystem.OpenPlan(id);
+  }
+
+  /// <inheritdoc />
+  public void EditPlan(ItemId currentId, ItemId id, string title, string? description, IReadOnlyList<string> links)
+  {
+    EditPlanChange change = new EditPlanChange(currentId, id, title, description, links, openSystem.Clock);
+    openSystem.Apply(change);
+  }
+
+  /// <inheritdoc />
+  public void DeletePlan(ItemId id) => openSystem.Apply(new DeletePlanChange(id));
+
+  /// <inheritdoc />
+  public void OpenPlan(ItemId id) => openSystem.OpenPlan(id);
+
+  /// <inheritdoc />
+  public void ClosePlan() => openSystem.ClosePlan();
+
+  /// <inheritdoc />
+  public void DiscardUnsavedChanges() => openSystem.DiscardUnsavedChanges();
+
+  /// <inheritdoc />
+  public void RevertPlanItem(PlanItemRef item)
+  {
+    if (openSystem.OpenPlanId is not ItemId planId)
+    {
+      throw new DomainRuleException(OpenAPlanToRevertReason);
+    }
+
+    openSystem.Apply(new RevertPlanItemChange(planId, PlanMapper.ToDomain(item), openSystem.Clock));
+  }
+
+  /// <inheritdoc />
+  public void MoveBuildUnit(ItemId componentId, ItemId id, ItemId toComponentId)
+  {
+    BuildUnit buildUnit = ShownSystem.BuildUnitWithId(componentId, id);
+    Dictionary<string, string?> fields = BuildUnitFields(id, buildUnit.Name, buildUnit.Description, buildUnit.CodePath, buildUnit.LanguageAdapterId)
+      .ToDictionary(field => field.Key, field => field.Value);
+    fields[Planning.PlanFields.ComponentId] = toComponentId.Value;
+    ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, Planning.PlanItemRef.ForBuildUnit(componentId, id), fields);
+  }
+
+  /// <inheritdoc />
+  public void AddCodeNode(
+    CodeOwnerRef owner,
+    CodeKey? parent,
+    CodeNodeKind kind,
+    string kindLabel,
+    string name,
+    string? description,
+    IReadOnlyDictionary<string, string> details)
+  {
+    CodeOwner codeOwner = SystemMapper.ToDomain(owner);
+    ItemId? adapterId = AdapterIdOf(codeOwner);
+    CodeKey key = planningHelp.KeyFor(adapterId, parent, kind, kindLabel, name, details);
+    string shownName = planningHelp.NameFor(adapterId, kind, kindLabel, name, details);
+    Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(kind), codeOwner, key);
+    ApplyPlanOnlyEdit(Planning.PlanEditKind.Add, item, CodeNodeFields(key, kindLabel, shownName, description, parent, details, null));
+  }
+
+  /// <inheritdoc />
+  public void EditCodeNode(
+    CodeBoxRef node,
+    string kindLabel,
+    string name,
+    string? description,
+    IReadOnlyDictionary<string, string> details)
+  {
+    (CodeOwner owner, CodeNode current) = ShownCodeNode(node);
+    CodeKey? parent = current.ParentIn(ShownSystem.CodeGrouping);
+    ItemId? adapterId = AdapterIdOf(owner);
+    string shownName = planningHelp.NameFor(adapterId, current.Kind, kindLabel, name, details);
+    CodeKey key = current.Key;
+    if (ChangesItsKey(current, kindLabel, shownName, details))
+    {
+      key = planningHelp.KeyFor(adapterId, parent, current.Kind, kindLabel, name, details);
+    }
+
+    Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(current.Kind), owner, current.Key);
+    ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, item, CodeNodeFields(key, kindLabel, shownName, description, parent, details, current.Details));
+  }
+
+  /// <inheritdoc />
+  public void MoveCodeNode(CodeBoxRef node, CodeKey? toParent)
+  {
+    (CodeOwner owner, CodeNode current) = ShownCodeNode(node);
+    Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(current.Kind), owner, current.Key);
+    IReadOnlyDictionary<string, string?> fields = CodeNodeFields(current.Key, current.KindLabel, current.Name, current.Description, toParent, current.Details, null);
+    ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, item, fields);
+  }
+
+  /// <inheritdoc />
+  public void RemoveCodeNode(CodeBoxRef node)
+  {
+    (CodeOwner owner, CodeNode current) = ShownCodeNode(node);
+    Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(current.Kind), owner, current.Key);
+    ApplyPlanOnlyEdit(Planning.PlanEditKind.Remove, item, NoFields);
+  }
+
+  /// <inheritdoc />
+  public void AddExternalPackage(string name, string version)
+  {
+    Planning.PlanItemRef item = Planning.PlanItemRef.ForPackage(ExternalPackage.KeyOf(name.Trim(), version.Trim()));
+    ApplyPlanOnlyEdit(Planning.PlanEditKind.Add, item, PackageFields(name, version));
+  }
+
+  /// <inheritdoc />
+  public void EditExternalPackage(string key, string name, string version)
+  {
+    Dictionary<string, string?> fields = PackageFields(name, version).ToDictionary(field => field.Key, field => field.Value);
+    fields[Planning.PlanFields.Id] = ExternalPackage.KeyOf(name.Trim(), version.Trim());
+    ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, Planning.PlanItemRef.ForPackage(key), fields);
+  }
+
+  /// <inheritdoc />
+  public void RemoveExternalPackage(string key)
+  {
+    ApplyPlanOnlyEdit(Planning.PlanEditKind.Remove, Planning.PlanItemRef.ForPackage(key), NoFields);
   }
 
   /// <inheritdoc />
@@ -269,6 +458,138 @@ public sealed class OpenSystemApi : IOpenSystem
 
   /// <inheritdoc />
   public void Close() => openSystem.Close();
+
+  // The system reads show: as the open plan has it, or the actual state with no plan open.
+  private SoftwareSystem ShownSystem => openSystem.PlannedView?.Shown ?? openSystem.System;
+
+  // With a plan open, an edit goes into the plan; otherwise the change goes to the actual state.
+  private void ApplyEdit(
+    ISystemChange change,
+    Planning.PlanEditKind kind,
+    Planning.PlanItemRef item,
+    IReadOnlyDictionary<string, string?> fields)
+  {
+    if (openSystem.OpenPlanId is ItemId planId)
+    {
+      Planning.PlanEdit edit = new Planning.PlanEdit(kind, item, fields);
+      openSystem.Apply(new SetPlanEntryChange(planId, edit, openSystem.Clock));
+      return;
+    }
+
+    openSystem.Apply(change);
+  }
+
+  // A change only a plan can make: refused with no plan open.
+  private void ApplyPlanOnlyEdit(
+    Planning.PlanEditKind kind,
+    Planning.PlanItemRef item,
+    IReadOnlyDictionary<string, string?> fields)
+  {
+    if (openSystem.OpenPlanId is not ItemId planId)
+    {
+      throw new DomainRuleException(OpenAPlanFirstReason);
+    }
+
+    Planning.PlanEdit edit = new Planning.PlanEdit(kind, item, fields);
+    openSystem.Apply(new SetPlanEntryChange(planId, edit, openSystem.Clock));
+  }
+
+  // Only a new name, label or details can give a code item a new key; a new description keeps it.
+  private static bool ChangesItsKey(CodeNode current, string kindLabel, string shownName, IReadOnlyDictionary<string, string> details)
+  {
+    bool sameDetails = current.Details.Count == details.Count
+      && details.All(detail => current.Details.TryGetValue(detail.Key, out string? value) && value == detail.Value);
+    return current.Name != shownName || current.KindLabel != kindLabel || !sameDetails;
+  }
+
+  // A build unit's language adapter, for its planning help; null for a package or no adapter.
+  private ItemId? AdapterIdOf(CodeOwner owner)
+  {
+    if (!owner.IsBuildUnit)
+    {
+      return null;
+    }
+
+    return ShownSystem.BuildUnitWithId(owner.ComponentId!, owner.BuildUnitId!).LanguageAdapterId;
+  }
+
+  private (CodeOwner Owner, CodeNode Node) ShownCodeNode(CodeBoxRef box)
+  {
+    CodeOwner owner = SystemMapper.ToDomain(box.Owner);
+    CodeKey key = box.Key ?? throw new DomainRuleException(string.Format(SoftwareSystem.NoSuchCodeItemReasonFormat, string.Empty));
+    CodeNode node = ShownSystem.CodeNodeOf(owner, key)
+      ?? throw new DomainRuleException(string.Format(SoftwareSystem.NoSuchCodeItemReasonFormat, key));
+    return (owner, node);
+  }
+
+  // Every field of a code item, so an edit of one the plan adds keeps them all. A detail it had
+  // before and no longer has is cleared.
+  private static IReadOnlyDictionary<string, string?> CodeNodeFields(
+    CodeKey key,
+    string kindLabel,
+    string name,
+    string? description,
+    CodeKey? parent,
+    IReadOnlyDictionary<string, string> details,
+    IReadOnlyDictionary<string, string>? earlierDetails)
+  {
+    Dictionary<string, string?> fields = new Dictionary<string, string?>
+    {
+      [Planning.PlanFields.Id] = key.Value,
+      [Planning.PlanFields.Name] = name,
+      [Planning.PlanFields.Description] = description,
+      [Planning.PlanFields.KindLabel] = kindLabel,
+      [Planning.PlanFields.Parent] = parent?.Value,
+    };
+
+    foreach (string gone in (earlierDetails ?? NoDetails).Keys.Except(details.Keys))
+    {
+      fields[Planning.PlanFields.DetailPrefix + gone] = null;
+    }
+
+    foreach (KeyValuePair<string, string> detail in details)
+    {
+      fields[Planning.PlanFields.DetailPrefix + detail.Key] = detail.Value;
+    }
+
+    return fields;
+  }
+
+  private static IReadOnlyDictionary<string, string?> PackageFields(string name, string version)
+  {
+    return new Dictionary<string, string?>
+    {
+      [Planning.PlanFields.Name] = name,
+      [Planning.PlanFields.Version] = version,
+    };
+  }
+
+  private static IReadOnlyDictionary<string, string?> DetailsFields(ItemId id, string name, string? description)
+  {
+    return new Dictionary<string, string?>
+    {
+      [Planning.PlanFields.Id] = id.Value,
+      [Planning.PlanFields.Name] = name,
+      [Planning.PlanFields.Description] = description,
+    };
+  }
+
+  private static IReadOnlyDictionary<string, string?> BuildUnitFields(
+    ItemId id,
+    string name,
+    string? description,
+    CodePath? codePath,
+    ItemId? languageAdapterId)
+  {
+    return new Dictionary<string, string?>
+    {
+      [Planning.PlanFields.Id] = id.Value,
+      [Planning.PlanFields.Name] = name,
+      [Planning.PlanFields.Description] = description,
+      [Planning.PlanFields.CodePath] = codePath?.Value,
+      [Planning.PlanFields.LanguageAdapterId] = languageAdapterId?.Value,
+    };
+  }
 
   private void RequireKnownAdapter(ItemId? languageAdapterId)
   {

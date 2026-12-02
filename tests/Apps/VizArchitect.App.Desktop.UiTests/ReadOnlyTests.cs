@@ -7,12 +7,14 @@ using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
 using VizArchitect.App.Fakes;
 using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.UiTests;
 
 public class ReadOnlyTests
 {
   private static readonly DateTimeOffset TwentyToEleven = new DateTime(2026, 11, 30, 10, 42, 0, DateTimeKind.Local);
+  private static readonly ItemId PlanId = ItemId.Parse("add-payments");
 
   [AvaloniaFact]
   public async Task WhenAnotherAppHoldsTheLock_TheBannerShowsWithTakeOver_AndEditMenuItemsAreDisabled()
@@ -59,6 +61,35 @@ public class ReadOnlyTests
     // Then
     Assert.False(window.FindControl<Border>(MainWindow.LockBannerName)!.IsVisible);
     Assert.True(CanRun(window, MainWindow.EditSystemCodeLocationMenuItemName));
+  }
+
+  [AvaloniaFact]
+  public async Task ReadOnly_WithAPlanOpen_PaletteAndPlanWritesAreOff()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = SavedSystem();
+    PlanDto payments = new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), TwentyToEleven, TwentyToEleven);
+    openSystem.StartWithPlans(payments);
+    openSystem.OpenPlanId = PlanId;
+    MainWindow window = await ShowWindowWith(openSystem, dialogs);
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    PalettePanel palette = mapView.FindControl<PalettePanel>(SystemMapView.PaletteName)!;
+    bool wasPaletteShown = palette.IsVisible;
+
+    // When
+    openSystem.LockBy(EditLockHolder.CliSession, TwentyToEleven);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+
+    // Then
+    Assert.True(wasPaletteShown);
+    Assert.False(palette.IsVisible);
+    Assert.False(CanRun(window, MainWindow.NewPlanMenuItemName));
+    Assert.False(CanRun(window, MainWindow.EditPlanMenuItemName));
+    Assert.False(CanRun(window, MainWindow.DeletePlanMenuItemName));
+    Assert.True(CanRun(window, MainWindow.OpenPlanMenuItemName));
+    Assert.True(CanRun(window, MainWindow.ClosePlanMenuItemName));
   }
 
   // A menu item in a closed menu never reads as enabled, so its bound command is asked instead.

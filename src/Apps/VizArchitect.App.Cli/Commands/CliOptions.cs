@@ -19,12 +19,18 @@ public sealed class CliOptions
   /// <summary>The name of the <see cref="Session"/> option.</summary>
   public const string SessionName = "--session";
 
+  /// <summary>The name of the <see cref="Plan"/> option.</summary>
+  public const string PlanName = "--plan";
+
+  /// <summary>The name of the <see cref="NoPlan"/> option.</summary>
+  public const string NoPlanName = "--no-plan";
+
   private readonly Func<string, string?> environment;
 
   /// <summary>
   /// Creates the shared options.
   /// </summary>
-  /// <param name="environment">Reads an environment variable, for the session's token.</param>
+  /// <param name="environment">Reads an environment variable, for the session's token and the plan.</param>
   public CliOptions(Func<string, string?> environment)
   {
     this.environment = environment;
@@ -45,6 +51,18 @@ public sealed class CliOptions
     {
       Description = CliText.SessionOption,
     };
+
+    Plan = new Option<string?>(PlanName)
+    {
+      Description = CliText.PlanOption,
+      Recursive = true,
+    };
+
+    NoPlan = new Option<bool>(NoPlanName)
+    {
+      Description = CliText.NoPlanOption,
+      Recursive = true,
+    };
   }
 
   /// <summary>The system file a command works on; every command takes it.</summary>
@@ -56,9 +74,49 @@ public sealed class CliOptions
   /// <summary>The session a change runs in; every command that changes the system takes it.</summary>
   public Option<string?> Session { get; }
 
+  /// <summary>The plan a command runs under; every command takes it.</summary>
+  public Option<string?> Plan { get; }
+
+  /// <summary>Whether to run on the actual state, ignoring <c>VIZARCHITECT_PLAN</c>; every command takes it.</summary>
+  public Option<bool> NoPlan { get; }
+
   /// <summary>
-  /// Reads how a command was called: its system file, whether it prints text, where it prints, and the
-  /// session it runs in, from <c>--session</c> or the environment.
+  /// Adds the options every command takes to the root command.
+  /// </summary>
+  public void AddTo(RootCommand root)
+  {
+    root.Add(System);
+    root.Add(Text);
+    root.Add(Plan);
+    root.Add(NoPlan);
+  }
+
+  /// <summary>
+  /// Why the shared options given don't go together, or null when they do: <c>--plan</c> with
+  /// <c>--no-plan</c>. A command validator can't check this, since the options are on the root
+  /// and a root validator doesn't run for a subcommand.
+  /// </summary>
+  public string? MisuseOf(ParseResult parseResult)
+  {
+    bool hasPlan = parseResult.GetValue(Plan) is not null;
+    bool isNoPlan = parseResult.GetValue(NoPlan);
+    if (hasPlan && isNoPlan)
+    {
+      return CliText.PlanWithNoPlanReason;
+    }
+
+    return null;
+  }
+
+  /// <summary>
+  /// The plan named with <c>--plan</c> itself, ignoring <c>VIZARCHITECT_PLAN</c>, or null.
+  /// </summary>
+  public string? PlanOptionOf(ParseResult parseResult) => OptionalText.Of(parseResult.GetValue(Plan));
+
+  /// <summary>
+  /// Reads how a command was called: its system file, whether it prints text, where it prints, the
+  /// session it runs in, from <c>--session</c> or the environment, and the plan it runs under, from
+  /// <c>--plan</c> or the environment unless <c>--no-plan</c> is given.
   /// </summary>
   public CommandCall CallFrom(ParseResult parseResult)
   {
@@ -67,6 +125,9 @@ public sealed class CliOptions
     TextWriter output = parseResult.InvocationConfiguration.Output;
     string? sessionOption = parseResult.GetValue(Session);
     string? sessionId = SessionToken.From(sessionOption, environment);
-    return new CommandCall(systemFilePath, isText, output, sessionId);
+    string? planOption = parseResult.GetValue(Plan);
+    bool isNoPlan = parseResult.GetValue(NoPlan);
+    string? planId = PlanChoice.From(planOption, isNoPlan, environment);
+    return new CommandCall(systemFilePath, isText, output, sessionId, planId);
   }
 }

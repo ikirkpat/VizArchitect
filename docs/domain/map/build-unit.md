@@ -49,7 +49,8 @@ the build unit" in the request, and the item its right-click menu calls **Edit C
   saved.
 - The user picks a build unit's language adapter; one without an adapter can't be generated.
 - A C# build unit's code path must point to a project file.
-- A build unit's contents come only from its code; they can't be added, changed or removed by hand.
+- A build unit's contents come only from its code; they can't be added, changed or removed by hand
+  outside a plan.
 - A build unit's code is read only when the user generates or refreshes it: from its menu, with
   Refresh all, or after confirming when it's added or its code path is set. A refresh makes its
   contents match the code exactly.
@@ -68,6 +69,8 @@ the build unit" in the request, and the item its right-click menu calls **Edit C
   viewed one, each closed until it's expanded too.
 - Open in Editor opens the file the code path points to, at the top, in the architect's code
   editor. It isn't offered when the code path points to a folder or isn't set.
+- A plan can add, change, rename, move or remove one; while the plan is open, it's drawn green,
+  yellow or red instead of blue, and it's modified whenever the plan changes anything inside it.
 
 **Watch out:** **Edit Code** changes where a build unit's code *is*; it never edits the code
 itself. The product notes expect a build unit used by several components to be shown outside them
@@ -129,8 +132,10 @@ of the system "external build units"; they're owned, and aren't
 - **is read by** [Language Adapter](../adapters/language-adapter.md) — the one the user picked
 - **uses** [External Package](external-package.md)
 - **is opened in** [Code Editor](../tools/code-editor.md) — the file its code path points to
+- **is part of** [Plan](../planning/plan.md) — when added in a plan
+- **is changed by** [Plan Change](../planning/plan-change.md)
 
-**Sources:** [Request 003](../../../specs/003-component-build-units/request.md),
+**Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 003](../../../specs/003-component-build-units/request.md),
 [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Request 011](../../../specs/011-jump-to-code/request.md),

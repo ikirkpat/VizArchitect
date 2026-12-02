@@ -47,6 +47,75 @@ public class AnswerWriterTests
   }
 
   [Fact]
+  public void Ok_WithAPlanId_WritesItAtTheRoot()
+  {
+    // Given
+    StringWriter output = new StringWriter();
+    AnswerWriter writer = new AnswerWriter(output);
+    ComponentOutput component = new ComponentOutput("billing", "Billing", null);
+
+    // When
+    writer.Ok(component, false, "add-payments");
+
+    // Then
+    using JsonDocument answer = JsonDocument.Parse(output.ToString());
+    List<string> names = answer.RootElement.EnumerateObject().Select(property => property.Name).ToList();
+    Assert.Equal(new[] { "ok", "planId", "result" }, names);
+    Assert.Equal("add-payments", answer.RootElement.GetProperty("planId").GetString());
+  }
+
+  [Fact]
+  public void Fail_WithAPlanId_WritesItAtTheRoot()
+  {
+    // Given
+    StringWriter output = new StringWriter();
+    AnswerWriter writer = new AnswerWriter(output);
+    ErrorOutput error = new ErrorOutput(ErrorKinds.Rule, "There's no plan with the ID \"add-payments\".", null);
+
+    // When
+    writer.Fail(error, false, "add-payments");
+
+    // Then
+    using JsonDocument answer = JsonDocument.Parse(output.ToString());
+    List<string> names = answer.RootElement.EnumerateObject().Select(property => property.Name).ToList();
+    Assert.Equal(new[] { "ok", "planId", "error" }, names);
+    Assert.Equal("add-payments", answer.RootElement.GetProperty("planId").GetString());
+  }
+
+  [Fact]
+  public void Ok_WithoutAPlan_LeavesPlanIdOut()
+  {
+    // Given
+    StringWriter output = new StringWriter();
+    AnswerWriter writer = new AnswerWriter(output);
+    ComponentOutput component = new ComponentOutput("billing", "Billing", null);
+
+    // When
+    writer.Ok(component, false, null);
+
+    // Then
+    using JsonDocument answer = JsonDocument.Parse(output.ToString());
+    Assert.False(answer.RootElement.TryGetProperty("planId", out _));
+  }
+
+  [Fact]
+  public void Ok_TextUnderAPlan_StartsWithPlanLine()
+  {
+    // Given
+    StringWriter output = new StringWriter();
+    AnswerWriter writer = new AnswerWriter(output);
+    ComponentOutput component = new ComponentOutput("billing", "Billing", null);
+
+    // When
+    writer.Ok(component, true, "add-payments");
+
+    // Then
+    string[] lines = output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+    Assert.Equal("plan: add-payments", lines[0]);
+    Assert.Equal("id: billing", lines[1]);
+  }
+
+  [Fact]
   public void Ok_WithText_WritesReadableLines()
   {
     // Given

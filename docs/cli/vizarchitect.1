@@ -145,6 +145,69 @@ shared with the system (saved).
 .TP
 .BI "code-location pick " source
 Pick which code location this machine uses when the system has both.
+.SS Plans
+Run any command with
+.BI \-\-plan " id"
+to work under a plan: reads show the system as planned, and changes go into the plan, not the
+actual state.
+.TP
+.BI "system edit \-\-start-plan " id " \-\-plan-title " title
+Start a plan and open it.
+.BR \-\-plan-new-id ", " \-\-plan-title ", " \-\-plan-description ", " \-\-plan-link
+change the plan given with
+.BR \-\-plan ;
+.B \-\-delete-plan
+deletes it.
+.TP
+.BR "system show"
+Under a plan, also prints the plan and its change tree
+.RB ( changes ).
+.TP
+.BI "build-unit move " "component id" " \-\-to " component
+Move a build unit, with its code, to another component. Plan only.
+.TP
+.BI "code kinds " owner
+List the kinds of code item a build unit or package can plan, with their details.
+.TP
+.BI "code add " "owner name" " \-\-kind " label
+.TQ
+.BI "code edit " node
+.TQ
+.BI "code move " node
+.TQ
+.BI "code remove " node
+Plan a code item: add one
+.RB ( \-\-parent ", " \-\-description ", " \-\-detail " name=value),"
+change it, move it under another
+.BR \-\-parent ,
+or remove it. Plan only.
+.TP
+.BI "package add " name " \-\-version " version
+.TQ
+.BI "package edit " key
+.TQ
+.BI "package remove " key
+Plan an external package. Plan only.
+.TP
+.B system revert
+.TQ
+.BI "component revert " id
+.TQ
+.BI "build-unit revert " "component id"
+.TQ
+.BI "external-system revert " id
+.TQ
+.BI "link revert " "source target"
+.TQ
+.BI "code revert " node
+.TQ
+.BI "package revert " key
+Drop the plan's change to an item and every change inside it;
+.B system revert
+empties the plan.
+.B link revert
+takes the same options as
+.BR "link remove" .
 .SS Looking around
 .TP
 .BI "map show \-\-scope " scope
@@ -188,6 +251,14 @@ The session a change runs in, from
 .BR lock .
 Every command that changes the system takes it. Defaults to
 .BR VIZARCHITECT_SESSION .
+.TP
+.BI \-\-plan " id"
+The plan to work under. Every command takes it. Defaults to
+.BR VIZARCHITECT_PLAN .
+.TP
+.B \-\-no-plan
+Work on the actual state, ignoring
+.BR VIZARCHITECT_PLAN .
 .TP
 .B \-\-json
 .RB ( man " only)"
@@ -236,6 +307,17 @@ and
 says who holds it and since when.
 The command-line app can't take the lock from the desktop; wait for its user to save or
 discard, then try again.
+.SH PLANS
+An answer given under a plan carries
+.B planId
+at its root. Each item read carries
+.BR planStatus :
+a list of
+.BR new ", " removed ", " modified ", " renamed ", " moved " or " unchanged .
+An item whose change no longer lines up with the actual state also carries
+.BR planProblem ,
+which says why; for example, \(dqThis already exists in the code.\(dq once the code has a planned
+class.
 .SH EXIT STATUS
 .TP
 .B 0
@@ -263,6 +345,13 @@ an unknown command, a missing argument, or text that can't be read.
 The session token change commands use when
 .B \-\-session
 isn't given.
+.TP
+.B VIZARCHITECT_PLAN
+The plan commands work under when neither
+.B \-\-plan
+nor
+.B \-\-no-plan
+is given.
 .TP
 .B XDG_DATA_HOME
 Where

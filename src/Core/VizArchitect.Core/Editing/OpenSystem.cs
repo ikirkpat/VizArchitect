@@ -1,4 +1,5 @@
 using VizArchitect.Core.Editing.Changes;
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Settings;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
@@ -61,6 +62,7 @@ public sealed class OpenSystem
     FolderPath = folderPath;
     store = ports.Store;
     codeLocationSettings = ports.CodeLocationSettings;
+    Clock = ports.Clock;
     editLock = new EditLock(ports.EditLockStore, ports.Clock, editor);
     folderWatcher = ports.FolderWatcher;
     this.machineCodeLocation = machineCodeLocation;
@@ -132,6 +134,22 @@ public sealed class OpenSystem
   /// Whether there is work that hasn't been saved.
   /// </summary>
   public bool HasUnsavedChanges => pendingChanges.Count > 0;
+
+  /// <summary>
+  /// Tells the time, for the edit lock and for when plans are started and changed.
+  /// </summary>
+  public IClock Clock { get; }
+
+  /// <summary>
+  /// The plan open now, or null when the actual state is shown. Session state; never saved.
+  /// </summary>
+  public ItemId? OpenPlanId { get; private set; }
+
+  /// <summary>
+  /// The system as the open plan has it, rebuilt whenever the system changes or is read again;
+  /// null with no plan open. Never saved.
+  /// </summary>
+  public PlannedSystem? PlannedView { get; private set; }
 
   /// <summary>
   /// Whether code is being generated now. Never saved.
@@ -282,7 +300,57 @@ public sealed class OpenSystem
     change.ApplyTo(System);
 
     pendingChanges.Add(change);
+    FollowOpenPlan(change);
     RaiseChanged(change);
+  }
+
+  /// <summary>
+  /// Opens a plan, closing any other, so the app shows and edits the system as planned. Nothing is
+  /// saved. Raises <see cref="Changed"/>.
+  /// </summary>
+  /// <exception cref="DomainRuleException">There's no plan with that ID.</exception>
+  public void OpenPlan(ItemId id)
+  {
+    System.PlanWithId(id);
+    OpenPlanId = id;
+    RaiseChanged(null);
+  }
+
+  /// <summary>
+  /// Closes the open plan, so the app shows the actual state again. Raises <see cref="Changed"/>.
+  /// </summary>
+  public void ClosePlan()
+  {
+    OpenPlanId = null;
+    RaiseChanged(null);
+  }
+
+  /// <summary>
+  /// Drops every unsaved change, reads the system again from its folder and lets go of the edit
+  /// lock. The open plan stays open if it's still there. Does nothing for a system never saved.
+  /// Raises <see cref="Changed"/>.
+  /// </summary>
+  /// <exception cref="SystemFolderException">The folder can't be read.</exception>
+  /// <exception cref="IOException">The folder can't be read.</exception>
+  public void DiscardUnsavedChanges()
+  {
+    if (FolderPath is null)
+    {
+      return;
+    }
+
+    string folderPath = FolderPath;
+    pendingChanges.Clear();
+
+    // Called on the desktop's UI thread, so the folder is read on a worker thread, as in Apply.
+    Task<StampedSystem> reading = Task.Run(() => SystemSessions.LoadSteady(store, folderPath));
+    StampedSystem reloaded = reading.GetAwaiter().GetResult();
+    if (!Editor.IsSession)
+    {
+      editLock.Release(folderPath);
+    }
+
+    UseReloaded(reloaded);
   }
 
   /// <summary>
@@ -568,8 +636,27 @@ public sealed class OpenSystem
     }
   }
 
+  // The open plan follows a new ID.
+  private void FollowOpenPlan(ISystemChange change)
+  {
+    if (change is EditPlanChange edit && edit.CurrentId == OpenPlanId)
+    {
+      OpenPlanId = edit.Id;
+    }
+  }
+
+  // A plan deleted here, or gone after a reload, is closed before anyone hears of the change, and
+  // the planned view is rebuilt from what's there now.
   private void RaiseChanged(ISystemChange? change)
   {
+    bool openPlanIsGone = OpenPlanId is not null && System.Plans.All(plan => plan.Id != OpenPlanId);
+    if (openPlanIsGone)
+    {
+      OpenPlanId = null;
+    }
+
+    PlannedView = OpenPlanId is null ? null : OverlayMerge.Build(System, System.PlanWithId(OpenPlanId));
+
     SystemChangedEventArgs args = new SystemChangedEventArgs(change);
     Changed?.Invoke(this, args);
   }
@@ -664,6 +751,11 @@ public sealed class OpenSystem
     if (item.IsExternalPackage)
     {
       return System.ExternalPackages.Any(package => package.Key == item.PackageKey);
+    }
+
+    if (item.IsPlan)
+    {
+      return System.Plans.Any(plan => plan.Id == item.PlanId);
     }
 
     Component? component = System.Components.FirstOrDefault(candidate => candidate.Id == item.ComponentId);

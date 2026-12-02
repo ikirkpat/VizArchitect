@@ -11,6 +11,8 @@ namespace VizArchitect.App.Cli.Output;
 /// <param name="Breakdown">What its links follow, for a rolled-up line.</param>
 /// <param name="Mismatch">Why its far end wasn't found, if it wasn't.</param>
 /// <param name="IsMissingReference">Whether code uses a build unit that no saved link references.</param>
+/// <param name="PlanStatus">Its statuses under the plan the command ran under, in lower case; left out with no plan.</param>
+/// <param name="PlanProblem">Why its change in the plan no longer lines up, if it doesn't; left out otherwise.</param>
 public sealed record LineOutput(
   string From,
   string To,
@@ -19,4 +21,6 @@ public sealed record LineOutput(
   bool IsRollUp,
   IReadOnlyList<BreakdownOutput> Breakdown,
   MismatchOutput? Mismatch,
-  bool IsMissingReference);
+  bool IsMissingReference,
+  IReadOnlyList<string>? PlanStatus = null,
+  string? PlanProblem = null);

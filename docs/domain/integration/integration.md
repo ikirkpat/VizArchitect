@@ -41,10 +41,14 @@ it's counted on both. No link ever follows "references"; it's only a roll-up.
   link. An ID change keeps it.
 - Removing a link never asks first. Adding or removing one is unsaved work until File → Save in the desktop app; the command-line app saves it straight away.
 - It's saved in its source build unit's file.
-- Links found in the code come only from the code, can't be made or removed by hand, and a refresh
+- Links found in the code come only from the code, can't be made or removed by hand outside a
+  plan, and a refresh
   finds them again; hand-made links are left alone.
 - A link found in the code whose far end can't be found in an already generated build unit is kept
   and shows a mismatch warning, with that build unit's last-generated time and a Refresh button.
+- A plan can add or remove a link, including a "calls", "inherits" or "implements" link; while the
+  plan is open, a changed line is drawn green, yellow or red, and a rolled-up line is green only if
+  every change in it is new, red only if every change is removed, and yellow otherwise.
 
 **Watch out:** the product notes plan "integration points" that other parts connect to (Q27,
 Contradiction A) and say integration points are never found from the code (Q28). Request 005 makes
@@ -86,8 +90,10 @@ these to be found from the code later; how hand-drawn links fit a refresh is sti
 - **ends at** [Member](../map/code/member.md)
 - **follows** [Integration Pattern](integration-pattern.md)
 - **is part of** [Actual State](../map/actual-state.md) — when made outside a plan
+- **is part of** [Plan](../planning/plan.md) — when made in a plan
+- **is changed by** [Plan Change](../planning/plan-change.md)
 
-**Sources:** [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
+**Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Request 005 design](../../../specs/005-build-unit-installs-integration/architecture/system-architecture.md),

@@ -1,0 +1,107 @@
+using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.App.Fakes;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.App.Desktop.Tests.ViewModels;
+
+public class PlanChangeItemViewModelTests
+{
+  private static readonly ItemId PlanId = ItemId.Parse("add-payments");
+  private static readonly ItemId OrdersId = ItemId.Parse("orders");
+  private static readonly PlanStatusDto IsNew = new PlanStatusDto(new[] { PlanStatus.New }, null);
+  private static readonly PlanStatusDto IsRenamed = new PlanStatusDto(new[] { PlanStatus.Renamed }, null);
+
+  [Fact]
+  public async Task Revert_OneChange_RevertsWithoutAsking()
+  {
+    // Given
+    FakeOpenSystem openSystem = SystemWithPlanOpen();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    openSystem.PlanChanges = new[] { Orders() };
+    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, dialogs, change => { });
+    changes.Reload();
+
+    // When
+    await changes.Items[0].RevertCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Empty(dialogs.ConfirmQuestionsAsked);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.RevertPlanItem), write.Method);
+    Assert.Equal(new object?[] { PlanItemRef.ForComponent(OrdersId) }, write.Arguments);
+  }
+
+  [Fact]
+  public async Task Revert_ABoxWithThreeChanges_AsksWithTheCount()
+  {
+    // Given
+    FakeOpenSystem openSystem = SystemWithPlanOpen();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerConfirm(true);
+    openSystem.PlanChanges = new[] { Orders(BuildUnit("api"), BuildUnit("web")) };
+    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, dialogs, change => { });
+    changes.Reload();
+
+    // When
+    await changes.Items[0].RevertCommand.ExecuteAsync(null);
+
+    // Then
+    string question = Assert.Single(dialogs.ConfirmQuestionsAsked);
+    Assert.Contains("3 changes", question);
+    Assert.Single(openSystem.PlanWrites);
+  }
+
+  [Fact]
+  public async Task Revert_NotConfirmed_ChangesNothing()
+  {
+    // Given
+    FakeOpenSystem openSystem = SystemWithPlanOpen();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerConfirm(false);
+    openSystem.PlanChanges = new[] { Orders(BuildUnit("api"), BuildUnit("web")) };
+    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, dialogs, change => { });
+    changes.Reload();
+
+    // When
+    await changes.Items[0].RevertCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Empty(openSystem.PlanWrites);
+  }
+
+  [Fact]
+  public void Problem_IsShown()
+  {
+    // Given
+    PlanStatusDto flagged = new PlanStatusDto(new[] { PlanStatus.New }, "This already exists in the code.");
+    PlanChangeDto change = Orders() with { Status = flagged };
+
+    // When
+    PlanChangeItemViewModel item = new PlanChangeItemViewModel(change, entry => { }, entry => Task.CompletedTask, () => true);
+
+    // Then
+    Assert.True(item.HasProblem);
+    Assert.Equal("This already exists in the code.", item.Problem);
+  }
+
+  private static PlanChangeDto Orders(params PlanChangeDto[] children)
+  {
+    return new PlanChangeDto(PlanItemRef.ForComponent(OrdersId), "Orders", "«component»", IsRenamed, "renamed from Sales", null, null, children);
+  }
+
+  private static PlanChangeDto BuildUnit(string id)
+  {
+    PlanItemRef item = PlanItemRef.ForBuildUnit(OrdersId, ItemId.Parse(id));
+    return new PlanChangeDto(item, id, "«build unit»", IsNew, null, CodeScopeRef.ForComponent(OrdersId), null, Array.Empty<PlanChangeDto>());
+  }
+
+  private static FakeOpenSystem SystemWithPlanOpen()
+  {
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.OpenPlan(PlanId);
+    return openSystem;
+  }
+}

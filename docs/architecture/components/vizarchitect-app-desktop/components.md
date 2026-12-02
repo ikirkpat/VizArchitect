@@ -48,7 +48,12 @@ Avalonia XAML files with a small code-behind each, in `src/Apps/VizArchitect.App
 | `RuleCheckedDialog.cs` | Base window for the rule-checked dialogs above: OK closes only if the view model's `Confirm()` works. |
 | `MessageDialog.axaml(.cs)` | Shows an error message. |
 | `ConfirmDialog.axaml(.cs)` | Asks the user to confirm something (for example, removing a component); Cancel is the default button. Closes with true when confirmed. |
-| `UnsavedChangesDialog.axaml(.cs)` | Asks Save / Discard / Cancel; closes with an `UnsavedChoice`. |
+| `UnsavedChangesDialog.axaml(.cs)` | Asks Save / Discard / Cancel (or Save / Cancel, with no Discard); closes with an `UnsavedChoice`. |
+| `PlanDialog.axaml(.cs)` | Plan → New Plan… and Edit Plan…: ID, title, description and links. Inherits `RuleCheckedDialog`. |
+| `OpenPlanDialog.axaml(.cs)` | Plan → Open Plan…: picks one of the system's plans, or the actual state. |
+| `PlanChangesPanel.axaml(.cs)` | Docked left while a plan is open: the plan's title, a collapse button, and the change tree (every node open); clicking an entry jumps to it, and its right-click menu has Revert Change. |
+| `PalettePanel.axaml(.cs)` | Docked above the map while a plan is open: the kinds of item the level shown can hold, to drag onto the map. |
+| `PlanItemDetailsPanel.axaml(.cs)` | Docked right while a plan is open: the fields of a palette draft or a selected planned code item or package, with Apply and Core's refusal under them. |
 
 Windows and dialogs take their view model in the constructor, so the project turns off Avalonia
 warning `AVLN3001` (see the comment in `VizArchitect.App.Desktop.csproj`). Compiled bindings are on
@@ -146,6 +151,10 @@ known editor's name).
 
 Boxes are laid out automatically the first time a level is shown. After that they stay where they
 are or where the user drags them, while the system stays open. Positions aren't saved.
+- Under a plan, `MapCanvas` fills boxes and colors lines by their `PlanLook` (green new, red
+  removed, yellow changed; darker in scope, lighter outside it; on the border for external systems
+  and packages), adds a "⚠ Plan" badge with the problem as its tooltip on a flagged box, and takes a
+  palette item dropped on the map (`DropPaletteItem`).
 
 ## View Models (`ViewModels/`)
 
@@ -170,7 +179,13 @@ All built on CommunityToolkit.Mvvm (`ObservableObject`, `[ObservableProperty]`,
 | `CodeEditorOpener` | Open in Editor's steps: shows a spot's problem as an error; else starts the picked editor through `ICodeEditorLauncher`, offers the "pick an editor" hint once per machine (`IMachineSettings.HasShownEditorHint`), and shows a start failure (`IOException`) as an error. |
 | `CodeEditorPicker` | Edit → Code Editor…: opens `CodeEditorDialogViewModel` with the current pick and saves the new one through `IMachineSettings.SetCodeEditor`, showing any file error. |
 | `BreadcrumbViewModel` | One breadcrumb: text, command, and whether it's the level shown. |
-| `UnsavedWorkGuard` | Runs before leaving the open system (new, open, exit, close). Asks Save / Discard / Cancel when there's unsaved work, and uses `MainWindowViewModel.SaveOpenSystem` to save. |
+| `UnsavedWorkGuard` | Runs before leaving the open system (new, open, exit, close). Asks Save / Discard / Cancel when there's unsaved work, and uses `MainWindowViewModel.SaveOpenSystem` to save. `ConfirmSwitchPlan` asks the same before Open, New and Close Plan (Save / Cancel for a system never saved). |
+| `PlanChangesViewModel` | The change list: `IsShown` (only while a plan is open), `Header` (the plan's title), `IsCollapsed`, and `Items`, re-read on every `Changed`. An entry's jump goes through `SystemMapViewModel.GoTo`, which Find uses too. |
+| `PlanChangeItemViewModel` | One entry of the change tree: name, kind label, `PlanLook`, status text, what a rename or move was from, its problem, its children, `JumpCommand` and `RevertCommand` (off while read only). |
+| `PlanReverter` | Revert Change's steps, shared by the change list and the box and line menus: asks first when more than one change goes, and shows Core's refusal as an error. |
+| `PaletteViewModel`, `PaletteItemViewModel` | The palette: the kinds the level shown can hold (code kinds from the planning help, in the grouping in use). Hidden with no plan open and while read only. |
+| `PlanItemDetailsViewModel` | The details panel: a palette draft's fields, or a selected planned code item's or package's; `ApplyCommand` (off while read only) sends them, and Core's refusal shows in `Error`. |
+| `PlanLook` | How the map colors an item under a plan: none, new, removed or changed (`PlanLooks.Of` works it out from a `PlanStatusDto`). |
 
 ### Dialog view models
 
@@ -187,7 +202,9 @@ All built on CommunityToolkit.Mvvm (`ObservableObject`, `[ObservableProperty]`,
 | `RenameComponentDialogViewModel` | Derives `RenameDialogViewModel`; calls `IOpenSystem.EditComponent`, keeping the component's description. |
 | `RenameExternalSystemDialogViewModel` | Derives `RenameDialogViewModel`; calls `IOpenSystem.EditExternalSystem`, keeping the description. |
 | `RenameBuildUnitDialogViewModel` | ID and name; calls `IOpenSystem.EditBuildUnit`, keeping the description and code path. |
-| `BuildUnitDialogViewModel` | `ForAdd` / `ForEdit`; `LanguageAdapters` (with "None" first) and `SelectedAdapter`; calls `IOpenSystem.AddBuildUnit` or `EditBuildUnit`, turning the code path text into a `CodePath` with `IOpenSystem.CodePathFor`. `AddedId` is the new build unit's ID after an add. |
+| `PlanDialogViewModel` | `ForNew` / `ForEdit`; calls `IOpenSystem.StartPlan` or `EditPlan`. |
+| `OpenPlanDialogViewModel` | The plans to pick from; `Picked` is the one chosen. |
+| `BuildUnitDialogViewModel` | `ForAdd` / `ForEdit`; under a plan, `Components` and the selected component let Edit move the build unit; `LanguageAdapters` (with "None" first) and `SelectedAdapter`; calls `IOpenSystem.AddBuildUnit` or `EditBuildUnit`, turning the code path text into a `CodePath` with `IOpenSystem.CodePathFor`. `AddedId` is the new build unit's ID after an add. |
 | `CodePathDialogViewModel` | Edit Code; calls `IOpenSystem.EditBuildUnit`, keeping the ID, name and description. |
 | `FindDialogViewModel` | View → Find: `SearchText` and `SearchesEntireSystem` (off at first) ask `IOpenSystem.Find` again from the level's `FindScope` on every change; `Results` (one `FoundItemViewModel` each, in Core's order) with the first selected, so Enter picks it; `Pick(result)` keeps `Picked` for `MainWindowViewModel` to jump to once the dialog closes. `FoundItemViewModel` gives an item's `Name`, `KindLabel` and `ContextText` ("Orders › Orders API › Shop"). |
 | `ShowHiddenDialogViewModel` | View → Show Hidden: `SearchText`, and `Matches`, the level's hidden boxes whose text (name and kind label) has the search text anywhere in it, ignoring case. `Show(picked)` shows them on the level right away and drops them from the list. |
@@ -211,8 +228,8 @@ for how a dialog view model, `IOpenSystem` and the map work together.
   for a view model by its type (`BuildUnitDialogViewModel` → `BuildUnitDialog`, checked before
   `ItemDetailsDialogViewModel` → `ItemDetailsDialog`, `CodeLocationDialogViewModel` →
   `CodeLocationDialog`, `RenameDialogViewModel` → `RenameDialog`, `CodePathDialogViewModel` →
-  `CodePathDialog`, `ShowHiddenDialogViewModel` → `ShowHiddenDialog`, `FindDialogViewModel` → `FindDialog`, `CodeEditorDialogViewModel` → `CodeEditorDialog`) and throws for any other type.
-- `UnsavedChoice.cs` — Save, Discard or Cancel.
+  `CodePathDialog`, `ShowHiddenDialogViewModel` → `ShowHiddenDialog`, `FindDialogViewModel` → `FindDialog`, `CodeEditorDialogViewModel` → `CodeEditorDialog`, `PlanDialogViewModel` → `PlanDialog`, `OpenPlanDialogViewModel` → `OpenPlanDialog`) and throws for any other type.
+- `UnsavedChoice.cs` — Save, Discard or Cancel. `AskUnsaved(canDiscard)` can leave out Discard.
 
 Tests replace the service with `ScriptedDialogService`
 (`tests/Apps/VizArchitect.App.Desktop.Tests/Fakes/ScriptedDialogService.cs`), which hands back
@@ -273,7 +290,8 @@ that call. Inside Core, in short:
 
 - **System folder** — `<system-id>.vas`, `components/<component-id>.json`,
   `build-units/<component-id>.<build-unit-id>.json`, `code/<component-id>.<build-unit-id>.json`,
-  `external-packages/<name>@<version>.json` and `external-systems/<id>.json`, in a folder the user
+  `external-packages/<name>@<version>.json`, `external-systems/<id>.json` and
+  `plans/<plan-id>.json`, in a folder the user
   picks on the first save, and opened again by picking its `.vas` file. Written only on File → Save. See
   [External Dependencies](../../external-dependencies.md#system-folder).
 - **Machine settings** — `<app-data>/VizArchitect/code-locations.json`, keyed by each system

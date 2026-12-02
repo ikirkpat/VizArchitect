@@ -19,6 +19,15 @@ public sealed class FoundItemViewModel
   /// <summary>The item Core found.</summary>
   public FoundItemDto Item { get; }
 
+  /// <summary>How the map colors it under the open plan.</summary>
+  public PlanLook PlanLook => PlanLooks.Of(Item.PlanStatus);
+
+  /// <summary>Whether the open plan changes it, so its swatch and status show.</summary>
+  public bool IsChangedByPlan => PlanLook != PlanLook.None;
+
+  /// <summary>Its statuses under the open plan, such as "Renamed, Moved"; null when the plan doesn't change it.</summary>
+  public string? PlanStatusText => PlanStatusLabel.Of(Item.PlanStatus);
+
   /// <summary>Its name.</summary>
   public string Name => Item.Name;
 

@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:text="using:VizArchitect.App.Desktop.Text"
+             xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
+             x:Class="VizArchitect.App.Desktop.Views.PlanItemDetailsPanel"
+             x:DataType="vm:PlanItemDetailsViewModel"
+             IsVisible="{Binding IsShown}"
+             Width="280">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Escape" Command="{Binding EscapeCommand}" />
+  </UserControl.KeyBindings>
+  <Border Margin="0,0,8,4"
+          Padding="8"
+          BorderBrush="Gray"
+          BorderThickness="1"
+          CornerRadius="4">
+    <ScrollViewer>
+      <StackPanel Spacing="4">
+        <TextBlock x:Name="DetailsTitle" Text="{Binding Title}" FontWeight="Bold" />
+        <TextBlock Text="{x:Static text:MapText.DetailsId}" IsVisible="{Binding HasId}" />
+        <TextBox x:Name="IdBox" Text="{Binding IdText}" IsVisible="{Binding HasId}" />
+        <TextBlock Text="{x:Static text:MapText.DetailsName}" />
+        <TextBox x:Name="NameBox" Text="{Binding Name}" />
+        <TextBlock Text="{x:Static text:MapText.DetailsKind}" IsVisible="{Binding HasKind}" />
+        <ComboBox x:Name="KindBox"
+                  ItemsSource="{Binding KindLabels}"
+                  SelectedItem="{Binding KindLabel}"
+                  IsVisible="{Binding HasKind}"
+                  HorizontalAlignment="Stretch" />
+        <TextBlock Text="{x:Static text:MapText.DetailsVersion}" IsVisible="{Binding HasVersion}" />
+        <TextBox x:Name="VersionBox" Text="{Binding Version}" IsVisible="{Binding HasVersion}" />
+        <TextBlock Text="{x:Static text:MapText.DetailsDescription}" IsVisible="{Binding HasDescription}" />
+        <TextBox x:Name="DescriptionBox"
+                 Text="{Binding Description}"
+                 IsVisible="{Binding HasDescription}"
+                 AcceptsReturn="True"
+                 TextWrapping="Wrap" />
+        <ItemsControl x:Name="DetailFields" ItemsSource="{Binding Details}" IsVisible="{Binding HasKind}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PlanDetailFieldViewModel">
+              <StackPanel Spacing="2" Margin="0,2">
+                <TextBlock Text="{Binding Label}" />
+                <TextBox Text="{Binding Value}" AcceptsReturn="{Binding IsList}" TextWrapping="Wrap" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="{x:Static text:MapText.DetailsParent}" IsVisible="{Binding HasParent}" TextWrapping="Wrap" />
+        <TextBox x:Name="ParentBox" Text="{Binding ParentText}" IsVisible="{Binding HasParent}" />
+        <TextBlock x:Name="DetailsError"
+                   Text="{Binding Error}"
+                   Foreground="#C62828"
+                   TextWrapping="Wrap"
+                   IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Button x:Name="ApplyButton"
+                Content="{x:Static text:MapText.DetailsApply}"
+                Command="{Binding ApplyCommand}"
+                HorizontalAlignment="Right" />
+      </StackPanel>
+    </ScrollViewer>
+  </Border>
+</UserControl>

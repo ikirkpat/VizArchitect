@@ -8,7 +8,8 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.App.Cli.Commands;
 
 /// <summary>
-/// The <c>code</c> commands: reading build units' code, and how it's grouped.
+/// The <c>code</c> commands: reading build units' code, how it's grouped, and planning new code in
+/// a plan.
 /// </summary>
 public sealed class CodeCommands
 {
@@ -18,6 +19,14 @@ public sealed class CodeCommands
   private const string GroupingName = "grouping";
   private const string BuildUnitsArgumentName = "build-units";
   private const string GroupingArgumentName = "grouping";
+  private const string KindsName = "kinds";
+  private const string MoveName = "move";
+  private const string OwnerArgumentName = "owner";
+  private const string NodeArgumentName = "node";
+  private const string NameArgumentName = "name";
+  private const string KindOptionName = "--kind";
+  private const string ParentOptionName = "--parent";
+  private const string DetailOptionName = "--detail";
 
   private readonly CliOptions options;
   private readonly SystemFolderRunner runner;
@@ -40,6 +49,12 @@ public sealed class CodeCommands
     group.Add(BuildGenerate());
     group.Add(BuildRefreshAll());
     group.Add(BuildGrouping());
+    group.Add(BuildKinds());
+    group.Add(BuildAdd());
+    group.Add(BuildEdit());
+    group.Add(BuildMove());
+    group.Add(BuildRemove());
+    group.Add(BuildRevert());
     return group;
   }
 
@@ -131,6 +146,292 @@ public sealed class CodeCommands
     });
 
     return command;
+  }
+
+  private Command BuildKinds()
+  {
+    Argument<string> ownerArgument = OwnerArgument();
+
+    CliCommand command = new CliCommand(
+      KindsName,
+      CliText.CodeKindsCommand,
+      CliText.PlanningKindsResult,
+      ResultFields.PlanningKinds,
+      CommandFailures.Read);
+
+    command.Add(ownerArgument);
+    command.SetAction(parseResult =>
+    {
+      CommandCall call = options.CallFrom(parseResult);
+      string ownerText = parseResult.GetRequiredValue(ownerArgument);
+      return runner.Read(call, openSystem =>
+      {
+        CodeOwnerRef owner = ScopeText.ParseOwner(ownerText);
+        PlanningHelpDto help = openSystem.PlanningHelpFor(owner);
+        List<PlanningKindOutput> kinds = help.Kinds.Select(OutputMapper.PlanningKindOf).ToList();
+        return new PlanningKindsOutput(kinds);
+      });
+    });
+
+    return command;
+  }
+
+  private Command BuildAdd()
+  {
+    Argument<string> ownerArgument = OwnerArgument();
+    Argument<string> nameArgument = new Argument<string>(NameArgumentName) { Description = CliText.CodeNameArgument };
+    Option<string?> kindOption = KindOption(true);
+    Option<string?> parentOption = new Option<string?>(ParentOptionName) { Description = CliText.ParentOption };
+    Option<string?> descriptionOption = ItemOptions.Description();
+    Option<string[]> detailOption = DetailOption();
+
+    CliCommand command = new CliCommand(
+      CommandNames.Add,
+      CliText.CodeAddCommand,
+      CliText.BoxResult,
+      ResultFields.Box,
+      CommandFailures.Change);
+
+    command.Add(ownerArgument);
+    command.Add(nameArgument);
+    command.Add(kindOption);
+    command.Add(parentOption);
+    command.Add(descriptionOption);
+    command.Add(detailOption);
+    command.Add(options.Session);
+    command.SetAction(parseResult =>
+    {
+      CommandCall call = options.CallFrom(parseResult);
+      string ownerText = parseResult.GetRequiredValue(ownerArgument);
+      string name = parseResult.GetRequiredValue(nameArgument);
+      string kindText = parseResult.GetRequiredValue(kindOption)!;
+      string? parentText = parseResult.GetValue(parentOption);
+      string? description = OptionalText.Of(parseResult.GetValue(descriptionOption));
+      string[] detailTexts = parseResult.GetValue(detailOption) ?? Array.Empty<string>();
+      PlanningKindChoice? kind = null;
+
+      return runner.Change(
+        call,
+        openSystem =>
+        {
+          CodeOwnerRef owner = ScopeText.ParseOwner(ownerText);
+          CodeKey? parent = ParentOf(parentText);
+          Dictionary<string, string> details = DetailOptions.Parse(detailTexts);
+          kind = PlanningKinds.Pick(openSystem.PlanningHelpFor(owner), kindText);
+          openSystem.AddCodeNode(owner, parent, kind.Kind, kind.Label, name, description, details);
+        },
+        openSystem =>
+        {
+          CodeOwnerRef owner = ScopeText.ParseOwner(ownerText);
+          CodeScopeRef level = CodeBoxes.LevelUnder(owner, ParentOf(parentText));
+          return BoxAnswer(CodeBoxes.Named(openSystem, level, owner, name, kind!.Label));
+        });
+    });
+
+    return command;
+  }
+
+  private Command BuildEdit()
+  {
+    Argument<string> nodeArgument = NodeArgument();
+    Option<string?> nameOption = ItemOptions.Name(false);
+    Option<string?> kindOption = KindOption(false);
+    Option<string?> descriptionOption = ItemOptions.Description();
+    Option<string[]> detailOption = DetailOption();
+
+    CliCommand command = new CliCommand(
+      CommandNames.Edit,
+      CliText.CodeEditCommand,
+      CliText.BoxResult,
+      ResultFields.Box,
+      CommandFailures.Change);
+
+    command.Add(nodeArgument);
+    command.Add(nameOption);
+    command.Add(kindOption);
+    command.Add(descriptionOption);
+    command.Add(detailOption);
+    command.Add(options.Session);
+    command.SetAction(parseResult =>
+    {
+      CommandCall call = options.CallFrom(parseResult);
+      string nodeText = parseResult.GetRequiredValue(nodeArgument);
+      string? nameText = parseResult.GetValue(nameOption);
+      string? kindText = parseResult.GetValue(kindOption);
+      string? descriptionText = parseResult.GetValue(descriptionOption);
+      string[] detailTexts = parseResult.GetValue(detailOption) ?? Array.Empty<string>();
+      CodeScopeRef level = default;
+      CodeBoxDto? edited = null;
+
+      return runner.Change(
+        call,
+        openSystem =>
+        {
+          CodeBoxRef node = NodeOf(nodeText);
+          Dictionary<string, string> givenDetails = DetailOptions.Parse(detailTexts);
+          level = CodeBoxes.LevelOf(openSystem, node);
+          CodeBoxDto current = CodeBoxes.WithRef(openSystem, level, node)
+            ?? throw new DomainRuleException(string.Format(CliText.NoBoxFormat, nodeText));
+
+          string kindLabel = current.KindLabel;
+          if (kindText is not null && current.Kind is CodeNodeKind kind)
+          {
+            kindLabel = PlanningKinds.Pick(openSystem.PlanningHelpFor(node.Owner), kind, kindText).Label;
+          }
+
+          string? description = OptionalText.Edited(descriptionText, current.Description);
+          Dictionary<string, string> details = EditedDetails(current.Details, givenDetails);
+          edited = current with { Name = nameText ?? current.Name, KindLabel = kindLabel };
+          openSystem.EditCodeNode(node, kindLabel, edited.Name, description, details);
+        },
+        openSystem => BoxAnswer(CodeBoxes.Named(openSystem, level, edited!.Ref.Owner, edited.Name, edited.KindLabel)));
+    });
+
+    return command;
+  }
+
+  private Command BuildMove()
+  {
+    Argument<string> nodeArgument = NodeArgument();
+    Option<string?> parentOption = new Option<string?>(ParentOptionName) { Description = CliText.MoveParentOption };
+
+    CliCommand command = new CliCommand(
+      MoveName,
+      CliText.CodeMoveCommand,
+      CliText.BoxResult,
+      ResultFields.Box,
+      CommandFailures.Change);
+
+    command.Add(nodeArgument);
+    command.Add(parentOption);
+    command.Add(options.Session);
+    command.SetAction(parseResult =>
+    {
+      CommandCall call = options.CallFrom(parseResult);
+      string nodeText = parseResult.GetRequiredValue(nodeArgument);
+      string? parentText = parseResult.GetValue(parentOption);
+
+      return runner.Change(
+        call,
+        openSystem => openSystem.MoveCodeNode(NodeOf(nodeText), ParentOf(parentText)),
+        openSystem =>
+        {
+          CodeBoxRef node = NodeOf(nodeText);
+          CodeScopeRef level = CodeBoxes.LevelUnder(node.Owner, ParentOf(parentText));
+          return BoxAnswer(CodeBoxes.WithRef(openSystem, level, node));
+        });
+    });
+
+    return command;
+  }
+
+  private Command BuildRevert()
+  {
+    Argument<string> nodeArgument = NodeArgument();
+    return new RevertVerb(options, runner).Build(
+      CliText.CodeRevertCommand,
+      (parseResult, openSystem) =>
+      {
+        CodeBoxRef node = NodeOf(parseResult.GetRequiredValue(nodeArgument));
+        return PlanItemRef.ForBox(CodeBoxes.ItemKindOf(openSystem, node), node);
+      },
+      nodeArgument);
+  }
+
+  private Command BuildRemove()
+  {
+    Argument<string> nodeArgument = NodeArgument();
+
+    CliCommand command = new CliCommand(
+      CommandNames.Remove,
+      CliText.CodeRemoveCommand,
+      CliText.EmptyResult,
+      ResultFields.Empty,
+      CommandFailures.Change);
+
+    command.Add(nodeArgument);
+    command.Add(options.Session);
+    command.SetAction(parseResult =>
+    {
+      CommandCall call = options.CallFrom(parseResult);
+      string nodeText = parseResult.GetRequiredValue(nodeArgument);
+      return runner.Change(
+        call,
+        openSystem => openSystem.RemoveCodeNode(NodeOf(nodeText)),
+        openSystem => new EmptyOutput());
+    });
+
+    return command;
+  }
+
+  private static Argument<string> OwnerArgument()
+  {
+    return new Argument<string>(OwnerArgumentName) { Description = CliText.CodeOwnerArgument };
+  }
+
+  private static Argument<string> NodeArgument()
+  {
+    return new Argument<string>(NodeArgumentName) { Description = CliText.CodeNodeArgument };
+  }
+
+  private static Option<string?> KindOption(bool isRequired)
+  {
+    return new Option<string?>(KindOptionName)
+    {
+      Description = CliText.KindOption,
+      Required = isRequired,
+    };
+  }
+
+  private static Option<string[]> DetailOption()
+  {
+    return new Option<string[]>(DetailOptionName) { Description = CliText.DetailOption };
+  }
+
+  // A node argument or option: a node: form, not a build unit or package.
+  private static CodeBoxRef NodeOf(string text)
+  {
+    CodeBoxRef box = ScopeText.ParseBox(text);
+    if (box.Key is null)
+    {
+      throw new FormatException(string.Format(CliText.NotANodeFormat, text));
+    }
+
+    return box;
+  }
+
+  private static CodeKey? ParentOf(string? text)
+  {
+    if (text is null)
+    {
+      return null;
+    }
+
+    return NodeOf(text).Key;
+  }
+
+  // What the item has, with each detail given replacing the one of that name.
+  private static Dictionary<string, string> EditedDetails(IReadOnlyDictionary<string, string>? current, Dictionary<string, string> given)
+  {
+    Dictionary<string, string> details = current?.ToDictionary(detail => detail.Key, detail => detail.Value)
+      ?? new Dictionary<string, string>();
+
+    foreach (KeyValuePair<string, string> detail in given)
+    {
+      details[detail.Key] = detail.Value;
+    }
+
+    return details;
+  }
+
+  private static SingleBoxOutput BoxAnswer(CodeBoxDto? box)
+  {
+    if (box is null)
+    {
+      return new SingleBoxOutput(null);
+    }
+
+    return new SingleBoxOutput(OutputMapper.BoxOf(box));
   }
 
   private static List<BuildUnitRef> BuildUnitsOf(string[] texts) => texts.Select(ScopeText.ParseBuildUnit).ToList();

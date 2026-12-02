@@ -6,8 +6,9 @@ using System.Text.Json.Serialization;
 namespace VizArchitect.App.Cli.Output;
 
 /// <summary>
-/// Prints a command's answer: one JSON object, <c>{ ok, result }</c> or <c>{ ok, error }</c>, or,
-/// when readable text is asked for, the same content as indented <c>name: value</c> lines.
+/// Prints a command's answer: one JSON object, <c>{ ok, planId?, result }</c> or
+/// <c>{ ok, planId?, error }</c>, or, when readable text is asked for, the same content as indented
+/// <c>name: value</c> lines, after a <c>plan: &lt;id&gt;</c> line under a plan.
 /// </summary>
 public sealed class AnswerWriter
 {
@@ -23,6 +24,7 @@ public sealed class AnswerWriter
   private const string Indent = "  ";
   private const string ListItemMark = "- ";
   private const string EmptyAnswerText = "ok";
+  private const string PlanLineFormat = "plan: {0}";
 
   // Answers go to a terminal or an agent, never into a web page, so quotes, apostrophes and angle
   // brackets are written as they are rather than escaped for HTML.
@@ -49,15 +51,16 @@ public sealed class AnswerWriter
   /// </summary>
   /// <param name="result">One of the output records.</param>
   /// <param name="isText">Whether to print readable text instead of JSON.</param>
-  public int Ok(object result, bool isText)
+  /// <param name="planId">The plan the command ran under, or null for the actual state.</param>
+  public int Ok(object result, bool isText, string? planId = null)
   {
     if (isText)
     {
-      WriteText(result);
+      WriteText(result, planId);
     }
     else
     {
-      WriteJson(new OkAnswer(true, result));
+      WriteJson(new OkAnswer(true, planId, result));
     }
 
     return OkExitCode;
@@ -69,15 +72,16 @@ public sealed class AnswerWriter
   /// </summary>
   /// <param name="error">Why the command failed.</param>
   /// <param name="isText">Whether to print readable text instead of JSON.</param>
-  public int Fail(ErrorOutput error, bool isText)
+  /// <param name="planId">The plan the command ran under, or null for the actual state.</param>
+  public int Fail(ErrorOutput error, bool isText, string? planId = null)
   {
     if (isText)
     {
-      WriteText(new TextError(error));
+      WriteText(new TextError(error), planId);
     }
     else
     {
-      WriteJson(new FailAnswer(false, error));
+      WriteJson(new FailAnswer(false, planId, error));
     }
 
     if (error.Kind == ErrorKinds.Usage)
@@ -104,7 +108,7 @@ public sealed class AnswerWriter
     output.WriteLine(json);
   }
 
-  private void WriteText(object content)
+  private void WriteText(object content, string? planId)
   {
     JsonNode? node = JsonSerializer.SerializeToNode(content, JsonOptions);
     List<string> lines = new List<string>();
@@ -112,6 +116,11 @@ public sealed class AnswerWriter
     if (lines.Count == 0)
     {
       lines.Add(EmptyAnswerText);
+    }
+
+    if (planId is not null)
+    {
+      lines.Insert(0, string.Format(PlanLineFormat, planId));
     }
 
     foreach (string line in lines)
@@ -182,9 +191,9 @@ public sealed class AnswerWriter
     return node?.ToJsonString() ?? string.Empty;
   }
 
-  private sealed record OkAnswer(bool Ok, object Result);
+  private sealed record OkAnswer(bool Ok, string? PlanId, object Result);
 
-  private sealed record FailAnswer(bool Ok, ErrorOutput Error);
+  private sealed record FailAnswer(bool Ok, string? PlanId, ErrorOutput Error);
 
   private sealed record TextError(ErrorOutput Error);
 }

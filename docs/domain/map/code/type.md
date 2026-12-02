@@ -17,7 +17,9 @@ architect can open it in their [code editor](../../tools/code-editor.md).
 also the name of the "implements" pattern's source point.
 
 **Rules:**
-- A type comes only from the code; it can't be added, changed or removed by hand. A refresh makes
+- A type comes only from the code; it can't be added, changed or removed by hand
+  outside a plan. A plan can add, change, rename, move or remove one, needing only a name, plus
+  any extra details its language has. It's modified in a plan whenever the plan changes anything inside it. A refresh makes
   it match the code.
 - Only public types are shown, and only when every type holding them is public too.
 - A type split across several files is shown once, under the first of its files.
@@ -77,8 +79,9 @@ also the name of the "implements" pattern's source point.
   from it or implements it
 - **is found by** [Language Adapter](../../adapters/language-adapter.md)
 - **is opened in** [Code Editor](../../tools/code-editor.md)
+- **is changed by** [Plan Change](../../planning/plan-change.md)
 
-**Sources:** [Request 007](../../../../specs/007-build-unit-code-map/request.md),
+**Sources:** [Request 012](../../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../../specs/007-build-unit-code-map/request.md),
 [Request 011](../../../../specs/011-jump-to-code/request.md),
 `src/Core/VizArchitect.Core/Systems/CodeNode.cs`, `src/Core/VizArchitect.Domain.Common/`,
 `src/Core/VizArchitect.Core/Systems/Integrations/IntegrationCatalog.cs`,

@@ -1,0 +1,46 @@
+using VizArchitect.Core.Planning;
+using VizArchitect.Core.Systems;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.Core.Tests.Systems;
+
+public class SoftwareSystemCopyTests
+{
+  [Fact]
+  public void Copy_IsIndependentOfTheOriginal()
+  {
+    // Given
+    SoftwareSystem original = new SoftwareSystem(ItemId.Parse("shop"), "Shop", "Sells");
+    original.AddComponent(ItemId.Parse("billing"), "Billing", null);
+    original.AddExternalSystem(ItemId.Parse("bank"), "Bank", null);
+
+    // When
+    SoftwareSystem copy = original.Copy();
+    copy.AddComponent(ItemId.Parse("orders"), "Orders", null);
+    copy.EditDetails(ItemId.Parse("store"), "Store", null);
+
+    // Then
+    Assert.Equal("Shop", original.Name);
+    Assert.Single(original.Components);
+    Assert.Equal(2, copy.Components.Count);
+    Assert.Single(copy.ExternalSystems);
+  }
+
+  [Fact]
+  public void MarkRemoved_KeepsTheItemAndItsIdTaken()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddComponent(ItemId.Parse("billing"), "Billing", null);
+    PlanItemRef billing = PlanItemRef.ForComponent(ItemId.Parse("billing"));
+
+    // When
+    system.MarkRemoved(billing);
+
+    // Then
+    Assert.True(system.IsRemoved(billing));
+    Assert.Single(system.Components);
+    Assert.Throws<DomainRuleException>(() => system.AddComponent(ItemId.Parse("billing"), "Other", null));
+    Assert.Throws<DomainRuleException>(() => system.MarkRemoved(PlanItemRef.ForComponent(ItemId.Parse("gone"))));
+  }
+}

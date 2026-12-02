@@ -15,14 +15,15 @@ namespace VizArchitect.App.Cli.Running;
 public sealed record LinkText(string Source, string SourcePoint, string Target, string TargetPoint, string Pattern)
 {
   /// <summary>
-  /// Reads the link, taking <c>system</c> as the open system, whose ID is <paramref name="systemId"/>.
+  /// Reads the link, taking <c>system</c> as the open system, whose ID is <paramref name="systemId"/>,
+  /// and the kind of each code node end from <paramref name="codeKindOf"/>.
   /// </summary>
   /// <exception cref="FormatException">An end isn't written as a link end.</exception>
-  /// <exception cref="DomainRuleException">An ID isn't valid.</exception>
-  public IntegrationRef Parse(ItemId systemId)
+  /// <exception cref="DomainRuleException">An ID isn't valid, or a node can't be a link end.</exception>
+  public IntegrationRef Parse(ItemId systemId, Func<CodeBoxRef, ItemKind> codeKindOf)
   {
-    LinkEndRef source = ScopeText.ParseLinkEnd(Source, systemId);
-    LinkEndRef target = ScopeText.ParseLinkEnd(Target, systemId);
+    LinkEndRef source = ScopeText.ParseLinkEnd(Source, systemId, codeKindOf);
+    LinkEndRef target = ScopeText.ParseLinkEnd(Target, systemId, codeKindOf);
     ItemId sourcePointId = ItemId.Parse(SourcePoint);
     ItemId targetPointId = ItemId.Parse(TargetPoint);
     ItemId patternId = ItemId.Parse(Pattern);

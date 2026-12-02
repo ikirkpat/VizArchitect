@@ -26,8 +26,11 @@ public sealed class CSharpCodeAdapter : ICodeAdapter
 
   private readonly ProjectLoader loader = new ProjectLoader();
 
+  /// <summary>The C# adapter's ID, shared with <see cref="CSharpPlanningHelp"/>.</summary>
+  public static readonly ItemId AdapterId = ItemId.Parse("csharp");
+
   /// <inheritdoc />
-  public ItemId Id { get; } = ItemId.Parse("csharp");
+  public ItemId Id { get; } = AdapterId;
 
   /// <inheritdoc />
   public string Name => "C#";

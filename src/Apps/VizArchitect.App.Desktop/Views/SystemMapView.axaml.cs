@@ -38,6 +38,15 @@ public partial class SystemMapView : UserControl
   /// <summary>The name of the canvas that draws the boxes.</summary>
   public const string CanvasName = "Canvas";
 
+  /// <summary>The name of the palette, shown while a plan is open.</summary>
+  public const string PaletteName = "Palette";
+
+  /// <summary>The name of the details panel, for a palette draft or the item selected in a plan.</summary>
+  public const string DetailsName = "Details";
+
+  /// <summary>The name of the plan's change list.</summary>
+  public const string PlanChangesName = "PlanChanges";
+
   /// <summary>The name of the warning bar shown while a mismatched line is selected.</summary>
   public const string MismatchBarName = "MismatchBar";
 

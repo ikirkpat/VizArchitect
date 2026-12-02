@@ -32,11 +32,12 @@ reads its arguments, makes a `CommandCall` with `CliOptions.CallFrom`, and hands
 
 | Class | Commands |
 |---|---|
-| `SystemCommands` | `system show`, `create`, `edit` |
-| `ComponentCommands`, `ExternalSystemCommands` | `list`, `add`, `edit`, `remove` |
-| `BuildUnitCommands` | `build-unit list`, `add`, `edit`, `remove` |
-| `LinkCommands` | `link list`, `targets`, `add`, `remove` |
-| `CodeCommands` | `code generate`, `refresh-all`, `grouping` |
+| `SystemCommands` | `system show`, `create`, `edit` (with the plan options, through `PlanEdit`), `revert` |
+| `ComponentCommands`, `ExternalSystemCommands` | `list`, `add`, `edit`, `remove`, `revert` |
+| `BuildUnitCommands` | `build-unit list`, `add`, `edit`, `remove`, `move`, `revert` |
+| `LinkCommands` | `link list`, `targets`, `add`, `remove`, `revert` |
+| `CodeCommands` | `code generate`, `refresh-all`, `grouping`, `kinds`, `add`, `edit`, `move`, `remove`, `revert` |
+| `PackageCommands` | `package add`, `edit`, `remove`, `revert` |
 | `CodeLocationCommands` | `code-location show`, `set`, `pick` |
 | `MapCommands` | `map show` |
 | `FindCommand` | `find` |
@@ -54,7 +55,10 @@ System.CommandLine `Command` that keeps the description of the result it prints,
 fields means and the failures it can give, for `describe`. `ResultField` and `CommandFailure` are
 those two declarations; `ResultFields` holds the field lists by result shape (nested fields named
 by path, such as `components.id`), and `CommandFailures` the failure lists several commands share
-(`NoFolder`, `Read`, `Change`, `Create`, `Lock`).
+(`NoFolder`, `Read`, `Change`, `Create`, `Lock`). `PlanOptions` holds the recursive `--plan` and
+`--no-plan`, resolved by `PlanChoice` (`--plan`, else `VIZARCHITECT_PLAN`, unless `--no-plan`).
+`RevertVerb` builds each group's `revert`, `DetailOptions` reads `--detail name=value`, and
+`PlanningKinds` matches a `--kind` label to the owner's planning help.
 
 ## Running (`Running/`)
 
@@ -69,7 +73,8 @@ machine's settings (no save, no lock); `Run` runs any work and maps Core's error
 `UnauthorizedAccessException` → `disk`). Every system it opens is closed afterwards.
 `SystemFilePathOf` gives the command's system file: the one `--system` names, or the current
 folder's one `.vas` file from `ISystemSessions.SystemFileIn`. It's called inside `Run`, so a missing
-or doubled file is a `folder` failure.
+or doubled file is a `folder` failure. With a plan in the call, it opens that plan right after
+opening the system, and hands its ID to `AnswerWriter` for every answer, success or failure.
 
 ### `ManPage`
 
@@ -82,7 +87,8 @@ prints the page through `AnswerWriter.Page`.
 
 `ScopeText` reads and writes scopes, boxes, build units and link ends (`system`,
 `component:<id>`, `build-unit:<component>/<id>`, `package:<name>@<version>`,
-`node:<owner>#<key>`, `external-system:<id>`); `LinkText` holds a link's five parts as typed;
+`node:<owner>#<key>`, `external-system:<id>`; link ends accept `node:` under a plan, and a plan
+change's link item is `link:<source>-><target>`); `LinkText` holds a link's five parts as typed;
 `SessionToken` picks `--session` or `VIZARCHITECT_SESSION`; `OptionalText` reads optional text
 (blank means none, left out of an edit keeps what's there); `CommandCall` is how a command was
 called (folder, text, output, session).
@@ -97,12 +103,15 @@ on; `BoxOutput.Code` is a `CodeOutput` (`File`, `Path`, `Line`, `Problem`) from 
 `CodeSpotDto`, null when the box has nothing to open): plain strings, numbers, booleans and lists, with scopes and boxes written by `ScopeText` and
 enums in camelCase. List results are wrapped (`ComponentsOutput`, …), single results too
 (`SingleComponentOutput`, …), and a command with nothing to report prints `EmptyOutput` (`{}`).
+Plans add `PlanOutput`, `PlanSummaryOutput`, `PlanChangeOutput`, `PackageOutput`,
+`PlanningKindOutput` and `PlanningDetailOutput`; `PlanStatusText` writes an item's `planStatus`
+and `planProblem`.
 
 ### `AnswerWriter`
 
-Prints `{ ok: true, result }` or `{ ok: false, error: { kind, message, lock? } }` as indented
+Prints `{ ok: true, planId?, result }` or `{ ok: false, planId?, error: { kind, message, lock? } }` as indented
 camelCase JSON, leaving out nulls, or, with `--text`, the same content as indented `name: value`
-lines. It owns the exit codes: 0 ok, 1 error, 2 usage. `ErrorKinds` holds the five kinds. `Page` prints
+lines, after a `plan: <id>` line under a plan. It owns the exit codes: 0 ok, 1 error, 2 usage. `ErrorKinds` holds the five kinds. `Page` prints
 text as is, for `man` without `--json`.
 
 ### `CliText`
