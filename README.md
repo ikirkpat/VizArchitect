@@ -46,3 +46,9 @@ There are 2 applications to interact with a system's visualization:
 | :--- | :--- | :--- |
 | Desktop | Human interaction with visualizations. | [src/Apps/VizArchitect.App.Desktop](src/Apps/VizArchitect.App.Desktop) |
 | CLI | Agentic JSON-based interaction with system via command line interface | [src/Apps/VizArchitect.App.Cli](src/Apps/VizArchitect.App.Cli) |
+
+## Example
+
+An example of reviewing a change set:
+
+![Review Plan](docs/examples/review-plan.png)
