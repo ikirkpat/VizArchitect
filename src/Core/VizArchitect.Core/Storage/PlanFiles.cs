@@ -11,12 +11,15 @@ namespace VizArchitect.Core.Storage;
 public static class PlanFiles
 {
   /// <summary>
-  /// The document saved as <c>plans/&lt;id&gt;.json</c>.
+  /// The document saved as <c>plans/&lt;id&gt;.vap</c>.
   /// </summary>
-  public static PlanFileDocument ToDocument(Plan plan)
+  /// <param name="plan">The plan.</param>
+  /// <param name="systemFile">The path of the system's file from the plan file.</param>
+  public static PlanFileDocument ToDocument(Plan plan, string systemFile)
   {
     return new PlanFileDocument(
       plan.Id.Value,
+      systemFile,
       plan.Title,
       plan.Description,
       plan.Links,

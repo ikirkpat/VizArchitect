@@ -37,6 +37,17 @@ public interface ISystemSessions
   Task<string> SystemNameIn(string systemFilePath);
 
   /// <summary>
+  /// The system file a plan file belongs to, and the plan it holds, read from the plan file alone.
+  /// </summary>
+  /// <param name="planFilePath">The plan file: a <c>.vap</c> file in a system folder's <c>plans</c> folder.</param>
+  /// <exception cref="SystemFolderException">
+  /// The file isn't a <c>.vap</c> file, isn't there, can't be read, or names no system file, or one
+  /// that isn't there.
+  /// </exception>
+  /// <exception cref="IOException">The file can't be read from disk.</exception>
+  Task<PlanFileDto> PlanFileOf(string planFilePath);
+
+  /// <summary>
   /// Opens the system a system file describes, with no unsaved work. Its folder is the system
   /// folder.
   /// </summary>

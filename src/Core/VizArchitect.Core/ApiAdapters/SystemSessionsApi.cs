@@ -60,6 +60,13 @@ public sealed class SystemSessionsApi : ISystemSessions
   public Task<string> SystemNameIn(string systemFilePath) => sessions.SystemNameIn(systemFilePath);
 
   /// <inheritdoc />
+  public async Task<PlanFileDto> PlanFileOf(string planFilePath)
+  {
+    SavedPlanFile planFile = await sessions.PlanFileOf(planFilePath);
+    return new PlanFileDto(planFile.SystemFilePath, planFile.PlanId);
+  }
+
+  /// <inheritdoc />
   public Task<string> StartEditSession(string systemFilePath) => sessions.StartEditSession(systemFilePath);
 
   /// <inheritdoc />

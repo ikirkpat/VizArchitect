@@ -40,6 +40,15 @@ public interface ISystemFolderStore
   Task<string> SystemNameIn(string folderPath);
 
   /// <summary>
+  /// The system file a plan file names, and the plan it holds, read from the plan file alone.
+  /// </summary>
+  /// <exception cref="VizArchitect.Domain.Common.SystemFolderException">
+  /// The file isn't a <c>.vap</c> file, can't be read, or names no system file, or one that isn't
+  /// there.
+  /// </exception>
+  Task<SavedPlanFile> PlanFileOf(string planFilePath);
+
+  /// <summary>
   /// What the folder's files look like now, leaving out the edit lock file and half-written
   /// files, so another app's save can be noticed. A folder that isn't there has the empty stamp.
   /// </summary>
@@ -53,7 +62,8 @@ public interface ISystemFolderStore
   /// <summary>
   /// Writes the given item files from the system's current state, and deletes the others listed.
   /// Writing the system's file names it after the system's ID and then deletes any other
-  /// <c>.vas</c> file in the folder, so a new ID renames it.
+  /// <c>.vas</c> file in the folder, so a new ID renames it; every plan file is then rewritten to
+  /// name the renamed file.
   /// </summary>
   Task Save(
     SoftwareSystem system,

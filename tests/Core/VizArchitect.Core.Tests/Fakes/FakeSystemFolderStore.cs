@@ -1,3 +1,4 @@
+using VizArchitect.Domain.Common;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Storage;
@@ -62,6 +63,22 @@ public sealed class FakeSystemFolderStore : ISystemFolderStore
   /// Makes <see cref="Load"/> return this system for this folder.
   /// </summary>
   public void PutSystem(string folderPath, SoftwareSystem system) => systemsByFolder[folderPath] = system;
+
+  /// <summary>
+  /// What <see cref="PlanFileOf"/> gives for each plan file path, set by a test.
+  /// </summary>
+  public Dictionary<string, SavedPlanFile> PlanFiles { get; } = new Dictionary<string, SavedPlanFile>();
+
+  /// <inheritdoc />
+  public Task<SavedPlanFile> PlanFileOf(string planFilePath)
+  {
+    if (!PlanFiles.TryGetValue(planFilePath, out SavedPlanFile? planFile))
+    {
+      throw new SystemFolderException($"There's no plan file {planFilePath}.");
+    }
+
+    return Task.FromResult(planFile);
+  }
 
   /// <inheritdoc />
   public FolderCheck CheckFolder(string folderPath)

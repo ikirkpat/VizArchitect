@@ -20,7 +20,7 @@ public partial class MainWindowViewModel : ObservableObject
   private readonly CodeEditorPicker codeEditorPicker;
   private readonly CodeEditorOpener codeEditorOpener;
   private readonly UnsavedWorkGuard unsavedWorkGuard;
-  private readonly string? startupSystemFile;
+  private readonly string? startupFile;
 
   /// <summary>Whether a system is being opened, which shows the opening overlay.</summary>
   [ObservableProperty]
@@ -70,9 +70,9 @@ public partial class MainWindowViewModel : ObservableObject
   /// <param name="machineSettings">This machine's settings, such as the code editor picked.</param>
   /// <param name="codeEditorLauncher">Starts the code editor for Open in Editor.</param>
   /// <param name="backgroundRunner">Runs the map's slow work off the UI thread.</param>
-  /// <param name="startupSystemFile">
-  /// The system file the app was started with, opened by <see cref="OpenStartupSystemFile"/>, or
-  /// null to start with no system open.
+  /// <param name="startupFile">
+  /// The system or plan file the app was started with, opened by <see cref="OpenStartupFile"/>,
+  /// or null to start with no system open.
   /// </param>
   public MainWindowViewModel(
     ISystemSessions sessions,
@@ -80,12 +80,12 @@ public partial class MainWindowViewModel : ObservableObject
     IMachineSettings machineSettings,
     ICodeEditorLauncher codeEditorLauncher,
     IBackgroundRunner backgroundRunner,
-    string? startupSystemFile = null)
+    string? startupFile = null)
   {
     this.backgroundRunner = backgroundRunner;
     this.sessions = sessions;
     this.dialogs = dialogs;
-    this.startupSystemFile = startupSystemFile;
+    this.startupFile = startupFile;
     codeEditorPicker = new CodeEditorPicker(machineSettings, dialogs);
     codeEditorOpener = new CodeEditorOpener(machineSettings, codeEditorLauncher, codeEditorPicker, dialogs);
     unsavedWorkGuard = new UnsavedWorkGuard(dialogs, SaveOpenSystem);
@@ -275,22 +275,66 @@ public partial class MainWindowViewModel : ObservableObject
   }
 
   /// <summary>
-  /// Opens the system file the app was started with, if it was given one, as File → Open system
-  /// would. A file that can't be opened is shown as an error, and no system is open.
+  /// Opens the file the app was started with, if it was given one: a system file as File → Open
+  /// system would, or a plan file's system with that plan open. A file that can't be opened is
+  /// shown as an error, and no system is open.
   /// </summary>
-  public async Task OpenStartupSystemFile()
+  public async Task OpenStartupFile()
   {
-    if (startupSystemFile is null)
+    if (startupFile is null)
     {
       return;
     }
 
-    await OpenSystemFile(startupSystemFile);
+    if (IsPlanFile(startupFile))
+    {
+      await OpenPlanFile(startupFile);
+      return;
+    }
+
+    await OpenSystemFile(startupFile);
+  }
+
+  private static bool IsPlanFile(string filePath)
+  {
+    string extension = Path.GetExtension(filePath);
+    return extension.Equals(PlanFileFormat.Extension, StringComparison.OrdinalIgnoreCase);
+  }
+
+  // Opens the system a plan file belongs to, then the plan.
+  private async Task OpenPlanFile(string planFilePath)
+  {
+    PlanFileDto planFile;
+    try
+    {
+      planFile = await sessions.PlanFileOf(planFilePath);
+    }
+    catch (Exception exception) when (exception is SystemFolderException or IOException or UnauthorizedAccessException)
+    {
+      await dialogs.ShowError(exception.Message);
+      return;
+    }
+
+    bool isOpen = await OpenSystemFile(planFile.SystemFilePath);
+    if (!isOpen)
+    {
+      return;
+    }
+
+    try
+    {
+      Map!.OpenSystem.OpenPlan(planFile.PlanId);
+    }
+    catch (DomainRuleException exception)
+    {
+      await dialogs.ShowError(exception.Message);
+    }
   }
 
   // Shows "Opening {name}…" while the system is read, with the name read from its file first. A
   // file that can't be read fails there, before the overlay shows.
-  private async Task OpenSystemFile(string systemFilePath)
+  // Says whether the system is now shown.
+  private async Task<bool> OpenSystemFile(string systemFilePath)
   {
     IOpenSystem openSystem;
     try
@@ -304,11 +348,12 @@ public partial class MainWindowViewModel : ObservableObject
     {
       IsOpening = false;
       await dialogs.ShowError(exception.Message);
-      return;
+      return false;
     }
 
     Show(openSystem);
     IsOpening = false;
+    return true;
   }
 
   /// <summary>

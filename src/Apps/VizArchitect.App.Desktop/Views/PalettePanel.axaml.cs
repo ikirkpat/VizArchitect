@@ -14,6 +14,9 @@ public partial class PalettePanel : UserControl
   /// <summary>The name of the list of palette entries.</summary>
   public const string PaletteItemsName = "PaletteItems";
 
+  /// <summary>The style class on each palette entry's box, as set in the XAML.</summary>
+  public const string PaletteItemClass = "paletteItem";
+
   /// <summary>
   /// Creates the panel.
   /// </summary>

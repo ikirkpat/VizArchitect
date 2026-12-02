@@ -28,8 +28,9 @@ one `external-packages/<name>@<version>.json` per external package, recording it
 whether it's a platform library, and only the namespaces, types and members the system's code
 touches, and one
 `external-systems/<id>.json` per external system, recording its owner system's ID and the links
-that start at it, in the same shape as the system's links, and one `plans/<plan-id>.json` per plan:
-its ID, title, description, links, created and updated times, and its entries (one per item the
+that start at it, in the same shape as the system's links, and one `plans/<plan-id>.vap` per plan
+(`.vap`, short for "VizArchitect Plan"): its ID, the path of the system file from the plan file
+(`systemFile`, such as `../shop.vas`, rewritten when a new system ID renames the system file), title, description, links, created and updated times, and its entries (one per item the
 plan adds, removes or changes, naming the item as the actual state does). The system file's format
 version is 6; folders written as version 1 to 4 still open, with no generated code, and folders
 without `plans/` still open. Folders with only

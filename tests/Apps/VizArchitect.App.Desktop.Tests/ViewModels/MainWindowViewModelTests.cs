@@ -303,7 +303,7 @@ public class MainWindowViewModelTests
   }
 
   [Fact]
-  public async Task OpenStartupSystemFile_WithASystemFile_ShowsThatSystem()
+  public async Task OpenStartupFile_WithASystemFile_ShowsThatSystem()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
@@ -313,7 +313,7 @@ public class MainWindowViewModelTests
     MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), "/s/shop.vas");
 
     // When
-    await viewModel.OpenStartupSystemFile();
+    await viewModel.OpenStartupFile();
 
     // Then
     Assert.Equal("/s", viewModel.Map!.OpenSystem.FolderPath);
@@ -321,7 +321,7 @@ public class MainWindowViewModelTests
   }
 
   [Fact]
-  public async Task OpenStartupSystemFile_WhenCoreRefuses_ShowsTheErrorAndStaysEmpty()
+  public async Task OpenStartupFile_WhenCoreRefuses_ShowsTheErrorAndStaysEmpty()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
@@ -331,7 +331,7 @@ public class MainWindowViewModelTests
     MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), "notes.txt");
 
     // When
-    await viewModel.OpenStartupSystemFile();
+    await viewModel.OpenStartupFile();
 
     // Then
     Assert.Equal(new[] { problem }, dialogs.ErrorsShown);
@@ -339,7 +339,46 @@ public class MainWindowViewModelTests
   }
 
   [Fact]
-  public async Task OpenStartupSystemFile_WithoutOne_OpensNothing()
+  public async Task OpenStartupFile_WithAPlanFile_ShowsItsSystemWithThePlanOpen()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    ItemId planId = ItemId.Parse("add-payments");
+    SystemDto saved = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), CodeGrouping.Namespace);
+    FakeOpenSystem openSystem = new FakeOpenSystem(saved, "/s", false);
+    openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    sessions.PutSystem("/s/shop.vas", openSystem);
+    sessions.PutPlanFile("/s/plans/add-payments.vap", new PlanFileDto("/s/shop.vas", planId));
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), "/s/plans/add-payments.vap");
+
+    // When
+    await viewModel.OpenStartupFile();
+
+    // Then
+    Assert.Equal("/s", viewModel.Map!.OpenSystem.FolderPath);
+    Assert.Equal(planId, viewModel.Map.OpenSystem.OpenPlanId);
+    Assert.Empty(dialogs.ErrorsShown);
+  }
+
+  [Fact]
+  public async Task OpenStartupFile_WithAPlanFileThatCannotBeRead_ShowsTheErrorAndStaysEmpty()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), "/s/plans/gone.vap");
+
+    // When
+    await viewModel.OpenStartupFile();
+
+    // Then
+    Assert.Equal(new[] { "There's no plan file /s/plans/gone.vap." }, dialogs.ErrorsShown);
+    Assert.Null(viewModel.Map);
+  }
+
+  [Fact]
+  public async Task OpenStartupFile_WithoutOne_OpensNothing()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
@@ -347,7 +386,7 @@ public class MainWindowViewModelTests
     MainWindowViewModel viewModel = NewViewModel(dialogs, sessions);
 
     // When
-    await viewModel.OpenStartupSystemFile();
+    await viewModel.OpenStartupFile();
 
     // Then
     Assert.Null(viewModel.Map);

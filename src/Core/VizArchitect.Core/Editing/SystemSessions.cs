@@ -53,6 +53,15 @@ public sealed class SystemSessions
   }
 
   /// <summary>
+  /// The system file a plan file names, and the plan it holds, read from the plan file alone.
+  /// </summary>
+  /// <exception cref="SystemFolderException">
+  /// The file isn't a plan file, can't be read, or names no system file, or one that isn't there.
+  /// </exception>
+  /// <param name="planFilePath">The plan file.</param>
+  public Task<SavedPlanFile> PlanFileOf(string planFilePath) => ports.Store.PlanFileOf(planFilePath);
+
+  /// <summary>
   /// Starts a new system. Nothing is written: the whole system is unsaved work until its first save.
   /// </summary>
   /// <exception cref="DomainRuleException">The ID or name isn't allowed.</exception>

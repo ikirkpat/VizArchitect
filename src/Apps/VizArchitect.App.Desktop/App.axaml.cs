@@ -49,7 +49,7 @@ public partial class App : Application
     AvaloniaDialogService dialogs = new AvaloniaDialogService(() => desktop.MainWindow!);
     ProcessCodeEditorLauncher codeEditorLauncher = new ProcessCodeEditorLauncher();
 
-    string? startupSystemFile = StartupSystemFileOf(desktop.Args);
+    string? startupFile = StartupFileOf(desktop.Args);
 
     MainWindowViewModel viewModel = new MainWindowViewModel(
       sessions,
@@ -57,14 +57,14 @@ public partial class App : Application
       machineSettings,
       codeEditorLauncher,
       new TaskBackgroundRunner(),
-      startupSystemFile);
+      startupFile);
 
     return new MainWindow(viewModel);
   }
 
-  // The first argument is the system file to open, as an operating system's "open with" passes
-  // it; any others are ignored.
-  private static string? StartupSystemFileOf(string[]? args)
+  // The first argument is the system or plan file to open, as an operating system's "open with"
+  // passes it; any others are ignored.
+  private static string? StartupFileOf(string[]? args)
   {
     if (args is null || args.Length == 0)
     {

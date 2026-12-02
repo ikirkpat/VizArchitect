@@ -39,7 +39,7 @@ flowchart TB
 **Caveats baked into this diagram:**
 - Each app runs in its own process on the user's machine; the two share only the files. There's no server, no network call, and no shared database: the data stores are plain files on local disk, read and written through each app's own copy of the `VizArchitect.Core` module.
 - Both apps may have one system folder open at once, but only the holder of the system's edit lock (`.vizarchitect.lock`) may change it. The desktop holds it while it has unsaved work; the command-line app holds it for an agent's session or one change command. The other app can only read; the desktop shows a read-only banner. A lock whose holder has gone quiet past its limit (2 minutes, or 10 for a session) is stale and is replaced by the next app to take it.
-- A system folder may hold plans (`plans/<id>.json`), each a difference from the actual state. Either app can show the system as a plan would leave it; changing a plan takes the edit lock like any change.
+- A system folder may hold plans (`plans/<id>.vap`, each naming its system file), each a difference from the actual state. Either app can show the system as a plan would leave it; changing a plan takes the edit lock like any change.
 - Both apps on a machine share the machine code location settings file, so a code location set in one is used by the other.
 - Each user has their own machine code location settings file in their app-data folder; it's never shared between people. A system folder can be shared between people (through git, a file share, a zip), but that happens outside the app.
 - The app isn't packaged or run by any CI pipeline yet; it's run from source.

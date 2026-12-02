@@ -164,11 +164,11 @@ public partial class MainWindow : Window
     KeyBindings.Add(binding);
   }
 
-  // The system file the app was started with opens once the window shows, so an error about it
+  // The system or plan file the app was started with opens once the window shows, so an error about it
   // has the window as its owner.
   private async void OnOpened(object? sender, EventArgs args)
   {
-    await viewModel.OpenStartupSystemFile();
+    await viewModel.OpenStartupFile();
   }
 
   private void OnCloseRequested(object? sender, EventArgs args)

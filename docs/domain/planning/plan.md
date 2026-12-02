@@ -47,7 +47,8 @@ the session and never saved; it isn't a state of the plan itself. A "planned" bu
   (`src/Core/VizArchitect.Core/Planning/PlannedSystem.cs`); started, edited and deleted by
   `StartPlanChange`, `EditPlanChange` and `DeletePlanChange`
   (`src/Core/VizArchitect.Core/Editing/Changes/`).
-- **Data** — `plans/<plan-id>.json` in the system folder (`PlanFileDocument`,
+- **Data** — `plans/<plan-id>.vap` ("VizArchitect Plan") in the system folder, naming its system
+  file (`PlanFileDocument`,
   `src/Core/VizArchitect.Core/Storage/PlanFileDocument.cs`), written by `JsonSystemFolderStore`
   (`src/Core/VizArchitect.Core/Storage/JsonSystemFolderStore.cs`).
 - **UI** — the Plan menu (New Plan…, Open Plan…, Edit Plan…, Close Plan, Delete Plan…) in
@@ -64,7 +65,7 @@ the session and never saved; it isn't a state of the plan itself. A "planned" bu
 **Related:**
 
 - **belongs to** [System](../map/system.md) — a system has any number of plans
-- **is kept in** [System Folder](../storage/system-folder.md) — one `plans/<plan-id>.json` file each
+- **is kept in** [System Folder](../storage/system-folder.md) — one `plans/<plan-id>.vap` file each
 - **is a difference from** [Actual State](../map/actual-state.md) — it holds only what it adds,
   changes or removes
 - **has many** [Plan Change](plan-change.md) — one per item it adds, removes, modifies, renames or

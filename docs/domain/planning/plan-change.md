@@ -61,7 +61,7 @@ with "This already exists in the code." instead.
   `src/Core/VizArchitect.Core/Planning/`; `SetPlanEntryChange` and `RevertPlanItemChange`
   (`src/Core/VizArchitect.Core/Editing/Changes/`); `PlanStatus`
   (`src/Core/VizArchitect.Domain.Common/PlanStatus.cs`).
-- **Data** — the `entries` of `plans/<plan-id>.json` (`PlanEntryFileDocument`,
+- **Data** — the `entries` of `plans/<plan-id>.vap` (`PlanEntryFileDocument`,
   `src/Core/VizArchitect.Core/Storage/PlanEntryFileDocument.cs`).
 - **UI** — the colors (`PlanLook`, `src/Apps/VizArchitect.App.Desktop/ViewModels/PlanLook.cs`,
   drawn by `MapCanvas`, `src/Apps/VizArchitect.App.Desktop/Map/MapCanvas.cs`), the change list

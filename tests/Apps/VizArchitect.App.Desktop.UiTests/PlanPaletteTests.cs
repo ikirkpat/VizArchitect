@@ -81,6 +81,34 @@ public class PlanPaletteTests
     Assert.Same(PlanBrushes.NewFill, canvas.FillOf(MapBoxViewModel.KeyOf(Cart)));
   }
 
+  [AvaloniaFact]
+  public async Task ManyPaletteItems_InANarrowWindow_WrapOntoMoreRowsInsideThePalette()
+  {
+    // Given
+    (MainWindowViewModel viewModel, FakeOpenSystem openSystem) = NewShopWithApi();
+    string[] labels = { "«class»", "«interface»", "«record»", "«struct»", "«enum»", "«delegate»", "«method»", "«property»", "«field»", "«event»" };
+    openSystem.PlanningHelp = new PlanningHelpDto(new[]
+    {
+      new PlanningKindDto(CodeNodeKind.Type, labels, Array.Empty<PlanningDetailDto>()),
+    });
+    MainWindow window = await OpenShop(viewModel);
+    window.Width = 400;
+    openSystem.OpenPlan(PlanId);
+
+    // When
+    Settle(window, () => viewModel.Map!.OpenCode(ApiScope));
+
+    // Then
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    PalettePanel palette = mapView.FindControl<PalettePanel>(SystemMapView.PaletteName)!;
+    List<Border> items = palette.GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains(PalettePanel.PaletteItemClass)).ToList();
+    Assert.Equal(labels.Length, items.Count);
+    double paletteRight = palette.Bounds.Width;
+    List<Rect> itemBounds = items.Select(item => new Rect(item.TranslatePoint(new Point(0, 0), palette)!.Value, item.Bounds.Size)).ToList();
+    Assert.True(itemBounds.Select(bounds => bounds.Y).Distinct().Count() > 1, "The items are all on one row.");
+    Assert.All(itemBounds, bounds => Assert.True(bounds.Right <= paletteRight, $"An item ends at {bounds.Right}, past the palette's edge at {paletteRight}."));
+  }
+
   private static (MainWindowViewModel ViewModel, FakeOpenSystem OpenSystem) NewShopWithApi()
   {
     string folderPath = Path.GetFullPath("/systems/shop");

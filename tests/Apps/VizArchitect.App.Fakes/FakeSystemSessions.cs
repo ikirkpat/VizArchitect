@@ -14,6 +14,7 @@ public sealed class FakeSystemSessions : ISystemSessions
 
   private readonly Queue<FolderCheckDto> folderChecks = new Queue<FolderCheckDto>();
   private readonly Dictionary<string, FakeOpenSystem> systemsByFile = new Dictionary<string, FakeOpenSystem>();
+  private readonly Dictionary<string, PlanFileDto> planFilesByPath = new Dictionary<string, PlanFileDto>();
   private readonly List<FakeOpenSystem> created = new List<FakeOpenSystem>();
   private readonly List<string?> openedEditorIds = new List<string?>();
   private readonly Dictionary<string, string> sessionsBySystemFile = new Dictionary<string, string>();
@@ -53,6 +54,11 @@ public sealed class FakeSystemSessions : ISystemSessions
   /// <see cref="SystemFileIn"/> to find.
   /// </summary>
   public void PutSystem(string systemFilePath, FakeOpenSystem openSystem) => systemsByFile[systemFilePath] = openSystem;
+
+  /// <summary>
+  /// Puts a plan file at a path, for <see cref="PlanFileOf"/> to read.
+  /// </summary>
+  public void PutPlanFile(string planFilePath, PlanFileDto planFile) => planFilesByPath[planFilePath] = planFile;
 
   /// <summary>
   /// Makes the next <see cref="Open"/> (or <see cref="SystemNameIn"/>, which comes first when the
@@ -109,6 +115,19 @@ public sealed class FakeSystemSessions : ISystemSessions
     }
 
     return systemFiles[0];
+  }
+
+  /// <summary>
+  /// The plan file put at the path; a path with none put isn't a plan file.
+  /// </summary>
+  public Task<PlanFileDto> PlanFileOf(string planFilePath)
+  {
+    if (!planFilesByPath.TryGetValue(planFilePath, out PlanFileDto? planFile))
+    {
+      throw new SystemFolderException($"There's no plan file {planFilePath}.");
+    }
+
+    return Task.FromResult(planFile);
   }
 
   /// <summary>

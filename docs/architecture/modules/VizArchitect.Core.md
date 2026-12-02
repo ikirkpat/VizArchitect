@@ -178,7 +178,11 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   and notice each other's saves. `IDiskProbe` (`FileSystemDiskProbe`) says whether a path is a file
   or a folder. `CodeNodeFileDocument` holds a type's or member's `file` and `line`.
   `PlanFileDocument` and `PlanEntryFileDocument` are a plan's file shapes, written under
-  `JsonSystemFolderStore.PlansFolderName` and named by `ItemRef.ForPlan`. A folder that can't be read throws
+  `JsonSystemFolderStore.PlansFolderName` as `<plan-id>.vap` (`PlanFileFormat.Extension`, in
+  Core.Api) and named by `ItemRef.ForPlan`. Each plan file names its system file by its path from
+  the plan file (`systemFile`, `../<system-id>.vas`); a save that renames the system file rewrites
+  every plan file. `PlanFileOf` reads a plan file alone and gives back its system file and plan ID
+  (`SavedPlanFile`), for opening a system from a plan file. A folder that can't be read throws
   `VizArchitect.Domain.Common`'s `SystemFolderException`.
 - **`Settings/`** — this machine's own code location settings, kept outside every system folder.
   `ICodeLocationSettings` is the port; `JsonCodeLocationSettings` is the only implementation. Which
@@ -405,7 +409,7 @@ component, recording its owner's ID, and one `build-units/<component-id>.<build-
 build unit, recording its owner component's ID, and one `external-systems/<id>.json` per external
 system, recording its owner's ID and its outgoing links, one `code/<component-id>.<build-unit-id>.json`
 per generated build unit, and one `external-packages/<name>@<version>.json` (lower case) per external
-package, and one `plans/<plan-id>.json` per plan
+package, and one `plans/<plan-id>.vap` per plan
 ([decision D2](../../../specs/001-initialize-system-components/architecture/decisions/system-folder-format/question.md)).
 A build unit's file name carries its component's ID as an exception to "named after the item",
 since build unit IDs are unique only within their component

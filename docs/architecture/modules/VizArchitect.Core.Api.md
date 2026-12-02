@@ -65,7 +65,8 @@ Screens re-read `Current` when `Changed` is raised, instead of using a value the
 `LinkTargetsFor`, `LanguageAdapters`, `IntegrationPatterns`, `IsGenerating`, `CodeMapFor`, `EditLock`, `CanEdit`, `CheckFolder`, the two
 factories on `ISystemSessions` (`CreateNew`, and `Open`, which takes the system file's path and an
 optional editor ID: a session's token, or null for the desktop or a one-off command),
-`SystemFileIn`, which gives the one `.vas` file in a folder, `SystemNameIn`, which reads only the
+`SystemFileIn`, which gives the one `.vas` file in a folder, `PlanFileOf`, which reads a `.vap`
+plan file alone and gives the system file it names and its plan ID (`PlanFileDto`), `SystemNameIn`, which reads only the
 system's name from its system file (for a screen to show while it opens), and `StartEditSession`, which takes the
 system file's path and returns the session's token. `TakeOverEditLock`, `Close` and `EndEditSession` are writes like the rest, and
 every write may throw `EditLockedException`. `CodeMapFor` is a read that does the map's

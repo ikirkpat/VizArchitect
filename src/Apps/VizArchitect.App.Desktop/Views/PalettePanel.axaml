@@ -10,12 +10,15 @@
           BorderBrush="Gray"
           BorderThickness="1"
           CornerRadius="4">
-    <StackPanel Orientation="Horizontal" Spacing="8">
-      <TextBlock Text="{x:Static text:MapText.PaletteHeading}" VerticalAlignment="Center" />
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Left"
+                 Margin="0,0,8,0"
+                 Text="{x:Static text:MapText.PaletteHeading}"
+                 VerticalAlignment="Center" />
       <ItemsControl x:Name="PaletteItems" ItemsSource="{Binding Items}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
-            <StackPanel Orientation="Horizontal" Spacing="4" />
+            <WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4" />
           </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
@@ -33,6 +36,6 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-    </StackPanel>
+    </DockPanel>
   </Border>
 </UserControl>

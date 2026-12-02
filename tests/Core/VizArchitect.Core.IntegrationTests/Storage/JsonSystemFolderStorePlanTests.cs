@@ -10,10 +10,10 @@ public class JsonSystemFolderStorePlanTests
 {
   private static readonly ItemId PlanId = ItemId.Parse("add-payments");
   private static readonly DateTimeOffset StartedAt = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
-  private static readonly string PlanFile = Path.Combine("plans", "add-payments.json");
+  private static readonly string PlanFile = Path.Combine("plans", "add-payments.vap");
 
   [Fact]
-  public async Task Save_APlan_WritesPlansIdJsonAndLoadReadsItBack()
+  public async Task Save_APlan_WritesPlansIdVapAndLoadReadsItBack()
   {
     // Given
     using TempFolder temp = new TempFolder();
@@ -38,6 +38,79 @@ public class JsonSystemFolderStorePlanTests
   }
 
   [Fact]
+  public async Task Save_APlan_ItsFileNamesTheSystemFile()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddPlan(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt);
+
+    // When
+    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem, ItemRef.ForPlan(PlanId) }, Array.Empty<ItemRef>());
+
+    // Then
+    SavedPlanFile planFile = await store.PlanFileOf(temp.PathOf(PlanFile));
+    Assert.Equal(temp.PathOf("shop.vas"), planFile.SystemFilePath);
+    Assert.Equal(PlanId, planFile.PlanId);
+    Assert.Contains("\"systemFile\": \"../shop.vas\"", File.ReadAllText(temp.PathOf(PlanFile)));
+  }
+
+  [Fact]
+  public async Task Save_TheSystemUnderANewId_EachPlanFileNamesTheRenamedSystemFile()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddPlan(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt);
+    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem, ItemRef.ForPlan(PlanId) }, Array.Empty<ItemRef>());
+    system.EditDetails(ItemId.Parse("web-shop"), "Web shop", null);
+
+    // When
+    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+
+    // Then
+    SavedPlanFile planFile = await store.PlanFileOf(temp.PathOf(PlanFile));
+    Assert.Equal(temp.PathOf("web-shop.vas"), planFile.SystemFilePath);
+  }
+
+  [Fact]
+  public async Task PlanFileOf_AFileThatIsNotAVap_ThrowsSystemFolderException()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    WriteSystemFile(temp);
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    Task reading = store.PlanFileOf(temp.PathOf("shop.vas"));
+
+    // Then
+    SystemFolderException exception = await Assert.ThrowsAsync<SystemFolderException>(() => reading);
+    Assert.Contains(".vap", exception.Message);
+  }
+
+  [Fact]
+  public async Task PlanFileOf_ASystemFileThatIsGone_ThrowsSystemFolderExceptionNamingIt()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    Directory.CreateDirectory(temp.PathOf("plans"));
+    File.WriteAllText(temp.PathOf(PlanFile), """
+      { "id": "add-payments", "systemFile": "../gone.vas", "title": "Add payments", "links": [], "createdAt": "2026-12-01T09:00:00+00:00", "updatedAt": "2026-12-01T09:00:00+00:00", "entries": [] }
+      """);
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    Task reading = store.PlanFileOf(temp.PathOf(PlanFile));
+
+    // Then
+    SystemFolderException exception = await Assert.ThrowsAsync<SystemFolderException>(() => reading);
+    Assert.Contains("gone.vas", exception.Message);
+  }
+
+  [Fact]
   public async Task Load_AVersion5FolderWithoutPlans_OpensWithNone()
   {
     // Given
@@ -59,14 +132,14 @@ public class JsonSystemFolderStorePlanTests
     using TempFolder temp = new TempFolder();
     WriteSystemFile(temp);
     Directory.CreateDirectory(temp.PathOf("plans"));
-    File.WriteAllText(temp.PathOf(Path.Combine("plans", "other.json")), PlanJson("add-payments"));
+    File.WriteAllText(temp.PathOf(Path.Combine("plans", "other.vap")), PlanJson("add-payments"));
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
     SystemFolderException exception = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
 
     // Then
-    Assert.Contains("other.json", exception.Message);
+    Assert.Contains("other.vap", exception.Message);
   }
 
   [Fact]
@@ -83,7 +156,7 @@ public class JsonSystemFolderStorePlanTests
     SystemFolderException exception = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
 
     // Then
-    Assert.Contains("add-payments.json", exception.Message);
+    Assert.Contains("add-payments.vap", exception.Message);
   }
 
   [Fact]

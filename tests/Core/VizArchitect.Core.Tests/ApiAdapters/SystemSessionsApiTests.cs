@@ -40,6 +40,25 @@ public class SystemSessionsApiTests
   }
 
   [Fact]
+  public async Task PlanFileOf_GivesTheSystemFileAndPlanTheFileNames()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    string planFilePath = Path.GetFullPath("/systems/shop/plans/add-payments.vap");
+    string systemFilePath = Path.GetFullPath("/systems/shop/shop.vas");
+    ItemId planId = ItemId.Parse("add-payments");
+    store.PlanFiles[planFilePath] = new SavedPlanFile(systemFilePath, planId);
+    SystemSessionsApi sessions = NewSessions(store);
+
+    // When
+    PlanFileDto planFile = await sessions.PlanFileOf(planFilePath);
+
+    // Then
+    Assert.Equal(systemFilePath, planFile.SystemFilePath);
+    Assert.Equal(planId, planFile.PlanId);
+  }
+
+  [Fact]
   public async Task Open_ReturnsTheSavedSystemWithNoUnsavedWork()
   {
     // Given
