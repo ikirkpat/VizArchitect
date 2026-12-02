@@ -11,7 +11,7 @@ public class SystemCommandsTests
   {
     // Given
     FakeSystemSessions sessions = new FakeSystemSessions();
-    sessions.PutSystem(CliRun.DefaultWorkingFolder, FakeOpenSystem.NewSystem("shop", "Shop"));
+    sessions.PutSystem(CliRun.DefaultSystemFile, FakeOpenSystem.NewSystem("shop", "Shop"));
     CliRun run = new CliRun(sessions);
 
     // When

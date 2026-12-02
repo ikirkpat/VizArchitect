@@ -34,6 +34,25 @@ public sealed class SystemSessions
   public FolderCheck CheckFolder(string folderPath) => ports.Store.CheckFolder(folderPath);
 
   /// <summary>
+  /// The full path of the folder's system file: its one <c>.vas</c> file.
+  /// </summary>
+  /// <exception cref="SystemFolderException">The folder isn't there, or holds none or several.</exception>
+  public string SystemFileIn(string folderPath) => ports.Store.SystemFileIn(folderPath);
+
+  /// <summary>
+  /// The system's name, read from its system file alone, to show while the system opens.
+  /// </summary>
+  /// <exception cref="SystemFolderException">
+  /// The file isn't its folder's system file, or it can't be read.
+  /// </exception>
+  /// <param name="systemFilePath">The system file.</param>
+  public Task<string> SystemNameIn(string systemFilePath)
+  {
+    string folderPath = ports.Store.FolderOf(systemFilePath);
+    return ports.Store.SystemNameIn(folderPath);
+  }
+
+  /// <summary>
   /// Starts a new system. Nothing is written: the whole system is unsaved work until its first save.
   /// </summary>
   /// <exception cref="DomainRuleException">The ID or name isn't allowed.</exception>
@@ -48,14 +67,19 @@ public sealed class SystemSessions
   }
 
   /// <summary>
-  /// Opens the system saved in a folder, with no unsaved work. If another app saves while it's
-  /// being read, it's read again, so it's never seen half saved.
+  /// Opens the system a system file describes, with no unsaved work, kept by its folder from then
+  /// on. If another app saves while it's being read, it's read again, so it's never seen half
+  /// saved.
   /// </summary>
-  /// <exception cref="SystemFolderException">The folder isn't a system folder or can't be read.</exception>
-  /// <param name="folderPath">The system folder.</param>
+  /// <exception cref="SystemFolderException">
+  /// The file isn't a <c>.vas</c> file, isn't there, isn't its folder's only one, or the folder
+  /// can't be read.
+  /// </exception>
+  /// <param name="systemFilePath">The system file.</param>
   /// <param name="sessionId">The token of the command-line session to change it in, or null.</param>
-  public async Task<OpenSystem> Open(string folderPath, string? sessionId = null)
+  public async Task<OpenSystem> Open(string systemFilePath, string? sessionId = null)
   {
+    string folderPath = ports.Store.FolderOf(systemFilePath);
     StampedSystem loaded = await LoadSteady(ports.Store, folderPath);
     MachineCodeLocation? machineCodeLocation = await ports.CodeLocationSettings.Get(folderPath);
     Editor editor = NewEditor(sessionId);
@@ -63,14 +87,18 @@ public sealed class SystemSessions
   }
 
   /// <summary>
-  /// Starts an agent's command-line session: takes the folder's edit lock for it, replacing a stale
+  /// Starts an agent's command-line session: takes the system folder's edit lock for it, replacing a stale
   /// holder, and gives back its token. Commands run with the token change the system under the
   /// session's lock.
   /// </summary>
-  /// <exception cref="SystemFolderException">The folder isn't a system folder or can't be read.</exception>
+  /// <exception cref="SystemFolderException">
+  /// The file isn't the system file of a system folder, or the folder can't be read.
+  /// </exception>
   /// <exception cref="EditLockedException">Another app holds the edit lock and is still working.</exception>
-  public async Task<string> StartEditSession(string folderPath)
+  /// <param name="systemFilePath">The system file.</param>
+  public async Task<string> StartEditSession(string systemFilePath)
   {
+    string folderPath = ports.Store.FolderOf(systemFilePath);
     await ports.Store.Load(folderPath);
 
     string token = Editor.NewId();
@@ -83,9 +111,13 @@ public sealed class SystemSessions
   /// Ends an agent's command-line session, letting go of its lock. A session whose lock is already
   /// gone has nothing to end.
   /// </summary>
+  /// <exception cref="SystemFolderException">The file isn't the system file of a system folder.</exception>
   /// <exception cref="EditLockedException">Another app holds the lock now.</exception>
-  public void EndEditSession(string folderPath, string sessionId)
+  /// <param name="systemFilePath">The system file.</param>
+  /// <param name="sessionId">The session's token.</param>
+  public void EndEditSession(string systemFilePath, string sessionId)
   {
+    string folderPath = ports.Store.FolderOf(systemFilePath);
     EditLock editLock = NewEditLock(Editor.Session(sessionId));
     EditLockRecord? record = editLock.Read(folderPath);
     if (record is null)

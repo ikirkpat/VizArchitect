@@ -42,7 +42,7 @@ folder is the one as of the last save.
 - **Domain** — no class of its own: the `Components` and `LastRefreshedAt` of `SoftwareSystem`
   (`src/Core/VizArchitect.Core/Systems/SoftwareSystem.cs`). Reading the code to refresh it isn't
   built yet, so `LastRefreshedAt` is only ever read from the system folder.
-- **Data** — the `lastRefreshedAt` field of `system.json` (`SystemFileDocument`,
+- **Data** — the `lastRefreshedAt` field of the system file, `<system-id>.vas` (`SystemFileDocument`,
   `src/Core/VizArchitect.Core/Storage/SystemFileDocument.cs`) and the `components/<id>.json`
   files (`ComponentFileDocument`, `src/Core/VizArchitect.Core/Storage/ComponentFileDocument.cs`),
   written by `JsonSystemFolderStore`

@@ -12,11 +12,11 @@ public class SystemFolderRunnerTests
   private const string WorkingFolder = "/work/shop";
 
   [Fact]
-  public async Task Read_WithoutFolder_OpensTheCurrentFolder()
+  public async Task Read_WithoutSystem_OpensTheCurrentFoldersSystemFile()
   {
     // Given
     FakeSystemSessions sessions = new FakeSystemSessions();
-    sessions.PutSystem(WorkingFolder, FakeOpenSystem.NewSystem("shop", "Shop"));
+    sessions.PutSystem("/work/shop/shop.vas", FakeOpenSystem.NewSystem("shop", "Shop"));
     SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
     StringWriter output = new StringWriter();
     CommandCall call = new CommandCall(null, false, output);
@@ -35,10 +35,10 @@ public class SystemFolderRunnerTests
   {
     // Given
     FakeSystemSessions sessions = new FakeSystemSessions();
-    sessions.FailOpenWith(new SystemFolderException("This folder isn't a system folder: it has no system.json."));
+    sessions.FailOpenWith(new SystemFolderException("This folder isn't a system folder: it has no .vas system file."));
     SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
     StringWriter output = new StringWriter();
-    CommandCall call = new CommandCall("/elsewhere", false, output);
+    CommandCall call = new CommandCall("/elsewhere/shop.vas", false, output);
 
     // When
     int exitCode = await runner.Read(call, openSystem => new ComponentOutput("x", "x", null));
@@ -47,7 +47,26 @@ public class SystemFolderRunnerTests
     CliAnswer answer = new CliAnswer(exitCode, output.ToString());
     Assert.Equal(AnswerWriter.ErrorExitCode, answer.ExitCode);
     Assert.Equal(ErrorKinds.Folder, answer.ErrorKind);
-    Assert.Equal("This folder isn't a system folder: it has no system.json.", answer.Error.GetProperty("message").GetString());
+    Assert.Equal("This folder isn't a system folder: it has no .vas system file.", answer.Error.GetProperty("message").GetString());
+  }
+
+  [Fact]
+  public async Task Read_WithoutSystemWhenTheFolderHasNoSystemFile_FailsWithKindFolder()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    sessions.FailSystemFileInWith(new SystemFolderException("This folder isn't a system folder: it has no .vas system file."));
+    SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
+    StringWriter output = new StringWriter();
+    CommandCall call = new CommandCall(null, false, output);
+
+    // When
+    int exitCode = await runner.Read(call, openSystem => new ComponentOutput("x", "x", null));
+
+    // Then
+    CliAnswer answer = new CliAnswer(exitCode, output.ToString());
+    Assert.Equal(ErrorKinds.Folder, answer.ErrorKind);
+    Assert.Equal("This folder isn't a system folder: it has no .vas system file.", answer.Error.GetProperty("message").GetString());
   }
 
   [Fact]

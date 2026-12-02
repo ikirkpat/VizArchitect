@@ -20,7 +20,7 @@ public class LockCommandsTests
     Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
     Assert.Equal("session-1", answer.Result.GetProperty("session").GetString());
     Assert.True(answer.Result.TryGetProperty("since", out _));
-    Assert.Equal("session-1", sessions.SessionsByFolder[CliRun.DefaultWorkingFolder]);
+    Assert.Equal("session-1", sessions.SessionsBySystemFile[CliRun.DefaultSystemFile]);
   }
 
   [Fact]
@@ -38,6 +38,38 @@ public class LockCommandsTests
     // Then
     Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
     Assert.Equal(new[] { "session-1" }, sessions.EndedSessions);
-    Assert.Empty(sessions.SessionsByFolder);
+    Assert.Empty(sessions.SessionsBySystemFile);
+  }
+
+  [Fact]
+  public async Task Lock_WithoutSystemWhenTheFolderHasTwoSystemFiles_FailsWithKindFolder()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    sessions.PutSystem("/work/shop/shop.vas", FakeOpenSystem.NewSystem("shop", "Shop"));
+    sessions.PutSystem("/work/shop/store.vas", FakeOpenSystem.NewSystem("store", "Store"));
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("lock");
+
+    // Then
+    Assert.Equal(AnswerWriter.ErrorExitCode, answer.ExitCode);
+    Assert.Equal(ErrorKinds.Folder, answer.ErrorKind);
+  }
+
+  [Fact]
+  public async Task Unlock_WithoutSystemWhenTheFolderHasNoSystemFile_FailsWithKindFolder()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("unlock", "--session", "session-1");
+
+    // Then
+    Assert.Equal(AnswerWriter.ErrorExitCode, answer.ExitCode);
+    Assert.Equal(ErrorKinds.Folder, answer.ErrorKind);
   }
 }

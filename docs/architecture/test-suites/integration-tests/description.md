@@ -11,7 +11,7 @@ works against real files:
 1. **Save and open round trip.** What `JsonSystemFolderStore` saves, it opens again unchanged —
    the system, its components, and their details. The same goes for `JsonCodeLocationSettings`:
    a code location stored for a system folder comes back when asked for.
-2. **The exact file layout on disk.** A saved system folder has `system.json` at its root and one
+2. **The exact file layout on disk.** A saved system folder has its system file, `<system-id>.vas`, at its root and one
    `components/<component-id>.json` file per component. Other tools and people read these files,
    so their names, places, and contents are checked directly, not only through the store.
 3. **Reading real code.** The C# adapter (`VizArchitect.CodePort.Net`) reads the right public

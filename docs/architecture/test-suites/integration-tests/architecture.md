@@ -65,17 +65,17 @@ A test asserts against two things:
 - **What comes back.** For a round trip, the loaded system (or settings entry) has the same values
   that were saved.
 - **The files on disk.** For layout, read the folder directly with `File` and `Directory` and check
-  that `system.json` is at the root and each component is at `components/<component-id>.json`,
+  that `<system-id>.vas` is at the root and each component is at `components/<component-id>.json`,
   with the expected content. For a save that deletes files or must leave no temporary files
   behind, list the folder and check exactly what's there.
 
 ```csharp
-Assert.True(File.Exists(Path.Combine(folder.Path, "system.json")));
+Assert.True(File.Exists(Path.Combine(folder.Path, "orders-api.vas")));
 Assert.True(File.Exists(Path.Combine(folder.Path, "components", "orders-api.json")));
 ```
 
 Failures are checked with `Assert.Throws<...>` (for example, loading a folder with no
-`system.json`).
+`.vas` file, or with two).
 
 ## Naming and organization
 

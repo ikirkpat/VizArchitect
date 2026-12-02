@@ -62,7 +62,7 @@ flowchart TB
         Toolkit["CommunityToolkit.Mvvm\n(external)"]
     end
 
-    SystemFolder[("System folder\nsystem.json, components/*.json,\nbuild-units/*.json, code/*.json,\nexternal-packages/*.json")]
+    SystemFolder[("System folder\n<system-id>.vas, components/*.json,\nbuild-units/*.json, code/*.json,\nexternal-packages/*.json")]
     UserCode[("The user's code\n.csproj + .cs, read only")]
     MachineSettings[("Machine settings\napp-data/VizArchitect/code-locations.json")]
     CodeEditor[["Architect's code editor\n(separate process)"]]

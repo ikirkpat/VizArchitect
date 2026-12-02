@@ -147,7 +147,7 @@ public class OwnershipColorTests
     FakeSystemSessions sessions = new FakeSystemSessions();
     sessions.PutSystem(folderPath, new FakeOpenSystem(saved, folderPath, false));
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    dialogs.AnswerFolderToOpen(folderPath);
+    dialogs.AnswerSystemFileToOpen(folderPath);
     return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
   }
 

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
+using VizArchitect.Core.Api;
 
 namespace VizArchitect.App.Desktop.Dialogs;
 
@@ -25,7 +26,29 @@ public sealed class AvaloniaDialogService : IDialogService
   public Task<string?> PickFolderToSave() => PickFolder(DialogText.PickFolderToSaveTitle, null);
 
   /// <inheritdoc />
-  public Task<string?> PickFolderToOpen() => PickFolder(DialogText.PickFolderToOpenTitle, null);
+  public async Task<string?> PickSystemFileToOpen()
+  {
+    IStorageProvider storage = getOwner().StorageProvider;
+    string systemFilePattern = "*" + SystemFileFormat.Extension;
+    FilePickerFileType systemFiles = new FilePickerFileType(DialogText.SystemFileTypeName)
+    {
+      Patterns = new[] { systemFilePattern },
+    };
+    FilePickerOpenOptions options = new FilePickerOpenOptions
+    {
+      Title = DialogText.PickSystemFileToOpenTitle,
+      AllowMultiple = false,
+      FileTypeFilter = new[] { systemFiles },
+    };
+
+    IReadOnlyList<IStorageFile> files = await storage.OpenFilePickerAsync(options);
+    if (files.Count == 0)
+    {
+      return null;
+    }
+
+    return files[0].TryGetLocalPath();
+  }
 
   /// <inheritdoc />
   public Task<string?> PickCodeFolder() => PickFolder(DialogText.PickCodeFolderTitle, null);

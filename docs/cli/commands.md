@@ -6,8 +6,9 @@ does, what it takes, what it prints, how it can fail, and gives a real example.
 How to read the entries:
 
 - **Takes:** arguments in `<angle brackets>` are required. Options marked **required** must be
-  given. Every command also takes `--folder <path>` (the system folder; defaults to the current
-  folder) and `--text` (readable text for a person instead of JSON).
+  given. Every command also takes `--system <file>` (the system file, `<id>.vas`; defaults to the
+  one `.vas` file in the current folder) and `--text` (readable text for a person instead of
+  JSON). `system create`, `describe` and `man` don't take `--system`.
 - **Prints:** the result's shape. See [answers-and-failures.md](answers-and-failures.md) for what
   each field means, or run `describe`.
 - **Fails with:** the failure kinds it can give. See
@@ -18,7 +19,8 @@ How to read the entries:
   `VIZARCHITECT_SESSION`); without a session, the change holds the edit lock only while it runs.
   See [guides/edit-lock.md](guides/edit-lock.md).
 
-The examples run in a system folder called `shop`, so they leave out `--folder`.
+The examples run in a system folder called `shop`, holding `shop.vas`, so they leave out
+`--system`.
 
 ## Help
 
@@ -72,14 +74,14 @@ $ vizarchitect system show
 
 ### `system create <folder>`
 
-Creates a system and saves it straight into a folder that's empty or doesn't exist yet. Takes no
-edit lock.
+Creates a system and saves it straight into a folder that's empty or doesn't exist yet. Its system
+file is named after its ID (`--id shop` writes `shop.vas`). Takes no edit lock.
 
 - **Takes:** `<folder>` (the new system's folder), `--id` **required**, `--name` **required**,
   `--description`.
 - **Prints:** the system's details, as `system show`.
-- **Fails with:** `usage`, `disk`, `rule` (the folder already holds a system or isn't empty, or
-  the ID or name breaks a rule).
+- **Fails with:** `usage`, `disk`, `rule` (the folder already holds a `.vas` file or isn't empty,
+  or the ID or name breaks a rule).
 
 ```console
 $ vizarchitect system create ~/systems/shop --id shop --name Shop --description "The online shop"
@@ -88,7 +90,9 @@ $ vizarchitect system create ~/systems/shop --id shop --name Shop --description 
 
 ### `system edit`
 
-Changes the system's ID, name or description. Options left out keep what's there.
+Changes the system's ID, name or description. Options left out keep what's there. A new ID
+renames the system file straight away (`--id store` turns `shop.vas` into `store.vas`), so name
+the new file in later commands that pass `--system`.
 
 - **Takes:** `--id`, `--name`, `--description`, `--session`.
 - **Prints:** the system's details, as `system show`.

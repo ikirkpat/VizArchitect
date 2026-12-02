@@ -22,7 +22,7 @@ carry. It references no NuGet packages.
   `ExternalSystemDto`, `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `LinkEndRef`, `SourcePointDto`, `LinkTargetsDto`,
   `LinkPairDto`, `LinkTargetDto`, `BuildUnitRef`, `LanguageAdapterDto`, `ExternalPackageDto`,
   `CodeOwnerRef`, `CodeMapRequest`, `CodeScopeRef`, `CodeBoxRef`, `CodeMapDto`, `CodeBoxDto`,
-  `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`), `EditLockHolder`, and `OpenSystemChangedEventArgs`. `ItemKind` is in
+  `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`), `EditLockHolder`, `OpenSystemChangedEventArgs`, and `SystemFileFormat` (the system file's extension, `.vas`, a constant the desktop's file picker filters by). `ItemKind` is in
   `VizArchitect.Domain.Common`.
 
 Front ends depend on this module and on `VizArchitect.Domain.Common`. Core implements the
@@ -61,9 +61,11 @@ Screens re-read `Current` when `Changed` is raised, instead of using a value the
 `GenerateCode` and `RefreshAllCode` are writes that return `Task`, and `SetCodeGrouping` returns
 `void`. Only reads return values: `Current`, `CodeLocations`, `CodePathFor`, `SourcePointsOn`,
 `LinkTargetsFor`, `LanguageAdapters`, `IntegrationPatterns`, `IsGenerating`, `CodeMapFor`, `EditLock`, `CanEdit`, `CheckFolder`, the two
-factories on `ISystemSessions` (`CreateNew`, `Open`, which takes an optional editor ID: a session's
-token, or null for the desktop or a one-off command), and `StartEditSession`, which returns the
-session's token. `TakeOverEditLock`, `Close` and `EndEditSession` are writes like the rest, and
+factories on `ISystemSessions` (`CreateNew`, and `Open`, which takes the system file's path and an
+optional editor ID: a session's token, or null for the desktop or a one-off command),
+`SystemFileIn`, which gives the one `.vas` file in a folder, `SystemNameIn`, which reads only the
+system's name from its system file (for a screen to show while it opens), and `StartEditSession`, which takes the
+system file's path and returns the session's token. `TakeOverEditLock`, `Close` and `EndEditSession` are writes like the rest, and
 every write may throw `EditLockedException`. `CodeMapFor` is a read that does the map's
 thinking: the app passes what's shown and expanded, and draws what comes back. Each box carries
 its `Spot`: where its code is on this machine (full path, path inside the code location, line) or

@@ -27,7 +27,7 @@ public class ReloadTests
     FakeSystemSessions sessions = new FakeSystemSessions();
     sessions.PutSystem(folderPath, openSystem);
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    dialogs.AnswerFolderToOpen(folderPath);
+    dialogs.AnswerSystemFileToOpen(folderPath);
     MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
     MainWindow window = new MainWindow(viewModel);
     window.Show();

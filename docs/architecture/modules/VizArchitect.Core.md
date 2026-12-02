@@ -63,8 +63,10 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   patterns use. It's fixed in code and never saved, and links refer to its entries by ID. Every
   domain rule lives here. It uses `ItemId`, `CodePath` and `DomainRuleException` from
   `VizArchitect.Domain.Common`, and depends on nothing else in the module.
-- **`Editing/`** — the open system and its unsaved work. `SystemSessions` starts or opens a system
-  and hands back an `OpenSystem`; `OpenSystem` holds the system with every change applied plus the
+- **`Editing/`** — the open system and its unsaved work. `SystemSessions` starts a system, or opens one
+  by its system file (turning it into its folder with `ISystemFolderStore.FolderOf`), and hands back
+  an `OpenSystem`, which is keyed by the folder from then on (`SystemFileIn` finds a folder's
+  system file); `OpenSystem` holds the system with every change applied plus the
   list of pending changes, and saves them. `ISystemChange` is here too, and
   `SystemChangedEventArgs`, which `OpenSystem.Changed` raises with the change just applied.
   `EditLock` takes, refreshes (a 30-second heartbeat while it protects unsaved work or a
@@ -137,7 +139,9 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `BuildUnitFileDocument`, `ExternalSystemFileDocument`, `SystemLinkFileDocument`,
   `BuildUnitCodeFileDocument`, `CodeNodeFileDocument`, `CodeLinkFileDocument` and
   `ExternalPackageFileDocument` are the file shapes (`CodeFiles` maps the code ones), `FolderCheck` says whether a folder can take a new
-  system, and `SafeFileWriter` writes files safely. `IEditLockStore` (`JsonEditLockStore`, the
+  system, `FolderOf` and `SystemFileIn` find and check the system file (`SystemFileFormat.Extension`,
+  from `VizArchitect.Core.Api`), `SystemNameIn` reads only the name from it, for a front end to
+  show while the system opens, and `SafeFileWriter` writes files safely. `IEditLockStore` (`JsonEditLockStore`, the
   `.vizarchitect.lock` record, `EditLockRecord`, `EditLockFileDocument`), `IFolderWatcher`
   (`FileSystemFolderWatcher`), `FolderStamp` and `ISystemFolderStore.StampOf` let apps take turns
   and notice each other's saves. `IDiskProbe` (`FileSystemDiskProbe`) says whether a path is a file
@@ -192,18 +196,23 @@ When the files depend on the system's state, work them out in `ApplyTo`, as
 its owner's ID). `RemoveComponentChange` adds its build units' files to `FilesToDelete`, and
 `EditComponentChange` with a new ID rewrites its build units' files under the new ID and deletes the
 old ones, since their file names carry the component's ID. A link is saved in its source's file (a
-build unit's, an external system's, or `system.json`), so `AddIntegrationChange` and
+build unit's, an external system's, or the system file), so `AddIntegrationChange` and
 `RemoveIntegrationChange` write that file. `RemoveBuildUnitChange`, `RemoveComponentChange`,
 `RemoveExternalSystemChange`, and `EditBuildUnitChange` / `EditComponentChange` /
 `EditExternalSystemChange` with a new ID also write the files of other items whose links pointed
 at what changed,
 worked out in `ApplyTo` with `SoftwareSystem.SourcesLinkingTo` / `SourcesLinkingInto` (and the
 `LinkFiles` helper). `EditSystemDetailsChange` with a new ID also rewrites every external system
-file, since each records its owner's ID. `OpenSystem.Save` merges every change's
+file, since each records its owner's ID. The system file's name follows the ID without the change
+listing anything: the store writes `ItemRef.TheSystem` as `<system ID>.vas`, then deletes every
+other `.vas` file at the folder's top, new file first so a failed save never leaves the folder
+without one
+([decision D2](../../../specs/013-system-file-extension/architecture/decisions/file-follows-id/question.md)).
+`OpenSystem.Save` merges every change's
 lists, drops writes for items that no longer exist, and turns them into deletes. `GenerateCodeChange` writes the code file of each build unit it read, the build unit files of build
 units it added or whose generated "source reference" links changed, and the files of the external
 packages it touched, and deletes the files of packages nothing uses any more; after a Refresh All
-it also writes `system.json`. Removing or re-IDing a build unit or component deletes or renames
+it also writes the system file. Removing or re-IDing a build unit or component deletes or renames
 its code files too, and a new ID rewrites the code files of other build units whose code links end
 in it. Reading code is slow, so `CodeGeneration` reads before the change is made and `ApplyTo` only
 applies what was read. To add a new kind
@@ -343,7 +352,8 @@ the path isn't set.
 
 ## The system folder: one JSON file per item, with its own file shapes
 
-A system folder holds `system.json` at the root, one `components/<component-id>.json` per
+A system folder holds one system file at the root, `<system-id>.vas` (exactly one `.vas` file makes
+a folder a system folder; any `.vas` name opens), one `components/<component-id>.json` per
 component, recording its owner's ID, and one `build-units/<component-id>.<build-unit-id>.json` per
 build unit, recording its owner component's ID, and one `external-systems/<id>.json` per external
 system, recording its owner's ID and its outgoing links, one `code/<component-id>.<build-unit-id>.json`
@@ -356,19 +366,22 @@ since build unit IDs are unique only within their component
 The folder may also hold `.vizarchitect.lock` (`JsonSystemFolderStore.EditLockFileName`), which
 isn't part of the system: the store leaves it, and half-written `*.saving` files, out of stamps,
 and a folder holding only it is still empty enough for a new system.
-`JsonSystemFolderStore` keeps the file names in constants (`SystemFileName`,
-`ComponentsFolderName`, `BuildUnitsFolderName`, `ExternalSystemsFolderName`, `CodeFolderName`,
-`ExternalPackagesFolderName`, `ItemFileExtension`). Enums are written as camelCase strings.
+`JsonSystemFolderStore` keeps the file names in constants (`SystemFileExtension`, from
+`SystemFileFormat.Extension`, `ComponentsFolderName`, `BuildUnitsFolderName`,
+`ExternalSystemsFolderName`, `CodeFolderName`, `ExternalPackagesFolderName`, `ItemFileExtension`),
+and its user-facing messages about the system file too (`NoSystemFileMessage`,
+`SeveralSystemFilesMessageFormat`, `NotASystemFileMessageFormat`, …). `CheckFolder` refuses a folder
+holding any `.vas` file as already holding a system. Enums are written as camelCase strings.
 
 - What a file holds is a separate record in `Storage/` (`SystemFileDocument`,
   `ComponentFileDocument`, `BuildUnitFileDocument`, `ExternalSystemFileDocument`), with IDs as plain strings. A build unit's
   file holds its outgoing links as `integrations` (`IntegrationFileDocument`), by ID.
-  `system.json` and each external system's file hold their outgoing links as `integrations`
+  The system file and each external system's file hold their outgoing links as `integrations`
   (`SystemLinkFileDocument`), naming the target system by ID. Domain types are
   never serialized directly; the store maps between the two.
 - Both JSON classes use `JsonSerializerDefaults.Web` (camelCase names) with `WriteIndented = true`
   and `IndentSize = 2`.
-- `system.json` carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `5`; version 1
+- The system file carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `5`; version 1
   folders, which have no build units, version 2 folders, which have no links, version 3
   folders, which have no external systems, and version 4 folders, which have no generated code,
   still open). `Load` refuses a folder written with a newer
@@ -389,7 +402,8 @@ moves it over the real file. A failure part-way never leaves a half-written file
 
 When a system folder can't be read, `JsonSystemFolderStore.Load` throws `SystemFolderException`
 with a user-facing message naming the file at fault, and keeps the original as the inner
-exception. It wraps each kind of problem the same way: a missing `system.json`, JSON that can't be
+exception. It wraps each kind of problem the same way: a file that isn't a `.vas` file, a
+system file that isn't there, a folder with no `.vas` file or with more than one, JSON that can't be
 parsed (`ReadDocument`), a bad ID (`ParseId`), a component file owned by another system, a build
 unit file whose name doesn't match its data or whose component isn't in the system, an external system file owned by another system, a link to
 a system that isn't there, a code file whose build unit isn't in the system, an external package

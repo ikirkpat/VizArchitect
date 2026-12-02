@@ -44,11 +44,11 @@ public sealed class LockCommands
     command.SetAction(parseResult =>
     {
       CommandCall call = options.CallFrom(parseResult);
-      string folderPath = runner.FolderPathOf(call);
 
       return runner.Run(call, async () =>
       {
-        string token = await sessions.StartEditSession(folderPath);
+        string systemFilePath = runner.SystemFilePathOf(call);
+        string token = await sessions.StartEditSession(systemFilePath);
         return new SessionOutput(token, DateTimeOffset.Now);
       });
     });
@@ -72,7 +72,6 @@ public sealed class LockCommands
     command.SetAction(parseResult =>
     {
       CommandCall call = options.CallFrom(parseResult);
-      string folderPath = runner.FolderPathOf(call);
 
       return runner.Run(call, () =>
       {
@@ -81,7 +80,8 @@ public sealed class LockCommands
           throw new FormatException(CliText.NoSessionToEndReason);
         }
 
-        sessions.EndEditSession(folderPath, call.SessionId);
+        string systemFilePath = runner.SystemFilePathOf(call);
+        sessions.EndEditSession(systemFilePath, call.SessionId);
         object result = new EmptyOutput();
         return Task.FromResult(result);
       });

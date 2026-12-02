@@ -11,8 +11,8 @@ public static class CliText
   public const string AppDescription =
     "VizArchitect's command-line app: look at and change a system folder. Every answer is JSON unless --text is given. Read `vizarchitect man` (or `man vizarchitect` after `vizarchitect man --install`) and the docs folder beside the app; `describe` gives its path.";
 
-  /// <summary>Describes the <c>--folder</c> option.</summary>
-  public const string FolderOption = "The system folder to work on. Defaults to the current folder.";
+  /// <summary>Describes the <c>--system</c> option.</summary>
+  public const string SystemOption = "The system file (.vas) to work on. Defaults to the one .vas file in the current folder.";
 
   /// <summary>Describes the <c>--text</c> option.</summary>
   public const string TextOption = "Print readable text instead of JSON.";
@@ -39,7 +39,8 @@ public static class CliText
   public const string SystemResult = "{ id, name, description?, codeGrouping, lastRefreshedAt?, codeLocation? }";
 
   /// <summary>Describes the folder argument of <c>system create</c>.</summary>
-  public const string NewSystemFolderArgument = "The folder to save the new system in: empty, or not there yet.";
+  public const string NewSystemFolderArgument =
+    "The folder to save the new system in: empty, or not there yet. The system file is named after the system's ID.";
 
   /// <summary>Describes an <c>--id</c> option.</summary>
   public const string IdOption = "The item's ID: a-z, 0-9 and -, starting with a letter.";
@@ -351,7 +352,7 @@ public static class CliText
 
   /// <summary>When a command gives this failure, and what to do next.</summary>
   public const string FolderFailureWhen =
-    "The folder isn't a system folder (it has no root index file), or can't be read. Check --folder.";
+    "The file isn't a system file (.vas), isn't there, or has another .vas file beside it; without --system, the current folder has no .vas file or several; or the folder can't be read. Check --system.";
 
   /// <summary>When a command gives this failure, and what to do next.</summary>
   public const string DiskFailureWhen =

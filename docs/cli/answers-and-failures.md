@@ -45,8 +45,8 @@ Agents should leave it off.
 | Kind | What causes it | What to do next |
 |---|---|---|
 | `usage` | The command line is wrong: an unknown command or option, a missing argument, or text such as a scope or ID that can't be read. | Fix the command line. Check it with `describe`. |
-| `folder` | The folder isn't a system folder (it has no root index file, `system.json`), or can't be read. | Check `--folder`, or run the command in the system folder. |
-| `rule` | A change breaks one of the product's rules: an ID already in use, an item that doesn't exist, a link its pattern doesn't allow, or a folder that already holds a system. | Nothing was saved. Read `error.message`; it says which rule. Fix the input and try again. |
+| `folder` | The system file can't be opened: it isn't a `.vas` file, isn't there, or has another `.vas` file beside it; or, without `--system`, the current folder holds no `.vas` file or several; or the folder can't be read. | Check `--system`, or run the command in the system folder. |
+| `rule` | A change breaks one of the product's rules: an ID already in use, an item that doesn't exist, a link its pattern doesn't allow, or a folder that already holds a system (a `.vas` file). | Nothing was saved. Read `error.message`; it says which rule. Fix the input and try again. |
 | `locked` | Another app holds the system's edit lock. | Nothing was saved. Read `error.lock` (below). If it's your own session, pass its token with `--session` or `VIZARCHITECT_SESSION`. If it's the desktop, wait for its user to save or discard. See [guides/edit-lock.md](guides/edit-lock.md). |
 | `disk` | A file couldn't be read or written. | Check the path and its permissions, then try again. |
 

@@ -3,7 +3,7 @@
 A system folder is the folder of files that holds one system: its details, its actual state and
 its plans. It points to where the system's code lives but doesn't contain the code. The app makes
 it at the system's first **File → Save**, in a place the user picks, and the user comes back to the
-system later by opening the folder from the File menu. Sharing the folder is how people give
+system later by opening its system file from the File menu. Sharing the folder is how people give
 someone the system: the team shares it however it likes, for example by committing it to the
 repository, and VizArchitect just opens it. Both the desktop app and the command-line app work on
 it, and can do so at the same time.
@@ -15,8 +15,8 @@ it, and can do so at the same time.
   or a system is refused, and the user is told why.
 - The folder comes into being at the system's first save. If the user backs out of picking a
   folder, nothing is saved and the work stays in the app as unsaved work.
-- A folder is recognized as a system folder by its root index file, which describes the system.
-  A folder without one can't be opened as a system.
+- A folder is recognized as a system folder by its system file: exactly one `.vas` file, named
+  after the system's ID. A folder with none, or with more than one, can't be opened as a system.
 - Nothing specific to one machine is saved in the folder, so it works on any team member's machine.
   A code location is only kept in it as a path relative to the folder. The one exception is the
   lock file the apps use to take turns editing (the [Edit Lock](edit-lock.md)): it's ignored when
@@ -37,8 +37,8 @@ it, and can do so at the same time.
 - In the command-line app, a system can be created straight into a folder that's empty or doesn't
   exist yet.
 - System folders never refer to each other.
-- Opening the folder doesn't read the code, so it stays fast. The app never reopens the last
-  folder on its own; it starts with no system open.
+- Opening the system file doesn't read the code, so it stays fast. The app never reopens the last
+  system on its own; it starts with no system open.
 - Its files should be readable by people, unless that would noticeably slow the product down.
 - Merge conflicts in a shared folder are the team's to resolve; VizArchitect doesn't handle them.
 
@@ -50,24 +50,25 @@ system's Code Location points; the system folder may sit inside it, but only poi
 - **Domain** — no class of its own: the open system knows its folder's path (`OpenSystem.FolderPath`,
   `src/Core/VizArchitect.Core/Editing/OpenSystem.cs`), which is empty until the first save.
   `SystemSessions` (`src/Core/VizArchitect.Core/Editing/SystemSessions.cs`) checks a folder can
-  hold a new system and opens one.
+  hold a new system and opens one by its system file.
 - **Data** — `ISystemFolderStore` (`src/Core/VizArchitect.Core/Storage/ISystemFolderStore.cs`),
   kept as JSON by `JsonSystemFolderStore`
-  (`src/Core/VizArchitect.Core/Storage/JsonSystemFolderStore.cs`): `system.json` at the root
+  (`src/Core/VizArchitect.Core/Storage/JsonSystemFolderStore.cs`): the system file, `<system-id>.vas`, at the root
   (`SystemFileDocument`) and one `components/<id>.json` per component (`ComponentFileDocument`).
   `FolderCheck` (`src/Core/VizArchitect.Core/Storage/FolderCheck.cs`) says whether a folder can be
   used and why not, `SafeFileWriter` (`src/Core/VizArchitect.Core/Storage/SafeFileWriter.cs`)
   makes sure a failed save never leaves a file half written, and `SystemFolderException`
   (`src/Core/VizArchitect.Core/Storage/SystemFolderException.cs`) reports a folder that can't be
   read.
-- **UI** — picked with "Choose an empty folder for the system" at a first save and "Open a system
-  folder" from File → Open system (`AvaloniaDialogService`,
+- **UI** — picked with "Choose an empty folder for the system" at a first save, and reopened by
+  picking its system file with "Open a system file" from File → Open system (`AvaloniaDialogService`,
   `src/Apps/VizArchitect.App.Desktop/Dialogs/AvaloniaDialogService.cs`, with wording in
   `DialogText`, `src/Apps/VizArchitect.App.Desktop/Views/DialogText.cs`).
 
 **Related:**
 
-- **holds one** [System](../map/system.md) — its details, in the root index file
+- **holds one** [System File](system-file.md) — named after the system's ID
+- **holds one** [System](../map/system.md) — its details, in the system file
 - **holds one** [Actual State](../map/actual-state.md)
 - **holds many** [External System](../map/external-system.md) — one `external-systems/<id>.json`
   file each
@@ -77,6 +78,7 @@ system's Code Location points; the system folder may sit inside it, but only poi
   folder as a path relative to it
 
 **Sources:** [Request 001](../../../specs/001-initialize-system-components/request.md),
+[Request 013](../../../specs/013-system-file-extension/request.md),
 [Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Storage/`,
 `src/Core/VizArchitect.Core/Editing/OpenSystem.cs`,
 `src/Core/VizArchitect.Core/Editing/SystemSessions.cs`,

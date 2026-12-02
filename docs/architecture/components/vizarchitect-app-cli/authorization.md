@@ -16,7 +16,7 @@ There is one kind of caller: whoever runs the command, a person or an AI agent.
 
 | Caller | Identified by | Access granted by | Scoped to |
 |---|---|---|---|
-| Local user or agent | Nothing — the app doesn't identify the caller; a session token names a session, not a person | Running the app | Every system folder named with `--folder` (or the current folder) and the user's own app-data settings file, as far as the OS lets their account read and write them |
+| Local user or agent | Nothing — the app doesn't identify the caller; a session token names a session, not a person | Running the app | Every system folder whose system file is named with `--system` (or the current folder's) and the user's own app-data settings file, as far as the OS lets their account read and write them |
 
 A session token (`lock`'s `session`) only lets commands share one hold on the edit lock; anyone
 holding the token can use it, and the desktop app can take the session over.

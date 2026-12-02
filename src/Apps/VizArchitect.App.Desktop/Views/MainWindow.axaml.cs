@@ -38,6 +38,9 @@ public partial class MainWindow : Window
   /// <summary>The name of View → Reset Layout.</summary>
   public const string ResetLayoutMenuItemName = "ResetLayoutMenuItem";
 
+  /// <summary>The name of the overlay shown over the window while a system opens.</summary>
+  public const string OpeningOverlayName = "OpeningOverlay";
+
   /// <summary>The name of the map of the open system.</summary>
   public const string MapViewName = "MapView";
 
@@ -109,6 +112,7 @@ public partial class MainWindow : Window
     DataContext = viewModel;
     SetMenuShortcuts(viewModel);
     viewModel.CloseRequested += OnCloseRequested;
+    Opened += OnOpened;
     Closing += OnClosing;
   }
 
@@ -140,6 +144,13 @@ public partial class MainWindow : Window
     binding.Gesture = gesture;
     binding.Command = command;
     KeyBindings.Add(binding);
+  }
+
+  // The system file the app was started with opens once the window shows, so an error about it
+  // has the window as its owner.
+  private async void OnOpened(object? sender, EventArgs args)
+  {
+    await viewModel.OpenStartupSystemFile();
   }
 
   private void OnCloseRequested(object? sender, EventArgs args)

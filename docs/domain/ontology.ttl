@@ -87,9 +87,13 @@
     rdfs:label "Edit Lock" ;
     rdfs:comment "Which app may change a system right now: one app at a time holds it, and while one does, every other app can only read the system." .
 
+:SystemFile a owl:Class ;
+    rdfs:label "System File" ;
+    rdfs:comment "The one .vas (VizArchitect System) file at the top of a system folder, named after the system's ID, that describes the system and that people open to open it." .
+
 :SystemFolder a owl:Class ;
     rdfs:label "System Folder" ;
-    rdfs:comment "The folder that holds one system's details, actual state and plans, and that people share to give someone the system." .
+    rdfs:comment "The folder that holds one system's system file, details, actual state and plans, and that people share to give someone the system." .
 
 # Tools
 :CodeEditor a owl:Class ;
@@ -183,6 +187,11 @@
 :controlsWhoMayChangeSystem a owl:ObjectProperty ;
     rdfs:label "controls who may change" ;
     rdfs:domain :EditLock ;
+    rdfs:range :System .
+
+:describesSystem a owl:ObjectProperty ;
+    rdfs:label "describes" ;
+    rdfs:domain :SystemFile ;
     rdfs:range :System .
 
 :endsAtBuildUnit a owl:ObjectProperty ;
@@ -344,6 +353,11 @@
     rdfs:label "holds one" ;
     rdfs:domain :SystemFolder ;
     rdfs:range :System .
+
+:holdsSystemFile a owl:ObjectProperty ;
+    rdfs:label "holds one" ;
+    rdfs:domain :SystemFolder ;
+    rdfs:range :SystemFile .
 
 :integrationPatternRollsUpIntoIntegrationPattern a owl:ObjectProperty ;
     rdfs:label "rolls up into" ;

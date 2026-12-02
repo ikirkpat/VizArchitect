@@ -50,7 +50,7 @@ inside the repository.
   used (`OpenSystem.CodeLocation`). This machine's own is `MachineCodeLocation`
   (`src/Core/VizArchitect.Core/Settings/MachineCodeLocation.cs`), and the two kinds are named by
   `CodeLocationSource` (`src/Core/VizArchitect.Core/Settings/CodeLocationSource.cs`).
-- **Data** — the shared one is the `codeLocation` field of the system folder's `system.json`
+- **Data** — the shared one is the `codeLocation` field of the system folder's system file, `<system-id>.vas`
   (`SystemFileDocument`, `src/Core/VizArchitect.Core/Storage/SystemFileDocument.cs`). This
   machine's own, and the pick, are kept in `code-locations.json` in the user's app-data folder,
   keyed by each system folder's full path, by `JsonCodeLocationSettings`

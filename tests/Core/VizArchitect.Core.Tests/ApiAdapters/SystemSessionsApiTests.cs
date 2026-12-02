@@ -44,11 +44,12 @@ public class SystemSessionsApiTests
     // Given
     FakeSystemFolderStore store = new FakeSystemFolderStore();
     string folderPath = Path.GetFullPath("/systems/shop");
+    string systemFilePath = Path.Combine(folderPath, "shop.vas");
     store.PutSystem(folderPath, new SoftwareSystem(ItemId.Parse("shop"), "Shop", null));
     SystemSessionsApi sessions = NewSessions(store);
 
     // When
-    IOpenSystem openSystem = await sessions.Open(folderPath, null);
+    IOpenSystem openSystem = await sessions.Open(systemFilePath, null);
 
     // Then
     Assert.Equal("Shop", openSystem.Current.Name);
@@ -94,13 +95,14 @@ public class SystemSessionsApiTests
     FakeEditLockStore lockStore = new FakeEditLockStore();
     FakeClock clock = FakeClock.AtTen();
     string folderPath = Path.GetFullPath("/systems/shop");
+    string systemFilePath = Path.Combine(folderPath, "shop.vas");
     store.PutSystem(folderPath, new SoftwareSystem(ItemId.Parse("shop"), "Shop", null));
     lockStore.Put(folderPath, new EditLockRecord(EditLockRecord.SessionHolder, "session-1", "build-box", clock.Now, clock.Now));
     SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings(), lockStore, clock), FrontEnd.CommandLine);
     SystemSessionsApi api = new SystemSessionsApi(sessions, Array.Empty<ICodeAdapter>(), new FakeDiskProbe());
 
     // When
-    IOpenSystem openSystem = await api.Open(folderPath, "session-1");
+    IOpenSystem openSystem = await api.Open(systemFilePath, "session-1");
     openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
 
     // Then

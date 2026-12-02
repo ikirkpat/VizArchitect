@@ -51,7 +51,7 @@ public class JsonSystemFolderStoreTests
   }
 
   [Fact]
-  public async Task Save_WritesSystemJsonWithFormatVersionIdNameDescriptionCodeLocationAndLastRefreshed()
+  public async Task Save_WritesTheSystemFileWithFormatVersionIdNameDescriptionCodeLocationAndLastRefreshed()
   {
     // Given
     using TempFolder temp = new TempFolder();
@@ -62,7 +62,7 @@ public class JsonSystemFolderStoreTests
     await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
 
     // Then
-    string text = File.ReadAllText(temp.PathOf("system.json"));
+    string text = File.ReadAllText(temp.PathOf("shop.vas"));
     using JsonDocument json = JsonDocument.Parse(text);
     JsonElement root = json.RootElement;
     Assert.Equal(JsonSystemFolderStore.FormatVersion, root.GetProperty("formatVersion").GetInt32());
@@ -72,6 +72,83 @@ public class JsonSystemFolderStoreTests
     Assert.Equal(JsonValueKind.Null, root.GetProperty("codeLocation").ValueKind);
     Assert.Equal(JsonValueKind.Null, root.GetProperty("lastRefreshedAt").ValueKind);
     Assert.Contains("\n  \"", text);
+  }
+
+  [Fact]
+  public async Task Save_NewSystem_WritesTheSystemFileNamedAfterItsId()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("orders-api"), "Orders API", null);
+    system.AddComponent(OrdersId, "Orders", null);
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    ItemRef[] filesToWrite = new[] { ItemRef.TheSystem, ItemRef.ForComponent(OrdersId) };
+
+    // When
+    await store.Save(system, temp.Path, filesToWrite, Array.Empty<ItemRef>());
+
+    // Then
+    Assert.True(File.Exists(temp.PathOf("orders-api.vas")));
+    Assert.True(File.Exists(temp.PathOf(Path.Combine("components", "orders.json"))));
+    Assert.False(File.Exists(temp.PathOf("system.json")));
+  }
+
+  [Fact]
+  public async Task Save_NewSystem_SystemFileHoldsTheSystemDocument()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("orders-api"), "Orders API", "Takes orders");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+
+    // Then
+    using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("orders-api.vas")));
+    JsonElement root = json.RootElement;
+    Assert.Equal(5, root.GetProperty("formatVersion").GetInt32());
+    Assert.Equal("orders-api", root.GetProperty("id").GetString());
+    Assert.Equal("Orders API", root.GetProperty("name").GetString());
+    Assert.Equal("Takes orders", root.GetProperty("description").GetString());
+  }
+
+  [Fact]
+  public async Task Save_AfterTheIdChanged_RenamesTheSystemFile()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = new SoftwareSystem(ShopId, "Shop", null);
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    system.EditDetails(ItemId.Parse("store"), "Store", null);
+
+    // When
+    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+
+    // Then
+    Assert.True(File.Exists(temp.PathOf("store.vas")));
+    Assert.False(File.Exists(temp.PathOf("shop.vas")));
+    SoftwareSystem loaded = await store.Load(temp.Path);
+    Assert.Equal(ItemId.Parse("store"), loaded.Id);
+  }
+
+  [Fact]
+  public async Task Save_WithAHandNamedSystemFile_RenamesItToTheId()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = new SoftwareSystem(ShopId, "Shop", null);
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    File.Move(temp.PathOf("shop.vas"), temp.PathOf("my-system.vas"));
+
+    // When
+    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+
+    // Then
+    string[] systemFiles = Directory.GetFiles(temp.Path, "*.vas");
+    Assert.Equal(new[] { temp.PathOf("shop.vas") }, systemFiles);
   }
 
   [Fact]
@@ -132,7 +209,7 @@ public class JsonSystemFolderStoreTests
 
     // Then
     string[] everyFile = Directory.GetFiles(temp.Path, "*", SearchOption.AllDirectories);
-    string[] expectedFiles = new[] { temp.PathOf("system.json"), temp.PathOf(Path.Combine("components", "orders.json")) };
+    string[] expectedFiles = new[] { temp.PathOf("shop.vas"), temp.PathOf(Path.Combine("components", "orders.json")) };
     Assert.Equal(expectedFiles.Order(), everyFile.Order());
   }
 
@@ -197,14 +274,164 @@ public class JsonSystemFolderStoreTests
   }
 
   [Fact]
-  public async Task Load_AFolderWithoutSystemJson_ThrowsNotASystemFolder()
+  public void SystemFileIn_FolderWithOneVasFile_GivesItsFullPath()
   {
     // Given
     using TempFolder temp = new TempFolder();
+    File.WriteAllText(temp.PathOf("anything.vas"), "{}");
+    Directory.CreateDirectory(temp.PathOf("components"));
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
-    // When / Then
-    await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+    // When
+    string systemFilePath = store.SystemFileIn(temp.Path);
+
+    // Then
+    Assert.Equal(temp.PathOf("anything.vas"), systemFilePath);
+  }
+
+  [Fact]
+  public void SystemFileIn_FolderWithNoVasFile_ThrowsSystemFolderExceptionSayingSo()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    File.WriteAllText(temp.PathOf("system.json"), """{ "formatVersion": 5, "id": "shop", "name": "Shop" }""");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    SystemFolderException failure = Assert.Throws<SystemFolderException>(() => store.SystemFileIn(temp.Path));
+
+    // Then
+    Assert.Equal(JsonSystemFolderStore.NoSystemFileMessage, failure.Message);
+  }
+
+  [Fact]
+  public void SystemFileIn_FolderWithTwoVasFiles_ThrowsSystemFolderExceptionNamingThem()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    File.WriteAllText(temp.PathOf("shop.vas"), "{}");
+    File.WriteAllText(temp.PathOf("store.vas"), "{}");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    SystemFolderException failure = Assert.Throws<SystemFolderException>(() => store.SystemFileIn(temp.Path));
+
+    // Then
+    Assert.Contains("shop.vas", failure.Message);
+    Assert.Contains("store.vas", failure.Message);
+  }
+
+  [Fact]
+  public async Task SystemNameIn_FolderWithASystem_GivesItsName()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = new SoftwareSystem(ShopId, "Online Shop", null);
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+
+    // When
+    string name = await store.SystemNameIn(temp.Path);
+
+    // Then
+    Assert.Equal("Online Shop", name);
+  }
+
+  [Fact]
+  public void FolderOf_TheFoldersOnlyVasFile_GivesTheFolder()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    File.WriteAllText(temp.PathOf("shop.vas"), "{}");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    string folderPath = store.FolderOf(temp.PathOf("shop.vas"));
+
+    // Then
+    Assert.Equal(temp.Path, folderPath);
+  }
+
+  [Fact]
+  public void FolderOf_AFileNotEndingInVas_ThrowsNotASystemFileMessage()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    File.WriteAllText(temp.PathOf("system.json"), "{}");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    SystemFolderException failure = Assert.Throws<SystemFolderException>(() => store.FolderOf(temp.PathOf("system.json")));
+
+    // Then
+    string expected = string.Format(JsonSystemFolderStore.NotASystemFileMessageFormat, "system.json");
+    Assert.Equal(expected, failure.Message);
+  }
+
+  [Fact]
+  public void FolderOf_AVasFileThatIsntThere_ThrowsNoSuchFileMessage()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    File.WriteAllText(temp.PathOf("shop.vas"), "{}");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    string missingFile = temp.PathOf("store.vas");
+
+    // When
+    SystemFolderException failure = Assert.Throws<SystemFolderException>(() => store.FolderOf(missingFile));
+
+    // Then
+    string expected = string.Format(JsonSystemFolderStore.NoSuchSystemFileMessageFormat, missingFile);
+    Assert.Equal(expected, failure.Message);
+  }
+
+  [Fact]
+  public void FolderOf_AVasFileBesideAnother_ThrowsSeveralFilesMessage()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    File.WriteAllText(temp.PathOf("shop.vas"), "{}");
+    File.WriteAllText(temp.PathOf("store.vas"), "{}");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    SystemFolderException failure = Assert.Throws<SystemFolderException>(() => store.FolderOf(temp.PathOf("shop.vas")));
+
+    // Then
+    string expected = string.Format(JsonSystemFolderStore.SeveralSystemFilesMessageFormat, "shop.vas, store.vas");
+    Assert.Equal(expected, failure.Message);
+  }
+
+  [Fact]
+  public async Task Load_FolderWithAHandNamedVasFile_LoadsTheSystem()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = new SoftwareSystem(ShopId, "Shop", null);
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    File.Move(temp.PathOf("shop.vas"), temp.PathOf("my-system.vas"));
+
+    // When
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    Assert.Equal(ShopId, loaded.Id);
+  }
+
+  [Fact]
+  public async Task Load_FolderWithOnlySystemJson_ThrowsNoVasFileMessage()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    File.WriteAllText(temp.PathOf("system.json"), """{ "formatVersion": 5, "id": "shop", "name": "Shop" }""");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    SystemFolderException failure = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+
+    // Then
+    Assert.Equal(JsonSystemFolderStore.NoSystemFileMessage, failure.Message);
   }
 
   [Fact]
@@ -212,14 +439,14 @@ public class JsonSystemFolderStoreTests
   {
     // Given
     using TempFolder temp = new TempFolder();
-    File.WriteAllText(temp.PathOf("system.json"), "{ this isn't json");
+    File.WriteAllText(temp.PathOf("shop.vas"), "{ this isn't json");
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
     SystemFolderException failure = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
 
     // Then
-    Assert.Contains("system.json", failure.Message);
+    Assert.Contains("shop.vas", failure.Message);
   }
 
   [Fact]
@@ -229,7 +456,7 @@ public class JsonSystemFolderStoreTests
     using TempFolder temp = new TempFolder();
     int newerVersion = JsonSystemFolderStore.FormatVersion + 1;
     string json = $$"""{ "formatVersion": {{newerVersion}}, "id": "shop", "name": "Shop" }""";
-    File.WriteAllText(temp.PathOf("system.json"), json);
+    File.WriteAllText(temp.PathOf("shop.vas"), json);
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When / Then
@@ -310,7 +537,7 @@ public class JsonSystemFolderStoreTests
   {
     // Given
     using TempFolder temp = new TempFolder();
-    File.WriteAllText(temp.PathOf("system.json"), """{ "formatVersion": 1, "id": "shop", "name": "Shop" }""");
+    File.WriteAllText(temp.PathOf("shop.vas"), """{ "formatVersion": 1, "id": "shop", "name": "Shop" }""");
     Directory.CreateDirectory(temp.PathOf("components"));
     File.WriteAllText(temp.PathOf(Path.Combine("components", "orders.json")), """{ "id": "orders", "name": "Orders", "systemId": "shop" }""");
     JsonSystemFolderStore store = new JsonSystemFolderStore();
@@ -331,7 +558,7 @@ public class JsonSystemFolderStoreTests
   {
     // Given
     using TempFolder temp = new TempFolder();
-    File.WriteAllText(temp.PathOf("system.json"), """{ "formatVersion": 2, "id": "shop", "name": "Shop" }""");
+    File.WriteAllText(temp.PathOf("shop.vas"), """{ "formatVersion": 2, "id": "shop", "name": "Shop" }""");
     Directory.CreateDirectory(temp.PathOf("components"));
     File.WriteAllText(temp.PathOf(Path.Combine("components", "billing.json")), """{ "id": "billing", "name": "Billing", "systemId": "shop" }""");
     Directory.CreateDirectory(temp.PathOf("build-units"));
@@ -476,7 +703,7 @@ public class JsonSystemFolderStoreTests
     await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
 
     // Then
-    using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("system.json")));
+    using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("shop.vas")));
     JsonElement root = json.RootElement;
     Assert.Equal(JsonSystemFolderStore.FormatVersion, root.GetProperty("formatVersion").GetInt32());
     JsonElement saved = Assert.Single(root.GetProperty("integrations").EnumerateArray());
@@ -558,13 +785,13 @@ public class JsonSystemFolderStoreTests
     SystemFolderException failure = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
 
     // Then
-    Assert.Contains("system.json", failure.Message);
+    Assert.Contains("shop.vas", failure.Message);
     Assert.Contains("bank", failure.Message);
   }
 
   private static void WriteShop(TempFolder temp, string integrationsJson)
   {
-    File.WriteAllText(temp.PathOf("system.json"), $$"""{ "formatVersion": 4, "id": "shop", "name": "Shop", "integrations": {{integrationsJson}} }""");
+    File.WriteAllText(temp.PathOf("shop.vas"), $$"""{ "formatVersion": 4, "id": "shop", "name": "Shop", "integrations": {{integrationsJson}} }""");
   }
 
   private static void WriteExternalSystem(TempFolder temp, string id, string json)
@@ -593,7 +820,7 @@ public class JsonSystemFolderStoreTests
 
   private static void WriteOrdersWithWebAndDomain(TempFolder temp, int formatVersion, string webJson)
   {
-    File.WriteAllText(temp.PathOf("system.json"), $$"""{ "formatVersion": {{formatVersion}}, "id": "shop", "name": "Shop" }""");
+    File.WriteAllText(temp.PathOf("shop.vas"), $$"""{ "formatVersion": {{formatVersion}}, "id": "shop", "name": "Shop" }""");
     Directory.CreateDirectory(temp.PathOf("components"));
     File.WriteAllText(temp.PathOf(Path.Combine("components", "orders.json")), """{ "id": "orders", "name": "Orders", "systemId": "shop" }""");
     Directory.CreateDirectory(temp.PathOf("build-units"));
@@ -793,7 +1020,7 @@ public class JsonSystemFolderStoreTests
     await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
 
     // Then
-    using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("system.json")));
+    using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("shop.vas")));
     Assert.Equal(5, json.RootElement.GetProperty("formatVersion").GetInt32());
   }
 
@@ -913,7 +1140,7 @@ public class JsonSystemFolderStoreTests
 
     // Then
     Assert.Equal(CodeGrouping.Folder, loaded.CodeGrouping);
-    using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("system.json")));
+    using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("shop.vas")));
     Assert.Equal("folder", json.RootElement.GetProperty("codeGrouping").GetString());
   }
 }

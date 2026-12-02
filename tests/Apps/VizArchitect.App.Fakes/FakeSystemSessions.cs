@@ -4,8 +4,8 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.App.Fakes;
 
 /// <summary>
-/// Starts and opens <see cref="FakeOpenSystem"/>s for the app's tests. Folders to open and folder
-/// checks are queued by the test.
+/// Starts and opens <see cref="FakeOpenSystem"/>s for the app's tests. Systems are put by their
+/// system file, and folder checks are queued by the test.
 /// </summary>
 public sealed class FakeSystemSessions : ISystemSessions
 {
@@ -13,13 +13,15 @@ public sealed class FakeSystemSessions : ISystemSessions
   public const string BlankNameReason = "A name can't be blank.";
 
   private readonly Queue<FolderCheckDto> folderChecks = new Queue<FolderCheckDto>();
-  private readonly Dictionary<string, FakeOpenSystem> systemsByFolder = new Dictionary<string, FakeOpenSystem>();
+  private readonly Dictionary<string, FakeOpenSystem> systemsByFile = new Dictionary<string, FakeOpenSystem>();
   private readonly List<FakeOpenSystem> created = new List<FakeOpenSystem>();
   private readonly List<string?> openedEditorIds = new List<string?>();
-  private readonly Dictionary<string, string> sessionsByFolder = new Dictionary<string, string>();
+  private readonly Dictionary<string, string> sessionsBySystemFile = new Dictionary<string, string>();
   private readonly List<string> endedSessions = new List<string>();
   private int sessionCount;
   private Exception? openFailure;
+  private Exception? systemFileInFailure;
+  private TaskCompletionSource? heldOpens;
 
   /// <summary>
   /// Every system started with <see cref="CreateNew"/>, in order.
@@ -32,9 +34,9 @@ public sealed class FakeSystemSessions : ISystemSessions
   public IReadOnlyList<string?> OpenedEditorIds => openedEditorIds;
 
   /// <summary>
-  /// The token of the session going in each folder.
+  /// The token of the session going on each system file.
   /// </summary>
-  public IReadOnlyDictionary<string, string> SessionsByFolder => sessionsByFolder;
+  public IReadOnlyDictionary<string, string> SessionsBySystemFile => sessionsBySystemFile;
 
   /// <summary>
   /// Every session ended, in order.
@@ -47,14 +49,32 @@ public sealed class FakeSystemSessions : ISystemSessions
   public void AnswerFolderCheck(FolderCheckDto answer) => folderChecks.Enqueue(answer);
 
   /// <summary>
-  /// Puts a saved system in a folder, for <see cref="Open"/> to hand back.
+  /// Puts a saved system at a system file, for <see cref="Open"/> to hand back and
+  /// <see cref="SystemFileIn"/> to find.
   /// </summary>
-  public void PutSystem(string folderPath, FakeOpenSystem openSystem) => systemsByFolder[folderPath] = openSystem;
+  public void PutSystem(string systemFilePath, FakeOpenSystem openSystem) => systemsByFile[systemFilePath] = openSystem;
 
   /// <summary>
-  /// Makes the next <see cref="Open"/> throw this exception.
+  /// Makes the next <see cref="Open"/> (or <see cref="SystemNameIn"/>, which comes first when the
+  /// desktop opens a system) throw this exception.
   /// </summary>
   public void FailOpenWith(Exception exception) => openFailure = exception;
+
+  /// <summary>
+  /// Makes every <see cref="Open"/> wait until <see cref="ReleaseOpens"/>, so a test can see what
+  /// a screen shows while a system opens.
+  /// </summary>
+  public void HoldOpens() => heldOpens = new TaskCompletionSource();
+
+  /// <summary>
+  /// Lets the opens held by <see cref="HoldOpens"/> finish.
+  /// </summary>
+  public void ReleaseOpens() => heldOpens?.SetResult();
+
+  /// <summary>
+  /// Makes the next <see cref="SystemFileIn"/> throw this exception.
+  /// </summary>
+  public void FailSystemFileInWith(Exception exception) => systemFileInFailure = exception;
 
   /// <inheritdoc />
   public FolderCheckDto CheckFolder(string folderPath)
@@ -65,6 +85,47 @@ public sealed class FakeSystemSessions : ISystemSessions
     }
 
     return folderChecks.Dequeue();
+  }
+
+  /// <summary>
+  /// The one system file put in the folder; none or several throws, as Core does.
+  /// </summary>
+  public string SystemFileIn(string folderPath)
+  {
+    if (systemFileInFailure is not null)
+    {
+      Exception failure = systemFileInFailure;
+      systemFileInFailure = null;
+      throw failure;
+    }
+
+    List<string> systemFiles = systemsByFile.Keys
+      .Where(systemFilePath => Path.GetDirectoryName(systemFilePath) == folderPath)
+      .ToList();
+
+    if (systemFiles.Count != 1)
+    {
+      throw new SystemFolderException($"The folder {folderPath} holds {systemFiles.Count} system files.");
+    }
+
+    return systemFiles[0];
+  }
+
+  /// <summary>
+  /// The name of the system put at the file. When the next open is set to fail, this fails
+  /// instead, as reading a bad file would, and uses the failure up.
+  /// </summary>
+  public Task<string> SystemNameIn(string systemFilePath)
+  {
+    if (openFailure is not null)
+    {
+      Exception failure = openFailure;
+      openFailure = null;
+      throw failure;
+    }
+
+    string name = systemsByFile[systemFilePath].Current.Name;
+    return Task.FromResult(name);
   }
 
   /// <inheritdoc />
@@ -83,7 +144,7 @@ public sealed class FakeSystemSessions : ISystemSessions
   }
 
   /// <inheritdoc />
-  public Task<IOpenSystem> Open(string folderPath, string? editorId)
+  public async Task<IOpenSystem> Open(string systemFilePath, string? editorId)
   {
     openedEditorIds.Add(editorId);
     if (openFailure is not null)
@@ -93,17 +154,21 @@ public sealed class FakeSystemSessions : ISystemSessions
       throw failure;
     }
 
-    IOpenSystem openSystem = systemsByFolder[folderPath];
-    return Task.FromResult(openSystem);
+    if (heldOpens is not null)
+    {
+      await heldOpens.Task;
+    }
+
+    return systemsByFile[systemFilePath];
   }
 
   /// <summary>
-  /// Starts a session in a folder holding a system, with the token <c>session-1</c>, then
-  /// <c>session-2</c>, and so on. A folder whose system has another app's lock refuses, as Core does.
+  /// Starts a session on a system file put here, with the token <c>session-1</c>, then
+  /// <c>session-2</c>, and so on. A system with another app's lock refuses, as Core does.
   /// </summary>
-  public Task<string> StartEditSession(string folderPath)
+  public Task<string> StartEditSession(string systemFilePath)
   {
-    FakeOpenSystem openSystem = systemsByFolder[folderPath];
+    FakeOpenSystem openSystem = systemsByFile[systemFilePath];
     EditLockDto? editLock = openSystem.EditLock;
     if (editLock is not null && !editLock.IsMine)
     {
@@ -113,14 +178,14 @@ public sealed class FakeSystemSessions : ISystemSessions
 
     sessionCount++;
     string token = $"session-{sessionCount}";
-    sessionsByFolder[folderPath] = token;
+    sessionsBySystemFile[systemFilePath] = token;
     return Task.FromResult(token);
   }
 
   /// <inheritdoc />
-  public void EndEditSession(string folderPath, string sessionId)
+  public void EndEditSession(string systemFilePath, string sessionId)
   {
     endedSessions.Add(sessionId);
-    sessionsByFolder.Remove(folderPath);
+    sessionsBySystemFile.Remove(systemFilePath);
   }
 }

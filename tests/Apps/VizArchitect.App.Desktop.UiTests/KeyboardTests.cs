@@ -171,7 +171,7 @@ public class KeyboardTests
     window.Show();
     StartSystemWithComponent(window, viewModel, dialogs, "orders");
     dialogs.AnswerUnsaved(UnsavedChoice.Discard);
-    dialogs.AnswerFolderToOpen(folderPath);
+    dialogs.AnswerSystemFileToOpen(folderPath);
 
     // When
     PressCommandKey(window, Key.O, PhysicalKey.O);

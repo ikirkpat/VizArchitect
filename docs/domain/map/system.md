@@ -18,7 +18,7 @@ namespace).
   with a letter (like `orders-api`). Anything else is refused, and the user is told why.
 - The name can't be blank.
 - The ID, name and description can all be changed later. When the ID changes, the system's
-  components move with it.
+  components move with it, and its system file is renamed to match at the next save.
 - Each system has its own system folder, and a system folder holds one system.
 - In the desktop app, a new system is unsaved work until its first save; nothing is written to
   disk before then.
@@ -53,7 +53,7 @@ another system it talks to, with nothing below it. The product notes call these 
   the app, with its unsaved work, is `OpenSystem`
   (`src/Core/VizArchitect.Core/Editing/OpenSystem.cs`). Changes to it are `CreateSystemChange`
   and `EditSystemDetailsChange` (`src/Core/VizArchitect.Core/Editing/Changes/`).
-- **Data** — the system folder's root index file, `system.json`, shaped by `SystemFileDocument`
+- **Data** — the system folder's [System File](../storage/system-file.md), `<system-id>.vas`, shaped by `SystemFileDocument`
   (`src/Core/VizArchitect.Core/Storage/SystemFileDocument.cs`) and written by
   `JsonSystemFolderStore` (`src/Core/VizArchitect.Core/Storage/JsonSystemFolderStore.cs`).
 - **UI** — created in the "New system" dialog (`NewSystemDialogViewModel`,
@@ -79,6 +79,7 @@ another system it talks to, with nothing below it. The product notes call these 
 - **has one** [Actual State](actual-state.md) — what the system looks like now: its components and when its code was
   last read
 - **is kept in** [System Folder](../storage/system-folder.md) — one system per folder
+- **is described by** [System File](../storage/system-file.md) — named after its ID
 - **has one** [Code Location](../storage/code-location.md) — optional; where the system's code is
 - **has many** Plan — planned changes, kept as a difference from the actual state; added by a
   later request
@@ -86,6 +87,7 @@ another system it talks to, with nothing below it. The product notes call these 
 **Sources:** [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
+[Request 013](../../../specs/013-system-file-extension/request.md),
 [Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/`,
 `src/Core/VizArchitect.Core/Editing/`, `src/Core/VizArchitect.Core/Storage/`,
 `src/Apps/VizArchitect.App.Desktop/ViewModels/`, `src/Apps/VizArchitect.App.Desktop/Views/`

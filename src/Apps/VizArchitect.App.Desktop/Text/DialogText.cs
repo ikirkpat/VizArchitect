@@ -178,8 +178,11 @@ public static class DialogText
   /// <summary>The title of the picker for a new system folder.</summary>
   public const string PickFolderToSaveTitle = "Choose an empty folder for the system";
 
-  /// <summary>The title of the picker for a system folder to open.</summary>
-  public const string PickFolderToOpenTitle = "Open a system folder";
+  /// <summary>The title of the picker for a system file to open.</summary>
+  public const string PickSystemFileToOpenTitle = "Open a system file";
+
+  /// <summary>The name the system file picker shows for <c>.vas</c> files.</summary>
+  public const string SystemFileTypeName = "VizArchitect system";
 
   /// <summary>The title of the picker for the code's folder.</summary>
   public const string PickCodeFolderTitle = "Choose where the system's code is";

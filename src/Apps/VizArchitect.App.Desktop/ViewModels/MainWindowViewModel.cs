@@ -19,6 +19,15 @@ public partial class MainWindowViewModel : ObservableObject
   private readonly CodeEditorPicker codeEditorPicker;
   private readonly CodeEditorOpener codeEditorOpener;
   private readonly UnsavedWorkGuard unsavedWorkGuard;
+  private readonly string? startupSystemFile;
+
+  /// <summary>Whether a system is being opened, which shows the opening overlay.</summary>
+  [ObservableProperty]
+  private bool isOpening;
+
+  /// <summary>What the opening overlay says: "Opening {system name}…".</summary>
+  [ObservableProperty]
+  private string openingText = string.Empty;
 
   [ObservableProperty]
   [NotifyPropertyChangedFor(nameof(Title))]
@@ -53,14 +62,20 @@ public partial class MainWindowViewModel : ObservableObject
   /// <param name="dialogs">Shows dialogs, pickers and messages.</param>
   /// <param name="machineSettings">This machine's settings, such as the code editor picked.</param>
   /// <param name="codeEditorLauncher">Starts the code editor for Open in Editor.</param>
+  /// <param name="startupSystemFile">
+  /// The system file the app was started with, opened by <see cref="OpenStartupSystemFile"/>, or
+  /// null to start with no system open.
+  /// </param>
   public MainWindowViewModel(
     ISystemSessions sessions,
     IDialogService dialogs,
     IMachineSettings machineSettings,
-    ICodeEditorLauncher codeEditorLauncher)
+    ICodeEditorLauncher codeEditorLauncher,
+    string? startupSystemFile = null)
   {
     this.sessions = sessions;
     this.dialogs = dialogs;
+    this.startupSystemFile = startupSystemFile;
     codeEditorPicker = new CodeEditorPicker(machineSettings, dialogs);
     codeEditorOpener = new CodeEditorOpener(machineSettings, codeEditorLauncher, codeEditorPicker, dialogs);
     unsavedWorkGuard = new UnsavedWorkGuard(dialogs, SaveOpenSystem);
@@ -227,24 +242,50 @@ public partial class MainWindowViewModel : ObservableObject
       return;
     }
 
-    string? folderPath = await dialogs.PickFolderToOpen();
-    if (folderPath is null)
+    string? systemFilePath = await dialogs.PickSystemFileToOpen();
+    if (systemFilePath is null)
     {
       return;
     }
 
+    await OpenSystemFile(systemFilePath);
+  }
+
+  /// <summary>
+  /// Opens the system file the app was started with, if it was given one, as File → Open system
+  /// would. A file that can't be opened is shown as an error, and no system is open.
+  /// </summary>
+  public async Task OpenStartupSystemFile()
+  {
+    if (startupSystemFile is null)
+    {
+      return;
+    }
+
+    await OpenSystemFile(startupSystemFile);
+  }
+
+  // Shows "Opening {name}…" while the system is read, with the name read from its file first. A
+  // file that can't be read fails there, before the overlay shows.
+  private async Task OpenSystemFile(string systemFilePath)
+  {
     IOpenSystem openSystem;
     try
     {
-      openSystem = await sessions.Open(folderPath, null);
+      string systemName = await sessions.SystemNameIn(systemFilePath);
+      OpeningText = string.Format(WindowText.OpeningSystemFormat, systemName);
+      IsOpening = true;
+      openSystem = await sessions.Open(systemFilePath, null);
     }
     catch (Exception exception) when (exception is SystemFolderException or IOException or UnauthorizedAccessException)
     {
+      IsOpening = false;
       await dialogs.ShowError(exception.Message);
       return;
     }
 
     Show(openSystem);
+    IsOpening = false;
   }
 
   /// <summary>

@@ -27,7 +27,8 @@ public class DescribeCommandTests
     List<string?> optionNames = describe.GetProperty("options").EnumerateArray()
       .Select(option => option.GetProperty("name").GetString())
       .ToList();
-    Assert.Contains("--folder", optionNames);
+    Assert.Contains("--system", optionNames);
+    Assert.DoesNotContain("--folder", optionNames);
     Assert.Contains("--text", optionNames);
     Assert.All(commands, command => Assert.False(string.IsNullOrWhiteSpace(command.GetProperty("result").GetString())));
   }

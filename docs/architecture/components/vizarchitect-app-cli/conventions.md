@@ -47,8 +47,9 @@ product from outside. Each run is one command; it prints one answer to standard 
   are arguments (`build-unit edit <component> <id>`); its fields are options (`--name`,
   `--description`, `--code-path`). An `edit` keeps any field left out; an empty value clears an
   optional one.
-- **Every command takes `--folder` and `--text`.** The folder defaults to the current folder, and
-  JSON is the default answer. Every command that changes the system also takes `--session`,
+- **Every command takes `--system` and `--text`.** `--system` names the system file (`.vas`); left
+  out, the command uses the one `.vas` file in the current folder, and fails with `folder` if
+  there's none or several. JSON is the default answer. Every command that changes the system also takes `--session`,
   defaulting to the `VIZARCHITECT_SESSION` environment variable.
 - **Scopes, boxes and link ends are written as text**, the same way going in and coming out:
   `system`, `component:<id>`, `build-unit:<component>/<id>`, `package:<name>@<version>`,
@@ -69,7 +70,8 @@ product from outside. Each run is one command; it prints one answer to standard 
   `vizarchitect.1` in roff, the rest in Markdown) and copied to `docs/` beside the executable on
   build. A change to a command's interface updates them in the same change.
 
-Exceptions: `system create` takes the new folder as an argument instead of `--folder`;
+Exceptions: `system create` takes the new folder as an argument instead of `--system`, and names the system
+file after the system's ID;
 `code-location set --machine` and `code-location pick` change only this machine's settings, so
 they don't save the system and take no edit lock. `man` prints the man page's roff text, not a
 JSON answer, unless `--json` is given; its failures are JSON as usual (decision D2 of

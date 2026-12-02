@@ -18,7 +18,7 @@ Core names the app's locks `cli-command` or `cli-session`.
 
 ### `CommandTree`
 
-Holds the System.CommandLine `RootCommand`, adds the global `--folder` and `--text` options and
+Holds the System.CommandLine `RootCommand`, adds the global `--system` and `--text` options and
 every command group, and runs one command line: a command line with parse errors is answered with
 a `usage` error (exit 2) before anything runs; otherwise the parsed command's action runs with the
 output writer as System.CommandLine's output.
@@ -47,7 +47,7 @@ reads its arguments, makes a `CommandCall` with `CliOptions.CallFrom`, and hands
 
 ### Shared options
 
-`CliOptions` holds the options shared by instance (`--folder`, `--text`, `--session`) and reads a
+`CliOptions` holds the options shared by instance (`--system`, `--text`, `--session`) and reads a
 `CommandCall` from a parse result. `ItemOptions` builds the per-command ID / new ID / name /
 description options, `OptionNames` and `CommandNames` hold repeated names, and `CliCommand` is a
 System.CommandLine `Command` that keeps the description of the result it prints, what each of its
@@ -67,6 +67,9 @@ machine's settings (no save, no lock); `Run` runs any work and maps Core's error
 (`FormatException` → `usage`, `EditLockedException` → `locked` with the holder,
 `DomainRuleException` → `rule`, `SystemFolderException` → `folder`, `IOException` /
 `UnauthorizedAccessException` → `disk`). Every system it opens is closed afterwards.
+`SystemFilePathOf` gives the command's system file: the one `--system` names, or the current
+folder's one `.vas` file from `ISystemSessions.SystemFileIn`. It's called inside `Run`, so a missing
+or doubled file is a `folder` failure.
 
 ### `ManPage`
 
@@ -109,7 +112,7 @@ app itself writes. Broken-rule and folder messages come from Core and are printe
 
 ## Core.Api / Core
 
-`ISystemSessions` (`Open(folder, editorId)`, `CreateNew`, `CheckFolder`, `StartEditSession`,
-`EndEditSession`) and `IOpenSystem` (reads, writes, `Save`, `Close`) from
+`ISystemSessions` (`Open(systemFile, editorId)`, `SystemFileIn`, `CreateNew`, `CheckFolder`,
+`StartEditSession(systemFile)`, `EndEditSession(systemFile, …)`) and `IOpenSystem` (reads, writes, `Save`, `Close`) from
 `src/Core/VizArchitect.Core.Api`, implemented in `src/Core/VizArchitect.Core/ApiAdapters`. See the
 [Core module doc](../../modules/VizArchitect.Core.md) for the edit lock and how the folder is read.

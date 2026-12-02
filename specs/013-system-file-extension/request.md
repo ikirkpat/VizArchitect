@@ -52,6 +52,15 @@ product.
    4. **What about folders saved before this change, which have `system.json`?** Nothing special:
       no release has been published, so they're treated like any folder without a system file, and
       people rename the file by hand (OQ1). **A** (the existing "not a system folder" error)
+   5. **Can the desktop app open a system file it's started with?** Yes: started with a system
+      file as its first argument (as an operating system's "open with" does, or
+      `dotnet run --project src/Apps/VizArchitect.App.Desktop -- shop.vas`), it opens that system
+      as soon as its window shows. A file that can't be opened shows the usual message box, and the
+      app starts with no system open. Only the first argument is used (OQ7). **C**
+   6. **What does the desktop app show while a system opens?** A loading state, like the one shown
+      while code is generated: "Opening {system name}…" over the window, using the system's name
+      read from its system file, until the system is shown or the error box appears (OQ8). It shows
+      for File → Open system and for a system file the app is started with. **C**
 6. **How will someone be told a file or folder can't be opened as a system?** With the error the
    apps give today (the desktop's message box, the command-line app's `folder` failure), naming
    what's wrong: the file picked isn't a `.vas` file, the folder has no `.vas` file, or it has more
@@ -158,6 +167,16 @@ None.
   - **Answer:** `--folder` becomes `--system <file>`. Left out, it uses the one `.vas` file in the
     current folder, refused if there's none or several. `system create <folder>` still takes a
     folder and names the file after the ID.
+
+- **OQ7** (5.5, added after the first build): Should the desktop app open a system file given as
+  its first argument when it starts, like "open with"?
+  - **Answer:** Yes, as an extra task in this request. Defaults taken: a file that can't be opened
+    shows Core's message in the usual error box and the app starts empty; only the first argument is
+    used; registering `.vas` with the operating system waits until the app is packaged.
+
+- **OQ8** (5.6, added after the first build): Which name does "Opening {name}…" show, since the
+  system's name is inside the file being opened?
+  - **Answer:** The system's name (not the file name), read from the system file first.
 
 ## Completion checks
 

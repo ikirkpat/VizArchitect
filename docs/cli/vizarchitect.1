@@ -18,8 +18,11 @@ to get this page inside the usual JSON answer.
 .B vizarchitect
 is VizArchitect's command-line app, made for AI agents.
 Each run is one command: it works on one system folder, prints one answer, and exits.
-A system folder holds one system: its components, build units, external systems and the links
+A system folder holds one system: its system file
+.RI ( id .vas,
+named after the system's ID), and its components, build units, external systems and the links
 between them.
+A command names the system by its system file.
 The desktop app can have the same folder open at the same time; the two apps take turns changing
 it through the system's edit lock (see
 .BR "THE EDIT LOCK" ).
@@ -169,8 +172,13 @@ List every command in full. Needs no system folder.
 Print this page.
 .SH OPTIONS
 .TP
-.BI \-\-folder " path"
-The system folder to work on. Defaults to the current folder. Every command takes it.
+.BI \-\-system " file"
+The system file (.vas) to work on. Defaults to the one .vas file in the current folder.
+Every command takes it, except
+.BR "system create" ,
+.B describe
+and
+.BR man .
 .TP
 .B \-\-text
 Print readable text for a person instead of JSON. Every command takes it.
@@ -239,7 +247,7 @@ The command failed: see
 .B rule
 (a change broke a rule; nothing was saved),
 .B folder
-(not a system folder, or it can't be read),
+(not a .vas system file, no such file, no .vas file or several in the folder, or it can't be read),
 .B locked
 (another app holds the edit lock), or
 .B disk
@@ -308,12 +316,12 @@ Make several changes in one session:
 .PP
 .RS
 .nf
-$ vizarchitect lock --folder ~/systems/shop
+$ vizarchitect lock --system ~/systems/shop/shop.vas
 { "ok": true, "result": { "session": "3f9c...", "since": "2026-12-01T10:42:00+00:00" } }
 $ export VIZARCHITECT_SESSION=3f9c...
-$ vizarchitect component add billing --name Billing --folder ~/systems/shop
+$ vizarchitect component add billing --name Billing --system ~/systems/shop/shop.vas
 { "ok": true, "result": { "component": { "id": "billing", "name": "Billing" } } }
-$ vizarchitect unlock --folder ~/systems/shop
+$ vizarchitect unlock --system ~/systems/shop/shop.vas
 { "ok": true, "result": {} }
 .fi
 .RE

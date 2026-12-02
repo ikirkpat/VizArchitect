@@ -14,6 +14,9 @@ public static class WindowText
   /// <summary>Goes between the system's name and the app's name in the title.</summary>
   public const string TitleSeparator = " — ";
 
+  /// <summary>Shown over the window while a system opens; <c>{0}</c> is the system's name.</summary>
+  public const string OpeningSystemFormat = "Opening {0}…";
+
   /// <summary>Starts the message shown when a save fails.</summary>
   public const string SaveFailedPrefix = "The system couldn't be saved. ";
 

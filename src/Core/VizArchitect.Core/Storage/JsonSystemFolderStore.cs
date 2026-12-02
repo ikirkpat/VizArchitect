@@ -1,12 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using VizArchitect.Core.Api;
 using VizArchitect.Core.Systems;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Storage;
 
 /// <summary>
-/// Keeps a system folder as indented JSON: <c>system.json</c> at the root, which records the links
+/// Keeps a system folder as indented JSON: its system file, <c>&lt;system-id&gt;.vas</c>, at the root, which records the links
 /// that start at the open system, one <c>components/&lt;id&gt;.json</c> per component that records
 /// its owner's ID, one <c>build-units/&lt;component-id&gt;.&lt;id&gt;.json</c> per build unit that
 /// records its owner component's ID and the links that start at it, one
@@ -30,9 +31,25 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   /// </summary>
   public const string EditLockFileName = ".vizarchitect.lock";
 
+  /// <summary>Why a folder with no system file can't be opened.</summary>
+  public const string NoSystemFileMessage = $"This folder isn't a system folder: it has no {SystemFileExtension} system file.";
+
+  /// <summary>Why a folder with several system files can't be opened; <c>{0}</c> is their names.</summary>
+  public const string SeveralSystemFilesMessageFormat =
+    $"This folder holds more than one {SystemFileExtension} system file ({{0}}), so it can't be opened. Keep only the system's own file.";
+
+  /// <summary>Why a folder that isn't there can't be opened; <c>{0}</c> is its path.</summary>
+  public const string NoFolderMessageFormat = "There's no folder {0}.";
+
+  /// <summary>Why a file without the system file extension can't be opened; <c>{0}</c> is its name.</summary>
+  public const string NotASystemFileMessageFormat = $"{{0}} isn't a system file: system files end in {SystemFileExtension}.";
+
+  /// <summary>Why a system file that isn't there can't be opened; <c>{0}</c> is its path.</summary>
+  public const string NoSuchSystemFileMessageFormat = "There's no system file {0}.";
+
   private const char StampPathSeparator = '/';
 
-  private const string SystemFileName = "system.json";
+  private const string SystemFileExtension = SystemFileFormat.Extension;
   private const string ComponentsFolderName = "components";
   private const string BuildUnitsFolderName = "build-units";
   private const string ExternalSystemsFolderName = "external-systems";
@@ -56,7 +73,8 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
       return FolderCheck.Usable();
     }
 
-    if (File.Exists(Path.Combine(folderPath, SystemFileName)))
+    bool hasSystemFile = SystemFilesIn(folderPath).Count > 0;
+    if (hasSystemFile)
     {
       return FolderCheck.NotUsable("This folder already holds a system. Choose an empty folder or a new one.");
     }
@@ -71,6 +89,59 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     }
 
     return FolderCheck.Usable();
+  }
+
+  /// <inheritdoc />
+  public string SystemFileIn(string folderPath)
+  {
+    if (!Directory.Exists(folderPath))
+    {
+      throw new SystemFolderException(string.Format(NoFolderMessageFormat, folderPath));
+    }
+
+    List<string> systemFiles = SystemFilesIn(folderPath);
+    if (systemFiles.Count == 0)
+    {
+      throw new SystemFolderException(NoSystemFileMessage);
+    }
+
+    if (systemFiles.Count > 1)
+    {
+      string names = string.Join(", ", systemFiles.Select(Path.GetFileName));
+      throw new SystemFolderException(string.Format(SeveralSystemFilesMessageFormat, names));
+    }
+
+    return systemFiles[0];
+  }
+
+  /// <inheritdoc />
+  public string FolderOf(string systemFilePath)
+  {
+    string fullPath = Path.GetFullPath(systemFilePath);
+    if (!HasSystemFileExtension(fullPath))
+    {
+      string fileName = Path.GetFileName(fullPath);
+      throw new SystemFolderException(string.Format(NotASystemFileMessageFormat, fileName));
+    }
+
+    if (!File.Exists(fullPath))
+    {
+      throw new SystemFolderException(string.Format(NoSuchSystemFileMessageFormat, systemFilePath));
+    }
+
+    // The file is there, so the folder's only system file can be no other: this throws when it
+    // has company.
+    string folderPath = Path.GetDirectoryName(fullPath)!;
+    SystemFileIn(folderPath);
+    return folderPath;
+  }
+
+  /// <inheritdoc />
+  public async Task<string> SystemNameIn(string folderPath)
+  {
+    string systemFilePath = SystemFileIn(folderPath);
+    SystemFileDocument systemDocument = await ReadDocument<SystemFileDocument>(systemFilePath);
+    return systemDocument.Name;
   }
 
   /// <inheritdoc />
@@ -92,12 +163,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   /// <inheritdoc />
   public async Task<SoftwareSystem> Load(string folderPath)
   {
-    string systemFilePath = Path.Combine(folderPath, SystemFileName);
-    if (!File.Exists(systemFilePath))
-    {
-      throw new SystemFolderException($"This folder isn't a system folder: it has no {SystemFileName}.");
-    }
-
+    string systemFilePath = SystemFileIn(folderPath);
     SystemFileDocument systemDocument = await ReadDocument<SystemFileDocument>(systemFilePath);
     if (systemDocument.FormatVersion > FormatVersion)
     {
@@ -150,14 +216,51 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
     foreach (ItemRef item in filesToDelete)
     {
-      File.Delete(FilePathOf(folderPath, item));
+      File.Delete(FilePathOf(folderPath, system, item));
     }
 
     foreach (ItemRef item in filesToWrite)
     {
       string json = SerializeItem(system, item);
-      await SafeFileWriter.Write(FilePathOf(folderPath, item), json);
+      await SafeFileWriter.Write(FilePathOf(folderPath, system, item), json);
     }
+
+    if (filesToWrite.Contains(ItemRef.TheSystem))
+    {
+      string systemFilePath = FilePathOf(folderPath, system, ItemRef.TheSystem);
+      ClearOtherSystemFiles(folderPath, systemFilePath);
+    }
+  }
+
+  // Deletes every system file but the one just written, so the folder is left with one, named
+  // after the system's ID. It runs after the write, so a save that stops part-way never leaves
+  // the folder without a system file. Names are compared ignoring case: where the disk ignores
+  // case too, the write keeps an existing file's spelling, and that file must not be deleted.
+  private static void ClearOtherSystemFiles(string folderPath, string keptPath)
+  {
+    IEnumerable<string> otherSystemFiles = SystemFilesIn(folderPath)
+      .Where(filePath => !filePath.Equals(keptPath, StringComparison.OrdinalIgnoreCase));
+
+    foreach (string filePath in otherSystemFiles)
+    {
+      File.Delete(filePath);
+    }
+  }
+
+  // The system files at the folder's top, in name order.
+  private static List<string> SystemFilesIn(string folderPath)
+  {
+    return Directory
+      .EnumerateFiles(folderPath)
+      .Where(HasSystemFileExtension)
+      .Order(StringComparer.Ordinal)
+      .ToList();
+  }
+
+  private static bool HasSystemFileExtension(string filePath)
+  {
+    string extension = Path.GetExtension(filePath);
+    return extension.Equals(SystemFileExtension, StringComparison.OrdinalIgnoreCase);
   }
 
   private static bool IsSystemFile(string folderPath, string filePath)
@@ -383,7 +486,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     return new ExternalSystem(id, document.Name, document.Description, ownerId);
   }
 
-  // The links that start at the open system, from system.json, and at each external system, from
+  // The links that start at the open system, from the system file, and at each external system, from
   // its own file.
   private static IEnumerable<Integration> LoadLinksBetweenSystems(
     SystemFileDocument systemDocument,
@@ -502,7 +605,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     return ParseId(text, filePath);
   }
 
-  private static string FilePathOf(string folderPath, ItemRef item)
+  private static string FilePathOf(string folderPath, SoftwareSystem system, ItemRef item)
   {
     if (item.IsExternalPackage)
     {
@@ -524,7 +627,8 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
     if (item.IsSystem)
     {
-      return Path.Combine(folderPath, SystemFileName);
+      string systemFileName = system.Id.Value + SystemFileExtension;
+      return Path.Combine(folderPath, systemFileName);
     }
 
     if (item.IsBuildUnit)

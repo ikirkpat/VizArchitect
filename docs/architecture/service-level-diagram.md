@@ -15,7 +15,7 @@ flowchart TB
     end
 
     subgraph Stores["Data Stores"]
-        SystemFolder[("System folder\nsystem.json + components/ + build-units/ + code/ + external-packages/ + external-systems/ + .vizarchitect.lock")]
+        SystemFolder[("System folder\n<system-id>.vas + components/ + build-units/ + code/ + external-packages/ + external-systems/ + .vizarchitect.lock")]
         CodeLocations[("Machine code location settings\ncode-locations.json")]
         UserCode[("The user's code\n.csproj + .cs, read only (checked to exist on each level)")]
         EditorSettings[("Machine code editor settings\ncode-editor.json")]
@@ -59,13 +59,13 @@ flowchart LR
 
 | From | To | Mechanism | Notes |
 |---|---|---|---|
-| VizArchitect.App.Desktop | System folder | Local file I/O (JSON) + edit lock file + folder watcher | `JsonSystemFolderStore`, `JsonEditLockStore` and `FileSystemFolderWatcher` in `VizArchitect.Core`; folder picked by the user, watched while open |
+| VizArchitect.App.Desktop | System folder | Local file I/O (JSON) + edit lock file + folder watcher | `JsonSystemFolderStore`, `JsonEditLockStore` and `FileSystemFolderWatcher` in `VizArchitect.Core`; opened by the system file the user picks (its folder is the system folder), watched while open |
 | VizArchitect.App.Desktop | Machine code location settings | Local file I/O (JSON) | `JsonCodeLocationSettings` in `VizArchitect.Core`; path from `VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath`, watched while a system is open |
 | VizArchitect.App.Desktop | The user's code | Local file I/O (read only) | `CSharpCodeAdapter` in `VizArchitect.CodePort.Net`, called by Core's `CodeGeneration`; path = code location + code path; each level checks its boxes' files exist (`FileSystemDiskProbe`) |
 | VizArchitect.App.Desktop | Machine code editor settings | Local file I/O (JSON) | `JsonCodeEditorSettings` in `VizArchitect.Core`; path from `VizArchitectCoreOptions.CodeEditorSettingsFilePathInUse()`: `code-editor.json` beside the code location settings file |
 | VizArchitect.App.Desktop | Architect's code editor | Process start | `ProcessCodeEditorLauncher`; the command from `KnownCodeEditors` or the Other… command, or the OS default app |
 | VizArchitect.App.Desktop | .NET SDK | MSBuild in its own build host process (`MSBuildWorkspace`) | Found on the machine; missing SDK or unrestored project → the build unit's "code not found" reason |
-| VizArchitect.App.Cli | System folder | Local file I/O (JSON) + edit lock file | `JsonSystemFolderStore` and `JsonEditLockStore` in `VizArchitect.Core`; folder from `--folder` or the current folder |
+| VizArchitect.App.Cli | System folder | Local file I/O (JSON) + edit lock file | `JsonSystemFolderStore` and `JsonEditLockStore` in `VizArchitect.Core`; system file from `--system`, or the one `.vas` file in the current folder |
 | VizArchitect.App.Cli | Machine code location settings | Local file I/O (JSON) | Same file as the desktop, from `VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath` |
 | VizArchitect.App.Cli | The user's code | Local file I/O (read only) | `CSharpCodeAdapter`, as for the desktop; each level checks its boxes' files exist (`FileSystemDiskProbe`) |
 | VizArchitect.App.Cli | .NET SDK | MSBuild in its own build host process (`MSBuildWorkspace`) | As for the desktop |

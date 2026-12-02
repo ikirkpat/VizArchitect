@@ -186,7 +186,7 @@ public class WorldLinkTests
     string folderPath = Path.GetFullPath(ShopFolder);
     FakeSystemSessions sessions = new FakeSystemSessions();
     sessions.PutSystem(folderPath, openSystem);
-    dialogs.AnswerFolderToOpen(folderPath);
+    dialogs.AnswerSystemFileToOpen(folderPath);
     MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
     MainWindow window = new MainWindow(viewModel);
     window.Show();

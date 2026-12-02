@@ -3,7 +3,7 @@ using VizArchitect.Core.Systems;
 namespace VizArchitect.Core.Storage;
 
 /// <summary>
-/// Reads and writes a system folder: <c>system.json</c> at its root and one file per item.
+/// Reads and writes a system folder: its system file, <c>&lt;system-id&gt;.vas</c>, at its root and one file per item.
 /// </summary>
 public interface ISystemFolderStore
 {
@@ -11,6 +11,33 @@ public interface ISystemFolderStore
   /// Whether a new system can be saved in this folder: it must be empty or not exist yet.
   /// </summary>
   FolderCheck CheckFolder(string folderPath);
+
+  /// <summary>
+  /// The full path of the folder's system file: its one <c>.vas</c> file at the top, whatever its
+  /// name.
+  /// </summary>
+  /// <exception cref="VizArchitect.Domain.Common.SystemFolderException">
+  /// The folder isn't there, or holds no <c>.vas</c> file, or more than one.
+  /// </exception>
+  string SystemFileIn(string folderPath);
+
+  /// <summary>
+  /// The system folder a system file is in: the file must end in <c>.vas</c>, be there, and be
+  /// its folder's only <c>.vas</c> file.
+  /// </summary>
+  /// <exception cref="VizArchitect.Domain.Common.SystemFolderException">
+  /// The file isn't a <c>.vas</c> file, isn't there, or has another <c>.vas</c> file beside it.
+  /// </exception>
+  string FolderOf(string systemFilePath);
+
+  /// <summary>
+  /// The system's name, read from the folder's system file alone, so a front end can show it while
+  /// the whole folder is read.
+  /// </summary>
+  /// <exception cref="VizArchitect.Domain.Common.SystemFolderException">
+  /// The folder has no system file or several, or its system file can't be read.
+  /// </exception>
+  Task<string> SystemNameIn(string folderPath);
 
   /// <summary>
   /// What the folder's files look like now, leaving out the edit lock file and half-written
@@ -25,6 +52,8 @@ public interface ISystemFolderStore
 
   /// <summary>
   /// Writes the given item files from the system's current state, and deletes the others listed.
+  /// Writing the system's file names it after the system's ID and then deletes any other
+  /// <c>.vas</c> file in the folder, so a new ID renames it.
   /// </summary>
   Task Save(
     SoftwareSystem system,

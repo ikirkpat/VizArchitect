@@ -25,7 +25,7 @@ public class CodeLocationTests
     MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
     MainWindow window = new MainWindow(viewModel);
     string codePath = Path.GetFullPath("/code/shop");
-    dialogs.AnswerFolderToOpen(folderPath);
+    dialogs.AnswerSystemFileToOpen(folderPath);
     dialogs.AnswerDialog(dialogViewModel =>
     {
       CodeLocationDialogViewModel dialog = (CodeLocationDialogViewModel)dialogViewModel;

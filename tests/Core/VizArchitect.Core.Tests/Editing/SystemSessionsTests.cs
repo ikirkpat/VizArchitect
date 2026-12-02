@@ -44,12 +44,13 @@ public class SystemSessionsTests
     // Given
     FakeSystemFolderStore store = new FakeSystemFolderStore();
     string folderPath = "/systems/shop";
+    string systemFilePath = "/systems/shop/shop.vas";
     SoftwareSystem saved = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     store.PutSystem(folderPath, saved);
     SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
 
     // When
-    OpenSystem openSystem = await sessions.Open(folderPath);
+    OpenSystem openSystem = await sessions.Open(systemFilePath);
 
     // Then
     Assert.Same(saved, openSystem.System);
@@ -64,13 +65,14 @@ public class SystemSessionsTests
     FakeSystemFolderStore store = new FakeSystemFolderStore();
     FakeCodeLocationSettings settings = new FakeCodeLocationSettings();
     string folderPath = "/systems/shop";
+    string systemFilePath = "/systems/shop/shop.vas";
     string codePath = "/code/shop";
     store.PutSystem(folderPath, new SoftwareSystem(ItemId.Parse("shop"), "Shop", null));
     await settings.SetPath(folderPath, codePath);
     SystemSessions sessions = new SystemSessions(CorePorts.With(store, settings), FrontEnd.Desktop);
 
     // When
-    OpenSystem openSystem = await sessions.Open(folderPath);
+    OpenSystem openSystem = await sessions.Open(systemFilePath);
 
     // Then
     Assert.Equal(codePath, openSystem.CodeLocation);
@@ -82,14 +84,15 @@ public class SystemSessionsTests
     // Given
     FakeSystemFolderStore store = new FakeSystemFolderStore();
     string folderPath = "/systems/shop";
+    string systemFilePath = "/systems/shop/shop.vas";
     store.PutSystem(folderPath, new SoftwareSystem(ItemId.Parse("shop"), "Shop", null));
-    FolderStamp beforeSave = FolderStamp.Of(new[] { new FolderStampEntry("system.json", 10, DateTime.UnixEpoch) });
-    FolderStamp afterSave = FolderStamp.Of(new[] { new FolderStampEntry("system.json", 20, DateTime.UnixEpoch) });
+    FolderStamp beforeSave = FolderStamp.Of(new[] { new FolderStampEntry("shop.vas", 10, DateTime.UnixEpoch) });
+    FolderStamp afterSave = FolderStamp.Of(new[] { new FolderStampEntry("shop.vas", 20, DateTime.UnixEpoch) });
     store.ScriptStamps(beforeSave, afterSave, afterSave, afterSave);
     SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
 
     // When
-    OpenSystem openSystem = await sessions.Open(folderPath);
+    OpenSystem openSystem = await sessions.Open(systemFilePath);
 
     // Then
     Assert.Equal(2, store.LoadCount);
@@ -103,11 +106,12 @@ public class SystemSessionsTests
     FakeSystemFolderStore store = new FakeSystemFolderStore();
     FakeEditLockStore lockStore = new FakeEditLockStore();
     string folderPath = "/systems/shop";
+    string systemFilePath = "/systems/shop/shop.vas";
     store.PutSystem(folderPath, new SoftwareSystem(ItemId.Parse("shop"), "Shop", null));
     SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings(), lockStore), FrontEnd.CommandLine);
 
     // When
-    string token = await sessions.StartEditSession(folderPath);
+    string token = await sessions.StartEditSession(systemFilePath);
 
     // Then
     EditLockRecord? record = lockStore.RecordIn(folderPath);
@@ -123,17 +127,115 @@ public class SystemSessionsTests
     FakeSystemFolderStore store = new FakeSystemFolderStore();
     FakeEditLockStore lockStore = new FakeEditLockStore();
     string folderPath = "/systems/shop";
+    string systemFilePath = "/systems/shop/shop.vas";
     store.PutSystem(folderPath, new SoftwareSystem(ItemId.Parse("shop"), "Shop", null));
     SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings(), lockStore), FrontEnd.CommandLine);
-    string token = await sessions.StartEditSession(folderPath);
+    string token = await sessions.StartEditSession(systemFilePath);
 
     // When
-    Assert.Throws<EditLockedException>(() => sessions.EndEditSession(folderPath, "another-session"));
+    Assert.Throws<EditLockedException>(() => sessions.EndEditSession(systemFilePath, "another-session"));
     bool isHeldAfterWrongToken = lockStore.RecordIn(folderPath) is not null;
-    sessions.EndEditSession(folderPath, token);
+    sessions.EndEditSession(systemFilePath, token);
 
     // Then
     Assert.True(isHeldAfterWrongToken);
     Assert.Null(lockStore.RecordIn(folderPath));
+  }
+
+  [Fact]
+  public async Task Open_ASystemFile_OpensTheSystemInItsFolder()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    SoftwareSystem saved = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    store.PutSystem("/s", saved);
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
+
+    // When
+    OpenSystem openSystem = await sessions.Open("/s/shop.vas");
+
+    // Then
+    Assert.Same(saved, openSystem.System);
+    Assert.Equal("/s", openSystem.FolderPath);
+  }
+
+  [Fact]
+  public async Task Open_WhenFolderOfRefusesTheFile_ThrowsItsSystemFolderException()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    SystemFolderException refusal = new SystemFolderException("system.json isn't a system file: system files end in .vas.");
+    store.SystemFileFailure = refusal;
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
+
+    // When
+    SystemFolderException failure = await Assert.ThrowsAsync<SystemFolderException>(() => sessions.Open("/s/system.json"));
+
+    // Then
+    Assert.Same(refusal, failure);
+  }
+
+  [Fact]
+  public async Task StartEditSession_ASystemFile_TakesTheLockInItsFolder()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    FakeEditLockStore lockStore = new FakeEditLockStore();
+    store.PutSystem("/s", new SoftwareSystem(ItemId.Parse("shop"), "Shop", null));
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings(), lockStore), FrontEnd.CommandLine);
+
+    // When
+    string token = await sessions.StartEditSession("/s/shop.vas");
+
+    // Then
+    EditLockRecord? record = lockStore.RecordIn("/s");
+    Assert.Equal(token, record?.HolderId);
+  }
+
+  [Fact]
+  public async Task EndEditSession_ASystemFile_LetsGoOfTheLockInItsFolder()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    FakeEditLockStore lockStore = new FakeEditLockStore();
+    store.PutSystem("/s", new SoftwareSystem(ItemId.Parse("shop"), "Shop", null));
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings(), lockStore), FrontEnd.CommandLine);
+    string token = await sessions.StartEditSession("/s/shop.vas");
+
+    // When
+    sessions.EndEditSession("/s/shop.vas", token);
+
+    // Then
+    Assert.Null(lockStore.RecordIn("/s"));
+  }
+
+  [Fact]
+  public void SystemFileIn_AFolder_GivesTheStoresAnswer()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    store.PutSystem("/s", new SoftwareSystem(ItemId.Parse("shop"), "Shop", null));
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.CommandLine);
+
+    // When
+    string systemFilePath = sessions.SystemFileIn("/s");
+
+    // Then
+    Assert.Equal(Path.Combine("/s", "shop.vas"), systemFilePath);
+  }
+
+  [Fact]
+  public async Task SystemNameIn_ASystemFile_GivesTheNameFromItsFolder()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    store.PutSystem("/s", new SoftwareSystem(ItemId.Parse("shop"), "Online Shop", null));
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
+
+    // When
+    string name = await sessions.SystemNameIn("/s/shop.vas");
+
+    // Then
+    Assert.Equal("Online Shop", name);
   }
 }

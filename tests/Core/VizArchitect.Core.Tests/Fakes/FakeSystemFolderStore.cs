@@ -1,3 +1,4 @@
+using VizArchitect.Core.Api;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
@@ -36,6 +37,11 @@ public sealed class FakeSystemFolderStore : ISystemFolderStore
   public Exception? LoadFailure { get; set; }
 
   /// <summary>
+  /// When set, finding or checking a system file throws this.
+  /// </summary>
+  public Exception? SystemFileFailure { get; set; }
+
+  /// <summary>
   /// Queues the answer to the next folder check. With nothing queued, every folder is usable.
   /// </summary>
   public void AnswerFolderCheck(FolderCheck answer) => folderCheckAnswers.Enqueue(answer);
@@ -66,6 +72,46 @@ public sealed class FakeSystemFolderStore : ISystemFolderStore
     }
 
     return folderCheckAnswers.Dequeue();
+  }
+
+  /// <summary>
+  /// The system file of the system put in this folder: <c>&lt;folder&gt;/&lt;system-id&gt;.vas</c>.
+  /// </summary>
+  public string SystemFileIn(string folderPath)
+  {
+    if (SystemFileFailure is not null)
+    {
+      throw SystemFileFailure;
+    }
+
+    string fileName = systemsByFolder[folderPath].Id.Value + SystemFileFormat.Extension;
+    return Path.Combine(folderPath, fileName);
+  }
+
+  /// <summary>
+  /// The folder the system file is in.
+  /// </summary>
+  public string FolderOf(string systemFilePath)
+  {
+    if (SystemFileFailure is not null)
+    {
+      throw SystemFileFailure;
+    }
+
+    return Path.GetDirectoryName(systemFilePath)!;
+  }
+
+  /// <summary>
+  /// The name of the system put in this folder.
+  /// </summary>
+  public Task<string> SystemNameIn(string folderPath)
+  {
+    if (SystemFileFailure is not null)
+    {
+      throw SystemFileFailure;
+    }
+
+    return Task.FromResult(systemsByFolder[folderPath].Name);
   }
 
   /// <inheritdoc />

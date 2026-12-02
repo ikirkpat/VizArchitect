@@ -93,7 +93,7 @@ public sealed class DescribeCommand
     List<ParameterOutput> arguments = command.Arguments.Select(DescribeArgument).ToList();
 
     List<ParameterOutput> commandOptions = command.Options
-      .Concat(new Option[] { options.Folder, options.Text })
+      .Concat(new Option[] { options.System, options.Text })
       .Where(option => option is not HelpOption && option is not VersionOption)
       .Distinct()
       .Select(DescribeOption)

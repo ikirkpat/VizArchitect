@@ -29,19 +29,26 @@ public sealed class SystemFolderRunner
   }
 
   /// <summary>
-  /// The full path of the folder a command works on: the one it named, taken from the working
-  /// folder, or the working folder itself.
+  /// The full path of the system file a command works on: the one <c>--system</c> named, taken
+  /// from the working folder, or else the working folder's one system file. Call it inside
+  /// <see cref="Run"/>, so a folder with none or several becomes a <see cref="ErrorKinds.Folder"/>
+  /// answer.
   /// </summary>
-  public string FolderPathOf(CommandCall call)
+  /// <exception cref="SystemFolderException">There's no --system and the working folder holds no system file, or several.</exception>
+  public string SystemFilePathOf(CommandCall call)
   {
-    string folderPath = call.FolderPath ?? workingFolder;
-    return FullPathOf(folderPath);
+    if (call.SystemFilePath is null)
+    {
+      return sessions.SystemFileIn(workingFolder);
+    }
+
+    return FullPathOf(call.SystemFilePath);
   }
 
   /// <summary>
-  /// The full path of a folder the command line named, taken from the working folder.
+  /// The full path of a file or folder the command line named, taken from the working folder.
   /// </summary>
-  public string FullPathOf(string folderPath) => Path.GetFullPath(folderPath, workingFolder);
+  public string FullPathOf(string path) => Path.GetFullPath(path, workingFolder);
 
   /// <summary>
   /// Opens the system in the command's folder and prints what <paramref name="answer"/> reads
@@ -197,8 +204,8 @@ public sealed class SystemFolderRunner
   // when the change failed; a session's lock stays until unlock.
   private Task<IOpenSystem> Open(CommandCall call, string? sessionId)
   {
-    string folderPath = FolderPathOf(call);
-    return sessions.Open(folderPath, sessionId);
+    string systemFilePath = SystemFilePathOf(call);
+    return sessions.Open(systemFilePath, sessionId);
   }
 
   private static int Fail(AnswerWriter writer, CommandCall call, string kind, Exception exception)

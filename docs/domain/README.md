@@ -36,7 +36,8 @@ Each domain concept has its own `.md` file, named after the concept and written 
 - Storage
   - [Code Location](storage/code-location.md) — where a system's code lives, kept on one machine as a full path or shared with the system as a path relative to its folder.
   - [Edit Lock](storage/edit-lock.md) — which app may change a system right now: one app at a time holds it, and while one does, every other app can only read the system.
-  - [System Folder](storage/system-folder.md) — the folder that holds one system's details, actual state and plans, worked on by the desktop and command-line apps, one at a time, and that people share to give someone the system.
+  - [System File](storage/system-file.md) — the one `.vas` ("VizArchitect System") file at the top of a system folder, named after the system's ID, that describes the system and that people open to open it.
+  - [System Folder](storage/system-folder.md) — the folder that holds one system's system file, details, actual state and plans, worked on by the desktop and command-line apps, one at a time, and that people share to give someone the system.
 - Tools
   - [Code Editor](tools/code-editor.md) — the app on the architect's machine where they read and change code, picked once per machine (or the computer's default app until they do), which the product opens a build unit's, code file's, type's or member's file in, at the line where it's written.
 

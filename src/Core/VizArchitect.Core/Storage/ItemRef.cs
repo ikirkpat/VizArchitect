@@ -24,7 +24,7 @@ public sealed record ItemRef
   }
 
   /// <summary>
-  /// The system itself (its <c>system.json</c>).
+  /// The system itself (its system file, <c>&lt;system-id&gt;.vas</c>).
   /// </summary>
   public static ItemRef TheSystem { get; } = new ItemRef(null, null, null, false, null);
 

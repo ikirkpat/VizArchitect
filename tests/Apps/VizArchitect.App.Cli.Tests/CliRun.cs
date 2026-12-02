@@ -12,6 +12,9 @@ public sealed class CliRun
   /// <summary>The folder commands run in, unless a test gives another.</summary>
   public const string DefaultWorkingFolder = "/work/shop";
 
+  /// <summary>The system file in <see cref="DefaultWorkingFolder"/>, which commands use without --system.</summary>
+  public const string DefaultSystemFile = "/work/shop/shop.vas";
+
   private readonly Dictionary<string, string> environment = new Dictionary<string, string>();
 
   /// <summary>

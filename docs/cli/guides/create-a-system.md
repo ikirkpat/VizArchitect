@@ -4,7 +4,8 @@ Make a new system, then add its parts. Every answer below is real output from th
 
 ## 1. Create it
 
-Pick a folder that's empty or doesn't exist yet. The system is saved straight away.
+Pick a folder that's empty or doesn't exist yet. The system is saved straight away, in a system
+file named after its ID: here, `~/systems/shop/shop.vas`.
 
 ```console
 $ vizarchitect system create ~/systems/shop --id shop --name Shop --description "The online shop"
@@ -20,7 +21,7 @@ $ vizarchitect system create ~/systems/shop --id x --name X
 
 ## 2. Work in its folder
 
-Run the rest from the system folder, or pass `--folder ~/systems/shop` to every command.
+Run the rest from the system folder, or pass `--system ~/systems/shop/shop.vas` to every command.
 
 ```console
 $ cd ~/systems/shop

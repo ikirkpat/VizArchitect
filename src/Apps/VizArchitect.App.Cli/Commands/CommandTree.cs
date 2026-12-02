@@ -31,7 +31,7 @@ public sealed class CommandTree
   {
     options = new CliOptions(environment);
     Root = new RootCommand(CliText.AppDescription);
-    Root.Add(options.Folder);
+    Root.Add(options.System);
     Root.Add(options.Text);
 
     SystemFolderRunner runner = new SystemFolderRunner(sessions, workingFolder);

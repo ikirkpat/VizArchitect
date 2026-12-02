@@ -38,7 +38,7 @@ public static class SampleSystem
   public static FakeOpenSystem PutIn(FakeSystemSessions sessions)
   {
     FakeOpenSystem openSystem = New();
-    sessions.PutSystem(CliRun.DefaultWorkingFolder, openSystem);
+    sessions.PutSystem(CliRun.DefaultSystemFile, openSystem);
     return openSystem;
   }
 

@@ -15,7 +15,7 @@ public class FileSystemFolderWatcherTests
     using IDisposable watch = watcher.Watch(temp.Path, () => Interlocked.Increment(ref timesTouched));
 
     // When
-    File.WriteAllText(temp.PathOf("system.json"), "{}");
+    File.WriteAllText(temp.PathOf("shop.vas"), "{}");
     File.WriteAllText(temp.PathOf(Path.Combine("components", "orders.json")), "{}");
     File.WriteAllText(temp.PathOf(Path.Combine("components", "billing.json")), "{}");
     await Task.Delay(FileSystemFolderWatcher.QuietMilliseconds * 5, TestContext.Current.CancellationToken);

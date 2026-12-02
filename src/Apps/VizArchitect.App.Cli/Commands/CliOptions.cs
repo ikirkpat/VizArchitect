@@ -10,8 +10,8 @@ namespace VizArchitect.App.Cli.Commands;
 /// </summary>
 public sealed class CliOptions
 {
-  /// <summary>The name of the <see cref="Folder"/> option.</summary>
-  public const string FolderName = "--folder";
+  /// <summary>The name of the <see cref="System"/> option.</summary>
+  public const string SystemName = "--system";
 
   /// <summary>The name of the <see cref="Text"/> option.</summary>
   public const string TextName = "--text";
@@ -29,9 +29,9 @@ public sealed class CliOptions
   {
     this.environment = environment;
 
-    Folder = new Option<string?>(FolderName)
+    System = new Option<string?>(SystemName)
     {
-      Description = CliText.FolderOption,
+      Description = CliText.SystemOption,
       Recursive = true,
     };
 
@@ -47,8 +47,8 @@ public sealed class CliOptions
     };
   }
 
-  /// <summary>The system folder a command works on; every command takes it.</summary>
-  public Option<string?> Folder { get; }
+  /// <summary>The system file a command works on; every command takes it.</summary>
+  public Option<string?> System { get; }
 
   /// <summary>Whether to print readable text instead of JSON; every command takes it.</summary>
   public Option<bool> Text { get; }
@@ -57,16 +57,16 @@ public sealed class CliOptions
   public Option<string?> Session { get; }
 
   /// <summary>
-  /// Reads how a command was called: its folder, whether it prints text, where it prints, and the
+  /// Reads how a command was called: its system file, whether it prints text, where it prints, and the
   /// session it runs in, from <c>--session</c> or the environment.
   /// </summary>
   public CommandCall CallFrom(ParseResult parseResult)
   {
-    string? folderPath = parseResult.GetValue(Folder);
+    string? systemFilePath = parseResult.GetValue(System);
     bool isText = parseResult.GetValue(Text);
     TextWriter output = parseResult.InvocationConfiguration.Output;
     string? sessionOption = parseResult.GetValue(Session);
     string? sessionId = SessionToken.From(sessionOption, environment);
-    return new CommandCall(folderPath, isText, output, sessionId);
+    return new CommandCall(systemFilePath, isText, output, sessionId);
   }
 }

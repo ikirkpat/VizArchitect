@@ -9,7 +9,7 @@ namespace VizArchitect.App.Desktop.Tests.Fakes;
 public sealed class ScriptedDialogService : IDialogService
 {
   private readonly Queue<string?> foldersToSave = new Queue<string?>();
-  private readonly Queue<string?> foldersToOpen = new Queue<string?>();
+  private readonly Queue<string?> systemFilesToOpen = new Queue<string?>();
   private readonly Queue<string?> codeFolders = new Queue<string?>();
   private readonly Queue<string?> buildUnitFiles = new Queue<string?>();
   private readonly Queue<string?> buildUnitFolders = new Queue<string?>();
@@ -52,9 +52,9 @@ public sealed class ScriptedDialogService : IDialogService
   public void AnswerFolderToSave(string? folderPath) => foldersToSave.Enqueue(folderPath);
 
   /// <summary>
-  /// Queues the answer to the next "which folder to open" question. Null backs out.
+  /// Queues the answer to the next "which system file to open" question. Null backs out.
   /// </summary>
-  public void AnswerFolderToOpen(string? folderPath) => foldersToOpen.Enqueue(folderPath);
+  public void AnswerSystemFileToOpen(string? systemFilePath) => systemFilesToOpen.Enqueue(systemFilePath);
 
   /// <summary>
   /// Queues the answer to the next "where is the code" question. Null backs out.
@@ -93,7 +93,7 @@ public sealed class ScriptedDialogService : IDialogService
   public Task<string?> PickFolderToSave() => Task.FromResult(Next(foldersToSave, "folder to save"));
 
   /// <inheritdoc />
-  public Task<string?> PickFolderToOpen() => Task.FromResult(Next(foldersToOpen, "folder to open"));
+  public Task<string?> PickSystemFileToOpen() => Task.FromResult(Next(systemFilesToOpen, "system file to open"));
 
   /// <inheritdoc />
   public Task<string?> PickCodeFolder() => Task.FromResult(Next(codeFolders, "code folder"));

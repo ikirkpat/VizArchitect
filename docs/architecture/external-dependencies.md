@@ -6,7 +6,10 @@ Data stores and outside systems the platform depends on. See
 ## Data Stores
 
 ### System folder
-A folder the user picks, holding one system: `system.json` at the root (format version, ID, name,
+A folder the user picks, holding one system: one system file at the root, `<system-id>.vas`
+("VizArchitect System"; any `.vas` name opens, but a folder with none or with more than one isn't a
+system folder; it's renamed to the system's ID whenever it's written), holding the format version,
+ID, name,
 description, optional shared code location as a relative path, last refreshed time, the code
 grouping (namespace or folder), and the "calls
 out to" links that start at the system, each by its source point, target system ID, target point
@@ -25,8 +28,9 @@ one `external-packages/<name>@<version>.json` per external package, recording it
 whether it's a platform library, and only the namespaces, types and members the system's code
 touches, and one
 `external-systems/<id>.json` per external system, recording its owner system's ID and the links
-that start at it, in the same shape as the system's links. `system.json`'s format version is 5;
-folders written as version 1 to 4 still open, with no generated code. All files are indented JSON. Written by `JsonSystemFolderStore` (`src/Core/VizArchitect.Core/Storage/`) by the desktop on
+that start at it, in the same shape as the system's links. The system file's format version is 5;
+folders written as version 1 to 4 still open, with no generated code. Folders with only
+`system.json` (from before the `.vas` file) aren't system folders. All files are indented JSON. Written by `JsonSystemFolderStore` (`src/Core/VizArchitect.Core/Storage/`) by the desktop on
 File → Save and by the command-line app after each change command, and only by the holder of the
 edit lock; only the files the changes touch are written, each through a temporary file and a move.
 Read when the system is opened, and by the command-line app on every command. Also holds

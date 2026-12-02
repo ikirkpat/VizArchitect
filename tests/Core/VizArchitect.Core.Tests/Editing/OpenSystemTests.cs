@@ -490,8 +490,8 @@ public class OpenSystemTests
     SoftwareSystem savedByOtherApp = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     savedByOtherApp.AddComponent(ItemId.Parse("billing"), "Billing", null);
     store.PutSystem(SavedFolderPath, savedByOtherApp);
-    FolderStamp loadedStamp = FolderStamp.Of(new[] { new FolderStampEntry("system.json", 10, DateTime.UnixEpoch) });
-    FolderStamp newStamp = FolderStamp.Of(new[] { new FolderStampEntry("system.json", 20, DateTime.UnixEpoch) });
+    FolderStamp loadedStamp = FolderStamp.Of(new[] { new FolderStampEntry("shop.vas", 10, DateTime.UnixEpoch) });
+    FolderStamp newStamp = FolderStamp.Of(new[] { new FolderStampEntry("shop.vas", 20, DateTime.UnixEpoch) });
     store.ScriptStamps(newStamp);
     OpenSystemPorts ports = CorePorts.With(store, new FakeCodeLocationSettings());
     OpenSystem openSystem = new OpenSystem(saved, SavedFolderPath, ports, Editor.Desktop(), null, loadedStamp);
@@ -740,7 +740,7 @@ public class OpenSystemTests
 
   private static FolderStamp StampOfSize(long size)
   {
-    return FolderStamp.Of(new[] { new FolderStampEntry("system.json", size, DateTime.UnixEpoch) });
+    return FolderStamp.Of(new[] { new FolderStampEntry("shop.vas", size, DateTime.UnixEpoch) });
   }
 
   private static OpenSystem NewSavedOpenSystem(FakeEditLockStore lockStore, FakeClock? clock = null)
