@@ -148,7 +148,7 @@ public class OwnershipColorTests
     sessions.PutSystem(folderPath, new FakeOpenSystem(saved, folderPath, false));
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerSystemFileToOpen(folderPath);
-    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
+    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
   }
 
   private static async Task<MainWindow> OpenShop(MainWindowViewModel viewModel)

@@ -77,6 +77,7 @@ public interface IOpenSystem
   /// <summary>
   /// What one code level of the map shows: Core works out which boxes show and how links roll up;
   /// the app draws what comes back.
+  /// Safe to call from any thread: it shows the system as of the last <see cref="Changed"/>.
   /// </summary>
   /// <exception cref="DomainRuleException">There's no such component, build unit, package or node.</exception>
   CodeMapDto CodeMapFor(CodeMapRequest request);
@@ -85,6 +86,7 @@ public interface IOpenSystem
   /// View → Find: the components, build units and code whose name has the search text in it, the
   /// level's own boxes first, then the items inside them, then, when asked, the rest of the system.
   /// External packages aren't searched. At most a few hundred items.
+  /// Safe to call from any thread: it shows the system as of the last <see cref="Changed"/>.
   /// </summary>
   IReadOnlyList<FoundItemDto> Find(FindRequest request);
 
@@ -110,6 +112,7 @@ public interface IOpenSystem
   /// What a link started from <paramref name="sourcePointId"/> on <paramref name="source"/> can
   /// reach: the pairs it can go through, and whether each other build unit in the component can be
   /// its target, and if not, why.
+  /// Safe to call from any thread: it shows the system as of the last <see cref="Changed"/>.
   /// </summary>
   /// <exception cref="DomainRuleException">
   /// There's no such item or source point, or the point isn't on the item's kind.

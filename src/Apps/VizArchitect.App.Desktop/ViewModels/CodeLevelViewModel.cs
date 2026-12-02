@@ -31,6 +31,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   /// <param name="generateCode">Generates build units' code, showing the map as busy.</param>
   /// <param name="showOptions">What the View menu says to show: platform libraries, external packages.</param>
   /// <param name="openInEditor">Opens a box's code in the code editor, or shows why it can't be opened.</param>
+  /// <param name="activity">Runs the level's slow work, with the map busy meanwhile.</param>
   public CodeLevelViewModel(
     IOpenSystem openSystem,
     CodeScopeRef scope,
@@ -38,15 +39,16 @@ public partial class CodeLevelViewModel : MapLevelViewModel
     Action<CodeScopeRef> openCode,
     Func<IReadOnlyList<BuildUnitRef>, Task> generateCode,
     Func<CodeShowOptions> showOptions,
-    Func<CodeSpotDto, Task> openInEditor)
-    : base(openSystem, dialogs, openInEditor)
+    Func<CodeSpotDto, Task> openInEditor,
+    MapActivity activity)
+    : base(openSystem, dialogs, activity, openInEditor)
   {
     Scope = scope;
     this.openCode = openCode;
     this.generateCode = generateCode;
     this.showOptions = showOptions;
 
-    Reload(null);
+    RequestReload();
   }
 
   /// <summary>
@@ -182,17 +184,29 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
-  protected override void Reload(ItemIdChange? idChange)
+  protected override async Task ReloadAsync(IReadOnlyList<ItemIdChange> idChanges)
   {
+    int number = NextReloadNumber();
+    CodeMapRequest request = RequestFor();
     CodeMapDto map;
     try
     {
-      map = OpenSystem.CodeMapFor(RequestFor());
+      map = await Activity.RunInBackground(() => OpenSystem.CodeMapFor(request));
     }
     catch (DomainRuleException)
     {
+      if (!IsLatestReload(number))
+      {
+        return;
+      }
+
       IsScopeGone = true;
       ReplaceBoxes(Array.Empty<MapBoxViewModel>());
+      return;
+    }
+
+    if (!IsLatestReload(number))
+    {
       return;
     }
 

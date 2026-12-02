@@ -37,15 +37,24 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private readonly HashSet<string> connectionsShownFrom = new HashSet<string>();
   private bool areConnectionsHidden;
   private readonly Func<CodeSpotDto, Task>? openInEditor;
+  private readonly List<ItemIdChange> pendingIdChanges = new List<ItemIdChange>();
+  private bool isShown = true;
+  private bool isOutOfDate;
+  private int reloadNumber;
 
   /// <summary>
   /// Creates a level of the open system's map whose boxes have no code to open.
   /// </summary>
-  protected MapLevelViewModel(IOpenSystem openSystem, IDialogService dialogs)
+  /// <param name="openSystem">The system shown.</param>
+  /// <param name="dialogs">Shows dialogs and messages.</param>
+  /// <param name="activity">Runs the level's slow work, with the map busy meanwhile.</param>
+  protected MapLevelViewModel(IOpenSystem openSystem, IDialogService dialogs, MapActivity activity)
   {
     OpenSystem = openSystem;
     Dialogs = dialogs;
+    Activity = activity;
     openSystem.Changed += OnOpenSystemChanged;
+    activity.PropertyChanged += OnActivityPropertyChanged;
   }
 
   /// <summary>
@@ -53,9 +62,10 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// </summary>
   /// <param name="openSystem">The system shown.</param>
   /// <param name="dialogs">Shows dialogs and messages.</param>
+  /// <param name="activity">Runs the level's slow work, with the map busy meanwhile.</param>
   /// <param name="openInEditor">Opens a box's code, or shows why it can't be opened.</param>
-  protected MapLevelViewModel(IOpenSystem openSystem, IDialogService dialogs, Func<CodeSpotDto, Task> openInEditor)
-    : this(openSystem, dialogs)
+  protected MapLevelViewModel(IOpenSystem openSystem, IDialogService dialogs, MapActivity activity, Func<CodeSpotDto, Task> openInEditor)
+    : this(openSystem, dialogs, activity)
   {
     this.openInEditor = openInEditor;
   }
@@ -64,6 +74,12 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// The system shown.
   /// </summary>
   public IOpenSystem OpenSystem { get; }
+
+  /// <summary>
+  /// Runs the map's slow work, with the map busy meanwhile. Shared by every level of the open
+  /// system.
+  /// </summary>
+  public MapActivity Activity { get; }
 
   /// <summary>
   /// Raised when the user asks for a change to how this level is shown that only the map can make,
@@ -242,8 +258,9 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   /// <summary>
-  /// Starts drawing a link from a box's source point: selects the box and asks Core what each other
-  /// box can make of it. Only called on levels whose items have source points.
+  /// Starts drawing a link from a box's source point: selects the box at once, and asks Core in the
+  /// background what each other box can make of it. Only called on levels whose items have source
+  /// points.
   /// </summary>
   public virtual void StartLinking(MapBoxViewModel box, SourcePointDto sourcePoint)
   {
@@ -253,9 +270,9 @@ public abstract partial class MapLevelViewModel : ObservableObject
     }
 
     SelectedBox = box;
-    LinkEndRef source = LinkEndOf(box);
-    LinkTargetsDto targets = OpenSystem.LinkTargetsFor(source, sourcePoint.Id);
-    Linking = new LinkingViewModel(box, sourcePoint, targets);
+    LinkingViewModel linking = new LinkingViewModel(box, sourcePoint);
+    Linking = linking;
+    _ = FillTargets(linking, LinkEndOf(box));
   }
 
   /// <summary>
@@ -297,6 +314,12 @@ public abstract partial class MapLevelViewModel : ObservableObject
       return;
     }
 
+    await linking.TargetsReady;
+    if (Linking != linking)
+    {
+      return;
+    }
+
     LinkTargetDto? verdict = linking.VerdictFor(box);
     if (verdict is null)
     {
@@ -326,8 +349,14 @@ public abstract partial class MapLevelViewModel : ObservableObject
       return;
     }
 
+    await linking.TargetsReady;
+    if (Linking != linking)
+    {
+      return;
+    }
+
     CancelLinking();
-    if (linking.Targets.Pairs.Count == 0)
+    if (linking.Targets!.Pairs.Count == 0)
     {
       return;
     }
@@ -382,10 +411,43 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   /// <summary>
+  /// Whether the level is on screen. A hidden level doesn't rebuild when the system changes; it
+  /// catches up when it's shown again. True when created.
+  /// </summary>
+  public bool IsShown
+  {
+    get => isShown;
+    set
+    {
+      if (!SetProperty(ref isShown, value) || !value || !isOutOfDate)
+      {
+        return;
+      }
+
+      RequestReload();
+    }
+  }
+
+  /// <summary>
+  /// Stops following the open system's changes, for a level that's gone for good.
+  /// </summary>
+  public void Close()
+  {
+    OpenSystem.Changed -= OnOpenSystemChanged;
+    Activity.PropertyChanged -= OnActivityPropertyChanged;
+  }
+
+  /// <summary>
+  /// Whether a map action is running. The level's commands wait until it's done, and the map
+  /// takes only pan and zoom meanwhile.
+  /// </summary>
+  public bool IsBusy => Activity.IsBusy;
+
+  /// <summary>
   /// Rebuilds the level from the open system, for a change to how it's shown that the open system
   /// doesn't know about.
   /// </summary>
-  public void Refresh() => Reload(null);
+  public void Refresh() => ReloadWhenShown();
 
   /// <summary>
   /// Stops drawing a link without making anything. The source stays selected.
@@ -459,7 +521,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// Whether the system can be changed from this level now: no other app holds its edit lock.
   /// Every command that changes the system checks it.
   /// </summary>
-  protected bool CanEdit() => !IsReadOnly;
+  protected bool CanEdit() => !IsReadOnly && !IsBusy;
 
   /// <summary>
   /// Generates (or refreshes) a build unit's code, showing the map as busy. Levels that show code
@@ -571,10 +633,76 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   /// <summary>
-  /// Rebuilds the boxes from the open system.
+  /// Rebuilds the boxes from the open system. Slow reads go through <see cref="Activity"/>'s
+  /// background run; the boxes are replaced back on the UI thread.
   /// </summary>
-  /// <param name="idChange">The item whose ID just changed, or null. Read to keep its box's spot.</param>
-  protected abstract void Reload(ItemIdChange? idChange);
+  /// <param name="idChanges">
+  /// The items whose IDs changed since the last reload, oldest first. Read to keep their boxes' spots.
+  /// </param>
+  protected abstract Task ReloadAsync(IReadOnlyList<ItemIdChange> idChanges);
+
+  /// <summary>
+  /// Starts rebuilding the level, with the map busy until it's done. The ID changes kept while the
+  /// level was hidden go with it.
+  /// </summary>
+  protected void RequestReload()
+  {
+    List<ItemIdChange> idChanges = pendingIdChanges.ToList();
+    pendingIdChanges.Clear();
+    isOutOfDate = false;
+    _ = Activity.Run(() => ReloadAsync(idChanges));
+  }
+
+  /// <summary>
+  /// Rebuilds the level now if it's shown; otherwise marks it out of date, so it rebuilds when
+  /// it's shown again.
+  /// </summary>
+  protected void ReloadWhenShown()
+  {
+    if (!IsShown)
+    {
+      isOutOfDate = true;
+      return;
+    }
+
+    RequestReload();
+  }
+
+  /// <summary>
+  /// Takes the next reload number. A reload applies what it read only while its number is still
+  /// <see cref="IsLatestReload"/>, so an older read finishing late doesn't undo a newer one.
+  /// </summary>
+  protected int NextReloadNumber() => ++reloadNumber;
+
+  /// <summary>
+  /// Whether the reload with this number is the latest one started.
+  /// </summary>
+  protected bool IsLatestReload(int number) => number == reloadNumber;
+
+  /// <summary>
+  /// The key a box had before the ID changes, when its item's ID changed, or null. The map keeps
+  /// the box where it was by that key.
+  /// </summary>
+  /// <param name="idChanges">The ID changes since the last reload, oldest first.</param>
+  /// <param name="kind">What kind of item the box shows.</param>
+  /// <param name="componentId">For a build unit, its component's ID; otherwise null.</param>
+  /// <param name="id">The item's ID now.</param>
+  protected static string? PreviousKeyOf(IReadOnlyList<ItemIdChange> idChanges, ItemKind kind, ItemId? componentId, ItemId id)
+  {
+    ItemId current = id;
+    bool isChanged = false;
+    for (int index = idChanges.Count - 1; index >= 0; index--)
+    {
+      ItemIdChange idChange = idChanges[index];
+      if (idChange.Kind == kind && idChange.ComponentId == componentId && idChange.Id == current)
+      {
+        current = idChange.PreviousId;
+        isChanged = true;
+      }
+    }
+
+    return isChanged ? current.Value : null;
+  }
 
   /// <summary>
   /// Called when the selected box changes, so commands that need a selection can update.
@@ -788,7 +916,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
     OnHiddenChanged();
   }
 
-  private bool CanHide() => SelectedBox is not null;
+  private bool CanHide() => SelectedBox is not null && !IsBusy;
 
   // Opens the selected box's code in the code editor, or says why it can't. Run by the box menu's
   // Open in Editor and Ctrl+G. It only reads, so it stays on while the system is read only.
@@ -879,7 +1007,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     ShowConnectionsToCommand.NotifyCanExecuteChanged();
     ShowConnectionsFromCommand.NotifyCanExecuteChanged();
-    Reload(null);
+    RequestReload();
   }
 
   // Which lines show: all of them, or, while connections are hidden, only the ones ending at (or
@@ -910,7 +1038,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
     ShowHiddenCommand.NotifyCanExecuteChanged();
     ShowAllHiddenCommand.NotifyCanExecuteChanged();
     OnPropertyChanged(nameof(HiddenBoxes));
-    Reload(null);
+    RequestReload();
   }
 
   // Shows a box's contents inside it: the box clicked, or the selected one.
@@ -920,7 +1048,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
     MapBoxViewModel target = (box ?? SelectedBox)!;
     expanded.Add(target.Node!.Value);
     collapsed.Remove(target.Node!.Value);
-    Reload(null);
+    RequestReload();
   }
 
   [RelayCommand(CanExecute = nameof(CanCollapse))]
@@ -929,7 +1057,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
     MapBoxViewModel target = (box ?? SelectedBox)!;
     expanded.Remove(target.Node!.Value);
     collapsed.Add(target.Node!.Value);
-    Reload(null);
+    RequestReload();
   }
 
   // Ctrl+E: expands the selected box, or collapses it when it's expanded.
@@ -950,13 +1078,13 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private bool CanExpand(MapBoxViewModel? box)
   {
     MapBoxViewModel? target = box ?? SelectedBox;
-    return target?.Node is not null && target.CanExpand && !target.IsExpanded;
+    return target?.Node is not null && target.CanExpand && !target.IsExpanded && !IsBusy;
   }
 
   private bool CanCollapse(MapBoxViewModel? box)
   {
     MapBoxViewModel? target = box ?? SelectedBox;
-    return target?.Node is not null && target.IsExpanded;
+    return target?.Node is not null && target.IsExpanded && !IsBusy;
   }
 
   // Refreshes the build unit the selected line's far end is in, so the mismatch can clear.
@@ -971,6 +1099,44 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
   // Lines of links found in code stand for no one link, so there's nothing to remove.
   private bool HasSelectedHandMadeLine() => SelectedLine?.Link is not null && CanEdit();
+
+  // Works out the link's verdicts off the UI thread. They're drawn only if it's still the link
+  // being drawn: any change ends linking, and what Core said may no longer hold. A rule Core says
+  // the start breaks ends linking and is shown.
+  private async Task FillTargets(LinkingViewModel linking, LinkEndRef source)
+  {
+    ItemId sourcePointId = linking.SourcePoint.Id;
+    LinkTargetsDto targets;
+    try
+    {
+      targets = await Activity.RunInBackground(() => OpenSystem.LinkTargetsFor(source, sourcePointId));
+    }
+    catch (DomainRuleException exception)
+    {
+      linking.Abandon();
+      EndLinking(linking);
+      await Dialogs.ShowError(exception.Message);
+      return;
+    }
+
+    linking.Fill(targets);
+    if (Linking != linking)
+    {
+      return;
+    }
+
+    OnPropertyChanged(nameof(Linking));
+  }
+
+  private void EndLinking(LinkingViewModel linking)
+  {
+    if (Linking != linking)
+    {
+      return;
+    }
+
+    CancelLinking();
+  }
 
   private IntegrationRef LinkFrom(LinkingViewModel linking, LinkEndRef target, LinkPairDto pair)
   {
@@ -996,12 +1162,29 @@ public abstract partial class MapLevelViewModel : ObservableObject
     }
   }
 
+  // While a map action runs, the commands wait: each one checks again when it starts or ends.
+  private void OnActivityPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+  {
+    if (args.PropertyName != nameof(MapActivity.IsBusy))
+    {
+      return;
+    }
+
+    OnPropertyChanged(nameof(IsBusy));
+    NotifySelectionChanged();
+  }
+
   // Any change to the system ends a link being drawn: what Core said it could reach may no longer
   // hold.
   private void OnOpenSystemChanged(object? sender, OpenSystemChangedEventArgs args)
   {
     CancelLinking();
-    Reload(args.IdChange);
+    if (args.IdChange is ItemIdChange idChange)
+    {
+      pendingIdChanges.Add(idChange);
+    }
+
+    ReloadWhenShown();
     OnPropertyChanged(nameof(IsReadOnly));
     NotifySelectionChanged();
   }

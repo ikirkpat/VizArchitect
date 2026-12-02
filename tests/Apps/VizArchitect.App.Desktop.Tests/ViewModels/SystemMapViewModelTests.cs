@@ -19,7 +19,7 @@ public class SystemMapViewModelTests
     FakeOpenSystem openSystem = NewOpenSystem();
 
     // When
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
 
     // Then
     Assert.Equal(MapText.NeverRefreshed, map.StatusText);
@@ -34,7 +34,7 @@ public class SystemMapViewModelTests
     FakeOpenSystem openSystem = new FakeOpenSystem(system, "/systems/shop", false);
 
     // When
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
 
     // Then
     string expected = string.Format(CultureInfo.CurrentCulture, MapText.LastRefreshedFormat, lastRefreshedAt.ToLocalTime());
@@ -47,7 +47,7 @@ public class SystemMapViewModelTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs, NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs, NoCodeEditor.Open, new InlineBackgroundRunner());
     string newName = "Web shop";
     string? idShownInDialog = null;
     dialogs.AnswerDialog(dialogViewModel =>
@@ -75,7 +75,7 @@ public class SystemMapViewModelTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeOpenSystem openSystem = NewSavedOpenSystem(null, null);
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs, NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs, NoCodeEditor.Open, new InlineBackgroundRunner());
     string codePath = Path.GetFullPath("/code/shop");
     dialogs.AnswerDialog(dialogViewModel =>
     {
@@ -100,7 +100,7 @@ public class SystemMapViewModelTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeOpenSystem openSystem = NewSavedOpenSystem(null, null);
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs, NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs, NoCodeEditor.Open, new InlineBackgroundRunner());
     string codePath = Path.GetFullPath("/systems/shop-code");
     dialogs.AnswerDialog(dialogViewModel =>
     {
@@ -125,7 +125,7 @@ public class SystemMapViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     string machinePath = Path.GetFullPath("/code/shop");
     FakeOpenSystem openSystem = NewSavedOpenSystem(machinePath, "../shop-code");
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs, NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs, NoCodeEditor.Open, new InlineBackgroundRunner());
     string sharedPath = Path.GetFullPath("/systems/shop-code");
     bool wasSwitchOffered = false;
     dialogs.AnswerDialog(dialogViewModel =>
@@ -153,7 +153,7 @@ public class SystemMapViewModelTests
     FakeOpenSystem openSystem = NewOpenSystem();
     ItemId ordersId = ItemId.Parse("orders");
     openSystem.AddComponent(ordersId, "Orders", null);
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     map.OpenComponent(ordersId);
     MapLevelViewModel firstTime = map.Level;
 
@@ -171,7 +171,7 @@ public class SystemMapViewModelTests
     FakeOpenSystem openSystem = NewOpenSystem();
 
     // When
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
 
     // Then
     Assert.IsType<SystemLevelViewModel>(map.Level);
@@ -184,7 +184,7 @@ public class SystemMapViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystem();
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
 
     // When
     map.GoToWorldCommand.Execute(null);
@@ -203,7 +203,7 @@ public class SystemMapViewModelTests
     FakeOpenSystem openSystem = NewOpenSystem();
     ItemId ordersId = ItemId.Parse("orders");
     openSystem.AddComponent(ordersId, "Orders", null);
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
 
     // When
     map.OpenComponent(ordersId);
@@ -220,7 +220,7 @@ public class SystemMapViewModelTests
     FakeOpenSystem openSystem = NewOpenSystem();
     ItemId ordersId = ItemId.Parse("orders");
     openSystem.AddComponent(ordersId, "Orders", null);
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     MapLevelViewModel systemLevel = map.Level;
     map.OpenComponent(ordersId);
 
@@ -237,7 +237,7 @@ public class SystemMapViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystem();
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
 
     // When
     openSystem.EditSystemDetails(ItemId.Parse("shop"), "Store", null);
@@ -253,7 +253,7 @@ public class SystemMapViewModelTests
     FakeOpenSystem openSystem = NewOpenSystem();
     ItemId ordersId = ItemId.Parse("orders");
     openSystem.AddComponent(ordersId, "Orders", null);
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     map.OpenComponent(ordersId);
     MapLevelViewModel firstLevel = map.Level;
     map.GoToSystemLevelCommand.Execute(null);
@@ -275,7 +275,7 @@ public class SystemMapViewModelTests
     ItemId oldId = ItemId.Parse("orders");
     ItemId newId = ItemId.Parse("orders-service");
     openSystem.AddComponent(oldId, "Orders", null);
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     map.OpenComponent(oldId);
     ComponentLevelViewModel firstLevel = (ComponentLevelViewModel)map.Level;
     map.GoToSystemLevelCommand.Execute(null);
@@ -297,7 +297,7 @@ public class SystemMapViewModelTests
     ItemId ordersId = ItemId.Parse("orders");
     openSystem.AddComponent(ordersId, "Orders", null);
     openSystem.Save(null);
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     MapLevelViewModel systemLevel = map.Level;
     map.OpenComponent(ordersId);
     ComponentDto billing = new ComponentDto(ItemId.Parse("billing"), "Billing", null, Array.Empty<BuildUnitDto>());
@@ -317,7 +317,7 @@ public class SystemMapViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = NewSavedOpenSystem(null, null);
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     List<string?> changedProperties = new List<string?>();
     map.PropertyChanged += (sender, args) => changedProperties.Add(args.PropertyName);
 
@@ -349,7 +349,7 @@ public class SystemMapViewModelTests
     // Given
     FakeOpenSystem openSystem = OpenSystemWithApi();
     openSystem.GenerateGate = new TaskCompletionSource();
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
 
     // When
     Task run = map.GenerateCode(new[] { ApiRef });
@@ -370,7 +370,7 @@ public class SystemMapViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeOpenSystem openSystem = OpenSystemWithApi();
     openSystem.FailGenerateWith(ApiRef, "It isn't restored.");
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs, NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs, NoCodeEditor.Open, new InlineBackgroundRunner());
 
     // When
     await map.GenerateCode(new[] { ApiRef });
@@ -388,7 +388,7 @@ public class SystemMapViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeOpenSystem openSystem = OpenSystemWithApi();
     openSystem.FailNextWith("Code is already being generated.");
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs, NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs, NoCodeEditor.Open, new InlineBackgroundRunner());
 
     // When
     await map.GenerateCode(new[] { ApiRef });
@@ -411,7 +411,7 @@ public class SystemMapViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithApi();
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     CodeScopeRef apiScope = ApiScope();
 
     // When
@@ -435,7 +435,7 @@ public class SystemMapViewModelTests
     CodeScopeRef namespaceScope = CodeScopeRef.ForBox(CodeBoxRef.ForNode(api, CodeKey.Parse("N:Shop")));
     CodeCrumbDto[] path = { new CodeCrumbDto("Orders API", ApiScope()), new CodeCrumbDto("Shop", namespaceScope) };
     openSystem.ScriptCodeMap(namespaceScope, new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), path));
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
 
     // When
     map.OpenCode(namespaceScope);
@@ -455,7 +455,7 @@ public class SystemMapViewModelTests
     CodeScopeRef namespaceScope = CodeScopeRef.ForBox(CodeBoxRef.ForNode(api, CodeKey.Parse("N:Shop")));
     CodeCrumbDto[] path = { new CodeCrumbDto("Orders API", ApiScope()), new CodeCrumbDto("Shop", namespaceScope) };
     openSystem.ScriptCodeMap(namespaceScope, new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), path));
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     map.OpenCode(namespaceScope);
 
     // When
@@ -470,7 +470,7 @@ public class SystemMapViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithApi();
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     map.OpenCode(ApiScope());
 
     // When
@@ -493,7 +493,7 @@ public class SystemMapViewModelTests
     CodeScopeRef typeScope = CodeScopeRef.ForBox(CodeBoxRef.ForNode(shared, CodeKey.Parse("T:Shared.Money")));
     CodeCrumbDto[] path = { new CodeCrumbDto("Shared", CodeScopeRef.ForBox(CodeBoxRef.ForOwner(shared))), new CodeCrumbDto("Money", typeScope) };
     openSystem.ScriptCodeMap(typeScope, new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), path));
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     map.OpenCode(ApiScope());
 
     // When
@@ -513,7 +513,7 @@ public class SystemMapViewModelTests
     CodeBoxRef store = CodeBoxRef.ForNode(api, CodeKey.Parse("T:Shop.Store"));
     CodeBoxDto storeBox = new CodeBoxDto(store, "Store", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
     openSystem.ScriptCodeMap(shopLevel, new CodeMapDto(new[] { storeBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     FoundItemDto found = new FoundItemDto("Store", "«class»", new[] { "Orders", "Orders API", "Shop" }, FoundPlace.ElsewhereInSystem, shopLevel, null, store);
 
     // When
@@ -530,7 +530,7 @@ public class SystemMapViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithApi();
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     FoundItemDto found = new FoundItemDto("Orders API", "«build unit»", new[] { "Orders" }, FoundPlace.InsideCurrentLevel, CodeScopeRef.ForComponent(ApiRef.ComponentId), ApiRef.Id, null);
 
     // When
@@ -547,7 +547,7 @@ public class SystemMapViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithApi();
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     MapLevelViewModel systemLevel = map.Level;
     List<MapViewRequest> requests = new List<MapViewRequest>();
     systemLevel.ViewRequested += (sender, request) => requests.Add(request);
@@ -576,7 +576,7 @@ public class SystemMapViewModelTests
     FakeOpenSystem openSystem = OpenSystemWithApi();
     CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id);
     CodeScopeRef namespaceScope = CodeScopeRef.ForBox(CodeBoxRef.ForNode(api, CodeKey.Parse("N:Shop")));
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     map.OpenCode(namespaceScope);
 
     // When
@@ -587,11 +587,154 @@ public class SystemMapViewModelTests
   }
 
   [Fact]
+  public void Commands_WhileBusy_CannotExecute()
+  {
+    // Given
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, runner);
+    bool couldEditBefore = map.EditSystemDetailsCommand.CanExecute(null);
+
+    // When
+    map.OpenComponent(ApiRef.ComponentId);
+
+    // Then
+    Assert.True(couldEditBefore);
+    Assert.False(map.EditSystemDetailsCommand.CanExecute(null));
+    Assert.False(map.RefreshAllCodeCommand.CanExecute(null));
+    runner.FinishWork();
+    Assert.True(map.EditSystemDetailsCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public void DropFromPalette_WhileBusy_CannotExecute()
+  {
+    // Given
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, runner);
+    PaletteItemViewModel classItem = new PaletteItemViewModel(PaletteItemKind.Code, "«class»", CodeNodeKind.Type);
+    PaletteDrop drop = new PaletteDrop(classItem, new MapDropSpot(40, 60), null);
+
+    // When
+    map.OpenComponent(ApiRef.ComponentId);
+
+    // Then
+    Assert.False(map.DropFromPaletteCommand.CanExecute(drop));
+    runner.FinishWork();
+    Assert.True(map.DropFromPaletteCommand.CanExecute(drop));
+  }
+
+  [Fact]
+  public void Close_ThenChanged_NoKeptLevelReloads()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.OpenComponent(ApiRef.ComponentId);
+    map.Close();
+    int requestsAfterClose = openSystem.CodeMapRequests.Count;
+
+    // When
+    openSystem.AddBuildUnit(ApiRef.ComponentId, ItemId.Parse("worker"), "Orders worker", null, null, null);
+
+    // Then
+    Assert.Equal(requestsAfterClose, openSystem.CodeMapRequests.Count);
+    Assert.Equal(new[] { "api" }, map.Level.Boxes.Select(box => box.Key));
+  }
+
+  [Fact]
+  public void OpenCode_HidesThePreviousLevel()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.OpenComponent(ApiRef.ComponentId);
+    MapLevelViewModel componentLevel = map.Level;
+
+    // When
+    map.OpenCode(ApiScope());
+
+    // Then
+    Assert.False(componentLevel.IsShown);
+    Assert.True(map.Level.IsShown);
+  }
+
+  [Fact]
+  public void OpenComponent_AgainAfterAChange_ReloadsIt()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.OpenComponent(ApiRef.ComponentId);
+    map.OpenCode(ApiScope());
+    openSystem.AddBuildUnit(ApiRef.ComponentId, ItemId.Parse("worker"), "Orders worker", null, null, null);
+    int requestsWhileHidden = openSystem.CodeMapRequests.Count(request => request.Scope.ComponentId == ApiRef.ComponentId && request.Scope.Box is null);
+
+    // When
+    map.OpenComponent(ApiRef.ComponentId);
+
+    // Then
+    Assert.Equal(new[] { "api", "worker" }, map.Level.Boxes.Select(box => box.Key).Order());
+    Assert.Equal(1, requestsWhileHidden);
+  }
+
+  [Fact]
+  public void OpenCode_ScopeGone_ClosesTheLevel()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    bool isApiGone = false;
+    openSystem.AnswerCodeMap(request =>
+    {
+      if (isApiGone && request.Scope == ApiScope())
+      {
+        throw new DomainRuleException("There's no such build unit.");
+      }
+
+      return new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>());
+    });
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.OpenCode(ApiScope());
+    CodeLevelViewModel apiLevel = (CodeLevelViewModel)map.Level;
+    isApiGone = true;
+    openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
+    isApiGone = false;
+    int requestsAfterClose = openSystem.CodeMapRequests.Count;
+
+    // When
+    openSystem.AddComponent(ItemId.Parse("shipping"), "Shipping", null);
+
+    // Then
+    Assert.NotSame(apiLevel, map.Level);
+    Assert.DoesNotContain(openSystem.CodeMapRequests.Skip(requestsAfterClose), request => request.Scope == ApiScope());
+  }
+
+  [Fact]
+  public void GroupingChange_ClosesNodeLevels()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id);
+    CodeScopeRef namespaceScope = CodeScopeRef.ForBox(CodeBoxRef.ForNode(api, CodeKey.Parse("N:Shop")));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.OpenCode(namespaceScope);
+    openSystem.SetCodeGrouping(CodeGrouping.Folder);
+    int requestsAfterClose = openSystem.CodeMapRequests.Count;
+
+    // When
+    openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
+
+    // Then
+    Assert.DoesNotContain(openSystem.CodeMapRequests.Skip(requestsAfterClose), request => request.Scope == namespaceScope);
+  }
+
+  [Fact]
   public void ShowsPlatformLibraries_FalseByDefault_LevelsPassIt()
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithApi();
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     map.OpenCode(ApiScope());
     bool shownAtFirst = openSystem.CodeMapRequests[^1].ShowsPlatformLibraries;
 
@@ -610,7 +753,7 @@ public class SystemMapViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithApi();
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     map.OpenCode(ApiScope());
     bool shownAtFirst = openSystem.CodeMapRequests[^1].ShowsExternalPackages;
 
@@ -629,7 +772,7 @@ public class SystemMapViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithApi();
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     map.OpenCode(ApiScope());
     bool shownAtFirst = openSystem.CodeMapRequests[^1].ShowsOtherBuildUnits;
 
@@ -646,7 +789,7 @@ public class SystemMapViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithApi();
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     CodeScopeRef componentBox = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(ApiRef.ComponentId)));
 
     // When
@@ -661,7 +804,7 @@ public class SystemMapViewModelTests
   public void LabelToggles_OnePerPattern_AllShown()
   {
     // When
-    SystemMapViewModel map = new SystemMapViewModel(OpenSystemWithApi(), new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(OpenSystemWithApi(), new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
 
     // Then
     Assert.Equal(new[] { "package reference", "calls out to", "calls" }, map.LabelToggles.Select(toggle => toggle.Name));
@@ -673,7 +816,7 @@ public class SystemMapViewModelTests
   public void ToggleLabel_HidesThatPatternsLabels_ThenShowsThemAgain()
   {
     // Given
-    SystemMapViewModel map = new SystemMapViewModel(OpenSystemWithApi(), new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(OpenSystemWithApi(), new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     LabelToggleViewModel calls = map.LabelToggles.Single(toggle => toggle.Name == "calls");
     List<string?> changed = new List<string?>();
     map.PropertyChanged += (sender, args) => changed.Add(args.PropertyName);

@@ -195,7 +195,7 @@ public class DrillDownTests
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
   {
     FakeSystemSessions sessions = new FakeSystemSessions();
-    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
+    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
   }
 
   private static void StartSystemWithOrdersAndItsApi(

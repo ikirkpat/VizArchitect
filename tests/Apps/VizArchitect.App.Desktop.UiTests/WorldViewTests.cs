@@ -92,7 +92,7 @@ public class WorldViewTests
     sessions.PutSystem(folderPath, new FakeOpenSystem(saved, folderPath, false));
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerSystemFileToOpen(folderPath);
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
     MainWindow window = new MainWindow(viewModel);
     window.Show();
 

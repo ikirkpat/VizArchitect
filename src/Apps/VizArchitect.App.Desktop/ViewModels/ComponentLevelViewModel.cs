@@ -26,6 +26,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   /// <param name="openCode">Shows a code level, such as a build unit's.</param>
   /// <param name="showOptions">What the View menu says to show: platform libraries, external packages.</param>
   /// <param name="openInEditor">Opens a build unit's code in the code editor, or shows why it can't be opened.</param>
+  /// <param name="activity">Runs the level's slow work, with the map busy meanwhile.</param>
   public ComponentLevelViewModel(
     IOpenSystem openSystem,
     ItemId componentId,
@@ -33,8 +34,9 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     Func<IReadOnlyList<BuildUnitRef>, Task> generateCode,
     Action<CodeScopeRef> openCode,
     Func<CodeShowOptions> showOptions,
-    Func<CodeSpotDto, Task> openInEditor)
-    : base(openSystem, dialogs, openInEditor)
+    Func<CodeSpotDto, Task> openInEditor,
+    MapActivity activity)
+    : base(openSystem, dialogs, activity, openInEditor)
   {
     ComponentId = componentId;
     this.generateCode = generateCode;
@@ -46,7 +48,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
       new MapMenuItemViewModel(MapText.AddBuildUnit, AddBuildUnitCommand),
     };
 
-    Reload(null);
+    RequestReload();
   }
 
   /// <summary>
@@ -132,7 +134,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   public void FollowIdChange(ItemId newId)
   {
     ComponentId = newId;
-    Reload(null);
+    ReloadWhenShown();
   }
 
   /// <inheritdoc />
@@ -166,13 +168,19 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
-  protected override void Reload(ItemIdChange? idChange)
+  protected override async Task ReloadAsync(IReadOnlyList<ItemIdChange> idChanges)
   {
-    CodeMapDto codeMap = ComponentCodeMap();
+    int number = NextReloadNumber();
+    CodeMapDto codeMap = await ComponentCodeMap();
+    if (!IsLatestReload(number))
+    {
+      return;
+    }
+
     List<MapBoxViewModel> boxes = new List<MapBoxViewModel>();
     foreach (BuildUnitDto buildUnit in BuildUnits())
     {
-      string? previousKey = PreviousKeyOf(buildUnit, idChange);
+      string? previousKey = PreviousKeyOf(idChanges, ItemKind.BuildUnit, buildUnit.ComponentId, buildUnit.Id);
       BoxStatus status = BoxStatus.Of(buildUnit.LastGeneratedAt, buildUnit.CodeProblem, buildUnit.IsMarkedNew);
       MapBoxViewModel box = new MapBoxViewModel(buildUnit.Id, buildUnit.Name, previousKey, BoxOwnership.Owned, status, buildUnit.PlanStatus);
       CodeBoxDto? codeBox = codeMap.Boxes.FirstOrDefault(candidate => IsBuildUnit(candidate.Ref, buildUnit.Id));
@@ -190,8 +198,8 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
 
   // The component's build units, the packages their code uses, and every line (rolled-up code
   // lines and saved links, merged where they join the same boxes), as Core works them out. Empty if
-  // the component is gone.
-  private CodeMapDto ComponentCodeMap()
+  // the component is gone. Worked out off the UI thread.
+  private async Task<CodeMapDto> ComponentCodeMap()
   {
     CodeShowOptions options = showOptions();
 
@@ -204,7 +212,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
 
     try
     {
-      return OpenSystem.CodeMapFor(request);
+      return await Activity.RunInBackground(() => OpenSystem.CodeMapFor(request));
     }
     catch (DomainRuleException)
     {
@@ -299,7 +307,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     }
   }
 
-  [RelayCommand(CanExecute = nameof(HasSelectedBox))]
+  [RelayCommand(CanExecute = nameof(CanActOnSelectedBox))]
   private void OpenSelectedBuildUnit() => OpenBuildUnit(SelectedBox);
 
   [RelayCommand(CanExecute = nameof(CanEditSelectedBuildUnit))]
@@ -403,26 +411,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     return isSource || isTarget;
   }
 
-  // A build unit whose ID just changed gets a new box key; the map keeps it where it was by its
-  // previous key.
-  private static string? PreviousKeyOf(BuildUnitDto buildUnit, ItemIdChange? idChange)
-  {
-    if (idChange is not { Kind: ItemKind.BuildUnit } buildUnitIdChange)
-    {
-      return null;
-    }
-
-    bool isInThisComponent = buildUnitIdChange.ComponentId == buildUnit.ComponentId;
-    bool isThisBuildUnit = buildUnitIdChange.Id == buildUnit.Id;
-    if (!isInThisComponent || !isThisBuildUnit)
-    {
-      return null;
-    }
-
-    return buildUnitIdChange.PreviousId.Value;
-  }
-
-  private bool HasSelectedBox() => SelectedBox is not null;
+  private bool CanActOnSelectedBox() => SelectedBox is not null && !IsBusy;
 
   // Only this component's own build units can be edited, generated or removed here.
   private bool HasSelectedBuildUnit() => SelectedBuildUnitOrNull() is not null;

@@ -41,11 +41,24 @@ public sealed class CodeSpotFinder
   /// <param name="codeLocation">The full path of the code location in use on this machine, or null.</param>
   /// <param name="disk">What's on this machine's disk.</param>
   public CodeSpotFinder(SoftwareSystem system, string? codeLocation, IDiskProbe disk)
+    : this(system, new CodeIndex(system), codeLocation, disk)
+  {
+  }
+
+  /// <summary>
+  /// Makes a finder for one state of a system, reading its code from an index already built for
+  /// that same state.
+  /// </summary>
+  /// <param name="system">The system the boxes are from.</param>
+  /// <param name="index">The system's code, indexed.</param>
+  /// <param name="codeLocation">The full path of the code location in use on this machine, or null.</param>
+  /// <param name="disk">What's on this machine's disk.</param>
+  public CodeSpotFinder(SoftwareSystem system, CodeIndex index, string? codeLocation, IDiskProbe disk)
   {
     this.system = system;
+    this.index = index;
     this.codeLocation = codeLocation;
     this.disk = disk;
-    index = new CodeIndex(system);
   }
 
   /// <summary>

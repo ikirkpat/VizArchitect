@@ -34,7 +34,7 @@ public class WorldLevelViewModelTests
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
     int shownCount = 0;
-    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, new ScriptedDialogService(), () => shownCount++);
+    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, new ScriptedDialogService(), () => shownCount++, new MapActivity(new InlineBackgroundRunner()));
     MapBoxViewModel systemBox = level.Boxes[0];
 
     // When
@@ -149,7 +149,7 @@ public class WorldLevelViewModelTests
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing);
+    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing, new MapActivity(new InlineBackgroundRunner()));
     dialogs.AnswerDialog(dialogViewModel =>
     {
       ExternalSystemDialogViewModel dialog = (ExternalSystemDialogViewModel)dialogViewModel;
@@ -223,7 +223,7 @@ public class WorldLevelViewModelTests
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing);
+    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing, new MapActivity(new InlineBackgroundRunner()));
     MapBoxViewModel paymentsBox = level.Boxes[1];
     level.StartLinking(paymentsBox, level.SourcePointsOf(paymentsBox)[0]);
     ItemId bankId = ItemId.Parse("bank");
@@ -251,7 +251,7 @@ public class WorldLevelViewModelTests
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing);
+    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing, new MapActivity(new InlineBackgroundRunner()));
     MapBoxViewModel shopBox = level.Boxes[0];
     level.StartLinking(shopBox, level.SourcePointsOf(shopBox)[0]);
     dialogs.AnswerDialog(dialogViewModel => false);
@@ -316,7 +316,7 @@ public class WorldLevelViewModelTests
     FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
     openSystem.StartWithIntegrations(CallsOutToLink(LinkEndRef.ForSystem(ShopId), LinkEndRef.ForExternalSystem(PaymentsId)));
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing);
+    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing, new MapActivity(new InlineBackgroundRunner()));
     level.SelectedLine = level.Lines[0];
 
     // When
@@ -369,7 +369,7 @@ public class WorldLevelViewModelTests
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing);
+    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing, new MapActivity(new InlineBackgroundRunner()));
     level.SelectedBox = level.Boxes[1];
     dialogs.AnswerDialog(dialogViewModel =>
     {
@@ -391,7 +391,7 @@ public class WorldLevelViewModelTests
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing);
+    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing, new MapActivity(new InlineBackgroundRunner()));
     level.SelectedBox = level.Boxes[2];
     dialogs.AnswerDialog(dialogViewModel =>
     {
@@ -417,7 +417,7 @@ public class WorldLevelViewModelTests
       CallsOutToLink(LinkEndRef.ForExternalSystem(PaymentsId), LinkEndRef.ForExternalSystem(EmailId)));
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerConfirm(false);
-    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing);
+    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing, new MapActivity(new InlineBackgroundRunner()));
     level.SelectedBox = level.Boxes[1];
 
     // When
@@ -437,7 +437,7 @@ public class WorldLevelViewModelTests
     openSystem.StartWithIntegrations(CallsOutToLink(LinkEndRef.ForSystem(ShopId), LinkEndRef.ForExternalSystem(PaymentsId)));
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerConfirm(true);
-    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing);
+    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing, new MapActivity(new InlineBackgroundRunner()));
     level.SelectedBox = level.Boxes[1];
 
     // When
@@ -456,7 +456,7 @@ public class WorldLevelViewModelTests
     FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerConfirm(false);
-    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing);
+    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing, new MapActivity(new InlineBackgroundRunner()));
     level.SelectedBox = level.Boxes[2];
 
     // When
@@ -513,7 +513,7 @@ public class WorldLevelViewModelTests
 
   private static WorldLevelViewModel NewLevel(FakeOpenSystem openSystem)
   {
-    return new WorldLevelViewModel(openSystem, new ScriptedDialogService(), ShowNothing);
+    return new WorldLevelViewModel(openSystem, new ScriptedDialogService(), ShowNothing, new MapActivity(new InlineBackgroundRunner()));
   }
 
   private static FakeOpenSystem NewOpenSystemWithExternalSystems()

@@ -165,7 +165,7 @@ public class BuildUnitTests
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
   {
     FakeSystemSessions sessions = new FakeSystemSessions();
-    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
+    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
   }
 
   private static async Task StartSystemInOrders(
@@ -242,7 +242,8 @@ public class BuildUnitTests
       viewModel.Map.GenerateCode,
       scope => { },
       () => CodeShowOptions.Default,
-      NoCodeEditor.Open);
+      NoCodeEditor.Open,
+      new MapActivity(new InlineBackgroundRunner()));
 
     // When
     Task adding = level.AddBuildUnitCommand.ExecuteAsync(null);

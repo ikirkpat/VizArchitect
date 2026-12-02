@@ -138,7 +138,7 @@ public class PlanTests
   {
     FakeSystemSessions sessions = new FakeSystemSessions();
     sessions.PutSystem(SystemFile, openSystem);
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     dialogs.AnswerSystemFileToOpen(SystemFile);

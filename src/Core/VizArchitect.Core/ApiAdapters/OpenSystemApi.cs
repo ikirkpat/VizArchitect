@@ -1,7 +1,6 @@
 using VizArchitect.CodePort;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.CodeMaps;
-using VizArchitect.Core.CodeSpots;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Finding;
@@ -34,8 +33,7 @@ public sealed class OpenSystemApi : IOpenSystem
   private readonly IDiskProbe disk;
   private readonly CodeGeneration generation;
   private readonly Planning.PlanningHelpFinder planningHelp;
-  private CodeIndex? codeIndex;
-  private CodeSpotFinder? spotFinder;
+  private volatile ReadSnapshot snapshot;
 
   /// <summary>
   /// Wraps an open system.
@@ -51,6 +49,7 @@ public sealed class OpenSystemApi : IOpenSystem
     this.codeAdapters = codeAdapters;
     this.disk = disk;
     generation = new CodeGeneration(codeAdapters, () => DateTimeOffset.Now);
+    snapshot = ReadSnapshot.Of(openSystem, disk);
     openSystem.Changed += OnOpenSystemChanged;
     openSystem.FolderChanged += OnFolderChanged;
   }
@@ -81,29 +80,25 @@ public sealed class OpenSystemApi : IOpenSystem
   /// <inheritdoc />
   public CodeMapDto CodeMapFor(CodeMapRequest request)
   {
-    SoftwareSystem shown = ShownSystem;
-    codeIndex ??= new CodeIndex(shown);
-    CodeMapQuery query = CodeMapMapper.ToQuery(request, shown.CodeGrouping);
-    CodeMap map = CodeMapBuilder.Build(shown, codeIndex, query, openSystem.MarkedNew, openSystem.PlannedView);
+    ReadSnapshot read = snapshot;
+    CodeMapQuery query = CodeMapMapper.ToQuery(request, read.Shown.CodeGrouping);
+    CodeMap map = CodeMapBuilder.Build(read.Shown, read.Index, query, read.MarkedNew, read.Planned);
     CodeMapDto mapDto = CodeMapMapper.ToDto(map);
-
-    spotFinder ??= new CodeSpotFinder(shown, openSystem.CodeLocation, disk);
-    return spotFinder.WithSpots(mapDto);
+    return read.Spots.WithSpots(mapDto);
   }
 
   /// <inheritdoc />
   public IReadOnlyList<FoundItemDto> Find(FindRequest request)
   {
-    SoftwareSystem shown = ShownSystem;
-    codeIndex ??= new CodeIndex(shown);
+    ReadSnapshot read = snapshot;
     CodeScope? scope = null;
     if (request.Scope is CodeScopeRef scopeRef)
     {
       scope = CodeMapMapper.ToDomain(scopeRef);
     }
 
-    IReadOnlyList<FoundItem> found = ItemFinder.Find(shown, codeIndex, request.Search, scope, request.SearchesEntireSystem);
-    return found.Select(item => CodeMapMapper.ToDto(item, openSystem.PlannedView)).ToList();
+    IReadOnlyList<FoundItem> found = ItemFinder.Find(read.Shown, read.Index, request.Search, scope, request.SearchesEntireSystem);
+    return found.Select(item => CodeMapMapper.ToDto(item, read.Planned)).ToList();
   }
 
   /// <inheritdoc />
@@ -150,13 +145,14 @@ public sealed class OpenSystemApi : IOpenSystem
   /// <inheritdoc />
   public LinkTargetsDto LinkTargetsFor(LinkEndRef source, ItemId sourcePointId)
   {
+    ReadSnapshot read = snapshot;
     LinkEnd sourceEnd = SystemMapper.ToDomain(source);
-    if (sourceEnd.IsCode && openSystem.PlannedView is Planning.PlannedSystem planned)
+    if (sourceEnd.IsCode && read.Planned is not null)
     {
-      return SystemMapper.ToDto(planned.Shown.PlannedCodeLinkTargetsFor(sourceEnd, sourcePointId));
+      return SystemMapper.ToDto(read.Shown.PlannedCodeLinkTargetsFor(sourceEnd, sourcePointId));
     }
 
-    LinkTargets targets = ShownSystem.LinkTargetsFor(sourceEnd, sourcePointId);
+    LinkTargets targets = read.Shown.LinkTargetsFor(sourceEnd, sourcePointId);
     return SystemMapper.ToDto(targets);
   }
 
@@ -606,12 +602,11 @@ public sealed class OpenSystemApi : IOpenSystem
 
   private void OnFolderChanged(object? sender, EventArgs args) => FolderChanged?.Invoke(this, args);
 
-  // The code index and spot finder are rebuilt on the next read after any change, code location
-  // changes included.
+  // Reads see each change, code location changes included, from a new snapshot taken here on the
+  // open system's own thread.
   private void OnOpenSystemChanged(object? sender, SystemChangedEventArgs args)
   {
-    codeIndex = null;
-    spotFinder = null;
+    snapshot = ReadSnapshot.Of(openSystem, disk);
     ItemIdChange? idChange = SystemMapper.IdChangeOf(args.Change);
     Changed?.Invoke(this, new OpenSystemChangedEventArgs(idChange));
   }

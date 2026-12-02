@@ -271,7 +271,7 @@ public class MainWindowViewModelPlanTests
     FakeSystemSessions sessions = new FakeSystemSessions();
     string systemFile = FolderPath + "/shop.vas";
     sessions.PutSystem(systemFile, openSystem);
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
     dialogs.AnswerSystemFileToOpen(systemFile);
     await viewModel.OpenSystemCommand.ExecuteAsync(null);
     return viewModel;

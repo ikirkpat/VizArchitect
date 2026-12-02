@@ -304,6 +304,14 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   `IOpenSystem.Changed` and re-reads everything it shows from `Current`: it rebuilds its
   collections and raises `PropertyChanged` for computed text. Computed text such as `Title` or
   `StatusText` is a plain getter over `IOpenSystem`, not a stored field.
+- **Slow reads in the background, through `MapActivity`.** A map action's slow part (a level's
+  reload, working out call targets) runs through the shared `MapActivity`. While it runs, other
+  map actions aren't accepted (pan and zoom still work), and after `MapActivity.BarDelay` the
+  loading bar shows. A level builds its request on the UI thread, calls `IOpenSystem.CodeMapFor`
+  or `LinkTargetsFor` through `MapActivity.RunInBackground` (which uses `IBackgroundRunner`,
+  `Task.Run` in the app), and applies the result back on the UI thread, only if no newer reload
+  started meanwhile. Commands check `IsBusy` in their `CanExecute`. Writes stay on the UI thread.
+  Code generation keeps its own busy overlay (`IsGenerating`).
 - **One view model per map level.** A level derives from `MapLevelViewModel`: its boxes
   (`MapBoxViewModel`), selection, right-click menus as data (`MapMenuItemViewModel`, text from
   `MapText`), empty hint, depth, and its open and remove commands, plus its lines
@@ -312,7 +320,10 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   started. The linking commands live in `MapLevelViewModel`; a level that links items overrides
   `LinkEndOf(box)` and `AddItemForLink()` (which adds an item on empty space and returns its
   `LinkEndRef`). Any `IOpenSystem.Changed` ends linking. Each level subscribes to
-  `IOpenSystem.Changed` and reloads itself. `SystemMapViewModel` holds what's on every level (status
+  `IOpenSystem.Changed`, but reloads only while it's shown (`IsShown`, set by
+  `SystemMapViewModel`). A hidden level marks itself out of date, keeps the ID changes it missed,
+  and reloads when it's shown again. `SystemMapViewModel` calls `Close()` on a level it drops,
+  which stops it listening. `SystemMapViewModel` holds what's on every level (status
   bar, system buttons, breadcrumbs) and the current `Level`, and keeps the world level, the System
   level, and one level object per component visited until the system closes. A new level is a new class.
   `CodeLevelViewModel`, one per code scope visited, shows a `CodeMapDto` from

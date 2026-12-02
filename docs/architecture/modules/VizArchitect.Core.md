@@ -26,7 +26,10 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
 - **`ApiAdapters/`** — the `VizArchitect.Core.Api` implementation and registration (namespace
   `VizArchitect.Core.ApiAdapters`, kept apart from the Api's own namespace): `SystemSessionsApi`,
   `OpenSystemApi` (builds change classes and calls `OpenSystem.Apply`, maps to DTOs, and turns
-  `Changed` into the Api's event with an `ItemIdChange`), `SystemMapper`, `MachineSettingsApi`
+  `Changed` into the Api's event with an `ItemIdChange`), `ReadSnapshot` (the unchanging copy of
+  the state that `CodeMapFor`, `LinkTargetsFor` and `Find` read: the shown system, the planned
+  view, the build units marked new, the code location, and a lazy `CodeIndex` and `CodeSpotFinder`;
+  `OpenSystemApi` takes a new one on each `Changed`, so those reads are safe from any thread), `SystemMapper`, `MachineSettingsApi`
   (`IMachineSettings` over `ICodeEditorSettings`),
   `ServiceCollectionExtensions.AddVizArchitectCore` and `VizArchitectCoreOptions` (with
   `DefaultCodeLocationSettingsFilePath()`, the settings file both apps use, the optional
@@ -97,7 +100,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   first), flagging any entry whose item is gone, that a rule refuses, or whose added item the code
   now has (`AlreadyInCodeReason`: the same key, or, for a code node, one of the same kind and shown
   name under the same parent, since a planned key can't always guess the language's). The result is a `PlannedSystem`: the shown system, `StatusOf`
-  (a `PlanStatusSet`, with ripple-up and the flag's problem), `Flags`, `EntriesInside` and
+  (a `PlanStatusSet`, with ripple-up and the flag's problem; remembered per item, since a planned
+  view never changes once built), `Flags`, `EntriesInside` and
   `ChangeTree` (`PlanChangeTree`, which follows the map). `PlanningHelpFinder` picks a build
   unit's `ICodePlanningHelp` by adapter ID, or plain help. Depends on `Systems/` and
   `VizArchitect.CodePort`.
@@ -141,13 +145,15 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   start open and close when the query lists them in `Collapsed`; a line into a collapsed one ends
   at it. Packages stay on their own, each type box's base types (the
   names its inherits and implements links point to, from `CodeIndex.BaseTypeLinksOf`, shown
-  whether or not their packages are), mismatches and the breadcrumb path. `CodeIndex` indexes nodes and links for it; `OpenSystemApi` keeps one until
-  the next `Changed`. Read only; it changes nothing, and never reads the disk.
+  whether or not their packages are), mismatches and the breadcrumb path. `CodeIndex` indexes nodes, links by the build unit or package at each end,
+  and each node's ancestors, for it; each `ReadSnapshot` keeps one. `CodeMapBuilder` remembers
+  each line end's deepest shown box for one build. Read only; it changes nothing, and never reads the disk.
 - **`CodeSpots/`** — `CodeSpotFinder` fills each box of a worked-out code map with its spot (`WithSpots`),
   or a problem (`NoCodeLocationProblem`, `CodeNotFoundProblemFormat`, which names the missing path,
-  `RefreshNeededProblem`), or none when the box has nothing to open. It builds its own `CodeIndex`
-  and reads the disk only through `IDiskProbe`. `OpenSystemApi.CodeMapFor` calls it right after
-  `CodeMapBuilder`, keeping one finder until the next `Changed`. Read only.
+  `RefreshNeededProblem`), or none when the box has nothing to open. It takes the `CodeIndex`
+  it's given (or builds its own) and reads the disk only through `IDiskProbe`.
+  `OpenSystemApi.CodeMapFor` calls it right after `CodeMapBuilder`; each `ReadSnapshot` keeps one
+  finder, sharing the snapshot's `CodeIndex`. Read only.
 - **`Finding/`** — View → Find. `ItemFinder.Find` walks the system's components, build units and
   their code (in the system's grouping, through `CodeIndex`; external packages aren't searched)
   for names that have the search text in them, ignoring case, and gives at most
@@ -498,6 +504,9 @@ on `Systems/SoftwareSystem.cs`). The XML doc comments and user-facing messages a
 - `CodeGeneration` is unit tested with `FakeCodeAdapter` (`tests/Core/VizArchitect.Core.Tests/Fakes/`),
   which hands back scripted `CodeReadResult`s per path. `CodeMapBuilder` is unit tested in
   `CodeMaps/`, and `CodeSpotFinder` in `CodeSpots/`. Code and package files are integration tested in `Storage/`.
+- How long the map's slow reads and a plan change take on a system the size of MiRead is timed in
+  `tests/Core/VizArchitect.Core.PerformanceTests`, in Release only. See
+  [Performance Tests](../test-suites/performance-tests/README.md).
 - `ItemIdTests` and `CodePathTests` stay in `Systems/`, testing the types now in
   `VizArchitect.Domain.Common`.
 - `JsonSystemFolderStore` and `JsonCodeLocationSettings` are tested against real files in

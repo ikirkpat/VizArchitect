@@ -28,7 +28,7 @@ public class ExternalSystemTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
+    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     StartSystemOnTheWorldView(window, viewModel, dialogs);
@@ -172,7 +172,7 @@ public class ExternalSystemTests
     FakeSystemSessions sessions = new FakeSystemSessions();
     sessions.PutSystem(folderPath, openSystem);
     dialogs.AnswerSystemFileToOpen(folderPath);
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
     MainWindow window = new MainWindow(viewModel);
     window.Show();
 

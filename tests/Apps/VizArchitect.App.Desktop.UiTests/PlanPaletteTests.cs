@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Tests.Fakes;
@@ -53,6 +54,33 @@ public class PlanPaletteTests
     Assert.Same(PlanBrushes.NewFill, canvas.FillOf(MapBoxViewModel.KeyOf(Cart)));
   }
 
+  [AvaloniaFact]
+  public async Task ChangeOnAClassLevel_ThenBackToTheComponent_ShowsTheChange()
+  {
+    // Given
+    (MainWindowViewModel viewModel, FakeOpenSystem openSystem) = NewShopWithApi();
+    MainWindow window = await OpenShop(viewModel);
+    openSystem.OpenPlan(PlanId);
+    Settle(window, () => viewModel.Map!.OpenComponent(OrdersId));
+    Settle(window, () => viewModel.Map!.OpenCode(ApiScope));
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    MapCanvas canvas = mapView.FindControl<MapCanvas>(SystemMapView.CanvasName)!;
+    PlanItemDetailsPanel details = mapView.FindControl<PlanItemDetailsPanel>(SystemMapView.DetailsName)!;
+    PaletteItemViewModel classItem = viewModel.Map!.Palette.Items.Single(item => item.Label == "«class»");
+    Settle(window, () => canvas.DropPaletteItem(classItem, new Point(200, 150)));
+    details.FindControl<TextBox>(PlanItemDetailsPanel.NameBoxName)!.Text = "Cart";
+    Settle(window, () => details.FindControl<Button>(PlanItemDetailsPanel.ApplyButtonName)!.Command!.Execute(null));
+
+    // When
+    ItemsControl breadcrumbs = mapView.FindControl<ItemsControl>(SystemMapView.BreadcrumbsName)!;
+    Button componentCrumb = breadcrumbs.GetVisualDescendants().OfType<Button>().ToList()[2];
+    Settle(window, () => componentCrumb.Command!.Execute(componentCrumb.CommandParameter));
+
+    // Then
+    Assert.IsType<ComponentLevelViewModel>(canvas.Level);
+    Assert.Same(PlanBrushes.NewFill, canvas.FillOf(MapBoxViewModel.KeyOf(Cart)));
+  }
+
   private static (MainWindowViewModel ViewModel, FakeOpenSystem OpenSystem) NewShopWithApi()
   {
     string folderPath = Path.GetFullPath("/systems/shop");
@@ -72,7 +100,7 @@ public class PlanPaletteTests
     sessions.PutSystem(folderPath, openSystem);
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerSystemFileToOpen(folderPath);
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
     return (viewModel, openSystem);
   }
 

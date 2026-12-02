@@ -54,14 +54,18 @@ public partial class SystemMapViewModel : ObservableObject
   /// <param name="openSystem">The system shown.</param>
   /// <param name="dialogs">Shows dialogs and messages.</param>
   /// <param name="openInEditor">Opens a box's code in the code editor, or shows why it can't be opened.</param>
-  public SystemMapViewModel(IOpenSystem openSystem, IDialogService dialogs, Func<CodeSpotDto, Task> openInEditor)
+  /// <param name="backgroundRunner">Runs the map's slow work off the UI thread.</param>
+  public SystemMapViewModel(IOpenSystem openSystem, IDialogService dialogs, Func<CodeSpotDto, Task> openInEditor, IBackgroundRunner backgroundRunner)
   {
     OpenSystem = openSystem;
     this.dialogs = dialogs;
     this.openInEditor = openInEditor;
+    Activity = new MapActivity(backgroundRunner);
+    Activity.PropertyChanged += OnActivityPropertyChanged;
 
-    worldLevel = new WorldLevelViewModel(openSystem, dialogs, GoToSystemLevel);
-    systemLevel = new SystemLevelViewModel(openSystem, dialogs, OpenComponent);
+    worldLevel = new WorldLevelViewModel(openSystem, dialogs, GoToSystemLevel, Activity);
+    worldLevel.IsShown = false;
+    systemLevel = new SystemLevelViewModel(openSystem, dialogs, OpenComponent, Activity);
     level = systemLevel;
     shownGrouping = openSystem.Current.CodeGrouping;
     LabelToggles = openSystem.IntegrationPatterns
@@ -82,6 +86,11 @@ public partial class SystemMapViewModel : ObservableObject
   /// The system shown.
   /// </summary>
   public IOpenSystem OpenSystem { get; }
+
+  /// <summary>
+  /// Runs the map's slow work and says when the map is busy, for every level.
+  /// </summary>
+  public MapActivity Activity { get; }
 
   /// <summary>
   /// The kinds of item the level shown can hold, offered while a plan is open.
@@ -128,7 +137,7 @@ public partial class SystemMapViewModel : ObservableObject
   {
     if (!componentLevels.TryGetValue(componentId, out ComponentLevelViewModel? componentLevel))
     {
-      componentLevel = new ComponentLevelViewModel(OpenSystem, componentId, dialogs, GenerateCode, OpenCode, ShowOptions, openInEditor);
+      componentLevel = new ComponentLevelViewModel(OpenSystem, componentId, dialogs, GenerateCode, OpenCode, ShowOptions, openInEditor, Activity);
       componentLevels[componentId] = componentLevel;
     }
 
@@ -150,12 +159,29 @@ public partial class SystemMapViewModel : ObservableObject
 
     if (!codeLevels.TryGetValue(scope, out CodeLevelViewModel? codeLevel))
     {
-      codeLevel = new CodeLevelViewModel(OpenSystem, scope, dialogs, OpenCode, GenerateCode, ShowOptions, openInEditor);
+      codeLevel = new CodeLevelViewModel(OpenSystem, scope, dialogs, OpenCode, GenerateCode, ShowOptions, openInEditor, Activity);
       codeLevel.PropertyChanged += OnCodeLevelPropertyChanged;
       codeLevels[scope] = codeLevel;
     }
 
     Level = codeLevel;
+  }
+
+  /// <summary>
+  /// Stops the map and every level it kept from following the open system, for a system being
+  /// closed.
+  /// </summary>
+  public void Close()
+  {
+    OpenSystem.Changed -= OnOpenSystemChanged;
+    IEnumerable<MapLevelViewModel> keptLevels = new MapLevelViewModel[] { worldLevel, systemLevel }
+      .Concat(componentLevels.Values)
+      .Concat(codeLevels.Values);
+
+    foreach (MapLevelViewModel keptLevel in keptLevels)
+    {
+      keptLevel.Close();
+    }
   }
 
   /// <summary>
@@ -367,23 +393,36 @@ public partial class SystemMapViewModel : ObservableObject
     await OpenSystem.SetMachineCodeLocation(newCodePath);
   }
 
-  partial void OnLevelChanging(MapLevelViewModel value) => value.PropertyChanged -= OnShownLevelPropertyChanged;
+  partial void OnLevelChanging(MapLevelViewModel? oldValue, MapLevelViewModel newValue)
+  {
+    if (oldValue is null)
+    {
+      return;
+    }
+
+    oldValue.PropertyChanged -= OnShownLevelPropertyChanged;
+    oldValue.IsShown = false;
+  }
 
   partial void OnLevelChanged(MapLevelViewModel value)
   {
+    value.IsShown = true;
     RebuildBreadcrumbs();
     Palette.Reload(value);
     Details.Select(value.SelectedBox);
     value.PropertyChanged += OnShownLevelPropertyChanged;
   }
 
-  // A palette entry dropped on the level shown starts a draft in the details panel.
-  [RelayCommand]
+  // A palette entry dropped on the level shown starts a draft in the details panel. Not while a
+  // map action runs.
+  [RelayCommand(CanExecute = nameof(CanTakeDrop))]
   private void DropFromPalette(PaletteDrop drop)
   {
     PlanDraftPlace place = Level.DropFromPalette(drop.Item, drop.Spot, drop.Into);
     Details.StartDraft(drop.Item, place);
   }
+
+  private bool CanTakeDrop(PaletteDrop drop) => !Activity.IsBusy;
 
   private void OnShownLevelPropertyChanged(object? sender, PropertyChangedEventArgs args)
   {
@@ -401,7 +440,7 @@ public partial class SystemMapViewModel : ObservableObject
 
   partial void OnShowsOtherBuildUnitsChanged(bool value) => RefreshCodeShowingLevels();
 
-  private bool CanEdit() => !IsReadOnly;
+  private bool CanEdit() => !IsReadOnly && !Activity.IsBusy;
 
   private CodeShowOptions ShowOptions() => new CodeShowOptions(ShowsPlatformLibraries, ShowsExternalPackages, ShowsOtherBuildUnits);
 
@@ -457,8 +496,7 @@ public partial class SystemMapViewModel : ObservableObject
     List<CodeLevelViewModel> nodeLevels = codeLevels.Values.Where(codeLevel => codeLevel.Scope.Box?.Key is not null).ToList();
     foreach (CodeLevelViewModel nodeLevel in nodeLevels)
     {
-      codeLevels.Remove(nodeLevel.Scope);
-      nodeLevel.PropertyChanged -= OnCodeLevelPropertyChanged;
+      CloseCodeLevelQuietly(nodeLevel);
     }
 
     if (Level is CodeLevelViewModel shown && shown.Scope.Box is CodeBoxRef box && box.Key is not null)
@@ -491,6 +529,7 @@ public partial class SystemMapViewModel : ObservableObject
     foreach (ItemId removedId in removedIds)
     {
       componentLevels.Remove(removedId, out ComponentLevelViewModel? removedLevel);
+      removedLevel!.Close();
       if (Level == removedLevel)
       {
         Level = systemLevel;
@@ -572,8 +611,7 @@ public partial class SystemMapViewModel : ObservableObject
 
   private void CloseCodeLevel(CodeLevelViewModel codeLevel)
   {
-    codeLevels.Remove(codeLevel.Scope);
-    codeLevel.PropertyChanged -= OnCodeLevelPropertyChanged;
+    CloseCodeLevelQuietly(codeLevel);
     if (Level != codeLevel)
     {
       return;
@@ -588,6 +626,28 @@ public partial class SystemMapViewModel : ObservableObject
     }
 
     Level = systemLevel;
+  }
+
+  // The map's commands wait while a map action runs.
+  private void OnActivityPropertyChanged(object? sender, PropertyChangedEventArgs args)
+  {
+    if (args.PropertyName != nameof(MapActivity.IsBusy))
+    {
+      return;
+    }
+
+    RefreshAllCodeCommand.NotifyCanExecuteChanged();
+    SetCodeLocationCommand.NotifyCanExecuteChanged();
+    EditSystemDetailsCommand.NotifyCanExecuteChanged();
+    DropFromPaletteCommand.NotifyCanExecuteChanged();
+  }
+
+  // Drops a code level for good: it's forgotten and stops following the system's changes.
+  private void CloseCodeLevelQuietly(CodeLevelViewModel codeLevel)
+  {
+    codeLevels.Remove(codeLevel.Scope);
+    codeLevel.PropertyChanged -= OnCodeLevelPropertyChanged;
+    codeLevel.Close();
   }
 
   private void OnOpenSystemChanged(object? sender, OpenSystemChangedEventArgs args)

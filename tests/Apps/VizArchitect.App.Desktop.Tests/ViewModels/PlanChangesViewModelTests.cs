@@ -98,7 +98,7 @@ public class PlanChangesViewModelTests
     openSystem.AddBuildUnit(OrdersId, ApiId, "Orders API", null, null, null);
     OpenAPlan(openSystem);
     openSystem.PlanChanges = new[] { SystemChange() };
-    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     map.PlanChanges.Reload();
     PlanChangeItemViewModel api = map.PlanChanges.Items[0].Children[0].Children[0];
 

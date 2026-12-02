@@ -1,0 +1,115 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace VizArchitect.App.Desktop.ViewModels;
+
+/// <summary>
+/// Runs the slow part of a map action (a level's reload, working out a link's targets) and says
+/// when the map is busy: other map actions wait while <see cref="IsBusy"/>, and the loading bar
+/// shows once a busy stretch has gone on longer than <see cref="BarDelay"/>. One per open system,
+/// shared by its levels. Used on the UI thread; only the work given to
+/// <see cref="RunInBackground{T}"/> runs off it.
+/// </summary>
+public sealed class MapActivity : ObservableObject
+{
+  /// <summary>How long a map action runs before the loading bar shows.</summary>
+  public static readonly TimeSpan BarDelay = TimeSpan.FromMilliseconds(250);
+
+  private readonly IBackgroundRunner runner;
+  private int runningCount;
+  private int busyStretch;
+  private bool isBusy;
+  private bool isBarShown;
+
+  /// <summary>
+  /// Creates the map's activity.
+  /// </summary>
+  /// <param name="runner">Runs work off the UI thread, and waits out the bar's delay.</param>
+  public MapActivity(IBackgroundRunner runner)
+  {
+    this.runner = runner;
+  }
+
+  /// <summary>Whether a map action is running; other map actions wait until it's done.</summary>
+  public bool IsBusy
+  {
+    get => isBusy;
+    private set => SetProperty(ref isBusy, value);
+  }
+
+  /// <summary>Whether the loading bar shows: a map action has run longer than <see cref="BarDelay"/>.</summary>
+  public bool IsBarShown
+  {
+    get => isBarShown;
+    private set => SetProperty(ref isBarShown, value);
+  }
+
+  /// <summary>
+  /// Runs a map action's slow part, with the map busy until it ends, however it ends.
+  /// </summary>
+  public async Task Run(Func<Task> work)
+  {
+    Begin();
+    try
+    {
+      await work();
+    }
+    finally
+    {
+      End();
+    }
+  }
+
+  /// <summary>
+  /// Runs work off the UI thread, with the map busy until it ends, and gives its result back on
+  /// the calling thread.
+  /// </summary>
+  public async Task<T> RunInBackground<T>(Func<T> work)
+  {
+    Begin();
+    try
+    {
+      return await runner.Run(work);
+    }
+    finally
+    {
+      End();
+    }
+  }
+
+  private void Begin()
+  {
+    runningCount++;
+    if (runningCount > 1)
+    {
+      return;
+    }
+
+    busyStretch++;
+    IsBusy = true;
+    _ = ShowBarAfterDelay(busyStretch);
+  }
+
+  private void End()
+  {
+    runningCount--;
+    if (runningCount > 0)
+    {
+      return;
+    }
+
+    IsBusy = false;
+    IsBarShown = false;
+  }
+
+  // Shows the bar if the busy stretch that started the delay is still going when it ends.
+  private async Task ShowBarAfterDelay(int stretch)
+  {
+    await runner.Delay(BarDelay);
+    if (!IsBusy || stretch != busyStretch)
+    {
+      return;
+    }
+
+    IsBarShown = true;
+  }
+}

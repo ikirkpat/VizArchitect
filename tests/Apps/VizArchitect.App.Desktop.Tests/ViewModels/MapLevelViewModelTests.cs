@@ -19,7 +19,7 @@ public class MapLevelViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = ShopWithAPlanOpen();
-    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { });
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
 
     // When
     level.SelectedBox = level.Boxes.Single(box => box.Key == OrdersId.Value);
@@ -36,13 +36,70 @@ public class MapLevelViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = ShopWithAPlanOpen();
-    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { });
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
 
     // When
     level.SelectedBox = level.Boxes.Single(box => box.Key == BillingId.Value);
 
     // Then
     Assert.DoesNotContain(level.BoxMenuItems, item => item.Header == MapText.RevertChange);
+  }
+
+  [Fact]
+  public void Close_ThenChanged_DoesNotReload()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithAPlanOpen();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.Close();
+
+    // When
+    openSystem.AddComponent(ItemId.Parse("payments"), "Payments", null);
+
+    // Then
+    Assert.Equal(2, level.Boxes.Count);
+  }
+
+  [Fact]
+  public void RemoveAndOpen_WhileBusy_CannotExecute()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithAPlanOpen();
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    MapActivity activity = new MapActivity(runner);
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, activity);
+    level.SelectedBox = level.Boxes.Single(box => box.Key == BillingId.Value);
+    bool couldRemoveBefore = level.RemoveSelectedCommand.CanExecute(null);
+
+    // When
+    _ = activity.RunInBackground(() => 0);
+
+    // Then
+    Assert.True(couldRemoveBefore);
+    Assert.False(level.RemoveSelectedCommand.CanExecute(null));
+    Assert.False(level.OpenSelectedComponentCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public void IsBusy_FollowsTheActivity()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithAPlanOpen();
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    MapActivity activity = new MapActivity(runner);
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, activity);
+    List<string?> changed = new List<string?>();
+    level.PropertyChanged += (sender, args) => changed.Add(args.PropertyName);
+
+    // When
+    _ = activity.RunInBackground(() => 0);
+    bool isBusyWhileRunning = level.IsBusy;
+    runner.FinishWork();
+
+    // Then
+    Assert.True(isBusyWhileRunning);
+    Assert.False(level.IsBusy);
+    Assert.Equal(2, changed.Count(name => name == nameof(MapLevelViewModel.IsBusy)));
   }
 
   private static FakeOpenSystem ShopWithAPlanOpen()

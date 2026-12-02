@@ -112,7 +112,7 @@ public class ConnectionVisibilityTests
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("domain"), "Domain", null, null, null);
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("data"), "Data", null, null, null);
     openSystem.StartWithIntegrations(PackageLink("web", "domain"), PackageLink("domain", "data"));
-    return new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), buildUnits => Task.CompletedTask, scope => { }, () => CodeShowOptions.Default, NoCodeEditor.Open);
+    return new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), buildUnits => Task.CompletedTask, scope => { }, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
   }
 
   private static IntegrationDto PackageLink(string sourceId, string targetId)

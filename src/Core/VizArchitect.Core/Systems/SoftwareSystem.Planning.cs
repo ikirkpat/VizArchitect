@@ -219,12 +219,12 @@ public sealed partial class SoftwareSystem
     RequireCodeEndExists(source);
     SourceIntegrationPoint sourcePoint = SourcePointOn(sourcePointId, source.Kind);
     IReadOnlyList<PatternPair> pairs = IntegrationCatalog.BuiltIn.PairsFrom(sourcePointId);
-    List<Integration> links = AllLinks().ToList();
+    HashSet<Integration> existing = AllLinks().Select(link => link.Identity).ToHashSet();
 
     Dictionary<LinkEnd, LinkVerdict> verdicts = new Dictionary<LinkEnd, LinkVerdict>();
     foreach (LinkEnd target in CodeEnds().Where(end => end != source))
     {
-      verdicts[target] = PlannedCodeVerdictFor(source, sourcePoint, target, pairs, links);
+      verdicts[target] = PlannedCodeVerdictFor(source, sourcePoint, target, pairs, existing);
     }
 
     return new LinkTargets(pairs, new Dictionary<ItemId, LinkVerdict>(), verdicts);
@@ -264,7 +264,7 @@ public sealed partial class SoftwareSystem
     SourceIntegrationPoint sourcePoint,
     LinkEnd target,
     IReadOnlyList<PatternPair> pairs,
-    List<Integration> links)
+    IReadOnlySet<Integration> existing)
   {
     PatternPair? pair = pairs.FirstOrDefault(candidate => IsAutomaticOn(candidate, target.Kind));
     if (pair is null)
@@ -273,7 +273,7 @@ public sealed partial class SoftwareSystem
     }
 
     Integration link = new Integration(source, sourcePoint.Id, target, pair.Pair.TargetPointId, pair.Pattern.Id);
-    if (links.Any(existing => existing.IsSameLinkAs(link)))
+    if (existing.Contains(link.Identity))
     {
       return LinkVerdict.Refused(AlreadyLinkedReason);
     }

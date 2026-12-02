@@ -19,7 +19,7 @@ public class MainWindowTests
   {
     // Given
     FakeSystemSessions sessions = new FakeSystemSessions();
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, new ScriptedDialogService(), new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, new ScriptedDialogService(), new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
     MainWindow window = new MainWindow(viewModel);
 
     // When
@@ -43,7 +43,7 @@ public class MainWindowTests
   {
     // Given
     FakeSystemSessions sessions = new FakeSystemSessions();
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, new ScriptedDialogService(), new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, new ScriptedDialogService(), new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
     MainWindow window = new MainWindow(viewModel);
 
     // When
@@ -64,7 +64,7 @@ public class MainWindowTests
   {
     // Given
     FakeSystemSessions sessions = new FakeSystemSessions();
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, new ScriptedDialogService(), new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, new ScriptedDialogService(), new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
     MainWindow window = new MainWindow(viewModel);
 
     // When
@@ -84,7 +84,7 @@ public class MainWindowTests
   public void ViewMenu_ShowsFitToViewAndResetLayoutShortcuts()
   {
     // Given
-    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), new ScriptedDialogService(), new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
+    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), new ScriptedDialogService(), new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
     MainWindow window = new MainWindow(viewModel);
 
     // When
@@ -104,7 +104,7 @@ public class MainWindowTests
     // Given
     FakeSystemSessions sessions = new FakeSystemSessions();
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     dialogs.AnswerDialog(dialogViewModel =>

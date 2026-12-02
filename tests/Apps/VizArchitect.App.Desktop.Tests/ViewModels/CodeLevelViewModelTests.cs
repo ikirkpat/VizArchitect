@@ -161,7 +161,7 @@ public class CodeLevelViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
     openSystem.ScriptCodeMap(ApiScope, MapOf(Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type)));
-    CodeLevelViewModel level = new CodeLevelViewModel(openSystem, ApiScope, dialogs, scope => { }, NoGeneration, () => CodeShowOptions.Default, NoCodeEditor.Open);
+    CodeLevelViewModel level = new CodeLevelViewModel(openSystem, ApiScope, dialogs, scope => { }, NoGeneration, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
     SourcePointDto reference = new SourcePointDto(ItemId.Parse("reference"), "reference", IntegrationIcon.Call);
 
     // When
@@ -320,7 +320,8 @@ public class CodeLevelViewModelTests
         return Task.CompletedTask;
       },
       () => CodeShowOptions.Default,
-      NoCodeEditor.Open);
+      NoCodeEditor.Open,
+      new MapActivity(new InlineBackgroundRunner()));
 
     level.SelectedLine = level.Lines[0];
 
@@ -500,7 +501,7 @@ public class CodeLevelViewModelTests
     CodeLineDto rolledUp = new CodeLineDto(root.Ref, orders.Ref, "references", 5, null, ArrowHeadStyle.Open, breakdown, IsRollUp: true);
     openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(new[] { root, orders }, new[] { rolledUp }, ApiPath));
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    CodeLevelViewModel level = new CodeLevelViewModel(openSystem, ApiScope, dialogs, opened => { }, NoGeneration, () => CodeShowOptions.Default, NoCodeEditor.Open);
+    CodeLevelViewModel level = new CodeLevelViewModel(openSystem, ApiScope, dialogs, opened => { }, NoGeneration, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
     level.SelectedLine = level.Lines[0];
 
     // When
@@ -842,6 +843,156 @@ public class CodeLevelViewModelTests
   }
 
   [Fact]
+  public void StartLinking_BeforeTargetsArrive_StartsLinkingWithNoVerdicts()
+  {
+    // Given
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    CodeLevelViewModel level = LevelLinkingOrderToEntity(runner, out FakeOpenSystem openSystem);
+
+    // When
+    level.StartLinking(level.Boxes[0], openSystem.TypeSourcePoints[1]);
+
+    // Then
+    Assert.NotNull(level.Linking);
+    Assert.Null(level.Linking.Targets);
+    Assert.Null(level.Linking.VerdictFor(level.Boxes[1]));
+  }
+
+  [Fact]
+  public void StartLinking_WhenTargetsArrive_FillsTheVerdicts()
+  {
+    // Given
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    CodeLevelViewModel level = LevelLinkingOrderToEntity(runner, out FakeOpenSystem openSystem);
+    level.StartLinking(level.Boxes[0], openSystem.TypeSourcePoints[1]);
+
+    // When
+    runner.FinishWork();
+
+    // Then
+    Assert.NotNull(level.Linking!.VerdictFor(level.Boxes[1])?.Pair);
+  }
+
+  [Fact]
+  public void StartLinking_ChangedBeforeTargetsArrive_DropsThem()
+  {
+    // Given
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    CodeLevelViewModel level = LevelLinkingOrderToEntity(runner, out FakeOpenSystem openSystem);
+    level.StartLinking(level.Boxes[0], openSystem.TypeSourcePoints[1]);
+
+    // When
+    openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
+    runner.FinishWork();
+
+    // Then
+    Assert.Null(level.Linking);
+  }
+
+  [Fact]
+  public async Task FinishLinkingOn_BeforeTargetsArrive_WaitsThenLinks()
+  {
+    // Given
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    CodeLevelViewModel level = LevelLinkingOrderToEntity(runner, out FakeOpenSystem openSystem);
+    level.StartLinking(level.Boxes[0], openSystem.TypeSourcePoints[1]);
+
+    // When
+    Task finishing = level.FinishLinkingOn(level.Boxes[1]);
+    bool isFinishedBeforeTargets = finishing.IsCompleted;
+    runner.FinishWork();
+    await finishing;
+
+    // Then
+    Assert.False(isFinishedBeforeTargets);
+    IntegrationRef link = Assert.Single(openSystem.Current.Integrations).Link;
+    Assert.Equal(LinkEndRef.ForCode(ItemKind.Type, Api, CodeKey.Parse("T:Shop.Entity")), link.Target);
+  }
+
+  [Fact]
+  public void Expand_ReloadsInTheBackground_AndShowsTheExpandedBox()
+  {
+    // Given
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    CodeBoxRef orders = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(OrdersId));
+    openSystem.AnswerCodeMap(request =>
+    {
+      bool isOpen = request.Expanded.Contains(orders);
+      CodeBoxDto box = new CodeBoxDto(orders, "Orders", "«component»", null, CodeOwnership.OtherOwned, true, isOpen, false, Array.Empty<CodeBoxDto>(), null, null, false);
+      return MapOf(box);
+    });
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope, null, runner);
+    runner.FinishWork();
+
+    // When
+    level.ExpandCommand.Execute(level.Boxes[0]);
+    bool isOpenBeforeTheWorkEnds = level.Boxes[0].IsExpanded;
+    runner.FinishWork();
+
+    // Then
+    Assert.False(isOpenBeforeTheWorkEnds);
+    Assert.True(level.Boxes[0].IsExpanded);
+  }
+
+  [Fact]
+  public void Changed_WhileHidden_StillEndsLinking()
+  {
+    // Given
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    CodeLevelViewModel level = LevelLinkingOrderToEntity(runner, out FakeOpenSystem openSystem);
+    level.StartLinking(level.Boxes[0], openSystem.TypeSourcePoints[1]);
+    runner.FinishWork();
+    level.IsShown = false;
+
+    // When
+    openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
+
+    // Then
+    Assert.Null(level.Linking);
+  }
+
+  [Fact]
+  public void Reload_OlderResultArrivingLast_IsDropped()
+  {
+    // Given
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    Queue<CodeMapDto> answers = new Queue<CodeMapDto>(new[]
+    {
+      MapOf(Box("T:Shop.Start", "Start", "«class»", CodeNodeKind.Type)),
+      MapOf(Box("T:Shop.RunFirst", "RunFirst", "«class»", CodeNodeKind.Type)),
+      MapOf(Box("T:Shop.RunSecond", "RunSecond", "«class»", CodeNodeKind.Type)),
+    });
+    openSystem.AnswerCodeMap(request => answers.Dequeue());
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope, null, runner);
+    runner.FinishWork();
+    level.Refresh();
+    level.Refresh();
+
+    // When
+    runner.FinishWorkAt(1);
+    runner.FinishWorkAt(0);
+
+    // Then
+    Assert.Equal("RunFirst", Assert.Single(level.Boxes).Name);
+  }
+
+  // A code level under a plan showing Order and Entity, where Core lets a link go to Entity.
+  private static CodeLevelViewModel LevelLinkingOrderToEntity(HeldBackgroundRunner runner, out FakeOpenSystem openSystem)
+  {
+    openSystem = OpenSystemWithApi(hasCode: true);
+    OpenAPlan(openSystem);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+    CodeBoxDto entity = Box("T:Shop.Entity", "Entity", "«class»", CodeNodeKind.Type);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(order, entity));
+    openSystem.CodeLinkTargets = new[] { entity.Ref };
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope, null, runner);
+    runner.FinishWork();
+    return level;
+  }
+
+  [Fact]
   public void DropFromPalette_MakesADraftAtTheSpot()
   {
     // Given
@@ -881,7 +1032,8 @@ public class CodeLevelViewModelTests
       scope => { },
       NoGeneration,
       () => CodeShowOptions.Default,
-      opener.Open);
+      opener.Open,
+      new MapActivity(new InlineBackgroundRunner()));
 
     level.SelectedBox = level.Boxes[0];
     return level;
@@ -907,10 +1059,11 @@ public class CodeLevelViewModelTests
     return openSystem;
   }
 
-  internal static CodeLevelViewModel NewLevel(FakeOpenSystem openSystem, CodeScopeRef scope, Action<CodeScopeRef>? openCode = null)
+  internal static CodeLevelViewModel NewLevel(FakeOpenSystem openSystem, CodeScopeRef scope, Action<CodeScopeRef>? openCode = null, IBackgroundRunner? runner = null)
   {
     Action<CodeScopeRef> open = openCode ?? (opened => { });
-    return new CodeLevelViewModel(openSystem, scope, new ScriptedDialogService(), open, NoGeneration, () => CodeShowOptions.Default, NoCodeEditor.Open);
+    MapActivity activity = new MapActivity(runner ?? new InlineBackgroundRunner());
+    return new CodeLevelViewModel(openSystem, scope, new ScriptedDialogService(), open, NoGeneration, () => CodeShowOptions.Default, NoCodeEditor.Open, activity);
   }
 
   internal static CodeMapDto MapOf(params CodeBoxDto[] boxes)

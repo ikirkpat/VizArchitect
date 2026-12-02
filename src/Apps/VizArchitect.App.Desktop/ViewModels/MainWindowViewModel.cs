@@ -16,6 +16,7 @@ public partial class MainWindowViewModel : ObservableObject
 {
   private readonly ISystemSessions sessions;
   private readonly IDialogService dialogs;
+  private readonly IBackgroundRunner backgroundRunner;
   private readonly CodeEditorPicker codeEditorPicker;
   private readonly CodeEditorOpener codeEditorOpener;
   private readonly UnsavedWorkGuard unsavedWorkGuard;
@@ -68,6 +69,7 @@ public partial class MainWindowViewModel : ObservableObject
   /// <param name="dialogs">Shows dialogs, pickers and messages.</param>
   /// <param name="machineSettings">This machine's settings, such as the code editor picked.</param>
   /// <param name="codeEditorLauncher">Starts the code editor for Open in Editor.</param>
+  /// <param name="backgroundRunner">Runs the map's slow work off the UI thread.</param>
   /// <param name="startupSystemFile">
   /// The system file the app was started with, opened by <see cref="OpenStartupSystemFile"/>, or
   /// null to start with no system open.
@@ -77,8 +79,10 @@ public partial class MainWindowViewModel : ObservableObject
     IDialogService dialogs,
     IMachineSettings machineSettings,
     ICodeEditorLauncher codeEditorLauncher,
+    IBackgroundRunner backgroundRunner,
     string? startupSystemFile = null)
   {
+    this.backgroundRunner = backgroundRunner;
     this.sessions = sessions;
     this.dialogs = dialogs;
     this.startupSystemFile = startupSystemFile;
@@ -625,11 +629,12 @@ public partial class MainWindowViewModel : ObservableObject
     {
       Map.OpenSystem.Changed -= OnOpenSystemChanged;
       Map.PropertyChanged -= OnMapPropertyChanged;
+      Map.Close();
       Map.OpenSystem.Close();
     }
 
     openSystem.Changed += OnOpenSystemChanged;
-    Map = new SystemMapViewModel(openSystem, dialogs, codeEditorOpener.Open);
+    Map = new SystemMapViewModel(openSystem, dialogs, codeEditorOpener.Open, backgroundRunner);
     Map.PropertyChanged += OnMapPropertyChanged;
   }
 

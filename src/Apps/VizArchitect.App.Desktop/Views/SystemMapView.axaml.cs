@@ -56,6 +56,9 @@ public partial class SystemMapView : UserControl
   /// <summary>The name of the mismatch warning's Refresh button.</summary>
   public const string MismatchRefreshButtonName = "MismatchRefreshButton";
 
+  /// <summary>The name of the thin bar across the top of the map while a map action runs.</summary>
+  public const string LoadingBarName = "LoadingBar";
+
   /// <summary>The name of the overlay shown over the map while code is generating.</summary>
   public const string BusyOverlayName = "BusyOverlay";
 

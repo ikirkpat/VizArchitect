@@ -32,4 +32,56 @@ public class LinkingViewModelTests
     Assert.Equal("This would make a loop.", forData?.RefusedReason);
     Assert.Null(forSource);
   }
+
+  [Fact]
+  public void VerdictFor_WhileTargetsArePending_IsNull()
+  {
+    // Given
+    MapBoxViewModel web = new MapBoxViewModel(ItemId.Parse("web"), "Web");
+    MapBoxViewModel domain = new MapBoxViewModel(ItemId.Parse("domain"), "Domain");
+    SourcePointDto packageManager = new SourcePointDto(ItemId.Parse("package-manager"), "package manager", IntegrationIcon.Package);
+    LinkingViewModel linking = new LinkingViewModel(web, packageManager);
+
+    // When
+    LinkTargetDto? verdict = linking.VerdictFor(domain);
+
+    // Then
+    Assert.Null(verdict);
+    Assert.Null(linking.Targets);
+  }
+
+  [Fact]
+  public void Fill_ThenVerdictFor_GivesCoresVerdict()
+  {
+    // Given
+    MapBoxViewModel web = new MapBoxViewModel(ItemId.Parse("web"), "Web");
+    MapBoxViewModel domain = new MapBoxViewModel(ItemId.Parse("domain"), "Domain");
+    SourcePointDto packageManager = new SourcePointDto(ItemId.Parse("package-manager"), "package manager", IntegrationIcon.Package);
+    LinkPairDto pair = new LinkPairDto(ItemId.Parse("package-reference"), "package reference", ItemId.Parse("package"), "package", IntegrationIcon.Package);
+    Dictionary<ItemId, LinkTargetDto> verdicts = new Dictionary<ItemId, LinkTargetDto> { [domain.Id!] = new LinkTargetDto(pair, null) };
+    LinkingViewModel linking = new LinkingViewModel(web, packageManager);
+
+    // When
+    linking.Fill(new LinkTargetsDto(new[] { pair }, verdicts));
+
+    // Then
+    Assert.Equal(pair, linking.VerdictFor(domain)?.Pair);
+  }
+
+  [Fact]
+  public void TargetsReady_CompletesWhenFilled()
+  {
+    // Given
+    MapBoxViewModel web = new MapBoxViewModel(ItemId.Parse("web"), "Web");
+    SourcePointDto packageManager = new SourcePointDto(ItemId.Parse("package-manager"), "package manager", IntegrationIcon.Package);
+    LinkingViewModel linking = new LinkingViewModel(web, packageManager);
+    bool wasReadyBefore = linking.TargetsReady.IsCompleted;
+
+    // When
+    linking.Fill(new LinkTargetsDto(Array.Empty<LinkPairDto>(), new Dictionary<ItemId, LinkTargetDto>()));
+
+    // Then
+    Assert.False(wasReadyBefore);
+    Assert.True(linking.TargetsReady.IsCompleted);
+  }
 }

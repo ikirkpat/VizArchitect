@@ -108,6 +108,17 @@ public sealed partial class SoftwareSystem
   }
 
   /// <summary>
+  /// A copy of the system as it is now, plans included, for reads that mustn't see later edits.
+  /// Changing this system leaves the copy as it was.
+  /// </summary>
+  public SoftwareSystem Snapshot()
+  {
+    SoftwareSystem snapshot = Copy();
+    snapshot.plans.AddRange(plans);
+    return snapshot;
+  }
+
+  /// <summary>
   /// Marks an item removed by a plan. Only ever called on a plan's shown copy: the item stays, so
   /// it's still drawn, and its ID and name stay taken.
   /// </summary>

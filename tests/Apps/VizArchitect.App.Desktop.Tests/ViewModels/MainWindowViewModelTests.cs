@@ -310,7 +310,7 @@ public class MainWindowViewModelTests
     FakeSystemSessions sessions = new FakeSystemSessions();
     SystemDto saved = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), CodeGrouping.Namespace);
     sessions.PutSystem("/s/shop.vas", new FakeOpenSystem(saved, "/s", false));
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), "/s/shop.vas");
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), "/s/shop.vas");
 
     // When
     await viewModel.OpenStartupSystemFile();
@@ -328,7 +328,7 @@ public class MainWindowViewModelTests
     FakeSystemSessions sessions = new FakeSystemSessions();
     string problem = "notes.txt isn't a system file: system files end in .vas.";
     sessions.FailOpenWith(new SystemFolderException(problem));
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), "notes.txt");
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), "notes.txt");
 
     // When
     await viewModel.OpenStartupSystemFile();
@@ -638,7 +638,7 @@ public class MainWindowViewModelTests
 
   private static MainWindowViewModel NewViewModel(ScriptedDialogService dialogs, FakeSystemSessions sessions)
   {
-    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
+    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
   }
 
   [Fact]
@@ -647,7 +647,7 @@ public class MainWindowViewModelTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeMachineSettings settings = new FakeMachineSettings();
-    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, settings, new ScriptedCodeEditorLauncher());
+    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, settings, new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
     dialogs.AnswerDialog(dialog => ((CodeEditorDialogViewModel)dialog).Confirm());
 
     // When

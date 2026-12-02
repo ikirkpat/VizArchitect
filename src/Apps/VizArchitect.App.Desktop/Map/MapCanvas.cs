@@ -334,6 +334,12 @@ public sealed partial class MapCanvas : Control
     base.OnPointerPressed(args);
 
     Focus();
+    if (Level?.IsBusy == true)
+    {
+      StartPanWhileBusy(args);
+      return;
+    }
+
     Point pressedAt = MapPointOf(args);
     if (HandleLinkPress(args, pressedAt))
     {
@@ -485,7 +491,8 @@ public sealed partial class MapCanvas : Control
   private void OnDragOver(object? sender, DragEventArgs args)
   {
     bool isPaletteItem = args.DataTransfer.Contains(PaletteDragFormat.Item);
-    args.DragEffects = isPaletteItem ? DragDropEffects.Copy : DragDropEffects.None;
+    bool canTakeIt = isPaletteItem && Level?.IsBusy != true;
+    args.DragEffects = canTakeIt ? DragDropEffects.Copy : DragDropEffects.None;
   }
 
   private void OnDrop(object? sender, DragEventArgs args)
@@ -507,6 +514,17 @@ public sealed partial class MapCanvas : Control
     }
 
     BoxOpenCommand.Execute(box);
+  }
+
+  // While a map action runs, the map only pans and zooms: a left press anywhere starts a pan.
+  private void StartPanWhileBusy(PointerPressedEventArgs args)
+  {
+    if (!args.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+    {
+      return;
+    }
+
+    StartDrag(args, null);
   }
 
   private void StartDrag(PointerPressedEventArgs args, MapBoxViewModel? pressedBox)

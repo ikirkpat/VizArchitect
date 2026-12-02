@@ -35,6 +35,7 @@ public sealed class CodeMapBuilder
   private readonly CodeMapQuery query;
   private readonly IReadOnlyCollection<BuildUnitKey> markedNew;
   private readonly HashSet<CodeBoxKey> shownInside = new HashSet<CodeBoxKey>();
+  private readonly Dictionary<LinkEnd, CodeBoxKey?> deepestShownBoxes = new Dictionary<LinkEnd, CodeBoxKey?>();
   private readonly List<CodeMapBox> edgeBoxes = new List<CodeMapBox>();
   private readonly ForeignCode foreign = new ForeignCode();
   private readonly LineTally lines;
@@ -769,7 +770,20 @@ public sealed class CodeMapBuilder
   }
 
   // The innermost shown box holding the end's node: the node itself, or the closest box around it.
+  // Every shown box is known before lines are added, so each end's box is found once per build.
   private CodeBoxKey? DeepestShownBoxOf(LinkEnd end)
+  {
+    if (deepestShownBoxes.TryGetValue(end, out CodeBoxKey? known))
+    {
+      return known;
+    }
+
+    CodeBoxKey? found = FindDeepestShownBoxOf(end);
+    deepestShownBoxes[end] = found;
+    return found;
+  }
+
+  private CodeBoxKey? FindDeepestShownBoxOf(LinkEnd end)
   {
     CodeOwner owner = end.CodeOwner!;
     CodeBoxKey ownerBox = new CodeBoxKey(owner, null);

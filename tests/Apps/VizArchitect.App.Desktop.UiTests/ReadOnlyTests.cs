@@ -110,7 +110,7 @@ public class ReadOnlyTests
     FakeSystemSessions sessions = new FakeSystemSessions();
     sessions.PutSystem(openSystem.FolderPath!, openSystem);
     dialogs.AnswerSystemFileToOpen(openSystem.FolderPath);
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher());
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
     MainWindow window = new MainWindow(viewModel);
     window.Show();
 

@@ -24,8 +24,9 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   /// <param name="openSystem">The system shown.</param>
   /// <param name="dialogs">Asks the user things.</param>
   /// <param name="showSystemLevel">Shows the open system's own level.</param>
-  public WorldLevelViewModel(IOpenSystem openSystem, IDialogService dialogs, Action showSystemLevel)
-    : base(openSystem, dialogs)
+  /// <param name="activity">Runs the level's slow work, with the map busy meanwhile.</param>
+  public WorldLevelViewModel(IOpenSystem openSystem, IDialogService dialogs, Action showSystemLevel, MapActivity activity)
+    : base(openSystem, dialogs, activity)
   {
     this.showSystemLevel = showSystemLevel;
 
@@ -54,7 +55,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
       new MapMenuItemViewModel(MapText.RemoveIntegration, RemoveIntegrationCommand),
     };
 
-    Reload(null);
+    RequestReload();
   }
 
   /// <inheritdoc />
@@ -124,10 +125,10 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
-  protected override void Reload(ItemIdChange? idChange)
+  protected override Task ReloadAsync(IReadOnlyList<ItemIdChange> idChanges)
   {
     SystemDto system = OpenSystem.Current;
-    string? systemPreviousKey = PreviousKeyOf(ItemKind.System, system.Id, idChange);
+    string? systemPreviousKey = PreviousKeyOf(idChanges, ItemKind.System, null, system.Id);
     List<MapBoxViewModel> boxes = new List<MapBoxViewModel>
     {
       new MapBoxViewModel(system.Id, system.Name, systemPreviousKey, planStatus: system.PlanStatus),
@@ -135,12 +136,13 @@ public partial class WorldLevelViewModel : MapLevelViewModel
 
     foreach (ExternalSystemDto externalSystem in system.ExternalSystems)
     {
-      string? previousKey = PreviousKeyOf(ItemKind.ExternalSystem, externalSystem.Id, idChange);
+      string? previousKey = PreviousKeyOf(idChanges, ItemKind.ExternalSystem, null, externalSystem.Id);
       boxes.Add(new MapBoxViewModel(externalSystem.Id, externalSystem.Name, previousKey, BoxOwnership.External, planStatus: externalSystem.PlanStatus));
     }
 
     ReplaceBoxes(boxes);
     ReplaceLines(LinesBetweenSystems());
+    return Task.CompletedTask;
   }
 
   /// <inheritdoc />
@@ -258,18 +260,6 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   {
     ItemId selectedId = SelectedBox!.Id!;
     return OpenSystem.Current.ExternalSystems.Single(externalSystem => externalSystem.Id == selectedId);
-  }
-
-  // A system whose ID just changed gets a new box key; the map keeps it where it was by its
-  // previous key.
-  private static string? PreviousKeyOf(ItemKind kind, ItemId id, ItemIdChange? idChange)
-  {
-    if (idChange is null || idChange.Value.Kind != kind || idChange.Value.Id != id)
-    {
-      return null;
-    }
-
-    return idChange.Value.PreviousId.Value;
   }
 
   private bool CanRemoveSelectedItem()

@@ -20,8 +20,9 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   /// <param name="openSystem">The system shown.</param>
   /// <param name="dialogs">Asks the user things.</param>
   /// <param name="openComponent">Shows a component's level.</param>
-  public SystemLevelViewModel(IOpenSystem openSystem, IDialogService dialogs, Action<ItemId> openComponent)
-    : base(openSystem, dialogs)
+  /// <param name="activity">Runs the level's slow work, with the map busy meanwhile.</param>
+  public SystemLevelViewModel(IOpenSystem openSystem, IDialogService dialogs, Action<ItemId> openComponent, MapActivity activity)
+    : base(openSystem, dialogs, activity)
   {
     this.openComponent = openComponent;
 
@@ -40,7 +41,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
       new MapMenuItemViewModel(MapText.RemoveComponent, RemoveComponentCommand),
     };
 
-    Reload(null);
+    RequestReload();
   }
 
   /// <inheritdoc />
@@ -65,17 +66,18 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   protected override PlanItemRef? PlanItemOf(MapBoxViewModel box) => PlanItemRef.ForComponent(box.Id!);
 
   /// <inheritdoc />
-  protected override void Reload(ItemIdChange? idChange)
+  protected override Task ReloadAsync(IReadOnlyList<ItemIdChange> idChanges)
   {
     List<MapBoxViewModel> boxes = new List<MapBoxViewModel>();
     foreach (ComponentDto component in OpenSystem.Current.Components)
     {
-      string? previousKey = PreviousKeyOf(component, idChange);
+      string? previousKey = PreviousKeyOf(idChanges, ItemKind.Component, null, component.Id);
       boxes.Add(new MapBoxViewModel(component.Id, component.Name, previousKey, planStatus: component.PlanStatus));
     }
 
     ReplaceBoxes(boxes);
     ReplaceLines(CodeLinesBetweenComponents());
+    return Task.CompletedTask;
   }
 
   /// <inheritdoc />
@@ -130,7 +132,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
     openComponent(box.Id!);
   }
 
-  [RelayCommand(CanExecute = nameof(HasSelectedBox))]
+  [RelayCommand(CanExecute = nameof(CanActOnSelectedBox))]
   private void OpenSelectedComponent() => OpenComponent(SelectedBox);
 
   [RelayCommand(CanExecute = nameof(CanEditSelectedComponent))]
@@ -163,28 +165,11 @@ public partial class SystemLevelViewModel : MapLevelViewModel
     OpenSystem.RemoveComponent(component.Id);
   }
 
-  // A component whose ID just changed gets a new box key; the map keeps it where it was by its
-  // previous key.
-  private static string? PreviousKeyOf(ComponentDto component, ItemIdChange? idChange)
-  {
-    if (idChange is not { Kind: ItemKind.Component } componentIdChange)
-    {
-      return null;
-    }
-
-    if (componentIdChange.Id != component.Id)
-    {
-      return null;
-    }
-
-    return componentIdChange.PreviousId.Value;
-  }
-
-  private bool HasSelectedBox() => SelectedBox is not null;
+  private bool CanActOnSelectedBox() => SelectedBox is not null && !IsBusy;
 
   private bool CanAddComponent() => CanEdit();
 
-  private bool CanEditSelectedComponent() => HasSelectedBox() && CanEdit();
+  private bool CanEditSelectedComponent() => CanActOnSelectedBox() && CanEdit();
 
   private ComponentDto SelectedComponent()
   {

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
@@ -6,14 +7,18 @@ namespace VizArchitect.Core.CodeMaps;
 
 /// <summary>
 /// Indexes a system's generated code for building code levels: every build unit's and package's
-/// nodes by key, and each node's children in each grouping. Built once per system state and read
-/// only.
+/// nodes by key, each node's children and ancestors in each grouping, and the code links by the
+/// build unit or package at each end. Built once per system state and read only, so the children
+/// and ancestors it works out on first use are kept, and it's safe to read from several threads.
 /// </summary>
 public sealed class CodeIndex
 {
   private readonly Dictionary<CodeOwner, OwnerCode> owners = new Dictionary<CodeOwner, OwnerCode>();
   private readonly List<Integration> links = new List<Integration>();
+  private readonly Dictionary<CodeOwner, List<int>> linkPositionsByOwner = new Dictionary<CodeOwner, List<int>>();
   private readonly ILookup<CodeBoxKey, Integration> baseTypeLinks;
+  private readonly ConcurrentDictionary<AncestorsKey, IReadOnlyList<CodeKey>> ancestors =
+    new ConcurrentDictionary<AncestorsKey, IReadOnlyList<CodeKey>>();
 
   /// <summary>
   /// Indexes the system's code as it is now.
@@ -33,6 +38,7 @@ public sealed class CodeIndex
     }
 
     links.AddRange(system.AllLinks().Where(link => link.Source.IsCode));
+    IndexLinkPositions();
     baseTypeLinks = links
       .Where(link => link.PatternId == IntegrationCatalog.InheritsId || link.PatternId == IntegrationCatalog.ImplementsId)
       .ToLookup(link => new CodeBoxKey(link.Source.CodeOwner!, link.Source.CodeKey!));
@@ -53,7 +59,16 @@ public sealed class CodeIndex
   /// </summary>
   public IEnumerable<Integration> LinksTouching(IReadOnlyCollection<CodeOwner> touched)
   {
-    return links.Where(link => touched.Contains(link.Source.CodeOwner!) || touched.Contains(link.Target.CodeOwner!));
+    SortedSet<int> positions = new SortedSet<int>();
+    foreach (CodeOwner owner in touched)
+    {
+      if (linkPositionsByOwner.TryGetValue(owner, out List<int>? ownerPositions))
+      {
+        positions.UnionWith(ownerPositions);
+      }
+    }
+
+    return positions.Select(position => links[position]);
   }
 
   /// <summary>Whether the build unit or package is in the system.</summary>
@@ -100,15 +115,46 @@ public sealed class CodeIndex
   /// </summary>
   public IReadOnlyList<CodeKey> AncestorsOf(CodeOwner owner, CodeKey key, CodeGrouping grouping)
   {
-    List<CodeKey> ancestors = new List<CodeKey>();
+    AncestorsKey ancestorsKey = new AncestorsKey(owner, key, grouping);
+    return ancestors.GetOrAdd(ancestorsKey, _ => FindAncestorsOf(owner, key, grouping));
+  }
+
+  private List<CodeKey> FindAncestorsOf(CodeOwner owner, CodeKey key, CodeGrouping grouping)
+  {
+    List<CodeKey> found = new List<CodeKey>();
     CodeKey? parent = ParentOf(owner, key, grouping);
-    while (parent is not null && !ancestors.Contains(parent))
+    while (parent is not null && !found.Contains(parent))
     {
-      ancestors.Insert(0, parent);
+      found.Insert(0, parent);
       parent = ParentOf(owner, parent, grouping);
     }
 
-    return ancestors;
+    return found;
+  }
+
+  // Each link's position, under the build unit or package at each of its ends, once per owner.
+  private void IndexLinkPositions()
+  {
+    for (int position = 0; position < links.Count; position++)
+    {
+      Integration link = links[position];
+      AddLinkPosition(link.Source.CodeOwner!, position);
+      if (link.Target.CodeOwner is CodeOwner targetOwner && targetOwner != link.Source.CodeOwner)
+      {
+        AddLinkPosition(targetOwner, position);
+      }
+    }
+  }
+
+  private void AddLinkPosition(CodeOwner owner, int position)
+  {
+    if (!linkPositionsByOwner.TryGetValue(owner, out List<int>? positions))
+    {
+      positions = new List<int>();
+      linkPositionsByOwner[owner] = positions;
+    }
+
+    positions.Add(position);
   }
 
   private CodeGrouping GroupingFor(CodeOwner owner, CodeGrouping grouping)
@@ -124,8 +170,8 @@ public sealed class CodeIndex
   private sealed class OwnerCode
   {
     private readonly IReadOnlyList<CodeNode> ordered;
-    private readonly Dictionary<CodeGrouping, ILookup<CodeKey?, CodeNode>> childrenByGrouping =
-      new Dictionary<CodeGrouping, ILookup<CodeKey?, CodeNode>>();
+    private readonly ConcurrentDictionary<CodeGrouping, ILookup<CodeKey?, CodeNode>> childrenByGrouping =
+      new ConcurrentDictionary<CodeGrouping, ILookup<CodeKey?, CodeNode>>();
 
     public OwnerCode(IReadOnlyList<CodeNode> nodes, bool isPackage, bool isPlatform)
     {
@@ -143,16 +189,15 @@ public sealed class CodeIndex
 
     public IReadOnlyList<CodeNode> ChildrenOf(CodeKey? key, CodeGrouping grouping)
     {
-      if (!childrenByGrouping.TryGetValue(grouping, out ILookup<CodeKey?, CodeNode>? children))
-      {
-        children = ordered
-          .Where(node => BelongsTo(node.Kind, grouping))
-          .ToLookup(node => node.ParentIn(grouping));
-
-        childrenByGrouping[grouping] = children;
-      }
-
+      ILookup<CodeKey?, CodeNode> children = childrenByGrouping.GetOrAdd(grouping, FindChildrenIn);
       return children[key].ToList();
+    }
+
+    private ILookup<CodeKey?, CodeNode> FindChildrenIn(CodeGrouping grouping)
+    {
+      return ordered
+        .Where(node => BelongsTo(node.Kind, grouping))
+        .ToLookup(node => node.ParentIn(grouping));
     }
 
     // Folders and files only show when grouping by folder; namespaces only when grouping by
@@ -167,4 +212,6 @@ public sealed class CodeIndex
       return kind != CodeNodeKind.Folder && kind != CodeNodeKind.File;
     }
   }
+
+  private sealed record AncestorsKey(CodeOwner Owner, CodeKey Key, CodeGrouping Grouping);
 }

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using VizArchitect.Core.Planning.Entries;
 using VizArchitect.Core.Systems;
 using VizArchitect.Domain.Common;
@@ -6,7 +7,8 @@ namespace VizArchitect.Core.Planning;
 
 /// <summary>
 /// The system as planned: the actual state with a plan's entries applied, removed items kept and
-/// marked, and the entries that no longer line up flagged.
+/// marked, and the entries that no longer line up flagged. It never changes once built, so each
+/// item's statuses are worked out once and kept, and it's safe to read from several threads.
 /// </summary>
 public sealed class PlannedSystem
 {
@@ -16,6 +18,7 @@ public sealed class PlannedSystem
   private readonly Lazy<HashSet<PlanItemRef>> placesHoldingChanges;
   private readonly Lazy<Dictionary<PlanItemRef, string>> problemsByShownPlace;
   private readonly Dictionary<PlanItemRef, PlanEntry> flaggedAdditions;
+  private readonly ConcurrentDictionary<PlanItemRef, PlanStatusSet> statuses = new ConcurrentDictionary<PlanItemRef, PlanStatusSet>();
 
   /// <summary>
   /// Creates the planned system.
@@ -113,7 +116,9 @@ public sealed class PlannedSystem
   /// <see cref="PlanStatus.Unchanged"/>. A flagged change's reason is the problem.
   /// </summary>
   /// <param name="shownPlace">The item, at its place in the shown system.</param>
-  public PlanStatusSet StatusOf(PlanItemRef shownPlace)
+  public PlanStatusSet StatusOf(PlanItemRef shownPlace) => statuses.GetOrAdd(shownPlace, FindStatusOf);
+
+  private PlanStatusSet FindStatusOf(PlanItemRef shownPlace)
   {
     string? problem = problemsByShownPlace.Value.GetValueOrDefault(shownPlace);
     if (FlaggedAdditionAt(shownPlace) is not null)

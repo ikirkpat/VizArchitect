@@ -56,6 +56,7 @@ public partial class App : Application
       dialogs,
       machineSettings,
       codeEditorLauncher,
+      new TaskBackgroundRunner(),
       startupSystemFile);
 
     return new MainWindow(viewModel);

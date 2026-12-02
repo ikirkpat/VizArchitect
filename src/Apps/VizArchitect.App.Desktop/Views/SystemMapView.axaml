@@ -121,6 +121,13 @@
                    VerticalAlignment="Center"
                    Foreground="Gray"
                    FontSize="16" />
+        <ProgressBar x:Name="LoadingBar"
+                     IsVisible="{Binding Activity.IsBarShown}"
+                     IsIndeterminate="True"
+                     IsHitTestVisible="False"
+                     VerticalAlignment="Top"
+                     Height="3"
+                     MinHeight="3" />
       </Panel>
     </DockPanel>
     <Border x:Name="BusyOverlay"

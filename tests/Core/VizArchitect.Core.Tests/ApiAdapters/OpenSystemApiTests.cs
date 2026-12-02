@@ -741,6 +741,51 @@ public class OpenSystemApiTests
   }
 
   [Fact]
+  public void CodeMapFor_AfterAChange_ShowsTheChange()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(null, null);
+    openSystem.System.AddComponent(OrdersId, "Orders", null);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForComponent(OrdersId), Array.Empty<CodeBoxRef>(), false);
+    CodeMapDto before = api.CodeMapFor(request);
+
+    // When
+    api.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    CodeMapDto after = api.CodeMapFor(request);
+
+    // Then
+    Assert.Empty(before.Boxes);
+    CodeBoxDto box = Assert.Single(after.Boxes);
+    Assert.Equal("Orders API", box.Name);
+  }
+
+  [Fact]
+  public async Task CodeMapFor_FromAnotherThread_GivesTheSameMap()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(null, null);
+    SoftwareSystem system = openSystem.System;
+    ItemId apiId = ItemId.Parse("api");
+    system.AddComponent(OrdersId, "Orders", null);
+    system.AddBuildUnit(OrdersId, apiId, "Orders API", null, null);
+    CodeNode space = new CodeNode(CodeKey.Parse("N:Shop"), CodeNodeKind.Namespace, "«namespace»", "Shop", null, null);
+    CodeNode type = new CodeNode(CodeKey.Parse("T:Shop.Order"), CodeNodeKind.Type, "«class»", "Order", space.Key, null);
+    system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { space, type }, Array.Empty<Integration>()));
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
+    CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(OrdersId, apiId);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForNode(owner, space.Key)), Array.Empty<CodeBoxRef>(), false);
+
+    // When
+    CodeMapDto onAnotherThread = await Task.Run(() => api.CodeMapFor(request));
+    CodeMapDto onThisThread = api.CodeMapFor(request);
+
+    // Then
+    Assert.Equal(onThisThread.Boxes.Select(box => box.Ref), onAnotherThread.Boxes.Select(box => box.Ref));
+    Assert.Equal(onThisThread.Path.Select(crumb => crumb.Name), onAnotherThread.Path.Select(crumb => crumb.Name));
+  }
+
+  [Fact]
   public void CodeMapFor_GivesEveryBoxItsSpot()
   {
     // Given

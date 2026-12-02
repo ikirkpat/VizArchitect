@@ -109,6 +109,50 @@ public class SoftwareSystemPlannedCodeTests
   }
 
   [Fact]
+  public void PlannedCodeLinkTargetsFor_TargetCalledInCode_IsRefusedAsAlreadyLinked()
+  {
+    // Given
+    LinkEnd save = LinkEnd.ForCode(ItemKind.Member, Api, CodeKey.Parse("M:Shop.Orders.Order.Save"));
+    LinkEnd run = LinkEnd.ForCode(ItemKind.Member, Api, CodeKey.Parse("M:Shop.Root.Run"));
+    Integration foundInCode = new Integration(save, IntegrationCatalog.ReferenceId, run, IntegrationCatalog.TargetId, IntegrationCatalog.CallsId, true);
+    SoftwareSystem system = SystemWithApiCode(foundInCode);
+
+    // When
+    LinkTargets targets = system.PlannedCodeLinkTargetsFor(save, IntegrationCatalog.ReferenceId);
+
+    // Then
+    LinkVerdict verdict = targets.CodeVerdicts![run];
+    Assert.Null(verdict.Pair);
+    Assert.Equal(SoftwareSystem.AlreadyLinkedReason, verdict.RefusedReason);
+  }
+
+  [Fact]
+  public void PlannedCodeLinkTargetsFor_GivesAVerdictForEveryOtherTypeAndMember()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode();
+    CodeNode client = new CodeNode(CodeKey.Parse("T:Stripe.Client"), CodeNodeKind.Type, "«class»", "Client", null, null);
+    CodeNode pay = new CodeNode(CodeKey.Parse("M:Stripe.Client.Pay"), CodeNodeKind.Member, "«method»", "Pay()", client.Key, client.Key);
+    system.SetExternalPackages(new[] { new ExternalPackage("Stripe.net", "45.0.0", false, new[] { client, pay }) });
+    CodeOwner stripe = CodeOwner.ForPackage("stripe.net@45.0.0");
+    LinkEnd save = LinkEnd.ForCode(ItemKind.Member, Api, CodeKey.Parse("M:Shop.Orders.Order.Save"));
+
+    // When
+    LinkTargets targets = system.PlannedCodeLinkTargetsFor(save, IntegrationCatalog.ReferenceId);
+
+    // Then
+    IReadOnlyDictionary<LinkEnd, LinkVerdict> verdicts = targets.CodeVerdicts!;
+    Assert.DoesNotContain(save, verdicts.Keys);
+    Assert.Contains(LinkEnd.ForCode(ItemKind.Type, Api, Order), verdicts.Keys);
+    Assert.Contains(LinkEnd.ForCode(ItemKind.Member, Api, CodeKey.Parse("M:Shop.Root.Run")), verdicts.Keys);
+    Assert.Contains(LinkEnd.ForCode(ItemKind.Type, stripe, client.Key), verdicts.Keys);
+    Assert.Contains(LinkEnd.ForCode(ItemKind.Member, stripe, pay.Key), verdicts.Keys);
+    Assert.Equal(7, verdicts.Count);
+    Assert.All(verdicts.Values, verdict => Assert.True(verdict.Pair is not null || verdict.RefusedReason == SoftwareSystem.NoPairReason));
+    Assert.Contains(verdicts.Values, verdict => verdict.Pair is not null);
+  }
+
+  [Fact]
   public void AddPlannedPackage_AddsIt()
   {
     // Given

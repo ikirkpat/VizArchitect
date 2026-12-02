@@ -27,6 +27,23 @@ public class SoftwareSystemCopyTests
   }
 
   [Fact]
+  public void Snapshot_KeepsPlansAndIsUnchangedByLaterEdits()
+  {
+    // Given
+    SoftwareSystem original = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    original.AddComponent(ItemId.Parse("billing"), "Billing", null);
+    original.AddPlan(ItemId.Parse("next"), "Next", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch);
+
+    // When
+    SoftwareSystem snapshot = original.Snapshot();
+    original.AddComponent(ItemId.Parse("orders"), "Orders", null);
+
+    // Then
+    Assert.Single(snapshot.Plans);
+    Assert.Single(snapshot.Components);
+  }
+
+  [Fact]
   public void MarkRemoved_KeepsTheItemAndItsIdTaken()
   {
     // Given

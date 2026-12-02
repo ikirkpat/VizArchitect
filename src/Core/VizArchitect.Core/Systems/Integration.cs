@@ -24,11 +24,15 @@ public sealed record Integration(
   bool IsFromCode = false)
 {
   /// <summary>
+  /// The link as known by its ends, points and pattern alone, whether or not it was found in code:
+  /// two links are the same link when their identities are equal, so identities can be kept in a
+  /// set to look a link up quickly.
+  /// </summary>
+  public Integration Identity => this with { IsFromCode = false };
+
+  /// <summary>
   /// Whether it joins the same ends and points through the same pattern as another link, however
   /// each was made.
   /// </summary>
-  public bool IsSameLinkAs(Integration other)
-  {
-    return this with { IsFromCode = false } == other with { IsFromCode = false };
-  }
+  public bool IsSameLinkAs(Integration other) => Identity == other.Identity;
 }

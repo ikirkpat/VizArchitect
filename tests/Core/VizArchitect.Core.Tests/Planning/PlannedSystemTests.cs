@@ -30,6 +30,24 @@ public class PlannedSystemTests
   }
 
   [Fact]
+  public void StatusOf_InsideAnAddedItem_IsNew()
+  {
+    // Given
+    ItemId shippingId = ItemId.Parse("shipping");
+    PlanItemRef shipping = PlanItemRef.ForComponent(shippingId);
+    PlanItemRef shippingApi = PlanItemRef.ForBuildUnit(shippingId, ItemId.Parse("api"));
+    PlannedSystem planned = PlannedShop(
+      PlanEntry.For(shipping, PlanEntryChange.Added, Fields((PlanFields.Name, "Shipping"))),
+      PlanEntry.For(shippingApi, PlanEntryChange.Added, Fields((PlanFields.Name, "Api"))));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(shippingApi);
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.New }, status.Statuses);
+  }
+
+  [Fact]
   public void StatusOf_RemovedIsRemoved_AndSoIsEverythingInside()
   {
     // Given
@@ -42,6 +60,22 @@ public class PlannedSystemTests
     // Then
     Assert.Equal(new[] { PlanStatus.Removed }, component.Statuses);
     Assert.Equal(new[] { PlanStatus.Removed }, inside.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_AskedTwice_GivesTheSameStatuses()
+  {
+    // Given
+    PlannedSystem planned = PlannedShop(PlanEntry.For(Billing, PlanEntryChange.Removed, Fields()));
+    PlanStatusSet first = planned.StatusOf(Core);
+
+    // When
+    PlanStatusSet second = planned.StatusOf(Core);
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Removed }, first.Statuses);
+    Assert.Equal(first.Statuses, second.Statuses);
+    Assert.Equal(first.Problem, second.Problem);
   }
 
   [Fact]

@@ -72,7 +72,9 @@ every write may throw `EditLockedException`. `CodeMapFor` is a read that does th
 thinking: the app passes what's shown and expanded, and draws what comes back. Each box carries
 its `Spot`: where its code is on this machine (full path, path inside the code location, line) or
 why not (`Problem`), or null when it has nothing to open. `LinkTargetsFor` takes a `LinkEndRef`, so it
-works for a build unit or a system.
+works for a build unit or a system. `CodeMapFor`, `LinkTargetsFor` and `Find` are safe to call from
+any thread: they show the system as of the last `Changed`. Everything else is called on the thread
+that opened the system.
 
 A plan is a mode of `IOpenSystem`: `OpenPlan` / `ClosePlan` set `OpenPlanId`, and while it's set,
 today's writes change the plan and reads show the system as planned. Plan-only writes (code nodes,

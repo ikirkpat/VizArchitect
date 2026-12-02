@@ -30,6 +30,7 @@ Never deployed; these exist only to support local development or CI.
 | VizArchitect.App.Fakes | The Core.Api fakes (`FakeSystemSessions`, `FakeOpenSystem`, `FakeMachineSettings`) shared by the app test projects; no CI pipeline yet | `tests/Apps/VizArchitect.App.Fakes` |
 | VizArchitect.App.Cli.Tests | Unit tests for the command-line app's commands and output, against the Core.Api fakes; no CI pipeline yet | `tests/Apps/VizArchitect.App.Cli.Tests` |
 | VizArchitect.App.Desktop.UiTests | Headless Avalonia UI tests of the desktop app, against the Core.Api fakes; no CI pipeline yet | `tests/Apps/VizArchitect.App.Desktop.UiTests` |
+| VizArchitect.Core.PerformanceTests | Times Core's slow map actions against a copy of `sample_systems/MiRead`, failing over the targets, which are for release builds; explicit tests, run only on demand (`-c Release -- xUnit.Explicit=only`); no CI pipeline yet | `tests/Core/VizArchitect.Core.PerformanceTests` |
 | VizArchitect.CodePort.Net.IntegrationTests | Integration tests of the C# adapter, reading sample C# projects from disk with the .NET SDK; no CI pipeline yet | `tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests` |
 
 ## Shared Libraries

@@ -75,7 +75,7 @@ public class ShowHiddenDialogViewModelTests
       openSystem.AddComponent(ItemId.Parse(id), name, null);
     }
 
-    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { });
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
     while (level.Boxes.Count > 0)
     {
       level.SelectedBox = level.Boxes[0];

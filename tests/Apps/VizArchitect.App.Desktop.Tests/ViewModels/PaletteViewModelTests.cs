@@ -27,7 +27,7 @@ public class PaletteViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = SystemWithPlanOpen();
-    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { });
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
     PaletteViewModel palette = new PaletteViewModel(openSystem);
 
     // When
@@ -66,7 +66,7 @@ public class PaletteViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
-    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { });
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
     PaletteViewModel palette = new PaletteViewModel(openSystem);
 
     // When
