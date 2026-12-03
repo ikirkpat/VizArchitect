@@ -19,8 +19,8 @@ diagram".
 **Rules:**
 - Only a method, a property with code behind its getter or setter, or an operator has a method
   flow. Interface, abstract and external methods, constructors, plain properties, fields and events
-  have none, and scoping in isn't offered on them ("This member has no method flow: only methods,
-  properties with code and operators have one.").
+  have none. Trying to scope into one says why instead ("This member has no method flow: only
+  methods, properties with code and operators have one.").
 - A member's method flow is read only when its build unit is generated or refreshed. A build unit
   last read before method flows were added must be refreshed first ("Refresh this build unit to
   see its method flows.").

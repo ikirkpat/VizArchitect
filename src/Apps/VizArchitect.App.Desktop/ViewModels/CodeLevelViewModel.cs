@@ -246,7 +246,8 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   }
 
   // Opens the box clicked, or the selected one when the box menu's Open is picked: a box with
-  // contents shows them, and a member with a method flow shows its flow.
+  // contents shows them, and a member with a method flow shows its flow. A member without one
+  // says why, such as its build unit needing a refresh, instead of doing nothing.
   [RelayCommand(CanExecute = nameof(CanOpenCodeBox))]
   private void OpenCodeBox(MapBoxViewModel? box)
   {
@@ -265,13 +266,32 @@ public partial class CodeLevelViewModel : MapLevelViewModel
     if (opened.CanExpand)
     {
       openCode(CodeScopeRef.ForBox(node));
+      return;
     }
+
+    ShowWhyNoFlow(node);
   }
 
   private bool CanOpenCodeBox(MapBoxViewModel? box)
   {
     MapBoxViewModel? opened = box ?? SelectedBox;
-    return opened?.CanExpand == true || opened?.HasFlow == true;
+    return opened?.CanExpand == true || opened?.HasFlow == true || opened?.Shape == BoxShape.Member;
+  }
+
+  // Core knows why a member has no flow to show; should it build one after all, it opens.
+  private void ShowWhyNoFlow(CodeBoxRef member)
+  {
+    try
+    {
+      OpenSystem.MethodFlowFor(new MethodFlowRequest(member, Array.Empty<string>(), false));
+    }
+    catch (DomainRuleException exception)
+    {
+      _ = Dialogs.ShowError(exception.Message);
+      return;
+    }
+
+    openFlow(member);
   }
 
   [RelayCommand]

@@ -58,21 +58,6 @@ public class CodeLevelViewModelTests
   }
 
   [Fact]
-  public void OpenBox_Member_CannotOpen()
-  {
-    // Given
-    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
-    openSystem.ScriptCodeMap(ApiScope, MapOf(Box("M:Shop.Order.Save", "Save()", "«method»", CodeNodeKind.Member)));
-    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
-
-    // When
-    bool canOpen = level.OpenBoxCommand.CanExecute(level.Boxes[0]);
-
-    // Then
-    Assert.False(canOpen);
-  }
-
-  [Fact]
   public void Open_BoxWithFlow_OpensItsFlowLevel()
   {
     // Given
@@ -99,18 +84,30 @@ public class CodeLevelViewModelTests
   }
 
   [Fact]
-  public void Open_MemberWithoutFlow_IsNotOffered()
+  public void Open_MemberWithoutFlow_ShowsWhyNot()
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
-    openSystem.ScriptCodeMap(ApiScope, MapOf(Box("P:Shop.Order.Id", "Id", "«property»", CodeNodeKind.Member)));
-    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(Box("M:Shop.Order.Save", "Save()", "«method»", CodeNodeKind.Member)));
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    List<CodeBoxRef> openedFlows = new List<CodeBoxRef>();
+    CodeLevelViewModel level = new CodeLevelViewModel(
+      openSystem,
+      ApiScope,
+      dialogs,
+      scope => { },
+      NoGeneration,
+      () => CodeShowOptions.Default,
+      NoCodeEditor.Open,
+      new MapActivity(new InlineBackgroundRunner()),
+      openedFlows.Add);
 
     // When
-    bool canOpen = level.OpenBoxCommand.CanExecute(level.Boxes[0]);
+    level.OpenBoxCommand.Execute(level.Boxes[0]);
 
     // Then
-    Assert.False(canOpen);
+    Assert.Equal(new[] { FakeOpenSystem.NoScriptedFlowReason }, dialogs.ErrorsShown);
+    Assert.Empty(openedFlows);
   }
 
   [Fact]

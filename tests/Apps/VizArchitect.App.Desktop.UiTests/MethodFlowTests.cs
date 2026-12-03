@@ -92,6 +92,34 @@ public class MethodFlowTests
   }
 
   [AvaloniaFact]
+  public void DoubleClickMethodWithNoFlow_SaysWhy()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithOrdersAndItsApi(window, viewModel, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeScopeRef orderScope = CodeScopeRef.ForBox(Order);
+    CodeCrumbDto[] orderPath = { new CodeCrumbDto("Orders API", ApiScope), new CodeCrumbDto("Order", orderScope) };
+    CodeBoxDto placeBox = new CodeBoxDto(Place, "Place()", "«method»", CodeNodeKind.Member, CodeOwnership.Viewed, false, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    openSystem.ScriptCodeMap(orderScope, new CodeMapDto(new[] { placeBox }, Array.Empty<CodeLineDto>(), orderPath));
+    viewModel.Map.OpenCode(orderScope);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    MapCanvas canvas = CanvasOf(window);
+    Point placeCenter = canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(Place)].Center);
+
+    // When
+    DoubleClickAt(window, canvas, placeCenter);
+
+    // Then
+    Assert.IsType<CodeLevelViewModel>(canvas.Level);
+    Assert.Equal(new[] { FakeOpenSystem.NoScriptedFlowReason }, dialogs.ErrorsShown);
+  }
+
+  [AvaloniaFact]
   public void CollapseBranch_HidesItsNodes()
   {
     // Given
