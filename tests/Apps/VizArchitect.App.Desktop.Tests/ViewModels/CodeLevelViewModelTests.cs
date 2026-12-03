@@ -73,6 +73,47 @@ public class CodeLevelViewModelTests
   }
 
   [Fact]
+  public void Open_BoxWithFlow_OpensItsFlowLevel()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    CodeBoxDto save = Box("M:Shop.Order.Save", "Save()", "«method»", CodeNodeKind.Member) with { HasFlow = true };
+    openSystem.ScriptCodeMap(ApiScope, MapOf(save));
+    List<CodeBoxRef> openedFlows = new List<CodeBoxRef>();
+    CodeLevelViewModel level = new CodeLevelViewModel(
+      openSystem,
+      ApiScope,
+      new ScriptedDialogService(),
+      scope => { },
+      NoGeneration,
+      () => CodeShowOptions.Default,
+      NoCodeEditor.Open,
+      new MapActivity(new InlineBackgroundRunner()),
+      openedFlows.Add);
+
+    // When
+    level.OpenBoxCommand.Execute(level.Boxes[0]);
+
+    // Then
+    Assert.Equal(save.Ref, Assert.Single(openedFlows));
+  }
+
+  [Fact]
+  public void Open_MemberWithoutFlow_IsNotOffered()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(Box("P:Shop.Order.Id", "Id", "«property»", CodeNodeKind.Member)));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // When
+    bool canOpen = level.OpenBoxCommand.CanExecute(level.Boxes[0]);
+
+    // Then
+    Assert.False(canOpen);
+  }
+
+  [Fact]
   public void MapMenu_IsEmpty_NoAddRenameRemove()
   {
     // Given

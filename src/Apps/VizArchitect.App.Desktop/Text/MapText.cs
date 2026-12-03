@@ -86,6 +86,9 @@ public static class MapText
   /// <summary>Shows the level below the selected item: a box menu item.</summary>
   public const string Open = "Open";
 
+  /// <summary>The hint on a method flow level that shows nothing.</summary>
+  public const string NoMethodFlowHint = "This member's method flow can't be shown.";
+
   /// <summary>A build unit's box: when its code was last generated. {0} is the local time.</summary>
   public const string GeneratedFormat = "Generated {0:g}";
 

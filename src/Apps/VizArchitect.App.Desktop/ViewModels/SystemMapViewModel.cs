@@ -25,6 +25,8 @@ public partial class SystemMapViewModel : ObservableObject
     new Dictionary<ItemId, ComponentLevelViewModel>();
   private readonly Dictionary<CodeScopeRef, CodeLevelViewModel> codeLevels =
     new Dictionary<CodeScopeRef, CodeLevelViewModel>();
+  private readonly Dictionary<CodeBoxRef, MethodFlowLevelViewModel> flowLevels =
+    new Dictionary<CodeBoxRef, MethodFlowLevelViewModel>();
 
   [ObservableProperty]
   private MapLevelViewModel level;
@@ -159,12 +161,28 @@ public partial class SystemMapViewModel : ObservableObject
 
     if (!codeLevels.TryGetValue(scope, out CodeLevelViewModel? codeLevel))
     {
-      codeLevel = new CodeLevelViewModel(OpenSystem, scope, dialogs, OpenCode, GenerateCode, ShowOptions, openInEditor, Activity);
+      codeLevel = new CodeLevelViewModel(OpenSystem, scope, dialogs, OpenCode, GenerateCode, ShowOptions, openInEditor, Activity, OpenFlowLevel);
       codeLevel.PropertyChanged += OnCodeLevelPropertyChanged;
       codeLevels[scope] = codeLevel;
     }
 
     Level = codeLevel;
+  }
+
+  /// <summary>
+  /// Shows a member's method flow. A member opened before shows the same level again, so its
+  /// boxes stay where they were.
+  /// </summary>
+  public void OpenFlowLevel(CodeBoxRef member)
+  {
+    if (!flowLevels.TryGetValue(member, out MethodFlowLevelViewModel? flowLevel))
+    {
+      flowLevel = new MethodFlowLevelViewModel(OpenSystem, member, dialogs, ShowOptions, openInEditor, Activity);
+      flowLevel.PropertyChanged += OnFlowLevelPropertyChanged;
+      flowLevels[member] = flowLevel;
+    }
+
+    Level = flowLevel;
   }
 
   /// <summary>
@@ -176,7 +194,8 @@ public partial class SystemMapViewModel : ObservableObject
     OpenSystem.Changed -= OnOpenSystemChanged;
     IEnumerable<MapLevelViewModel> keptLevels = new MapLevelViewModel[] { worldLevel, systemLevel }
       .Concat(componentLevels.Values)
-      .Concat(codeLevels.Values);
+      .Concat(codeLevels.Values)
+      .Concat(flowLevels.Values);
 
     foreach (MapLevelViewModel keptLevel in keptLevels)
     {
@@ -456,7 +475,8 @@ public partial class SystemMapViewModel : ObservableObject
   {
     IEnumerable<MapLevelViewModel> codeShowingLevels = componentLevels.Values
       .Cast<MapLevelViewModel>()
-      .Concat(codeLevels.Values);
+      .Concat(codeLevels.Values)
+      .Concat(flowLevels.Values);
 
     foreach (MapLevelViewModel codeShowingLevel in codeShowingLevels)
     {
@@ -560,6 +580,11 @@ public partial class SystemMapViewModel : ObservableObject
     {
       AddCodeCrumbs(codeLevel);
     }
+
+    if (Level is MethodFlowLevelViewModel flowLevel)
+    {
+      AddFlowCrumbs(flowLevel);
+    }
   }
 
   private void AddComponentCrumb(ItemId componentId, bool isCurrent)
@@ -585,6 +610,38 @@ public partial class SystemMapViewModel : ObservableObject
       ICommand openScope = new RelayCommand(() => OpenCode(scope));
       bool isCurrent = index == path.Count - 1;
       Breadcrumbs.Add(new BreadcrumbViewModel(path[index].Name, openScope, isCurrent));
+    }
+  }
+
+  // A method flow's crumbs: its member's component, then the way down to the member, ending with it.
+  private void AddFlowCrumbs(MethodFlowLevelViewModel flowLevel)
+  {
+    if (flowLevel.Member.Owner.BuildUnit is BuildUnitRef buildUnit)
+    {
+      AddComponentCrumb(buildUnit.ComponentId, false);
+    }
+
+    IReadOnlyList<CodeCrumbDto> path = flowLevel.Path;
+    for (int index = 0; index < path.Count - 1; index++)
+    {
+      CodeScopeRef scope = path[index].Scope;
+      ICommand openScope = new RelayCommand(() => OpenCode(scope));
+      Breadcrumbs.Add(new BreadcrumbViewModel(path[index].Name, openScope, false));
+    }
+
+    if (path.Count > 0)
+    {
+      ICommand openFlow = new RelayCommand(() => OpenFlowLevel(flowLevel.Member));
+      Breadcrumbs.Add(new BreadcrumbViewModel(path[^1].Name, openFlow, true));
+    }
+  }
+
+  // A method flow keeps the breadcrumbs up to date as it reloads.
+  private void OnFlowLevelPropertyChanged(object? sender, PropertyChangedEventArgs args)
+  {
+    if (args.PropertyName == nameof(MethodFlowLevelViewModel.Path) && Level == sender)
+    {
+      RebuildBreadcrumbs();
     }
   }
 

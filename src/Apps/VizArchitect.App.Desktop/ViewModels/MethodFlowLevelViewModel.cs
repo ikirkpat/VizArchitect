@@ -1,0 +1,147 @@
+using CommunityToolkit.Mvvm.Input;
+using VizArchitect.App.Desktop.Dialogs;
+using VizArchitect.App.Desktop.Text;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.App.Desktop.ViewModels;
+
+/// <summary>
+/// One member's method flow: the member, fanning out to its steps in the order they're written,
+/// each used member expanded into its own steps. Core works out the flow
+/// (<see cref="IOpenSystem.MethodFlowFor"/>); this level only draws it, as one box per node, one
+/// line per step down a branch, and a frame per run of a type's members.
+/// </summary>
+public sealed class MethodFlowLevelViewModel : MapLevelViewModel
+{
+  private const int DepthOfComponentLevel = 2;
+
+  // Commands for what a method flow's boxes can't do, which never run.
+  private static readonly IRelayCommand<MapBoxViewModel?> NoOpen = new RelayCommand<MapBoxViewModel?>(box => { }, box => false);
+  private static readonly IAsyncRelayCommand NoRemove = new AsyncRelayCommand(() => Task.CompletedTask, () => false);
+
+  private readonly Func<CodeShowOptions> showOptions;
+  private IReadOnlyList<CodeCrumbDto> path = Array.Empty<CodeCrumbDto>();
+
+  /// <summary>
+  /// Creates the level showing a member's method flow.
+  /// </summary>
+  /// <param name="openSystem">The system shown.</param>
+  /// <param name="member">The member scoped into.</param>
+  /// <param name="dialogs">Shows why the flow can't be shown.</param>
+  /// <param name="showOptions">What the View menu says to show: platform libraries among them.</param>
+  /// <param name="openInEditor">Opens a node's code in the code editor, or shows why it can't be opened.</param>
+  /// <param name="activity">Runs the level's slow work, with the map busy meanwhile.</param>
+  public MethodFlowLevelViewModel(
+    IOpenSystem openSystem,
+    CodeBoxRef member,
+    IDialogService dialogs,
+    Func<CodeShowOptions> showOptions,
+    Func<CodeSpotDto, Task> openInEditor,
+    MapActivity activity)
+    : base(openSystem, dialogs, activity, openInEditor)
+  {
+    Member = member;
+    this.showOptions = showOptions;
+
+    RequestReload();
+  }
+
+  /// <summary>
+  /// The member scoped into.
+  /// </summary>
+  public CodeBoxRef Member { get; }
+
+  /// <summary>
+  /// The way down to the member, as Core worked it out at the last reload, ending with the member.
+  /// </summary>
+  public IReadOnlyList<CodeCrumbDto> Path
+  {
+    get => path;
+    private set => SetProperty(ref path, value);
+  }
+
+  /// <inheritdoc />
+  public override IReadOnlyList<MapMenuItemViewModel> MapMenuItems { get; } = Array.Empty<MapMenuItemViewModel>();
+
+  /// <inheritdoc />
+  protected override IReadOnlyList<MapMenuItemViewModel> LevelBoxMenuItems => OpenInEditorMenuItems().ToList();
+
+  /// <inheritdoc />
+  public override string EmptyHint => MapText.NoMethodFlowHint;
+
+  /// <inheritdoc />
+  public override int Depth => DepthOfComponentLevel + Math.Max(Path.Count, 1);
+
+  /// <inheritdoc />
+  /// <remarks>A node has nothing below it to open: its steps are already shown under it.</remarks>
+  public override IRelayCommand<MapBoxViewModel?> OpenBoxCommand => NoOpen;
+
+  /// <inheritdoc />
+  /// <remarks>Nothing on a method flow is removed from the map itself.</remarks>
+  public override IAsyncRelayCommand RemoveSelectedCommand => NoRemove;
+
+  /// <inheritdoc />
+  protected override async Task ReloadAsync(IReadOnlyList<ItemIdChange> idChanges)
+  {
+    int number = NextReloadNumber();
+    MethodFlowRequest request = new MethodFlowRequest(Member, Array.Empty<string>(), showOptions().ShowsPlatformLibraries);
+    MethodFlowDto flow;
+    try
+    {
+      flow = await Activity.RunInBackground(() => OpenSystem.MethodFlowFor(request));
+    }
+    catch (DomainRuleException exception)
+    {
+      if (!IsLatestReload(number))
+      {
+        return;
+      }
+
+      ReplaceBoxes(Array.Empty<MapBoxViewModel>());
+      ReplaceLines(Array.Empty<MapLineViewModel>());
+      await Dialogs.ShowError(exception.Message);
+      return;
+    }
+
+    if (!IsLatestReload(number))
+    {
+      return;
+    }
+
+    List<MapBoxViewModel> boxes = new List<MapBoxViewModel>();
+    List<MapLineViewModel> lines = new List<MapLineViewModel>();
+    AddNode(flow.Root, boxes, lines);
+    boxes.AddRange(flow.ClassBoxes.Select(MapBoxViewModel.ForClassBox));
+    ReplaceBoxes(boxes);
+    ReplaceLines(lines);
+    Path = flow.Path;
+    OnPropertyChanged(nameof(EmptyHint));
+  }
+
+  /// <inheritdoc />
+  protected override void OnSelectionChanged()
+  {
+    OnPropertyChanged(nameof(BoxMenuItems));
+  }
+
+  // The node's box, then each node under it, top down; a line to each node under it, labeled with
+  // its branch, and an arrow back from it when it stands for a member already further up.
+  private static void AddNode(FlowNodeDto node, List<MapBoxViewModel> boxes, List<MapLineViewModel> lines)
+  {
+    boxes.Add(MapBoxViewModel.ForFlowNode(node));
+    if (node.LoopsBackTo is string earlierPath)
+    {
+      lines.Add(new MapLineViewModel(null, node.Path, earlierPath, string.Empty, isArrowBack: true));
+    }
+
+    foreach (FlowBranchDto branch in node.Branches)
+    {
+      foreach (FlowNodeDto child in branch.Nodes)
+      {
+        lines.Add(new MapLineViewModel(null, node.Path, child.Path, branch.Label ?? string.Empty));
+        AddNode(child, boxes, lines);
+      }
+    }
+  }
+}

@@ -447,6 +447,33 @@ public class SystemMapViewModelTests
   }
 
   [Fact]
+  public void OpenFlowLevel_ShowsTheFlowWithTheMemberLastInTheBreadcrumbs()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id);
+    CodeBoxRef order = CodeBoxRef.ForNode(api, CodeKey.Parse("T:Shop.Order"));
+    CodeBoxRef save = CodeBoxRef.ForNode(api, CodeKey.Parse("M:Shop.Order.Save"));
+    CodeCrumbDto[] path =
+    {
+      new CodeCrumbDto("Orders API", ApiScope()),
+      new CodeCrumbDto("Order", CodeScopeRef.ForBox(order)),
+      new CodeCrumbDto("Save()", CodeScopeRef.ForBox(save)),
+    };
+    FlowNodeDto root = new FlowNodeDto("0", "member:save", FlowNodeKind.Method, "Save()", null, save, null, Array.Empty<FlowBranchDto>(), null, false, false, null, null, null);
+    openSystem.ScriptMethodFlow(save, new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), path));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+
+    // When
+    map.OpenFlowLevel(save);
+
+    // Then
+    Assert.Equal(save, Assert.IsType<MethodFlowLevelViewModel>(map.Level).Member);
+    Assert.Equal(new[] { MapText.World, "Shop", "Orders", "Orders API", "Order", "Save()" }, map.Breadcrumbs.Select(crumb => crumb.Text));
+    Assert.True(map.Breadcrumbs[^1].IsCurrent);
+  }
+
+  [Fact]
   public void BreadcrumbClick_ShowsThatScope()
   {
     // Given

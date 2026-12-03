@@ -74,6 +74,31 @@ public sealed class MapBoxViewModel
     Distance = box.Distance;
     LayoutGroupKey = KeyOf(CodeBoxRef.ForOwner(box.Ref.Owner));
     Spot = box.Spot;
+    HasFlow = box.HasFlow;
+  }
+
+  // A box on a method flow level: a node of the flow, or a class box around some of them.
+  private MapBoxViewModel(
+    string key,
+    string name,
+    BoxShape shape,
+    CodeBoxRef? node,
+    string copyKey,
+    string? flowPath,
+    string? classBoxId,
+    CodeSpotDto? spot,
+    PlanStatusDto? planStatus)
+  {
+    Key = key;
+    Name = name;
+    Shape = shape;
+    Node = node;
+    CopyKey = copyKey;
+    FlowPath = flowPath;
+    ClassBoxId = classBoxId;
+    Spot = spot;
+    PlanStatus = planStatus;
+    LayoutGroupKey = string.Empty;
   }
 
   // A copy of a box holding other children.
@@ -99,6 +124,10 @@ public sealed class MapBoxViewModel
     LayoutGroupKey = source.LayoutGroupKey;
     Spot = source.Spot;
     PlanStatus = source.PlanStatus;
+    HasFlow = source.HasFlow;
+    CopyKey = source.CopyKey;
+    FlowPath = source.FlowPath;
+    ClassBoxId = source.ClassBoxId;
   }
 
   /// <summary>
@@ -109,6 +138,24 @@ public sealed class MapBoxViewModel
     string key = KeyOf(box.Ref);
     BoxStatus? status = StatusOf(box);
     return new MapBoxViewModel(box, null, key, box.Name, null, box.KindLabel, status, box.PlanStatus);
+  }
+
+  /// <summary>
+  /// The box for one node of a method flow, laid out under its path in the flow.
+  /// </summary>
+  public static MapBoxViewModel ForFlowNode(FlowNodeDto node)
+  {
+    BoxShape shape = ShapeOf(node.Kind);
+    return new MapBoxViewModel(node.Path, node.Name, shape, node.Box, node.CopyKey, node.Path, node.ClassBoxId, node.Spot, node.PlanStatus);
+  }
+
+  /// <summary>
+  /// The frame drawn around a method flow's nodes that stand for members of one type, labeled
+  /// with where the type is.
+  /// </summary>
+  public static MapBoxViewModel ForClassBox(FlowClassBoxDto box)
+  {
+    return new MapBoxViewModel(box.Id, box.Label, BoxShape.ClassBox, box.Type, box.CopyKey, null, null, null, box.PlanStatus);
   }
 
   /// <summary>
@@ -207,6 +254,28 @@ public sealed class MapBoxViewModel
   /// How the box is drawn.
   /// </summary>
   public BoxShape Shape { get; } = BoxShape.Item;
+
+  /// <summary>
+  /// On a code level, whether the box is a member with a method flow to scope into.
+  /// </summary>
+  public bool HasFlow { get; }
+
+  /// <summary>
+  /// On a method flow level, what the box's copies share: every box with the same key stands for
+  /// the same member, type or step. Null on other levels.
+  /// </summary>
+  public string? CopyKey { get; }
+
+  /// <summary>
+  /// On a method flow level, the node's place in the flow, such as "0.1.2"; null for a class box
+  /// and on other levels.
+  /// </summary>
+  public string? FlowPath { get; }
+
+  /// <summary>
+  /// On a method flow level, the key of the class box the node sits in, or null.
+  /// </summary>
+  public string? ClassBoxId { get; }
 
   /// <summary>
   /// Whether the box has contents that can be opened or expanded.
@@ -376,6 +445,23 @@ public sealed class MapBoxViewModel
         return BoxOwnership.External;
       default:
         return BoxOwnership.Owned;
+    }
+  }
+
+  private static BoxShape ShapeOf(FlowNodeKind kind)
+  {
+    switch (kind)
+    {
+      case FlowNodeKind.Decision:
+        return BoxShape.Decision;
+      case FlowNodeKind.Loop:
+        return BoxShape.Loop;
+      case FlowNodeKind.TryBlock:
+        return BoxShape.TryBlock;
+      case FlowNodeKind.Exit:
+        return BoxShape.Exit;
+      default:
+        return BoxShape.Member;
     }
   }
 

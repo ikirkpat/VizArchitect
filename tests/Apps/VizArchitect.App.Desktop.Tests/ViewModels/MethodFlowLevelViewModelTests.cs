@@ -1,0 +1,135 @@
+using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.App.Fakes;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.App.Desktop.Tests.ViewModels;
+
+public class MethodFlowLevelViewModelTests
+{
+  private static readonly ItemId OrdersId = ItemId.Parse("orders");
+  private static readonly ItemId ApiId = ItemId.Parse("api");
+  private static readonly CodeOwnerRef Api = CodeOwnerRef.ForBuildUnit(OrdersId, ApiId);
+  private static readonly CodeBoxRef Place = CodeBoxRef.ForNode(Api, CodeKey.Parse("M:Shop.Service.Place"));
+  private static readonly CodeBoxRef Save = CodeBoxRef.ForNode(Api, CodeKey.Parse("M:Shop.Store.Save"));
+  private static readonly CodeBoxRef Load = CodeBoxRef.ForNode(Api, CodeKey.Parse("M:Shop.Store.Load"));
+  private static readonly CodeBoxRef Store = CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Store"));
+
+  [Fact]
+  public void Reload_ShowsNodesWithShapesAndLinesWithBranchLabels()
+  {
+    // Given
+    FlowNodeDto save = Node("0.0.0.0.0", FlowNodeKind.MemberUse, "Save()", Save);
+    FlowNodeDto exit = Node("0.0.0.1.0", FlowNodeKind.Exit, "return", null);
+    FlowNodeDto decision = Node("0.0.0", FlowNodeKind.Decision, "ok", null, Branch("ok", save), Branch("else", exit));
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, Branch(null, decision));
+    FakeOpenSystem openSystem = OpenSystemWithFlow(new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), Array.Empty<CodeCrumbDto>()));
+
+    // When
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+
+    // Then
+    Assert.Equal(new[] { BoxShape.Member, BoxShape.Decision, BoxShape.Member, BoxShape.Exit }, level.Boxes.Select(box => box.Shape));
+    Assert.Equal(new[] { "Place()", "ok", "Save()", "return" }, level.Boxes.Select(box => box.Name));
+    Assert.Equal(save.CopyKey, level.Boxes[2].CopyKey);
+    Assert.Equal(
+      new[] { ("0", "0.0.0", string.Empty), ("0.0.0", "0.0.0.0.0", "ok"), ("0.0.0", "0.0.0.1.0", "else") },
+      level.Lines.Select(line => (line.SourceKey, line.TargetKey, line.Label)));
+  }
+
+  [Fact]
+  public void Reload_ArrowBack_IsALineToTheEarlierNode()
+  {
+    // Given
+    FlowNodeDto back = Node("0.0.0.0.0", FlowNodeKind.ArrowBack, "Place()", Place) with { LoopsBackTo = "0" };
+    FlowNodeDto save = Node("0.0.0", FlowNodeKind.MemberUse, "Save()", Save, Branch(null, back));
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, Branch(null, save));
+    FakeOpenSystem openSystem = OpenSystemWithFlow(new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), Array.Empty<CodeCrumbDto>()));
+
+    // When
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+
+    // Then
+    MapLineViewModel arrowBack = Assert.Single(level.Lines, line => line.IsArrowBack);
+    Assert.Equal(("0.0.0.0.0", "0"), (arrowBack.SourceKey, arrowBack.TargetKey));
+  }
+
+  [Fact]
+  public void Reload_ClassBox_IsAFrameAroundItsMembers()
+  {
+    // Given
+    FlowNodeDto save = Node("0.0.0", FlowNodeKind.MemberUse, "Save()", Save) with { ClassBoxId = "box-0" };
+    FlowNodeDto load = Node("0.0.1", FlowNodeKind.MemberUse, "Load()", Load) with { ClassBoxId = "box-0" };
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, Branch(null, save, load));
+    FlowClassBoxDto store = new FlowClassBoxDto("box-0", "Orders API › Shop.Store", Store, "type:store", null);
+    FakeOpenSystem openSystem = OpenSystemWithFlow(new MethodFlowDto(root, new[] { store }, Array.Empty<CodeCrumbDto>()));
+
+    // When
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+
+    // Then
+    MapBoxViewModel frame = Assert.Single(level.Boxes, box => box.Shape == BoxShape.ClassBox);
+    Assert.Equal("Orders API › Shop.Store", frame.Name);
+    Assert.Equal("type:store", frame.CopyKey);
+    Assert.Equal(new[] { "Save()", "Load()" }, level.Boxes.Where(box => box.ClassBoxId == frame.Key).Select(box => box.Name));
+  }
+
+  [Fact]
+  public void Reload_RunsThroughMapActivity()
+  {
+    // Given
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place);
+    FakeOpenSystem openSystem = OpenSystemWithFlow(new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), Array.Empty<CodeCrumbDto>()));
+    MethodFlowLevelViewModel level = NewLevel(openSystem, runner: runner);
+    bool wasEmptyWhileHeld = level.Boxes.Count == 0;
+    bool wasBusyWhileHeld = level.IsBusy;
+
+    // When
+    runner.FinishWork();
+
+    // Then
+    Assert.True(wasEmptyWhileHeld);
+    Assert.True(wasBusyWhileHeld);
+    Assert.Equal("Place()", Assert.Single(level.Boxes).Name);
+    Assert.False(level.IsBusy);
+  }
+
+  [Fact]
+  public void Reload_Refused_ShowsTheErrorMessage()
+  {
+    // Given
+    FakeOpenSystem openSystem = CodeLevelViewModelTests.OpenSystemWithApi(hasCode: true);
+    openSystem.AnswerMethodFlow(request => throw new DomainRuleException("Refresh this build unit to see its method flows."));
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+
+    // When
+    MethodFlowLevelViewModel level = NewLevel(openSystem, dialogs);
+
+    // Then
+    Assert.Equal(new[] { "Refresh this build unit to see its method flows." }, dialogs.ErrorsShown);
+    Assert.Empty(level.Boxes);
+  }
+
+  private static FakeOpenSystem OpenSystemWithFlow(MethodFlowDto flow)
+  {
+    FakeOpenSystem openSystem = CodeLevelViewModelTests.OpenSystemWithApi(hasCode: true);
+    openSystem.ScriptMethodFlow(Place, flow);
+    return openSystem;
+  }
+
+  private static MethodFlowLevelViewModel NewLevel(FakeOpenSystem openSystem, ScriptedDialogService? dialogs = null, IBackgroundRunner? runner = null)
+  {
+    MapActivity activity = new MapActivity(runner ?? new InlineBackgroundRunner());
+    return new MethodFlowLevelViewModel(openSystem, Place, dialogs ?? new ScriptedDialogService(), () => CodeShowOptions.Default, NoCodeEditor.Open, activity);
+  }
+
+  private static FlowBranchDto Branch(string? label, params FlowNodeDto[] nodes) => new FlowBranchDto(label, nodes);
+
+  private static FlowNodeDto Node(string path, FlowNodeKind kind, string name, CodeBoxRef? box, params FlowBranchDto[] branches)
+  {
+    string copyKey = box is null ? "step:" + path : "member:" + box.Value.Key!.Value;
+    return new FlowNodeDto(path, copyKey, kind, name, null, box, null, branches, null, false, branches.Length > 0, null, null, null);
+  }
+}
