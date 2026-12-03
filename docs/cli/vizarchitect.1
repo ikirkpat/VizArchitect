@@ -189,6 +189,26 @@ or remove it. Plan only.
 .BI "package remove " key
 Plan an external package. Plan only.
 .TP
+.BI "flow add " member " \-\-kind " kind
+.TQ
+.BI "flow edit " "member step"
+.TQ
+.BI "flow move " "member step"
+.TQ
+.BI "flow remove " "member step"
+Plan a step in a member's method flow: add one
+.RB ( \-\-uses ", " \-\-step-text ", " \-\-name ", " \-\-parent ", " \-\-branch ", " \-\-after ),
+change what it uses, its condition or keyword, or its name, move it with the steps inside it, or
+remove it.
+The step text option is
+.B \-\-step-text
+because
+.B \-\-text
+asks for readable output.
+Each answers with
+.BR {} .
+Plan only.
+.TP
 .B system revert
 .TQ
 .BI "component revert " id
@@ -202,12 +222,18 @@ Plan an external package. Plan only.
 .BI "code revert " node
 .TQ
 .BI "package revert " key
+.TQ
+.BI "flow revert " "member step"
 Drop the plan's change to an item and every change inside it;
 .B system revert
 empties the plan.
 .B link revert
 takes the same options as
 .BR "link remove" .
+A flow step's change shows in
+.B system show
+as
+.IR "member " step " key" .
 .SS Looking around
 .TP
 .BI "map show \-\-scope " scope
@@ -217,6 +243,20 @@ opens a box, as expanding it on the map does.
 Boxes with code to open carry
 .BR code :
 the file, and the line of a type or member, or why it can't be opened.
+.TP
+.BI "flow show " member
+Show a member's method flow as a tree: its decisions, loops, try blocks, exits and the members it
+uses, each used member with its own flow below it.
+.I member
+is written as code boxes are
+.RI ( "node:<build unit>#<code key>" ).
+Each step carries
+.BR step ,
+its key, which the other
+.B flow
+commands take.
+.B \-\-platform-libraries
+also shows members of platform libraries.
 .TP
 .BI "find " text
 Find components, build units and code by part of their name, best match first.
@@ -282,6 +322,7 @@ build-unit:<component>/<id>
 package:<name>@<version>
 node:<owner>#<code key>
 external-system:<id>      (link ends only)
+<member> step <key>       (plan changes only: a step in a member's flow)
 .fi
 .RE
 .SH THE EDIT LOCK

@@ -80,7 +80,8 @@ Which failures each command can give:
 |---|---|
 | `describe`, `man` | `usage`, `disk` |
 | Reads: `system show`, every `list`, `link targets`, `map show`, `find`, `patterns list`, `code-location show`; and `code-location pick`, `unlock` | `usage`, `folder`, `disk` |
-| Changes: `system edit`, every `add`, `edit` and `remove`, `code generate`, `code refresh-all`, `code grouping`, `code-location set` | `usage`, `folder`, `disk`, `rule`, `locked` |
+| `flow show` | `usage`, `folder`, `disk`, `rule` (no flow for the member, or its code needs refreshing) |
+| Changes: `system edit`, every `add`, `edit`, `move`, `remove` and `revert`, `code generate`, `code refresh-all`, `code grouping`, `code-location set` | `usage`, `folder`, `disk`, `rule`, `locked` |
 | `system create` | `usage`, `disk`, `rule` |
 | `lock` | `usage`, `folder`, `disk`, `locked` |
 
@@ -102,13 +103,15 @@ Scopes, boxes and link ends are written as text, the same way going in and comin
 | `node:<owner>#<code key>` | A namespace, folder, file, type or member inside a build unit or package, such as `node:build-unit:orders/api#N:VizArchitect`. |
 | `external-system:<id>` | An external system (link ends only). |
 | `link:<source>-><target>` | A link, by its two ends in the forms above (plan change entries only). |
+| `<member> step <key>` | A step in a member's method flow: the member as a `node:` box, and the step's key as `flow show` prints it (plan change entries only). Pass the two parts to `flow revert <member> <step>`. |
 
 ## Results
 
 ### `{}`
 
 `component remove`, `build-unit remove`, `external-system remove`, `link remove`, `code remove`,
-`package remove`, every `revert` and `unlock` have nothing to report.
+`package remove`, `flow add`, `flow edit`, `flow move`, `flow remove`, every `revert` and `unlock`
+have nothing to report. Run `flow show` to see a flow step change.
 
 ### System details
 
@@ -242,6 +245,43 @@ Scopes, boxes and link ends are written as text, the same way going in and comin
 | `lines.breakdown` | What its links follow, for a rolled-up line: `pattern`, `count`, and `below` (the patterns they rolled up from, in the same shape). |
 | `lines.mismatch` | Why its far end wasn't found, if it wasn't: the other build unit, its name, and when its code was last read. |
 | `lines.isMissingReference` | Whether code uses a build unit that no saved link references. |
+
+### Method flow
+
+`flow show`.
+
+```text
+{ member, path: [{ name, scope }],
+  root: { path, copyKey, kind, name, text?, uses?, classBox?, branches: [{ label?, nodes: [...] }],
+          loopsBackTo?, isCollapsed, code?, step? },
+  classBoxes: [{ id, label, type }] }
+```
+
+| Field | Meaning |
+|---|---|
+| `member` | The member the flow starts at, written as code boxes are. |
+| `path` | The steps down to the member, as `map show` gives them. |
+| `path.name` | The step's name. |
+| `path.scope` | The scope it opens. |
+| `root` | The node for the member, with the flow below it. Every node below has the same shape. |
+| `root.path` | Where the node is in the flow shown, such as `0.0.1`. |
+| `root.copyKey` | The same for every node that stands for the same thing, such as each use of one member. |
+| `root.kind` | What kind of node it is: `method`, `member-use`, `decision`, `loop`, `try-block`, `exit`, `inner-function` or `arrow-back`. |
+| `root.name` | Its name. |
+| `root.text` | A decision's or loop's condition, or an exit's keyword. Left out otherwise. |
+| `root.uses` | The member or type a member use uses, written as code boxes are. Left out on other kinds. |
+| `root.classBox` | The ID of the class box the node sits in. Left out when it's in none. |
+| `root.branches` | The branches below the node: a decision has one per condition, ending with `else`. |
+| `root.branches.label` | What leads into the branch, such as a condition or `else`. Left out with none. |
+| `root.branches.nodes` | The nodes in the branch, in order. |
+| `root.loopsBackTo` | On an arrow back, the path of the node further up it points to. |
+| `root.isCollapsed` | Whether the node's branches are hidden. |
+| `root.code` | Where its code is, as on a `map show` box. |
+| `root.step` | The step's key in its member's flow, as `flow edit`, `move`, `remove` and `revert` take it. Left out on nodes that aren't steps. |
+| `classBoxes` | The boxes for the types whose members the flow uses. |
+| `classBoxes.id` | The box's ID, as the nodes' `classBox` names it. |
+| `classBoxes.label` | The type's name with where it lives. |
+| `classBoxes.type` | The type, written as code boxes are. |
 
 ### Found items
 
@@ -379,7 +419,7 @@ A change in `system show`'s `changes` tree:
 
 | Field | Meaning |
 |---|---|
-| `item` | The item, in its [text form](#text-forms); a link is `link:<source>-><target>`. Pass it to its group's `revert`. |
+| `item` | The item, in its [text form](#text-forms); a link is `link:<source>-><target>`, and a flow step is `<member> step <key>`. Pass it to its group's `revert`. |
 | `kind` | Its kind label, such as `«component»` or `«class»`. |
 | `name` | Its name as planned. |
 | `planStatus` | As above. |

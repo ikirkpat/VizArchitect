@@ -334,7 +334,8 @@ command sends to `FakeOpenSystem`.
 ## Final phase: Polish
 
 - [ ] T112 [P] Apply `architecture/doc-changes.md` to `docs/architecture/` (services, module docs, desktop and CLI conventions and components, performance-tests description).
-- [ ] T113 [P] Add the `flow` group to `docs/cli/commands.md`, `answers-and-failures.md` and `vizarchitect.1`.
+- [x] T113 [P] Add the `flow` group to `docs/cli/commands.md`, `answers-and-failures.md` and `vizarchitect.1`.
+  - *Note:* Done: flow section in commands.md, failures row, result shape and step text form in answers-and-failures.md, man page entries. CliTests 137 pass.
 - [ ] T114 [P] Apply the request's **Domain changes**: run `/mich-docs-init-domain-concept` for Method Flow, Member Use, Decision, Loop, Try Block, Exit, Inner Function (`Map/Code/Flow`), and edit `member.md`, `language-adapter.md`, `plan-change.md`, `integration.md`, `type.md`, `external-package.md`, `README.md`, `ontology.ttl` as listed.
 - [ ] T115 Run `dotnet test VizArchitect.sln`, then the performance suite in Release; fix any regression.
 
