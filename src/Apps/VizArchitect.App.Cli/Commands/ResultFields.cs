@@ -134,6 +134,34 @@ public static class ResultFields
     new ResultField("targets.refusedReason", CliText.TargetRefusedReasonField),
   };
 
+  /// <summary><c>flow show</c>'s result.</summary>
+  public static readonly IReadOnlyList<ResultField> Flow = new[]
+  {
+    new ResultField("member", CliText.FlowMemberField),
+    new ResultField("path", CliText.MapPathField),
+    new ResultField("path.name", CliText.MapPathNameField),
+    new ResultField("path.scope", CliText.MapPathScopeField),
+    new ResultField("root", CliText.FlowRootField),
+    new ResultField("root.path", CliText.FlowNodePathField),
+    new ResultField("root.copyKey", CliText.FlowNodeCopyKeyField),
+    new ResultField("root.kind", CliText.FlowNodeKindField),
+    new ResultField("root.name", CliText.NameField),
+    new ResultField("root.text", CliText.FlowNodeTextField),
+    new ResultField("root.uses", CliText.FlowNodeUsesField),
+    new ResultField("root.classBox", CliText.FlowNodeClassBoxField),
+    new ResultField("root.branches", CliText.FlowNodeBranchesField),
+    new ResultField("root.branches.label", CliText.FlowBranchLabelField),
+    new ResultField("root.branches.nodes", CliText.FlowBranchNodesField),
+    new ResultField("root.loopsBackTo", CliText.FlowNodeLoopsBackToField),
+    new ResultField("root.isCollapsed", CliText.FlowNodeIsCollapsedField),
+    new ResultField("root.code", CliText.BoxCodeField),
+    new ResultField("root.step", CliText.FlowNodeStepField),
+    new ResultField("classBoxes", CliText.FlowClassBoxesField),
+    new ResultField("classBoxes.id", CliText.FlowClassBoxIdField),
+    new ResultField("classBoxes.label", CliText.FlowClassBoxLabelField),
+    new ResultField("classBoxes.type", CliText.FlowClassBoxTypeField),
+  };
+
   /// <summary><c>map show</c>'s result.</summary>
   public static readonly IReadOnlyList<ResultField> Map = new[]
   {

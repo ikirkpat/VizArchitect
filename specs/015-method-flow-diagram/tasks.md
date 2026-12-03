@@ -312,9 +312,12 @@ model tests with `FakeOpenSystem`; UI tests for drop and drag.
 **Goal:** the command-line app prints a method flow. **Test on its own:** CLI tests against
 `FakeOpenSystem.ScriptMethodFlow`.
 
-- [ ] T106 [A9] RED (unit): `FlowCommandsTests.Show_Member_PrintsTheTreeAsJson`, `Show_Text_PrintsAnIndentedTree`, `Show_NoFlow_IsARuleError` in `CliTests/Commands/FlowCommandsTests.cs`. Fails today: no `flow` group.
-- [ ] T107 [A9] GREEN: add `Cli/Commands/FlowCommands.cs` (`show`), register in `CommandTree.cs`; names in `CommandNames.cs` / `OptionNames.cs` / `ResultFields.cs`; add `Cli/Output/FlowOutput.cs`, `FlowNodeOutput.cs`, `OutputMapper.FlowOf`; text form.
-- [ ] T108 [A9] REFACTOR: tidy, re-run `CliTests`.
+- [x] T106 [A9] RED (unit): `FlowCommandsTests.Show_Member_PrintsTheTreeAsJson`, `Show_Text_PrintsAnIndentedTree`, `Show_NoFlow_IsARuleError` in `CliTests/Commands/FlowCommandsTests.cs`. Fails today: no `flow` group.
+  - *Note:* RED as expected: all three fail, since there's no flow group yet. Step text goes in --step-text, because --text is already the global readable-output switch.
+- [x] T107 [A9] GREEN: add `Cli/Commands/FlowCommands.cs` (`show`), register in `CommandTree.cs`; names in `CommandNames.cs` / `OptionNames.cs` / `ResultFields.cs`; add `Cli/Output/FlowOutput.cs`, `FlowNodeOutput.cs`, `OutputMapper.FlowOf`; text form.
+  - *Note:* Done. Text form comes free from AnswerWriter's indented output. Added FlowBranchOutput, FlowClassBoxOutput, FlowKindText and CommandFailures.ReadRefusable (read that Core can refuse). Code location prints as the map's code object, not flat file/line.
+- [x] T108 [A9] REFACTOR: tidy, re-run `CliTests`.
+  - *Note:* Refactor: simplified the text test's line matching. CliTests 131 pass.
 
 ## Phase 12: A10 — `flow add / edit / move / remove / revert` (request 8.2)
 

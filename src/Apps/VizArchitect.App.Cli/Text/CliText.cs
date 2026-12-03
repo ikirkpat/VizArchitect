@@ -959,4 +959,93 @@ public static class CliText
 
   /// <summary>How <c>describe</c> says to open the man page.</summary>
   public const string ManPageCommandLine = "man vizarchitect";
+
+  /// <summary>Describes the <c>flow</c> command group.</summary>
+  public const string FlowGroup = "A member's method flow: the steps it takes and the members it uses.";
+
+  /// <summary>Describes <c>flow show</c>.</summary>
+  public const string FlowShowCommand =
+    "Show a member's method flow as a tree: its decisions, loops, try blocks, exits and the members it uses, each used member with its own flow below it.";
+
+  /// <summary>The shape of <c>flow show</c>'s result.</summary>
+  public const string FlowShowResult =
+    "{ member, path: [{ name, scope }], root: { path, copyKey, kind, name, text?, uses?, classBox?, branches: [{ label?, nodes: [...] }], loopsBackTo?, isCollapsed, code?, step? }, classBoxes: [{ id, label, type }] }";
+
+  /// <summary>Describes a flow command's member argument.</summary>
+  public const string FlowMemberArgument = "The member whose flow it is, written node:<build unit>#<code key>.";
+
+  /// <summary>Says a flow step kind given isn't one; {0} is what was typed, {1} the kinds.</summary>
+  public const string NoFlowStepKindFormat = "\"{0}\" isn't a kind of flow step. Use one of: {1}.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowMemberField =
+    "The member the flow starts at, written as code boxes are.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowRootField =
+    "The node for the member, with the flow below it. Every node below has the same shape.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowNodePathField =
+    "Where the node is in the flow shown, such as 0.0.1.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowNodeCopyKeyField =
+    "The same for every node that stands for the same thing, such as each use of one member.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowNodeKindField =
+    "What kind of node it is: method, member-use, decision, loop, try-block, exit, inner-function or arrow-back.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowNodeTextField =
+    "A decision's or loop's condition, or an exit's keyword. Left out otherwise.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowNodeUsesField =
+    "The member or type a member use uses, written as code boxes are. Left out on other kinds.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowNodeClassBoxField =
+    "The ID of the class box the node sits in. Left out when it's in none.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowNodeBranchesField =
+    "The branches below the node: a decision has one per condition, ending with else.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowBranchLabelField =
+    "What leads into the branch, such as a condition or else. Left out with none.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowBranchNodesField =
+    "The nodes in the branch, in order.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowNodeLoopsBackToField =
+    "On an arrow back, the path of the node further up it points to.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowNodeIsCollapsedField =
+    "Whether the node's branches are hidden.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowNodeStepField =
+    "The step's key in its member's flow, as flow edit, move, remove and revert take it. Left out on nodes that aren't steps.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowClassBoxesField =
+    "The boxes for the types whose members the flow uses.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowClassBoxIdField =
+    "The box's ID, as the nodes' classBox names it.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowClassBoxLabelField =
+    "The type's name with where it lives.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowClassBoxTypeField =
+    "The type, written as code boxes are.";
 }
