@@ -13,8 +13,9 @@ namespace VizArchitect.Core.Storage;
 /// <param name="OwnerComponentId">A code item's build unit's component.</param>
 /// <param name="OwnerBuildUnitId">A code item's build unit.</param>
 /// <param name="OwnerPackage">A code item's or package's package key.</param>
-/// <param name="CodeKey">A code item's key.</param>
+/// <param name="CodeKey">A code item's key, or the key of the member a flow step is in.</param>
 /// <param name="Link">A link's ends, points and pattern.</param>
+/// <param name="StepKey">A flow step's key in its member's flow.</param>
 public sealed record PlanItemFileDocument(
   ItemKind Kind,
   [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ComponentId = null,
@@ -23,4 +24,5 @@ public sealed record PlanItemFileDocument(
   [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OwnerBuildUnitId = null,
   [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OwnerPackage = null,
   [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CodeKey = null,
-  [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PlanLinkFileDocument? Link = null);
+  [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PlanLinkFileDocument? Link = null,
+  [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? StepKey = null);

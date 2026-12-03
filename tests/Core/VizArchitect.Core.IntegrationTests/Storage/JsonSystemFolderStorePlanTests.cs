@@ -263,6 +263,33 @@ public class JsonSystemFolderStorePlanTests
   }
 
   [Fact]
+  public async Task Save_PlanWithFlowStepEntry_LoadsItBack()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddPlan(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt);
+    CodeOwner api = CodeOwner.ForBuildUnit(ItemId.Parse("billing"), ItemId.Parse("api"));
+    LinkEnd charge = LinkEnd.ForCode(ItemKind.Member, CodeOwner.ForPackage("stripe.net@45.0.0"), CodeKey.Parse("M:Stripe.Charge"));
+    PlanEntry step = PlanEntry.For(
+      PlanItemRef.ForFlowStep(api, CodeKey.Parse("M:Billing.Pay"), "plan-1a2b3c4d"),
+      PlanEntryChange.Added,
+      FlowStepEntry.FieldsFor(FlowNodeKind.MemberUse, charge, null, null, new FlowStepPlace("2", 1, "2.1.0")));
+    system.SetPlanEntries(PlanId, new[] { step }, StartedAt);
+
+    // When
+    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem, ItemRef.ForPlan(PlanId) }, Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    PlanEntry loadedStep = Assert.Single(Assert.Single(loaded.Plans).Entries);
+    Assert.IsType<FlowStepEntry>(loadedStep);
+    Assert.Equal(step.Item, loadedStep.Item);
+    Assert.Equal(step.Fields, loadedStep.Fields);
+  }
+
+  [Fact]
   public async Task Load_AnEntryWhoseItemIsGone_LoadsWithoutError()
   {
     // Given

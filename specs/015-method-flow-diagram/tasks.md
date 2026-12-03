@@ -274,8 +274,10 @@ and go; merges flag drift; reverts re-check links. **Test on its own:** Core uni
   - *Note:* RED: 5 fail (stubs throw, plan-added member has no flow); written in OpenSystemApiPlanTests (plan helpers live there), plus RevertPlanItem_AFlowStep test
 - [x] T092 [A7] GREEN: implement the four writes in `OpenSystemApi` through `ApplyEdit` / `SetPlanEntryChange`; `PlanStatus` in `FlowMapper`; `HasFlow` for plan-added methods while their plan is open.
   - *Note:* GREEN: 694 pass; plan-added members get an empty flow on the shown copy; refactor: none needed
-- [ ] T093 [A7] RED (integration): `PlanFileTests.Save_PlanWithFlowStepEntry_LoadsItBack` in `CoreIT/Storage/PlanFileTests.cs`. Fails today if `PlanEntryFileDocument` can't name a flow step item; else **guard test**.
-- [ ] T094 [A7] GREEN: name flow step items in `Core/Storage/PlanEntryFileDocument.cs` mapping, if T093 failed.
+- [x] T093 [A7] RED (integration): `PlanFileTests.Save_PlanWithFlowStepEntry_LoadsItBack` in `CoreIT/Storage/PlanFileTests.cs`. Fails today if `PlanEntryFileDocument` can't name a flow step item; else **guard test**.
+  - *Note:* RED: step loaded back as CodeNodeEntry; test is in JsonSystemFolderStorePlanTests (no PlanFileTests exists)
+- [x] T094 [A7] GREEN: name flow step items in `Core/Storage/PlanEntryFileDocument.cs` mapping, if T093 failed.
+  - *Note:* GREEN: StepKey on PlanItemFileDocument; 89 IT pass; refactor: none needed
 - [ ] T095 [A7] RED (performance): `MapActionTimingTests.FlowEditUnderPlan_ThenMethodFlowFor_TakesOneSecondAtMost`. Fails today: no flow writes before T092.
 - [ ] T096 [A7] GREEN: make T095 pass in Release.
 - [ ] T097 [A7] REFACTOR: tidy `FlowStepEntry` and `PlanEditor`, re-run `CoreTests` and `CoreIT`.
