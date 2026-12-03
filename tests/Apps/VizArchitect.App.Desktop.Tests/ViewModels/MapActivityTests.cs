@@ -20,6 +20,51 @@ public class MapActivityTests
   }
 
   [Fact]
+  public void ShowBarBeforeHeavyWork_WhileBusy_ShowsTheBarAtOnce()
+  {
+    // Given
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    MapActivity activity = new MapActivity(runner);
+
+    // When
+    _ = activity.Run(() => activity.ShowBarBeforeHeavyWork());
+
+    // Then
+    Assert.True(activity.IsBarShown);
+  }
+
+  [Fact]
+  public void ShowBarBeforeHeavyWork_WaitsAFrame_SoTheBarIsDrawnFirst()
+  {
+    // Given
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    MapActivity activity = new MapActivity(runner);
+    Task shown = Task.CompletedTask;
+    _ = activity.Run(() => shown = activity.ShowBarBeforeHeavyWork());
+    bool wasDoneBeforeTheFrame = shown.IsCompleted;
+
+    // When
+    runner.EndDelays();
+
+    // Then
+    Assert.False(wasDoneBeforeTheFrame);
+    Assert.True(shown.IsCompleted);
+  }
+
+  [Fact]
+  public async Task ShowBarBeforeHeavyWork_NotBusy_ShowsNoBar()
+  {
+    // Given
+    MapActivity activity = new MapActivity(new InlineBackgroundRunner());
+
+    // When
+    await activity.ShowBarBeforeHeavyWork();
+
+    // Then
+    Assert.False(activity.IsBarShown);
+  }
+
+  [Fact]
   public void Run_BeforeTheDelayEnds_HidesTheBar()
   {
     // Given

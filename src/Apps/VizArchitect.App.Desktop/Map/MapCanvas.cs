@@ -238,10 +238,12 @@ public sealed partial class MapCanvas : Control
   /// Where a box's +/− toggle is drawn, in map units, or null when it has none: only boxes with
   /// contents on code levels can be expanded in place.
   /// </summary>
-  public Rect? ToggleSpotOf(string boxKey)
+  public Rect? ToggleSpotOf(string boxKey) => ToggleSpotOf(BoxWithKey(boxKey));
+
+  // Drawing and clicks pass the box they already have, rather than finding it by key again.
+  private Rect? ToggleSpotOf(MapBoxViewModel? box)
   {
-    MapBoxViewModel? box = BoxWithKey(boxKey);
-    if (box?.HasToggle != true || !LaidOutBoxes.TryGetValue(boxKey, out Rect bounds))
+    if (box?.HasToggle != true || !LaidOutBoxes.TryGetValue(box.Key, out Rect bounds))
     {
       return null;
     }
@@ -612,7 +614,7 @@ public sealed partial class MapCanvas : Control
       return false;
     }
 
-    Rect? toggle = ToggleSpotOf(pressedBox.Key);
+    Rect? toggle = ToggleSpotOf(pressedBox);
     if (toggle is null || !toggle.Value.Contains(pressedAt))
     {
       return false;
@@ -831,7 +833,7 @@ public sealed partial class MapCanvas : Control
 
   private void DrawBox(DrawingContext context, MapBoxViewModel box, Rect bounds)
   {
-    BoxLook look = LookOf(box.Key);
+    BoxLook look = LookOf(box.Key, box);
     IBrush borderBrush = BorderOf(box, look);
     double borderThickness = BorderThicknessOf(look);
     Pen border = new Pen(borderBrush, borderThickness);
@@ -1004,7 +1006,7 @@ public sealed partial class MapCanvas : Control
   // A small square with + to expand or − to collapse.
   private void DrawToggle(DrawingContext context, MapBoxViewModel box)
   {
-    Rect? spot = ToggleSpotOf(box.Key);
+    Rect? spot = ToggleSpotOf(box);
     if (spot is null)
     {
       return;

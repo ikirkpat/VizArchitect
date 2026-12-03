@@ -40,10 +40,12 @@ public sealed partial class MapCanvas
   /// The badges drawn on a box, in map units: "code not found" and "new" on build units, and a plan
   /// warning on any box whose change in the open plan no longer lines up.
   /// </summary>
-  public IReadOnlyList<ShownBadge> BadgesOf(string boxKey)
+  public IReadOnlyList<ShownBadge> BadgesOf(string boxKey) => BadgesOf(BoxWithKey(boxKey));
+
+  // Drawing and hovering pass the box they already have, rather than finding it by key again.
+  private IReadOnlyList<ShownBadge> BadgesOf(MapBoxViewModel? box)
   {
-    MapBoxViewModel? box = BoxWithKey(boxKey);
-    if (box is null || !LaidOutBoxes.TryGetValue(boxKey, out Rect bounds))
+    if (box is null || !LaidOutBoxes.TryGetValue(box.Key, out Rect bounds))
     {
       return Array.Empty<ShownBadge>();
     }
@@ -93,7 +95,7 @@ public sealed partial class MapCanvas
       context.DrawText(status, origin);
     }
 
-    foreach (ShownBadge badge in BadgesOf(box.Key))
+    foreach (ShownBadge badge in BadgesOf(box))
     {
       DrawBadge(context, badge);
     }
@@ -116,7 +118,7 @@ public sealed partial class MapCanvas
   private string? BadgeTooltipAt(Point mapPoint)
   {
     return AllCurrentBoxes()
-      .SelectMany(box => BadgesOf(box.Key))
+      .SelectMany(box => BadgesOf(box))
       .FirstOrDefault(badge => badge.Tooltip is not null && badge.Spot.Contains(mapPoint))
       ?.Tooltip;
   }

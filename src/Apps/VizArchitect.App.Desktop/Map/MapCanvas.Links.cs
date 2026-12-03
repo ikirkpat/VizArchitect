@@ -83,7 +83,7 @@ public sealed partial class MapCanvas
   public IBrush BorderOf(string boxKey)
   {
     MapBoxViewModel box = Level!.AllBoxes.Single(candidate => candidate.Key == boxKey);
-    return BorderOf(box, LookOf(boxKey));
+    return BorderOf(box, LookOf(boxKey, box));
   }
 
   /// <summary>
@@ -98,7 +98,11 @@ public sealed partial class MapCanvas
   /// <summary>
   /// How a box on the level shown is drawn now.
   /// </summary>
-  public BoxLook LookOf(string boxKey)
+  public BoxLook LookOf(string boxKey) => LookOf(boxKey, BoxWithKey(boxKey));
+
+  // Drawing passes the box it already has: finding it by key again for every box drawn costs a
+  // pass over all the boxes each time.
+  private BoxLook LookOf(string boxKey, MapBoxViewModel? box)
   {
     LinkTargetDto? verdict = VerdictUnderArrow();
     bool isUnderArrow = boxUnderArrow is not null && boxUnderArrow.Key == boxKey;
@@ -117,7 +121,6 @@ public sealed partial class MapCanvas
       return BoxLook.Selected;
     }
 
-    MapBoxViewModel? box = BoxWithKey(boxKey);
     if (box is not null && Level?.IsHighlighted(box) == true)
     {
       return BoxLook.Highlighted;

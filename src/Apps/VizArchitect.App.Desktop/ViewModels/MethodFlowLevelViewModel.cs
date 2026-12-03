@@ -15,6 +15,12 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// </summary>
 public sealed class MethodFlowLevelViewModel : MapLevelViewModel
 {
+  /// <summary>
+  /// A flow with more nodes than this shows the loading bar at once, before it's laid out and
+  /// drawn, since that holds up the UI thread for longer than the bar's usual delay.
+  /// </summary>
+  public const int BarAtOnceNodeCount = 1000;
+
   private const int DepthOfComponentLevel = 2;
 
   // Commands for what a method flow's boxes can't do, which never run.
@@ -197,10 +203,10 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   {
     int number = NextReloadNumber();
     MethodFlowRequest request = new MethodFlowRequest(Member, collapsed.ToList(), showOptions().ShowsPlatformLibraries);
-    MethodFlowDto flow;
+    DrawnFlow drawn;
     try
     {
-      flow = await Activity.RunInBackground(() => OpenSystem.MethodFlowFor(request));
+      drawn = await Activity.RunInBackground(() => Draw(OpenSystem.MethodFlowFor(request)));
     }
     catch (DomainRuleException exception)
     {
@@ -220,15 +226,20 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
       return;
     }
 
-    // Class boxes come first, so they're drawn behind the nodes they frame.
-    List<MapBoxViewModel> boxes = flow.ClassBoxes.Select(MapBoxViewModel.ForClassBox).ToList();
-    List<MapLineViewModel> lines = new List<MapLineViewModel>();
-    Dictionary<string, FlowSpot> newSpots = new Dictionary<string, FlowSpot>(StringComparer.Ordinal);
-    AddNode(flow.Root, new FlowSpot(flow.Root, null, 0), boxes, lines, newSpots);
-    spots = newSpots;
-    ReplaceBoxes(boxes);
-    ReplaceLines(lines);
-    Path = flow.Path;
+    // Laying out and drawing a big flow holds up the UI thread, so the bar has to show first.
+    if (drawn.Spots.Count > BarAtOnceNodeCount)
+    {
+      await Activity.ShowBarBeforeHeavyWork();
+      if (!IsLatestReload(number))
+      {
+        return;
+      }
+    }
+
+    spots = drawn.Spots;
+    ReplaceBoxes(drawn.Boxes);
+    ReplaceLines(drawn.Lines);
+    Path = drawn.Flow.Path;
     OnPropertyChanged(nameof(EmptyHint));
   }
 
@@ -237,6 +248,17 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   {
     removeSelectedStep.NotifyCanExecuteChanged();
     OnPropertyChanged(nameof(BoxMenuItems));
+  }
+
+  // The flow's boxes and lines. Their number grows with the flow, so this runs in the background.
+  private static DrawnFlow Draw(MethodFlowDto flow)
+  {
+    // Class boxes come first, so they're drawn behind the nodes they frame.
+    List<MapBoxViewModel> boxes = flow.ClassBoxes.Select(MapBoxViewModel.ForClassBox).ToList();
+    List<MapLineViewModel> lines = new List<MapLineViewModel>();
+    Dictionary<string, FlowSpot> spots = new Dictionary<string, FlowSpot>(StringComparer.Ordinal);
+    AddNode(flow.Root, new FlowSpot(flow.Root, null, 0), boxes, lines, spots);
+    return new DrawnFlow(flow, boxes, lines, spots);
   }
 
   // The node's box, then each node under it, top down; a line to each node under it, labeled with
@@ -376,4 +398,7 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
 
   // Where a node sits in the flow drawn: the node holding it, and which of that node's branches.
   private sealed record FlowSpot(FlowNodeDto Node, FlowNodeDto? Parent, int Branch);
+
+  // A flow worked out by Core, with the boxes and lines that draw it and each node's spot.
+  private sealed record DrawnFlow(MethodFlowDto Flow, List<MapBoxViewModel> Boxes, List<MapLineViewModel> Lines, Dictionary<string, FlowSpot> Spots);
 }

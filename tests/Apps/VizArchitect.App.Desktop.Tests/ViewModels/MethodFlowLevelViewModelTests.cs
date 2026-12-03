@@ -99,6 +99,42 @@ public class MethodFlowLevelViewModelTests
   }
 
   [Fact]
+  public void Reload_BigFlow_ShowsTheBarBeforeTheBoxes()
+  {
+    // Given
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    FakeOpenSystem openSystem = OpenSystemWithFlow(FlowOfUses(MethodFlowLevelViewModel.BarAtOnceNodeCount));
+    MethodFlowLevelViewModel level = NewLevel(openSystem, runner: runner);
+    MapActivity activity = level.Activity;
+
+    // When
+    runner.FinishWork();
+
+    // Then
+    Assert.True(activity.IsBarShown);
+    Assert.Empty(level.Boxes);
+    runner.EndDelays();
+    Assert.Equal(MethodFlowLevelViewModel.BarAtOnceNodeCount + 1, level.Boxes.Count);
+    Assert.False(activity.IsBarShown);
+  }
+
+  [Fact]
+  public void Reload_SmallFlow_ShowsTheBoxesWithoutTheBar()
+  {
+    // Given
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    FakeOpenSystem openSystem = OpenSystemWithFlow(FlowOfUses(3));
+    MethodFlowLevelViewModel level = NewLevel(openSystem, runner: runner);
+
+    // When
+    runner.FinishWork();
+
+    // Then
+    Assert.False(level.Activity.IsBarShown);
+    Assert.Equal(4, level.Boxes.Count);
+  }
+
+  [Fact]
   public void Reload_Refused_ShowsTheErrorMessage()
   {
     // Given
@@ -385,6 +421,16 @@ public class MethodFlowLevelViewModelTests
   private static FlowNodeDto StepNode(string path, FlowNodeKind kind, string name, CodeBoxRef? box, string stepKey, params FlowBranchDto[] branches)
   {
     return Node(path, kind, name, box, branches) with { Step = new FlowStepRef(Place, stepKey) };
+  }
+
+  // The method, with this many member uses below it.
+  private static MethodFlowDto FlowOfUses(int count)
+  {
+    FlowNodeDto[] uses = Enumerable.Range(0, count)
+      .Select(index => Node("0.0." + index, FlowNodeKind.MemberUse, "Save" + index + "()", Save))
+      .ToArray();
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, new FlowBranchDto(null, uses));
+    return new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), Array.Empty<CodeCrumbDto>());
   }
 
   private static FakeOpenSystem OpenSystemWithFlow(MethodFlowDto flow)
