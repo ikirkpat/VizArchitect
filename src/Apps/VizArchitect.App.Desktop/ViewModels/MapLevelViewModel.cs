@@ -534,7 +534,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// </summary>
   protected MapMenuItemViewModel ExpandOrCollapseMenuItem()
   {
-    if (SelectedBox?.IsExpanded == true)
+    if (SelectedBox?.ShowsContents == true)
     {
       return new MapMenuItemViewModel(MapText.Collapse, CollapseCommand);
     }
@@ -1041,30 +1041,38 @@ public abstract partial class MapLevelViewModel : ObservableObject
     RequestReload();
   }
 
-  // Shows a box's contents inside it: the box clicked, or the selected one.
-  [RelayCommand(CanExecute = nameof(CanExpand))]
-  private void Expand(MapBoxViewModel? box)
+  /// <summary>
+  /// Shows what's under a box: on code levels, its contents inside it.
+  /// </summary>
+  protected virtual void ShowContentsOf(MapBoxViewModel box)
   {
-    MapBoxViewModel target = (box ?? SelectedBox)!;
-    expanded.Add(target.Node!.Value);
-    collapsed.Remove(target.Node!.Value);
+    expanded.Add(box.Node!.Value);
+    collapsed.Remove(box.Node!.Value);
     RequestReload();
   }
 
-  [RelayCommand(CanExecute = nameof(CanCollapse))]
-  private void Collapse(MapBoxViewModel? box)
+  /// <summary>
+  /// Hides what's under a box: on code levels, its contents inside it.
+  /// </summary>
+  protected virtual void HideContentsOf(MapBoxViewModel box)
   {
-    MapBoxViewModel target = (box ?? SelectedBox)!;
-    expanded.Remove(target.Node!.Value);
-    collapsed.Add(target.Node!.Value);
+    expanded.Remove(box.Node!.Value);
+    collapsed.Add(box.Node!.Value);
     RequestReload();
   }
+
+  // Shows what's under a box: the box clicked, or the selected one.
+  [RelayCommand(CanExecute = nameof(CanExpand))]
+  private void Expand(MapBoxViewModel? box) => ShowContentsOf((box ?? SelectedBox)!);
+
+  [RelayCommand(CanExecute = nameof(CanCollapse))]
+  private void Collapse(MapBoxViewModel? box) => HideContentsOf((box ?? SelectedBox)!);
 
   // Ctrl+E: expands the selected box, or collapses it when it's expanded.
   [RelayCommand(CanExecute = nameof(CanToggleExpand))]
   private void ToggleExpand()
   {
-    if (SelectedBox!.IsExpanded)
+    if (SelectedBox!.ShowsContents)
     {
       Collapse(null);
       return;
@@ -1078,13 +1086,13 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private bool CanExpand(MapBoxViewModel? box)
   {
     MapBoxViewModel? target = box ?? SelectedBox;
-    return target?.Node is not null && target.CanExpand && !target.IsExpanded && !IsBusy;
+    return target?.HasToggle == true && !target.ShowsContents && !IsBusy;
   }
 
   private bool CanCollapse(MapBoxViewModel? box)
   {
     MapBoxViewModel? target = box ?? SelectedBox;
-    return target?.Node is not null && target.IsExpanded && !IsBusy;
+    return target?.HasToggle == true && target.ShowsContents && !IsBusy;
   }
 
   // Refreshes the build unit the selected line's far end is in, so the mismatch can clear.

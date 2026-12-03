@@ -21,6 +21,7 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   private static readonly IAsyncRelayCommand NoRemove = new AsyncRelayCommand(() => Task.CompletedTask, () => false);
 
   private readonly Func<CodeShowOptions> showOptions;
+  private readonly HashSet<string> collapsed = new HashSet<string>(StringComparer.Ordinal);
   private IReadOnlyList<CodeCrumbDto> path = Array.Empty<CodeCrumbDto>();
 
   /// <summary>
@@ -65,7 +66,21 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   public override IReadOnlyList<MapMenuItemViewModel> MapMenuItems { get; } = Array.Empty<MapMenuItemViewModel>();
 
   /// <inheritdoc />
-  protected override IReadOnlyList<MapMenuItemViewModel> LevelBoxMenuItems => OpenInEditorMenuItems().ToList();
+  /// <remarks>Expand or Collapse on a node with steps under it, then Open in Editor.</remarks>
+  protected override IReadOnlyList<MapMenuItemViewModel> LevelBoxMenuItems
+  {
+    get
+    {
+      List<MapMenuItemViewModel> items = new List<MapMenuItemViewModel>();
+      if (SelectedBox?.HasToggle == true)
+      {
+        items.Add(ExpandOrCollapseMenuItem());
+      }
+
+      items.AddRange(OpenInEditorMenuItems());
+      return items;
+    }
+  }
 
   /// <inheritdoc />
   public override string EmptyHint => MapText.NoMethodFlowHint;
@@ -81,11 +96,31 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   /// <remarks>Nothing on a method flow is removed from the map itself.</remarks>
   public override IAsyncRelayCommand RemoveSelectedCommand => NoRemove;
 
+  /// <summary>
+  /// Hides the steps under the node at this path, or shows them again when they're hidden. The
+  /// collapsed nodes are kept while the system is open.
+  /// </summary>
+  public void Toggle(string path)
+  {
+    if (!collapsed.Remove(path))
+    {
+      collapsed.Add(path);
+    }
+
+    RequestReload();
+  }
+
+  /// <inheritdoc />
+  protected override void ShowContentsOf(MapBoxViewModel box) => Toggle(box.FlowPath!);
+
+  /// <inheritdoc />
+  protected override void HideContentsOf(MapBoxViewModel box) => Toggle(box.FlowPath!);
+
   /// <inheritdoc />
   protected override async Task ReloadAsync(IReadOnlyList<ItemIdChange> idChanges)
   {
     int number = NextReloadNumber();
-    MethodFlowRequest request = new MethodFlowRequest(Member, Array.Empty<string>(), showOptions().ShowsPlatformLibraries);
+    MethodFlowRequest request = new MethodFlowRequest(Member, collapsed.ToList(), showOptions().ShowsPlatformLibraries);
     MethodFlowDto flow;
     try
     {

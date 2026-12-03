@@ -241,7 +241,7 @@ public sealed partial class MapCanvas : Control
   public Rect? ToggleSpotOf(string boxKey)
   {
     MapBoxViewModel? box = BoxWithKey(boxKey);
-    if (box?.Node is null || !box.CanExpand || !LaidOutBoxes.TryGetValue(boxKey, out Rect bounds))
+    if (box?.HasToggle != true || !LaidOutBoxes.TryGetValue(boxKey, out Rect bounds))
     {
       return null;
     }
@@ -595,7 +595,7 @@ public sealed partial class MapCanvas : Control
       return false;
     }
 
-    if (pressedBox.IsExpanded)
+    if (pressedBox.ShowsContents)
     {
       Level.CollapseCommand.Execute(pressedBox);
     }
@@ -995,7 +995,7 @@ public sealed partial class MapCanvas : Control
     Point left = new Point(toggle.Left + inset, toggle.Center.Y);
     Point right = new Point(toggle.Right - inset, toggle.Center.Y);
     context.DrawLine(pen, left, right);
-    if (box.IsExpanded)
+    if (box.ShowsContents)
     {
       return;
     }

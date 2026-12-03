@@ -201,10 +201,14 @@ with `FakeOpenSystem.ScriptMethodFlow`; a headless UI test drilling in.
 **Goal:** a branch collapses by hand and opens again. **Test on its own:** view model test on the
 request sent; UI test on what's drawn.
 
-- [ ] T066 [A4] RED (unit): `MethodFlowLevelViewModelTests.Toggle_Path_SendsItAsCollapsedAndReloads` and `Toggle_AgainOpensIt`. Fails today: no toggle on a flow level.
-- [ ] T067 [A4] GREEN: `Collapsed` set and `Toggle(path)` in `MethodFlowLevelViewModel`, wired to Expand / Collapse in the node menu, the +/− toggle and Ctrl+E.
-- [ ] T068 [A4] RED (UI): `MethodFlowTests.CollapseBranch_HidesItsNodes`. Fails today: no toggle.
-- [ ] T069 [A4] REFACTOR: tidy, re-run `DeskTests` and `UiTests`.
+- [x] T066 [A4] RED (unit): `MethodFlowLevelViewModelTests.Toggle_Path_SendsItAsCollapsedAndReloads` and `Toggle_AgainOpensIt`. Fails today: no toggle on a flow level.
+  - *Note:* RED: failed to compile (no Toggle); added CollapseCommand_OpenNode_CollapsesItsPath
+- [x] T067 [A4] GREEN: `Collapsed` set and `Toggle(path)` in `MethodFlowLevelViewModel`, wired to Expand / Collapse in the node menu, the +/− toggle and Ctrl+E.
+  - *Note:* MapBoxViewModel.HasToggle and ShowsContents; base Expand/Collapse go through virtual ShowContentsOf/HideContentsOf, so the +/- toggle, the menu and Ctrl+E work on flow paths
+- [x] T068 [A4] RED (UI): `MethodFlowTests.CollapseBranch_HidesItsNodes`. Fails today: no toggle.
+  - *Note:* guard test: written after T067, passed straight away
+- [x] T069 [A4] REFACTOR: tidy, re-run `DeskTests` and `UiTests`.
+  - *Note:* no further tidy needed; DeskTests 448 and UiTests 163 pass
 
 ## Phase 7: A5 — Highlight every copy (request 5)
 

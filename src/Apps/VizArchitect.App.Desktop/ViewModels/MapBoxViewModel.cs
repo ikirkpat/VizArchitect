@@ -86,9 +86,13 @@ public sealed class MapBoxViewModel
     string copyKey,
     string? flowPath,
     string? classBoxId,
+    bool canCollapse,
+    bool isCollapsed,
     CodeSpotDto? spot,
     PlanStatusDto? planStatus)
   {
+    CanExpand = canCollapse;
+    IsFlowCollapsed = isCollapsed;
     Key = key;
     Name = name;
     Shape = shape;
@@ -128,6 +132,7 @@ public sealed class MapBoxViewModel
     CopyKey = source.CopyKey;
     FlowPath = source.FlowPath;
     ClassBoxId = source.ClassBoxId;
+    IsFlowCollapsed = source.IsFlowCollapsed;
   }
 
   /// <summary>
@@ -146,7 +151,18 @@ public sealed class MapBoxViewModel
   public static MapBoxViewModel ForFlowNode(FlowNodeDto node)
   {
     BoxShape shape = ShapeOf(node.Kind);
-    return new MapBoxViewModel(node.Path, node.Name, shape, node.Box, node.CopyKey, node.Path, node.ClassBoxId, node.Spot, node.PlanStatus);
+    return new MapBoxViewModel(
+      node.Path,
+      node.Name,
+      shape,
+      node.Box,
+      node.CopyKey,
+      node.Path,
+      node.ClassBoxId,
+      node.CanCollapse,
+      node.IsCollapsed,
+      node.Spot,
+      node.PlanStatus);
   }
 
   /// <summary>
@@ -155,7 +171,7 @@ public sealed class MapBoxViewModel
   /// </summary>
   public static MapBoxViewModel ForClassBox(FlowClassBoxDto box)
   {
-    return new MapBoxViewModel(box.Id, box.Label, BoxShape.ClassBox, box.Type, box.CopyKey, null, null, null, box.PlanStatus);
+    return new MapBoxViewModel(box.Id, box.Label, BoxShape.ClassBox, box.Type, box.CopyKey, null, null, false, false, null, box.PlanStatus);
   }
 
   /// <summary>
@@ -286,6 +302,22 @@ public sealed class MapBoxViewModel
   /// Whether the box shows its contents inside it.
   /// </summary>
   public bool IsExpanded { get; }
+
+  /// <summary>
+  /// On a method flow level, whether the steps under the node are hidden.
+  /// </summary>
+  public bool IsFlowCollapsed { get; }
+
+  /// <summary>
+  /// Whether the box has a +/− toggle: a code box with contents, or a flow node with steps under it.
+  /// </summary>
+  public bool HasToggle => CanExpand && (Node is not null || FlowPath is not null);
+
+  /// <summary>
+  /// Whether what's under the box is shown: a code box's contents inside it, or the steps under a
+  /// flow node.
+  /// </summary>
+  public bool ShowsContents => FlowPath is null ? IsExpanded : !IsFlowCollapsed;
 
   /// <summary>
   /// The boxes shown inside it while it's expanded.

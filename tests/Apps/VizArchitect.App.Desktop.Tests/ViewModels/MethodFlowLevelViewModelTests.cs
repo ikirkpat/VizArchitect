@@ -112,6 +112,59 @@ public class MethodFlowLevelViewModelTests
     Assert.Empty(level.Boxes);
   }
 
+  [Fact]
+  public void Toggle_Path_SendsItAsCollapsedAndReloads()
+  {
+    // Given
+    FlowNodeDto save = Node("0.0.0", FlowNodeKind.MemberUse, "Save()", Save, Branch(null, Node("0.0.0.0.0", FlowNodeKind.Exit, "return", null)));
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, Branch(null, save));
+    FakeOpenSystem openSystem = OpenSystemWithFlow(new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), Array.Empty<CodeCrumbDto>()));
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+
+    // When
+    level.Toggle("0.0.0");
+
+    // Then
+    Assert.Equal(2, openSystem.MethodFlowRequests.Count);
+    Assert.Equal(new[] { "0.0.0" }, openSystem.MethodFlowRequests[^1].Collapsed);
+  }
+
+  [Fact]
+  public void Toggle_AgainOpensIt()
+  {
+    // Given
+    FlowNodeDto save = Node("0.0.0", FlowNodeKind.MemberUse, "Save()", Save, Branch(null, Node("0.0.0.0.0", FlowNodeKind.Exit, "return", null)));
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, Branch(null, save));
+    FakeOpenSystem openSystem = OpenSystemWithFlow(new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), Array.Empty<CodeCrumbDto>()));
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+    level.Toggle("0.0.0");
+
+    // When
+    level.Toggle("0.0.0");
+
+    // Then
+    Assert.Empty(openSystem.MethodFlowRequests[^1].Collapsed);
+  }
+
+  [Fact]
+  public void CollapseCommand_OpenNode_CollapsesItsPath()
+  {
+    // Given
+    FlowNodeDto save = Node("0.0.0", FlowNodeKind.MemberUse, "Save()", Save, Branch(null, Node("0.0.0.0.0", FlowNodeKind.Exit, "return", null)));
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, Branch(null, save));
+    FakeOpenSystem openSystem = OpenSystemWithFlow(new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), Array.Empty<CodeCrumbDto>()));
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+    MapBoxViewModel saveBox = level.Boxes.Single(box => box.FlowPath == "0.0.0");
+
+    // When
+    bool canExpand = level.ExpandCommand.CanExecute(saveBox);
+    level.CollapseCommand.Execute(saveBox);
+
+    // Then
+    Assert.False(canExpand);
+    Assert.Equal(new[] { "0.0.0" }, openSystem.MethodFlowRequests[^1].Collapsed);
+  }
+
   private static FakeOpenSystem OpenSystemWithFlow(MethodFlowDto flow)
   {
     FakeOpenSystem openSystem = CodeLevelViewModelTests.OpenSystemWithApi(hasCode: true);

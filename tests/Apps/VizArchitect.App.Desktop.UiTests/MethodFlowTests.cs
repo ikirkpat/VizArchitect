@@ -59,6 +59,44 @@ public class MethodFlowTests
     Assert.Equal(new object?[] { MapText.World, "Shop", "Orders", "Orders API", "Order", "Place()" }, BreadcrumbButtons(window).Select(button => button.Content));
   }
 
+  [AvaloniaFact]
+  public void CollapseBranch_HidesItsNodes()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithOrdersAndItsApi(window, viewModel, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeCrumbDto[] orderPath = { new CodeCrumbDto("Orders API", ApiScope), new CodeCrumbDto("Order", CodeScopeRef.ForBox(Order)) };
+    openSystem.AnswerMethodFlow(request => request.Collapsed.Contains("0.0.0") ? CollapsedPlaceFlow(orderPath) : PlaceFlow(orderPath));
+    viewModel.Map.OpenFlowLevel(Place);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    MapCanvas canvas = CanvasOf(window);
+    bool wasShown = canvas.LaidOutBoxes.ContainsKey("0.0.0.0.0");
+
+    // When
+    ClickAt(window, canvas, canvas.ToggleSpotOf("0.0.0")!.Value.Center);
+    window.UpdateLayout();
+
+    // Then
+    Assert.True(wasShown);
+    Assert.False(canvas.LaidOutBoxes.ContainsKey("0.0.0.0.0"));
+    Assert.False(canvas.LaidOutBoxes.ContainsKey("box-0"));
+    Assert.NotNull(canvas.ToggleSpotOf("0.0.0"));
+  }
+
+  // Place() as Core gives it with the "valid" decision collapsed: nothing under the decision.
+  private static MethodFlowDto CollapsedPlaceFlow(CodeCrumbDto[] orderPath)
+  {
+    FlowNodeDto valid = Node("0.0.0", FlowNodeKind.Decision, "valid", null) with { IsCollapsed = true, CanCollapse = true };
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, new FlowBranchDto(null, new[] { valid }));
+    CodeCrumbDto[] path = orderPath.Append(new CodeCrumbDto("Place()", CodeScopeRef.ForBox(Place))).ToArray();
+    return new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), path);
+  }
+
   // Place() decides whether the order is valid, and saves it to the store if it is.
   private static MethodFlowDto PlaceFlow(CodeCrumbDto[] orderPath)
   {
@@ -84,6 +122,14 @@ public class MethodFlowTests
     window.MouseUp(windowPoint, MouseButton.Left);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();
+  }
+
+  private static void ClickAt(MainWindow window, MapCanvas canvas, Point mapPoint)
+  {
+    Point windowPoint = canvas.TranslatePoint(canvas.Viewport.ToScreenPoint(mapPoint), window)!.Value;
+    window.MouseDown(windowPoint, MouseButton.Left);
+    window.MouseUp(windowPoint, MouseButton.Left);
+    Dispatcher.UIThread.RunJobs();
   }
 
   private static List<Button> BreadcrumbButtons(MainWindow window)
