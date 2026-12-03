@@ -21,7 +21,8 @@ internal static class CodeFiles
       code.LastGeneratedAt,
       code.CodeProblem,
       nodes,
-      links);
+      links,
+      code.HasFlows);
   }
 
   /// <summary>An external package, as its file holds it.</summary>
@@ -39,7 +40,7 @@ internal static class CodeFiles
     List<CodeNode> nodes = savedNodes.Select(node => FromDocument(node, filePath)).ToList();
     List<Integration> links = savedLinks.Select(link => FromDocument(link, owner, filePath)).ToList();
 
-    return new BuildUnitCode(document.LastGeneratedAt, document.CodeProblem, nodes, links);
+    return new BuildUnitCode(document.LastGeneratedAt, document.CodeProblem, nodes, links, document.HasFlows);
   }
 
   /// <summary>The external package a package file holds.</summary>
@@ -60,7 +61,34 @@ internal static class CodeFiles
       node.NamespaceParent?.Value,
       node.FolderParent?.Value,
       node.Spot?.File.Value,
-      node.Spot?.Line);
+      node.Spot?.Line,
+      node.Flow is null ? null : new FlowFileDocument(StepDocumentsOf(node.Flow.Steps)));
+  }
+
+  private static List<FlowStepFileDocument> StepDocumentsOf(IReadOnlyList<FlowStep> steps)
+  {
+    return steps.Select(ToDocument).ToList();
+  }
+
+  private static FlowStepFileDocument ToDocument(FlowStep step)
+  {
+    CodeOwner? usesOwner = step.Uses?.CodeOwner;
+    List<FlowBranchFileDocument> branches = step.Branches
+      .Select(branch => new FlowBranchFileDocument(branch.Label, StepDocumentsOf(branch.Steps)))
+      .ToList();
+
+    return new FlowStepFileDocument(
+      step.Key,
+      step.Kind,
+      usesOwner?.ComponentId?.Value,
+      usesOwner?.BuildUnitId?.Value,
+      usesOwner?.PackageKey,
+      step.Uses?.CodeKey?.Value,
+      step.Uses?.Kind,
+      step.Text,
+      step.Name,
+      step.Line,
+      branches);
   }
 
   private static CodeLinkFileDocument ToDocument(Integration link)
@@ -86,7 +114,44 @@ internal static class CodeFiles
     CodeKey? namespaceParent = ParseOptionalKey(node.NamespaceParent, filePath);
     CodeKey? folderParent = ParseOptionalKey(node.FolderParent, filePath);
     CodeSpot? spot = SpotOf(node, filePath);
-    return new CodeNode(key, node.Kind, node.KindLabel, node.Name, namespaceParent, folderParent, spot);
+    MethodFlow? flow = node.Flow is null ? null : new MethodFlow(StepsOf(node.Flow.Steps, filePath));
+    return new CodeNode(key, node.Kind, node.KindLabel, node.Name, namespaceParent, folderParent, spot, flow: flow);
+  }
+
+  private static List<FlowStep> StepsOf(IReadOnlyList<FlowStepFileDocument>? steps, string filePath)
+  {
+    IReadOnlyList<FlowStepFileDocument> saved = steps ?? Array.Empty<FlowStepFileDocument>();
+    return saved.Select(step => FromDocument(step, filePath)).ToList();
+  }
+
+  private static FlowStep FromDocument(FlowStepFileDocument step, string filePath)
+  {
+    LinkEnd? uses = UsesOf(step, filePath);
+    IReadOnlyList<FlowBranchFileDocument> savedBranches = step.Branches ?? Array.Empty<FlowBranchFileDocument>();
+    List<FlowBranch> branches = savedBranches
+      .Select(branch => new FlowBranch(branch.Label, StepsOf(branch.Steps, filePath)))
+      .ToList();
+
+    try
+    {
+      return new FlowStep(step.Key, step.Kind, uses, step.Text, step.Name, step.Line, branches);
+    }
+    catch (DomainRuleException exception)
+    {
+      throw new SystemFolderException($"{Path.GetFileName(filePath)} has a bad flow step: {exception.Message}", exception);
+    }
+  }
+
+  // The member a member use uses, named by its owner as a link's target is; null for other steps.
+  private static LinkEnd? UsesOf(FlowStepFileDocument step, string filePath)
+  {
+    if (step.Uses is null)
+    {
+      return null;
+    }
+
+    CodeOwner owner = OwnerOf(step.UsesPackage, step.UsesComponentId, step.UsesBuildUnitId, filePath);
+    return CodeEnd(step.UsesKind ?? ItemKind.Member, owner, step.Uses, filePath);
   }
 
   // A node has a spot only when both its file and its line were saved.
@@ -122,18 +187,24 @@ internal static class CodeFiles
 
   private static CodeOwner TargetOwnerOf(CodeLinkFileDocument link, string filePath)
   {
-    if (link.TargetPackage is not null)
+    return OwnerOf(link.TargetPackage, link.TargetComponentId, link.TargetBuildUnitId, filePath);
+  }
+
+  // The package or build unit holding a link's target or a member use's member.
+  private static CodeOwner OwnerOf(string? package, string? componentIdText, string? buildUnitIdText, string filePath)
+  {
+    if (package is not null)
     {
-      return CodeOwner.ForPackage(link.TargetPackage);
+      return CodeOwner.ForPackage(package);
     }
 
-    if (link.TargetComponentId is null || link.TargetBuildUnitId is null)
+    if (componentIdText is null || buildUnitIdText is null)
     {
-      throw new SystemFolderException($"{Path.GetFileName(filePath)} has a link with no target build unit or package.");
+      throw new SystemFolderException($"{Path.GetFileName(filePath)} has a link or member use with no target build unit or package.");
     }
 
-    ItemId componentId = ParseId(link.TargetComponentId, filePath);
-    ItemId buildUnitId = ParseId(link.TargetBuildUnitId, filePath);
+    ItemId componentId = ParseId(componentIdText, filePath);
+    ItemId buildUnitId = ParseId(buildUnitIdText, filePath);
     return CodeOwner.ForBuildUnit(componentId, buildUnitId);
   }
 

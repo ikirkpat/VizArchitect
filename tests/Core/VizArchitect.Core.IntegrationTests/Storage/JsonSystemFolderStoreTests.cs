@@ -107,7 +107,7 @@ public class JsonSystemFolderStoreTests
     // Then
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("orders-api.vas")));
     JsonElement root = json.RootElement;
-    Assert.Equal(6, root.GetProperty("formatVersion").GetInt32());
+    Assert.Equal(8, root.GetProperty("formatVersion").GetInt32());
     Assert.Equal("orders-api", root.GetProperty("id").GetString());
     Assert.Equal("Orders API", root.GetProperty("name").GetString());
     Assert.Equal("Takes orders", root.GetProperty("description").GetString());
@@ -946,6 +946,81 @@ public class JsonSystemFolderStoreTests
   }
 
   [Fact]
+  public async Task Save_MemberWithFlow_LoadsTheSameFlowBack()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = ShopWithOrdersApiAndCore();
+    CodeOwner api = CodeOwner.ForBuildUnit(OrdersId, ApiId);
+    CodeNode service = new CodeNode(CodeKey.Parse("T:Orders.Service"), CodeNodeKind.Type, "«class»", "Service", null, null);
+    CodeNode load = new CodeNode(CodeKey.Parse("M:Orders.Service.Load"), CodeNodeKind.Member, "«method»", "Load", service.Key, service.Key);
+    LinkEnd loadEnd = LinkEnd.ForCode(ItemKind.Member, api, load.Key);
+    FlowStep exit = new FlowStep("1.0.0", FlowNodeKind.Exit, null, "return", null, 12);
+    FlowStep decision = new FlowStep(
+      "1",
+      FlowNodeKind.Decision,
+      null,
+      "ok",
+      null,
+      11,
+      new[] { new FlowBranch("ok", new[] { exit }), new FlowBranch("else", Array.Empty<FlowStep>()) });
+    FlowStep lambda = new FlowStep(
+      "2",
+      FlowNodeKind.InnerFunction,
+      null,
+      null,
+      "Place › lambda 1",
+      13,
+      new[] { new FlowBranch(null, new[] { FlowStep.ForMemberUse("2.0.0", loadEnd, 13) }) });
+    MethodFlow flow = new MethodFlow(new[] { FlowStep.ForMemberUse("0", loadEnd, 10), decision, lambda });
+    CodeNode place = new CodeNode(CodeKey.Parse("M:Orders.Service.Place"), CodeNodeKind.Member, "«method»", "Place", service.Key, service.Key, flow: flow);
+    DateTimeOffset generatedAt = new DateTimeOffset(2026, 12, 3, 10, 0, 0, TimeSpan.Zero);
+    system.SetBuildUnitCode(OrdersId, ApiId, new BuildUnitCode(generatedAt, null, new[] { service, load, place }, Array.Empty<Integration>(), true));
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    MethodFlow? loadedFlow = loaded.FlowOf(api, place.Key);
+    Assert.NotNull(loadedFlow);
+    Assert.Equal(new[] { "0", "1", "2" }, loadedFlow.Steps.Select(step => step.Key));
+    Assert.Equal(loadEnd, loadedFlow.Steps[0].Uses);
+    Assert.Equal(10, loadedFlow.Steps[0].Line);
+    Assert.Equal(new[] { "ok", "else" }, loadedFlow.Steps[1].Branches.Select(branch => branch.Label));
+    Assert.Equal("return", loadedFlow.Steps[1].Branches[0].Steps[0].Text);
+    Assert.Equal("Place › lambda 1", loadedFlow.Steps[2].Name);
+    Assert.Null(Assert.Single(loadedFlow.Steps[2].Branches).Label);
+    Assert.Equal(loadEnd, loadedFlow.Steps[2].Branches[0].Steps[0].Uses);
+    Assert.Null(loaded.FlowOf(api, load.Key));
+    Assert.True(loaded.Components[0].BuildUnits.Single(buildUnit => buildUnit.Id == ApiId).Code!.HasFlows);
+  }
+
+  [Fact]
+  public async Task Load_CodeFileWithoutHasFlows_HasFlowsFalse()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = ShopWithOrdersApiAndCore();
+    CodeNode service = new CodeNode(CodeKey.Parse("T:Orders.Service"), CodeNodeKind.Type, "«class»", "Service", null, null);
+    DateTimeOffset generatedAt = new DateTimeOffset(2026, 12, 3, 10, 0, 0, TimeSpan.Zero);
+    system.SetBuildUnitCode(OrdersId, ApiId, new BuildUnitCode(generatedAt, null, new[] { service }, Array.Empty<Integration>(), true));
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
+    string codeFilePath = temp.PathOf(Path.Combine("code", "orders.api.json"));
+    JsonNode codeFile = JsonNode.Parse(File.ReadAllText(codeFilePath))!;
+    codeFile.AsObject().Remove("hasFlows");
+    File.WriteAllText(codeFilePath, codeFile.ToJsonString());
+
+    // When
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    Assert.False(loaded.Components[0].BuildUnits.Single(buildUnit => buildUnit.Id == ApiId).Code!.HasFlows);
+  }
+
+  [Fact]
   public async Task Save_CodeProblem_RoundTrips()
   {
     // Given
@@ -1009,7 +1084,7 @@ public class JsonSystemFolderStoreTests
   }
 
   [Fact]
-  public async Task Save_WritesFormatVersion6()
+  public async Task Save_WritesFormatVersion8()
   {
     // Given
     using TempFolder temp = new TempFolder();
@@ -1021,7 +1096,7 @@ public class JsonSystemFolderStoreTests
 
     // Then
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("shop.vas")));
-    Assert.Equal(6, json.RootElement.GetProperty("formatVersion").GetInt32());
+    Assert.Equal(8, json.RootElement.GetProperty("formatVersion").GetInt32());
   }
 
   [Fact]

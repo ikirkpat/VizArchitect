@@ -537,6 +537,29 @@ public class SoftwareSystemTests
   }
 
   [Fact]
+  public void Restore_MemberWithFlow_KeepsIt()
+  {
+    // Given
+    ItemId systemId = ItemId.Parse("shop");
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId apiId = ItemId.Parse("api");
+    CodeOwner api = CodeOwner.ForBuildUnit(ordersId, apiId);
+    CodeNode service = new CodeNode(CodeKey.Parse("T:Orders.Service"), CodeNodeKind.Type, "«class»", "Service", null, null);
+    MethodFlow flow = new MethodFlow(new[] { FlowStep.ForExit("0", "return", 4) });
+    CodeNode place = new CodeNode(CodeKey.Parse("M:Orders.Service.Place"), CodeNodeKind.Member, "«method»", "Place", service.Key, service.Key, flow: flow);
+    BuildUnitCode code = new BuildUnitCode(DateTimeOffset.UnixEpoch, null, new[] { service, place }, Array.Empty<Integration>(), true);
+    BuildUnit apiUnit = new BuildUnit(apiId, "Orders API", null, null, ordersId).WithCode(code);
+    Component orders = new Component(ordersId, "Orders", null, systemId, new[] { apiUnit });
+
+    // When
+    SoftwareSystem system = SoftwareSystem.Restore(systemId, "Shop", null, null, null, new[] { orders });
+
+    // Then
+    Assert.Same(flow, system.FlowOf(api, place.Key));
+    Assert.True(Assert.Single(system.Components[0].BuildUnits).Code!.HasFlows);
+  }
+
+  [Fact]
   public void CodeGrouping_IsNamespaceByDefault()
   {
     // When

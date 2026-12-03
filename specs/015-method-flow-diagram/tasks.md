@@ -114,14 +114,22 @@ folder.
   - *Note:* ReadMapping.Nodes takes the flows; a step's Target maps to a LinkEnd as links do; a use whose project isn't known is left out. HasFlows = the adapter returned Flows (null means it doesn't read them); carried by ReadOutcome into GenerateCodeChange. CoreTests 645 passed.
 - [x] T030 [A1] REFACTOR: share the target-to-`CodeRef` mapping between links and steps in `ReadMapping`, re-run `CoreTests`.
   - *Note:* Done during GREEN: links and member uses share ReadMapping.TargetEndOf. CoreTests 645 passed.
-- [ ] T031 [P] [A1] RED (integration): `CodeFileTests.Save_MemberWithFlow_LoadsTheSameFlowBack` in `CoreIT/Storage/CodeFileTests.cs`. Fails today: `CodeNodeFileDocument` has no `flow`.
-- [ ] T032 [P] [A1] RED (integration): `CodeFileTests.Load_CodeFileWithoutHasFlows_HasFlowsFalse`. Fails today: `HasFlows` doesn't exist on load.
-- [ ] T033 [A1] GREEN: add `Core/Storage/FlowFileDocument.cs`, `FlowStepFileDocument.cs`, `FlowBranchFileDocument.cs`; `Flow` on `CodeNodeFileDocument.cs`; `HasFlows` on `BuildUnitCodeFileDocument.cs`; map both ways in `Core/Storage/CodeFiles.cs`.
-- [ ] T034 [A1] RED (integration): `JsonSystemFolderStoreTests.Save_WritesTheNewFormatVersion` (expects 7 or 8, see T037) in `CoreIT/Storage/`. Fails today: `FormatVersion` is the old one.
-- [ ] T035 [A1] GREEN: bump `JsonSystemFolderStore.FormatVersion` and its comment.
-- [ ] T036 [A1] RED (unit): `SoftwareSystemTests.Restore_MemberWithFlow_KeepsIt`. Fails today if `Restore` rebuilds `CodeNode` without its flow; else **guard test**.
-- [ ] T037 [A1] GREEN: carry flows through `SoftwareSystem.Restore`; confirm the format version chosen in T034/T035 against `main` (7 if request 014 hasn't landed, 8 if it has).
-- [ ] T038 [A1] REFACTOR: tidy `CodeFiles` mapping, re-run `CoreIT`.
+- [x] T031 [P] [A1] RED (integration): `CodeFileTests.Save_MemberWithFlow_LoadsTheSameFlowBack` in `CoreIT/Storage/CodeFileTests.cs`. Fails today: `CodeNodeFileDocument` has no `flow`.
+  - *Note:* Written in CoreIT/Storage/JsonSystemFolderStoreTests.cs (where code-file round trips already live; there is no CodeFileTests). Failed: flow null after load.
+- [x] T032 [P] [A1] RED (integration): `CodeFileTests.Load_CodeFileWithoutHasFlows_HasFlowsFalse`. Fails today: `HasFlows` doesn't exist on load.
+  - *Note:* Also in JsonSystemFolderStoreTests. Passed straight away (HasFlows was never saved, so always false): guard test.
+- [x] T033 [A1] GREEN: add `Core/Storage/FlowFileDocument.cs`, `FlowStepFileDocument.cs`, `FlowBranchFileDocument.cs`; `Flow` on `CodeNodeFileDocument.cs`; `HasFlows` on `BuildUnitCodeFileDocument.cs`; map both ways in `Core/Storage/CodeFiles.cs`.
+  - *Note:* FlowStepFileDocument names a member use's member as a link target is (component/build unit or package, key, kind). CoreIT 88 passed.
+- [x] T034 [A1] RED (integration): `JsonSystemFolderStoreTests.Save_WritesTheNewFormatVersion` (expects 7 or 8, see T037) in `CoreIT/Storage/`. Fails today: `FormatVersion` is the old one.
+  - *Note:* Renamed Save_WritesFormatVersion6 to Save_WritesFormatVersion8. Failed: Actual 6, Expected 8.
+- [x] T035 [A1] GREEN: bump `JsonSystemFolderStore.FormatVersion` and its comment.
+  - *Note:* FormatVersion = 8 (request 014 is on main at 7). Also moved Save_NewSystem_SystemFileHoldsTheSystemDocument's pinned 6 to 8. CoreIT 88 passed.
+- [x] T036 [A1] RED (unit): `SoftwareSystemTests.Restore_MemberWithFlow_KeepsIt`. Fails today if `Restore` rebuilds `CodeNode` without its flow; else **guard test**.
+  - *Note:* Passed straight away: Restore hands BuildUnitCode over whole. Guard test.
+- [x] T037 [A1] GREEN: carry flows through `SoftwareSystem.Restore`; confirm the format version chosen in T034/T035 against `main` (7 if request 014 hasn't landed, 8 if it has).
+  - *Note:* No Restore change needed. Version confirmed: origin/main is at 7 (request 014 landed), so this request writes 8. Expect a one-line merge conflict on FormatVersion and the module doc.
+- [x] T038 [A1] REFACTOR: tidy `CodeFiles` mapping, re-run `CoreIT`.
+  - *Note:* CodeFiles: link targets and member uses share OwnerOf; error text now says 'link or member use'. CoreIT 88, CoreTests 646 passed.
 
 ## Phase 4: A2 — Core builds a method flow (request 1, 3, 4; D2)
 

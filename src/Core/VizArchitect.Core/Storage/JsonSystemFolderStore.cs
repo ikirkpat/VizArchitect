@@ -24,7 +24,7 @@ namespace VizArchitect.Core.Storage;
 public sealed class JsonSystemFolderStore : ISystemFolderStore
 {
   /// <summary>The version of the folder's file format this store writes.</summary>
-  public const int FormatVersion = 6;
+  public const int FormatVersion = 8;
 
   /// <summary>
   /// The edit lock file in the root of a system folder. It isn't part of the system: the store
