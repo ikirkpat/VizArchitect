@@ -94,12 +94,18 @@ folder.
   - *Note:* Both failed: Run had only the Count use; the helper was skipped.
 - [x] T020 [A1] GREEN: add `Net/HelperInliner.cs` and use it from `StatementSteps` for calls to members `Visibility.IsShown` rejects in the same project.
   - *Note:* Added Net/MemberCode.cs (finds a member's code) shared by FlowReader and HelperInliner. Hidden fields have no code, so nothing is inlined for them. NetIT 34 passed.
-- [ ] T021 [A1] RED (integration): `CSharpFlowTests.Read_LambdaLocalFunctionAndQuery_GiveInnerFunctionsNamedAfterTheirMethod` (e.g. `Place › lambda 1`, each with its own steps). Fails today: lambdas give no step.
-- [ ] T022 [A1] GREEN: add `Net/InnerFunctions.cs` and inner function steps in `StatementSteps`.
-- [ ] T023 [A1] RED (integration): `CSharpFlowTests.Read_PropertyWithCodeAndOperator_HaveFlows` and `Read_ConstructorAndAutoProperty_HaveNoFlow`. Fails today if `FlowReader` covers only methods (as T013 writes it).
-- [ ] T024 [A1] GREEN: widen `FlowReader` to property accessor bodies (as one flow on the property) and operators; skip constructors and accessor-less properties.
-- [ ] T025 [A1] RED (integration): `CSharpFlowTests.Read_UseOfPackageMember_TargetsThePackage` and `Read_SameCodeTwice_GivesTheSameStepKeys`. Fails today if far ends or keys aren't stable; mark as **guard test** if it passes straight after T024.
-- [ ] T026 [A1] REFACTOR: split `StatementSteps` per statement family if it's long, constants for labels (`else`, `default`, inner function kinds), re-run `NetIT`.
+- [x] T021 [A1] RED (integration): `CSharpFlowTests.Read_LambdaLocalFunctionAndQuery_GiveInnerFunctionsNamedAfterTheirMethod` (e.g. `Place › lambda 1`, each with its own steps). Fails today: lambdas give no step.
+  - *Note:* Failed: the lambda's Has use showed up loose; no inner function steps.
+- [x] T022 [A1] GREEN: add `Net/InnerFunctions.cs` and inner function steps in `StatementSteps`.
+  - *Note:* A lambda passed to a call sits in a branch of that call's member use ('under the call it's passed to'); a local function is read where it's called, once per path; a query is an inner function holding its clauses. Names use the declaring member's bare name. NetIT 35 passed.
+- [x] T023 [A1] RED (integration): `CSharpFlowTests.Read_PropertyWithCodeAndOperator_HaveFlows` and `Read_ConstructorAndAutoProperty_HaveNoFlow`. Fails today if `FlowReader` covers only methods (as T013 writes it).
+  - *Note:* Read_PropertyWithCodeAndOperator_HaveFlows failed (no flow for Total). Read_ConstructorAndAutoProperty_HaveNoFlow passed straight away: guard test.
+- [x] T024 [A1] GREEN: widen `FlowReader` to property accessor bodies (as one flow on the property) and operators; skip constructors and accessor-less properties.
+  - *Note:* A property's or indexer's accessor bodies are read as one flow (get then set). Constructors, fields, events and auto-properties get none. NetIT flow tests 12 passed.
+- [x] T025 [A1] RED (integration): `CSharpFlowTests.Read_UseOfPackageMember_TargetsThePackage` and `Read_SameCodeTwice_GivesTheSameStepKeys`. Fails today if far ends or keys aren't stable; mark as **guard test** if it passes straight after T024.
+  - *Note:* Both passed straight after T024: guard tests.
+- [x] T026 [A1] REFACTOR: split `StatementSteps` per statement family if it's long, constants for labels (`else`, `default`, inner function kinds), re-run `NetIT`.
+  - *Note:* Split StatementSteps into partial files: .cs (walk), .Decisions.cs, .Blocks.cs (loops, try, exits), .Uses.cs (uses, calls, local functions). Labels already constants in FlowLabels/InnerFunctions. NetIT 39 passed, no warnings.
 - [ ] T027 [A1] Extend `CoreTests/Fakes/FakeCodeAdapter.cs` so a scripted `CodeReadResult` can carry `Flows`. Test infrastructure.
 - [ ] T028 [A1] RED (unit): `ReadMappingTests.Map_ReadWithFlows_PutsEachFlowOnItsMemberNode` in `CoreTests/Generating/ReadMappingTests.cs`, and `CodeGenerationTests.Run_ReadBuildUnit_HasFlows`. Fails today: `ReadMapping` drops flows; `HasFlows` is never set.
 - [ ] T029 [A1] GREEN: map `CodeFlowInfo` to `MethodFlow` in `Core/Generating/ReadMapping.cs` (a step's `Target` to a `CodeRef` as code links do); set `HasFlows` in `GenerateCodeChange` / `BuildUnitCode`.

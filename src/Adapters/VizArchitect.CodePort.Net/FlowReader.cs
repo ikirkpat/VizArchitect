@@ -39,10 +39,18 @@ internal sealed class FlowReader
     return flows;
   }
 
-  // The code of a method, or null when it has none.
+  // The code of a method, operator, or property or indexer with accessor bodies (as one flow); null
+  // for constructors, fields, events, auto-properties and members with no code.
   private static SyntaxNode? BodyOf(ISymbol member)
   {
-    if (member is not IMethodSymbol { MethodKind: MethodKind.Ordinary })
+    bool hasFlow = member switch
+    {
+      IMethodSymbol method => method.MethodKind is MethodKind.Ordinary or MethodKind.UserDefinedOperator or MethodKind.Conversion,
+      IPropertySymbol => true,
+      _ => false,
+    };
+
+    if (!hasFlow)
     {
       return null;
     }

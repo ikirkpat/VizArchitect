@@ -187,6 +187,100 @@ public class CSharpFlowTests
     Assert.Empty(Assert.Single(decision.Branches).Steps);
   }
 
+  [Fact]
+  public async Task Read_LambdaLocalFunctionAndQuery_GiveInnerFunctionsNamedAfterTheirMethod()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject));
+
+    // Then
+    IReadOnlyList<CodeStepInfo> steps = FlowOf(result, "M:Flows.Orders.Shape(System.Collections.Generic.List{System.String})").Steps;
+    Assert.Equal(
+      new[] { FlowNodeKind.MemberUse, FlowNodeKind.InnerFunction, FlowNodeKind.InnerFunction, FlowNodeKind.Exit },
+      steps.Select(step => step.Kind));
+    Assert.StartsWith("M:System.Linq.Enumerable.Where", TargetOf(steps[0]));
+
+    CodeStepInfo lambda = Assert.Single(Assert.Single(steps[0].Branches).Steps);
+    Assert.Equal(FlowNodeKind.InnerFunction, lambda.Kind);
+    Assert.Equal("Shape › lambda 1", lambda.Name);
+    Assert.Equal(Has, TargetOf(Assert.Single(Assert.Single(lambda.Branches).Steps)));
+
+    Assert.Equal("Shape › Measure", steps[1].Name);
+    Assert.Equal(Count, TargetOf(Assert.Single(steps[1].Branches).Steps[0]));
+
+    Assert.Equal("Shape › query 1", steps[2].Name);
+    Assert.Equal(Has, TargetOf(Assert.Single(Assert.Single(steps[2].Branches).Steps)));
+  }
+
+  [Fact]
+  public async Task Read_PropertyWithCodeAndOperator_HaveFlows()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject));
+
+    // Then
+    IReadOnlyList<CodeStepInfo> total = FlowOf(result, "P:Flows.Stock.Total").Steps;
+    Assert.Equal(new[] { FlowNodeKind.MemberUse, FlowNodeKind.Exit }, total.Select(step => step.Kind));
+    Assert.Equal(Count, TargetOf(total[0]));
+
+    IReadOnlyList<CodeStepInfo> merge = FlowOf(result, "M:Flows.Stock.op_Addition(Flows.Stock,Flows.Stock)").Steps;
+    Assert.Equal(Reserve, TargetOf(merge[0]));
+  }
+
+  [Fact]
+  public async Task Read_ConstructorAndAutoProperty_HaveNoFlow()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject));
+
+    // Then
+    Assert.NotNull(result.Flows);
+    Assert.DoesNotContain(result.Flows, flow => flow.Member.Value == "M:Flows.Orders.#ctor(Flows.Stock,Flows.INotifier)");
+    Assert.DoesNotContain(result.Flows, flow => flow.Member.Value == Label);
+  }
+
+  [Fact]
+  public async Task Read_UseOfPackageMember_TargetsThePackage()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject));
+
+    // Then
+    CodeStepInfo where = FlowOf(result, "M:Flows.Orders.Shape(System.Collections.Generic.List{System.String})").Steps[0];
+    Assert.NotNull(where.Target!.PackageKey);
+    Assert.Contains(result.Packages, package => package.Key == where.Target.PackageKey);
+  }
+
+  [Fact]
+  public async Task Read_SameCodeTwice_GivesTheSameStepKeys()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+    string project = samples.PathOf(FlowsProject);
+
+    // When
+    CodeReadResult first = await adapter.Read(project);
+    CodeReadResult second = await adapter.Read(project);
+
+    // Then
+    IEnumerable<string> firstKeys = first.Flows!.SelectMany(flow => AllStepsOf(flow.Steps)).Select(step => step.Key);
+    IEnumerable<string> secondKeys = second.Flows!.SelectMany(flow => AllStepsOf(flow.Steps)).Select(step => step.Key);
+    Assert.Equal(firstKeys, secondKeys);
+    Assert.Equal("0.0.0", Assert.Single(FlowOf(first, "M:Flows.Orders.Grade(System.Int32)").Steps).Branches[0].Steps[0].Key);
+  }
+
   private static IEnumerable<CodeStepInfo> AllStepsOf(IEnumerable<CodeStepInfo> steps)
   {
     foreach (CodeStepInfo step in steps)

@@ -2,6 +2,10 @@ using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Systems;
 
+/// <summary>
+/// The method flows part of the system: what each member with code does, step by step, as read
+/// from its code and saved on its code node.
+/// </summary>
 public sealed partial class SoftwareSystem
 {
   /// <summary>
