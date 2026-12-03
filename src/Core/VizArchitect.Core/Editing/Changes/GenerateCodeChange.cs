@@ -89,7 +89,7 @@ public sealed class GenerateCodeChange : ISystemChange
       return;
     }
 
-    BuildUnitCode code = new BuildUnitCode(generatedAt, null, outcome.Nodes, outcome.Links);
+    BuildUnitCode code = new BuildUnitCode(generatedAt, null, outcome.Nodes, outcome.Links, outcome.HasFlows);
     system.SetBuildUnitCode(outcome.ComponentId, outcome.BuildUnitId, code);
 
     LinkEnd source = LinkEnd.ForBuildUnit(outcome.ComponentId, outcome.BuildUnitId);

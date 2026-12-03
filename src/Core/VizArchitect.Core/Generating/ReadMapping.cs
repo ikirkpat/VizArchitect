@@ -9,7 +9,7 @@ namespace VizArchitect.Core.Generating;
 /// Turns what a language adapter read for one build unit into Core's code nodes and code links:
 /// each link gets its pattern and points from its kind, and its far end's owner (this build unit,
 /// the build unit holding another project, or a package). Each node keeps where it's written as a
-/// path inside the code location.
+/// path inside the code location, and each member with code its method flow.
 /// </summary>
 internal sealed class ReadMapping
 {
@@ -37,17 +37,61 @@ internal sealed class ReadMapping
   }
 
   /// <summary>
-  /// The build unit's nodes, each with where it's written when that's inside the code location.
+  /// The build unit's nodes, each with where it's written when that's inside the code location, and
+  /// each member with its flow when one was read.
   /// </summary>
-  public IReadOnlyList<CodeNode> Nodes(IReadOnlyList<CodeNodeInfo> nodes)
+  public IReadOnlyList<CodeNode> Nodes(IReadOnlyList<CodeNodeInfo> nodes, IReadOnlyList<CodeFlowInfo>? flows)
   {
-    return nodes.Select(BuildUnitNodeOf).ToList();
+    Dictionary<CodeKey, CodeFlowInfo> flowsByMember = new Dictionary<CodeKey, CodeFlowInfo>();
+    foreach (CodeFlowInfo flow in flows ?? Array.Empty<CodeFlowInfo>())
+    {
+      flowsByMember.TryAdd(flow.Member, flow);
+    }
+
+    return nodes.Select(node => BuildUnitNodeOf(node, flowsByMember.GetValueOrDefault(node.Key))).ToList();
   }
 
-  private CodeNode BuildUnitNodeOf(CodeNodeInfo node)
+  private CodeNode BuildUnitNodeOf(CodeNodeInfo node, CodeFlowInfo? flow)
   {
     CodeSpot? spot = SpotOf(node.Spot);
-    return new CodeNode(node.Key, node.Kind, node.KindLabel, node.Name, node.NamespaceParent, node.FolderParent, spot);
+    MethodFlow? methodFlow = flow is null ? null : new MethodFlow(StepsOf(flow.Steps));
+    return new CodeNode(node.Key, node.Kind, node.KindLabel, node.Name, node.NamespaceParent, node.FolderParent, spot, flow: methodFlow);
+  }
+
+  private IReadOnlyList<FlowStep> StepsOf(IReadOnlyList<CodeStepInfo> steps)
+  {
+    List<FlowStep> mapped = new List<FlowStep>(steps.Count);
+    foreach (CodeStepInfo step in steps)
+    {
+      FlowStep? flowStep = StepOf(step);
+      if (flowStep is not null)
+      {
+        mapped.Add(flowStep);
+      }
+    }
+
+    return mapped;
+  }
+
+  // A step as Core's flow step. A member use whose member can't be placed (a project the adapter
+  // didn't list) is left out, as its link would be.
+  private FlowStep? StepOf(CodeStepInfo step)
+  {
+    LinkEnd? uses = null;
+    if (step.Target is not null)
+    {
+      uses = TargetEndOf(step.Target);
+      if (uses is null)
+      {
+        return null;
+      }
+    }
+
+    List<FlowBranch> branches = step.Branches
+      .Select(branch => new FlowBranch(branch.Label, StepsOf(branch.Steps)))
+      .ToList();
+
+    return new FlowStep(step.Key, step.Kind, uses, step.Text, step.Name, step.Line, branches);
   }
 
   private CodeSpot? SpotOf(CodeSpotInfo? readSpot)
@@ -93,16 +137,27 @@ internal sealed class ReadMapping
       return null;
     }
 
-    CodeOwner? targetOwner = TargetOwnerOf(link.Target);
-    if (targetOwner is null)
+    LinkEnd? target = TargetEndOf(link.Target);
+    if (target is null)
     {
       return null;
     }
 
     LinkEnd source = LinkEnd.ForCode(SoftwareSystem.ItemKindOf(sourceKind), owner, link.SourceKey);
-    LinkEnd target = LinkEnd.ForCode(SoftwareSystem.ItemKindOf(link.Target.Kind), targetOwner, link.Target.Key);
     CodePattern pattern = CodePattern.Of(link.Kind);
     return new Integration(source, pattern.SourcePointId, target, pattern.TargetPointId, pattern.PatternId);
+  }
+
+  // The far end of a link or a member use, or null when its project isn't known.
+  private LinkEnd? TargetEndOf(CodeTargetInfo target)
+  {
+    CodeOwner? targetOwner = TargetOwnerOf(target);
+    if (targetOwner is null)
+    {
+      return null;
+    }
+
+    return LinkEnd.ForCode(SoftwareSystem.ItemKindOf(target.Kind), targetOwner, target.Key);
   }
 
   private CodeOwner? TargetOwnerOf(CodeTargetInfo target)

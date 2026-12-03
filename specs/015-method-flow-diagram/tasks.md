@@ -106,10 +106,14 @@ folder.
   - *Note:* Both passed straight after T024: guard tests.
 - [x] T026 [A1] REFACTOR: split `StatementSteps` per statement family if it's long, constants for labels (`else`, `default`, inner function kinds), re-run `NetIT`.
   - *Note:* Split StatementSteps into partial files: .cs (walk), .Decisions.cs, .Blocks.cs (loops, try, exits), .Uses.cs (uses, calls, local functions). Labels already constants in FlowLabels/InnerFunctions. NetIT 39 passed, no warnings.
-- [ ] T027 [A1] Extend `CoreTests/Fakes/FakeCodeAdapter.cs` so a scripted `CodeReadResult` can carry `Flows`. Test infrastructure.
-- [ ] T028 [A1] RED (unit): `ReadMappingTests.Map_ReadWithFlows_PutsEachFlowOnItsMemberNode` in `CoreTests/Generating/ReadMappingTests.cs`, and `CodeGenerationTests.Run_ReadBuildUnit_HasFlows`. Fails today: `ReadMapping` drops flows; `HasFlows` is never set.
-- [ ] T029 [A1] GREEN: map `CodeFlowInfo` to `MethodFlow` in `Core/Generating/ReadMapping.cs` (a step's `Target` to a `CodeRef` as code links do); set `HasFlows` in `GenerateCodeChange` / `BuildUnitCode`.
-- [ ] T030 [A1] REFACTOR: share the target-to-`CodeRef` mapping between links and steps in `ReadMapping`, re-run `CoreTests`.
+- [x] T027 [A1] Extend `CoreTests/Fakes/FakeCodeAdapter.cs` so a scripted `CodeReadResult` can carry `Flows`. Test infrastructure.
+  - *Note:* No change needed: FakeCodeAdapter.Script already takes a whole CodeReadResult, whose optional Flows argument carries the flows.
+- [x] T028 [A1] RED (unit): `ReadMappingTests.Map_ReadWithFlows_PutsEachFlowOnItsMemberNode` in `CoreTests/Generating/ReadMappingTests.cs`, and `CodeGenerationTests.Run_ReadBuildUnit_HasFlows`. Fails today: `ReadMapping` drops flows; `HasFlows` is never set.
+  - *Note:* Both tests went in CoreTests/Generating/CodeGenerationTests.cs as Run_ReadWithFlows_PutsEachFlowOnItsMemberNode and Run_ReadBuildUnit_HasFlows: ReadMapping is internal and Core has no InternalsVisibleTo, so the public refresh path is the way in. Both failed: flow null, HasFlows false.
+- [x] T029 [A1] GREEN: map `CodeFlowInfo` to `MethodFlow` in `Core/Generating/ReadMapping.cs` (a step's `Target` to a `CodeRef` as code links do); set `HasFlows` in `GenerateCodeChange` / `BuildUnitCode`.
+  - *Note:* ReadMapping.Nodes takes the flows; a step's Target maps to a LinkEnd as links do; a use whose project isn't known is left out. HasFlows = the adapter returned Flows (null means it doesn't read them); carried by ReadOutcome into GenerateCodeChange. CoreTests 645 passed.
+- [x] T030 [A1] REFACTOR: share the target-to-`CodeRef` mapping between links and steps in `ReadMapping`, re-run `CoreTests`.
+  - *Note:* Done during GREEN: links and member uses share ReadMapping.TargetEndOf. CoreTests 645 passed.
 - [ ] T031 [P] [A1] RED (integration): `CodeFileTests.Save_MemberWithFlow_LoadsTheSameFlowBack` in `CoreIT/Storage/CodeFileTests.cs`. Fails today: `CodeNodeFileDocument` has no `flow`.
 - [ ] T032 [P] [A1] RED (integration): `CodeFileTests.Load_CodeFileWithoutHasFlows_HasFlowsFalse`. Fails today: `HasFlows` doesn't exist on load.
 - [ ] T033 [A1] GREEN: add `Core/Storage/FlowFileDocument.cs`, `FlowStepFileDocument.cs`, `FlowBranchFileDocument.cs`; `Flow` on `CodeNodeFileDocument.cs`; `HasFlows` on `BuildUnitCodeFileDocument.cs`; map both ways in `Core/Storage/CodeFiles.cs`.
