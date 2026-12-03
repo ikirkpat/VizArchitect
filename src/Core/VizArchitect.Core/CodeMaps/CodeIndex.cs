@@ -103,6 +103,13 @@ public sealed class CodeIndex
     return node;
   }
 
+  /// <summary>The type a member is written in, or null when the member isn't found.</summary>
+  public CodeBoxKey? TypeHolding(CodeBoxKey member)
+  {
+    CodeNode? node = member.Key is null ? null : NodeOf(member.Owner, member.Key);
+    return node?.NamespaceParent is null ? null : new CodeBoxKey(member.Owner, node.NamespaceParent);
+  }
+
   /// <summary>
   /// The nodes directly inside a node (or at the top, for a null key) in this grouping, in the
   /// order the language adapter found them. Packages are always grouped by namespace.

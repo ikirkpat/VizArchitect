@@ -150,13 +150,19 @@ folder.
   - *Note:* Two failed (plain uses). Build_InterfaceUseWithNoImplementation_IsALeaf passed straight away: guard test.
 - [x] T045 [A2] GREEN: add `Core/Flows/ImplementationFinder.cs` (types joined by "implements"/"inherits" links in `CodeIndex`, members matched by shown name) and use it.
   - *Note:* Added Core/Flows/ImplementationFinder.cs and CodeIndex.DerivedTypeLinksOf (inherits/implements by target). The used member comes first as a branch when it has code of its own; each branch is labeled with its type's name. CoreTests 654 passed.
-- [ ] T046 [A2] RED (unit): `Build_PlatformLibraryUse_IsLeftOutUnlessShown`, `Build_CollapsedPath_HasNoChildren`, `Build_SameMemberTwice_SameCopyKeyDifferentPaths`, `Build_DecisionInMethodExpandedTwice_SameCopyKey`. Fails today: no filtering, collapse or copy keys.
-- [ ] T047 [A2] GREEN: platform filter (`ExternalPackage.IsPlatform`), collapsed paths, copy keys (member: owner + key; step: member + step key; class box: type).
-- [ ] T048 [A2] RED (unit): `ClassBoxRunsTests.Group_RunOfOneType_SharesABox`, `Group_UseOfAnotherTypeBetween_SplitsTheRun`, `Group_DecisionBetween_DoesNotSplit`, `Group_ScopedMembersOwnType_HasNoBox` in `CoreTests/Flows/ClassBoxRunsTests.cs`. Fails today: no `ClassBoxRuns`.
-- [ ] T049 [A2] GREEN: add `Core/Flows/ClassBoxRuns.cs`; `MethodFlowBuilder` uses it per sibling list.
-- [ ] T050 [A2] RED (unit): `Build_MemberWithoutFlow_ThrowsDomainRuleException` and `Build_BuildUnitWithoutHasFlows_ThrowsDomainRuleException` (messages as constants). Fails today: builder doesn't check.
-- [ ] T051 [A2] GREEN: those checks in `MethodFlowBuilder`.
-- [ ] T052 [A2] REFACTOR: split `MethodFlowBuilder` (expansion, filtering, copy keys) into small methods, re-run `CoreTests`.
+- [x] T046 [A2] RED (unit): `Build_PlatformLibraryUse_IsLeftOutUnlessShown`, `Build_CollapsedPath_HasNoChildren`, `Build_SameMemberTwice_SameCopyKeyDifferentPaths`, `Build_DecisionInMethodExpandedTwice_SameCopyKey`. Fails today: no filtering, collapse or copy keys.
+  - *Note:* RED: two tests failed; copy-key tests are guard tests
+- [x] T047 [A2] GREEN: platform filter (`ExternalPackage.IsPlatform`), collapsed paths, copy keys (member: owner + key; step: member + step key; class box: type).
+  - *Note:* platform filter keeps original indices; collapse done in Finished
+- [x] T048 [A2] RED (unit): `ClassBoxRunsTests.Group_RunOfOneType_SharesABox`, `Group_UseOfAnotherTypeBetween_SplitsTheRun`, `Group_DecisionBetween_DoesNotSplit`, `Group_ScopedMembersOwnType_HasNoBox` in `CoreTests/Flows/ClassBoxRunsTests.cs`. Fails today: no `ClassBoxRuns`.
+  - *Note:* RED: failed to compile
+- [x] T049 [A2] GREEN: add `Core/Flows/ClassBoxRuns.cs`; `MethodFlowBuilder` uses it per sibling list.
+  - *Note:* groups each sibling list and each implementation branch
+- [x] T050 [A2] RED (unit): `Build_MemberWithoutFlow_ThrowsDomainRuleException` and `Build_BuildUnitWithoutHasFlows_ThrowsDomainRuleException` (messages as constants). Fails today: builder doesn't check.
+  - *Note:* RED: failed to compile
+- [x] T051 [A2] GREEN: those checks in `MethodFlowBuilder`.
+- [x] T052 [A2] REFACTOR: split `MethodFlowBuilder` (expansion, filtering, copy keys) into small methods, re-run `CoreTests`.
+  - *Note:* moved the shared type-holding lookup onto CodeIndex.TypeHolding
 - [ ] T053 [A2] RED (unit): `OpenSystemApiTests.MethodFlowFor_Member_ReturnsTreeWithClassBoxLabels` (label `Build unit › Namespace.Type`; external: package and version in place of the build unit) and `CodeMapFor_MemberWithFlow_HasFlowTrue` in `CoreTests/ApiAdapters/OpenSystemApiTests.cs`. Fails today: stub throws; `HasFlow` is never set.
 - [ ] T054 [A2] GREEN: add `Core/ApiAdapters/FlowMapper.cs`; implement `OpenSystemApi.MethodFlowFor` over `ReadSnapshot` (any thread); set `CodeBoxDto.HasFlow` in `CodeMapMapper` (member with a flow and `HasFlows`).
 - [ ] T055 [A2] RED (performance): `MapActionTimingTests.MethodFlowFor_AFlowOfUpTo200Nodes_TakesOneSecondAtMost` in `PerfTests/MapActionTimingTests.cs` (refresh the MiRead copy, pick a method whose flow is closest to 200 nodes, warm up once). Fails today if the flow is too slow; if it passes straight after T054, mark it a **guard test**.

@@ -210,6 +210,127 @@ public class MethodFlowBuilderTests
     Assert.Empty(use.Branches);
   }
 
+  [Fact]
+  public void Build_PlatformLibraryUse_IsLeftOutUnlessShown()
+  {
+    // Given
+    CodeNode service = Type("T:Orders.Service", "Service");
+    CodeNode console = Type("T:System.Console", "Console");
+    CodeNode writeLine = Member("M:System.Console.WriteLine", "WriteLine()", console);
+    ExternalPackage runtime = new ExternalPackage("System.Runtime", "10.0.0", true, new[] { console, writeLine });
+    LinkEnd useWriteLine = LinkEnd.ForCode(ItemKind.Member, CodeOwner.ForPackage(runtime.Key), writeLine.Key);
+    CodeNode place = Member("M:Orders.Service.Place", "Place()", service, FlowOf(
+      FlowStep.ForMemberUse("0", useWriteLine, 10),
+      FlowStep.ForExit("1", "return", 11)));
+    SoftwareSystem system = SystemWithApiCode(service, place);
+    system.SetExternalPackages(new[] { runtime });
+
+    // When
+    MethodFlowTree hidden = Build(system, place);
+    MethodFlowTree shown = Build(system, place, showsPlatformLibraries: true);
+
+    // Then
+    Assert.Equal(new[] { FlowNodeKind.Exit }, Assert.Single(hidden.Root.Branches).Nodes.Select(node => node.Kind));
+    Assert.Equal(new[] { FlowNodeKind.MemberUse, FlowNodeKind.Exit }, Assert.Single(shown.Root.Branches).Nodes.Select(node => node.Kind));
+  }
+
+  [Fact]
+  public void Build_CollapsedPath_HasNoChildren()
+  {
+    // Given
+    CodeNode service = Type("T:Orders.Service", "Service");
+    CodeNode save = Member("M:Orders.Service.Save", "Save()", service);
+    CodeNode load = Member("M:Orders.Service.Load", "Load()", service, FlowOf(FlowStep.ForMemberUse("0", UseOf(save), 20)));
+    CodeNode place = Member("M:Orders.Service.Place", "Place()", service, FlowOf(FlowStep.ForMemberUse("0", UseOf(load), 10)));
+    SoftwareSystem system = SystemWithApiCode(service, save, load, place);
+    string loadPath = Assert.Single(Build(system, place).Root.Branches[0].Nodes).Path;
+
+    // When
+    MethodFlowTree tree = Build(system, place, false, loadPath);
+
+    // Then
+    FlowTreeNode loadNode = Assert.Single(Assert.Single(tree.Root.Branches).Nodes);
+    Assert.True(loadNode.IsCollapsed);
+    Assert.True(loadNode.CanCollapse);
+    Assert.Empty(loadNode.Branches);
+  }
+
+  [Fact]
+  public void Build_SameMemberTwice_SameCopyKeyDifferentPaths()
+  {
+    // Given
+    CodeNode service = Type("T:Orders.Service", "Service");
+    CodeNode save = Member("M:Orders.Service.Save", "Save()", service);
+    CodeNode place = Member("M:Orders.Service.Place", "Place()", service, FlowOf(
+      FlowStep.ForMemberUse("0", UseOf(save), 10),
+      FlowStep.ForMemberUse("1", UseOf(save), 11)));
+    SoftwareSystem system = SystemWithApiCode(service, save, place);
+
+    // When
+    MethodFlowTree tree = Build(system, place);
+
+    // Then
+    IReadOnlyList<FlowTreeNode> uses = Assert.Single(tree.Root.Branches).Nodes;
+    Assert.Equal(uses[0].CopyKey, uses[1].CopyKey);
+    Assert.NotEqual(uses[0].Path, uses[1].Path);
+  }
+
+  [Fact]
+  public void Build_DecisionInMethodExpandedTwice_SameCopyKey()
+  {
+    // Given
+    CodeNode service = Type("T:Orders.Service", "Service");
+    FlowStep decision = new FlowStep("0", FlowNodeKind.Decision, null, "ok", null, 20, new[] { new FlowBranch("ok", Array.Empty<FlowStep>()) });
+    CodeNode load = Member("M:Orders.Service.Load", "Load()", service, FlowOf(decision));
+    CodeNode place = Member("M:Orders.Service.Place", "Place()", service, FlowOf(
+      FlowStep.ForMemberUse("0", UseOf(load), 10),
+      FlowStep.ForMemberUse("1", UseOf(load), 11)));
+    SoftwareSystem system = SystemWithApiCode(service, load, place);
+
+    // When
+    MethodFlowTree tree = Build(system, place);
+
+    // Then
+    IReadOnlyList<FlowTreeNode> uses = Assert.Single(tree.Root.Branches).Nodes;
+    FlowTreeNode first = Assert.Single(uses[0].Branches[0].Nodes);
+    FlowTreeNode second = Assert.Single(uses[1].Branches[0].Nodes);
+    Assert.Equal(first.CopyKey, second.CopyKey);
+    Assert.NotEqual(first.CopyKey, uses[0].CopyKey);
+  }
+
+  [Fact]
+  public void Build_MemberWithoutFlow_ThrowsDomainRuleException()
+  {
+    // Given
+    CodeNode service = Type("T:Orders.Service", "Service");
+    CodeNode place = Member("M:Orders.Service.Place", "Place()", service);
+    SoftwareSystem system = SystemWithApiCode(service, place);
+
+    // When
+    DomainRuleException error = Assert.Throws<DomainRuleException>(() => Build(system, place));
+
+    // Then
+    Assert.Equal(MethodFlowBuilder.NoFlowReason, error.Message);
+  }
+
+  [Fact]
+  public void Build_BuildUnitWithoutHasFlows_ThrowsDomainRuleException()
+  {
+    // Given
+    CodeNode service = Type("T:Orders.Service", "Service");
+    CodeNode place = Member("M:Orders.Service.Place", "Place()", service, FlowOf(FlowStep.ForExit("0", "return", 10)));
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddComponent(OrdersId, "Orders", null);
+    system.AddBuildUnit(OrdersId, ApiId, "Orders API", null, null);
+    system.SetBuildUnitCode(OrdersId, ApiId, new BuildUnitCode(GeneratedAt, null, new[] { service, place }, Array.Empty<Integration>()));
+
+    // When
+    DomainRuleException error = Assert.Throws<DomainRuleException>(() => Build(system, place));
+
+    // Then
+    Assert.Equal(MethodFlowBuilder.NotRefreshedReason, error.Message);
+  }
+
   private static Integration Implements(CodeNode type, CodeNode contract)
   {
     LinkEnd source = LinkEnd.ForCode(ItemKind.Type, Api, type.Key);

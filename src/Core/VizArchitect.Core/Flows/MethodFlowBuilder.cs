@@ -11,6 +11,15 @@ namespace VizArchitect.Core.Flows;
 /// </summary>
 public sealed class MethodFlowBuilder
 {
+  /// <summary>Why a method flow is refused for a member that isn't in the system.</summary>
+  public const string NoSuchMemberReason = "There's no such member.";
+
+  /// <summary>Why a method flow is refused for a build unit last read before flows were.</summary>
+  public const string NotRefreshedReason = "Refresh this build unit to see its method flows.";
+
+  /// <summary>Why a method flow is refused for a member without code of its own.</summary>
+  public const string NoFlowReason = "This member has no method flow: only methods, properties with code and operators have one.";
+
   private const string RootPath = "0";
   private const string PathSeparator = ".";
 
@@ -20,12 +29,16 @@ public sealed class MethodFlowBuilder
   private readonly MethodFlowQuery query;
   private readonly ImplementationFinder implementationFinder;
   private readonly Dictionary<CodeBoxKey, string> onPath = new Dictionary<CodeBoxKey, string>();
+  private readonly HashSet<string> collapsed;
+  private readonly ClassBoxRuns runs;
 
   private MethodFlowBuilder(CodeIndex index, MethodFlowQuery query)
   {
     this.index = index;
     this.query = query;
     implementationFinder = new ImplementationFinder(index);
+    collapsed = query.Collapsed.ToHashSet(StringComparer.Ordinal);
+    runs = new ClassBoxRuns(index, index.TypeHolding(query.Member));
   }
 
   /// <summary>
@@ -34,17 +47,47 @@ public sealed class MethodFlowBuilder
   /// <param name="system">The system as shown.</param>
   /// <param name="index">The system's code, indexed.</param>
   /// <param name="query">What's asked for.</param>
+  /// <exception cref="DomainRuleException">
+  /// There's no such member, its build unit was last read before flows were, or it has no flow.
+  /// </exception>
   public static MethodFlowTree Build(SoftwareSystem system, CodeIndex index, MethodFlowQuery query)
   {
+    CodeBoxKey member = query.Member;
+    CodeNode? node = member.Key is null ? null : index.NodeOf(member.Owner, member.Key);
+    if (node is null)
+    {
+      throw new DomainRuleException(NoSuchMemberReason);
+    }
+
+    if (member.Owner.IsBuildUnit && !HasFlows(system, member.Owner))
+    {
+      throw new DomainRuleException(NotRefreshedReason);
+    }
+
+    if (node.Flow is null)
+    {
+      throw new DomainRuleException(NoFlowReason);
+    }
+
     MethodFlowBuilder builder = new MethodFlowBuilder(index, query);
-    return builder.Build();
+    return builder.Build(node, node.Flow);
   }
 
-  private MethodFlowTree Build()
+  // Whether the build unit's code was read since flows were.
+  private static bool HasFlows(SoftwareSystem system, CodeOwner owner)
+  {
+    BuildUnit? buildUnit = system.Components
+      .Where(component => component.Id == owner.ComponentId)
+      .SelectMany(component => component.BuildUnits)
+      .FirstOrDefault(candidate => candidate.Id == owner.BuildUnitId);
+
+    return buildUnit?.Code?.HasFlows == true;
+  }
+
+  private MethodFlowTree Build(CodeNode node, MethodFlow flow)
   {
     CodeBoxKey member = query.Member;
-    CodeNode node = index.NodeOf(member.Owner, member.Key!)!;
-    IReadOnlyList<FlowTreeNode> steps = ExpandedNodesOf(member, node.Flow!, RootPath);
+    IReadOnlyList<FlowTreeNode> steps = ExpandedNodesOf(member, flow, RootPath);
     FlowTreeBranch body = new FlowTreeBranch(null, steps);
     FlowTreeNode root = new FlowTreeNode(
       RootPath,
@@ -57,20 +100,47 @@ public sealed class MethodFlowBuilder
       null,
       node.Spot?.Line ?? 0);
 
-    return new MethodFlowTree(root, Array.Empty<FlowClassBox>());
+    return new MethodFlowTree(Finished(root), runs.Boxes);
   }
 
   // The nodes for one list of a member's steps, on one branch of the node at the parent path.
+  // A step keeps the path its place in the code gives it, even when steps before it are left out,
+  // so what's collapsed stays put when platform libraries are shown or hidden.
   private List<FlowTreeNode> NodesOf(IReadOnlyList<FlowStep> steps, CodeBoxKey member, string parentPath, int branch)
   {
     List<FlowTreeNode> nodes = new List<FlowTreeNode>(steps.Count);
     for (int index = 0; index < steps.Count; index++)
     {
+      if (IsLeftOut(steps[index]))
+      {
+        continue;
+      }
+
       string path = ChildPath(parentPath, branch, index);
-      nodes.Add(NodeOf(steps[index], member, path));
+      nodes.Add(Finished(NodeOf(steps[index], member, path)));
     }
 
-    return nodes;
+    return runs.Group(nodes).ToList();
+  }
+
+  // A use of the platform's own libraries is left out unless they're shown.
+  private bool IsLeftOut(FlowStep step)
+  {
+    return step.Kind == FlowNodeKind.MemberUse
+      && !query.ShowsPlatformLibraries
+      && index.IsPlatform(step.Uses!.CodeOwner!);
+  }
+
+  // The node as drawn: whether it has anything below it, and nothing below it when it's collapsed.
+  private FlowTreeNode Finished(FlowTreeNode node)
+  {
+    bool hasChildren = node.Branches.Any(branch => branch.Nodes.Count > 0);
+    if (hasChildren && collapsed.Contains(node.Path))
+    {
+      return node with { Branches = Array.Empty<FlowTreeBranch>(), IsCollapsed = true, CanCollapse = true };
+    }
+
+    return node with { CanCollapse = hasChildren };
   }
 
   private FlowTreeNode NodeOf(FlowStep step, CodeBoxKey member, string path)
@@ -122,8 +192,8 @@ public sealed class MethodFlowBuilder
     List<FlowTreeBranch> branches = new List<FlowTreeBranch>(candidates.Count);
     for (int branch = 0; branch < candidates.Count; branch++)
     {
-      FlowTreeNode node = MemberNodeOf(candidates[branch], ChildPath(path, branch, 0), null, step.Line, NoBranches);
-      branches.Add(new FlowTreeBranch(TypeNameOf(candidates[branch]), new[] { node }));
+      FlowTreeNode node = Finished(MemberNodeOf(candidates[branch], ChildPath(path, branch, 0), null, step.Line, NoBranches));
+      branches.Add(new FlowTreeBranch(TypeNameOf(candidates[branch]), runs.Group(new[] { node })));
     }
 
     branches.AddRange(BranchesOf(step.Branches, stepKey.Member, path, branches.Count));
@@ -160,13 +230,8 @@ public sealed class MethodFlowBuilder
   // The name of the type holding a member, for a branch label.
   private string? TypeNameOf(CodeBoxKey member)
   {
-    CodeNode? node = index.NodeOf(member.Owner, member.Key!);
-    if (node?.NamespaceParent is null)
-    {
-      return null;
-    }
-
-    return index.NodeOf(member.Owner, node.NamespaceParent)?.Name;
+    CodeBoxKey? type = index.TypeHolding(member);
+    return type is null ? null : index.NodeOf(type.Owner, type.Key!)?.Name;
   }
 
   // A member's steps, under the node at this path, with the member on the path while they're made.
