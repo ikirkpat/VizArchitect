@@ -83,6 +83,19 @@ public interface IOpenSystem
   CodeMapDto CodeMapFor(CodeMapRequest request);
 
   /// <summary>
+  /// A member's method flow: a tree starting at the member, fanning out to its steps in the order
+  /// they're written, with each used member of the system expanded into its own steps, an arrow
+  /// back for a member already further up, and external members as leaves. Offered for a member
+  /// whose box has <see cref="CodeBoxDto.HasFlow"/>.
+  /// Safe to call from any thread: it shows the system as of the last <see cref="Changed"/>.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// There's no such member, its build unit hasn't been refreshed since flows were read, or it has
+  /// no flow.
+  /// </exception>
+  MethodFlowDto MethodFlowFor(MethodFlowRequest request);
+
+  /// <summary>
   /// View → Find: the components, build units and code whose name has the search text in it, the
   /// level's own boxes first, then the items inside them, then, when asked, the rest of the system.
   /// External packages aren't searched. At most a few hundred items.

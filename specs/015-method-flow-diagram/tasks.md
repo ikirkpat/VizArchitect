@@ -136,13 +136,20 @@ folder.
 **Goal:** `IOpenSystem.MethodFlowFor` returns the whole tree. **Test on its own:** unit tests on
 `MethodFlowBuilder` over a hand-built `SoftwareSystem`, and `OpenSystemApi` over Core fakes.
 
-- [ ] T039 [A2] Add `MethodFlowDto MethodFlowFor(MethodFlowRequest request)` to `Api/IOpenSystem.cs` with `<exception>` docs; add `ScriptMethodFlow(member, dto)` / `AnswerMethodFlow(func)` to `Fakes/FakeOpenSystem.cs`; add a throwing stub to `Core/ApiAdapters/OpenSystemApi.cs` so the build passes. No behavior yet.
-- [ ] T040 [A2] RED (unit): `MethodFlowBuilderTests.Build_MethodWithUses_RootFansOutItsStepsInOrder` in `CoreTests/Flows/MethodFlowBuilderTests.cs`. Fails today: no `MethodFlowBuilder`.
-- [ ] T041 [A2] GREEN: add `Core/Flows/MethodFlowBuilder.cs` and `Core/Flows/FlowTreeNode.cs` (path, copy key, kind, name, text, uses, branches) building the root and its steps.
-- [ ] T042 [A2] RED (unit): `Build_UsedOwnedMethodWithFlow_ExpandsUnderItsNode`, `Build_MethodAlreadyOnPath_IsAnArrowBackToTheEarlierPath`, `Build_ExternalMember_IsALeaf`, `Build_PropertyWithCodeAndOperator_Expand_ConstructorDoesNot`. Fails today: no expansion.
-- [ ] T043 [A2] GREEN: expansion with the path's member set, `ArrowBack` nodes with `LoopsBackTo`, leaves for external members and members without flows.
-- [ ] T044 [A2] RED (unit): `Build_InterfaceUse_IsADecisionWithABranchPerImplementation`, `Build_OverridableUse_IncludesTheBaseBodyAsABranch`, `Build_InterfaceUseWithNoImplementation_IsALeaf`. Fails today: interface uses are plain uses.
-- [ ] T045 [A2] GREEN: add `Core/Flows/ImplementationFinder.cs` (types joined by "implements"/"inherits" links in `CodeIndex`, members matched by shown name) and use it.
+- [x] T039 [A2] Add `MethodFlowDto MethodFlowFor(MethodFlowRequest request)` to `Api/IOpenSystem.cs` with `<exception>` docs; add `ScriptMethodFlow(member, dto)` / `AnswerMethodFlow(func)` to `Fakes/FakeOpenSystem.cs`; add a throwing stub to `Core/ApiAdapters/OpenSystemApi.cs` so the build passes. No behavior yet.
+  - *Note:* Added MethodFlowFor to IOpenSystem, ScriptMethodFlow/AnswerMethodFlow/MethodFlowRequests to FakeOpenSystem (unscripted member -> DomainRuleException NoScriptedFlowReason), NotImplementedException stub in OpenSystemApi. Solution builds.
+- [x] T040 [A2] RED (unit): `MethodFlowBuilderTests.Build_MethodWithUses_RootFansOutItsStepsInOrder` in `CoreTests/Flows/MethodFlowBuilderTests.cs`. Fails today: no `MethodFlowBuilder`.
+  - *Note:* Failed to compile: no VizArchitect.Core.Flows, MethodFlowTree or MethodFlowBuilder.
+- [x] T041 [A2] GREEN: add `Core/Flows/MethodFlowBuilder.cs` and `Core/Flows/FlowTreeNode.cs` (path, copy key, kind, name, text, uses, branches) building the root and its steps.
+  - *Note:* Added Core/Flows: MethodFlowQuery, MethodFlowTree, FlowTreeNode, FlowTreeBranch, FlowStepKey, FlowClassBox, FlowCopyKeys, MethodFlowBuilder. Paths are 0, 0.<branch>.<index>, … . Test passed.
+- [x] T042 [A2] RED (unit): `Build_UsedOwnedMethodWithFlow_ExpandsUnderItsNode`, `Build_MethodAlreadyOnPath_IsAnArrowBackToTheEarlierPath`, `Build_ExternalMember_IsALeaf`, `Build_PropertyWithCodeAndOperator_Expand_ConstructorDoesNot`. Fails today: no expansion.
+  - *Note:* Three failed (no expansion). Build_ExternalMember_IsALeaf passed straight away (nothing expanded yet): guard test.
+- [x] T043 [A2] GREEN: expansion with the path's member set, `ArrowBack` nodes with `LoopsBackTo`, leaves for external members and members without flows.
+  - *Note:* A build unit's member with a flow expands as branch 0 of its use; a member already on the path is an ArrowBack with LoopsBackTo; package members and members without flows are leaves. Inner functions passed to a call follow as its other branches. 5 passed.
+- [x] T044 [A2] RED (unit): `Build_InterfaceUse_IsADecisionWithABranchPerImplementation`, `Build_OverridableUse_IncludesTheBaseBodyAsABranch`, `Build_InterfaceUseWithNoImplementation_IsALeaf`. Fails today: interface uses are plain uses.
+  - *Note:* Two failed (plain uses). Build_InterfaceUseWithNoImplementation_IsALeaf passed straight away: guard test.
+- [x] T045 [A2] GREEN: add `Core/Flows/ImplementationFinder.cs` (types joined by "implements"/"inherits" links in `CodeIndex`, members matched by shown name) and use it.
+  - *Note:* Added Core/Flows/ImplementationFinder.cs and CodeIndex.DerivedTypeLinksOf (inherits/implements by target). The used member comes first as a branch when it has code of its own; each branch is labeled with its type's name. CoreTests 654 passed.
 - [ ] T046 [A2] RED (unit): `Build_PlatformLibraryUse_IsLeftOutUnlessShown`, `Build_CollapsedPath_HasNoChildren`, `Build_SameMemberTwice_SameCopyKeyDifferentPaths`, `Build_DecisionInMethodExpandedTwice_SameCopyKey`. Fails today: no filtering, collapse or copy keys.
 - [ ] T047 [A2] GREEN: platform filter (`ExternalPackage.IsPlatform`), collapsed paths, copy keys (member: owner + key; step: member + step key; class box: type).
 - [ ] T048 [A2] RED (unit): `ClassBoxRunsTests.Group_RunOfOneType_SharesABox`, `Group_UseOfAnotherTypeBetween_SplitsTheRun`, `Group_DecisionBetween_DoesNotSplit`, `Group_ScopedMembersOwnType_HasNoBox` in `CoreTests/Flows/ClassBoxRunsTests.cs`. Fails today: no `ClassBoxRuns`.

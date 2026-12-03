@@ -17,6 +17,7 @@ public sealed class CodeIndex
   private readonly List<Integration> links = new List<Integration>();
   private readonly Dictionary<CodeOwner, List<int>> linkPositionsByOwner = new Dictionary<CodeOwner, List<int>>();
   private readonly ILookup<CodeBoxKey, Integration> baseTypeLinks;
+  private readonly ILookup<CodeBoxKey, Integration> derivedTypeLinks;
   private readonly ConcurrentDictionary<AncestorsKey, IReadOnlyList<CodeKey>> ancestors =
     new ConcurrentDictionary<AncestorsKey, IReadOnlyList<CodeKey>>();
 
@@ -39,9 +40,13 @@ public sealed class CodeIndex
 
     links.AddRange(system.AllLinks().Where(link => link.Source.IsCode));
     IndexLinkPositions();
-    baseTypeLinks = links
+    List<Integration> typeLinks = links
       .Where(link => link.PatternId == IntegrationCatalog.InheritsId || link.PatternId == IntegrationCatalog.ImplementsId)
-      .ToLookup(link => new CodeBoxKey(link.Source.CodeOwner!, link.Source.CodeKey!));
+      .ToList();
+    baseTypeLinks = typeLinks.ToLookup(link => new CodeBoxKey(link.Source.CodeOwner!, link.Source.CodeKey!));
+    derivedTypeLinks = typeLinks
+      .Where(link => link.Target.IsCode)
+      .ToLookup(link => new CodeBoxKey(link.Target.CodeOwner!, link.Target.CodeKey!));
   }
 
   /// <summary>
@@ -51,6 +56,15 @@ public sealed class CodeIndex
   public IEnumerable<Integration> BaseTypeLinksOf(CodeOwner owner, CodeKey key)
   {
     return baseTypeLinks[new CodeBoxKey(owner, key)];
+  }
+
+  /// <summary>
+  /// The inherits and implements links to a type, from the types that inherit or implement it, in
+  /// the order they were found.
+  /// </summary>
+  public IEnumerable<Integration> DerivedTypeLinksOf(CodeOwner owner, CodeKey key)
+  {
+    return derivedTypeLinks[new CodeBoxKey(owner, key)];
   }
 
   /// <summary>

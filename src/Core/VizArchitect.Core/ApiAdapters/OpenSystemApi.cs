@@ -88,6 +88,12 @@ public sealed class OpenSystemApi : IOpenSystem
   }
 
   /// <inheritdoc />
+  public MethodFlowDto MethodFlowFor(MethodFlowRequest request)
+  {
+    throw new NotImplementedException();
+  }
+
+  /// <inheritdoc />
   public IReadOnlyList<FoundItemDto> Find(FindRequest request)
   {
     ReadSnapshot read = snapshot;
