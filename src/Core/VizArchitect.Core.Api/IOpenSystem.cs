@@ -413,6 +413,44 @@ public interface IOpenSystem
   void RemoveCodeNode(CodeBoxRef node);
 
   /// <summary>
+  /// Adds a step to a member's method flow, at the given place. Only under a plan.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// No plan is open, there's no such member, the place's parent, branch or step before it is gone,
+  /// or a member use has no member it uses, or a decision no condition.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void AddFlowStep(FlowStepDraft draft);
+
+  /// <summary>
+  /// Changes what a step of a member's method flow uses, its text or its name; its place stays.
+  /// Only under a plan.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// No plan is open, there's no such step, its kind would change, or a member use has no member it
+  /// uses, or a decision no condition.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void EditFlowStep(FlowStepRef step, FlowStepDraft draft);
+
+  /// <summary>
+  /// Moves a step of a member's method flow, with the steps inside it, to another place in the
+  /// same flow. Only under a plan.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// No plan is open, there's no such step, the place is gone, or it's inside the step itself.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void MoveFlowStep(FlowStepRef step, FlowPlace place);
+
+  /// <summary>
+  /// Removes a step of a member's method flow and the steps inside it. Only under a plan.
+  /// </summary>
+  /// <exception cref="DomainRuleException">No plan is open, or there's no such step.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void RemoveFlowStep(FlowStepRef step);
+
+  /// <summary>
   /// Adds an external package. Only under a plan.
   /// </summary>
   /// <exception cref="DomainRuleException">No plan is open, the name or version is blank, or the package is there already.</exception>

@@ -248,9 +248,12 @@ UI menu tests.
 and go; merges flag drift; reverts re-check links. **Test on its own:** Core unit tests over
 `OpenSystem` with fakes.
 
-- [ ] T080 [A7] Add `AddFlowStep`, `EditFlowStep`, `MoveFlowStep`, `RemoveFlowStep` to `Api/IOpenSystem.cs` with `<exception>` docs; record them in `Fakes/FakeOpenSystem.cs`; throwing stubs in `OpenSystemApi`. No behavior yet.
-- [ ] T081 [A7] RED (unit): `SoftwareSystemFlowTests.AddPlannedFlowStep_AfterAStep_PlacesItNext`, `AddPlannedFlowStep_FirstInABranch`, `MovePlannedFlowStep_ToAnotherBranch`, `EditPlannedFlowStep_ChangesItsText`, `RemovePlannedFlowStep_MarksItRemoved`, `AddPlannedFlowStep_PlaceGone_ThrowsDomainRuleException`. Fails today: no planned flow methods.
-- [ ] T082 [A7] GREEN: the four `…PlannedFlowStep` methods in `Core/Systems/SoftwareSystem.Flows.cs` (plan copy only; new keys for planned steps; parent, branch and after must exist).
+- [x] T080 [A7] Add `AddFlowStep`, `EditFlowStep`, `MoveFlowStep`, `RemoveFlowStep` to `Api/IOpenSystem.cs` with `<exception>` docs; record them in `Fakes/FakeOpenSystem.cs`; throwing stubs in `OpenSystemApi`. No behavior yet.
+  - *Note:* interface, fake and stubs; build clean
+- [x] T081 [A7] RED (unit): `SoftwareSystemFlowTests.AddPlannedFlowStep_AfterAStep_PlacesItNext`, `AddPlannedFlowStep_FirstInABranch`, `MovePlannedFlowStep_ToAnotherBranch`, `EditPlannedFlowStep_ChangesItsText`, `RemovePlannedFlowStep_MarksItRemoved`, `AddPlannedFlowStep_PlaceGone_ThrowsDomainRuleException`. Fails today: no planned flow methods.
+  - *Note:* RED: fails to compile, no planned flow methods
+- [x] T082 [A7] GREEN: the four `…PlannedFlowStep` methods in `Core/Systems/SoftwareSystem.Flows.cs` (plan copy only; new keys for planned steps; parent, branch and after must exist).
+  - *Note:* GREEN: 674 pass; PlanItemRef.ForFlowStep added; refactor: none needed
 - [ ] T083 [A7] RED (unit): `FlowUsesTests.Count_FlowWithHelperAndInnerFunctionUses_CountsEveryUse` in `CoreTests/Flows/FlowUsesTests.cs`. Fails today: no `FlowUses`.
 - [ ] T084 [A7] GREEN: add `Core/Flows/FlowUses.cs`.
 - [ ] T085 [A7] RED (unit): `PlanEditorTests.Fold_AddFlowStep_MakesAFlowStepEntry`, `Fold_FirstUseOfAMember_AlsoAddsACallsLinkEntry`, `Fold_RemoveLastUse_AlsoAddsARemovedCallsLinkEntry`, `Fold_SecondUse_AddsNoLinkEntry` in `CoreTests/Planning/PlanEditorTests.cs`. Fails today: `FlowStep` isn't foldable.

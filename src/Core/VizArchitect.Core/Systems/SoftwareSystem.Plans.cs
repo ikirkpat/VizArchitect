@@ -169,6 +169,12 @@ public sealed partial class SoftwareSystem
       return;
     }
 
+    if (item.IsFlowStep)
+    {
+      RequireFlowStep(item.CodeOwner!, item.CodeKey!, item.StepKey!);
+      return;
+    }
+
     if (item.CodeKey is not null)
     {
       if (CodeNodeOf(item.CodeOwner!, item.CodeKey) is null)

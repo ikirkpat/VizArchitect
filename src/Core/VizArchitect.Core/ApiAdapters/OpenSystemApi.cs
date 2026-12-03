@@ -428,6 +428,18 @@ public sealed class OpenSystemApi : IOpenSystem
   }
 
   /// <inheritdoc />
+  public void AddFlowStep(FlowStepDraft draft) => throw new NotImplementedException();
+
+  /// <inheritdoc />
+  public void EditFlowStep(FlowStepRef step, FlowStepDraft draft) => throw new NotImplementedException();
+
+  /// <inheritdoc />
+  public void MoveFlowStep(FlowStepRef step, FlowPlace place) => throw new NotImplementedException();
+
+  /// <inheritdoc />
+  public void RemoveFlowStep(FlowStepRef step) => throw new NotImplementedException();
+
+  /// <inheritdoc />
   public void AddExternalPackage(string name, string version)
   {
     Planning.PlanItemRef item = Planning.PlanItemRef.ForPackage(ExternalPackage.KeyOf(name.Trim(), version.Trim()));
