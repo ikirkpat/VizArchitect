@@ -278,9 +278,12 @@ and go; merges flag drift; reverts re-check links. **Test on its own:** Core uni
   - *Note:* RED: step loaded back as CodeNodeEntry; test is in JsonSystemFolderStorePlanTests (no PlanFileTests exists)
 - [x] T094 [A7] GREEN: name flow step items in `Core/Storage/PlanEntryFileDocument.cs` mapping, if T093 failed.
   - *Note:* GREEN: StepKey on PlanItemFileDocument; 89 IT pass; refactor: none needed
-- [ ] T095 [A7] RED (performance): `MapActionTimingTests.FlowEditUnderPlan_ThenMethodFlowFor_TakesOneSecondAtMost`. Fails today: no flow writes before T092.
-- [ ] T096 [A7] GREEN: make T095 pass in Release.
-- [ ] T097 [A7] REFACTOR: tidy `FlowStepEntry` and `PlanEditor`, re-run `CoreTests` and `CoreIT`.
+- [x] T095 [A7] RED (performance): `MapActionTimingTests.FlowEditUnderPlan_ThenMethodFlowFor_TakesOneSecondAtMost`. Fails today: no flow writes before T092.
+  - *Note:* guard test: passes in Release since T092 built the writes
+- [x] T096 [A7] GREEN: make T095 pass in Release.
+  - *Note:* no code needed
+- [x] T097 [A7] REFACTOR: tidy `FlowStepEntry` and `PlanEditor`, re-run `CoreTests` and `CoreIT`.
+  - *Note:* REFACTOR: counting moved out of Fold into CountsChangedBy; 694 unit + 89 IT pass, build has only the 3 old warnings
 
 ## Phase 10: A8 — Plan changes to a flow in the desktop (request 7)
 

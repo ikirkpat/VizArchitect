@@ -69,6 +69,27 @@ public class MapActionTimingTests
   }
 
   [Fact(Explicit = true)]
+  public async Task FlowEditUnderPlan_ThenMethodFlowFor_TakesOneSecondAtMost()
+  {
+    // Given
+    await using MiReadCopy miRead = await MiReadCopy.OpenRefreshed();
+    MethodFlowRequest request = new MethodFlowRequest(MiReadCopy.CorrectGoals, Array.Empty<string>(), false);
+    miRead.System.StartPlan(ItemId.Parse("tidy-goals"), "Tidy goals", null, Array.Empty<string>());
+    FlowStepRef first = miRead.System.MethodFlowFor(request).Root.Branches[0].Nodes[0].Step!.Value;
+    FlowStepDraft draft = new FlowStepDraft(MiReadCopy.CorrectGoals, FlowNodeKind.Exit, null, "return", null, new FlowPlace(null, 0, first.Key));
+
+    // When
+    Stopwatch stopwatch = Stopwatch.StartNew();
+    miRead.System.AddFlowStep(draft);
+    MethodFlowDto flow = miRead.System.MethodFlowFor(request);
+    stopwatch.Stop();
+
+    // Then
+    Assert.Contains(flow.Root.Branches[0].Nodes, node => node.PlanStatus?.Statuses.Contains(PlanStatus.New) == true);
+    Assert.True(stopwatch.Elapsed <= MapActionTarget, $"Took {stopwatch.ElapsedMilliseconds} ms; the target is {MapActionTarget.TotalMilliseconds} ms.");
+  }
+
+  [Fact(Explicit = true)]
   public async Task PlanChange_ThenTheShownComponentsCodeMap_TakesASecondAtMost()
   {
     // Given

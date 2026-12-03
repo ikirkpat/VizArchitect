@@ -49,15 +49,7 @@ public static class PlanEditor
       return folded;
     }
 
-    PlanItemRef item = edit.Item;
-    (IReadOnlyList<LinkEnd> usesBefore, IReadOnlyList<LinkEnd> usesAfter) = UsesChangedBy(edit, planned.Shown);
-    IEnumerable<FlowUseCount> counts = usesBefore.Concat(usesAfter).Distinct().Select(used =>
-    {
-      int before = UsesIn(planned.Shown, item.CodeOwner!, item.CodeKey!, used);
-      int after = before - usesBefore.Count(end => end == used) + usesAfter.Count(end => end == used);
-      return new FlowUseCount(used, before, after);
-    });
-    return FollowCallsLinks(folded, item.CodeOwner!, item.CodeKey!, counts, planned);
+    return FollowCallsLinks(folded, edit.Item.CodeOwner!, edit.Item.CodeKey!, CountsChangedBy(edit, planned.Shown), planned);
   }
 
   /// <summary>
@@ -220,6 +212,19 @@ public static class PlanEditor
     }
 
     return entry.Fields.TryGetValue(PlanFields.Parent, out string? parentText) && parentText == parent.CodeKey!.Value;
+  }
+
+  // How often the flow uses each member the edit touches, before and after it.
+  private static IEnumerable<FlowUseCount> CountsChangedBy(PlanEdit edit, SoftwareSystem shown)
+  {
+    PlanItemRef item = edit.Item;
+    (IReadOnlyList<LinkEnd> usesBefore, IReadOnlyList<LinkEnd> usesAfter) = UsesChangedBy(edit, shown);
+    foreach (LinkEnd used in usesBefore.Concat(usesAfter).Distinct())
+    {
+      int before = UsesIn(shown, item.CodeOwner!, item.CodeKey!, used);
+      int after = before - usesBefore.Count(end => end == used) + usesAfter.Count(end => end == used);
+      yield return new FlowUseCount(used, before, after);
+    }
   }
 
   // The members the step the edit changes, and the steps inside it, use before and after it. An
