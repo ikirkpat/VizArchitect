@@ -262,8 +262,10 @@ and go; merges flag drift; reverts re-check links. **Test on its own:** Core uni
   - *Note:* RED: FlowStepEntry and PlanFields.Text missing
 - [x] T086 [A7] GREEN: add `Core/Planning/Entries/FlowStepEntry.cs` (fields kind, uses, text, name, parent, branch, after in `PlanFields`); `PlanItemRef` for steps in `Core/Planning/PlanItemRef.cs`; `PlanEntry.For` builds it; `PlanEditor.Fold` adds the link entries using `FlowUses` (D4).
   - *Note:* GREEN: 680 pass; refactor: dropped a repeated removed check
-- [ ] T087 [A7] RED (unit): `OverlayMergeTests.Build_FlowStepEntry_ShowsTheStepAdded`, `Build_AfterStepGone_FlagsTheEntry`, `Build_MethodWithStepChanges_IsModifiedAndItsTypeIsModified`, `Build_CallsLinkEntry_ShowsThePlannedCallsLink`; `PlanChangeTreeTests.Tree_StepAndLinkEntries_SitUnderTheirMethod`. Fails today: merge doesn't apply flow entries.
-- [ ] T088 [A7] GREEN: rank flow step entries after code nodes in `Core/Planning/OverlayMerge.cs`; statuses in `PlannedSystem.cs`; tree in `PlanChangeTree.cs`.
+- [x] T087 [A7] RED (unit): `OverlayMergeTests.Build_FlowStepEntry_ShowsTheStepAdded`, `Build_AfterStepGone_FlagsTheEntry`, `Build_MethodWithStepChanges_IsModifiedAndItsTypeIsModified`, `Build_CallsLinkEntry_ShowsThePlannedCallsLink`; `PlanChangeTreeTests.Tree_StepAndLinkEntries_SitUnderTheirMethod`. Fails today: merge doesn't apply flow entries.
+  - *Note:* RED: 2 fail (step ordering, tree); the 4 merge tests listed are guard tests (generic merge already applies step entries)
+- [x] T088 [A7] GREEN: rank flow step entries after code nodes in `Core/Planning/OverlayMerge.cs`; statuses in `PlannedSystem.cs`; tree in `PlanChangeTree.cs`.
+  - *Note:* GREEN: 686 pass; steps merged in rounds after code nodes; refactor: kind labels as constants
 - [ ] T089 [A7] RED (unit): `PlanChangeTests.Revert_Step_DropsTheCallsLinkEntryItAdded`, `Revert_Step_DropsStepsPlacedAfterIt`, `Revert_CallsLinkEntry_KeepsTheStep` in `CoreTests/Editing/Changes/PlanChangeTests.cs`. Fails today: revert doesn't know steps.
 - [ ] T090 [A7] GREEN: step handling in `Core/Editing/Changes/RevertPlanItemChange.cs`, re-checking first and last use with `FlowUses`.
 - [ ] T091 [A7] RED (unit): `OpenSystemApiTests.AddFlowStep_NoPlanOpen_ThrowsDomainRuleException`, `AddFlowStep_UnderAPlan_ShowsInMethodFlowAsAdded`, `MethodFlowFor_MethodThePlanAdds_IsAnEmptyFlow`, `CodeMapFor_MethodThePlanAdds_HasFlowTrue`. Fails today: stubs throw.

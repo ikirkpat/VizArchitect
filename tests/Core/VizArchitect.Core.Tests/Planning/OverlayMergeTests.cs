@@ -303,6 +303,86 @@ public class OverlayMergeTests
     return new Integration(save, IntegrationCatalog.ReferenceId, run, IntegrationCatalog.TargetId, IntegrationCatalog.CallsId);
   }
 
+  [Fact]
+  public void Build_FlowStepEntry_ShowsTheStepAdded()
+  {
+    // Given
+    PlanItemRef step = PlanItemRef.ForFlowStep(FlowPlans.Api, FlowPlans.RunKey, "p1");
+    PlanEntry added = PlanEntry.For(step, PlanEntryChange.Added, FlowStepEntry.FieldsFor(FlowNodeKind.Exit, null, "throw", null, new FlowStepPlace(null, 0, "0")));
+
+    // When
+    PlannedSystem planned = OverlayMerge.Build(FlowPlans.Shop(), PlanWith(added));
+
+    // Then
+    MethodFlow flow = planned.Shown.FlowOf(FlowPlans.Api, FlowPlans.RunKey)!;
+    Assert.Equal(new[] { "0", "p1", "1" }, flow.Steps.Select(flowStep => flowStep.Key));
+    Assert.Equal(new[] { PlanStatus.New }, planned.StatusOf(step).Statuses);
+  }
+
+  [Fact]
+  public void Build_AfterStepGone_FlagsTheEntry()
+  {
+    // Given
+    PlanItemRef step = PlanItemRef.ForFlowStep(FlowPlans.Api, FlowPlans.RunKey, "p1");
+    PlanEntry added = PlanEntry.For(step, PlanEntryChange.Added, FlowStepEntry.FieldsFor(FlowNodeKind.Exit, null, "throw", null, new FlowStepPlace(null, 0, "7")));
+
+    // When
+    PlannedSystem planned = OverlayMerge.Build(FlowPlans.Shop(), PlanWith(added));
+
+    // Then
+    PlanFlag flag = Assert.Single(planned.Flags);
+    Assert.Equal(string.Format(SoftwareSystem.NoSuchFlowStepReasonFormat, "7"), flag.Reason);
+  }
+
+  [Fact]
+  public void Build_MethodWithStepChanges_IsModifiedAndItsTypeIsModified()
+  {
+    // Given
+    PlanItemRef step = PlanItemRef.ForFlowStep(FlowPlans.Api, FlowPlans.RunKey, "1");
+    PlanEntry changed = PlanEntry.For(step, PlanEntryChange.Changed, Fields((PlanFields.Text, "throw")));
+
+    // When
+    PlannedSystem planned = OverlayMerge.Build(FlowPlans.Shop(), PlanWith(changed));
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Modified }, planned.StatusOf(step).Statuses);
+    Assert.Equal(new[] { PlanStatus.Modified }, planned.StatusOf(PlanItemRef.ForCode(ItemKind.Member, FlowPlans.Api, FlowPlans.RunKey)).Statuses);
+    Assert.Equal(new[] { PlanStatus.Modified }, planned.StatusOf(PlanItemRef.ForCode(ItemKind.Type, FlowPlans.Api, FlowPlans.ServiceKey)).Statuses);
+  }
+
+  [Fact]
+  public void Build_CallsLinkEntry_ShowsThePlannedCallsLink()
+  {
+    // Given
+    Integration calls = FlowPlans.Calls(FlowPlans.Run, FlowPlans.Load);
+    PlanEntry added = PlanEntry.For(PlanItemRef.ForLink(calls), PlanEntryChange.Added, Fields());
+
+    // When
+    PlannedSystem planned = OverlayMerge.Build(FlowPlans.Shop(), PlanWith(added));
+
+    // Then
+    Assert.Contains(planned.Shown.AllLinks(), link => link.IsSameLinkAs(calls));
+    Assert.Empty(planned.Flags);
+  }
+
+  [Fact]
+  public void Build_StepMovedAfterAStepThePlanAdds_IsNotFlagged()
+  {
+    // Given
+    PlanItemRef added = PlanItemRef.ForFlowStep(FlowPlans.Api, FlowPlans.RunKey, "p1");
+    PlanEntry add = PlanEntry.For(added, PlanEntryChange.Added, FlowStepEntry.FieldsFor(FlowNodeKind.Exit, null, "throw", null, new FlowStepPlace(null, 0, "1")));
+    PlanItemRef moved = PlanItemRef.ForFlowStep(FlowPlans.Api, FlowPlans.RunKey, "0");
+    PlanEntry move = PlanEntry.For(moved, PlanEntryChange.Changed, Fields((PlanFields.After, "p1")));
+
+    // When
+    PlannedSystem planned = OverlayMerge.Build(FlowPlans.Shop(), PlanWith(add, move));
+
+    // Then
+    Assert.Empty(planned.Flags);
+    MethodFlow flow = planned.Shown.FlowOf(FlowPlans.Api, FlowPlans.RunKey)!;
+    Assert.Equal(new[] { "1", "p1", "0" }, flow.Steps.Select(flowStep => flowStep.Key));
+  }
+
   internal static SoftwareSystem Shop()
   {
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);

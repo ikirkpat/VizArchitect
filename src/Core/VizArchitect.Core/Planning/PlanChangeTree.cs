@@ -9,7 +9,8 @@ namespace VizArchitect.Core.Planning;
 /// <summary>
 /// Builds a plan's change tree, which follows the map: the system, its components, build units,
 /// namespaces or folders, and types. A member's change shows on its type, a removed box shows
-/// without what's inside it, and a link sits under the box its source is drawn in.
+/// without what's inside it, and a link sits under the box its source is drawn in. A change to a
+/// method's flow shows under the method, under its type, with the method's calls links beside it.
 /// </summary>
 public static class PlanChangeTree
 {
@@ -22,10 +23,32 @@ public static class PlanChangeTree
   /// <summary>The kind label of a link's entry.</summary>
   public const string LinkKindLabel = "«link»";
 
+  private const string MemberUseKindLabel = "«member use»";
+  private const string DecisionKindLabel = "«decision»";
+  private const string LoopKindLabel = "«loop»";
+  private const string TryBlockKindLabel = "«try block»";
+  private const string ExitKindLabel = "«exit»";
+  private const string InnerFunctionKindLabel = "«inner function»";
+  private const string MemberKindLabel = "«member»";
   private const string LinkNameFormat = "{0} → {1}";
   private const string RenamedFormat = "renamed from {0}";
   private const string MovedFormat = "moved from {0}";
   private const string WhatSeparator = ", ";
+
+  /// <summary>The kind label of a flow step's entry, such as «decision».</summary>
+  public static string FlowStepKindLabelOf(FlowNodeKind kind)
+  {
+    return kind switch
+    {
+      FlowNodeKind.MemberUse => MemberUseKindLabel,
+      FlowNodeKind.Decision => DecisionKindLabel,
+      FlowNodeKind.Loop => LoopKindLabel,
+      FlowNodeKind.TryBlock => TryBlockKindLabel,
+      FlowNodeKind.Exit => ExitKindLabel,
+      FlowNodeKind.InnerFunction => InnerFunctionKindLabel,
+      _ => MemberKindLabel,
+    };
+  }
 
   /// <summary>
   /// The tree: the system's entry holding every other, or none when the plan changes nothing.
@@ -44,6 +67,15 @@ public static class PlanChangeTree
         PlanItemRef? parent = TreeParentOf(place, shown);
         parents[place] = parent;
         place = parent;
+      }
+    }
+
+    foreach (PlanItemRef link in parents.Keys.Where(place => place.Link is not null).ToList())
+    {
+      PlanItemRef source = PlanItemRef.ForEnd(link.Link!.Source);
+      if (parents.ContainsKey(source))
+      {
+        parents[link] = source;
       }
     }
 
@@ -139,6 +171,11 @@ public static class PlanChangeTree
       return system.CodeNodeOf(place.CodeOwner!, place.CodeKey!)?.Name ?? place.CodeKey!.Value;
     }
 
+    if (place.IsFlowStep)
+    {
+      return StepNameOf(place, system);
+    }
+
     return place.Kind switch
     {
       ItemKind.System => system.Name,
@@ -161,6 +198,12 @@ public static class PlanChangeTree
       return system.CodeNodeOf(place.CodeOwner!, place.CodeKey!)?.KindLabel ?? string.Empty;
     }
 
+    if (place.IsFlowStep)
+    {
+      FlowStep? step = system.FlowStepOf(place.CodeOwner!, place.CodeKey!, place.StepKey!);
+      return step is null ? string.Empty : FlowStepKindLabelOf(step.Kind);
+    }
+
     return place.Kind switch
     {
       ItemKind.System => SystemKindLabel,
@@ -169,6 +212,18 @@ public static class PlanChangeTree
       ItemKind.ExternalSystem => ExternalSystemKindLabel,
       _ => CodeMapBuilder.PackageKindLabel,
     };
+  }
+
+  // A step reads as the member it uses, its name, or its text, as its node on the flow does.
+  private static string StepNameOf(PlanItemRef place, SoftwareSystem system)
+  {
+    FlowStep? step = system.FlowStepOf(place.CodeOwner!, place.CodeKey!, place.StepKey!);
+    if (step?.Uses is LinkEnd uses)
+    {
+      return NameOf(PlanItemRef.ForEnd(uses), system);
+    }
+
+    return step?.Name ?? step?.Text ?? place.StepKey!;
   }
 
   private static BuildUnit? BuildUnitOf(PlanItemRef place, SoftwareSystem system)
