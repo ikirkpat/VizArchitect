@@ -1,5 +1,4 @@
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace VizArchitect.CodePort.Net;
 
@@ -114,64 +113,16 @@ internal sealed class CallFinder
   {
     foreach (SyntaxNode node in declaration.DescendantNodes())
     {
-      if (!CanUseAMember(node))
+      if (!UsedMembers.CanUseAMember(node))
       {
         continue;
       }
 
-      ISymbol? symbol = model.GetSymbolInfo(node).Symbol;
-      ISymbol? member = AsMember(symbol);
+      ISymbol? member = UsedMembers.Of(node, model);
       if (member is not null)
       {
         yield return member;
       }
     }
-  }
-
-  private static bool CanUseAMember(SyntaxNode node)
-  {
-    return node is SimpleNameSyntax
-      or BaseObjectCreationExpressionSyntax
-      or ElementAccessExpressionSyntax
-      or ConstructorInitializerSyntax
-      or BinaryExpressionSyntax
-      or PrefixUnaryExpressionSyntax;
-  }
-
-  // The member a symbol names, as written where it's declared, or null when it isn't a member a
-  // map can show (a local, a parameter, a type, a lambda, or something the compiler made).
-  private static ISymbol? AsMember(ISymbol? symbol)
-  {
-    switch (symbol)
-    {
-      case IMethodSymbol method:
-        return AsShowableMethod(method);
-      case IPropertySymbol:
-      case IFieldSymbol:
-      case IEventSymbol:
-        return IsShowable(symbol) ? symbol.OriginalDefinition : null;
-      default:
-        return null;
-    }
-  }
-
-  private static ISymbol? AsShowableMethod(IMethodSymbol method)
-  {
-    IMethodSymbol definition = (method.ReducedFrom ?? method).OriginalDefinition;
-    switch (definition.MethodKind)
-    {
-      case MethodKind.Ordinary:
-      case MethodKind.Constructor:
-      case MethodKind.UserDefinedOperator:
-      case MethodKind.Conversion:
-        return IsShowable(definition) ? definition : null;
-      default:
-        return null;
-    }
-  }
-
-  private static bool IsShowable(ISymbol symbol)
-  {
-    return symbol.ContainingType is not null && !symbol.IsImplicitlyDeclared;
   }
 }

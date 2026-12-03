@@ -74,16 +74,26 @@ operator into its flow, and saves it on the member's node. **Test on its own:** 
 sample project with the adapter; refresh through Core with `FakeCodeAdapter`; save and load a
 folder.
 
-- [ ] T011 [A1] Add sample project `NetIT/TestProjects/Flows/` (`Flows.csproj`, `Orders.cs`) with: a method using members in order, using one member twice; an `if/else if/else`; a `switch` statement and expression, `?:`, `?.`, `??`, `&&`; `for`/`foreach`/`while`/`do`; `try/catch/catch/finally`; `return`/`throw`/`break`; a public method calling a private helper that calls another private helper and itself; a lambda, a local function and a query expression; a property with a getter body; a plain auto-property; an operator; a constructor; a use of a `System.Linq` member and an interface member. Test data only.
-- [ ] T012 [A1] RED (integration): `CSharpFlowTests.Read_MethodWithUses_GivesMemberUsesInWrittenOrder` in `NetIT/CSharpFlowTests.cs` (uses `SampleProjectsFixture`). Fails today: `CodeReadResult.Flows` is always empty.
-- [ ] T013 [A1] GREEN: add `Net/FlowReader.cs` (one `CodeFlowInfo` per shown method, property with code and operator), `Net/StatementSteps.cs` (member uses of shown members, in order, placed with `TargetResolver.Locate`), `Net/FlowStepKeys.cs` (key from member key and position path); call it from `Net/ProjectReader.cs`.
-- [ ] T014 [A1] RED (integration): `CSharpFlowTests.Read_IfElseIfElse_GivesOneDecisionWithABranchPerCondition` (labels are the conditions as written and `else`). Fails today: `StatementSteps` reads only member uses.
-- [ ] T015 [A1] RED (integration): `CSharpFlowTests.Read_SwitchTernaryNullConditionalAndCoalesce_GiveDecisions` and `Read_AndAlso_IsNotADecision`. Fails today: no decisions read.
-- [ ] T016 [A1] GREEN: decisions in `Net/StatementSteps.cs` for `if` chains, `switch` (labels `case …` / `default`), `?:`, `?.`, `??`; leave `&&`/`||` as plain expressions.
-- [ ] T017 [A1] RED (integration): `CSharpFlowTests.Read_Loops_GiveLoopHoldingItsBody`, `Read_TryCatchFinally_GivesTryBlockWithNormalCatchAndFinallyBranches`, `Read_ReturnThrowBreak_GiveExits`. Fails today: those statements give no steps.
-- [ ] T018 [A1] GREEN: loops, try blocks and exits in `Net/StatementSteps.cs`.
-- [ ] T019 [A1] RED (integration): `CSharpFlowTests.Read_CallToPrivateHelper_PutsHelperStepsInLine` and `Read_RecursivePrivateHelper_StopsAfterOneVisitPerPath`. Fails today: a private helper call is skipped.
-- [ ] T020 [A1] GREEN: add `Net/HelperInliner.cs` and use it from `StatementSteps` for calls to members `Visibility.IsShown` rejects in the same project.
+- [x] T011 [A1] Add sample project `NetIT/TestProjects/Flows/` (`Flows.csproj`, `Orders.cs`) with: a method using members in order, using one member twice; an `if/else if/else`; a `switch` statement and expression, `?:`, `?.`, `??`, `&&`; `for`/`foreach`/`while`/`do`; `try/catch/catch/finally`; `return`/`throw`/`break`; a public method calling a private helper that calls another private helper and itself; a lambda, a local function and a query expression; a property with a getter body; a plain auto-property; an operator; a constructor; a use of a `System.Linq` member and an interface member. Test data only.
+  - *Note:* Sample builds clean; constructor also uses a member, so T023 proves constructors are skipped for a real reason.
+- [x] T012 [A1] RED (integration): `CSharpFlowTests.Read_MethodWithUses_GivesMemberUsesInWrittenOrder` in `NetIT/CSharpFlowTests.cs` (uses `SampleProjectsFixture`). Fails today: `CodeReadResult.Flows` is always empty.
+  - *Note:* Failed: Assert.NotNull on result.Flows.
+- [x] T013 [A1] GREEN: add `Net/FlowReader.cs` (one `CodeFlowInfo` per shown method, property with code and operator), `Net/StatementSteps.cs` (member uses of shown members, in order, placed with `TargetResolver.Locate`), `Net/FlowStepKeys.cs` (key from member key and position path); call it from `Net/ProjectReader.cs`.
+  - *Note:* Also moved CallFinder's use rules into shared UsedMembers so links and flows count the same uses. NetIT 26 passed.
+- [x] T014 [A1] RED (integration): `CSharpFlowTests.Read_IfElseIfElse_GivesOneDecisionWithABranchPerCondition` (labels are the conditions as written and `else`). Fails today: `StatementSteps` reads only member uses.
+  - *Note:* Failed: Grade gave 2 loose member uses, no decision.
+- [x] T015 [A1] RED (integration): `CSharpFlowTests.Read_SwitchTernaryNullConditionalAndCoalesce_GiveDecisions` and `Read_AndAlso_IsNotADecision`. Fails today: no decisions read.
+  - *Note:* Decisions test failed (3 loose uses for Choose). Read_AndAlso_IsNotADecision passed straight away, so it is a guard test: nothing made decisions yet.
+- [x] T016 [A1] GREEN: decisions in `Net/StatementSteps.cs` for `if` chains, `switch` (labels `case …` / `default`), `?:`, `?.`, `??`; leave `&&`/`||` as plain expressions.
+  - *Note:* Uses in a condition are noted before its decision; the break ending a switch section is left out (it only leaves the switch). Labels are constants in Net/FlowLabels.cs. CSharpFlowTests 4 passed.
+- [x] T017 [A1] RED (integration): `CSharpFlowTests.Read_Loops_GiveLoopHoldingItsBody`, `Read_TryCatchFinally_GivesTryBlockWithNormalCatchAndFinallyBranches`, `Read_ReturnThrowBreak_GiveExits`. Fails today: those statements give no steps.
+  - *Note:* All three failed: loops, try and exits gave loose member uses only.
+- [x] T018 [A1] GREEN: loops, try blocks and exits in `Net/StatementSteps.cs`.
+  - *Note:* A while/for condition and a for's step sit inside the loop (they run each time round); a foreach's collection and a for's set-up come before it. A for without a condition reads 'forever'. CSharpFlowTests 7 passed.
+- [x] T019 [A1] RED (integration): `CSharpFlowTests.Read_CallToPrivateHelper_PutsHelperStepsInLine` and `Read_RecursivePrivateHelper_StopsAfterOneVisitPerPath`. Fails today: a private helper call is skipped.
+  - *Note:* Both failed: Run had only the Count use; the helper was skipped.
+- [x] T020 [A1] GREEN: add `Net/HelperInliner.cs` and use it from `StatementSteps` for calls to members `Visibility.IsShown` rejects in the same project.
+  - *Note:* Added Net/MemberCode.cs (finds a member's code) shared by FlowReader and HelperInliner. Hidden fields have no code, so nothing is inlined for them. NetIT 34 passed.
 - [ ] T021 [A1] RED (integration): `CSharpFlowTests.Read_LambdaLocalFunctionAndQuery_GiveInnerFunctionsNamedAfterTheirMethod` (e.g. `Place › lambda 1`, each with its own steps). Fails today: lambdas give no step.
 - [ ] T022 [A1] GREEN: add `Net/InnerFunctions.cs` and inner function steps in `StatementSteps`.
 - [ ] T023 [A1] RED (integration): `CSharpFlowTests.Read_PropertyWithCodeAndOperator_HaveFlows` and `Read_ConstructorAndAutoProperty_HaveNoFlow`. Fails today if `FlowReader` covers only methods (as T013 writes it).

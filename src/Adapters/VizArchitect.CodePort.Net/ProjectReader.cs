@@ -21,12 +21,14 @@ internal static class ProjectReader
     IReadOnlyList<CodeLinkInfo> calls = new CallFinder(compilation, targets).Find(shownTypes);
     IReadOnlyList<CodeLinkInfo> inheritance = new InheritanceFinder(compilation, targets).Find(shownTypes);
     List<CodeLinkInfo> links = calls.Concat(inheritance).ToList();
+    IReadOnlyList<CodeFlowInfo> flows = new FlowReader(compilation, targets).FlowsOf(shownTypes);
 
     return new CodeReadResult(
       nodes,
       links,
       targets.ProjectReferences(),
       targets.Packages(),
-      null);
+      null,
+      flows);
   }
 }
