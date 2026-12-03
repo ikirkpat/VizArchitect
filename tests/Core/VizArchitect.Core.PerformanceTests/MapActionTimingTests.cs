@@ -51,6 +51,24 @@ public class MapActionTimingTests
   }
 
   [Fact(Explicit = true)]
+  public async Task MethodFlowFor_AFlowOfUpTo200Nodes_TakesOneSecondAtMost()
+  {
+    // Given
+    await using MiReadCopy miRead = await MiReadCopy.OpenRefreshed();
+    MethodFlowRequest request = new MethodFlowRequest(MiReadCopy.CorrectGoals, Array.Empty<string>(), false);
+    miRead.System.MethodFlowFor(request);
+
+    // When
+    Stopwatch stopwatch = Stopwatch.StartNew();
+    MethodFlowDto flow = miRead.System.MethodFlowFor(request);
+    stopwatch.Stop();
+
+    // Then
+    Assert.NotEmpty(flow.Root.Branches);
+    Assert.True(stopwatch.Elapsed <= MapActionTarget, $"Took {stopwatch.ElapsedMilliseconds} ms; the target is {MapActionTarget.TotalMilliseconds} ms.");
+  }
+
+  [Fact(Explicit = true)]
   public async Task PlanChange_ThenTheShownComponentsCodeMap_TakesASecondAtMost()
   {
     // Given

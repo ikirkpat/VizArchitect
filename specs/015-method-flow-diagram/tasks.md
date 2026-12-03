@@ -167,9 +167,12 @@ folder.
   - *Note:* RED: stub threw NotImplementedException; HasFlow was false
 - [x] T054 [A2] GREEN: add `Core/ApiAdapters/FlowMapper.cs`; implement `OpenSystemApi.MethodFlowFor` over `ReadSnapshot` (any thread); set `CodeBoxDto.HasFlow` in `CodeMapMapper` (member with a flow and `HasFlows`).
   - *Note:* FlowMapper plus shared CodePaths (crumbs, owner names) used by CodeMapBuilder too; HasFlow set on CodeMapBox for build-unit members with a flow
-- [ ] T055 [A2] RED (performance): `MapActionTimingTests.MethodFlowFor_AFlowOfUpTo200Nodes_TakesOneSecondAtMost` in `PerfTests/MapActionTimingTests.cs` (refresh the MiRead copy, pick a method whose flow is closest to 200 nodes, warm up once). Fails today if the flow is too slow; if it passes straight after T054, mark it a **guard test**.
-- [ ] T056 [A2] GREEN: make T055 pass in Release (cache per-snapshot lookups in `MethodFlowBuilder` if needed).
-- [ ] T057 [A2] REFACTOR: keep `ReadSnapshot` sharing one `CodeIndex` with the builder, re-run `CoreTests` and the performance test.
+- [x] T055 [A2] RED (performance): `MapActionTimingTests.MethodFlowFor_AFlowOfUpTo200Nodes_TakesOneSecondAtMost` in `PerfTests/MapActionTimingTests.cs` (refresh the MiRead copy, pick a method whose flow is closest to 200 nodes, warm up once). Fails today if the flow is too slow; if it passes straight after T054, mark it a **guard test**.
+  - *Note:* guard test: passed straight after T054; MiReadCopy.OpenRefreshed re-reads MiRead from MIREAD_SOURCE; SeasonalReadingPlan.CorrectGoals is 201 nodes; even the largest MiRead flow (138,140 nodes) took 731 ms
+- [x] T056 [A2] GREEN: make T055 pass in Release (cache per-snapshot lookups in `MethodFlowBuilder` if needed).
+  - *Note:* nothing to do: T055 passed in Release
+- [x] T057 [A2] REFACTOR: keep `ReadSnapshot` sharing one `CodeIndex` with the builder, re-run `CoreTests` and the performance test.
+  - *Note:* MethodFlowFor already builds on ReadSnapshot.Index, one CodeIndex per snapshot; Core and performance tests re-run
 
 ## Phase 5: A3 — Scope into a method in the desktop (request 1, 3)
 

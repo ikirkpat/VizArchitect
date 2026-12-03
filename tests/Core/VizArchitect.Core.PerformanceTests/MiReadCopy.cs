@@ -23,12 +23,23 @@ public sealed class MiReadCopy : IAsyncDisposable
   /// <summary>The build unit holding <c>SisService</c>.</summary>
   public static readonly ItemId SisAdaptersBuildUnitId = ItemId.Parse("miread-data-sis-adapters-migdl");
 
+  /// <summary>The build unit holding MiRead's business rules.</summary>
+  public static readonly ItemId BusinessBuildUnitId = ItemId.Parse("miread-business");
+
+  private const string CorrectGoalsKey =
+    "M:MiRead.Business.Domain.ReadingPlans.Seasonal.SeasonalReadingPlan.CorrectGoals("
+    + "MiRead.Business.Domain.ReadingPlans.Seasonal.ReadingPlanPeriod,"
+    + "MiRead.Business.Domain.LearningComponents.LearningComponent,"
+    + "System.String,"
+    + "System.String)";
+
   private const string SolutionFileName = "VizArchitect.sln";
   private const string SampleFolder = "sample_systems/MiRead";
   private const string SystemFileName = "miread.vas";
   private const string SettingsFileName = "settings.json";
   private const string FolderPrefix = "vizarchitect-performance-";
   private const string PlanTitle = "Performance";
+  private const string SourceVariable = "MIREAD_SOURCE";
   private const string SisServiceConstructorKey =
     "M:MiRead.Data.SIS.Adapters.MiGDL.SisService.#ctor("
     + "MiRead.Data.SIS.Ports.UpperFunnel.ISisUpperFunnelService,"
@@ -52,6 +63,19 @@ public sealed class MiReadCopy : IAsyncDisposable
 
   /// <summary>The open copy, with an empty plan open.</summary>
   public IOpenSystem System { get; }
+
+  /// <summary>
+  /// <c>SeasonalReadingPlan.CorrectGoals</c>, a method whose method flow, with platform libraries
+  /// hidden, is 201 nodes.
+  /// </summary>
+  public static CodeBoxRef CorrectGoals
+  {
+    get
+    {
+      CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(CoreComponentId, BusinessBuildUnitId);
+      return CodeBoxRef.ForNode(owner, CodeKey.Parse(CorrectGoalsKey));
+    }
+  }
 
   /// <summary><c>SisService</c>'s constructor, a member a call can start from.</summary>
   public static LinkEndRef SisServiceConstructor
@@ -84,6 +108,25 @@ public sealed class MiReadCopy : IAsyncDisposable
     system.StartPlan(PlanId, PlanTitle, null, Array.Empty<string>());
     system.OpenPlan(PlanId);
     return new MiReadCopy(folderPath, provider, system);
+  }
+
+  /// <summary>
+  /// Like <see cref="Open"/>, but reads all of MiRead's code again first, from the MiRead source
+  /// named by the <c>MIREAD_SOURCE</c> environment variable, so it has what the sample was saved
+  /// without, such as method flows.
+  /// </summary>
+  public static async Task<MiReadCopy> OpenRefreshed()
+  {
+    string? source = Environment.GetEnvironmentVariable(SourceVariable);
+    if (string.IsNullOrEmpty(source) || !Directory.Exists(source))
+    {
+      throw new InvalidOperationException($"Set {SourceVariable} to the folder holding MiRead's source.");
+    }
+
+    MiReadCopy copy = await Open();
+    await copy.System.SetMachineCodeLocation(source);
+    await copy.System.RefreshAllCode();
+    return copy;
   }
 
   /// <inheritdoc />
