@@ -14,17 +14,23 @@ public sealed class BuildUnitCode
   /// <param name="codeProblem">Why the code couldn't be read the last time it was tried, or null.</param>
   /// <param name="nodes">The public nodes found.</param>
   /// <param name="links">The links found that start in these nodes.</param>
+  /// <param name="hasFlows">Whether its members' method flows were read; false for code read before flows were.</param>
   public BuildUnitCode(
     DateTimeOffset? lastGeneratedAt,
     string? codeProblem,
     IReadOnlyList<CodeNode> nodes,
-    IReadOnlyList<Integration> links)
+    IReadOnlyList<Integration> links,
+    bool hasFlows = false)
   {
     LastGeneratedAt = lastGeneratedAt;
     CodeProblem = codeProblem;
     Nodes = nodes;
     Links = links;
+    HasFlows = hasFlows;
   }
+
+  /// <summary>Whether its members' method flows were read; false for code read before flows were.</summary>
+  public bool HasFlows { get; }
 
   /// <summary>When the contents were last generated, or null if they never were.</summary>
   public DateTimeOffset? LastGeneratedAt { get; }

@@ -66,7 +66,7 @@ public sealed partial class SoftwareSystem
     BuildUnitCode? earlier = buildUnit.Code;
     IReadOnlyList<CodeNode> nodes = earlier?.Nodes ?? Array.Empty<CodeNode>();
     IReadOnlyList<Integration> links = earlier?.Links ?? Array.Empty<Integration>();
-    BuildUnitCode code = new BuildUnitCode(earlier?.LastGeneratedAt, problem, nodes, links);
+    BuildUnitCode code = new BuildUnitCode(earlier?.LastGeneratedAt, problem, nodes, links, earlier?.HasFlows ?? false);
 
     ReplaceBuildUnit(buildUnit.WithCode(code));
   }
@@ -320,7 +320,7 @@ public sealed partial class SoftwareSystem
       .Select(link => LinkRePointed(link, newOwnerOf))
       .ToList();
 
-    BuildUnitCode rePointed = new BuildUnitCode(code.LastGeneratedAt, code.CodeProblem, code.Nodes, links);
+    BuildUnitCode rePointed = new BuildUnitCode(code.LastGeneratedAt, code.CodeProblem, code.Nodes, links, code.HasFlows);
     return buildUnit.WithCode(rePointed);
   }
 

@@ -34,4 +34,7 @@ public enum ItemKind
 
   /// <summary>Code a build unit uses that the open system doesn't own.</summary>
   ExternalPackage,
+
+  /// <summary>One step of a member's method flow.</summary>
+  FlowStep,
 }

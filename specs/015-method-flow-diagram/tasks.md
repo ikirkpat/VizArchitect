@@ -43,21 +43,29 @@ this request uses 8; otherwise 7. T037 checks which.
 
 ## Phase 1: Setup
 
-- [ ] T001 Run `dotnet test VizArchitect.sln` and note any test already failing, so later RED tasks aren't confused with old failures.
-- [ ] T002 [P] Add `Common/FlowNodeKind.cs` (`MemberUse, Decision, Loop, TryBlock, Exit, InnerFunction, Method, ArrowBack`, each documented) and `ItemKind.FlowStep` (documented) in `Common/ItemKind.cs`. New values only; no behavior.
-- [ ] T003 [P] Add `Port/CodeFlowInfo.cs` (`Member CodeKey`, `Steps`), `Port/CodeStepInfo.cs` (`Key string`, `Kind FlowNodeKind`, `Target CodeTargetInfo?`, `Uses CodeKey?`, `Text string?`, `Name string?`, `Line int`, `Branches`), `Port/CodeBranchInfo.cs` (`Label string?`, `Steps`), each a documented `sealed record`; add `Flows` (`IReadOnlyList<CodeFlowInfo>`, empty by default and in `WithProblem`) to `Port/CodeReadResult.cs`. Records only.
-- [ ] T004 [P] Add the read and write DTOs from `architecture/core/api-contract.md` as documented records in `Api/`: `MethodFlowRequest.cs`, `MethodFlowDto.cs`, `FlowNodeDto.cs`, `FlowBranchDto.cs`, `FlowClassBoxDto.cs`, `FlowStepDraft.cs`, `FlowPlace.cs`, `FlowStepRef.cs`; add `HasFlow bool = false` to `Api/CodeBoxDto.cs`; add `PlanItemRef.ForFlowStep(CodeBoxRef member, string key)` to `Api/PlanItemRef.cs`. Records only.
-- [ ] T005 Fix every `switch` on `ItemKind` the build or analyzers flag (e.g. `PlanEntry.For` throws its existing "can't hold" error for `FlowStep` until A7, `PlanItemRefs` in Desktop, CLI kind words), then run `dotnet build VizArchitect.sln` and `dotnet test VizArchitect.sln` to confirm nothing changed.
+- [x] T001 Run `dotnet test VizArchitect.sln` and note any test already failing, so later RED tasks aren't confused with old failures.
+- [x] T002 [P] Add `Common/FlowNodeKind.cs` (`MemberUse, Decision, Loop, TryBlock, Exit, InnerFunction, Method, ArrowBack`, each documented) and `ItemKind.FlowStep` (documented) in `Common/ItemKind.cs`. New values only; no behavior.
+- [x] T003 [P] Add `Port/CodeFlowInfo.cs` (`Member CodeKey`, `Steps`), `Port/CodeStepInfo.cs` (`Key string`, `Kind FlowNodeKind`, `Target CodeTargetInfo?`, `Uses CodeKey?`, `Text string?`, `Name string?`, `Line int`, `Branches`), `Port/CodeBranchInfo.cs` (`Label string?`, `Steps`), each a documented `sealed record`; add `Flows` (`IReadOnlyList<CodeFlowInfo>`, empty by default and in `WithProblem`) to `Port/CodeReadResult.cs`. Records only.
+  - *Note:* `CodeStepInfo` has no separate `Uses`; a member use's member is its `Target`. `CodeReadResult.Flows` is an optional last parameter, null when none were read, like `CodeNodeInfo.Spot`.
+- [x] T004 [P] Add the read and write DTOs from `architecture/core/api-contract.md` as documented records in `Api/`: `MethodFlowRequest.cs`, `MethodFlowDto.cs`, `FlowNodeDto.cs`, `FlowBranchDto.cs`, `FlowClassBoxDto.cs`, `FlowStepDraft.cs`, `FlowPlace.cs`, `FlowStepRef.cs`; add `HasFlow bool = false` to `Api/CodeBoxDto.cs`; add `PlanItemRef.ForFlowStep(CodeBoxRef member, string key)` to `Api/PlanItemRef.cs`. Records only.
+  - *Note:* `MethodFlowDto`'s crumbs are named `Path`, like `CodeMapDto`; `FlowNodeDto` also has `CanCollapse`; `PlanItemRef` gains an optional `StepKey`.
+- [x] T005 Fix every `switch` on `ItemKind` the build or analyzers flag (e.g. `PlanEntry.For` throws its existing "can't hold" error for `FlowStep` until A7, `PlanItemRefs` in Desktop, CLI kind words), then run `dotnet build VizArchitect.sln` and `dotnet test VizArchitect.sln` to confirm nothing changed.
+  - *Note:* No `switch` needed changing: every one on `ItemKind` already has a default. Build and full suite pass (1,472 tests).
 
 ## Phase 2: Foundational
 
 Every action reads a member's flow from the domain model, so the model comes first.
 
-- [ ] T006 RED (unit): `SoftwareSystemFlowTests.FlowOf_MemberWithFlow_ReturnsItsStepsInOrder` in `CoreTests/Systems/SoftwareSystemFlowTests.cs`. Fails today: there's no `MethodFlow`, `CodeNode.Flow` or `SoftwareSystem.FlowOf`.
-- [ ] T007 GREEN: add `Core/Systems/MethodFlow.cs`, `FlowStep.cs` (`Key`, `Kind`, `Uses CodeRef?`, `Text`, `Name`, `Line`, `Branches`), `FlowBranch.cs`; add `Flow MethodFlow?` to `Core/Systems/CodeNode.cs`, `HasFlows bool` to `Core/Systems/BuildUnitCode.cs`; add `Core/Systems/SoftwareSystem.Flows.cs` with `FlowOf(CodeOwner, CodeKey)`.
-- [ ] T008 RED (unit): `FlowStepTests.New_MemberUseWithoutUses_ThrowsDomainRuleException` and `New_DecisionWithoutText_ThrowsDomainRuleException` in `CoreTests/Systems/FlowStepTests.cs`. Fails today: `FlowStep` takes any combination.
-- [ ] T009 GREEN: check kind-specific fields in `FlowStep`'s constructor, with the messages as constants on `FlowStep`.
-- [ ] T010 REFACTOR: tidy `Core/Systems/` flow types (named factories per kind if they read better, XML docs), re-run `CoreTests`.
+- [x] T006 RED (unit): `SoftwareSystemFlowTests.FlowOf_MemberWithFlow_ReturnsItsStepsInOrder` in `CoreTests/Systems/SoftwareSystemFlowTests.cs`. Fails today: there's no `MethodFlow`, `CodeNode.Flow` or `SoftwareSystem.FlowOf`.
+  - *Note:* Fails to compile: no FlowStep, MethodFlow, CodeNode flow argument or SoftwareSystem.FlowOf.
+- [x] T007 GREEN: add `Core/Systems/MethodFlow.cs`, `FlowStep.cs` (`Key`, `Kind`, `Uses CodeRef?`, `Text`, `Name`, `Line`, `Branches`), `FlowBranch.cs`; add `Flow MethodFlow?` to `Core/Systems/CodeNode.cs`, `HasFlows bool` to `Core/Systems/BuildUnitCode.cs`; add `Core/Systems/SoftwareSystem.Flows.cs` with `FlowOf(CodeOwner, CodeKey)`.
+  - *Note:* FlowStep.Uses is a LinkEnd (ForCode Member) instead of a new CodeRef type; Flow and HasFlows are carried through every copy/rebuild in SoftwareSystem.Code and .Planning. GenerateCodeChange and CodeFiles are wired in A1.
+- [x] T008 RED (unit): `FlowStepTests.New_MemberUseWithoutUses_ThrowsDomainRuleException` and `New_DecisionWithoutText_ThrowsDomainRuleException` in `CoreTests/Systems/FlowStepTests.cs`. Fails today: `FlowStep` takes any combination.
+  - *Note:* Failed to compile: no reason constants, no checks.
+- [x] T009 GREEN: check kind-specific fields in `FlowStep`'s constructor, with the messages as constants on `FlowStep`.
+  - *Note:* CoreTests 643 passed.
+- [x] T010 REFACTOR: tidy `Core/Systems/` flow types (named factories per kind if they read better, XML docs), re-run `CoreTests`.
+  - *Note:* No cleanup needed beyond docs; more named factories get added when A1's mapping needs them. CoreTests 643 passed.
 
 ## Phase 3: A1 — A refresh reads and saves method flows (request 2, D1)
 
