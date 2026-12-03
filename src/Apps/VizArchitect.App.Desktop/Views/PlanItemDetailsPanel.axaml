@@ -27,7 +27,7 @@
         <TextBlock Text="{x:Static text:MapText.DetailsUses}" IsVisible="{Binding HasUses}" />
         <TextBox x:Name="UsesSearchBox"
                  Text="{Binding UsesPicker.SearchText}"
-                 Watermark="{x:Static text:MapText.DetailsUsesSearch}"
+                 PlaceholderText="{x:Static text:MapText.DetailsUsesSearch}"
                  IsVisible="{Binding HasUses}" />
         <ListBox x:Name="UsesResults"
                  ItemsSource="{Binding UsesPicker.Results}"
