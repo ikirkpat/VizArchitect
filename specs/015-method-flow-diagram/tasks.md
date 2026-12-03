@@ -324,9 +324,12 @@ model tests with `FakeOpenSystem`; UI tests for drop and drag.
 **Goal:** the command-line app plans flow changes. **Test on its own:** CLI tests on what each
 command sends to `FakeOpenSystem`.
 
-- [ ] T109 [A10] RED (unit): `FlowCommandsTests.Add_UnderAPlan_SendsTheDraft`, `Edit_SendsTheStepAndDraft`, `Move_SendsThePlace`, `Remove_SendsTheStep`, `Revert_SendsTheFlowStepRef`, `Add_NoPlan_IsARuleError`. Fails today: only `show` exists.
-- [ ] T110 [A10] GREEN: the five verbs in `FlowCommands.cs` (`--kind`, `--uses`, `--text`, `--name`, `--parent`, `--branch`, `--after`), each saving after the write; `describe` lists them.
-- [ ] T111 [A10] REFACTOR: tidy, re-run `CliTests`.
+- [x] T109 [A10] RED (unit): `FlowCommandsTests.Add_UnderAPlan_SendsTheDraft`, `Edit_SendsTheStepAndDraft`, `Move_SendsThePlace`, `Remove_SendsTheStep`, `Revert_SendsTheFlowStepRef`, `Add_NoPlan_IsARuleError`. Fails today: only `show` exists.
+  - *Note:* RED as expected: all six fail, since only show exists.
+- [x] T110 [A10] GREEN: the five verbs in `FlowCommands.cs` (`--kind`, `--uses`, `--text`, `--name`, `--parent`, `--branch`, `--after`), each saving after the write; `describe` lists them.
+  - *Note:* Done. Step text is --step-text, not --text (the global readable-output switch). edit keeps whatever options leave out, read from the member's flow; describe lists all six verbs through CliCommand.
+- [x] T111 [A10] REFACTOR: tidy, re-run `CliTests`.
+  - *Note:* Refactor: moved --kind/--parent and move into OptionNames/CommandNames (CodeCommands uses them too); system show now prints a step change as '<member> step <key>'. CliTests 137 pass.
 
 ## Final phase: Polish
 

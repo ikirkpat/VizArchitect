@@ -1048,4 +1048,51 @@ public static class CliText
   /// <summary>What this result field means.</summary>
   public const string FlowClassBoxTypeField =
     "The type, written as code boxes are.";
+
+  /// <summary>Describes <c>flow add</c>.</summary>
+  public const string FlowAddCommand =
+    "Add a step to a member's flow under the plan: a member use, decision, loop, try block, exit or inner function. A member use the member didn't use before adds a calls link too.";
+
+  /// <summary>Describes <c>flow edit</c>.</summary>
+  public const string FlowEditCommand =
+    "Change a step under the plan: what it uses, its condition or keyword, or its name. Options left out keep what it has; its kind stays.";
+
+  /// <summary>Describes <c>flow move</c>.</summary>
+  public const string FlowMoveCommand =
+    "Move a step, with the steps inside it, to another place in the same member's flow under the plan.";
+
+  /// <summary>Describes <c>flow remove</c>.</summary>
+  public const string FlowRemoveCommand =
+    "Remove a step, with the steps inside it, under the plan.";
+
+  /// <summary>Describes <c>flow revert</c>.</summary>
+  public const string FlowRevertCommand =
+    "Revert the plan's change to a step, and to the steps inside it.";
+
+  /// <summary>Describes a flow command's step argument.</summary>
+  public const string FlowStepArgument = "The step's key in the member's flow, as flow show prints it in step.";
+
+  /// <summary>Describes <c>flow add --kind</c>.</summary>
+  public const string FlowKindOption = "The kind of step: member-use, decision, loop, try-block, exit or inner-function.";
+
+  /// <summary>Describes <c>flow add --uses</c>.</summary>
+  public const string FlowUsesOption = "For a member use, the member or type it uses, written node:<build unit>#<code key>.";
+
+  /// <summary>Describes <c>flow add --step-text</c>.</summary>
+  public const string FlowStepTextOption = "A decision's or loop's condition, or an exit's keyword such as return or throw. Blank clears it.";
+
+  /// <summary>Describes <c>flow add --name</c>.</summary>
+  public const string FlowStepNameOption = "For an inner function, its name.";
+
+  /// <summary>Describes <c>flow add --parent</c>.</summary>
+  public const string FlowParentOption = "The step whose branch it goes in; left out, it goes in the member's own steps.";
+
+  /// <summary>Describes <c>flow add --branch</c>.</summary>
+  public const string FlowBranchOption = "Which of the parent's branches it goes in, from 0. Defaults to 0.";
+
+  /// <summary>Describes <c>flow add --after</c>.</summary>
+  public const string FlowAfterOption = "The step it goes right after; left out, it goes first in the branch.";
+
+  /// <summary>Says a member's flow has no such step; {0} is the step's key.</summary>
+  public const string NoFlowStepFormat = "There's no step \"{0}\" in this flow.";
 }

@@ -23,6 +23,7 @@ public static class ScopeText
   private const string ExternalSystemPrefix = "external-system:";
   private const string LinkPrefix = "link:";
   private const string LinkArrow = "->";
+  private const string StepSeparator = " step ";
   private const char BuildUnitSeparator = '/';
   private const char NodeKeySeparator = '#';
 
@@ -232,10 +233,15 @@ public static class ScopeText
 
   /// <summary>
   /// Writes an item a plan changes in its group's form; a link is written
-  /// <c>link:&lt;source&gt;-&gt;&lt;target&gt;</c>.
+  /// <c>link:&lt;source&gt;-&gt;&lt;target&gt;</c>, and a flow step <c>&lt;member&gt; step &lt;key&gt;</c>.
   /// </summary>
   public static string Format(PlanItemRef item)
   {
+    if (item.StepKey is string stepKey && item.Box is CodeBoxRef member)
+    {
+      return Format(member) + StepSeparator + stepKey;
+    }
+
     if (item.Link is IntegrationRef link)
     {
       return LinkPrefix + Format(link.Source) + LinkArrow + Format(link.Target);

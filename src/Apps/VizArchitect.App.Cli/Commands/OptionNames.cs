@@ -17,6 +17,24 @@ public static class OptionNames
   /// <summary>An item's name.</summary>
   public const string Name = "--name";
 
+  /// <summary>The kind of item to add.</summary>
+  public const string Kind = "--kind";
+
+  /// <summary>The item to put a new or moved item in.</summary>
+  public const string Parent = "--parent";
+
+  /// <summary>The code item a flow step uses.</summary>
+  public const string Uses = "--uses";
+
+  /// <summary>A flow step's condition or keyword; not <c>--text</c>, which asks for readable output.</summary>
+  public const string StepText = "--step-text";
+
+  /// <summary>Which branch of the parent step a flow step goes in.</summary>
+  public const string Branch = "--branch";
+
+  /// <summary>The flow step a step goes right after.</summary>
+  public const string After = "--after";
+
   /// <summary>An item's description.</summary>
   public const string Description = "--description";
 

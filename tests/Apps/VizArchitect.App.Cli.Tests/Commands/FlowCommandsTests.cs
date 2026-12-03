@@ -89,6 +89,116 @@ public class FlowCommandsTests
     Assert.Equal(ErrorKinds.Rule, answer.ErrorKind);
   }
 
+  [Fact]
+  public async Task Add_UnderAPlan_SendsTheDraft()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutInWithAPlan(sessions);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run(
+      "flow", "add", PlaceText, "--kind", "member-use", "--uses", SaveText, "--parent", "0", "--branch", "1", "--after", "0.0",
+      "--plan", "add-payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.AddFlowStep), write.Method);
+    Assert.Equal(new FlowStepDraft(Place, FlowNodeKind.MemberUse, Save, null, null, new FlowPlace("0", 1, "0.0")), write.Arguments[0]);
+  }
+
+  [Fact]
+  public async Task Edit_SendsTheStepAndDraft()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutInWithAPlan(sessions);
+    openSystem.ScriptMethodFlow(Place, PlaceFlow());
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("flow", "edit", PlaceText, "0", "--step-text", "order.IsPaid", "--plan", "add-payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.EditFlowStep), write.Method);
+    Assert.Equal(new FlowStepRef(Place, "0"), write.Arguments[0]);
+    Assert.Equal(new FlowStepDraft(Place, FlowNodeKind.Decision, null, "order.IsPaid", null, new FlowPlace(null, 0, null)), write.Arguments[1]);
+  }
+
+  [Fact]
+  public async Task Move_SendsThePlace()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutInWithAPlan(sessions);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("flow", "move", PlaceText, "0.0", "--after", "0", "--plan", "add-payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.MoveFlowStep), write.Method);
+    Assert.Equal(new object?[] { new FlowStepRef(Place, "0.0"), new FlowPlace(null, 0, "0") }, write.Arguments);
+  }
+
+  [Fact]
+  public async Task Remove_SendsTheStep()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutInWithAPlan(sessions);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("flow", "remove", PlaceText, "0", "--plan", "add-payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.RemoveFlowStep), write.Method);
+    Assert.Equal(new object?[] { new FlowStepRef(Place, "0") }, write.Arguments);
+  }
+
+  [Fact]
+  public async Task Revert_SendsTheFlowStepRef()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutInWithAPlan(sessions);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("flow", "revert", PlaceText, "0", "--plan", "add-payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.RevertPlanItem), write.Method);
+    Assert.Equal(new object?[] { PlanItemRef.ForFlowStep(Place, "0") }, write.Arguments);
+  }
+
+  [Fact]
+  public async Task Add_NoPlan_IsARuleError()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("flow", "add", PlaceText, "--kind", "decision", "--step-text", "order.IsPaid");
+
+    // Then
+    Assert.Equal(ErrorKinds.Rule, answer.ErrorKind);
+    Assert.Empty(openSystem.PlanWrites);
+  }
+
   private static int IndentOf(string line) => line.Length - line.TrimStart(' ', '-').Length;
 
   // Place() decides whether the order is valid, and saves it to the store if it is; the plan adds the save.
