@@ -51,6 +51,11 @@ public static class PlanMapper
       return Api.PlanItemRef.ForLink(SystemMapper.ToRef(item.Link));
     }
 
+    if (item.IsFlowStep)
+    {
+      return Api.PlanItemRef.ForFlowStep(CodeBoxRef.ForNode(SystemMapper.ToRef(item.CodeOwner!), item.CodeKey!), item.StepKey!);
+    }
+
     if (BoxOf(item) is CodeBoxRef box)
     {
       return Api.PlanItemRef.ForBox(item.Kind, box);
@@ -73,6 +78,11 @@ public static class PlanMapper
     if (item.Link is IntegrationRef link)
     {
       return Planning.PlanItemRef.ForLink(SystemMapper.ToDomain(link));
+    }
+
+    if (item.StepKey is string stepKey && item.Box is CodeBoxRef member)
+    {
+      return Planning.PlanItemRef.ForFlowStep(SystemMapper.ToDomain(member.Owner), member.Key!, stepKey);
     }
 
     if (item.Box is CodeBoxRef box)

@@ -21,6 +21,8 @@ public class OpenSystemApiPlanTests
   private static readonly IReadOnlyList<string> Links = new[] { "https://tickets.example/PAY-1" };
   private static readonly CodeOwnerRef ApiOwner = CodeOwnerRef.ForBuildUnit(Orders, ApiId);
   private static readonly IReadOnlyDictionary<string, string> NoDetails = new Dictionary<string, string>();
+  private static readonly CodeBoxRef RunBox = CodeBoxRef.ForNode(ApiOwner, Planning.FlowPlans.RunKey);
+  private static readonly CodeBoxRef LoadBox = CodeBoxRef.ForNode(ApiOwner, Planning.FlowPlans.Load.CodeKey!);
 
   [Fact]
   public void StartPlan_AddsThePlanAndOpensIt()
@@ -595,6 +597,99 @@ public class OpenSystemApiPlanTests
     // Then
     DomainRuleException exception = Assert.Throws<DomainRuleException>(revert);
     Assert.Equal(OpenSystemApi.OpenAPlanToRevertReason, exception.Message);
+  }
+
+  [Fact]
+  public void AddFlowStep_NoPlanOpen_ThrowsDomainRuleException()
+  {
+    // Given
+    OpenSystemApi api = NewApi(OpenSystemOn(Planning.FlowPlans.Shop()));
+    FlowStepDraft draft = new FlowStepDraft(RunBox, FlowNodeKind.Exit, null, "throw", null, new FlowPlace(null, 0, "0"));
+
+    // When
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(() => api.AddFlowStep(draft));
+
+    // Then
+    Assert.Equal(OpenSystemApi.OpenAPlanFirstReason, exception.Message);
+  }
+
+  [Fact]
+  public void AddFlowStep_UnderAPlan_ShowsInMethodFlowAsAdded()
+  {
+    // Given
+    OpenSystemApi api = NewApi(OpenSystemOn(Planning.FlowPlans.Shop()));
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    FlowStepDraft draft = new FlowStepDraft(RunBox, FlowNodeKind.MemberUse, LoadBox, null, null, new FlowPlace(null, 0, "0"));
+
+    // When
+    api.AddFlowStep(draft);
+
+    // Then
+    MethodFlowDto flow = api.MethodFlowFor(new MethodFlowRequest(RunBox, Array.Empty<string>(), false));
+    FlowNodeDto added = flow.Root.Branches.SelectMany(branch => branch.Nodes).Single(node => node.PlanStatus?.Statuses.Contains(PlanStatus.New) == true);
+    Assert.Equal(LoadBox, added.Box);
+  }
+
+  [Fact]
+  public void RevertPlanItem_AFlowStep_DropsItAndTheCallsLinkItAdded()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(Planning.FlowPlans.Shop());
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.AddFlowStep(new FlowStepDraft(RunBox, FlowNodeKind.MemberUse, LoadBox, null, null, new FlowPlace(null, 0, "0")));
+    MethodFlowDto flow = api.MethodFlowFor(new MethodFlowRequest(RunBox, Array.Empty<string>(), false));
+    FlowStepRef step = flow.Root.Branches.SelectMany(branch => branch.Nodes).Single(node => node.PlanStatus?.Statuses.Contains(PlanStatus.New) == true).Step!.Value;
+
+    // When
+    api.RevertPlanItem(PlanItemRef.ForFlowStep(step.Member, step.Key));
+
+    // Then
+    Assert.Empty(openSystem.System.PlanWithId(PlanId).Entries);
+  }
+
+  [Fact]
+  public void MethodFlowFor_MethodThePlanAdds_IsAnEmptyFlow()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(Planning.FlowPlans.Shop());
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.AddCodeNode(ApiOwner, Planning.FlowPlans.ServiceKey, CodeNodeKind.Member, "method", "Pay", null, NoDetails);
+    CodeBoxRef pay = CodeBoxRef.ForNode(ApiOwner, PlannedMemberNamed(openSystem, "Pay"));
+
+    // When
+    MethodFlowDto flow = api.MethodFlowFor(new MethodFlowRequest(pay, Array.Empty<string>(), false));
+
+    // Then
+    Assert.Empty(flow.Root.Branches.SelectMany(branch => branch.Nodes));
+    Assert.Equal(new[] { PlanStatus.New }, flow.Root.PlanStatus?.Statuses);
+  }
+
+  [Fact]
+  public void CodeMapFor_MethodThePlanAdds_HasFlowTrue()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(Planning.FlowPlans.Shop());
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.AddCodeNode(ApiOwner, Planning.FlowPlans.ServiceKey, CodeNodeKind.Member, "method", "Pay", null, NoDetails);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForNode(ApiOwner, Planning.FlowPlans.ServiceKey)), Array.Empty<CodeBoxRef>(), false);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    Assert.True(map.Boxes.Single(box => box.Name.StartsWith("Pay", StringComparison.Ordinal)).HasFlow);
+  }
+
+  private static CodeKey PlannedMemberNamed(OpenSystem openSystem, string name)
+  {
+    return openSystem.PlannedView!.Shown.Components
+      .SelectMany(component => component.BuildUnits)
+      .SelectMany(buildUnit => buildUnit.Code?.Nodes ?? Array.Empty<CodeNode>())
+      .Single(node => node.Name.StartsWith(name, StringComparison.Ordinal))
+      .Key;
   }
 
   private static OpenSystem OpenSystemOn(SoftwareSystem system)

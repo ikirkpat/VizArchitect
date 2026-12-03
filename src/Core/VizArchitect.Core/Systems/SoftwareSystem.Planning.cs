@@ -43,7 +43,8 @@ public sealed partial class SoftwareSystem
   private const string InsideFormat = "in a {0}";
 
   /// <summary>
-  /// Adds a code item that isn't written yet to a build unit's code or a package.
+  /// Adds a code item that isn't written yet to a build unit's code or a package. A member starts
+  /// with an empty method flow, for the plan to fill in.
   /// </summary>
   /// <param name="owner">The build unit or package.</param>
   /// <param name="parent">The item to put it in, or null for the top.</param>
@@ -77,7 +78,8 @@ public sealed partial class SoftwareSystem
     CodeNode? parentNode = ParentNodeIn(nodes, parent);
     RequireKindFits(kind, parentNode);
     (CodeKey? namespaceParent, CodeKey? folderParent) = ParentsUnder(parentNode);
-    nodes.Add(new CodeNode(key, kind, kindLabel, name.Trim(), namespaceParent, folderParent, null, description, details));
+    MethodFlow? flow = kind == CodeNodeKind.Member ? new MethodFlow(Array.Empty<FlowStep>()) : null;
+    nodes.Add(new CodeNode(key, kind, kindLabel, name.Trim(), namespaceParent, folderParent, null, description, details, flow));
     ReplaceNodes(owner, nodes);
   }
 
