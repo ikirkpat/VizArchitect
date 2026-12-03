@@ -630,6 +630,20 @@ public class OpenSystemApiPlanTests
     return new OpenSystemApi(openSystem, adapters, new FakeDiskProbe(), help);
   }
 
+  // Group "logging" holds Serilog and Dapper; NLog is in no group.
+  private static OpenSystem OpenSystemWithLogging()
+  {
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.System.SetExternalPackages(new[]
+    {
+      new ExternalPackage("Serilog", "3.1.0", false, Array.Empty<CodeNode>()),
+      new ExternalPackage("Dapper", "2.1.0", false, Array.Empty<CodeNode>()),
+      new ExternalPackage("NLog", "5.2.0", false, Array.Empty<CodeNode>()),
+    });
+    openSystem.System.AddPackageGroup(ItemId.Parse("logging"), "Logging", null, new[] { "Serilog", "Dapper" }, null);
+    return openSystem;
+  }
+
   private static SoftwareSystem SystemWithPlan()
   {
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
@@ -717,6 +731,51 @@ public class OpenSystemApiPlanTests
     // Then
     Assert.Empty(openSystem.System.PlanWithId(PlanId).Entries);
     Assert.Empty(api.Current.PackageGroups);
+  }
+
+  [Fact]
+  public void RevertPlanItem_ARenamedGroupThatLostAPackage_LeavesThePackageOut()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithLogging();
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    ItemId loggingId = ItemId.Parse("logging");
+    ItemId logId = ItemId.Parse("log");
+    api.MovePackagesToGroup(new[] { "Dapper" }, null, null);
+    api.EditPackageGroup(loggingId, logId, "Logging", null);
+
+    // When
+    api.RevertPlanItem(PlanItemRef.ForPackageGroup(logId));
+
+    // Then
+    Core.Planning.Entries.PlanEntry kept = Assert.Single(openSystem.System.PlanWithId(PlanId).Entries);
+    Assert.Equal(Core.Planning.PlanItemRef.ForPackageMembership("Dapper"), kept.Item);
+    PackageGroupDto group = Assert.Single(api.Current.PackageGroups);
+    Assert.Equal(loggingId, group.Id);
+    Assert.Equal(new[] { "Serilog" }, group.PackageNames);
+  }
+
+  [Fact]
+  public void RevertPlanItem_ARenamedGroupWithAPackageMovedIn_LeavesNoEntryNamingTheNewId()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithLogging();
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    ItemId loggingId = ItemId.Parse("logging");
+    ItemId logId = ItemId.Parse("log");
+    api.MovePackagesToGroup(new[] { "NLog" }, loggingId, null);
+    api.EditPackageGroup(loggingId, logId, "Logging", null);
+
+    // When
+    api.RevertPlanItem(PlanItemRef.ForPackageGroup(logId));
+
+    // Then
+    Assert.Empty(openSystem.System.PlanWithId(PlanId).Entries);
+    PackageGroupDto group = Assert.Single(api.Current.PackageGroups);
+    Assert.Equal(loggingId, group.Id);
+    Assert.Equal(new[] { "Serilog", "Dapper" }, group.PackageNames);
   }
 
   [Fact]

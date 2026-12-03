@@ -40,7 +40,7 @@ public static class PlanChangeTree
       PlanItemRef? place = ShownEntryOf(changed, shown);
       while (place is not null && !parents.ContainsKey(place))
       {
-        PlanItemRef? parent = TreeParentOf(place, shown, actual);
+        PlanItemRef? parent = TreeParentOf(place, shown);
         parents[place] = parent;
         place = parent;
       }
@@ -100,23 +100,15 @@ public static class PlanChangeTree
     return outermostRemoved ?? TypeOfMember(place, shown);
   }
 
-  // A link sits under the box its source is drawn in (the system, when that's the source); a
-  // package's place in a group under the group it joins, or else the group it leaves; everything
-  // else under what holds it.
-  private static PlanItemRef? TreeParentOf(PlanItemRef place, SoftwareSystem shown, SoftwareSystem actual)
+  // A link sits under the box its source is drawn in (the system, when that's the source);
+  // everything else under what holds it, so a package's place in a group sits under the group it's
+  // in, or under the system when it's in none.
+  private static PlanItemRef? TreeParentOf(PlanItemRef place, SoftwareSystem shown)
   {
     if (place.Link is not null)
     {
       PlanItemRef source = PlanItemRef.ForEnd(place.Link.Source);
       return source.ParentOf(shown) ?? source;
-    }
-
-    if (place.Kind == ItemKind.PackageGroupMember
-      && shown.GroupOfPackage(place.PackageName!) is null
-      && actual.GroupOfPackage(place.PackageName!) is PackageGroup left
-      && shown.PackageGroups.Any(group => group.Id == left.Id))
-    {
-      return PlanItemRef.ForPackageGroup(left.Id);
     }
 
     return place.ParentOf(shown);

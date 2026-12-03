@@ -97,3 +97,12 @@ the change list and its status, but not when the group is reverted.
 On the checklist item "fits the Reproduction Steps": the steps as recorded (ID change alone) do
 **not** reproduce the bug. It reproduces when step 3 also takes a package out of the group. This
 is recorded here rather than by editing `symptoms.md`.
+
+### Attempt 2 — 2026-12-03
+
+Not a new investigation: the root cause (the change list and status tie a package to the group it
+left, while revert doesn't) still stands. The user's feedback settled which side is right: "once it
+moves out of A, nothing done to A may effect that package." So the fix is to remove the tie to the
+group a package left (`PlannedSystem.cs:194` and `PlanChangeTree.cs:114` above), not to make revert
+follow it.
+

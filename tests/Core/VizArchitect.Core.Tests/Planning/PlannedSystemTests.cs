@@ -14,6 +14,9 @@ public class PlannedSystemTests
   private static readonly PlanItemRef Core = PlanItemRef.ForBuildUnit(BillingId, ItemId.Parse("core"));
   private static readonly PlanItemRef TheSystem = PlanItemRef.ForSystem(ItemId.Parse("shop"));
   private static readonly CodeOwner Api = CodeOwner.ForBuildUnit(ItemId.Parse("orders"), ItemId.Parse("api"));
+  private static readonly ItemId LoggingId = ItemId.Parse("logging");
+  private static readonly PlanItemRef Logging = PlanItemRef.ForPackageGroup(LoggingId);
+  private static readonly PlanItemRef Dapper = PlanItemRef.ForPackageMembership("Dapper");
 
   [Fact]
   public void StatusOf_AddedIsNew()
@@ -331,6 +334,43 @@ public class PlannedSystemTests
     }
 
     return names;
+  }
+
+  [Fact]
+  public void StatusOf_AGroupThatOnlyLostAPackage_IsUnchanged()
+  {
+    // Given
+    PlanEntry dapperLeaves = PlanEntry.For(Dapper, PlanEntryChange.Changed, Fields((PlanFields.GroupId, null)));
+    PlannedSystem planned = OverlayMerge.Build(ShopWithLogging(), PlanWith(dapperLeaves));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(Logging);
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Unchanged }, status.Statuses);
+  }
+
+  [Fact]
+  public void EntriesInside_AGroup_LeavesOutPackagesThatLeftIt()
+  {
+    // Given
+    PlanEntry dapperLeaves = PlanEntry.For(Dapper, PlanEntryChange.Changed, Fields((PlanFields.GroupId, null)));
+    PlanEntry renamed = PlanEntry.For(Logging, PlanEntryChange.Changed, Fields((PlanFields.Name, "Log writers")));
+    PlannedSystem planned = OverlayMerge.Build(ShopWithLogging(), PlanWith(dapperLeaves, renamed));
+
+    // When
+    IReadOnlyList<PlanEntry> inside = planned.EntriesInside(Logging);
+
+    // Then
+    Assert.Equal(new[] { renamed }, inside);
+  }
+
+  // Group "logging" holds Serilog and Dapper.
+  private static SoftwareSystem ShopWithLogging()
+  {
+    SoftwareSystem actual = ShopWithPackages("Serilog", "Dapper");
+    actual.AddPackageGroup(LoggingId, "Logging", null, new[] { "Serilog", "Dapper" }, null);
+    return actual;
   }
 
   private static PlannedSystem PlannedShop(params PlanEntry[] entries) => OverlayMerge.Build(Shop(), PlanWith(entries));

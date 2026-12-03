@@ -1,4 +1,4 @@
-# System architecture: reverting a package group takes back every change under it (bug 002)
+# System architecture: a package taken out of a group has nothing more to do with it (bug 002)
 
 ```mermaid
 flowchart LR
@@ -6,12 +6,12 @@ flowchart LR
   subgraph Desktop["VizArchitect.App.Desktop (unchanged)"]
     List["Change list + Revert Change"]
   end
-  Cli["VizArchitect.App.Cli (unchanged): package-group revert"]
+  Cli["VizArchitect.App.Cli (unchanged): system show, package-group revert"]
   subgraph CoreMod["VizArchitect.Core"]
     Api["OpenSystemApi (unchanged): RevertPlanItem, PlanChanges, plan statuses"]
     Revert["RevertPlanItemChange (unchanged)"]
-    Planned["PlannedSystem [CHANGED]: GroupLeftBy [NEW], one rule for 'under a group'"]
-    Tree["PlanChangeTree [CHANGED]: asks PlannedSystem"]
+    Planned["PlannedSystem [CHANGED]: a membership change is only under the group the package is in now"]
+    Tree["PlanChangeTree [CHANGED]: lists a membership change where the package is now"]
   end
   Disk[(plans/<id>.vap)]
 
@@ -24,29 +24,25 @@ flowchart LR
 
 Notes:
 
-- **The fix is one rule in one place.** `PlannedSystem.GroupLeftBy(place)` gives, for a package
-  membership change, the shown place of the group the package was in in the actual state. It's null
-  when the package is still in that group, or the group isn't shown. The group is found through the
-  plan's renames (`ShownPlaceOf`), so a group the plan gives a new ID still matches.
-- **Three readers use that rule**, so they can't disagree again:
-  - `EntriesInside`: an entry is also inside the group its package left, so Revert Change on that
-    group takes it back;
-  - `FindPlacesHoldingChanges`: the group a package left is "modified", by its shown ID;
-  - `PlanChangeTree.TreeParentOf`: a package in no group now is listed under the group it left.
-- A package moved from group A to group B stays listed under B (a change has one place in the
-  list), but it counts as a change under A too: A is "modified", and reverting A takes the move back.
-  That follows the request: each package the plan takes out of a group is under that group.
-- `RevertPlanItemChange`, `OpenSystemApi`, the desktop and the CLI don't change: they already go
-  through `EntriesInside` and `PlanChanges`, so the desktop's "how many changes" question and the
-  CLI's `package-group revert` get the fix for free.
+- **One rule, already in the code:** a package's membership change belongs to the group the package
+  is in now (`PlanItemRef.ParentOf` in the shown system), and to no other group. A package in no
+  group sits under the system.
+- **The fix removes the two places that broke that rule**, both from request 014:
+  - `PlannedSystem.FindPlacesHoldingChanges` marked the group a package left as "modified";
+  - `PlanChangeTree.TreeParentOf` listed a package in no group under the group it left.
+- `EntriesInside`, which Revert Change uses, already follows the rule, so reverting a group leaves a
+  package taken out of it alone. It goes back to its request-014 form (the first version of this fix
+  had added the group a package left).
+- `PlannedSystem.GroupLeftBy`, added by the first version of this fix, goes away: nothing needs the
+  group a package left any more.
+- `RevertPlanItemChange`, `OpenSystemApi`, the desktop and the CLI don't change.
 - No Api signature, data store or file format changes. No endpoints, so no API contract. No new
   module, service or test suite.
 
 ## Decisions
 
-None. The rule belongs in `PlannedSystem`, which already owns "what's inside an item" and plan
-statuses (`docs/architecture/modules/VizArchitect.Core.md`, Planning); no other option follows the
-conventions without duplicating the rule.
+None. The rule already exists (`PlanItemRef.ParentOf`); the fix only stops two readers from
+overriding it (`docs/architecture/modules/VizArchitect.Core.md`, Planning).
 
 ## Completion checks
 
@@ -57,6 +53,7 @@ conventions without duplicating the rule.
 - [x] C5 the design follows `docs/conventions/` and `docs/architecture/`, except where a decided decision chose otherwise.
 - [x] C6 no decision is deferred.
 
-**Fixed while checking:** C1: added a flow for request action 3 (reverting an ID change leaves no
-package naming the new ID), which already works, so it's a guard flow. C4: added the Core module
-doc line about membership changes counting under the group they left.
+**Fixed while checking:** Reworked from the user's feedback (2026-12-03): the first version made
+reverting a group take back packages taken out of it. C1: flows now cover reverting a group (action
+1), seeing a package taken out (action 2) and the ID-change guard (action 3). C4: the Core module
+doc's membership sentence is rewritten to the new rule.

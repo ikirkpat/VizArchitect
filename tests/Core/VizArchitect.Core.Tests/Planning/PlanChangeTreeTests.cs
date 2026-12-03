@@ -32,7 +32,26 @@ public class PlanChangeTreeTests
     PlanChangeNode nlog = Assert.Single(logging.Children);
     Assert.Equal("NLog", nlog.Name);
     Assert.Equal(PlanItemRef.ForPackageMembership("NLog"), nlog.Item);
-    PlanChangeNode left = Assert.Single(leaveRoot.Children, node => node.Item == PlanItemRef.ForPackageGroup(LoggingId));
-    Assert.Equal("Serilog", Assert.Single(left.Children).Name);
+    PlanChangeNode serilog = Assert.Single(leaveRoot.Children);
+    Assert.Equal(PlanItemRef.ForPackageMembership("Serilog"), serilog.Item);
+  }
+
+  [Fact]
+  public void Build_APackageTakenOutOfAGroup_IsListedUnderTheSystem()
+  {
+    // Given
+    SoftwareSystem actual = ShopWithPackages("Serilog", "Dapper");
+    actual.AddPackageGroup(LoggingId, "Logging", null, new[] { "Serilog", "Dapper" }, null);
+    PlanEntry dapperLeaves = PlanEntry.For(PlanItemRef.ForPackageMembership("Dapper"), PlanEntryChange.Changed, Fields((PlanFields.GroupId, null)));
+    PlanEntry renamed = PlanEntry.For(PlanItemRef.ForPackageGroup(LoggingId), PlanEntryChange.Changed, Fields((PlanFields.Name, "Log writers")));
+    PlannedSystem planned = OverlayMerge.Build(actual, PlanWith(dapperLeaves, renamed));
+
+    // When
+    PlanChangeNode root = Assert.Single(planned.ChangeTree());
+
+    // Then
+    PlanChangeNode group = Assert.Single(root.Children, node => node.Item == PlanItemRef.ForPackageGroup(LoggingId));
+    Assert.Empty(group.Children);
+    Assert.Contains(root.Children, node => node.Item == PlanItemRef.ForPackageMembership("Dapper"));
   }
 }

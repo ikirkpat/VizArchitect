@@ -4,15 +4,14 @@
 classDiagram
   class PlannedSystem {
     Shown
-    ShownPlaceOf(actualPlace)
-    EntriesInside(shownPlace) CHANGED
+    EntriesInside(shownPlace)
     StatusOf(shownPlace)
-    GroupLeftBy(shownPlace) NEW
+    GroupLeftBy(shownPlace) REMOVED
     -FindPlacesHoldingChanges() CHANGED
   }
   class PlanChangeTree {
     Build(planned, actual)
-    -TreeParentOf(place, planned) CHANGED
+    -TreeParentOf(place, shown) CHANGED
   }
   class RevertPlanItemChange {
     ApplyTo(system)
@@ -21,32 +20,23 @@ classDiagram
     ParentOf(system)
     IsInside(place, system)
   }
-  class ShownPlaces {
-    ShownOf(actualPlace)
-  }
   class SoftwareSystem {
     GroupOfPackage(name)
-    PackageGroups
   }
-  class PackageGroup
   class PackageMembershipEntry
   class PlanEntry
 
   RevertPlanItemChange ..> PlannedSystem : EntriesInside
-  PlanChangeTree ..> PlannedSystem : GroupLeftBy
-  PlannedSystem --> ShownPlaces
+  PlanChangeTree ..> PlanItemRef : ParentOf
   PlannedSystem ..> PlanItemRef : ParentOf, IsInside
-  PlannedSystem ..> SoftwareSystem : actual.GroupOfPackage
-  SoftwareSystem *-- PackageGroup
+  PlanItemRef ..> SoftwareSystem : GroupOfPackage
   PlanEntry <|-- PackageMembershipEntry
   PlannedSystem --> PlanEntry
 ```
 
-**`GroupLeftBy(shownPlace)` [NEW]**: for a `PackageGroupMember` place only. Let `left` be
-`actual.GroupOfPackage(name)`. Returns `ShownPlaceOf(ForPackageGroup(left.Id))` when `left` exists,
-that place is a group in `Shown`, and `Shown.GroupOfPackage(name)` isn't that group; else null.
-
-- `EntriesInside`: a pair also matches when `GroupLeftBy(pair.Place) == shownPlace`.
-- `FindPlacesHoldingChanges`: adds `GroupLeftBy(changedPlace)` instead of the actual-ID group ref.
-- `TreeParentOf`: a membership whose package is in no group in `Shown` takes `GroupLeftBy` as its
-  parent; otherwise as today. It receives the `PlannedSystem` instead of comparing actual IDs itself.
+- `FindPlacesHoldingChanges` [CHANGED]: no longer adds the group a package left; a membership
+  change marks only its parents in `Shown` (the group it's in now, then the system).
+- `TreeParentOf` [CHANGED]: no special case for memberships; every item's tree parent is
+  `ParentOf(shown)`, so a package in no group is listed under the system.
+- `EntriesInside`: back to "the place itself or inside it in `Shown`".
+- `GroupLeftBy` [REMOVED], with its tests.

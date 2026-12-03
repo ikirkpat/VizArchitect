@@ -25,7 +25,9 @@ list, "plan status" (`PlanStatus`, `planStatus` in the command-line app) for how
   removed with it.
 - A box is "modified" whenever the plan changes anything inside it, up to the system itself. A
   member's change is never listed on its own; its type is listed as modified.
-- A package group whose packages change in a plan is modified.
+- A package group the plan puts a package into is modified. A package the plan takes out of a group
+  is listed where it is now, not under the group it left, and reverting that group doesn't take it
+  back.
 - On the map, new is green, removed red, and modified, renamed or moved yellow, darker in scope and
   lighter outside it. A box the system doesn't own (an external system, external package or package group) keeps
   its gray fill and takes the color on its border. A rolled-up line is green only if every change

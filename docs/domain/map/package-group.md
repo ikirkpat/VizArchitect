@@ -30,8 +30,9 @@ leaves it with no packages removes it.
   items. A rolled-up "package reference" into a group never warns. No saved link ends at a group.
   Opening it sends the lines back to the packages inside.
 - It's drawn gray, because the system doesn't own it. While a plan is open, a group the plan adds,
-  changes or removes keeps its gray fill and takes a green, yellow or red border; a group whose
-  packages change in a plan is modified.
+  changes or removes keeps its gray fill and takes a green, yellow or red border; a group the plan
+  puts a package into is modified. A package the plan takes out of a group no longer belongs to it:
+  the group isn't changed by that, and reverting the group leaves the package alone.
 - When a refresh finds the code no longer uses a grouped package, the package leaves its group; a
   group that this empties is removed.
 - Box positions are never saved; membership is.

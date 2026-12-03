@@ -91,8 +91,8 @@ public class CodeMapBuilderPlanTests
   public void Build_UnderAPlan_GivesTheGroupBoxItsPlanStatus()
   {
     // Given
-    PlanEntry renamed = PlanEntry.For(PlanItemRef.ForPackageMembership("NLog"), PlanEntryChange.Changed, Fields((PlanFields.GroupId, null)));
-    PlannedSystem planned = OverlayMerge.Build(ApiCallingLogging(), PlanWith(renamed));
+    PlanEntry described = PlanEntry.For(PlanItemRef.ForPackageGroup(ItemId.Parse("logging")), PlanEntryChange.Changed, Fields((PlanFields.Description, "Writes logs")));
+    PlannedSystem planned = OverlayMerge.Build(ApiCallingLogging(), PlanWith(described));
 
     // When
     CodeMap map = BuildUnder(planned);

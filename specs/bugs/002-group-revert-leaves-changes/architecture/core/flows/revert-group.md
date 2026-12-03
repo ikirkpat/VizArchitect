@@ -11,11 +11,9 @@ flowchart LR
   end
   subgraph Planning
     R --> M[OverlayMerge.Build]
-    M --> E["EntriesInside(group) CHANGED: group's own entry + memberships of packages in it + memberships of packages that left it (GroupLeftBy)"]
+    M --> E["EntriesInside(group): its own entry + memberships of packages in it now"]
   end
-  E --> K[keep the other entries]
+  E --> K["keep the rest, including packages taken out of the group"]
   K --> S[(SetPlanEntries, saved to plans/id.vap)]
   S --> Ch[Changed] --> User
 ```
-
-Nothing to revert only when the group has no own change and no package went in or out.

@@ -99,8 +99,10 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   (one record per item kind: `ComponentEntry`, `BuildUnitEntry`, `ExternalSystemEntry`,
   `SystemDetailsEntry`, `ExternalPackageEntry`, `CodeNodeEntry`, `LinkEntry`, `PackageGroupEntry`,
   `PackageMembershipEntry`) is `Added`, `Removed` or `Changed` for one `PlanItemRef`, the item as
-  the actual state names it. A membership entry is one package name's group (null for none), is
-  listed under its group, and makes the group modified.
+  the actual state names it. A membership entry is one package name's group (null for none). It
+  belongs only to the group the package is in now: that group is modified, reverting it takes the
+  entry back, and the change list shows it there. A package in no group is listed under the system.
+  The group a package left isn't changed by it.
   `PlanEditor.Fold` turns an edit made under a plan into that item's entry. `OverlayMerge.Build`
   copies the actual state and applies the entries through `SoftwareSystem`'s methods by `Rank`
   (removals marked, not deleted; then renames and moves; then edits; then additions; parents
