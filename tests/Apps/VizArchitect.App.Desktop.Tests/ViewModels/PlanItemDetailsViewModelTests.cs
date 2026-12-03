@@ -13,6 +13,7 @@ public class PlanItemDetailsViewModelTests
   private static readonly CodeScopeRef ApiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(Api));
   private static readonly CodeKey CartKey = CodeKey.Parse("T:Shop.Cart");
   private static readonly CodeBoxRef Cart = CodeBoxRef.ForNode(Api, CartKey);
+  private static readonly CodeBoxRef PlaceMember = CodeBoxRef.ForNode(Api, CodeKey.Parse("M:Shop.Cart.Place"));
   private static readonly PaletteItemViewModel ClassItem = new PaletteItemViewModel(PaletteItemKind.Code, "«class»", CodeNodeKind.Type);
 
   private static readonly PlanningHelpDto TypeHelp = new PlanningHelpDto(new[]
@@ -125,6 +126,64 @@ public class PlanItemDetailsViewModelTests
     Assert.False(details.IsShown);
     Assert.False(details.IsDraft);
     Assert.Empty(openSystem.PlanWrites);
+  }
+
+  [Fact]
+  public void Step_Apply_CallsEditFlowStep()
+  {
+    // Given
+    FakeOpenSystem openSystem = SystemWithPlanOpen();
+    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem);
+    details.Select(DecisionStepBox());
+    details.StepText = "order.IsPaid";
+
+    // When
+    details.ApplyCommand.Execute(null);
+
+    // Then
+    Assert.True(details.IsStep);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.EditFlowStep), write.Method);
+    Assert.Equal(new FlowStepRef(PlaceMember, "1"), write.Arguments[0]);
+    Assert.Equal(new FlowStepDraft(PlaceMember, FlowNodeKind.Decision, null, "order.IsPaid", null, new FlowPlace(null, 0, null)), write.Arguments[1]);
+  }
+
+  [Fact]
+  public void Step_Refused_ShowsReasonUnderFields()
+  {
+    // Given
+    FakeOpenSystem openSystem = SystemWithPlanOpen();
+    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem);
+    details.Select(DecisionStepBox());
+    openSystem.ClosePlan();
+    details.StepText = "order.IsPaid";
+
+    // When
+    details.ApplyCommand.Execute(null);
+
+    // Then
+    Assert.Equal(FakeOpenSystem.NoPlanOpenReason, details.Error);
+    Assert.True(details.IsShown);
+  }
+
+  private static MapBoxViewModel DecisionStepBox()
+  {
+    FlowNodeDto decision = new FlowNodeDto(
+      "0.1",
+      "step:0.1",
+      FlowNodeKind.Decision,
+      "paid",
+      "paid",
+      null,
+      null,
+      Array.Empty<FlowBranchDto>(),
+      null,
+      false,
+      false,
+      null,
+      null,
+      new FlowStepRef(PlaceMember, "1"));
+    return MapBoxViewModel.ForFlowNode(decision);
   }
 
   private static FakeOpenSystem SystemWithPlanOpen()

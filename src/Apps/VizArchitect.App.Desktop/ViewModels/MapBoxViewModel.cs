@@ -89,10 +89,12 @@ public sealed class MapBoxViewModel
     bool canCollapse,
     bool isCollapsed,
     CodeSpotDto? spot,
-    PlanStatusDto? planStatus)
+    PlanStatusDto? planStatus,
+    FlowNodeDto? flowNode = null)
   {
     CanExpand = canCollapse;
     IsFlowCollapsed = isCollapsed;
+    FlowNode = flowNode;
     Key = key;
     Name = name;
     Shape = shape;
@@ -162,7 +164,8 @@ public sealed class MapBoxViewModel
       node.CanCollapse,
       node.IsCollapsed,
       node.Spot,
-      node.PlanStatus);
+      node.PlanStatus,
+      node);
   }
 
   /// <summary>
@@ -292,6 +295,11 @@ public sealed class MapBoxViewModel
   /// On a method flow level, the key of the class box the node sits in, or null.
   /// </summary>
   public string? ClassBoxId { get; }
+
+  /// <summary>
+  /// On a method flow level, the node the box stands for; null for a class box and on other levels.
+  /// </summary>
+  public FlowNodeDto? FlowNode { get; }
 
   /// <summary>
   /// Whether the box has contents that can be opened or expanded.

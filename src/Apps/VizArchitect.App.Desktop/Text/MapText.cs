@@ -86,6 +86,15 @@ public static class MapText
   /// <summary>Shows the level below the selected item: a box menu item.</summary>
   public const string Open = "Open";
 
+  /// <summary>The details panel's label for a flow step's condition or keyword.</summary>
+  public const string DetailsStepText = "Condition or keyword";
+
+  /// <summary>The details panel's label for the member a member use uses.</summary>
+  public const string DetailsUses = "Uses";
+
+  /// <summary>The hint in the box that searches for the member a member use uses.</summary>
+  public const string DetailsUsesSearch = "Search for a member…";
+
   /// <summary>The condition a decision dropped from the palette starts with, to be changed in the details panel.</summary>
   public const string NewDecisionCondition = "condition";
 

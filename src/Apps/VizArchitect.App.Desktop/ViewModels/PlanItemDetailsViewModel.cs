@@ -9,9 +9,9 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.App.Desktop.ViewModels;
 
 /// <summary>
-/// The details panel: the fields of a palette draft not yet sent to Core, or of the code item or
-/// package selected under a plan. Apply sends the draft or the changes; Core's refusal shows in
-/// <see cref="Error"/>. Escape, or selecting something else, drops a draft.
+/// The details panel: the fields of a palette draft not yet sent to Core, or of the code item,
+/// package or method flow step selected under a plan. Apply sends the draft or the changes; Core's
+/// refusal shows in <see cref="Error"/>. Escape, or selecting something else, drops a draft.
 /// </summary>
 public partial class PlanItemDetailsViewModel : ObservableObject
 {
@@ -19,6 +19,7 @@ public partial class PlanItemDetailsViewModel : ObservableObject
   private PaletteItemViewModel? draftItem;
   private PlanDraftPlace draftPlace = PlanDraftPlace.None;
   private MapBoxViewModel? selected;
+  private FlowNodeDto? selectedStep;
   private string shownParentText = string.Empty;
 
   [ObservableProperty]
@@ -28,6 +29,10 @@ public partial class PlanItemDetailsViewModel : ObservableObject
   [NotifyPropertyChangedFor(nameof(HasKind))]
   [NotifyPropertyChangedFor(nameof(HasDescription))]
   [NotifyPropertyChangedFor(nameof(HasParent))]
+  [NotifyPropertyChangedFor(nameof(IsStep))]
+  [NotifyPropertyChangedFor(nameof(HasName))]
+  [NotifyPropertyChangedFor(nameof(HasStepText))]
+  [NotifyPropertyChangedFor(nameof(HasUses))]
   private bool isShown;
 
   [ObservableProperty]
@@ -54,12 +59,16 @@ public partial class PlanItemDetailsViewModel : ObservableObject
   [ObservableProperty]
   private string? error;
 
+  [ObservableProperty]
+  private string? stepText;
+
   /// <summary>
   /// Creates the panel for an open system.
   /// </summary>
   public PlanItemDetailsViewModel(IOpenSystem openSystem)
   {
     this.openSystem = openSystem;
+    UsesPicker = new FlowUsesPicker(openSystem);
   }
 
   /// <summary>Whether it shows a draft from the palette, rather than an item on the map.</summary>
@@ -74,8 +83,23 @@ public partial class PlanItemDetailsViewModel : ObservableObject
   /// <summary>Whether the item is a code item, with a kind label and detail fields.</summary>
   public bool HasKind => IsShown && ShownKind == PaletteItemKind.Code;
 
-  /// <summary>Whether the item has a description.</summary>
-  public bool HasDescription => IsShown && ShownKind != PaletteItemKind.ExternalPackage;
+  /// <summary>Whether the item has a description: anything but a package or a flow step.</summary>
+  public bool HasDescription => IsShown && !IsStep && ShownKind != PaletteItemKind.ExternalPackage;
+
+  /// <summary>Whether it shows a method flow step, selected or drafted.</summary>
+  public bool IsStep => IsShown && (selectedStep is not null || draftItem?.Kind == PaletteItemKind.MemberUse);
+
+  /// <summary>Whether the item has a name of its own to type: anything but a flow step.</summary>
+  public bool HasName => IsShown && !IsStep;
+
+  /// <summary>Whether the step has text: a decision's or loop's condition, or an exit's keyword.</summary>
+  public bool HasStepText => IsStep && StepKind is FlowNodeKind.Decision or FlowNodeKind.Loop or FlowNodeKind.Exit;
+
+  /// <summary>Whether the step uses a member, picked with <see cref="UsesPicker"/>.</summary>
+  public bool HasUses => IsStep && StepKind == FlowNodeKind.MemberUse;
+
+  /// <summary>Picks the member a member use uses.</summary>
+  public FlowUsesPicker UsesPicker { get; }
 
   /// <summary>Whether the item is a code item on the map, which can move to another parent.</summary>
   public bool HasParent => IsShown && !IsDraft && ShownKind == PaletteItemKind.Code;
@@ -85,6 +109,8 @@ public partial class PlanItemDetailsViewModel : ObservableObject
 
   /// <summary>The code item's detail fields, from the planning help.</summary>
   public ObservableCollection<PlanDetailFieldViewModel> Details { get; } = new ObservableCollection<PlanDetailFieldViewModel>();
+
+  private FlowNodeKind? StepKind => selectedStep?.Kind ?? (draftItem?.Kind == PaletteItemKind.MemberUse ? FlowNodeKind.MemberUse : null);
 
   private PaletteItemKind? ShownKind
   {
@@ -128,6 +154,12 @@ public partial class PlanItemDetailsViewModel : ObservableObject
   public void Select(MapBoxViewModel? box)
   {
     Clear();
+    if (openSystem.OpenPlanId is not null && box?.FlowNode is FlowNodeDto flowNode && flowNode.Step is not null)
+    {
+      ShowStep(flowNode);
+      return;
+    }
+
     if (openSystem.OpenPlanId is null || box?.Node is not CodeBoxRef node || !CanShow(node))
     {
       IsShown = false;
@@ -158,6 +190,13 @@ public partial class PlanItemDetailsViewModel : ObservableObject
         AddDraft(draftItem);
         Clear();
         IsShown = false;
+        return;
+      }
+
+      if (selectedStep is not null)
+      {
+        ApplyToStep(selectedStep);
+        Error = null;
         return;
       }
 
@@ -203,6 +242,9 @@ public partial class PlanItemDetailsViewModel : ObservableObject
     draftItem = null;
     draftPlace = PlanDraftPlace.None;
     selected = null;
+    selectedStep = null;
+    StepText = null;
+    UsesPicker.Clear();
     shownParentText = string.Empty;
     IdText = string.Empty;
     Name = string.Empty;
@@ -213,6 +255,24 @@ public partial class PlanItemDetailsViewModel : ObservableObject
     KindLabels.Clear();
     Details.Clear();
     KindLabel = null;
+  }
+
+  private void ShowStep(FlowNodeDto step)
+  {
+    selectedStep = step;
+    Title = step.Name;
+    StepText = step.Text;
+    IsShown = true;
+  }
+
+  // A step keeps its place when it's edited; only what it uses and its text change.
+  private void ApplyToStep(FlowNodeDto step)
+  {
+    FlowStepRef stepRef = step.Step!.Value;
+    CodeBoxRef? uses = step.Kind == FlowNodeKind.MemberUse ? UsesPicker.Picked ?? step.Box : null;
+    string? name = step.Kind == FlowNodeKind.InnerFunction ? step.Name : null;
+    FlowStepDraft draft = new FlowStepDraft(stepRef.Member, step.Kind, uses, OptionalTextOf(StepText), name, new FlowPlace(null, 0, null));
+    openSystem.EditFlowStep(stepRef, draft);
   }
 
   private void ShowPackage(string key)
@@ -294,6 +354,10 @@ public partial class PlanItemDetailsViewModel : ObservableObject
         break;
       case PaletteItemKind.ExternalPackage:
         openSystem.AddExternalPackage(Name, Version);
+        break;
+      case PaletteItemKind.MemberUse:
+        FlowStepDraft draft = new FlowStepDraft(draftPlace.FlowMember!.Value, FlowNodeKind.MemberUse, UsesPicker.Picked, null, null, draftPlace.FlowPlace!.Value);
+        openSystem.AddFlowStep(draft);
         break;
       default:
         openSystem.AddCodeNode(draftPlace.Owner!.Value, draftPlace.Parent, item.CodeKind!.Value, KindLabel ?? item.Label, Name, shownDescription, DetailValues());

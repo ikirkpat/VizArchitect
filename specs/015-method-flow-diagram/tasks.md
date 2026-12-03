@@ -298,10 +298,14 @@ model tests with `FakeOpenSystem`; UI tests for drop and drag.
   - *Note:* RED: compile fails on missing MoveStep, PlanDraftPlace.InFlow/NeedsNoDraft, line drop, default texts
 - [x] T101 [A8] GREEN: `FlowPlace` from drop target, drop and move handlers, Remove in `MethodFlowLevelViewModel`; dragging a step starts with no Core call (0.5 s start limit); drop wiring in `MapCanvas` with `MapDropSpot`.
   - *Note:* GREEN: 459 pass; drop/move/remove + Revert Change ref on the flow level, line drops and step drag-release in MapCanvas; an empty branch has no line to drop on; refactor: none needed
-- [ ] T102 [A8] RED (unit): `PlanItemDetailsViewModelTests.Step_Apply_CallsEditFlowStep`, `Step_Refused_ShowsReasonUnderFields`, `FlowUsesPickerTests.Search_ListsFindResults` in `DeskTests/ViewModels/`. Fails today: details panel has no step mode; no picker.
-- [ ] T103 [A8] GREEN: step mode in `PlanItemDetailsViewModel.cs`; add `Desktop/ViewModels/FlowUsesPicker.cs` over `IOpenSystem.Find`; Revert Change on steps through `PlanReverter`.
-- [ ] T104 [A8] RED (UI): `MethodFlowPlanTests.DropDecisionFromPalette_ShowsAGreenDecision` and `DragStepOntoAnotherNode_MovesIt` in `UiTests/MethodFlowPlanTests.cs`. Fails today: no flow palette or drop.
-- [ ] T105 [A8] REFACTOR: tidy, re-run `DeskTests` and `UiTests`.
+- [x] T102 [A8] RED (unit): `PlanItemDetailsViewModelTests.Step_Apply_CallsEditFlowStep`, `Step_Refused_ShowsReasonUnderFields`, `FlowUsesPickerTests.Search_ListsFindResults` in `DeskTests/ViewModels/`. Fails today: details panel has no step mode; no picker.
+  - *Note:* RED: no IsStep/StepText step mode, no FlowUsesPicker
+- [x] T103 [A8] GREEN: step mode in `PlanItemDetailsViewModel.cs`; add `Desktop/ViewModels/FlowUsesPicker.cs` over `IOpenSystem.Find`; Revert Change on steps through `PlanReverter`.
+  - *Note:* Done. Revert Change on a step goes through MethodFlowLevelViewModel.PlanItemOf (from T100). Refactor: none needed.
+- [x] T104 [A8] RED (UI): `MethodFlowPlanTests.DropDecisionFromPalette_ShowsAGreenDecision` and `DragStepOntoAnotherNode_MovesIt` in `UiTests/MethodFlowPlanTests.cs`. Fails today: no flow palette or drop.
+  - *Note:* Guard tests: both pass at once, since the flow palette, drop and drag-to-move landed in T098-T101 (UI tests 165 -> 167).
+- [x] T105 [A8] REFACTOR: tidy, re-run `DeskTests` and `UiTests`.
+  - *Note:* Refactor: none needed. DeskTests 462 pass, UiTests 167 pass.
 
 ## Phase 11: A9 — `flow show` (request 8.1)
 
