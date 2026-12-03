@@ -78,7 +78,11 @@ public sealed class CodeSpotFinder
     return box with { Children = children, Spot = spot };
   }
 
-  private CodeSpotDto? SpotOf(CodeBoxRef box)
+  /// <summary>
+  /// Where a code box's code is: a build unit's project file, a code file, or the line a type or
+  /// member is declared on. Null when it has no code of the system's to open, such as a package's.
+  /// </summary>
+  public CodeSpotDto? SpotOf(CodeBoxRef box)
   {
     BuildUnit? buildUnit = BuildUnitOf(box.Owner);
     if (buildUnit is null)
@@ -108,6 +112,30 @@ public sealed class CodeSpotFinder
       default:
         return null;
     }
+  }
+
+  /// <summary>
+  /// Where a step of a member's method flow is: its own line, in the file the member is written
+  /// in. Null for a package's member.
+  /// </summary>
+  /// <param name="member">The member the step is in.</param>
+  /// <param name="line">The step's line.</param>
+  public CodeSpotDto? SpotOfStep(CodeBoxRef member, int line)
+  {
+    BuildUnit? buildUnit = BuildUnitOf(member.Owner);
+    if (buildUnit is null || member.Key is null)
+    {
+      return null;
+    }
+
+    CodeOwner owner = CodeOwner.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id);
+    CodeNode? node = index.NodeOf(owner, member.Key);
+    if (node?.Spot is null)
+    {
+      return new CodeSpotDto(null, null, null, RefreshNeededProblem);
+    }
+
+    return SpotAt(node.Spot.File, line);
   }
 
   private CodeSpotDto? BuildUnitSpot(BuildUnit buildUnit)

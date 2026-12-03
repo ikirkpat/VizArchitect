@@ -117,6 +117,33 @@ public class MethodFlowTests
     Assert.Equal(BoxLook.Normal, canvas.LookOf("0.0.1"));
   }
 
+  [AvaloniaFact]
+  public void NodeMenu_HasOpenInEditor()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithOrdersAndItsApi(window, viewModel, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeSpotDto spot = new CodeSpotDto(null, CodePath.Parse("Shop/Order.cs"), 14, null);
+    FlowNodeDto valid = Node("0.0.0", FlowNodeKind.Decision, "valid", null) with { Spot = spot };
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, new FlowBranchDto(null, new[] { valid }));
+    openSystem.ScriptMethodFlow(Place, new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), Array.Empty<CodeCrumbDto>()));
+    viewModel.Map.OpenFlowLevel(Place);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    MapCanvas canvas = CanvasOf(window);
+
+    // When
+    RightClickAt(window, canvas, canvas.LaidOutBoxes["0.0.0"].Center);
+
+    // Then
+    List<object?> headers = canvas.BoxMenu!.GetRealizedContainers().OfType<MenuItem>().Select(item => item.Header).ToList();
+    Assert.Contains(MapText.OpenInEditor, headers);
+  }
+
   // Place() as Core gives it with the "valid" decision collapsed: nothing under the decision.
   private static MethodFlowDto CollapsedPlaceFlow(CodeCrumbDto[] orderPath)
   {
@@ -158,6 +185,14 @@ public class MethodFlowTests
     Point windowPoint = canvas.TranslatePoint(canvas.Viewport.ToScreenPoint(mapPoint), window)!.Value;
     window.MouseDown(windowPoint, MouseButton.Left);
     window.MouseUp(windowPoint, MouseButton.Left);
+    Dispatcher.UIThread.RunJobs();
+  }
+
+  private static void RightClickAt(MainWindow window, MapCanvas canvas, Point mapPoint)
+  {
+    Point windowPoint = canvas.TranslatePoint(canvas.Viewport.ToScreenPoint(mapPoint), window)!.Value;
+    window.MouseDown(windowPoint, MouseButton.Right);
+    window.MouseUp(windowPoint, MouseButton.Right);
     Dispatcher.UIThread.RunJobs();
   }
 

@@ -1,4 +1,6 @@
+using VizArchitect.App.Desktop.Launching;
 using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Fakes;
 using VizArchitect.Core.Api;
@@ -218,6 +220,32 @@ public class MethodFlowLevelViewModelTests
 
     // Then
     Assert.Equal(new[] { "box-0", "box-1" }, level.Boxes.Where(level.IsHighlighted).Select(box => box.Key));
+  }
+
+  [Fact]
+  public async Task OpenInEditor_Step_OpensItsFileAtItsLine()
+  {
+    // Given
+    CodeSpotDto spot = new CodeSpotDto(Path.GetFullPath("/code/shop/src/Service.cs"), CodePath.Parse("src/Service.cs"), 14, null);
+    FlowNodeDto decision = Node("0.0.0", FlowNodeKind.Decision, "valid", null) with { Spot = spot };
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, Branch(null, decision));
+    FakeOpenSystem openSystem = OpenSystemWithFlow(new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), Array.Empty<CodeCrumbDto>()));
+    FakeMachineSettings settings = new FakeMachineSettings();
+    CodeEditorDto vsCode = new CodeEditorDto(KnownCodeEditors.VsCodeId, null);
+    settings.Editor = vsCode;
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    ScriptedCodeEditorLauncher launcher = new ScriptedCodeEditorLauncher();
+    CodeEditorOpener opener = new CodeEditorOpener(settings, launcher, new CodeEditorPicker(settings, dialogs), dialogs);
+    MethodFlowLevelViewModel level = new MethodFlowLevelViewModel(openSystem, Place, dialogs, () => CodeShowOptions.Default, opener.Open, new MapActivity(new InlineBackgroundRunner()));
+    level.SelectedBox = level.Boxes.Single(box => box.FlowPath == "0.0.0");
+
+    // When
+    bool isInMenu = level.BoxMenuItems.Any(item => item.Header == MapText.OpenInEditor);
+    await level.OpenInEditorCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.True(isInMenu);
+    Assert.Equal(new OpenedCode(spot, vsCode), Assert.Single(launcher.Opened));
   }
 
   private static FakeOpenSystem OpenSystemWithFlow(MethodFlowDto flow)

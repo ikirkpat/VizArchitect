@@ -229,12 +229,18 @@ UI test on the drawn look.
 **Goal:** every node opens at its line. **Test on its own:** Core spot test; desktop view model and
 UI menu tests.
 
-- [ ] T074 [A6] RED (unit): `OpenSystemApiTests.MethodFlowFor_Step_HasASpotAtItsLine` and `MethodFlowFor_Member_HasASpotAtItsDeclaration`. Fails today: `FlowMapper` sets no spots.
-- [ ] T075 [A6] GREEN: fill `FlowNodeDto.Spot` with `CodeSpotFinder` in `FlowMapper` (a step at its member's file and its own line; a planned step has none).
-- [ ] T076 [A6] RED (unit): `MethodFlowLevelViewModelTests.OpenInEditor_Step_OpensItsFileAtItsLine`. Fails today: no Open in Editor on a flow level.
-- [ ] T077 [A6] GREEN: Open in Editor (menu and Ctrl+G) on flow nodes through `CodeEditorOpener`.
-- [ ] T078 [A6] RED (UI): `MethodFlowTests.NodeMenu_HasOpenInEditor`. Fails today: no menu item.
-- [ ] T079 [A6] REFACTOR: tidy, re-run `CoreTests`, `DeskTests`, `UiTests`.
+- [x] T074 [A6] RED (unit): `OpenSystemApiTests.MethodFlowFor_Step_HasASpotAtItsLine` and `MethodFlowFor_Member_HasASpotAtItsDeclaration`. Fails today: `FlowMapper` sets no spots.
+  - *Note:* RED: both failed with NullReferenceException (no spot)
+- [x] T075 [A6] GREEN: fill `FlowNodeDto.Spot` with `CodeSpotFinder` in `FlowMapper` (a step at its member's file and its own line; a planned step has none).
+  - *Note:* CodeSpotFinder.SpotOf made public and SpotOfStep added; FlowMapper gives member nodes their declaration and steps their own line, none for a step with no line
+- [x] T076 [A6] RED (unit): `MethodFlowLevelViewModelTests.OpenInEditor_Step_OpensItsFileAtItsLine`. Fails today: no Open in Editor on a flow level.
+  - *Note:* guard test: Open in Editor was already on the flow level's menu (T060) and the boxes carry Core's spot
+- [x] T077 [A6] GREEN: Open in Editor (menu and Ctrl+G) on flow nodes through `CodeEditorOpener`.
+  - *Note:* nothing new needed: the base level's Open in Editor command (menu and Ctrl+G) works on flow nodes through CodeEditorOpener
+- [x] T078 [A6] RED (UI): `MethodFlowTests.NodeMenu_HasOpenInEditor`. Fails today: no menu item.
+  - *Note:* guard test: passed straight away
+- [x] T079 [A6] REFACTOR: tidy, re-run `CoreTests`, `DeskTests`, `UiTests`.
+  - *Note:* nothing to tidy; CoreTests 668, DeskTests 452, UiTests 165 pass
 
 ## Phase 9: A7 — Plan changes to a flow in Core (request 7; D3, D4)
 

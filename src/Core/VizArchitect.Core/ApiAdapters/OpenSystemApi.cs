@@ -95,7 +95,7 @@ public sealed class OpenSystemApi : IOpenSystem
     MethodFlowQuery query = FlowMapper.ToQuery(request);
     MethodFlowTree tree = MethodFlowBuilder.Build(read.Shown, read.Index, query);
     IReadOnlyList<CodeCrumb> path = CodePaths.To(read.Shown, read.Index, query.Member, read.Shown.CodeGrouping);
-    return FlowMapper.ToDto(tree, read.Shown, read.Index, path);
+    return FlowMapper.ToDto(tree, read.Shown, read.Index, path, read.Spots);
   }
 
   /// <inheritdoc />

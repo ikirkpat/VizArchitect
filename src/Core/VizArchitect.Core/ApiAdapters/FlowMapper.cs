@@ -1,5 +1,6 @@
 using VizArchitect.Core.Api;
 using VizArchitect.Core.CodeMaps;
+using VizArchitect.Core.CodeSpots;
 using VizArchitect.Core.Flows;
 using VizArchitect.Core.Systems;
 using VizArchitect.Domain.Common;
@@ -8,7 +9,7 @@ namespace VizArchitect.Core.ApiAdapters;
 
 /// <summary>
 /// Maps a worked-out method flow to what the API returns, labeling each class box with where its
-/// type is.
+/// type is, and giving each node where its code is.
 /// </summary>
 public static class FlowMapper
 {
@@ -31,18 +32,19 @@ public static class FlowMapper
   /// <param name="system">The system as shown.</param>
   /// <param name="index">The shown system's code, indexed.</param>
   /// <param name="path">The way down to the member.</param>
-  public static MethodFlowDto ToDto(MethodFlowTree tree, SoftwareSystem system, CodeIndex index, IReadOnlyList<CodeCrumb> path)
+  /// <param name="spots">Finds where each node's code is on this machine.</param>
+  public static MethodFlowDto ToDto(MethodFlowTree tree, SoftwareSystem system, CodeIndex index, IReadOnlyList<CodeCrumb> path, CodeSpotFinder spots)
   {
     List<FlowClassBoxDto> boxes = tree.ClassBoxes.Select(box => ToDto(box, system, index)).ToList();
     List<CodeCrumbDto> crumbs = path.Select(CodeMapMapper.ToDto).ToList();
-    return new MethodFlowDto(ToDto(tree.Root), boxes, crumbs);
+    return new MethodFlowDto(ToDto(tree.Root, spots), boxes, crumbs);
   }
 
-  private static FlowNodeDto ToDto(FlowTreeNode node)
+  private static FlowNodeDto ToDto(FlowTreeNode node, CodeSpotFinder spots)
   {
     CodeBoxRef? box = node.Box is null ? null : CodeMapMapper.ToRef(node.Box);
     List<FlowBranchDto> branches = node.Branches
-      .Select(branch => new FlowBranchDto(branch.Label, branch.Nodes.Select(ToDto).ToList()))
+      .Select(branch => new FlowBranchDto(branch.Label, branch.Nodes.Select(child => ToDto(child, spots)).ToList()))
       .ToList();
     FlowStepRef? step = node.Step is null ? null : new FlowStepRef(CodeMapMapper.ToRef(node.Step.Member), node.Step.Key);
 
@@ -58,9 +60,26 @@ public static class FlowMapper
       node.LoopsBackTo,
       node.IsCollapsed,
       node.CanCollapse,
-      null,
+      SpotOf(node, spots),
       null,
       step);
+  }
+
+  // A node standing for a member opens at the member's declaration; any other step at its own
+  // line in its member's file. A step with no line yet, such as a planned one, has no spot.
+  private static CodeSpotDto? SpotOf(FlowTreeNode node, CodeSpotFinder spots)
+  {
+    if (node.Box is not null)
+    {
+      return spots.SpotOf(CodeMapMapper.ToRef(node.Box));
+    }
+
+    if (node.Step is null || node.Line <= 0)
+    {
+      return null;
+    }
+
+    return spots.SpotOfStep(CodeMapMapper.ToRef(node.Step.Member), node.Line);
   }
 
   private static FlowClassBoxDto ToDto(FlowClassBox box, SoftwareSystem system, CodeIndex index)
