@@ -430,7 +430,18 @@ flows; it isn't a member of the map.
 
 ## Non-functional requirements
 
-None.
+From feedback (added 2026-12-03), clarified in OQ28–OQ30. All times are measured in a release build.
+
+- **Finishing an action:** every action in this feature finishes in under 1 second, for a method
+  flow of up to 200 nodes. This covers scoping into a method, collapsing and opening branches,
+  selecting and highlighting copies, Open in Editor, and every planned flow edit (adding, removing,
+  reordering and moving steps). It doesn't cover generating or refreshing a build unit (OQ28).
+- **Starting an action:** the first response to a click that starts an action, such as starting to
+  drag a step to move it, comes in under 0.5 seconds.
+- **Progress:** whenever an action takes longer than 0.25 seconds, whatever the flow's size, the
+  architect sees that it's in progress (OQ29).
+- **Command-line app:** each method flow command (reporting a flow, editing one in a plan) finishes
+  in under 1 second for a flow of up to 200 nodes (OQ30).
 
 ## Open questions
 
@@ -529,6 +540,17 @@ None.
   step?
   - **Answer:** Yes. Adding a method's first use of a member adds a planned "calls" link; removing
     its last use removes it.
+- **OQ28** (non-functional requirements, from feedback): Does the 1-second limit on "any completion
+  of an action" cover generating or refreshing a build unit, which now also reads every method's
+  flow?
+  - **Answer:** No. Generate and refresh are excluded.
+- **OQ29** (non-functional requirements, from feedback): Does the 1-second limit hold however big
+  the flow is?
+  - **Answer:** Up to a flow with 200 nodes. In every case, show progress after 0.25 seconds if it
+    takes longer.
+- **OQ30** (non-functional requirements, breakdown 8, from feedback): Do the time limits also apply
+  to the command-line app's method flow commands?
+  - **Answer:** Yes, the same limits.
 
 ## Completion checks
 
@@ -540,7 +562,8 @@ None.
 - [x] C5 nothing in the outcome cites or refers to code or parts of the codebase. Everything is in
   domain language.
 
-**Fixed while checking:** C2: added Plan Change (breakdown 7) and Try Block, Exit and Inner Function
+**Fixed while checking:** Non-functional requirements: stated as business needs (times the
+architect sees), not as solutions; the feedback's "any" was clarified in OQ28–OQ30. C2: added Plan Change (breakdown 7) and Try Block, Exit and Inner Function
 (breakdown 2.4, 2.5, 2.7) to the domain model. C3: added Plan Change and Integration to
 **Domain changes**, since plans can now change method flows and those changes add and remove
 "calls" links. Type and External Package only gain **Related** entries, listed under Member's
