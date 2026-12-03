@@ -325,6 +325,14 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   `Task.Run` in the app), and applies the result back on the UI thread, only if no newer reload
   started meanwhile. Commands check `IsBusy` in their `CanExecute`. Writes stay on the UI thread.
   Code generation keeps its own busy overlay (`IsGenerating`).
+- **Prefer the background for anything that grows with the system.** Not just Core reads: turning
+  a result into boxes and lines, laying out nodes, and any other work whose cost grows with the
+  number of nodes, boxes or lines should run off the UI thread too, inside the same
+  `MapActivity` busy stretch, so the app never freezes and the loading bar can show. Do that work
+  on plain data (DTOs, keys, sizes, `Rect`s), not on controls, and hand the finished result to the
+  UI thread in one step. The UI thread only applies results and draws. Small, fixed-size work
+  (one box, one menu) can stay on the UI thread. A UI thread blocked by work can't show the
+  loading bar, since `MapActivity`'s delay finishes on the UI thread too.
 - **One view model per map level.** A level derives from `MapLevelViewModel`: its boxes
   (`MapBoxViewModel`), selection, right-click menus as data (`MapMenuItemViewModel`, text from
   `MapText`), empty hint, depth, and its open and remove commands, plus its lines
