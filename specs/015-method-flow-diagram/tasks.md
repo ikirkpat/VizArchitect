@@ -215,10 +215,14 @@ request sent; UI test on what's drawn.
 **Goal:** selecting any node highlights its drawn copies. **Test on its own:** view model test;
 UI test on the drawn look.
 
-- [ ] T070 [A5] RED (unit): `MethodFlowLevelViewModelTests.Select_Node_HighlightsEveryDrawnCopy`, `Select_Member_DoesNotHighlightClassFrames`, `Select_ClassFrame_HighlightsItsTypesFrames`. Fails today: no highlight.
-- [ ] T071 [A5] GREEN: `HighlightedCopyKey` in `MethodFlowLevelViewModel`, `IsHighlighted` on `MapBoxViewModel`; highlight look in `Desktop/Map/BoxLook.cs` drawn by `MapCanvas`.
-- [ ] T072 [A5] RED (UI): `MethodFlowTests.SelectNode_HighlightsItsCopies`. Fails today: no highlight look.
-- [ ] T073 [A5] REFACTOR: tidy, re-run `DeskTests` and `UiTests`.
+- [x] T070 [A5] RED (unit): `MethodFlowLevelViewModelTests.Select_Node_HighlightsEveryDrawnCopy`, `Select_Member_DoesNotHighlightClassFrames`, `Select_ClassFrame_HighlightsItsTypesFrames`. Fails today: no highlight.
+  - *Note:* RED: failed to compile (no IsHighlighted); Select_Member_DoesNotHighlightClassFrames holds by copy keys alone
+- [x] T071 [A5] GREEN: `HighlightedCopyKey` in `MethodFlowLevelViewModel`, `IsHighlighted` on `MapBoxViewModel`; highlight look in `Desktop/Map/BoxLook.cs` drawn by `MapCanvas`.
+  - *Note:* IsHighlighted lives on the level (virtual on MapLevelViewModel, false by default), not on the immutable MapBoxViewModel; BoxLook.Highlighted drawn with a purple border
+- [x] T072 [A5] RED (UI): `MethodFlowTests.SelectNode_HighlightsItsCopies`. Fails today: no highlight look.
+  - *Note:* guard test: written after T071, passed straight away
+- [x] T073 [A5] REFACTOR: tidy, re-run `DeskTests` and `UiTests`.
+  - *Note:* nothing to tidy; DeskTests 451 and UiTests 164 pass
 
 ## Phase 8: A6 — Open a node's code (request 6)
 

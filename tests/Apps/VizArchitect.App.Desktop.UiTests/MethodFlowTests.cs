@@ -88,6 +88,35 @@ public class MethodFlowTests
     Assert.NotNull(canvas.ToggleSpotOf("0.0.0"));
   }
 
+  [AvaloniaFact]
+  public void SelectNode_HighlightsItsCopies()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithOrdersAndItsApi(window, viewModel, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    FlowNodeDto firstSave = Node("0.0.0", FlowNodeKind.MemberUse, "Save()", Save) with { CopyKey = "member:save" };
+    FlowNodeDto valid = Node("0.0.1", FlowNodeKind.Decision, "valid", null);
+    FlowNodeDto secondSave = Node("0.0.2", FlowNodeKind.MemberUse, "Save()", Save) with { CopyKey = "member:save" };
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, new FlowBranchDto(null, new[] { firstSave, valid, secondSave }));
+    openSystem.ScriptMethodFlow(Place, new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), Array.Empty<CodeCrumbDto>()));
+    viewModel.Map.OpenFlowLevel(Place);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    MapCanvas canvas = CanvasOf(window);
+
+    // When
+    ClickAt(window, canvas, canvas.LaidOutBoxes["0.0.0"].Center);
+
+    // Then
+    Assert.Equal(BoxLook.Selected, canvas.LookOf("0.0.0"));
+    Assert.Equal(BoxLook.Highlighted, canvas.LookOf("0.0.2"));
+    Assert.Equal(BoxLook.Normal, canvas.LookOf("0.0.1"));
+  }
+
   // Place() as Core gives it with the "valid" decision collapsed: nothing under the decision.
   private static MethodFlowDto CollapsedPlaceFlow(CodeCrumbDto[] orderPath)
   {

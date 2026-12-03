@@ -31,6 +31,7 @@ public sealed partial class MapCanvas
   private static readonly IBrush MismatchMarkerFill = new SolidColorBrush(Color.FromRgb(0xE0, 0x7A, 0x1F));
   private static readonly IBrush TargetBorder = new SolidColorBrush(Color.FromRgb(0x2E, 0x9E, 0x5B));
   private static readonly IBrush NotAllowedBorder = new SolidColorBrush(Color.FromRgb(0xC6, 0x28, 0x28));
+  private static readonly IBrush HighlightedBorder = new SolidColorBrush(Color.FromRgb(0x8E, 0x44, 0xAD));
 
   private readonly LinkGesture linkGesture = new LinkGesture();
   private MapBoxViewModel? hoveredBox;
@@ -114,6 +115,12 @@ public sealed partial class MapCanvas
     if (SelectedBox is not null && SelectedBox.Key == boxKey)
     {
       return BoxLook.Selected;
+    }
+
+    MapBoxViewModel? box = BoxWithKey(boxKey);
+    if (box is not null && Level?.IsHighlighted(box) == true)
+    {
+      return BoxLook.Highlighted;
     }
 
     return BoxLook.Normal;
@@ -480,6 +487,11 @@ public sealed partial class MapCanvas
     if (look == BoxLook.Selected)
     {
       return SelectedBorder;
+    }
+
+    if (look == BoxLook.Highlighted)
+    {
+      return HighlightedBorder;
     }
 
     return BoxBorder;

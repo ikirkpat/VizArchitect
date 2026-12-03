@@ -103,6 +103,12 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public IEnumerable<MapBoxViewModel> AllBoxes => Boxes.SelectMany(box => box.WithDescendants());
 
   /// <summary>
+  /// Whether the box is drawn picked out as another copy of what the selected box stands for. Only
+  /// a method flow, which draws a member as often as it's used, has copies.
+  /// </summary>
+  public virtual bool IsHighlighted(MapBoxViewModel box) => false;
+
+  /// <summary>
   /// Whether the line goes to or from the selected box, or a box shown inside it. False when no
   /// box is selected.
   /// </summary>

@@ -165,6 +165,61 @@ public class MethodFlowLevelViewModelTests
     Assert.Equal(new[] { "0.0.0" }, openSystem.MethodFlowRequests[^1].Collapsed);
   }
 
+  [Fact]
+  public void Select_Node_HighlightsEveryDrawnCopy()
+  {
+    // Given
+    FlowNodeDto firstSave = Node("0.0.0", FlowNodeKind.MemberUse, "Save()", Save);
+    FlowNodeDto load = Node("0.0.1", FlowNodeKind.MemberUse, "Load()", Load);
+    FlowNodeDto secondSave = Node("0.0.2", FlowNodeKind.MemberUse, "Save()", Save);
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, Branch(null, firstSave, load, secondSave));
+    FakeOpenSystem openSystem = OpenSystemWithFlow(new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), Array.Empty<CodeCrumbDto>()));
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+
+    // When
+    level.SelectedBox = level.Boxes.Single(box => box.FlowPath == "0.0.0");
+
+    // Then
+    Assert.Equal(new[] { "0.0.0", "0.0.2" }, level.Boxes.Where(level.IsHighlighted).Select(box => box.Key));
+  }
+
+  [Fact]
+  public void Select_Member_DoesNotHighlightClassFrames()
+  {
+    // Given
+    FlowNodeDto save = Node("0.0.0", FlowNodeKind.MemberUse, "Save()", Save) with { ClassBoxId = "box-0" };
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, Branch(null, save));
+    FlowClassBoxDto store = new FlowClassBoxDto("box-0", "Orders API › Shop.Store", Store, "type:store", null);
+    FakeOpenSystem openSystem = OpenSystemWithFlow(new MethodFlowDto(root, new[] { store }, Array.Empty<CodeCrumbDto>()));
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+
+    // When
+    level.SelectedBox = level.Boxes.Single(box => box.FlowPath == "0.0.0");
+
+    // Then
+    Assert.False(level.IsHighlighted(level.Boxes.Single(box => box.Key == "box-0")));
+  }
+
+  [Fact]
+  public void Select_ClassFrame_HighlightsItsTypesFrames()
+  {
+    // Given
+    FlowNodeDto save = Node("0.0.0", FlowNodeKind.MemberUse, "Save()", Save) with { ClassBoxId = "box-0" };
+    FlowNodeDto check = Node("0.0.1", FlowNodeKind.Decision, "ok", null);
+    FlowNodeDto load = Node("0.0.2", FlowNodeKind.MemberUse, "Load()", Load) with { ClassBoxId = "box-1" };
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, Branch(null, save, check, load));
+    FlowClassBoxDto first = new FlowClassBoxDto("box-0", "Orders API › Shop.Store", Store, "type:store", null);
+    FlowClassBoxDto second = new FlowClassBoxDto("box-1", "Orders API › Shop.Store", Store, "type:store", null);
+    FakeOpenSystem openSystem = OpenSystemWithFlow(new MethodFlowDto(root, new[] { first, second }, Array.Empty<CodeCrumbDto>()));
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+
+    // When
+    level.SelectedBox = level.Boxes.Single(box => box.Key == "box-0");
+
+    // Then
+    Assert.Equal(new[] { "box-0", "box-1" }, level.Boxes.Where(level.IsHighlighted).Select(box => box.Key));
+  }
+
   private static FakeOpenSystem OpenSystemWithFlow(MethodFlowDto flow)
   {
     FakeOpenSystem openSystem = CodeLevelViewModelTests.OpenSystemWithApi(hasCode: true);

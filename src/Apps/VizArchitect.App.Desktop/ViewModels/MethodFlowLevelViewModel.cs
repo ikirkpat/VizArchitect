@@ -97,6 +97,19 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   public override IAsyncRelayCommand RemoveSelectedCommand => NoRemove;
 
   /// <summary>
+  /// What the selected box's copies share, or null with nothing selected: every box with this copy
+  /// key is highlighted.
+  /// </summary>
+  public string? HighlightedCopyKey => SelectedBox?.CopyKey;
+
+  /// <inheritdoc />
+  /// <remarks>Every copy of the selected node or class box is, the selected one among them.</remarks>
+  public override bool IsHighlighted(MapBoxViewModel box)
+  {
+    return HighlightedCopyKey is not null && box.CopyKey == HighlightedCopyKey;
+  }
+
+  /// <summary>
   /// Hides the steps under the node at this path, or shows them again when they're hidden. The
   /// collapsed nodes are kept while the system is open.
   /// </summary>
