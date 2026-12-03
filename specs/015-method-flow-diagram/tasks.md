@@ -254,10 +254,14 @@ and go; merges flag drift; reverts re-check links. **Test on its own:** Core uni
   - *Note:* RED: fails to compile, no planned flow methods
 - [x] T082 [A7] GREEN: the four `…PlannedFlowStep` methods in `Core/Systems/SoftwareSystem.Flows.cs` (plan copy only; new keys for planned steps; parent, branch and after must exist).
   - *Note:* GREEN: 674 pass; PlanItemRef.ForFlowStep added; refactor: none needed
-- [ ] T083 [A7] RED (unit): `FlowUsesTests.Count_FlowWithHelperAndInnerFunctionUses_CountsEveryUse` in `CoreTests/Flows/FlowUsesTests.cs`. Fails today: no `FlowUses`.
-- [ ] T084 [A7] GREEN: add `Core/Flows/FlowUses.cs`.
-- [ ] T085 [A7] RED (unit): `PlanEditorTests.Fold_AddFlowStep_MakesAFlowStepEntry`, `Fold_FirstUseOfAMember_AlsoAddsACallsLinkEntry`, `Fold_RemoveLastUse_AlsoAddsARemovedCallsLinkEntry`, `Fold_SecondUse_AddsNoLinkEntry` in `CoreTests/Planning/PlanEditorTests.cs`. Fails today: `FlowStep` isn't foldable.
-- [ ] T086 [A7] GREEN: add `Core/Planning/Entries/FlowStepEntry.cs` (fields kind, uses, text, name, parent, branch, after in `PlanFields`); `PlanItemRef` for steps in `Core/Planning/PlanItemRef.cs`; `PlanEntry.For` builds it; `PlanEditor.Fold` adds the link entries using `FlowUses` (D4).
+- [x] T083 [A7] RED (unit): `FlowUsesTests.Count_FlowWithHelperAndInnerFunctionUses_CountsEveryUse` in `CoreTests/Flows/FlowUsesTests.cs`. Fails today: no `FlowUses`.
+  - *Note:* RED: FlowUses missing
+- [x] T084 [A7] GREEN: add `Core/Flows/FlowUses.cs`.
+  - *Note:* GREEN: 676 pass; refactor: none needed
+- [x] T085 [A7] RED (unit): `PlanEditorTests.Fold_AddFlowStep_MakesAFlowStepEntry`, `Fold_FirstUseOfAMember_AlsoAddsACallsLinkEntry`, `Fold_RemoveLastUse_AlsoAddsARemovedCallsLinkEntry`, `Fold_SecondUse_AddsNoLinkEntry` in `CoreTests/Planning/PlanEditorTests.cs`. Fails today: `FlowStep` isn't foldable.
+  - *Note:* RED: FlowStepEntry and PlanFields.Text missing
+- [x] T086 [A7] GREEN: add `Core/Planning/Entries/FlowStepEntry.cs` (fields kind, uses, text, name, parent, branch, after in `PlanFields`); `PlanItemRef` for steps in `Core/Planning/PlanItemRef.cs`; `PlanEntry.For` builds it; `PlanEditor.Fold` adds the link entries using `FlowUses` (D4).
+  - *Note:* GREEN: 680 pass; refactor: dropped a repeated removed check
 - [ ] T087 [A7] RED (unit): `OverlayMergeTests.Build_FlowStepEntry_ShowsTheStepAdded`, `Build_AfterStepGone_FlagsTheEntry`, `Build_MethodWithStepChanges_IsModifiedAndItsTypeIsModified`, `Build_CallsLinkEntry_ShowsThePlannedCallsLink`; `PlanChangeTreeTests.Tree_StepAndLinkEntries_SitUnderTheirMethod`. Fails today: merge doesn't apply flow entries.
 - [ ] T088 [A7] GREEN: rank flow step entries after code nodes in `Core/Planning/OverlayMerge.cs`; statuses in `PlannedSystem.cs`; tree in `PlanChangeTree.cs`.
 - [ ] T089 [A7] RED (unit): `PlanChangeTests.Revert_Step_DropsTheCallsLinkEntryItAdded`, `Revert_Step_DropsStepsPlacedAfterIt`, `Revert_CallsLinkEntry_KeepsTheStep` in `CoreTests/Editing/Changes/PlanChangeTests.cs`. Fails today: revert doesn't know steps.

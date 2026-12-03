@@ -36,4 +36,31 @@ public static class PlanFields
 
   /// <summary>Starts the name of each of a code item's detail fields, such as <c>detail.parameters</c>.</summary>
   public const string DetailPrefix = "detail.";
+
+  /// <summary>A flow step's kind, such as <c>Decision</c>.</summary>
+  public const string StepKind = "stepKind";
+
+  /// <summary>A decision's or loop's condition, or an exit's keyword.</summary>
+  public const string Text = "text";
+
+  /// <summary>The index of the parent step's branch a flow step is in: the plan moves it.</summary>
+  public const string Branch = "branch";
+
+  /// <summary>The key of the flow step a step comes right after, or null for first: the plan moves it.</summary>
+  public const string After = "after";
+
+  /// <summary>The key of the member a member use uses.</summary>
+  public const string Uses = "uses";
+
+  /// <summary>The kind of item a member use uses: a member or a type.</summary>
+  public const string UsesKind = "usesKind";
+
+  /// <summary>The component of the build unit holding the member a member use uses.</summary>
+  public const string UsesComponentId = "usesComponentId";
+
+  /// <summary>The build unit holding the member a member use uses.</summary>
+  public const string UsesBuildUnitId = "usesBuildUnitId";
+
+  /// <summary>The package holding the member a member use uses.</summary>
+  public const string UsesPackage = "usesPackage";
 }

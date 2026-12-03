@@ -36,6 +36,11 @@ public abstract record PlanEntry(PlanItemRef Item, PlanEntryChange Change, IRead
       return new LinkEntry(item, change, fields);
     }
 
+    if (item.IsFlowStep)
+    {
+      return new FlowStepEntry(item, change, fields);
+    }
+
     if (item.IsCodeNode)
     {
       return new CodeNodeEntry(item, change, fields);

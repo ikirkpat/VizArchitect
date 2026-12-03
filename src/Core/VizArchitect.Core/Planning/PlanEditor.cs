@@ -1,5 +1,7 @@
+using VizArchitect.Core.Flows;
 using VizArchitect.Core.Planning.Entries;
 using VizArchitect.Core.Systems;
+using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Planning;
@@ -7,7 +9,8 @@ namespace VizArchitect.Core.Planning;
 /// <summary>
 /// Folds an edit into a plan's entries, so each item keeps one entry that reads as its end result:
 /// an edit after an add stays an add, a remove after an add drops it, and an edit back to the actual
-/// state's values drops the change.
+/// state's values drops the change. An edit to a method flow that makes its member start or stop
+/// using another member also adds or removes the "calls" link between them.
 /// </summary>
 public static class PlanEditor
 {
@@ -34,12 +37,61 @@ public static class PlanEditor
     PlanEntry? existing = entries.FirstOrDefault(entry => entry.Item == key);
     List<PlanEntry> others = entries.Where(entry => !ReferenceEquals(entry, existing)).ToList();
 
-    return edit.Kind switch
+    IReadOnlyList<PlanEntry> folded = edit.Kind switch
     {
       PlanEditKind.Add => FoldAdd(others, key, edit.Fields),
       PlanEditKind.Edit => FoldEdit(others, existing, key, edit.Fields, actual),
       _ => FoldRemove(others, existing, key),
     };
+
+    if (!edit.Item.IsFlowStep)
+    {
+      return folded;
+    }
+
+    (IReadOnlyList<LinkEnd> usesBefore, IReadOnlyList<LinkEnd> usesAfter) = UsesChangedBy(edit, planned.Shown);
+    return FollowCallsLinks(folded, edit.Item, usesBefore, usesAfter, planned);
+  }
+
+  /// <summary>
+  /// The entries with the "calls" links of a member's flow following a change to its uses: a
+  /// member it starts using gets a planned link, and one it stops using loses its link. A link the
+  /// plan added or removed earlier just has that entry dropped.
+  /// </summary>
+  /// <param name="entries">The plan's entries with the flow change folded in.</param>
+  /// <param name="step">The changed step, at its place in the shown system.</param>
+  /// <param name="usesBefore">The members the changed steps used before the change, once per use.</param>
+  /// <param name="usesAfter">The members they use after it, once per use.</param>
+  /// <param name="planned">The system as planned before the change.</param>
+  public static IReadOnlyList<PlanEntry> FollowCallsLinks(
+    IReadOnlyList<PlanEntry> entries,
+    PlanItemRef step,
+    IReadOnlyList<LinkEnd> usesBefore,
+    IReadOnlyList<LinkEnd> usesAfter,
+    PlannedSystem planned)
+  {
+    SoftwareSystem shown = planned.Shown;
+    CodeOwner owner = step.CodeOwner!;
+    CodeKey member = step.CodeKey!;
+    MethodFlow flow = shown.FlowOf(owner, member) ?? new MethodFlow(Array.Empty<FlowStep>());
+    LinkEnd source = LinkEnd.ForCode(ItemKind.Member, owner, member);
+    IReadOnlyList<PlanEntry> result = entries;
+    foreach (LinkEnd used in usesBefore.Concat(usesAfter).Distinct())
+    {
+      int before = FlowUses.Count(flow, used, flowStep => shown.IsRemoved(PlanItemRef.ForFlowStep(owner, member, flowStep.Key)));
+      int after = before - usesBefore.Count(end => end == used) + usesAfter.Count(end => end == used);
+      Integration link = new Integration(source, IntegrationCatalog.ReferenceId, used, IntegrationCatalog.TargetId, IntegrationCatalog.CallsId);
+      if (before == 0 && after > 0)
+      {
+        result = WithCallsLink(result, link, PlanEntryChange.Added, planned);
+      }
+      else if (before > 0 && after == 0)
+      {
+        result = WithCallsLink(result, link, PlanEntryChange.Removed, planned);
+      }
+    }
+
+    return result;
   }
 
   private static IReadOnlyList<PlanEntry> FoldAdd(List<PlanEntry> others, PlanItemRef key, IReadOnlyDictionary<string, string?> fields)
@@ -152,6 +204,55 @@ public static class PlanEditor
     }
 
     return entry.Fields.TryGetValue(PlanFields.Parent, out string? parentText) && parentText == parent.CodeKey!.Value;
+  }
+
+  // The members the step the edit changes, and the steps inside it, use before and after it. An
+  // edit changes only the step's own use; a move changes none.
+  private static (IReadOnlyList<LinkEnd> Before, IReadOnlyList<LinkEnd> After) UsesChangedBy(PlanEdit edit, SoftwareSystem shown)
+  {
+    PlanItemRef item = edit.Item;
+    FlowStep? step = shown.FlowStepOf(item.CodeOwner!, item.CodeKey!, item.StepKey!);
+    LinkEnd[] none = Array.Empty<LinkEnd>();
+    return edit.Kind switch
+    {
+      PlanEditKind.Add => (none, UsesOf(FlowStepEntry.UsesIn(edit.Fields))),
+      PlanEditKind.Edit => (UsesOf(step?.Uses), UsesOf(edit.Fields.ContainsKey(PlanFields.Uses) ? FlowStepEntry.UsesIn(edit.Fields) : step?.Uses)),
+      _ => (step is null ? none : UsesInside(step, item, shown), none),
+    };
+  }
+
+  private static LinkEnd[] UsesOf(LinkEnd? uses) => uses is null ? Array.Empty<LinkEnd>() : new[] { uses };
+
+  // Every use in a step and the steps inside it, but those the plan already removes.
+  private static IReadOnlyList<LinkEnd> UsesInside(FlowStep step, PlanItemRef item, SoftwareSystem shown)
+  {
+    if (shown.IsRemoved(PlanItemRef.ForFlowStep(item.CodeOwner!, item.CodeKey!, step.Key)))
+    {
+      return Array.Empty<LinkEnd>();
+    }
+
+    IEnumerable<LinkEnd> inside = step.Branches.SelectMany(branch => branch.Steps).SelectMany(inner => UsesInside(inner, item, shown));
+    return UsesOf(step.Uses).Concat(inside).ToList();
+  }
+
+  // The entries with a calls link added or removed. Undoing what the plan did to the link drops
+  // its entry; a link already as wanted needs none.
+  private static IReadOnlyList<PlanEntry> WithCallsLink(IReadOnlyList<PlanEntry> entries, Integration link, PlanEntryChange change, PlannedSystem planned)
+  {
+    PlanItemRef item = planned.ActualPlaceOf(PlanItemRef.ForLink(link));
+    PlanEntry? existing = entries.FirstOrDefault(entry => entry.Item == item);
+    if (existing is not null)
+    {
+      return existing.Change == change ? entries : entries.Where(entry => !ReferenceEquals(entry, existing)).ToList();
+    }
+
+    bool exists = planned.Shown.AllLinks().Any(candidate => candidate.IsSameLinkAs(link));
+    if (exists == (change == PlanEntryChange.Added))
+    {
+      return entries;
+    }
+
+    return entries.Append(PlanEntry.For(item, change, NoFields)).ToList();
   }
 
   private static IReadOnlyDictionary<string, string?> WithoutId(IReadOnlyDictionary<string, string?> fields)

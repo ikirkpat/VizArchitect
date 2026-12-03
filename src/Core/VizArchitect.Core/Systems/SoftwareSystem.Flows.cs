@@ -44,6 +44,24 @@ public sealed partial class SoftwareSystem
   }
 
   /// <summary>
+  /// The step with this key in a member's flow, at any depth; null when there's no such step.
+  /// </summary>
+  public FlowStep? FlowStepOf(CodeOwner owner, CodeKey member, string key)
+  {
+    MethodFlow? flow = FlowOf(owner, member);
+    return flow is null ? null : FindStep(flow.Steps, key);
+  }
+
+  /// <summary>
+  /// Where the step with this key is in a member's flow; null when there's no such step.
+  /// </summary>
+  public FlowStepPlace? PlaceOfFlowStep(CodeOwner owner, CodeKey member, string key)
+  {
+    MethodFlow? flow = FlowOf(owner, member);
+    return flow is null ? null : PlaceIn(flow.Steps, null, 0, key);
+  }
+
+  /// <summary>
   /// Adds a step that isn't written yet to a member's flow. A member with no flow yet, such as one
   /// a plan adds, gets one. A decision gets a branch for its condition and an else branch; a loop,
   /// try block or inner function gets one empty branch.
@@ -189,6 +207,31 @@ public sealed partial class SoftwareSystem
       if (inside is not null)
       {
         return inside;
+      }
+    }
+
+    return null;
+  }
+
+  // Where the step with the key is among these steps, which sit in the given branch of the given
+  // parent, or in a branch of a step inside them.
+  private static FlowStepPlace? PlaceIn(IReadOnlyList<FlowStep> steps, string? parent, int branch, string key)
+  {
+    for (int index = 0; index < steps.Count; index++)
+    {
+      FlowStep step = steps[index];
+      if (step.Key == key)
+      {
+        return new FlowStepPlace(parent, branch, index == 0 ? null : steps[index - 1].Key);
+      }
+
+      for (int inner = 0; inner < step.Branches.Count; inner++)
+      {
+        FlowStepPlace? found = PlaceIn(step.Branches[inner].Steps, step.Key, inner, key);
+        if (found is not null)
+        {
+          return found;
+        }
       }
     }
 

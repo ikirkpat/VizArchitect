@@ -197,6 +197,80 @@ public class PlanEditorTests
     Assert.Equal(PlanItemRef.ForBuildUnit(ItemId.Parse("orders"), ItemId.Parse("api")), entry.Item);
   }
 
+  [Fact]
+  public void Fold_AddFlowStep_MakesAFlowStepEntry()
+  {
+    // Given
+    PlanItemRef step = PlanItemRef.ForFlowStep(FlowPlans.Api, FlowPlans.RunKey, "p1");
+    IReadOnlyDictionary<string, string?> fields = FlowStepEntry.FieldsFor(FlowNodeKind.Exit, null, "throw", null, new FlowStepPlace(null, 0, "0"));
+    PlanEdit edit = new PlanEdit(PlanEditKind.Add, step, fields);
+
+    // When
+    IReadOnlyList<PlanEntry> entries = FoldOnFlowShop(edit);
+
+    // Then
+    PlanEntry entry = Assert.Single(entries);
+    Assert.IsType<FlowStepEntry>(entry);
+    Assert.Equal(step, entry.Item);
+    Assert.Equal(PlanEntryChange.Added, entry.Change);
+    Assert.Equal("throw", entry.Fields[PlanFields.Text]);
+  }
+
+  [Fact]
+  public void Fold_FirstUseOfAMember_AlsoAddsACallsLinkEntry()
+  {
+    // Given
+    PlanItemRef step = PlanItemRef.ForFlowStep(FlowPlans.Api, FlowPlans.RunKey, "p1");
+    IReadOnlyDictionary<string, string?> fields = FlowStepEntry.FieldsFor(FlowNodeKind.MemberUse, FlowPlans.Load, null, null, new FlowStepPlace(null, 0, "0"));
+    PlanEdit edit = new PlanEdit(PlanEditKind.Add, step, fields);
+
+    // When
+    IReadOnlyList<PlanEntry> entries = FoldOnFlowShop(edit);
+
+    // Then
+    PlanEntry link = Assert.Single(entries, entry => entry is LinkEntry);
+    Assert.Equal(PlanItemRef.ForLink(FlowPlans.Calls(FlowPlans.Run, FlowPlans.Load)), link.Item);
+    Assert.Equal(PlanEntryChange.Added, link.Change);
+  }
+
+  [Fact]
+  public void Fold_RemoveLastUse_AlsoAddsARemovedCallsLinkEntry()
+  {
+    // Given
+    PlanEdit edit = new PlanEdit(PlanEditKind.Remove, PlanItemRef.ForFlowStep(FlowPlans.Api, FlowPlans.RunKey, "0"), Fields());
+
+    // When
+    IReadOnlyList<PlanEntry> entries = FoldOnFlowShop(edit);
+
+    // Then
+    PlanEntry link = Assert.Single(entries, entry => entry is LinkEntry);
+    Assert.Equal(PlanItemRef.ForLink(FlowPlans.Calls(FlowPlans.Run, FlowPlans.Save)), link.Item);
+    Assert.Equal(PlanEntryChange.Removed, link.Change);
+  }
+
+  [Fact]
+  public void Fold_SecondUse_AddsNoLinkEntry()
+  {
+    // Given
+    PlanItemRef step = PlanItemRef.ForFlowStep(FlowPlans.Api, FlowPlans.RunKey, "p1");
+    IReadOnlyDictionary<string, string?> fields = FlowStepEntry.FieldsFor(FlowNodeKind.MemberUse, FlowPlans.Save, null, null, new FlowStepPlace(null, 0, "0"));
+    PlanEdit edit = new PlanEdit(PlanEditKind.Add, step, fields);
+
+    // When
+    IReadOnlyList<PlanEntry> entries = FoldOnFlowShop(edit);
+
+    // Then
+    PlanEntry entry = Assert.Single(entries);
+    Assert.IsType<FlowStepEntry>(entry);
+  }
+
+  private static IReadOnlyList<PlanEntry> FoldOnFlowShop(PlanEdit edit, params PlanEntry[] entries)
+  {
+    SoftwareSystem actual = FlowPlans.Shop();
+    PlannedSystem planned = OverlayMerge.Build(actual, PlanWith(entries));
+    return PlanEditor.Fold(entries, edit, actual, planned);
+  }
+
   private static IReadOnlyList<PlanEntry> FoldOnShop(PlanEdit edit, params PlanEntry[] entries)
   {
     SoftwareSystem actual = Shop();
