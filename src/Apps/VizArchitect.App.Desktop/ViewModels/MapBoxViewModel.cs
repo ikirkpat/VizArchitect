@@ -14,6 +14,7 @@ public sealed class MapBoxViewModel
   private const string BuildUnitKeyPrefix = "unit:";
   private const string PackageKeyPrefix = "package:";
   private const string ComponentKeyPrefix = "component:";
+  private const string PackageGroupKeyPrefix = "package-group:";
   private const string NodeKeySeparator = "#";
 
   /// <summary>
@@ -104,11 +105,19 @@ public sealed class MapBoxViewModel
   /// <summary>
   /// The box for a build unit, package or code node on a code level.
   /// </summary>
-  public static MapBoxViewModel ForCode(CodeBoxDto box)
+  public static MapBoxViewModel ForCode(CodeBoxDto box) => ForCode(box, null);
+
+  /// <summary>
+  /// The box for a build unit, package or code node on a code level, whose key until the last
+  /// change was <paramref name="previousKey"/>, so it keeps its spot on the map.
+  /// </summary>
+  /// <param name="box">The code box.</param>
+  /// <param name="previousKey">Its key before the change; null when it didn't change.</param>
+  public static MapBoxViewModel ForCode(CodeBoxDto box, string? previousKey)
   {
     string key = KeyOf(box.Ref);
     BoxStatus? status = StatusOf(box);
-    return new MapBoxViewModel(box, null, key, box.Name, null, box.KindLabel, status, box.PlanStatus);
+    return new MapBoxViewModel(box, null, key, box.Name, previousKey, box.KindLabel, status, box.PlanStatus);
   }
 
   /// <summary>
@@ -176,6 +185,21 @@ public sealed class MapBoxViewModel
   /// The build unit, package or code node a code level's box stands for; null on other levels.
   /// </summary>
   public CodeBoxRef? Node { get; }
+
+  /// <summary>
+  /// The external package's name when the box stands for a whole package; otherwise null.
+  /// </summary>
+  public string? PackageName => Node is CodeBoxRef node && node.Key is null && node.Owner.PackageKey is not null ? Name : null;
+
+  /// <summary>
+  /// The package group's ID when the box stands for a package group; otherwise null.
+  /// </summary>
+  public ItemId? PackageGroupId => Node?.Owner.PackageGroupId;
+
+  /// <summary>
+  /// Whether the box stands for a package group.
+  /// </summary>
+  public bool IsPackageGroup => PackageGroupId is not null;
 
   /// <summary>
   /// Where the box's code is on this machine, or why it can't be opened, as Core gave it; null when
@@ -273,6 +297,9 @@ public sealed class MapBoxViewModel
   /// </summary>
   public string LayoutGroupKey { get; }
 
+  /// <summary>
+  /// Who owns the box's item, which decides its fill.
+  /// </summary>
   public BoxOwnership Ownership { get; }
 
   /// <summary>
@@ -336,6 +363,11 @@ public sealed class MapBoxViewModel
     if (owner.ComponentId is ItemId componentId)
     {
       return ComponentKeyPrefix + componentId.Value;
+    }
+
+    if (owner.PackageGroupId is ItemId groupId)
+    {
+      return PackageGroupKeyPrefix + groupId.Value;
     }
 
     return PackageKeyPrefix + owner.PackageKey;

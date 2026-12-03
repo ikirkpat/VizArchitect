@@ -67,7 +67,7 @@ public sealed partial class MapCanvas
 
   /// <summary>
   /// What a box on the level shown is filled with: who owns its item. While it's expanded, only
-  /// its header is (see <see cref="ContentFillOf"/>). The looks only change its border.
+  /// its header is (see <see cref="ContentFillOf(string)"/>). The looks only change its border.
   /// </summary>
   public IBrush FillOf(string boxKey)
   {
@@ -111,7 +111,7 @@ public sealed partial class MapCanvas
       return BoxLook.NotAllowed;
     }
 
-    if (SelectedBox is not null && SelectedBox.Key == boxKey)
+    if (Level is not null && Level.Selection.Contains(boxKey))
     {
       return BoxLook.Selected;
     }
@@ -121,7 +121,7 @@ public sealed partial class MapCanvas
 
   /// <summary>
   /// How a line on the level shown is drawn now: picked out when it's selected, or when it goes to
-  /// or from the selected box.
+  /// or from a selected box.
   /// </summary>
   public LineLook LineLookOf(MapLineViewModel line)
   {
@@ -130,12 +130,12 @@ public sealed partial class MapCanvas
       return LineLook.Normal;
     }
 
-    if (ReferenceEquals(line, Level.SelectedLine))
+    if (Level.Selection.Contains(line))
     {
       return LineLook.Selected;
     }
 
-    if (Level.IsConnectedToSelectedBox(line))
+    if (Level.IsConnectedToSelection(line))
     {
       return LineLook.Connected;
     }
@@ -588,8 +588,8 @@ public sealed partial class MapCanvas
     }
   }
 
-  // A press on a line (not on a box) selects it; a right-click also opens its menu. Returns
-  // whether there was a line there.
+  // A press on a line (not on a box) selects only it, or with Ctrl adds it to the selection or
+  // takes it out; a right-click also opens its menu. Returns whether there was a line there.
   private bool HandleLinePress(PointerPressedEventArgs args, Point pressedAt)
   {
     MapLineViewModel? line = LineAt(pressedAt);
@@ -598,11 +598,21 @@ public sealed partial class MapCanvas
       return false;
     }
 
-    Level.SelectedLine = line;
     PointerPointProperties buttons = args.GetCurrentPoint(this).Properties;
     if (buttons.IsRightButtonPressed)
     {
-      LineMenu?.Open(this);
+      Level.SelectForMenu(line);
+      OpenIfItShowsAnything(LineMenu, Level.LineMenuItems);
+      return true;
+    }
+
+    if (IsTogglePress(args))
+    {
+      Level.Selection.Toggle(line);
+    }
+    else
+    {
+      Level.Selection.Replace(line);
     }
 
     return true;

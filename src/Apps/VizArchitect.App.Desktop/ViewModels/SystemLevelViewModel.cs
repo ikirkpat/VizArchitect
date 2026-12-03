@@ -60,10 +60,14 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   public override IRelayCommand<MapBoxViewModel?> OpenBoxCommand => OpenComponentCommand;
 
   /// <inheritdoc />
-  public override IAsyncRelayCommand RemoveSelectedCommand => RemoveComponentCommand;
+  protected override IAsyncRelayCommand RemoveOneCommand => RemoveComponentCommand;
 
   /// <inheritdoc />
   protected override PlanItemRef? PlanItemOf(MapBoxViewModel box) => PlanItemRef.ForComponent(box.Id!);
+
+  /// <inheritdoc />
+  /// <remarks>Every box on the system's level is a component.</remarks>
+  protected override PlanItemRef? RemoveRefOf(MapBoxViewModel box) => PlanItemRef.ForComponent(box.Id!);
 
   /// <inheritdoc />
   protected override Task ReloadAsync(IReadOnlyList<ItemIdChange> idChanges)
@@ -133,7 +137,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   }
 
   [RelayCommand(CanExecute = nameof(CanActOnSelectedBox))]
-  private void OpenSelectedComponent() => OpenComponent(SelectedBox);
+  private void OpenSelectedComponent() => OpenComponent(Selection.SingleBox);
 
   [RelayCommand(CanExecute = nameof(CanEditSelectedComponent))]
   private async Task EditComponent()
@@ -165,7 +169,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
     OpenSystem.RemoveComponent(component.Id);
   }
 
-  private bool CanActOnSelectedBox() => SelectedBox is not null && !IsBusy;
+  private bool CanActOnSelectedBox() => Selection.SingleBox is not null && !IsBusy;
 
   private bool CanAddComponent() => CanEdit();
 
@@ -173,7 +177,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
 
   private ComponentDto SelectedComponent()
   {
-    ItemId selectedId = SelectedBox!.Id!;
+    ItemId selectedId = Selection.SingleBox!.Id!;
     return OpenSystem.Current.Components.Single(component => component.Id == selectedId);
   }
 }

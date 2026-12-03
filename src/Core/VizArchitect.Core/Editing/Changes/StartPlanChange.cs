@@ -39,5 +39,12 @@ public sealed class StartPlanChange : ISystemChange
   public IReadOnlyList<ItemRef> FilesToDelete { get; } = Array.Empty<ItemRef>();
 
   /// <inheritdoc />
-  public void ApplyTo(SoftwareSystem system) => system.AddPlan(Id, title, description, links, clock.Now);
+  public ChangeSummary? Summary { get; private set; }
+
+  /// <inheritdoc />
+  public void ApplyTo(SoftwareSystem system)
+  {
+    system.AddPlan(Id, title, description, links, clock.Now);
+    Summary = ChangeSummary.ForOne(ChangeAction.PlanStarted, null, title);
+  }
 }

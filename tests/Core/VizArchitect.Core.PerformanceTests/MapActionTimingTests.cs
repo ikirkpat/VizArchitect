@@ -12,6 +12,9 @@ namespace VizArchitect.Core.PerformanceTests;
 [Trait("Category", "Performance")]
 public class MapActionTimingTests
 {
+  private const int GroupCount = 20;
+  private const int RemovedBuildUnitCount = 20;
+
   private static readonly TimeSpan CallTargetsTarget = TimeSpan.FromMilliseconds(500);
   private static readonly TimeSpan MapActionTarget = TimeSpan.FromMilliseconds(1000);
 
@@ -67,5 +70,83 @@ public class MapActionTimingTests
     // Then
     Assert.NotEmpty(map.Boxes);
     Assert.True(stopwatch.Elapsed <= MapActionTarget, $"Took {stopwatch.ElapsedMilliseconds} ms; the target is {MapActionTarget.TotalMilliseconds} ms.");
+  }
+
+  [Fact(Explicit = true)]
+  public async Task CodeMapFor_WithTwentyPackageGroups_StaysUnderTheTarget()
+  {
+    // Given
+    await using MiReadCopy miRead = await MiReadCopy.Open();
+    GroupPackages(miRead.System, GroupCount);
+    CodeScopeRef busyBuildUnit = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(MiReadCopy.CoreComponentId, MiReadCopy.SisAdaptersBuildUnitId)));
+    CodeMapRequest componentRequest = new CodeMapRequest(CodeScopeRef.ForComponent(MiReadCopy.CoreComponentId), Array.Empty<CodeBoxRef>(), false);
+    CodeMapRequest buildUnitRequest = new CodeMapRequest(busyBuildUnit, Array.Empty<CodeBoxRef>(), false);
+    miRead.System.CodeMapFor(componentRequest);
+
+    // When
+    Stopwatch componentWatch = Stopwatch.StartNew();
+    CodeMapDto componentMap = miRead.System.CodeMapFor(componentRequest);
+    componentWatch.Stop();
+    Stopwatch buildUnitWatch = Stopwatch.StartNew();
+    CodeMapDto buildUnitMap = miRead.System.CodeMapFor(buildUnitRequest);
+    buildUnitWatch.Stop();
+
+    // Then
+    Assert.Contains(componentMap.Boxes, box => box.Ref.Owner.PackageGroupId is not null);
+    Assert.NotEmpty(buildUnitMap.Boxes);
+    Assert.True(componentWatch.Elapsed <= MapActionTarget, $"The component level took {componentWatch.ElapsedMilliseconds} ms; the target is {MapActionTarget.TotalMilliseconds} ms.");
+    Assert.True(buildUnitWatch.Elapsed <= MapActionTarget, $"The build unit level took {buildUnitWatch.ElapsedMilliseconds} ms; the target is {MapActionTarget.TotalMilliseconds} ms.");
+  }
+
+  [Fact(Explicit = true)]
+  public async Task RemoveItems_TwentyBuildUnits_StaysUnderTheTarget()
+  {
+    // Given
+    await using MiReadCopy miRead = await MiReadCopy.Open();
+    AddBuildUnitsUpTo(miRead.System, RemovedBuildUnitCount);
+    List<PlanItemRef> buildUnits = miRead.System.Current.Components
+      .SelectMany(component => component.BuildUnits.Select(buildUnit => PlanItemRef.ForBuildUnit(component.Id, buildUnit.Id)))
+      .Take(RemovedBuildUnitCount)
+      .ToList();
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForComponent(MiReadCopy.CoreComponentId), Array.Empty<CodeBoxRef>(), false);
+    miRead.System.CodeMapFor(request);
+
+    // When
+    Stopwatch stopwatch = Stopwatch.StartNew();
+    miRead.System.RemoveItems(buildUnits);
+    CodeMapDto map = miRead.System.CodeMapFor(request);
+    stopwatch.Stop();
+
+    // Then
+    Assert.Equal(RemovedBuildUnitCount, buildUnits.Count);
+    Assert.NotNull(map);
+    Assert.True(stopwatch.Elapsed <= MapActionTarget, $"Took {stopwatch.ElapsedMilliseconds} ms; the target is {MapActionTarget.TotalMilliseconds} ms.");
+  }
+
+  // Plans new build units in the core component until the system has this many.
+  private static void AddBuildUnitsUpTo(IOpenSystem system, int count)
+  {
+    int existing = system.Current.Components.Sum(component => component.BuildUnits.Count);
+    for (int index = existing; index < count; index++)
+    {
+      system.AddBuildUnit(MiReadCopy.CoreComponentId, ItemId.Parse($"added-{index + 1}"), $"Added {index + 1}", null, null, null);
+    }
+  }
+
+  // Deals the system's packages out into this many groups, in turn.
+  private static void GroupPackages(IOpenSystem system, int groupCount)
+  {
+    List<string> names = system.Current.ExternalPackages.Select(package => package.Name).Distinct().ToList();
+    for (int index = 0; index < groupCount; index++)
+    {
+      List<string> members = names.Where((name, position) => position % groupCount == index).ToList();
+      if (members.Count == 0)
+      {
+        continue;
+      }
+
+      ItemId id = ItemId.Parse($"group-{index + 1}");
+      system.AddPackageGroup(id, $"Group {index + 1}", null, members, null);
+    }
   }
 }

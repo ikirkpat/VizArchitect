@@ -568,4 +568,23 @@ public class SoftwareSystemTests
     // Then
     Assert.Equal(CodeGrouping.Folder, system.CodeGrouping);
   }
+
+  [Fact]
+  public void Restore_WithPackageGroups_GoesThroughTheSameRules()
+  {
+    // Given
+    PackageGroup logging = new PackageGroup(ItemId.Parse("logging"), "Logging", null, new[] { "Serilog" }, null);
+    PackageGroup sameId = new PackageGroup(ItemId.Parse("logging"), "Other", null, new[] { "NLog" }, null);
+    PackageGroup[] groups = new[] { logging, sameId };
+
+    // When / Then
+    Assert.Throws<DomainRuleException>(() => SoftwareSystem.Restore(
+      ItemId.Parse("shop"),
+      "Shop",
+      null,
+      null,
+      null,
+      Array.Empty<Component>(),
+      packageGroups: groups));
+  }
 }

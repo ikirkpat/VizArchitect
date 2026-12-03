@@ -334,4 +334,21 @@ public class PlannedSystemTests
   }
 
   private static PlannedSystem PlannedShop(params PlanEntry[] entries) => OverlayMerge.Build(Shop(), PlanWith(entries));
+
+  [Fact]
+  public void StatusOf_AnAddedGroup_IsNew()
+  {
+    // Given
+    PlanItemRef logging = PlanItemRef.ForPackageGroup(ItemId.Parse("logging"));
+    PlanEntry group = PlanEntry.For(logging, PlanEntryChange.Added, Fields((PlanFields.Name, "Logging"), (PlanFields.Description, null)));
+    PlanEntry serilog = PlanEntry.For(PlanItemRef.ForPackageMembership("Serilog"), PlanEntryChange.Changed, Fields((PlanFields.GroupId, "logging")));
+    PlannedSystem planned = OverlayMerge.Build(ShopWithPackages("Serilog"), PlanWith(group, serilog));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(logging);
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.New }, status.Statuses);
+    Assert.Null(status.Problem);
+  }
 }

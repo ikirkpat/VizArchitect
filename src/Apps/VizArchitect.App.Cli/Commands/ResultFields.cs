@@ -209,6 +209,26 @@ public static class ResultFields
     new ResultField("package.version", CliText.PackageVersionField),
   };
 
+  /// <summary><c>package-group list</c>'s result.</summary>
+  public static readonly IReadOnlyList<ResultField> PackageGroups = new[]
+  {
+    new ResultField("packageGroups", CliText.PackageGroupsListField),
+    new ResultField("packageGroups.id", CliText.IdField),
+    new ResultField("packageGroups.name", CliText.NameField),
+    new ResultField("packageGroups.description", CliText.DescriptionField),
+    new ResultField("packageGroups.packages", CliText.PackageGroupsPackagesField),
+  };
+
+  /// <summary>The result of the <c>package-group</c> commands that print one group.</summary>
+  public static readonly IReadOnlyList<ResultField> PackageGroup = new[]
+  {
+    new ResultField("packageGroup", CliText.PackageGroupsField),
+    new ResultField("packageGroup.id", CliText.IdField),
+    new ResultField("packageGroup.name", CliText.NameField),
+    new ResultField("packageGroup.description", CliText.DescriptionField),
+    new ResultField("packageGroup.packages", CliText.PackageGroupsPackagesField),
+  };
+
   /// <summary><c>code kinds</c>' result.</summary>
   public static readonly IReadOnlyList<ResultField> PlanningKinds = new[]
   {

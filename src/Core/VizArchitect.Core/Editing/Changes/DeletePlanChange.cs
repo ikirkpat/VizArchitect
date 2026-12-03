@@ -30,5 +30,13 @@ public sealed class DeletePlanChange : ISystemChange
   public IReadOnlyList<ItemRef> FilesToDelete { get; }
 
   /// <inheritdoc />
-  public void ApplyTo(SoftwareSystem system) => system.RemovePlan(Id);
+  public ChangeSummary? Summary { get; private set; }
+
+  /// <inheritdoc />
+  public void ApplyTo(SoftwareSystem system)
+  {
+    string title = system.PlanWithId(Id).Title;
+    system.RemovePlan(Id);
+    Summary = ChangeSummary.ForOne(ChangeAction.PlanDeleted, null, title);
+  }
 }

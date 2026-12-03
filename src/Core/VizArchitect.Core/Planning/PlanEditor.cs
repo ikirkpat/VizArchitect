@@ -34,12 +34,13 @@ public static class PlanEditor
     PlanEntry? existing = entries.FirstOrDefault(entry => entry.Item == key);
     List<PlanEntry> others = entries.Where(entry => !ReferenceEquals(entry, existing)).ToList();
 
-    return edit.Kind switch
+    IReadOnlyList<PlanEntry> folded = edit.Kind switch
     {
       PlanEditKind.Add => FoldAdd(others, key, edit.Fields),
       PlanEditKind.Edit => FoldEdit(others, existing, key, edit.Fields, actual),
       _ => FoldRemove(others, existing, key),
     };
+    return WithMembershipsFollowingGroupId(folded, edit);
   }
 
   private static IReadOnlyList<PlanEntry> FoldAdd(List<PlanEntry> others, PlanItemRef key, IReadOnlyDictionary<string, string?> fields)
@@ -106,11 +107,49 @@ public static class PlanEditor
   {
     if (existing?.Change == PlanEntryChange.Added)
     {
-      return others.Where(entry => !entry.Item.IsUnder(key) && !IsCodeInside(entry, key, others)).ToList();
+      return others
+        .Where(entry => !entry.Item.IsUnder(key) && !IsCodeInside(entry, key, others))
+        .Where(entry => key.Kind != ItemKind.PackageGroup || !IsMembershipOf(entry, key.Id!.Value))
+        .ToList();
     }
 
     others.Add(PlanEntry.For(key, PlanEntryChange.Removed, NoFields));
     return others;
+  }
+
+  // A membership names its group by the ID the plan shows, so a group's new ID carries its
+  // memberships along.
+  private static IReadOnlyList<PlanEntry> WithMembershipsFollowingGroupId(IReadOnlyList<PlanEntry> entries, PlanEdit edit)
+  {
+    bool isGroupIdChange = edit.Kind == PlanEditKind.Edit
+      && edit.Item.Kind == ItemKind.PackageGroup
+      && edit.Fields.TryGetValue(PlanFields.Id, out string? newIdText)
+      && newIdText is not null
+      && newIdText != edit.Item.Id!.Value;
+    if (!isGroupIdChange)
+    {
+      return entries;
+    }
+
+    string oldIdText = edit.Item.Id!.Value;
+    string newId = edit.Fields[PlanFields.Id]!;
+    return entries
+      .Select(entry => IsMembershipOf(entry, oldIdText) ? entry with { Fields = WithGroupId(entry.Fields, newId) } : entry)
+      .ToList();
+  }
+
+  private static bool IsMembershipOf(PlanEntry entry, string groupIdText)
+  {
+    return entry.Item.Kind == ItemKind.PackageGroupMember
+      && entry.Fields.TryGetValue(PlanFields.GroupId, out string? value)
+      && value == groupIdText;
+  }
+
+  private static Dictionary<string, string?> WithGroupId(IReadOnlyDictionary<string, string?> fields, string groupIdText)
+  {
+    Dictionary<string, string?> changed = fields.ToDictionary(field => field.Key, field => field.Value);
+    changed[PlanFields.GroupId] = groupIdText;
+    return changed;
   }
 
   private static PlanEntry WithCodeParentRekeyed(PlanEntry entry, PlanItemRef key, PlanItemRef newKey)

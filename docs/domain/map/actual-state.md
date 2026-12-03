@@ -6,7 +6,7 @@ it: only what the plan adds, changes or removes. Today it's made up of the syste
 which the user adds by hand, their build units and the integrations between those build units, its external systems, and the
 integrations between systems, each build unit's generated contents (namespaces, code folders,
 code files, types and members) and the links found between them, the external packages they use,
-and when each build unit was last generated, and the time the system's code was last read. Reading the code to
+the package groups made by hand, and when each build unit was last generated, and the time the system's code was last read. Reading the code to
 update it (a "refresh") happens only when the user asks, so the actual state can be out of date
 until someone refreshes it.
 
@@ -28,6 +28,8 @@ until someone refreshes it.
   plan can add, change and remove them.
 - Generating is unsaved work until the next File → Save in the desktop app; the command-line app saves it straight away.
 - External packages are part of the actual state.
+- Package groups made outside a plan are part of the actual state. A refresh that empties a
+  package group removes it.
 - Plans are independent differences from the actual state; one plan can't build on another.
 - After a refresh, or a change made by hand outside a plan, plan changes that no longer line up
   with the actual state are flagged for the user to fix by hand. Plan changes the code now matches
@@ -62,6 +64,7 @@ folder is the one as of the last save.
 - **has many** [Integration](../integration/integration.md) — the integrations made outside a plan
 - **has many** [External System](external-system.md) — the ones added outside a plan
 - **has many** [External Package](external-package.md)
+- **has many** [Package Group](package-group.md) — the ones made outside a plan
 - **is kept in** [System Folder](../storage/system-folder.md) — next to the system's plans
 - **is the base of** [Plan](../planning/plan.md) — each plan is stored as a difference from the
   actual state

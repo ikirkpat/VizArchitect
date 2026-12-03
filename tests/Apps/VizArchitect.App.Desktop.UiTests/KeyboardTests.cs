@@ -164,7 +164,7 @@ public class KeyboardTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeSystemSessions sessions = new FakeSystemSessions();
     string folderPath = "/systems/billing";
-    SystemDto billing = new SystemDto(ItemId.Parse("billing"), "Billing", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), CodeGrouping.Namespace);
+    SystemDto billing = new SystemDto(ItemId.Parse("billing"), "Billing", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(), CodeGrouping.Namespace);
     sessions.PutSystem(folderPath, new FakeOpenSystem(billing, folderPath, false));
     MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs, sessions);
     MainWindow window = new MainWindow(viewModel);
@@ -305,7 +305,7 @@ public class KeyboardTests
     openSystem.ScriptCodeMap(apiScope, new CodeMapDto(new[] { order }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
     viewModel.Map.OpenCode(apiScope);
     Dispatcher.UIThread.RunJobs();
-    viewModel.Map.Level.SelectedBox = viewModel.Map.Level.Boxes[0];
+    viewModel.Map.Level.Selection.Replace(viewModel.Map.Level.Boxes[0]);
     CanvasOf(window).Focus();
 
     // When
@@ -313,6 +313,32 @@ public class KeyboardTests
 
     // Then
     Assert.Equal(spot, Assert.Single(launcher.Opened).Spot);
+  }
+
+  [AvaloniaFact]
+  public void Delete_WithThreeSelected_RemovesThemWithNoQuestion()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponent(window, viewModel, dialogs, "orders");
+    viewModel.Map!.OpenSystem.AddComponent(ItemId.Parse("billing"), "billing", null);
+    viewModel.Map.OpenSystem.AddComponent(ItemId.Parse("shipping"), "shipping", null);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    MapCanvas canvas = CanvasOf(window);
+    ClickAt(window, canvas, canvas.LaidOutBoxes["orders"].Center);
+    canvas.Level!.Selection.Replace(new[] { "orders", "billing", "shipping" }, Array.Empty<MapLineViewModel>());
+
+    // When
+    window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Empty(dialogs.ConfirmQuestionsAsked);
+    Assert.Empty(canvas.Level.Boxes);
   }
 
   private static void PressCommandKey(

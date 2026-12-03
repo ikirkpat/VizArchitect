@@ -33,7 +33,10 @@ it's counted on both. No link ever follows "references"; it's only a roll-up.
 - It has no name or other details of its own.
 - No link follows a roll-up-only pattern ("references"): it can't be made by hand or found in code.
 - A rolled-up "package reference" line between two build units that no saved "package reference"
-  link joins carries a warning; one into an external package, and any "references" line, doesn't.
+  link joins carries a warning; one into an external package or a package group, and any
+  "references" line, doesn't.
+- A line whose end is inside a closed [package group](../map/package-group.md) is drawn to the
+  group, following the normal roll-up rules; no saved link ends at a group.
 - Removing a saved link that shares its line with rolled-up links leaves the line, now warned.
 - A line's breakdown lists its saved link, if any, each pattern its links climbed through with a
   count, and the found patterns under each.

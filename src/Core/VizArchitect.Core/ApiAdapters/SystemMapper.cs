@@ -32,7 +32,8 @@ public static class SystemMapper
 
     List<IntegrationDto> integrations = system.Integrations.Select(link => ToDto(link, planned)).ToList();
     List<ExternalSystemDto> externalSystems = system.ExternalSystems.Select(externalSystem => ToDto(externalSystem, planned)).ToList();
-    List<ExternalPackageDto> externalPackages = system.ExternalPackages.Select(package => ToDto(package, planned)).ToList();
+    List<ExternalPackageDto> externalPackages = system.ExternalPackages.Select(package => ToDto(package, system, planned)).ToList();
+    List<PackageGroupDto> packageGroups = system.PackageGroups.Select(group => ToDto(group, planned)).ToList();
     PlanStatusDto? status = PlanMapper.StatusOf(planned, Planning.PlanItemRef.ForSystem(system.Id));
 
     return new SystemDto(
@@ -45,6 +46,7 @@ public static class SystemMapper
       integrations,
       externalSystems,
       externalPackages,
+      packageGroups,
       system.CodeGrouping,
       status);
   }
@@ -123,7 +125,35 @@ public static class SystemMapper
       return CodeOwner.ForComponent(componentId);
     }
 
+    if (owner.PackageGroupId is ItemId groupId)
+    {
+      return CodeOwner.ForPackageGroup(groupId);
+    }
+
     return CodeOwner.ForPackage(owner.PackageKey!);
+  }
+
+  /// <summary>
+  /// The home level a map scope names, for a package group; null for no scope.
+  /// </summary>
+  public static GroupHome? ToHome(CodeScopeRef? scope)
+  {
+    if (scope is not CodeScopeRef shown)
+    {
+      return null;
+    }
+
+    if (shown.ComponentId is ItemId componentId)
+    {
+      return GroupHome.ForComponent(componentId);
+    }
+
+    if (shown.Box is CodeBoxRef box)
+    {
+      return GroupHome.ForBox(ToDomain(box.Owner), box.Key);
+    }
+
+    return GroupHome.ForSystem();
   }
 
   /// <summary>
@@ -139,6 +169,11 @@ public static class SystemMapper
     if (owner.IsComponent)
     {
       return CodeOwnerRef.ForComponent(owner.ComponentId!);
+    }
+
+    if (owner.IsPackageGroup)
+    {
+      return CodeOwnerRef.ForPackageGroup(owner.PackageGroupId!);
     }
 
     return CodeOwnerRef.ForPackage(owner.PackageKey!);
@@ -214,6 +249,11 @@ public static class SystemMapper
     if (change is EditExternalSystemChange externalSystemEdit)
     {
       return IdChangeOf(ItemKind.ExternalSystem, externalSystemEdit.CurrentId, externalSystemEdit.Id);
+    }
+
+    if (change is EditPackageGroupChange groupEdit)
+    {
+      return IdChangeOf(ItemKind.PackageGroup, groupEdit.CurrentId, groupEdit.Id);
     }
 
     return null;
@@ -297,10 +337,17 @@ public static class SystemMapper
       status);
   }
 
-  private static ExternalPackageDto ToDto(ExternalPackage package, PlannedSystem? planned)
+  private static ExternalPackageDto ToDto(ExternalPackage package, SoftwareSystem system, PlannedSystem? planned)
   {
     PlanStatusDto? status = PlanMapper.StatusOf(planned, Planning.PlanItemRef.ForPackage(package.Key));
-    return new ExternalPackageDto(package.Key, package.Name, package.Version, package.IsPlatform, status);
+    ItemId? groupId = system.GroupOfPackage(package.Name)?.Id;
+    return new ExternalPackageDto(package.Key, package.Name, package.Version, package.IsPlatform, status, groupId);
+  }
+
+  private static PackageGroupDto ToDto(PackageGroup group, PlannedSystem? planned)
+  {
+    PlanStatusDto? status = PlanMapper.StatusOf(planned, Planning.PlanItemRef.ForPackageGroup(group.Id));
+    return new PackageGroupDto(group.Id, group.Name, group.Description, group.PackageNames, status);
   }
 
   private static ExternalSystemDto ToDto(ExternalSystem externalSystem, PlannedSystem? planned)

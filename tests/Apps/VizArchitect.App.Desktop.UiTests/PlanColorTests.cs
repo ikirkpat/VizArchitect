@@ -123,7 +123,7 @@ public class PlanColorTests
       new[] { orders, billing, shipping },
       new[] { ShopCallsPayments() },
       new[] { payments },
-      Array.Empty<ExternalPackageDto>(),
+      Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(),
       CodeGrouping.Namespace,
       StatusOf(PlanStatus.Modified));
 

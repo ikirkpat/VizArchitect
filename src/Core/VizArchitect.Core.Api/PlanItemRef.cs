@@ -4,19 +4,21 @@ namespace VizArchitect.Core.Api;
 
 /// <summary>
 /// Names one item a plan can change: the system, a component, a build unit, an external system, a
-/// code box (a node or a package), or a link.
+/// code box (a node or a package), a link, a package group, or a package's place in a group.
 /// </summary>
 /// <param name="Kind">What kind of item it is.</param>
 /// <param name="Id">The item's own ID; null for a code box or a link.</param>
 /// <param name="ComponentId">The component a build unit is in; null for any other kind.</param>
 /// <param name="Box">The code box; null for any other kind.</param>
 /// <param name="Link">The link; null for any other kind.</param>
+/// <param name="PackageName">The package's name, for its place in a group; null for any other kind.</param>
 public readonly record struct PlanItemRef(
   ItemKind Kind,
   ItemId? Id,
   ItemId? ComponentId,
   CodeBoxRef? Box,
-  IntegrationRef? Link)
+  IntegrationRef? Link,
+  string? PackageName = null)
 {
   /// <summary>
   /// The open system, by its ID.
@@ -49,4 +51,17 @@ public readonly record struct PlanItemRef(
   /// The link. Its kind is the kind of its source.
   /// </summary>
   public static PlanItemRef ForLink(IntegrationRef link) => new PlanItemRef(link.Source.Kind, null, null, null, link);
+
+  /// <summary>
+  /// The package group with this ID.
+  /// </summary>
+  public static PlanItemRef ForPackageGroup(ItemId id) => new PlanItemRef(ItemKind.PackageGroup, id, null, null, null);
+
+  /// <summary>
+  /// The place in a package group of the package with this name.
+  /// </summary>
+  public static PlanItemRef ForPackageMembership(string packageName)
+  {
+    return new PlanItemRef(ItemKind.PackageGroupMember, null, null, null, null, packageName);
+  }
 }

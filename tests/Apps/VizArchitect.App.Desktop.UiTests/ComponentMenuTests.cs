@@ -45,7 +45,7 @@ public class ComponentMenuTests
     RightClickAt(window, canvas, draggedTo.Center);
     ContextMenu menu = canvas.BoxMenu!;
     bool isMenuOpen = menu.IsOpen;
-    string? selectedKey = viewModel.Map!.Level.SelectedBox?.Key;
+    string? selectedKey = viewModel.Map!.Level.Selection.SingleBox?.Key;
     List<object?> headers = menu.GetRealizedContainers().OfType<MenuItem>().Select(item => item.Header).ToList();
     Execute(menu, MapText.RenameComponent);
 

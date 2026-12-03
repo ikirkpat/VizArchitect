@@ -30,7 +30,7 @@ public class SystemMapViewModelTests
   {
     // Given
     DateTimeOffset lastRefreshedAt = new DateTimeOffset(2026, 11, 24, 9, 30, 0, TimeSpan.Zero);
-    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, lastRefreshedAt, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), CodeGrouping.Namespace);
+    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, lastRefreshedAt, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(), CodeGrouping.Namespace);
     FakeOpenSystem openSystem = new FakeOpenSystem(system, "/systems/shop", false);
 
     // When
@@ -331,7 +331,7 @@ public class SystemMapViewModelTests
 
   private static FakeOpenSystem NewSavedOpenSystem(string? machinePath, string? sharedPath)
   {
-    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), CodeGrouping.Namespace);
+    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(), CodeGrouping.Namespace);
     string folderPath = Path.GetFullPath("/systems/shop");
     FakeOpenSystem openSystem = new FakeOpenSystem(system, folderPath, false);
     openSystem.StartWithCodeLocations(machinePath, sharedPath, null);
@@ -522,7 +522,7 @@ public class SystemMapViewModelTests
     // Then
     CodeLevelViewModel level = Assert.IsType<CodeLevelViewModel>(map.Level);
     Assert.Equal(shopLevel, level.Scope);
-    Assert.Equal(MapBoxViewModel.KeyOf(store), level.SelectedBox?.Key);
+    Assert.Equal(MapBoxViewModel.KeyOf(store), level.Selection.SingleBox?.Key);
   }
 
   [Fact]
@@ -539,7 +539,7 @@ public class SystemMapViewModelTests
     // Then
     ComponentLevelViewModel level = Assert.IsType<ComponentLevelViewModel>(map.Level);
     Assert.Equal(ApiRef.ComponentId, level.ComponentId);
-    Assert.Equal(ApiRef.Id.Value, level.SelectedBox?.Key);
+    Assert.Equal(ApiRef.Id.Value, level.Selection.SingleBox?.Key);
   }
 
   [Fact]
@@ -559,7 +559,7 @@ public class SystemMapViewModelTests
 
     // Then
     Assert.Same(systemLevel, map.Level);
-    Assert.Equal(ApiRef.ComponentId.Value, map.Level.SelectedBox?.Key);
+    Assert.Equal(ApiRef.ComponentId.Value, map.Level.Selection.SingleBox?.Key);
     Assert.Equal(new[] { MapViewRequest.CenterOnSelectedBox }, requests);
   }
 

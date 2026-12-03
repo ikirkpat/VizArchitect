@@ -13,6 +13,7 @@ public class CodeLevelViewModelTests
 {
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
   private static readonly ItemId ApiId = ItemId.Parse("api");
+  private static readonly ItemId LoggingId = ItemId.Parse("logging");
   private static readonly CodeOwnerRef Api = CodeOwnerRef.ForBuildUnit(OrdersId, ApiId);
   private static readonly CodeScopeRef ApiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(Api));
   private static readonly Func<IReadOnlyList<BuildUnitRef>, Task> NoGeneration = refs => Task.CompletedTask;
@@ -81,12 +82,29 @@ public class CodeLevelViewModelTests
 
     // When
     CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
 
     // Then
     Assert.Empty(level.MapMenuItems);
     Assert.Equal(new[] { MapText.Open, MapText.Expand, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom }, level.BoxMenuItems.Select(item => item.Header));
     Assert.False(level.RemoveSelectedCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public void HasMenuItems_IsFalseForTheEmptyMapMenu()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type)));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // When
+    bool hasMapMenuItems = level.HasMenuItems(level.MapMenuItems);
+    bool hasBoxMenuItems = level.HasMenuItems(level.BoxMenuItems);
+
+    // Then
+    Assert.False(hasMapMenuItems);
+    Assert.True(hasBoxMenuItems);
   }
 
   [Fact]
@@ -193,7 +211,7 @@ public class CodeLevelViewModelTests
     CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
     openSystem.ScriptCodeMap(ApiScope, MapOf(order));
     CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
 
     // When
     level.ExpandCommand.Execute(null);
@@ -213,7 +231,7 @@ public class CodeLevelViewModelTests
     openSystem.ScriptCodeMap(ApiScope, MapOf(order));
     CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
     level.ExpandCommand.Execute(level.Boxes[0]);
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
 
     // When
     bool canExpand = level.ExpandCommand.CanExecute(null);
@@ -323,14 +341,14 @@ public class CodeLevelViewModelTests
       NoCodeEditor.Open,
       new MapActivity(new InlineBackgroundRunner()));
 
-    level.SelectedLine = level.Lines[0];
+    level.Selection.Replace(level.Lines[0]);
 
     // When
     await level.RefreshMismatchedCommand.ExecuteAsync(null);
 
     // Then
     Assert.Equal(new[] { core }, Assert.Single(generated));
-    Assert.NotNull(level.SelectedLine?.Mismatch);
+    Assert.NotNull(level.Selection.SingleLine?.Mismatch);
   }
 
   [Fact]
@@ -343,7 +361,7 @@ public class CodeLevelViewModelTests
     CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
 
     // When
-    level.SelectedLine = level.Lines[0];
+    level.Selection.Replace(level.Lines[0]);
 
     // Then
     MapMenuItemViewModel refresh = Assert.Single(level.LineMenuItems);
@@ -361,7 +379,7 @@ public class CodeLevelViewModelTests
     CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
 
     // When
-    level.SelectedLine = level.Lines[0];
+    level.Selection.Replace(level.Lines[0]);
 
     // Then
     Assert.Empty(level.LineMenuItems);
@@ -380,7 +398,7 @@ public class CodeLevelViewModelTests
     CodeLineDto calls = new CodeLineDto(root.Ref, save.Ref, "calls", 1, null);
     openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(new[] { order, root }, new[] { calls }, ApiPath));
     CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
-    level.SelectedBox = level.AllBoxes.Single(box => box.Node == save.Ref);
+    level.Selection.Replace(level.AllBoxes.Single(box => box.Node == save.Ref));
 
     // When
     level.HideCommand.Execute(null);
@@ -403,7 +421,7 @@ public class CodeLevelViewModelTests
     CodeLineDto calls = new CodeLineDto(root.Ref, save.Ref, "calls", 1, null);
     openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(new[] { order, root }, new[] { calls }, ApiPath));
     CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
-    level.SelectedBox = level.Boxes.Single(box => box.Node == order.Ref);
+    level.Selection.Replace(level.Boxes.Single(box => box.Node == order.Ref));
 
     // When
     level.HideCommand.Execute(null);
@@ -480,9 +498,9 @@ public class CodeLevelViewModelTests
     CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
 
     // When
-    level.SelectedLine = level.Lines[0];
+    level.Selection.Replace(level.Lines[0]);
     List<string> rolledUpMenu = level.LineMenuItems.Select(item => item.Header).ToList();
-    level.SelectedLine = level.Lines[1];
+    level.Selection.Replace(level.Lines[1]);
     List<string> callsMenu = level.LineMenuItems.Select(item => item.Header).ToList();
 
     // Then
@@ -502,7 +520,7 @@ public class CodeLevelViewModelTests
     openSystem.ScriptCodeMap(ApiScope, new CodeMapDto(new[] { root, orders }, new[] { rolledUp }, ApiPath));
     ScriptedDialogService dialogs = new ScriptedDialogService();
     CodeLevelViewModel level = new CodeLevelViewModel(openSystem, ApiScope, dialogs, opened => { }, NoGeneration, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedLine = level.Lines[0];
+    level.Selection.Replace(level.Lines[0]);
 
     // When
     await level.ShowBreakdownCommand.ExecuteAsync(null);
@@ -525,9 +543,9 @@ public class CodeLevelViewModelTests
 
     // When
     openSystem.LockBy(EditLockHolder.CliSession, new DateTimeOffset(2026, 11, 30, 10, 42, 0, TimeSpan.Zero));
-    level.SelectedLine = level.Lines[0];
+    level.Selection.Replace(level.Lines[0]);
     bool canRefresh = level.RefreshMismatchedCommand.CanExecute(null);
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
 
     // Then
     Assert.True(level.IsReadOnly);
@@ -719,7 +737,7 @@ public class CodeLevelViewModelTests
   {
     // Given
     CodeLevelViewModel level = LevelWithOrderBox(OrderSpotAtLine(12), new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new ScriptedDialogService());
-    level.SelectedBox = null;
+    level.Selection.Clear();
 
     // When
     bool canRun = level.OpenInEditorCommand.CanExecute(null);
@@ -789,7 +807,7 @@ public class CodeLevelViewModelTests
     OpenAPlan(openSystem);
     openSystem.ScriptCodeMap(ApiScope, MapOf(Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type)));
     CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
 
     // When
     MapMenuItemViewModel remove = Assert.Single(level.BoxMenuItems, item => item.Header == MapText.RemoveCodeItem);
@@ -811,7 +829,7 @@ public class CodeLevelViewModelTests
     CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
 
     // When
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
 
     // Then
     Assert.DoesNotContain(level.BoxMenuItems, item => item.Header == MapText.RemoveCodeItem);
@@ -1035,7 +1053,7 @@ public class CodeLevelViewModelTests
       opener.Open,
       new MapActivity(new InlineBackgroundRunner()));
 
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
     return level;
   }
 
@@ -1076,5 +1094,142 @@ public class CodeLevelViewModelTests
     CodeBoxRef box = CodeBoxRef.ForNode(Api, CodeKey.Parse(key));
     bool canExpand = kind != CodeNodeKind.Member;
     return new CodeBoxDto(box, name, kindLabel, kind, ownership, canExpand, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+  }
+
+  [Fact]
+  public void SelectionMenuItems_AllPackages_OffersGroupPackages()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(PackageBox("serilog@3.1.0", "Serilog"), PackageBox("nlog@5.2.0", "NLog")));
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    CodeLevelViewModel level = new CodeLevelViewModel(openSystem, ApiScope, dialogs, opened => { }, NoGeneration, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
+    level.Selection.Replace(level.Boxes.Select(box => box.Key).ToList(), Array.Empty<MapLineViewModel>());
+    PackageGroupDialogViewModel? shown = null;
+    dialogs.AnswerDialog(dialog =>
+    {
+      shown = (PackageGroupDialogViewModel)dialog;
+      return false;
+    });
+
+    // When
+    MapMenuItemViewModel item = Assert.Single(level.SelectionMenuItems, candidate => candidate.Header == MapText.GroupPackages);
+    item.Command.Execute(null);
+
+    // Then
+    Assert.NotNull(shown);
+    Assert.Equal(DialogText.AddPackageGroupTitle, shown.Title);
+  }
+
+  [Fact]
+  public void BoxMenuItems_OnePackage_OffersGroupPackages()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(PackageBox("serilog@3.1.0", "Serilog")));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // When
+    level.Selection.Replace(level.Boxes[0]);
+
+    // Then
+    Assert.Contains(level.BoxMenuItems, item => item.Header == MapText.GroupPackages);
+  }
+
+  [Fact]
+  public async Task DropPackages_OntoAClosedGroup_MovesThemAndOpensIt()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    openSystem.StartWithExternalPackages(new ExternalPackageDto("nlog@5.2.0", "NLog", "5.2.0", false));
+    openSystem.StartWithPackageGroups(new PackageGroupDto(LoggingId, "Logging", null, Array.Empty<string>()));
+    openSystem.ScriptCodeMap(ApiScope, MapOf(PackageBox("nlog@5.2.0", "NLog"), LoggingBox()));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    MapBoxViewModel nlog = level.Boxes[0];
+    MapBoxViewModel logging = level.Boxes[1];
+
+    // When
+    await level.DropPackages(new[] { nlog.Key }, logging.Key);
+
+    // Then
+    Assert.Equal(new[] { "NLog" }, Assert.Single(openSystem.Current.PackageGroups).PackageNames);
+    Assert.Equal(ApiScope, openSystem.LastGroupHome);
+    Assert.Contains(logging.Node!.Value, openSystem.CodeMapRequests[^1].Expanded);
+  }
+
+  [Fact]
+  public async Task DropPackages_OutOfTheirGroup_CallsMoveWithNoGroupAndTheLevelsScope()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    openSystem.StartWithExternalPackages(new ExternalPackageDto("serilog@3.1.0", "Serilog", "3.1.0", false, null, LoggingId));
+    openSystem.StartWithPackageGroups(new PackageGroupDto(LoggingId, "Logging", null, new[] { "Serilog" }));
+    openSystem.ScriptCodeMap(ApiScope, MapOf(LoggingBox(PackageBox("serilog@3.1.0", "Serilog"))));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    MapBoxViewModel serilog = level.Boxes[0].Children[0];
+
+    // When
+    await level.DropPackages(new[] { serilog.Key }, null);
+
+    // Then
+    Assert.Empty(Assert.Single(openSystem.Current.PackageGroups).PackageNames);
+    Assert.Null(Assert.Single(openSystem.Current.ExternalPackages).GroupId);
+    Assert.Equal(ApiScope, openSystem.LastGroupHome);
+  }
+
+  [Fact]
+  public void BoxMenuItems_OnAGroup_OffersEditRenameAndUngroup()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    openSystem.StartWithExternalPackages(new ExternalPackageDto("serilog@3.1.0", "Serilog", "3.1.0", false, null, LoggingId));
+    openSystem.StartWithPackageGroups(new PackageGroupDto(LoggingId, "Logging", null, new[] { "Serilog" }));
+    openSystem.ScriptCodeMap(ApiScope, MapOf(LoggingBox()));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // When
+    level.Selection.Replace(level.Boxes[0]);
+
+    // Then
+    List<string> headers = level.BoxMenuItems.Select(item => item.Header).ToList();
+    Assert.Contains(MapText.EditPackageGroup, headers);
+    Assert.Contains(MapText.RenamePackageGroup, headers);
+    Assert.Contains(MapText.Ungroup, headers);
+    Assert.DoesNotContain(MapText.GroupPackages, headers);
+  }
+
+  [Fact]
+  public void Ungroup_CallsRemovePackageGroupWithoutAsking()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    openSystem.StartWithExternalPackages(new ExternalPackageDto("serilog@3.1.0", "Serilog", "3.1.0", false, null, LoggingId));
+    openSystem.StartWithPackageGroups(new PackageGroupDto(LoggingId, "Logging", null, new[] { "Serilog" }));
+    openSystem.ScriptCodeMap(ApiScope, MapOf(LoggingBox()));
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    CodeLevelViewModel level = new CodeLevelViewModel(openSystem, ApiScope, dialogs, opened => { }, NoGeneration, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
+    level.Selection.Replace(level.Boxes[0]);
+
+    // When
+    MapMenuItemViewModel ungroup = Assert.Single(level.BoxMenuItems, item => item.Header == MapText.Ungroup);
+    ungroup.Command.Execute(null);
+
+    // Then
+    Assert.Empty(dialogs.ConfirmQuestionsAsked);
+    Assert.Contains(nameof(IOpenSystem.RemovePackageGroup), openSystem.Calls);
+    Assert.Empty(openSystem.Current.PackageGroups);
+    Assert.Null(Assert.Single(openSystem.Current.ExternalPackages).GroupId);
+  }
+
+  private static CodeBoxDto LoggingBox(params CodeBoxDto[] children)
+  {
+    CodeBoxRef box = CodeBoxRef.ForOwner(CodeOwnerRef.ForPackageGroup(LoggingId));
+    return new CodeBoxDto(box, "Logging", "«package group»", null, CodeOwnership.External, true, children.Length > 0, true, children, null, null, false);
+  }
+
+  private static CodeBoxDto PackageBox(string key, string name)
+  {
+    CodeBoxRef box = CodeBoxRef.ForOwner(CodeOwnerRef.ForPackage(key));
+    return new CodeBoxDto(box, name, "«external package»", null, CodeOwnership.External, true, false, true, Array.Empty<CodeBoxDto>(), null, null, false);
   }
 }

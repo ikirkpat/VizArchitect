@@ -22,4 +22,10 @@ public static class CommandNames
 
   /// <summary>Reverts the open plan's change to an item, and every change inside it.</summary>
   public const string Revert = "revert";
+
+  /// <summary>Moves items into a group.</summary>
+  public const string Join = "join";
+
+  /// <summary>Takes items out of their group.</summary>
+  public const string Leave = "leave";
 }

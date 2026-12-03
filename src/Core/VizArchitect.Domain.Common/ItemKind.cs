@@ -34,4 +34,10 @@ public enum ItemKind
 
   /// <summary>Code a build unit uses that the open system doesn't own.</summary>
   ExternalPackage,
+
+  /// <summary>A named group of external packages, shown as one box on the map.</summary>
+  PackageGroup,
+
+  /// <summary>One external package's place in a package group, by package name.</summary>
+  PackageGroupMember,
 }

@@ -94,7 +94,7 @@ public class LinkTests
     // Then
     Assert.Equal(new[] { "package manager", "source reference" }, icons.Select(icon => icon.Point.Name));
     Assert.Equal("source reference", tooltip);
-    Assert.Equal("web", canvas.Level!.SelectedBox?.Key);
+    Assert.Equal("web", canvas.Level!.Selection.SingleBox?.Key);
     Assert.True(canvas.IsLinking);
     Assert.Equal(canvas.Viewport.ToMapPoint(pointer), canvas.ArrowEnd);
   }
@@ -297,7 +297,7 @@ public class LinkTests
     Assert.False(canvas.BoxMenu!.IsOpen);
     Assert.Null(canvas.ArrowEnd);
     Assert.Empty(openSystem.Current.Integrations);
-    Assert.Equal("web", canvas.Level!.SelectedBox?.Key);
+    Assert.Equal("web", canvas.Level!.Selection.SingleBox?.Key);
   }
 
   [AvaloniaFact]
@@ -315,7 +315,7 @@ public class LinkTests
     // When
     PressAt(window, canvas, middle);
     ReleaseAt(window, canvas, middle);
-    MapLineViewModel? selected = canvas.Level!.SelectedLine;
+    MapLineViewModel? selected = canvas.Level!.Selection.SingleLine;
     window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
     Dispatcher.UIThread.RunJobs();
 

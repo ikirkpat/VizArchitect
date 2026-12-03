@@ -1,5 +1,6 @@
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Editing.Changes;
 
@@ -16,7 +17,11 @@ public sealed class CreateSystemChange : ISystemChange
   public IReadOnlyList<ItemRef> FilesToDelete { get; } = Array.Empty<ItemRef>();
 
   /// <inheritdoc />
+  public ChangeSummary? Summary { get; private set; }
+
+  /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
   {
+    Summary = ChangeSummary.ForOne(ChangeAction.Added, ItemKind.System, system.Name);
   }
 }

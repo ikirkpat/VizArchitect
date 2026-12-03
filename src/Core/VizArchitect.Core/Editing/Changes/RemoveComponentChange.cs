@@ -30,11 +30,16 @@ public sealed class RemoveComponentChange : ISystemChange
   public IReadOnlyList<ItemRef> FilesToDelete => filesToDelete;
 
   /// <inheritdoc />
+  public ChangeSummary? Summary { get; private set; }
+
+  /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
   {
     IReadOnlyList<BuildUnit> buildUnits = BuildUnitsOf(system, id);
     IReadOnlyList<LinkEnd> outsideSources = system.SourcesLinkingInto(id);
+    string name = system.Components.Single(component => component.Id == id).Name;
     system.RemoveComponent(id);
+    Summary = ChangeSummary.ForOne(ChangeAction.Removed, ItemKind.Component, name);
 
     filesToWrite = LinkFiles.Of(outsideSources);
 

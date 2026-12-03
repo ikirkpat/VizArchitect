@@ -24,6 +24,9 @@ public sealed class CodeMapBuilder
   /// <summary>The label shown above an external package's name on a code level.</summary>
   public const string PackageKindLabel = "«external package»";
 
+  /// <summary>The label shown above a package group's name on a code level.</summary>
+  public const string PackageGroupKindLabel = "«package group»";
+
   /// <summary>The label of a stand-in for a type that isn't found in its build unit's code.</summary>
   public const string StandInTypeLabel = "«type not found»";
 
@@ -41,6 +44,7 @@ public sealed class CodeMapBuilder
   private readonly LineTally lines;
   private readonly HashSet<CodeBoxKey> collapsed;
   private readonly PlannedSystem? planned;
+  private readonly Dictionary<string, PackageGroup> groupsByPackageKey = new Dictionary<string, PackageGroup>();
 
   private CodeMapBuilder(
     SoftwareSystem system,
@@ -62,6 +66,14 @@ public sealed class CodeMapBuilder
     }
 
     lines = new LineTally(statusOfLink);
+    foreach (ExternalPackage package in system.ExternalPackages)
+    {
+      PackageGroup? group = system.GroupOfPackage(package.Name);
+      if (group is not null)
+      {
+        groupsByPackageKey[package.Key] = group;
+      }
+    }
   }
 
   /// <summary>
@@ -132,6 +144,11 @@ public sealed class CodeMapBuilder
       return PlanItemRef.ForComponent(owner.ComponentId!);
     }
 
+    if (owner.IsPackageGroup)
+    {
+      return PlanItemRef.ForPackageGroup(owner.PackageGroupId!);
+    }
+
     return PlanItemRef.ForPackage(owner.PackageKey!);
   }
 
@@ -142,7 +159,7 @@ public sealed class CodeMapBuilder
     CodeOwner scopeOwner = scopeBox.Owner;
     List<CodeMapBox> boxes = ChildBoxesOf(scopeOwner, scopeBox.Key);
     CodeOwner[] owners = { scopeOwner };
-    AddLines(owners, end => IsBelow(end, scopeBox), end => InContext(PlaceOffBoxLevel(end, scopeBox), scopeOwner));
+    AddLines(owners, end => IsBelow(end, scopeBox), end => InClosedGroup(InContext(PlaceOffBoxLevel(end, scopeBox), scopeOwner)));
 
     List<CodeMapBox> outside = new List<CodeMapBox>();
     CodeMapBox? ownContext = OwnContextBox(scopeOwner);
@@ -173,7 +190,7 @@ public sealed class CodeMapBuilder
       .ToList();
 
     List<CodeMapBox> boxes = owners.Select(ViewedOwnerBox).ToList();
-    AddLines(owners, end => owners.Contains(end.CodeOwner!) && HasNode(end), end => InContext(PlaceOffComponentLevel(end), null));
+    AddLines(owners, end => owners.Contains(end.CodeOwner!) && HasNode(end), end => InClosedGroup(InContext(PlaceOffComponentLevel(end), null)));
     AddSavedLinks(componentId, owners);
 
     List<CodeMapBox> foreignBoxes = foreign.Owners.Select(ForeignBoxOnComponentLevel).ToList();
@@ -361,6 +378,18 @@ public sealed class CodeMapBuilder
     return placed;
   }
 
+  // A far end in a package that's in a closed group is drawn at the group's box.
+  private CodeBoxKey? InClosedGroup(CodeBoxKey? placed)
+  {
+    if (placed?.Owner.PackageKey is not string packageKey || !groupsByPackageKey.TryGetValue(packageKey, out PackageGroup? group))
+    {
+      return placed;
+    }
+
+    CodeBoxKey groupBox = GroupBoxKey(group.Id);
+    return query.Expanded.Contains(groupBox) ? placed : groupBox;
+  }
+
   // The scope's own build unit (or package), holding the nodes of it shown at the edge inside the
   // namespaces or folders that hold them, or null when none are shown.
   private CodeMapBox? OwnContextBox(CodeOwner owner)
@@ -410,7 +439,8 @@ public sealed class CodeMapBuilder
     }
   }
 
-  // Build units from outside the scope go inside a box for their component; packages stay apart.
+  // Build units from outside the scope go inside a box for their component, and packages inside a
+  // box for their package group.
   private List<CodeMapBox> InComponentBoxes(IReadOnlyList<CodeMapBox> outside)
   {
     List<ItemId> componentOrder = new List<ItemId>();
@@ -437,8 +467,95 @@ public sealed class CodeMapBuilder
     }
 
     IEnumerable<CodeMapBox> components = componentOrder.Select(id => ComponentBox(id, byComponent[id]));
-    return components.Concat(rest).ToList();
+    return components.Concat(InPackageGroupBoxes(rest)).ToList();
   }
+
+  // Each package in a group goes inside the group's box, which stands where its first package
+  // would. A group with no package shown isn't drawn, except an empty one on its home scope.
+  private List<CodeMapBox> InPackageGroupBoxes(IReadOnlyList<CodeMapBox> boxes)
+  {
+    List<CodeMapBox> result = new List<CodeMapBox>();
+    Dictionary<PackageGroup, int> groupSlots = new Dictionary<PackageGroup, int>();
+    Dictionary<PackageGroup, List<CodeMapBox>> packagesByGroup = new Dictionary<PackageGroup, List<CodeMapBox>>();
+    foreach (CodeMapBox box in boxes)
+    {
+      PackageGroup? group = GroupOfBox(box);
+      if (group is null)
+      {
+        result.Add(box);
+        continue;
+      }
+
+      if (!packagesByGroup.TryGetValue(group, out List<CodeMapBox>? packages))
+      {
+        packages = new List<CodeMapBox>();
+        packagesByGroup[group] = packages;
+        groupSlots[group] = result.Count;
+        result.Add(box);
+      }
+
+      packages.Add(box);
+    }
+
+    foreach ((PackageGroup group, int slot) in groupSlots)
+    {
+      result[slot] = GroupBox(group, packagesByGroup[group]);
+    }
+
+    result.AddRange(EmptyGroupsAtHome().Select(group => GroupBox(group, Array.Empty<CodeMapBox>())));
+    return result;
+  }
+
+  private PackageGroup? GroupOfBox(CodeMapBox box)
+  {
+    if (box.Key.Key is not null || box.Key.Owner.PackageKey is not string packageKey)
+    {
+      return null;
+    }
+
+    return groupsByPackageKey.GetValueOrDefault(packageKey);
+  }
+
+  private IEnumerable<PackageGroup> EmptyGroupsAtHome()
+  {
+    if (!query.ShowsExternalPackages)
+    {
+      return Array.Empty<PackageGroup>();
+    }
+
+    return system.PackageGroups.Where(group => group.PackageNames.Count == 0 && IsHomeScope(group.Home));
+  }
+
+  private bool IsHomeScope(GroupHome? home)
+  {
+    if (home is null)
+    {
+      return false;
+    }
+
+    if (home.ComponentId is not null)
+    {
+      return query.Scope.ComponentId == home.ComponentId;
+    }
+
+    if (home.Owner is not null)
+    {
+      return query.Scope.Box == new CodeBoxKey(home.Owner, home.Key);
+    }
+
+    return false;
+  }
+
+  // A group's box is closed unless it's asked to be expanded; open, it holds its shown packages.
+  private CodeMapBox GroupBox(PackageGroup group, IReadOnlyList<CodeMapBox> packages)
+  {
+    CodeBoxKey key = GroupBoxKey(group.Id);
+    bool isExpanded = query.Expanded.Contains(key);
+    IReadOnlyList<CodeMapBox> children = isExpanded ? packages : Array.Empty<CodeMapBox>();
+    return new CodeMapBox(key, group.Name, PackageGroupKindLabel, null, CodeOwnership.External, true, isExpanded, false, children, null);
+  }
+
+  private static CodeBoxKey GroupBoxKey(ItemId groupId) => new CodeBoxKey(CodeOwner.ForPackageGroup(groupId), null);
 
   private CodeMapBox ComponentBox(ItemId componentId, IReadOnlyList<CodeMapBox> children)
   {
@@ -606,6 +723,11 @@ public sealed class CodeMapBuilder
     if (box.Key is null && box.Owner.IsBuildUnit)
     {
       return ItemKind.BuildUnit;
+    }
+
+    if (box.Owner.IsPackageGroup)
+    {
+      return ItemKind.PackageGroup;
     }
 
     if (box.Key is null)

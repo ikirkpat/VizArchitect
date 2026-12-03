@@ -8,10 +8,12 @@ namespace VizArchitect.Core.Editing.Changes;
 /// Applies one generation run: adds the build units it planned, sets each read build unit's
 /// contents (or its "code not found" reason, keeping what it had), replaces the "source reference"
 /// links found in its code, and merges the external packages read, dropping any nothing uses any
-/// more. A Refresh All also records when the whole system was refreshed. Reading is slow and
+/// more and dropping those packages from their package groups (removing a group that leaves empty).
+/// A Refresh All also records when the whole system was refreshed. Reading is slow and
 /// happens before this change is made; applying it only uses what was read. The next save writes
 /// each read build unit's code and own file, the added build units' files, the packages' files and,
-/// after a Refresh All, the system's file, and deletes the files of packages dropped.
+/// after a Refresh All, the system's file, and the files of the groups it changed, and deletes the
+/// files of packages dropped and of groups removed.
 /// </summary>
 public sealed class GenerateCodeChange : ISystemChange
 {
@@ -52,16 +54,24 @@ public sealed class GenerateCodeChange : ISystemChange
   public IReadOnlyList<ItemRef> FilesToDelete => filesToDelete;
 
   /// <inheritdoc />
+  public ChangeSummary? Summary { get; private set; }
+
+  /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
   {
     filesToWrite = new List<ItemRef>();
     filesToDelete = new List<ItemRef>();
 
     AddPlannedBuildUnits(system);
-    foreach (ReadOutcome outcome in outcomes.Where(outcome => HasBuildUnit(system, outcome)))
+    List<ReadOutcome> applied = outcomes.Where(outcome => HasBuildUnit(system, outcome)).ToList();
+    foreach (ReadOutcome outcome in applied)
     {
       ApplyOutcome(system, outcome);
     }
+
+    List<string> names = applied.Select(outcome => NameOf(system, outcome)).ToList();
+    ChangeAction action = isRefreshAll ? ChangeAction.Refreshed : ChangeAction.Generated;
+    Summary = ChangeSummary.ForMany(action, ItemKind.BuildUnit, names);
 
     MergePackages(system);
     if (isRefreshAll)
@@ -108,6 +118,22 @@ public sealed class GenerateCodeChange : ISystemChange
     filesToWrite.AddRange(merged.Select(package => ItemRef.ForExternalPackage(package.Key)));
     filesToDelete.AddRange(droppedKeys.Select(ItemRef.ForExternalPackage));
     system.SetExternalPackages(merged);
+    PrunePackageGroups(system);
+  }
+
+  private void PrunePackageGroups(SoftwareSystem system)
+  {
+    List<PackageGroup> before = system.PackageGroups.ToList();
+    system.PrunePackageGroups();
+    filesToWrite.AddRange(PackageGroupFiles.OfGroupsThatChanged(before, system.PackageGroups));
+    filesToDelete.AddRange(PackageGroupFiles.OfGroupsRemoved(before, system.PackageGroups));
+  }
+
+  private static string NameOf(SoftwareSystem system, ReadOutcome outcome)
+  {
+    return system.Components
+      .Single(component => component.Id == outcome.ComponentId)
+      .BuildUnits.Single(buildUnit => buildUnit.Id == outcome.BuildUnitId).Name;
   }
 
   private static bool HasBuildUnit(SoftwareSystem system, ReadOutcome outcome)

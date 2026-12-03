@@ -16,6 +16,7 @@ public partial class MainWindowViewModel : ObservableObject
 {
   private readonly ISystemSessions sessions;
   private readonly IDialogService dialogs;
+  private readonly IToastService? toasts;
   private readonly IBackgroundRunner backgroundRunner;
   private readonly CodeEditorPicker codeEditorPicker;
   private readonly CodeEditorOpener codeEditorOpener;
@@ -74,14 +75,17 @@ public partial class MainWindowViewModel : ObservableObject
   /// The system or plan file the app was started with, opened by <see cref="OpenStartupFile"/>,
   /// or null to start with no system open.
   /// </param>
+  /// <param name="toasts">Confirms each change with a toast; null shows none.</param>
   public MainWindowViewModel(
     ISystemSessions sessions,
     IDialogService dialogs,
     IMachineSettings machineSettings,
     ICodeEditorLauncher codeEditorLauncher,
     IBackgroundRunner backgroundRunner,
-    string? startupFile = null)
+    string? startupFile = null,
+    IToastService? toasts = null)
   {
+    this.toasts = toasts;
     this.backgroundRunner = backgroundRunner;
     this.sessions = sessions;
     this.dialogs = dialogs;
@@ -673,12 +677,14 @@ public partial class MainWindowViewModel : ObservableObject
     if (Map is not null)
     {
       Map.OpenSystem.Changed -= OnOpenSystemChanged;
+      Map.OpenSystem.FolderChanged -= OnFolderChanged;
       Map.PropertyChanged -= OnMapPropertyChanged;
       Map.Close();
       Map.OpenSystem.Close();
     }
 
     openSystem.Changed += OnOpenSystemChanged;
+    openSystem.FolderChanged += OnFolderChanged;
     Map = new SystemMapViewModel(openSystem, dialogs, codeEditorOpener.Open, backgroundRunner);
     Map.PropertyChanged += OnMapPropertyChanged;
   }
@@ -703,8 +709,17 @@ public partial class MainWindowViewModel : ObservableObject
     OpenSystemCommand.NotifyCanExecuteChanged();
   }
 
+  // Another app saved the system and it was read again: say so, since the map just changed by
+  // itself.
+  private void OnFolderChanged(object? sender, EventArgs args) => toasts?.Show(ToastWording.ReloadedText);
+
   private void OnOpenSystemChanged(object? sender, OpenSystemChangedEventArgs args)
   {
+    if (args.Summary is ChangeSummaryDto summary)
+    {
+      toasts?.Show(ToastWording.TextOf(summary));
+    }
+
     OnPropertyChanged(nameof(Title));
     OnPropertyChanged(nameof(IsPlanOpen));
     OnPropertyChanged(nameof(IsGroupedByFolder));

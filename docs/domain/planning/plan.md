@@ -3,7 +3,7 @@
 A plan is a named set of proposed changes to one system, such as the work for one ticket, kept
 apart from what the system looks like now. A planner starts one, gives it a title, and sketches the
 changes on the map: new or removed components, build units, external systems, external packages,
-code items and links. It's kept in the system folder as a difference from the actual state (only
+package groups, code items and links. It's kept in the system folder as a difference from the actual state (only
 what it adds, changes or removes), so it travels with the folder when the team shares it. A
 reviewer opens it to see the system as if the changes were built, with each change colored by its
 status. A plan lasts until a planner deletes it.

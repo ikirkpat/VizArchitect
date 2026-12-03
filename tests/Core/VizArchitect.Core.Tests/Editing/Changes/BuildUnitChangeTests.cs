@@ -55,6 +55,26 @@ public class BuildUnitChangeTests
   }
 
   [Fact]
+  public void EditBuildUnitChange_WithANewId_WritesTheFilesOfGroupsHomedInsideIt()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId loggingId = ItemId.Parse("logging");
+    system.AddComponent(Orders, "Orders", null);
+    system.AddBuildUnit(Orders, Api, "API", null, null);
+    system.SetExternalPackages(new[] { new ExternalPackage("Serilog", "3.1.0", false, Array.Empty<CodeNode>()) });
+    GroupHome home = GroupHome.ForBox(CodeOwner.ForBuildUnit(Orders, Api), null);
+    system.AddPackageGroup(loggingId, "Logging", null, new[] { "Serilog" }, home);
+    EditBuildUnitChange change = new EditBuildUnitChange(Orders, Api, Core, "API", null, null);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Contains(ItemRef.ForPackageGroup(loggingId), change.FilesToWrite);
+  }
+
+  [Fact]
   public void EditBuildUnitChange_ExposesComponentIdCurrentIdAndId()
   {
     // Given

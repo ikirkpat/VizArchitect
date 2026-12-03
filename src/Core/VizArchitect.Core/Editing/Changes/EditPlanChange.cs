@@ -61,8 +61,12 @@ public sealed class EditPlanChange : ISystemChange
   public IReadOnlyList<ItemRef> FilesToDelete { get; }
 
   /// <inheritdoc />
+  public ChangeSummary? Summary { get; private set; }
+
+  /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
   {
     system.EditPlan(CurrentId, Id, title, description, links, clock.Now);
+    Summary = ChangeSummary.ForOne(ChangeAction.PlanEdited, null, title);
   }
 }

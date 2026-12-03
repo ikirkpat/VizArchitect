@@ -14,6 +14,7 @@ public static class CommandFailures
   private static readonly CommandFailure Disk = new CommandFailure(ErrorKinds.Disk, CliText.DiskFailureWhen);
   private static readonly CommandFailure Rule = new CommandFailure(ErrorKinds.Rule, CliText.RuleFailureWhen);
   private static readonly CommandFailure Locked = new CommandFailure(ErrorKinds.Locked, CliText.LockedFailureWhen);
+  private static readonly CommandFailure NoSuchItem = new CommandFailure(ErrorKinds.Rule, CliText.NoSuchItemFailureWhen);
   private static readonly CommandFailure CreateRule = new CommandFailure(ErrorKinds.Rule, CliText.CreateRuleFailureWhen);
 
   /// <summary>A command that needs no system folder, such as <c>describe</c> or <c>man</c>.</summary>
@@ -21,6 +22,9 @@ public static class CommandFailures
 
   /// <summary>A command that only reads the system, or changes only this machine's settings.</summary>
   public static readonly IReadOnlyList<CommandFailure> Read = new[] { Usage, Folder, Disk };
+
+  /// <summary>A command that reads one item by its ID, which fails when there's no such item.</summary>
+  public static readonly IReadOnlyList<CommandFailure> ReadOne = new[] { Usage, Folder, Disk, NoSuchItem };
 
   /// <summary>A command that changes the system and saves it, under the edit lock.</summary>
   public static readonly IReadOnlyList<CommandFailure> Change = new[] { Usage, Folder, Disk, Rule, Locked };

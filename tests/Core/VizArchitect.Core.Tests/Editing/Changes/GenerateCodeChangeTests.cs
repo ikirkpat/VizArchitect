@@ -13,6 +13,10 @@ public class GenerateCodeChangeTests
   private static readonly ItemId CoreId = ItemId.Parse("core");
   private static readonly ItemId CSharpId = ItemId.Parse("csharp");
   private static readonly DateTimeOffset GeneratedAt = new DateTimeOffset(2026, 11, 29, 10, 0, 0, TimeSpan.Zero);
+  private static readonly ItemId JsonGroupId = ItemId.Parse("json");
+  private static readonly ItemId EmptyGroupId = ItemId.Parse("empty");
+  private static readonly ItemId MixedGroupId = ItemId.Parse("mixed");
+  private static readonly ItemId SerilogGroupId = ItemId.Parse("serilog-only");
   private static readonly string JsonKey = ExternalPackage.KeyOf("Newtonsoft.Json", "13.0.3");
 
   [Fact]
@@ -117,6 +121,54 @@ public class GenerateCodeChangeTests
     // Then
     Assert.Empty(system.ExternalPackages);
     Assert.Contains(ItemRef.ForExternalPackage(JsonKey), change.FilesToDelete);
+  }
+
+  [Fact]
+  public void ApplyTo_WhenAGroupedPackageIsGone_PrunesWritesAndDeletesGroupFiles()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApi();
+    CodeNode convert = PackageType("T:Newtonsoft.Json.JsonConvert");
+    ExternalPackage json = new ExternalPackage("Newtonsoft.Json", "13.0.3", false, new[] { convert });
+    ExternalPackage serilog = new ExternalPackage("Serilog", "3.1.0", false, new[] { PackageType("T:Serilog.Log") });
+    ExternalPackage nLog = new ExternalPackage("NLog", "5.2.0", false, new[] { PackageType("T:NLog.Logger") });
+    system.SetExternalPackages(new[] { json, serilog, nLog });
+    system.AddPackageGroup(EmptyGroupId, "Empty", null, new[] { "Serilog" }, null);
+    system.AddPackageGroup(SerilogGroupId, "Serilog Only", null, new[] { "Serilog" }, null);
+    system.AddPackageGroup(MixedGroupId, "Mixed", null, new[] { "Newtonsoft.Json", "NLog" }, null);
+    ReadOutcome outcome = OutcomeCalling(ApiId, "T:Orders.Service", "M:Orders.Service.Save", convert.Key);
+    GenerateCodeChange change = new GenerateCodeChange(Array.Empty<PlannedBuildUnit>(), new[] { outcome }, new[] { json }, GeneratedAt);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Equal(new[] { EmptyGroupId, MixedGroupId }, system.PackageGroups.Select(group => group.Id));
+    Assert.Equal(new[] { "Newtonsoft.Json" }, system.PackageGroups[1].PackageNames);
+    Assert.Contains(ItemRef.ForPackageGroup(MixedGroupId), change.FilesToWrite);
+    Assert.DoesNotContain(ItemRef.ForPackageGroup(EmptyGroupId), change.FilesToWrite);
+    Assert.Contains(ItemRef.ForPackageGroup(SerilogGroupId), change.FilesToDelete);
+  }
+
+  [Fact]
+  public void ApplyTo_ANewVersionOfAGroupedPackage_StaysInItsGroup()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApi();
+    CodeNode convert = PackageType("T:Newtonsoft.Json.JsonConvert");
+    system.SetExternalPackages(new[] { new ExternalPackage("Newtonsoft.Json", "13.0.3", false, new[] { convert }) });
+    system.AddPackageGroup(JsonGroupId, "Json", null, new[] { "Newtonsoft.Json" }, null);
+    ReadOutcome outcome = OutcomeCalling(ApiId, "T:Orders.Service", "M:Orders.Service.Save", convert.Key);
+    ExternalPackage newVersion = new ExternalPackage("Newtonsoft.Json", "13.0.4", false, new[] { convert });
+    GenerateCodeChange change = new GenerateCodeChange(Array.Empty<PlannedBuildUnit>(), new[] { outcome }, new[] { newVersion }, GeneratedAt);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    PackageGroup group = Assert.Single(system.PackageGroups);
+    Assert.Equal(new[] { "Newtonsoft.Json" }, group.PackageNames);
+    Assert.DoesNotContain(ItemRef.ForPackageGroup(JsonGroupId), change.FilesToDelete);
   }
 
   [Fact]

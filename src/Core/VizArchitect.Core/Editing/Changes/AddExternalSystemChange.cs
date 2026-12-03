@@ -31,5 +31,12 @@ public sealed class AddExternalSystemChange : ISystemChange
   public IReadOnlyList<ItemRef> FilesToDelete { get; } = Array.Empty<ItemRef>();
 
   /// <inheritdoc />
-  public void ApplyTo(SoftwareSystem system) => system.AddExternalSystem(id, name, description);
+  public ChangeSummary? Summary { get; private set; }
+
+  /// <inheritdoc />
+  public void ApplyTo(SoftwareSystem system)
+  {
+    system.AddExternalSystem(id, name, description);
+    Summary = ChangeSummary.ForOne(ChangeAction.Added, ItemKind.ExternalSystem, name);
+  }
 }

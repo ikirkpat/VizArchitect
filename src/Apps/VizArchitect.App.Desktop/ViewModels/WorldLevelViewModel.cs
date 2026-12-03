@@ -80,7 +80,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   public override IRelayCommand<MapBoxViewModel?> OpenBoxCommand => OpenSystemBoxCommand;
 
   /// <inheritdoc />
-  public override IAsyncRelayCommand RemoveSelectedCommand => RemoveSelectedItemCommand;
+  protected override IAsyncRelayCommand RemoveOneCommand => RemoveSelectedItemCommand;
 
   /// <inheritdoc />
   protected override IReadOnlyList<SourcePointDto> ItemSourcePointsOf(MapBoxViewModel box)
@@ -125,6 +125,13 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
+  /// <remarks>External systems; the open system's own box can't be removed.</remarks>
+  protected override PlanItemRef? RemoveRefOf(MapBoxViewModel box)
+  {
+    return box.Ownership == BoxOwnership.External ? PlanItemRef.ForExternalSystem(box.Id!) : null;
+  }
+
+  /// <inheritdoc />
   protected override Task ReloadAsync(IReadOnlyList<ItemIdChange> idChanges)
   {
     SystemDto system = OpenSystem.Current;
@@ -154,7 +161,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
     RemoveExternalSystemCommand.NotifyCanExecuteChanged();
     RemoveSelectedItemCommand.NotifyCanExecuteChanged();
     AddExternalSystemCommand.NotifyCanExecuteChanged();
-    ChangeBoxMenuItems(MenuItemsFor(SelectedBox));
+    ChangeBoxMenuItems(MenuItemsFor(Selection.SingleBox));
   }
 
   [RelayCommand(CanExecute = nameof(CanAddExternalSystem))]
@@ -205,7 +212,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   [RelayCommand(CanExecute = nameof(CanRemoveSelectedItem))]
   private async Task RemoveSelectedItem()
   {
-    if (SelectedLine is not null)
+    if (Selection.SingleLine is not null)
     {
       await RemoveIntegration();
       return;
@@ -246,9 +253,9 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   // An external system has no level below it.
   private static bool CanOpenSystemBox(MapBoxViewModel? box) => box is { Ownership: not BoxOwnership.External };
 
-  private bool IsOpenSystemSelected() => CanOpenSystemBox(SelectedBox);
+  private bool IsOpenSystemSelected() => CanOpenSystemBox(Selection.SingleBox);
 
-  private bool IsExternalSystemSelected() => SelectedBox is { Ownership: BoxOwnership.External };
+  private bool IsExternalSystemSelected() => Selection.SingleBox is { Ownership: BoxOwnership.External };
 
   private bool CanAddExternalSystem() => CanEdit();
 
@@ -258,13 +265,13 @@ public partial class WorldLevelViewModel : MapLevelViewModel
 
   private ExternalSystemDto SelectedExternalSystem()
   {
-    ItemId selectedId = SelectedBox!.Id!;
+    ItemId selectedId = Selection.SingleBox!.Id!;
     return OpenSystem.Current.ExternalSystems.Single(externalSystem => externalSystem.Id == selectedId);
   }
 
   private bool CanRemoveSelectedItem()
   {
-    bool hasRemovableSelection = SelectedBox is { Ownership: BoxOwnership.External } || SelectedLine is not null;
+    bool hasRemovableSelection = Selection.SingleBox is { Ownership: BoxOwnership.External } || Selection.SingleLine is not null;
     return hasRemovableSelection && Linking is null && CanEdit();
   }
 

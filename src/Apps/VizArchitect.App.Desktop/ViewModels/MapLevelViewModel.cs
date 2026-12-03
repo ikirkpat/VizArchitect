@@ -10,7 +10,7 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.App.Desktop.ViewModels;
 
 /// <summary>
-/// One level of the map: its boxes, the lines between them, the selected box, and its right-click
+/// One level of the map: its boxes, the lines between them, what's selected, and its right-click
 /// menus. Each level of the map (World, System, Component, and later ones) derives from this.
 /// </summary>
 /// <remarks>
@@ -19,15 +19,7 @@ namespace VizArchitect.App.Desktop.ViewModels;
 public abstract partial class MapLevelViewModel : ObservableObject
 {
   [ObservableProperty]
-  private MapBoxViewModel? selectedBox;
-
-  [ObservableProperty]
   private LinkingViewModel? linking;
-
-  [ObservableProperty]
-  [NotifyPropertyChangedFor(nameof(MismatchText))]
-  [NotifyPropertyChangedFor(nameof(IsMismatchRefreshShown))]
-  private MapLineViewModel? selectedLine;
 
   private readonly List<CodeBoxRef> expanded = new List<CodeBoxRef>();
   private readonly List<CodeBoxRef> collapsed = new List<CodeBoxRef>();
@@ -53,6 +45,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
     OpenSystem = openSystem;
     Dialogs = dialogs;
     Activity = activity;
+    Selection = new MapSelection(() => AllBoxes, () => Lines);
+    Selection.Changed += OnSelectionObjectChanged;
     openSystem.Changed += OnOpenSystemChanged;
     activity.PropertyChanged += OnActivityPropertyChanged;
   }
@@ -82,6 +76,11 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public MapActivity Activity { get; }
 
   /// <summary>
+  /// The boxes and lines selected on this level. Screen state: kept while the system is open.
+  /// </summary>
+  public MapSelection Selection { get; }
+
+  /// <summary>
   /// Raised when the user asks for a change to how this level is shown that only the map can make,
   /// such as fitting every box in view.
   /// </summary>
@@ -103,17 +102,15 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public IEnumerable<MapBoxViewModel> AllBoxes => Boxes.SelectMany(box => box.WithDescendants());
 
   /// <summary>
-  /// Whether the line goes to or from the selected box, or a box shown inside it. False when no
-  /// box is selected.
+  /// Whether the line goes to or from a selected box shown on the level, or a box shown inside one.
+  /// False when no box is selected.
   /// </summary>
-  public bool IsConnectedToSelectedBox(MapLineViewModel line)
+  public bool IsConnectedToSelection(MapLineViewModel line)
   {
-    if (SelectedBox is null)
-    {
-      return false;
-    }
-
-    HashSet<string> selectedKeys = SelectedBox.WithDescendants().Select(box => box.Key).ToHashSet();
+    HashSet<string> selectedKeys = Selection.ShownBoxes()
+      .SelectMany(box => box.WithDescendants())
+      .Select(box => box.Key)
+      .ToHashSet();
     return selectedKeys.Contains(line.SourceKey) || selectedKeys.Contains(line.TargetKey);
   }
 
@@ -133,15 +130,16 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     get
     {
-      if (SelectedLine?.IsMissingReference == true)
+      MapLineViewModel? line = Selection.SingleLine;
+      if (line?.IsMissingReference == true)
       {
-        return MissingReferenceText(SelectedLine);
+        return MissingReferenceText(line);
       }
 
-      MismatchDto? mismatch = SelectedLine?.Mismatch;
+      MismatchDto? mismatch = line?.Mismatch;
       if (mismatch is null)
       {
-        return SelectedLine?.PlanProblem;
+        return line?.PlanProblem;
       }
 
       if (!mismatch.CanRefresh)
@@ -158,7 +156,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// Whether the warning above the map offers Refresh: only for a mismatched line, since refreshing
   /// doesn't add a missing reference.
   /// </summary>
-  public bool IsMismatchRefreshShown => SelectedLine?.Mismatch is not null;
+  public bool IsMismatchRefreshShown => Selection.SingleLine?.Mismatch is not null;
 
   /// <summary>
   /// The entries of the menu shown when empty space on this level is right-clicked.
@@ -166,15 +164,22 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public abstract IReadOnlyList<MapMenuItemViewModel> MapMenuItems { get; }
 
   /// <summary>
-  /// The entries of the menu shown when a box on this level is right-clicked: the level's own,
-  /// and Revert Change when the open plan changes the selected box.
+  /// The entries of the menu shown when a box on this level is right-clicked. With several shown
+  /// items selected, the entries that act on all of them; otherwise the level's own, and Revert
+  /// Change when the open plan changes the selected box.
   /// </summary>
   public IReadOnlyList<MapMenuItemViewModel> BoxMenuItems
   {
     get
     {
+      if (HasSeveralSelected())
+      {
+        return SelectionMenuItems;
+      }
+
       // The level's own list is kept as is when nothing is added, so the menu isn't rebuilt.
-      if (!IsChangedByOpenPlan(SelectedBox?.PlanLook) || SelectedBox is null || PlanItemOf(SelectedBox) is null)
+      MapBoxViewModel? box = Selection.SingleBox;
+      if (!IsChangedByOpenPlan(box?.PlanLook) || box is null || PlanItemOf(box) is null)
       {
         return LevelBoxMenuItems;
       }
@@ -184,20 +189,72 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   /// <summary>
-  /// The entries of the menu shown when a line on this level is right-clicked: the level's own,
-  /// and Revert Change when the open plan changes the selected link.
+  /// The entries of the menu shown when a line on this level is right-clicked. With several shown
+  /// items selected, the entries that act on all of them; otherwise the level's own, and Revert
+  /// Change when the open plan changes the selected link.
   /// </summary>
   public IReadOnlyList<MapMenuItemViewModel> LineMenuItems
   {
     get
     {
-      if (!IsChangedByOpenPlan(SelectedLine?.PlanLook) || SelectedLine?.Link is null)
+      if (HasSeveralSelected())
+      {
+        return SelectionMenuItems;
+      }
+
+      MapLineViewModel? line = Selection.SingleLine;
+      if (!IsChangedByOpenPlan(line?.PlanLook) || line?.Link is null)
       {
         return LevelLineMenuItems;
       }
 
       return LevelLineMenuItems.Append(new MapMenuItemViewModel(MapText.RevertChange, RevertSelectedLineChangeCommand)).ToList();
     }
+  }
+
+  /// <summary>
+  /// The entries that act on every shown selected item, for the menu of a selection of several.
+  /// </summary>
+  public virtual IReadOnlyList<MapMenuItemViewModel> SelectionMenuItems => RemoveSelectionMenuItems();
+
+  /// <summary>
+  /// Whether a menu has anything to show. A menu with no entries isn't opened; one whose entries
+  /// are all off still is.
+  /// </summary>
+  public bool HasMenuItems(IReadOnlyList<MapMenuItemViewModel> menu) => menu.Count > 0;
+
+  /// <summary>
+  /// Selects what a right-click on a box (or on empty space, for null) acts on: a box already
+  /// selected keeps the whole selection; any other box becomes the only one selected.
+  /// </summary>
+  public void SelectForMenu(MapBoxViewModel? box)
+  {
+    if (box is not null && Selection.Contains(box.Key))
+    {
+      return;
+    }
+
+    if (box is null)
+    {
+      Selection.Clear();
+      return;
+    }
+
+    Selection.Replace(box);
+  }
+
+  /// <summary>
+  /// Selects what a right-click on a line acts on: a line already selected keeps the whole
+  /// selection; any other line becomes the only item selected.
+  /// </summary>
+  public void SelectForMenu(MapLineViewModel line)
+  {
+    if (Selection.Contains(line))
+    {
+      return;
+    }
+
+    Selection.Replace(line);
   }
 
   /// <summary>
@@ -239,9 +296,10 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public abstract IRelayCommand<MapBoxViewModel?> OpenBoxCommand { get; }
 
   /// <summary>
-  /// Removes the selected item, asking first. Bound to the Delete and Backspace keys.
+  /// The level's own remove for one selected item, which asks first when it removes a box.
+  /// <see cref="RemoveSelectedCommand"/> runs it when one item is selected.
   /// </summary>
-  public abstract IAsyncRelayCommand RemoveSelectedCommand { get; }
+  protected abstract IAsyncRelayCommand RemoveOneCommand { get; }
 
   /// <summary>
   /// The source points a box's item has: where links can start from. None on levels whose items
@@ -269,7 +327,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
       return;
     }
 
-    SelectedBox = box;
+    Selection.Replace(box);
     LinkingViewModel linking = new LinkingViewModel(box, sourcePoint);
     Linking = linking;
     _ = FillTargets(linking, LinkEndOf(box));
@@ -406,7 +464,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
       return;
     }
 
-    SelectedBox = box;
+    Selection.Replace(box);
     ViewRequested?.Invoke(this, MapViewRequest.CenterOnSelectedBox);
   }
 
@@ -534,7 +592,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// </summary>
   protected MapMenuItemViewModel ExpandOrCollapseMenuItem()
   {
-    if (SelectedBox?.IsExpanded == true)
+    if (Selection.SingleBox?.IsExpanded == true)
     {
       return new MapMenuItemViewModel(MapText.Collapse, CollapseCommand);
     }
@@ -680,6 +738,50 @@ public abstract partial class MapLevelViewModel : ObservableObject
   protected bool IsLatestReload(int number) => number == reloadNumber;
 
   /// <summary>
+  /// The item a box stands for, to remove it with the rest of a selection; null when it can't be
+  /// removed on this level now.
+  /// </summary>
+  protected virtual PlanItemRef? RemoveRefOf(MapBoxViewModel box) => null;
+
+  /// <summary>
+  /// Remove for several selected items, when every one of them can be removed; otherwise nothing.
+  /// </summary>
+  protected IReadOnlyList<MapMenuItemViewModel> RemoveSelectionMenuItems()
+  {
+    if (!HasSeveralSelected() || RemoveRefsOfSelection() is null)
+    {
+      return Array.Empty<MapMenuItemViewModel>();
+    }
+
+    return new[] { new MapMenuItemViewModel(MapText.RemoveSelected, RemoveSelectedCommand) };
+  }
+
+  /// <summary>
+  /// The box for a code box: a package group's box given a new ID keeps its spot and stays open
+  /// or closed as it was.
+  /// </summary>
+  /// <param name="box">The code box.</param>
+  /// <param name="idChanges">The ID changes since the last reload, oldest first.</param>
+  protected MapBoxViewModel CodeBoxFor(CodeBoxDto box, IReadOnlyList<ItemIdChange> idChanges)
+  {
+    if (box.Ref.Key is not null || box.Ref.Owner.PackageGroupId is not ItemId groupId)
+    {
+      return MapBoxViewModel.ForCode(box);
+    }
+
+    string? previousId = PreviousKeyOf(idChanges, ItemKind.PackageGroup, null, groupId);
+    if (previousId is null)
+    {
+      return MapBoxViewModel.ForCode(box);
+    }
+
+    CodeBoxRef previous = CodeBoxRef.ForOwner(CodeOwnerRef.ForPackageGroup(ItemId.Parse(previousId)));
+    ReplaceIn(expanded, previous, box.Ref);
+    ReplaceIn(collapsed, previous, box.Ref);
+    return MapBoxViewModel.ForCode(box, MapBoxViewModel.KeyOf(previous));
+  }
+
+  /// <summary>
   /// The key a box had before the ID changes, when its item's ID changed, or null. The map keeps
   /// the box where it was by that key.
   /// </summary>
@@ -710,12 +812,11 @@ public abstract partial class MapLevelViewModel : ObservableObject
   protected abstract void OnSelectionChanged();
 
   /// <summary>
-  /// Replaces the boxes with new ones, keeping the selection on the box with the same key. Hidden
-  /// boxes, and the boxes inside them, are left out.
+  /// Replaces the boxes with new ones. The selection keeps its keys, so a box with the same key is
+  /// still selected. Hidden boxes, and the boxes inside them, are left out.
   /// </summary>
   protected void ReplaceBoxes(IEnumerable<MapBoxViewModel> boxes)
   {
-    string? selectedKey = SelectedBox?.Key;
     List<MapBoxViewModel> allBoxes = boxes.ToList();
     HashSet<string> hiddenKeys = hidden.Select(box => box.Key).ToHashSet();
     offScreenKeys = OffScreenKeysOf(allBoxes, hiddenKeys);
@@ -726,18 +827,17 @@ public abstract partial class MapLevelViewModel : ObservableObject
       Boxes.Add(box.Without(hiddenKeys));
     }
 
-    SelectedBox = AllBoxes.FirstOrDefault(box => box.Key == selectedKey);
     OnPropertyChanged(nameof(IsEmpty));
+    NotifySelectionChanged();
   }
 
   /// <summary>
-  /// Replaces the lines with new ones, keeping the selection on the line for the same link. Lines
-  /// to or from a box left out by the last <see cref="ReplaceBoxes"/> are left out too.
+  /// Replaces the lines with new ones. The selection keeps the lines it holds, so the line for the
+  /// same link is still selected. Lines to or from a box left out by the last
+  /// <see cref="ReplaceBoxes"/> are left out too.
   /// </summary>
   protected void ReplaceLines(IEnumerable<MapLineViewModel> lines)
   {
-    MapLineViewModel? selected = SelectedLine;
-
     ConnectionsShown shown = ShownConnections();
     Lines.Clear();
     foreach (MapLineViewModel line in lines.Where(IsOnScreen).Where(shown.Includes))
@@ -745,7 +845,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
       Lines.Add(line);
     }
 
-    SelectedLine = selected is null ? null : Lines.FirstOrDefault(line => line.IsSameLineAs(selected));
+    NotifySelectionChanged();
   }
 
   /// <summary>
@@ -755,7 +855,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   [RelayCommand(CanExecute = nameof(HasSelectedHandMadeLine))]
   protected async Task RemoveIntegration()
   {
-    IntegrationRef link = SelectedLine!.Link!.Value;
+    IntegrationRef link = Selection.SingleLine!.Link!.Value;
 
     try
     {
@@ -767,25 +867,117 @@ public abstract partial class MapLevelViewModel : ObservableObject
     }
   }
 
-  // One thing is selected at a time: a box or a line.
-  partial void OnSelectedBoxChanged(MapBoxViewModel? value)
+  /// <summary>
+  /// Moves the packages whose boxes were dropped into the group whose box they were dropped on, and
+  /// opens that group when it's closed; with no group, takes them out of the group they're in. The
+  /// level's scope becomes the group's home. Does nothing in read-only mode, and shows a rule error.
+  /// </summary>
+  /// <param name="packageKeys">The keys of the dropped package boxes.</param>
+  /// <param name="targetGroupKey">The key of the group box they were dropped on, or null.</param>
+  public async Task DropPackages(IReadOnlyList<string> packageKeys, string? targetGroupKey)
   {
-    if (value is not null)
+    if (!CanEdit())
     {
-      SelectedLine = null;
+      return;
     }
 
-    NotifySelectionChanged();
+    List<MapBoxViewModel> shown = AllBoxes.ToList();
+    List<string> names = shown
+      .Where(box => packageKeys.Contains(box.Key) && box.PackageName is not null)
+      .Select(box => box.PackageName!)
+      .Distinct()
+      .ToList();
+    MapBoxViewModel? target = shown.FirstOrDefault(box => box.Key == targetGroupKey && box.IsPackageGroup);
+    if (names.Count == 0 || (targetGroupKey is not null && target is null))
+    {
+      return;
+    }
+
+    if (target is not null && !target.IsExpanded)
+    {
+      expanded.Add(target.Node!.Value);
+      collapsed.Remove(target.Node!.Value);
+    }
+
+    try
+    {
+      OpenSystem.MovePackagesToGroup(names, target?.PackageGroupId, FindScope);
+    }
+    catch (DomainRuleException exception)
+    {
+      await Dialogs.ShowError(exception.Message);
+    }
   }
 
-  partial void OnSelectedLineChanged(MapLineViewModel? value)
+  /// <summary>
+  /// Removes the selection. One item goes through the level's own remove, which asks first for a
+  /// box; several go together as one change, without asking, and any a rule refuses are shown as
+  /// an error. Bound to the Delete and Backspace keys.
+  /// </summary>
+  [RelayCommand(CanExecute = nameof(CanRemoveSelection))]
+  private async Task RemoveSelected()
   {
-    if (value is not null)
+    if (!HasSeveralSelected())
     {
-      SelectedBox = null;
+      await RemoveOneCommand.ExecuteAsync(null);
+      return;
     }
 
-    NotifySelectionChanged();
+    try
+    {
+      OpenSystem.RemoveItems(RemoveRefsOfSelection()!);
+    }
+    catch (DomainRuleException exception)
+    {
+      await Dialogs.ShowError(exception.Message);
+    }
+  }
+
+  private bool CanRemoveSelection()
+  {
+    if (!HasSeveralSelected())
+    {
+      return RemoveOneCommand.CanExecute(null);
+    }
+
+    return RemoveRefsOfSelection() is not null && Linking is null && CanEdit();
+  }
+
+  // Every shown selected box's item and hand-made line's link, or null when one can't be removed.
+  private IReadOnlyList<PlanItemRef>? RemoveRefsOfSelection()
+  {
+    List<PlanItemRef> items = new List<PlanItemRef>();
+    foreach (MapBoxViewModel box in Selection.ShownBoxes())
+    {
+      if (RemoveRefOf(box) is not PlanItemRef item)
+      {
+        return null;
+      }
+
+      items.Add(item);
+    }
+
+    foreach (MapLineViewModel line in Selection.ShownLines())
+    {
+      if (line.Link is not IntegrationRef link)
+      {
+        return null;
+      }
+
+      items.Add(PlanItemRef.ForLink(link));
+    }
+
+    return items;
+  }
+
+  private void OnSelectionObjectChanged(object? sender, EventArgs args) => NotifySelectionChanged();
+
+  private static void ReplaceIn(List<CodeBoxRef> boxes, CodeBoxRef old, CodeBoxRef replacement)
+  {
+    if (boxes.Remove(old))
+    {
+      boxes.Add(replacement);
+    }
   }
 
   // Commands that need a selection also wait until no link is being drawn.
@@ -794,7 +986,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   [RelayCommand(CanExecute = nameof(CanEdit))]
   private async Task RevertSelectedBoxChange()
   {
-    if (SelectedBox is not null && PlanItemOf(SelectedBox) is PlanItemRef item)
+    if (Selection.SingleBox is MapBoxViewModel box && PlanItemOf(box) is PlanItemRef item)
     {
       await PlanReverter.Revert(OpenSystem, Dialogs, item);
     }
@@ -803,18 +995,25 @@ public abstract partial class MapLevelViewModel : ObservableObject
   [RelayCommand(CanExecute = nameof(CanEdit))]
   private async Task RevertSelectedLineChange()
   {
-    if (SelectedLine?.Link is IntegrationRef link)
+    if (Selection.SingleLine?.Link is IntegrationRef link)
     {
       await PlanReverter.Revert(OpenSystem, Dialogs, PlanItemRef.ForLink(link));
     }
   }
 
+  private bool HasSeveralSelected() => Selection.ShownBoxes().Count + Selection.ShownLines().Count > 1;
+
   private bool IsChangedByOpenPlan(PlanLook? look) => OpenSystem.OpenPlanId is not null && look is PlanLook shown && shown != PlanLook.None;
 
+  // Run when the selection, or the boxes and lines it's read against, change.
   private void NotifySelectionChanged()
   {
+    OnPropertyChanged(nameof(Selection));
     OnPropertyChanged(nameof(BoxMenuItems));
+    OnPropertyChanged(nameof(MismatchText));
+    OnPropertyChanged(nameof(IsMismatchRefreshShown));
     RemoveIntegrationCommand.NotifyCanExecuteChanged();
+    RemoveSelectedCommand.NotifyCanExecuteChanged();
     RefreshMismatchedCommand.NotifyCanExecuteChanged();
     OnPropertyChanged(nameof(LineMenuItems));
     ExpandCommand.NotifyCanExecuteChanged();
@@ -834,7 +1033,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   [RelayCommand(CanExecute = nameof(IsRollUpSelected))]
   private async Task ShowBreakdown()
   {
-    MapLineViewModel line = SelectedLine!;
+    MapLineViewModel line = Selection.SingleLine!;
     List<string> messageLines = new List<string> { BreakdownHeading(line) };
     if (line.LinkPoints is not null)
     {
@@ -876,7 +1075,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
     return string.Format(CultureInfo.CurrentCulture, DialogText.LinkCountLineFormat, count.PatternName, count.Count);
   }
 
-  private bool IsRollUpSelected() => SelectedLine?.IsRollUp == true;
+  private bool IsRollUpSelected() => Selection.SingleLine?.IsRollUp == true;
 
   private string NameOfBox(string key) => AllBoxes.First(box => box.Key == key).Name;
 
@@ -907,27 +1106,27 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   // Takes the selected box off the level, with the boxes inside it and every line to any of them.
-  // Run by the box menu's Hide and Ctrl+H.
+  // It stays selected, so it's drawn selected again when it's shown. Run by the box menu's Hide
+  // and Ctrl+H.
   [RelayCommand(CanExecute = nameof(CanHide))]
   private void Hide()
   {
-    hidden.Add(HiddenBoxViewModel.Of(SelectedBox!));
-    SelectedBox = null;
+    hidden.Add(HiddenBoxViewModel.Of(Selection.SingleBox!));
     OnHiddenChanged();
   }
 
-  private bool CanHide() => SelectedBox is not null && !IsBusy;
+  private bool CanHide() => Selection.SingleBox is not null && !IsBusy;
 
   // Opens the selected box's code in the code editor, or says why it can't. Run by the box menu's
   // Open in Editor and Ctrl+G. It only reads, so it stays on while the system is read only.
   [RelayCommand(CanExecute = nameof(CanOpenInEditor))]
   private Task OpenInEditor()
   {
-    CodeSpotDto spot = SelectedBox!.Spot!;
+    CodeSpotDto spot = Selection.SingleBox!.Spot!;
     return openInEditor!(spot);
   }
 
-  private bool CanOpenInEditor() => openInEditor is not null && SelectedBox?.Spot is not null;
+  private bool CanOpenInEditor() => openInEditor is not null && Selection.SingleBox?.Spot is not null;
 
   /// <summary>
   /// Open in Editor, with its shortcut, for a box menu, when the selected box has code to open
@@ -988,7 +1187,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   [RelayCommand(CanExecute = nameof(CanShowConnectionsOfSelected))]
   private void ShowConnectionsTo()
   {
-    connectionsShownTo.Add(SelectedBox!.Key);
+    connectionsShownTo.Add(Selection.SingleBox!.Key);
     OnConnectionsChanged();
   }
 
@@ -997,11 +1196,11 @@ public abstract partial class MapLevelViewModel : ObservableObject
   [RelayCommand(CanExecute = nameof(CanShowConnectionsOfSelected))]
   private void ShowConnectionsFrom()
   {
-    connectionsShownFrom.Add(SelectedBox!.Key);
+    connectionsShownFrom.Add(Selection.SingleBox!.Key);
     OnConnectionsChanged();
   }
 
-  private bool CanShowConnectionsOfSelected() => areConnectionsHidden && SelectedBox is not null;
+  private bool CanShowConnectionsOfSelected() => areConnectionsHidden && Selection.SingleBox is not null;
 
   private void OnConnectionsChanged()
   {
@@ -1045,7 +1244,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   [RelayCommand(CanExecute = nameof(CanExpand))]
   private void Expand(MapBoxViewModel? box)
   {
-    MapBoxViewModel target = (box ?? SelectedBox)!;
+    MapBoxViewModel target = (box ?? Selection.SingleBox)!;
     expanded.Add(target.Node!.Value);
     collapsed.Remove(target.Node!.Value);
     RequestReload();
@@ -1054,7 +1253,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   [RelayCommand(CanExecute = nameof(CanCollapse))]
   private void Collapse(MapBoxViewModel? box)
   {
-    MapBoxViewModel target = (box ?? SelectedBox)!;
+    MapBoxViewModel target = (box ?? Selection.SingleBox)!;
     expanded.Remove(target.Node!.Value);
     collapsed.Add(target.Node!.Value);
     RequestReload();
@@ -1064,7 +1263,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   [RelayCommand(CanExecute = nameof(CanToggleExpand))]
   private void ToggleExpand()
   {
-    if (SelectedBox!.IsExpanded)
+    if (Selection.SingleBox!.IsExpanded)
     {
       Collapse(null);
       return;
@@ -1077,13 +1276,13 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
   private bool CanExpand(MapBoxViewModel? box)
   {
-    MapBoxViewModel? target = box ?? SelectedBox;
+    MapBoxViewModel? target = box ?? Selection.SingleBox;
     return target?.Node is not null && target.CanExpand && !target.IsExpanded && !IsBusy;
   }
 
   private bool CanCollapse(MapBoxViewModel? box)
   {
-    MapBoxViewModel? target = box ?? SelectedBox;
+    MapBoxViewModel? target = box ?? Selection.SingleBox;
     return target?.Node is not null && target.IsExpanded && !IsBusy;
   }
 
@@ -1091,14 +1290,14 @@ public abstract partial class MapLevelViewModel : ObservableObject
   [RelayCommand(CanExecute = nameof(CanRefreshMismatched))]
   private async Task RefreshMismatched()
   {
-    MismatchDto mismatch = SelectedLine!.Mismatch!;
+    MismatchDto mismatch = Selection.SingleLine!.Mismatch!;
     await GenerateBuildUnit(mismatch.BuildUnit);
   }
 
-  private bool CanRefreshMismatched() => SelectedLine?.Mismatch?.CanRefresh == true && CanEdit();
+  private bool CanRefreshMismatched() => Selection.SingleLine?.Mismatch?.CanRefresh == true && CanEdit();
 
   // Lines of links found in code stand for no one link, so there's nothing to remove.
-  private bool HasSelectedHandMadeLine() => SelectedLine?.Link is not null && CanEdit();
+  private bool HasSelectedHandMadeLine() => Selection.SingleLine?.Link is not null && CanEdit();
 
   // Works out the link's verdicts off the UI thread. They're drawn only if it's still the link
   // being drawn: any change ends linking, and what Core said may no longer hold. A rule Core says

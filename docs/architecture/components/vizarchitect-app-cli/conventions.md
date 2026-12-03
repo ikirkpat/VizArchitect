@@ -40,8 +40,10 @@ The app's only interface is its command line, made for an AI agent (or a person)
 product from outside. Each run is one command; it prints one answer to standard output and exits.
 
 - **Commands are `<group> <verb>`.** Each item group is a command (`system`, `component`,
-  `build-unit`, `external-system`, `link`, `code`, `package`, `code-location`, `map`, `patterns`) with verbs
-  under it (`list`, `show`, `add`, `edit`, `remove`, and a few of its own). A few stand alone:
+  `build-unit`, `external-system`, `link`, `code`, `package`, `package-group`, `code-location`, `map`,
+  `patterns`) with verbs under it (`list`, `show`, `add`, `edit`, `remove`, and a few of its own).
+  `join` and `leave` are used only by `package-group`, for moving packages in and out of a group
+  ([decision D4](../../../../specs/014-external-package-groups/architecture/decisions/cli-membership/question.md)). A few stand alone:
   `describe`, `find`, `lock`, `unlock`.
 - **An item's identity is positional; everything else is an option.** The IDs that pick the item
   are arguments (`build-unit edit <component> <id>`); its fields are options (`--name`,

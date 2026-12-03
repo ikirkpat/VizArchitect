@@ -39,6 +39,7 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   private readonly Dictionary<BuildUnitRef, string> codeProblems = new Dictionary<BuildUnitRef, string>();
   private readonly Dictionary<CodeScopeRef, CodeMapDto> codeMaps = new Dictionary<CodeScopeRef, CodeMapDto>();
   private readonly List<CodeMapRequest> codeMapRequests = new List<CodeMapRequest>();
+  private readonly List<IReadOnlyList<PlanItemRef>> removedItemLists = new List<IReadOnlyList<PlanItemRef>>();
   private readonly List<FindRequest> findRequests = new List<FindRequest>();
   private IReadOnlyList<FoundItemDto> foundItems = Array.Empty<FoundItemDto>();
   private Func<CodeMapRequest, CodeMapDto>? codeMapAnswer;
@@ -98,6 +99,15 @@ public sealed partial class FakeOpenSystem : IOpenSystem
     Current = saved;
     Changed?.Invoke(this, new OpenSystemChangedEventArgs(null));
     FolderChanged?.Invoke(this, EventArgs.Empty);
+  }
+
+  /// <summary>
+  /// Raises <see cref="Changed"/> with this summary, as if Core had just made a change that did
+  /// what it says. Changes nothing and records no call.
+  /// </summary>
+  public void RaiseChanged(ChangeSummaryDto summary)
+  {
+    Changed?.Invoke(this, new OpenSystemChangedEventArgs(null, summary));
   }
 
   /// <summary>
@@ -290,7 +300,7 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   /// </summary>
   public static FakeOpenSystem NewSystem(string id = "shop", string name = "Shop")
   {
-    SystemDto system = new SystemDto(ItemId.Parse(id), name, null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), CodeGrouping.Namespace);
+    SystemDto system = new SystemDto(ItemId.Parse(id), name, null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(), CodeGrouping.Namespace);
     return new FakeOpenSystem(system, null, true);
   }
 
@@ -322,6 +332,24 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   public void StartWithExternalSystems(params ExternalSystemDto[] externalSystems)
   {
     Current = Current with { ExternalSystems = externalSystems };
+  }
+
+  /// <summary>
+  /// Sets the external packages the system starts with, as if code generation had found them.
+  /// Raises nothing and records no call.
+  /// </summary>
+  public void StartWithExternalPackages(params ExternalPackageDto[] packages)
+  {
+    Current = Current with { ExternalPackages = packages };
+  }
+
+  /// <summary>
+  /// Sets the package groups the system starts with, as if they'd been made before the test.
+  /// Raises nothing and records no call.
+  /// </summary>
+  public void StartWithPackageGroups(params PackageGroupDto[] groups)
+  {
+    Current = Current with { PackageGroups = groups };
   }
 
   /// <summary>
@@ -439,6 +467,110 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   }
 
   /// <inheritdoc />
+  public void AddPackageGroup(ItemId id, string name, string? description, IReadOnlyList<string> packageNames, CodeScopeRef? home)
+  {
+    Edit(nameof(AddPackageGroup));
+    LastGroupHome = home;
+    PlanStatusDto? status = OpenPlanId is null ? null : new PlanStatusDto(new[] { PlanStatus.New }, null);
+    PackageGroupDto group = new PackageGroupDto(id, name, description, packageNames.ToList(), status);
+    List<ExternalPackageDto> packages = Current.ExternalPackages
+      .Select(package => packageNames.Contains(package.Name, StringComparer.OrdinalIgnoreCase) ? package with { GroupId = id } : package)
+      .ToList();
+    Current = Current with { PackageGroups = Current.PackageGroups.Append(group).ToList(), ExternalPackages = packages };
+    PlanDto? openPlan = Plans.FirstOrDefault(plan => plan.Id == OpenPlanId);
+    MarkChanged(null, new ChangeSummaryDto(ChangeAction.Grouped, ItemKind.ExternalPackage, packageNames.ToList(), packageNames.Count, name, openPlan?.Id, openPlan?.Title, 0));
+  }
+
+  /// <inheritdoc />
+  public void MovePackagesToGroup(IReadOnlyList<string> packageNames, ItemId? groupId, CodeScopeRef? home)
+  {
+    Edit(nameof(MovePackagesToGroup));
+    LastGroupHome = home;
+    string? leftName = Current.PackageGroups.FirstOrDefault(group => packageNames.Any(name => group.PackageNames.Contains(name, StringComparer.OrdinalIgnoreCase)))?.Name;
+    List<PackageGroupDto> groups = Current.PackageGroups
+      .Select(group => group with { PackageNames = group.PackageNames.Where(name => !packageNames.Contains(name, StringComparer.OrdinalIgnoreCase)).ToList() })
+      .Select(group => group.Id == groupId ? group with { PackageNames = group.PackageNames.Concat(packageNames).ToList() } : group)
+      .ToList();
+    List<ExternalPackageDto> packages = Current.ExternalPackages
+      .Select(package => packageNames.Contains(package.Name, StringComparer.OrdinalIgnoreCase) ? package with { GroupId = groupId } : package)
+      .ToList();
+    Current = Current with { PackageGroups = groups, ExternalPackages = packages };
+    ChangeAction action = groupId is null ? ChangeAction.LeftGroup : ChangeAction.JoinedGroup;
+    string? targetName = groupId is null ? leftName : groups.Single(group => group.Id == groupId).Name;
+    PlanDto? openPlan = Plans.FirstOrDefault(plan => plan.Id == OpenPlanId);
+    MarkChanged(null, new ChangeSummaryDto(action, ItemKind.ExternalPackage, packageNames.ToList(), packageNames.Count, targetName, openPlan?.Id, openPlan?.Title, 0));
+  }
+
+  /// <summary>
+  /// The home level the last package group change was made on; null when it was made off the map.
+  /// </summary>
+  public CodeScopeRef? LastGroupHome { get; private set; }
+
+  /// <summary>
+  /// Every list of items <see cref="RemoveItems"/> was asked to remove, in order.
+  /// </summary>
+  public IReadOnlyList<IReadOnlyList<PlanItemRef>> RemovedItemLists => removedItemLists;
+
+  /// <inheritdoc />
+  /// <remarks>Records the items and takes out the components, build units, external systems and groups among them.</remarks>
+  public void RemoveItems(IReadOnlyList<PlanItemRef> items)
+  {
+    Edit(nameof(RemoveItems));
+    removedItemLists.Add(items);
+    HashSet<ItemId> componentIds = items.Where(item => item.Kind == ItemKind.Component && item.Box is null && item.Link is null).Select(item => item.Id!).ToHashSet();
+    HashSet<(ItemId?, ItemId?)> buildUnits = items.Where(item => item.Kind == ItemKind.BuildUnit && item.Box is null && item.Link is null).Select(item => (item.ComponentId, item.Id)).ToHashSet();
+    HashSet<ItemId> externalIds = items.Where(item => item.Kind == ItemKind.ExternalSystem && item.Box is null && item.Link is null).Select(item => item.Id!).ToHashSet();
+    HashSet<ItemId> groupIds = items.Where(item => item.Kind == ItemKind.PackageGroup).Select(item => item.Id!).ToHashSet();
+    List<ComponentDto> components = Current.Components
+      .Where(component => !componentIds.Contains(component.Id))
+      .Select(component => component with { BuildUnits = component.BuildUnits.Where(unit => !buildUnits.Contains((component.Id, unit.Id))).ToList() })
+      .ToList();
+    Current = Current with
+    {
+      Components = components,
+      ExternalSystems = Current.ExternalSystems.Where(external => !externalIds.Contains(external.Id)).ToList(),
+      PackageGroups = Current.PackageGroups.Where(group => !groupIds.Contains(group.Id)).ToList(),
+    };
+    PlanDto? openPlan = Plans.FirstOrDefault(plan => plan.Id == OpenPlanId);
+    MarkChanged(null, new ChangeSummaryDto(ChangeAction.Removed, null, Array.Empty<string>(), items.Count, null, openPlan?.Id, openPlan?.Title, 0));
+  }
+
+  /// <inheritdoc />
+  public void RemovePackageGroup(ItemId id)
+  {
+    Edit(nameof(RemovePackageGroup));
+    PackageGroupDto removed = Current.PackageGroups.FirstOrDefault(group => group.Id == id)
+      ?? throw new DomainRuleException($"There's no package group with the ID \"{id}\".");
+    List<ExternalPackageDto> packages = Current.ExternalPackages
+      .Select(package => package.GroupId == id ? package with { GroupId = null } : package)
+      .ToList();
+    Current = Current with { PackageGroups = Current.PackageGroups.Where(group => group.Id != id).ToList(), ExternalPackages = packages };
+    PlanDto? openPlan = Plans.FirstOrDefault(plan => plan.Id == OpenPlanId);
+    string[] itemNames = { removed.Name };
+    MarkChanged(null, new ChangeSummaryDto(ChangeAction.Ungrouped, ItemKind.PackageGroup, itemNames, 1, null, openPlan?.Id, openPlan?.Title, 0));
+  }
+
+  /// <inheritdoc />
+  public void EditPackageGroup(ItemId currentId, ItemId id, string name, string? description)
+  {
+    Edit(nameof(EditPackageGroup));
+    PackageGroupDto old = Current.PackageGroups.FirstOrDefault(group => group.Id == currentId)
+      ?? throw new DomainRuleException($"There's no package group with the ID \"{currentId}\".");
+    PlanStatusDto? status = OpenPlanId is null ? old.PlanStatus : new PlanStatusDto(new[] { PlanStatus.Modified }, null);
+    PackageGroupDto edited = old with { Id = id, Name = name, Description = description, PlanStatus = status };
+    List<PackageGroupDto> groups = Current.PackageGroups.Select(group => group.Id == currentId ? edited : group).ToList();
+    List<ExternalPackageDto> packages = Current.ExternalPackages
+      .Select(package => package.GroupId == currentId ? package with { GroupId = id } : package)
+      .ToList();
+    Current = Current with { PackageGroups = groups, ExternalPackages = packages };
+    ChangeAction action = old.Name == name ? ChangeAction.Edited : ChangeAction.Renamed;
+    string[] itemNames = { old.Name };
+    string? target = action == ChangeAction.Renamed ? name : null;
+    PlanDto? openPlan = Plans.FirstOrDefault(plan => plan.Id == OpenPlanId);
+    MarkChanged(IdChange(ItemKind.PackageGroup, null, currentId, id), new ChangeSummaryDto(action, ItemKind.PackageGroup, itemNames, 1, target, openPlan?.Id, openPlan?.Title, 0));
+  }
+
+  /// <inheritdoc />
   public void EditExternalSystem(ItemId currentId, ItemId id, string name, string? description)
   {
     Edit(nameof(EditExternalSystem));
@@ -477,7 +609,7 @@ public sealed partial class FakeOpenSystem : IOpenSystem
     Edit(nameof(AddComponent));
     ComponentDto component = new ComponentDto(id, name, description, Array.Empty<BuildUnitDto>());
     Current = Current with { Components = Current.Components.Append(component).ToList() };
-    MarkChanged(null);
+    MarkChanged(null, SummaryOf(ChangeAction.Added, ItemKind.Component, name));
   }
 
   /// <inheritdoc />
@@ -872,9 +1004,16 @@ public sealed partial class FakeOpenSystem : IOpenSystem
     return "desktop";
   }
 
-  private void MarkChanged(ItemIdChange? idChange)
+  private void MarkChanged(ItemIdChange? idChange, ChangeSummaryDto? summary = null)
   {
     HasUnsavedChanges = true;
-    Changed?.Invoke(this, new OpenSystemChangedEventArgs(idChange));
+    Changed?.Invoke(this, new OpenSystemChangedEventArgs(idChange, summary));
+  }
+
+  // One item changed, under the open plan if there is one, as Core would sum it up.
+  private ChangeSummaryDto SummaryOf(ChangeAction action, ItemKind kind, string name)
+  {
+    PlanDto? openPlan = Plans.FirstOrDefault(plan => plan.Id == OpenPlanId);
+    return new ChangeSummaryDto(action, kind, new[] { name }, 1, null, openPlan?.Id, openPlan?.Title, 0);
   }
 }

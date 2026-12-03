@@ -86,6 +86,30 @@ public class PlanChangeItemViewModelTests
     Assert.Equal("This already exists in the code.", item.Problem);
   }
 
+  [Fact]
+  public async Task AMembershipChange_RevertsWithItsOwnRef()
+  {
+    // Given
+    FakeOpenSystem openSystem = SystemWithPlanOpen();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerConfirm(true);
+    PlanItemRef membership = PlanItemRef.ForPackageMembership("NLog");
+    PlanChangeDto nlog = new PlanChangeDto(membership, "NLog", "«external package»", IsNew, null, null, null, Array.Empty<PlanChangeDto>());
+    PlanChangeDto logging = new PlanChangeDto(PlanItemRef.ForPackageGroup(ItemId.Parse("logging")), "Logging", "«package group»", IsNew, null, null, null, new[] { nlog });
+    openSystem.PlanChanges = new[] { logging };
+    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, dialogs, change => { });
+    changes.Reload();
+
+    // When
+    await changes.Items[0].Children[0].RevertCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Empty(dialogs.ConfirmQuestionsAsked);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.RevertPlanItem), write.Method);
+    Assert.Equal(new object?[] { membership }, write.Arguments);
+  }
+
   private static PlanChangeDto Orders(params PlanChangeDto[] children)
   {
     return new PlanChangeDto(PlanItemRef.ForComponent(OrdersId), "Orders", "«component»", IsRenamed, "renamed from Sales", null, null, children);

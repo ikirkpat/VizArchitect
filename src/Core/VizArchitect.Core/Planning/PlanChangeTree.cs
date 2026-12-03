@@ -22,7 +22,6 @@ public static class PlanChangeTree
   /// <summary>The kind label of a link's entry.</summary>
   public const string LinkKindLabel = "«link»";
 
-  private const string LinkNameFormat = "{0} → {1}";
   private const string RenamedFormat = "renamed from {0}";
   private const string MovedFormat = "moved from {0}";
   private const string WhatSeparator = ", ";
@@ -41,7 +40,7 @@ public static class PlanChangeTree
       PlanItemRef? place = ShownEntryOf(changed, shown);
       while (place is not null && !parents.ContainsKey(place))
       {
-        PlanItemRef? parent = TreeParentOf(place, shown);
+        PlanItemRef? parent = TreeParentOf(place, shown, actual);
         parents[place] = parent;
         place = parent;
       }
@@ -75,7 +74,7 @@ public static class PlanChangeTree
     IReadOnlyDictionary<string, string?>? flaggedFields = planned.FlaggedAdditionAt(place)?.Fields;
     return new PlanChangeNode(
       place,
-      flaggedFields?.GetValueOrDefault(PlanFields.Name) ?? NameOf(place, shown),
+      flaggedFields?.GetValueOrDefault(PlanFields.Name) ?? PlanItemNames.Of(place, shown),
       flaggedFields?.GetValueOrDefault(PlanFields.KindLabel) ?? KindLabelOf(place, shown),
       planned.StatusOf(place),
       WhatOf(place, planned, actual),
@@ -101,14 +100,23 @@ public static class PlanChangeTree
     return outermostRemoved ?? TypeOfMember(place, shown);
   }
 
-  // A link sits under the box its source is drawn in (the system, when that's the source);
-  // everything else under what holds it.
-  private static PlanItemRef? TreeParentOf(PlanItemRef place, SoftwareSystem shown)
+  // A link sits under the box its source is drawn in (the system, when that's the source); a
+  // package's place in a group under the group it joins, or else the group it leaves; everything
+  // else under what holds it.
+  private static PlanItemRef? TreeParentOf(PlanItemRef place, SoftwareSystem shown, SoftwareSystem actual)
   {
     if (place.Link is not null)
     {
       PlanItemRef source = PlanItemRef.ForEnd(place.Link.Source);
       return source.ParentOf(shown) ?? source;
+    }
+
+    if (place.Kind == ItemKind.PackageGroupMember
+      && shown.GroupOfPackage(place.PackageName!) is null
+      && actual.GroupOfPackage(place.PackageName!) is PackageGroup left
+      && shown.PackageGroups.Any(group => group.Id == left.Id))
+    {
+      return PlanItemRef.ForPackageGroup(left.Id);
     }
 
     return place.ParentOf(shown);
@@ -123,30 +131,6 @@ public static class PlanChangeTree
     }
 
     return current;
-  }
-
-  private static string NameOf(PlanItemRef place, SoftwareSystem system)
-  {
-    if (place.Link is not null)
-    {
-      string source = NameOf(PlanItemRef.ForEnd(place.Link.Source), system);
-      string target = NameOf(PlanItemRef.ForEnd(place.Link.Target), system);
-      return string.Format(CultureInfo.InvariantCulture, LinkNameFormat, source, target);
-    }
-
-    if (place.IsCodeNode)
-    {
-      return system.CodeNodeOf(place.CodeOwner!, place.CodeKey!)?.Name ?? place.CodeKey!.Value;
-    }
-
-    return place.Kind switch
-    {
-      ItemKind.System => system.Name,
-      ItemKind.Component => system.Components.FirstOrDefault(component => component.Id == place.Id)?.Name ?? place.Id!.Value,
-      ItemKind.BuildUnit => BuildUnitOf(place, system)?.Name ?? place.Id!.Value,
-      ItemKind.ExternalSystem => system.ExternalSystems.FirstOrDefault(external => external.Id == place.Id)?.Name ?? place.Id!.Value,
-      _ => system.ExternalPackages.FirstOrDefault(package => package.Key == place.CodeOwner!.PackageKey)?.Name ?? place.CodeOwner!.PackageKey!,
-    };
   }
 
   private static string KindLabelOf(PlanItemRef place, SoftwareSystem system)
@@ -167,16 +151,9 @@ public static class PlanChangeTree
       ItemKind.Component => CodeMapBuilder.ComponentKindLabel,
       ItemKind.BuildUnit => CodeMapBuilder.BuildUnitKindLabel,
       ItemKind.ExternalSystem => ExternalSystemKindLabel,
+      ItemKind.PackageGroup => CodeMapBuilder.PackageGroupKindLabel,
       _ => CodeMapBuilder.PackageKindLabel,
     };
-  }
-
-  private static BuildUnit? BuildUnitOf(PlanItemRef place, SoftwareSystem system)
-  {
-    return system.Components
-      .Where(component => component.Id == place.ComponentId)
-      .SelectMany(component => component.BuildUnits)
-      .FirstOrDefault(buildUnit => buildUnit.Id == place.Id);
   }
 
   // What a rename or move was from, from the item's change; null for anything else.
@@ -192,13 +169,13 @@ public static class PlanChangeTree
     List<string> notes = new List<string>();
     if (entry.Fields.ContainsKey(PlanFields.Name) || entry.Fields.ContainsKey(PlanFields.Id))
     {
-      notes.Add(string.Format(CultureInfo.InvariantCulture, RenamedFormat, NameOf(actualPlace, actual)));
+      notes.Add(string.Format(CultureInfo.InvariantCulture, RenamedFormat, PlanItemNames.Of(actualPlace, actual)));
     }
 
     if (entry.Fields.ContainsKey(PlanFields.ComponentId) || entry.Fields.ContainsKey(PlanFields.Parent))
     {
       PlanItemRef? actualParent = actualPlace.ParentOf(actual);
-      string from = actualParent is null ? string.Empty : NameOf(actualParent, actual);
+      string from = actualParent is null ? string.Empty : PlanItemNames.Of(actualParent, actual);
       notes.Add(string.Format(CultureInfo.InvariantCulture, MovedFormat, from));
     }
 

@@ -334,6 +334,8 @@ public sealed partial class SoftwareSystem
         return "a code file";
       case ItemKind.ExternalPackage:
         return "an external package";
+      case ItemKind.PackageGroup:
+        return "a package group";
       default:
         return "a component";
     }

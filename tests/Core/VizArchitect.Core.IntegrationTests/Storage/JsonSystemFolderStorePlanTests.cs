@@ -263,6 +263,38 @@ public class JsonSystemFolderStorePlanTests
   }
 
   [Fact]
+  public async Task SaveAndLoad_KeepsGroupAndMembershipEntries()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddPlan(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt);
+    PlanEntry[] entries =
+    {
+      PlanEntry.For(PlanItemRef.ForPackageGroup(ItemId.Parse("logging")), PlanEntryChange.Added, Fields((PlanFields.Name, "Logging"), (PlanFields.Description, null))),
+      PlanEntry.For(PlanItemRef.ForPackageMembership("Serilog"), PlanEntryChange.Changed, Fields((PlanFields.GroupId, "logging"))),
+      PlanEntry.For(PlanItemRef.ForPackageMembership("NLog"), PlanEntryChange.Changed, Fields((PlanFields.GroupId, null))),
+    };
+    system.SetPlanEntries(PlanId, entries, StartedAt);
+
+    // When
+    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem, ItemRef.ForPlan(PlanId) }, Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    IReadOnlyList<PlanEntry> loadedEntries = Assert.Single(loaded.Plans).Entries;
+    Assert.Equal(entries.Length, loadedEntries.Count);
+    for (int index = 0; index < entries.Length; index++)
+    {
+      Assert.Equal(entries[index].GetType(), loadedEntries[index].GetType());
+      Assert.Equal(entries[index].Item, loadedEntries[index].Item);
+      Assert.Equal(entries[index].Change, loadedEntries[index].Change);
+      Assert.Equal(entries[index].Fields, loadedEntries[index].Fields);
+    }
+  }
+
+  [Fact]
   public async Task Load_AnEntryWhoseItemIsGone_LoadsWithoutError()
   {
     // Given

@@ -110,6 +110,28 @@ public class MapCommandsTests
     Assert.False(box.TryGetProperty("code", out _));
   }
 
+  [Fact]
+  public async Task MapShow_PrintsAGroupBoxWithAPackageGroupRef()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(SampleSystem.CoreId, SampleSystem.ApiId);
+    CodeScopeRef scope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(api));
+    CodeBoxRef logging = CodeBoxRef.ForOwner(CodeOwnerRef.ForPackageGroup(ItemId.Parse("logging")));
+    CodeBoxDto groupBox = new CodeBoxDto(logging, "Logging", "«package group»", null, CodeOwnership.External, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    openSystem.ScriptCodeMap(scope, new CodeMapDto(new[] { groupBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("map", "show", "--scope", "build-unit:core/api");
+
+    // Then
+    JsonElement box = Assert.Single(answer.Result.GetProperty("boxes").EnumerateArray());
+    Assert.Equal("package-group:logging", box.GetProperty("key").GetString());
+    Assert.Equal("external", box.GetProperty("ownership").GetString());
+  }
+
   private static CodeScopeRef ScriptOneTypeBox(FakeOpenSystem openSystem, CodeSpotDto? spot)
   {
     CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(SampleSystem.CoreId, SampleSystem.ApiId);

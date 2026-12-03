@@ -55,14 +55,19 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   code location and line) is held on `CodeNode`; `ExternalPackage` (held in
   `SoftwareSystem.ExternalPackages`), `CodeOwner` and `BuildUnitKey` go with it, and the code
   members are in the partial file `SoftwareSystem.Code.cs`. `LinkEnd` can also name a code node
-  (`ForCode`).
+  (`ForCode`). `PackageGroup` (ID, name, description, package names, `GroupHome`) is held in
+  `SoftwareSystem.PackageGroups`, with its members in the partial file
+  `SoftwareSystem.PackageGroups.cs` (`AddPackageGroup`, `EditPackageGroup`, `RemovePackageGroup`,
+  `MovePackagesToGroup`, `PrunePackageGroups`, `GroupOfPackage`); `CodeOwner.ForPackageGroup`
+  names a group's box.
   `Systems/Integrations/` holds the built-in integration catalog (`IntegrationCatalog.BuiltIn`,
   `SourceIntegrationPoint`, `TargetIntegrationPoint`, `IntegrationPattern`, `IntegrationPair`,
   `PatternPair`), with the `package reference` pattern between build units (its "package" point
   is on external packages too), the `calls out to` pattern between systems, `calls`, `inherits` and
   `implements` between types and members, `references`, which joins any code item to another or to
   a build unit or package, and `references code in`, which joins components; the last two are only
-  ever drawn when links roll up. Each pattern has an
+  ever drawn when links roll up. The catalog allows the roll-up points ("referrer", "referenced",
+  "package") on package groups too. Each pattern has an
   `Origin` (`Explicit`, or `RollUpOnly` for `references`), `DoesNeedCodeEnd`, and `RollsUpInto`,
   the pattern its links roll up into (calls, inherits, implements → references → package
   reference → references code in). `RollUpFor` climbs that chain to the first pattern that `CanJoin` two kinds of box,
@@ -92,8 +97,10 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
 - **`Planning/`** — plans. `Plan` (ID, title, description, links, created and updated times,
   entries) is held in `SoftwareSystem.Plans` (partial file `SoftwareSystem.Plans.cs`). `PlanEntry`
   (one record per item kind: `ComponentEntry`, `BuildUnitEntry`, `ExternalSystemEntry`,
-  `SystemDetailsEntry`, `ExternalPackageEntry`, `CodeNodeEntry`, `LinkEntry`) is `Added`,
-  `Removed` or `Changed` for one `PlanItemRef`, the item as the actual state names it.
+  `SystemDetailsEntry`, `ExternalPackageEntry`, `CodeNodeEntry`, `LinkEntry`, `PackageGroupEntry`,
+  `PackageMembershipEntry`) is `Added`, `Removed` or `Changed` for one `PlanItemRef`, the item as
+  the actual state names it. A membership entry is one package name's group (null for none), is
+  listed under its group, and makes the group modified.
   `PlanEditor.Fold` turns an edit made under a plan into that item's entry. `OverlayMerge.Build`
   copies the actual state and applies the entries through `SoftwareSystem`'s methods by `Rank`
   (removals marked, not deleted; then renames and moves; then edits; then additions; parents
@@ -112,7 +119,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `EditSystemDetailsChange`, `SetSharedCodeLocationChange`, `GenerateCodeChange`,
   `SetCodeGroupingChange`, `CreateSystemChange`, and for plans `StartPlanChange`, `EditPlanChange`,
   `DeletePlanChange`, `SetPlanEntryChange`, `RevertPlanItemChange`, each writing
-  `ItemRef.ForPlan(id)`), with `GenerateCodeChange`'s inputs
+  `ItemRef.ForPlan(id)`, and for package groups `AddPackageGroupChange`, `EditPackageGroupChange`,
+  `RemovePackageGroupChange`, `MovePackagesToGroupChange`, plus `RemoveItemsChange`), with `GenerateCodeChange`'s inputs
   (`ReadOutcome`, `PlannedBuildUnit`) and helpers (`PackageMerge`, `CodeFileRefs`).
 - **`Generating/`** — reading build units' code through language adapters. `CodeGeneration`
   runs one generation (or a Refresh All): `GenerationRun` reads the requested build units, then
@@ -145,7 +153,11 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   start open and close when the query lists them in `Collapsed`; a line into a collapsed one ends
   at it. Packages stay on their own, each type box's base types (the
   names its inherits and implements links point to, from `CodeIndex.BaseTypeLinksOf`, shown
-  whether or not their packages are), mismatches and the breadcrumb path. `CodeIndex` indexes nodes, links by the build unit or package at each end,
+  whether or not their packages are), mismatches and the breadcrumb path. Packages go inside a box for their package group
+  (`InPackageGroupBoxes`), closed unless the query lists it in `Expanded`; a line into a package
+  inside a closed group ends at the group, under the pattern `RollUpFor` picks for
+  `ItemKind.PackageGroup`. A group with no shown package isn't shown, except an empty group on its
+  home scope. `CodeIndex` indexes nodes, links by the build unit or package at each end,
   and each node's ancestors, for it; each `ReadSnapshot` keeps one. `CodeMapBuilder` remembers
   each line end's deepest shown box for one build. Read only; it changes nothing, and never reads the disk.
 - **`CodeSpots/`** — `CodeSpotFinder` fills each box of a worked-out code map with its spot (`WithSpots`),
@@ -177,6 +189,11 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   (`FileSystemFolderWatcher`), `FolderStamp` and `ISystemFolderStore.StampOf` let apps take turns
   and notice each other's saves. `IDiskProbe` (`FileSystemDiskProbe`) says whether a path is a file
   or a folder. `CodeNodeFileDocument` holds a type's or member's `file` and `line`.
+  `PackageGroupFileDocument` (with `GroupHomeFileDocument`) is a package group's file shape, written
+  under `JsonSystemFolderStore.PackageGroupsFolderName` and named by `ItemRef.ForPackageGroup`;
+  `PackageGroupFiles` maps it (`ToDocument`, `FromDocument`) and works out which group files a
+  change writes or deletes (`OfGroupsThatChanged`, which also counts a changed home, and
+  `OfGroupsRemoved`).
   `PlanFileDocument` and `PlanEntryFileDocument` are a plan's file shapes, written under
   `JsonSystemFolderStore.PlansFolderName` as `<plan-id>.vap` (`PlanFileFormat.Extension`, in
   Core.Api) and named by `ItemRef.ForPlan`. Each plan file names its system file by its path from
@@ -252,8 +269,15 @@ packages it touched, and deletes the files of packages nothing uses any more; af
 it also writes the system file. Removing or re-IDing a build unit or component deletes or renames
 its code files too, and a new ID rewrites the code files of other build units whose code links end
 in it. Reading code is slow, so `CodeGeneration` reads before the change is made and `ApplyTo` only
-applies what was read. To add a new kind
+applies what was read. `GenerateCodeChange` also prunes package groups a refresh emptied and
+writes or deletes their files, and `EditComponentChange` and `EditBuildUnitChange` with a new ID
+also write the files of package groups whose home they re-pointed. To add a new kind
 of edit, add a class in `Editing/Changes/`; don't add a write path that skips `Apply`.
+
+**Exception:** `RemoveItemsChange` wraps several per-kind removals in one change, so removing a
+selection raises `Changed` once
+([decision D3](../../../specs/014-external-package-groups/architecture/decisions/multi-remove/question.md)).
+It's the only change that wraps others.
 
 The one exception is this machine's own code location (`OpenSystem.SetMachineCodeLocation` and
 `PickCodeLocationSource`): it's written to the settings file right away and isn't unsaved work
@@ -300,6 +324,12 @@ keeping a box's spot when its ID changes). Change classes expose what a screen n
 such as `EditComponentChange`'s `CurrentId` and `Id`, or `EditSystemDetailsChange`'s `PreviousId`
 (set when applied) and `Id`, which `SystemMapper.IdChangeOf` reads to give an `ItemIdChange` of kind
 `System`.
+
+Each change sets its `Summary` (a `ChangeSummary`) in `ApplyTo` from what it really did;
+`OpenSystemApi` raises `Changed` with it as a `ChangeSummaryDto`, adding the open plan, and `Save`
+raises a saved summary
+([decision D5](../../../specs/014-external-package-groups/architecture/decisions/change-summary/question.md)).
+A new change class must set its summary.
 
 ## Domain rules live in `Systems/` and throw `DomainRuleException`
 
@@ -368,6 +398,10 @@ Rules in the code today:
 - Hand-made links can touch code nodes, and links found in code can be removed, only in a plan
   (`FromCodeOnlyReason` and `FoundInCodeReason` apply to the actual state).
 - A removed item stays in the shown system, so a plan can't add another item with its ID or name.
+- Package group IDs use `ItemId`'s format; IDs and names (ignoring capital letters) are unique
+  among groups. A group is made with at least one package name; one emptied later stays, unless a
+  refresh emptied it. A package name is in at most one group; adding it to a group takes it out of
+  its old one. A component or build unit ID change re-points group homes.
 - A code path (`CodePath`) is relative, uses `/`, and never leaves the code location.
   `OpenSystem.CodePathFor` turns a typed or picked path into one against the code location in use,
   and refuses it when there's no code location or the path is outside it. It doesn't check that the
@@ -409,7 +443,7 @@ component, recording its owner's ID, and one `build-units/<component-id>.<build-
 build unit, recording its owner component's ID, and one `external-systems/<id>.json` per external
 system, recording its owner's ID and its outgoing links, one `code/<component-id>.<build-unit-id>.json`
 per generated build unit, and one `external-packages/<name>@<version>.json` (lower case) per external
-package, and one `plans/<plan-id>.vap` per plan
+package, one `package-groups/<id>.json` per package group, and one `plans/<plan-id>.vap` per plan
 ([decision D2](../../../specs/001-initialize-system-components/architecture/decisions/system-folder-format/question.md)).
 A build unit's file name carries its component's ID as an exception to "named after the item",
 since build unit IDs are unique only within their component
@@ -419,7 +453,8 @@ isn't part of the system: the store leaves it, and half-written `*.saving` files
 and a folder holding only it is still empty enough for a new system.
 `JsonSystemFolderStore` keeps the file names in constants (`SystemFileExtension`, from
 `SystemFileFormat.Extension`, `ComponentsFolderName`, `BuildUnitsFolderName`,
-`ExternalSystemsFolderName`, `CodeFolderName`, `ExternalPackagesFolderName`, `ItemFileExtension`),
+`ExternalSystemsFolderName`, `CodeFolderName`, `ExternalPackagesFolderName`,
+`PackageGroupsFolderName`, `ItemFileExtension`),
 and its user-facing messages about the system file too (`NoSystemFileMessage`,
 `SeveralSystemFilesMessageFormat`, `NotASystemFileMessageFormat`, …). `CheckFolder` refuses a folder
 holding any `.vas` file as already holding a system. Enums are written as camelCase strings.
@@ -432,7 +467,8 @@ holding any `.vas` file as already holding a system. Enums are written as camelC
   never serialized directly; the store maps between the two.
 - Both JSON classes use `JsonSerializerDefaults.Web` (camelCase names) with `WriteIndented = true`
   and `IndentSize = 2`.
-- The system file carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `6`, which adds `plans/`; version 1
+- The system file carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `7`, which adds `package-groups/`
+  (version 6 added `plans/`); version 1
   folders, which have no build units, version 2 folders, which have no links, version 3
   folders, which have no external systems, and version 4 folders, which have no generated code,
   still open). `Load` refuses a folder written with a newer

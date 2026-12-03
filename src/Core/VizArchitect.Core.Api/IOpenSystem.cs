@@ -136,6 +136,69 @@ public interface IOpenSystem
   void AddExternalSystem(ItemId id, string name, string? description);
 
   /// <summary>
+  /// Puts external packages, by name, into a new package group, taking them out of any group they
+  /// were in. Under a plan, it's planned instead.
+  /// </summary>
+  /// <param name="id">The group's ID.</param>
+  /// <param name="name">The group's name.</param>
+  /// <param name="description">An optional description.</param>
+  /// <param name="packageNames">The names of the packages to put in it.</param>
+  /// <param name="home">The map level it's made on, kept as its home; null when made off the map.</param>
+  /// <exception cref="DomainRuleException">
+  /// The name is blank, another group has the ID or name, no package is named, or a name isn't a
+  /// package.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void AddPackageGroup(ItemId id, string name, string? description, IReadOnlyList<string> packageNames, CodeScopeRef? home);
+
+  /// <summary>
+  /// Changes a package group's ID, name and description; its packages stay. A new ID is reported
+  /// as an ID change of kind <see cref="ItemKind.PackageGroup"/>. Under a plan, it's planned instead.
+  /// </summary>
+  /// <param name="currentId">The group's ID now.</param>
+  /// <param name="id">Its new ID; the same as <paramref name="currentId"/> to keep it.</param>
+  /// <param name="name">Its new name.</param>
+  /// <param name="description">Its new description, or null for none.</param>
+  /// <exception cref="DomainRuleException">
+  /// There's no such group, the name is blank, or another group has the ID or name.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void EditPackageGroup(ItemId currentId, ItemId id, string name, string? description);
+
+  /// <summary>
+  /// Removes a package group, without asking. Its packages stay, in no group. Under a plan, it's
+  /// planned instead, and the group is drawn removed until the plan's change is reverted.
+  /// </summary>
+  /// <param name="id">The group's ID.</param>
+  /// <exception cref="DomainRuleException">There's no such group.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void RemovePackageGroup(ItemId id);
+
+  /// <summary>
+  /// Removes several items as one change, without asking: components, build units, external
+  /// systems, links and package groups (whose packages stay). An item already gone is skipped.
+  /// Under a plan, every removal is planned in one change instead, and code and packages can be
+  /// removed too.
+  /// </summary>
+  /// <param name="items">The items to remove.</param>
+  /// <exception cref="DomainRuleException">
+  /// A rule refused some items, named in the message; the others were removed.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void RemoveItems(IReadOnlyList<PlanItemRef> items);
+
+  /// <summary>
+  /// Moves external packages, by name, into a package group, or out of their groups with no group
+  /// given. Groups left empty stay. Under a plan, it's planned instead.
+  /// </summary>
+  /// <param name="packageNames">The names of the packages to move.</param>
+  /// <param name="groupId">The group to put them in; null to take them out of their groups.</param>
+  /// <param name="home">The map level the move is made on, kept as the groups' home; null keeps it.</param>
+  /// <exception cref="DomainRuleException">There's no such group, or a name isn't a package.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void MovePackagesToGroup(IReadOnlyList<string> packageNames, ItemId? groupId, CodeScopeRef? home);
+
+  /// <summary>
   /// Changes an external system's ID, name and description. Links to and from it follow a new ID.
   /// </summary>
   /// <exception cref="DomainRuleException">

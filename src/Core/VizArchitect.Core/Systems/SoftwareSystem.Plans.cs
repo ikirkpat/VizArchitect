@@ -103,6 +103,7 @@ public sealed partial class SoftwareSystem
     copy.integrations.AddRange(integrations);
     copy.externalSystems.AddRange(externalSystems);
     copy.externalPackages.AddRange(externalPackages);
+    copy.packageGroups.AddRange(packageGroups);
     copy.removedItems.UnionWith(removedItems);
     return copy;
   }
@@ -127,6 +128,22 @@ public sealed partial class SoftwareSystem
   {
     RequireItem(item);
     removedItems.Add(item);
+  }
+
+  /// <summary>
+  /// Whether the system has the item at this place.
+  /// </summary>
+  public bool HasItem(PlanItemRef item)
+  {
+    try
+    {
+      RequireItem(item);
+      return true;
+    }
+    catch (DomainRuleException)
+    {
+      return false;
+    }
   }
 
   /// <summary>
@@ -183,6 +200,10 @@ public sealed partial class SoftwareSystem
     {
       case ItemKind.ExternalPackage:
         IndexOfPackage(item.CodeOwner!.PackageKey!);
+        break;
+      case ItemKind.PackageGroup:
+      case ItemKind.PackageGroupMember:
+        RequirePackageGroupItem(item);
         break;
       case ItemKind.System:
         RequireSystemId(item.Id!);

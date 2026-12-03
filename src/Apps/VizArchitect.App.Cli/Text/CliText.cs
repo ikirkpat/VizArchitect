@@ -306,6 +306,64 @@ public static class CliText
   /// <summary>Describes the <c>code</c> command group.</summary>
   public const string CodeGroup = "Reading build units' code, and planning new code in a plan.";
 
+  /// <summary>Describes the <c>package-group</c> command group.</summary>
+  public const string PackageGroupsGroup = "Package groups: named groups of external packages, drawn as one box.";
+
+  /// <summary>Describes <c>package-group add</c>.</summary>
+  public const string PackageGroupsAddCommand =
+    "Put external packages, by name, into a new package group, taking them out of any group they were in, and save.";
+
+  /// <summary>Describes <c>package-group list</c>.</summary>
+  public const string PackageGroupsListCommand = "List every package group and the packages in it.";
+
+  /// <summary>Describes <c>package-group show</c>.</summary>
+  public const string PackageGroupsShowCommand = "Show one package group and the packages in it.";
+
+  /// <summary>The result of <c>package-group list</c>.</summary>
+  public const string PackageGroupsListResult = "{ packageGroups: [{ id, name, description?, packages }] }";
+
+  /// <summary>What this result field means.</summary>
+  public const string PackageGroupsListField = "Every package group, in the order they were made.";
+
+  /// <summary>Describes <c>--package</c> on the <c>package-group</c> commands.</summary>
+  public const string PackageGroupsPackageOption = "An external package's name; repeat it for several.";
+
+  /// <summary>The result of <c>package-group add</c>.</summary>
+  public const string PackageGroupsResult = "{ packageGroup: { id, name, description?, packages } }";
+
+  /// <summary>What this result field means.</summary>
+  public const string PackageGroupsField = "The package group as it is now.";
+
+  /// <summary>What this result field means.</summary>
+  public const string PackageGroupsPackagesField = "The names of the packages in the group.";
+
+  /// <summary>Describes <c>package-group edit</c>.</summary>
+  public const string PackageGroupsEditCommand =
+    "Change a package group's ID, name or description, and save. Options left out keep their values; an empty description clears it.";
+
+  /// <summary>Describes <c>package-group remove</c>.</summary>
+  public const string PackageGroupsRemoveCommand = "Ungroup a package group, keeping its packages, and save.";
+
+  /// <summary>Describes <c>package-group revert</c>.</summary>
+  public const string PackageGroupsRevertCommand =
+    "Revert the open plan's change to a package group and the packages put in it, or with --package only that package's place in it, and save.";
+
+  /// <summary>Describes <c>--package</c> on <c>package-group revert</c>.</summary>
+  public const string PackageGroupsRevertPackageOption = "Revert only this package's place in the group, by name.";
+
+  /// <summary>Describes <c>package-group join</c>.</summary>
+  public const string PackageGroupsJoinCommand =
+    "Move external packages, by name, into a package group, taking them out of any group they were in, and save.";
+
+  /// <summary>Describes <c>package-group leave</c>.</summary>
+  public const string PackageGroupsLeaveCommand = "Take external packages, by name, out of the package group they're in, and save.";
+
+  /// <summary>Describes the package names argument of <c>package-group join</c> and <c>leave</c>.</summary>
+  public const string PackageGroupsNamesArgument = "External package names.";
+
+  /// <summary>The message when no package group has the ID asked for.</summary>
+  public const string PackageGroupsNoGroupFormat = "There's no package group with the ID \"{0}\".";
+
   /// <summary>Describes the <c>package</c> command group.</summary>
   public const string PackageGroup = "Planning the external packages the system's code uses. Plan only.";
 
@@ -522,6 +580,10 @@ public static class CliText
   /// <summary>When a command gives this failure, and what to do next.</summary>
   public const string RuleFailureWhen =
     "The change breaks one of the product's rules, such as an ID already in use or a link its pattern doesn't allow. Nothing was saved; the message says which rule.";
+
+  /// <summary>When a command gives this failure, and what to do next.</summary>
+  public const string NoSuchItemFailureWhen =
+    "There's no item with the ID given. Nothing was changed; the message names the ID. Check it with the matching list command.";
 
   /// <summary>When a command gives this failure, and what to do next.</summary>
   public const string LockedFailureWhen =

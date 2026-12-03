@@ -42,10 +42,15 @@ public sealed class EditSystemDetailsChange : ISystemChange
   public IReadOnlyList<ItemRef> FilesToDelete { get; } = Array.Empty<ItemRef>();
 
   /// <inheritdoc />
+  public ChangeSummary? Summary { get; private set; }
+
+  /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
   {
     ItemId previousId = system.Id;
+    string oldName = system.Name;
     system.EditDetails(Id, name, description);
+    Summary = ChangeSummary.ForEdit(ItemKind.System, oldName, name);
 
     PreviousId = previousId;
     bool isIdChanging = previousId != Id;

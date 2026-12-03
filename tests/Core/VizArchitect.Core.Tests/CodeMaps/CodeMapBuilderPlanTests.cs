@@ -86,4 +86,19 @@ public class CodeMapBuilderPlanTests
   {
     return Planning.OverlayMergeTests.Fields(fields);
   }
+
+  [Fact]
+  public void Build_UnderAPlan_GivesTheGroupBoxItsPlanStatus()
+  {
+    // Given
+    PlanEntry renamed = PlanEntry.For(PlanItemRef.ForPackageMembership("NLog"), PlanEntryChange.Changed, Fields((PlanFields.GroupId, null)));
+    PlannedSystem planned = OverlayMerge.Build(ApiCallingLogging(), PlanWith(renamed));
+
+    // When
+    CodeMap map = BuildUnder(planned);
+
+    // Then
+    CodeMapBox group = Assert.Single(map.Boxes, box => box.Key == LoggingGroupBox);
+    Assert.Equal(new[] { PlanStatus.Modified }, group.PlanStatus?.Statuses);
+  }
 }

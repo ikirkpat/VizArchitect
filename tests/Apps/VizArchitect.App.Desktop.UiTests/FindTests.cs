@@ -42,7 +42,7 @@ public class FindTests
     // Then
     Assert.Equal(WindowText.Find, findItem.Header);
     Assert.Equal(new KeyGesture(Key.F, KeyModifiers.Control), findItem.InputGesture);
-    Assert.Equal("billing", viewModel.Map!.Level.SelectedBox?.Key);
+    Assert.Equal("billing", viewModel.Map!.Level.Selection.SingleBox?.Key);
     Point billingOnScreen = canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes["billing"].Center);
     Point viewCenter = new Rect(canvas.Bounds.Size).Center;
     Assert.Equal(viewCenter.X, billingOnScreen.X, 3);

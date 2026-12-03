@@ -48,6 +48,8 @@ public partial class SystemMapViewModel : ObservableObject
 
   private CodeGrouping shownGrouping;
 
+  private MapBoxViewModel? detailsBox;
+
   /// <summary>
   /// Creates the map for an open system.
   /// </summary>
@@ -409,7 +411,7 @@ public partial class SystemMapViewModel : ObservableObject
     value.IsShown = true;
     RebuildBreadcrumbs();
     Palette.Reload(value);
-    Details.Select(value.SelectedBox);
+    SelectInDetails(value.Selection.SingleBox);
     value.PropertyChanged += OnShownLevelPropertyChanged;
   }
 
@@ -426,10 +428,19 @@ public partial class SystemMapViewModel : ObservableObject
 
   private void OnShownLevelPropertyChanged(object? sender, PropertyChangedEventArgs args)
   {
-    if (args.PropertyName == nameof(MapLevelViewModel.SelectedBox))
+    MapBoxViewModel? box = Level.Selection.SingleBox;
+    if (args.PropertyName == nameof(MapLevelViewModel.Selection) && !ReferenceEquals(box, detailsBox))
     {
-      Details.Select(Level.SelectedBox);
+      SelectInDetails(box);
     }
+  }
+
+  // The details panel starts again only when the one selected box changes, so a reload or a busy
+  // map doesn't throw away what's being typed there.
+  private void SelectInDetails(MapBoxViewModel? box)
+  {
+    detailsBox = box;
+    Details.Select(box);
   }
 
   // Showing platform libraries or external packages is screen state: every level showing code

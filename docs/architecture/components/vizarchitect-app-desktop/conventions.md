@@ -146,8 +146,25 @@ files it reads and writes through `VizArchitect.Core`.
   are drawn by the app and never saved.
 - **Actions on the open system itself are buttons above the map (Edit system, Refresh all code)
   or Edit menu items (Edit System Code Location, Refresh All Code).**
-- **The selected item is removed with Delete or Backspace**, as the menu's Remove does. Removing
-  a box asks first; removing a link doesn't. The open system's box can't be removed. One thing (a box or a line) is selected at a time.
+- **A level holds one `MapSelection`** of boxes and lines; nothing else stores what's selected.
+  Click replaces it, CTRL+click toggles an item, CTRL+drag from empty space replaces it with every
+  shown box fully inside the rectangle (never lines), and CTRL+SHIFT+drag adds them. Items stay
+  selected while hidden; actions use only the shown ones.
+- **Delete, Backspace and Remove remove the selection**, as the menu's Remove does. One item asks
+  first as before (links never ask); several go without asking, through `IOpenSystem.RemoveItems`.
+  Remove is offered only when every selected item can be removed. The open system's box can't be
+  removed.
+- **A menu with no items isn't opened** (`HasMenuItems`); one whose items are all disabled still
+  is. With several items selected, the box menu lists only actions that apply to all of them
+  (`SelectionMenuItems`).
+- **Dragging moves every shown selected box.** Dropping only external packages onto a package
+  group's box moves them into it (and opens it); dropping them outside their group takes them out.
+  The drop target is worked out in `Map/PackageDrop`, unit tested.
+- **Every change is confirmed with a toast.** `MainWindowViewModel` words each `Changed` summary
+  with `ToastWording` (texts in `ToastText`) and shows it through `IToastService`, the toast port
+  beside `IDialogService`; `AvaloniaToastService` stacks them and lets them fade. `FolderChanged`
+  shows one reload toast. View models never word or show toasts themselves. Errors still go to the
+  error box.
 - **Menu items have shortcuts** using the platform's command key (Ctrl on Windows and Linux,
   Cmd on macOS): New system (N), Open system (O), Save (S), Edit System Code Location (Shift+L), Refresh All Code (R), Fit to View (V), Reset Layout (L). Expand / Collapse is Ctrl+E (Cmd+E), Hide is Ctrl+H (Cmd+H) and Open in Editor is Ctrl+G
   (Cmd+G) on the map, shown in the box menu. The menu shows them, and each runs
@@ -192,7 +209,7 @@ files it reads and writes through `VizArchitect.Core`.
 
 Every label, title and message the app itself shows is a `const` in a static text class in
 `Views/`: `WindowText` for the main window and menus, `MapText` for the map and status bar,
-`DialogText` for dialogs. XAML reads them with `{x:Static}`. Messages about broken rules or
+`DialogText` for dialogs, `ToastText` for toasts. XAML reads them with `{x:Static}`. Messages about broken rules or
 unreadable folders come from Core's exceptions and are shown as they are.
 
 ### Files
@@ -277,8 +294,8 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
 - **Rule-checked dialog window.** A dialog whose OK applies something inherits
   `RuleCheckedDialog`, wires its OK and Cancel buttons to `OnOk` / `OnCancel`, and shows the view
   model's `ErrorMessage` under the fields.
-- **Static text classes.** User-facing text is a documented `const` in `WindowText`, `MapText` or
-  `DialogText` (in `Text/`), never a literal in XAML or a view model. View models never reference
+- **Static text classes.** User-facing text is a documented `const` in `WindowText`, `MapText`,
+  `DialogText` or `ToastText` (in `Text/`), never a literal in XAML or a view model. View models never reference
   `Views/`.
 - **Custom-drawn controls for the map.** The map is drawn by one control that renders the current
   level's boxes itself through one zoom-and-pan transform, and turns pointer input into selection,

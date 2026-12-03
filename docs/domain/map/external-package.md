@@ -9,7 +9,8 @@ with their types and [namespaces](code/namespace.md); nothing else in the packag
 part of the system's [Actual State](actual-state.md), and is shown in gray on a build unit's map,
 at the far end of the "calls", "inherits" and "implements"
 [Integrations](../integration/integration.md) that reach into it. Platform libraries are hidden
-unless the user turns on View → Show Platform Libraries.
+unless the user turns on View → Show Platform Libraries. An architect or agent can put it in a
+[Package Group](package-group.md), which the map shows as one box.
 
 **Also known as:** "external box" in the product notes (Q47). "Package" for short.
 
@@ -24,6 +25,11 @@ unless the user turns on View → Show Platform Libraries.
 - There's one external package per name and version; two build units using the same package at
   the same version share it.
 - It holds only the types and members the system's code touches, and the namespaces holding them.
+- A package is in at most one package group. Membership is by the package's name, so every
+  version of it is in the same group.
+- Putting it in a package group, or taking it out, is allowed with or without a plan open; it
+  doesn't change the package.
+- When a refresh finds the code no longer uses it, it leaves its group.
 - A project the code refers to that sits outside the system's code location is shown as an
   external package too, with the version "local".
 - Platform libraries are hidden on the map, with their links, unless View → Show Platform
@@ -74,6 +80,7 @@ holds the touched types and members, each closed until it's expanded too.
 - **is found by** [Language Adapter](../adapters/language-adapter.md)
 - **is part of** [Plan](../planning/plan.md) — when added in a plan
 - **is changed by** [Plan Change](../planning/plan-change.md)
+- **can be in** [Package Group](package-group.md) — at most one, by name
 
 **Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../product/discovery.md),

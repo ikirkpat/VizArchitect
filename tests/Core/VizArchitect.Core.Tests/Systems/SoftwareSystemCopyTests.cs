@@ -60,4 +60,21 @@ public class SoftwareSystemCopyTests
     Assert.Throws<DomainRuleException>(() => system.AddComponent(ItemId.Parse("billing"), "Other", null));
     Assert.Throws<DomainRuleException>(() => system.MarkRemoved(PlanItemRef.ForComponent(ItemId.Parse("gone"))));
   }
+
+  [Fact]
+  public void Copy_KeepsPackageGroups()
+  {
+    // Given
+    SoftwareSystem original = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ExternalPackage serilog = new ExternalPackage("Serilog", "3.1.0", false, Array.Empty<CodeNode>());
+    original.SetExternalPackages(new[] { serilog });
+    original.AddPackageGroup(ItemId.Parse("logging"), "Logging", null, new[] { "Serilog" }, null);
+
+    // When
+    SoftwareSystem copy = original.Copy();
+
+    // Then
+    PackageGroup group = Assert.Single(copy.PackageGroups);
+    Assert.Equal(ItemId.Parse("logging"), group.Id);
+  }
 }

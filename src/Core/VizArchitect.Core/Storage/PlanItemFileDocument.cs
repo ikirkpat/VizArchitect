@@ -15,6 +15,7 @@ namespace VizArchitect.Core.Storage;
 /// <param name="OwnerPackage">A code item's or package's package key.</param>
 /// <param name="CodeKey">A code item's key.</param>
 /// <param name="Link">A link's ends, points and pattern.</param>
+/// <param name="PackageName">The package a group membership names, by name.</param>
 public sealed record PlanItemFileDocument(
   ItemKind Kind,
   [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ComponentId = null,
@@ -23,4 +24,5 @@ public sealed record PlanItemFileDocument(
   [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OwnerBuildUnitId = null,
   [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OwnerPackage = null,
   [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CodeKey = null,
-  [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PlanLinkFileDocument? Link = null);
+  [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PlanLinkFileDocument? Link = null,
+  [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PackageName = null);

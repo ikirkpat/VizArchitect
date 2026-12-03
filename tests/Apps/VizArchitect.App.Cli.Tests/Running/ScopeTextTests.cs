@@ -60,4 +60,20 @@ public class ScopeTextTests
     Assert.Equal(new[] { CodeBoxRef.ForNode(api, cart) }, asked);
     Assert.Equal("node:build-unit:core/api#T:Shop.Cart", ScopeText.Format(end));
   }
+
+  [Fact]
+  public void Format_PackageGroupAndMembershipItems()
+  {
+    // Given
+    PlanItemRef group = PlanItemRef.ForPackageGroup(ItemId.Parse("logging"));
+    PlanItemRef membership = PlanItemRef.ForPackageMembership("NLog");
+
+    // When
+    string groupText = ScopeText.Format(group);
+    string membershipText = ScopeText.Format(membership);
+
+    // Then
+    Assert.Equal("package-group:logging", groupText);
+    Assert.Equal("package-in-group:NLog", membershipText);
+  }
 }

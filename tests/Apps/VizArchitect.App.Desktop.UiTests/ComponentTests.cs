@@ -56,7 +56,7 @@ public class ComponentTests
     Point clickPoint = canvas.TranslatePoint(boxBounds.Center, window)!.Value;
     window.MouseDown(clickPoint, MouseButton.Left);
     window.MouseUp(clickPoint, MouseButton.Left);
-    Assert.Same(box, viewModel.Map!.Level.SelectedBox);
+    Assert.Same(box, viewModel.Map!.Level.Selection.SingleBox);
   }
 
   private static void AddComponentFromTheMapMenu(MainWindow window, SystemMapView mapView)

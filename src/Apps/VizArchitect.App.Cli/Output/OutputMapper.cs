@@ -232,11 +232,31 @@ public static class OutputMapper
   }
 
   /// <summary>
+  /// Maps one package group.
+  /// </summary>
+  public static PackageGroupOutput PackageGroupOf(PackageGroupDto group)
+  {
+    return new PackageGroupOutput(
+      group.Id.Value,
+      group.Name,
+      group.Description,
+      group.PackageNames,
+      PlanStatusText.Of(group.PlanStatus),
+      PlanStatusText.ProblemOf(group.PlanStatus));
+  }
+
+  /// <summary>
   /// Maps one external package.
   /// </summary>
   public static PackageOutput PackageOf(ExternalPackageDto package)
   {
-    return new PackageOutput(package.Key, package.Name, package.Version, PlanStatusText.Of(package.PlanStatus), PlanStatusText.ProblemOf(package.PlanStatus));
+    return new PackageOutput(
+      package.Key,
+      package.Name,
+      package.Version,
+      PlanStatusText.Of(package.PlanStatus),
+      PlanStatusText.ProblemOf(package.PlanStatus),
+      package.GroupId?.Value);
   }
 
   /// <summary>

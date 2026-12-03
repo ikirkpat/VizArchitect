@@ -40,6 +40,24 @@ public class PackageCommandsTests
   }
 
   [Fact]
+  public async Task Add_PrintsThePackagesGroup()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    openSystem.StartWithPlans(Payments);
+    openSystem.StartWithPackageGroups(new PackageGroupDto(ItemId.Parse("logging"), "Logging", null, new[] { "Serilog" }));
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("package", "add", "Serilog", "--version", "3.1.0", "--plan", "add-payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    Assert.Equal("logging", answer.Result.GetProperty("package").GetProperty("group").GetString());
+  }
+
+  [Fact]
   public async Task Add_WithNoPlan_FailsAsRule()
   {
     // Given

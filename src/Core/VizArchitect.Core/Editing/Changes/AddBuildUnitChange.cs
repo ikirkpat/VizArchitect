@@ -43,8 +43,12 @@ public sealed class AddBuildUnitChange : ISystemChange
   public IReadOnlyList<ItemRef> FilesToDelete { get; } = Array.Empty<ItemRef>();
 
   /// <inheritdoc />
+  public ChangeSummary? Summary { get; private set; }
+
+  /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
   {
     system.AddBuildUnit(componentId, id, name, description, codePath, languageAdapterId);
+    Summary = ChangeSummary.ForOne(ChangeAction.Added, ItemKind.BuildUnit, name);
   }
 }

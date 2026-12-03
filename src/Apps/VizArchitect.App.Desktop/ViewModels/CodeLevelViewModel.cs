@@ -18,6 +18,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   private readonly Action<CodeScopeRef> openCode;
   private readonly Func<IReadOnlyList<BuildUnitRef>, Task> generateCode;
   private readonly Func<CodeShowOptions> showOptions;
+  private readonly PackageGroupMenu groupMenu;
   private IReadOnlyList<CodeCrumbDto> path = Array.Empty<CodeCrumbDto>();
   private bool isScopeGone;
 
@@ -43,6 +44,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
     MapActivity activity)
     : base(openSystem, dialogs, activity, openInEditor)
   {
+    groupMenu = new PackageGroupMenu(openSystem, dialogs, () => FindScope, CanEdit);
     Scope = scope;
     this.openCode = openCode;
     this.generateCode = generateCode;
@@ -81,6 +83,10 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   public override IReadOnlyList<MapMenuItemViewModel> MapMenuItems { get; } = Array.Empty<MapMenuItemViewModel>();
 
   /// <inheritdoc />
+  /// <remarks>Group Packages when every selected box is a whole external package.</remarks>
+  public override IReadOnlyList<MapMenuItemViewModel> SelectionMenuItems => groupMenu.GroupPackagesItems(Selection).Concat(RemoveSelectionMenuItems()).ToList();
+
+  /// <inheritdoc />
   protected override IReadOnlyList<MapMenuItemViewModel> LevelBoxMenuItems
   {
     get
@@ -90,6 +96,9 @@ public partial class CodeLevelViewModel : MapLevelViewModel
         new MapMenuItemViewModel(MapText.Open, OpenCodeBoxCommand),
         ExpandOrCollapseMenuItem(),
       };
+
+      items.AddRange(groupMenu.GroupPackagesItems(Selection));
+      items.AddRange(groupMenu.GroupItems(Selection));
 
       items.AddRange(OpenInEditorMenuItems());
       if (IsPlanOpen)
@@ -130,7 +139,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
 
   /// <inheritdoc />
   /// <remarks>Only a plan removes code items and packages.</remarks>
-  public override IAsyncRelayCommand RemoveSelectedCommand => RemoveCodeItemCommand;
+  protected override IAsyncRelayCommand RemoveOneCommand => RemoveCodeItemCommand;
 
   /// <inheritdoc />
   /// <remarks>Types and members show their points, though links come only from the code.</remarks>
@@ -157,7 +166,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
       return;
     }
 
-    SelectedBox = box;
+    Selection.Replace(box);
     ShowFromCodeOnlyCommand.Execute(null);
   }
 
@@ -181,6 +190,18 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   protected override PlanItemRef? PlanItemOf(MapBoxViewModel box)
   {
     return box.Node is CodeBoxRef node ? PlanItemRefs.OfCodeBox(node, box.CodeKind) : null;
+  }
+
+  /// <inheritdoc />
+  /// <remarks>Package groups; under a plan, code items and packages too.</remarks>
+  protected override PlanItemRef? RemoveRefOf(MapBoxViewModel box)
+  {
+    if (box.Node is not CodeBoxRef node)
+    {
+      return null;
+    }
+
+    return box.IsPackageGroup || IsPlanOpen ? PlanItemRefs.OfCodeBox(node, box.CodeKind) : null;
   }
 
   /// <inheritdoc />
@@ -211,7 +232,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
     }
 
     IsScopeGone = false;
-    ReplaceBoxes(map.Boxes.Select(MapBoxViewModel.ForCode));
+    ReplaceBoxes(map.Boxes.Select(box => CodeBoxFor(box, idChanges)));
     ReplaceLines(map.Lines.Select(line => LineFor(line, MapBoxViewModel.KeyOf)));
     Path = map.Path;
     OnPropertyChanged(nameof(EmptyHint));
@@ -244,7 +265,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   [RelayCommand(CanExecute = nameof(CanOpenCodeBox))]
   private void OpenCodeBox(MapBoxViewModel? box)
   {
-    MapBoxViewModel? opened = box ?? SelectedBox;
+    MapBoxViewModel? opened = box ?? Selection.SingleBox;
     if (opened?.Node is not CodeBoxRef node || !opened.CanExpand)
     {
       return;
@@ -255,7 +276,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
 
   private bool CanOpenCodeBox(MapBoxViewModel? box)
   {
-    MapBoxViewModel? opened = box ?? SelectedBox;
+    MapBoxViewModel? opened = box ?? Selection.SingleBox;
     return opened?.CanExpand == true;
   }
 
@@ -268,7 +289,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   [RelayCommand(CanExecute = nameof(CanRemoveCodeItem))]
   private async Task RemoveCodeItem()
   {
-    if (SelectedBox?.Node is not CodeBoxRef node)
+    if (Selection.SingleBox?.Node is not CodeBoxRef node)
     {
       return;
     }
@@ -291,7 +312,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
 
   private bool CanRemoveCodeItem()
   {
-    if (!IsPlanOpen || !CanEdit() || SelectedBox?.Node is not CodeBoxRef node)
+    if (!IsPlanOpen || !CanEdit() || Selection.SingleBox?.Node is not CodeBoxRef node)
     {
       return false;
     }

@@ -208,4 +208,31 @@ public class PlanEditorTests
   {
     return PlanEntry.For(item, PlanEntryChange.Added, Fields(fields));
   }
+
+  [Fact]
+  public void Fold_AddPackageGroup_GivesAGroupEntryAndOneMembershipEntryPerName()
+  {
+    // Given
+    SoftwareSystem actual = ShopWithPackages("Serilog", "NLog");
+    PlanItemRef logging = PlanItemRef.ForPackageGroup(ItemId.Parse("logging"));
+    PlanEdit addGroup = new PlanEdit(PlanEditKind.Add, logging, Fields((PlanFields.Name, "Logging"), (PlanFields.Description, null)));
+    IReadOnlyList<PlanEntry> entries = Array.Empty<PlanEntry>();
+
+    // When
+    entries = PlanEditor.Fold(entries, addGroup, actual, OverlayMerge.Build(actual, PlanWith(entries.ToArray())));
+    foreach (string name in new[] { "Serilog", "NLog" })
+    {
+      PlanEdit join = new PlanEdit(PlanEditKind.Edit, PlanItemRef.ForPackageMembership(name), Fields((PlanFields.GroupId, "logging")));
+      entries = PlanEditor.Fold(entries, join, actual, OverlayMerge.Build(actual, PlanWith(entries.ToArray())));
+    }
+
+    // Then
+    Assert.Equal(3, entries.Count);
+    PackageGroupEntry group = Assert.IsType<PackageGroupEntry>(entries[0]);
+    Assert.Equal(PlanEntryChange.Added, group.Change);
+    Assert.Equal(logging, group.Item);
+    IEnumerable<PackageMembershipEntry> memberships = entries.Skip(1).Select(entry => Assert.IsType<PackageMembershipEntry>(entry));
+    Assert.Equal(new[] { "Serilog", "NLog" }, memberships.Select(entry => entry.Item.PackageName));
+    Assert.All(memberships, entry => Assert.Equal("logging", entry.Fields[PlanFields.GroupId]));
+  }
 }

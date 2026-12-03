@@ -40,7 +40,7 @@ public class BuildUnitMenuTests
 
     // Then
     Assert.True(canvas.BoxMenu.IsOpen);
-    Assert.Equal("api", canvas.Level!.SelectedBox?.Key);
+    Assert.Equal("api", canvas.Level!.Selection.SingleBox?.Key);
     Assert.Equal(new object?[] { MapText.Open, MapText.EditBuildUnit, MapText.RenameBuildUnit, MapText.EditCode, MapText.GenerateCode, MapText.Expand, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveBuildUnit }, headers);
   }
 

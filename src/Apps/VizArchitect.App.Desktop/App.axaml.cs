@@ -47,6 +47,7 @@ public partial class App : Application
     IMachineSettings machineSettings = provider.GetRequiredService<IMachineSettings>();
 
     AvaloniaDialogService dialogs = new AvaloniaDialogService(() => desktop.MainWindow!);
+    AvaloniaToastService toasts = new AvaloniaToastService(() => ((MainWindow)desktop.MainWindow!).Toasts);
     ProcessCodeEditorLauncher codeEditorLauncher = new ProcessCodeEditorLauncher();
 
     string? startupFile = StartupFileOf(desktop.Args);
@@ -57,7 +58,8 @@ public partial class App : Application
       machineSettings,
       codeEditorLauncher,
       new TaskBackgroundRunner(),
-      startupFile);
+      startupFile,
+      toasts);
 
     return new MainWindow(viewModel);
   }

@@ -222,6 +222,27 @@ public class SystemCommandsPlanTests
   }
 
   [Fact]
+  public async Task SystemShow_ListsGroupAndMembershipChanges()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutInWithAPlan(sessions);
+    PlanStatusDto isNew = new PlanStatusDto(new[] { PlanStatus.New }, null);
+    PlanChangeDto nlog = new PlanChangeDto(PlanItemRef.ForPackageMembership("NLog"), "NLog", "«external package»", isNew, null, null, null, Array.Empty<PlanChangeDto>());
+    PlanChangeDto logging = new PlanChangeDto(PlanItemRef.ForPackageGroup(ItemId.Parse("logging")), "Logging", "«package group»", isNew, null, null, null, new[] { nlog });
+    openSystem.PlanChanges = new[] { logging };
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("system", "show", "--plan", "add-payments");
+
+    // Then
+    JsonElement group = Assert.Single(answer.Result.GetProperty("changes").EnumerateArray());
+    Assert.Equal("package-group:logging", group.GetProperty("item").GetString());
+    Assert.Equal("package-in-group:NLog", group.GetProperty("children")[0].GetProperty("item").GetString());
+  }
+
+  [Fact]
   public async Task Show_AFlaggedChange_HasPlanProblem()
   {
     // Given

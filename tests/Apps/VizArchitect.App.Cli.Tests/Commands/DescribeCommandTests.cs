@@ -89,8 +89,27 @@ public class DescribeCommandTests
       "system revert", "component revert", "build-unit revert", "build-unit move", "external-system revert", "link revert",
       "code kinds", "code add", "code edit", "code move", "code remove", "code revert",
       "package add", "package edit", "package remove", "package revert",
+      "package-group join", "package-group leave",
     };
     Assert.All(newVerbs, verb => Assert.Contains(verb, paths));
+  }
+
+  [Fact]
+  public async Task Describe_PackageGroupShow_CanFailWithARule()
+  {
+    // Given
+    CliRun run = new CliRun(new FakeSystemSessions());
+
+    // When
+    CliAnswer answer = await run.Run("describe");
+
+    // Then
+    List<JsonElement> commands = answer.Result.GetProperty("commands").EnumerateArray().ToList();
+    List<string?> kinds = CommandAt(commands, "package-group show").GetProperty("failures")
+      .EnumerateArray()
+      .Select(failure => failure.GetProperty("kind").GetString())
+      .ToList();
+    Assert.Contains("rule", kinds);
   }
 
   [Fact]

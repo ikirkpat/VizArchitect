@@ -48,10 +48,16 @@ public sealed class EditComponentChange : ISystemChange
   public IReadOnlyList<ItemRef> FilesToDelete => filesToDelete;
 
   /// <inheritdoc />
+  public ChangeSummary? Summary { get; private set; }
+
+  /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
   {
     IReadOnlyList<LinkEnd> outsideSources = system.SourcesLinkingInto(CurrentId);
+    string oldName = system.Components.Single(candidate => candidate.Id == CurrentId).Name;
+    List<PackageGroup> groupsBefore = system.PackageGroups.ToList();
     system.EditComponent(CurrentId, Id, name, description);
+    Summary = ChangeSummary.ForEdit(ItemKind.Component, oldName, name);
     if (CurrentId == Id)
     {
       return;
@@ -69,6 +75,7 @@ public sealed class EditComponentChange : ISystemChange
       .Concat(CodeFileRefs.Of(Id, component.BuildUnits))
       .Concat(LinkFiles.Of(outsideSources))
       .Concat(codeFilesLinkingIn)
+      .Concat(PackageGroupFiles.OfGroupsThatChanged(groupsBefore, system.PackageGroups))
       .ToList();
 
     filesToDelete = filesToDelete

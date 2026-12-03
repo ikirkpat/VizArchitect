@@ -46,4 +46,7 @@ public static class OptionNames
 
   /// <summary>Deletes the plan.</summary>
   public const string DeletePlan = "--delete-plan";
+
+  /// <summary>An external package's name; repeated for several.</summary>
+  public const string Package = "--package";
 }

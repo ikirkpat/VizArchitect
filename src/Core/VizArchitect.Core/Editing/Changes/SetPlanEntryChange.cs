@@ -7,14 +7,15 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.Core.Editing.Changes;
 
 /// <summary>
-/// Makes one edit within a plan: folds it into the plan's entries, which the actual state never
-/// sees. An edit the domain rules refuse once laid over the actual state changes nothing. The next
-/// save writes the plan's file.
+/// Makes one edit within a plan, or several as one change: folds each into the plan's entries,
+/// which the actual state never sees. An edit the domain rules refuse once laid over the actual
+/// state changes nothing. The next save writes the plan's file.
 /// </summary>
 public sealed class SetPlanEntryChange : ISystemChange
 {
-  private readonly PlanEdit edit;
+  private readonly IReadOnlyList<PlanEdit> edits;
   private readonly IClock clock;
+  private readonly ChangeSummary? summary;
 
   /// <summary>
   /// Creates the change.
@@ -23,10 +24,23 @@ public sealed class SetPlanEntryChange : ISystemChange
   /// <param name="edit">The edit, naming its item by its place in the shown system.</param>
   /// <param name="clock">Tells the time the plan is updated at.</param>
   public SetPlanEntryChange(ItemId planId, PlanEdit edit, IClock clock)
+    : this(planId, new[] { edit }, clock, null)
+  {
+  }
+
+  /// <summary>
+  /// Creates a change that makes several edits at once, as one step.
+  /// </summary>
+  /// <param name="planId">The plan.</param>
+  /// <param name="edits">The edits, in order, each naming its item by its place in the shown system.</param>
+  /// <param name="clock">Tells the time the plan is updated at.</param>
+  /// <param name="summary">What the edits do together; null sums up the first one.</param>
+  public SetPlanEntryChange(ItemId planId, IReadOnlyList<PlanEdit> edits, IClock clock, ChangeSummary? summary)
   {
     PlanId = planId;
-    this.edit = edit;
+    this.edits = edits;
     this.clock = clock;
+    this.summary = summary;
     FilesToWrite = new[] { ItemRef.ForPlan(planId) };
   }
 
@@ -42,6 +56,9 @@ public sealed class SetPlanEntryChange : ISystemChange
   public IReadOnlyList<ItemRef> FilesToDelete { get; } = Array.Empty<ItemRef>();
 
   /// <inheritdoc />
+  public ChangeSummary? Summary { get; private set; }
+
+  /// <inheritdoc />
   /// <exception cref="DomainRuleException">
   /// There's no such plan, the edit changes an item the plan removes, or a rule refuses the result.
   /// </exception>
@@ -49,12 +66,18 @@ public sealed class SetPlanEntryChange : ISystemChange
   {
     Plan plan = system.PlanWithId(PlanId);
     PlannedSystem before = OverlayMerge.Build(system, plan);
-    IReadOnlyList<PlanEntry> entries = PlanEditor.Fold(plan.Entries, edit, system, before);
+    PlannedSystem current = before;
+    IReadOnlyList<PlanEntry> entries = plan.Entries;
+    foreach (PlanEdit edit in edits)
+    {
+      entries = PlanEditor.Fold(entries, edit, system, current);
+      current = OverlayMerge.Build(system, plan.WithEntries(entries, plan.UpdatedAt));
+    }
 
-    PlannedSystem after = OverlayMerge.Build(system, plan.WithEntries(entries, plan.UpdatedAt));
-    RequireNoNewFlag(before, after);
+    RequireNoNewFlag(before, current);
 
     system.SetPlanEntries(PlanId, entries, clock.Now);
+    Summary = summary ?? ChangeSummary.ForPlanEdit(edits[0], before.Shown, current.Shown);
   }
 
   // Entries already flagged before the edit stay as they are; only the edit's own result can't be.

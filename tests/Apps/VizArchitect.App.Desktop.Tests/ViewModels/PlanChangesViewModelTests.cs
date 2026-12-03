@@ -108,7 +108,7 @@ public class PlanChangesViewModelTests
     // Then
     ComponentLevelViewModel level = Assert.IsType<ComponentLevelViewModel>(map.Level);
     Assert.Equal(OrdersId, level.ComponentId);
-    Assert.Equal(ApiId.Value, level.SelectedBox?.Key);
+    Assert.Equal(ApiId.Value, level.Selection.SingleBox?.Key);
   }
 
   private static PlanChangeDto SystemChange()

@@ -65,11 +65,19 @@ public sealed class EditBuildUnitChange : ISystemChange
   public IReadOnlyList<ItemRef> FilesToDelete { get; private set; }
 
   /// <inheritdoc />
+  public ChangeSummary? Summary { get; private set; }
+
+  /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
   {
     LinkEnd before = LinkEnd.ForBuildUnit(ComponentId, CurrentId);
     IReadOnlyList<LinkEnd> sources = system.SourcesLinkingTo(before);
+    string oldName = system.Components
+      .Single(component => component.Id == ComponentId)
+      .BuildUnits.Single(buildUnit => buildUnit.Id == CurrentId).Name;
+    List<PackageGroup> groupsBefore = system.PackageGroups.ToList();
     system.EditBuildUnit(ComponentId, CurrentId, Id, name, description, codePath, languageAdapterId);
+    Summary = ChangeSummary.ForEdit(ItemKind.BuildUnit, oldName, name);
     if (CurrentId == Id)
     {
       return;
@@ -89,6 +97,7 @@ public sealed class EditBuildUnitChange : ISystemChange
       .Concat(LinkFiles.Of(sources))
       .Concat(CodeFileRefs.Of(ComponentId, new[] { edited }))
       .Concat(codeFilesLinkingIn)
+      .Concat(PackageGroupFiles.OfGroupsThatChanged(groupsBefore, system.PackageGroups))
       .ToList();
 
     if (edited.Code is not null)

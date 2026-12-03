@@ -190,6 +190,12 @@ public sealed class PlannedSystem
     HashSet<PlanItemRef> holding = new HashSet<PlanItemRef>();
     foreach (PlanItemRef changedPlace in entriesByShownPlace.Keys)
     {
+      // A package leaving a group changes the group it leaves as well as the one it joins.
+      if (changedPlace.Kind == ItemKind.PackageGroupMember && actual.GroupOfPackage(changedPlace.PackageName!) is PackageGroup left)
+      {
+        holding.Add(PlanItemRef.ForPackageGroup(left.Id));
+      }
+
       PlanItemRef? parent = changedPlace.ParentOf(Shown);
       while (parent is not null && holding.Add(parent))
       {

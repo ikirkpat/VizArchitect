@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Notifications;
 using Avalonia.Input;
 using VizArchitect.App.Desktop.ViewModels;
 
@@ -116,8 +117,16 @@ public partial class MainWindow : Window
   /// <summary>The name of the read-only banner's Take Over button.</summary>
   public const string TakeOverButtonName = "TakeOverButton";
 
+  /// <summary>The name of the area in the window's corner where toasts stack.</summary>
+  public const string ToastAreaName = "ToastArea";
+
   private readonly MainWindowViewModel viewModel;
   private bool isCloseConfirmed;
+
+  /// <summary>
+  /// The area in the window's corner where toasts that confirm a change stack.
+  /// </summary>
+  public WindowNotificationManager Toasts => ToastArea;
 
   /// <summary>
   /// Creates the window for its view model.
