@@ -1,0 +1,272 @@
+# Tasks: method flows
+
+Design: [request.md](request.md), [architecture/](architecture/system-architecture.md) (decisions D1–D4).
+
+**Test commands**
+
+| What | Command |
+|---|---|
+| Focused (one class or test) | `dotnet test <project> --filter "FullyQualifiedName~<Class>.<Test>"` |
+| Core unit tests | `dotnet test tests/Core/VizArchitect.Core.Tests` |
+| Core integration tests | `dotnet test tests/Core/VizArchitect.Core.IntegrationTests` |
+| C# adapter integration tests | `dotnet test tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests` |
+| Desktop view model tests | `dotnet test tests/Apps/VizArchitect.App.Desktop.Tests` |
+| Desktop headless UI tests | `dotnet test tests/Apps/VizArchitect.App.Desktop.UiTests` |
+| CLI tests | `dotnet test tests/Apps/VizArchitect.App.Cli.Tests` |
+| Performance (Release, on demand) | `dotnet test tests/Core/VizArchitect.Core.PerformanceTests -c Release -- xUnit.Explicit=only` |
+| Full suite | `dotnet test VizArchitect.sln` |
+
+> A RED task whose test fails for the reason it states has succeeded. It isn't a failure to stop on.
+
+Suites, from each suite's **When to use**: **unit** (Core/Domain.Common class logic, desktop view
+models and `Map/` math, CLI commands and output), **integration** (Core `Storage/`, and the C#
+adapter reading real code), **UI** (each user action that adds or changes a menu item, dialog or
+what the map shows), **performance** (operations that could slow large systems). Test names follow
+`Method_WhatHappens` with `// Given / // When / // Then`.
+
+Paths: `src/Core/VizArchitect.Core/` = **Core**, `src/Core/VizArchitect.Core.Api/` = **Api**,
+`src/Core/VizArchitect.Domain.Common/` = **Common**, `src/Core/VizArchitect.CodePort/` = **Port**,
+`src/Adapters/VizArchitect.CodePort.Net/` = **Net**, `src/Apps/VizArchitect.App.Desktop/` =
+**Desktop**, `src/Apps/VizArchitect.App.Cli/` = **Cli**, `tests/Core/VizArchitect.Core.Tests/` =
+**CoreTests**, `tests/Core/VizArchitect.Core.IntegrationTests/` = **CoreIT**,
+`tests/Core/VizArchitect.Core.PerformanceTests/` = **PerfTests**,
+`tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests/` = **NetIT**,
+`tests/Apps/VizArchitect.App.Desktop.Tests/` = **DeskTests**,
+`tests/Apps/VizArchitect.App.Desktop.UiTests/` = **UiTests**,
+`tests/Apps/VizArchitect.App.Cli.Tests/` = **CliTests**, `tests/Apps/VizArchitect.App.Fakes/` =
+**Fakes**.
+
+**Format version:** request 014 moves `JsonSystemFolderStore.FormatVersion` to 7. If it has landed,
+this request uses 8; otherwise 7. T037 checks which.
+
+---
+
+## Phase 1: Setup
+
+- [ ] T001 Run `dotnet test VizArchitect.sln` and note any test already failing, so later RED tasks aren't confused with old failures.
+- [ ] T002 [P] Add `Common/FlowNodeKind.cs` (`MemberUse, Decision, Loop, TryBlock, Exit, InnerFunction, Method, ArrowBack`, each documented) and `ItemKind.FlowStep` (documented) in `Common/ItemKind.cs`. New values only; no behavior.
+- [ ] T003 [P] Add `Port/CodeFlowInfo.cs` (`Member CodeKey`, `Steps`), `Port/CodeStepInfo.cs` (`Key string`, `Kind FlowNodeKind`, `Target CodeTargetInfo?`, `Uses CodeKey?`, `Text string?`, `Name string?`, `Line int`, `Branches`), `Port/CodeBranchInfo.cs` (`Label string?`, `Steps`), each a documented `sealed record`; add `Flows` (`IReadOnlyList<CodeFlowInfo>`, empty by default and in `WithProblem`) to `Port/CodeReadResult.cs`. Records only.
+- [ ] T004 [P] Add the read and write DTOs from `architecture/core/api-contract.md` as documented records in `Api/`: `MethodFlowRequest.cs`, `MethodFlowDto.cs`, `FlowNodeDto.cs`, `FlowBranchDto.cs`, `FlowClassBoxDto.cs`, `FlowStepDraft.cs`, `FlowPlace.cs`, `FlowStepRef.cs`; add `HasFlow bool = false` to `Api/CodeBoxDto.cs`; add `PlanItemRef.ForFlowStep(CodeBoxRef member, string key)` to `Api/PlanItemRef.cs`. Records only.
+- [ ] T005 Fix every `switch` on `ItemKind` the build or analyzers flag (e.g. `PlanEntry.For` throws its existing "can't hold" error for `FlowStep` until A7, `PlanItemRefs` in Desktop, CLI kind words), then run `dotnet build VizArchitect.sln` and `dotnet test VizArchitect.sln` to confirm nothing changed.
+
+## Phase 2: Foundational
+
+Every action reads a member's flow from the domain model, so the model comes first.
+
+- [ ] T006 RED (unit): `SoftwareSystemFlowTests.FlowOf_MemberWithFlow_ReturnsItsStepsInOrder` in `CoreTests/Systems/SoftwareSystemFlowTests.cs`. Fails today: there's no `MethodFlow`, `CodeNode.Flow` or `SoftwareSystem.FlowOf`.
+- [ ] T007 GREEN: add `Core/Systems/MethodFlow.cs`, `FlowStep.cs` (`Key`, `Kind`, `Uses CodeRef?`, `Text`, `Name`, `Line`, `Branches`), `FlowBranch.cs`; add `Flow MethodFlow?` to `Core/Systems/CodeNode.cs`, `HasFlows bool` to `Core/Systems/BuildUnitCode.cs`; add `Core/Systems/SoftwareSystem.Flows.cs` with `FlowOf(CodeOwner, CodeKey)`.
+- [ ] T008 RED (unit): `FlowStepTests.New_MemberUseWithoutUses_ThrowsDomainRuleException` and `New_DecisionWithoutText_ThrowsDomainRuleException` in `CoreTests/Systems/FlowStepTests.cs`. Fails today: `FlowStep` takes any combination.
+- [ ] T009 GREEN: check kind-specific fields in `FlowStep`'s constructor, with the messages as constants on `FlowStep`.
+- [ ] T010 REFACTOR: tidy `Core/Systems/` flow types (named factories per kind if they read better, XML docs), re-run `CoreTests`.
+
+## Phase 3: A1 — A refresh reads and saves method flows (request 2, D1)
+
+**Goal:** generating or refreshing a build unit reads every shown method, property with code and
+operator into its flow, and saves it on the member's node. **Test on its own:** read the `Flows`
+sample project with the adapter; refresh through Core with `FakeCodeAdapter`; save and load a
+folder.
+
+- [ ] T011 [A1] Add sample project `NetIT/TestProjects/Flows/` (`Flows.csproj`, `Orders.cs`) with: a method using members in order, using one member twice; an `if/else if/else`; a `switch` statement and expression, `?:`, `?.`, `??`, `&&`; `for`/`foreach`/`while`/`do`; `try/catch/catch/finally`; `return`/`throw`/`break`; a public method calling a private helper that calls another private helper and itself; a lambda, a local function and a query expression; a property with a getter body; a plain auto-property; an operator; a constructor; a use of a `System.Linq` member and an interface member. Test data only.
+- [ ] T012 [A1] RED (integration): `CSharpFlowTests.Read_MethodWithUses_GivesMemberUsesInWrittenOrder` in `NetIT/CSharpFlowTests.cs` (uses `SampleProjectsFixture`). Fails today: `CodeReadResult.Flows` is always empty.
+- [ ] T013 [A1] GREEN: add `Net/FlowReader.cs` (one `CodeFlowInfo` per shown method, property with code and operator), `Net/StatementSteps.cs` (member uses of shown members, in order, placed with `TargetResolver.Locate`), `Net/FlowStepKeys.cs` (key from member key and position path); call it from `Net/ProjectReader.cs`.
+- [ ] T014 [A1] RED (integration): `CSharpFlowTests.Read_IfElseIfElse_GivesOneDecisionWithABranchPerCondition` (labels are the conditions as written and `else`). Fails today: `StatementSteps` reads only member uses.
+- [ ] T015 [A1] RED (integration): `CSharpFlowTests.Read_SwitchTernaryNullConditionalAndCoalesce_GiveDecisions` and `Read_AndAlso_IsNotADecision`. Fails today: no decisions read.
+- [ ] T016 [A1] GREEN: decisions in `Net/StatementSteps.cs` for `if` chains, `switch` (labels `case …` / `default`), `?:`, `?.`, `??`; leave `&&`/`||` as plain expressions.
+- [ ] T017 [A1] RED (integration): `CSharpFlowTests.Read_Loops_GiveLoopHoldingItsBody`, `Read_TryCatchFinally_GivesTryBlockWithNormalCatchAndFinallyBranches`, `Read_ReturnThrowBreak_GiveExits`. Fails today: those statements give no steps.
+- [ ] T018 [A1] GREEN: loops, try blocks and exits in `Net/StatementSteps.cs`.
+- [ ] T019 [A1] RED (integration): `CSharpFlowTests.Read_CallToPrivateHelper_PutsHelperStepsInLine` and `Read_RecursivePrivateHelper_StopsAfterOneVisitPerPath`. Fails today: a private helper call is skipped.
+- [ ] T020 [A1] GREEN: add `Net/HelperInliner.cs` and use it from `StatementSteps` for calls to members `Visibility.IsShown` rejects in the same project.
+- [ ] T021 [A1] RED (integration): `CSharpFlowTests.Read_LambdaLocalFunctionAndQuery_GiveInnerFunctionsNamedAfterTheirMethod` (e.g. `Place › lambda 1`, each with its own steps). Fails today: lambdas give no step.
+- [ ] T022 [A1] GREEN: add `Net/InnerFunctions.cs` and inner function steps in `StatementSteps`.
+- [ ] T023 [A1] RED (integration): `CSharpFlowTests.Read_PropertyWithCodeAndOperator_HaveFlows` and `Read_ConstructorAndAutoProperty_HaveNoFlow`. Fails today if `FlowReader` covers only methods (as T013 writes it).
+- [ ] T024 [A1] GREEN: widen `FlowReader` to property accessor bodies (as one flow on the property) and operators; skip constructors and accessor-less properties.
+- [ ] T025 [A1] RED (integration): `CSharpFlowTests.Read_UseOfPackageMember_TargetsThePackage` and `Read_SameCodeTwice_GivesTheSameStepKeys`. Fails today if far ends or keys aren't stable; mark as **guard test** if it passes straight after T024.
+- [ ] T026 [A1] REFACTOR: split `StatementSteps` per statement family if it's long, constants for labels (`else`, `default`, inner function kinds), re-run `NetIT`.
+- [ ] T027 [A1] Extend `CoreTests/Fakes/FakeCodeAdapter.cs` so a scripted `CodeReadResult` can carry `Flows`. Test infrastructure.
+- [ ] T028 [A1] RED (unit): `ReadMappingTests.Map_ReadWithFlows_PutsEachFlowOnItsMemberNode` in `CoreTests/Generating/ReadMappingTests.cs`, and `CodeGenerationTests.Run_ReadBuildUnit_HasFlows`. Fails today: `ReadMapping` drops flows; `HasFlows` is never set.
+- [ ] T029 [A1] GREEN: map `CodeFlowInfo` to `MethodFlow` in `Core/Generating/ReadMapping.cs` (a step's `Target` to a `CodeRef` as code links do); set `HasFlows` in `GenerateCodeChange` / `BuildUnitCode`.
+- [ ] T030 [A1] REFACTOR: share the target-to-`CodeRef` mapping between links and steps in `ReadMapping`, re-run `CoreTests`.
+- [ ] T031 [P] [A1] RED (integration): `CodeFileTests.Save_MemberWithFlow_LoadsTheSameFlowBack` in `CoreIT/Storage/CodeFileTests.cs`. Fails today: `CodeNodeFileDocument` has no `flow`.
+- [ ] T032 [P] [A1] RED (integration): `CodeFileTests.Load_CodeFileWithoutHasFlows_HasFlowsFalse`. Fails today: `HasFlows` doesn't exist on load.
+- [ ] T033 [A1] GREEN: add `Core/Storage/FlowFileDocument.cs`, `FlowStepFileDocument.cs`, `FlowBranchFileDocument.cs`; `Flow` on `CodeNodeFileDocument.cs`; `HasFlows` on `BuildUnitCodeFileDocument.cs`; map both ways in `Core/Storage/CodeFiles.cs`.
+- [ ] T034 [A1] RED (integration): `JsonSystemFolderStoreTests.Save_WritesTheNewFormatVersion` (expects 7 or 8, see T037) in `CoreIT/Storage/`. Fails today: `FormatVersion` is the old one.
+- [ ] T035 [A1] GREEN: bump `JsonSystemFolderStore.FormatVersion` and its comment.
+- [ ] T036 [A1] RED (unit): `SoftwareSystemTests.Restore_MemberWithFlow_KeepsIt`. Fails today if `Restore` rebuilds `CodeNode` without its flow; else **guard test**.
+- [ ] T037 [A1] GREEN: carry flows through `SoftwareSystem.Restore`; confirm the format version chosen in T034/T035 against `main` (7 if request 014 hasn't landed, 8 if it has).
+- [ ] T038 [A1] REFACTOR: tidy `CodeFiles` mapping, re-run `CoreIT`.
+
+## Phase 4: A2 — Core builds a method flow (request 1, 3, 4; D2)
+
+**Goal:** `IOpenSystem.MethodFlowFor` returns the whole tree. **Test on its own:** unit tests on
+`MethodFlowBuilder` over a hand-built `SoftwareSystem`, and `OpenSystemApi` over Core fakes.
+
+- [ ] T039 [A2] Add `MethodFlowDto MethodFlowFor(MethodFlowRequest request)` to `Api/IOpenSystem.cs` with `<exception>` docs; add `ScriptMethodFlow(member, dto)` / `AnswerMethodFlow(func)` to `Fakes/FakeOpenSystem.cs`; add a throwing stub to `Core/ApiAdapters/OpenSystemApi.cs` so the build passes. No behavior yet.
+- [ ] T040 [A2] RED (unit): `MethodFlowBuilderTests.Build_MethodWithUses_RootFansOutItsStepsInOrder` in `CoreTests/Flows/MethodFlowBuilderTests.cs`. Fails today: no `MethodFlowBuilder`.
+- [ ] T041 [A2] GREEN: add `Core/Flows/MethodFlowBuilder.cs` and `Core/Flows/FlowTreeNode.cs` (path, copy key, kind, name, text, uses, branches) building the root and its steps.
+- [ ] T042 [A2] RED (unit): `Build_UsedOwnedMethodWithFlow_ExpandsUnderItsNode`, `Build_MethodAlreadyOnPath_IsAnArrowBackToTheEarlierPath`, `Build_ExternalMember_IsALeaf`, `Build_PropertyWithCodeAndOperator_Expand_ConstructorDoesNot`. Fails today: no expansion.
+- [ ] T043 [A2] GREEN: expansion with the path's member set, `ArrowBack` nodes with `LoopsBackTo`, leaves for external members and members without flows.
+- [ ] T044 [A2] RED (unit): `Build_InterfaceUse_IsADecisionWithABranchPerImplementation`, `Build_OverridableUse_IncludesTheBaseBodyAsABranch`, `Build_InterfaceUseWithNoImplementation_IsALeaf`. Fails today: interface uses are plain uses.
+- [ ] T045 [A2] GREEN: add `Core/Flows/ImplementationFinder.cs` (types joined by "implements"/"inherits" links in `CodeIndex`, members matched by shown name) and use it.
+- [ ] T046 [A2] RED (unit): `Build_PlatformLibraryUse_IsLeftOutUnlessShown`, `Build_CollapsedPath_HasNoChildren`, `Build_SameMemberTwice_SameCopyKeyDifferentPaths`, `Build_DecisionInMethodExpandedTwice_SameCopyKey`. Fails today: no filtering, collapse or copy keys.
+- [ ] T047 [A2] GREEN: platform filter (`ExternalPackage.IsPlatform`), collapsed paths, copy keys (member: owner + key; step: member + step key; class box: type).
+- [ ] T048 [A2] RED (unit): `ClassBoxRunsTests.Group_RunOfOneType_SharesABox`, `Group_UseOfAnotherTypeBetween_SplitsTheRun`, `Group_DecisionBetween_DoesNotSplit`, `Group_ScopedMembersOwnType_HasNoBox` in `CoreTests/Flows/ClassBoxRunsTests.cs`. Fails today: no `ClassBoxRuns`.
+- [ ] T049 [A2] GREEN: add `Core/Flows/ClassBoxRuns.cs`; `MethodFlowBuilder` uses it per sibling list.
+- [ ] T050 [A2] RED (unit): `Build_MemberWithoutFlow_ThrowsDomainRuleException` and `Build_BuildUnitWithoutHasFlows_ThrowsDomainRuleException` (messages as constants). Fails today: builder doesn't check.
+- [ ] T051 [A2] GREEN: those checks in `MethodFlowBuilder`.
+- [ ] T052 [A2] REFACTOR: split `MethodFlowBuilder` (expansion, filtering, copy keys) into small methods, re-run `CoreTests`.
+- [ ] T053 [A2] RED (unit): `OpenSystemApiTests.MethodFlowFor_Member_ReturnsTreeWithClassBoxLabels` (label `Build unit › Namespace.Type`; external: package and version in place of the build unit) and `CodeMapFor_MemberWithFlow_HasFlowTrue` in `CoreTests/ApiAdapters/OpenSystemApiTests.cs`. Fails today: stub throws; `HasFlow` is never set.
+- [ ] T054 [A2] GREEN: add `Core/ApiAdapters/FlowMapper.cs`; implement `OpenSystemApi.MethodFlowFor` over `ReadSnapshot` (any thread); set `CodeBoxDto.HasFlow` in `CodeMapMapper` (member with a flow and `HasFlows`).
+- [ ] T055 [A2] RED (performance): `MapActionTimingTests.MethodFlowFor_AFlowOfUpTo200Nodes_TakesOneSecondAtMost` in `PerfTests/MapActionTimingTests.cs` (refresh the MiRead copy, pick a method whose flow is closest to 200 nodes, warm up once). Fails today if the flow is too slow; if it passes straight after T054, mark it a **guard test**.
+- [ ] T056 [A2] GREEN: make T055 pass in Release (cache per-snapshot lookups in `MethodFlowBuilder` if needed).
+- [ ] T057 [A2] REFACTOR: keep `ReadSnapshot` sharing one `CodeIndex` with the builder, re-run `CoreTests` and the performance test.
+
+## Phase 5: A3 — Scope into a method in the desktop (request 1, 3)
+
+**Goal:** drilling into a member with a flow shows its tree. **Test on its own:** view model tests
+with `FakeOpenSystem.ScriptMethodFlow`; a headless UI test drilling in.
+
+- [ ] T058 [A3] RED (unit): `CodeLevelViewModelTests.Open_BoxWithFlow_OpensItsFlowLevel` and `Open_MemberWithoutFlow_IsNotOffered` in `DeskTests/ViewModels/CodeLevelViewModelTests.cs`. Fails today: members can't be opened.
+- [ ] T059 [A3] RED (unit): `MethodFlowLevelViewModelTests.Reload_ShowsNodesWithShapesAndLinesWithBranchLabels`, `Reload_ArrowBack_IsALineToTheEarlierNode`, `Reload_ClassBox_IsAFrameAroundItsMembers`, `Reload_RunsThroughMapActivity`, `Reload_Refused_ShowsTheErrorMessage` in `DeskTests/ViewModels/MethodFlowLevelViewModelTests.cs`. Fails today: no such level.
+- [ ] T060 [A3] GREEN: add `Desktop/ViewModels/MethodFlowLevelViewModel.cs` (derives `MapLevelViewModel`, reloads through `MapActivity.RunInBackground`); add `Decision, Loop, TryBlock, Exit, ClassBox` to `Desktop/ViewModels/BoxShape.cs`; add `CopyKey`, `Path`, `ClassBoxId` to `MapBoxViewModel.cs`; add branch label and `IsArrowBack` to `MapLineViewModel.cs`; `SystemMapViewModel.OpenFlowLevel` (one level per member, breadcrumb ending with the member); `CodeLevelViewModel` opens boxes with `HasFlow`; text in `Desktop/Text/MapText.cs`.
+- [ ] T061 [A3] RED (unit): `FlowTreeLayoutTests.Lay_ChildrenSitLeftToRightUnderTheirParent`, `Lay_LeftToRight_ChildrenSitTopToBottomRightOfTheirParent`, `Lay_ClassFrame_WrapsItsMembers` in `DeskTests/Map/FlowTreeLayoutTests.cs`. Fails today: no `FlowTreeLayout`.
+- [ ] T062 [A3] GREEN: add `Desktop/Map/FlowTreeLayout.cs` (top to bottom or left to right, per View → Layout).
+- [ ] T063 [A3] GREEN: draw the new shapes, class frames (label in the header), branch labels and arrow backs in `Desktop/Map/MapCanvas.cs` / `MapCanvas.Links.cs`, using `FlowTreeLayout` on a flow level; looks in `BoxLook.cs` / `LineLook.cs`.
+- [ ] T064 [A3] RED (UI): `MethodFlowTests.DoubleClickMethod_ShowsItsFlowWithTheMemberInTheBreadcrumbs` in `UiTests/MethodFlowTests.cs`. Fails today if run before T060–T063 (members don't open); write it before T060 if working strictly in order, else **guard test**.
+- [ ] T065 [A3] REFACTOR: share box/line building between `CodeLevelViewModel` and `MethodFlowLevelViewModel` where it's the same, re-run `DeskTests` and `UiTests`.
+
+## Phase 6: A4 — Collapse and open a branch (request 3.9)
+
+**Goal:** a branch collapses by hand and opens again. **Test on its own:** view model test on the
+request sent; UI test on what's drawn.
+
+- [ ] T066 [A4] RED (unit): `MethodFlowLevelViewModelTests.Toggle_Path_SendsItAsCollapsedAndReloads` and `Toggle_AgainOpensIt`. Fails today: no toggle on a flow level.
+- [ ] T067 [A4] GREEN: `Collapsed` set and `Toggle(path)` in `MethodFlowLevelViewModel`, wired to Expand / Collapse in the node menu, the +/− toggle and Ctrl+E.
+- [ ] T068 [A4] RED (UI): `MethodFlowTests.CollapseBranch_HidesItsNodes`. Fails today: no toggle.
+- [ ] T069 [A4] REFACTOR: tidy, re-run `DeskTests` and `UiTests`.
+
+## Phase 7: A5 — Highlight every copy (request 5)
+
+**Goal:** selecting any node highlights its drawn copies. **Test on its own:** view model test;
+UI test on the drawn look.
+
+- [ ] T070 [A5] RED (unit): `MethodFlowLevelViewModelTests.Select_Node_HighlightsEveryDrawnCopy`, `Select_Member_DoesNotHighlightClassFrames`, `Select_ClassFrame_HighlightsItsTypesFrames`. Fails today: no highlight.
+- [ ] T071 [A5] GREEN: `HighlightedCopyKey` in `MethodFlowLevelViewModel`, `IsHighlighted` on `MapBoxViewModel`; highlight look in `Desktop/Map/BoxLook.cs` drawn by `MapCanvas`.
+- [ ] T072 [A5] RED (UI): `MethodFlowTests.SelectNode_HighlightsItsCopies`. Fails today: no highlight look.
+- [ ] T073 [A5] REFACTOR: tidy, re-run `DeskTests` and `UiTests`.
+
+## Phase 8: A6 — Open a node's code (request 6)
+
+**Goal:** every node opens at its line. **Test on its own:** Core spot test; desktop view model and
+UI menu tests.
+
+- [ ] T074 [A6] RED (unit): `OpenSystemApiTests.MethodFlowFor_Step_HasASpotAtItsLine` and `MethodFlowFor_Member_HasASpotAtItsDeclaration`. Fails today: `FlowMapper` sets no spots.
+- [ ] T075 [A6] GREEN: fill `FlowNodeDto.Spot` with `CodeSpotFinder` in `FlowMapper` (a step at its member's file and its own line; a planned step has none).
+- [ ] T076 [A6] RED (unit): `MethodFlowLevelViewModelTests.OpenInEditor_Step_OpensItsFileAtItsLine`. Fails today: no Open in Editor on a flow level.
+- [ ] T077 [A6] GREEN: Open in Editor (menu and Ctrl+G) on flow nodes through `CodeEditorOpener`.
+- [ ] T078 [A6] RED (UI): `MethodFlowTests.NodeMenu_HasOpenInEditor`. Fails today: no menu item.
+- [ ] T079 [A6] REFACTOR: tidy, re-run `CoreTests`, `DeskTests`, `UiTests`.
+
+## Phase 9: A7 — Plan changes to a flow in Core (request 7; D3, D4)
+
+**Goal:** flow writes under a plan become per-step entries, with "calls" link entries as uses come
+and go; merges flag drift; reverts re-check links. **Test on its own:** Core unit tests over
+`OpenSystem` with fakes.
+
+- [ ] T080 [A7] Add `AddFlowStep`, `EditFlowStep`, `MoveFlowStep`, `RemoveFlowStep` to `Api/IOpenSystem.cs` with `<exception>` docs; record them in `Fakes/FakeOpenSystem.cs`; throwing stubs in `OpenSystemApi`. No behavior yet.
+- [ ] T081 [A7] RED (unit): `SoftwareSystemFlowTests.AddPlannedFlowStep_AfterAStep_PlacesItNext`, `AddPlannedFlowStep_FirstInABranch`, `MovePlannedFlowStep_ToAnotherBranch`, `EditPlannedFlowStep_ChangesItsText`, `RemovePlannedFlowStep_MarksItRemoved`, `AddPlannedFlowStep_PlaceGone_ThrowsDomainRuleException`. Fails today: no planned flow methods.
+- [ ] T082 [A7] GREEN: the four `…PlannedFlowStep` methods in `Core/Systems/SoftwareSystem.Flows.cs` (plan copy only; new keys for planned steps; parent, branch and after must exist).
+- [ ] T083 [A7] RED (unit): `FlowUsesTests.Count_FlowWithHelperAndInnerFunctionUses_CountsEveryUse` in `CoreTests/Flows/FlowUsesTests.cs`. Fails today: no `FlowUses`.
+- [ ] T084 [A7] GREEN: add `Core/Flows/FlowUses.cs`.
+- [ ] T085 [A7] RED (unit): `PlanEditorTests.Fold_AddFlowStep_MakesAFlowStepEntry`, `Fold_FirstUseOfAMember_AlsoAddsACallsLinkEntry`, `Fold_RemoveLastUse_AlsoAddsARemovedCallsLinkEntry`, `Fold_SecondUse_AddsNoLinkEntry` in `CoreTests/Planning/PlanEditorTests.cs`. Fails today: `FlowStep` isn't foldable.
+- [ ] T086 [A7] GREEN: add `Core/Planning/Entries/FlowStepEntry.cs` (fields kind, uses, text, name, parent, branch, after in `PlanFields`); `PlanItemRef` for steps in `Core/Planning/PlanItemRef.cs`; `PlanEntry.For` builds it; `PlanEditor.Fold` adds the link entries using `FlowUses` (D4).
+- [ ] T087 [A7] RED (unit): `OverlayMergeTests.Build_FlowStepEntry_ShowsTheStepAdded`, `Build_AfterStepGone_FlagsTheEntry`, `Build_MethodWithStepChanges_IsModifiedAndItsTypeIsModified`, `Build_CallsLinkEntry_ShowsThePlannedCallsLink`; `PlanChangeTreeTests.Tree_StepAndLinkEntries_SitUnderTheirMethod`. Fails today: merge doesn't apply flow entries.
+- [ ] T088 [A7] GREEN: rank flow step entries after code nodes in `Core/Planning/OverlayMerge.cs`; statuses in `PlannedSystem.cs`; tree in `PlanChangeTree.cs`.
+- [ ] T089 [A7] RED (unit): `PlanChangeTests.Revert_Step_DropsTheCallsLinkEntryItAdded`, `Revert_Step_DropsStepsPlacedAfterIt`, `Revert_CallsLinkEntry_KeepsTheStep` in `CoreTests/Editing/Changes/PlanChangeTests.cs`. Fails today: revert doesn't know steps.
+- [ ] T090 [A7] GREEN: step handling in `Core/Editing/Changes/RevertPlanItemChange.cs`, re-checking first and last use with `FlowUses`.
+- [ ] T091 [A7] RED (unit): `OpenSystemApiTests.AddFlowStep_NoPlanOpen_ThrowsDomainRuleException`, `AddFlowStep_UnderAPlan_ShowsInMethodFlowAsAdded`, `MethodFlowFor_MethodThePlanAdds_IsAnEmptyFlow`, `CodeMapFor_MethodThePlanAdds_HasFlowTrue`. Fails today: stubs throw.
+- [ ] T092 [A7] GREEN: implement the four writes in `OpenSystemApi` through `ApplyEdit` / `SetPlanEntryChange`; `PlanStatus` in `FlowMapper`; `HasFlow` for plan-added methods while their plan is open.
+- [ ] T093 [A7] RED (integration): `PlanFileTests.Save_PlanWithFlowStepEntry_LoadsItBack` in `CoreIT/Storage/PlanFileTests.cs`. Fails today if `PlanEntryFileDocument` can't name a flow step item; else **guard test**.
+- [ ] T094 [A7] GREEN: name flow step items in `Core/Storage/PlanEntryFileDocument.cs` mapping, if T093 failed.
+- [ ] T095 [A7] RED (performance): `MapActionTimingTests.FlowEditUnderPlan_ThenMethodFlowFor_TakesOneSecondAtMost`. Fails today: no flow writes before T092.
+- [ ] T096 [A7] GREEN: make T095 pass in Release.
+- [ ] T097 [A7] REFACTOR: tidy `FlowStepEntry` and `PlanEditor`, re-run `CoreTests` and `CoreIT`.
+
+## Phase 10: A8 — Plan changes to a flow in the desktop (request 7)
+
+**Goal:** palette, drag and details panel edit the flow under a plan. **Test on its own:** view
+model tests with `FakeOpenSystem`; UI tests for drop and drag.
+
+- [ ] T098 [P] [A8] RED (unit): `PaletteViewModelTests.FlowLevel_OffersMemberUseDecisionLoopTryBlockAndExit` in `DeskTests/ViewModels/PaletteViewModelTests.cs`. Fails today: no flow kinds.
+- [ ] T099 [A8] GREEN: flow kinds in `Desktop/ViewModels/PaletteItemKind.cs` and `PaletteViewModel.cs`.
+- [ ] T100 [A8] RED (unit): `MethodFlowLevelViewModelTests.Drop_DecisionOnANode_AddsItAfterThatNode`, `Drop_OnABranchLine_AddsItFirstInThatBranch`, `Drop_MemberUse_OpensADraftInTheDetailsPanel`, `MoveStep_OntoANode_CallsMoveFlowStep`, `Remove_Step_CallsRemoveFlowStep`, `Editing_NoPlanOrReadOnly_IsOff`. Fails today: no drop or move on a flow level.
+- [ ] T101 [A8] GREEN: `FlowPlace` from drop target, drop and move handlers, Remove in `MethodFlowLevelViewModel`; dragging a step starts with no Core call (0.5 s start limit); drop wiring in `MapCanvas` with `MapDropSpot`.
+- [ ] T102 [A8] RED (unit): `PlanItemDetailsViewModelTests.Step_Apply_CallsEditFlowStep`, `Step_Refused_ShowsReasonUnderFields`, `FlowUsesPickerTests.Search_ListsFindResults` in `DeskTests/ViewModels/`. Fails today: details panel has no step mode; no picker.
+- [ ] T103 [A8] GREEN: step mode in `PlanItemDetailsViewModel.cs`; add `Desktop/ViewModels/FlowUsesPicker.cs` over `IOpenSystem.Find`; Revert Change on steps through `PlanReverter`.
+- [ ] T104 [A8] RED (UI): `MethodFlowPlanTests.DropDecisionFromPalette_ShowsAGreenDecision` and `DragStepOntoAnotherNode_MovesIt` in `UiTests/MethodFlowPlanTests.cs`. Fails today: no flow palette or drop.
+- [ ] T105 [A8] REFACTOR: tidy, re-run `DeskTests` and `UiTests`.
+
+## Phase 11: A9 — `flow show` (request 8.1)
+
+**Goal:** the command-line app prints a method flow. **Test on its own:** CLI tests against
+`FakeOpenSystem.ScriptMethodFlow`.
+
+- [ ] T106 [A9] RED (unit): `FlowCommandsTests.Show_Member_PrintsTheTreeAsJson`, `Show_Text_PrintsAnIndentedTree`, `Show_NoFlow_IsARuleError` in `CliTests/Commands/FlowCommandsTests.cs`. Fails today: no `flow` group.
+- [ ] T107 [A9] GREEN: add `Cli/Commands/FlowCommands.cs` (`show`), register in `CommandTree.cs`; names in `CommandNames.cs` / `OptionNames.cs` / `ResultFields.cs`; add `Cli/Output/FlowOutput.cs`, `FlowNodeOutput.cs`, `OutputMapper.FlowOf`; text form.
+- [ ] T108 [A9] REFACTOR: tidy, re-run `CliTests`.
+
+## Phase 12: A10 — `flow add / edit / move / remove / revert` (request 8.2)
+
+**Goal:** the command-line app plans flow changes. **Test on its own:** CLI tests on what each
+command sends to `FakeOpenSystem`.
+
+- [ ] T109 [A10] RED (unit): `FlowCommandsTests.Add_UnderAPlan_SendsTheDraft`, `Edit_SendsTheStepAndDraft`, `Move_SendsThePlace`, `Remove_SendsTheStep`, `Revert_SendsTheFlowStepRef`, `Add_NoPlan_IsARuleError`. Fails today: only `show` exists.
+- [ ] T110 [A10] GREEN: the five verbs in `FlowCommands.cs` (`--kind`, `--uses`, `--text`, `--name`, `--parent`, `--branch`, `--after`), each saving after the write; `describe` lists them.
+- [ ] T111 [A10] REFACTOR: tidy, re-run `CliTests`.
+
+## Final phase: Polish
+
+- [ ] T112 [P] Apply `architecture/doc-changes.md` to `docs/architecture/` (services, module docs, desktop and CLI conventions and components, performance-tests description).
+- [ ] T113 [P] Add the `flow` group to `docs/cli/commands.md`, `answers-and-failures.md` and `vizarchitect.1`.
+- [ ] T114 [P] Apply the request's **Domain changes**: run `/mich-docs-init-domain-concept` for Method Flow, Member Use, Decision, Loop, Try Block, Exit, Inner Function (`Map/Code/Flow`), and edit `member.md`, `language-adapter.md`, `plan-change.md`, `integration.md`, `type.md`, `external-package.md`, `README.md`, `ontology.ttl` as listed.
+- [ ] T115 Run `dotnet test VizArchitect.sln`, then the performance suite in Release; fix any regression.
+
+## Dependencies (action completion order)
+
+```text
+Setup → Foundational → A1 (read and save) → A2 (Core builds flow) ─┬→ A3 (desktop scope in) ─┬→ A4 (collapse)
+                                                                   │                         ├→ A5 (highlight)
+                                                                   │                         └→ A6 (open in editor)
+                                                                   ├→ A7 (Core plan edits) → A8 (desktop plan edits; needs A3)
+                                                                   └→ A9 (flow show) → A10 (flow edits; needs A7)
+→ Polish
+```
+
+## Parallel examples
+
+- **A1:** T031 and T032 (storage) alongside T012–T026 (adapter); T027–T030 once T007 is in.
+- **A2:** `ClassBoxRunsTests` (T048–T049) alongside `ImplementationFinder` (T044–T045).
+- **A3–A6:** A4, A5 and A6 in parallel once A3 is in; A6's Core half (T074–T075) can start after A2.
+- **A7 / A9:** A9 (`flow show`) in parallel with A7.
+- **Polish:** T112, T113, T114 in parallel.
+
+## Implementation strategy
+
+1. **First increment: Setup, Foundational, A1, A2, A9.** A refresh reads flows and `flow show`
+   prints them. This proves the reading and the tree on real code before any drawing.
+2. **A3, then A4–A6:** the desktop view, then collapse, highlight and Open in Editor.
+3. **A7, A8, A10:** plan editing in Core, then the desktop, then the command-line app.
+4. **Polish:** docs and full runs.
+
+## Completion checks
+
+- [x] C1 every action with a flow chart has a phase.
+- [x] C2 every class, table, endpoint and chosen decision option in the design has a task.
+- [x] C3 every task traces back to the design, a decision or an answered open question.
+- [x] C4 every change to behavior is covered test-first: a RED task (or a marked guard test) before its GREEN task, and a REFACTOR task after it, as step 2 lays out.
+- [x] C5 every change has a RED task in each test suite whose When to use calls for one, and every RED task names its suite.
+
+**Fixed while checking:**
+- C1: added A4 (collapse) as its own phase, since it has its own flow chart.
+- C2: added `FlowUses` (T083–T084), the format version bump (T034–T035), `CodeBoxDto.HasFlow` (T053–T054), and `PlanItemRef.ForFlowStep` (T004, T086).
+- C4: added a REFACTOR after the storage group (T038), and moved A2's REFACTOR (T057) after its performance GREEN.
+- C5: added UI RED tasks for A4–A6 and A8, and performance RED tasks for `MethodFlowFor` (T055) and flow edits (T095).
