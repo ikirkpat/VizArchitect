@@ -747,6 +747,12 @@ public sealed partial class MapCanvas : Control
     arePlacementsStale = false;
     List<MapBoxViewModel> boxes = CurrentBoxes().ToList();
     current.Placements.Orientation = LayoutOrientation;
+    if (Level is MethodFlowLevelViewModel)
+    {
+      current.Placements.SyncFlow(boxes);
+      return;
+    }
+
     current.Placements.Sync(boxes);
   }
 
@@ -806,6 +812,12 @@ public sealed partial class MapCanvas : Control
     IBrush borderBrush = BorderOf(box, look);
     double borderThickness = BorderThicknessOf(look);
     Pen border = new Pen(borderBrush, borderThickness);
+    if (box.Shape == BoxShape.ClassBox)
+    {
+      DrawClassFrame(context, box, bounds, border);
+      return;
+    }
+
     double cornerRadius = CornerRadiusOf(box.Shape, bounds);
     if (box.IsExpanded)
     {
@@ -813,7 +825,15 @@ public sealed partial class MapCanvas : Control
     }
 
     IBrush contentFill = ContentFillOf(box);
-    context.DrawRectangle(contentFill, border, bounds, cornerRadius, cornerRadius);
+    if (HasFlowOutline(box.Shape))
+    {
+      DrawFlowOutline(context, box.Shape, contentFill, border, bounds);
+    }
+    else
+    {
+      context.DrawRectangle(contentFill, border, bounds, cornerRadius, cornerRadius);
+    }
+
     if (box.IsExpanded)
     {
       DrawHeaderDivider(context, box, bounds);
@@ -1020,6 +1040,11 @@ public sealed partial class MapCanvas : Control
     double textHeight = lines.Sum(line => line.Height) + KindLabelGap + BaseTypesGap;
     double height = Math.Max(BoxPlacements.BoxSize.Height, textHeight + (2 * TextVerticalRoom));
     double sideRoom = box.Shape == BoxShape.Member ? height / 2 : TextSideRoom;
+    if (HasFlowOutline(box.Shape))
+    {
+      sideRoom = FlowSideRoomOf(box.Shape, height);
+    }
+
     double width = Math.Max(BoxPlacements.BoxSize.Width, widest + (2 * sideRoom));
     return new Size(width, height);
   }

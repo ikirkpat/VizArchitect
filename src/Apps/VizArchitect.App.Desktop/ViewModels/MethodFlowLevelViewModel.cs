@@ -109,10 +109,10 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
       return;
     }
 
-    List<MapBoxViewModel> boxes = new List<MapBoxViewModel>();
+    // Class boxes come first, so they're drawn behind the nodes they frame.
+    List<MapBoxViewModel> boxes = flow.ClassBoxes.Select(MapBoxViewModel.ForClassBox).ToList();
     List<MapLineViewModel> lines = new List<MapLineViewModel>();
     AddNode(flow.Root, boxes, lines);
-    boxes.AddRange(flow.ClassBoxes.Select(MapBoxViewModel.ForClassBox));
     ReplaceBoxes(boxes);
     ReplaceLines(lines);
     Path = flow.Path;

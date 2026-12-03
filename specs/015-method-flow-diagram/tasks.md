@@ -185,11 +185,16 @@ with `FakeOpenSystem.ScriptMethodFlow`; a headless UI test drilling in.
   - *Note:* RED: failed to compile (no MethodFlowLevelViewModel)
 - [x] T060 [A3] GREEN: add `Desktop/ViewModels/MethodFlowLevelViewModel.cs` (derives `MapLevelViewModel`, reloads through `MapActivity.RunInBackground`); add `Decision, Loop, TryBlock, Exit, ClassBox` to `Desktop/ViewModels/BoxShape.cs`; add `CopyKey`, `Path`, `ClassBoxId` to `MapBoxViewModel.cs`; add branch label and `IsArrowBack` to `MapLineViewModel.cs`; `SystemMapViewModel.OpenFlowLevel` (one level per member, breadcrumb ending with the member); `CodeLevelViewModel` opens boxes with `HasFlow`; text in `Desktop/Text/MapText.cs`.
   - *Note:* box property named FlowPath (not Path) to keep it apart from code paths; class boxes are flat boxes framed by layout; added SystemMapViewModelTests.OpenFlowLevel_ShowsTheFlowWithTheMemberLastInTheBreadcrumbs (written after the code)
-- [ ] T061 [A3] RED (unit): `FlowTreeLayoutTests.Lay_ChildrenSitLeftToRightUnderTheirParent`, `Lay_LeftToRight_ChildrenSitTopToBottomRightOfTheirParent`, `Lay_ClassFrame_WrapsItsMembers` in `DeskTests/Map/FlowTreeLayoutTests.cs`. Fails today: no `FlowTreeLayout`.
-- [ ] T062 [A3] GREEN: add `Desktop/Map/FlowTreeLayout.cs` (top to bottom or left to right, per View → Layout).
-- [ ] T063 [A3] GREEN: draw the new shapes, class frames (label in the header), branch labels and arrow backs in `Desktop/Map/MapCanvas.cs` / `MapCanvas.Links.cs`, using `FlowTreeLayout` on a flow level; looks in `BoxLook.cs` / `LineLook.cs`.
-- [ ] T064 [A3] RED (UI): `MethodFlowTests.DoubleClickMethod_ShowsItsFlowWithTheMemberInTheBreadcrumbs` in `UiTests/MethodFlowTests.cs`. Fails today if run before T060–T063 (members don't open); write it before T060 if working strictly in order, else **guard test**.
-- [ ] T065 [A3] REFACTOR: share box/line building between `CodeLevelViewModel` and `MethodFlowLevelViewModel` where it's the same, re-run `DeskTests` and `UiTests`.
+- [x] T061 [A3] RED (unit): `FlowTreeLayoutTests.Lay_ChildrenSitLeftToRightUnderTheirParent`, `Lay_LeftToRight_ChildrenSitTopToBottomRightOfTheirParent`, `Lay_ClassFrame_WrapsItsMembers` in `DeskTests/Map/FlowTreeLayoutTests.cs`. Fails today: no `FlowTreeLayout`.
+  - *Note:* RED: failed to compile (no FlowTreeLayout)
+- [x] T062 [A3] GREEN: add `Desktop/Map/FlowTreeLayout.cs` (top to bottom or left to right, per View → Layout).
+  - *Note:* lays out by flow paths, reusing LayoutBox; FrameAround gives class frames
+- [x] T063 [A3] GREEN: draw the new shapes, class frames (label in the header), branch labels and arrow backs in `Desktop/Map/MapCanvas.cs` / `MapCanvas.Links.cs`, using `FlowTreeLayout` on a flow level; looks in `BoxLook.cs` / `LineLook.cs`.
+  - *Note:* MapCanvas.Flows.cs draws diamonds, hexagons, circles, doubled borders and labeled frames; arrows back dashed; BoxPlacements.SyncFlow keeps dragged spots, frames follow members, dragging a frame moves its members; added 2 BoxPlacementsTests
+- [x] T064 [A3] RED (UI): `MethodFlowTests.DoubleClickMethod_ShowsItsFlowWithTheMemberInTheBreadcrumbs` in `UiTests/MethodFlowTests.cs`. Fails today if run before T060–T063 (members don't open); write it before T060 if working strictly in order, else **guard test**.
+  - *Note:* guard test: written after T060-T063, passed straight away
+- [x] T065 [A3] REFACTOR: share box/line building between `CodeLevelViewModel` and `MethodFlowLevelViewModel` where it's the same, re-run `DeskTests` and `UiTests`.
+  - *Note:* one AddPathCrumbs shared by code and flow levels; box and line building differ too much to share; DeskTests 445 and UiTests 162 pass
 
 ## Phase 6: A4 — Collapse and open a branch (request 3.9)
 

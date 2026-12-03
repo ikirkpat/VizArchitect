@@ -598,30 +598,26 @@ public partial class SystemMapViewModel : ObservableObject
   // A code level's crumbs: its build unit's component, if it has one, then the path Core gave.
   private void AddCodeCrumbs(CodeLevelViewModel codeLevel)
   {
-    if (codeLevel.Scope.Box?.Owner.BuildUnit is BuildUnitRef buildUnit)
-    {
-      AddComponentCrumb(buildUnit.ComponentId, false);
-    }
-
-    IReadOnlyList<CodeCrumbDto> path = codeLevel.Path;
-    for (int index = 0; index < path.Count; index++)
-    {
-      CodeScopeRef scope = path[index].Scope;
-      ICommand openScope = new RelayCommand(() => OpenCode(scope));
-      bool isCurrent = index == path.Count - 1;
-      Breadcrumbs.Add(new BreadcrumbViewModel(path[index].Name, openScope, isCurrent));
-    }
+    ICommand openLevel = new RelayCommand(() => OpenCode(codeLevel.Scope));
+    AddPathCrumbs(codeLevel.Scope.Box?.Owner, codeLevel.Path, openLevel);
   }
 
   // A method flow's crumbs: its member's component, then the way down to the member, ending with it.
   private void AddFlowCrumbs(MethodFlowLevelViewModel flowLevel)
   {
-    if (flowLevel.Member.Owner.BuildUnit is BuildUnitRef buildUnit)
+    ICommand openLevel = new RelayCommand(() => OpenFlowLevel(flowLevel.Member));
+    AddPathCrumbs(flowLevel.Member.Owner, flowLevel.Path, openLevel);
+  }
+
+  // The owner's component crumb, if it has one, then a crumb per step of the path: each opens its
+  // code level, but the last, the level shown, opens the level itself.
+  private void AddPathCrumbs(CodeOwnerRef? owner, IReadOnlyList<CodeCrumbDto> path, ICommand openLevel)
+  {
+    if (owner?.BuildUnit is BuildUnitRef buildUnit)
     {
       AddComponentCrumb(buildUnit.ComponentId, false);
     }
 
-    IReadOnlyList<CodeCrumbDto> path = flowLevel.Path;
     for (int index = 0; index < path.Count - 1; index++)
     {
       CodeScopeRef scope = path[index].Scope;
@@ -631,8 +627,7 @@ public partial class SystemMapViewModel : ObservableObject
 
     if (path.Count > 0)
     {
-      ICommand openFlow = new RelayCommand(() => OpenFlowLevel(flowLevel.Member));
-      Breadcrumbs.Add(new BreadcrumbViewModel(path[^1].Name, openFlow, true));
+      Breadcrumbs.Add(new BreadcrumbViewModel(path[^1].Name, openLevel, true));
     }
   }
 

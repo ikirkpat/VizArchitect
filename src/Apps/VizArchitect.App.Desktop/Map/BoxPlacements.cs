@@ -39,6 +39,7 @@ public sealed class BoxPlacements
   private IReadOnlyList<MapBoxViewModel> lastBoxes = Array.Empty<MapBoxViewModel>();
   private Point? rightClickSpot;
   private LayoutOrientation orientation = LayoutOrientation.TopToBottom;
+  private bool isFlow;
 
   /// <summary>
   /// Creates placements whose closed boxes are the size <paramref name="closedSizeOf"/> gives, or
@@ -83,6 +84,7 @@ public sealed class BoxPlacements
   /// <param name="boxes">Every box on the level.</param>
   public void Sync(IReadOnlyList<MapBoxViewModel> boxes)
   {
+    isFlow = false;
     nestedLayout.Reset();
 
     Dictionary<string, Rect> keptSpots = new Dictionary<string, Rect>();
@@ -115,6 +117,43 @@ public sealed class BoxPlacements
   }
 
   /// <summary>
+  /// Catches up with a method flow's boxes: nodes already placed keep their spot, new nodes go
+  /// where <see cref="FlowTreeLayout"/> puts them, and each class box is framed around its
+  /// members wherever they are.
+  /// </summary>
+  /// <param name="boxes">Every box on the method flow level: its nodes and its class boxes.</param>
+  public void SyncFlow(IReadOnlyList<MapBoxViewModel> boxes)
+  {
+    isFlow = true;
+    nestedLayout.Reset();
+
+    List<MapBoxViewModel> nodes = boxes.Where(box => box.FlowPath is not null).ToList();
+    Dictionary<string, Rect> keptSpots = new Dictionary<string, Rect>();
+    bool hasNewNodes = false;
+    foreach (MapBoxViewModel node in nodes)
+    {
+      Rect? knownSpot = KnownSpotOf(node);
+      if (knownSpot is null)
+      {
+        hasNewNodes = true;
+        continue;
+      }
+
+      keptSpots.Add(node.Key, new Rect(knownSpot.Value.TopLeft, nestedLayout.SizeOf(node)));
+    }
+
+    RememberGoneSpots(keptSpots);
+    spots = keptSpots;
+    lastBoxes = boxes;
+    if (hasNewNodes)
+    {
+      LayOutFlow(nodes);
+    }
+
+    FrameClassBoxes();
+  }
+
+  /// <summary>
   /// Puts the next new box with its top-left corner at <paramref name="mapPoint"/>, where the user
   /// right-clicked to add it. Only the first new box after this uses the spot.
   /// </summary>
@@ -137,6 +176,12 @@ public sealed class BoxPlacements
   /// </summary>
   public void Move(string key, Point topLeft)
   {
+    if (isFlow)
+    {
+      MoveInFlow(key, topLeft);
+      return;
+    }
+
     if (!spots.ContainsKey(key) && nestedLayout.MoveChild(key, topLeft))
     {
       ResizeTopBoxes();
@@ -298,6 +343,63 @@ public sealed class BoxPlacements
 
     double bottomOfPlacedBoxes = spots.Values.Max(bounds => bounds.Bottom);
     return new Vector(MapMargin, bottomOfPlacedBoxes + GapBelowPlacedBoxes);
+  }
+
+  // Lays the whole flow out as a tree, and gives each node not placed yet its spot in it, with room
+  // above for a class frame's header.
+  private void LayOutFlow(List<MapBoxViewModel> nodes)
+  {
+    List<LayoutBox> laid = nodes.Select(node => new LayoutBox(node.Key, nestedLayout.SizeOf(node))).ToList();
+    IReadOnlyDictionary<string, Rect> tree = new FlowTreeLayout().Lay(laid, orientation);
+    Vector offset = new Vector(MapMargin, MapMargin + FlowTreeLayout.FrameHeaderHeight + FlowTreeLayout.FramePadding);
+    foreach (MapBoxViewModel node in nodes.Where(candidate => !spots.ContainsKey(candidate.Key)))
+    {
+      spots[node.Key] = tree[node.Key].Translate(offset);
+    }
+  }
+
+  // Every node where it is, and each class box framed around its members.
+  private void FrameClassBoxes()
+  {
+    Dictionary<string, Rect> placed = new Dictionary<string, Rect>(spots);
+    foreach (MapBoxViewModel frame in lastBoxes.Where(box => box.Shape == BoxShape.ClassBox))
+    {
+      List<Rect> members = lastBoxes
+        .Where(box => box.ClassBoxId == frame.Key && spots.ContainsKey(box.Key))
+        .Select(box => spots[box.Key])
+        .ToList();
+
+      if (members.Count > 0)
+      {
+        placed[frame.Key] = FlowTreeLayout.FrameAround(members);
+      }
+    }
+
+    allSpots = placed;
+  }
+
+  // A node moves on its own; a class box takes its members with it.
+  private void MoveInFlow(string key, Point topLeft)
+  {
+    if (spots.TryGetValue(key, out Rect spot))
+    {
+      spots[key] = new Rect(topLeft, spot.Size);
+      FrameClassBoxes();
+      return;
+    }
+
+    if (!allSpots.TryGetValue(key, out Rect frame))
+    {
+      return;
+    }
+
+    Vector moved = topLeft - frame.TopLeft;
+    foreach (MapBoxViewModel member in lastBoxes.Where(box => box.ClassBoxId == key && spots.ContainsKey(box.Key)))
+    {
+      spots[member.Key] = spots[member.Key].Translate(moved);
+    }
+
+    FrameClassBoxes();
   }
 
   // Which group a box is laid out in: how far from the scope, and whose it is.

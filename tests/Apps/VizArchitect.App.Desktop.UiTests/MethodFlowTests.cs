@@ -1,0 +1,126 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using VizArchitect.App.Desktop.Map;
+using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Desktop.Text;
+using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.App.Desktop.Views;
+using VizArchitect.App.Fakes;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.App.Desktop.UiTests;
+
+public class MethodFlowTests
+{
+  private static readonly ItemId OrdersId = ItemId.Parse("orders");
+  private static readonly CodeOwnerRef Api = CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("api"));
+  private static readonly CodeScopeRef ApiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(Api));
+  private static readonly CodeBoxRef Order = CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Order"));
+  private static readonly CodeBoxRef Place = CodeBoxRef.ForNode(Api, CodeKey.Parse("M:Shop.Order.Place"));
+  private static readonly CodeBoxRef Store = CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Store"));
+  private static readonly CodeBoxRef Save = CodeBoxRef.ForNode(Api, CodeKey.Parse("M:Shop.Store.Save"));
+
+  [AvaloniaFact]
+  public void DoubleClickMethod_ShowsItsFlowWithTheMemberInTheBreadcrumbs()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithOrdersAndItsApi(window, viewModel, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeScopeRef orderScope = CodeScopeRef.ForBox(Order);
+    CodeCrumbDto[] orderPath = { new CodeCrumbDto("Orders API", ApiScope), new CodeCrumbDto("Order", orderScope) };
+    CodeBoxDto placeBox = new CodeBoxDto(Place, "Place()", "«method»", CodeNodeKind.Member, CodeOwnership.Viewed, false, false, false, Array.Empty<CodeBoxDto>(), null, null, false, HasFlow: true);
+    openSystem.ScriptCodeMap(orderScope, new CodeMapDto(new[] { placeBox }, Array.Empty<CodeLineDto>(), orderPath));
+    openSystem.ScriptMethodFlow(Place, PlaceFlow(orderPath));
+    viewModel.Map.OpenCode(orderScope);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    MapCanvas canvas = CanvasOf(window);
+    Point placeCenter = canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(Place)].Center);
+
+    // When
+    DoubleClickAt(window, canvas, placeCenter);
+
+    // Then
+    Assert.Equal(Place, Assert.IsType<MethodFlowLevelViewModel>(canvas.Level).Member);
+    Assert.Equal(BoxShape.Decision, canvas.ShapeOf("0.0.0"));
+    Assert.Equal(BoxShape.Member, canvas.ShapeOf("0.0.0.0.0"));
+    Assert.True(canvas.LaidOutBoxes["box-0"].Contains(canvas.LaidOutBoxes["0.0.0.0.0"]));
+    Assert.True(canvas.LaidOutBoxes["0"].Bottom < canvas.LaidOutBoxes["0.0.0"].Top);
+    Assert.Equal(new object?[] { MapText.World, "Shop", "Orders", "Orders API", "Order", "Place()" }, BreadcrumbButtons(window).Select(button => button.Content));
+  }
+
+  // Place() decides whether the order is valid, and saves it to the store if it is.
+  private static MethodFlowDto PlaceFlow(CodeCrumbDto[] orderPath)
+  {
+    FlowNodeDto save = Node("0.0.0.0.0", FlowNodeKind.MemberUse, "Save()", Save) with { ClassBoxId = "box-0" };
+    FlowNodeDto valid = Node("0.0.0", FlowNodeKind.Decision, "valid", null, new FlowBranchDto("valid", new[] { save }));
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, new FlowBranchDto(null, new[] { valid }));
+    FlowClassBoxDto store = new FlowClassBoxDto("box-0", "Orders API › Shop.Store", Store, "type:store", null);
+    CodeCrumbDto[] path = orderPath.Append(new CodeCrumbDto("Place()", CodeScopeRef.ForBox(Place))).ToArray();
+    return new MethodFlowDto(root, new[] { store }, path);
+  }
+
+  private static FlowNodeDto Node(string path, FlowNodeKind kind, string name, CodeBoxRef? box, params FlowBranchDto[] branches)
+  {
+    return new FlowNodeDto(path, "step:" + path, kind, name, null, box, null, branches, null, false, branches.Length > 0, null, null, null);
+  }
+
+  private static void DoubleClickAt(MainWindow window, MapCanvas canvas, Point canvasPoint)
+  {
+    Point windowPoint = canvas.TranslatePoint(canvasPoint, window)!.Value;
+    window.MouseDown(windowPoint, MouseButton.Left);
+    window.MouseUp(windowPoint, MouseButton.Left);
+    window.MouseDown(windowPoint, MouseButton.Left);
+    window.MouseUp(windowPoint, MouseButton.Left);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+  }
+
+  private static List<Button> BreadcrumbButtons(MainWindow window)
+  {
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    ItemsControl breadcrumbs = mapView.FindControl<ItemsControl>(SystemMapView.BreadcrumbsName)!;
+    return breadcrumbs.GetVisualDescendants().OfType<Button>().ToList();
+  }
+
+  private static MapCanvas CanvasOf(MainWindow window)
+  {
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    return mapView.FindControl<MapCanvas>(SystemMapView.CanvasName)!;
+  }
+
+  private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
+  {
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+  }
+
+  private static void StartSystemWithOrdersAndItsApi(MainWindow window, MainWindowViewModel viewModel, ScriptedDialogService dialogs)
+  {
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      NewSystemDialogViewModel dialog = (NewSystemDialogViewModel)dialogViewModel;
+      dialog.IdText = "shop";
+      dialog.Name = "Shop";
+      return dialog.Confirm();
+    });
+    window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    IOpenSystem openSystem = viewModel.Map!.OpenSystem;
+    openSystem.AddComponent(OrdersId, "Orders", null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+  }
+}

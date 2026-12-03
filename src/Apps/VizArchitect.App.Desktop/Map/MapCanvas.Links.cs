@@ -564,7 +564,8 @@ public sealed partial class MapCanvas
     }
 
     IBrush stroke = PlanBrushes.LineOf(line.PlanLook) ?? LineColor;
-    return new Pen(stroke, LineThickness);
+    IDashStyle? dashes = line.IsArrowBack ? DashStyle.Dash : null;
+    return new Pen(stroke, LineThickness, dashes);
   }
 
   // A loop's first two legs; its last leg is drawn as the arrow.
