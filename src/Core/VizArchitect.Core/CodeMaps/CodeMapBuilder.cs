@@ -160,7 +160,7 @@ public sealed class CodeMapBuilder
       .Select(box => box with { Distance = DistanceOnBoxLevel(box, scopeOwner, hasOwnContext) })
       .ToList();
 
-    return new CodeMap(allBoxes, lines.All(), PathTo(scopeBox));
+    return new CodeMap(allBoxes, lines.All(), CodePaths.To(system, index, scopeBox, query.Grouping));
   }
 
   private CodeMap BuildComponentLevel(ItemId componentId)
@@ -1015,27 +1015,6 @@ public sealed class CodeMapBuilder
     return box with { IsExpanded = true, Children = children };
   }
 
-  // The build unit or package, then each node holding the scope's node, then the node.
-  private IReadOnlyList<CodeCrumb> PathTo(CodeBoxKey box)
-  {
-    CodeBoxKey ownerBox = new CodeBoxKey(box.Owner, null);
-    List<CodeCrumb> path = new List<CodeCrumb> { new CodeCrumb(OwnerNameOf(box.Owner), CodeScope.ForBox(ownerBox)) };
-    if (box.Key is null)
-    {
-      return path;
-    }
-
-    IEnumerable<CodeKey> keys = index.AncestorsOf(box.Owner, box.Key, query.Grouping).Append(box.Key);
-    foreach (CodeKey key in keys)
-    {
-      CodeNode node = index.NodeOf(box.Owner, key)!;
-      CodeBoxKey nodeBox = new CodeBoxKey(box.Owner, key);
-      path.Add(new CodeCrumb(node.Name, CodeScope.ForBox(nodeBox)));
-    }
-
-    return path;
-  }
-
   private CodeMapBox OwnerBox(CodeOwner owner, CodeOwnership ownership, bool isAtEdge)
   {
     CodeBoxKey key = new CodeBoxKey(owner, null);
@@ -1069,15 +1048,7 @@ public sealed class CodeMapBuilder
     return new BuildUnitStatus(buildUnit.Code?.LastGeneratedAt, buildUnit.Code?.CodeProblem, isMarkedNew);
   }
 
-  private string OwnerNameOf(CodeOwner owner)
-  {
-    if (owner.IsBuildUnit)
-    {
-      return BuildUnitOf(owner).Name;
-    }
-
-    return system.ExternalPackages.First(package => package.Key == owner.PackageKey).Name;
-  }
+  private string OwnerNameOf(CodeOwner owner) => CodePaths.OwnerNameOf(system, owner);
 
   private BuildUnit BuildUnitOf(CodeOwner owner)
   {
@@ -1117,6 +1088,7 @@ public sealed class CodeMapBuilder
     CodeBoxKey key = new CodeBoxKey(owner, node.Key);
     bool canExpand = node.Kind != CodeNodeKind.Member;
     CodeBaseTypes? baseTypes = BaseTypesOf(owner, node);
+    bool hasFlow = owner.IsBuildUnit && node.Flow is not null;
 
     return new CodeMapBox(
       key,
@@ -1129,7 +1101,8 @@ public sealed class CodeMapBuilder
       isAtEdge,
       children,
       null,
-      baseTypes);
+      baseTypes,
+      HasFlow: hasFlow);
   }
 
   // A type's base types are shown whether or not their packages are, so the box always says what

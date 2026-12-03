@@ -121,7 +121,8 @@ public static class CodeMapMapper
       isMarkedNew,
       baseTypes,
       box.Distance,
-      PlanStatus: PlanMapper.ToDto(box.PlanStatus));
+      PlanStatus: PlanMapper.ToDto(box.PlanStatus),
+      HasFlow: box.HasFlow);
   }
 
   private static BaseTypesDto? ToDto(CodeBaseTypes? baseTypes)
@@ -177,7 +178,8 @@ public static class CodeMapMapper
     return new MismatchDto(buildUnit, mismatch.BuildUnitName, mismatch.LastGeneratedAt, mismatch.CanRefresh);
   }
 
-  private static CodeCrumbDto ToDto(CodeCrumb crumb)
+  /// <summary>Maps one step of the way down to a scope.</summary>
+  public static CodeCrumbDto ToDto(CodeCrumb crumb)
   {
     return new CodeCrumbDto(crumb.Name, ToRef(crumb.Scope));
   }

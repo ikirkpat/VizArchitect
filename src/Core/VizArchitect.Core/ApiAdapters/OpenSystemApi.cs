@@ -2,6 +2,7 @@ using VizArchitect.CodePort;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.CodeMaps;
 using VizArchitect.Core.Editing;
+using VizArchitect.Core.Flows;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Finding;
 using VizArchitect.Core.Generating;
@@ -90,7 +91,11 @@ public sealed class OpenSystemApi : IOpenSystem
   /// <inheritdoc />
   public MethodFlowDto MethodFlowFor(MethodFlowRequest request)
   {
-    throw new NotImplementedException();
+    ReadSnapshot read = snapshot;
+    MethodFlowQuery query = FlowMapper.ToQuery(request);
+    MethodFlowTree tree = MethodFlowBuilder.Build(read.Shown, read.Index, query);
+    IReadOnlyList<CodeCrumb> path = CodePaths.To(read.Shown, read.Index, query.Member, read.Shown.CodeGrouping);
+    return FlowMapper.ToDto(tree, read.Shown, read.Index, path);
   }
 
   /// <inheritdoc />

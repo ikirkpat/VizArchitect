@@ -8,7 +8,7 @@ using VizArchitect.Core.Systems;
 namespace VizArchitect.Core.ApiAdapters;
 
 /// <summary>
-/// What the code map, link target and find reads need, copied from the open system as it is at
+/// What the code map, method flow, link target and find reads need, copied from the open system as it is at
 /// one moment. Nothing in it changes once it's taken, so those reads are safe from any thread
 /// while the open system goes on changing on its own thread. Its code index and spot finder are
 /// built on first use, once.

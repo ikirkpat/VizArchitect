@@ -23,6 +23,7 @@ namespace VizArchitect.Core.CodeMaps;
 /// or folder), shown to say where they are. It starts open, until the user collapses it.
 /// </param>
 /// <param name="PlanStatus">Its statuses under the open plan; null with no plan open.</param>
+/// <param name="HasFlow">Whether it is one of the system's members with a method flow to scope into.</param>
 public sealed record CodeMapBox(
   CodeBoxKey Key,
   string Name,
@@ -37,4 +38,5 @@ public sealed record CodeMapBox(
   CodeBaseTypes? BaseTypes = null,
   ScopeDistance Distance = ScopeDistance.InScope,
   bool IsContext = false,
-  PlanStatusSet? PlanStatus = null);
+  PlanStatusSet? PlanStatus = null,
+  bool HasFlow = false);
