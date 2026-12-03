@@ -60,6 +60,38 @@ public class MethodFlowTests
   }
 
   [AvaloniaFact]
+  public void DoubleClickMethod_UnderAPlan_ShowsItsFlow()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithOrdersAndItsApi(window, viewModel, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    ItemId planId = ItemId.Parse("test");
+    openSystem.StartWithPlans(new PlanDto(planId, "Test", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.OpenPlan(planId);
+    CodeScopeRef orderScope = CodeScopeRef.ForBox(Order);
+    CodeCrumbDto[] orderPath = { new CodeCrumbDto("Orders API", ApiScope), new CodeCrumbDto("Order", orderScope) };
+    PlanStatusDto unchanged = new PlanStatusDto(new[] { PlanStatus.Unchanged }, null);
+    CodeBoxDto placeBox = new CodeBoxDto(Place, "Place()", "«method»", CodeNodeKind.Member, CodeOwnership.Viewed, false, false, false, Array.Empty<CodeBoxDto>(), null, null, false, PlanStatus: unchanged, HasFlow: true);
+    openSystem.ScriptCodeMap(orderScope, new CodeMapDto(new[] { placeBox }, Array.Empty<CodeLineDto>(), orderPath));
+    openSystem.ScriptMethodFlow(Place, PlaceFlow(orderPath));
+    viewModel.Map.OpenCode(orderScope);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    MapCanvas canvas = CanvasOf(window);
+    Point placeCenter = canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(Place)].Center);
+
+    // When
+    DoubleClickAt(window, canvas, placeCenter);
+
+    // Then
+    Assert.Equal(Place, Assert.IsType<MethodFlowLevelViewModel>(canvas.Level).Member);
+  }
+
+  [AvaloniaFact]
   public void CollapseBranch_HidesItsNodes()
   {
     // Given
