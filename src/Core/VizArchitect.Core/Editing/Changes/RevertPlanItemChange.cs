@@ -1,3 +1,4 @@
+using VizArchitect.Core.Flows;
 using VizArchitect.Core.Planning;
 using VizArchitect.Core.Planning.Entries;
 using VizArchitect.Core.Storage;
@@ -8,7 +9,9 @@ namespace VizArchitect.Core.Editing.Changes;
 
 /// <summary>
 /// Reverts a plan's change to one item and every change inside it, by dropping their entries.
-/// Reverting the system drops every entry. The next save writes the plan's file.
+/// Reverting the system drops every entry. Reverting a flow step also drops the planned steps
+/// placed after or inside it, and the "calls" links of its member follow the uses that are left.
+/// The next save writes the plan's file.
 /// </summary>
 public sealed class RevertPlanItemChange : ISystemChange
 {
@@ -57,7 +60,54 @@ public sealed class RevertPlanItemChange : ISystemChange
       throw new DomainRuleException(NothingToRevertReason);
     }
 
-    List<PlanEntry> kept = plan.Entries.Where(entry => !reverted.Contains(entry)).ToList();
+    IReadOnlyList<PlanEntry> kept = plan.Entries.Where(entry => !reverted.Contains(entry)).ToList();
+    if (reverted.Any(entry => entry.Item.IsFlowStep))
+    {
+      kept = WithStepsFollowing(system, plan, planned, reverted);
+    }
+
     system.SetPlanEntries(PlanId, kept, clock.Now);
+  }
+
+  // The kept entries once steps that only fit next to a reverted step are reverted too, and the
+  // members' calls links follow the uses left in their flows.
+  private static IReadOnlyList<PlanEntry> WithStepsFollowing(SoftwareSystem system, Plan plan, PlannedSystem before, HashSet<PlanEntry> reverted)
+  {
+    HashSet<PlanEntry> flaggedBefore = before.Flags.Select(flag => flag.Entry).ToHashSet();
+    while (true)
+    {
+      List<PlanEntry> kept = plan.Entries.Where(entry => !reverted.Contains(entry)).ToList();
+      PlannedSystem after = OverlayMerge.Build(system, plan.WithEntries(kept, plan.UpdatedAt));
+      List<PlanEntry> newlyFlagged = after.Flags
+        .Select(flag => flag.Entry)
+        .Where(entry => entry.Item.IsFlowStep && !flaggedBefore.Contains(entry))
+        .ToList();
+      if (newlyFlagged.Count > 0)
+      {
+        reverted.UnionWith(newlyFlagged);
+        continue;
+      }
+
+      IReadOnlyList<PlanEntry> result = kept;
+      foreach (PlanItemRef step in reverted.Where(entry => entry.Item.IsFlowStep).Select(entry => entry.Item).DistinctBy(item => (item.CodeOwner, item.CodeKey)))
+      {
+        result = PlanEditor.FollowCallsLinks(result, step.CodeOwner!, step.CodeKey!, CountsOf(step, before, after), after);
+      }
+
+      return result;
+    }
+  }
+
+  // How often the member's flow uses each member before and after the revert.
+  private static IEnumerable<FlowUseCount> CountsOf(PlanItemRef step, PlannedSystem before, PlannedSystem after)
+  {
+    CodeOwner owner = step.CodeOwner!;
+    CodeKey member = step.CodeKey!;
+    IEnumerable<LinkEnd> usedBefore = before.Shown.FlowOf(owner, member) is MethodFlow beforeFlow ? FlowUses.UsedBy(beforeFlow) : Array.Empty<LinkEnd>();
+    IEnumerable<LinkEnd> usedAfter = after.Shown.FlowOf(owner, member) is MethodFlow afterFlow ? FlowUses.UsedBy(afterFlow) : Array.Empty<LinkEnd>();
+    return usedBefore.Concat(usedAfter).Distinct().Select(used => new FlowUseCount(
+      used,
+      PlanEditor.UsesIn(before.Shown, owner, member, used),
+      PlanEditor.UsesIn(after.Shown, owner, member, used)));
   }
 }

@@ -22,11 +22,16 @@ public static class FlowUses
   }
 
   /// <summary>
-  /// How many member uses in a step, and the steps inside it, use <paramref name="used"/>.
+  /// Every member the flow uses, once each.
   /// </summary>
-  public static int CountIn(FlowStep step, LinkEnd used, Func<FlowStep, bool>? skips = null)
+  public static IReadOnlyList<LinkEnd> UsedBy(MethodFlow flow)
   {
-    return Count(new[] { step }, used, skips ?? (_ => false));
+    return StepsIn(flow.Steps).Select(step => step.Uses).OfType<LinkEnd>().Distinct().ToList();
+  }
+
+  private static IEnumerable<FlowStep> StepsIn(IReadOnlyList<FlowStep> steps)
+  {
+    return steps.SelectMany(step => new[] { step }.Concat(step.Branches.SelectMany(branch => StepsIn(branch.Steps))));
   }
 
   private static int Count(IReadOnlyList<FlowStep> steps, LinkEnd used, Func<FlowStep, bool> skips)

@@ -4,6 +4,7 @@ using VizArchitect.Core.Planning.Entries;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Core.Tests.Planning;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Tests.Editing.Changes;
@@ -12,6 +13,7 @@ public class PlanChangeTests
 {
   private static readonly ItemId PlanId = ItemId.Parse("add-payments");
   private static readonly IReadOnlyList<string> NoLinks = Array.Empty<string>();
+  private static readonly IReadOnlyDictionary<string, string?> NoFields = new Dictionary<string, string?>();
   private static readonly ItemId Billing = ItemId.Parse("billing");
   private static readonly ItemId Shipping = ItemId.Parse("shipping");
   private static readonly PlanEntry BillingRenamed = PlanEntry.For(PlanItemRef.ForComponent(Billing), PlanEntryChange.Changed, NameFields("Bills"));
@@ -182,6 +184,69 @@ public class PlanChangeTests
     // Then
     Assert.Throws<DomainRuleException>(revert);
     Assert.Equal(new[] { ShippingAdded }, system.PlanWithId(PlanId).Entries);
+  }
+
+  [Fact]
+  public void Revert_Step_DropsTheCallsLinkEntryItAdded()
+  {
+    // Given
+    PlanEntry step = AddedStep("p1", FlowStepEntry.FieldsFor(FlowNodeKind.MemberUse, FlowPlans.Load, null, null, new FlowStepPlace(null, 0, "0")));
+    PlanEntry link = PlanEntry.For(PlanItemRef.ForLink(FlowPlans.Calls(FlowPlans.Run, FlowPlans.Load)), PlanEntryChange.Added, NoFields);
+    SoftwareSystem system = FlowShopWithEntries(step, link);
+    RevertPlanItemChange change = new RevertPlanItemChange(PlanId, step.Item, FakeClock.AtTen());
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Empty(system.PlanWithId(PlanId).Entries);
+  }
+
+  [Fact]
+  public void Revert_Step_DropsStepsPlacedAfterIt()
+  {
+    // Given
+    PlanEntry first = AddedStep("p1", FlowStepEntry.FieldsFor(FlowNodeKind.Exit, null, "throw", null, new FlowStepPlace(null, 0, "0")));
+    PlanEntry second = AddedStep("p2", FlowStepEntry.FieldsFor(FlowNodeKind.Exit, null, "return", null, new FlowStepPlace(null, 0, "p1")));
+    PlanEntry other = AddedStep("p3", FlowStepEntry.FieldsFor(FlowNodeKind.Exit, null, "break", null, new FlowStepPlace(null, 0, "1")));
+    SoftwareSystem system = FlowShopWithEntries(first, second, other);
+    RevertPlanItemChange change = new RevertPlanItemChange(PlanId, first.Item, FakeClock.AtTen());
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Equal(new[] { other }, system.PlanWithId(PlanId).Entries);
+  }
+
+  [Fact]
+  public void Revert_CallsLinkEntry_KeepsTheStep()
+  {
+    // Given
+    PlanEntry step = AddedStep("p1", FlowStepEntry.FieldsFor(FlowNodeKind.MemberUse, FlowPlans.Load, null, null, new FlowStepPlace(null, 0, "0")));
+    PlanEntry link = PlanEntry.For(PlanItemRef.ForLink(FlowPlans.Calls(FlowPlans.Run, FlowPlans.Load)), PlanEntryChange.Added, NoFields);
+    SoftwareSystem system = FlowShopWithEntries(step, link);
+    RevertPlanItemChange change = new RevertPlanItemChange(PlanId, link.Item, FakeClock.AtTen());
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Equal(new[] { step }, system.PlanWithId(PlanId).Entries);
+  }
+
+  private static PlanEntry AddedStep(string key, IReadOnlyDictionary<string, string?> fields)
+  {
+    return PlanEntry.For(PlanItemRef.ForFlowStep(FlowPlans.Api, FlowPlans.RunKey, key), PlanEntryChange.Added, fields);
+  }
+
+  private static SoftwareSystem FlowShopWithEntries(params PlanEntry[] entries)
+  {
+    FakeClock clock = FakeClock.AtTen();
+    SoftwareSystem system = FlowPlans.Shop();
+    system.AddPlan(PlanId, "Add payments", null, NoLinks, clock.Now);
+    system.SetPlanEntries(PlanId, entries, clock.Now);
+    return system;
   }
 
   private static SoftwareSystem ShopWithEntries(params PlanEntry[] entries)

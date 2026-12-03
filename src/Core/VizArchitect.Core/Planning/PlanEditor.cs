@@ -49,8 +49,15 @@ public static class PlanEditor
       return folded;
     }
 
+    PlanItemRef item = edit.Item;
     (IReadOnlyList<LinkEnd> usesBefore, IReadOnlyList<LinkEnd> usesAfter) = UsesChangedBy(edit, planned.Shown);
-    return FollowCallsLinks(folded, edit.Item, usesBefore, usesAfter, planned);
+    IEnumerable<FlowUseCount> counts = usesBefore.Concat(usesAfter).Distinct().Select(used =>
+    {
+      int before = UsesIn(planned.Shown, item.CodeOwner!, item.CodeKey!, used);
+      int after = before - usesBefore.Count(end => end == used) + usesAfter.Count(end => end == used);
+      return new FlowUseCount(used, before, after);
+    });
+    return FollowCallsLinks(folded, item.CodeOwner!, item.CodeKey!, counts, planned);
   }
 
   /// <summary>
@@ -58,40 +65,49 @@ public static class PlanEditor
   /// member it starts using gets a planned link, and one it stops using loses its link. A link the
   /// plan added or removed earlier just has that entry dropped.
   /// </summary>
-  /// <param name="entries">The plan's entries with the flow change folded in.</param>
-  /// <param name="step">The changed step, at its place in the shown system.</param>
-  /// <param name="usesBefore">The members the changed steps used before the change, once per use.</param>
-  /// <param name="usesAfter">The members they use after it, once per use.</param>
-  /// <param name="planned">The system as planned before the change.</param>
+  /// <param name="entries">The plan's entries with the flow change made.</param>
+  /// <param name="owner">The build unit holding the member whose flow changed.</param>
+  /// <param name="member">The member's key.</param>
+  /// <param name="counts">How often the flow uses each member it used or uses, before and after.</param>
+  /// <param name="planned">The system as planned, for where links are and which there are.</param>
   public static IReadOnlyList<PlanEntry> FollowCallsLinks(
     IReadOnlyList<PlanEntry> entries,
-    PlanItemRef step,
-    IReadOnlyList<LinkEnd> usesBefore,
-    IReadOnlyList<LinkEnd> usesAfter,
+    CodeOwner owner,
+    CodeKey member,
+    IEnumerable<FlowUseCount> counts,
     PlannedSystem planned)
   {
-    SoftwareSystem shown = planned.Shown;
-    CodeOwner owner = step.CodeOwner!;
-    CodeKey member = step.CodeKey!;
-    MethodFlow flow = shown.FlowOf(owner, member) ?? new MethodFlow(Array.Empty<FlowStep>());
     LinkEnd source = LinkEnd.ForCode(ItemKind.Member, owner, member);
     IReadOnlyList<PlanEntry> result = entries;
-    foreach (LinkEnd used in usesBefore.Concat(usesAfter).Distinct())
+    foreach (FlowUseCount count in counts)
     {
-      int before = FlowUses.Count(flow, used, flowStep => shown.IsRemoved(PlanItemRef.ForFlowStep(owner, member, flowStep.Key)));
-      int after = before - usesBefore.Count(end => end == used) + usesAfter.Count(end => end == used);
-      Integration link = new Integration(source, IntegrationCatalog.ReferenceId, used, IntegrationCatalog.TargetId, IntegrationCatalog.CallsId);
-      if (before == 0 && after > 0)
+      Integration link = new Integration(source, IntegrationCatalog.ReferenceId, count.Used, IntegrationCatalog.TargetId, IntegrationCatalog.CallsId);
+      if (count.Before == 0 && count.After > 0)
       {
         result = WithCallsLink(result, link, PlanEntryChange.Added, planned);
       }
-      else if (before > 0 && after == 0)
+      else if (count.Before > 0 && count.After == 0)
       {
         result = WithCallsLink(result, link, PlanEntryChange.Removed, planned);
       }
     }
 
     return result;
+  }
+
+  /// <summary>
+  /// How often a member's flow, as planned, uses another member, leaving out the steps the plan
+  /// removes.
+  /// </summary>
+  public static int UsesIn(SoftwareSystem shown, CodeOwner owner, CodeKey member, LinkEnd used)
+  {
+    MethodFlow? flow = shown.FlowOf(owner, member);
+    if (flow is null)
+    {
+      return 0;
+    }
+
+    return FlowUses.Count(flow, used, step => shown.IsRemoved(PlanItemRef.ForFlowStep(owner, member, step.Key)));
   }
 
   private static IReadOnlyList<PlanEntry> FoldAdd(List<PlanEntry> others, PlanItemRef key, IReadOnlyDictionary<string, string?> fields)
