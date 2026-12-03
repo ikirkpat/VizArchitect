@@ -437,8 +437,29 @@ public sealed partial class MapCanvas : Control
       return;
     }
 
+    if (drag == PointerDrag.MovingBox)
+    {
+      DropDraggedStep(args.GetPosition(this));
+    }
+
     drag = PointerDrag.None;
     args.Pointer.Capture(null);
+  }
+
+  // On a method flow, a step dragged onto another node moves there in its member's flow. The drag
+  // itself only moves the box on screen; Core is asked once, on release.
+  private void DropDraggedStep(Point pointerPosition)
+  {
+    if (Level is not MethodFlowLevelViewModel flow || SelectedBox?.FlowPath is null || !IsPastDragThreshold(pointerPosition - dragStartPosition))
+    {
+      return;
+    }
+
+    string? targetKey = current.Placements.BoxAt(Viewport.ToMapPoint(pointerPosition), SelectedBox.Key);
+    if (BoxWithKey(targetKey) is MapBoxViewModel target && target.FlowPath is not null)
+    {
+      flow.MoveStep(SelectedBox, target);
+    }
   }
 
   private static double FiniteOrZero(double length)
@@ -475,7 +496,9 @@ public sealed partial class MapCanvas : Control
   public void DropPaletteItem(PaletteItemViewModel item, Point viewPoint)
   {
     Point mapPoint = Viewport.ToMapPoint(viewPoint);
-    PaletteDrop drop = new PaletteDrop(item, new MapDropSpot(mapPoint.X, mapPoint.Y), BoxAt(mapPoint));
+    MapBoxViewModel? into = BoxAt(mapPoint);
+    MapLineViewModel? onLine = into is null ? LineAt(mapPoint) : null;
+    PaletteDrop drop = new PaletteDrop(item, new MapDropSpot(mapPoint.X, mapPoint.Y), into, onLine);
     if (PaletteDropCommand is null || !PaletteDropCommand.CanExecute(drop))
     {
       return;

@@ -197,11 +197,13 @@ public sealed class BoxPlacements
   /// <summary>
   /// The key of the innermost box under a map point, or null if there's none.
   /// </summary>
-  public string? BoxAt(Point mapPoint)
+  /// <param name="mapPoint">The point.</param>
+  /// <param name="except">A box to look past, such as one being dragged; null for none.</param>
+  public string? BoxAt(Point mapPoint, string? except = null)
   {
     string? innermost = null;
     double innermostArea = double.MaxValue;
-    foreach (KeyValuePair<string, Rect> spot in allSpots)
+    foreach (KeyValuePair<string, Rect> spot in allSpots.Where(spot => spot.Key != except))
     {
       double area = spot.Value.Width * spot.Value.Height;
       if (spot.Value.Contains(mapPoint) && area < innermostArea)

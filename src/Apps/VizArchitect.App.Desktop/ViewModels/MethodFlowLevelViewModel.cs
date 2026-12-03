@@ -10,7 +10,8 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// One member's method flow: the member, fanning out to its steps in the order they're written,
 /// each used member expanded into its own steps. Core works out the flow
 /// (<see cref="IOpenSystem.MethodFlowFor"/>); this level only draws it, as one box per node, one
-/// line per step down a branch, and a frame per run of a type's members.
+/// line per step down a branch, and a frame per run of a type's members. Under a plan, steps can
+/// be dropped from the palette, moved onto another node, and removed.
 /// </summary>
 public sealed class MethodFlowLevelViewModel : MapLevelViewModel
 {
@@ -18,10 +19,11 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
 
   // Commands for what a method flow's boxes can't do, which never run.
   private static readonly IRelayCommand<MapBoxViewModel?> NoOpen = new RelayCommand<MapBoxViewModel?>(box => { }, box => false);
-  private static readonly IAsyncRelayCommand NoRemove = new AsyncRelayCommand(() => Task.CompletedTask, () => false);
 
   private readonly Func<CodeShowOptions> showOptions;
   private readonly HashSet<string> collapsed = new HashSet<string>(StringComparer.Ordinal);
+  private readonly AsyncRelayCommand removeSelectedStep;
+  private Dictionary<string, FlowSpot> spots = new Dictionary<string, FlowSpot>(StringComparer.Ordinal);
   private IReadOnlyList<CodeCrumbDto> path = Array.Empty<CodeCrumbDto>();
 
   /// <summary>
@@ -44,6 +46,7 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   {
     Member = member;
     this.showOptions = showOptions;
+    removeSelectedStep = new AsyncRelayCommand(RemoveSelectedStep, CanRemoveSelectedStep);
 
     RequestReload();
   }
@@ -66,7 +69,7 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   public override IReadOnlyList<MapMenuItemViewModel> MapMenuItems { get; } = Array.Empty<MapMenuItemViewModel>();
 
   /// <inheritdoc />
-  /// <remarks>Expand or Collapse on a node with steps under it, then Open in Editor.</remarks>
+  /// <remarks>Expand or Collapse on a node with steps under it, then Open in Editor, then Remove Step under a plan.</remarks>
   protected override IReadOnlyList<MapMenuItemViewModel> LevelBoxMenuItems
   {
     get
@@ -78,6 +81,11 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
       }
 
       items.AddRange(OpenInEditorMenuItems());
+      if (CanRemoveSelectedStep())
+      {
+        items.Add(new MapMenuItemViewModel(MapText.RemoveFlowStep, RemoveSelectedCommand));
+      }
+
       return items;
     }
   }
@@ -93,8 +101,11 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   public override IRelayCommand<MapBoxViewModel?> OpenBoxCommand => NoOpen;
 
   /// <inheritdoc />
-  /// <remarks>Nothing on a method flow is removed from the map itself.</remarks>
-  public override IAsyncRelayCommand RemoveSelectedCommand => NoRemove;
+  /// <remarks>Removes the selected step from its member's flow, under a plan.</remarks>
+  public override IAsyncRelayCommand RemoveSelectedCommand => removeSelectedStep;
+
+  // Steps change only under a plan, and not while another app holds the edit lock.
+  private bool CanEditFlow => OpenSystem.OpenPlanId is not null && OpenSystem.CanEdit;
 
   /// <summary>
   /// What the selected box's copies share, or null with nothing selected: every box with this copy
@@ -121,6 +132,58 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
     }
 
     RequestReload();
+  }
+
+  /// <summary>
+  /// Moves the step <paramref name="step"/> stands for to right after the node
+  /// <paramref name="onto"/> stands for, in the same member's flow. Does nothing with no plan
+  /// open, while read only, or when either box isn't a node.
+  /// </summary>
+  public void MoveStep(MapBoxViewModel step, MapBoxViewModel onto)
+  {
+    if (!CanEditFlow || StepOf(step) is not FlowStepRef moved || PlaceAfter(onto) is not (CodeBoxRef member, FlowPlace place))
+    {
+      return;
+    }
+
+    if (member != moved.Member)
+    {
+      _ = Dialogs.ShowError(MapText.MoveStepToOtherFlowReason);
+      return;
+    }
+
+    Write(() => OpenSystem.MoveFlowStep(moved, place));
+  }
+
+  /// <inheritdoc />
+  /// <remarks>A member use starts a draft, to pick its member; any other step is added right after the node it's dropped on.</remarks>
+  protected override PlanDraftPlace DraftPlaceFor(PaletteItemViewModel item, MapBoxViewModel? into)
+  {
+    if (into is null || PlaceAfter(into) is not (CodeBoxRef member, FlowPlace place))
+    {
+      return PlanDraftPlace.NoDraft;
+    }
+
+    return DropAt(item, member, place);
+  }
+
+  /// <inheritdoc />
+  /// <remarks>On a branch's line, the step goes first in that branch.</remarks>
+  protected override PlanDraftPlace DraftPlaceOnLine(PaletteItemViewModel item, MapLineViewModel line)
+  {
+    if (line.IsArrowBack || PlaceFirstIn(line) is not (CodeBoxRef member, FlowPlace place))
+    {
+      return PlanDraftPlace.NoDraft;
+    }
+
+    return DropAt(item, member, place);
+  }
+
+  /// <inheritdoc />
+  /// <remarks>A step is its own plan item, so Revert Change undoes just that step's change.</remarks>
+  protected override PlanItemRef? PlanItemOf(MapBoxViewModel box)
+  {
+    return StepOf(box) is FlowStepRef step ? PlanItemRef.ForFlowStep(step.Member, step.Key) : null;
   }
 
   /// <inheritdoc />
@@ -160,7 +223,9 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
     // Class boxes come first, so they're drawn behind the nodes they frame.
     List<MapBoxViewModel> boxes = flow.ClassBoxes.Select(MapBoxViewModel.ForClassBox).ToList();
     List<MapLineViewModel> lines = new List<MapLineViewModel>();
-    AddNode(flow.Root, boxes, lines);
+    Dictionary<string, FlowSpot> newSpots = new Dictionary<string, FlowSpot>(StringComparer.Ordinal);
+    AddNode(flow.Root, new FlowSpot(flow.Root, null, 0), boxes, lines, newSpots);
+    spots = newSpots;
     ReplaceBoxes(boxes);
     ReplaceLines(lines);
     Path = flow.Path;
@@ -170,26 +235,145 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   /// <inheritdoc />
   protected override void OnSelectionChanged()
   {
+    removeSelectedStep.NotifyCanExecuteChanged();
     OnPropertyChanged(nameof(BoxMenuItems));
   }
 
   // The node's box, then each node under it, top down; a line to each node under it, labeled with
-  // its branch, and an arrow back from it when it stands for a member already further up.
-  private static void AddNode(FlowNodeDto node, List<MapBoxViewModel> boxes, List<MapLineViewModel> lines)
+  // its branch, and an arrow back from it when it stands for a member already further up. Each
+  // node's spot in the tree is kept, to place steps dropped on it.
+  private static void AddNode(FlowNodeDto node, FlowSpot spot, List<MapBoxViewModel> boxes, List<MapLineViewModel> lines, Dictionary<string, FlowSpot> spots)
   {
     boxes.Add(MapBoxViewModel.ForFlowNode(node));
+    spots[node.Path] = spot;
     if (node.LoopsBackTo is string earlierPath)
     {
       lines.Add(new MapLineViewModel(null, node.Path, earlierPath, string.Empty, isArrowBack: true));
     }
 
-    foreach (FlowBranchDto branch in node.Branches)
+    for (int index = 0; index < node.Branches.Count; index++)
     {
+      FlowBranchDto branch = node.Branches[index];
       foreach (FlowNodeDto child in branch.Nodes)
       {
         lines.Add(new MapLineViewModel(null, node.Path, child.Path, branch.Label ?? string.Empty));
-        AddNode(child, boxes, lines);
+        AddNode(child, new FlowSpot(child, node, index), boxes, lines, spots);
       }
     }
   }
+
+  private static FlowNodeKind KindOf(PaletteItemKind kind)
+  {
+    return kind switch
+    {
+      PaletteItemKind.Decision => FlowNodeKind.Decision,
+      PaletteItemKind.Loop => FlowNodeKind.Loop,
+      PaletteItemKind.TryBlock => FlowNodeKind.TryBlock,
+      PaletteItemKind.Exit => FlowNodeKind.Exit,
+      _ => FlowNodeKind.MemberUse,
+    };
+  }
+
+  // The text a step dropped from the palette starts with: a decision needs a condition.
+  private static string? StartingTextOf(FlowNodeKind kind)
+  {
+    return kind switch
+    {
+      FlowNodeKind.Decision => MapText.NewDecisionCondition,
+      FlowNodeKind.Exit => MapText.NewExitKeyword,
+      _ => null,
+    };
+  }
+
+  private PlanDraftPlace DropAt(PaletteItemViewModel item, CodeBoxRef member, FlowPlace place)
+  {
+    if (!CanEditFlow)
+    {
+      return PlanDraftPlace.NoDraft;
+    }
+
+    if (item.Kind == PaletteItemKind.MemberUse)
+    {
+      return PlanDraftPlace.InFlow(member, place);
+    }
+
+    FlowNodeKind kind = KindOf(item.Kind);
+    Write(() => OpenSystem.AddFlowStep(new FlowStepDraft(member, kind, null, StartingTextOf(kind), null, place)));
+    return PlanDraftPlace.NoDraft;
+  }
+
+  // Right after the node: in the same branch of its own member's flow. On the node a flow starts
+  // at, first in that member's flow.
+  private (CodeBoxRef Member, FlowPlace Place)? PlaceAfter(MapBoxViewModel box)
+  {
+    if (box.FlowPath is not string nodePath || !spots.TryGetValue(nodePath, out FlowSpot? spot))
+    {
+      return null;
+    }
+
+    if (spot.Node.Step is not FlowStepRef step)
+    {
+      return spot.Node.Box is CodeBoxRef member ? (member, new FlowPlace(null, 0, null)) : null;
+    }
+
+    (string? parent, int branch) = ParentInFlowOf(spot, step.Member);
+    return (step.Member, new FlowPlace(parent, branch, step.Key));
+  }
+
+  // First in the branch the line runs down.
+  private (CodeBoxRef Member, FlowPlace Place)? PlaceFirstIn(MapLineViewModel line)
+  {
+    if (!spots.TryGetValue(line.TargetKey, out FlowSpot? spot) || spot.Node.Step is not FlowStepRef step)
+    {
+      return null;
+    }
+
+    (string? parent, int branch) = ParentInFlowOf(spot, step.Member);
+    return (step.Member, new FlowPlace(parent, branch, null));
+  }
+
+  // The step whose branch the node is in, in the node's own member's flow; none when the node is
+  // one of the member's own steps, under the node that stands for the member.
+  private static (string? Parent, int Branch) ParentInFlowOf(FlowSpot spot, CodeBoxRef member)
+  {
+    if (spot.Parent?.Step is FlowStepRef parent && parent.Member == member)
+    {
+      return (parent.Key, spot.Branch);
+    }
+
+    return (null, 0);
+  }
+
+  private FlowStepRef? StepOf(MapBoxViewModel box)
+  {
+    return box.FlowPath is string nodePath && spots.TryGetValue(nodePath, out FlowSpot? spot) ? spot.Node.Step : null;
+  }
+
+  private bool CanRemoveSelectedStep() => CanEditFlow && SelectedBox is not null && StepOf(SelectedBox) is not null;
+
+  private Task RemoveSelectedStep()
+  {
+    if (SelectedBox is not null && StepOf(SelectedBox) is FlowStepRef step)
+    {
+      Write(() => OpenSystem.RemoveFlowStep(step));
+    }
+
+    return Task.CompletedTask;
+  }
+
+  // Core refuses a step that doesn't fit; the reason shows in a message box.
+  private void Write(Action write)
+  {
+    try
+    {
+      write();
+    }
+    catch (DomainRuleException exception)
+    {
+      _ = Dialogs.ShowError(exception.Message);
+    }
+  }
+
+  // Where a node sits in the flow drawn: the node holding it, and which of that node's branches.
+  private sealed record FlowSpot(FlowNodeDto Node, FlowNodeDto? Parent, int Branch);
 }

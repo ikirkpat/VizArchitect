@@ -288,13 +288,13 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public MapDropSpot? PendingDropSpot { get; private set; }
 
   /// <summary>
-  /// Takes in a palette entry dropped at <paramref name="spot"/>, on <paramref name="into"/> or on
-  /// empty space, and gives where its draft goes once applied.
+  /// Takes in a palette entry dropped at <paramref name="spot"/>, on <paramref name="into"/>, on
+  /// <paramref name="onLine"/>, or on empty space, and gives where its draft goes once applied.
   /// </summary>
-  public PlanDraftPlace DropFromPalette(PaletteItemViewModel item, MapDropSpot spot, MapBoxViewModel? into)
+  public PlanDraftPlace DropFromPalette(PaletteItemViewModel item, MapDropSpot spot, MapBoxViewModel? into, MapLineViewModel? onLine = null)
   {
     PendingDropSpot = spot;
-    return DraftPlaceFor(item, into);
+    return onLine is null ? DraftPlaceFor(item, into) : DraftPlaceOnLine(item, onLine);
   }
 
   /// <summary>
@@ -579,6 +579,12 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// the level says otherwise.
   /// </summary>
   protected virtual PlanDraftPlace DraftPlaceFor(PaletteItemViewModel item, MapBoxViewModel? into) => PlanDraftPlace.None;
+
+  /// <summary>
+  /// Where a palette draft dropped on a line goes once applied: where one dropped on empty space
+  /// would, unless the level says otherwise.
+  /// </summary>
+  protected virtual PlanDraftPlace DraftPlaceOnLine(PaletteItemViewModel item, MapLineViewModel line) => DraftPlaceFor(item, null);
 
   /// <summary>
   /// Asks the user for a new item to link to, adds it, and gives its link end, or null if the user

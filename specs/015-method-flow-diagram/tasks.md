@@ -290,10 +290,14 @@ and go; merges flag drift; reverts re-check links. **Test on its own:** Core uni
 **Goal:** palette, drag and details panel edit the flow under a plan. **Test on its own:** view
 model tests with `FakeOpenSystem`; UI tests for drop and drag.
 
-- [ ] T098 [P] [A8] RED (unit): `PaletteViewModelTests.FlowLevel_OffersMemberUseDecisionLoopTryBlockAndExit` in `DeskTests/ViewModels/PaletteViewModelTests.cs`. Fails today: no flow kinds.
-- [ ] T099 [A8] GREEN: flow kinds in `Desktop/ViewModels/PaletteItemKind.cs` and `PaletteViewModel.cs`.
-- [ ] T100 [A8] RED (unit): `MethodFlowLevelViewModelTests.Drop_DecisionOnANode_AddsItAfterThatNode`, `Drop_OnABranchLine_AddsItFirstInThatBranch`, `Drop_MemberUse_OpensADraftInTheDetailsPanel`, `MoveStep_OntoANode_CallsMoveFlowStep`, `Remove_Step_CallsRemoveFlowStep`, `Editing_NoPlanOrReadOnly_IsOff`. Fails today: no drop or move on a flow level.
-- [ ] T101 [A8] GREEN: `FlowPlace` from drop target, drop and move handlers, Remove in `MethodFlowLevelViewModel`; dragging a step starts with no Core call (0.5 s start limit); drop wiring in `MapCanvas` with `MapDropSpot`.
+- [x] T098 [P] [A8] RED (unit): `PaletteViewModelTests.FlowLevel_OffersMemberUseDecisionLoopTryBlockAndExit` in `DeskTests/ViewModels/PaletteViewModelTests.cs`. Fails today: no flow kinds.
+  - *Note:* RED: no flow palette kinds
+- [x] T099 [A8] GREEN: flow kinds in `Desktop/ViewModels/PaletteItemKind.cs` and `PaletteViewModel.cs`.
+  - *Note:* GREEN: 453 pass; refactor: none needed
+- [x] T100 [A8] RED (unit): `MethodFlowLevelViewModelTests.Drop_DecisionOnANode_AddsItAfterThatNode`, `Drop_OnABranchLine_AddsItFirstInThatBranch`, `Drop_MemberUse_OpensADraftInTheDetailsPanel`, `MoveStep_OntoANode_CallsMoveFlowStep`, `Remove_Step_CallsRemoveFlowStep`, `Editing_NoPlanOrReadOnly_IsOff`. Fails today: no drop or move on a flow level.
+  - *Note:* RED: compile fails on missing MoveStep, PlanDraftPlace.InFlow/NeedsNoDraft, line drop, default texts
+- [x] T101 [A8] GREEN: `FlowPlace` from drop target, drop and move handlers, Remove in `MethodFlowLevelViewModel`; dragging a step starts with no Core call (0.5 s start limit); drop wiring in `MapCanvas` with `MapDropSpot`.
+  - *Note:* GREEN: 459 pass; drop/move/remove + Revert Change ref on the flow level, line drops and step drag-release in MapCanvas; an empty branch has no line to drop on; refactor: none needed
 - [ ] T102 [A8] RED (unit): `PlanItemDetailsViewModelTests.Step_Apply_CallsEditFlowStep`, `Step_Refused_ShowsReasonUnderFields`, `FlowUsesPickerTests.Search_ListsFindResults` in `DeskTests/ViewModels/`. Fails today: details panel has no step mode; no picker.
 - [ ] T103 [A8] GREEN: step mode in `PlanItemDetailsViewModel.cs`; add `Desktop/ViewModels/FlowUsesPicker.cs` over `IOpenSystem.Find`; Revert Change on steps through `PlanReverter`.
 - [ ] T104 [A8] RED (UI): `MethodFlowPlanTests.DropDecisionFromPalette_ShowsAGreenDecision` and `DragStepOntoAnotherNode_MovesIt` in `UiTests/MethodFlowPlanTests.cs`. Fails today: no flow palette or drop.

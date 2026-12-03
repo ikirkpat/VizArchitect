@@ -77,6 +77,32 @@ public class PaletteViewModelTests
     Assert.Empty(palette.Items);
   }
 
+  [Fact]
+  public void FlowLevel_OffersMemberUseDecisionLoopTryBlockAndExit()
+  {
+    // Given
+    FakeOpenSystem openSystem = CodeLevelViewModelTests.OpenSystemWithApi(hasCode: true);
+    OpenAPlan(openSystem);
+    CodeBoxRef member = CodeBoxRef.ForNode(Api, CodeKey.Parse("M:Shop.Service.Place"));
+    MethodFlowLevelViewModel level = new MethodFlowLevelViewModel(
+      openSystem,
+      member,
+      new ScriptedDialogService(),
+      () => CodeShowOptions.Default,
+      NoCodeEditor.Open,
+      new MapActivity(new InlineBackgroundRunner()));
+    PaletteViewModel palette = new PaletteViewModel(openSystem);
+
+    // When
+    palette.Reload(level);
+
+    // Then
+    Assert.True(palette.IsShown);
+    PaletteItemKind[] kinds = { PaletteItemKind.MemberUse, PaletteItemKind.Decision, PaletteItemKind.Loop, PaletteItemKind.TryBlock, PaletteItemKind.Exit };
+    Assert.Equal(kinds, palette.Items.Select(item => item.Kind));
+    Assert.Equal(MapText.PaletteDecision, palette.Items[1].Label);
+  }
+
   private static FakeOpenSystem SystemWithPlanOpen()
   {
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();

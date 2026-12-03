@@ -68,6 +68,15 @@ public partial class PaletteViewModel : ObservableObject
         };
       case CodeLevelViewModel codeLevel when codeLevel.Scope.Box is CodeBoxRef box:
         return CodeItemsFor(box.Owner);
+      case MethodFlowLevelViewModel:
+        return new[]
+        {
+          new PaletteItemViewModel(PaletteItemKind.MemberUse, MapText.PaletteMemberUse),
+          new PaletteItemViewModel(PaletteItemKind.Decision, MapText.PaletteDecision),
+          new PaletteItemViewModel(PaletteItemKind.Loop, MapText.PaletteLoop),
+          new PaletteItemViewModel(PaletteItemKind.TryBlock, MapText.PaletteTryBlock),
+          new PaletteItemViewModel(PaletteItemKind.Exit, MapText.PaletteExit),
+        };
       default:
         return Array.Empty<PaletteItemViewModel>();
     }

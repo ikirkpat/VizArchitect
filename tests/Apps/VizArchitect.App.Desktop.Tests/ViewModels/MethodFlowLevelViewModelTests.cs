@@ -248,6 +248,145 @@ public class MethodFlowLevelViewModelTests
     Assert.Equal(new OpenedCode(spot, vsCode), Assert.Single(launcher.Opened));
   }
 
+  [Fact]
+  public void Drop_DecisionOnANode_AddsItAfterThatNode()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithFlowUnderPlan(EditableFlow());
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+    PaletteItemViewModel decision = new PaletteItemViewModel(PaletteItemKind.Decision, MapText.PaletteDecision);
+
+    // When
+    PlanDraftPlace place = level.DropFromPalette(decision, new MapDropSpot(0, 0), BoxAt(level, "0.0"));
+
+    // Then
+    Assert.True(place.NeedsNoDraft);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.AddFlowStep), write.Method);
+    FlowStepDraft draft = new FlowStepDraft(Place, FlowNodeKind.Decision, null, MapText.NewDecisionCondition, null, new FlowPlace(null, 0, "0"));
+    Assert.Equal(draft, write.Arguments[0]);
+  }
+
+  [Fact]
+  public void Drop_OnABranchLine_AddsItFirstInThatBranch()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithFlowUnderPlan(EditableFlow());
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+    PaletteItemViewModel exit = new PaletteItemViewModel(PaletteItemKind.Exit, MapText.PaletteExit);
+    MapLineViewModel paidLine = level.Lines.Single(line => line.SourceKey == "0.1" && line.Label == "paid");
+
+    // When
+    level.DropFromPalette(exit, new MapDropSpot(0, 0), null, paidLine);
+
+    // Then
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    FlowStepDraft draft = new FlowStepDraft(Place, FlowNodeKind.Exit, null, MapText.NewExitKeyword, null, new FlowPlace("1", 0, null));
+    Assert.Equal(draft, write.Arguments[0]);
+  }
+
+  [Fact]
+  public void Drop_MemberUse_OpensADraftInTheDetailsPanel()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithFlowUnderPlan(EditableFlow());
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+    PaletteItemViewModel memberUse = new PaletteItemViewModel(PaletteItemKind.MemberUse, MapText.PaletteMemberUse);
+
+    // When
+    PlanDraftPlace place = level.DropFromPalette(memberUse, new MapDropSpot(0, 0), BoxAt(level, "0.0"));
+
+    // Then
+    Assert.Equal(PlanDraftPlace.InFlow(Place, new FlowPlace(null, 0, "0")), place);
+    Assert.Empty(openSystem.PlanWrites);
+  }
+
+  [Fact]
+  public void MoveStep_OntoANode_CallsMoveFlowStep()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithFlowUnderPlan(EditableFlow());
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+
+    // When
+    level.MoveStep(BoxAt(level, "0.2"), BoxAt(level, "0.0"));
+
+    // Then
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.MoveFlowStep), write.Method);
+    Assert.Equal(new FlowStepRef(Place, "2"), write.Arguments[0]);
+    Assert.Equal(new FlowPlace(null, 0, "0"), write.Arguments[1]);
+  }
+
+  [Fact]
+  public async Task Remove_Step_CallsRemoveFlowStep()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithFlowUnderPlan(EditableFlow());
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+    level.SelectedBox = BoxAt(level, "0.0");
+
+    // When
+    await level.RemoveSelectedCommand.ExecuteAsync(null);
+
+    // Then
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.RemoveFlowStep), write.Method);
+    Assert.Equal(new FlowStepRef(Place, "0"), write.Arguments[0]);
+  }
+
+  [Fact]
+  public void Editing_NoPlanOrReadOnly_IsOff()
+  {
+    // Given
+    FakeOpenSystem noPlan = OpenSystemWithFlow(EditableFlow());
+    MethodFlowLevelViewModel noPlanLevel = NewLevel(noPlan);
+    FakeOpenSystem readOnly = OpenSystemWithFlowUnderPlan(EditableFlow());
+    readOnly.LockBy(EditLockHolder.CliSession, DateTimeOffset.UnixEpoch);
+    MethodFlowLevelViewModel readOnlyLevel = NewLevel(readOnly);
+    PaletteItemViewModel decision = new PaletteItemViewModel(PaletteItemKind.Decision, MapText.PaletteDecision);
+
+    // When
+    noPlanLevel.DropFromPalette(decision, new MapDropSpot(0, 0), BoxAt(noPlanLevel, "0.0"));
+    readOnlyLevel.MoveStep(BoxAt(readOnlyLevel, "0.2"), BoxAt(readOnlyLevel, "0.0"));
+    noPlanLevel.SelectedBox = BoxAt(noPlanLevel, "0.0");
+
+    // Then
+    Assert.Empty(noPlan.PlanWrites);
+    Assert.Empty(readOnly.PlanWrites);
+    Assert.False(noPlanLevel.RemoveSelectedCommand.CanExecute(null));
+  }
+
+  // Place uses Save, decides on paid (with a use of Load, else nothing), then returns.
+  private static MethodFlowDto EditableFlow()
+  {
+    FlowNodeDto load = StepNode("0.1.0.0", FlowNodeKind.MemberUse, "Load()", Load, "1.0.0");
+    FlowNodeDto decision = StepNode("0.1", FlowNodeKind.Decision, "paid", null, "1", Branch("paid", load), Branch("else"));
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, Branch(
+      null,
+      StepNode("0.0", FlowNodeKind.MemberUse, "Save()", Save, "0"),
+      decision,
+      StepNode("0.2", FlowNodeKind.Exit, "return", null, "2")));
+    return new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), Array.Empty<CodeCrumbDto>());
+  }
+
+  private static FakeOpenSystem OpenSystemWithFlowUnderPlan(MethodFlowDto flow)
+  {
+    FakeOpenSystem openSystem = OpenSystemWithFlow(flow);
+    ItemId planId = ItemId.Parse("tidy");
+    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.OpenPlan(planId);
+    return openSystem;
+  }
+
+  private static MapBoxViewModel BoxAt(MethodFlowLevelViewModel level, string path) => level.Boxes.Single(box => box.FlowPath == path);
+
+  // A node for one of Place's own steps, with that step's key.
+  private static FlowNodeDto StepNode(string path, FlowNodeKind kind, string name, CodeBoxRef? box, string stepKey, params FlowBranchDto[] branches)
+  {
+    return Node(path, kind, name, box, branches) with { Step = new FlowStepRef(Place, stepKey) };
+  }
+
   private static FakeOpenSystem OpenSystemWithFlow(MethodFlowDto flow)
   {
     FakeOpenSystem openSystem = CodeLevelViewModelTests.OpenSystemWithApi(hasCode: true);

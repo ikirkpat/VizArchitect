@@ -432,13 +432,16 @@ public partial class SystemMapViewModel : ObservableObject
     value.PropertyChanged += OnShownLevelPropertyChanged;
   }
 
-  // A palette entry dropped on the level shown starts a draft in the details panel. Not while a
-  // map action runs.
+  // A palette entry dropped on the level shown starts a draft in the details panel, unless the
+  // level took it in whole. Not while a map action runs.
   [RelayCommand(CanExecute = nameof(CanTakeDrop))]
   private void DropFromPalette(PaletteDrop drop)
   {
-    PlanDraftPlace place = Level.DropFromPalette(drop.Item, drop.Spot, drop.Into);
-    Details.StartDraft(drop.Item, place);
+    PlanDraftPlace place = Level.DropFromPalette(drop.Item, drop.Spot, drop.Into, drop.OnLine);
+    if (!place.NeedsNoDraft)
+    {
+      Details.StartDraft(drop.Item, place);
+    }
   }
 
   private bool CanTakeDrop(PaletteDrop drop) => !Activity.IsBusy;

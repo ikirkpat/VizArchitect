@@ -86,6 +86,18 @@ public static class MapText
   /// <summary>Shows the level below the selected item: a box menu item.</summary>
   public const string Open = "Open";
 
+  /// <summary>The condition a decision dropped from the palette starts with, to be changed in the details panel.</summary>
+  public const string NewDecisionCondition = "condition";
+
+  /// <summary>The keyword an exit dropped from the palette starts with.</summary>
+  public const string NewExitKeyword = "return";
+
+  /// <summary>Why a step can't be moved into another member's flow.</summary>
+  public const string MoveStepToOtherFlowReason = "A step can only move within its own member's flow.";
+
+  /// <summary>The box menu entry that removes a flow step.</summary>
+  public const string RemoveFlowStep = "Remove Step";
+
   /// <summary>The hint on a method flow level that shows nothing.</summary>
   public const string NoMethodFlowHint = "This member's method flow can't be shown.";
 
@@ -261,6 +273,21 @@ public static class MapText
 
   /// <summary>The palette entry that adds an external package.</summary>
   public const string PaletteExternalPackage = "External package";
+
+  /// <summary>The palette entry that adds a step using a member to a method flow.</summary>
+  public const string PaletteMemberUse = "Member use";
+
+  /// <summary>The palette entry that adds a decision to a method flow.</summary>
+  public const string PaletteDecision = "Decision";
+
+  /// <summary>The palette entry that adds a loop to a method flow.</summary>
+  public const string PaletteLoop = "Loop";
+
+  /// <summary>The palette entry that adds a try block to a method flow.</summary>
+  public const string PaletteTryBlock = "Try block";
+
+  /// <summary>The palette entry that adds an exit to a method flow.</summary>
+  public const string PaletteExit = "Exit";
 
   /// <summary>Removes the selected code item or package in the open plan: a code box menu item.</summary>
   public const string RemoveCodeItem = "Remove";
