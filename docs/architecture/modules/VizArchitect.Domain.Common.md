@@ -19,7 +19,10 @@ depend on another project.
 - **The project root** — every type is in the root folder and the `VizArchitect.Domain.Common`
   namespace: `ItemId`, `CodePath`, `CodeLocationSource`, `ItemKind` (the kinds of map item: component,
   build unit, system and external system; used by the Api's ID change and link ends, and by Core's
-  integration points; also namespace, code folder, code file, type, member and external package),
+  integration points; also namespace, code folder, code file, type, member, external package and
+  `FlowStep`, a step of a method flow that a plan changes), `FlowNodeKind` (the language-neutral
+  kind of a method flow node: member use, decision, loop, try block, exit, inner function, and the
+  drawn-only method at the top and arrow back),
   `IntegrationIcon` (which icon an integration point shows: package, arrow, call, inherits or
   implements; the app draws it), `PatternOrigin` (whether a pattern's links are explicit, made by
   hand or found in code, or roll-up only), `FoundPlace` (where an item View → Find turned up is

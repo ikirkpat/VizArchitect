@@ -69,7 +69,13 @@ files it reads and writes through `VizArchitect.Core`.
   view; going back up shows the level as you left it. A level with nothing on it shows a hint
   saying how to add something. Double-clicking a build unit, or picking Open in its menu, drills
   into its code: its top namespaces or folders, depending on the grouping. Any box with contents
-  (build unit, external package, namespace, folder, file, type) opens the same way; members don't.
+  (build unit, external package, namespace, folder, file, type) opens the same way. A method,
+  property with code or operator whose build unit has been refreshed since flows were added opens
+  its method flow: the member at the top, its steps fanning out in code order (decisions, loops,
+  try blocks and exits as their own shapes, used members inside a frame for their type labeled
+  "Build unit › Namespace.Type"), each used member's own flow below it, and a dashed arrow back to
+  a member already above it on the path. Selecting any node highlights every drawn copy of it.
+  Branches collapse like boxes. The breadcrumbs end with the member.
   Opening a box of another build unit goes to that build unit's levels. The breadcrumbs grow with
   each step: World › system › component › build unit › namespace › type. A box with contents can
   also be expanded in place (Expand in its menu, its +/− toggle, or Ctrl+E), showing its contents
@@ -87,7 +93,12 @@ files it reads and writes through `VizArchitect.Core`.
   tree; clicking an entry goes to it the way a Find result does; each entry has Revert Change),
   and the details panel on the right (the fields of a palette draft or a selected planned code
   item or package). The change list and details panel collapse. All three are hidden with no plan
-  open.
+  open. On a method flow, the palette offers member use, decision, loop, try block and exit;
+  dropping one on a node puts it after that node (on the member at the top, first in its flow; on
+  a branch's line, first in that branch). A member use opens a draft in the details panel to pick
+  the member it uses; the others are added straight away. Dragging a step onto another node of the
+  same member's flow moves it there when it's let go. The details panel edits a selected step's
+  text (a decision's or loop's condition, an exit's keyword) and the member a member use uses.
 - **Boxes and lines show plan changes.** Under a plan, new items are green, removed red, and
   modified, renamed or moved yellow, darker in scope and lighter outside it, instead of blue;
   external systems and packages keep their gray fill and take the color on their border. A
@@ -110,7 +121,8 @@ files it reads and writes through `VizArchitect.Core`.
   hand-made or saved link: Remove; a line with a mismatch: Refresh; a line with rolled-up code
   links: Show Breakdown, which says in a message the saved link it shows, if any, and how many of
   its links follow each pattern, with the found patterns under each pattern they rolled up
-  through). Code levels have no Add, Rename
+  through; flow nodes: Expand / Collapse on a node with steps under it, Open in Editor, and under
+  a plan Remove Step and Revert Change on steps). Code levels have no Add, Rename
   or Remove. Each later level follows the same pattern. Under a plan, every changed box or line
   has Revert Change (asking first when it would drop more than one change); code boxes have
   Remove, and types and members can be linked.
@@ -291,7 +303,8 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   zoom and pan, `LinkGeometry` places icons, line ends, arrowheads and labels and hit-tests lines,
   and `LinkGesture` tells a drag from a click when linking, and a pan from an activation.
   `NestedBoxLayout` places an expanded box's children inside it, keeping each child's spot inside
-  its box and laying out new children with `GroupLayout`.
+  its box and laying out new children with `GroupLayout`. `FlowTreeLayout` lays out a method flow
+  as a tree by its nodes' paths, with room for each class frame.
 
 ### View models
 
@@ -307,8 +320,8 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
 - **Slow reads in the background, through `MapActivity`.** A map action's slow part (a level's
   reload, working out call targets) runs through the shared `MapActivity`. While it runs, other
   map actions aren't accepted (pan and zoom still work), and after `MapActivity.BarDelay` the
-  loading bar shows. A level builds its request on the UI thread, calls `IOpenSystem.CodeMapFor`
-  or `LinkTargetsFor` through `MapActivity.RunInBackground` (which uses `IBackgroundRunner`,
+  loading bar shows. A level builds its request on the UI thread, calls `IOpenSystem.CodeMapFor`,
+  `MethodFlowFor` or `LinkTargetsFor` through `MapActivity.RunInBackground` (which uses `IBackgroundRunner`,
   `Task.Run` in the app), and applies the result back on the UI thread, only if no newer reload
   started meanwhile. Commands check `IsBusy` in their `CanExecute`. Writes stay on the UI thread.
   Code generation keeps its own busy overlay (`IsGenerating`).
@@ -327,8 +340,12 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   bar, system buttons, breadcrumbs) and the current `Level`, and keeps the world level, the System
   level, and one level object per component visited until the system closes. A new level is a new class.
   `CodeLevelViewModel`, one per code scope visited, shows a `CodeMapDto` from
-  `IOpenSystem.CodeMapFor` and keeps its expanded boxes. Levels don't work out roll-ups or which
-  nodes show; Core does.
+  `IOpenSystem.CodeMapFor` and keeps its expanded boxes. `MethodFlowLevelViewModel`, one per
+  member visited, shows a `MethodFlowDto` from `IOpenSystem.MethodFlowFor` (each node a
+  `MapBoxViewModel` with its `FlowNode`) and keeps its collapsed paths; the highlighted copy key is
+  the selected node's. It also does the flow's plan edits: `DropAt` for palette drops,
+  `MoveStep`, Remove Step, and Revert Change through `PlanItemOf`. Levels don't work out
+  roll-ups, which nodes show, copies, class boxes or arrows back; Core does.
 - **Shared fields are their own view model.** A field with behavior used by several dialogs (the
   code path with its Browse buttons, `CodePathFieldViewModel`) is a small view model the dialogs
   hold, shown by a matching user control in `Views/` (`CodePathField`).

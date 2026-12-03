@@ -5,7 +5,9 @@ box (a component, build unit, external system, external package, namespace, code
 file, type or member, or the system's own details) or a line (a link). A planner makes one by
 changing the map while a plan is open, and takes it back with Revert Change. Each change is marked
 by its plan status, drawn in that status's color on the map, and listed in the plan's change list,
-so a reviewer can tell at a glance what the plan would build. A change is checked against the
+so a reviewer can tell at a glance what the plan would build. It can also change a method's
+[Method Flow](../map/code/flow/method-flow.md): add or remove member uses, decisions, loops, try
+blocks and exits, reorder its steps, or move steps between branches. A change is checked against the
 actual state every time the plan is opened or read, and flagged when it no longer lines up.
 
 **Also known as:** `PlanEntry` in the domain code (one record per kind of item, such as
@@ -45,6 +47,15 @@ list, "plan status" (`PlanStatus`, `planStatus` in the command-line app) for how
 - Some changes can be made only in a plan: adding, changing, moving or removing code items and
   external packages, moving a build unit to another component, links that touch types and members,
   and removing links found in the code.
+- A change to a method flow counts as a change to its member: the member is modified, and its type
+  is listed as modified.
+- In the flow, each added, moved or removed step is shown in its plan status's color.
+- A planned step's place is its parent step, which branch of it, and the step it comes after.
+- A member a plan adds gets an empty method flow while that plan is open.
+- Adding or removing a member use that changes whether a method uses a member adds or removes the
+  matching planned "calls" link: adding a method's first use of a member adds it; removing its last
+  use removes it.
+- A flow change that no longer lines up with the code is flagged, like any other plan change.
 
 **Watch out:** a plan change isn't a "change" in the sense of unsaved work (`ISystemChange`,
 `PendingChanges`): those are edits waiting for File → Save, and saving a plan change is one of
@@ -91,8 +102,9 @@ with "This already exists in the code." instead.
   [Member](../map/code/member.md)
 - **is checked against** [Actual State](../map/actual-state.md) — and flagged when it no longer
   lines up
+- **changes** [Method Flow](../map/code/flow/method-flow.md)
 
-**Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md),
+**Sources:** [Request 015](../../../specs/015-method-flow-diagram/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md),
 [Request 012 architecture](../../../specs/012-plans-on-the-map/architecture/),
 [Plan](plan.md), `src/Core/VizArchitect.Core/Planning/`,
 `src/Core/VizArchitect.Core/Editing/Changes/`, `src/Core/VizArchitect.Core/Storage/`,

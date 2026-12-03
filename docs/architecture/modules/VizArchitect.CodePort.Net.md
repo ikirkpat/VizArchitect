@@ -32,7 +32,14 @@ the installed .NET SDK itself (see task T002 in
   compilation, or why it couldn't be loaded).
 - **Reading** — `ProjectReader` runs one read: `SymbolReader` (public nodes and both parents),
   `CallFinder` ("calls" links) and `InheritanceFinder` ("inherits" and "implements" links), which
-  place far ends with `TargetResolver` and `PackageLocation`.
+  place far ends with `TargetResolver` and `PackageLocation`; and `FlowReader` (each shown
+  member's flow), with `StatementSteps` (statements and expressions to steps, split over partial
+  files by kind), `HelperInliner` (a hidden helper's steps in line where it's called, each helper
+  once per path), `InnerFunctions` (lambdas, local functions and query expressions as inner
+  functions named after their declaring member), `FlowStepKeys` (step keys from their place in the
+  member, such as `2.0.1`) and `FlowLabels` (the words branches and exits are labeled with).
+  `UsedMembers` (which member a piece of code uses) and `MemberCode` (a member's body) are shared
+  by `CallFinder` and the flows, so both count the same uses.
 - **Small helpers** — `CodeKeys` (node keys), `Visibility` (which symbols show), `NodeNames`
   (names shown), `NodeCollector` (nodes by key, first one wins) and `CSharpKindLabels` (the «…»
   labels).
@@ -67,6 +74,16 @@ of hidden members of the same project instead of stopping at them, visiting each
 private helper calls is credited to every public member that reaches it, and private members
 calling each other end. Members the compiler made (such as a default constructor) aren't link
 targets, since they have no node.
+
+## Flows follow the code as written
+
+`if` chains, `switch` statements and expressions, `?:`, `?.`, `??` and `??=` are decisions with
+one labeled branch per condition or case (the condition text as written, or `else` / `default`);
+`&&` and `||` aren't. `for`, `foreach`, `while` and `do` are loops; `try` is a try block with its
+normal path, each catch and the `finally`; `return`, `throw` and `break` are exits. A call to an
+interface or overridable member is an ordinary member use; Core works out its implementations.
+Only methods, operators and properties or indexers with code have flows; constructors and
+auto-properties don't.
 
 ## Keys and names
 
@@ -120,7 +137,8 @@ adapter's ID. The desktop app calls it in `App.CreateMainWindow` before
   [Integration Tests](../test-suites/integration-tests/README.md) suite: `CSharpCodeAdapterTests`
   reads real sample projects, `AddCSharpCodeAdapterTests` checks the registration, and
   `CSharpPlanningHelpTests` checks planned keys and names against `PlannedOverloads`, a sample of
-  overloads, operators and generics.
+  overloads, operators and generics. `CSharpFlowTests` reads the `Flows` sample: each step kind,
+  helpers in line, inner functions and step keys.
 - Sample projects live in `TestProjects/<case>/`, one per case, copied to the output folder and
   kept apart from the repo's build settings by their own `Directory.Build.props`,
   `Directory.Build.targets` and `Directory.Packages.props`. Add a new case there rather than

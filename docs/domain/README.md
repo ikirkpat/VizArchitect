@@ -14,7 +14,7 @@ Each domain concept has its own `.md` file, named after the concept and written 
 -->
 
 - Adapters
-  - [Language Adapter](adapters/language-adapter.md) — the part of the product, picked for each build unit, that reads one language's code into the namespaces or folders, files, types and members below the build unit, and finds the links between them, and notes where each type and member is written; C# is the first.
+  - [Language Adapter](adapters/language-adapter.md) — the part of the product, picked for each build unit, that reads one language's code into the namespaces or folders, files, types and members below the build unit, finds the links between them, notes where each type and member is written, and reads each method's flow; C# is the first.
 - Integration
   - [Integration](integration/integration.md) — a link a user makes by hand, or that's found in the code, from a source integration point on one build unit or system to a target integration point on another, following a pattern; "calls", "inherits" and "implements" links join types and members.
   - [Integration Pattern](integration/integration-pattern.md) — how two parts work together: the source point → target point pairs it connects, whether it blocks loops, and the pattern its links roll up into; "package reference", "calls out to", "calls", "inherits", "implements", "references" and "references code in" come built in.
@@ -30,12 +30,20 @@ Each domain concept has its own `.md` file, named after the concept and written 
   - Code
     - [Code File](map/code/code-file.md) — one file of a build unit's code, holding the types written in it, shown when the map is grouped by folder.
     - [Code Folder](map/code/code-folder.md) — a folder of a build unit's code on disk, which can hold other folders and files, shown when the map is grouped by folder.
-    - [Member](map/code/member.md) — something public inside a type, such as a method, property, field, constructor, event, indexer, operator or enum value, which can call and be called and has nothing below it.
+    - [Member](map/code/member.md) — something public inside a type, such as a method, property, field, constructor, event, indexer, operator or enum value, which can call and be called and has nothing below it on the map, though a method, property with code or operator can be scoped into to see its method flow.
     - [Namespace](map/code/namespace.md) — a logical group of types that a build unit's code declares, which can hold other namespaces, shown when the map is grouped by namespace.
     - [Type](map/code/type.md) — a public class, abstract class, struct, interface, record, enum or delegate in a build unit's code or touched in an external package, which holds members and can call, be called, inherit and implement.
+    - Flow
+      - [Decision](map/code/flow/decision.md) — one whole `if … else if … else` chain, `switch`, `?:`, `?.` or `??` in a method's code, or a call to an interface or overridable method, with a branch per condition or implementation.
+      - [Exit](map/code/flow/exit.md) — a spot where a method leaves early, through `return`, `throw` or `break`.
+      - [Inner Function](map/code/flow/inner-function.md) — a lambda, local function or query expression, shown only in method flows as a member of the type it's written in, named with its declaring method as a prefix.
+      - [Loop](map/code/flow/loop.md) — a part of a method's code that repeats, holding the steps inside it.
+      - [Member Use](map/code/flow/member-use.md) — one spot in a method's code where it calls a method or operator, creates an object, or reads or writes a property, field or event, in the order it's written.
+      - [Method Flow](map/code/flow/method-flow.md) — what happens when a method, property with code or operator runs, shown by scoping into it: its steps fanning out in written order, each used member expanding into its own flow until it reaches an external member or arrows back to one further up the same path; editable in a plan.
+      - [Try Block](map/code/flow/try-block.md) — a `try … catch … finally` in a method's code, with the normal path, each catch and the `finally` as its branches.
 - Planning
   - [Plan](planning/plan.md) — a named set of proposed changes to one system, kept in its system folder as a difference from its actual state, which a planner starts, changes and deletes and a reviewer opens to see the system as if the changes were built.
-  - [Plan Change](planning/plan-change.md) — one thing a plan adds, removes, modifies, renames or moves on the map, marked by its plan status, shown in that status's color on the map and in the plan's change list, and flagged when it no longer lines up with the actual state.
+  - [Plan Change](planning/plan-change.md) — one thing a plan adds, removes, modifies, renames or moves on the map, or changes in a method's flow, marked by its plan status, shown in that status's color on the map and in the plan's change list, and flagged when it no longer lines up with the actual state.
 - Storage
   - [Code Location](storage/code-location.md) — where a system's code lives, kept on one machine as a full path or shared with the system as a path relative to its folder.
   - [Edit Lock](storage/edit-lock.md) — which app may change a system right now: one app at a time holds it, and while one does, every other app can only read the system.

@@ -74,6 +74,7 @@ holds the touched types and members, each closed until it's expanded too.
 - **is found by** [Language Adapter](../adapters/language-adapter.md)
 - **is part of** [Plan](../planning/plan.md) — when added in a plan
 - **is changed by** [Plan Change](../planning/plan-change.md)
+- **is shown in** [Method Flow](code/flow/method-flow.md) — its members are leaves
 
 **Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../product/discovery.md),

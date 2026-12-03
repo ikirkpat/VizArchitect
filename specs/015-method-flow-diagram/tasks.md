@@ -333,11 +333,14 @@ command sends to `FakeOpenSystem`.
 
 ## Final phase: Polish
 
-- [ ] T112 [P] Apply `architecture/doc-changes.md` to `docs/architecture/` (services, module docs, desktop and CLI conventions and components, performance-tests description).
+- [x] T112 [P] Apply `architecture/doc-changes.md` to `docs/architecture/` (services, module docs, desktop and CLI conventions and components, performance-tests description).
+  - *Note:* Done: 11 docs under docs/architecture, checked against the code. Where the plan and the code differ, the docs follow the code: only a decision needs text; there's no Hide on flow nodes; ??= is a decision too; format version went 6 -> 8; flow tests are in CSharpFlowTests, PlanEditorTests and OverlayMergeTests.
 - [x] T113 [P] Add the `flow` group to `docs/cli/commands.md`, `answers-and-failures.md` and `vizarchitect.1`.
   - *Note:* Done: flow section in commands.md, failures row, result shape and step text form in answers-and-failures.md, man page entries. CliTests 137 pass.
-- [ ] T114 [P] Apply the request's **Domain changes**: run `/mich-docs-init-domain-concept` for Method Flow, Member Use, Decision, Loop, Try Block, Exit, Inner Function (`Map/Code/Flow`), and edit `member.md`, `language-adapter.md`, `plan-change.md`, `integration.md`, `type.md`, `external-package.md`, `README.md`, `ontology.ttl` as listed.
-- [ ] T115 Run `dotnet test VizArchitect.sln`, then the performance suite in Release; fix any regression.
+- [x] T114 [P] Apply the request's **Domain changes**: run `/mich-docs-init-domain-concept` for Method Flow, Member Use, Decision, Loop, Try Block, Exit, Inner Function (`Map/Code/Flow`), and edit `member.md`, `language-adapter.md`, `plan-change.md`, `integration.md`, `type.md`, `external-package.md`, `README.md`, `ontology.ttl` as listed.
+  - *Note:* Done: 7 concept docs in docs/domain/map/code/flow/, plus member, type, external-package, language-adapter, plan-change, integration, code-editor (reverse link), README and ontology.ttl. Language Adapter wording follows the code: an interface call is read as a member use and shown as a decision when the flow is built.
+- [x] T115 Run `dotnet test VizArchitect.sln`, then the performance suite in Release; fix any regression.
+  - *Note:* dotnet test VizArchitect.sln all green: Core 694, Core IT 89, CodePort.Net IT 39, Desktop 462, UI 167, CLI 137; only the 3 pre-existing warnings. Performance suite in Release: 5/5 pass (1 m 42 s).
 
 ## Dependencies (action completion order)
 
@@ -379,3 +382,13 @@ Setup → Foundational → A1 (read and save) → A2 (Core builds flow) ─┬�
 - C2: added `FlowUses` (T083–T084), the format version bump (T034–T035), `CodeBoxDto.HasFlow` (T053–T054), and `PlanItemRef.ForFlowStep` (T004, T086).
 - C4: added a REFACTOR after the storage group (T038), and moved A2's REFACTOR (T057) after its performance GREEN.
 - C5: added UI RED tasks for A4–A6 and A8, and performance RED tasks for `MethodFlowFor` (T055) and flow edits (T095).
+
+**Re-checked after `/mich-implement` (all 115 tasks done):** every check still passes. No tasks
+were added; the changes made along the way are notes on their tasks. These guard tests passed as
+soon as they were written: T087's merge tests, `Revert_CallsLinkEntry_KeepsTheStep`, T095 and
+T104. Changes from the plan that the docs now record:
+- the API tests are in `OpenSystemApiPlanTests`, and the plan file test is in
+  `JsonSystemFolderStorePlanTests`;
+- there's a new `FlowUseCount` record, and a member a plan adds gets an empty flow;
+- the CLI option is `--step-text`, not `--text`, which is already the global readable-output
+  switch.

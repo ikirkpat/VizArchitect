@@ -38,6 +38,7 @@ reads its arguments, makes a `CommandCall` with `CliOptions.CallFrom`, and hands
 | `LinkCommands` | `link list`, `targets`, `add`, `remove`, `revert` |
 | `CodeCommands` | `code generate`, `refresh-all`, `grouping`, `kinds`, `add`, `edit`, `move`, `remove`, `revert` |
 | `PackageCommands` | `package add`, `edit`, `remove`, `revert` |
+| `FlowCommands` | `flow show` (`--platform-libraries`), `add` (`--kind`, `--uses`, `--step-text`, `--name`, `--parent`, `--branch`, `--after`), `edit` (`--uses`, `--step-text`, `--name`), `move` (`--parent`, `--branch`, `--after`), `remove`, `revert`: a member box, then (but for `show` and `add`) a step key |
 | `CodeLocationCommands` | `code-location show`, `set`, `pick` |
 | `MapCommands` | `map show` |
 | `FindCommand` | `find` |
@@ -55,7 +56,11 @@ System.CommandLine `Command` that keeps the description of the result it prints,
 fields means and the failures it can give, for `describe`. `ResultField` and `CommandFailure` are
 those two declarations; `ResultFields` holds the field lists by result shape (nested fields named
 by path, such as `components.id`), and `CommandFailures` the failure lists several commands share
-(`NoFolder`, `Read`, `Change`, `Create`, `Lock`). `PlanOptions` holds the recursive `--plan` and
+(`NoFolder`, `Read`, `ReadRefusable` (a read Core can refuse with a rule error, such as
+`flow show` for a member with no flow), `Change`, `Create`, `Lock`). `CommandNames.Move` and
+`OptionNames.Kind` and `Parent` are shared by the `code` and `flow` groups; `OptionNames` also
+holds the flow's `Uses`, `StepText` (`--step-text`, since `--text` is the global readable-output
+switch), `Branch` and `After`. `PlanOptions` holds the recursive `--plan` and
 `--no-plan`, resolved by `PlanChoice` (`--plan`, else `VIZARCHITECT_PLAN`, unless `--no-plan`).
 `RevertVerb` builds each group's `revert`, `DetailOptions` reads `--detail name=value`, and
 `PlanningKinds` matches a `--kind` label to the owner's planning help.
@@ -88,7 +93,7 @@ prints the page through `AnswerWriter.Page`.
 `ScopeText` reads and writes scopes, boxes, build units and link ends (`system`,
 `component:<id>`, `build-unit:<component>/<id>`, `package:<name>@<version>`,
 `node:<owner>#<key>`, `external-system:<id>`; link ends accept `node:` under a plan, and a plan
-change's link item is `link:<source>-><target>`); `LinkText` holds a link's five parts as typed;
+change's link item is `link:<source>-><target>`, and a flow step `<member> step <key>`); `LinkText` holds a link's five parts as typed;
 `SessionToken` picks `--session` or `VIZARCHITECT_SESSION`; `OptionalText` reads optional text
 (blank means none, left out of an edit keeps what's there); `CommandCall` is how a command was
 called (folder, text, output, session).
@@ -105,7 +110,11 @@ enums in camelCase. List results are wrapped (`ComponentsOutput`, …), single r
 (`SingleComponentOutput`, …), and a command with nothing to report prints `EmptyOutput` (`{}`).
 Plans add `PlanOutput`, `PlanSummaryOutput`, `PlanChangeOutput`, `PackageOutput`,
 `PlanningKindOutput` and `PlanningDetailOutput`; `PlanStatusText` writes an item's `planStatus`
-and `planProblem`.
+and `planProblem`. `flow show` prints a `FlowOutput` (the member, its path, the root node and
+the class boxes): each node a `FlowNodeOutput` (path, copy key, kind, name, text, what it uses,
+its class box, its `FlowBranchOutput`s, the arrow back's target, its step key, and its code
+location as the same `code` object a map box has), and each class box a `FlowClassBoxOutput`.
+`FlowKindText` writes and reads a node's kind (`member-use`, `try-block`, …).
 
 ### `AnswerWriter`
 

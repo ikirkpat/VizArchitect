@@ -11,14 +11,15 @@ style and the rules for adding projects. This doc covers what's specific to `Viz
 module is in [decision D1 of request 007](../../../specs/007-build-unit-code-map/architecture/decisions/new-projects/question.md).
 
 The project file (`VizArchitect.CodePort.csproj`) references only
-[VizArchitect.Domain.Common](VizArchitect.Domain.Common.md), for `ItemId`, `CodeKey` and
-`CodeNodeKind`. It references no NuGet packages.
+[VizArchitect.Domain.Common](VizArchitect.Domain.Common.md), for `ItemId`, `CodeKey`,
+`CodeNodeKind` and `FlowNodeKind`. It references no NuGet packages.
 
 ## Project layout
 
 - **The project root** — every type is in the root folder and the `VizArchitect.CodePort`
   namespace: the port `ICodeAdapter.cs`, the read result `CodeReadResult.cs` and the records it
-  holds (`CodeNodeInfo.cs`, `CodeLinkInfo.cs`, `CodeTargetInfo.cs`, `CodePackageInfo.cs`, `CodeSpotInfo.cs`), and the
+  holds (`CodeNodeInfo.cs`, `CodeLinkInfo.cs`, `CodeTargetInfo.cs`, `CodePackageInfo.cs`, `CodeSpotInfo.cs`,
+  `CodeFlowInfo.cs`, `CodeStepInfo.cs`, `CodeBranchInfo.cs`), and the
   `CodeLinkKind.cs` enum; and the planning port `ICodePlanningHelp.cs` with the records it gives
   (`CodePlanningInfo.cs`, `CodeKindHelp.cs`, `CodeDetailField.cs`).
 
@@ -65,6 +66,14 @@ A link's far end says where it is (`CodeTargetInfo`): in the project read (neith
 nor `PackageKey` set), in another project (`ProjectPath`, a full path), or in a package
 (`PackageKey`, `name@version` in lower case). Results hold only public nodes, and a package holds
 only the nodes the project touches.
+
+A read also hands back one `CodeFlowInfo` per shown member with code: its steps in written order,
+each a `CodeStepInfo` of a neutral `FlowNodeKind` (member use, decision, loop, try block, exit,
+inner function) with a key the adapter makes from its place in the code, its line, its text (a
+condition or an exit's keyword), an inner function's name, the member it uses (placed by
+`CodeTargetInfo`, as a link's far end is), and its branches (`CodeBranchInfo`, with a label). Only
+uses of shown members (or members in another project or a package) are steps; what a hidden
+helper does is put in line where it's called.
 
 ## Testing
 
