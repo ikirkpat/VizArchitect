@@ -33,6 +33,20 @@ second `DeleteItems` (which leads to `DeleteItemsFromDB` inside another
 `Database.ItemRepository` class box) and to `Return`. `GetItems`, `ValidateItems` and the second
 `DeleteItems` belong to the same class as the scoped method, so they have no class box.
 
+**Feedback** (added 2026-12-04):
+
+> Make it so when you scope into a method, it starts with only calls made directly from the method
+> you scoped into expanded. Everything else should be collapsed.
+>
+> Also, make it so if you double click a class in the method flow view, it scopes you to that class
+> as on the other levels.
+>
+> Also, add a back and forward button like in a browser in the app that keeps track of where you've
+> been so you can jump in and out of scopes easier.
+
+The A/B/C marks describe the product before this request. Breakdown 3.9, 3.10 and 9 come from this
+feedback.
+
 **Terms used below**
 
 - **Method flow**: the request's "state diagram of its exploded stack trace". The view an architect
@@ -70,6 +84,10 @@ second `DeleteItems` (which leads to `DeleteItemsFromDB` inside another
   the same path, drawn instead of expanding it again, so recursion (A uses B uses A) stops.
 - **Scope into**: the request's word for drilling into a box to see what's inside it, as the
   architect does today with systems, components and build units.
+- **Place**: one level of the map the architect has gone to: the world view, a system, a component,
+  a build unit, a namespace, folder or type scope, or a method flow (OQ33).
+- **Back / Forward**: two buttons, as in a web browser, that take the architect to the place they
+  were before, and then again to the place they came back from.
 - **Shown / drawn now**: on screen right now, not hidden inside a branch the architect has
   collapsed.
 
@@ -91,6 +109,11 @@ second `DeleteItems` (which leads to `DeleteItemsFromDB` inside another
 - "For **each** node being referenced, repeat steps 1 and 2 recursively": every used method expands
   into its own flow, with **no depth limit**, except a method that is already further up the same
   path. That one gets an arrow back to its earlier copy instead (OQ14).
+- "it starts with **only** calls made directly from the method you scoped into expanded.
+  **Everything else** should be collapsed" (feedback 2026-12-04): the scoped method's own steps all
+  show, including the steps inside its own decisions, loops, try blocks and inner functions. Each
+  method, property with code or operator it uses is drawn as one collapsed node, with its own steps
+  hidden until the architect opens it.
 
 ## Breakdown
 
@@ -109,7 +132,8 @@ product.
    4. **What about a method whose build unit hasn't been read for method flows yet?** Scoping in
       isn't offered on that build unit's methods until it's refreshed (OQ8). **C**
    5. **How do they leave the method flow?** The same way they leave any level today: by going back
-      up to the level they came from. **A**
+      up to the level they came from. They can also use Back (see 9). **A** for going up, **C** for
+      Back
    6. **What happens when a plan is open?** The flow is read from the code as it is today, with the
       plan's changes applied, and every member and step the plan adds, changes, moves or removes
       takes its plan color (OQ3, OQ21). **C**
@@ -170,8 +194,17 @@ product.
    8. **How are inner functions drawn?** As a member inside its class's box (or without one, if
       it's the scoped method's own type), under the call it's passed to, with its own steps fanning
       out from it (OQ7). **C**
-   9. **Can branches be collapsed?** The flow starts fully drawn. The architect can collapse a
-      branch by hand to tidy up, and open it again (OQ14). **C**
+   9. **Can branches be collapsed?** The flow starts with only the scoped method's own steps open:
+      every step written in it shows, including the steps inside its decisions, loops, try blocks
+      and inner functions. Each method, property with code or operator it uses starts collapsed.
+      The architect can open any collapsed node, and collapse any branch by hand (OQ14, feedback
+      2026-12-04). What they open and collapse is kept while the system is open, so coming back to a
+      flow (with Back, the path above the map, or by scoping in again) shows it as they left it
+      (OQ31). **C**
+   10. **Can a class box be scoped into?** Yes. Double-clicking a class box scopes to that type's
+      level, showing its members, the same as double-clicking the type's box on the other levels of
+      the map. Only the system's own types: double-clicking an external type's class box says why
+      it can't be scoped into (OQ32). **C**
 4. **How will the method flow expand recursively?**
    1. **What expands?** Every used method, property with code and operator of the open system, and
       every inner function, expands into its own steps, drawn fanning out from its node, with no
@@ -226,6 +259,33 @@ product.
       functions and arrows back as the desktop app shows (OQ20). **C**
    2. **How will it change a method's flow?** With a plan open, it can make the same changes as the
       desktop app (OQ21, OQ26). As today, the command-line app saves straight away. **C**
+9. **How will the architect move back and forward between places they've been?** In the desktop app
+   only; the command-line app has no places to move between. **C**
+   1. **How will places get into the history?** Each time the architect goes to a different level,
+      it's added to the history: by double-clicking into a box, the path above the map, jumping to
+      an item from Find, or going to the world view. Opening or closing a plan doesn't add a place
+      (OQ33). **C**
+   2. **How will they go back?** The Back button takes them to the place they were before. It's
+      turned off when there's no earlier place. **C**
+   3. **How will they go forward?** The Forward button takes them to the place they went back from.
+      It's turned off when they haven't gone back. Going to a new place after going back clears the
+      forward places, as in a web browser. **C**
+   4. **What comes back with a place?** The level, what was selected, and where the architect was
+      zoomed and scrolled to. A method flow also keeps what was opened and collapsed (OQ31, OQ34).
+      **C**
+   5. **When is the history cleared?** When the system closes. Each open system has its own
+      history; opening another system or closing the app starts an empty one. Going up to the world
+      view and back into the same system keeps it (OQ35). **C**
+   6. **What if a place no longer exists?** For example its component was removed, or the plan that
+      added its method was closed. Back or Forward stops, says the place no longer exists, and stays
+      where the architect is. The missing place is then dropped, so the next Back or Forward moves
+      past it (OQ36, OQ38). **C**
+   7. **Are there other ways to go back and forward?** Yes: the mouse's back and forward buttons,
+      and keyboard shortcuts such as Alt+Left and Alt+Right (OQ37). **C**
+   8. **How will the architect jump back several places at once?** A drop-down sits next to the
+      Back button, as one control with it. The Back part goes back one place; the drop-down part
+      opens a list of the earlier places, and picking one goes straight to it. A missing place
+      picked from the list is handled as in 9.6 (OQ37). **C**
 
 ## Domain model
 
@@ -258,6 +318,10 @@ request's "code reference" is a member use; it isn't the "reference" source poin
 "references" roll-up pattern. Likewise, an inner function is shown as a member only inside method
 flows; it isn't a member of the map.
 
+**Not a domain concept:** the Back and Forward history (breakdown 9) is how the desktop app moves
+between levels, like the path of names above the map today. It isn't part of the system being
+mapped, so it has no domain doc.
+
 **Behavior**
 
 - **Scope into a method** (1)
@@ -282,7 +346,11 @@ flows; it isn't a member of the map.
     except members of the scoped method's own Type.
   - Policies: steps fan out left to right in written order; one decision per whole chain; branches
     never rejoin; uses of the same type one after another share a class box unless a use of another
-    type comes between them. The flow starts fully drawn; branches can be collapsed by hand.
+    type comes between them. The flow starts with only the scoped member's own steps open; each
+    member it uses starts collapsed. Branches can be opened and collapsed by hand.
+  - Events: when the architect double-clicks a class box of the system's own Type, the map scopes
+    to that Type's level; for an external Type, it says why it can't.
+  - Policies (collapse): what's opened and collapsed in a flow is kept while the system is open.
 - **Expand recursively** (4)
   - Relationships: a used member's own Method Flow fans out from its node.
   - Policies: expand every used method, property with code, operator and inner function of the
@@ -308,6 +376,16 @@ flows; it isn't a member of the map.
 - **Command-line app** (8)
   - Policies: it reports any method flow, and changes one in a Plan the same way the desktop app
     does, saving straight away.
+- **Go back and forward** (9)
+  - Relationships: the history holds the places the architect has gone to: a System, Component,
+    Build Unit, Namespace, Code Folder, Type or Method Flow, or the world view.
+  - Policies: Back is off with no earlier place; Forward is off unless the architect has gone back;
+    going to a new place after going back clears the forward places. Opening or closing a plan
+    isn't a move. A place that no longer exists stops the move with a message and is dropped. Each
+    open system has its own history. Desktop app only.
+  - Events: when the architect goes to a different level, it's added to the history; when the
+    system closes, the history is cleared. Going back brings back the level, the selection, and the
+    zoom and scroll.
 
 ## Domain changes
 
@@ -318,6 +396,15 @@ flows; it isn't a member of the map.
   expanding into its own flow until it reaches an external member or arrows back to one further up
   the same path; editable in a plan. From breakdown 1 and 3–8.
   `/mich-docs-init-domain-concept "Method Flow" Map/Code/Flow`
+  - Its doc already exists. From feedback 2026-12-04 (breakdown 3.9, 3.10), in
+    `map/code/flow/method-flow.md` **Rules**, replace "The flow starts fully drawn. The architect can
+    collapse a node's branches by hand and open them again; what's collapsed is kept while the
+    system is open." with "The flow starts with only the scoped member's own steps open, including
+    the steps inside its decisions, loops, try blocks and inner functions; each member it uses
+    starts collapsed. The architect can open and collapse any node's branches by hand; what's
+    opened and collapsed is kept while the system is open." Add "Double-clicking a class box of the
+    system's own type scopes to that type's level, as on the other levels of the map. An external
+    type's class box can't be scoped into; double-clicking it says why."
 - **Member Use** (`Map/Code/Flow`): one spot in a method's code where it calls a method or
   operator, creates an object, or reads or writes a property, field or event, in the order it's
   written. From breakdown 2.1. `/mich-docs-init-domain-concept "Member Use" Map/Code/Flow`
@@ -361,7 +448,8 @@ flows; it isn't a member of the map.
       [Inner Function](flow/inner-function.md)".
   - **Related concept docs**
     - `map/code/type.md`: add "**is shown in** [Method Flow](flow/method-flow.md) — as a class box
-      around its used members" and "**has many** [Inner Function](flow/inner-function.md) — in
+      around its used members, which scopes to the type's level when double-clicked (the system's
+      own types only)" and "**has many** [Inner Function](flow/inner-function.md) — in
       method flows only".
     - `map/external-package.md`: add "**is shown in** [Method Flow](code/flow/method-flow.md) — its
       members are leaves".
@@ -440,6 +528,8 @@ From feedback (added 2026-12-03), clarified in OQ28–OQ30. All times are measur
   drag a step to move it, comes in under 0.5 seconds.
 - **Progress:** whenever an action takes longer than 0.25 seconds, whatever the flow's size, the
   architect sees that it's in progress (OQ29).
+- **Back and Forward:** going back or forward to a method flow is scoping into it, so the same
+  1-second limit applies. No limit was given for going back or forward to the other levels.
 - **Command-line app:** each method flow command (reporting a flow, editing one in a plan) finishes
   in under 1 second for a flow of up to 200 nodes (OQ30).
 
@@ -551,6 +641,44 @@ From feedback (added 2026-12-03), clarified in OQ28–OQ30. All times are measur
 - **OQ30** (non-functional requirements, breakdown 8, from feedback): Do the time limits also apply
   to the command-line app's method flow commands?
   - **Answer:** Yes, the same limits.
+- **OQ31** (breakdown 3.9, from feedback 2026-12-04): When the architect comes back to a method flow
+  they've already opened (with Back, the path above the map, or by scoping in again), does it start
+  again with only the method's own steps open, or keep what they opened and collapsed last time?
+  - **Answer:** Keep what they opened and collapsed last time, for as long as the system is open.
+- **OQ32** (breakdown 3.10, from feedback 2026-12-04): Can an external type's class box be
+  double-clicked to scope to that type inside its external package, as on the other levels? Or only
+  class boxes for the system's own types?
+  - **Answer:** Only class boxes for the system's own types. An external type's class box can't be
+    scoped into; double-clicking it says why instead of doing nothing, as the flow does elsewhere.
+- **OQ33** (breakdown 9.1, from feedback 2026-12-04): Which moves add a place to the history: only
+  double-clicking into a box and using the path above the map, or also jumping to an item from Find,
+  and opening or closing a plan?
+  - **Answer:** Every move that shows a different level counts: double-clicking into a box, the
+    path above the map, jumping to an item from Find, and going to the world view. Opening or
+    closing a plan doesn't, because the level stays the same.
+- **OQ34** (breakdown 9.4, from feedback 2026-12-04): Going back or forward to a place, does the
+  architect get back what they had selected and where they were zoomed and scrolled to, or only the
+  level?
+  - **Answer:** All of it: the level, what was selected, and where they were zoomed and scrolled to.
+- **OQ35** (breakdown 9.5, from feedback 2026-12-04): When is the history cleared: when another
+  system is opened, only when the app closes, or never (kept between runs)?
+  - **Answer:** When the system closes. Each open system has its own history; opening another
+    system or closing the app starts an empty one. Going up to the world view and back into the same
+    system keeps it.
+- **OQ36** (breakdown 9.6, from feedback 2026-12-04): If a place in the history no longer exists,
+  does Back or Forward skip over it, or stop and say why?
+  - **Answer:** Stop, say the place no longer exists, and stay where they are (see OQ38).
+- **OQ37** (breakdown 9.7, from feedback 2026-12-04): Besides the two buttons, should the mouse's
+  back and forward buttons, keyboard shortcuts, or a list of past places (like holding down a
+  browser's Back button) also work?
+  - **Answer:** All three. The mouse's back and forward buttons, and keyboard shortcuts (such as
+    Alt+Left and Alt+Right). The list of past places is a drop-down next to the Back button: the
+    two sit together as one control, where the Back part goes back one place and the drop-down part
+    opens the list.
+- **OQ38** (breakdown 9.6, from OQ36): After Back stops on a place that no longer exists, what does
+  pressing Back again do?
+  - **Answer:** The missing place is dropped from the history once the message is shown, so pressing
+    Back again goes to the place before it.
 
 ## Completion checks
 
@@ -562,7 +690,12 @@ From feedback (added 2026-12-03), clarified in OQ28–OQ30. All times are measur
 - [x] C5 nothing in the outcome cites or refers to code or parts of the codebase. Everything is in
   domain language.
 
-**Fixed while checking:** Non-functional requirements: stated as business needs (times the
+**Fixed while checking (2026-12-04):** C1: breakdown 9.8 added for the drop-down list of past
+places (from OQ37). C3: the Back and Forward history is noted as not a domain concept, since it's
+how the app moves between levels; Method Flow's existing doc and Type's **Related** entry get the
+feedback's changes.
+
+**Fixed while checking (earlier):** Non-functional requirements: stated as business needs (times the
 architect sees), not as solutions; the feedback's "any" was clarified in OQ28–OQ30. C2: added Plan Change (breakdown 7) and Try Block, Exit and Inner Function
 (breakdown 2.4, 2.5, 2.7) to the domain model. C3: added Plan Change and Integration to
 **Domain changes**, since plans can now change method flows and those changes add and remove
