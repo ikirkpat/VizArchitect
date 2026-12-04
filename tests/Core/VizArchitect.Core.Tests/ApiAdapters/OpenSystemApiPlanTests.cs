@@ -4,6 +4,7 @@ using VizArchitect.Core.ApiAdapters;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Settings;
 using VizArchitect.Core.Systems;
+using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Core.Tests.Fakes;
 using VizArchitect.Domain.Common;
 
@@ -1011,5 +1012,149 @@ public class OpenSystemApiPlanTests
     ChangeSummaryDto summary = Assert.Single(summaries)!;
     Assert.Equal(ChangeAction.LeftGroup, summary.Action);
     Assert.Equal("Logging", summary.TargetName);
+  }
+
+  [Fact]
+  public void CodeMapFor_UnderAPlan_MarksBoxesOutsideTheDiffs()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.System.AddComponent(Orders, "Orders", null);
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.AddComponent(Payments, "Payments", null);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForSystem(), Array.Empty<CodeBoxRef>(), false);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    Assert.True(map.Boxes.Single(box => box.Name == "Orders").IsOutsideDiffs);
+    Assert.False(map.Boxes.Single(box => box.Name == "Payments").IsOutsideDiffs);
+  }
+
+  [Fact]
+  public void CodeMapFor_WithNoPlanOpen_MarksNothing()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.System.AddComponent(Orders, "Orders", null);
+    OpenSystemApi api = NewApi(openSystem);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForSystem(), Array.Empty<CodeBoxRef>(), false);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    Assert.False(map.Boxes.Single(box => box.Name == "Orders").IsOutsideDiffs);
+  }
+
+  [Fact]
+  public void CodeMapFor_DiffsOnly_LeavesOutOutsideBoxesAndTheirLinesAndMarksLeftOutNeighbours()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithAChainOfBuildUnits();
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    IntegrationRef apiUsesDomain = SystemMapper.ToRef(PackageReference(ApiId, ItemId.Parse("domain")));
+    api.RemoveIntegration(apiUsesDomain);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForComponent(Orders), Array.Empty<CodeBoxRef>(), false, DiffsOnly: true);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    Assert.Equal(new[] { "Domain", "Orders API" }, map.Boxes.Select(box => box.Name).Order());
+    Assert.True(map.Boxes.Single(box => box.Name == "Domain").HasLeftOutNeighbors);
+    Assert.False(map.Boxes.Single(box => box.Name == "Orders API").HasLeftOutNeighbors);
+    CodeLineDto line = Assert.Single(map.Lines);
+    Assert.Equal(ApiId, line.From.Owner.BuildUnit?.Id);
+  }
+
+  [Fact]
+  public void CodeMapFor_DiffsOnlyWithNoPlanOpen_IsRefused()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    OpenSystemApi api = NewApi(openSystem);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForSystem(), Array.Empty<CodeBoxRef>(), false, DiffsOnly: true);
+
+    // When
+    DomainRuleException thrown = Assert.Throws<DomainRuleException>(() => api.CodeMapFor(request));
+
+    // Then
+    Assert.Equal(OpenSystemApi.DiffsOnlyNeedsAPlanReason, thrown.Message);
+  }
+
+  [Fact]
+  public void MethodFlowFor_UnderAPlan_MarksNodesAndDiffsOnlyLeavesThemOut()
+  {
+    // Given
+    OpenSystemApi api = NewApi(OpenSystemOn(ShopWhereSaveUsesLoad()));
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.AddFlowStep(new FlowStepDraft(RunBox, FlowNodeKind.Exit, null, "return", null, new FlowPlace(null, 0, "1")));
+    MethodFlowRequest marked = new MethodFlowRequest(RunBox, Array.Empty<string>(), Array.Empty<string>(), true, false);
+    MethodFlowRequest diffsOnly = marked with { DiffsOnly = true };
+
+    // When
+    MethodFlowDto flow = api.MethodFlowFor(marked);
+    MethodFlowDto onlyDiffs = api.MethodFlowFor(diffsOnly);
+
+    // Then
+    FlowNodeDto saveUse = flow.Root.Branches.SelectMany(branch => branch.Nodes).Single(node => node.Box == SaveBox);
+    FlowNodeDto plannedExit = flow.Root.Branches.SelectMany(branch => branch.Nodes).Single(node => node.PlanStatus?.Statuses.Contains(PlanStatus.New) == true);
+    Assert.True(saveUse.IsOutsideDiffs);
+    Assert.False(plannedExit.IsOutsideDiffs);
+    FlowNodeDto keptStep = Assert.Single(onlyDiffs.Root.Branches.SelectMany(branch => branch.Nodes));
+    Assert.Equal(plannedExit.Path, keptStep.Path);
+    Assert.True(onlyDiffs.Root.HasLeftOutNeighbors);
+  }
+
+  // Build units Orders API → Domain → Shared, each joined to the next by a package reference.
+  private static OpenSystem OpenSystemWithAChainOfBuildUnits()
+  {
+    ItemId domainId = ItemId.Parse("domain");
+    ItemId sharedId = ItemId.Parse("shared");
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.System.AddComponent(Orders, "Orders", null);
+    openSystem.System.AddBuildUnit(Orders, ApiId, "Orders API", null, null);
+    openSystem.System.AddBuildUnit(Orders, domainId, "Domain", null, null);
+    openSystem.System.AddBuildUnit(Orders, sharedId, "Shared", null, null);
+    openSystem.System.AddIntegration(PackageReference(ApiId, domainId));
+    openSystem.System.AddIntegration(PackageReference(domainId, sharedId));
+    return openSystem;
+  }
+
+  private static Integration PackageReference(ItemId sourceId, ItemId targetId)
+  {
+    LinkEnd source = LinkEnd.ForBuildUnit(Orders, sourceId);
+    LinkEnd target = LinkEnd.ForBuildUnit(Orders, targetId);
+    return new Integration(source, IntegrationCatalog.PackageManagerId, target, IntegrationCatalog.PackageId, IntegrationCatalog.PackageReferenceId);
+  }
+
+  private static readonly CodeBoxRef SaveBox = CodeBoxRef.ForNode(ApiOwner, Planning.FlowPlans.Save.CodeKey!);
+
+  // The flow shop, with Save's own flow using Load, so Run's flow reaches two levels down.
+  private static SoftwareSystem ShopWhereSaveUsesLoad()
+  {
+    SoftwareSystem system = Planning.FlowPlans.Shop();
+    MethodFlow runFlow = new MethodFlow(new[] { FlowStep.ForMemberUse("0", Planning.FlowPlans.Save, 10), FlowStep.ForExit("1", "return", 11) });
+    MethodFlow saveFlow = new MethodFlow(new[] { FlowStep.ForMemberUse("0", Planning.FlowPlans.Load, 20) });
+    CodeKey serviceKey = Planning.FlowPlans.ServiceKey;
+    CodeNode[] nodes =
+    {
+      new CodeNode(serviceKey, CodeNodeKind.Type, "«class»", "Service", null, null),
+      new CodeNode(Planning.FlowPlans.RunKey, CodeNodeKind.Member, "«method»", "Run()", serviceKey, serviceKey, flow: runFlow),
+      new CodeNode(Planning.FlowPlans.Save.CodeKey!, CodeNodeKind.Member, "«method»", "Save()", serviceKey, serviceKey, flow: saveFlow),
+      new CodeNode(Planning.FlowPlans.Load.CodeKey!, CodeNodeKind.Member, "«method»", "Load()", serviceKey, serviceKey),
+    };
+    Integration[] links =
+    {
+      Planning.FlowPlans.Calls(Planning.FlowPlans.Run, Planning.FlowPlans.Save) with { IsFromCode = true },
+      Planning.FlowPlans.Calls(Planning.FlowPlans.Save, Planning.FlowPlans.Load) with { IsFromCode = true },
+    };
+    DateTimeOffset generatedAt = new DateTimeOffset(2026, 12, 3, 10, 0, 0, TimeSpan.Zero);
+    system.SetBuildUnitCode(Planning.FlowPlans.OrdersId, Planning.FlowPlans.ApiId, new BuildUnitCode(generatedAt, null, nodes, links, true));
+    return system;
   }
 }

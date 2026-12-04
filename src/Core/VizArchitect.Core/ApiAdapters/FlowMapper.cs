@@ -39,26 +39,50 @@ public static class FlowMapper
   /// <param name="path">The way down to the member.</param>
   /// <param name="spots">Finds where each node's code is on this machine.</param>
   /// <param name="planned">The open plan's system as planned, or null with no plan open.</param>
+  /// <param name="focus">Which nodes Diffs Only hides under the open plan; null with no plan open.</param>
+  /// <param name="isDiffsOnly">Whether to leave out the nodes <paramref name="focus"/> hides, and the class boxes left with no node.</param>
   public static MethodFlowDto ToDto(
     MethodFlowTree tree,
     SoftwareSystem system,
     CodeIndex index,
     IReadOnlyList<CodeCrumb> path,
     CodeSpotFinder spots,
-    Planning.PlannedSystem? planned = null)
+    Planning.PlannedSystem? planned = null,
+    Planning.DiffFocusResult<string>? focus = null,
+    bool isDiffsOnly = false)
   {
-    List<FlowClassBoxDto> boxes = tree.ClassBoxes.Select(box => ToDto(box, system, index, planned)).ToList();
+    FlowMarks marks = new FlowMarks(spots, planned, focus, isDiffsOnly);
+    FlowNodeDto root = ToDto(tree.Root, marks);
+    IEnumerable<FlowClassBox> shownBoxes = tree.ClassBoxes;
+    if (marks.LeavesOut)
+    {
+      HashSet<string> usedBoxIds = AllNodes(root).Select(node => node.ClassBoxId).OfType<string>().ToHashSet();
+      shownBoxes = shownBoxes.Where(box => usedBoxIds.Contains(box.Id));
+    }
+
+    List<FlowClassBoxDto> boxes = shownBoxes.Select(box => ToDto(box, system, index, planned)).ToList();
     List<CodeCrumbDto> crumbs = path.Select(CodeMapMapper.ToDto).ToList();
-    return new MethodFlowDto(ToDto(tree.Root, spots, planned), boxes, crumbs);
+    return new MethodFlowDto(root, boxes, crumbs);
   }
 
-  private static FlowNodeDto ToDto(FlowTreeNode node, CodeSpotFinder spots, Planning.PlannedSystem? planned)
+  /// <summary>
+  /// A flow node's plan status under the open plan, as <see cref="Planning.DiffFocus.ForFlow"/> reads it.
+  /// </summary>
+  public static Planning.PlanStatusSet StatusOf(Planning.PlannedSystem planned, FlowTreeNode node)
+  {
+    return planned.StatusOf(PlanItemOf(node));
+  }
+
+  private static FlowNodeDto ToDto(FlowTreeNode node, FlowMarks marks)
   {
     CodeBoxRef? box = node.Box is null ? null : CodeMapMapper.ToRef(node.Box);
     List<FlowBranchDto> branches = node.Branches
-      .Select(branch => new FlowBranchDto(branch.Label, branch.Nodes.Select(child => ToDto(child, spots, planned)).ToList()))
+      .Select(branch => new FlowBranchDto(branch.Label, ShownNodes(branch, marks).Select(child => ToDto(child, marks)).ToList()))
       .ToList();
     FlowStepRef? step = node.Step is null ? null : new FlowStepRef(CodeMapMapper.ToRef(node.Step.Member), node.Step.Key);
+    PlanStatusDto? status = marks.Planned is null ? null : PlanMapper.StatusOf(marks.Planned, PlanItemOf(node));
+    bool isOutsideDiffs = marks.Focus?.IsOutside(node.Path) == true;
+    bool hasLeftOutNeighbors = marks.LeavesOut && marks.Focus!.HasLeftOutNeighbors(node.Path);
 
     return new FlowNodeDto(
       node.Path,
@@ -72,10 +96,35 @@ public static class FlowMapper
       node.LoopsBackTo,
       node.IsCollapsed,
       node.CanCollapse,
-      SpotOf(node, spots),
-      planned is null ? null : PlanMapper.StatusOf(planned, PlanItemOf(node)),
+      SpotOf(node, marks.Spots),
+      status,
       step,
-      node.StepKind);
+      node.StepKind,
+      isOutsideDiffs,
+      hasLeftOutNeighbors);
+  }
+
+  // A branch's nodes, without the ones Diffs Only leaves out.
+  private static IEnumerable<FlowTreeNode> ShownNodes(FlowTreeBranch branch, FlowMarks marks)
+  {
+    if (!marks.LeavesOut)
+    {
+      return branch.Nodes;
+    }
+
+    return branch.Nodes.Where(child => !marks.Focus!.IsOutside(child.Path));
+  }
+
+  private static IEnumerable<FlowNodeDto> AllNodes(FlowNodeDto node)
+  {
+    yield return node;
+    foreach (FlowNodeDto child in node.Branches.SelectMany(branch => branch.Nodes))
+    {
+      foreach (FlowNodeDto below in AllNodes(child))
+      {
+        yield return below;
+      }
+    }
   }
 
   // A step is its own plan item; the member a flow starts at is a member.
@@ -131,5 +180,15 @@ public static class FlowMapper
     IEnumerable<CodeKey> keys = index.AncestorsOf(type.Owner, type.Key!, CodeGrouping.Namespace).Append(type.Key!);
     IEnumerable<string> names = keys.Select(key => index.NodeOf(type.Owner, key)?.Name ?? key.Value);
     return string.Join(NamespaceSeparator, names);
+  }
+
+  // What every node of one flow is mapped with.
+  private sealed record FlowMarks(
+    CodeSpotFinder Spots,
+    Planning.PlannedSystem? Planned,
+    Planning.DiffFocusResult<string>? Focus,
+    bool IsDiffsOnly)
+  {
+    public bool LeavesOut => Focus is not null && IsDiffsOnly;
   }
 }

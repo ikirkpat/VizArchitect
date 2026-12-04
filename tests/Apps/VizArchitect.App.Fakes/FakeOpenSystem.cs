@@ -50,6 +50,7 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   private readonly List<MethodFlowRequest> methodFlowRequests = new List<MethodFlowRequest>();
   private Func<MethodFlowRequest, MethodFlowDto>? methodFlowAnswer;
   private EditLockDto? editLock;
+  private SystemDto current;
 
   /// <summary>
   /// Creates an open system as it would be after starting or opening it.
@@ -59,7 +60,7 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   /// <param name="hasUnsavedChanges">Whether it starts with unsaved work.</param>
   public FakeOpenSystem(SystemDto current, string? folderPath, bool hasUnsavedChanges)
   {
-    Current = current;
+    this.current = current;
     FolderPath = folderPath;
     HasUnsavedChanges = hasUnsavedChanges;
   }
@@ -71,7 +72,11 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   public event EventHandler? FolderChanged;
 
   /// <inheritdoc />
-  public SystemDto Current { get; private set; }
+  public SystemDto Current
+  {
+    get => WithDiffMarks(current);
+    private set => current = value;
+  }
 
   /// <inheritdoc />
   public string? FolderPath { get; private set; }
@@ -227,14 +232,16 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   public MethodFlowDto MethodFlowFor(MethodFlowRequest request)
   {
     methodFlowRequests.Add(request);
+    RequirePlanForDiffsOnly(request.DiffsOnly);
     if (methodFlowAnswer is not null)
     {
-      return methodFlowAnswer(request);
+      MethodFlowDto answered = methodFlowAnswer(request);
+      return WithDiffMarks(answered, request.DiffsOnly);
     }
 
     if (methodFlows.TryGetValue(request.Member, out MethodFlowDto? flow))
     {
-      return flow;
+      return WithDiffMarks(flow, request.DiffsOnly);
     }
 
     throw new DomainRuleException(NoScriptedFlowReason);
@@ -244,18 +251,21 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   public CodeMapDto CodeMapFor(CodeMapRequest request)
   {
     codeMapRequests.Add(request);
+    RequirePlanForDiffsOnly(request.DiffsOnly);
     if (codeMapAnswer is not null)
     {
-      return codeMapAnswer(request);
+      CodeMapDto answered = codeMapAnswer(request);
+      return WithDiffMarks(answered, request.DiffsOnly);
     }
 
     if (codeMaps.TryGetValue(request.Scope, out CodeMapDto? map))
     {
-      return map;
+      return WithDiffMarks(map, request.DiffsOnly);
     }
 
     List<CodeLineDto> savedLines = SavedLinesIn(request.Scope.ComponentId);
-    return new CodeMapDto(Array.Empty<CodeBoxDto>(), savedLines, Array.Empty<CodeCrumbDto>());
+    CodeMapDto unscripted = new CodeMapDto(Array.Empty<CodeBoxDto>(), savedLines, Array.Empty<CodeCrumbDto>());
+    return WithDiffMarks(unscripted, request.DiffsOnly);
   }
 
   // The lines Core gives a component's level for its saved links between build units.

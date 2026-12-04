@@ -79,7 +79,10 @@ public interface IOpenSystem
   /// the app draws what comes back.
   /// Safe to call from any thread: it shows the system as of the last <see cref="Changed"/>.
   /// </summary>
-  /// <exception cref="DomainRuleException">There's no such component, build unit, package or node.</exception>
+  /// <exception cref="DomainRuleException">
+  /// There's no such component, build unit, package or node, or the read is
+  /// <see cref="CodeMapRequest.DiffsOnly"/> with no plan open.
+  /// </exception>
   CodeMapDto CodeMapFor(CodeMapRequest request);
 
   /// <summary>
@@ -90,8 +93,8 @@ public interface IOpenSystem
   /// Safe to call from any thread: it shows the system as of the last <see cref="Changed"/>.
   /// </summary>
   /// <exception cref="DomainRuleException">
-  /// There's no such member, its build unit hasn't been refreshed since flows were read, or it has
-  /// no flow.
+  /// There's no such member, its build unit hasn't been refreshed since flows were read, it has
+  /// no flow, or the read is <see cref="MethodFlowRequest.DiffsOnly"/> with no plan open.
   /// </exception>
   MethodFlowDto MethodFlowFor(MethodFlowRequest request);
 

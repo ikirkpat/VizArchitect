@@ -109,6 +109,45 @@ public class FlowCommandsTests
   }
 
   [Fact]
+  public async Task FlowShow_DiffsOnlyUnderAPlan_PrintsOnlyKeptNodesWithHasLeftOutNeighbours()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutInWithAPlan(sessions);
+    openSystem.ScriptMethodFlow(Place, PlaceFlow());
+    openSystem.OutsideDiffsFlowPaths.Add("0.0.0.0.0");
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("flow", "show", PlaceText, "--diffs-only", "--plan", "add-payments");
+
+    // Then
+    Assert.True(Assert.Single(openSystem.MethodFlowRequests).DiffsOnly);
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    JsonElement root = answer.Result.GetProperty("root");
+    Assert.False(root.GetProperty("hasLeftOutNeighbors").GetBoolean());
+    JsonElement valid = Assert.Single(root.GetProperty("branches")[0].GetProperty("nodes").EnumerateArray());
+    Assert.True(valid.GetProperty("hasLeftOutNeighbors").GetBoolean());
+    Assert.Empty(valid.GetProperty("branches")[0].GetProperty("nodes").EnumerateArray());
+  }
+
+  [Fact]
+  public async Task FlowShow_DiffsOnlyWithNoPlan_AnswersARuleFailure()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    openSystem.ScriptMethodFlow(Place, PlaceFlow());
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("flow", "show", PlaceText, "--diffs-only");
+
+    // Then
+    Assert.Equal(ErrorKinds.Rule, answer.ErrorKind);
+  }
+
+  [Fact]
   public async Task Add_UnderAPlan_SendsTheDraft()
   {
     // Given

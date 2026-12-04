@@ -139,7 +139,7 @@
           </map:MapCanvas.LineMenu>
         </map:MapCanvas>
         <TextBlock x:Name="EmptyHint"
-                   Text="{Binding Level.EmptyHint}"
+                   Text="{Binding Level.ShownEmptyHint}"
                    IsVisible="{Binding Level.IsEmpty}"
                    IsHitTestVisible="False"
                    HorizontalAlignment="Center"

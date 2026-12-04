@@ -21,6 +21,8 @@ namespace VizArchitect.Core.Api;
 /// <param name="PlanStatus">What the open plan does to it; null with no plan open.</param>
 /// <param name="Step">The step it is in its member's flow, for a plan to change; null for the top and for nodes that aren't steps of their own member's code.</param>
 /// <param name="StepKind">For a step, the kind a plan edits it as, which can differ from <paramref name="Kind"/>: a member use drawn as a decision over implementations or as an arrow back; null for nodes that aren't steps.</param>
+/// <param name="IsOutsideDiffs">With a plan open, whether Diffs Only would hide it.</param>
+/// <param name="HasLeftOutNeighbors">In a diffs-only read, whether a line joins it to a node that was left out.</param>
 public sealed record FlowNodeDto(
   string Path,
   string CopyKey,
@@ -36,4 +38,6 @@ public sealed record FlowNodeDto(
   CodeSpotDto? Spot,
   PlanStatusDto? PlanStatus,
   FlowStepRef? Step,
-  FlowNodeKind? StepKind = null);
+  FlowNodeKind? StepKind = null,
+  bool IsOutsideDiffs = false,
+  bool HasLeftOutNeighbors = false);

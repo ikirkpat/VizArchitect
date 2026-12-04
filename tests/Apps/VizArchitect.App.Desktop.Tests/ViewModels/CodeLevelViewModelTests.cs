@@ -859,6 +859,70 @@ public class CodeLevelViewModelTests
   }
 
   [Fact]
+  public void Reload_UnderAPlan_CarriesIsOutsideDiffsOntoTheBoxes()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    OpenAPlan(openSystem);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+    CodeBoxDto cart = Box("T:Shop.Cart", "Cart", "«class»", CodeNodeKind.Type);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(order, cart));
+    openSystem.OutsideDiffs.Add(cart.Ref);
+
+    // When
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // Then
+    Assert.False(level.Boxes.Single(box => box.Name == "Order").IsOutsideDiffs);
+    Assert.True(level.Boxes.Single(box => box.Name == "Cart").IsOutsideDiffs);
+  }
+
+  [Fact]
+  public void Changed_WhileDiffsOnly_HidesAndShowsBoxesByTheNewMarks()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    OpenAPlan(openSystem);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+    CodeBoxDto cart = Box("T:Shop.Cart", "Cart", "«class»", CodeNodeKind.Type);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(order, cart));
+    openSystem.OutsideDiffs.Add(order.Ref);
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    level.IsDiffsOnly = true;
+    List<string> namesBefore = level.Boxes.Select(box => box.Name).ToList();
+
+    // When
+    openSystem.OutsideDiffs.Clear();
+    openSystem.OutsideDiffs.Add(cart.Ref);
+    openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
+
+    // Then
+    Assert.Equal(new[] { "Cart" }, namesBefore);
+    Assert.Equal(new[] { "Order" }, level.Boxes.Select(box => box.Name));
+  }
+
+  [Fact]
+  public void Changed_WhileDiffsOnly_KeepsBoxesShownByHand()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    OpenAPlan(openSystem);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+    CodeBoxDto cart = Box("T:Shop.Cart", "Cart", "«class»", CodeNodeKind.Type);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(order, cart));
+    openSystem.OutsideDiffs.Add(cart.Ref);
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    level.IsDiffsOnly = true;
+    level.Show(level.HiddenBoxes.ToList());
+
+    // When
+    openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
+
+    // Then
+    Assert.Equal(new[] { "Cart", "Order" }, level.Boxes.Select(box => box.Name).Order());
+  }
+
+  [Fact]
   public void BoxMenu_WithNoPlan_HasNoRemove()
   {
     // Given

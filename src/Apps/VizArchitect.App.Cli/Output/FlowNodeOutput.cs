@@ -17,6 +17,7 @@ namespace VizArchitect.App.Cli.Output;
 /// <param name="Step">The step's key in its member's flow, as <c>flow edit</c> takes it; left out on nodes that aren't steps.</param>
 /// <param name="PlanStatus">Its statuses under the plan the command ran under, in lower case; left out with no plan.</param>
 /// <param name="PlanProblem">Why its change in the plan no longer lines up, if it doesn't; left out otherwise.</param>
+/// <param name="HasLeftOutNeighbors">Whether a node joined to it was left out; only for a <c>--diffs-only</c> read.</param>
 public sealed record FlowNodeOutput(
   string Path,
   string CopyKey,
@@ -31,4 +32,5 @@ public sealed record FlowNodeOutput(
   CodeOutput? Code,
   string? Step,
   IReadOnlyList<string>? PlanStatus = null,
-  string? PlanProblem = null);
+  string? PlanProblem = null,
+  bool? HasLeftOutNeighbors = null);

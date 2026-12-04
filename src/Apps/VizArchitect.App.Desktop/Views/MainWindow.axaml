@@ -107,6 +107,13 @@
                     StaysOpenOnClick="True"
                     IsChecked="{Binding IsShowingOtherBuildUnits, Mode=OneWay}"
                     Command="{Binding ShowOtherBuildUnitsCommand}" />
+          <MenuItem x:Name="DiffsOnlyMenuItem"
+                    Header="{x:Static text:WindowText.DiffsOnly}"
+                    ToggleType="CheckBox"
+                    StaysOpenOnClick="True"
+                    IsChecked="{Binding IsDiffsOnly, Mode=OneWay}"
+                    IsVisible="{Binding IsPlanOpen}"
+                    Command="{Binding ToggleDiffsOnlyCommand}" />
           <MenuItem x:Name="LineLabelsMenuItem"
                     Classes="labelToggles"
                     Header="{x:Static text:WindowText.LineLabels}"

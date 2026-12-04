@@ -32,6 +32,9 @@ public sealed class OpenSystemApi : IOpenSystem
   /// <summary>Why a revert with no plan open is refused.</summary>
   public const string OpenAPlanToRevertReason = "Open a plan first: only a plan has changes to revert.";
 
+  /// <summary>Why a diffs-only read with no plan open is refused.</summary>
+  public const string DiffsOnlyNeedsAPlanReason = "Diffs only needs an open plan.";
+
   private static readonly IReadOnlyDictionary<string, string?> NoFields = new Dictionary<string, string?>();
   private static readonly IReadOnlyDictionary<string, string> NoDetails = new Dictionary<string, string>();
 
@@ -88,9 +91,16 @@ public sealed class OpenSystemApi : IOpenSystem
   public CodeMapDto CodeMapFor(CodeMapRequest request)
   {
     ReadSnapshot read = snapshot;
+    RequirePlanForDiffsOnly(read, request.DiffsOnly);
     CodeMapQuery query = CodeMapMapper.ToQuery(request, read.Shown.CodeGrouping);
     CodeMap map = CodeMapBuilder.Build(read.Shown, read.Index, query, read.MarkedNew, read.Planned);
-    CodeMapDto mapDto = CodeMapMapper.ToDto(map);
+    Planning.DiffFocusResult<CodeBoxKey>? focus = null;
+    if (read.Planned is not null)
+    {
+      focus = Planning.DiffFocus.ForCodeMap(map);
+    }
+
+    CodeMapDto mapDto = CodeMapMapper.ToDto(map, focus, request.DiffsOnly);
     return read.Spots.WithSpots(mapDto);
   }
 
@@ -98,10 +108,25 @@ public sealed class OpenSystemApi : IOpenSystem
   public MethodFlowDto MethodFlowFor(MethodFlowRequest request)
   {
     ReadSnapshot read = snapshot;
+    RequirePlanForDiffsOnly(read, request.DiffsOnly);
     MethodFlowQuery query = FlowMapper.ToQuery(request);
     MethodFlowTree tree = MethodFlowBuilder.Build(read.Shown, read.Index, query);
     IReadOnlyList<CodeCrumb> path = CodePaths.To(read.Shown, read.Index, query.Member, read.Shown.CodeGrouping);
-    return FlowMapper.ToDto(tree, read.Shown, read.Index, path, read.Spots, read.Planned);
+    Planning.DiffFocusResult<string>? focus = null;
+    if (read.Planned is Planning.PlannedSystem planned)
+    {
+      focus = Planning.DiffFocus.ForFlow(tree, node => FlowMapper.StatusOf(planned, node));
+    }
+
+    return FlowMapper.ToDto(
+      tree,
+      read.Shown,
+      read.Index,
+      path,
+      read.Spots,
+      read.Planned,
+      focus,
+      request.DiffsOnly);
   }
 
   /// <inheritdoc />
@@ -585,6 +610,15 @@ public sealed class OpenSystemApi : IOpenSystem
 
   // The system reads show: as the open plan has it, or the actual state with no plan open.
   private SoftwareSystem ShownSystem => openSystem.PlannedView?.Shown ?? openSystem.System;
+
+  // Diffs Only shows a plan's changes, so a diffs-only read with no plan open is refused.
+  private static void RequirePlanForDiffsOnly(ReadSnapshot read, bool isDiffsOnly)
+  {
+    if (isDiffsOnly && read.Planned is null)
+    {
+      throw new DomainRuleException(DiffsOnlyNeedsAPlanReason);
+    }
+  }
 
   // With a plan open, an edit goes into the plan; otherwise the change goes to the actual state.
   private void ApplyEdit(

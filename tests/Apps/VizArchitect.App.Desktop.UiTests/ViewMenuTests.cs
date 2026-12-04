@@ -310,6 +310,72 @@ public class ViewMenuTests
   }
 
   [AvaloniaFact]
+  public void DiffsOnly_UnderAPlan_HidesUnchangedBoxesAndTurningItOffBringsThemBack()
+  {
+    // Given
+    MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
+    StartSystemInOrders(window, viewModel, dialogs, Array.Empty<IntegrationDto>(), "api", "core");
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeBoxRef api = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("api")));
+    CodeBoxRef core = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("core")));
+    CodeBoxDto apiBox = new CodeBoxDto(api, "api", "«build unit»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeBoxDto coreBox = new CodeBoxDto(core, "core", "«build unit»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(new[] { apiBox, coreBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    openSystem.OutsideDiffs.Add(core);
+    ItemId planId = ItemId.Parse("add-payments");
+    openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.OpenPlan(planId);
+    Dispatcher.UIThread.RunJobs();
+    MenuItem diffsOnly = window.FindControl<MenuItem>(MainWindow.DiffsOnlyMenuItemName)!;
+    MapCanvas canvas = CanvasOf(window);
+
+    // When
+    diffsOnly.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    List<string> keysWhileOn = canvas.LaidOutBoxes.Keys.ToList();
+    bool isCheckedWhileOn = diffsOnly.IsChecked;
+    diffsOnly.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(WindowText.DiffsOnly, diffsOnly.Header);
+    Assert.True(diffsOnly.IsVisible);
+    Assert.True(isCheckedWhileOn);
+    Assert.Equal(new[] { "api" }, keysWhileOn);
+    Assert.False(diffsOnly.IsChecked);
+    Assert.Equal(new[] { "api", "core" }, canvas.LaidOutBoxes.Keys.Order());
+  }
+
+  [AvaloniaFact]
+  public void DiffsOnly_IsHiddenWithNoPlanOpenAndClosingThePlanTurnsItOff()
+  {
+    // Given
+    MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
+    StartSystemInOrders(window, viewModel, dialogs, Array.Empty<IntegrationDto>(), "api");
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    MenuItem diffsOnly = window.FindControl<MenuItem>(MainWindow.DiffsOnlyMenuItemName)!;
+    bool isVisibleWithNoPlan = diffsOnly.IsVisible;
+    ItemId planId = ItemId.Parse("add-payments");
+    openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.OpenPlan(planId);
+    Dispatcher.UIThread.RunJobs();
+    diffsOnly.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    bool isCheckedUnderThePlan = diffsOnly.IsChecked;
+
+    // When
+    openSystem.ClosePlan();
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.False(isVisibleWithNoPlan);
+    Assert.True(isCheckedUnderThePlan);
+    Assert.False(diffsOnly.IsVisible);
+    Assert.False(diffsOnly.IsChecked);
+    Assert.False(viewModel.IsDiffsOnly);
+  }
+
+  [AvaloniaFact]
   public void Layout_LeftToRight_LaysTheLevelOutAgainInColumns()
   {
     // Given

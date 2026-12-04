@@ -45,6 +45,9 @@ public partial class SystemMapViewModel : ObservableObject
   private bool showsOtherBuildUnits = true;
 
   [ObservableProperty]
+  private bool isDiffsOnly;
+
+  [ObservableProperty]
   private LayoutOrientation layoutOrientation = LayoutOrientation.TopToBottom;
 
   private IReadOnlyCollection<string> hiddenLabelPatterns = Array.Empty<string>();
@@ -72,7 +75,9 @@ public partial class SystemMapViewModel : ObservableObject
 
     worldLevel = new WorldLevelViewModel(openSystem, dialogs, GoToSystemLevel, Activity);
     worldLevel.IsShown = false;
+    worldLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
     systemLevel = new SystemLevelViewModel(openSystem, dialogs, OpenComponent, Activity);
+    systemLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
     level = systemLevel;
     shownGrouping = openSystem.Current.CodeGrouping;
     LabelToggles = openSystem.IntegrationPatterns
@@ -146,6 +151,8 @@ public partial class SystemMapViewModel : ObservableObject
     if (!componentLevels.TryGetValue(componentId, out ComponentLevelViewModel? componentLevel))
     {
       componentLevel = new ComponentLevelViewModel(OpenSystem, componentId, dialogs, GenerateCode, OpenCode, ShowOptions, openInEditor, Activity);
+      componentLevel.IsDiffsOnly = IsDiffsOnly;
+      componentLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
       componentLevels[componentId] = componentLevel;
     }
 
@@ -169,6 +176,8 @@ public partial class SystemMapViewModel : ObservableObject
     {
       codeLevel = new CodeLevelViewModel(OpenSystem, scope, dialogs, OpenCode, GenerateCode, ShowOptions, openInEditor, Activity, OpenFlowLevel);
       codeLevel.PropertyChanged += OnCodeLevelPropertyChanged;
+      codeLevel.IsDiffsOnly = IsDiffsOnly;
+      codeLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
       codeLevels[scope] = codeLevel;
     }
 
@@ -189,6 +198,8 @@ public partial class SystemMapViewModel : ObservableObject
 
     flowLevel = new MethodFlowLevelViewModel(OpenSystem, member, dialogs, ShowOptions, openInEditor, Activity, OpenCode);
     flowLevel.PropertyChanged += OnFlowLevelPropertyChanged;
+    flowLevel.IsDiffsOnly = IsDiffsOnly;
+    flowLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
     flowLevels[member] = flowLevel;
     Level = flowLevel;
 
@@ -206,16 +217,21 @@ public partial class SystemMapViewModel : ObservableObject
   public void Close()
   {
     OpenSystem.Changed -= OnOpenSystemChanged;
-    IEnumerable<MapLevelViewModel> keptLevels = new MapLevelViewModel[] { worldLevel, systemLevel }
-      .Concat(componentLevels.Values)
-      .Concat(codeLevels.Values)
-      .Concat(flowLevels.Values);
-
-    foreach (MapLevelViewModel keptLevel in keptLevels)
+    foreach (MapLevelViewModel keptLevel in KeptLevels())
     {
       keptLevel.Close();
     }
   }
+
+  /// <summary>
+  /// View → Diffs Only: turns it on, or off, on every level kept. Screen state, never saved.
+  /// </summary>
+  public void ToggleDiffsOnly() => IsDiffsOnly = !IsDiffsOnly;
+
+  /// <summary>
+  /// Turns Diffs Only off on every level kept, such as when the plan closes.
+  /// </summary>
+  public void TurnOffDiffsOnly() => IsDiffsOnly = false;
 
   /// <summary>
   /// Generates (or refreshes) these build units' code, showing the map as busy until it's done.
@@ -640,6 +656,23 @@ public partial class SystemMapViewModel : ObservableObject
 
   partial void OnShowsOtherBuildUnitsChanged(bool value) => RefreshCodeShowingLevels();
 
+  // Diffs Only is set on every level kept; a level made later takes it when it's made.
+  partial void OnIsDiffsOnlyChanged(bool value)
+  {
+    foreach (MapLevelViewModel keptLevel in KeptLevels())
+    {
+      keptLevel.IsDiffsOnly = value;
+    }
+  }
+
+  private IEnumerable<MapLevelViewModel> KeptLevels()
+  {
+    return new MapLevelViewModel[] { worldLevel, systemLevel }
+      .Concat(componentLevels.Values)
+      .Concat(codeLevels.Values)
+      .Concat(flowLevels.Values);
+  }
+
   private bool CanEdit() => !IsReadOnly && !Activity.IsBusy;
 
   private CodeShowOptions ShowOptions() => new CodeShowOptions(ShowsPlatformLibraries, ShowsExternalPackages, ShowsOtherBuildUnits);
@@ -958,6 +991,13 @@ public partial class SystemMapViewModel : ObservableObject
 
   private void OnOpenSystemChanged(object? sender, OpenSystemChangedEventArgs args)
   {
+    // Diffs Only goes with the plan: it turns off when the plan closes, and stays on when
+    // another plan opens.
+    if (OpenSystem.OpenPlanId is null && IsDiffsOnly)
+    {
+      TurnOffDiffsOnly();
+    }
+
     FollowGroupingChange();
     FollowComponentIdChange(args.IdChange);
     DropLevelsOfRemovedComponents();

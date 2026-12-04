@@ -260,6 +260,263 @@ public class MapLevelViewModelTests
     Assert.Equal(2, openSystem.Current.Components.Count);
   }
 
+  [Fact]
+  public void ReplaceBoxes_WhileDiffsOnly_HidesBoxesMarkedOutsideAndTheirLines()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithBillingOutsideTheDiffs();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+
+    // When
+    level.IsDiffsOnly = true;
+
+    // Then
+    Assert.Equal(new[] { OrdersId.Value }, level.Boxes.Select(box => box.Key));
+    Assert.Empty(level.Lines);
+  }
+
+  [Fact]
+  public void TurningDiffsOnlyOff_KeepsBoxesHiddenByHand()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithBillingOutsideTheDiffs();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == OrdersId.Value));
+    level.HideCommand.Execute(null);
+    level.IsDiffsOnly = true;
+
+    // When
+    level.IsDiffsOnly = false;
+
+    // Then
+    Assert.Equal(new[] { BillingId.Value }, level.Boxes.Select(box => box.Key));
+  }
+
+  [Fact]
+  public void HideWhileDiffsOnly_StaysHiddenAfterTurningItOff()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithBillingOutsideTheDiffs();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.IsDiffsOnly = true;
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == OrdersId.Value));
+    level.HideCommand.Execute(null);
+
+    // When
+    level.IsDiffsOnly = false;
+
+    // Then
+    Assert.Equal(new[] { BillingId.Value }, level.Boxes.Select(box => box.Key));
+  }
+
+  [Fact]
+  public void ShownEmptyHint_EveryBoxHiddenByDiffsOnly_SaysNothingChangesHere()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithBillingOutsideTheDiffs();
+    openSystem.OutsideDiffs.Add(CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(OrdersId)));
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+
+    // When
+    level.IsDiffsOnly = true;
+
+    // Then
+    Assert.True(level.IsEmpty);
+    Assert.Equal(MapText.DiffsOnlyEmptyHint, level.ShownEmptyHint);
+  }
+
+  [Fact]
+  public void ShownEmptyHint_LevelWithNoBoxes_IsTheLevelsOwnHint()
+  {
+    // Given
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+
+    // When
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+
+    // Then
+    Assert.True(level.IsEmpty);
+    Assert.Equal(level.EmptyHint, level.ShownEmptyHint);
+  }
+
+  [Fact]
+  public void HiddenBoxes_WhileDiffsOnly_ListsHiddenByHandAndByDiffsOnly()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithBillingOutsideTheDiffs();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == OrdersId.Value));
+    level.HideCommand.Execute(null);
+
+    // When
+    level.IsDiffsOnly = true;
+
+    // Then
+    Assert.Equal(new[] { OrdersId.Value, BillingId.Value }, level.HiddenBoxes.Select(box => box.Key));
+    Assert.True(level.ShowHiddenCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public void ShowAllHidden_WhileDiffsOnly_ShowsEverythingAndTurnsDiffsOnlyOff()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithBillingOutsideTheDiffs();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.IsDiffsOnly = true;
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == OrdersId.Value));
+    level.HideCommand.Execute(null);
+
+    // When
+    level.ShowAllHiddenCommand.Execute(null);
+
+    // Then
+    Assert.False(level.IsDiffsOnly);
+    Assert.Equal(new[] { BillingId.Value, OrdersId.Value }, level.Boxes.Select(box => box.Key).Order());
+    Assert.Empty(level.HiddenBoxes);
+  }
+
+  [Fact]
+  public void ShowConnectedNodes_BringsBackNeighboursHiddenByHideWithNoPlan()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithLines(planIsOpen: false, ("orders", "billing"));
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == "billing"));
+    level.HideCommand.Execute(null);
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == "orders"));
+
+    // When
+    level.ShowConnectedNodesCommand.Execute(null);
+
+    // Then
+    Assert.Equal(new[] { "billing", "orders" }, level.Boxes.Select(box => box.Key).Order());
+    Assert.Empty(level.HiddenBoxes);
+    Assert.Single(level.Lines);
+  }
+
+  [Fact]
+  public void ShowConnectedNodes_WhileDiffsOnly_BringsBackNeighboursEitherDirectionOneStepOut()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithLines(planIsOpen: true, ("billing", "orders"), ("orders", "shipping"), ("shipping", "payments"));
+    MarkOutsideTheDiffs(openSystem, "billing", "shipping", "payments");
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.IsDiffsOnly = true;
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == "orders"));
+
+    // When
+    level.ShowConnectedNodesCommand.Execute(null);
+
+    // Then
+    Assert.Equal(new[] { "billing", "orders", "shipping" }, level.Boxes.Select(box => box.Key).Order());
+    Assert.Equal(new[] { "payments" }, level.HiddenBoxes.Select(box => box.Key));
+    Assert.True(level.IsDiffsOnly);
+  }
+
+  [Fact]
+  public void ShowConnectedNodes_WhileConnectionsHidden_ShowsOnlyTheLinesToTheBroughtBackBoxes()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithLines(planIsOpen: true, ("billing", "orders"), ("orders", "shipping"), ("billing", "shipping"));
+    MarkOutsideTheDiffs(openSystem, "billing", "shipping");
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.IsDiffsOnly = true;
+    level.HideAllConnectionsCommand.Execute(null);
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == "orders"));
+
+    // When
+    level.ShowConnectedNodesCommand.Execute(null);
+
+    // Then
+    Assert.Equal(new[] { "billing", "orders", "shipping" }, level.Boxes.Select(box => box.Key).Order());
+    List<(string, string)> lines = level.Lines.Select(line => (line.SourceKey, line.TargetKey)).Order().ToList();
+    Assert.Equal(new[] { ("billing", "orders"), ("orders", "shipping") }, lines);
+  }
+
+  [Fact]
+  public void BoxMenu_NoHiddenNeighbour_HasNoShowConnectedNodes()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithLines(planIsOpen: false, ("orders", "billing"));
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+
+    // When
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == "orders"));
+
+    // Then
+    Assert.DoesNotContain(level.BoxMenuItems, item => item.Header == MapText.ShowConnectedNodes);
+  }
+
+  [Fact]
+  public void BoxMenu_HiddenNeighbour_HasShowConnectedNodesAfterHide()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithLines(planIsOpen: false, ("orders", "billing"));
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == "billing"));
+    level.HideCommand.Execute(null);
+
+    // When
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == "orders"));
+
+    // Then
+    List<string> headers = level.BoxMenuItems.Select(item => item.Header).ToList();
+    int hideAt = headers.IndexOf(MapText.Hide);
+    Assert.Equal(MapText.ShowConnectedNodes, headers[hideAt + 1]);
+  }
+
+  // A shop whose components are named by the lines' ends, with those lines on its System level as
+  // Core gives it; with a plan open or not.
+  private static FakeOpenSystem ShopWithLines(bool planIsOpen, params (string From, string To)[] lines)
+  {
+    FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, false);
+    List<string> ids = lines.SelectMany(line => new[] { line.From, line.To }).Distinct().ToList();
+    foreach (string id in ids)
+    {
+      openSystem.AddComponent(ItemId.Parse(id), id, null);
+    }
+
+    List<CodeBoxDto> boxes = ids
+      .Select(id => new CodeBoxDto(ComponentBox(id), id, "«component»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false))
+      .ToList();
+    List<CodeLineDto> codeLines = lines
+      .Select(line => new CodeLineDto(ComponentBox(line.From), ComponentBox(line.To), "references code in", 1, null, IsRollUp: true))
+      .ToList();
+    openSystem.ScriptCodeMap(CodeScopeRef.ForSystem(), new CodeMapDto(boxes, codeLines, Array.Empty<CodeCrumbDto>()));
+    if (planIsOpen)
+    {
+      openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+      openSystem.OpenPlan(PlanId);
+    }
+
+    return openSystem;
+  }
+
+  private static void MarkOutsideTheDiffs(FakeOpenSystem openSystem, params string[] componentIds)
+  {
+    foreach (string componentId in componentIds)
+    {
+      openSystem.OutsideDiffs.Add(ComponentBox(componentId));
+    }
+  }
+
+  private static CodeBoxRef ComponentBox(string componentId) => CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(ItemId.Parse(componentId)));
+
+  // The shop under a plan that renames Orders, whose System level Core gives with Orders →
+  // Billing and Billing marked outside the plan's diffs.
+  internal static FakeOpenSystem ShopWithBillingOutsideTheDiffs()
+  {
+    FakeOpenSystem openSystem = ShopWithAPlanOpen();
+    CodeBoxRef orders = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(OrdersId));
+    CodeBoxRef billing = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(BillingId));
+    CodeBoxDto ordersBox = new CodeBoxDto(orders, "Orders", "«component»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeBoxDto billingBox = new CodeBoxDto(billing, "Billing", "«component»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeLineDto line = new CodeLineDto(orders, billing, "references code in", 1, null, IsRollUp: true);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForSystem(), new CodeMapDto(new[] { ordersBox, billingBox }, new[] { line }, Array.Empty<CodeCrumbDto>()));
+    openSystem.OutsideDiffs.Add(billing);
+    return openSystem;
+  }
+
   private static FakeOpenSystem ShopWithAPlanOpen()
   {
     PlanStatusDto renamed = new PlanStatusDto(new[] { PlanStatus.Renamed }, null);

@@ -33,6 +33,8 @@ Words used below:
   moved, including one whose change is flagged ("⚠ Plan"). Any other node is not a diff node.
 - **Connected**: joined by a line drawn on the level being viewed, in either direction, rolled up
   or not.
+- **Changed line**: a line the open plan adds, removes or changes. A rolled-up line is changed when
+  any link it stands for is. In a method flow, the joins between steps are never changed lines.
 
 ## Breakdown
 
@@ -64,14 +66,18 @@ Words used below:
       target's other neighbors are hidden unless they're diffs themselves. *(Q3)* **(A)**
 
 3. **How will the product decide which nodes are "referenced directly by a diff node"?**
-   A node joined to a diff node by a line drawn on the level being viewed stays visible. Only one
-   step out: the neighbors of those neighbors are hidden unless they're diff nodes themselves.
-   **(C)**
+   A node stays visible when a changed line drawn on the level joins it to a diff node. An
+   unchanged node joined to a diff node only by unchanged lines is hidden. Only one step out: the
+   neighbors of those neighbors are hidden unless they're diff nodes themselves. *(Q16)* **(C)**
    1. **Which direction of line counts?**
       Either direction: nodes the diff node uses and nodes that use it. *(Q4)* **(C)**
    2. **How will a rolled-up line count?** (On higher levels one line stands for many links between
       the things inside two boxes.)
-      Any line drawn on the level counts, rolled up or not. *(Q5)* **(C)**
+      It counts when it's a changed line, that is, when any link it stands for is added, removed
+      or changed. *(Q5, Q16)* **(C)**
+   3. **How will steps in a method flow be treated?**
+      The plan never changes the joins between steps, so only the changed steps and the steps
+      holding them stay. *(Q16)* **(C)**
 
 4. **How will the non-diff nodes be hidden?**
    The same way the box menu's Hide works today: the node, and the lines to it, are taken off the
@@ -166,7 +172,7 @@ Words used below:
 - Relationships: the user turns Diffs Only on *for* the open plan; it hides nodes *on* every level
   based *on* each node's plan status *in* that plan and its lines *to or from* diff nodes.
 - Business policies: available **only** while a plan is open. A node stays **only if** it's a diff
-  node (flagged changes included) or joined to one by any line drawn on the level. The target of a
+  node (flagged changes included) or joined to one by a changed line drawn on the level. The target of a
   changed link isn't a diff node; it stays as the neighbor of the link's source, which the plan
   marks modified. No exceptions, on every kind of level.
 - Business events: **when** the user turns it on, the non-diff nodes are hidden on every level.
@@ -245,7 +251,8 @@ read option, like the existing Hide and View toggles, which the domain docs don'
   - **Answer:** Either direction.
 - **Q5** (3.2): On levels where one line rolls up many links, does a node joined to a diff node by
   a rolled-up line count as directly connected?
-  - **Answer:** Yes, any line drawn on the level counts.
+  - **Answer:** Yes, when the line is a changed line (Q16). (First answered "any line drawn on the
+    level counts"; changed because a box holding one change kept every box it uses on screen.)
 - **Q6** (4.1): Does Diffs Only apply only to the level on screen when it's turned on, or to every
   level the user visits while it's on?
   - **Answer:** Every level, like the other View toggles.
@@ -272,6 +279,12 @@ read option, like the existing Hide and View toggles, which the domain docs don'
   - **Answer:** Each shown item says whether it has connected items that were left out.
 - **Q15** (8.3): What should happen if an agent asks for a diffs-only read without naming a plan?
   - **Answer:** Refuse with a clear failure saying diffs only needs a plan.
+- **Q16** (3, 3.2, 3.3): Should an unchanged node stay just because a line joins it to a diff node?
+  - **Answer:** No. It stays only when that line is itself added, removed or changed by the plan.
+    An unchanged node joined to diff nodes only by unchanged lines is hidden. In a method flow,
+    only the changed steps and the steps holding them stay. (Asked after trying the app: on a plan
+    that removes authorization, a build unit holding one change kept every namespace it uses on
+    screen.)
 
 ## Completion checks
 

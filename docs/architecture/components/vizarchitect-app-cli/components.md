@@ -38,10 +38,10 @@ reads its arguments, makes a `CommandCall` with `CliOptions.CallFrom`, and hands
 | `LinkCommands` | `link list`, `targets`, `add`, `remove`, `revert` |
 | `CodeCommands` | `code generate`, `refresh-all`, `grouping`, `kinds`, `add`, `edit`, `move`, `remove`, `revert` |
 | `PackageCommands` | `package add`, `edit`, `remove`, `revert` |
-| `FlowCommands` | `flow show` (`--platform-libraries`), `add` (`--kind`, `--uses`, `--step-text`, `--name`, `--parent`, `--branch`, `--after`), `edit` (`--uses`, `--step-text`, `--name`), `move` (`--parent`, `--branch`, `--after`), `remove`, `revert`: a member box, then (but for `show` and `add`) a step key |
+| `FlowCommands` | `flow show` (`--platform-libraries`, `--diffs-only`), `add` (`--kind`, `--uses`, `--step-text`, `--name`, `--parent`, `--branch`, `--after`), `edit` (`--uses`, `--step-text`, `--name`), `move` (`--parent`, `--branch`, `--after`), `remove`, `revert`: a member box, then (but for `show` and `add`) a step key |
 | `PackageGroupCommands` | `package-group list`, `show`, `add`, `edit`, `remove`, `revert`, `join`, `leave`: lists, shows, makes, changes and ungroups package groups, and moves packages in and out of them |
 | `CodeLocationCommands` | `code-location show`, `set`, `pick` |
-| `MapCommands` | `map show` |
+| `MapCommands` | `map show` (with `--diffs-only`) |
 | `FindCommand` | `find` |
 | `PatternCommands` | `patterns list` |
 | `LockCommands` | `lock`, `unlock` |
@@ -62,7 +62,7 @@ by path, such as `components.id`), and `CommandFailures` the failure lists sever
 `package-group show`), `Change`, `Create`, `Lock`).
 `CommandNames.Move` and `OptionNames.Kind` and `Parent` are shared by the `code` and `flow`
 groups; `OptionNames` also holds the flow's `Uses`, `StepText` (`--step-text`, since `--text` is
-the global readable-output switch), `Branch` and `After`. `CliOptions` also holds the recursive
+the global readable-output switch), `Branch` and `After`. `OptionNames.DiffsOnly` (`--diffs-only`) is used by `map show` and `flow show`; `map show` declares `CommandFailures.ReadRefusable`, since Core refuses a diffs-only read with no plan. `CliOptions` also holds the recursive
 `--plan` and `--no-plan`, resolved by `PlanChoice` (`--plan`, else `VIZARCHITECT_PLAN`, unless
 `--no-plan`). `PlanOptions` holds only `system edit`'s plan options (`--start-plan`,
 `--plan-title`, `--plan-description`, `--plan-link`, `--plan-new-id`, `--delete-plan`).
@@ -120,6 +120,7 @@ and `planProblem`. `flow show` prints a `FlowOutput` (the member, its path, the 
 the class boxes): each node a `FlowNodeOutput` (path, copy key, kind, name, text, what it uses,
 its class box, its `FlowBranchOutput`s, the arrow back's target, its step key, and its code
 location as the same `code` object a map box has), and each class box a `FlowClassBoxOutput`.
+`BoxOutput` and `FlowNodeOutput` carry `hasLeftOutNeighbors`, set only for a diffs-only read.
 `FlowKindText` writes and reads a node's kind (`member-use`, `try-block`, …). Package groups add
 `PackageGroupOutput`, `SinglePackageGroupOutput` and `PackageGroupListOutput`.
 

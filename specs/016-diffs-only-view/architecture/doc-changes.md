@@ -21,8 +21,8 @@ No new service, shared module or test suite. No change to `service-level-diagram
 ## `modules/VizArchitect.Core.md`
 
 - **Project layout**, `Planning/`: add "`DiffFocus` works out which boxes stay under Diffs Only:
-  diff boxes (any plan status but unchanged, flagged included), boxes a drawn line joins to one in
-  either direction, and boxes holding those (an expanded box's children; a flow node's
+  diff boxes (any plan status but unchanged, flagged included), boxes a line the plan changes
+  joins to one in either direction, and boxes holding those (an expanded box's children; a flow node's
   ancestors). It's a pure function over a built `CodeMap`, `MethodFlowTree` or the world, giving a
   `DiffFocusResult` (the keys outside, and of the rest, those with an outside neighbor).
   `OpenSystemApi` runs it on every map read while a plan is open; the mappers set the marks, and

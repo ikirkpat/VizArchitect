@@ -161,11 +161,14 @@ public static class OutputMapper
   /// <summary>
   /// One map level.
   /// </summary>
-  public static CodeMapOutput CodeMapOf(CodeScopeRef scope, CodeMapDto map)
+  /// <param name="scope">The level read.</param>
+  /// <param name="map">The level as Core gave it.</param>
+  /// <param name="isDiffsOnly">Whether it was read with <c>--diffs-only</c>, so each box says whether it has neighbors left out.</param>
+  public static CodeMapOutput CodeMapOf(CodeScopeRef scope, CodeMapDto map, bool isDiffsOnly = false)
   {
     string scopeText = ScopeText.Format(scope);
     List<CrumbOutput> path = map.Path.Select(CrumbOf).ToList();
-    List<BoxOutput> boxes = map.Boxes.Select(BoxOf).ToList();
+    List<BoxOutput> boxes = map.Boxes.Select(box => BoxOf(box, isDiffsOnly)).ToList();
     List<LineOutput> lines = map.Lines.Select(LineOf).ToList();
     return new CodeMapOutput(scopeText, path, boxes, lines);
   }
@@ -274,19 +277,22 @@ public static class OutputMapper
   /// <summary>
   /// A member's method flow, as <c>flow show</c> prints it.
   /// </summary>
-  public static FlowOutput FlowOf(CodeBoxRef member, MethodFlowDto flow)
+  /// <param name="member">The member whose flow it is.</param>
+  /// <param name="flow">The flow as Core gave it.</param>
+  /// <param name="isDiffsOnly">Whether it was read with <c>--diffs-only</c>, so each node says whether it has neighbors left out.</param>
+  public static FlowOutput FlowOf(CodeBoxRef member, MethodFlowDto flow, bool isDiffsOnly = false)
   {
     List<CrumbOutput> path = flow.Path.Select(CrumbOf).ToList();
     List<FlowClassBoxOutput> classBoxes = flow.ClassBoxes
       .Select(box => new FlowClassBoxOutput(box.Id, box.Label, ScopeText.Format(box.Type), PlanStatusText.Of(box.PlanStatus)))
       .ToList();
-    return new FlowOutput(ScopeText.Format(member), path, FlowNodeOf(flow.Root), classBoxes);
+    return new FlowOutput(ScopeText.Format(member), path, FlowNodeOf(flow.Root, isDiffsOnly), classBoxes);
   }
 
-  private static FlowNodeOutput FlowNodeOf(FlowNodeDto node)
+  private static FlowNodeOutput FlowNodeOf(FlowNodeDto node, bool isDiffsOnly)
   {
     List<FlowBranchOutput> branches = node.Branches
-      .Select(branch => new FlowBranchOutput(branch.Label, branch.Nodes.Select(FlowNodeOf).ToList()))
+      .Select(branch => new FlowBranchOutput(branch.Label, branch.Nodes.Select(child => FlowNodeOf(child, isDiffsOnly)).ToList()))
       .ToList();
     string? uses = node.Kind == FlowNodeKind.Method || node.Box is not CodeBoxRef box ? null : ScopeText.Format(box);
     return new FlowNodeOutput(
@@ -303,7 +309,8 @@ public static class OutputMapper
       CodeOf(node.Spot),
       node.Step?.Key,
       PlanStatusText.Of(node.PlanStatus),
-      PlanStatusText.ProblemOf(node.PlanStatus));
+      PlanStatusText.ProblemOf(node.PlanStatus),
+      LeftOutNeighborsOf(node.HasLeftOutNeighbors, isDiffsOnly));
   }
 
   private static CrumbOutput CrumbOf(CodeCrumbDto crumb)
@@ -315,13 +322,39 @@ public static class OutputMapper
   /// <summary>
   /// Maps one box on a code level.
   /// </summary>
-  public static BoxOutput BoxOf(CodeBoxDto box)
+  /// <param name="box">The box as Core gave it.</param>
+  /// <param name="isDiffsOnly">Whether it was read with <c>--diffs-only</c>, so it says whether it has neighbors left out.</param>
+  public static BoxOutput BoxOf(CodeBoxDto box, bool isDiffsOnly = false)
   {
     string key = ScopeText.Format(box.Ref);
     string ownership = NameOf(box.Ownership);
-    List<BoxOutput> children = box.Children.Select(BoxOf).ToList();
+    List<BoxOutput> children = box.Children.Select(child => BoxOf(child, isDiffsOnly)).ToList();
     CodeOutput? code = CodeOf(box.Spot);
-    return new BoxOutput(key, box.KindLabel, box.Name, ownership, box.CanExpand, box.IsExpanded, children, code, PlanStatusText.Of(box.PlanStatus), PlanStatusText.ProblemOf(box.PlanStatus));
+    bool? hasLeftOutNeighbors = LeftOutNeighborsOf(box.HasLeftOutNeighbors, isDiffsOnly);
+
+    return new BoxOutput(
+      key,
+      box.KindLabel,
+      box.Name,
+      ownership,
+      box.CanExpand,
+      box.IsExpanded,
+      children,
+      code,
+      PlanStatusText.Of(box.PlanStatus),
+      PlanStatusText.ProblemOf(box.PlanStatus),
+      hasLeftOutNeighbors);
+  }
+
+  // Whether an item has neighbors left out, printed only for a diffs-only read.
+  private static bool? LeftOutNeighborsOf(bool hasLeftOutNeighbors, bool isDiffsOnly)
+  {
+    if (!isDiffsOnly)
+    {
+      return null;
+    }
+
+    return hasLeftOutNeighbors;
   }
 
   private static CodeOutput? CodeOf(CodeSpotDto? spot)

@@ -67,4 +67,7 @@ public static class OptionNames
 
   /// <summary>An external package's name; repeated for several.</summary>
   public const string Package = "--package";
+
+  /// <summary>Reads only what a plan changes, what a changed line joins to it, and what holds them.</summary>
+  public const string DiffsOnly = "--diffs-only";
 }

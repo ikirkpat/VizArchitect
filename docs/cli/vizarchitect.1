@@ -284,6 +284,12 @@ opens a box, as expanding it on the map does.
 Boxes with code to open carry
 .BR code :
 the file, and the line of a type or member, or why it can't be opened.
+.B \-\-diffs-only
+shows, under a plan, only what the plan changes or flags, the boxes a line the plan changes
+joins to those, and the boxes holding them; each box then carries
+.BR hasLeftOutNeighbors .
+With no plan open it fails with
+.BR rule .
 .TP
 .BI "flow show " member
 Show a member's method flow as a tree: its decisions, loops, try blocks, exits and the members it
@@ -305,6 +311,11 @@ its key, which the other
 commands take.
 .B \-\-platform-libraries
 also shows members of platform libraries.
+.B \-\-diffs-only
+shows, under a plan, only the steps the plan changes or flags and the steps holding them; each step then carries
+.BR hasLeftOutNeighbors .
+With no plan open it fails with
+.BR rule .
 .TP
 .BI "find " text
 Find components, build units and code by part of their name, best match first.

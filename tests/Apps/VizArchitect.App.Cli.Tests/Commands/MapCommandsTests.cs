@@ -54,6 +54,65 @@ public class MapCommandsTests
   }
 
   [Fact]
+  public async Task MapShow_DiffsOnlyUnderAPlan_PrintsOnlyKeptBoxesWithHasLeftOutNeighbours()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutInWithAPlan(sessions);
+    CodeBoxRef shipping = ScriptOrdersBillingAndShipping(openSystem);
+    openSystem.OutsideDiffs.Add(shipping);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("map", "show", "--scope", "build-unit:core/api", "--diffs-only", "--plan", "add-payments");
+
+    // Then
+    Assert.True(Assert.Single(openSystem.CodeMapRequests).DiffsOnly);
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    List<JsonElement> boxes = answer.Result.GetProperty("boxes").EnumerateArray().ToList();
+    Assert.Equal(new[] { "Orders", "Billing" }, boxes.Select(box => box.GetProperty("name").GetString()));
+    Assert.False(boxes[0].GetProperty("hasLeftOutNeighbors").GetBoolean());
+    Assert.True(boxes[1].GetProperty("hasLeftOutNeighbors").GetBoolean());
+    JsonElement line = Assert.Single(answer.Result.GetProperty("lines").EnumerateArray());
+    Assert.Equal("node:build-unit:core/api#N:Shop.Billing", line.GetProperty("to").GetString());
+  }
+
+  [Fact]
+  public async Task MapShow_WithoutDiffsOnly_LeavesHasLeftOutNeighboursOut()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutInWithAPlan(sessions);
+    CodeBoxRef shipping = ScriptOrdersBillingAndShipping(openSystem);
+    openSystem.OutsideDiffs.Add(shipping);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("map", "show", "--scope", "build-unit:core/api", "--plan", "add-payments");
+
+    // Then
+    List<JsonElement> boxes = answer.Result.GetProperty("boxes").EnumerateArray().ToList();
+    Assert.Equal(3, boxes.Count);
+    Assert.All(boxes, box => Assert.False(box.TryGetProperty("hasLeftOutNeighbors", out _)));
+  }
+
+  [Fact]
+  public async Task MapShow_DiffsOnlyWithNoPlan_AnswersARuleFailure()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    ScriptOrdersBillingAndShipping(openSystem);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("map", "show", "--scope", "build-unit:core/api", "--diffs-only");
+
+    // Then
+    Assert.Equal(ErrorKinds.Rule, answer.ErrorKind);
+  }
+
+  [Fact]
   public async Task MapShow_BoxWithASpot_PrintsCodeWithFilePathAndLine()
   {
     // Given
@@ -130,6 +189,24 @@ public class MapCommandsTests
     JsonElement box = Assert.Single(answer.Result.GetProperty("boxes").EnumerateArray());
     Assert.Equal("package-group:logging", box.GetProperty("key").GetString());
     Assert.Equal("external", box.GetProperty("ownership").GetString());
+  }
+
+  // Scripts the API level with three namespaces joined Orders → Billing → Shipping; gives back Shipping.
+  private static CodeBoxRef ScriptOrdersBillingAndShipping(FakeOpenSystem openSystem)
+  {
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(SampleSystem.CoreId, SampleSystem.ApiId);
+    CodeScopeRef scope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(api));
+    CodeBoxRef orders = CodeBoxRef.ForNode(api, CodeKey.Parse("N:Shop.Orders"));
+    CodeBoxRef billing = CodeBoxRef.ForNode(api, CodeKey.Parse("N:Shop.Billing"));
+    CodeBoxRef shipping = CodeBoxRef.ForNode(api, CodeKey.Parse("N:Shop.Shipping"));
+    CodeBoxDto ordersBox = new CodeBoxDto(orders, "Orders", "namespace", CodeNodeKind.Namespace, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeBoxDto billingBox = new CodeBoxDto(billing, "Billing", "namespace", CodeNodeKind.Namespace, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeBoxDto shippingBox = new CodeBoxDto(shipping, "Shipping", "namespace", CodeNodeKind.Namespace, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeLineDto ordersToBilling = new CodeLineDto(orders, billing, "references", 1, null);
+    CodeLineDto billingToShipping = new CodeLineDto(billing, shipping, "references", 1, null);
+    CodeMapDto map = new CodeMapDto(new[] { ordersBox, billingBox, shippingBox }, new[] { ordersToBilling, billingToShipping }, Array.Empty<CodeCrumbDto>());
+    openSystem.ScriptCodeMap(scope, map);
+    return shipping;
   }
 
   private static CodeScopeRef ScriptOneTypeBox(FakeOpenSystem openSystem, CodeSpotDto? spot)

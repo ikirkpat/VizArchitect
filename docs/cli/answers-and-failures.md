@@ -79,8 +79,9 @@ Which failures each command can give:
 | Commands | Failures |
 |---|---|
 | `describe`, `man` | `usage`, `disk` |
-| Reads: `system show`, every `list`, `link targets`, `map show`, `find`, `patterns list`, `code-location show`; and `code-location pick`, `unlock` | `usage`, `folder`, `disk` |
-| `flow show` | `usage`, `folder`, `disk`, `rule` (no flow for the member, or its code needs refreshing) |
+| Reads: `system show`, every `list`, `link targets`, `find`, `patterns list`, `code-location show`; and `code-location pick`, `unlock` | `usage`, `folder`, `disk` |
+| `map show` | `usage`, `folder`, `disk`, `rule` (`--diffs-only` with no plan open: "Diffs only needs an open plan.") |
+| `flow show` | `usage`, `folder`, `disk`, `rule` (no flow for the member, its code needs refreshing, or `--diffs-only` with no plan open: "Diffs only needs an open plan.") |
 | `package-group show` | `usage`, `folder`, `disk`, `rule` (no group with that ID) |
 | Changes: `system edit`, every `add`, `edit`, `move`, `remove` and `revert`, `package-group join` and `leave`, `code generate`, `code refresh-all`, `code grouping`, `code-location set` | `usage`, `folder`, `disk`, `rule`, `locked` |
 | `system create` | `usage`, `disk`, `rule` |
@@ -253,7 +254,7 @@ The `rule` failures the `package-group` commands give:
 
 ```text
 { scope, path: [{ name, scope }],
-  boxes: [{ key, kind, name, ownership, canOpen, isOpen, children: [...], code?: { file?, path?, line?, problem? } }],
+  boxes: [{ key, kind, name, ownership, canOpen, isOpen, children: [...], code?: { file?, path?, line?, problem? }, hasLeftOutNeighbors? }],
   lines: [{ from, to, pattern?, count, isRollUp, breakdown: [{ pattern, count, below: [...] }], mismatch?, isMissingReference }] }
 ```
 
@@ -276,6 +277,7 @@ The `rule` failures the `package-group` commands give:
 | `boxes.code.path` | Its file as a path inside the system's code location, the same on every machine. |
 | `boxes.code.line` | The line of its name in that file, starting at 1. Only on types and members. |
 | `boxes.code.problem` | Why its code can't be opened: no code location set on this machine, the file isn't there, or its build unit needs refreshing first. |
+| `boxes.hasLeftOutNeighbors` | Whether a box joined to it by a line was left out. Only with `--diffs-only`. |
 | `lines` | The lines between the boxes. |
 | `lines.from`, `lines.to` | The boxes it starts and ends at. |
 | `lines.pattern` | The name of the pattern it follows, if any. |
@@ -292,7 +294,7 @@ The `rule` failures the `package-group` commands give:
 ```text
 { member, path: [{ name, scope }],
   root: { path, copyKey, kind, name, text?, uses?, classBox?, branches: [{ label?, nodes: [...] }],
-          loopsBackTo?, isCollapsed, code?, step? },
+          loopsBackTo?, isCollapsed, code?, step?, hasLeftOutNeighbors? },
   classBoxes: [{ id, label, type }] }
 ```
 
@@ -317,6 +319,7 @@ The `rule` failures the `package-group` commands give:
 | `root.isCollapsed` | Whether the node's branches are hidden: a used member's own flow isn't shown here; run `flow show` on its `uses` to walk into it. |
 | `root.code` | Where its code is, as on a `map show` box. |
 | `root.step` | The step's key in its member's flow, as `flow edit`, `move`, `remove` and `revert` take it. Left out on nodes that aren't steps. |
+| `root.hasLeftOutNeighbors` | Whether a node next to it was left out. Only with `--diffs-only`. |
 | `classBoxes` | The boxes for the types whose members the flow uses. |
 | `classBoxes.id` | The box's ID, as the nodes' `classBox` names it. |
 | `classBoxes.label` | The type's name with where it lives. |

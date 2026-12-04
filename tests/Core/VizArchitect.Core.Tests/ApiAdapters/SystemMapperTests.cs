@@ -41,6 +41,25 @@ public class SystemMapperTests
   }
 
   [Fact]
+  public void ToDto_UnderAPlan_MarksExternalSystemsOutsideTheDiffs()
+  {
+    // Given
+    SoftwareSystem system = ShopWithALink();
+    system.AddExternalSystem(ItemId.Parse("mail"), "Mail", null);
+    PlannedSystem planned = OverlayMerge.Build(system, PlanWith(
+      PlanEntry.For(Core.Planning.PlanItemRef.ForExternalSystem(ItemId.Parse("bank")), PlanEntryChange.Added, Fields((PlanFields.Name, "Bank")))));
+
+    // When
+    SystemDto dto = SystemMapper.ToDto(planned.Shown, NoMarks, planned);
+
+    // Then
+    ExternalSystemDto bank = dto.ExternalSystems.Single(external => external.Name == "Bank");
+    ExternalSystemDto mail = dto.ExternalSystems.Single(external => external.Name == "Mail");
+    Assert.False(bank.IsOutsideDiffs);
+    Assert.True(mail.IsOutsideDiffs);
+  }
+
+  [Fact]
   public void ToDto_AFlaggedItem_HasItsProblem()
   {
     // Given

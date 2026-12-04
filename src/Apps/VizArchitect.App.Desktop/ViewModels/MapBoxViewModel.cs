@@ -26,15 +26,18 @@ public sealed class MapBoxViewModel
   /// <param name="ownership">Who owns the item; the open system unless it's an external system.</param>
   /// <param name="status">For a build unit, what its box says about its code; otherwise null.</param>
   /// <param name="planStatus">The item's statuses under the open plan; null with no plan open.</param>
+  /// <param name="isOutsideDiffs">Whether Diffs Only hides the item under the open plan.</param>
   public MapBoxViewModel(
     ItemId id,
     string name,
     string? previousKey = null,
     BoxOwnership ownership = BoxOwnership.Owned,
     BoxStatus? status = null,
-    PlanStatusDto? planStatus = null)
+    PlanStatusDto? planStatus = null,
+    bool isOutsideDiffs = false)
   {
     PlanStatus = planStatus;
+    IsOutsideDiffs = isOutsideDiffs;
     Id = id;
     Key = id.Value;
     Name = name;
@@ -76,6 +79,7 @@ public sealed class MapBoxViewModel
     LayoutGroupKey = KeyOf(CodeBoxRef.ForOwner(box.Ref.Owner));
     Spot = box.Spot;
     HasFlow = box.HasFlow;
+    IsOutsideDiffs = box.IsOutsideDiffs;
   }
 
   // A box on a method flow level: a node of the flow, or a class box around some of them. One
@@ -94,6 +98,7 @@ public sealed class MapBoxViewModel
     PlanStatusDto? planStatus,
     FlowNodeDto? flowNode = null)
   {
+    IsOutsideDiffs = flowNode?.IsOutsideDiffs == true;
     CanExpand = canCollapse;
     IsFlowCollapsed = isCollapsed;
     FlowNode = flowNode;
@@ -138,6 +143,7 @@ public sealed class MapBoxViewModel
     FlowPath = source.FlowPath;
     ClassBoxId = source.ClassBoxId;
     IsFlowCollapsed = source.IsFlowCollapsed;
+    IsOutsideDiffs = source.IsOutsideDiffs;
   }
 
   /// <summary>
@@ -210,6 +216,12 @@ public sealed class MapBoxViewModel
 
     return ownerKey + NodeKeySeparator + box.Key.Value;
   }
+
+  /// <summary>
+  /// Whether Diffs Only hides the box under the open plan, as Core marks it: it isn't changed by
+  /// the plan, joined by a line to a box that is, or holding one. Always false with no plan open.
+  /// </summary>
+  public bool IsOutsideDiffs { get; }
 
   /// <summary>
   /// The item's statuses under the open plan; null with no plan open.

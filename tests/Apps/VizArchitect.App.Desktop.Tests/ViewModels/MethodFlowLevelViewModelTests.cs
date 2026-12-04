@@ -527,6 +527,39 @@ public class MethodFlowLevelViewModelTests
     Assert.False(noPlanLevel.RemoveSelectedCommand.CanExecute(null));
   }
 
+  [Fact]
+  public void Reload_UnderAPlan_CarriesIsOutsideDiffs()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithFlowUnderPlan(EditableFlow());
+    openSystem.OutsideDiffsFlowPaths.Add("0.2");
+
+    // When
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+
+    // Then
+    Assert.True(BoxAt(level, "0.2").IsOutsideDiffs);
+    Assert.False(BoxAt(level, "0.0").IsOutsideDiffs);
+  }
+
+  [Fact]
+  public void NodeMenu_WhileDiffsOnlyWithAHiddenNeighbour_HasShowConnectedNodes()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithFlowUnderPlan(EditableFlow());
+    openSystem.OutsideDiffsFlowPaths.Add("0.2");
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+    level.IsDiffsOnly = true;
+
+    // When
+    level.Selection.Replace(BoxAt(level, "0"));
+
+    // Then
+    Assert.DoesNotContain(level.Boxes, box => box.FlowPath == "0.2");
+    MapMenuItemViewModel item = Assert.Single(level.BoxMenuItems, candidate => candidate.Header == MapText.ShowConnectedNodes);
+    Assert.Same(level.ShowConnectedNodesCommand, item.Command);
+  }
+
   // Place uses Save, decides on paid (with a use of Load, else nothing), then returns.
   private static MethodFlowDto EditableFlow()
   {

@@ -731,12 +731,15 @@ freshly opened map level does.
 - **Takes:** `--scope <scope>` **required**, `--open <box>` (show a box open, as expanding it on
   the map does; give it once per box), `--packages` (show external packages),
   `--platform-libraries` (show platform libraries among the packages), `--no-other-build-units`
-  (below a build unit, leave out other build units and their links).
+  (below a build unit, leave out other build units and their links), `--diffs-only` (under a
+  plan, show only what the plan changes or flags, the boxes a line the plan changes joins to
+  those, one step out, and the boxes holding them; needs `--plan`).
 - **Prints:** `{ scope, path, boxes, lines }`. Boxes with code to open (a build unit whose code
   path is a file, a code file, a type or a member) carry `code`: its `file` and `path`, the `line`
-  of a type or member, or the `problem` that stops it opening. See
+  of a type or member, or the `problem` that stops it opening. With `--diffs-only`, each box
+  carries `hasLeftOutNeighbors`: whether a box joined to it by a line was left out. See
   [answers-and-failures.md](answers-and-failures.md#map-level).
-- **Fails with:** `usage`, `folder`, `disk`.
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (`--diffs-only` with no plan open).
 
 ```console
 $ vizarchitect map show --scope component:orders
@@ -783,13 +786,16 @@ the desktop app: the member's own steps, with each member it uses closed (`isCol
 showing only the inner functions passed to it). To walk further, run `flow show` again on a used
 member's `uses`; only what's walked into is read.
 
-- **Takes:** `<member>`, `--platform-libraries` (also show members of platform libraries).
+- **Takes:** `<member>`, `--platform-libraries` (also show members of platform libraries),
+  `--diffs-only` (under a plan, show only the steps the plan changes or flags and the steps
+  holding them; needs `--plan`).
 - **Prints:** `{ member, path, root, classBoxes }`. `root` is the node for the member, and every
   node below it has the same shape: `{ path, copyKey, kind, name, text?, uses?, classBox?,
-  branches: [{ label?, nodes }], loopsBackTo?, isCollapsed, code?, step? }`. See
+  branches: [{ label?, nodes }], loopsBackTo?, isCollapsed, code?, step?, hasLeftOutNeighbors? }`.
+  `hasLeftOutNeighbors` is printed only with `--diffs-only`. See
   [answers-and-failures.md](answers-and-failures.md#method-flow).
-- **Fails with:** `usage`, `folder`, `disk`, `rule` (such as a member with no flow, or code that
-  needs refreshing first).
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (such as a member with no flow, code that
+  needs refreshing first, or `--diffs-only` with no plan open).
 
 ```console
 $ vizarchitect flow show node:build-unit:orders/api#M:Shop.Orders.Order.Place --plan add-payments

@@ -64,6 +64,20 @@ components, build units, namespaces or folders, and types. Each entry has `item`
 `planStatus`, `what` (what a rename or move was from), `level` (the `map show --scope` that shows
 it) and `children`. See [answers-and-failures.md](../answers-and-failures.md#plans).
 
+## Focus on the changes
+
+```console
+$ vizarchitect map show --scope component:orders --diffs-only
+```
+
+With `--diffs-only`, a level shows only what the plan changes or flags, the boxes a line the plan
+adds, removes or changes joins to those (one step out, either way), and the boxes holding them. A
+box joined to a change only by unchanged lines is left out, and so is a step next to a changed
+step in a method flow. Every box shown carries
+`hasLeftOutNeighbors`: when it's `true`, a box joined to it was left out; run `map show` without
+`--diffs-only` to see it. `flow show --diffs-only` does the same for a method flow. With no plan
+open, both fail with `rule`: "Diffs only needs an open plan."
+
 ## When a change no longer lines up
 
 The system can change after you plan, for example when code is generated or refreshed. Each time a

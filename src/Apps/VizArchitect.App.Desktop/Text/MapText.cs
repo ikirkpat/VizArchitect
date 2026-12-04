@@ -357,4 +357,12 @@ public static class MapText
 
   /// <summary>The details panel's Apply button.</summary>
   public const string DetailsApply = "Apply";
+
+  /// <summary>
+  /// The box menu's item that brings back the hidden boxes joined to the box by a line, one step out.
+  /// </summary>
+  public const string ShowConnectedNodes = "Show Connected Nodes";
+
+  /// <summary>What a level says when Diffs Only hid every box on it.</summary>
+  public const string DiffsOnlyEmptyHint = "Nothing in this plan changes here.";
 }

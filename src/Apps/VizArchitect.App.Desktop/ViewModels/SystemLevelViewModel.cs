@@ -72,15 +72,22 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   /// <inheritdoc />
   protected override Task ReloadAsync(IReadOnlyList<ItemIdChange> idChanges)
   {
+    CodeMapDto codeMap = SystemCodeMap();
+    HashSet<string> outsideDiffs = codeMap.Boxes
+      .Where(box => box.IsOutsideDiffs && box.Ref.Owner.ComponentId is not null)
+      .Select(box => KeyOfComponentBox(box.Ref))
+      .ToHashSet();
+
     List<MapBoxViewModel> boxes = new List<MapBoxViewModel>();
     foreach (ComponentDto component in OpenSystem.Current.Components)
     {
       string? previousKey = PreviousKeyOf(idChanges, ItemKind.Component, null, component.Id);
-      boxes.Add(new MapBoxViewModel(component.Id, component.Name, previousKey, planStatus: component.PlanStatus));
+      bool isOutsideDiffs = outsideDiffs.Contains(component.Id.Value);
+      boxes.Add(new MapBoxViewModel(component.Id, component.Name, previousKey, planStatus: component.PlanStatus, isOutsideDiffs: isOutsideDiffs));
     }
 
     ReplaceBoxes(boxes);
-    ReplaceLines(CodeLinesBetweenComponents());
+    ReplaceLines(codeMap.Lines.Select(line => LineFor(line, KeyOfComponentBox)));
     return Task.CompletedTask;
   }
 
@@ -88,22 +95,20 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   /// <remarks>Show Breakdown on a "references code in" line.</remarks>
   protected override IReadOnlyList<MapMenuItemViewModel> LevelLineMenuItems => BreakdownMenuItems().ToList();
 
-  // The "references code in" lines Core rolls up from the code links between components, drawn
-  // between their boxes, which are keyed by the components' IDs.
-  private IEnumerable<MapLineViewModel> CodeLinesBetweenComponents()
+  // The System level as Core works it out: the "references code in" lines it rolls up from the
+  // code links between components, and, under a plan, which component boxes Diffs Only hides.
+  // Empty when Core refuses it.
+  private CodeMapDto SystemCodeMap()
   {
     CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForSystem(), Array.Empty<CodeBoxRef>(), false);
-    CodeMapDto map;
     try
     {
-      map = OpenSystem.CodeMapFor(request);
+      return OpenSystem.CodeMapFor(request);
     }
     catch (DomainRuleException)
     {
-      return Array.Empty<MapLineViewModel>();
+      return new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>());
     }
-
-    return map.Lines.Select(line => LineFor(line, KeyOfComponentBox));
   }
 
   private static string KeyOfComponentBox(CodeBoxRef box) => box.Owner.ComponentId!.Value;

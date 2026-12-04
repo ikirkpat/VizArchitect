@@ -81,6 +81,12 @@ the member, its collapsed paths, the used members it has opened (`Opened`; used 
 any thread: they show the system as of the last `Changed`. Everything else is called on the thread
 that opened the system.
 
+A read can carry screen-only flags that change what it returns, not what it is:
+`CodeMapRequest.DiffsOnly` and `MethodFlowRequest.DiffsOnly` leave out boxes outside a plan's
+diffs. Every box returned under a plan says whether Diffs Only would hide it (`IsOutsideDiffs`,
+also on `SystemDto` and `ExternalSystemDto` for the world level); a diffs-only read says which kept
+boxes had neighbors left out (`HasLeftOutNeighbors`).
+
 A plan is a mode of `IOpenSystem`: `OpenPlan` / `ClosePlan` set `OpenPlanId`, and while it's set,
 today's writes change the plan and reads show the system as planned. Plan-only writes (code nodes,
 packages, `MoveBuildUnit`, and the flow writes `AddFlowStep`, `EditFlowStep`, `MoveFlowStep` and
@@ -107,6 +113,8 @@ A broken rule throws `DomainRuleException`, and a folder that can't be read thro
 `SystemFolderException`. Both come from `VizArchitect.Domain.Common`, with a message written for
 the user. Disk problems let `IOException` and `UnauthorizedAccessException` through. Every member
 lists the exceptions it throws in `<exception>` tags (`IOpenSystem.cs`, `ISystemSessions.cs`).
+`CodeMapFor` and `MethodFlowFor` throw `DomainRuleException` for a `DiffsOnly` read with no plan
+open.
 
 ## The change event carries only what screens need
 

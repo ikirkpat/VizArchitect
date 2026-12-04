@@ -20,6 +20,7 @@ public sealed class MapCommands
   private readonly Option<bool> packagesOption = new Option<bool>("--packages") { Description = CliText.PackagesOption };
   private readonly Option<bool> platformLibrariesOption = new Option<bool>("--platform-libraries") { Description = CliText.PlatformLibrariesOption };
   private readonly Option<bool> noOtherBuildUnitsOption = new Option<bool>("--no-other-build-units") { Description = CliText.NoOtherBuildUnitsOption };
+  private readonly Option<bool> diffsOnlyOption = new Option<bool>(OptionNames.DiffsOnly) { Description = CliText.DiffsOnlyOption };
 
   /// <summary>
   /// Creates the commands' builder.
@@ -47,13 +48,14 @@ public sealed class MapCommands
       CliText.MapShowCommand,
       CliText.MapShowResult,
       ResultFields.Map,
-      CommandFailures.Read);
+      CommandFailures.ReadRefusable);
 
     command.Add(scopeOption);
     command.Add(openOption);
     command.Add(packagesOption);
     command.Add(platformLibrariesOption);
     command.Add(noOtherBuildUnitsOption);
+    command.Add(diffsOnlyOption);
     command.SetAction(parseResult => Show(parseResult));
     return command;
   }
@@ -66,15 +68,19 @@ public sealed class MapCommands
     bool showsPackages = parseResult.GetValue(packagesOption);
     bool showsPlatformLibraries = parseResult.GetValue(platformLibrariesOption);
     bool hidesOtherBuildUnits = parseResult.GetValue(noOtherBuildUnitsOption);
+    bool isDiffsOnly = parseResult.GetValue(diffsOnlyOption);
 
     return runner.Read(call, openSystem =>
     {
       CodeScopeRef scope = ScopeText.ParseScope(scopeText);
       List<CodeBoxRef> expanded = openTexts.Select(ScopeText.ParseBox).ToList();
-      CodeMapRequest request = new CodeMapRequest(scope, expanded, showsPlatformLibraries, showsPackages, !hidesOtherBuildUnits);
+      CodeMapRequest request = new CodeMapRequest(scope, expanded, showsPlatformLibraries, showsPackages, !hidesOtherBuildUnits)
+      {
+        DiffsOnly = isDiffsOnly,
+      };
 
       CodeMapDto map = openSystem.CodeMapFor(request);
-      return OutputMapper.CodeMapOf(scope, map);
+      return OutputMapper.CodeMapOf(scope, map, isDiffsOnly);
     });
   }
 }

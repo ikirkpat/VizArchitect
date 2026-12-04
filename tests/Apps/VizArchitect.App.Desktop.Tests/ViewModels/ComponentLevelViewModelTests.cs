@@ -823,6 +823,33 @@ public class ComponentLevelViewModelTests
     return level;
   }
 
+  [Fact]
+  public void Reload_UnderAPlan_TakesIsOutsideDiffsFromTheCodeMapBox()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ItemId apiId = ItemId.Parse("api");
+    ItemId webId = ItemId.Parse("web");
+    openSystem.AddBuildUnit(OrdersId, apiId, "Orders API", null, null, null);
+    openSystem.AddBuildUnit(OrdersId, webId, "Orders Web", null, null, null);
+    CodeBoxRef api = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, apiId));
+    CodeBoxRef web = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, webId));
+    CodeBoxDto apiBox = new CodeBoxDto(api, "Orders API", "«build unit»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeBoxDto webBox = new CodeBoxDto(web, "Orders Web", "«build unit»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(new[] { apiBox, webBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    ItemId planId = ItemId.Parse("tidy");
+    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.OpenPlan(planId);
+    openSystem.OutsideDiffs.Add(web);
+
+    // When
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
+
+    // Then
+    Assert.True(level.Boxes.Single(box => box.Id == webId).IsOutsideDiffs);
+    Assert.False(level.Boxes.Single(box => box.Id == apiId).IsOutsideDiffs);
+  }
+
   private static FakeOpenSystem NewOpenSystemWithOrders()
   {
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();

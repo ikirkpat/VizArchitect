@@ -22,7 +22,8 @@ public static class SystemMapper
   /// <param name="system">The system.</param>
   /// <param name="markedNew">The build units marked "new" this session.</param>
   /// <param name="planned">
-  /// The open plan's view of the system, whose statuses each item carries; null with no plan open.
+  /// The open plan's view of the system, whose statuses each item carries, and from which the
+  /// system and its external systems are marked when Diffs Only would hide them; null with no plan open.
   /// </param>
   public static SystemDto ToDto(SoftwareSystem system, IReadOnlyCollection<BuildUnitKey> markedNew, PlannedSystem? planned = null)
   {
@@ -31,10 +32,17 @@ public static class SystemMapper
       .ToList();
 
     List<IntegrationDto> integrations = system.Integrations.Select(link => ToDto(link, planned)).ToList();
-    List<ExternalSystemDto> externalSystems = system.ExternalSystems.Select(externalSystem => ToDto(externalSystem, planned)).ToList();
+    DiffFocusResult<ItemId>? focus = null;
+    if (planned is not null)
+    {
+      focus = DiffFocus.ForWorld(system, planned);
+    }
+
+    List<ExternalSystemDto> externalSystems = system.ExternalSystems.Select(externalSystem => ToDto(externalSystem, planned, focus)).ToList();
     List<ExternalPackageDto> externalPackages = system.ExternalPackages.Select(package => ToDto(package, system, planned)).ToList();
     List<PackageGroupDto> packageGroups = system.PackageGroups.Select(group => ToDto(group, planned)).ToList();
     PlanStatusDto? status = PlanMapper.StatusOf(planned, Planning.PlanItemRef.ForSystem(system.Id));
+    bool isOutsideDiffs = focus?.IsOutside(system.Id) == true;
 
     return new SystemDto(
       system.Id,
@@ -48,7 +56,8 @@ public static class SystemMapper
       externalPackages,
       packageGroups,
       system.CodeGrouping,
-      status);
+      status,
+      isOutsideDiffs);
   }
 
   /// <summary>
@@ -350,10 +359,11 @@ public static class SystemMapper
     return new PackageGroupDto(group.Id, group.Name, group.Description, group.PackageNames, status);
   }
 
-  private static ExternalSystemDto ToDto(ExternalSystem externalSystem, PlannedSystem? planned)
+  private static ExternalSystemDto ToDto(ExternalSystem externalSystem, PlannedSystem? planned, DiffFocusResult<ItemId>? focus)
   {
     PlanStatusDto? status = PlanMapper.StatusOf(planned, Planning.PlanItemRef.ForExternalSystem(externalSystem.Id));
-    return new ExternalSystemDto(externalSystem.Id, externalSystem.Name, externalSystem.Description, status);
+    bool isOutsideDiffs = focus?.IsOutside(externalSystem.Id) == true;
+    return new ExternalSystemDto(externalSystem.Id, externalSystem.Name, externalSystem.Description, status, isOutsideDiffs);
   }
 
   private static ItemIdChange? BuildUnitIdChangeOf(EditBuildUnitChange edit)

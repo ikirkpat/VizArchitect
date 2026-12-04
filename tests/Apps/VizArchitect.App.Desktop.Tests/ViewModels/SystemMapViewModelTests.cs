@@ -1130,6 +1130,97 @@ public class SystemMapViewModelTests
   }
 
   [Fact]
+  public void ToggleDiffsOnly_SetsItOnEveryKeptLevel()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    MapLevelViewModel systemLevel = map.Level;
+    map.OpenComponent(ApiRef.ComponentId);
+    MapLevelViewModel componentLevel = map.Level;
+
+    // When
+    map.ToggleDiffsOnly();
+    map.OpenCode(ApiScope());
+    MapLevelViewModel codeLevel = map.Level;
+
+    // Then
+    Assert.True(map.IsDiffsOnly);
+    Assert.True(systemLevel.IsDiffsOnly);
+    Assert.True(componentLevel.IsDiffsOnly);
+    Assert.True(codeLevel.IsDiffsOnly);
+  }
+
+  [Fact]
+  public void ClosePlan_WhileDiffsOnly_TurnsItOffOnEveryLevel()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    OpenPlans(openSystem, "add-payments");
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    MapLevelViewModel systemLevel = map.Level;
+    map.OpenComponent(ApiRef.ComponentId);
+    MapLevelViewModel componentLevel = map.Level;
+    map.ToggleDiffsOnly();
+
+    // When
+    openSystem.ClosePlan();
+
+    // Then
+    Assert.False(map.IsDiffsOnly);
+    Assert.False(systemLevel.IsDiffsOnly);
+    Assert.False(componentLevel.IsDiffsOnly);
+  }
+
+  [Fact]
+  public void OpenAnotherPlan_WhileDiffsOnly_KeepsItOn()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    OpenPlans(openSystem, "add-payments", "tidy-up");
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.ToggleDiffsOnly();
+
+    // When
+    openSystem.OpenPlan(ItemId.Parse("tidy-up"));
+
+    // Then
+    Assert.True(map.IsDiffsOnly);
+    Assert.True(map.Level.IsDiffsOnly);
+  }
+
+  [Fact]
+  public void ShowAllHidden_WhileDiffsOnly_TurnsItOffOnEveryLevel()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    OpenPlans(openSystem, "add-payments");
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    MapLevelViewModel systemLevel = map.Level;
+    map.OpenComponent(ApiRef.ComponentId);
+    map.ToggleDiffsOnly();
+    systemLevel.Selection.Replace(systemLevel.Boxes[0]);
+    systemLevel.HideCommand.Execute(null);
+
+    // When
+    systemLevel.ShowAllHiddenCommand.Execute(null);
+
+    // Then
+    Assert.False(map.IsDiffsOnly);
+    Assert.False(map.Level.IsDiffsOnly);
+  }
+
+  // Gives the system these plans and opens the first.
+  private static void OpenPlans(FakeOpenSystem openSystem, params string[] planIds)
+  {
+    PlanDto[] plans = planIds
+      .Select(id => new PlanDto(ItemId.Parse(id), id, null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch))
+      .ToArray();
+    openSystem.StartWithPlans(plans);
+    openSystem.OpenPlan(plans[0].Id);
+  }
+
+  [Fact]
   public void ShowsOtherBuildUnits_TrueByDefault_CodeLevelsPassIt()
   {
     // Given

@@ -129,6 +129,55 @@ public class PlanTests
     Assert.DoesNotContain(viewModel.Map!.Level.Boxes, box => box.Name == "Shipping");
   }
 
+  [AvaloniaFact]
+  public void DiffsOnly_AddingAChange_ShowsItsBoxRightAway()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = SavedShop();
+    openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
+    openSystem.AnswerCodeMap(request => ComponentBoxesOf(openSystem));
+    openSystem.OutsideDiffs.Add(CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(ItemId.Parse("billing"))));
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt));
+    MainWindow window = OpenWindowOn(openSystem, dialogs);
+    MainWindowViewModel viewModel = (MainWindowViewModel)window.DataContext!;
+    openSystem.OpenPlan(PlanId);
+    Dispatcher.UIThread.RunJobs();
+    viewModel.ToggleDiffsOnlyCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    bool isBillingHidden = viewModel.Map!.Level.Boxes.All(box => box.Name != "Billing");
+
+    // When
+    openSystem.AddComponent(ItemId.Parse("shipping"), "Shipping", null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.True(isBillingHidden);
+    Assert.Equal(new[] { "Shipping" }, viewModel.Map!.Level.Boxes.Select(box => box.Name));
+  }
+
+  // The System level as Core gives it: one box per component.
+  private static CodeMapDto ComponentBoxesOf(FakeOpenSystem openSystem)
+  {
+    List<CodeBoxDto> boxes = openSystem.Current.Components
+      .Select(component => new CodeBoxDto(
+        CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(component.Id)),
+        component.Name,
+        "«component»",
+        null,
+        CodeOwnership.Viewed,
+        true,
+        false,
+        false,
+        Array.Empty<CodeBoxDto>(),
+        null,
+        null,
+        false))
+      .ToList();
+
+    return new CodeMapDto(boxes, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>());
+  }
+
   internal static FakeOpenSystem SavedShop()
   {
     return new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, "/systems/shop", false);

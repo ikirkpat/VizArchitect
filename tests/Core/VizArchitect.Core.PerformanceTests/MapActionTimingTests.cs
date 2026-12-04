@@ -131,6 +131,50 @@ public class MapActionTimingTests
   }
 
   [Fact(Explicit = true)]
+  public async Task ComponentCodeMap_UnderAPlanWithDiffMarks_TakesASecondAtMost()
+  {
+    // Given
+    await using MiReadCopy miRead = await MiReadCopy.Open();
+    miRead.System.AddComponent(ItemId.Parse("payments"), "Payments", null);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForComponent(MiReadCopy.CoreComponentId), Array.Empty<CodeBoxRef>(), false);
+    CodeMapRequest diffsOnlyRequest = request with { DiffsOnly = true };
+    miRead.System.CodeMapFor(request);
+
+    // When
+    Stopwatch stopwatch = Stopwatch.StartNew();
+    CodeMapDto map = miRead.System.CodeMapFor(request);
+    miRead.System.CodeMapFor(diffsOnlyRequest);
+    stopwatch.Stop();
+
+    // Then
+    Assert.Contains(map.Boxes, box => box.IsOutsideDiffs);
+    Assert.True(stopwatch.Elapsed <= MapActionTarget, $"Took {stopwatch.ElapsedMilliseconds} ms; the target is {MapActionTarget.TotalMilliseconds} ms.");
+  }
+
+  [Fact(Explicit = true)]
+  public async Task MethodFlowFor_UnderAPlanWithDiffMarks_TakesOneSecondAtMost()
+  {
+    // Given
+    await using MiReadCopy miRead = await MiReadCopy.OpenRefreshed();
+    MethodFlowRequest request = new MethodFlowRequest(MiReadCopy.CorrectGoals, Array.Empty<string>(), Array.Empty<string>(), true, false);
+    MethodFlowRequest diffsOnlyRequest = request with { DiffsOnly = true };
+    FlowStepRef first = miRead.System.MethodFlowFor(request).Root.Branches[0].Nodes[0].Step!.Value;
+    FlowStepDraft draft = new FlowStepDraft(MiReadCopy.CorrectGoals, FlowNodeKind.Exit, null, "return", null, new FlowPlace(null, 0, first.Key));
+    miRead.System.AddFlowStep(draft);
+    miRead.System.MethodFlowFor(request);
+
+    // When
+    Stopwatch stopwatch = Stopwatch.StartNew();
+    MethodFlowDto flow = miRead.System.MethodFlowFor(request);
+    miRead.System.MethodFlowFor(diffsOnlyRequest);
+    stopwatch.Stop();
+
+    // Then
+    Assert.NotEmpty(flow.Root.Branches);
+    Assert.True(stopwatch.Elapsed <= MapActionTarget, $"Took {stopwatch.ElapsedMilliseconds} ms; the target is {MapActionTarget.TotalMilliseconds} ms.");
+  }
+
+  [Fact(Explicit = true)]
   public async Task CodeMapFor_WithTwentyPackageGroups_StaysUnderTheTarget()
   {
     // Given

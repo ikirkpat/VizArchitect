@@ -46,7 +46,7 @@ files it reads and writes through `VizArchitect.Core`.
   editor Open in Editor uses on this machine; works with no system open and while read-only)), the View menu (Fit to
   View, Reset Layout, the checkable Group Code by Folder (it and every other check item, Line
   Labels' too, keep the menu open when clicked, so several can be changed in a row), Show External Packages, Show Platform
-  Libraries and Show Other Build Units (on a build unit's code levels only), the Line Labels submenu with a checkable entry per integration pattern, the Layout submenu (Top to Bottom, the default: groups of boxes go down the map, each in rows, with the boxes looked at at the top; or Left to Right: groups go across the map, each in columns, with the boxes looked at on the left; switching asks first, since every level is laid out again; screen state, never saved), Hide All Connections (Ctrl+': takes every line off the level shown, kept per level while the system is open and never saved) and Show All Connections, Find… (Ctrl+F: finds any component, build unit or code by part of its name, best match first (how much of the name the search covers), and among equal matches this level's items first, then the ones inside it, then, with Search Entire System checked, the rest; picking one opens its level, selects it and centers the view on it), and Show
+  Libraries and Show Other Build Units (on a build unit's code levels only), Diffs Only (shown only while a plan is open; hides, on every level, every box that isn't changed by the plan, joined to a changed box by a line the plan adds, removes or changes, or holding one (in a method flow, every step that isn't changed or holding a changed step); follows plan edits right away; turning it off undoes only its own hiding; turned off when the plan closes, kept when another opens; screen state, never saved), the Line Labels submenu with a checkable entry per integration pattern, the Layout submenu (Top to Bottom, the default: groups of boxes go down the map, each in rows, with the boxes looked at at the top; or Left to Right: groups go across the map, each in columns, with the boxes looked at on the left; switching asks first, since every level is laid out again; screen state, never saved), Hide All Connections (Ctrl+': takes every line off the level shown, kept per level while the system is open and never saved) and Show All Connections, Find… (Ctrl+F: finds any component, build unit or code by part of its name, best match first (how much of the name the search covers), and among equal matches this level's items first, then the ones inside it, then, with Search Entire System checked, the rest; picking one opens its level, selects it and centers the view on it), and Show
   Hidden… and Show All Hidden) and, once
   a system is open, the map of that system. There is no second main window
   and no tabs: one system is open at a time.
@@ -97,7 +97,14 @@ files it reads and writes through `VizArchitect.Core`.
   Hidden… opens a dialog with a search box (matching any part of a box's name or kind label) over a
   multi-select list of the level's hidden boxes; picking boxes shows them right away. View → Show
   All Hidden shows every one. A box shown again goes back where it was, and the zoom and pan don't
-  change. Hidden boxes are kept per level while the system is open, and never saved.
+  change. Hidden boxes are kept per level while the system is open, and never saved. Diffs Only
+  hides boxes Core marks outside the plan's diffs, on top of Hide's list, except boxes the user
+  brought back. Show Hidden… lists both kinds; Show All Hidden shows every one and turns Diffs
+  Only off. A level whose boxes are all hidden by Diffs Only says "Nothing in this plan changes
+  here." Show Connected Nodes in a box's menu (only when a box joined to it by a line is hidden by
+  Hide or Diffs Only) brings back those boxes, one step out, with or without a plan open; while
+  the level's connections are hidden it also brings back the lines between them. Boxes left off by
+  a View toggle aren't counted.
 - **Plans have their own submenu, under Edit.** Edit → Plan → New Plan…, Open Plan…, Close Plan,
   Edit Plan…, Delete Plan…. The open plan's title shows in the window title and at the top of the change list.
 - **While a plan is open, the window docks three more parts**: the palette above the map (every
@@ -128,7 +135,7 @@ files it reads and writes through `VizArchitect.Core`.
   Open, Edit, Rename, Edit Code, Generate Code / Refresh Code, Expand / Collapse, Remove; code
   boxes: Open, Expand / Collapse; Open in Editor (Ctrl+G / Cmd+G) on build units whose code path is
   a file, code files, types and members of owned build units, shown before Hide; not on
-  namespaces, folders, packages or components; every box also has Hide, then Show Connections To This and Show
+  namespaces, folders, packages or components; every box also has Hide, then Show Connected Nodes (when a connected box is hidden; last on a method flow's nodes, which have no Hide), then Show Connections To This and Show
   Connections From This (enabled while the level's connections are hidden), before Remove where
   there is one; a
   hand-made or saved link: Remove; a line with a mismatch: Refresh; a line with rolled-up code
@@ -373,7 +380,9 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   `LinkEndRef`). Any `IOpenSystem.Changed` ends linking. Each level subscribes to
   `IOpenSystem.Changed`, but reloads only while it's shown (`IsShown`, set by
   `SystemMapViewModel`). A hidden level marks itself out of date, keeps the ID changes it missed,
-  and reloads when it's shown again. `SystemMapViewModel` calls `Close()` on a level it drops,
+  and reloads when it's shown again. Levels don't work out which boxes Diffs Only hides; Core marks
+  them (`IsOutsideDiffs`), and a level hides the marked ones while `IsDiffsOnly` (set on every level
+  by `SystemMapViewModel`), apart from its `shownByHand` set. `SystemMapViewModel` calls `Close()` on a level it drops,
   which stops it listening. `SystemMapViewModel` holds what's on every level (status
   bar, system buttons, breadcrumbs) and the current `Level`, and keeps the world level, the System
   level, and one level object per component visited until the system closes. A new level is a new class.

@@ -6,9 +6,11 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
+using VizArchitect.Core.Api;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.UiTests;
@@ -99,6 +101,76 @@ public class HideTests
     Assert.True(CanvasOf(window).LaidOutBoxes.ContainsKey("billing"));
     Assert.False(CanvasOf(window).LaidOutBoxes.ContainsKey("orders"));
     Assert.Empty(dialogViewModel.Matches);
+  }
+
+  [AvaloniaFact]
+  public void ShowHidden_WhileDiffsOnly_ListsBoxesDiffsOnlyHid()
+  {
+    // Given
+    MainWindow window = ShowSystemLevel(out MainWindowViewModel viewModel, "orders", "billing");
+    OpenAPlanWithBillingOutsideTheDiffs(viewModel);
+    viewModel.ToggleDiffsOnlyCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    bool isBillingHidden = !CanvasOf(window).LaidOutBoxes.ContainsKey("billing");
+    ShowHiddenDialogViewModel dialogViewModel = new ShowHiddenDialogViewModel(viewModel.Map!.Level);
+    ShowHiddenDialog dialog = new ShowHiddenDialog(dialogViewModel);
+    dialog.Show(window);
+    Dispatcher.UIThread.RunJobs();
+    ListBox list = dialog.FindControl<ListBox>(ShowHiddenDialog.HiddenListName)!;
+    HiddenBoxViewModel listed = Assert.Single(dialogViewModel.Matches);
+
+    // When
+    list.SelectedItem = listed;
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.True(isBillingHidden);
+    Assert.Equal("billing", listed.Key);
+    Assert.True(CanvasOf(window).LaidOutBoxes.ContainsKey("billing"));
+    Assert.True(viewModel.IsDiffsOnly);
+  }
+
+  [AvaloniaFact]
+  public void ShowConnectedNodes_BringsBackAHiddenNeighbour()
+  {
+    // Given
+    MainWindow window = ShowSystemLevel(out MainWindowViewModel viewModel, "orders", "billing");
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeBoxRef orders = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(ItemId.Parse("orders")));
+    CodeBoxRef billing = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(ItemId.Parse("billing")));
+    CodeLineDto line = new CodeLineDto(orders, billing, "references code in", 1, null, IsRollUp: true);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForSystem(), new CodeMapDto(Array.Empty<CodeBoxDto>(), new[] { line }, Array.Empty<CodeCrumbDto>()));
+    HideBox(viewModel, "billing");
+    MapLevelViewModel level = viewModel.Map.Level;
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == "orders"));
+    bool isBillingHidden = !CanvasOf(window).LaidOutBoxes.ContainsKey("billing");
+    MapMenuItemViewModel showConnected = Assert.Single(level.BoxMenuItems, item => item.Header == MapText.ShowConnectedNodes);
+
+    // When
+    showConnected.Command.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.True(isBillingHidden);
+    Assert.True(CanvasOf(window).LaidOutBoxes.ContainsKey("billing"));
+    Assert.Empty(level.HiddenBoxes);
+  }
+
+  // Opens a plan under which Core gives the System level's boxes with billing marked outside the
+  // plan's diffs.
+  private static void OpenAPlanWithBillingOutsideTheDiffs(MainWindowViewModel viewModel)
+  {
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeBoxRef orders = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(ItemId.Parse("orders")));
+    CodeBoxRef billing = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(ItemId.Parse("billing")));
+    CodeBoxDto ordersBox = new CodeBoxDto(orders, "orders", "«component»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeBoxDto billingBox = new CodeBoxDto(billing, "billing", "«component»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForSystem(), new CodeMapDto(new[] { ordersBox, billingBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    openSystem.OutsideDiffs.Add(billing);
+    ItemId planId = ItemId.Parse("add-payments");
+    openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.OpenPlan(planId);
+    Dispatcher.UIThread.RunJobs();
   }
 
   private static void HideBox(MainWindowViewModel viewModel, string key)

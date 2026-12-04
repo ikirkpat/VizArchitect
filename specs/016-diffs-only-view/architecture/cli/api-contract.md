@@ -5,7 +5,7 @@ Every command still takes `--system`, `--text` and `--plan` / `--no-plan`. Answe
 
 ```text
 map show [--scope <scope>] [--open <box>]... [...existing options] [--diffs-only]   [CHANGED]
-  --diffs-only: only diff boxes, boxes a line joins to one, and boxes holding those
+  --diffs-only: only diff boxes, boxes a changed line joins to one, and boxes holding those
   result: CodeMapOutput (unchanged) ; BoxOutput + hasLeftOutNeighbors bool (only with --diffs-only)
   errors: usage, rule (+ "Diffs only needs an open plan." with --diffs-only and no plan), folder
 

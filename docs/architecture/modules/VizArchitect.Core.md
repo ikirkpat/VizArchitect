@@ -123,7 +123,15 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   (a `PlanStatusSet`, with ripple-up and the flag's problem; remembered per item, since a planned
   view never changes once built), `Flags`, `EntriesInside` and
   `ChangeTree` (`PlanChangeTree`, which follows the map). `PlanningHelpFinder` picks a build
-  unit's `ICodePlanningHelp` by adapter ID, or plain help. Depends on `Systems/` and
+  unit's `ICodePlanningHelp` by adapter ID, or plain help. `DiffFocus` works out which boxes
+  stay under Diffs Only: diff boxes (any plan status but unchanged, flagged included), boxes a
+  line the plan changes joins to one in either direction (a rolled-up line counts when any link
+  it stands for changed), and boxes holding those (an expanded box's
+  children; a flow node's ancestors). It's a pure function over a built `CodeMap`,
+  `MethodFlowTree` or the world, giving a `DiffFocusResult` (the keys outside, and of the rest,
+  those with an outside neighbor). `OpenSystemApi` runs it on every map read while a plan is open
+  (`SystemMapper` for the world); the mappers set the marks, and a `DiffsOnly` request leaves the
+  outside boxes and their lines out, refused with no plan open. Depends on `Systems/` and
   `VizArchitect.CodePort`.
 - **`Editing/Changes/`** — one class per kind of change (`AddComponentChange`,
   `EditComponentChange`, `RemoveComponentChange`, `AddBuildUnitChange`, `EditBuildUnitChange`,
@@ -595,7 +603,7 @@ on `Systems/SoftwareSystem.cs`). The XML doc comments and user-facing messages a
   and the folder check are integration tested in `Storage/` too, and `JsonCodeEditorSettings` in
   `Settings/`. See [Integration Tests](../test-suites/integration-tests/README.md).
 - `Planning/` is unit tested in `tests/Core/VizArchitect.Core.Tests/Planning/` (`OverlayMergeTests`,
-  `PlanEditorTests`, `PlannedSystemTests`; flow step entries use the `FlowPlans` helpers), plan changes in `Editing/Changes/PlanChangeTests.cs`,
+  `PlanEditorTests`, `PlannedSystemTests`, `DiffFocusTests`; flow step entries use the `FlowPlans` helpers), plan changes in `Editing/Changes/PlanChangeTests.cs`,
   and plan files in `tests/Core/VizArchitect.Core.IntegrationTests/Storage/`.
   `FakeCodePlanningHelp` stands in for a language's help.
 - Test names are `Method_WhatHappens` (for example

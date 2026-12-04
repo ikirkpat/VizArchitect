@@ -61,6 +61,8 @@ public partial class MainWindowViewModel : ObservableObject
   [NotifyCanExecuteChangedFor(nameof(OpenPlanCommand))]
   [NotifyCanExecuteChangedFor(nameof(ClosePlanCommand))]
   [NotifyPropertyChangedFor(nameof(IsPlanOpen))]
+  [NotifyPropertyChangedFor(nameof(IsDiffsOnly))]
+  [NotifyCanExecuteChangedFor(nameof(ToggleDiffsOnlyCommand))]
   private SystemMapViewModel? map;
 
   /// <summary>
@@ -188,6 +190,11 @@ public partial class MainWindowViewModel : ObservableObject
   /// View → Show Other Build Units is checked.
   /// </summary>
   public bool IsShowingOtherBuildUnits => Map?.ShowsOtherBuildUnits == true;
+
+  /// <summary>
+  /// Whether every level hides the boxes outside the open plan's diffs: View → Diffs Only is checked.
+  /// </summary>
+  public bool IsDiffsOnly => Map?.IsDiffsOnly == true;
 
   /// <summary>Whether boxes are laid out top to bottom: View → Layout → Top to Bottom is checked.</summary>
   public bool IsLayingOutTopToBottom => Map?.LayoutOrientation == LayoutOrientation.TopToBottom;
@@ -508,6 +515,10 @@ public partial class MainWindowViewModel : ObservableObject
     OnPropertyChanged(nameof(IsShowingOtherBuildUnits));
   }
 
+  // View → Diffs Only: screen state only, never saved. The item shows only while a plan is open.
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private void ToggleDiffsOnly() => Map!.ToggleDiffsOnly();
+
   [RelayCommand(CanExecute = nameof(CanEditOpenSystem))]
   private async Task NewPlan()
   {
@@ -691,6 +702,13 @@ public partial class MainWindowViewModel : ObservableObject
 
   private void OnMapPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
   {
+    // The map turns Diffs Only on and off, from the menu or when the plan closes.
+    if (args.PropertyName == nameof(SystemMapViewModel.IsDiffsOnly))
+    {
+      OnPropertyChanged(nameof(IsDiffsOnly));
+      return;
+    }
+
     if (args.PropertyName != nameof(SystemMapViewModel.IsGenerating))
     {
       return;

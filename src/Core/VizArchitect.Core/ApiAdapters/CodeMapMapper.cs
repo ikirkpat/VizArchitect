@@ -36,10 +36,19 @@ public static class CodeMapMapper
   /// <summary>
   /// A code level, as a DTO.
   /// </summary>
-  public static CodeMapDto ToDto(CodeMap map)
+  /// <param name="map">The level.</param>
+  /// <param name="focus">Which boxes Diffs Only hides under the open plan; null with no plan open.</param>
+  /// <param name="isDiffsOnly">Whether to leave out the boxes <paramref name="focus"/> hides, and every line to them.</param>
+  public static CodeMapDto ToDto(CodeMap map, DiffFocusResult<CodeBoxKey>? focus = null, bool isDiffsOnly = false)
   {
-    List<CodeBoxDto> boxes = map.Boxes.Select(ToDto).ToList();
-    List<CodeLineDto> lines = map.Lines.Select(ToDto).ToList();
+    IEnumerable<CodeMapLine> shownLines = map.Lines;
+    if (focus is not null && isDiffsOnly)
+    {
+      shownLines = shownLines.Where(line => !focus.IsOutside(line.From) && !focus.IsOutside(line.To));
+    }
+
+    List<CodeBoxDto> boxes = ShownBoxes(map.Boxes, focus, isDiffsOnly).Select(box => ToDto(box, focus, isDiffsOnly)).ToList();
+    List<CodeLineDto> lines = shownLines.Select(ToDto).ToList();
     List<CodeCrumbDto> path = map.Path.Select(ToDto).ToList();
     return new CodeMapDto(boxes, lines, path);
   }
@@ -100,11 +109,24 @@ public static class CodeMapMapper
     return CodeScopeRef.ForSystem();
   }
 
-  private static CodeBoxDto ToDto(CodeMapBox box)
+  // The boxes, without the ones a diffs-only read leaves out.
+  private static IEnumerable<CodeMapBox> ShownBoxes(IEnumerable<CodeMapBox> boxes, DiffFocusResult<CodeBoxKey>? focus, bool isDiffsOnly)
   {
-    List<CodeBoxDto> children = box.Children.Select(ToDto).ToList();
+    if (focus is null || !isDiffsOnly)
+    {
+      return boxes;
+    }
+
+    return boxes.Where(box => !focus.IsOutside(box.Key));
+  }
+
+  private static CodeBoxDto ToDto(CodeMapBox box, DiffFocusResult<CodeBoxKey>? focus, bool isDiffsOnly)
+  {
+    List<CodeBoxDto> children = ShownBoxes(box.Children, focus, isDiffsOnly).Select(child => ToDto(child, focus, isDiffsOnly)).ToList();
     bool isMarkedNew = box.Status?.IsMarkedNew == true;
     BaseTypesDto? baseTypes = ToDto(box.BaseTypes);
+    bool isOutsideDiffs = focus?.IsOutside(box.Key) == true;
+    bool hasLeftOutNeighbors = isDiffsOnly && focus?.HasLeftOutNeighbors(box.Key) == true;
 
     return new CodeBoxDto(
       ToRef(box.Key),
@@ -122,7 +144,9 @@ public static class CodeMapMapper
       baseTypes,
       box.Distance,
       PlanStatus: PlanMapper.ToDto(box.PlanStatus),
-      HasFlow: box.HasFlow);
+      HasFlow: box.HasFlow,
+      IsOutsideDiffs: isOutsideDiffs,
+      HasLeftOutNeighbors: hasLeftOutNeighbors);
   }
 
   private static BaseTypesDto? ToDto(CodeBaseTypes? baseTypes)

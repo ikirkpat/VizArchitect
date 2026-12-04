@@ -252,6 +252,26 @@ public class MainWindowViewModelPlanTests
     Assert.False(Assert.Single(map.PlanChanges.Items).RevertCommand.CanExecute(null));
   }
 
+  [Fact]
+  public async Task ToggleDiffsOnly_FlipsIsDiffsOnly()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, false);
+    openSystem.StartWithPlans(Payments);
+    openSystem.OpenPlanId = PlanId;
+    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    bool isOnAtFirst = viewModel.IsDiffsOnly;
+
+    // When
+    viewModel.ToggleDiffsOnlyCommand.Execute(null);
+
+    // Then
+    Assert.False(isOnAtFirst);
+    Assert.True(viewModel.IsDiffsOnly);
+    Assert.True(viewModel.Map!.IsDiffsOnly);
+  }
+
   private static PlanChangeDto SystemChange()
   {
     PlanStatusDto isModified = new PlanStatusDto(new[] { PlanStatus.Modified }, null);

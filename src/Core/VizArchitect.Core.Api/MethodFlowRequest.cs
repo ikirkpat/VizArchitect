@@ -8,9 +8,13 @@ namespace VizArchitect.Core.Api;
 /// <param name="Opened">The paths of the used members the screen has opened. A used member below the top starts with its own flow closed.</param>
 /// <param name="OpensUsedMembers">Whether every used member's own flow is open, whatever <paramref name="Opened"/> says, to see the whole flow.</param>
 /// <param name="ShowsPlatformLibraries">Whether uses of the platform's own libraries are shown.</param>
+/// <param name="DiffsOnly">
+/// Whether to leave out the nodes outside the open plan's diffs. Needs an open plan.
+/// </param>
 public sealed record MethodFlowRequest(
   CodeBoxRef Member,
   IReadOnlyCollection<string> Collapsed,
   IReadOnlyCollection<string> Opened,
   bool OpensUsedMembers,
-  bool ShowsPlatformLibraries);
+  bool ShowsPlatformLibraries,
+  bool DiffsOnly = false);

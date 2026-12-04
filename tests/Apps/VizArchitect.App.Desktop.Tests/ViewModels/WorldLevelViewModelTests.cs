@@ -511,6 +511,26 @@ public class WorldLevelViewModelTests
     Assert.True(level.HideCommand.CanExecute(null));
   }
 
+  [Fact]
+  public void Reload_UnderAPlan_CarriesIsOutsideDiffs()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
+    ItemId planId = ItemId.Parse("tidy");
+    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.OpenPlan(planId);
+    openSystem.OutsideDiffsSystems.Add(EmailId);
+    openSystem.OutsideDiffsSystems.Add(openSystem.Current.Id);
+
+    // When
+    WorldLevelViewModel level = NewLevel(openSystem);
+
+    // Then
+    Assert.True(level.Boxes.Single(box => box.Id == EmailId).IsOutsideDiffs);
+    Assert.False(level.Boxes.Single(box => box.Id == PaymentsId).IsOutsideDiffs);
+    Assert.True(level.Boxes.Single(box => box.Id == openSystem.Current.Id).IsOutsideDiffs);
+  }
+
   private static WorldLevelViewModel NewLevel(FakeOpenSystem openSystem)
   {
     return new WorldLevelViewModel(openSystem, new ScriptedDialogService(), ShowNothing, new MapActivity(new InlineBackgroundRunner()));

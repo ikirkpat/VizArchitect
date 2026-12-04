@@ -118,7 +118,7 @@ public static class CliText
 
   /// <summary>The shape of <c>map show</c>'s result.</summary>
   public const string MapShowResult =
-    "{ scope, path: [{ name, scope }], boxes: [{ key, kind, name, ownership, canOpen, isOpen, children: [...], code?: { file?, path?, line?, problem? } }], lines: [{ from, to, pattern?, count, isRollUp, breakdown: [{ pattern, count, below: [...] }], mismatch?, isMissingReference }] }";
+    "{ scope, path: [{ name, scope }], boxes: [{ key, kind, name, ownership, canOpen, isOpen, children: [...], code?: { file?, path?, line?, problem? }, hasLeftOutNeighbors? }], lines: [{ from, to, pattern?, count, isRollUp, breakdown: [{ pattern, count, below: [...] }], mismatch?, isMissingReference }] }";
 
   /// <summary>Describes <c>map show --scope</c>.</summary>
   public const string MapScopeOption = "The level to show: " + ScopeForms;
@@ -134,6 +134,14 @@ public static class CliText
 
   /// <summary>Describes <c>map show --no-other-build-units</c>.</summary>
   public const string NoOtherBuildUnitsOption = "Below a build unit, leave out other build units and their links.";
+
+  /// <summary>Describes <c>map show --diffs-only</c> and <c>flow show --diffs-only</c>.</summary>
+  public const string DiffsOnlyOption =
+    "Under a plan, show only what the plan changes or flags, what a line the plan changes joins to those (one step out), and what holds them. Each item shown says whether it has neighbors left out (hasLeftOutNeighbors). Needs --plan.";
+
+  /// <summary>Describes the <c>hasLeftOutNeighbors</c> field of <c>map show</c> and <c>flow show</c>.</summary>
+  public const string HasLeftOutNeighborsField =
+    "Whether a box joined to it by a line was left out by --diffs-only; only with --diffs-only.";
 
   /// <summary>Describes <c>find</c>.</summary>
   public const string FindCommand =
@@ -1032,7 +1040,7 @@ public static class CliText
 
   /// <summary>The shape of <c>flow show</c>'s result.</summary>
   public const string FlowShowResult =
-    "{ member, path: [{ name, scope }], root: { path, copyKey, kind, name, text?, uses?, classBox?, branches: [{ label?, nodes: [...] }], loopsBackTo?, isCollapsed, code?, step? }, classBoxes: [{ id, label, type }] }";
+    "{ member, path: [{ name, scope }], root: { path, copyKey, kind, name, text?, uses?, classBox?, branches: [{ label?, nodes: [...] }], loopsBackTo?, isCollapsed, code?, step?, hasLeftOutNeighbors? }, classBoxes: [{ id, label, type }] }";
 
   /// <summary>Describes a flow command's member argument.</summary>
   public const string FlowMemberArgument = "The member whose flow it is, written node:<build unit>#<code key>.";

@@ -388,6 +388,33 @@ public class SystemLevelViewModelTests
     Assert.True(level.HideCommand.CanExecute(null));
   }
 
+  [Fact]
+  public void Reload_UnderAPlan_TakesIsOutsideDiffsFromTheCodeMapBox()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystem();
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId billingId = ItemId.Parse("billing");
+    openSystem.AddComponent(ordersId, "Orders", null);
+    openSystem.AddComponent(billingId, "Billing", null);
+    CodeBoxRef orders = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(ordersId));
+    CodeBoxRef billing = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(billingId));
+    CodeBoxDto ordersBox = new CodeBoxDto(orders, "Orders", "«component»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeBoxDto billingBox = new CodeBoxDto(billing, "Billing", "«component»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForSystem(), new CodeMapDto(new[] { ordersBox, billingBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    ItemId planId = ItemId.Parse("tidy");
+    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.OpenPlan(planId);
+    openSystem.OutsideDiffs.Add(billing);
+
+    // When
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing, new MapActivity(new InlineBackgroundRunner()));
+
+    // Then
+    Assert.True(level.Boxes.Single(box => box.Id == billingId).IsOutsideDiffs);
+    Assert.False(level.Boxes.Single(box => box.Id == ordersId).IsOutsideDiffs);
+  }
+
   private static void OpenNothing(ItemId componentId)
   {
   }

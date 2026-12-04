@@ -132,6 +132,26 @@ public class DescribeCommandTests
   }
 
   [Fact]
+  public async Task Describe_MapShowAndFlowShow_ListDiffsOnlyAndHasLeftOutNeighbours()
+  {
+    // Given
+    CliRun run = new CliRun(new FakeSystemSessions());
+
+    // When
+    CliAnswer answer = await run.Run("describe");
+
+    // Then
+    List<JsonElement> commands = answer.Result.GetProperty("commands").EnumerateArray().ToList();
+    JsonElement mapShow = CommandAt(commands, "map show");
+    JsonElement flowShow = CommandAt(commands, "flow show");
+    Assert.Contains("--diffs-only", OptionNamesOf(mapShow));
+    Assert.Contains("--diffs-only", OptionNamesOf(flowShow));
+    Assert.Contains("boxes.hasLeftOutNeighbors", FieldNamesOf(mapShow));
+    Assert.Contains("root.hasLeftOutNeighbors", FieldNamesOf(flowShow));
+    Assert.Contains("rule", FailureKindsOf(mapShow));
+  }
+
+  [Fact]
   public async Task Describe_ResultFieldsAreFieldsOfTheResultShape()
   {
     // Given
@@ -199,6 +219,13 @@ public class DescribeCommandTests
   private static JsonElement CommandAt(List<JsonElement> commands, string path)
   {
     return commands.Single(command => command.GetProperty("path").GetString() == path);
+  }
+
+  private static List<string?> OptionNamesOf(JsonElement command)
+  {
+    return command.GetProperty("options").EnumerateArray()
+      .Select(option => option.GetProperty("name").GetString())
+      .ToList();
   }
 
   private static List<string?> FieldNamesOf(JsonElement command)

@@ -83,6 +83,12 @@ public static class WindowText
   /// </summary>
   public const string ShowOtherBuildUnits = "Show _Other Build Units";
 
+  /// <summary>
+  /// View menu: hides, on every level, the boxes the open plan doesn't change, join by a line to a
+  /// change, or hold one. Shown only while a plan is open.
+  /// </summary>
+  public const string DiffsOnly = "_Diffs Only";
+
   /// <summary>View menu: a submenu with one entry per pattern, each showing or hiding its lines' labels.</summary>
   public const string LineLabels = "_Line Labels";
 

@@ -20,6 +20,7 @@ namespace VizArchitect.Core.Api;
 /// <param name="PackageGroups">The named groups of its external packages, in the order they were added.</param>
 /// <param name="CodeGrouping">How build units' code is grouped on the map.</param>
 /// <param name="PlanStatus">What the open plan does to it; null with no plan open.</param>
+/// <param name="IsOutsideDiffs">With a plan open, whether Diffs Only would hide its box on the world level.</param>
 public sealed record SystemDto(
   ItemId Id,
   string Name,
@@ -32,4 +33,5 @@ public sealed record SystemDto(
   IReadOnlyList<ExternalPackageDto> ExternalPackages,
   IReadOnlyList<PackageGroupDto> PackageGroups,
   CodeGrouping CodeGrouping,
-  PlanStatusDto? PlanStatus = null);
+  PlanStatusDto? PlanStatus = null,
+  bool IsOutsideDiffs = false);

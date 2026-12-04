@@ -15,10 +15,15 @@ namespace VizArchitect.Core.Api;
 /// Whether, below a build unit or a node in one, other build units and the links to and from them
 /// are shown. The component level always shows them.
 /// </param>
+/// <param name="DiffsOnly">
+/// Whether to leave out the boxes outside the open plan's diffs, and every line to them. Needs an
+/// open plan.
+/// </param>
 public sealed record CodeMapRequest(
   CodeScopeRef Scope,
   IReadOnlyCollection<CodeBoxRef> Expanded,
   bool ShowsPlatformLibraries,
   bool ShowsExternalPackages = true,
   bool ShowsOtherBuildUnits = true,
-  IReadOnlyCollection<CodeBoxRef>? Collapsed = null);
+  IReadOnlyCollection<CodeBoxRef>? Collapsed = null,
+  bool DiffsOnly = false);

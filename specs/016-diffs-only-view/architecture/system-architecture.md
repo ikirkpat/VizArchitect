@@ -34,7 +34,9 @@ kind of hiding are screen state; the command-line read stands on its own.
 - **One rule, in Core (D1).** `DiffFocus` decides which nodes stay. A node stays when one of these
   is true:
   - it's a diff node: any plan status but "unchanged", flagged ones included;
-  - a line drawn on the level joins it to a diff node, in either direction, rolled up or not;
+  - a changed line drawn on the level (one the plan adds, removes or changes; for a rolled-up
+    line, any link it stands for) joins it to a diff node, in either direction. Unchanged lines
+    keep nothing, and the joins between flow steps are never changed;
   - it holds a node that stays (an expanded box's children; in a method flow, a node's
     ancestors).
 

@@ -20,6 +20,7 @@ public sealed class FlowCommands
   private readonly CliOptions options;
   private readonly SystemFolderRunner runner;
   private readonly Option<bool> platformLibrariesOption = new Option<bool>("--platform-libraries") { Description = CliText.PlatformLibrariesOption };
+  private readonly Option<bool> diffsOnlyOption = new Option<bool>(OptionNames.DiffsOnly) { Description = CliText.DiffsOnlyOption };
 
   /// <summary>
   /// Creates the commands' builder.
@@ -57,18 +58,24 @@ public sealed class FlowCommands
 
     command.Add(memberArgument);
     command.Add(platformLibrariesOption);
+    command.Add(diffsOnlyOption);
     command.SetAction(parseResult =>
     {
       CommandCall call = options.CallFrom(parseResult);
       string memberText = parseResult.GetRequiredValue(memberArgument);
       bool showsPlatformLibraries = parseResult.GetValue(platformLibrariesOption);
+      bool isDiffsOnly = parseResult.GetValue(diffsOnlyOption);
 
       return runner.Read(call, openSystem =>
       {
         CodeBoxRef member = ScopeText.ParseBox(memberText);
-        MethodFlowRequest request = new MethodFlowRequest(member, Array.Empty<string>(), Array.Empty<string>(), false, showsPlatformLibraries);
+        MethodFlowRequest request = new MethodFlowRequest(member, Array.Empty<string>(), Array.Empty<string>(), false, showsPlatformLibraries)
+        {
+          DiffsOnly = isDiffsOnly,
+        };
+
         MethodFlowDto flow = openSystem.MethodFlowFor(request);
-        return OutputMapper.FlowOf(member, flow);
+        return OutputMapper.FlowOf(member, flow, isDiffsOnly);
       });
     });
 

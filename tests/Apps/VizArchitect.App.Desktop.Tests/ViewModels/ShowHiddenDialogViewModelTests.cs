@@ -66,6 +66,26 @@ public class ShowHiddenDialogViewModelTests
     Assert.Equal("Billing", Assert.Single(level.HiddenBoxes).Name);
   }
 
+  [Fact]
+  public void PickingABoxHiddenByDiffsOnly_ShowsItWhileDiffsOnlyStaysOn()
+  {
+    // Given
+    FakeOpenSystem openSystem = MapLevelViewModelTests.ShopWithBillingOutsideTheDiffs();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.IsDiffsOnly = true;
+    ShowHiddenDialogViewModel dialog = new ShowHiddenDialogViewModel(level);
+    HiddenBoxViewModel billing = Assert.Single(dialog.Matches);
+
+    // When
+    dialog.Show(new[] { billing });
+    level.Refresh();
+
+    // Then
+    Assert.True(level.IsDiffsOnly);
+    Assert.Contains(level.Boxes, box => box.Key == billing.Key);
+    Assert.Empty(level.HiddenBoxes);
+  }
+
   private static SystemLevelViewModel LevelWithHidden(params string[] names)
   {
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
