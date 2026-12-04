@@ -42,7 +42,7 @@ files it reads and writes through `VizArchitect.Core`.
 ### The screen
 
 - **One main window, one menu bar.** The main window holds the File menu (New system, Open system,
-  Save, Exit), the Edit menu (Edit System Code Location, Refresh All Code, Code Editor… (pick the
+  Save, Exit), the Edit menu (Edit System Code Location, Refresh All Code, the Plan submenu, Code Editor… (pick the
   editor Open in Editor uses on this machine; works with no system open and while read-only)), the View menu (Fit to
   View, Reset Layout, the checkable Group Code by Folder (it and every other check item, Line
   Labels' too, keep the menu open when clicked, so several can be changed in a row), Show External Packages, Show Platform
@@ -86,8 +86,8 @@ files it reads and writes through `VizArchitect.Core`.
   multi-select list of the level's hidden boxes; picking boxes shows them right away. View → Show
   All Hidden shows every one. A box shown again goes back where it was, and the zoom and pan don't
   change. Hidden boxes are kept per level while the system is open, and never saved.
-- **Plans have their own menu.** Plan → New Plan…, Open Plan…, Edit Plan…, Close Plan, Delete
-  Plan…. The open plan's title shows in the window title and at the top of the change list.
+- **Plans have their own submenu, under Edit.** Edit → Plan → New Plan…, Open Plan…, Close Plan,
+  Edit Plan…, Delete Plan…. The open plan's title shows in the window title and at the top of the change list.
 - **While a plan is open, the window docks three more parts**: the palette above the map (every
   kind of item the level shown can hold, dragged onto the map), the change list on the left (a
   tree; clicking an entry goes to it the way a Find result does; each entry has Revert Change),
