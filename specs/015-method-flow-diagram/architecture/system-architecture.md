@@ -5,7 +5,8 @@ flowchart LR
   Architect([Architect]) --> Desktop
   Agent([Agent]) --> Cli
   subgraph Desktop[VizArchitect.App.Desktop CHANGED]
-    DLevel[MethodFlowLevelViewModel: scope in, collapse, highlight copies, Open in Editor NEW]
+    DLevel[MethodFlowLevelViewModel: scope in, start collapsed, highlight copies, Open in Editor, class box opens its type NEW]
+    DNav[NavigationHistory: Back, Forward, list of past places NEW]
     DLayout[Map/FlowTreeLayout; MapCanvas draws decision, loop, try, exit, class box CHANGED]
     DPlan[Flow palette, drag to move, details panel for steps CHANGED]
   end
@@ -16,7 +17,7 @@ flowchart LR
     Kind[FlowNodeKind, ItemKind.FlowStep NEW]
   end
   subgraph Api[VizArchitect.Core.Api CHANGED]
-    Read[MethodFlowFor + flow DTOs NEW]
+    Read[MethodFlowFor + flow DTOs; request gains Opened, OpensUsedMembers NEW]
     Write[Add/Edit/Move/RemoveFlowStep NEW]
     Box[CodeBoxDto.HasFlow NEW]
   end
@@ -108,6 +109,28 @@ No new services, projects or test projects. Every part goes into a project that 
 - **Speed.** `MethodFlowFor` reads only memory. A new performance test times it on MiRead for a
   flow of up to 200 nodes (1 s at most), and a flow edit followed by the re-read (1 s at most).
 
+- **Feedback of 2026-12-04 (request 3.9, 3.10, 9).**
+  - *Starting collapsed (D5).* `MethodFlowRequest` gains `Opened` and `OpensUsedMembers`. A used
+    member below the top starts with its own flow closed, unless it's in `Opened`. Its passed
+    inner functions still show. `MethodFlowBuilder` builds nothing under a closed node, so a
+    first read covers only the scoped method's own steps. The flow level keeps `opened` and
+    `collapsed` while the system is open (OQ31). `flow show` sends `OpensUsedMembers` true and
+    still prints the whole flow.
+  - *Class boxes.* Double-clicking a class box runs `MethodFlowLevelViewModel.OpenClassBox`. A
+    type of the system's own code opens its code level through `OpenCode`, as on other levels.
+    An external type says why it can't.
+  - *Back and Forward (D6, D7).* Desktop only, all in view models and views. No Core change.
+    - `SystemMapViewModel` owns a `NavigationHistory` and adds a place on each level change it
+      didn't make itself.
+    - Each place keeps the level, its name, the selected box and its own view (`MapViewSpot`).
+      The map control notes the view onto the level, and `MapViewRequest.RestoreView` puts it
+      back.
+    - Back is a `SplitButton` whose drop-down lists past places. Forward is a plain button
+      beside it. Both sit left of the breadcrumbs. `MainWindow` binds Alt+Left, Alt+Right and
+      the mouse's back and forward buttons to the same commands.
+    - A place whose level is already closed is refused before showing it. Any other gone place
+      shows, then the map comes back, says so, and drops it.
+
 ## Decisions
 
 | ID | Question | Write-up | Status |
@@ -116,6 +139,9 @@ No new services, projects or test projects. Every part goes into a project that 
 | D2 | How do the desktop and command-line apps ask Core for a method flow? | [flow-read-shape](decisions/flow-read-shape/question.md) | Decided: A. Its own read |
 | D3 | How does a plan record the changes made to a method's flow? | [flow-plan-entries](decisions/flow-plan-entries/question.md) | Decided: A. One entry per step |
 | D4 | How do flow edits in a plan keep the map's "calls" links in step? | [calls-sync](decisions/calls-sync/question.md) | Decided: B. Written as link entries |
+| D5 | How does the desktop tell Core which nodes of a method flow are open? | [flow-start-collapsed](decisions/flow-start-collapsed/question.md) | Decided: A. Opened and collapsed lists |
+| D6 | What does one place in the Back/Forward history hold? | [history-entries](decisions/history-entries/question.md) | Decided: B. Its own copy |
+| D7 | How does Back or Forward find out a place no longer exists? | [gone-place-check](decisions/gone-place-check/question.md) | Decided: C. Show it, then come back |
 
 ## Completion checks
 
@@ -126,7 +152,19 @@ No new services, projects or test projects. Every part goes into a project that 
 - [x] C5 the design follows `docs/conventions/` and `docs/architecture/`, except where a decided decision chose otherwise.
 - [x] C6 no decision is deferred.
 
-**Fixed while checking:**
+**Fixed while checking (2026-12-04):**
+- C1: added flows for request 3.10 (`open-class-box`) and 9 (`back-forward`, `back-list`,
+  `gone-place`). Updated `collapse`, `scope-in`, the Core build flow and `flow show` for 3.9.
+- C2: added `NavigationHistory`, `HistoryPlace` and `MapViewSpot` to the desktop class diagram.
+  Type (the class box's `Type`) was already in it through `FlowClassBoxDto`.
+- C3: the only contract change is `MethodFlowRequest`'s two new fields, shown in the Core.Api
+  contract. Every flow that reads a flow uses it.
+- C4: added the desktop conventions, the Core and Core.Api module docs, and `services.md` changes
+  for the feedback.
+- C5: zoom state crossing into a view model is D6's chosen option. Showing a gone place briefly
+  is D7's.
+
+**Fixed while checking (earlier):**
 - C2: added `Plan` and `LinkEntry` to the Core class diagram, since D4 writes link entries, and
   `Integration` for the "calls" links they add.
 - C3: added `RevertPlanItem` (for steps and their link entries) and `Find` (picking a step's

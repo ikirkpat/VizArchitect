@@ -9,7 +9,7 @@ flowchart LR
     Run[SystemFolderRunner: open system and plan, read, close]
   end
   subgraph Api[Core.Api]
-    Read[IOpenSystem.MethodFlowFor: nothing collapsed]
+    Read[IOpenSystem.MethodFlowFor: nothing collapsed, OpensUsedMembers true CHANGED]
   end
   subgraph Output
     Map[OutputMapper.FlowOf] --> Print[JSON or --text tree]

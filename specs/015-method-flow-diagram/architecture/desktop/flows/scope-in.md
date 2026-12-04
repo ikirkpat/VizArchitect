@@ -22,3 +22,6 @@ flowchart TB
 
 Scoping in isn't offered on boxes whose `HasFlow` is false (Open stays for boxes with contents;
 members without a flow have no Open).
+
+The first read sends empty `Collapsed` and `Opened` lists, so the flow starts with only the scoped
+member's own steps open (request 3.9, D5).

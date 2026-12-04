@@ -18,6 +18,7 @@ classDiagram
       +Find(request)
       +CodeMapFor(request)
     }
+    class MethodFlowRequest { +Member +Collapsed +Opened NEW +OpensUsedMembers NEW +ShowsPlatformLibraries CHANGED }
     class MethodFlowDto { +Root +ClassBoxes +Crumbs NEW }
     class FlowNodeDto { +Path +CopyKey +Kind +Name +Text +Box +ClassBoxId +Branches +LoopsBackTo +IsCollapsed +Spot +PlanStatus +Step NEW }
     class FlowClassBoxDto { +Id +Label +Type +CopyKey +PlanStatus NEW }
@@ -40,7 +41,8 @@ classDiagram
     class Integration
   }
   namespace Flows {
-    class MethodFlowBuilder { +Build(snapshot, request) NEW }
+    class MethodFlowBuilder { +Build(snapshot, request) NEW -IsOwnFlowOpen(path, isUsedMember) NEW }
+    class MethodFlowQuery { +Collapsed +Opened NEW +OpensUsedMembers NEW CHANGED }
     class ImplementationFinder { +Of(member) NEW }
     class ClassBoxRuns { +Group(siblings, rootType) NEW }
     class FlowUses { +Count(flow, member) NEW }
@@ -69,6 +71,7 @@ classDiagram
   OpenSystemApi --> ReadSnapshot
   OpenSystemApi --> MethodFlowBuilder
   OpenSystemApi --> FlowMapper
+  MethodFlowBuilder --> MethodFlowQuery
   MethodFlowBuilder --> ImplementationFinder
   MethodFlowBuilder --> ClassBoxRuns
   MethodFlowBuilder --> MethodFlow

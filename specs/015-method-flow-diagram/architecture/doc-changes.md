@@ -139,3 +139,49 @@ keep their names.
 
 Outside `docs/architecture/` (kept in step by the implementation, not this design):
 `docs/cli/commands.md`, `answers-and-failures.md` and `vizarchitect.1` gain the `flow` group.
+
+## Feedback of 2026-12-04 (request 3.9, 3.10, 9)
+
+### `services.md`
+
+- **VizArchitect.App.Desktop**, Purpose: change "with copies highlighted on select, and editable
+  in a plan)" to "starting with only its own steps open, with copies highlighted on select, class
+  boxes that open their type, and editable in a plan)". After "opening a box's code in the
+  architect's code editor (Open in Editor, Ctrl+G; Edit → Code Editor…)," add "moving back and
+  forward between the levels visited (Back with a list of past places, Forward; Alt+Left,
+  Alt+Right and the mouse's back and forward buttons),".
+
+### `components/vizarchitect-app-desktop/conventions.md`
+
+- **The screen**, the bullet on levels:
+  - Change "Branches collapse like boxes." to "It starts with only the member's own steps open:
+    each member it uses starts collapsed, and opens like a box. Branches collapse like boxes, and
+    what's open is kept while the system is open. Double-clicking a class box of the system's own
+    code goes to its type's level; an external one says why it can't."
+  - After "clicking one goes back up.", add "Back and Forward, left of the breadcrumbs, move
+    through the levels visited, as in a web browser. Back's drop-down lists the earlier places,
+    newest first. Alt+Left, Alt+Right and the mouse's back and forward buttons do the same.
+    Every change of level is a place, except moves made by Back and Forward. Going back brings
+    back what was selected and the zoom and scroll of that visit. The history lasts while the
+    system is open. A place that no longer exists is shown for a moment, then the map comes back,
+    says so, and drops it."
+- **View models**, the bullet on levels:
+  - Change "keeps its collapsed paths" to "keeps its collapsed paths and the used members it has
+    opened (Core starts used members closed)".
+  - Add "`NavigationHistory`, one per `SystemMapViewModel`, holds the places visited: a level,
+    its name, the selected box's key and its view (`MapViewSpot`). The map control notes each
+    level's view on `MapLevelViewModel.NoteView` and restores a saved one on
+    `MapViewRequest.RestoreView`."
+
+### `modules/VizArchitect.Core.Api.md`
+
+- Change "the app passes the member, its collapsed paths and whether platform libraries show" to
+  "the app passes the member, its collapsed paths, the used members it has opened
+  (`Opened`; used members start closed unless `OpensUsedMembers`), and whether platform libraries
+  show".
+
+### `modules/VizArchitect.Core.md`
+
+- **`Flows/`**: change "leaves out collapsed paths' children" to "starts each used member below
+  the top with its own flow closed, unless it's in `Opened` or `OpensUsedMembers` is set (passed
+  inner functions still show), builds nothing under a closed node or a collapsed path".

@@ -4,7 +4,7 @@
 classDiagram
   direction LR
   class CommandTree { +adds flow group CHANGED }
-  class FlowCommands { +Show +Add +Edit +Move +Remove +Revert NEW }
+  class FlowCommands { +Show +Add +Edit +Move +Remove +Revert NEW; asks with OpensUsedMembers true CHANGED }
   class CommandNames { +Flow, flow verbs CHANGED }
   class OptionNames { +Kind +Uses +Text +Parent +Branch +After CHANGED }
   class ResultFields { +flow result fields CHANGED }

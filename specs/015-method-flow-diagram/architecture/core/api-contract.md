@@ -4,11 +4,13 @@
 
 ```text
 MethodFlowDto MethodFlowFor(MethodFlowRequest request)
-MethodFlowRequest: Member CodeBoxRef, Collapsed IReadOnlyCollection<string>, ShowsPlatformLibraries bool
+MethodFlowRequest: Member CodeBoxRef, Collapsed IReadOnlyCollection<string>,
+  Opened IReadOnlyCollection<string> [NEW], OpensUsedMembers bool [NEW], ShowsPlatformLibraries bool
 MethodFlowDto: Root FlowNodeDto, ClassBoxes IReadOnlyList<FlowClassBoxDto>, Crumbs IReadOnlyList<CodeCrumbDto>
 FlowNodeDto: Path string, CopyKey string, Kind FlowNodeKind, Name string, Text string?, Box CodeBoxRef?,
   ClassBoxId string?, Branches IReadOnlyList<FlowBranchDto>, LoopsBackTo string?, IsCollapsed bool,
   Spot CodeSpotDto?, PlanStatus PlanStatusDto?, Step FlowStepRef?
+  IsCollapsed [CHANGED meaning]: also true for a used member whose own flow is closed
 FlowBranchDto: Label string?, Nodes IReadOnlyList<FlowNodeDto>
 FlowClassBoxDto: Id string, Label string, Type CodeBoxRef, CopyKey string, PlanStatus PlanStatusDto?
 throws: DomainRuleException (member has no flow, build unit not refreshed, not offered for the member)

@@ -277,9 +277,11 @@ product.
       history; opening another system or closing the app starts an empty one. Going up to the world
       view and back into the same system keeps it (OQ35). **C**
    6. **What if a place no longer exists?** For example its component was removed, or the plan that
-      added its method was closed. Back or Forward stops, says the place no longer exists, and stays
-      where the architect is. The missing place is then dropped, so the next Back or Forward moves
-      past it (OQ36, OQ38). **C**
+      added its method was closed. If the app already knows it's gone, Back or Forward stops there.
+      Otherwise the place may show for a moment before the app finds out. Either way, the
+      architect ends up back where they were, with the same selection, zoom and scroll, and a
+      message says the place no longer exists. The missing place is then dropped, so the next Back
+      or Forward moves past it (OQ36, OQ38). **C**
    7. **Are there other ways to go back and forward?** Yes: the mouse's back and forward buttons,
       and keyboard shortcuts such as Alt+Left and Alt+Right (OQ37). **C**
    8. **How will the architect jump back several places at once?** A drop-down sits next to the
@@ -381,7 +383,8 @@ mapped, so it has no domain doc.
     Build Unit, Namespace, Code Folder, Type or Method Flow, or the world view.
   - Policies: Back is off with no earlier place; Forward is off unless the architect has gone back;
     going to a new place after going back clears the forward places. Opening or closing a plan
-    isn't a move. A place that no longer exists stops the move with a message and is dropped. Each
+    isn't a move. A place that no longer exists ends the move back where the architect was (it may
+    show for a moment first), with a message, and is dropped. Each
     open system has its own history. Desktop app only.
   - Events: when the architect goes to a different level, it's added to the history; when the
     system closes, the history is cleared. Going back brings back the level, the selection, and the
@@ -668,6 +671,10 @@ From feedback (added 2026-12-03), clarified in OQ28–OQ30. All times are measur
 - **OQ36** (breakdown 9.6, from feedback 2026-12-04): If a place in the history no longer exists,
   does Back or Forward skip over it, or stop and say why?
   - **Answer:** Stop, say the place no longer exists, and stay where they are (see OQ38).
+    Refined 2026-12-04, with design decision D7: the place may show for a moment before the app
+    finds out it's gone. Then the app returns the architect to where they were, with the same
+    selection, zoom and scroll, and says so. A place the app already knows is gone isn't shown at
+    all.
 - **OQ37** (breakdown 9.7, from feedback 2026-12-04): Besides the two buttons, should the mouse's
   back and forward buttons, keyboard shortcuts, or a list of past places (like holding down a
   browser's Back button) also work?
