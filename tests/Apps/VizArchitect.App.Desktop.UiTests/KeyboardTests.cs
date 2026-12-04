@@ -316,6 +316,33 @@ public class KeyboardTests
   }
 
   [AvaloniaFact]
+  public void AltLeft_GoesBack_AltRight_GoesForward()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponent(window, viewModel, dialogs, "orders");
+    ItemId ordersId = ItemId.Parse("orders");
+    viewModel.Map!.OpenSystem.AddBuildUnit(ordersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    viewModel.Map.OpenComponent(ordersId);
+    Dispatcher.UIThread.RunJobs();
+    CanvasOf(window).Focus();
+
+    // When
+    window.KeyPress(Key.Left, RawInputModifiers.Alt, PhysicalKey.ArrowLeft, null);
+    Dispatcher.UIThread.RunJobs();
+    MapLevelViewModel afterBack = viewModel.Map.Level;
+    window.KeyPress(Key.Right, RawInputModifiers.Alt, PhysicalKey.ArrowRight, null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.IsType<SystemLevelViewModel>(afterBack);
+    Assert.IsType<ComponentLevelViewModel>(viewModel.Map.Level);
+  }
+
+  [AvaloniaFact]
   public void Delete_WithThreeSelected_RemovesThemWithNoQuestion()
   {
     // Given

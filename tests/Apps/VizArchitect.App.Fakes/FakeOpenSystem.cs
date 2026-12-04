@@ -16,6 +16,9 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   /// <summary>The reason a code path is refused with no code location.</summary>
   public const string NoCodeLocationReason = "Set the system's code location first.";
 
+  /// <summary>The reason a method flow is refused for a member with none scripted.</summary>
+  public const string NoScriptedFlowReason = "This member has no method flow.";
+
   /// <summary>The machine another app's edit lock names.</summary>
   public const string LockMachine = "build-box";
 
@@ -43,6 +46,9 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   private readonly List<FindRequest> findRequests = new List<FindRequest>();
   private IReadOnlyList<FoundItemDto> foundItems = Array.Empty<FoundItemDto>();
   private Func<CodeMapRequest, CodeMapDto>? codeMapAnswer;
+  private readonly Dictionary<CodeBoxRef, MethodFlowDto> methodFlows = new Dictionary<CodeBoxRef, MethodFlowDto>();
+  private readonly List<MethodFlowRequest> methodFlowRequests = new List<MethodFlowRequest>();
+  private Func<MethodFlowRequest, MethodFlowDto>? methodFlowAnswer;
   private EditLockDto? editLock;
 
   /// <summary>
@@ -166,6 +172,11 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   public IReadOnlyList<CodeMapRequest> CodeMapRequests => codeMapRequests;
 
   /// <summary>
+  /// Every method flow asked for, in order.
+  /// </summary>
+  public IReadOnlyList<MethodFlowRequest> MethodFlowRequests => methodFlowRequests;
+
+  /// <summary>
   /// Every Find asked for, in order.
   /// </summary>
   public IReadOnlyList<FindRequest> FindRequests => findRequests;
@@ -199,6 +210,35 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   /// depends on what's expanded or shown. Takes over from <see cref="ScriptCodeMap"/>.
   /// </summary>
   public void AnswerCodeMap(Func<CodeMapRequest, CodeMapDto> answer) => codeMapAnswer = answer;
+
+  /// <summary>
+  /// Makes <see cref="MethodFlowFor"/> answer this flow for this member. An unscripted member is
+  /// refused with a <see cref="DomainRuleException"/>, as Core refuses a member with no flow.
+  /// </summary>
+  public void ScriptMethodFlow(CodeBoxRef member, MethodFlowDto flow) => methodFlows[member] = flow;
+
+  /// <summary>
+  /// Makes <see cref="MethodFlowFor"/> work out every answer from the request, for tests where the
+  /// flow depends on what's collapsed or shown. Takes over from <see cref="ScriptMethodFlow"/>.
+  /// </summary>
+  public void AnswerMethodFlow(Func<MethodFlowRequest, MethodFlowDto> answer) => methodFlowAnswer = answer;
+
+  /// <inheritdoc />
+  public MethodFlowDto MethodFlowFor(MethodFlowRequest request)
+  {
+    methodFlowRequests.Add(request);
+    if (methodFlowAnswer is not null)
+    {
+      return methodFlowAnswer(request);
+    }
+
+    if (methodFlows.TryGetValue(request.Member, out MethodFlowDto? flow))
+    {
+      return flow;
+    }
+
+    throw new DomainRuleException(NoScriptedFlowReason);
+  }
 
   /// <inheritdoc />
   public CodeMapDto CodeMapFor(CodeMapRequest request)

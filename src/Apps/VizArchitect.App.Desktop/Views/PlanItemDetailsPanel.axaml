@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:text="using:VizArchitect.App.Desktop.Text"
+             xmlns:core="using:VizArchitect.Core.Api"
              xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
              x:Class="VizArchitect.App.Desktop.Views.PlanItemDetailsPanel"
              x:DataType="vm:PlanItemDetailsViewModel"
@@ -19,8 +20,29 @@
         <TextBlock x:Name="DetailsTitle" Text="{Binding Title}" FontWeight="Bold" />
         <TextBlock Text="{x:Static text:MapText.DetailsId}" IsVisible="{Binding HasId}" />
         <TextBox x:Name="IdBox" Text="{Binding IdText}" IsVisible="{Binding HasId}" />
-        <TextBlock Text="{x:Static text:MapText.DetailsName}" />
-        <TextBox x:Name="NameBox" Text="{Binding Name}" />
+        <TextBlock Text="{x:Static text:MapText.DetailsName}" IsVisible="{Binding HasName}" />
+        <TextBox x:Name="NameBox" Text="{Binding Name}" IsVisible="{Binding HasName}" />
+        <TextBlock Text="{x:Static text:MapText.DetailsStepText}" IsVisible="{Binding HasStepText}" />
+        <TextBox x:Name="StepTextBox" Text="{Binding StepText}" IsVisible="{Binding HasStepText}" />
+        <TextBlock Text="{x:Static text:MapText.DetailsUses}" IsVisible="{Binding HasUses}" />
+        <TextBox x:Name="UsesSearchBox"
+                 Text="{Binding UsesPicker.SearchText}"
+                 PlaceholderText="{x:Static text:MapText.DetailsUsesSearch}"
+                 IsVisible="{Binding HasUses}" />
+        <ListBox x:Name="UsesResults"
+                 ItemsSource="{Binding UsesPicker.Results}"
+                 SelectedItem="{Binding UsesPicker.SelectedResult}"
+                 IsVisible="{Binding HasUses}"
+                 MaxHeight="160">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="core:FoundItemDto">
+              <StackPanel>
+                <TextBlock Text="{Binding Name}" />
+                <TextBlock Text="{Binding KindLabel}" Foreground="Gray" FontSize="11" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
         <TextBlock Text="{x:Static text:MapText.DetailsKind}" IsVisible="{Binding HasKind}" />
         <ComboBox x:Name="KindBox"
                   ItemsSource="{Binding KindLabels}"

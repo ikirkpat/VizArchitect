@@ -122,6 +122,10 @@ List what a link from a source point could end at, and why not when it can't.
 .BI "link remove " "source target"
 Add or remove a link; both need
 .BR \-\-source-point ", " \-\-target-point " and " \-\-pattern .
+In a plan, an end can be a type or member,
+.BR node: \fIbuild-unit\fR # \fIcode key\fR,
+such as a planned class that implements an interface
+.RB ( "\-\-source-point type \-\-target-point interface \-\-pattern implements" ).
 .TP
 .B patterns list
 List the integration patterns, and the source points on each kind of item.
@@ -220,6 +224,26 @@ or remove it. Plan only.
 .BI "package remove " key
 Plan an external package. Plan only.
 .TP
+.BI "flow add " member " \-\-kind " kind
+.TQ
+.BI "flow edit " "member step"
+.TQ
+.BI "flow move " "member step"
+.TQ
+.BI "flow remove " "member step"
+Plan a step in a member's method flow: add one
+.RB ( \-\-uses ", " \-\-step-text ", " \-\-name ", " \-\-parent ", " \-\-branch ", " \-\-after ),
+change what it uses, its condition or keyword, or its name, move it with the steps inside it, or
+remove it.
+The step text option is
+.B \-\-step-text
+because
+.B \-\-text
+asks for readable output.
+Each answers with
+.BR {} .
+Plan only.
+.TP
 .B system revert
 .TQ
 .BI "component revert " id
@@ -234,6 +258,8 @@ Plan an external package. Plan only.
 .TQ
 .BI "package revert " key
 .TQ
+.BI "flow revert " "member step"
+.TQ
 .BI "package-group revert " id
 Drop the plan's change to an item and every change inside it;
 .B system revert
@@ -241,6 +267,10 @@ empties the plan.
 .B link revert
 takes the same options as
 .BR "link remove" .
+A flow step's change shows in
+.B system show
+as
+.IR "member " step " key" .
 .B package-group revert
 drops the group's change and the changes that put packages in it, or with
 .BI \-\-package " name"
@@ -254,6 +284,27 @@ opens a box, as expanding it on the map does.
 Boxes with code to open carry
 .BR code :
 the file, and the line of a type or member, or why it can't be opened.
+.TP
+.BI "flow show " member
+Show a member's method flow as a tree: its decisions, loops, try blocks, exits and the members it
+uses, one level at a time: each used member starts closed
+.RB ( isCollapsed ),
+showing only the inner functions passed to it.
+Run
+.B flow show
+on its
+.B uses
+to walk into its own flow.
+.I member
+is written as code boxes are
+.RI ( "node:<build unit>#<code key>" ).
+Each step carries
+.BR step ,
+its key, which the other
+.B flow
+commands take.
+.B \-\-platform-libraries
+also shows members of platform libraries.
 .TP
 .BI "find " text
 Find components, build units and code by part of their name, best match first.
@@ -319,6 +370,7 @@ build-unit:<component>/<id>
 package:<name>@<version>
 node:<owner>#<code key>
 external-system:<id>      (link ends only)
+<member> step <key>       (plan changes only: a step in a member's flow)
 package-group:<id>        (plan changes only)
 package-in-group:<name>   (plan changes only)
 .fi

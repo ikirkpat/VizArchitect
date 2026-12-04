@@ -10,6 +10,8 @@
         Title="{Binding Title}">
   <Window.KeyBindings>
     <KeyBinding Gesture="Ctrl+F" Command="{Binding FindCommand}" />
+    <KeyBinding Gesture="Alt+Left" Command="{Binding Map.GoBackCommand}" />
+    <KeyBinding Gesture="Alt+Right" Command="{Binding Map.GoForwardCommand}" />
   </Window.KeyBindings>
   <Panel>
     <DockPanel IsEnabled="{Binding !IsOpening}">
@@ -37,6 +39,26 @@
                     Header="{x:Static text:WindowText.RefreshAllCode}"
                     Command="{Binding RefreshAllCodeCommand}" />
           <Separator />
+          <MenuItem x:Name="PlanMenu" Header="{x:Static text:WindowText.Plan}">
+            <MenuItem x:Name="NewPlanMenuItem"
+                      Header="{x:Static text:WindowText.NewPlan}"
+                      Command="{Binding NewPlanCommand}" />
+            <MenuItem x:Name="OpenPlanMenuItem"
+                      Header="{x:Static text:WindowText.OpenPlan}"
+                      Command="{Binding OpenPlanCommand}" />
+            <MenuItem x:Name="ClosePlanMenuItem"
+                      Header="{x:Static text:WindowText.ClosePlan}"
+                      Command="{Binding ClosePlanCommand}" />
+            <Separator />
+            <MenuItem x:Name="EditPlanMenuItem"
+                      Header="{x:Static text:WindowText.EditPlan}"
+                      Command="{Binding EditPlanCommand}" />
+            <Separator />
+            <MenuItem x:Name="DeletePlanMenuItem"
+                      Header="{x:Static text:WindowText.DeletePlan}"
+                      Command="{Binding DeletePlanCommand}" />
+          </MenuItem>
+          <Separator />
           <MenuItem x:Name="CodeEditorMenuItem"
                     Header="{x:Static text:WindowText.CodeEditor}"
                     Command="{Binding PickCodeEditorCommand}" />
@@ -60,25 +82,6 @@
                       IsChecked="{Binding IsLayingOutLeftToRight, Mode=OneWay}"
                       Command="{Binding LayOutLeftToRightCommand}" />
           </MenuItem>
-        <MenuItem x:Name="PlanMenu" Header="{x:Static text:WindowText.Plan}">
-          <MenuItem x:Name="NewPlanMenuItem"
-                    Header="{x:Static text:WindowText.NewPlan}"
-                    Command="{Binding NewPlanCommand}" />
-          <MenuItem x:Name="OpenPlanMenuItem"
-                    Header="{x:Static text:WindowText.OpenPlan}"
-                    Command="{Binding OpenPlanCommand}" />
-          <MenuItem x:Name="ClosePlanMenuItem"
-                    Header="{x:Static text:WindowText.ClosePlan}"
-                    Command="{Binding ClosePlanCommand}" />
-          <Separator />
-          <MenuItem x:Name="EditPlanMenuItem"
-                    Header="{x:Static text:WindowText.EditPlan}"
-                    Command="{Binding EditPlanCommand}" />
-          <Separator />
-          <MenuItem x:Name="DeletePlanMenuItem"
-                    Header="{x:Static text:WindowText.DeletePlan}"
-                    Command="{Binding DeletePlanCommand}" />
-        </MenuItem>
           <Separator />
           <MenuItem x:Name="GroupCodeByFolderMenuItem"
                     Header="{x:Static text:WindowText.GroupCodeByFolder}"

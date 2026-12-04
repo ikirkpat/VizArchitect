@@ -147,6 +147,341 @@ public class SystemMapViewModelTests
   }
 
   [Fact]
+  public void GoBack_AfterOpeningAComponent_ShowsTheSystemLevel()
+  {
+    // Given
+    SystemMapViewModel map = MapWithOrdersAndBilling(out ItemId ordersId, out _);
+    MapLevelViewModel systemLevel = map.Level;
+    map.OpenComponent(ordersId);
+
+    // When
+    map.GoBackCommand.Execute(null);
+
+    // Then
+    Assert.Same(systemLevel, map.Level);
+  }
+
+  [Fact]
+  public void GoForward_AfterGoBack_ShowsTheComponentAgain()
+  {
+    // Given
+    SystemMapViewModel map = MapWithOrdersAndBilling(out ItemId ordersId, out _);
+    map.OpenComponent(ordersId);
+    MapLevelViewModel ordersLevel = map.Level;
+    map.GoBackCommand.Execute(null);
+
+    // When
+    map.GoForwardCommand.Execute(null);
+
+    // Then
+    Assert.Same(ordersLevel, map.Level);
+  }
+
+  [Fact]
+  public void GoBack_SelectsWhatWasSelectedOnThatVisit()
+  {
+    // Given
+    SystemMapViewModel map = MapWithOrdersAndBilling(out ItemId ordersId, out ItemId billingId);
+    map.Level.Select(ordersId.Value);
+    map.OpenComponent(ordersId);
+    map.GoToSystemLevelCommand.Execute(null);
+    map.Level.Select(billingId.Value);
+    map.GoBackCommand.Execute(null);
+
+    // When
+    map.GoBackCommand.Execute(null);
+
+    // Then
+    Assert.IsType<SystemLevelViewModel>(map.Level);
+    Assert.Equal(ordersId.Value, map.Level.Selection.SingleBox?.Key);
+  }
+
+  [Fact]
+  public void GoBack_AsksTheMapToRestoreThatVisitsView()
+  {
+    // Given
+    SystemMapViewModel map = MapWithOrdersAndBilling(out ItemId ordersId, out _);
+    MapLevelViewModel systemLevel = map.Level;
+    MapViewSpot firstVisitView = new MapViewSpot(0.5, 10, 20);
+    systemLevel.NoteView(firstVisitView);
+    map.OpenComponent(ordersId);
+    map.GoToSystemLevelCommand.Execute(null);
+    systemLevel.NoteView(new MapViewSpot(2, 0, 0));
+    map.GoBackCommand.Execute(null);
+    List<MapViewRequest> requests = new List<MapViewRequest>();
+    systemLevel.ViewRequested += (sender, request) => requests.Add(request);
+
+    // When
+    map.GoBackCommand.Execute(null);
+
+    // Then
+    Assert.Equal(new[] { MapViewRequest.RestoreView }, requests);
+    Assert.Equal(firstVisitView, systemLevel.PendingView);
+  }
+
+  [Fact]
+  public void GoBackTo_APlace_ShowsItsLevelWithItsSelection()
+  {
+    // Given
+    SystemMapViewModel map = MapWithOrdersAndBilling(out ItemId ordersId, out ItemId billingId);
+    map.Level.Select(ordersId.Value);
+    map.OpenComponent(ordersId);
+    map.OpenComponent(billingId);
+    HistoryPlace systemPlace = map.BackPlaces[^1];
+
+    // When
+    map.GoBackToCommand.Execute(systemPlace);
+
+    // Then
+    Assert.IsType<SystemLevelViewModel>(map.Level);
+    Assert.Equal(ordersId.Value, map.Level.Selection.SingleBox?.Key);
+    Assert.True(map.GoForwardCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public void BackPlaceName_IsThatPlacesLastBreadcrumb()
+  {
+    // Given
+    SystemMapViewModel map = MapWithOrdersAndBilling(out ItemId ordersId, out _);
+    map.OpenComponent(ordersId);
+    string componentCrumb = map.Breadcrumbs[^1].Text;
+
+    // When
+    map.GoToSystemLevelCommand.Execute(null);
+
+    // Then
+    Assert.Equal(componentCrumb, map.BackPlaces[0].Name);
+  }
+
+  [Fact]
+  public void GoBack_ToARemovedComponent_SaysSoAndStays()
+  {
+    // Given
+    SystemMapViewModel map = MapWithOrdersAndBilling(out ItemId ordersId, out ItemId billingId, out ScriptedDialogService dialogs);
+    map.OpenComponent(ordersId);
+    map.OpenComponent(billingId);
+    MapLevelViewModel billingLevel = map.Level;
+    ((FakeOpenSystem)map.OpenSystem).RemoveComponent(ordersId);
+
+    // When
+    map.GoBackCommand.Execute(null);
+
+    // Then
+    Assert.Same(billingLevel, map.Level);
+    Assert.Equal(new[] { MapText.PlaceGone }, dialogs.ErrorsShown);
+  }
+
+  [Fact]
+  public void GoBack_AfterAGonePlace_MovesPastIt()
+  {
+    // Given
+    SystemMapViewModel map = MapWithOrdersAndBilling(out ItemId ordersId, out ItemId billingId, out _);
+    map.OpenComponent(ordersId);
+    map.OpenComponent(billingId);
+    ((FakeOpenSystem)map.OpenSystem).RemoveComponent(ordersId);
+    map.GoBackCommand.Execute(null);
+
+    // When
+    map.GoBackCommand.Execute(null);
+
+    // Then
+    Assert.IsType<SystemLevelViewModel>(map.Level);
+    Assert.False(map.GoBackCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public void GoBack_ToACodeScopeGoneSinceThen_ComesBackWithItsViewAndSaysSo()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    bool isApiGone = false;
+    openSystem.AnswerCodeMap(request =>
+    {
+      if (isApiGone && request.Scope == ApiScope())
+      {
+        throw new DomainRuleException("There's no such build unit.");
+      }
+
+      return new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>());
+    });
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs, NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.OpenCode(ApiScope());
+    map.OpenComponent(ApiRef.ComponentId);
+    MapLevelViewModel componentLevel = map.Level;
+    MapViewSpot componentView = new MapViewSpot(1.5, 40, -20);
+    componentLevel.NoteView(componentView);
+    isApiGone = true;
+    openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
+    List<MapViewRequest> requests = new List<MapViewRequest>();
+    componentLevel.ViewRequested += (sender, request) => requests.Add(request);
+
+    // When
+    map.GoBackCommand.Execute(null);
+
+    // Then
+    Assert.Same(componentLevel, map.Level);
+    Assert.Equal(new[] { MapText.PlaceGone }, dialogs.ErrorsShown);
+    Assert.Equal(new[] { MapViewRequest.RestoreView }, requests);
+    Assert.Equal(componentView, componentLevel.PendingView);
+  }
+
+  [Fact]
+  public void GoBack_ToAPlannedMethodsFlowAfterThePlanClosed_ComesBackAndSaysSo()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    ItemId planId = ItemId.Parse("tidy");
+    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.OpenPlan(planId);
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id);
+    CodeBoxRef plannedSave = CodeBoxRef.ForNode(api, CodeKey.Parse("M:Shop.Order.Save"));
+    FlowNodeDto root = new FlowNodeDto("0", "member:save", FlowNodeKind.Method, "Save()", null, plannedSave, null, Array.Empty<FlowBranchDto>(), null, false, false, null, null, null);
+    MethodFlowDto flow = new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), Array.Empty<CodeCrumbDto>());
+    openSystem.AnswerMethodFlow(request => openSystem.OpenPlanId is null ? throw new DomainRuleException("There's no such member.") : flow);
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs, NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.OpenFlowLevel(plannedSave);
+    map.OpenCode(ApiScope());
+    MapLevelViewModel codeLevel = map.Level;
+    openSystem.ClosePlan();
+
+    // When
+    map.GoBackCommand.Execute(null);
+
+    // Then
+    Assert.Same(codeLevel, map.Level);
+    Assert.Equal(new[] { MapText.PlaceGone }, dialogs.ErrorsShown);
+  }
+
+  [Fact]
+  public void CodeScopeGone_NotFromHistory_StillGoesUpToItsComponent()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    bool isApiGone = false;
+    openSystem.AnswerCodeMap(request =>
+    {
+      if (isApiGone && request.Scope == ApiScope())
+      {
+        throw new DomainRuleException("There's no such build unit.");
+      }
+
+      return new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>());
+    });
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs, NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.OpenCode(ApiScope());
+    isApiGone = true;
+
+    // When
+    openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
+
+    // Then
+    ComponentLevelViewModel level = Assert.IsType<ComponentLevelViewModel>(map.Level);
+    Assert.Equal(ApiRef.ComponentId, level.ComponentId);
+    Assert.Empty(dialogs.ErrorsShown);
+  }
+
+  [Fact]
+  public void FlowCantShow_NotFromHistory_SaysCoresReason()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id);
+    CodeBoxRef save = CodeBoxRef.ForNode(api, CodeKey.Parse("M:Shop.Order.Save"));
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, dialogs, NoCodeEditor.Open, new InlineBackgroundRunner());
+
+    // When
+    map.OpenFlowLevel(save);
+
+    // Then
+    Assert.Equal(save, Assert.IsType<MethodFlowLevelViewModel>(map.Level).Member);
+    Assert.Equal(new[] { FakeOpenSystem.NoScriptedFlowReason }, dialogs.ErrorsShown);
+  }
+
+  [Fact]
+  public void GoBackCommand_WithNoEarlierPlace_CannotRun()
+  {
+    // Given
+    SystemMapViewModel map = MapWithOrdersAndBilling(out _, out _);
+
+    // When
+    bool canGoBack = map.GoBackCommand.CanExecute(null);
+
+    // Then
+    Assert.False(canGoBack);
+  }
+
+  [Fact]
+  public void GoForwardCommand_WithoutGoingBack_CannotRun()
+  {
+    // Given
+    SystemMapViewModel map = MapWithOrdersAndBilling(out ItemId ordersId, out _);
+    map.OpenComponent(ordersId);
+
+    // When
+    bool canGoForward = map.GoForwardCommand.CanExecute(null);
+
+    // Then
+    Assert.False(canGoForward);
+  }
+
+  [Fact]
+  public void JumpToFoundItem_AddsAPlace()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id);
+    CodeScopeRef shopLevel = CodeScopeRef.ForBox(CodeBoxRef.ForNode(api, CodeKey.Parse("N:Shop")));
+    CodeBoxRef store = CodeBoxRef.ForNode(api, CodeKey.Parse("T:Shop.Store"));
+    CodeBoxDto storeBox = new CodeBoxDto(store, "Store", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    openSystem.ScriptCodeMap(shopLevel, new CodeMapDto(new[] { storeBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    MapLevelViewModel systemLevel = map.Level;
+    map.JumpTo(new FoundItemDto("Store", "«class»", new[] { "Orders", "Orders API", "Shop" }, FoundPlace.ElsewhereInSystem, shopLevel, null, store));
+
+    // When
+    map.GoBackCommand.Execute(null);
+
+    // Then
+    Assert.Same(systemLevel, map.Level);
+  }
+
+  [Fact]
+  public void OpenPlan_AddsNoPlace()
+  {
+    // Given
+    SystemMapViewModel map = MapWithOrdersAndBilling(out _, out _);
+    FakeOpenSystem openSystem = (FakeOpenSystem)map.OpenSystem;
+    ItemId planId = ItemId.Parse("tidy");
+    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+
+    // When
+    openSystem.OpenPlan(planId);
+
+    // Then
+    Assert.False(map.GoBackCommand.CanExecute(null));
+  }
+
+  private static SystemMapViewModel MapWithOrdersAndBilling(out ItemId ordersId, out ItemId billingId)
+  {
+    return MapWithOrdersAndBilling(out ordersId, out billingId, out _);
+  }
+
+  private static SystemMapViewModel MapWithOrdersAndBilling(out ItemId ordersId, out ItemId billingId, out ScriptedDialogService dialogs)
+  {
+    FakeOpenSystem openSystem = NewOpenSystem();
+    ordersId = ItemId.Parse("orders");
+    billingId = ItemId.Parse("billing");
+    openSystem.AddComponent(ordersId, "Orders", null);
+    openSystem.AddComponent(billingId, "Billing", null);
+    dialogs = new ScriptedDialogService();
+    return new SystemMapViewModel(openSystem, dialogs, NoCodeEditor.Open, new InlineBackgroundRunner());
+  }
+
+  [Fact]
   public void OpenComponent_ReusesTheSameLevelWhenOpenedAgain()
   {
     // Given
@@ -444,6 +779,33 @@ public class SystemMapViewModelTests
     Assert.Equal(new[] { MapText.World, "Shop", "Orders", "Orders API", "Shop" }, map.Breadcrumbs.Select(crumb => crumb.Text));
     Assert.True(map.Breadcrumbs[^1].IsCurrent);
     Assert.False(map.Breadcrumbs[^2].IsCurrent);
+  }
+
+  [Fact]
+  public void OpenFlowLevel_ShowsTheFlowWithTheMemberLastInTheBreadcrumbs()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id);
+    CodeBoxRef order = CodeBoxRef.ForNode(api, CodeKey.Parse("T:Shop.Order"));
+    CodeBoxRef save = CodeBoxRef.ForNode(api, CodeKey.Parse("M:Shop.Order.Save"));
+    CodeCrumbDto[] path =
+    {
+      new CodeCrumbDto("Orders API", ApiScope()),
+      new CodeCrumbDto("Order", CodeScopeRef.ForBox(order)),
+      new CodeCrumbDto("Save()", CodeScopeRef.ForBox(save)),
+    };
+    FlowNodeDto root = new FlowNodeDto("0", "member:save", FlowNodeKind.Method, "Save()", null, save, null, Array.Empty<FlowBranchDto>(), null, false, false, null, null, null);
+    openSystem.ScriptMethodFlow(save, new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), path));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+
+    // When
+    map.OpenFlowLevel(save);
+
+    // Then
+    Assert.Equal(save, Assert.IsType<MethodFlowLevelViewModel>(map.Level).Member);
+    Assert.Equal(new[] { MapText.World, "Shop", "Orders", "Orders API", "Order", "Save()" }, map.Breadcrumbs.Select(crumb => crumb.Text));
+    Assert.True(map.Breadcrumbs[^1].IsCurrent);
   }
 
   [Fact]

@@ -40,6 +40,7 @@ public sealed class BoxPlacements
   private IReadOnlyList<MapBoxViewModel> lastBoxes = Array.Empty<MapBoxViewModel>();
   private Point? rightClickSpot;
   private LayoutOrientation orientation = LayoutOrientation.TopToBottom;
+  private bool isFlow;
 
   /// <summary>
   /// Creates placements whose closed boxes are the size <paramref name="closedSizeOf"/> gives, or
@@ -84,6 +85,7 @@ public sealed class BoxPlacements
   /// <param name="boxes">Every box on the level.</param>
   public void Sync(IReadOnlyList<MapBoxViewModel> boxes)
   {
+    isFlow = false;
     nestedLayout.Reset();
     freeSpots = new Dictionary<string, Rect>();
 
@@ -117,6 +119,43 @@ public sealed class BoxPlacements
   }
 
   /// <summary>
+  /// Catches up with a method flow's boxes: nodes already placed keep their spot, new nodes go
+  /// where <see cref="FlowTreeLayout"/> puts them, and each class box is framed around its
+  /// members wherever they are.
+  /// </summary>
+  /// <param name="boxes">Every box on the method flow level: its nodes and its class boxes.</param>
+  public void SyncFlow(IReadOnlyList<MapBoxViewModel> boxes)
+  {
+    isFlow = true;
+    nestedLayout.Reset();
+
+    List<MapBoxViewModel> nodes = boxes.Where(box => box.FlowPath is not null).ToList();
+    Dictionary<string, Rect> keptSpots = new Dictionary<string, Rect>();
+    bool hasNewNodes = false;
+    foreach (MapBoxViewModel node in nodes)
+    {
+      Rect? knownSpot = KnownSpotOf(node);
+      if (knownSpot is null)
+      {
+        hasNewNodes = true;
+        continue;
+      }
+
+      keptSpots.Add(node.Key, new Rect(knownSpot.Value.TopLeft, nestedLayout.SizeOf(node)));
+    }
+
+    RememberGoneSpots(keptSpots);
+    spots = keptSpots;
+    lastBoxes = boxes;
+    if (hasNewNodes)
+    {
+      LayOutFlow(nodes);
+    }
+
+    FrameClassBoxes();
+  }
+
+  /// <summary>
   /// Puts the next new box with its top-left corner at <paramref name="mapPoint"/>, where the user
   /// right-clicked to add it. Only the first new box after this uses the spot.
   /// </summary>
@@ -139,6 +178,12 @@ public sealed class BoxPlacements
   /// </summary>
   public void Move(string key, Point topLeft)
   {
+    if (isFlow)
+    {
+      MoveInFlow(key, topLeft);
+      return;
+    }
+
     if (!spots.ContainsKey(key) && nestedLayout.MoveChild(key, topLeft))
     {
       ResizeTopBoxes();
@@ -201,11 +246,13 @@ public sealed class BoxPlacements
   /// <summary>
   /// The key of the innermost box under a map point, or null if there's none.
   /// </summary>
-  public string? BoxAt(Point mapPoint)
+  /// <param name="mapPoint">The point.</param>
+  /// <param name="except">A box to look past, such as one being dragged; null for none.</param>
+  public string? BoxAt(Point mapPoint, string? except = null)
   {
     string? innermost = null;
     double innermostArea = double.MaxValue;
-    foreach (KeyValuePair<string, Rect> spot in allSpots)
+    foreach (KeyValuePair<string, Rect> spot in allSpots.Where(spot => spot.Key != except))
     {
       double area = spot.Value.Width * spot.Value.Height;
       if (spot.Value.Contains(mapPoint) && area < innermostArea)
@@ -342,6 +389,12 @@ public sealed class BoxPlacements
   // every box being dragged free where it's dragged to.
   private void PlaceInsideBoxes()
   {
+    if (isFlow)
+    {
+      FrameClassBoxes();
+      return;
+    }
+
     Dictionary<string, Rect> placed = new Dictionary<string, Rect>(spots);
     foreach (MapBoxViewModel box in lastBoxes.Where(candidate => spots.ContainsKey(candidate.Key)))
     {
@@ -367,6 +420,75 @@ public sealed class BoxPlacements
 
     double bottomOfPlacedBoxes = spots.Values.Max(bounds => bounds.Bottom);
     return new Vector(MapMargin, bottomOfPlacedBoxes + GapBelowPlacedBoxes);
+  }
+
+  // Lays the whole flow out as a tree, and gives each node not placed yet its spot in it, with room
+  // above for a class frame's header.
+  private void LayOutFlow(List<MapBoxViewModel> nodes)
+  {
+    List<LayoutBox> laid = nodes.Select(node => new LayoutBox(node.Key, nestedLayout.SizeOf(node))).ToList();
+    IReadOnlyDictionary<string, Rect> tree = new FlowTreeLayout().Lay(laid, orientation);
+    Vector offset = new Vector(MapMargin, MapMargin + FlowTreeLayout.FrameHeaderHeight + FlowTreeLayout.FramePadding);
+    foreach (MapBoxViewModel node in nodes.Where(candidate => !spots.ContainsKey(candidate.Key)))
+    {
+      spots[node.Key] = tree[node.Key].Translate(offset);
+    }
+  }
+
+  // Every node where it is, and each class box framed around its members.
+  private void FrameClassBoxes()
+  {
+    Dictionary<string, Rect> placed = new Dictionary<string, Rect>(spots);
+    foreach (MapBoxViewModel frame in lastBoxes.Where(box => box.Shape == BoxShape.ClassBox))
+    {
+      List<Rect> members = lastBoxes
+        .Where(box => box.ClassBoxId == frame.Key && spots.ContainsKey(box.Key))
+        .Select(box => spots[box.Key])
+        .ToList();
+
+      if (members.Count > 0)
+      {
+        placed[frame.Key] = FlowTreeLayout.FrameAround(members);
+      }
+    }
+
+    allSpots = placed;
+  }
+
+  // A node takes every node below it with them, so they keep their spots relative to it; a class
+  // box takes its members, and every node below them, with it.
+  private void MoveInFlow(string key, Point topLeft)
+  {
+    if (!allSpots.TryGetValue(key, out Rect spot))
+    {
+      return;
+    }
+
+    Vector moved = topLeft - spot.TopLeft;
+    List<MapBoxViewModel> movedNodes = lastBoxes
+      .Where(box => box.Key == key || box.ClassBoxId == key)
+      .Where(box => box.FlowPath is not null)
+      .ToList();
+
+    HashSet<string> movedKeys = lastBoxes
+      .Where(box => box.FlowPath is string path && movedNodes.Any(node => IsAtOrBelow(path, node.FlowPath!)))
+      .Select(box => box.Key)
+      .Where(spots.ContainsKey)
+      .ToHashSet();
+
+    foreach (string movedKey in movedKeys)
+    {
+      spots[movedKey] = spots[movedKey].Translate(moved);
+    }
+
+    FrameClassBoxes();
+  }
+
+  // Whether a node's path is the given node's own or one below it: a child's path is its
+  // parent's, then its branch and place.
+  private static bool IsAtOrBelow(string path, string nodePath)
+  {
+    return path == nodePath || path.StartsWith(nodePath + ".", StringComparison.Ordinal);
   }
 
   // Which group a box is laid out in: how far from the scope, and whose it is.

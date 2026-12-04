@@ -17,7 +17,9 @@ public static class OverlayMerge
 
   /// <summary>
   /// The system as planned. Entries are applied in <see cref="PlanEntry.Rank"/> order: changes,
-  /// then removals, then additions, parents before what's inside them.
+  /// then removals, then additions, parents before what's inside them. Flow steps go last, once
+  /// every member is in place: added and changed ones in rounds, since a step can be placed after
+  /// or inside another planned step, then removed ones.
   /// </summary>
   public static PlannedSystem Build(SoftwareSystem actual, Plan plan)
   {
@@ -26,26 +28,69 @@ public static class OverlayMerge
     Dictionary<PlanItemRef, PlanEntry> entriesByShownPlace = new Dictionary<PlanItemRef, PlanEntry>();
     List<PlanFlag> flags = new List<PlanFlag>();
 
-    foreach (PlanEntry entry in plan.Entries.OrderBy(entry => entry.Rank))
+    foreach (PlanEntry entry in plan.Entries.Where(entry => !entry.Item.IsFlowStep).OrderBy(entry => entry.Rank))
     {
-      try
-      {
-        if (IsAlreadyInCode(entry, actual))
-        {
-          flags.Add(new PlanFlag(entry, AlreadyInCodeReason));
-          continue;
-        }
+      Apply(entry, actual, shown, places, entriesByShownPlace, flags);
+    }
 
-        PlanItemRef shownPlace = entry.ApplyTo(shown, places);
-        entriesByShownPlace[shownPlace] = entry;
-      }
-      catch (DomainRuleException exception)
+    List<PlanEntry> steps = plan.Entries.Where(entry => entry.Item.IsFlowStep).ToList();
+    List<PlanEntry> waiting = steps.Where(entry => entry.Change != PlanEntryChange.Removed).ToList();
+    while (waiting.Count > 0)
+    {
+      List<PlanEntry> applied = waiting.Where(entry => TryApply(entry, shown, places, entriesByShownPlace)).ToList();
+      if (applied.Count == 0)
       {
-        flags.Add(new PlanFlag(entry, exception.Message));
+        break;
       }
+
+      waiting = waiting.Except(applied).ToList();
+    }
+
+    foreach (PlanEntry entry in waiting.Concat(steps.Where(entry => entry.Change == PlanEntryChange.Removed)))
+    {
+      Apply(entry, actual, shown, places, entriesByShownPlace, flags);
     }
 
     return new PlannedSystem(actual, shown, places, entriesByShownPlace, flags);
+  }
+
+  private static void Apply(
+    PlanEntry entry,
+    SoftwareSystem actual,
+    SoftwareSystem shown,
+    ShownPlaces places,
+    Dictionary<PlanItemRef, PlanEntry> entriesByShownPlace,
+    List<PlanFlag> flags)
+  {
+    try
+    {
+      if (IsAlreadyInCode(entry, actual))
+      {
+        flags.Add(new PlanFlag(entry, AlreadyInCodeReason));
+        return;
+      }
+
+      PlanItemRef shownPlace = entry.ApplyTo(shown, places);
+      entriesByShownPlace[shownPlace] = entry;
+    }
+    catch (DomainRuleException exception)
+    {
+      flags.Add(new PlanFlag(entry, exception.Message));
+    }
+  }
+
+  // Applies a flow step entry if it fits yet; one that doesn't waits for the next round.
+  private static bool TryApply(PlanEntry entry, SoftwareSystem shown, ShownPlaces places, Dictionary<PlanItemRef, PlanEntry> entriesByShownPlace)
+  {
+    try
+    {
+      entriesByShownPlace[entry.ApplyTo(shown, places)] = entry;
+      return true;
+    }
+    catch (DomainRuleException)
+    {
+      return false;
+    }
   }
 
   // Checked before the rules, so the planner reads good news rather than "already in use": an

@@ -42,6 +42,23 @@ public sealed partial class SoftwareSystem
   }
 
   /// <summary>
+  /// The keys of every type in the system's code: its build units' and its outside packages'.
+  /// </summary>
+  public IReadOnlyCollection<CodeKey> TypeKeys()
+  {
+    IEnumerable<CodeNode> buildUnitNodes = components
+      .SelectMany(component => component.BuildUnits)
+      .SelectMany(buildUnit => buildUnit.Code?.Nodes ?? Array.Empty<CodeNode>());
+    IEnumerable<CodeNode> packageNodes = ExternalPackages.SelectMany(package => package.Nodes);
+
+    return buildUnitNodes
+      .Concat(packageNodes)
+      .Where(node => node.Kind == CodeNodeKind.Type)
+      .Select(node => node.Key)
+      .ToHashSet();
+  }
+
+  /// <summary>
   /// Replaces a build unit's generated contents.
   /// </summary>
   /// <exception cref="DomainRuleException">
@@ -66,7 +83,7 @@ public sealed partial class SoftwareSystem
     BuildUnitCode? earlier = buildUnit.Code;
     IReadOnlyList<CodeNode> nodes = earlier?.Nodes ?? Array.Empty<CodeNode>();
     IReadOnlyList<Integration> links = earlier?.Links ?? Array.Empty<Integration>();
-    BuildUnitCode code = new BuildUnitCode(earlier?.LastGeneratedAt, problem, nodes, links);
+    BuildUnitCode code = new BuildUnitCode(earlier?.LastGeneratedAt, problem, nodes, links, earlier?.HasFlows ?? false);
 
     ReplaceBuildUnit(buildUnit.WithCode(code));
   }
@@ -320,7 +337,7 @@ public sealed partial class SoftwareSystem
       .Select(link => LinkRePointed(link, newOwnerOf))
       .ToList();
 
-    BuildUnitCode rePointed = new BuildUnitCode(code.LastGeneratedAt, code.CodeProblem, code.Nodes, links);
+    BuildUnitCode rePointed = new BuildUnitCode(code.LastGeneratedAt, code.CodeProblem, code.Nodes, links, code.HasFlows);
     return buildUnit.WithCode(rePointed);
   }
 

@@ -75,6 +75,39 @@ public sealed class MapBoxViewModel
     Distance = box.Distance;
     LayoutGroupKey = KeyOf(CodeBoxRef.ForOwner(box.Ref.Owner));
     Spot = box.Spot;
+    HasFlow = box.HasFlow;
+  }
+
+  // A box on a method flow level: a node of the flow, or a class box around some of them. One
+  // standing for an outside package's member or type is gray, as on code levels.
+  private MapBoxViewModel(
+    string key,
+    string name,
+    BoxShape shape,
+    CodeBoxRef? node,
+    string copyKey,
+    string? flowPath,
+    string? classBoxId,
+    bool canCollapse,
+    bool isCollapsed,
+    CodeSpotDto? spot,
+    PlanStatusDto? planStatus,
+    FlowNodeDto? flowNode = null)
+  {
+    CanExpand = canCollapse;
+    IsFlowCollapsed = isCollapsed;
+    FlowNode = flowNode;
+    Key = key;
+    Name = name;
+    Shape = shape;
+    Node = node;
+    CopyKey = copyKey;
+    FlowPath = flowPath;
+    ClassBoxId = classBoxId;
+    Spot = spot;
+    PlanStatus = planStatus;
+    LayoutGroupKey = string.Empty;
+    Ownership = node?.Owner.PackageKey is null ? BoxOwnership.Owned : BoxOwnership.External;
   }
 
   // A copy of a box holding other children.
@@ -100,6 +133,11 @@ public sealed class MapBoxViewModel
     LayoutGroupKey = source.LayoutGroupKey;
     Spot = source.Spot;
     PlanStatus = source.PlanStatus;
+    HasFlow = source.HasFlow;
+    CopyKey = source.CopyKey;
+    FlowPath = source.FlowPath;
+    ClassBoxId = source.ClassBoxId;
+    IsFlowCollapsed = source.IsFlowCollapsed;
   }
 
   /// <summary>
@@ -118,6 +156,36 @@ public sealed class MapBoxViewModel
     string key = KeyOf(box.Ref);
     BoxStatus? status = StatusOf(box);
     return new MapBoxViewModel(box, null, key, box.Name, previousKey, box.KindLabel, status, box.PlanStatus);
+  }
+
+  /// <summary>
+  /// The box for one node of a method flow, laid out under its path in the flow.
+  /// </summary>
+  public static MapBoxViewModel ForFlowNode(FlowNodeDto node)
+  {
+    BoxShape shape = ShapeOf(node.Kind);
+    return new MapBoxViewModel(
+      node.Path,
+      node.Name,
+      shape,
+      node.Box,
+      node.CopyKey,
+      node.Path,
+      node.ClassBoxId,
+      node.CanCollapse,
+      node.IsCollapsed,
+      node.Spot,
+      node.PlanStatus,
+      node);
+  }
+
+  /// <summary>
+  /// The frame drawn around a method flow's nodes that stand for members of one type, labeled
+  /// with where the type is.
+  /// </summary>
+  public static MapBoxViewModel ForClassBox(FlowClassBoxDto box)
+  {
+    return new MapBoxViewModel(box.Id, box.Label, BoxShape.ClassBox, box.Type, box.CopyKey, null, null, false, false, null, box.PlanStatus);
   }
 
   /// <summary>
@@ -233,6 +301,33 @@ public sealed class MapBoxViewModel
   public BoxShape Shape { get; } = BoxShape.Item;
 
   /// <summary>
+  /// On a code level, whether the box is a member with a method flow to scope into.
+  /// </summary>
+  public bool HasFlow { get; }
+
+  /// <summary>
+  /// On a method flow level, what the box's copies share: every box with the same key stands for
+  /// the same member, type or step. Null on other levels.
+  /// </summary>
+  public string? CopyKey { get; }
+
+  /// <summary>
+  /// On a method flow level, the node's place in the flow, such as "0.1.2"; null for a class box
+  /// and on other levels.
+  /// </summary>
+  public string? FlowPath { get; }
+
+  /// <summary>
+  /// On a method flow level, the key of the class box the node sits in, or null.
+  /// </summary>
+  public string? ClassBoxId { get; }
+
+  /// <summary>
+  /// On a method flow level, the node the box stands for; null for a class box and on other levels.
+  /// </summary>
+  public FlowNodeDto? FlowNode { get; }
+
+  /// <summary>
   /// Whether the box has contents that can be opened or expanded.
   /// </summary>
   public bool CanExpand { get; }
@@ -241,6 +336,22 @@ public sealed class MapBoxViewModel
   /// Whether the box shows its contents inside it.
   /// </summary>
   public bool IsExpanded { get; }
+
+  /// <summary>
+  /// On a method flow level, whether the steps under the node are hidden.
+  /// </summary>
+  public bool IsFlowCollapsed { get; }
+
+  /// <summary>
+  /// Whether the box has a +/− toggle: a code box with contents, or a flow node with steps under it.
+  /// </summary>
+  public bool HasToggle => CanExpand && (Node is not null || FlowPath is not null);
+
+  /// <summary>
+  /// Whether what's under the box is shown: a code box's contents inside it, or the steps under a
+  /// flow node.
+  /// </summary>
+  public bool ShowsContents => FlowPath is null ? IsExpanded : !IsFlowCollapsed;
 
   /// <summary>
   /// The boxes shown inside it while it's expanded.
@@ -408,6 +519,23 @@ public sealed class MapBoxViewModel
         return BoxOwnership.External;
       default:
         return BoxOwnership.Owned;
+    }
+  }
+
+  private static BoxShape ShapeOf(FlowNodeKind kind)
+  {
+    switch (kind)
+    {
+      case FlowNodeKind.Decision:
+        return BoxShape.Decision;
+      case FlowNodeKind.Loop:
+        return BoxShape.Loop;
+      case FlowNodeKind.TryBlock:
+        return BoxShape.TryBlock;
+      case FlowNodeKind.Exit:
+        return BoxShape.Exit;
+      default:
+        return BoxShape.Member;
     }
   }
 

@@ -44,7 +44,10 @@ product from outside. Each run is one command; it prints one answer to standard 
   `patterns`) with verbs under it (`list`, `show`, `add`, `edit`, `remove`, and a few of its own).
   `join` and `leave` are used only by `package-group`, for moving packages in and out of a group
   ([decision D4](../../../../specs/014-external-package-groups/architecture/decisions/cli-membership/question.md)). A few stand alone:
-  `describe`, `find`, `lock`, `unlock`.
+  `describe`, `find`, `lock`, `unlock`. The `flow` group (`show`, `add`, `edit`, `move`,
+  `remove`, `revert`) takes a member box (`node:<owner>#<code key>`) as its first argument and,
+  for a verb on one step (`edit`, `move`, `remove`, `revert`), the step key second; a step's condition or keyword is `--step-text`, since `--text` already asks for
+  readable output.
 - **An item's identity is positional; everything else is an option.** The IDs that pick the item
   are arguments (`build-unit edit <component> <id>`); its fields are options (`--name`,
   `--description`, `--code-path`). An `edit` keeps any field left out; an empty value clears an
@@ -66,7 +69,8 @@ product from outside. Each run is one command; it prints one answer to standard 
 - **Scopes, boxes and link ends are written as text**, the same way going in and coming out:
   `system`, `component:<id>`, `build-unit:<component>/<id>`, `package:<name>@<version>`,
   `node:<owner>#<code key>`, and, for link ends, `external-system:<id>`. A box a command prints can
-  be passed straight back to `map show --open` or `--scope`.
+  be passed straight back to `map show --open` or `--scope`. A flow step a plan changes is written
+  `<member> step <key>`.
 - **Every answer has one shape:** `{ "ok": true, "result": <result> }` or
   `{ "ok": false, "error": { "kind", "message", "lock"? } }`, camelCase, nulls left out. A list
   result is wrapped in an object named for what it holds (`{ "components": [...] }`), a single item
@@ -137,7 +141,9 @@ The VizArchitect.App.Cli architecture is organized with the following approach:
 - **Every result shape, its fields' meanings and the command's failures are declared next to
   the command** (`CliCommand.Result`, `ResultFields`, `Failures`; text in `CliText`; shared
   lists in `ResultFields` and `CommandFailures`), so `describe` stays true without a separate
-  list.
+  list. A read Core can refuse with a rule error (such as `flow show` for a member with no flow)
+  uses `CommandFailures.ReadRefusable`. Command and option names used by more than one group are
+  constants in `CommandNames` and `OptionNames`.
 
 ### Running
 

@@ -74,9 +74,10 @@ Shows the system's details.
   `changes: [{ item, kind, name, planStatus, what?, planProblem?, level?, children }]`, the plan's
   change tree, which follows the map. `item` is in its group's form (`component:orders`,
   `build-unit:orders/api`, `node:…`, `package:…`, `external-system:…`,
-  `package-group:<id>`, `package-in-group:<package name>`, or `link:<source>-><target>`); `level`
-  is the `map show --scope` that shows it. A package put in a group by the plan shows as a
-  `package-in-group:` change under its `package-group:` change.
+  `package-group:<id>`, `package-in-group:<package name>`, `link:<source>-><target>`, or
+  `<member> step <key>` for a flow step); `level` is the `map show --scope` that shows it. A
+  package put in a group by the plan shows as a `package-in-group:` change under its
+  `package-group:` change.
 - **Fails with:** `usage`, `folder`, `disk`.
 
 ```console
@@ -391,7 +392,10 @@ $ vizarchitect link targets system --point system-dependency
 
 ### `link add <source> <target>`
 
-Adds a link.
+Adds a link. In a plan, the ends can also be types or members, written
+`node:<build-unit or package>#<code key>`. That's how a plan says a planned class implements an
+interface or inherits a base class, so method flows show it as one of the interface's
+implementations.
 
 - **Takes:** `<source>`, `<target>`, `--source-point` **required**, `--target-point`
   **required**, `--pattern` **required** (the pattern's ID), `--session`.
@@ -404,6 +408,10 @@ $ vizarchitect link add system external-system:stripe --source-point system-depe
 { "ok": true, "result": { "link": { "source": "system", "sourcePoint": "system-dependency",
   "target": "external-system:stripe", "targetPoint": "system-dependency-target",
   "pattern": "calls out to", "patternId": "calls-out-to", "isFromCode": false } } }
+```
+
+```console
+$ vizarchitect link add 'node:build-unit:orders/api#T:Shop.EmailNotifier' 'node:build-unit:orders/api#T:Shop.INotifier' --source-point type --target-point interface --pattern implements --plan add-payments
 ```
 
 ### `link remove <source> <target>`
@@ -757,6 +765,104 @@ $ vizarchitect find ord
   { "name": "Orders", "kind": "«component»", "context": [], "place": "currentLevel" },
   { "name": "Orders API", "kind": "«build unit»", "context": ["Orders"], "place": "insideCurrentLevel", "level": "component:orders" } ] } }
 ```
+
+## Method flows
+
+A member's method flow is what the member does, as a tree: its decisions, loops, try blocks, exits
+and inner functions, and the members it uses. A plan can add, change, move and remove its steps.
+
+`<member>` is the member whose flow it is, written as code boxes are
+(`node:build-unit:<component>/<id>#<code key>`). `<step>` is a step's key in that flow, as
+`flow show` prints it in `step`, such as `0` or `0.1`. A step kind is one of `member-use`,
+`decision`, `loop`, `try-block`, `exit` or `inner-function`.
+
+### `flow show <member>`
+
+Shows a member's method flow as a tree, one level at a time, as the method flow level starts in
+the desktop app: the member's own steps, with each member it uses closed (`isCollapsed: true`,
+showing only the inner functions passed to it). To walk further, run `flow show` again on a used
+member's `uses`; only what's walked into is read.
+
+- **Takes:** `<member>`, `--platform-libraries` (also show members of platform libraries).
+- **Prints:** `{ member, path, root, classBoxes }`. `root` is the node for the member, and every
+  node below it has the same shape: `{ path, copyKey, kind, name, text?, uses?, classBox?,
+  branches: [{ label?, nodes }], loopsBackTo?, isCollapsed, code?, step? }`. See
+  [answers-and-failures.md](answers-and-failures.md#method-flow).
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (such as a member with no flow, or code that
+  needs refreshing first).
+
+```console
+$ vizarchitect flow show node:build-unit:orders/api#M:Shop.Orders.Order.Place --plan add-payments
+{ "ok": true, "planId": "add-payments", "result": { "member": "node:build-unit:orders/api#M:Shop.Orders.Order.Place", "path": [ ... ],
+  "root": { "path": "0", "copyKey": "member:place", "kind": "method", "name": "Place()", "isCollapsed": false, "branches": [ { "nodes": [
+    { "path": "0.0.0", "copyKey": "step:valid", "kind": "decision", "name": "order.IsValid", "text": "order.IsValid", "step": "0", "isCollapsed": false,
+      "branches": [ { "label": "order.IsValid", "nodes": [
+        { "path": "0.0.0.0.0", "copyKey": "member:save", "kind": "member-use", "name": "Save()",
+          "uses": "node:build-unit:orders/api#M:Shop.Orders.Store.Save", "classBox": "box-0", "step": "0.0",
+          "isCollapsed": true, "branches": [], "planStatus": ["new"] } ] } ] } ] } ] },
+  "classBoxes": [ { "id": "box-0", "label": "Orders API › Shop.Orders.Store", "type": "node:build-unit:orders/api#T:Shop.Orders.Store" } ] } }
+```
+
+### `flow add <member>`
+
+Plans a new step in a member's flow. A member use of a member it didn't use before adds a calls
+link too; revert that link with `link revert`. **Plan only.**
+
+- **Takes:** `<member>`, `--kind <kind>` **required**, `--uses <box>` (for a member use, the
+  member or type it uses), `--step-text <text>` (a decision's or loop's condition, or an exit's
+  keyword such as `return` or `throw`), `--name` (for an inner function, its name),
+  `--parent <step>` (the step whose branch it goes in; none: the member's own steps),
+  `--branch <n>` (which of the parent's branches, from 0; default 0), `--after <step>` (the step
+  it goes right after; none: first in the branch), `--session`. The step text option is
+  `--step-text` because `--text` asks for readable output.
+- **Prints:** `{}`
+- **Fails with:** `usage` (such as an unknown kind), `folder`, `disk`, `rule` (no plan, or no
+  such step or place), `locked`.
+
+```console
+$ vizarchitect flow add node:build-unit:orders/api#M:Shop.Orders.Order.Place --kind member-use --uses node:build-unit:orders/api#M:Shop.Orders.Store.Save --parent 0 --plan add-payments
+{ "ok": true, "planId": "add-payments", "result": {} }
+```
+
+### `flow edit <member> <step>`
+
+Changes a step: what it uses, its condition or keyword, or its name. Options left out keep what
+the step has; a blank `--step-text` clears it. Its kind stays. **Plan only.**
+
+- **Takes:** `<member>`, `<step>`, `--uses <box>`, `--step-text <text>`, `--name`, `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, or no such step), `locked`.
+
+```console
+$ vizarchitect flow edit node:build-unit:orders/api#M:Shop.Orders.Order.Place 0 --step-text order.IsPaid --plan add-payments
+{ "ok": true, "planId": "add-payments", "result": {} }
+```
+
+### `flow move <member> <step>`
+
+Moves a step, with the steps inside it, to another place in the same member's flow. **Plan only.**
+
+- **Takes:** `<member>`, `<step>`, `--parent <step>`, `--branch <n>`, `--after <step>` (as
+  `flow add` takes them), `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, or no such step or place), `locked`.
+
+### `flow remove <member> <step>`
+
+Plans removing a step, with the steps inside it. **Plan only.**
+
+- **Takes:** `<member>`, `<step>`, `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+### `flow revert <member> <step>`
+
+Drops the plan's change to a step and to the steps inside it. In `system show`'s `changes`, a
+step's change shows as `<member> step <key>`. **Plan only.**
+
+- **Takes:** the same arguments as its `remove`, `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, or nothing to revert), `locked`.
 
 ## Sessions
 

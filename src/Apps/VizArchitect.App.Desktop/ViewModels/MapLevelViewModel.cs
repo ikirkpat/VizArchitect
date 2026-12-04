@@ -102,6 +102,12 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public IEnumerable<MapBoxViewModel> AllBoxes => Boxes.SelectMany(box => box.WithDescendants());
 
   /// <summary>
+  /// Whether the box is drawn picked out as another copy of what the selected box stands for. Only
+  /// a method flow, which draws a member as often as it's used, has copies.
+  /// </summary>
+  public virtual bool IsHighlighted(MapBoxViewModel box) => false;
+
+  /// <summary>
   /// Whether the line goes to or from a selected box shown on the level, or a box shown inside one.
   /// False when no box is selected.
   /// </summary>
@@ -340,13 +346,13 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public MapDropSpot? PendingDropSpot { get; private set; }
 
   /// <summary>
-  /// Takes in a palette entry dropped at <paramref name="spot"/>, on <paramref name="into"/> or on
-  /// empty space, and gives where its draft goes once applied.
+  /// Takes in a palette entry dropped at <paramref name="spot"/>, on <paramref name="into"/>, on
+  /// <paramref name="onLine"/>, or on empty space, and gives where its draft goes once applied.
   /// </summary>
-  public PlanDraftPlace DropFromPalette(PaletteItemViewModel item, MapDropSpot spot, MapBoxViewModel? into)
+  public PlanDraftPlace DropFromPalette(PaletteItemViewModel item, MapDropSpot spot, MapBoxViewModel? into, MapLineViewModel? onLine = null)
   {
     PendingDropSpot = spot;
-    return DraftPlaceFor(item, into);
+    return onLine is null ? DraftPlaceFor(item, into) : DraftPlaceOnLine(item, onLine);
   }
 
   /// <summary>
@@ -441,6 +447,46 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public void RequestResetLayout() => ViewRequested?.Invoke(this, MapViewRequest.ResetLayout);
 
   /// <summary>
+  /// How far the map last showed this level zoomed and panned; null before it was shown. The map
+  /// notes it as it changes.
+  /// </summary>
+  public MapViewSpot? View { get; private set; }
+
+  /// <summary>
+  /// The view the map is asked to go back to with <see cref="RestoreView"/>; null until then.
+  /// </summary>
+  public MapViewSpot? PendingView { get; private set; }
+
+  /// <summary>
+  /// Notes how far the map shows this level zoomed and panned now. Called by the map.
+  /// </summary>
+  public void NoteView(MapViewSpot view) => View = view;
+
+  /// <summary>
+  /// Asks the map to zoom and pan this level back to a view kept earlier.
+  /// </summary>
+  public void RestoreView(MapViewSpot view)
+  {
+    PendingView = view;
+    ViewRequested?.Invoke(this, MapViewRequest.RestoreView);
+  }
+
+  /// <summary>
+  /// Selects the box with this key, without moving the view. Does nothing when the level has no
+  /// such box.
+  /// </summary>
+  public void Select(string key)
+  {
+    MapBoxViewModel? box = AllBoxes.FirstOrDefault(candidate => candidate.Key == key);
+    if (box is null)
+    {
+      return;
+    }
+
+    Selection.Replace(box);
+  }
+
+  /// <summary>
   /// The level View → Find searches from: null for the world and system levels, which search the
   /// whole system as their inside.
   /// </summary>
@@ -493,7 +539,13 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     OpenSystem.Changed -= OnOpenSystemChanged;
     Activity.PropertyChanged -= OnActivityPropertyChanged;
+    IsClosed = true;
   }
+
+  /// <summary>
+  /// Whether the level is gone for good, so Back and Forward refuse it without showing it.
+  /// </summary>
+  public bool IsClosed { get; private set; }
 
   /// <summary>
   /// Whether a map action is running. The level's commands wait until it's done, and the map
@@ -592,7 +644,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// </summary>
   protected MapMenuItemViewModel ExpandOrCollapseMenuItem()
   {
-    if (Selection.SingleBox?.IsExpanded == true)
+    if (Selection.SingleBox?.ShowsContents == true)
     {
       return new MapMenuItemViewModel(MapText.Collapse, CollapseCommand);
     }
@@ -631,6 +683,12 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// the level says otherwise.
   /// </summary>
   protected virtual PlanDraftPlace DraftPlaceFor(PaletteItemViewModel item, MapBoxViewModel? into) => PlanDraftPlace.None;
+
+  /// <summary>
+  /// Where a palette draft dropped on a line goes once applied: where one dropped on empty space
+  /// would, unless the level says otherwise.
+  /// </summary>
+  protected virtual PlanDraftPlace DraftPlaceOnLine(PaletteItemViewModel item, MapLineViewModel line) => DraftPlaceFor(item, null);
 
   /// <summary>
   /// Asks the user for a new item to link to, adds it, and gives its link end, or null if the user
@@ -1240,30 +1298,38 @@ public abstract partial class MapLevelViewModel : ObservableObject
     RequestReload();
   }
 
-  // Shows a box's contents inside it: the box clicked, or the selected one.
-  [RelayCommand(CanExecute = nameof(CanExpand))]
-  private void Expand(MapBoxViewModel? box)
+  /// <summary>
+  /// Shows what's under a box: on code levels, its contents inside it.
+  /// </summary>
+  protected virtual void ShowContentsOf(MapBoxViewModel box)
   {
-    MapBoxViewModel target = (box ?? Selection.SingleBox)!;
-    expanded.Add(target.Node!.Value);
-    collapsed.Remove(target.Node!.Value);
+    expanded.Add(box.Node!.Value);
+    collapsed.Remove(box.Node!.Value);
     RequestReload();
   }
 
-  [RelayCommand(CanExecute = nameof(CanCollapse))]
-  private void Collapse(MapBoxViewModel? box)
+  /// <summary>
+  /// Hides what's under a box: on code levels, its contents inside it.
+  /// </summary>
+  protected virtual void HideContentsOf(MapBoxViewModel box)
   {
-    MapBoxViewModel target = (box ?? Selection.SingleBox)!;
-    expanded.Remove(target.Node!.Value);
-    collapsed.Add(target.Node!.Value);
+    expanded.Remove(box.Node!.Value);
+    collapsed.Add(box.Node!.Value);
     RequestReload();
   }
+
+  // Shows what's under a box: the box clicked, or the selected one.
+  [RelayCommand(CanExecute = nameof(CanExpand))]
+  private void Expand(MapBoxViewModel? box) => ShowContentsOf((box ?? Selection.SingleBox)!);
+
+  [RelayCommand(CanExecute = nameof(CanCollapse))]
+  private void Collapse(MapBoxViewModel? box) => HideContentsOf((box ?? Selection.SingleBox)!);
 
   // Ctrl+E: expands the selected box, or collapses it when it's expanded.
   [RelayCommand(CanExecute = nameof(CanToggleExpand))]
   private void ToggleExpand()
   {
-    if (Selection.SingleBox!.IsExpanded)
+    if (Selection.SingleBox!.ShowsContents)
     {
       Collapse(null);
       return;
@@ -1277,13 +1343,13 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private bool CanExpand(MapBoxViewModel? box)
   {
     MapBoxViewModel? target = box ?? Selection.SingleBox;
-    return target?.Node is not null && target.CanExpand && !target.IsExpanded && !IsBusy;
+    return target?.HasToggle == true && !target.ShowsContents && !IsBusy;
   }
 
   private bool CanCollapse(MapBoxViewModel? box)
   {
     MapBoxViewModel? target = box ?? Selection.SingleBox;
-    return target?.Node is not null && target.IsExpanded && !IsBusy;
+    return target?.HasToggle == true && target.ShowsContents && !IsBusy;
   }
 
   // Refreshes the build unit the selected line's far end is in, so the mismatch can clear.

@@ -23,6 +23,7 @@ namespace VizArchitect.Core.Api;
 /// <param name="Description">A planned code item's description; null otherwise.</param>
 /// <param name="Details">A planned code item's detail fields, by name; null otherwise.</param>
 /// <param name="PlanStatus">What the open plan does to it; null with no plan open.</param>
+/// <param name="HasFlow">Whether it can be scoped into to see its method flow.</param>
 public sealed record CodeBoxDto(
   CodeBoxRef Ref,
   string Name,
@@ -41,4 +42,5 @@ public sealed record CodeBoxDto(
   CodeSpotDto? Spot = null,
   string? Description = null,
   IReadOnlyDictionary<string, string>? Details = null,
-  PlanStatusDto? PlanStatus = null);
+  PlanStatusDto? PlanStatus = null,
+  bool HasFlow = false);

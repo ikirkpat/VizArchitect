@@ -325,6 +325,62 @@ public class CodeGenerationTests
   }
 
   [Fact]
+  public async Task Run_ReadWithFlows_PutsEachFlowOnItsMemberNode()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    CodeKey save = CodeKey.Parse("M:Orders.Service.Save");
+    CodeKey load = CodeKey.Parse("M:Orders.Service.Load");
+    CodeStepInfo useLoad = new CodeStepInfo("0", FlowNodeKind.MemberUse, new CodeTargetInfo(load, CodeNodeKind.Member, null, null), null, null, 5, Array.Empty<CodeBranchInfo>());
+    CodeStepInfo exit = new CodeStepInfo("1.0.0", FlowNodeKind.Exit, null, "return", null, 7, Array.Empty<CodeBranchInfo>());
+    CodeStepInfo decision = new CodeStepInfo("1", FlowNodeKind.Decision, null, "ok", null, 6, new[] { new CodeBranchInfo("ok", new[] { exit }) });
+    adapter.Script(ApiPath, new CodeReadResult(
+      new[] { Type("T:Orders.Service"), Member(save.Value, "T:Orders.Service"), Member(load.Value, "T:Orders.Service") },
+      Array.Empty<CodeLinkInfo>(),
+      Array.Empty<string>(),
+      Array.Empty<CodePackageInfo>(),
+      null,
+      new[] { new CodeFlowInfo(save, new[] { useLoad, decision }) }));
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    CodeOwner api = CodeOwner.ForBuildUnit(OrdersId, ApiId);
+    MethodFlow? flow = openSystem.System.FlowOf(api, save);
+    Assert.NotNull(flow);
+    Assert.Equal(LinkEnd.ForCode(ItemKind.Member, api, load), flow.Steps[0].Uses);
+    Assert.Equal(5, flow.Steps[0].Line);
+    Assert.Equal("ok", flow.Steps[1].Text);
+    FlowStep inner = Assert.Single(Assert.Single(flow.Steps[1].Branches).Steps);
+    Assert.Equal(FlowNodeKind.Exit, inner.Kind);
+    Assert.Equal("1.0.0", inner.Key);
+    Assert.Null(openSystem.System.FlowOf(api, load));
+  }
+
+  [Fact]
+  public async Task Run_ReadBuildUnit_HasFlows()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    adapter.Script(ApiPath, new CodeReadResult(
+      new[] { Type("T:Orders.Service") },
+      Array.Empty<CodeLinkInfo>(),
+      Array.Empty<string>(),
+      Array.Empty<CodePackageInfo>(),
+      null,
+      Array.Empty<CodeFlowInfo>()));
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+
+    // Then
+    Assert.True(BuildUnitOf(openSystem, ApiId).Code!.HasFlows);
+  }
+
+  [Fact]
   public async Task Run_InheritsAndImplements_UseTheirPatterns()
   {
     // Given

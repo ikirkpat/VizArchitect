@@ -22,7 +22,7 @@ carry. It references no NuGet packages.
   `ExternalSystemDto`, `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `LinkEndRef`, `SourcePointDto`, `LinkTargetsDto`,
   `LinkPairDto`, `LinkTargetDto`, `BuildUnitRef`, `LanguageAdapterDto`, `ExternalPackageDto`,
   `CodeOwnerRef`, `CodeMapRequest`, `CodeScopeRef`, `CodeBoxRef`, `CodeMapDto`, `CodeBoxDto`,
-  `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`, `PlanDto`, `PlanChangeDto`, `PlanItemRef`, `PlanStatusDto`, `PlanningHelpDto`, `PlanningKindDto`, `PlanningDetailDto`, `PackageGroupDto`, `ChangeSummaryDto`), `EditLockHolder`, `OpenSystemChangedEventArgs`, and `SystemFileFormat` (the system file's extension, `.vas`, a constant the desktop's file picker filters by). `ItemKind` is in
+  `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`, `PlanDto`, `PlanChangeDto`, `PlanItemRef`, `PlanStatusDto`, `PlanningHelpDto`, `PlanningKindDto`, `PlanningDetailDto`, `MethodFlowRequest`, `MethodFlowDto`, `FlowNodeDto`, `FlowBranchDto`, `FlowClassBoxDto`, `FlowStepDraft`, `FlowPlace`, `FlowStepRef`, `PackageGroupDto`, `ChangeSummaryDto`), `EditLockHolder`, `OpenSystemChangedEventArgs`, and `SystemFileFormat` (the system file's extension, `.vas`, a constant the desktop's file picker filters by). `ItemKind` is in
   `VizArchitect.Domain.Common`. Package groups show up as `SystemDto.PackageGroups`,
   `ExternalPackageDto.GroupId` (the group a package's name is in), `CodeOwnerRef.ForPackageGroup`
   (a group's box) and `PlanItemRef.ForPackageGroup` / `ForPackageMembership`.
@@ -75,13 +75,17 @@ every write may throw `EditLockedException`. `CodeMapFor` is a read that does th
 thinking: the app passes what's shown and expanded, and draws what comes back. Each box carries
 its `Spot`: where its code is on this machine (full path, path inside the code location, line) or
 why not (`Problem`), or null when it has nothing to open. `LinkTargetsFor` takes a `LinkEndRef`, so it
-works for a build unit or a system. `CodeMapFor`, `LinkTargetsFor` and `Find` are safe to call from
+works for a build unit or a system. `MethodFlowFor` is a read like `CodeMapFor`: the app passes
+the member, its collapsed paths, the used members it has opened (`Opened`; used members start closed unless `OpensUsedMembers`), and whether platform libraries show, and draws the `MethodFlowDto` that comes back. `CodeMapFor`,
+`LinkTargetsFor`, `Find` and `MethodFlowFor` are safe to call from
 any thread: they show the system as of the last `Changed`. Everything else is called on the thread
 that opened the system.
 
 A plan is a mode of `IOpenSystem`: `OpenPlan` / `ClosePlan` set `OpenPlanId`, and while it's set,
 today's writes change the plan and reads show the system as planned. Plan-only writes (code nodes,
-packages, `MoveBuildUnit`) throw `DomainRuleException` with no plan open. `Plans`, `OpenPlanId`,
+packages, `MoveBuildUnit`, and the flow writes `AddFlowStep`, `EditFlowStep`, `MoveFlowStep` and
+`RemoveFlowStep`) throw `DomainRuleException` with no plan open. A flow step is named in a plan by
+`PlanItemRef.ForFlowStep` (kind `ItemKind.FlowStep`, with its `StepKey`). `Plans`, `OpenPlanId`,
 `PlanChanges` and `PlanningHelpFor` are reads; `StartPlan`, `EditPlan`, `DeletePlan`,
 `RevertPlanItem` and `DiscardUnsavedChanges` (drops pending changes and re-reads the folder) are
 writes; `OpenPlan` and `ClosePlan` are session writes that change nothing on disk.
@@ -132,4 +136,6 @@ to its folder, just after `Changed`; both are raised on the thread that opened t
   `FakeOpenSystem` also answers scripted `CodeMapDto`s per scope (`ScriptCodeMap`, or
   `AnswerCodeMap` for answers that depend on the request), records `GenerateCode` calls, and can
   hold a run open (`GenerateGate`) or give a build unit a "code not found" reason
-  (`FailGenerateWith`). Its scripted boxes can carry a `Spot`.
+  (`FailGenerateWith`). Its scripted boxes can carry a `Spot`. It answers scripted
+  `MethodFlowDto`s per member (`ScriptMethodFlow`, or `AnswerMethodFlow`), keeps the
+  `MethodFlowRequests` it was asked, and records flow writes in `PlanWrites` like other plan writes.

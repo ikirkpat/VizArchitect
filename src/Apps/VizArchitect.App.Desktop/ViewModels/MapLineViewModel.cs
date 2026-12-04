@@ -6,7 +6,9 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// <summary>
 /// One line on a map level: an arrow from its source box to its target box, labeled with its
 /// pattern's name. It shows one hand-made link, or, on code levels, the links of one pattern
-/// between two boxes, or the links rolled up into one pattern between them, with their count.
+/// between two boxes, or the links rolled up into one pattern between them, with their count. On a
+/// method flow level, it joins a node to the next one down its branch, labeled with the branch,
+/// or an arrow back to a member further up.
 /// </summary>
 public sealed class MapLineViewModel
 {
@@ -25,6 +27,7 @@ public sealed class MapLineViewModel
   /// <param name="isMissingReference">Whether it's a rolled-up line between two build units that no saved link joins.</param>
   /// <param name="linkPoints">The names of the points its saved link joins, when it has one.</param>
   /// <param name="planStatus">Its statuses under the open plan; null with no plan open.</param>
+  /// <param name="isArrowBack">Whether it's a method flow's arrow back to a member already further up its path.</param>
   public MapLineViewModel(
     IntegrationRef? link,
     string sourceKey,
@@ -37,9 +40,11 @@ public sealed class MapLineViewModel
     IReadOnlyList<PatternCountDto>? breakdown = null,
     bool isMissingReference = false,
     LinkPointNamesDto? linkPoints = null,
-    PlanStatusDto? planStatus = null)
+    PlanStatusDto? planStatus = null,
+    bool isArrowBack = false)
   {
     PlanStatus = planStatus;
+    IsArrowBack = isArrowBack;
     Link = link;
     SourceKey = sourceKey;
     TargetKey = targetKey;
@@ -55,6 +60,9 @@ public sealed class MapLineViewModel
 
   /// <summary>Its statuses under the open plan; null with no plan open.</summary>
   public PlanStatusDto? PlanStatus { get; }
+
+  /// <summary>Whether it's a method flow's arrow back to a member already further up its path.</summary>
+  public bool IsArrowBack { get; }
 
   /// <summary>How the map colors it under the open plan.</summary>
   public PlanLook PlanLook => PlanLooks.Of(PlanStatus);

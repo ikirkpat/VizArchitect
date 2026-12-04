@@ -77,6 +77,7 @@ public static class PlanFiles
       owner?.BuildUnitId?.Value,
       owner?.PackageKey,
       item.CodeKey?.Value,
+      StepKey: item.StepKey,
       PackageName: item.PackageName);
   }
 
@@ -92,6 +93,11 @@ public static class PlanFiles
         ItemId.Parse(link.TargetPoint),
         ItemId.Parse(link.Pattern));
       return PlanItemRef.ForLink(integration);
+    }
+
+    if (document.CodeKey is not null && document.StepKey is not null)
+    {
+      return PlanItemRef.ForFlowStep(OwnerOf(document), CodeKey.Parse(document.CodeKey), document.StepKey);
     }
 
     if (document.CodeKey is not null)

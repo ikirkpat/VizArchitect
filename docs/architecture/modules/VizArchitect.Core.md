@@ -27,7 +27,7 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `VizArchitect.Core.ApiAdapters`, kept apart from the Api's own namespace): `SystemSessionsApi`,
   `OpenSystemApi` (builds change classes and calls `OpenSystem.Apply`, maps to DTOs, and turns
   `Changed` into the Api's event with an `ItemIdChange`), `ReadSnapshot` (the unchanging copy of
-  the state that `CodeMapFor`, `LinkTargetsFor` and `Find` read: the shown system, the planned
+  the state that `CodeMapFor`, `LinkTargetsFor`, `Find` and `MethodFlowFor` read: the shown system, the planned
   view, the build units marked new, the code location, and a lazy `CodeIndex` and `CodeSpotFinder`;
   `OpenSystemApi` takes a new one on each `Changed`, so those reads are safe from any thread), `SystemMapper`, `MachineSettingsApi`
   (`IMachineSettings` over `ICodeEditorSettings`),
@@ -39,8 +39,9 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `IDiskProbe` as a constructor parameter (DI passes the registered one). Depends on
   everything else in the module; nothing else depends on it. `OpenSystemApi.ApplyEdit` sends an
   edit to the plan when one is open, and a planned code node takes its key and
-  shown name from the language's planning help (`PlanningHelpFinder.KeyFor`, `NameFor`); `PlanMapper` maps plans and the change tree; `SystemMapper`
-  and `CodeMapMapper` fill `PlanStatus`.
+  shown name from the language's planning help (`PlanningHelpFinder.KeyFor`, `NameFor`), and a
+  planned flow step's key is `plan-` and 8 hex characters; `PlanMapper` maps plans and the change tree; `SystemMapper`
+  and `CodeMapMapper` fill `PlanStatus`; `FlowMapper` maps a method flow to its DTOs.
 - **`Systems/`** — the domain model: `SoftwareSystem`, `Component`, `BuildUnit` and `ItemName`,
   plus `ExternalSystem` (a system the open system talks to, held in
   `SoftwareSystem.ExternalSystems`, with its members in the partial file
@@ -55,7 +56,12 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   code location and line) is held on `CodeNode`; `ExternalPackage` (held in
   `SoftwareSystem.ExternalPackages`), `CodeOwner` and `BuildUnitKey` go with it, and the code
   members are in the partial file `SoftwareSystem.Code.cs`. `LinkEnd` can also name a code node
-  (`ForCode`). `PackageGroup` (ID, name, description, package names, `GroupHome`) is held in
+  (`ForCode`). `MethodFlow`, `FlowStep` and `FlowBranch` are a member's flow, held on its
+  `CodeNode.Flow`, and `BuildUnitCode.HasFlows` says whether its code was read since flows were;
+  the flow members are in the partial file `SoftwareSystem.Flows.cs` (`FlowOf`, `FlowStepOf`,
+  `PlaceOfFlowStep`, and the plan-only `AddPlannedFlowStep`, `EditPlannedFlowStep`,
+  `MovePlannedFlowStep`, `RemovePlannedFlowStep`, which place a step by a `FlowStepPlace`).
+  `PackageGroup` (ID, name, description, package names, `GroupHome`) is held in
   `SoftwareSystem.PackageGroups`, with its members in the partial file
   `SoftwareSystem.PackageGroups.cs` (`AddPackageGroup`, `EditPackageGroup`, `RemovePackageGroup`,
   `MovePackagesToGroup`, `PrunePackageGroups`, `GroupOfPackage`); `CodeOwner.ForPackageGroup`
@@ -97,13 +103,18 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
 - **`Planning/`** — plans. `Plan` (ID, title, description, links, created and updated times,
   entries) is held in `SoftwareSystem.Plans` (partial file `SoftwareSystem.Plans.cs`). `PlanEntry`
   (one record per item kind: `ComponentEntry`, `BuildUnitEntry`, `ExternalSystemEntry`,
-  `SystemDetailsEntry`, `ExternalPackageEntry`, `CodeNodeEntry`, `LinkEntry`, `PackageGroupEntry`,
-  `PackageMembershipEntry`) is `Added`, `Removed` or `Changed` for one `PlanItemRef`, the item as
-  the actual state names it. A membership entry is one package name's group (null for none). It
-  belongs only to the group the package is in now: that group is modified, reverting it takes the
-  entry back, and the change list shows it there. A package in no group is listed under the system.
-  The group a package left isn't changed by it.
-  `PlanEditor.Fold` turns an edit made under a plan into that item's entry. `OverlayMerge.Build`
+  `SystemDetailsEntry`, `ExternalPackageEntry`, `CodeNodeEntry`, `LinkEntry`, `FlowStepEntry`,
+  `PackageGroupEntry`, `PackageMembershipEntry`) is `Added`, `Removed` or `Changed` for one
+  `PlanItemRef`, the item as the actual state names it. A membership entry is one package name's
+  group (null for none). It belongs only to the group the package is in now: that group is
+  modified, reverting it takes the entry back, and the change list shows it there. A package in
+  no group is listed under the system. The group a package left isn't changed by it.
+  `PlanEditor.Fold` turns an edit made under a plan into that item's entry. For a flow step it
+  also follows the "calls" links (`FollowCallsLinks`, with a `FlowUseCount` per used member, before
+  and after): a method's first use of a member adds a "calls" `LinkEntry`, and dropping its last
+  use adds one that removes it (a link the plan itself added or removed just loses that entry);
+  reverting a step (`RevertPlanItemChange`) checks both again. A member a plan adds gets an empty
+  method flow on the plan's shown copy, so steps can be planned in it. `OverlayMerge.Build`
   copies the actual state and applies the entries through `SoftwareSystem`'s methods by `Rank`
   (removals marked, not deleted; then renames and moves; then edits; then additions; parents
   first), flagging any entry whose item is gone, that a rule refuses, or whose added item the code
@@ -168,6 +179,20 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   it's given (or builds its own) and reads the disk only through `IDiskProbe`.
   `OpenSystemApi.CodeMapFor` calls it right after `CodeMapBuilder`; each `ReadSnapshot` keeps one
   finder, sharing the snapshot's `CodeIndex`. Read only.
+- **`Flows/`** — working out a method flow for `MethodFlowFor` (asked as a `MethodFlowQuery`).
+  `MethodFlowBuilder` expands every used member with a flow (no depth limit), draws an arrow back
+  to a member already on the path, leaves external members as leaves, turns an interface or
+  overridable use into a decision over its implementations (`ImplementationFinder`, through
+  `CodeIndex`'s inherits and implements links and shown names), leaves out platform libraries
+  unless shown, starts each used member below the top with its own flow closed, unless it's in
+  `Opened` or `OpensUsedMembers` is set (passed inner functions still show), builds nothing under
+  a closed node or a collapsed path, and groups runs of uses of one type into
+  class boxes (`ClassBoxRuns`, `FlowClassBox`; none for the scoped member's own type). It refuses a
+  member that isn't there, has no flow, or whose build unit was read before flows were
+  (`NoSuchMemberReason`, `NoFlowReason`, `NotRefreshedReason`). The result is a `MethodFlowTree` of
+  `FlowTreeNode`s and `FlowTreeBranch`es; each node gets a path and a copy key (`FlowCopyKeys`).
+  `FlowUses` counts a flow's uses of a member, for plans. Read only; it changes nothing and never
+  reads the disk.
 - **`Finding/`** — View → Find. `ItemFinder.Find` walks the system's components, build units and
   their code (in the system's grouping, through `CodeIndex`; external packages aren't searched)
   for names that have the search text in them, ignoring case, and gives at most
@@ -190,7 +215,9 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `.vizarchitect.lock` record, `EditLockRecord`, `EditLockFileDocument`), `IFolderWatcher`
   (`FileSystemFolderWatcher`), `FolderStamp` and `ISystemFolderStore.StampOf` let apps take turns
   and notice each other's saves. `IDiskProbe` (`FileSystemDiskProbe`) says whether a path is a file
-  or a folder. `CodeNodeFileDocument` holds a type's or member's `file` and `line`.
+  or a folder. `CodeNodeFileDocument` holds a type's or member's `file` and `line`, and a member's
+  `flow` (`FlowFileDocument`, `FlowStepFileDocument`, `FlowBranchFileDocument`);
+  `BuildUnitCodeFileDocument` holds `hasFlows`.
   `PackageGroupFileDocument` (with `GroupHomeFileDocument`) is a package group's file shape, written
   under `JsonSystemFolderStore.PackageGroupsFolderName` and named by `ItemRef.ForPackageGroup`;
   `PackageGroupFiles` maps it (`ToDocument`, `FromDocument`) and works out which group files a
@@ -399,6 +426,11 @@ Rules in the code today:
   unique in its owner, kind fits the parent, code links pair allowed points).
 - Hand-made links can touch code nodes, and links found in code can be removed, only in a plan
   (`FromCodeOnlyReason` and `FoundInCodeReason` apply to the actual state).
+- A member's flow comes only from `GenerateCodeChange` in the actual state. A planned flow step
+  names an existing member, a key unique in its flow, and a place (parent step, branch, step
+  before it) that exists in the planned flow; a member use names the member it uses, and a
+  decision has its condition (`FlowStep`). A step's kind can't change, and a step can't move into
+  itself.
 - A removed item stays in the shown system, so a plan can't add another item with its ID or name.
 - Package group IDs use `ItemId`'s format; IDs and names (ignoring capital letters) are unique
   among groups. A group is made with at least one package name; one emptied later stays, unless a
@@ -469,11 +501,13 @@ holding any `.vas` file as already holding a system. Enums are written as camelC
   never serialized directly; the store maps between the two.
 - Both JSON classes use `JsonSerializerDefaults.Web` (camelCase names) with `WriteIndented = true`
   and `IndentSize = 2`.
-- The system file carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `7`, which adds `package-groups/`
-  (version 6 added `plans/`); version 1
+- The system file carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `9`, which
+  has both `package-groups/` and method flows: flows on code nodes, `hasFlows` on code files, and
+  flow step entries with a `stepKey` in plan files. Version 8 folders have flows but no package
+  groups, and version 7 folders package groups but no flows; version 6 added `plans/`. Version 1
   folders, which have no build units, version 2 folders, which have no links, version 3
-  folders, which have no external systems, and version 4 folders, which have no generated code,
-  still open). `Load` refuses a folder written with a newer
+  folders, which have no external systems, version 4 folders, which have no generated code, and
+  folders older than 8, which have no flows, still open). `Load` refuses a folder written with a newer
   version, with a `SystemFolderException` asking the user to update the app.
 - A code node's `file` and `line` are optional (written as `null` when absent); nodes saved before
   they existed load without them (format version 5 unchanged).
@@ -546,7 +580,11 @@ on `Systems/SoftwareSystem.cs`). The XML doc comments and user-facing messages a
 - `CodeGeneration` is unit tested with `FakeCodeAdapter` (`tests/Core/VizArchitect.Core.Tests/Fakes/`),
   which hands back scripted `CodeReadResult`s per path. `CodeMapBuilder` is unit tested in
   `CodeMaps/`, and `CodeSpotFinder` in `CodeSpots/`. Code and package files are integration tested in `Storage/`.
-- How long the map's slow reads and a plan change take on a system the size of MiRead is timed in
+- `Flows/` is unit tested in `tests/Core/VizArchitect.Core.Tests/Flows/` (`MethodFlowBuilderTests`,
+  `ClassBoxRunsTests`, `FlowUsesTests`), and flows on the system in `Systems/` (`FlowStepTests`,
+  `SoftwareSystemFlowTests`). Flow files are integration tested in `Storage/`
+  (`JsonSystemFolderStoreTests`, `JsonSystemFolderStorePlanTests`).
+- How long the map's slow reads, a method flow, and a plan change take on a system the size of MiRead is timed in
   `tests/Core/VizArchitect.Core.PerformanceTests`, in Release only. See
   [Performance Tests](../test-suites/performance-tests/README.md).
 - `ItemIdTests` and `CodePathTests` stay in `Systems/`, testing the types now in
@@ -557,7 +595,7 @@ on `Systems/SoftwareSystem.cs`). The XML doc comments and user-facing messages a
   and the folder check are integration tested in `Storage/` too, and `JsonCodeEditorSettings` in
   `Settings/`. See [Integration Tests](../test-suites/integration-tests/README.md).
 - `Planning/` is unit tested in `tests/Core/VizArchitect.Core.Tests/Planning/` (`OverlayMergeTests`,
-  `PlanEditorTests`, `PlannedSystemTests`), plan changes in `Editing/Changes/PlanChangeTests.cs`,
+  `PlanEditorTests`, `PlannedSystemTests`; flow step entries use the `FlowPlans` helpers), plan changes in `Editing/Changes/PlanChangeTests.cs`,
   and plan files in `tests/Core/VizArchitect.Core.IntegrationTests/Storage/`.
   `FakeCodePlanningHelp` stands in for a language's help.
 - Test names are `Method_WhatHappens` (for example

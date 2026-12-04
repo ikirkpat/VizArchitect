@@ -174,7 +174,8 @@ public static class CliText
     "system, component:<id>, build-unit:<component>/<id>, package:<name>@<version> or node:<build-unit or package>#<code key>.";
 
   /// <summary>How a link end is written.</summary>
-  public const string LinkEndForms = "system, external-system:<id> or build-unit:<component>/<id>.";
+  public const string LinkEndForms =
+    "system, external-system:<id>, build-unit:<component>/<id>, or a type or member written node:<build-unit or package>#<code key> (in a plan).";
 
   /// <summary>Describes <c>system edit</c>.</summary>
   public const string SystemEditCommand =
@@ -283,7 +284,7 @@ public static class CliText
 
   /// <summary>Describes <c>link add</c>.</summary>
   public const string LinkAddCommand =
-    "Link two build units in one component, or two systems, through a pattern that pairs the points, and save.";
+    "Link two build units in one component, two systems, or (in a plan) two types or members, such as a planned class that implements an interface, through a pattern that pairs the points, and save.";
 
   /// <summary>Describes <c>link remove</c>.</summary>
   public const string LinkRemoveCommand = "Remove a link made by hand, and save.";
@@ -1021,4 +1022,140 @@ public static class CliText
 
   /// <summary>How <c>describe</c> says to open the man page.</summary>
   public const string ManPageCommandLine = "man vizarchitect";
+
+  /// <summary>Describes the <c>flow</c> command group.</summary>
+  public const string FlowGroup = "A member's method flow: the steps it takes and the members it uses.";
+
+  /// <summary>Describes <c>flow show</c>.</summary>
+  public const string FlowShowCommand =
+    "Show a member's method flow as a tree: its own decisions, loops, try blocks, exits and the members it uses, one level at a time. Each used member starts closed (isCollapsed): run flow show on its uses to see its own flow.";
+
+  /// <summary>The shape of <c>flow show</c>'s result.</summary>
+  public const string FlowShowResult =
+    "{ member, path: [{ name, scope }], root: { path, copyKey, kind, name, text?, uses?, classBox?, branches: [{ label?, nodes: [...] }], loopsBackTo?, isCollapsed, code?, step? }, classBoxes: [{ id, label, type }] }";
+
+  /// <summary>Describes a flow command's member argument.</summary>
+  public const string FlowMemberArgument = "The member whose flow it is, written node:<build unit>#<code key>.";
+
+  /// <summary>Says a flow step kind given isn't one; {0} is what was typed, {1} the kinds.</summary>
+  public const string NoFlowStepKindFormat = "\"{0}\" isn't a kind of flow step. Use one of: {1}.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowMemberField =
+    "The member the flow starts at, written as code boxes are.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowRootField =
+    "The node for the member, with the flow below it. Every node below has the same shape.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowNodePathField =
+    "Where the node is in the flow shown, such as 0.0.1.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowNodeCopyKeyField =
+    "The same for every node that stands for the same thing, such as each use of one member.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowNodeKindField =
+    "What kind of node it is: method, member-use, decision, loop, try-block, exit, inner-function or arrow-back.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowNodeTextField =
+    "A decision's or loop's condition, or an exit's keyword. Left out otherwise.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowNodeUsesField =
+    "The member or type a member use uses, written as code boxes are. Left out on other kinds.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowNodeClassBoxField =
+    "The ID of the class box the node sits in. Left out when it's in none.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowNodeBranchesField =
+    "The branches below the node: a decision has one per condition, ending with else.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowBranchLabelField =
+    "What leads into the branch, such as a condition or else. Left out with none.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowBranchNodesField =
+    "The nodes in the branch, in order.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowNodeLoopsBackToField =
+    "On an arrow back, the path of the node further up it points to.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowNodeIsCollapsedField =
+    "Whether the node's branches are hidden: a used member's own flow isn't shown here; run flow show on its uses to walk into it.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowNodeStepField =
+    "The step's key in its member's flow, as flow edit, move, remove and revert take it. Left out on nodes that aren't steps.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowClassBoxesField =
+    "The boxes for the types whose members the flow uses.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowClassBoxIdField =
+    "The box's ID, as the nodes' classBox names it.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowClassBoxLabelField =
+    "The type's name with where it lives.";
+
+  /// <summary>What this result field means.</summary>
+  public const string FlowClassBoxTypeField =
+    "The type, written as code boxes are.";
+
+  /// <summary>Describes <c>flow add</c>.</summary>
+  public const string FlowAddCommand =
+    "Add a step to a member's flow under the plan: a member use, decision, loop, try block, exit or inner function. A member use the member didn't use before adds a calls link too.";
+
+  /// <summary>Describes <c>flow edit</c>.</summary>
+  public const string FlowEditCommand =
+    "Change a step under the plan: what it uses, its condition or keyword, or its name. Options left out keep what it has; its kind stays.";
+
+  /// <summary>Describes <c>flow move</c>.</summary>
+  public const string FlowMoveCommand =
+    "Move a step, with the steps inside it, to another place in the same member's flow under the plan.";
+
+  /// <summary>Describes <c>flow remove</c>.</summary>
+  public const string FlowRemoveCommand =
+    "Remove a step, with the steps inside it, under the plan.";
+
+  /// <summary>Describes <c>flow revert</c>.</summary>
+  public const string FlowRevertCommand =
+    "Revert the plan's change to a step, and to the steps inside it.";
+
+  /// <summary>Describes a flow command's step argument.</summary>
+  public const string FlowStepArgument = "The step's key in the member's flow, as flow show prints it in step.";
+
+  /// <summary>Describes <c>flow add --kind</c>.</summary>
+  public const string FlowKindOption = "The kind of step: member-use, decision, loop, try-block, exit or inner-function.";
+
+  /// <summary>Describes <c>flow add --uses</c>.</summary>
+  public const string FlowUsesOption = "For a member use, the member or type it uses, written node:<build unit>#<code key>.";
+
+  /// <summary>Describes <c>flow add --step-text</c>.</summary>
+  public const string FlowStepTextOption = "A decision's or loop's condition, or an exit's keyword such as return or throw. Blank clears it.";
+
+  /// <summary>Describes <c>flow add --name</c>.</summary>
+  public const string FlowStepNameOption = "For an inner function, its name.";
+
+  /// <summary>Describes <c>flow add --parent</c>.</summary>
+  public const string FlowParentOption = "The step whose branch it goes in; left out, it goes in the member's own steps.";
+
+  /// <summary>Describes <c>flow add --branch</c>.</summary>
+  public const string FlowBranchOption = "Which of the parent's branches it goes in, from 0. Defaults to 0.";
+
+  /// <summary>Describes <c>flow add --after</c>.</summary>
+  public const string FlowAfterOption = "The step it goes right after; left out, it goes first in the branch.";
+
+  /// <summary>Says a member's flow has no such step; {0} is the step's key.</summary>
+  public const string NoFlowStepFormat = "There's no step \"{0}\" in this flow.";
 }

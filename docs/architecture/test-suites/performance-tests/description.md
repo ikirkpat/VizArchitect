@@ -11,10 +11,22 @@ system the size of MiRead, with a plan open:
 1. **Working out call targets** from a method under a plan takes 0.5 s at most.
 2. **A component's code map** takes 1 s at most.
 3. **A plan change, followed by the shown level's code map**, takes 1 s at most.
+4. **A method flow** of up to 200 nodes takes 1 s at most
+   (`MethodFlowFor_AFlowOfUpTo200Nodes_TakesOneSecondAtMost`, on
+   `SeasonalReadingPlan.CorrectGoals`, whose flow is 201 nodes with platform libraries
+   hidden).
+5. **A flow edit under a plan, followed by the method flow**, takes 1 s at most
+   (`FlowEditUnderPlan_ThenMethodFlowFor_TakesOneSecondAtMost`: adding a step with
+   `AddFlowStep`, then reading the flow again with `MethodFlowFor`).
 
-The targets come from bug 001 (the map froze on these actions), recorded in
-`specs/bugs/001-map-freezes-on-actions/request.md`. They are for a Release build, which is why
-the suite is only run in Release.
+The first three targets come from bug 001 (the map froze on these actions), recorded in
+`specs/bugs/001-map-freezes-on-actions/request.md`; the method flow targets come from request 015
+(`specs/015-method-flow-diagram/request.md`). They are for a Release build, which is why the suite
+is only run in Release.
+
+The saved MiRead sample has no method flows, so the two flow tests start from
+`MiReadCopy.OpenRefreshed()`, which reads all of MiRead's code again from the folder the
+`MIREAD_SOURCE` environment variable names, and fails when it isn't set.
 
 These tests are not for checking what the map shows: a performance test only checks that the
 result isn't empty. What the map holds belongs in [Unit Tests](../unit-tests/README.md). Reading

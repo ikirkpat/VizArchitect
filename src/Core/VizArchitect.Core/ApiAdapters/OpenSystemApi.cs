@@ -2,6 +2,8 @@ using VizArchitect.CodePort;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.CodeMaps;
 using VizArchitect.Core.Editing;
+using VizArchitect.Core.Flows;
+using VizArchitect.Core.Planning.Entries;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Finding;
 using VizArchitect.Core.Generating;
@@ -19,6 +21,11 @@ namespace VizArchitect.Core.ApiAdapters;
 /// </summary>
 public sealed class OpenSystemApi : IOpenSystem
 {
+  // A step a plan adds gets a key no step read from code has.
+  private const string PlannedStepKeyPrefix = "plan-";
+  private const string PlannedStepKeyFormat = "N";
+  private const int PlannedStepKeyLength = 8;
+
   /// <summary>Why a change only a plan can make is refused with no plan open.</summary>
   public const string OpenAPlanFirstReason = "Open a plan first: only a plan can add, change or move code items and packages, or move a build unit.";
 
@@ -85,6 +92,16 @@ public sealed class OpenSystemApi : IOpenSystem
     CodeMap map = CodeMapBuilder.Build(read.Shown, read.Index, query, read.MarkedNew, read.Planned);
     CodeMapDto mapDto = CodeMapMapper.ToDto(map);
     return read.Spots.WithSpots(mapDto);
+  }
+
+  /// <inheritdoc />
+  public MethodFlowDto MethodFlowFor(MethodFlowRequest request)
+  {
+    ReadSnapshot read = snapshot;
+    MethodFlowQuery query = FlowMapper.ToQuery(request);
+    MethodFlowTree tree = MethodFlowBuilder.Build(read.Shown, read.Index, query);
+    IReadOnlyList<CodeCrumb> path = CodePaths.To(read.Shown, read.Index, query.Member, read.Shown.CodeGrouping);
+    return FlowMapper.ToDto(tree, read.Shown, read.Index, path, read.Spots, read.Planned);
   }
 
   /// <inheritdoc />
@@ -447,7 +464,8 @@ public sealed class OpenSystemApi : IOpenSystem
   {
     CodeOwner codeOwner = SystemMapper.ToDomain(owner);
     ItemId? adapterId = AdapterIdOf(codeOwner);
-    CodeKey key = planningHelp.KeyFor(adapterId, parent, kind, kindLabel, name, details);
+    IReadOnlyCollection<CodeKey> knownTypes = ShownSystem.TypeKeys();
+    CodeKey key = planningHelp.KeyFor(adapterId, parent, kind, kindLabel, name, details, knownTypes);
     string shownName = planningHelp.NameFor(adapterId, kind, kindLabel, name, details);
     Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(kind), codeOwner, key);
     ApplyPlanOnlyEdit(Planning.PlanEditKind.Add, item, CodeNodeFields(key, kindLabel, shownName, description, parent, details, null));
@@ -468,7 +486,8 @@ public sealed class OpenSystemApi : IOpenSystem
     CodeKey key = current.Key;
     if (ChangesItsKey(current, kindLabel, shownName, details))
     {
-      key = planningHelp.KeyFor(adapterId, parent, current.Kind, kindLabel, name, details);
+      IReadOnlyCollection<CodeKey> knownTypes = ShownSystem.TypeKeys();
+      key = planningHelp.KeyFor(adapterId, parent, current.Kind, kindLabel, name, details, knownTypes);
     }
 
     Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(current.Kind), owner, current.Key);
@@ -489,6 +508,39 @@ public sealed class OpenSystemApi : IOpenSystem
   {
     (CodeOwner owner, CodeNode current) = ShownCodeNode(node);
     Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(current.Kind), owner, current.Key);
+    ApplyPlanOnlyEdit(Planning.PlanEditKind.Remove, item, NoFields);
+  }
+
+  /// <inheritdoc />
+  public void AddFlowStep(FlowStepDraft draft)
+  {
+    (CodeOwner owner, CodeNode member) = ShownCodeNode(draft.Member);
+    string key = PlannedStepKeyPrefix + Guid.NewGuid().ToString(PlannedStepKeyFormat)[..PlannedStepKeyLength];
+    Planning.PlanItemRef item = Planning.PlanItemRef.ForFlowStep(owner, member.Key, key);
+    FlowStepPlace place = new FlowStepPlace(draft.Place.Parent, draft.Place.Branch, draft.Place.After);
+    ApplyPlanOnlyEdit(Planning.PlanEditKind.Add, item, StepFields(draft, place));
+  }
+
+  /// <inheritdoc />
+  public void EditFlowStep(FlowStepRef step, FlowStepDraft draft)
+  {
+    (Planning.PlanItemRef item, _, FlowStepPlace place) = ShownFlowStep(step);
+    ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, item, StepFields(draft, place));
+  }
+
+  /// <inheritdoc />
+  public void MoveFlowStep(FlowStepRef step, FlowPlace place)
+  {
+    (Planning.PlanItemRef item, FlowStep current, _) = ShownFlowStep(step);
+    FlowStepPlace newPlace = new FlowStepPlace(place.Parent, place.Branch, place.After);
+    IReadOnlyDictionary<string, string?> fields = FlowStepEntry.FieldsFor(current.Kind, current.Uses, current.Text, current.Name, newPlace);
+    ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, item, fields);
+  }
+
+  /// <inheritdoc />
+  public void RemoveFlowStep(FlowStepRef step)
+  {
+    (Planning.PlanItemRef item, _, _) = ShownFlowStep(step);
     ApplyPlanOnlyEdit(Planning.PlanEditKind.Remove, item, NoFields);
   }
 
@@ -598,6 +650,29 @@ public sealed class OpenSystemApi : IOpenSystem
     }
 
     return ShownSystem.BuildUnitWithId(owner.ComponentId!, owner.BuildUnitId!).LanguageAdapterId;
+  }
+
+  // The step as the plan names it, what it is, and where it is in the shown system.
+  private (Planning.PlanItemRef Item, FlowStep Step, FlowStepPlace Place) ShownFlowStep(FlowStepRef step)
+  {
+    (CodeOwner owner, CodeNode member) = ShownCodeNode(step.Member);
+    FlowStep current = ShownSystem.FlowStepOf(owner, member.Key, step.Key)
+      ?? throw new DomainRuleException(string.Format(SoftwareSystem.NoSuchFlowStepReasonFormat, step.Key));
+    FlowStepPlace place = ShownSystem.PlaceOfFlowStep(owner, member.Key, step.Key)!;
+    return (Planning.PlanItemRef.ForFlowStep(owner, member.Key, step.Key), current, place);
+  }
+
+  // Every field of a step, so an edit of one the plan adds keeps them all.
+  private IReadOnlyDictionary<string, string?> StepFields(FlowStepDraft draft, FlowStepPlace place)
+  {
+    LinkEnd? uses = null;
+    if (draft.Uses is CodeBoxRef usesBox)
+    {
+      (CodeOwner usesOwner, CodeNode usesNode) = ShownCodeNode(usesBox);
+      uses = LinkEnd.ForCode(SoftwareSystem.ItemKindOf(usesNode.Kind), usesOwner, usesNode.Key);
+    }
+
+    return FlowStepEntry.FieldsFor(draft.Kind, uses, draft.Text, draft.Name, place);
   }
 
   private (CodeOwner Owner, CodeNode Node) ShownCodeNode(CodeBoxRef box)

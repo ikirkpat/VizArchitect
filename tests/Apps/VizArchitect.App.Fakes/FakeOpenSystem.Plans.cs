@@ -189,6 +189,18 @@ public sealed partial class FakeOpenSystem
   public void RemoveCodeNode(CodeBoxRef node) => WritePlan(nameof(RemoveCodeNode), node);
 
   /// <inheritdoc />
+  public void AddFlowStep(FlowStepDraft draft) => WritePlan(nameof(AddFlowStep), draft);
+
+  /// <inheritdoc />
+  public void EditFlowStep(FlowStepRef step, FlowStepDraft draft) => WritePlan(nameof(EditFlowStep), step, draft);
+
+  /// <inheritdoc />
+  public void MoveFlowStep(FlowStepRef step, FlowPlace place) => WritePlan(nameof(MoveFlowStep), step, place);
+
+  /// <inheritdoc />
+  public void RemoveFlowStep(FlowStepRef step) => WritePlan(nameof(RemoveFlowStep), step);
+
+  /// <inheritdoc />
   public void AddExternalPackage(string name, string version)
   {
     RecordPlanWrite(nameof(AddExternalPackage), name, version);

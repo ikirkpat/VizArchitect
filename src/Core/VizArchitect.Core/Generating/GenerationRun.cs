@@ -122,9 +122,10 @@ internal sealed class GenerationRun
 
     packages.AddAll(result.Packages);
     ReadMapping mapping = new ReadMapping(item.Key, openSystem.CodeLocation!, projectOwners, packages);
-    IReadOnlyList<CodeNode> nodes = mapping.Nodes(result.Nodes);
+    IReadOnlyList<CodeNode> nodes = mapping.Nodes(result.Nodes, result.Flows);
     IReadOnlyList<Integration> links = mapping.Links(result.Links, result.Nodes);
-    return ReadOutcome.Read(item.Key.ComponentId, item.Key.Id, nodes, links, sourceReferences);
+    bool hasFlows = result.Flows is not null;
+    return ReadOutcome.Read(item.Key.ComponentId, item.Key.Id, nodes, links, sourceReferences, hasFlows);
   }
 
   // The build unit holding a referenced project: one with its code path anywhere in the system,

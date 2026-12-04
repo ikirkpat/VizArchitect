@@ -23,6 +23,9 @@ public static class CommandFailures
   /// <summary>A command that only reads the system, or changes only this machine's settings.</summary>
   public static readonly IReadOnlyList<CommandFailure> Read = new[] { Usage, Folder, Disk };
 
+  /// <summary>A command that only reads the system, but that Core can refuse, such as for a member with no flow.</summary>
+  public static readonly IReadOnlyList<CommandFailure> ReadRefusable = new[] { Usage, Folder, Disk, Rule };
+
   /// <summary>A command that reads one item by its ID, which fails when there's no such item.</summary>
   public static readonly IReadOnlyList<CommandFailure> ReadOne = new[] { Usage, Folder, Disk, NoSuchItem };
 

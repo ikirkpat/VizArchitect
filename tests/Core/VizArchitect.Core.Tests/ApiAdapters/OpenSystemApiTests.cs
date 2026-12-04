@@ -809,6 +809,149 @@ public class OpenSystemApiTests
   }
 
   [Fact]
+  public void MethodFlowFor_Member_ReturnsTreeWithClassBoxLabels()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(null, null);
+    SoftwareSystem system = openSystem.System;
+    ItemId apiId = ItemId.Parse("api");
+    CodeOwner apiOwner = CodeOwner.ForBuildUnit(OrdersId, apiId);
+    CodeNode shop = new CodeNode(CodeKey.Parse("N:Shop"), CodeNodeKind.Namespace, "«namespace»", "Shop", null, null);
+    CodeNode sales = new CodeNode(CodeKey.Parse("N:Shop.Sales"), CodeNodeKind.Namespace, "«namespace»", "Sales", shop.Key, null);
+    CodeNode service = new CodeNode(CodeKey.Parse("T:Shop.Sales.Service"), CodeNodeKind.Type, "«class»", "Service", sales.Key, null);
+    CodeNode store = new CodeNode(CodeKey.Parse("T:Shop.Sales.Store"), CodeNodeKind.Type, "«class»", "Store", sales.Key, null);
+    CodeNode json = new CodeNode(CodeKey.Parse("N:Json"), CodeNodeKind.Namespace, "«namespace»", "Json", null, null);
+    CodeNode convert = new CodeNode(CodeKey.Parse("T:Json.Convert"), CodeNodeKind.Type, "«class»", "Convert", json.Key, null);
+    CodeNode write = new CodeNode(CodeKey.Parse("M:Json.Convert.Write"), CodeNodeKind.Member, "«method»", "Write()", convert.Key, convert.Key);
+    ExternalPackage package = new ExternalPackage("Json", "1.0.0", false, new[] { json, convert, write });
+    MethodFlow saveFlow = new MethodFlow(new[] { FlowStep.ForExit("0", "return", 3) });
+    CodeNode save = new CodeNode(CodeKey.Parse("M:Shop.Sales.Store.Save"), CodeNodeKind.Member, "«method»", "Save()", store.Key, store.Key, flow: saveFlow);
+    MethodFlow placeFlow = new MethodFlow(new[]
+    {
+      FlowStep.ForMemberUse("0", LinkEnd.ForCode(ItemKind.Member, apiOwner, save.Key), 10),
+      FlowStep.ForMemberUse("1", LinkEnd.ForCode(ItemKind.Member, CodeOwner.ForPackage(package.Key), write.Key), 11),
+    });
+    CodeNode place = new CodeNode(CodeKey.Parse("M:Shop.Sales.Service.Place"), CodeNodeKind.Member, "«method»", "Place()", service.Key, service.Key, flow: placeFlow);
+    system.AddComponent(OrdersId, "Orders", null);
+    system.AddBuildUnit(OrdersId, apiId, "Orders API", null, null);
+    CodeNode[] nodes = { shop, sales, service, store, save, place };
+    system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, nodes, Array.Empty<Integration>(), true));
+    system.SetExternalPackages(new[] { package });
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
+    CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(OrdersId, apiId);
+    MethodFlowRequest request = new MethodFlowRequest(CodeBoxRef.ForNode(owner, place.Key), Array.Empty<string>(), Array.Empty<string>(), true, false);
+
+    // When
+    MethodFlowDto flow = api.MethodFlowFor(request);
+
+    // Then
+    Assert.Equal("Place()", flow.Root.Name);
+    Assert.Equal(new[] { "Save()", "Write()" }, flow.Root.Branches[0].Nodes.Select(node => node.Name));
+    Assert.Equal(new[] { "Orders API › Shop.Sales.Store", "Json 1.0.0 › Json.Convert" }, flow.ClassBoxes.Select(box => box.Label));
+    Assert.Equal(flow.ClassBoxes[0].Id, flow.Root.Branches[0].Nodes[0].ClassBoxId);
+    Assert.Equal(new[] { "Orders API", "Shop", "Sales", "Service", "Place()" }, flow.Path.Select(crumb => crumb.Name));
+  }
+
+  [Fact]
+  public void MethodFlowFor_Step_HasASpotAtItsLine()
+  {
+    // Given
+    OpenSystemApi api = ApiWithPlaceUsingSave(out CodeOwnerRef owner, out CodeNode place, out _);
+    MethodFlowRequest request = new MethodFlowRequest(CodeBoxRef.ForNode(owner, place.Key), Array.Empty<string>(), Array.Empty<string>(), true, false);
+
+    // When
+    MethodFlowDto flow = api.MethodFlowFor(request);
+
+    // Then
+    FlowNodeDto decision = flow.Root.Branches[0].Nodes[1];
+    Assert.Equal(FlowNodeKind.Decision, decision.Kind);
+    Assert.Equal(CodePath.Parse("Shop/Service.cs"), decision.Spot!.Path);
+    Assert.Equal(14, decision.Spot.Line);
+  }
+
+  [Fact]
+  public void MethodFlowFor_Step_SaysWhatKindOfStepItIs()
+  {
+    // Given
+    OpenSystemApi api = ApiWithPlaceUsingSave(out CodeOwnerRef owner, out CodeNode place, out _);
+    MethodFlowRequest request = new MethodFlowRequest(CodeBoxRef.ForNode(owner, place.Key), Array.Empty<string>(), Array.Empty<string>(), true, false);
+
+    // When
+    MethodFlowDto flow = api.MethodFlowFor(request);
+
+    // Then
+    Assert.Equal(FlowNodeKind.Decision, flow.Root.Branches[0].Nodes[1].StepKind);
+    Assert.Null(flow.Root.StepKind);
+  }
+
+  [Fact]
+  public void MethodFlowFor_Member_HasASpotAtItsDeclaration()
+  {
+    // Given
+    OpenSystemApi api = ApiWithPlaceUsingSave(out CodeOwnerRef owner, out CodeNode place, out _);
+    MethodFlowRequest request = new MethodFlowRequest(CodeBoxRef.ForNode(owner, place.Key), Array.Empty<string>(), Array.Empty<string>(), true, false);
+
+    // When
+    MethodFlowDto flow = api.MethodFlowFor(request);
+
+    // Then
+    FlowNodeDto save = flow.Root.Branches[0].Nodes[0];
+    Assert.Equal(CodePath.Parse("Shop/Store.cs"), save.Spot!.Path);
+    Assert.Equal(30, save.Spot.Line);
+    Assert.Equal(CodePath.Parse("Shop/Service.cs"), flow.Root.Spot!.Path);
+    Assert.Equal(12, flow.Root.Spot.Line);
+  }
+
+  // Service.Place(), at Shop/Service.cs line 12, uses Store.Save() (Shop/Store.cs line 30) on line
+  // 13, then decides whether the order is valid on line 14.
+  private static OpenSystemApi ApiWithPlaceUsingSave(out CodeOwnerRef owner, out CodeNode place, out CodeNode save)
+  {
+    OpenSystem openSystem = NewOpenSystem(null, null);
+    SoftwareSystem system = openSystem.System;
+    ItemId apiId = ItemId.Parse("api");
+    CodeOwner apiOwner = CodeOwner.ForBuildUnit(OrdersId, apiId);
+    CodeNode service = new CodeNode(CodeKey.Parse("T:Shop.Service"), CodeNodeKind.Type, "«class»", "Service", null, null);
+    CodeNode store = new CodeNode(CodeKey.Parse("T:Shop.Store"), CodeNodeKind.Type, "«class»", "Store", null, null);
+    MethodFlow saveFlow = new MethodFlow(new[] { FlowStep.ForExit("0", "return", 31) });
+    save = new CodeNode(CodeKey.Parse("M:Shop.Store.Save"), CodeNodeKind.Member, "«method»", "Save()", store.Key, store.Key, new CodeSpot(CodePath.Parse("Shop/Store.cs"), 30), flow: saveFlow);
+    FlowStep useSave = FlowStep.ForMemberUse("0", LinkEnd.ForCode(ItemKind.Member, apiOwner, save.Key), 13);
+    FlowStep valid = new FlowStep("1", FlowNodeKind.Decision, null, "valid", null, 14, new[] { new FlowBranch("valid", Array.Empty<FlowStep>()) });
+    MethodFlow placeFlow = new MethodFlow(new[] { useSave, valid });
+    place = new CodeNode(CodeKey.Parse("M:Shop.Service.Place"), CodeNodeKind.Member, "«method»", "Place()", service.Key, service.Key, new CodeSpot(CodePath.Parse("Shop/Service.cs"), 12), flow: placeFlow);
+    system.AddComponent(OrdersId, "Orders", null);
+    system.AddBuildUnit(OrdersId, apiId, "Orders API", null, null);
+    system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { service, store, save, place }, Array.Empty<Integration>(), true));
+    owner = CodeOwnerRef.ForBuildUnit(OrdersId, apiId);
+    return new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
+  }
+
+  [Fact]
+  public void CodeMapFor_MemberWithFlow_HasFlowTrue()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(null, null);
+    SoftwareSystem system = openSystem.System;
+    ItemId apiId = ItemId.Parse("api");
+    CodeNode type = new CodeNode(CodeKey.Parse("T:Shop.Order"), CodeNodeKind.Type, "«class»", "Order", null, null);
+    MethodFlow flow = new MethodFlow(new[] { FlowStep.ForExit("0", "return", 3) });
+    CodeNode place = new CodeNode(CodeKey.Parse("M:Shop.Order.Place"), CodeNodeKind.Member, "«method»", "Place()", type.Key, type.Key, flow: flow);
+    CodeNode id = new CodeNode(CodeKey.Parse("P:Shop.Order.Id"), CodeNodeKind.Member, "«property»", "Id", type.Key, type.Key);
+    system.AddComponent(OrdersId, "Orders", null);
+    system.AddBuildUnit(OrdersId, apiId, "Orders API", null, null);
+    system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { type, place, id }, Array.Empty<Integration>(), true));
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
+    CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(OrdersId, apiId);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForNode(owner, type.Key)), Array.Empty<CodeBoxRef>(), false);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    Assert.True(map.Boxes.Single(box => box.Name == "Place()").HasFlow);
+    Assert.False(map.Boxes.Single(box => box.Name == "Id").HasFlow);
+  }
+
+  [Fact]
   public void CodeMapFor_AfterAChange_ShowsTheChange()
   {
     // Given

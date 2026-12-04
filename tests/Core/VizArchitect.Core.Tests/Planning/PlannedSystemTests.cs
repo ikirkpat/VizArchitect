@@ -337,6 +337,27 @@ public class PlannedSystemTests
   }
 
   [Fact]
+  public void Tree_StepAndLinkEntries_SitUnderTheirMethod()
+  {
+    // Given
+    PlanItemRef step = PlanItemRef.ForFlowStep(FlowPlans.Api, FlowPlans.RunKey, "p1");
+    PlanEntry added = PlanEntry.For(step, PlanEntryChange.Added, FlowStepEntry.FieldsFor(FlowNodeKind.MemberUse, FlowPlans.Load, null, null, new FlowStepPlace(null, 0, "0")));
+    PlanEntry link = PlanEntry.For(PlanItemRef.ForLink(FlowPlans.Calls(FlowPlans.Run, FlowPlans.Load)), PlanEntryChange.Added, Fields());
+    PlannedSystem planned = OverlayMerge.Build(FlowPlans.Shop(), PlanWith(added, link));
+
+    // When
+    IReadOnlyList<PlanChangeNode> tree = planned.ChangeTree();
+
+    // Then
+    PlanChangeNode system = Assert.Single(tree);
+    PlanChangeNode method = Assert.Single(Assert.Single(Assert.Single(Assert.Single(system.Children).Children).Children).Children);
+    Assert.Equal("Run()", method.Name);
+    Assert.Equal(new[] { PlanStatus.Modified }, method.Status.Statuses);
+    Assert.Equal(new[] { "Load()", "Run() → Load()" }, method.Children.Select(child => child.Name));
+    Assert.Equal(PlanChangeTree.FlowStepKindLabelOf(FlowNodeKind.MemberUse), method.Children[0].KindLabel);
+  }
+
+  [Fact]
   public void StatusOf_AGroupThatOnlyLostAPackage_IsUnchanged()
   {
     // Given

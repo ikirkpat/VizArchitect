@@ -6,77 +6,89 @@
              x:Class="VizArchitect.App.Desktop.Views.PlanChangesPanel"
              x:DataType="vm:PlanChangesViewModel"
              IsVisible="{Binding IsShown}"
-             Width="280">
-  <Border Margin="8,0,0,4"
-          Padding="8"
-          BorderBrush="Gray"
-          BorderThickness="1"
-          CornerRadius="4">
-    <DockPanel>
-      <StackPanel DockPanel.Dock="Top" Spacing="4">
-        <TextBlock Text="{x:Static text:MapText.PlanChangesHeading}" Foreground="Gray" FontSize="11" />
-        <DockPanel>
-          <ToggleButton x:Name="CollapseButton"
-                        DockPanel.Dock="Right"
-                        Content="{x:Static text:MapText.PlanChangesCollapse}"
-                        IsChecked="{Binding IsCollapsed}" />
-          <TextBlock x:Name="PlanTitle"
-                     Text="{Binding Header}"
-                     FontWeight="Bold"
-                     TextWrapping="Wrap"
-                     VerticalAlignment="Center" />
-        </DockPanel>
-        <TextBlock Text="{x:Static text:MapText.PlanChangesEmpty}"
-                   Foreground="Gray"
-                   IsVisible="{Binding !Items.Count}" />
-      </StackPanel>
-      <TreeView x:Name="ChangeTree"
-                ItemsSource="{Binding Items}"
-                IsVisible="{Binding IsTreeShown}">
-        <TreeView.Styles>
-          <Style Selector="TreeViewItem">
-            <Setter Property="IsExpanded" Value="True" />
-          </Style>
-        </TreeView.Styles>
-        <TreeView.ItemTemplate>
-          <TreeDataTemplate x:DataType="vm:PlanChangeItemViewModel" ItemsSource="{Binding Children}">
-            <Button x:Name="JumpButton"
-                    Classes="changeEntry"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    Padding="0"
-                    HorizontalContentAlignment="Left"
-                    Command="{Binding JumpCommand}">
-              <Button.ContextMenu>
-                <ContextMenu>
-                  <MenuItem x:Name="RevertChangeMenuItem"
-                            Header="{x:Static text:MapText.RevertChange}"
-                            Command="{Binding RevertCommand}" />
-                </ContextMenu>
-              </Button.ContextMenu>
-              <StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <Border x:Name="PlanSwatch"
-                          Width="10"
-                          Height="10"
-                          CornerRadius="2"
-                          VerticalAlignment="Center"
-                          Background="{Binding PlanLook, Converter={x:Static views:PlanLookBrushConverter.Instance}}" />
-                  <TextBlock FontWeight="SemiBold" Text="{Binding Name}" />
-                  <TextBlock Foreground="Gray" FontSize="11" VerticalAlignment="Center" Text="{Binding KindLabel}" />
-                  <TextBlock FontSize="11" VerticalAlignment="Center" Text="{Binding PlanStatusText}" />
+             Width="280"
+             MinWidth="160"
+             MaxWidth="800">
+  <DockPanel>
+    <Border x:Name="ResizeGrip"
+            DockPanel.Dock="Right"
+            Width="6"
+            Background="Transparent"
+            Cursor="SizeWestEast"
+            PointerPressed="OnGripPressed"
+            PointerMoved="OnGripMoved"
+            PointerReleased="OnGripReleased" />
+    <Border Margin="8,0,0,4"
+            Padding="8"
+            BorderBrush="Gray"
+            BorderThickness="1"
+            CornerRadius="4">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="4">
+          <TextBlock Text="{x:Static text:MapText.PlanChangesHeading}" Foreground="Gray" FontSize="11" />
+          <DockPanel>
+            <ToggleButton x:Name="CollapseButton"
+                          DockPanel.Dock="Right"
+                          Content="{x:Static text:MapText.PlanChangesCollapse}"
+                          IsChecked="{Binding IsCollapsed}" />
+            <TextBlock x:Name="PlanTitle"
+                       Text="{Binding Header}"
+                       FontWeight="Bold"
+                       TextWrapping="Wrap"
+                       VerticalAlignment="Center" />
+          </DockPanel>
+          <TextBlock Text="{x:Static text:MapText.PlanChangesEmpty}"
+                     Foreground="Gray"
+                     IsVisible="{Binding !Items.Count}" />
+        </StackPanel>
+        <TreeView x:Name="ChangeTree"
+                  ItemsSource="{Binding Items}"
+                  IsVisible="{Binding IsTreeShown}">
+          <TreeView.Styles>
+            <Style Selector="TreeViewItem">
+              <Setter Property="IsExpanded" Value="True" />
+            </Style>
+          </TreeView.Styles>
+          <TreeView.ItemTemplate>
+            <TreeDataTemplate x:DataType="vm:PlanChangeItemViewModel" ItemsSource="{Binding Children}">
+              <Button x:Name="JumpButton"
+                      Classes="changeEntry"
+                      Background="Transparent"
+                      BorderThickness="0"
+                      Padding="0"
+                      HorizontalContentAlignment="Left"
+                      Command="{Binding JumpCommand}">
+                <Button.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem x:Name="RevertChangeMenuItem"
+                              Header="{x:Static text:MapText.RevertChange}"
+                              Command="{Binding RevertCommand}" />
+                  </ContextMenu>
+                </Button.ContextMenu>
+                <StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Border x:Name="PlanSwatch"
+                            Width="10"
+                            Height="10"
+                            CornerRadius="2"
+                            VerticalAlignment="Center"
+                            Background="{Binding PlanLook, Converter={x:Static views:PlanLookBrushConverter.Instance}}" />
+                    <TextBlock FontWeight="SemiBold" Text="{Binding Name}" />
+                    <TextBlock Foreground="Gray" FontSize="11" VerticalAlignment="Center" Text="{Binding KindLabel}" />
+                    <TextBlock FontSize="11" VerticalAlignment="Center" Text="{Binding PlanStatusText}" />
+                  </StackPanel>
+                  <TextBlock Foreground="Gray" FontSize="11" Text="{Binding What}" IsVisible="{Binding HasWhat}" />
+                  <TextBlock Foreground="DarkOrange"
+                             FontSize="11"
+                             TextWrapping="Wrap"
+                             Text="{Binding Problem}"
+                             IsVisible="{Binding HasProblem}" />
                 </StackPanel>
-                <TextBlock Foreground="Gray" FontSize="11" Text="{Binding What}" IsVisible="{Binding HasWhat}" />
-                <TextBlock Foreground="DarkOrange"
-                           FontSize="11"
-                           TextWrapping="Wrap"
-                           Text="{Binding Problem}"
-                           IsVisible="{Binding HasProblem}" />
-              </StackPanel>
-            </Button>
-          </TreeDataTemplate>
-        </TreeView.ItemTemplate>
-      </TreeView>
-    </DockPanel>
-  </Border>
+              </Button>
+            </TreeDataTemplate>
+          </TreeView.ItemTemplate>
+        </TreeView>
+      </DockPanel>
+    </Border>
+  </DockPanel>
 </UserControl>

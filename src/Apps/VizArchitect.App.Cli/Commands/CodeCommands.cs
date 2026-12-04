@@ -20,12 +20,9 @@ public sealed class CodeCommands
   private const string BuildUnitsArgumentName = "build-units";
   private const string GroupingArgumentName = "grouping";
   private const string KindsName = "kinds";
-  private const string MoveName = "move";
   private const string OwnerArgumentName = "owner";
   private const string NodeArgumentName = "node";
   private const string NameArgumentName = "name";
-  private const string KindOptionName = "--kind";
-  private const string ParentOptionName = "--parent";
   private const string DetailOptionName = "--detail";
 
   private readonly CliOptions options;
@@ -181,7 +178,7 @@ public sealed class CodeCommands
     Argument<string> ownerArgument = OwnerArgument();
     Argument<string> nameArgument = new Argument<string>(NameArgumentName) { Description = CliText.CodeNameArgument };
     Option<string?> kindOption = KindOption(true);
-    Option<string?> parentOption = new Option<string?>(ParentOptionName) { Description = CliText.ParentOption };
+    Option<string?> parentOption = new Option<string?>(OptionNames.Parent) { Description = CliText.ParentOption };
     Option<string?> descriptionOption = ItemOptions.Description();
     Option<string[]> detailOption = DetailOption();
 
@@ -293,10 +290,10 @@ public sealed class CodeCommands
   private Command BuildMove()
   {
     Argument<string> nodeArgument = NodeArgument();
-    Option<string?> parentOption = new Option<string?>(ParentOptionName) { Description = CliText.MoveParentOption };
+    Option<string?> parentOption = new Option<string?>(OptionNames.Parent) { Description = CliText.MoveParentOption };
 
     CliCommand command = new CliCommand(
-      MoveName,
+      CommandNames.Move,
       CliText.CodeMoveCommand,
       CliText.BoxResult,
       ResultFields.Box,
@@ -376,7 +373,7 @@ public sealed class CodeCommands
 
   private static Option<string?> KindOption(bool isRequired)
   {
-    return new Option<string?>(KindOptionName)
+    return new Option<string?>(OptionNames.Kind)
     {
       Description = CliText.KindOption,
       Required = isRequired,

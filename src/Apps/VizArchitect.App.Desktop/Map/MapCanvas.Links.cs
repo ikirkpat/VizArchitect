@@ -31,6 +31,7 @@ public sealed partial class MapCanvas
   private static readonly IBrush MismatchMarkerFill = new SolidColorBrush(Color.FromRgb(0xE0, 0x7A, 0x1F));
   private static readonly IBrush TargetBorder = new SolidColorBrush(Color.FromRgb(0x2E, 0x9E, 0x5B));
   private static readonly IBrush NotAllowedBorder = new SolidColorBrush(Color.FromRgb(0xC6, 0x28, 0x28));
+  private static readonly IBrush HighlightedBorder = new SolidColorBrush(Color.FromRgb(0x8E, 0x44, 0xAD));
 
   private readonly LinkGesture linkGesture = new LinkGesture();
   private MapBoxViewModel? hoveredBox;
@@ -82,7 +83,7 @@ public sealed partial class MapCanvas
   public IBrush BorderOf(string boxKey)
   {
     MapBoxViewModel box = Level!.AllBoxes.Single(candidate => candidate.Key == boxKey);
-    return BorderOf(box, LookOf(boxKey));
+    return BorderOf(box, LookOf(boxKey, box));
   }
 
   /// <summary>
@@ -97,7 +98,11 @@ public sealed partial class MapCanvas
   /// <summary>
   /// How a box on the level shown is drawn now.
   /// </summary>
-  public BoxLook LookOf(string boxKey)
+  public BoxLook LookOf(string boxKey) => LookOf(boxKey, BoxWithKey(boxKey));
+
+  // Drawing passes the box it already has: finding it by key again for every box drawn costs a
+  // pass over all the boxes each time.
+  private BoxLook LookOf(string boxKey, MapBoxViewModel? box)
   {
     LinkTargetDto? verdict = VerdictUnderArrow();
     bool isUnderArrow = boxUnderArrow is not null && boxUnderArrow.Key == boxKey;
@@ -114,6 +119,11 @@ public sealed partial class MapCanvas
     if (Level is not null && Level.Selection.Contains(boxKey))
     {
       return BoxLook.Selected;
+    }
+
+    if (box is not null && Level?.IsHighlighted(box) == true)
+    {
+      return BoxLook.Highlighted;
     }
 
     return BoxLook.Normal;
@@ -233,6 +243,7 @@ public sealed partial class MapCanvas
     if (result.Step == LinkGestureStep.Pan)
     {
       Viewport.PanBy(result.PanBy);
+      Level?.NoteView(Viewport.SpotOf());
     }
 
     pointerMapPoint = Viewport.ToMapPoint(screenPoint);
@@ -482,6 +493,11 @@ public sealed partial class MapCanvas
       return SelectedBorder;
     }
 
+    if (look == BoxLook.Highlighted)
+    {
+      return HighlightedBorder;
+    }
+
     return BoxBorder;
   }
 
@@ -564,7 +580,8 @@ public sealed partial class MapCanvas
     }
 
     IBrush stroke = PlanBrushes.LineOf(line.PlanLook) ?? LineColor;
-    return new Pen(stroke, LineThickness);
+    IDashStyle? dashes = line.IsArrowBack ? DashStyle.Dash : null;
+    return new Pen(stroke, LineThickness, dashes);
   }
 
   // A loop's first two legs; its last leg is drawn as the arrow.

@@ -25,6 +25,31 @@ public class AnswerWriterTests
     Assert.Equal("Billing", result.GetProperty("name").GetString());
   }
 
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void Ok_FlowFortyStepsDeep_WritesItWhole(bool isText)
+  {
+    // Given: each step down the tree is four levels of JSON (node, branches, branch, nodes), well
+    // past the serializer's usual limit of 64.
+    StringWriter output = new StringWriter();
+    AnswerWriter writer = new AnswerWriter(output);
+    FlowNodeOutput node = Step(40, Array.Empty<FlowBranchOutput>());
+    for (int depth = 39; depth >= 0; depth--)
+    {
+      node = Step(depth, new[] { new FlowBranchOutput(null, new[] { node }) });
+    }
+
+    FlowOutput flow = new FlowOutput("node:member", Array.Empty<CrumbOutput>(), node, Array.Empty<FlowClassBoxOutput>());
+
+    // When
+    int exitCode = writer.Ok(flow, isText);
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, exitCode);
+    Assert.Contains("step 40", output.ToString());
+  }
+
   [Fact]
   public void Fail_WritesOkFalseWithTheErrorKindAndMessage()
   {
@@ -145,5 +170,10 @@ public class AnswerWriterTests
 
     // Then
     Assert.Contains(message.Replace("\"", "\\\""), output.ToString());
+  }
+
+  private static FlowNodeOutput Step(int depth, IReadOnlyList<FlowBranchOutput> branches)
+  {
+    return new FlowNodeOutput("path-" + depth, "step:" + depth, "decision", "step " + depth, null, null, null, branches, null, false, null, null);
   }
 }

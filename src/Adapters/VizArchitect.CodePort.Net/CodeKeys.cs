@@ -54,13 +54,15 @@ internal static class CodeKeys
   /// <param name="name">Its name as typed, or as the map shows it.</param>
   /// <param name="parameters">A method's, constructor's, indexer's or operator's parameters.</param>
   /// <param name="returnType">A member's return type as written, or null.</param>
+  /// <param name="knownTypes">The types the system already has, where parameter types are looked up first.</param>
   public static CodeKey For(
     CodeKey? parent,
     CodeNodeKind kind,
     string kindLabel,
     string name,
     IReadOnlyList<PlannedParameter> parameters,
-    string? returnType)
+    string? returnType,
+    KnownTypeNames knownTypes)
   {
     switch (kind)
     {
@@ -73,7 +75,7 @@ internal static class CodeKeys
       case CodeNodeKind.Type:
         return CodeKey.Parse(TypePrefix + DottedUnder(parent, GenericNameOf(name, TypeArityMark)));
       default:
-        return MemberKey(parent, kindLabel, PlannedNames.BaseOf(name), parameters, returnType);
+        return MemberKey(parent, kindLabel, PlannedNames.BaseOf(name), parameters, returnType, knownTypes);
     }
   }
 
@@ -82,15 +84,16 @@ internal static class CodeKeys
     string kindLabel,
     string name,
     IReadOnlyList<PlannedParameter> parameters,
-    string? returnType)
+    string? returnType,
+    KnownTypeNames knownTypes)
   {
-    string? namespaceName = NamespaceOfType(parent);
+    PlannedTypeScope scope = new PlannedTypeScope(NamespaceOfType(parent), knownTypes);
     switch (kindLabel)
     {
       case CSharpKindLabels.Property:
         return CodeKey.Parse(PropertyPrefix + DottedUnder(parent, name));
       case CSharpKindLabels.Indexer:
-        return CodeKey.Parse(PropertyPrefix + DottedUnder(parent, IndexerName) + ParameterList(parameters, namespaceName, NoTypeParameters));
+        return CodeKey.Parse(PropertyPrefix + DottedUnder(parent, IndexerName) + ParameterList(parameters, scope, NoTypeParameters));
       case CSharpKindLabels.Field:
       case CSharpKindLabels.Constant:
       case CSharpKindLabels.EnumValue:
@@ -98,19 +101,19 @@ internal static class CodeKeys
       case CSharpKindLabels.Event:
         return CodeKey.Parse(EventPrefix + DottedUnder(parent, name));
       case CSharpKindLabels.Constructor:
-        return CodeKey.Parse(MethodPrefix + DottedUnder(parent, ConstructorName) + ParameterList(parameters, namespaceName, NoTypeParameters));
+        return CodeKey.Parse(MethodPrefix + DottedUnder(parent, ConstructorName) + ParameterList(parameters, scope, NoTypeParameters));
       case CSharpKindLabels.Operator:
-        return OperatorKey(parent, name, parameters, returnType, namespaceName);
+        return OperatorKey(parent, name, parameters, returnType, scope);
       default:
-        return MethodKey(parent, name, parameters, namespaceName);
+        return MethodKey(parent, name, parameters, scope);
     }
   }
 
-  private static CodeKey MethodKey(CodeKey? parent, string name, IReadOnlyList<PlannedParameter> parameters, string? namespaceName)
+  private static CodeKey MethodKey(CodeKey? parent, string name, IReadOnlyList<PlannedParameter> parameters, PlannedTypeScope scope)
   {
     IReadOnlyList<string> typeParameters = PlannedTypes.ArgumentsOf(name);
     string methodName = GenericNameOf(name, MethodArityMark);
-    string parameterList = ParameterList(parameters, namespaceName, typeParameters);
+    string parameterList = ParameterList(parameters, scope, typeParameters);
     return CodeKey.Parse(MethodPrefix + DottedUnder(parent, methodName) + parameterList);
   }
 
@@ -119,13 +122,13 @@ internal static class CodeKeys
     string name,
     IReadOnlyList<PlannedParameter> parameters,
     string? returnType,
-    string? namespaceName)
+    PlannedTypeScope scope)
   {
     PlannedOperator planned = PlannedOperator.Of(name, parameters.Count);
-    string key = MethodPrefix + DottedUnder(parent, planned.MetadataName) + ParameterList(parameters, namespaceName, NoTypeParameters);
+    string key = MethodPrefix + DottedUnder(parent, planned.MetadataName) + ParameterList(parameters, scope, NoTypeParameters);
     if (planned.IsConversion && returnType is not null)
     {
-      key += ConversionReturnMark + PlannedTypes.DocIdOf(returnType, namespaceName, NoTypeParameters);
+      key += ConversionReturnMark + PlannedTypes.DocIdOf(returnType, scope, NoTypeParameters);
     }
 
     return CodeKey.Parse(key);
@@ -181,20 +184,20 @@ internal static class CodeKeys
   }
 
   // No parameters gives no parentheses, as documentation comment IDs write it.
-  private static string ParameterList(IReadOnlyList<PlannedParameter> parameters, string? namespaceName, IReadOnlyList<string> typeParameters)
+  private static string ParameterList(IReadOnlyList<PlannedParameter> parameters, PlannedTypeScope scope, IReadOnlyList<string> typeParameters)
   {
     if (parameters.Count == 0)
     {
       return string.Empty;
     }
 
-    IEnumerable<string> types = parameters.Select(parameter => ParameterTypeOf(parameter, namespaceName, typeParameters));
+    IEnumerable<string> types = parameters.Select(parameter => ParameterTypeOf(parameter, scope, typeParameters));
     return "(" + string.Join(",", types) + ")";
   }
 
-  private static string ParameterTypeOf(PlannedParameter parameter, string? namespaceName, IReadOnlyList<string> typeParameters)
+  private static string ParameterTypeOf(PlannedParameter parameter, PlannedTypeScope scope, IReadOnlyList<string> typeParameters)
   {
-    string type = PlannedTypes.DocIdOf(parameter.Type, namespaceName, typeParameters);
+    string type = PlannedTypes.DocIdOf(parameter.Type, scope, typeParameters);
     return parameter.IsByReference ? type + ByReferenceMark : type;
   }
 }

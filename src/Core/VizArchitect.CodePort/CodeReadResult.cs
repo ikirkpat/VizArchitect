@@ -10,12 +10,14 @@ namespace VizArchitect.CodePort;
 /// <param name="ProjectReferences">The full paths of the project files it references.</param>
 /// <param name="Packages">The packages it uses, each with only the nodes it touches.</param>
 /// <param name="Problem">Why the code couldn't be read, written for the user, or null.</param>
+/// <param name="Flows">The flow of each public member with code, or null when the adapter reads no flows.</param>
 public sealed record CodeReadResult(
   IReadOnlyList<CodeNodeInfo> Nodes,
   IReadOnlyList<CodeLinkInfo> Links,
   IReadOnlyList<string> ProjectReferences,
   IReadOnlyList<CodePackageInfo> Packages,
-  string? Problem)
+  string? Problem,
+  IReadOnlyList<CodeFlowInfo>? Flows = null)
 {
   /// <summary>
   /// A result that says why the code couldn't be read, with nothing else in it.

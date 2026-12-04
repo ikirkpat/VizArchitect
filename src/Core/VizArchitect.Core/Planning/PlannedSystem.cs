@@ -179,7 +179,7 @@ public sealed class PlannedSystem
     return field switch
     {
       PlanFields.Id or PlanFields.Name => PlanStatus.Renamed,
-      PlanFields.ComponentId or PlanFields.Parent => PlanStatus.Moved,
+      PlanFields.ComponentId or PlanFields.Parent or PlanFields.Branch or PlanFields.After => PlanStatus.Moved,
       _ => PlanStatus.Modified,
     };
   }

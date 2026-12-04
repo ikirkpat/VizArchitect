@@ -26,6 +26,7 @@ public sealed class CodeNode
   /// </param>
   /// <param name="description">A plan's description of it; null for code that was read.</param>
   /// <param name="details">A plan's detail fields for it, by name; none for code that was read.</param>
+  /// <param name="flow">What a member with code does, step by step; null for other nodes.</param>
   public CodeNode(
     CodeKey key,
     CodeNodeKind kind,
@@ -35,10 +36,12 @@ public sealed class CodeNode
     CodeKey? folderParent,
     CodeSpot? spot = null,
     string? description = null,
-    IReadOnlyDictionary<string, string>? details = null)
+    IReadOnlyDictionary<string, string>? details = null,
+    MethodFlow? flow = null)
   {
     Description = description;
     Details = details ?? NoDetails;
+    Flow = flow;
     Key = key;
     Kind = kind;
     KindLabel = kindLabel;
@@ -74,6 +77,9 @@ public sealed class CodeNode
 
   /// <summary>Where it's written, or null when that isn't known.</summary>
   public CodeSpot? Spot { get; }
+
+  /// <summary>What a member with code does, step by step; null for other nodes.</summary>
+  public MethodFlow? Flow { get; }
 
   /// <summary>The node holding it in this grouping, or null at the top.</summary>
   public CodeKey? ParentIn(CodeGrouping grouping)

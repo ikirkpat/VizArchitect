@@ -8,7 +8,10 @@ refreshes that build unit, its adapter reads the build unit's code from inside t
 the system's grouping), [code files](../map/code/code-file.md), public [types](../map/code/type.md)
 and [members](../map/code/member.md), and the "calls", "inherits" and "implements"
 [Integrations](../integration/integration.md) between them. It also notes where each type and
-member is written: its file and the line where it's declared. It also reports the other projects the
+member is written: its file and the line where it's declared. It also reads the body of each
+method, property with code and operator into its
+[Method Flow](../map/code/flow/method-flow.md): its member uses in the order they're written, its
+decisions, loops, try blocks and exits, and its inner functions. It also reports the other projects the
 code refers to and the outside code it uses, which become other build units and
 [External Packages](../map/external-package.md). The C# adapter is the first and, for now, the only
 one; it ships with the app. Adapters only read code; they never change it.
@@ -33,6 +36,12 @@ the build unit dialogs.
 - From outside code (packages and the platform's own libraries), only the types and members the
   build unit's code touches are kept, with their types and namespaces.
 - A build unit whose adapter isn't installed can't be generated.
+- Only uses of public members are noted as member uses. A private or internal helper's steps are
+  noted in line where it's called.
+- A use of an external member is noted, but the external member's own code isn't read.
+- `&&` and `||` aren't read as decisions.
+- A call to an interface or overridable method is read as a use of that method; the method flow
+  shows it as a decision over every implementation the system knows of.
 
 **Watch out:** the product notes expect an adapter to also give planning help in its language
 (Q9), to try the other installed adapters on a dependency it can't read (Q47), and to be written by
@@ -70,8 +79,14 @@ C# adapter is the only one.
 - **finds** [Integration](../integration/integration.md) — the "calls", "inherits" and
   "implements" links, and "source reference" links between build units
 - **finds** [External Package](../map/external-package.md) — the outside code the build unit uses
+- **finds** [Member Use](../map/code/flow/member-use.md)
+- **finds** [Decision](../map/code/flow/decision.md)
+- **finds** [Loop](../map/code/flow/loop.md)
+- **finds** [Try Block](../map/code/flow/try-block.md)
+- **finds** [Exit](../map/code/flow/exit.md)
+- **finds** [Inner Function](../map/code/flow/inner-function.md)
 
-**Sources:** [Request 007](../../../specs/007-build-unit-code-map/request.md),
+**Sources:** [Request 015](../../../specs/015-method-flow-diagram/request.md), [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../product/discovery.md), [Design notes](../../product/design-notes.md),
 `src/Core/VizArchitect.CodePort/`, `src/Adapters/VizArchitect.CodePort.Net/`,
 `src/Core/VizArchitect.Core/Generating/`, `src/Core/VizArchitect.Core/Systems/BuildUnit.cs`,

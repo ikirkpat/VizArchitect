@@ -5,7 +5,7 @@ namespace VizArchitect.Core.Planning;
 
 /// <summary>
 /// Names one item a plan changes: the system, a component, a build unit, an external system, an
-/// external package, a package group, a package's membership of a group, a code node, or a link. A plan entry names its item by where the merge finds
+/// external package, a package group, a package's membership of a group, a code node, a step of a member's method flow, or a link. A plan entry names its item by where the merge finds
 /// it once the entries of the items holding it are applied: for a changed item, its parent as
 /// planned and its own ID or key as it is now; for an added item, its new place.
 /// </summary>
@@ -18,6 +18,7 @@ public sealed record PlanItemRef
     CodeOwner? codeOwner,
     CodeKey? codeKey,
     Integration? link,
+    string? stepKey = null,
     string? packageName = null)
   {
     Kind = kind;
@@ -26,6 +27,7 @@ public sealed record PlanItemRef
     CodeOwner = codeOwner;
     CodeKey = codeKey;
     Link = link;
+    StepKey = stepKey;
     PackageName = packageName;
   }
 
@@ -41,8 +43,11 @@ public sealed record PlanItemRef
   /// <summary>The build unit or package holding a code node, or the package itself.</summary>
   public CodeOwner? CodeOwner { get; }
 
-  /// <summary>A code node's key; null for any other kind.</summary>
+  /// <summary>A code node's key, or the key of the member a flow step is in; null for any other kind.</summary>
   public CodeKey? CodeKey { get; }
+
+  /// <summary>A flow step's key in its member's flow; null for any other kind.</summary>
+  public string? StepKey { get; }
 
   /// <summary>The link, made by hand or found in code alike; null for any other kind.</summary>
   public Integration? Link { get; }
@@ -54,7 +59,10 @@ public sealed record PlanItemRef
   public bool IsLink => Link is not null;
 
   /// <summary>Whether it names a code node.</summary>
-  public bool IsCodeNode => CodeKey is not null && Link is null;
+  public bool IsCodeNode => CodeKey is not null && Link is null && StepKey is null;
+
+  /// <summary>Whether it names a step of a member's method flow.</summary>
+  public bool IsFlowStep => StepKey is not null;
 
   /// <summary>
   /// The open system, by its ID.
@@ -98,7 +106,7 @@ public sealed record PlanItemRef
   /// </summary>
   public static PlanItemRef ForPackageMembership(string packageName)
   {
-    return new PlanItemRef(ItemKind.PackageGroupMember, null, null, null, null, null, packageName);
+    return new PlanItemRef(ItemKind.PackageGroupMember, null, null, null, null, null, packageName: packageName);
   }
 
   /// <summary>
@@ -110,6 +118,17 @@ public sealed record PlanItemRef
   public static PlanItemRef ForCode(ItemKind kind, CodeOwner owner, CodeKey key)
   {
     return new PlanItemRef(kind, null, null, owner, key, null);
+  }
+
+  /// <summary>
+  /// The step with this key in the method flow of the member with that key.
+  /// </summary>
+  /// <param name="owner">The build unit or package holding the member.</param>
+  /// <param name="member">The member's key.</param>
+  /// <param name="key">The step's key in the member's flow.</param>
+  public static PlanItemRef ForFlowStep(CodeOwner owner, CodeKey member, string key)
+  {
+    return new PlanItemRef(ItemKind.FlowStep, null, null, owner, member, null, key);
   }
 
   /// <summary>
@@ -154,6 +173,11 @@ public sealed record PlanItemRef
     if (Link is not null)
     {
       return ForEnd(Link.Source);
+    }
+
+    if (StepKey is not null)
+    {
+      return MemberOfStep;
     }
 
     if (CodeKey is not null)
@@ -213,6 +237,12 @@ public sealed record PlanItemRef
       return ForLink(Link with { Source = source, Target = target });
     }
 
+    if (StepKey is not null)
+    {
+      PlanItemRef member = MemberOfStep.WithParents(map);
+      return ForFlowStep(member.CodeOwner!, member.CodeKey!, StepKey);
+    }
+
     if (CodeKey is not null && CodeOwner!.IsBuildUnit)
     {
       PlanItemRef buildUnit = map(ForBuildUnit(CodeOwner.ComponentId!, CodeOwner.BuildUnitId!));
@@ -239,7 +269,7 @@ public sealed record PlanItemRef
   /// The same item with another ID of its own: a component, build unit, external system or the
   /// system.
   /// </summary>
-  public PlanItemRef WithId(ItemId id) => new PlanItemRef(Kind, ComponentId, id, CodeOwner, CodeKey, Link);
+  public PlanItemRef WithId(ItemId id) => new PlanItemRef(Kind, ComponentId, id, CodeOwner, CodeKey, Link, StepKey, PackageName);
 
   /// <summary>
   /// The same item under a new key written as text: a code item's key, a package's key, or the
@@ -247,6 +277,11 @@ public sealed record PlanItemRef
   /// </summary>
   public PlanItemRef WithKeyText(string text)
   {
+    if (StepKey is not null)
+    {
+      return ForFlowStep(CodeOwner!, CodeKey!, text);
+    }
+
     if (CodeKey is not null)
     {
       return ForCode(Kind, CodeOwner!, CodeKey.Parse(text));
@@ -283,6 +318,11 @@ public sealed record PlanItemRef
       return IsAtOrUnder(ForEnd(Link.Source), parent) || IsAtOrUnder(ForEnd(Link.Target), parent);
     }
 
+    if (StepKey is not null)
+    {
+      return IsAtOrUnder(MemberOfStep, parent);
+    }
+
     if (CodeKey is not null && CodeOwner!.IsBuildUnit)
     {
       PlanItemRef buildUnit = ForBuildUnit(CodeOwner.ComponentId!, CodeOwner.BuildUnitId!);
@@ -314,6 +354,9 @@ public sealed record PlanItemRef
       _ => LinkEnd.ForSystem(Id!),
     };
   }
+
+  // The member a flow step is in.
+  private PlanItemRef MemberOfStep => ForCode(ItemKind.Member, CodeOwner!, CodeKey!);
 
   private static bool IsAtOrUnder(PlanItemRef item, PlanItemRef parent) => item == parent || item.IsUnder(parent);
 

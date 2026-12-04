@@ -57,6 +57,8 @@ in the API.
 - **opens** [Code File](../map/code/code-file.md) — at the top
 - **opens** [Type](../map/code/type.md) — at the line where it's declared
 - **opens** [Member](../map/code/member.md) — at the line where it's declared
+- **opens** [Method Flow](../map/code/flow/method-flow.md) — each node, a type or member at the line
+  where it's declared and a step at the line where it's written
 
 **Sources:** [Request 011](../../../specs/011-jump-to-code/request.md),
 `src/Core/VizArchitect.Core/Settings/`, `src/Core/VizArchitect.Core/CodeSpots/CodeSpotFinder.cs`,

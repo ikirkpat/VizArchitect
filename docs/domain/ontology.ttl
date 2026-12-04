@@ -13,7 +13,7 @@
 # Adapters
 :LanguageAdapter a owl:Class ;
     rdfs:label "Language Adapter" ;
-    rdfs:comment "The part of the product, picked for each build unit, that reads one language's code into the namespaces or folders, files, types and members below the build unit, and finds the links between them, and notes where each type and member is written; C# is the first." .
+    rdfs:comment "The part of the product, picked for each build unit, that reads one language's code into the namespaces or folders, files, types and members below the build unit, finds the links between them, notes where each type and member is written, and reads each method's flow; C# is the first." .
 
 # Integration
 :Integration a owl:Class ;
@@ -72,7 +72,7 @@
 
 :Member a owl:Class ;
     rdfs:label "Member" ;
-    rdfs:comment "Something public inside a type, such as a method, property, field, constructor, event, indexer, operator or enum value, which can call and be called and has nothing below it." .
+    rdfs:comment "Something public inside a type, such as a method, property, field, constructor, event, indexer, operator or enum value, which can call and be called and has nothing below it on the map, though a method, property with code or operator can be scoped into to see its method flow." .
 
 :Namespace a owl:Class ;
     rdfs:label "Namespace" ;
@@ -82,6 +82,35 @@
     rdfs:label "Type" ;
     rdfs:comment "A public class, abstract class, struct, interface, record, enum or delegate in a build unit's code or touched in an external package, which holds members and can call, be called, inherit and implement." .
 
+# Map/Code/Flow
+:Decision a owl:Class ;
+    rdfs:label "Decision" ;
+    rdfs:comment "One whole if … else if … else chain, switch, ?:, ?. or ?? in a method's code, or a call to an interface or overridable method, with a branch per condition or implementation." .
+
+:Exit a owl:Class ;
+    rdfs:label "Exit" ;
+    rdfs:comment "A spot where a method leaves early, through return, throw or break." .
+
+:InnerFunction a owl:Class ;
+    rdfs:label "Inner Function" ;
+    rdfs:comment "A lambda, local function or query expression, shown only in method flows as a member of the type it's written in, named with its declaring method as a prefix." .
+
+:Loop a owl:Class ;
+    rdfs:label "Loop" ;
+    rdfs:comment "A part of a method's code that repeats, holding the steps inside it." .
+
+:MemberUse a owl:Class ;
+    rdfs:label "Member Use" ;
+    rdfs:comment "One spot in a method's code where it calls a method or operator, creates an object, or reads or writes a property, field or event, in the order it's written." .
+
+:MethodFlow a owl:Class ;
+    rdfs:label "Method Flow" ;
+    rdfs:comment "What happens when a method, property with code or operator runs, shown by scoping into it: its steps fanning out in written order, each used member expanding into its own flow until it reaches an external member or arrows back to one further up the same path; editable in a plan." .
+
+:TryBlock a owl:Class ;
+    rdfs:label "Try Block" ;
+    rdfs:comment "A try … catch … finally in a method's code, with the normal path, each catch and the finally as its branches." .
+
 # Planning
 :Plan a owl:Class ;
     rdfs:label "Plan" ;
@@ -89,7 +118,7 @@
 
 :PlanChange a owl:Class ;
     rdfs:label "Plan Change" ;
-    rdfs:comment "One thing a plan adds, removes, modifies, renames or moves on the map, marked by its plan status, shown in that status's color on the map and in the plan's change list, and flagged when it no longer lines up with the actual state." .
+    rdfs:comment "One thing a plan adds, removes, modifies, renames or moves on the map, or changes in a method's flow, marked by its plan status, shown in that status's color on the map and in the plan's change list, and flagged when it no longer lines up with the actual state." .
 
 # Storage
 :CodeLocation a owl:Class ;
@@ -202,6 +231,11 @@
     rdfs:domain :PlanChange ;
     rdfs:range :Member .
 
+:changesMethodFlow a owl:ObjectProperty ;
+    rdfs:label "changes" ;
+    rdfs:domain :PlanChange ;
+    rdfs:range :MethodFlow .
+
 :changesNamespace a owl:ObjectProperty ;
     rdfs:label "changes" ;
     rdfs:domain :PlanChange ;
@@ -272,6 +306,41 @@
     rdfs:domain :EditLock ;
     rdfs:range :System .
 
+:decisionHoldsDecisions a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Decision ;
+    rdfs:range :Decision .
+
+:decisionHoldsExits a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Decision ;
+    rdfs:range :Exit .
+
+:decisionHoldsInnerFunctions a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Decision ;
+    rdfs:range :InnerFunction .
+
+:decisionHoldsLoops a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Decision ;
+    rdfs:range :Loop .
+
+:decisionHoldsMemberUses a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Decision ;
+    rdfs:range :MemberUse .
+
+:decisionHoldsTryBlocks a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Decision ;
+    rdfs:range :TryBlock .
+
+:declaresInnerFunctions a owl:ObjectProperty ;
+    rdfs:label "declares many" ;
+    rdfs:domain :Member ;
+    rdfs:range :InnerFunction .
+
 :describesSystem a owl:ObjectProperty ;
     rdfs:label "describes" ;
     rdfs:domain :SystemFile ;
@@ -327,6 +396,11 @@
     rdfs:domain :ExternalPackage ;
     rdfs:range :Type .
 
+:externalPackageIsShownInMethodFlow a owl:ObjectProperty ;
+    rdfs:label "is shown in" ;
+    rdfs:domain :ExternalPackage ;
+    rdfs:range :MethodFlow .
+
 :externalSystemHasSourceIntegrationPoints a owl:ObjectProperty ;
     rdfs:label "has many" ;
     rdfs:domain :ExternalSystem ;
@@ -347,20 +421,50 @@
     rdfs:domain :LanguageAdapter ;
     rdfs:range :CodeFolder .
 
+:findsDecisions a owl:ObjectProperty ;
+    rdfs:label "finds" ;
+    rdfs:domain :LanguageAdapter ;
+    rdfs:range :Decision .
+
+:findsExits a owl:ObjectProperty ;
+    rdfs:label "finds" ;
+    rdfs:domain :LanguageAdapter ;
+    rdfs:range :Exit .
+
 :findsExternalPackages a owl:ObjectProperty ;
     rdfs:label "finds" ;
     rdfs:domain :LanguageAdapter ;
     rdfs:range :ExternalPackage .
+
+:findsInnerFunctions a owl:ObjectProperty ;
+    rdfs:label "finds" ;
+    rdfs:domain :LanguageAdapter ;
+    rdfs:range :InnerFunction .
+
+:findsLoops a owl:ObjectProperty ;
+    rdfs:label "finds" ;
+    rdfs:domain :LanguageAdapter ;
+    rdfs:range :Loop .
 
 :findsMembers a owl:ObjectProperty ;
     rdfs:label "finds" ;
     rdfs:domain :LanguageAdapter ;
     rdfs:range :Member .
 
+:findsMemberUses a owl:ObjectProperty ;
+    rdfs:label "finds" ;
+    rdfs:domain :LanguageAdapter ;
+    rdfs:range :MemberUse .
+
 :findsNamespaces a owl:ObjectProperty ;
     rdfs:label "finds" ;
     rdfs:domain :LanguageAdapter ;
     rdfs:range :Namespace .
+
+:findsTryBlocks a owl:ObjectProperty ;
+    rdfs:label "finds" ;
+    rdfs:domain :LanguageAdapter ;
+    rdfs:range :TryBlock .
 
 :findsTypes a owl:ObjectProperty ;
     rdfs:label "finds" ;
@@ -452,6 +556,36 @@
     rdfs:domain :SystemFolder ;
     rdfs:range :SystemFile .
 
+:innerFunctionHoldsDecisions a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :InnerFunction ;
+    rdfs:range :Decision .
+
+:innerFunctionHoldsExits a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :InnerFunction ;
+    rdfs:range :Exit .
+
+:innerFunctionHoldsInnerFunctions a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :InnerFunction ;
+    rdfs:range :InnerFunction .
+
+:innerFunctionHoldsLoops a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :InnerFunction ;
+    rdfs:range :Loop .
+
+:innerFunctionHoldsMemberUses a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :InnerFunction ;
+    rdfs:range :MemberUse .
+
+:innerFunctionHoldsTryBlocks a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :InnerFunction ;
+    rdfs:range :TryBlock .
+
 :integrationPatternRollsUpIntoIntegrationPattern a owl:ObjectProperty ;
     rdfs:label "rolls up into" ;
     rdfs:domain :IntegrationPattern ;
@@ -462,10 +596,55 @@
     rdfs:domain :PlanChange ;
     rdfs:range :ActualState .
 
+:isKeptInStepWithMemberUse a owl:ObjectProperty ;
+    rdfs:label "is kept in step with" ;
+    rdfs:domain :Integration ;
+    rdfs:range :MemberUse .
+
 :isTheBaseOfPlan a owl:ObjectProperty ;
     rdfs:label "is the base of" ;
     rdfs:domain :ActualState ;
     rdfs:range :Plan .
+
+:loopHoldsDecisions a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Loop ;
+    rdfs:range :Decision .
+
+:loopHoldsExits a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Loop ;
+    rdfs:range :Exit .
+
+:loopHoldsInnerFunctions a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Loop ;
+    rdfs:range :InnerFunction .
+
+:loopHoldsLoops a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Loop ;
+    rdfs:range :Loop .
+
+:loopHoldsMemberUses a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Loop ;
+    rdfs:range :MemberUse .
+
+:loopHoldsTryBlocks a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Loop ;
+    rdfs:range :TryBlock .
+
+:makesMemberUses a owl:ObjectProperty ;
+    rdfs:label "makes many" ;
+    rdfs:domain :Member ;
+    rdfs:range :MemberUse .
+
+:memberHasMethodFlow a owl:ObjectProperty ;
+    rdfs:label "has one" ;
+    rdfs:domain :Member ;
+    rdfs:range :MethodFlow .
 
 :memberHasSourceIntegrationPoints a owl:ObjectProperty ;
     rdfs:label "has many" ;
@@ -476,6 +655,36 @@
     rdfs:label "has many" ;
     rdfs:domain :Member ;
     rdfs:range :TargetIntegrationPoint .
+
+:methodFlowHasDecisions a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :MethodFlow ;
+    rdfs:range :Decision .
+
+:methodFlowHasExits a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :MethodFlow ;
+    rdfs:range :Exit .
+
+:methodFlowHasInnerFunctions a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :MethodFlow ;
+    rdfs:range :InnerFunction .
+
+:methodFlowHasLoops a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :MethodFlow ;
+    rdfs:range :Loop .
+
+:methodFlowHasMemberUses a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :MethodFlow ;
+    rdfs:range :MemberUse .
+
+:methodFlowHasTryBlocks a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :MethodFlow ;
+    rdfs:range :TryBlock .
 
 :namespaceHasNamespaces a owl:ObjectProperty ;
     rdfs:label "has many" ;
@@ -511,6 +720,11 @@
     rdfs:label "opens" ;
     rdfs:domain :CodeEditor ;
     rdfs:range :Member .
+
+:opensMethodFlow a owl:ObjectProperty ;
+    rdfs:label "opens" ;
+    rdfs:domain :CodeEditor ;
+    rdfs:range :MethodFlow .
 
 :opensType a owl:ObjectProperty ;
     rdfs:label "opens" ;
@@ -627,6 +841,41 @@
     rdfs:domain :System ;
     rdfs:range :TargetIntegrationPoint .
 
+:tryBlockHoldsDecisions a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :TryBlock ;
+    rdfs:range :Decision .
+
+:tryBlockHoldsExits a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :TryBlock ;
+    rdfs:range :Exit .
+
+:tryBlockHoldsInnerFunctions a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :TryBlock ;
+    rdfs:range :InnerFunction .
+
+:tryBlockHoldsLoops a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :TryBlock ;
+    rdfs:range :Loop .
+
+:tryBlockHoldsMemberUses a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :TryBlock ;
+    rdfs:range :MemberUse .
+
+:tryBlockHoldsTryBlocks a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :TryBlock ;
+    rdfs:range :TryBlock .
+
+:typeHasInnerFunctions a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :Type ;
+    rdfs:range :InnerFunction .
+
 :typeHasSourceIntegrationPoints a owl:ObjectProperty ;
     rdfs:label "has many" ;
     rdfs:domain :Type ;
@@ -642,7 +891,17 @@
     rdfs:domain :Type ;
     rdfs:range :Type .
 
+:typeIsShownInMethodFlow a owl:ObjectProperty ;
+    rdfs:label "is shown in" ;
+    rdfs:domain :Type ;
+    rdfs:range :MethodFlow .
+
 :usesExternalPackage a owl:ObjectProperty ;
     rdfs:label "uses" ;
     rdfs:domain :BuildUnit ;
     rdfs:range :ExternalPackage .
+
+:usesMember a owl:ObjectProperty ;
+    rdfs:label "uses" ;
+    rdfs:domain :MemberUse ;
+    rdfs:range :Member .

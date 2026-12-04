@@ -223,10 +223,12 @@ public sealed partial class MapCanvas : Control
   /// Where a box's +/− toggle is drawn, in map units, or null when it has none: only boxes with
   /// contents on code levels can be expanded in place.
   /// </summary>
-  public Rect? ToggleSpotOf(string boxKey)
+  public Rect? ToggleSpotOf(string boxKey) => ToggleSpotOf(BoxWithKey(boxKey));
+
+  // Drawing and clicks pass the box they already have, rather than finding it by key again.
+  private Rect? ToggleSpotOf(MapBoxViewModel? box)
   {
-    MapBoxViewModel? box = BoxWithKey(boxKey);
-    if (box?.Node is null || !box.CanExpand || !LaidOutBoxes.TryGetValue(boxKey, out Rect bounds))
+    if (box?.HasToggle != true || !LaidOutBoxes.TryGetValue(box.Key, out Rect bounds))
     {
       return null;
     }
@@ -302,6 +304,7 @@ public sealed partial class MapCanvas : Control
       current.Viewport.Reset();
     }
 
+    Level?.NoteView(current.Viewport.SpotOf());
     WatchLevel(Level);
     MarkPlacementsStale();
   }
@@ -393,7 +396,7 @@ public sealed partial class MapCanvas : Control
     if (drag == PointerDrag.Panning)
     {
       Viewport.PanBy(pointerPosition - lastPointerPosition);
-      InvalidateVisual();
+      OnViewMoved();
     }
 
     if (drag == PointerDrag.MovingBox)
@@ -416,7 +419,7 @@ public sealed partial class MapCanvas : Control
 
     Point pointerPosition = args.GetPosition(this);
     Viewport.ZoomAt(pointerPosition, args.Delta.Y);
-    InvalidateVisual();
+    OnViewMoved();
     args.Handled = true;
   }
 
@@ -437,12 +440,37 @@ public sealed partial class MapCanvas : Control
 
     if (drag == PointerDrag.MovingBox)
     {
+      DropDraggedStep(MapPointOf(args));
       FinishMovingBoxes(MapPointOf(args));
     }
 
     drag = PointerDrag.None;
     args.Pointer.Capture(null);
   }
+
+  // On a method flow, a step dragged onto another node moves there in its member's flow. The drag
+  // itself only moves the box on screen; Core is asked once, on release. Only a drag of one step
+  // moves it.
+  private void DropDraggedStep(Point releasePoint)
+  {
+    if (Level is not MethodFlowLevelViewModel flow || !isPastDragThreshold || draggedKeys.Count != 1)
+    {
+      return;
+    }
+
+    MapBoxViewModel? dragged = BoxWithKey(draggedKeys[0]);
+    if (dragged?.FlowPath is null)
+    {
+      return;
+    }
+
+    string? targetKey = current.Placements.BoxAt(releasePoint, dragged.Key);
+    if (BoxWithKey(targetKey) is MapBoxViewModel target && target.FlowPath is not null)
+    {
+      flow.MoveStep(dragged, target);
+    }
+  }
+
 
   private static double FiniteOrZero(double length)
   {
@@ -492,7 +520,9 @@ public sealed partial class MapCanvas : Control
   public void DropPaletteItem(PaletteItemViewModel item, Point viewPoint)
   {
     Point mapPoint = Viewport.ToMapPoint(viewPoint);
-    PaletteDrop drop = new PaletteDrop(item, new MapDropSpot(mapPoint.X, mapPoint.Y), BoxAt(mapPoint));
+    MapBoxViewModel? into = BoxAt(mapPoint);
+    MapLineViewModel? onLine = into is null ? LineAt(mapPoint) : null;
+    PaletteDrop drop = new PaletteDrop(item, new MapDropSpot(mapPoint.X, mapPoint.Y), into, onLine);
     if (PaletteDropCommand is null || !PaletteDropCommand.CanExecute(drop))
     {
       return;
@@ -586,13 +616,13 @@ public sealed partial class MapCanvas : Control
       return false;
     }
 
-    Rect? toggle = ToggleSpotOf(pressedBox.Key);
+    Rect? toggle = ToggleSpotOf(pressedBox);
     if (toggle is null || !toggle.Value.Contains(pressedAt))
     {
       return false;
     }
 
-    if (pressedBox.IsExpanded)
+    if (pressedBox.ShowsContents)
     {
       Level.CollapseCommand.Execute(pressedBox);
     }
@@ -692,6 +722,12 @@ public sealed partial class MapCanvas : Control
       return;
     }
 
+    if (request == MapViewRequest.RestoreView)
+    {
+      RestorePendingView();
+      return;
+    }
+
     if (request == MapViewRequest.ResetLayout)
     {
       current.Placements.Clear();
@@ -716,6 +752,25 @@ public sealed partial class MapCanvas : Control
 
     Rect area = selected.Aggregate((first, second) => first.Union(second));
     Viewport.CenterOn(area.Center, Bounds.Size);
+    OnViewMoved();
+  }
+
+  // Zooms and pans back to the view the level asked for.
+  private void RestorePendingView()
+  {
+    if (Level?.PendingView is not MapViewSpot spot)
+    {
+      return;
+    }
+
+    Viewport.MoveTo(spot);
+    OnViewMoved();
+  }
+
+  // The level keeps how far it's zoomed and panned, so Back can bring that view back.
+  private void OnViewMoved()
+  {
+    Level?.NoteView(Viewport.SpotOf());
     InvalidateVisual();
   }
 
@@ -730,7 +785,7 @@ public sealed partial class MapCanvas : Control
 
     Rect content = boxes.Values.Aggregate((all, box) => all.Union(box));
     Viewport.FitTo(content, Bounds.Size);
-    InvalidateVisual();
+    OnViewMoved();
   }
 
   private void MarkPlacementsStale()
@@ -749,6 +804,12 @@ public sealed partial class MapCanvas : Control
     arePlacementsStale = false;
     List<MapBoxViewModel> boxes = CurrentBoxes().ToList();
     current.Placements.Orientation = LayoutOrientation;
+    if (Level is MethodFlowLevelViewModel)
+    {
+      current.Placements.SyncFlow(boxes);
+      return;
+    }
+
     current.Placements.Sync(boxes);
   }
 
@@ -804,10 +865,16 @@ public sealed partial class MapCanvas : Control
 
   private void DrawBox(DrawingContext context, MapBoxViewModel box, Rect bounds)
   {
-    BoxLook look = LookOf(box.Key);
+    BoxLook look = LookOf(box.Key, box);
     IBrush borderBrush = BorderOf(box, look);
     double borderThickness = BorderThicknessOf(look);
     Pen border = new Pen(borderBrush, borderThickness);
+    if (box.Shape == BoxShape.ClassBox)
+    {
+      DrawClassFrame(context, box, bounds, border);
+      return;
+    }
+
     double cornerRadius = CornerRadiusOf(box.Shape, bounds);
     if (box.IsExpanded)
     {
@@ -815,7 +882,15 @@ public sealed partial class MapCanvas : Control
     }
 
     IBrush contentFill = ContentFillOf(box);
-    context.DrawRectangle(contentFill, border, bounds, cornerRadius, cornerRadius);
+    if (HasFlowOutline(box.Shape))
+    {
+      DrawFlowOutline(context, box.Shape, contentFill, border, bounds);
+    }
+    else
+    {
+      context.DrawRectangle(contentFill, border, bounds, cornerRadius, cornerRadius);
+    }
+
     if (box.IsExpanded)
     {
       DrawHeaderDivider(context, box, bounds);
@@ -963,7 +1038,7 @@ public sealed partial class MapCanvas : Control
   // A small square with + to expand or − to collapse.
   private void DrawToggle(DrawingContext context, MapBoxViewModel box)
   {
-    Rect? spot = ToggleSpotOf(box.Key);
+    Rect? spot = ToggleSpotOf(box);
     if (spot is null)
     {
       return;
@@ -977,7 +1052,7 @@ public sealed partial class MapCanvas : Control
     Point left = new Point(toggle.Left + inset, toggle.Center.Y);
     Point right = new Point(toggle.Right - inset, toggle.Center.Y);
     context.DrawLine(pen, left, right);
-    if (box.IsExpanded)
+    if (box.ShowsContents)
     {
       return;
     }
@@ -1022,6 +1097,11 @@ public sealed partial class MapCanvas : Control
     double textHeight = lines.Sum(line => line.Height) + KindLabelGap + BaseTypesGap;
     double height = Math.Max(BoxPlacements.BoxSize.Height, textHeight + (2 * TextVerticalRoom));
     double sideRoom = box.Shape == BoxShape.Member ? height / 2 : TextSideRoom;
+    if (HasFlowOutline(box.Shape))
+    {
+      sideRoom = FlowSideRoomOf(box.Shape, height);
+    }
+
     double width = Math.Max(BoxPlacements.BoxSize.Width, widest + (2 * sideRoom));
     return new Size(width, height);
   }

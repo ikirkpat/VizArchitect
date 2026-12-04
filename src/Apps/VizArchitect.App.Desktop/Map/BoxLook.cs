@@ -11,6 +11,9 @@ public enum BoxLook
   /// <summary>It's the selected box.</summary>
   Selected,
 
+  /// <summary>It's another copy of what the selected box stands for, on a method flow.</summary>
+  Highlighted,
+
   /// <summary>The link being drawn can end at it.</summary>
   Target,
 

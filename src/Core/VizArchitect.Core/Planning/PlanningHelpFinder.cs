@@ -56,18 +56,20 @@ public sealed class PlanningHelpFinder
   /// <param name="kindLabel">Its label.</param>
   /// <param name="name">Its name.</param>
   /// <param name="details">Its detail fields, by name.</param>
+  /// <param name="knownTypes">The keys of every type the system has, written or planned.</param>
   public CodeKey KeyFor(
     ItemId? adapterId,
     CodeKey? parent,
     CodeNodeKind kind,
     string kindLabel,
     string name,
-    IReadOnlyDictionary<string, string> details)
+    IReadOnlyDictionary<string, string> details,
+    IReadOnlyCollection<CodeKey> knownTypes)
   {
     ICodePlanningHelp? help = HelpWithId(adapterId);
     if (help is not null)
     {
-      return help.KeyFor(parent, kind, kindLabel, name, details);
+      return help.KeyFor(parent, kind, kindLabel, name, details, knownTypes);
     }
 
     if (parent is null)

@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.Core.Api;
@@ -174,6 +175,176 @@ public class MapNavigationTests
     Assert.Equal(boundsAfterDrag, canvas.LaidOutBoxes[box.Key]);
   }
 
+  [AvaloniaFact]
+  public void BackButton_AfterDrillingIn_ShowsTheLevelBefore()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponents(window, viewModel, dialogs, "orders");
+    OpenOrdersComponent(window, viewModel);
+
+    // When
+    BackButtonOf(window).Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.IsType<SystemLevelViewModel>(CanvasOf(window).Level);
+  }
+
+  [AvaloniaFact]
+  public void ForwardButton_AfterBack_ShowsTheLevelAgain()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponents(window, viewModel, dialogs, "orders");
+    OpenOrdersComponent(window, viewModel);
+    BackButtonOf(window).Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // When
+    ForwardButtonOf(window).Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    ComponentLevelViewModel level = Assert.IsType<ComponentLevelViewModel>(CanvasOf(window).Level);
+    Assert.Equal(ItemId.Parse("orders"), level.ComponentId);
+  }
+
+  [AvaloniaFact]
+  public void GoBack_RestoresTheZoomOfThatVisit()
+  {
+    // Given: the system level is zoomed on the first visit, then zoomed further on a later one.
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponents(window, viewModel, dialogs, "orders");
+    MapCanvas canvas = CanvasOf(window);
+    WheelAt(window, canvas, new Point(100, 100), 2);
+    double firstVisitZoom = canvas.Viewport.Zoom;
+    OpenOrdersComponent(window, viewModel);
+    BreadcrumbViewModel systemCrumb = viewModel.Map!.Breadcrumbs[^2];
+    systemCrumb.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    WheelAt(window, canvas, new Point(100, 100), 2);
+    double laterVisitZoom = canvas.Viewport.Zoom;
+
+    // When
+    BackButtonOf(window).Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    BackButtonOf(window).Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+
+    // Then
+    Assert.IsType<SystemLevelViewModel>(canvas.Level);
+    Assert.NotEqual(firstVisitZoom, laterVisitZoom);
+    Assert.Equal(firstVisitZoom, canvas.Viewport.Zoom);
+  }
+
+  [AvaloniaFact]
+  public void BackDropDown_PickAnEarlierPlace_ShowsIt()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponents(window, viewModel, dialogs, "orders", "billing");
+    string systemCrumb = viewModel.Map!.Breadcrumbs[^1].Text;
+    OpenOrdersComponent(window, viewModel);
+    viewModel.Map.OpenComponent(ItemId.Parse("billing"));
+    Dispatcher.UIThread.RunJobs();
+    SplitButton back = BackButtonOf(window);
+    MenuFlyout list = Assert.IsType<MenuFlyout>(back.Flyout);
+    list.ShowAt(back);
+    Dispatcher.UIThread.RunJobs();
+    List<MenuItem> items = window.GetVisualDescendants().OfType<MenuFlyoutPresenter>().SelectMany(presenter => presenter.GetRealizedContainers()).OfType<MenuItem>().ToList();
+
+    // When
+    MenuItem systemItem = items.Single(item => Equals(item.Header, systemCrumb));
+    systemItem.Command!.Execute(systemItem.CommandParameter);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(2, items.Count);
+    Assert.IsType<SystemLevelViewModel>(CanvasOf(window).Level);
+  }
+
+  [AvaloniaFact]
+  public void GoBack_ToATypeRemovedByARefresh_ComesBackAndSaysSo()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponents(window, viewModel, dialogs, "orders");
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ItemId.Parse("orders"), ItemId.Parse("api"));
+    CodeScopeRef orderScope = CodeScopeRef.ForBox(CodeBoxRef.ForNode(api, CodeKey.Parse("T:Shop.Order")));
+    bool isOrderGone = false;
+    openSystem.AnswerCodeMap(request =>
+    {
+      if (isOrderGone && request.Scope == orderScope)
+      {
+        throw new DomainRuleException("There's no such type.");
+      }
+
+      return new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>());
+    });
+    OpenOrdersComponent(window, viewModel);
+    viewModel.Map.OpenCode(orderScope);
+    Dispatcher.UIThread.RunJobs();
+    viewModel.Map.OpenCode(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(api)));
+    Dispatcher.UIThread.RunJobs();
+    MapLevelViewModel apiLevel = viewModel.Map.Level;
+    isOrderGone = true;
+    openSystem.RefreshAllCode();
+    Dispatcher.UIThread.RunJobs();
+
+    // When
+    BackButtonOf(window).Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Same(apiLevel, CanvasOf(window).Level);
+    Assert.Equal(new[] { MapText.PlaceGone }, dialogs.ErrorsShown);
+  }
+
+  [AvaloniaFact]
+  public void MouseBackAndForwardButtons_MoveThroughTheHistory()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponents(window, viewModel, dialogs, "orders");
+    OpenOrdersComponent(window, viewModel);
+    MapCanvas canvas = CanvasOf(window);
+    Point emptySpace = canvas.TranslatePoint(new Point(canvas.Bounds.Width - 20, canvas.Bounds.Height - 20), window)!.Value;
+
+    // When
+    window.MouseDown(emptySpace, MouseButton.XButton1);
+    window.MouseUp(emptySpace, MouseButton.XButton1);
+    Dispatcher.UIThread.RunJobs();
+    MapLevelViewModel? afterBack = canvas.Level;
+    window.MouseDown(emptySpace, MouseButton.XButton2);
+    window.MouseUp(emptySpace, MouseButton.XButton2);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.IsType<SystemLevelViewModel>(afterBack);
+    Assert.IsType<ComponentLevelViewModel>(canvas.Level);
+  }
+
   private static void WheelAt(MainWindow window, MapCanvas canvas, Point canvasPoint, double steps)
   {
     Point windowPoint = canvas.TranslatePoint(canvasPoint, window)!.Value;
@@ -202,6 +373,27 @@ public class MapNavigationTests
     window.MouseMove(start + (distance / 2), RawInputModifiers.LeftMouseButton);
     window.MouseMove(end, RawInputModifiers.LeftMouseButton);
     window.MouseUp(end, MouseButton.Left);
+    window.UpdateLayout();
+  }
+
+  private static SplitButton BackButtonOf(MainWindow window)
+  {
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    return mapView.FindControl<SplitButton>(SystemMapView.BackButtonName)!;
+  }
+
+  private static Button ForwardButtonOf(MainWindow window)
+  {
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    return mapView.FindControl<Button>(SystemMapView.ForwardButtonName)!;
+  }
+
+  private static void OpenOrdersComponent(MainWindow window, MainWindowViewModel viewModel)
+  {
+    ItemId ordersId = ItemId.Parse("orders");
+    viewModel.Map!.OpenSystem.AddBuildUnit(ordersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    viewModel.Map.OpenComponent(ordersId);
+    Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();
   }
 

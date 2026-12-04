@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Notifications;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using VizArchitect.App.Desktop.ViewModels;
 
 namespace VizArchitect.App.Desktop.Views;
@@ -141,6 +142,7 @@ public partial class MainWindow : Window
     viewModel.CloseRequested += OnCloseRequested;
     Opened += OnOpened;
     Closing += OnClosing;
+    AddHandler(PointerPressedEvent, OnPointerPressedAnywhere, RoutingStrategies.Tunnel);
   }
 
   // The command key is Ctrl on Windows and Linux and Cmd on macOS. A window key binding runs each
@@ -189,6 +191,30 @@ public partial class MainWindow : Window
   // Closing can't wait for the user's answer, so it's cancelled, and the window closes again
   // once the unsaved-work question says it may. Then the open system is closed, letting go of its
   // edit lock.
+  // The mouse's back and forward buttons move through the map's history from anywhere in the
+  // window, as in a web browser. Tunneling sees them before the map takes the press.
+  private void OnPointerPressedAnywhere(object? sender, PointerPressedEventArgs args)
+  {
+    PointerUpdateKind kind = args.GetCurrentPoint(this).Properties.PointerUpdateKind;
+    ICommand? command = kind switch
+    {
+      PointerUpdateKind.XButton1Pressed => viewModel.Map?.GoBackCommand,
+      PointerUpdateKind.XButton2Pressed => viewModel.Map?.GoForwardCommand,
+      _ => null,
+    };
+    if (command is null)
+    {
+      return;
+    }
+
+    if (command.CanExecute(null))
+    {
+      command.Execute(null);
+    }
+
+    args.Handled = true;
+  }
+
   private async void OnClosing(object? sender, WindowClosingEventArgs args)
   {
     if (isCloseConfirmed)

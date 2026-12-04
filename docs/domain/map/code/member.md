@@ -7,7 +7,9 @@ constant), constructor, event, indexer, operator or enum value. Its
 [External Package](../external-package.md) when the system's code touches it. A member can call
 other types and members and be called by them, through "calls"
 [Integrations](../../integration/integration.md) found in the code. It's the lowest level of the
-map: nothing is below it, so it can't be drilled into or expanded. Each member knows where it's
+map: nothing is below it, so it can't be expanded. A method, a property with code behind it, or an
+operator can be scoped into to see its [Method Flow](flow/method-flow.md): the members it uses, in
+order, with its decisions, loops, try blocks and exits. Each member knows where it's
 written, its file and the line where it's declared, so the architect can open it in their
 [code editor](../../tools/code-editor.md).
 
@@ -16,8 +18,8 @@ written, its file and the line where it's declared, so the architect can open it
 
 **Rules:**
 - A member comes only from the code; it can't be added, changed or removed by hand
-  outside a plan. A plan can add, change, rename, move or remove one, needing only a name, plus
-  any extra details its language has. A member's changes are never listed on their own; its type is listed as
+  outside a plan. A plan can add, change, rename, move or remove one, or change its method flow,
+  needing only a name, plus any extra details its language has. A member's changes are never listed on their own; its type is listed as
   modified. A planned method, constructor, indexer or operator is named with its parameter types,
   as it will be once written, so planned overloads can be told apart. A refresh
   makes it match the code.
@@ -28,7 +30,11 @@ written, its file and the line where it's declared, so the architect can open it
   target points automatically, and
   they can't be removed.
 - A "calls" link may join a member to itself.
-- Nothing is below a member.
+- Nothing is below a member on the map. A method, property with code or operator can be scoped
+  into to see its method flow, once its build unit has been generated or refreshed since method
+  flows were added; a method a plan adds can be scoped into while that plan is open. Interface,
+  abstract and external methods, constructors, plain properties, fields and events can't.
+- A member's method flow is read only when its build unit is generated or refreshed.
 - A member is written in one code file, which for a type split across several files may not be the
   file its type is shown under.
 - Open in Editor opens the member's file at the line where it's declared. If the build unit hasn't
@@ -71,8 +77,12 @@ written, its file and the line where it's declared, so the architect can open it
 - **is written in** [Code File](code-file.md)
 - **is opened in** [Code Editor](../../tools/code-editor.md)
 - **is changed by** [Plan Change](../../planning/plan-change.md)
+- **has one** [Method Flow](flow/method-flow.md) — methods, properties with code and operators
+- **makes many** [Member Use](flow/member-use.md) — the uses in its code
+- **is used by** [Member Use](flow/member-use.md)
+- **declares many** [Inner Function](flow/inner-function.md)
 
-**Sources:** [Request 012](../../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../../specs/007-build-unit-code-map/request.md),
+**Sources:** [Request 015](../../../../specs/015-method-flow-diagram/request.md), [Request 012](../../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../../specs/007-build-unit-code-map/request.md),
 [Request 011](../../../../specs/011-jump-to-code/request.md),
 `src/Core/VizArchitect.Core/Systems/CodeNode.cs`, `src/Core/VizArchitect.Domain.Common/`,
 `src/Core/VizArchitect.Core/Systems/Integrations/IntegrationCatalog.cs`,

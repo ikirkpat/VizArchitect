@@ -4,8 +4,9 @@ namespace VizArchitect.CodePort.Net;
 /// A planned parameter's or return type's text, such as <c>List&lt;int&gt;</c>, turned into the
 /// forms the adapter writes once the code exists: the type part of a documentation comment ID
 /// (<c>System.Collections.Generic.List{System.Int32}</c>) and the name the map shows
-/// (<c>List&lt;int&gt;</c>). Without the code there's nothing to look a name up in, so a type that
-/// isn't built in or well known is taken to be in the namespace of the type holding the member.
+/// (<c>List&lt;int&gt;</c>). A short name is looked up in the types the system already has; one it
+/// doesn't have that isn't built in or well known is taken to be in the namespace of the type
+/// holding the member.
 /// </summary>
 internal static class PlannedTypes
 {
@@ -99,21 +100,21 @@ internal static class PlannedTypes
   /// The type as a documentation comment ID writes it inside a member's parameter list.
   /// </summary>
   /// <param name="type">The type as written.</param>
-  /// <param name="namespaceName">The namespace of the type holding the member, or null.</param>
+  /// <param name="scope">Where a short type name is looked up.</param>
   /// <param name="methodTypeParameters">The member's own type parameters, such as <c>T</c>.</param>
-  public static string DocIdOf(string type, string? namespaceName, IReadOnlyList<string> methodTypeParameters)
+  public static string DocIdOf(string type, PlannedTypeScope scope, IReadOnlyList<string> methodTypeParameters)
   {
     string trimmed = type.Trim();
     if (trimmed.EndsWith(ArraySuffix, StringComparison.Ordinal))
     {
       string element = trimmed.Substring(0, trimmed.Length - ArraySuffix.Length);
-      return DocIdOf(element, namespaceName, methodTypeParameters) + ArraySuffix;
+      return DocIdOf(element, scope, methodTypeParameters) + ArraySuffix;
     }
 
     if (trimmed.EndsWith(NullableSuffix, StringComparison.Ordinal))
     {
       string inner = trimmed.Substring(0, trimmed.Length - NullableSuffix.Length);
-      string innerId = DocIdOf(inner, namespaceName, methodTypeParameters);
+      string innerId = DocIdOf(inner, scope, methodTypeParameters);
       return IsValueType(inner) ? string.Format(NullableFormat, innerId) : innerId;
     }
 
@@ -124,14 +125,14 @@ internal static class PlannedTypes
     }
 
     string name = NameWithoutArgumentsOf(trimmed);
-    string qualified = QualifiedNameOf(name, namespaceName);
     IReadOnlyList<string> arguments = ArgumentsOf(trimmed);
+    string qualified = QualifiedNameOf(name, arguments.Count, scope);
     if (arguments.Count == 0)
     {
       return qualified;
     }
 
-    IEnumerable<string> argumentIds = arguments.Select(argument => DocIdOf(argument, namespaceName, methodTypeParameters));
+    IEnumerable<string> argumentIds = arguments.Select(argument => DocIdOf(argument, scope, methodTypeParameters));
     return qualified + "{" + string.Join(",", argumentIds) + "}";
   }
 
@@ -193,11 +194,24 @@ internal static class PlannedTypes
     return ValueTypes.Contains(name);
   }
 
-  private static string QualifiedNameOf(string name, string? namespaceName)
+  // A built-in type's metadata name, a name written with its namespace as is, then the system's
+  // own type, then a well-known type, and last a guess in the holder's namespace.
+  private static string QualifiedNameOf(string name, int arity, PlannedTypeScope scope)
   {
     if (BuiltInTypes.TryGetValue(name, out string? builtIn))
     {
       return builtIn;
+    }
+
+    if (name.Contains(NamespaceSeparator))
+    {
+      return name;
+    }
+
+    string? known = scope.KnownTypes.FullNameOf(name, arity, scope.NamespaceName);
+    if (known is not null)
+    {
+      return known;
     }
 
     if (WellKnownTypes.TryGetValue(name, out string? wellKnownNamespace))
@@ -205,12 +219,12 @@ internal static class PlannedTypes
       return wellKnownNamespace + NamespaceSeparator + name;
     }
 
-    if (name.Contains(NamespaceSeparator) || namespaceName is null)
+    if (scope.NamespaceName is null)
     {
       return name;
     }
 
-    return namespaceName + NamespaceSeparator + name;
+    return scope.NamespaceName + NamespaceSeparator + name;
   }
 
   private static int IndexOf(IReadOnlyList<string> names, string name)

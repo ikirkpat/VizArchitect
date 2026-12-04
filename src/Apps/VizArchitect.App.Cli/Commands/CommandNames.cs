@@ -17,6 +17,9 @@ public static class CommandNames
   /// <summary>Changes an item.</summary>
   public const string Edit = "edit";
 
+  /// <summary>Moves an item.</summary>
+  public const string Move = "move";
+
   /// <summary>Removes an item.</summary>
   public const string Remove = "remove";
 

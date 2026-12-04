@@ -43,7 +43,8 @@ public sealed partial class SoftwareSystem
   private const string InsideFormat = "in a {0}";
 
   /// <summary>
-  /// Adds a code item that isn't written yet to a build unit's code or a package.
+  /// Adds a code item that isn't written yet to a build unit's code or a package. A member starts
+  /// with an empty method flow, for the plan to fill in.
   /// </summary>
   /// <param name="owner">The build unit or package.</param>
   /// <param name="parent">The item to put it in, or null for the top.</param>
@@ -77,7 +78,8 @@ public sealed partial class SoftwareSystem
     CodeNode? parentNode = ParentNodeIn(nodes, parent);
     RequireKindFits(kind, parentNode);
     (CodeKey? namespaceParent, CodeKey? folderParent) = ParentsUnder(parentNode);
-    nodes.Add(new CodeNode(key, kind, kindLabel, name.Trim(), namespaceParent, folderParent, null, description, details));
+    MethodFlow? flow = kind == CodeNodeKind.Member ? new MethodFlow(Array.Empty<FlowStep>()) : null;
+    nodes.Add(new CodeNode(key, kind, kindLabel, name.Trim(), namespaceParent, folderParent, null, description, details, flow));
     ReplaceNodes(owner, nodes);
   }
 
@@ -106,7 +108,7 @@ public sealed partial class SoftwareSystem
     }
 
     CodeNode node = nodes[index];
-    nodes[index] = new CodeNode(key, node.Kind, kindLabel, name.Trim(), node.NamespaceParent, node.FolderParent, node.Spot, description, details);
+    nodes[index] = new CodeNode(key, node.Kind, kindLabel, name.Trim(), node.NamespaceParent, node.FolderParent, node.Spot, description, details, node.Flow);
     List<CodeNode> rePointed = nodes.Select(candidate => WithParentRenamed(candidate, currentKey, key)).ToList();
     ReplaceNodes(owner, rePointed);
     if (key != currentKey)
@@ -135,7 +137,7 @@ public sealed partial class SoftwareSystem
     }
 
     (CodeKey? namespaceParent, CodeKey? folderParent) = ParentsUnder(parentNode);
-    nodes[index] = new CodeNode(node.Key, node.Kind, node.KindLabel, node.Name, namespaceParent, folderParent, node.Spot, node.Description, node.Details);
+    nodes[index] = new CodeNode(node.Key, node.Kind, node.KindLabel, node.Name, namespaceParent, folderParent, node.Spot, node.Description, node.Details, node.Flow);
     ReplaceNodes(owner, nodes);
   }
 
@@ -204,7 +206,7 @@ public sealed partial class SoftwareSystem
 
     BuildUnitCode code = CodeOrEmpty(buildUnit);
     List<Integration> links = code.Links.Append(link).ToList();
-    ReplaceBuildUnit(buildUnit.WithCode(new BuildUnitCode(code.LastGeneratedAt, code.CodeProblem, code.Nodes, links)));
+    ReplaceBuildUnit(buildUnit.WithCode(new BuildUnitCode(code.LastGeneratedAt, code.CodeProblem, code.Nodes, links, code.HasFlows)));
   }
 
   /// <summary>
@@ -327,7 +329,7 @@ public sealed partial class SoftwareSystem
 
     BuildUnit buildUnit = BuildUnitAt(owner.ComponentId!, owner.BuildUnitId!);
     BuildUnitCode code = CodeOrEmpty(buildUnit);
-    ReplaceBuildUnit(buildUnit.WithCode(new BuildUnitCode(code.LastGeneratedAt, code.CodeProblem, nodes, code.Links)));
+    ReplaceBuildUnit(buildUnit.WithCode(new BuildUnitCode(code.LastGeneratedAt, code.CodeProblem, nodes, code.Links, code.HasFlows)));
   }
 
   private static BuildUnitCode CodeOrEmpty(BuildUnit buildUnit)
@@ -426,7 +428,7 @@ public sealed partial class SoftwareSystem
       return node;
     }
 
-    return new CodeNode(node.Key, node.Kind, node.KindLabel, node.Name, namespaceParent, folderParent, node.Spot, node.Description, node.Details);
+    return new CodeNode(node.Key, node.Kind, node.KindLabel, node.Name, namespaceParent, folderParent, node.Spot, node.Description, node.Details, node.Flow);
   }
 
   // Whether an item is the given one, or inside it in either grouping.
@@ -497,7 +499,7 @@ public sealed partial class SoftwareSystem
       .Select(link => link with { Source = newEndOf(link.Source), Target = newEndOf(link.Target) })
       .ToList();
 
-    return buildUnit.WithCode(new BuildUnitCode(code.LastGeneratedAt, code.CodeProblem, code.Nodes, links));
+    return buildUnit.WithCode(new BuildUnitCode(code.LastGeneratedAt, code.CodeProblem, code.Nodes, links, code.HasFlows));
   }
 
   private static void RequireCodeName(string name)

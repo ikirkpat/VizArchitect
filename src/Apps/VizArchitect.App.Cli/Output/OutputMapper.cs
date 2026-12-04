@@ -271,6 +271,41 @@ public static class OutputMapper
     return new PlanningKindOutput(NameOf(kind.Kind), kind.Labels, details);
   }
 
+  /// <summary>
+  /// A member's method flow, as <c>flow show</c> prints it.
+  /// </summary>
+  public static FlowOutput FlowOf(CodeBoxRef member, MethodFlowDto flow)
+  {
+    List<CrumbOutput> path = flow.Path.Select(CrumbOf).ToList();
+    List<FlowClassBoxOutput> classBoxes = flow.ClassBoxes
+      .Select(box => new FlowClassBoxOutput(box.Id, box.Label, ScopeText.Format(box.Type), PlanStatusText.Of(box.PlanStatus)))
+      .ToList();
+    return new FlowOutput(ScopeText.Format(member), path, FlowNodeOf(flow.Root), classBoxes);
+  }
+
+  private static FlowNodeOutput FlowNodeOf(FlowNodeDto node)
+  {
+    List<FlowBranchOutput> branches = node.Branches
+      .Select(branch => new FlowBranchOutput(branch.Label, branch.Nodes.Select(FlowNodeOf).ToList()))
+      .ToList();
+    string? uses = node.Kind == FlowNodeKind.Method || node.Box is not CodeBoxRef box ? null : ScopeText.Format(box);
+    return new FlowNodeOutput(
+      node.Path,
+      node.CopyKey,
+      FlowKindText.Of(node.Kind),
+      node.Name,
+      node.Text,
+      uses,
+      node.ClassBoxId,
+      branches,
+      node.LoopsBackTo,
+      node.IsCollapsed,
+      CodeOf(node.Spot),
+      node.Step?.Key,
+      PlanStatusText.Of(node.PlanStatus),
+      PlanStatusText.ProblemOf(node.PlanStatus));
+  }
+
   private static CrumbOutput CrumbOf(CodeCrumbDto crumb)
   {
     string scope = ScopeText.Format(crumb.Scope);

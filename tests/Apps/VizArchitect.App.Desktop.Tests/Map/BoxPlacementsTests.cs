@@ -9,6 +9,99 @@ namespace VizArchitect.App.Desktop.Tests.Map;
 public class BoxPlacementsTests
 {
   [Fact]
+  public void SyncFlow_ClassBox_IsFramedAroundItsMembers()
+  {
+    // Given
+    List<MapBoxViewModel> boxes = FlowBoxes();
+    BoxPlacements placements = new BoxPlacements();
+
+    // When
+    placements.SyncFlow(boxes);
+
+    // Then
+    Rect frame = FlowTreeLayout.FrameAround(new[] { placements.All["0.0.0"], placements.All["0.0.1"] });
+    Assert.Equal(frame, placements.All["box-0"]);
+    Assert.False(placements.All["box-0"].Intersects(placements.All["0"]));
+  }
+
+  [Fact]
+  public void ForgetFreeSpots_OnAFlow_KeepsItsClassBoxesFramed()
+  {
+    // Given
+    List<MapBoxViewModel> boxes = FlowBoxes();
+    BoxPlacements placements = new BoxPlacements();
+    placements.SyncFlow(boxes);
+    Rect frame = placements.All["box-0"];
+
+    // When
+    placements.ForgetFreeSpots();
+
+    // Then
+    Assert.Equal(frame, placements.All["box-0"]);
+  }
+
+  [Fact]
+  public void Move_ClassBoxOnAFlow_TakesItsMembersWithIt()
+  {
+    // Given
+    List<MapBoxViewModel> boxes = FlowBoxes();
+    BoxPlacements placements = new BoxPlacements();
+    placements.SyncFlow(boxes);
+    Rect save = placements.All["0.0.0"];
+    Rect frame = placements.All["box-0"];
+
+    // When
+    placements.Move("box-0", frame.TopLeft + new Vector(50, 30));
+
+    // Then
+    Assert.Equal(save.Translate(new Vector(50, 30)), placements.All["0.0.0"]);
+    Assert.Equal(frame.Translate(new Vector(50, 30)), placements.All["box-0"]);
+  }
+
+  [Fact]
+  public void Move_FlowNode_TakesEveryNodeBelowItWithIt()
+  {
+    // Given
+    List<MapBoxViewModel> boxes = FlowBoxesWithSteps();
+    BoxPlacements placements = new BoxPlacements();
+    placements.SyncFlow(boxes);
+    Rect root = placements.All["0"];
+    Rect save = placements.All["0.0.0"];
+    Rect saveStep = placements.All["0.0.0.0.0"];
+    Rect saveStepChild = placements.All["0.0.0.0.0.0.0"];
+    Rect load = placements.All["0.0.1"];
+    Vector moved = new Vector(50, 30);
+
+    // When
+    placements.Move("0.0.0", save.TopLeft + moved);
+
+    // Then
+    Assert.Equal(save.Translate(moved), placements.All["0.0.0"]);
+    Assert.Equal(saveStep.Translate(moved), placements.All["0.0.0.0.0"]);
+    Assert.Equal(saveStepChild.Translate(moved), placements.All["0.0.0.0.0.0.0"]);
+    Assert.Equal(load, placements.All["0.0.1"]);
+    Assert.Equal(root, placements.All["0"]);
+  }
+
+  [Fact]
+  public void Move_ClassBoxOnAFlow_TakesItsMembersStepsWithIt()
+  {
+    // Given
+    List<MapBoxViewModel> boxes = FlowBoxesWithSteps();
+    BoxPlacements placements = new BoxPlacements();
+    placements.SyncFlow(boxes);
+    Rect saveStep = placements.All["0.0.0.0.0"];
+    Rect frame = placements.All["box-0"];
+    Vector moved = new Vector(-40, 20);
+
+    // When
+    placements.Move("box-0", frame.TopLeft + moved);
+
+    // Then
+    Assert.Equal(saveStep.Translate(moved), placements.All["0.0.0.0.0"]);
+  }
+
+  [Fact]
   public void Sync_WithNoSpotsYet_LaysOutEveryBoxWithGroupLayout()
   {
     // Given
@@ -540,5 +633,36 @@ public class BoxPlacementsTests
     Assert.Equal(childBefore.TopLeft + delta, placements.All[childKey].TopLeft);
     Assert.False(groupBefore.Intersects(placements.All[childKey]));
     Assert.Equal(groupBefore, placements.All[group.Key]);
+  }
+
+  // A flow's root using Save() and Load(), both framed in one class box.
+  private static List<MapBoxViewModel> FlowBoxes()
+  {
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ItemId.Parse("orders"), ItemId.Parse("api"));
+    CodeBoxRef store = CodeBoxRef.ForNode(api, CodeKey.Parse("T:Shop.Store"));
+    FlowNodeDto save = FlowNode("0.0.0", "Save()") with { ClassBoxId = "box-0" };
+    FlowNodeDto load = FlowNode("0.0.1", "Load()") with { ClassBoxId = "box-0" };
+    FlowClassBoxDto frame = new FlowClassBoxDto("box-0", "Orders API › Shop.Store", store, "type:store", null);
+    return new List<MapBoxViewModel>
+    {
+      MapBoxViewModel.ForClassBox(frame),
+      MapBoxViewModel.ForFlowNode(FlowNode("0", "Place()")),
+      MapBoxViewModel.ForFlowNode(save),
+      MapBoxViewModel.ForFlowNode(load),
+    };
+  }
+
+  // FlowBoxes, with a step under Save() and a step under that one.
+  private static List<MapBoxViewModel> FlowBoxesWithSteps()
+  {
+    List<MapBoxViewModel> boxes = FlowBoxes();
+    boxes.Add(MapBoxViewModel.ForFlowNode(FlowNode("0.0.0.0.0", "if saved")));
+    boxes.Add(MapBoxViewModel.ForFlowNode(FlowNode("0.0.0.0.0.0.0", "return")));
+    return boxes;
+  }
+
+  private static FlowNodeDto FlowNode(string path, string name)
+  {
+    return new FlowNodeDto(path, "step:" + path, FlowNodeKind.MemberUse, name, null, null, null, Array.Empty<FlowBranchDto>(), null, false, false, null, null, null);
   }
 }

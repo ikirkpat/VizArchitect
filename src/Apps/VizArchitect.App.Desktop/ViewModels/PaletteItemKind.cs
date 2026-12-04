@@ -19,4 +19,19 @@ public enum PaletteItemKind
 
   /// <summary>A code item of a build unit or package, on a code level.</summary>
   Code,
+
+  /// <summary>A step that uses a member, on a method flow level.</summary>
+  MemberUse,
+
+  /// <summary>A decision, on a method flow level.</summary>
+  Decision,
+
+  /// <summary>A loop, on a method flow level.</summary>
+  Loop,
+
+  /// <summary>A try block, on a method flow level.</summary>
+  TryBlock,
+
+  /// <summary>An exit, such as a return, on a method flow level.</summary>
+  Exit,
 }

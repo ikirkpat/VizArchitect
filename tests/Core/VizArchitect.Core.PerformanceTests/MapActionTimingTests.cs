@@ -17,6 +17,7 @@ public class MapActionTimingTests
 
   private static readonly TimeSpan CallTargetsTarget = TimeSpan.FromMilliseconds(500);
   private static readonly TimeSpan MapActionTarget = TimeSpan.FromMilliseconds(1000);
+  private static readonly TimeSpan FirstFlowReadTarget = TimeSpan.FromMilliseconds(250);
 
   [Fact(Explicit = true)]
   public async Task CallTargets_FromAMethodUnderAPlan_TakeHalfASecondAtMost()
@@ -50,6 +51,63 @@ public class MapActionTimingTests
 
     // Then
     Assert.NotEmpty(map.Boxes);
+    Assert.True(stopwatch.Elapsed <= MapActionTarget, $"Took {stopwatch.ElapsedMilliseconds} ms; the target is {MapActionTarget.TotalMilliseconds} ms.");
+  }
+
+  [Fact(Explicit = true)]
+  public async Task MethodFlowFor_AFlowOfUpTo200Nodes_TakesOneSecondAtMost()
+  {
+    // Given
+    await using MiReadCopy miRead = await MiReadCopy.OpenRefreshed();
+    MethodFlowRequest request = new MethodFlowRequest(MiReadCopy.CorrectGoals, Array.Empty<string>(), Array.Empty<string>(), true, false);
+    miRead.System.MethodFlowFor(request);
+
+    // When
+    Stopwatch stopwatch = Stopwatch.StartNew();
+    MethodFlowDto flow = miRead.System.MethodFlowFor(request);
+    stopwatch.Stop();
+
+    // Then
+    Assert.NotEmpty(flow.Root.Branches);
+    Assert.True(stopwatch.Elapsed <= MapActionTarget, $"Took {stopwatch.ElapsedMilliseconds} ms; the target is {MapActionTarget.TotalMilliseconds} ms.");
+  }
+
+  [Fact(Explicit = true)]
+  public async Task MethodFlowFor_FirstRead_OfABigFlow_TakesAQuarterSecondAtMost()
+  {
+    // Given
+    await using MiReadCopy miRead = await MiReadCopy.OpenRefreshed();
+    MethodFlowRequest request = new MethodFlowRequest(MiReadCopy.CorrectGoals, Array.Empty<string>(), Array.Empty<string>(), false, false);
+    miRead.System.MethodFlowFor(request);
+
+    // When
+    Stopwatch stopwatch = Stopwatch.StartNew();
+    MethodFlowDto flow = miRead.System.MethodFlowFor(request);
+    stopwatch.Stop();
+
+    // Then
+    Assert.NotEmpty(flow.Root.Branches);
+    Assert.True(stopwatch.Elapsed <= FirstFlowReadTarget, $"Took {stopwatch.ElapsedMilliseconds} ms; the target is {FirstFlowReadTarget.TotalMilliseconds} ms.");
+  }
+
+  [Fact(Explicit = true)]
+  public async Task FlowEditUnderPlan_ThenMethodFlowFor_TakesOneSecondAtMost()
+  {
+    // Given
+    await using MiReadCopy miRead = await MiReadCopy.OpenRefreshed();
+    MethodFlowRequest request = new MethodFlowRequest(MiReadCopy.CorrectGoals, Array.Empty<string>(), Array.Empty<string>(), true, false);
+    miRead.System.StartPlan(ItemId.Parse("tidy-goals"), "Tidy goals", null, Array.Empty<string>());
+    FlowStepRef first = miRead.System.MethodFlowFor(request).Root.Branches[0].Nodes[0].Step!.Value;
+    FlowStepDraft draft = new FlowStepDraft(MiReadCopy.CorrectGoals, FlowNodeKind.Exit, null, "return", null, new FlowPlace(null, 0, first.Key));
+
+    // When
+    Stopwatch stopwatch = Stopwatch.StartNew();
+    miRead.System.AddFlowStep(draft);
+    MethodFlowDto flow = miRead.System.MethodFlowFor(request);
+    stopwatch.Stop();
+
+    // Then
+    Assert.Contains(flow.Root.Branches[0].Nodes, node => node.PlanStatus?.Statuses.Contains(PlanStatus.New) == true);
     Assert.True(stopwatch.Elapsed <= MapActionTarget, $"Took {stopwatch.ElapsedMilliseconds} ms; the target is {MapActionTarget.TotalMilliseconds} ms.");
   }
 

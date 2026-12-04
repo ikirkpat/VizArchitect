@@ -14,6 +14,9 @@ public sealed class MapActivity : ObservableObject
   /// <summary>How long a map action runs before the loading bar shows.</summary>
   public static readonly TimeSpan BarDelay = TimeSpan.FromMilliseconds(250);
 
+  /// <summary>How long <see cref="ShowBarBeforeHeavyWork"/> waits, so a frame with the bar gets drawn.</summary>
+  public static readonly TimeSpan FrameDelay = TimeSpan.FromMilliseconds(30);
+
   private readonly IBackgroundRunner runner;
   private int runningCount;
   private int busyStretch;
@@ -74,6 +77,23 @@ public sealed class MapActivity : ObservableObject
     {
       End();
     }
+  }
+
+  /// <summary>
+  /// Shows the loading bar at once, without waiting out <see cref="BarDelay"/>, and waits
+  /// <see cref="FrameDelay"/> so the bar gets drawn before heavy work on the UI thread starts. Call
+  /// it inside <see cref="Run"/>, just before work known to be heavy; outside a busy stretch it
+  /// does nothing.
+  /// </summary>
+  public async Task ShowBarBeforeHeavyWork()
+  {
+    if (!IsBusy)
+    {
+      return;
+    }
+
+    IsBarShown = true;
+    await runner.Delay(FrameDelay);
   }
 
   private void Begin()

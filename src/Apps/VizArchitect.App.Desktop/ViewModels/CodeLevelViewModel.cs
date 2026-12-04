@@ -9,13 +9,15 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// <summary>
 /// One code level of the map: the inside of a build unit, a package, or a namespace, folder, file
 /// or type in one. Core works out what it shows (<see cref="IOpenSystem.CodeMapFor"/>); this level
-/// only draws it. Code can't be added, renamed or removed here.
+/// only draws it. Code can't be added, renamed or removed here. Opening a member with a method flow
+/// shows its flow.
 /// </summary>
 public partial class CodeLevelViewModel : MapLevelViewModel
 {
   private const int DepthOfComponentLevel = 2;
 
   private readonly Action<CodeScopeRef> openCode;
+  private readonly Action<CodeBoxRef> openFlow;
   private readonly Func<IReadOnlyList<BuildUnitRef>, Task> generateCode;
   private readonly Func<CodeShowOptions> showOptions;
   private readonly PackageGroupMenu groupMenu;
@@ -33,6 +35,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   /// <param name="showOptions">What the View menu says to show: platform libraries, external packages.</param>
   /// <param name="openInEditor">Opens a box's code in the code editor, or shows why it can't be opened.</param>
   /// <param name="activity">Runs the level's slow work, with the map busy meanwhile.</param>
+  /// <param name="openFlow">Shows a member's method flow; nothing happens when it's null.</param>
   public CodeLevelViewModel(
     IOpenSystem openSystem,
     CodeScopeRef scope,
@@ -41,12 +44,14 @@ public partial class CodeLevelViewModel : MapLevelViewModel
     Func<IReadOnlyList<BuildUnitRef>, Task> generateCode,
     Func<CodeShowOptions> showOptions,
     Func<CodeSpotDto, Task> openInEditor,
-    MapActivity activity)
+    MapActivity activity,
+    Action<CodeBoxRef>? openFlow = null)
     : base(openSystem, dialogs, activity, openInEditor)
   {
     groupMenu = new PackageGroupMenu(openSystem, dialogs, () => FindScope, CanEdit);
     Scope = scope;
     this.openCode = openCode;
+    this.openFlow = openFlow ?? (member => { });
     this.generateCode = generateCode;
     this.showOptions = showOptions;
 
@@ -261,23 +266,53 @@ public partial class CodeLevelViewModel : MapLevelViewModel
       Collapsed.ToList());
   }
 
-  // Opens the box clicked, or the selected one when the box menu's Open is picked.
+  // Opens the box clicked, or the selected one when the box menu's Open is picked: a box with
+  // contents shows them, and a member with a method flow shows its flow. A member without one
+  // says why, such as its build unit needing a refresh, instead of doing nothing.
   [RelayCommand(CanExecute = nameof(CanOpenCodeBox))]
   private void OpenCodeBox(MapBoxViewModel? box)
   {
     MapBoxViewModel? opened = box ?? Selection.SingleBox;
-    if (opened?.Node is not CodeBoxRef node || !opened.CanExpand)
+    if (opened?.Node is not CodeBoxRef node)
     {
       return;
     }
 
-    openCode(CodeScopeRef.ForBox(node));
+    if (opened.HasFlow)
+    {
+      openFlow(node);
+      return;
+    }
+
+    if (opened.CanExpand)
+    {
+      openCode(CodeScopeRef.ForBox(node));
+      return;
+    }
+
+    ShowWhyNoFlow(node);
   }
 
   private bool CanOpenCodeBox(MapBoxViewModel? box)
   {
     MapBoxViewModel? opened = box ?? Selection.SingleBox;
-    return opened?.CanExpand == true;
+    return opened?.CanExpand == true || opened?.HasFlow == true || opened?.Shape == BoxShape.Member;
+  }
+
+  // Core knows why a member has no flow to show; should it build one after all, it opens.
+  private void ShowWhyNoFlow(CodeBoxRef member)
+  {
+    try
+    {
+      OpenSystem.MethodFlowFor(new MethodFlowRequest(member, Array.Empty<string>(), Array.Empty<string>(), false, false));
+    }
+    catch (DomainRuleException exception)
+    {
+      _ = Dialogs.ShowError(exception.Message);
+      return;
+    }
+
+    openFlow(member);
   }
 
   [RelayCommand]
