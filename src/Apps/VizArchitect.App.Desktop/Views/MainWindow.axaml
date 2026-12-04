@@ -10,6 +10,8 @@
         Title="{Binding Title}">
   <Window.KeyBindings>
     <KeyBinding Gesture="Ctrl+F" Command="{Binding FindCommand}" />
+    <KeyBinding Gesture="Alt+Left" Command="{Binding Map.GoBackCommand}" />
+    <KeyBinding Gesture="Alt+Right" Command="{Binding Map.GoForwardCommand}" />
   </Window.KeyBindings>
   <Panel>
     <DockPanel IsEnabled="{Binding !IsOpening}">

@@ -78,6 +78,56 @@ public class MethodFlowLevelViewModelTests
   }
 
   [Fact]
+  public void OpenBox_ClassBoxOfOwnType_OpensThatTypesCodeLevel()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithFlow(FlowWithClassBoxFor(Store));
+    List<CodeScopeRef> openedScopes = new List<CodeScopeRef>();
+    MethodFlowLevelViewModel level = NewLevel(openSystem, openCode: openedScopes.Add);
+    MapBoxViewModel frame = level.Boxes.Single(box => box.Shape == BoxShape.ClassBox);
+
+    // When
+    level.OpenBoxCommand.Execute(frame);
+
+    // Then
+    Assert.Equal(new[] { CodeScopeRef.ForBox(Store) }, openedScopes);
+  }
+
+  [Fact]
+  public void OpenBox_ClassBoxOfExternalType_SaysWhy()
+  {
+    // Given
+    CodeBoxRef list = CodeBoxRef.ForNode(CodeOwnerRef.ForPackage("System.Collections 8.0.0"), CodeKey.Parse("T:System.Collections.Generic.List`1"));
+    FakeOpenSystem openSystem = OpenSystemWithFlow(FlowWithClassBoxFor(list));
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    List<CodeScopeRef> openedScopes = new List<CodeScopeRef>();
+    MethodFlowLevelViewModel level = NewLevel(openSystem, dialogs, openCode: openedScopes.Add);
+    MapBoxViewModel frame = level.Boxes.Single(box => box.Shape == BoxShape.ClassBox);
+
+    // When
+    level.OpenBoxCommand.Execute(frame);
+
+    // Then
+    Assert.Empty(openedScopes);
+    Assert.Equal(new[] { MapText.ExternalClassBoxReason }, dialogs.ErrorsShown);
+  }
+
+  [Fact]
+  public void OpenBoxCommand_OnAStepNode_CannotRun()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithFlow(FlowWithClassBoxFor(Store));
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+    MapBoxViewModel saveNode = BoxAt(level, "0.0.0");
+
+    // When
+    bool canOpen = level.OpenBoxCommand.CanExecute(saveNode);
+
+    // Then
+    Assert.False(canOpen);
+  }
+
+  [Fact]
   public void Reload_RunsThroughMapActivity()
   {
     // Given
@@ -135,7 +185,7 @@ public class MethodFlowLevelViewModelTests
   }
 
   [Fact]
-  public void Reload_Refused_ShowsTheErrorMessage()
+  public void Reload_MemberGone_SetsGoneReasonWithoutShowingAnError()
   {
     // Given
     FakeOpenSystem openSystem = CodeLevelViewModelTests.OpenSystemWithApi(hasCode: true);
@@ -146,8 +196,28 @@ public class MethodFlowLevelViewModelTests
     MethodFlowLevelViewModel level = NewLevel(openSystem, dialogs);
 
     // Then
-    Assert.Equal(new[] { "Refresh this build unit to see its method flows." }, dialogs.ErrorsShown);
+    Assert.Equal("Refresh this build unit to see its method flows.", level.GoneReason);
+    Assert.Empty(dialogs.ErrorsShown);
     Assert.Empty(level.Boxes);
+  }
+
+  [Fact]
+  public void Reload_GoodAfterGone_ClearsGoneReason()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemAnsweringSaveFlow();
+    bool isGone = true;
+    MethodFlowDto flow = openSystem.MethodFlowFor(new MethodFlowRequest(Place, Array.Empty<string>(), Array.Empty<string>(), false, false));
+    openSystem.AnswerMethodFlow(request => isGone ? throw new DomainRuleException("gone") : flow);
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+    isGone = false;
+
+    // When
+    level.Refresh();
+
+    // Then
+    Assert.Null(level.GoneReason);
+    Assert.NotEmpty(level.Boxes);
   }
 
   [Fact]
@@ -160,7 +230,7 @@ public class MethodFlowLevelViewModelTests
     MethodFlowLevelViewModel level = NewLevel(openSystem);
 
     // When
-    level.Toggle("0.0.0");
+    level.Toggle(BoxAt(level, "0.0.0"));
 
     // Then
     Assert.Equal(2, openSystem.MethodFlowRequests.Count);
@@ -171,17 +241,81 @@ public class MethodFlowLevelViewModelTests
   public void Toggle_AgainOpensIt()
   {
     // Given
-    FlowNodeDto save = Node("0.0.0", FlowNodeKind.MemberUse, "Save()", Save, Branch(null, Node("0.0.0.0.0", FlowNodeKind.Exit, "return", null)));
-    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, Branch(null, save));
-    FakeOpenSystem openSystem = OpenSystemWithFlow(new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), Array.Empty<CodeCrumbDto>()));
+    FakeOpenSystem openSystem = OpenSystemAnsweringSaveFlow();
     MethodFlowLevelViewModel level = NewLevel(openSystem);
-    level.Toggle("0.0.0");
+    level.Toggle(BoxAt(level, "0.0.0"));
+    level.Toggle(BoxAt(level, "0.0.0"));
 
     // When
-    level.Toggle("0.0.0");
+    level.Toggle(BoxAt(level, "0.0.0"));
 
     // Then
     Assert.Empty(openSystem.MethodFlowRequests[^1].Collapsed);
+    Assert.Equal(new[] { "0.0.0" }, openSystem.MethodFlowRequests[^1].Opened);
+  }
+
+  [Fact]
+  public void Reload_First_SendsNoOpenedAndNoCollapsedPaths()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemAnsweringSaveFlow();
+
+    // When
+    NewLevel(openSystem);
+
+    // Then
+    MethodFlowRequest request = Assert.Single(openSystem.MethodFlowRequests);
+    Assert.Empty(request.Opened);
+    Assert.Empty(request.Collapsed);
+    Assert.False(request.OpensUsedMembers);
+  }
+
+  [Fact]
+  public void Toggle_ClosedUsedMember_AddsItToOpened()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemAnsweringSaveFlow();
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+
+    // When
+    level.Toggle(BoxAt(level, "0.0.0"));
+
+    // Then
+    Assert.Equal(new[] { "0.0.0" }, openSystem.MethodFlowRequests[^1].Opened);
+    Assert.Empty(openSystem.MethodFlowRequests[^1].Collapsed);
+  }
+
+  [Fact]
+  public void Toggle_OpenedUsedMember_RemovesItFromOpened()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemAnsweringSaveFlow();
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+    level.Toggle(BoxAt(level, "0.0.0"));
+
+    // When
+    level.Toggle(BoxAt(level, "0.0.0"));
+
+    // Then
+    Assert.Empty(openSystem.MethodFlowRequests[^1].Opened);
+    Assert.Empty(openSystem.MethodFlowRequests[^1].Collapsed);
+  }
+
+  [Fact]
+  public void Toggle_OpenDecision_AddsItToCollapsed()
+  {
+    // Given
+    FlowNodeDto decision = Node("0.0.0", FlowNodeKind.Decision, "valid", null, Branch("valid", Node("0.0.0.0.0", FlowNodeKind.Exit, "return", null)));
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, Branch(null, decision));
+    FakeOpenSystem openSystem = OpenSystemWithFlow(new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), Array.Empty<CodeCrumbDto>()));
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+
+    // When
+    level.Toggle(BoxAt(level, "0.0.0"));
+
+    // Then
+    Assert.Equal(new[] { "0.0.0" }, openSystem.MethodFlowRequests[^1].Collapsed);
+    Assert.Empty(openSystem.MethodFlowRequests[^1].Opened);
   }
 
   [Fact]
@@ -272,7 +406,7 @@ public class MethodFlowLevelViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     ScriptedCodeEditorLauncher launcher = new ScriptedCodeEditorLauncher();
     CodeEditorOpener opener = new CodeEditorOpener(settings, launcher, new CodeEditorPicker(settings, dialogs), dialogs);
-    MethodFlowLevelViewModel level = new MethodFlowLevelViewModel(openSystem, Place, dialogs, () => CodeShowOptions.Default, opener.Open, new MapActivity(new InlineBackgroundRunner()));
+    MethodFlowLevelViewModel level = new MethodFlowLevelViewModel(openSystem, Place, dialogs, () => CodeShowOptions.Default, opener.Open, new MapActivity(new InlineBackgroundRunner()), scope => { });
     level.SelectedBox = level.Boxes.Single(box => box.FlowPath == "0.0.0");
 
     // When
@@ -440,10 +574,41 @@ public class MethodFlowLevelViewModelTests
     return openSystem;
   }
 
-  private static MethodFlowLevelViewModel NewLevel(FakeOpenSystem openSystem, ScriptedDialogService? dialogs = null, IBackgroundRunner? runner = null)
+  // Place() uses Save(), whose own flow (one return) is closed until Save() is in Opened, and
+  // hidden while it's in Collapsed, as Core answers.
+  private static FakeOpenSystem OpenSystemAnsweringSaveFlow()
+  {
+    FakeOpenSystem openSystem = CodeLevelViewModelTests.OpenSystemWithApi(hasCode: true);
+    openSystem.AnswerMethodFlow(request =>
+    {
+      bool isCollapsed = request.Collapsed.Contains("0.0.0");
+      bool isOpen = !isCollapsed && request.Opened.Contains("0.0.0");
+      FlowBranchDto[] branches = isOpen ? new[] { Branch(null, Node("0.0.0.0.0", FlowNodeKind.Exit, "return", null)) } : Array.Empty<FlowBranchDto>();
+      FlowNodeDto save = new FlowNodeDto("0.0.0", "member:" + Save.Key!.Value, FlowNodeKind.MemberUse, "Save()", null, Save, null, branches, null, !isOpen, true, null, null, null);
+      FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, Branch(null, save));
+      return new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), Array.Empty<CodeCrumbDto>());
+    });
+    return openSystem;
+  }
+
+  private static MethodFlowLevelViewModel NewLevel(
+    FakeOpenSystem openSystem,
+    ScriptedDialogService? dialogs = null,
+    IBackgroundRunner? runner = null,
+    Action<CodeScopeRef>? openCode = null)
   {
     MapActivity activity = new MapActivity(runner ?? new InlineBackgroundRunner());
-    return new MethodFlowLevelViewModel(openSystem, Place, dialogs ?? new ScriptedDialogService(), () => CodeShowOptions.Default, NoCodeEditor.Open, activity);
+    Action<CodeScopeRef> usedOpenCode = openCode ?? (scope => { });
+    return new MethodFlowLevelViewModel(openSystem, Place, dialogs ?? new ScriptedDialogService(), () => CodeShowOptions.Default, NoCodeEditor.Open, activity, usedOpenCode);
+  }
+
+  // Place() uses Save() inside a class box standing for the given type.
+  private static MethodFlowDto FlowWithClassBoxFor(CodeBoxRef type)
+  {
+    FlowNodeDto save = Node("0.0.0", FlowNodeKind.MemberUse, "Save()", Save) with { ClassBoxId = "box-0" };
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, Branch(null, save));
+    FlowClassBoxDto frame = new FlowClassBoxDto("box-0", "the type", type, "type:it", null);
+    return new MethodFlowDto(root, new[] { frame }, Array.Empty<CodeCrumbDto>());
   }
 
   private static FlowBranchDto Branch(string? label, params FlowNodeDto[] nodes) => new FlowBranchDto(label, nodes);

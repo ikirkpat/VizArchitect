@@ -283,7 +283,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   {
     try
     {
-      OpenSystem.MethodFlowFor(new MethodFlowRequest(member, Array.Empty<string>(), false));
+      OpenSystem.MethodFlowFor(new MethodFlowRequest(member, Array.Empty<string>(), Array.Empty<string>(), false, false));
     }
     catch (DomainRuleException exception)
     {

@@ -5,8 +5,12 @@ namespace VizArchitect.Core.Api;
 /// </summary>
 /// <param name="Member">The member scoped into: a method, a property with code, or an operator.</param>
 /// <param name="Collapsed">The paths (<see cref="FlowNodeDto.Path"/>) of the nodes the screen has collapsed; their children are left out.</param>
+/// <param name="Opened">The paths of the used members the screen has opened. A used member below the top starts with its own flow closed.</param>
+/// <param name="OpensUsedMembers">Whether every used member's own flow is open, whatever <paramref name="Opened"/> says, to see the whole flow.</param>
 /// <param name="ShowsPlatformLibraries">Whether uses of the platform's own libraries are shown.</param>
 public sealed record MethodFlowRequest(
   CodeBoxRef Member,
   IReadOnlyCollection<string> Collapsed,
+  IReadOnlyCollection<string> Opened,
+  bool OpensUsedMembers,
   bool ShowsPlatformLibraries);

@@ -20,6 +20,21 @@ public static class MapText
   /// <summary>The status showing the code location in use: {0} is its path.</summary>
   public const string CodeLocationFormat = "Code: {0}";
 
+  /// <summary>The tooltip of the button that goes back to the place shown before (Alt+Left).</summary>
+  public const string Back = "Back (Alt+Left)";
+
+  /// <summary>The tooltip of the button that goes forward again after going back (Alt+Right).</summary>
+  public const string Forward = "Forward (Alt+Right)";
+
+  /// <summary>Said when Back, Forward or the list of past places leads to a place that no longer exists.</summary>
+  public const string PlaceGone = "That place no longer exists, so the map stayed where it was.";
+
+  /// <summary>The Back button's face.</summary>
+  public const string BackArrow = "←";
+
+  /// <summary>The Forward button's face.</summary>
+  public const string ForwardArrow = "→";
+
   /// <summary>The first breadcrumb: the world view, showing the open system and its external systems.</summary>
   public const string World = "World";
 
@@ -100,6 +115,9 @@ public static class MapText
 
   /// <summary>The keyword an exit dropped from the palette starts with.</summary>
   public const string NewExitKeyword = "return";
+
+  /// <summary>Why a class box in a method flow for a type in an outside package can't be opened.</summary>
+  public const string ExternalClassBoxReason = "This type is in an outside package, so it has no level to open.";
 
   /// <summary>Why a step can't be moved into another member's flow.</summary>
   public const string MoveStepToOtherFlowReason = "A step can only move within its own member's flow.";

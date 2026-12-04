@@ -32,6 +32,56 @@ public class MapLevelViewModelTests
   }
 
   [Fact]
+  public void RestoreView_AsksTheMapToRestoreThatSpot()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithAPlanOpen();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    List<MapViewRequest> requests = new List<MapViewRequest>();
+    level.ViewRequested += (sender, request) => requests.Add(request);
+    MapViewSpot spot = new MapViewSpot(0.5, 10, 20);
+
+    // When
+    level.RestoreView(spot);
+
+    // Then
+    Assert.Equal(new[] { MapViewRequest.RestoreView }, requests);
+    Assert.Equal(spot, level.PendingView);
+  }
+
+  [Fact]
+  public void NoteView_KeepsTheLatestView()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithAPlanOpen();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.NoteView(new MapViewSpot(1, 0, 0));
+
+    // When
+    level.NoteView(new MapViewSpot(2, 5, 6));
+
+    // Then
+    Assert.Equal(new MapViewSpot(2, 5, 6), level.View);
+  }
+
+  [Fact]
+  public void Select_Key_SelectsThatBoxWithoutCentering()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithAPlanOpen();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    List<MapViewRequest> requests = new List<MapViewRequest>();
+    level.ViewRequested += (sender, request) => requests.Add(request);
+
+    // When
+    level.Select(OrdersId.Value);
+
+    // Then
+    Assert.Equal(OrdersId.Value, level.SelectedBox?.Key);
+    Assert.Empty(requests);
+  }
+
+  [Fact]
   public void BoxMenu_UnchangedBox_HasNoRevertChange()
   {
     // Given

@@ -54,6 +54,25 @@ public class FlowCommandsTests
   }
 
   [Fact]
+  public async Task Show_Member_AsksForEveryUsedMembersOwnFlow()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    openSystem.ScriptMethodFlow(Place, PlaceFlow());
+    CliRun run = new CliRun(sessions);
+
+    // When
+    await run.Run("flow", "show", PlaceText);
+
+    // Then
+    MethodFlowRequest request = Assert.Single(openSystem.MethodFlowRequests);
+    Assert.True(request.OpensUsedMembers);
+    Assert.Empty(request.Opened);
+    Assert.Empty(request.Collapsed);
+  }
+
+  [Fact]
   public async Task Show_Text_PrintsAnIndentedTree()
   {
     // Given

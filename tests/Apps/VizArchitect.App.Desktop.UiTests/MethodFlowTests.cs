@@ -149,6 +149,98 @@ public class MethodFlowTests
   }
 
   [AvaloniaFact]
+  public void DragNode_ItsStepsAndTheirClassBoxFollowIt()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithOrdersAndItsApi(window, viewModel, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeCrumbDto[] orderPath = { new CodeCrumbDto("Orders API", ApiScope), new CodeCrumbDto("Order", CodeScopeRef.ForBox(Order)) };
+    openSystem.AnswerMethodFlow(request => PlaceFlow(orderPath));
+    viewModel.Map.OpenFlowLevel(Place);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    MapCanvas canvas = CanvasOf(window);
+    Rect root = canvas.LaidOutBoxes["0"];
+    Rect valid = canvas.LaidOutBoxes["0.0.0"];
+    Rect save = canvas.LaidOutBoxes["0.0.0.0.0"];
+    Rect store = canvas.LaidOutBoxes["box-0"];
+    Vector moved = new Vector(60, 40);
+
+    // When
+    DragFrom(window, canvas, valid.Center, moved);
+
+    // Then
+    Assert.Equal(valid.Translate(moved), canvas.LaidOutBoxes["0.0.0"]);
+    Assert.Equal(save.Translate(moved), canvas.LaidOutBoxes["0.0.0.0.0"]);
+    Assert.Equal(store.Translate(moved), canvas.LaidOutBoxes["box-0"]);
+    Assert.Equal(root, canvas.LaidOutBoxes["0"]);
+  }
+
+  [AvaloniaFact]
+  public void ScopeIntoMethod_UsedMembersStartClosed_OpeningOneShowsItsSteps()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithOrdersAndItsApi(window, viewModel, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeCrumbDto[] orderPath = { new CodeCrumbDto("Orders API", ApiScope), new CodeCrumbDto("Order", CodeScopeRef.ForBox(Order)) };
+    openSystem.AnswerMethodFlow(request => PlaceUsingSaveFlow(orderPath, request.Opened.Contains("0.0.0")));
+    viewModel.Map.OpenFlowLevel(Place);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    MapCanvas canvas = CanvasOf(window);
+    bool wasSaveStepShown = canvas.LaidOutBoxes.ContainsKey("0.0.0.0.0");
+
+    // When
+    ClickAt(window, canvas, canvas.ToggleSpotOf("0.0.0")!.Value.Center);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+
+    // Then
+    Assert.False(wasSaveStepShown);
+    Assert.True(canvas.LaidOutBoxes.ContainsKey("0.0.0.0.0"));
+  }
+
+  [AvaloniaFact]
+  public void DoubleClickClassBox_ShowsItsTypesMembers()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithOrdersAndItsApi(window, viewModel, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeScopeRef storeScope = CodeScopeRef.ForBox(Store);
+    CodeCrumbDto[] orderPath = { new CodeCrumbDto("Orders API", ApiScope), new CodeCrumbDto("Order", CodeScopeRef.ForBox(Order)) };
+    CodeCrumbDto[] storePath = { new CodeCrumbDto("Orders API", ApiScope), new CodeCrumbDto("Store", storeScope) };
+    CodeBoxDto saveBox = new CodeBoxDto(Save, "Save()", "«method»", CodeNodeKind.Member, CodeOwnership.Viewed, false, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    openSystem.ScriptCodeMap(storeScope, new CodeMapDto(new[] { saveBox }, Array.Empty<CodeLineDto>(), storePath));
+    openSystem.ScriptMethodFlow(Place, PlaceFlow(orderPath));
+    viewModel.Map.OpenFlowLevel(Place);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    MapCanvas canvas = CanvasOf(window);
+    Rect frame = canvas.LaidOutBoxes["box-0"];
+    Point frameLabel = canvas.Viewport.ToScreenPoint(frame.TopLeft + new Vector(6, 6));
+
+    // When
+    DoubleClickAt(window, canvas, frameLabel);
+
+    // Then
+    CodeLevelViewModel storeLevel = Assert.IsType<CodeLevelViewModel>(canvas.Level);
+    Assert.Equal(storeScope, storeLevel.Scope);
+    Assert.True(canvas.LaidOutBoxes.ContainsKey(MapBoxViewModel.KeyOf(Save)));
+  }
+
+  [AvaloniaFact]
   public void SelectNode_HighlightsItsCopies()
   {
     // Given
@@ -213,6 +305,18 @@ public class MethodFlowTests
     return new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), path);
   }
 
+  // Place() uses Save(), as Core gives it: Save()'s own flow (one return) shows only once opened.
+  private static MethodFlowDto PlaceUsingSaveFlow(CodeCrumbDto[] orderPath, bool isSaveOpen)
+  {
+    FlowBranchDto[] saveBranches = isSaveOpen
+      ? new[] { new FlowBranchDto(null, new[] { Node("0.0.0.0.0", FlowNodeKind.Exit, "return", null) }) }
+      : Array.Empty<FlowBranchDto>();
+    FlowNodeDto save = Node("0.0.0", FlowNodeKind.MemberUse, "Save()", Save, saveBranches) with { IsCollapsed = !isSaveOpen, CanCollapse = true };
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, new FlowBranchDto(null, new[] { save }));
+    CodeCrumbDto[] path = orderPath.Append(new CodeCrumbDto("Place()", CodeScopeRef.ForBox(Place))).ToArray();
+    return new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), path);
+  }
+
   // Place() decides whether the order is valid, and saves it to the store if it is.
   private static MethodFlowDto PlaceFlow(CodeCrumbDto[] orderPath)
   {
@@ -236,6 +340,19 @@ public class MethodFlowTests
     window.MouseUp(windowPoint, MouseButton.Left);
     window.MouseDown(windowPoint, MouseButton.Left);
     window.MouseUp(windowPoint, MouseButton.Left);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+  }
+
+  // Drags from a map point by a distance on screen; at zoom 1 that's the same distance on the map.
+  private static void DragFrom(MainWindow window, MapCanvas canvas, Point mapPoint, Vector distance)
+  {
+    Point start = canvas.TranslatePoint(canvas.Viewport.ToScreenPoint(mapPoint), window)!.Value;
+    Point end = start + distance;
+    window.MouseDown(start, MouseButton.Left);
+    window.MouseMove(start + (distance / 2), RawInputModifiers.LeftMouseButton);
+    window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+    window.MouseUp(end, MouseButton.Left);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();
   }

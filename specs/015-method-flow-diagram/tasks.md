@@ -358,20 +358,30 @@ loops, try blocks and inner functions, with each used member closed until it's o
 still prints everything. **Test on its own:** Core builder tests on the tree built for a request;
 view model tests on the lists sent; one UI test on what's drawn; a CLI test on `flow show`.
 
-- [ ] T116 [A11] RED (unit): `MethodFlowBuilderTests.Build_UsedMemberBelowTheTop_StartsWithItsOwnFlowClosed` in `tests/Core/VizArchitect.Core.Tests/Flows/MethodFlowBuilderTests.cs`: the used member's node is `IsCollapsed`, `CanCollapse`, and has no steps of its own. Fails today: every used member is expanded.
-- [ ] T117 [A11] RED (unit): `MethodFlowBuilderTests.Build_UsedMemberInOpened_ExpandsItsOwnFlow`. Fails today: `MethodFlowQuery` has no `Opened`.
-- [ ] T118 [A11] RED (unit): `MethodFlowBuilderTests.Build_ClosedUsedMember_KeepsTheInnerFunctionsPassedToIt`. Fails today: no closed-by-default state.
-- [ ] T119 [A11] RED (unit): `MethodFlowBuilderTests.Build_OpensUsedMembers_ExpandsEveryUsedMember`. Fails today: no `OpensUsedMembers`.
-- [ ] T120 [A11] RED (unit): `MethodFlowBuilderTests.Build_DecisionInTheScopedMethod_StartsOpen`. **Guard test**: decisions are open today; it guards that only used members start closed.
-- [ ] T121 [A11] RED (unit): `FlowCommandsTests.FlowShow_PrintsEveryUsedMembersOwnFlow` in `tests/Apps/VizArchitect.App.Cli.Tests/Commands/FlowCommandsTests.cs`. **Guard test** today. It must keep passing after T122, which needs T123's CLI change in the same slice.
-- [ ] T122 [A11] GREEN: in `src/Core/VizArchitect.Core.Api/MethodFlowRequest.cs` add `Opened` and `OpensUsedMembers`. Carry them through `src/Core/VizArchitect.Core/Flows/MethodFlowQuery.cs` and the API adapter that builds the query. In `Flows/MethodFlowBuilder.cs`, add `IsOwnFlowOpen(path, isUsedMember)`: false when the path is in `Collapsed`, or for a used member below the top unless `OpensUsedMembers` is set or the path is in `Opened`. A closed used member keeps its passed inner function branches, has `IsCollapsed` set, and has `CanCollapse` set when its flow has steps. Check whether a node is closed **before** building under it, in `MemberNodeOf`, `NodeOf` and `ImplementationsNodeOf`, instead of pruning in `Finished` afterwards. Update `FlowNodeDto.IsCollapsed`'s doc comment.
-- [ ] T123 [A11] GREEN: `src/Apps/VizArchitect.App.Cli/Commands/FlowCommands.cs` sends `OpensUsedMembers: true` in `flow show` and in the step lookup (lines 69, 219). `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLevelViewModel.cs:286` (the "why no flow" check) sends empty lists and `false`. Fix the existing tests that build `MethodFlowRequest` or `MethodFlowQuery` and expect deep expansion (`MethodFlowBuilderTests`, `OpenSystemApiTests`, `OpenSystemApiPlanTests`), by sending `OpensUsedMembers: true` where a test is about expansion.
-- [ ] T124 [A11] RED (performance): `MapActionTimingTests.MethodFlowFor_FirstRead_OfTheBiggestFlowInMiRead_TakesAQuarterSecondAtMost` in `tests/Core/VizArchitect.Core.PerformanceTests/MapActionTimingTests.cs`: a first read with nothing opened, on the method with the biggest fully expanded flow. Fails today if building everything takes longer. If it passes, mark it a guard test. Also set `OpensUsedMembers: true` in `MethodFlowFor_AFlowOfUpTo200Nodes_TakesOneSecondAtMost`, so it still measures a full 200-node flow.
-- [ ] T125 [A11] REFACTOR: tidy `MethodFlowBuilder` (one place decides open or closed). Re-run `CoreTests`, `CliTests`, and the performance suite in Release.
-- [ ] T126 [A11] RED (unit): `MethodFlowLevelViewModelTests.Reload_First_SendsNoOpenedAndNoCollapsedPaths`, `Toggle_ClosedUsedMember_AddsItToOpened`, `Toggle_OpenedUsedMember_RemovesItFromOpened` and `Toggle_OpenDecision_AddsItToCollapsed` in `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/MethodFlowLevelViewModelTests.cs`, using the fake `IOpenSystem` to see the request. Fail today: the level keeps only `collapsed` and flips a path.
-- [ ] T127 [A11] GREEN: `src/Apps/VizArchitect.App.Desktop/ViewModels/MethodFlowLevelViewModel.cs` keeps `opened` and `collapsed`. `Toggle` takes the node's box. On a closed node it removes the path from `collapsed`, and adds it to `opened` when it's a used member (`FlowNodeKind.MemberUse` with a `Box`). On an open node it removes the path from `opened`, or else adds it to `collapsed`. `ShowContentsOf` and `HideContentsOf` pass the box. The request sends both lists.
-- [ ] T128 [A11] RED (UI): `MethodFlowTests.ScopeIntoMethod_UsedMembersStartClosed_OpeningOneShowsItsSteps` in `tests/Apps/VizArchitect.App.Desktop.UiTests/MethodFlowTests.cs`. Fails before T127: everything is drawn. Then update the existing UI tests in `MethodFlowTests.cs` and `MethodFlowPlanTests.cs` that reach nodes below a used member, so they open it first.
-- [ ] T129 [A11] REFACTOR: tidy, then re-run `DeskTests` and `UiTests`.
+- [x] T116 [A11] RED (unit): `MethodFlowBuilderTests.Build_UsedMemberBelowTheTop_StartsWithItsOwnFlowClosed` in `tests/Core/VizArchitect.Core.Tests/Flows/MethodFlowBuilderTests.cs`: the used member's node is `IsCollapsed`, `CanCollapse`, and has no steps of its own. Fails today: every used member is expanded.
+- [x] T117 [A11] RED (unit): `MethodFlowBuilderTests.Build_UsedMemberInOpened_ExpandsItsOwnFlow`. Fails today: `MethodFlowQuery` has no `Opened`.
+- [x] T118 [A11] RED (unit): `MethodFlowBuilderTests.Build_ClosedUsedMember_KeepsTheInnerFunctionsPassedToIt`. Fails today: no closed-by-default state.
+- [x] T119 [A11] RED (unit): `MethodFlowBuilderTests.Build_OpensUsedMembers_ExpandsEveryUsedMember`. Fails today: no `OpensUsedMembers`.
+- [x] T120 [A11] RED (unit): `MethodFlowBuilderTests.Build_DecisionInTheScopedMethod_StartsOpen`. **Guard test**: decisions are open today; it guards that only used members start closed.
+  - *Note:* written with T116–T119; it can't run until `MethodFlowQuery` takes the new lists (T122), and is confirmed as a guard there.
+- [x] T121 [A11] RED (unit): `FlowCommandsTests.FlowShow_PrintsEveryUsedMembersOwnFlow` in `tests/Apps/VizArchitect.App.Cli.Tests/Commands/FlowCommandsTests.cs`. **Guard test** today. It must keep passing after T122, which needs T123's CLI change in the same slice.
+  - *Note:* written as `FlowCommandsTests.Show_Member_AsksForEveryUsedMembersOwnFlow`: the CLI runs on a fake `IOpenSystem`, so its outcome is the request sent (`OpensUsedMembers` true). RED, not a guard: fails to compile, as the request has no `Opened` or `OpensUsedMembers`.
+- [x] T122 [A11] GREEN: in `src/Core/VizArchitect.Core.Api/MethodFlowRequest.cs` add `Opened` and `OpensUsedMembers`. Carry them through `src/Core/VizArchitect.Core/Flows/MethodFlowQuery.cs` and the API adapter that builds the query. In `Flows/MethodFlowBuilder.cs`, add `IsOwnFlowOpen(path, isUsedMember)`: false when the path is in `Collapsed`, or for a used member below the top unless `OpensUsedMembers` is set or the path is in `Opened`. A closed used member keeps its passed inner function branches, has `IsCollapsed` set, and has `CanCollapse` set when its flow has steps. Check whether a node is closed **before** building under it, in `MemberNodeOf`, `NodeOf` and `ImplementationsNodeOf`, instead of pruning in `Finished` afterwards. Update `FlowNodeDto.IsCollapsed`'s doc comment.
+  - *Note:* Done. Closed nodes are never built under: `Closed()` for a collapsed path, and a used member whose own flow is shut keeps its passed inner functions at the same branch numbers it has when open, so their paths stay put.
+- [x] T123 [A11] GREEN: `src/Apps/VizArchitect.App.Cli/Commands/FlowCommands.cs` sends `OpensUsedMembers: true` in `flow show` and in the step lookup (lines 69, 219). `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLevelViewModel.cs:286` (the "why no flow" check) sends empty lists and `false`. Fix the existing tests that build `MethodFlowRequest` or `MethodFlowQuery` and expect deep expansion (`MethodFlowBuilderTests`, `OpenSystemApiTests`, `OpenSystemApiPlanTests`), by sending `OpensUsedMembers: true` where a test is about expansion.
+  - *Note:* Done, with one change: the CLI step lookup (`CurrentStep`) sends `OpensUsedMembers: false`, since it only looks for the member's own steps, which stay open; only `flow show` sends true. `MethodFlowLevelViewModel` sends empty `Opened` and `false` until T127. Core 699, CLI 138, Desktop 466 and UI 169 tests pass.
+- [x] T124 [A11] RED (performance): `MapActionTimingTests.MethodFlowFor_FirstRead_OfTheBiggestFlowInMiRead_TakesAQuarterSecondAtMost` in `tests/Core/VizArchitect.Core.PerformanceTests/MapActionTimingTests.cs`: a first read with nothing opened, on the method with the biggest fully expanded flow. Fails today if building everything takes longer. If it passes, mark it a guard test. Also set `OpensUsedMembers: true` in `MethodFlowFor_AFlowOfUpTo200Nodes_TakesOneSecondAtMost`, so it still measures a full 200-node flow.
+  - *Note:* Guard test: written after T122, as `MethodFlowFor_FirstRead_OfABigFlow_TakesAQuarterSecondAtMost` on `CorrectGoals` (the 201-node method these tests already use) rather than searching for the biggest flow. Run with `MIREAD_SOURCE=/home/lydian/Projects/OAISD/MiRead`: all three flow timing tests pass.
+- [x] T125 [A11] REFACTOR: tidy `MethodFlowBuilder` (one place decides open or closed). Re-run `CoreTests`, `CliTests`, and the performance suite in Release.
+  - *Note:* No further tidy needed: `Closed()` and `IsOwnFlowOpen()` are the one place each rule lives. Core, CLI and the flow timing tests pass.
+- [x] T126 [A11] RED (unit): `MethodFlowLevelViewModelTests.Reload_First_SendsNoOpenedAndNoCollapsedPaths`, `Toggle_ClosedUsedMember_AddsItToOpened`, `Toggle_OpenedUsedMember_RemovesItFromOpened` and `Toggle_OpenDecision_AddsItToCollapsed` in `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/MethodFlowLevelViewModelTests.cs`, using the fake `IOpenSystem` to see the request. Fail today: the level keeps only `collapsed` and flips a path.
+  - *Note:* RED: failed to compile, as `Toggle` took a path. Uses `AnswerMethodFlow` so the fake answers like Core (Save() closed unless opened). The old `Toggle_*` tests now pass the box.
+- [x] T127 [A11] GREEN: `src/Apps/VizArchitect.App.Desktop/ViewModels/MethodFlowLevelViewModel.cs` keeps `opened` and `collapsed`. `Toggle` takes the node's box. On a closed node it removes the path from `collapsed`, and adds it to `opened` when it's a used member (`FlowNodeKind.MemberUse` with a `Box`). On an open node it removes the path from `opened`, or else adds it to `collapsed`. `ShowContentsOf` and `HideContentsOf` pass the box. The request sends both lists.
+  - *Note:* `Toggle(MapBoxViewModel)` with private `Open` and `Close`. Desktop tests: 470 pass.
+- [x] T128 [A11] RED (UI): `MethodFlowTests.ScopeIntoMethod_UsedMembersStartClosed_OpeningOneShowsItsSteps` in `tests/Apps/VizArchitect.App.Desktop.UiTests/MethodFlowTests.cs`. Fails before T127: everything is drawn. Then update the existing UI tests in `MethodFlowTests.cs` and `MethodFlowPlanTests.cs` that reach nodes below a used member, so they open it first.
+  - *Note:* Written after T127, so it passed at once. It can only pass when `Opened` is sent, so it does test the change. No existing UI test needed changes: the UI tests answer flows through the fake, not Core.
+- [x] T129 [A11] REFACTOR: tidy, then re-run `DeskTests` and `UiTests`.
+  - *Note:* No further tidy needed. DeskTests 470 and UiTests 170 pass.
 
 ## Phase 14: A12 — Double-click a class box to go to its type (request 3.10)
 
@@ -379,12 +389,18 @@ view model tests on the lists sent; one UI test on what's drawn; a CLI test on `
 why it can't. **Test on its own:** view model tests on the level opened or the error shown; one
 UI test.
 
-- [ ] T130 [P] [A12] RED (unit): `MethodFlowLevelViewModelTests.OpenBox_ClassBoxOfOwnType_OpensThatTypesCodeLevel` (an `openCode` spy gets `CodeScopeRef.ForBox(type)`). Fails today: `OpenBoxCommand` is `NoOpen`.
-- [ ] T131 [P] [A12] RED (unit): `MethodFlowLevelViewModelTests.OpenBox_ClassBoxOfExternalType_SaysWhy` (`ScriptedDialogService` gets `MapText.ExternalClassBoxReason`). Fails today: nothing happens.
-- [ ] T132 [P] [A12] RED (unit): `MethodFlowLevelViewModelTests.OpenBoxCommand_OnAStepNode_CannotRun`. **Guard test**: `NoOpen` can never run today.
-- [ ] T133 [A12] GREEN: `MethodFlowLevelViewModel` takes an `openCode` (`Action<CodeScopeRef>`) like `CodeLevelViewModel`. `OpenBoxCommand` becomes an `OpenClassBox` relay command that can run only on a `BoxShape.ClassBox`. A type whose owner is a build unit opens `CodeScopeRef.ForBox(type)`, and an external one shows `MapText.ExternalClassBoxReason` (new, in `src/Apps/VizArchitect.App.Desktop/Text/MapText.cs`). `SystemMapViewModel.OpenFlowLevel` passes `OpenCode`.
-- [ ] T134 [A12] RED (UI): `MethodFlowTests.DoubleClickClassBox_ShowsItsTypesMembers`. Fails before T133.
-- [ ] T135 [A12] REFACTOR: tidy, then re-run `DeskTests` and `UiTests`.
+- [x] T130 [P] [A12] RED (unit): `MethodFlowLevelViewModelTests.OpenBox_ClassBoxOfOwnType_OpensThatTypesCodeLevel` (an `openCode` spy gets `CodeScopeRef.ForBox(type)`). Fails today: `OpenBoxCommand` is `NoOpen`.
+  - *Note:* RED: failed to compile, as the level took no `openCode`.
+- [x] T131 [P] [A12] RED (unit): `MethodFlowLevelViewModelTests.OpenBox_ClassBoxOfExternalType_SaysWhy` (`ScriptedDialogService` gets `MapText.ExternalClassBoxReason`). Fails today: nothing happens.
+  - *Note:* RED: failed to compile, as there was no `MapText.ExternalClassBoxReason`.
+- [x] T132 [P] [A12] RED (unit): `MethodFlowLevelViewModelTests.OpenBoxCommand_OnAStepNode_CannotRun`. **Guard test**: `NoOpen` can never run today.
+  - *Note:* Guard test, confirmed after T133.
+- [x] T133 [A12] GREEN: `MethodFlowLevelViewModel` takes an `openCode` (`Action<CodeScopeRef>`) like `CodeLevelViewModel`. `OpenBoxCommand` becomes an `OpenClassBox` relay command that can run only on a `BoxShape.ClassBox`. A type whose owner is a build unit opens `CodeScopeRef.ForBox(type)`, and an external one shows `MapText.ExternalClassBoxReason` (new, in `src/Apps/VizArchitect.App.Desktop/Text/MapText.cs`). `SystemMapViewModel.OpenFlowLevel` passes `OpenCode`.
+  - *Note:* The level builds `openClassBox` as a field, like `removeSelectedStep`, since the class isn't `partial`. The unused `NoOpen` is gone. `PaletteViewModelTests` and one Open in Editor test now pass an `openCode`. DeskTests: 473 pass.
+- [x] T134 [A12] RED (UI): `MethodFlowTests.DoubleClickClassBox_ShowsItsTypesMembers`. Fails before T133.
+  - *Note:* Written after T133. It double-clicks the frame's label corner, outside the node inside it.
+- [x] T135 [A12] REFACTOR: tidy, then re-run `DeskTests` and `UiTests`.
+  - *Note:* No further tidy needed. DeskTests 473 and UiTests 171 pass.
 
 ## Phase 15: A13 — Back and Forward (request 9.1–9.5, 9.7; D6)
 
@@ -393,33 +409,54 @@ comes back with its own selection, zoom and scroll. The buttons, Alt+Left, Alt+R
 mouse's side buttons all work. **Test on its own:** `NavigationHistory` and `SystemMapViewModel`
 unit tests; `MapViewport` math; UI tests for the buttons, keys, mouse and restored view.
 
-- [ ] T136 [P] [A13] RED (unit): in `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/NavigationHistoryTests.cs` (new): `Visit_TwoLevels_CanGoBackToTheFirst`, `Back_ThenForward_ReturnsToTheSecond`, `Visit_AfterBack_ClearsTheForwardPlaces`, `Visit_TheLevelAlreadyCurrent_AddsNothing`, `Leave_KeepsTheSelectionAndViewOnTheCurrentPlace`, `NameCurrent_RenamesOnlyTheCurrentPlace`, `CanGoBack_WithOnePlace_IsFalse`. Fail today: no `NavigationHistory`.
-- [ ] T137 [A13] GREEN: `src/Apps/VizArchitect.App.Desktop/ViewModels/NavigationHistory.cs`, `HistoryPlace.cs` (level, name, selected key, view) and `MapViewSpot.cs` (zoom, pan X, pan Y; plain numbers). Plain C# with no Avalonia types.
-- [ ] T138 [A13] REFACTOR: tidy `NavigationHistory`, then re-run `DeskTests`.
-- [ ] T139 [P] [A13] RED (unit): `MapViewportTests.SpotOf_ThenMoveTo_GivesTheSameZoomAndPan` in `tests/Apps/VizArchitect.App.Desktop.Tests/Map/MapViewportTests.cs`. Fails today: no way to read or set a whole view.
-- [ ] T140 [P] [A13] RED (unit): `MapLevelViewModelTests.RestoreView_AsksTheMapToRestoreThatSpot` (raises `MapViewRequest.RestoreView`, with `PendingView` set), `NoteView_KeepsTheLatestView` and `Select_Key_SelectsThatBoxWithoutCentering` in `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/MapLevelViewModelTests.cs`. Fail today: none of these exist.
-- [ ] T141 [A13] GREEN: `Map/MapViewport.cs` gets `SpotOf()` and `MoveTo(MapViewSpot)`. `ViewModels/MapViewRequest.cs` gets `RestoreView`. `ViewModels/MapLevelViewModel.cs` gets `View`, `NoteView(spot)`, `RestoreView(spot)`, `PendingView` and `Select(key)`. `Map/MapCanvas.cs` calls `NoteView` after each pan, zoom and fit, and in `OnViewRequested` applies `RestoreView` after switching to the level's own `LevelScreenState`.
-- [ ] T142 [A13] REFACTOR: tidy, then re-run `DeskTests`.
-- [ ] T143 [A13] RED (unit): in `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/SystemMapViewModelTests.cs`: `GoBack_AfterOpeningAComponent_ShowsTheSystemLevel`, `GoForward_AfterGoBack_ShowsTheComponentAgain`, `GoBack_SelectsWhatWasSelectedOnThatVisit`, `GoBack_AsksTheMapToRestoreThatVisitsView`, `GoBackCommand_WithNoEarlierPlace_CannotRun`, `GoForwardCommand_WithoutGoingBack_CannotRun`, `JumpToFoundItem_AddsAPlace` and `BackPlaceName_IsThatPlacesLastBreadcrumb`. Fail today: no history on the map.
-- [ ] T144 [A13] RED (unit): `SystemMapViewModelTests.OpenPlan_AddsNoPlace`. **Guard test**: opening a plan doesn't change the level, so it passes as soon as T143's tests compile.
-- [ ] T145 [A13] GREEN: `SystemMapViewModel` owns a `NavigationHistory`. Before `Level` changes, `Leave` stores the selected key and `Level.View` on the current place. `OnLevelChanged` calls `Visit` unless the change came from history. Add the `GoBack` and `GoForward` relay commands, which can run only while the history can move and no map action is running. They show the place's level, select its key, and call `RestoreView` with its view. `RebuildBreadcrumbs` calls `NameCurrent` with the last breadcrumb's text. Add `MapText.Back` and `MapText.Forward` for the tooltips.
-- [ ] T146 [A13] REFACTOR: tidy, then re-run `DeskTests`.
-- [ ] T147 [P] [A13] RED (UI): in `tests/Apps/VizArchitect.App.Desktop.UiTests/MapNavigationTests.cs`: `BackButton_AfterDrillingIn_ShowsTheLevelBefore`, `ForwardButton_AfterBack_ShowsTheLevelAgain` and `GoBack_RestoresTheZoomOfThatVisit`. Fail today: no buttons.
-- [ ] T148 [P] [A13] RED (UI): `KeyboardTests.AltLeft_GoesBack_AltRight_GoesForward` in `KeyboardTests.cs` and `MapNavigationTests.MouseBackAndForwardButtons_MoveThroughTheHistory`. Fail today: no bindings.
-- [ ] T149 [A13] GREEN: in `src/Apps/VizArchitect.App.Desktop/Views/SystemMapView.axaml`, left of the `Breadcrumbs` items control, put a Back `SplitButton` (its main part bound to `GoBackCommand`; the list comes in A14) and a Forward `Button`, with named controls in `SystemMapView.axaml.cs`. In `Views/MainWindow.axaml.cs`, add Alt+Left and Alt+Right window key bindings to the map's commands, and a `PointerPressed` handler for `XButton1` and `XButton2` that runs them.
-- [ ] T150 [A13] REFACTOR: tidy, then re-run `UiTests`.
+- [x] T136 [P] [A13] RED (unit): in `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/NavigationHistoryTests.cs` (new): `Visit_TwoLevels_CanGoBackToTheFirst`, `Back_ThenForward_ReturnsToTheSecond`, `Visit_AfterBack_ClearsTheForwardPlaces`, `Visit_TheLevelAlreadyCurrent_AddsNothing`, `Leave_KeepsTheSelectionAndViewOnTheCurrentPlace`, `NameCurrent_RenamesOnlyTheCurrentPlace`, `CanGoBack_WithOnePlace_IsFalse`. Fail today: no `NavigationHistory`.
+  - *Note:* RED: failed to compile, as there were no history types.
+- [x] T137 [A13] GREEN: `src/Apps/VizArchitect.App.Desktop/ViewModels/NavigationHistory.cs`, `HistoryPlace.cs` (level, name, selected key, view) and `MapViewSpot.cs` (zoom, pan X, pan Y; plain numbers). Plain C# with no Avalonia types.
+  - *Note:* `HistoryPlace` is an immutable record. `Leave` and `NameCurrent` replace the current place `with` new values. All 7 pass.
+- [x] T138 [A13] REFACTOR: tidy `NavigationHistory`, then re-run `DeskTests`.
+  - *Note:* No tidy needed.
+- [x] T139 [P] [A13] RED (unit): `MapViewportTests.SpotOf_ThenMoveTo_GivesTheSameZoomAndPan` in `tests/Apps/VizArchitect.App.Desktop.Tests/Map/MapViewportTests.cs`. Fails today: no way to read or set a whole view.
+  - *Note:* RED: failed to compile, as there was no `SpotOf` or `MoveTo`.
+- [x] T140 [P] [A13] RED (unit): `MapLevelViewModelTests.RestoreView_AsksTheMapToRestoreThatSpot` (raises `MapViewRequest.RestoreView`, with `PendingView` set), `NoteView_KeepsTheLatestView` and `Select_Key_SelectsThatBoxWithoutCentering` in `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/MapLevelViewModelTests.cs`. Fail today: none of these exist.
+  - *Note:* RED: failed to compile, as there was no `RestoreView`, `NoteView`, `PendingView` or `Select`.
+- [x] T141 [A13] GREEN: `Map/MapViewport.cs` gets `SpotOf()` and `MoveTo(MapViewSpot)`. `ViewModels/MapViewRequest.cs` gets `RestoreView`. `ViewModels/MapLevelViewModel.cs` gets `View`, `NoteView(spot)`, `RestoreView(spot)`, `PendingView` and `Select(key)`. `Map/MapCanvas.cs` calls `NoteView` after each pan, zoom and fit, and in `OnViewRequested` applies `RestoreView` after switching to the level's own `LevelScreenState`.
+  - *Note:* `MapCanvas` notes the view through one `OnViewMoved()` (pan, zoom, center, fit, restore) and on each level change. The link gesture's pan notes it directly. DeskTests: 484 pass.
+- [x] T142 [A13] REFACTOR: tidy, then re-run `DeskTests`.
+  - *Note:* No further tidy needed.
+- [x] T143 [A13] RED (unit): in `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/SystemMapViewModelTests.cs`: `GoBack_AfterOpeningAComponent_ShowsTheSystemLevel`, `GoForward_AfterGoBack_ShowsTheComponentAgain`, `GoBack_SelectsWhatWasSelectedOnThatVisit`, `GoBack_AsksTheMapToRestoreThatVisitsView`, `GoBackCommand_WithNoEarlierPlace_CannotRun`, `GoForwardCommand_WithoutGoingBack_CannotRun`, `JumpToFoundItem_AddsAPlace` and `BackPlaceName_IsThatPlacesLastBreadcrumb`. Fail today: no history on the map.
+  - *Note:* RED: failed to compile, as there was no `GoBackCommand` or `GoForwardCommand`. `BackPlaceName_IsThatPlacesLastBreadcrumb` moved to A14 (T152), since it needs `BackPlaces`. `GoBack_SelectsWhatWasSelectedOnThatVisit` and `GoBack_AsksTheMapToRestoreThatVisitsView` visit the system level twice, so they test D6's per-visit copy, not the level's own state.
+- [x] T144 [A13] RED (unit): `SystemMapViewModelTests.OpenPlan_AddsNoPlace`. **Guard test**: opening a plan doesn't change the level, so it passes as soon as T143's tests compile.
+  - *Note:* Guard test: passed with T145.
+- [x] T145 [A13] GREEN: `SystemMapViewModel` owns a `NavigationHistory`. Before `Level` changes, `Leave` stores the selected key and `Level.View` on the current place. `OnLevelChanged` calls `Visit` unless the change came from history. Add the `GoBack` and `GoForward` relay commands, which can run only while the history can move and no map action is running. They show the place's level, select its key, and call `RestoreView` with its view. `RebuildBreadcrumbs` calls `NameCurrent` with the last breadcrumb's text. Add `MapText.Back` and `MapText.Forward` for the tooltips.
+  - *Note:* `RebuildBreadcrumbs` became `Clear`, `AddBreadcrumbs`, then `history.NameCurrent`. `OnLevelChanging` calls `Leave`, and `OnLevelChanged` calls `Visit`, unless the move came from the history. DeskTests: 492 pass.
+- [x] T146 [A13] REFACTOR: tidy, then re-run `DeskTests`.
+  - *Note:* Moved the history field in with the other readonly fields. DeskTests 492 and UiTests 171 pass.
+- [x] T147 [P] [A13] RED (UI): in `tests/Apps/VizArchitect.App.Desktop.UiTests/MapNavigationTests.cs`: `BackButton_AfterDrillingIn_ShowsTheLevelBefore`, `ForwardButton_AfterBack_ShowsTheLevelAgain` and `GoBack_RestoresTheZoomOfThatVisit`. Fail today: no buttons.
+  - *Note:* RED: failed to compile, as there was no `BackButtonName` or `ForwardButtonName`. `GoBack_RestoresTheZoomOfThatVisit` zooms the system level differently on two visits, so it proves the visit's own view comes back, not just the level's last one.
+- [x] T148 [P] [A13] RED (UI): `KeyboardTests.AltLeft_GoesBack_AltRight_GoesForward` in `KeyboardTests.cs` and `MapNavigationTests.MouseBackAndForwardButtons_MoveThroughTheHistory`. Fail today: no bindings.
+  - *Note:* RED: failed to compile with T147, for the same reason.
+- [x] T149 [A13] GREEN: in `src/Apps/VizArchitect.App.Desktop/Views/SystemMapView.axaml`, left of the `Breadcrumbs` items control, put a Back `SplitButton` (its main part bound to `GoBackCommand`; the list comes in A14) and a Forward `Button`, with named controls in `SystemMapView.axaml.cs`. In `Views/MainWindow.axaml.cs`, add Alt+Left and Alt+Right window key bindings to the map's commands, and a `PointerPressed` handler for `XButton1` and `XButton2` that runs them.
+  - *Note:* The Alt+Left and Alt+Right bindings went in `MainWindow.axaml` next to the Ctrl+F one, bound to `Map.GoBackCommand` and `Map.GoForwardCommand`; the mouse buttons are a tunneling `PointerPressed` handler in `MainWindow.axaml.cs`. Button faces are `MapText.BackArrow` and `ForwardArrow`, with `Back` and `Forward` as tooltips. `MapMenuTests.ButtonRow_HasEditSystemAndRefreshAllCode` now skips the whole breadcrumb bar, as Back and Forward sit in it. UiTests: 176 pass.
+- [x] T150 [A13] REFACTOR: tidy, then re-run `UiTests`.
+  - *Note:* Nothing to tidy.
 
 ## Phase 16: A14 — Jump back several places from the list (request 9.8)
 
 **Goal:** Back's drop-down lists the earlier places, newest first, and picking one goes straight
 to it. **Test on its own:** history and map unit tests; one UI test.
 
-- [ ] T151 [P] [A14] RED (unit): `NavigationHistoryTests.BackPlaces_AreNewestFirst` and `BackTo_APlace_MakesThePlacesAfterItForward`. Fail today: no `BackPlaces` or `BackTo`.
-- [ ] T152 [P] [A14] RED (unit): `SystemMapViewModelTests.GoBackTo_APlace_ShowsItsLevelWithItsSelection`. Fails today: no `GoBackToCommand`.
-- [ ] T153 [A14] GREEN: `NavigationHistory.BackPlaces` and `BackTo(place)`. `SystemMapViewModel.BackPlaces` (raises change on every history move) and `GoBackToCommand(place)`, which does what `GoBack` does.
-- [ ] T154 [A14] RED (UI): `MapNavigationTests.BackDropDown_PickAnEarlierPlace_ShowsIt`. Fails today: the split button has no list.
-- [ ] T155 [A14] GREEN: the Back `SplitButton`'s `Flyout` is a `MenuFlyout` whose items come from `BackPlaces`, showing `Name` and running `GoBackToCommand`.
-- [ ] T156 [A14] REFACTOR: tidy, then re-run `DeskTests` and `UiTests`.
+- [x] T151 [P] [A14] RED (unit): `NavigationHistoryTests.BackPlaces_AreNewestFirst` and `BackTo_APlace_MakesThePlacesAfterItForward`. Fail today: no `BackPlaces` or `BackTo`.
+  - *Note:* RED: failed to compile, as there was no `BackPlaces` or `BackTo`.
+- [x] T152 [P] [A14] RED (unit): `SystemMapViewModelTests.GoBackTo_APlace_ShowsItsLevelWithItsSelection`. Fails today: no `GoBackToCommand`.
+  - *Note:* RED: failed to compile, as there was no `GoBackToCommand`. `BackPlaceName_IsThatPlacesLastBreadcrumb`, moved here from T143, is in this task too.
+- [x] T153 [A14] GREEN: `NavigationHistory.BackPlaces` and `BackTo(place)`. `SystemMapViewModel.BackPlaces` (raises change on every history move) and `GoBackToCommand(place)`, which does what `GoBack` does.
+  - *Note:* `BackTo` finds the place by reference among the back places, so two visits that look the same stay apart. `NotifyHistoryCommands` became `NotifyHistoryChanged`, which also raises `BackPlaces`. Refactor: `GoBack`, `GoForward` and `GoBackTo` share one `MoveThroughHistory(move)` helper. DeskTests: 496 pass.
+- [x] T154 [A14] RED (UI): `MapNavigationTests.BackDropDown_PickAnEarlierPlace_ShowsIt`. Fails today: the split button has no list.
+  - *Note:* RED: `Back.Flyout` was null. The test finds the open list's `MenuFlyoutPresenter` among the window's visuals, since Avalonia 12 keeps `IPopupHostProvider` internal.
+- [x] T155 [A14] GREEN: the Back `SplitButton`'s `Flyout` is a `MenuFlyout` whose items come from `BackPlaces`, showing `Name` and running `GoBackToCommand`.
+  - *Note:* The menu items use a `ControlTheme` as `ItemContainerTheme`, and their command binds through `$parent[SplitButton]` to the map's `GoBackToCommand`.
+- [x] T156 [A14] REFACTOR: tidy, then re-run `DeskTests` and `UiTests`.
+  - *Note:* Nothing more to tidy. DeskTests 496 and UiTests 177 pass.
 
 ## Phase 17: A15 — A place that no longer exists (request 9.6; D7)
 
@@ -428,23 +465,33 @@ place shows, then the map comes back where the architect was, with the same sele
 says so, and drops the place. Outside a history move, nothing changes. **Test on its own:**
 history and map unit tests; one UI test.
 
-- [ ] T157 [P] [A15] RED (unit): `NavigationHistoryTests.Drop_APlace_NextBackMovesPastIt` and `Drop_TheCurrentPlace_KeepsTheOneBeforeCurrent`. Fail today: no `Drop`.
-- [ ] T158 [P] [A15] RED (unit): `MethodFlowLevelViewModelTests.Reload_MemberGone_SetsGoneReasonWithoutShowingAnError`. Fails today: the level shows the error itself.
-- [ ] T159 [A15] RED (unit): in `SystemMapViewModelTests`: `GoBack_ToARemovedComponent_SaysSoAndStays` (refused, as its level is closed), `GoBack_ToACodeScopeGoneSinceThen_ComesBackWithItsViewAndSaysSo`, `GoBack_ToAPlannedMethodsFlowAfterThePlanClosed_ComesBackAndSaysSo`, and `GoBack_AfterAGonePlace_MovesPastIt`. Fail today: no gone-place handling.
-- [ ] T160 [A15] RED (unit): `SystemMapViewModelTests.CodeScopeGone_NotFromHistory_StillGoesUpToItsComponent` and `FlowCantShow_NotFromHistory_SaysCoresReason`. **Guard tests** for today's behavior. The second one breaks with T158's change unless T161 moves the message to the map.
-- [ ] T161 [A15] GREEN: `NavigationHistory.Drop(place)`. `MapLevelViewModel.IsClosed` (set by `Close()`). `MethodFlowLevelViewModel.GoneReason`: set from the `DomainRuleException` message, cleared on a good reload, and no longer shows the error itself. In `SystemMapViewModel`:
+- [x] T157 [P] [A15] RED (unit): `NavigationHistoryTests.Drop_APlace_NextBackMovesPastIt` and `Drop_TheCurrentPlace_KeepsTheOneBeforeCurrent`. Fail today: no `Drop`.
+  - *Note:* RED: failed to compile, as there was no `Drop`. Added `Drop_APlace_DropsEveryVisitToItsLevel` and `ReturnTo_AForwardPlace_MakesItCurrent` for the two choices T161 made.
+- [x] T158 [P] [A15] RED (unit): `MethodFlowLevelViewModelTests.Reload_MemberGone_SetsGoneReasonWithoutShowingAnError`. Fails today: the level shows the error itself.
+  - *Note:* RED: failed to compile, as there was no `GoneReason`. It replaces `Reload_Refused_ShowsTheErrorMessage`, which held the old behavior. Added `Reload_GoodAfterGone_ClearsGoneReason`.
+- [x] T159 [A15] RED (unit): in `SystemMapViewModelTests`: `GoBack_ToARemovedComponent_SaysSoAndStays` (refused, as its level is closed), `GoBack_ToACodeScopeGoneSinceThen_ComesBackWithItsViewAndSaysSo`, `GoBack_ToAPlannedMethodsFlowAfterThePlanClosed_ComesBackAndSaysSo`, and `GoBack_AfterAGonePlace_MovesPastIt`. Fail today: no gone-place handling.
+  - *Note:* RED: failed to compile, as there was no `MapText.PlaceGone`. `MapWithOrdersAndBilling` gained an overload that hands back the dialogs.
+- [x] T160 [A15] RED (unit): `SystemMapViewModelTests.CodeScopeGone_NotFromHistory_StillGoesUpToItsComponent` and `FlowCantShow_NotFromHistory_SaysCoresReason`. **Guard tests** for today's behavior. The second one breaks with T158's change unless T161 moves the message to the map.
+  - *Note:* Guard tests. They could not run alone before T161, since the file failed to compile with T159; after T161, `FlowCantShow_NotFromHistory_SaysCoresReason` failed until `OpenFlowLevel` also says why when a new level's first read already failed (a new level reads in its constructor, before the map listens).
+- [x] T161 [A15] GREEN: `NavigationHistory.Drop(place)`. `MapLevelViewModel.IsClosed` (set by `Close()`). `MethodFlowLevelViewModel.GoneReason`: set from the `DomainRuleException` message, cleared on a good reload, and no longer shows the error itself. In `SystemMapViewModel`:
+  - *Note:* Choices the design left open: `Drop` matches by level and drops every visit to it, since a closed level is gone on every visit and a place's record is replaced when it's renamed. A new `NavigationHistory.ReturnTo(place)` makes the place the architect came from current again, whether it was before or after the gone one. `OnLevelChanged` now sets `IsShown` last, because showing can reload at once and move the map on. `ShowPlace` stops if the map already came back. `GoneReason` is raised on every failed read, even for the same reason. The arrival also ends on any level change that isn't a history move. DeskTests: 507 pass.
   - A history move first refuses a place whose level `IsClosed`: show `MapText.PlaceGone` (new), `Drop` it, stay.
   - Otherwise it shows the place and keeps a pending arrival (the place left, with its view).
   - In `OnCodeLevelPropertyChanged` (`IsScopeGone`) and `OnFlowLevelPropertyChanged` (`GoneReason`): if the level is the pending arrival, close the gone level, go back to the place left with its selection and view, show `PlaceGone`, and `Drop` the place. If not, keep today's behavior: go up to the component for a code level, or show Core's reason for a flow level.
   - A good reload (`Path` set) ends the pending arrival.
-- [ ] T162 [A15] RED (UI): `MapNavigationTests.GoBack_ToATypeRemovedByARefresh_ComesBackAndSaysSo`. Fails before T161.
-- [ ] T163 [A15] REFACTOR: tidy the pending-arrival logic into one private method, then re-run `DeskTests` and `UiTests`.
+- [x] T162 [A15] RED (UI): `MapNavigationTests.GoBack_ToATypeRemovedByARefresh_ComesBackAndSaysSo`. Fails before T161.
+  - *Note:* Written after T161. It passed; with the return logic switched off it failed (the map went up to the component), so it does test T161.
+- [x] T163 [A15] REFACTOR: tidy the pending-arrival logic into one private method, then re-run `DeskTests` and `UiTests`.
+  - *Note:* `ReturnIfArriving(level)` holds the pending-arrival check for both level kinds. DeskTests 507 and UiTests 178 pass.
 
 ## Polish (feedback)
 
-- [ ] T164 [P] Apply the "Feedback of 2026-12-04" section of `architecture/doc-changes.md` to `docs/architecture/` (`services.md`, desktop `conventions.md`, `modules/VizArchitect.Core.Api.md`, `modules/VizArchitect.Core.md`).
-- [ ] T165 [P] Apply the request's feedback domain changes: in `docs/domain/map/code/flow/method-flow.md` **Rules**, replace the "starts fully drawn" rule and add the class box rule, as `request.md` **Domain changes** says. In `docs/domain/map/code/type.md` **Related**, add "which scopes to the type's level when double-clicked (the system's own types only)" to the Method Flow entry.
-- [ ] T166 Run `dotnet test VizArchitect.sln`, then the performance suite in Release; fix any regression.
+- [x] T164 [P] Apply the "Feedback of 2026-12-04" section of `architecture/doc-changes.md` to `docs/architecture/` (`services.md`, desktop `conventions.md`, `modules/VizArchitect.Core.Api.md`, `modules/VizArchitect.Core.md`).
+  - *Note:* Applied as planned. The desktop conventions say a place whose level is already closed is refused, and that a flow that can't show sets `GoneReason` for the map to act on.
+- [x] T165 [P] Apply the request's feedback domain changes: in `docs/domain/map/code/flow/method-flow.md` **Rules**, replace the "starts fully drawn" rule and add the class box rule, as `request.md` **Domain changes** says. In `docs/domain/map/code/type.md` **Related**, add "which scopes to the type's level when double-clicked (the system's own types only)" to the Method Flow entry.
+  - *Note:* Applied as planned.
+- [x] T166 Run `dotnet test VizArchitect.sln`, then the performance suite in Release; fix any regression.
+  - *Note:* Full suite: Core 699, Core integration 89, CodePort integration 39, CLI 138, desktop 507, UI 178, all pass. Performance suite in Release: 6 of 6 pass, including the 250 ms first read of a big flow. A first run failed because MiRead was briefly on SDK 10.0.400 (another piece of work); it passed once MiRead was back on .NET 8.
 
 ## Dependencies (action completion order)
 
@@ -521,3 +568,12 @@ T104. Changes from the plan that the docs now record:
 - there's a new `FlowUseCount` record, and a member a plan adds gets an empty flow;
 - the CLI option is `--step-text`, not `--text`, which is already the global readable-output
   switch.
+
+**Re-checked after `/mich-implement` of the feedback (T116–T166, all done):** every check still
+passes. No tasks were added. Changes from the plan, recorded as notes on their tasks:
+- `NavigationHistory` gained `ReturnTo(place)`, and `Drop` drops every visit to the gone level
+  (T161), each with its own unit test (T157).
+- `OpenFlowLevel` also says why a new flow can't show when its first read already failed (T160).
+- C4: T162's UI test was written after T161's GREEN. It was shown to fail with the return logic
+  switched off.
+- The Alt+Left and Alt+Right bindings are in `MainWindow.axaml`, next to Ctrl+F (T149).

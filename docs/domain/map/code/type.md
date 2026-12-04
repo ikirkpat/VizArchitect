@@ -80,7 +80,7 @@ also the name of the "implements" pattern's source point.
 - **is found by** [Language Adapter](../../adapters/language-adapter.md)
 - **is opened in** [Code Editor](../../tools/code-editor.md)
 - **is changed by** [Plan Change](../../planning/plan-change.md)
-- **is shown in** [Method Flow](flow/method-flow.md) — as a class box around its used members
+- **is shown in** [Method Flow](flow/method-flow.md) — as a class box around its used members, which scopes to the type's level when double-clicked (the system's own types only)
 - **has many** [Inner Function](flow/inner-function.md) — in method flows only
 
 **Sources:** [Request 012](../../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../../specs/007-build-unit-code-map/request.md),

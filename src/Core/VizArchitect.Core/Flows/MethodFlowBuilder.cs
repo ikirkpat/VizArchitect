@@ -24,12 +24,14 @@ public sealed class MethodFlowBuilder
   private const string PathSeparator = ".";
 
   private static readonly IReadOnlyList<FlowBranch> NoBranches = Array.Empty<FlowBranch>();
+  private static readonly IReadOnlyList<FlowTreeBranch> NoTreeBranches = Array.Empty<FlowTreeBranch>();
 
   private readonly CodeIndex index;
   private readonly MethodFlowQuery query;
   private readonly ImplementationFinder implementationFinder;
   private readonly Dictionary<CodeBoxKey, string> onPath = new Dictionary<CodeBoxKey, string>();
   private readonly HashSet<string> collapsed;
+  private readonly HashSet<string> opened;
   private readonly ClassBoxRuns runs;
 
   private MethodFlowBuilder(CodeIndex index, MethodFlowQuery query)
@@ -38,6 +40,7 @@ public sealed class MethodFlowBuilder
     this.query = query;
     implementationFinder = new ImplementationFinder(index);
     collapsed = query.Collapsed.ToHashSet(StringComparer.Ordinal);
+    opened = query.Opened.ToHashSet(StringComparer.Ordinal);
     runs = new ClassBoxRuns(index, index.TypeHolding(query.Member));
   }
 
@@ -87,8 +90,6 @@ public sealed class MethodFlowBuilder
   private MethodFlowTree Build(CodeNode node, MethodFlow flow)
   {
     CodeBoxKey member = query.Member;
-    IReadOnlyList<FlowTreeNode> steps = ExpandedNodesOf(member, flow, RootPath);
-    FlowTreeBranch body = new FlowTreeBranch(null, steps);
     FlowTreeNode root = new FlowTreeNode(
       RootPath,
       FlowCopyKeys.OfMember(member),
@@ -96,11 +97,18 @@ public sealed class MethodFlowBuilder
       node.Name,
       null,
       member,
-      new[] { body },
+      NoTreeBranches,
       null,
       node.Spot?.Line ?? 0);
 
-    return new MethodFlowTree(Finished(root), runs.Boxes);
+    if (collapsed.Contains(RootPath))
+    {
+      return new MethodFlowTree(Closed(root, HasShownSteps(flow.Steps)), runs.Boxes);
+    }
+
+    IReadOnlyList<FlowTreeNode> steps = ExpandedNodesOf(member, flow, RootPath);
+    FlowTreeBranch body = new FlowTreeBranch(null, steps);
+    return new MethodFlowTree(Finished(root with { Branches = new[] { body } }), runs.Boxes);
   }
 
   // The nodes for one list of a member's steps, on one branch of the node at the parent path.
@@ -131,16 +139,40 @@ public sealed class MethodFlowBuilder
       && index.IsPlatform(step.Uses!.CodeOwner!);
   }
 
-  // The node as drawn: whether it has anything below it, and nothing below it when it's collapsed.
-  private FlowTreeNode Finished(FlowTreeNode node)
+  // An open node as drawn: whether it has anything below it. A closed node already says so.
+  private static FlowTreeNode Finished(FlowTreeNode node)
   {
-    bool hasChildren = node.Branches.Any(branch => branch.Nodes.Count > 0);
-    if (hasChildren && collapsed.Contains(node.Path))
+    if (node.IsCollapsed)
     {
-      return node with { Branches = Array.Empty<FlowTreeBranch>(), IsCollapsed = true, CanCollapse = true };
+      return node;
     }
 
+    bool hasChildren = node.Branches.Any(branch => branch.Nodes.Count > 0);
     return node with { CanCollapse = hasChildren };
+  }
+
+  // A node the screen collapsed, with nothing built below it. It's only marked collapsed when it
+  // had something below it to hide.
+  private static FlowTreeNode Closed(FlowTreeNode node, bool hasChildren)
+  {
+    return node with { Branches = NoTreeBranches, IsCollapsed = hasChildren, CanCollapse = hasChildren };
+  }
+
+  // Whether a used member's own flow is open: a used member below the top starts closed.
+  private bool IsOwnFlowOpen(string path)
+  {
+    return query.OpensUsedMembers || opened.Contains(path);
+  }
+
+  // Whether any of these steps would be drawn, without building them.
+  private bool HasShownSteps(IReadOnlyList<FlowStep> steps)
+  {
+    return steps.Any(step => !IsLeftOut(step));
+  }
+
+  private bool HasShownSteps(IReadOnlyList<FlowBranch> branches)
+  {
+    return branches.Any(branch => HasShownSteps(branch.Steps));
   }
 
   private FlowTreeNode NodeOf(FlowStep step, CodeBoxKey member, string path)
@@ -151,9 +183,15 @@ public sealed class MethodFlowBuilder
       return UseNodeOf(step, stepKey, path);
     }
 
-    List<FlowTreeBranch> branches = BranchesOf(step.Branches, member, path, 0);
     string name = step.Name ?? step.Text ?? string.Empty;
-    return new FlowTreeNode(path, FlowCopyKeys.OfStep(stepKey), step.Kind, name, step.Text, null, branches, stepKey, step.Line);
+    FlowTreeNode node = new FlowTreeNode(path, FlowCopyKeys.OfStep(stepKey), step.Kind, name, step.Text, null, NoTreeBranches, stepKey, step.Line);
+    if (collapsed.Contains(path))
+    {
+      return Closed(node, HasShownSteps(step.Branches));
+    }
+
+    List<FlowTreeBranch> branches = BranchesOf(step.Branches, member, path, 0);
+    return node with { Branches = branches };
   }
 
   // A member use: a decision over the members it could end up in when its member is implemented or
@@ -182,6 +220,12 @@ public sealed class MethodFlowBuilder
     IReadOnlyList<CodeBoxKey> implementations,
     string path)
   {
+    FlowTreeNode node = new FlowTreeNode(path, FlowCopyKeys.OfMember(used), FlowNodeKind.Decision, NameOf(used), null, used, NoTreeBranches, stepKey, step.Line);
+    if (collapsed.Contains(path))
+    {
+      return Closed(node, true);
+    }
+
     List<CodeBoxKey> candidates = new List<CodeBoxKey>();
     if (OwnedFlowOf(used) is not null)
     {
@@ -192,39 +236,60 @@ public sealed class MethodFlowBuilder
     List<FlowTreeBranch> branches = new List<FlowTreeBranch>(candidates.Count);
     for (int branch = 0; branch < candidates.Count; branch++)
     {
-      FlowTreeNode node = Finished(MemberNodeOf(candidates[branch], ChildPath(path, branch, 0), null, step.Line, NoBranches));
-      branches.Add(new FlowTreeBranch(TypeNameOf(candidates[branch]), runs.Group(new[] { node })));
+      FlowTreeNode candidate = Finished(MemberNodeOf(candidates[branch], ChildPath(path, branch, 0), null, step.Line, NoBranches));
+      branches.Add(new FlowTreeBranch(TypeNameOf(candidates[branch]), runs.Group(new[] { candidate })));
     }
 
     branches.AddRange(BranchesOf(step.Branches, stepKey.Member, path, branches.Count));
-    return new FlowTreeNode(path, FlowCopyKeys.OfMember(used), FlowNodeKind.Decision, NameOf(used), null, used, branches, stepKey, step.Line);
+    return node with { Branches = branches };
   }
 
   // A member: an arrow back when it's already further up this path; otherwise its own flow
-  // expanded under it when it's one of the system's members with a flow, or a leaf. Inner
-  // functions passed to it follow as its other branches.
+  // under it when it's one of the system's members with a flow, or a leaf. Its own flow starts
+  // closed until it's opened. Inner functions passed to it follow as its other branches, keeping
+  // their place whether its own flow is open or not.
   private FlowTreeNode MemberNodeOf(CodeBoxKey used, string path, FlowStepKey? stepKey, int line, IReadOnlyList<FlowBranch> passed)
   {
     string copyKey = FlowCopyKeys.OfMember(used);
     CodeBoxKey declaring = stepKey?.Member ?? used;
     if (onPath.TryGetValue(used, out string? earlierPath))
     {
-      List<FlowTreeBranch> passedOnly = BranchesOf(passed, declaring, path, 0);
-      return new FlowTreeNode(path, copyKey, FlowNodeKind.ArrowBack, NameOf(used), null, used, passedOnly, stepKey, line)
+      FlowTreeNode arrowBack = new FlowTreeNode(path, copyKey, FlowNodeKind.ArrowBack, NameOf(used), null, used, NoTreeBranches, stepKey, line)
       {
         LoopsBackTo = earlierPath,
       };
+
+      if (collapsed.Contains(path))
+      {
+        return Closed(arrowBack, HasShownSteps(passed));
+      }
+
+      return arrowBack with { Branches = BranchesOf(passed, declaring, path, 0) };
     }
 
-    List<FlowTreeBranch> branches = new List<FlowTreeBranch>();
     MethodFlow? usedFlow = OwnedFlowOf(used);
-    if (usedFlow is not null)
+    FlowTreeNode node = new FlowTreeNode(path, copyKey, FlowNodeKind.MemberUse, NameOf(used), null, used, NoTreeBranches, stepKey, line);
+    bool hasOwnSteps = usedFlow is not null && HasShownSteps(usedFlow.Steps);
+    if (collapsed.Contains(path))
+    {
+      return Closed(node, hasOwnSteps || HasShownSteps(passed));
+    }
+
+    bool isOwnFlowShut = hasOwnSteps && !IsOwnFlowOpen(path);
+    int firstPassedBranch = usedFlow is null ? 0 : 1;
+    List<FlowTreeBranch> branches = new List<FlowTreeBranch>();
+    if (usedFlow is not null && !isOwnFlowShut)
     {
       branches.Add(new FlowTreeBranch(null, ExpandedNodesOf(used, usedFlow, path)));
     }
 
-    branches.AddRange(BranchesOf(passed, declaring, path, branches.Count));
-    return new FlowTreeNode(path, copyKey, FlowNodeKind.MemberUse, NameOf(used), null, used, branches, stepKey, line);
+    branches.AddRange(BranchesOf(passed, declaring, path, firstPassedBranch));
+    if (isOwnFlowShut)
+    {
+      return node with { Branches = branches, IsCollapsed = true, CanCollapse = true };
+    }
+
+    return node with { Branches = branches };
   }
 
   // The name of the type holding a member, for a branch label.

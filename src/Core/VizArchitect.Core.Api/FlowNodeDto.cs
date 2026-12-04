@@ -15,7 +15,7 @@ namespace VizArchitect.Core.Api;
 /// <param name="ClassBoxId">The class box it sits in, or null when it has none.</param>
 /// <param name="Branches">The nodes below it, one list per branch; empty for a leaf or a collapsed node.</param>
 /// <param name="LoopsBackTo">For an arrow back, the path of the earlier node it points to; otherwise null.</param>
-/// <param name="IsCollapsed">Whether the screen collapsed it, so its branches are left out.</param>
+/// <param name="IsCollapsed">Whether it's closed: the screen collapsed it, so its branches are left out, or it's a used member whose own flow isn't open yet, so only the inner functions passed to it show.</param>
 /// <param name="CanCollapse">Whether it has anything below it to collapse.</param>
 /// <param name="Spot">Where its code is on this machine, or why it can't be opened; null when it has none (a planned step).</param>
 /// <param name="PlanStatus">What the open plan does to it; null with no plan open.</param>

@@ -625,7 +625,7 @@ public class OpenSystemApiPlanTests
     api.AddFlowStep(draft);
 
     // Then
-    MethodFlowDto flow = api.MethodFlowFor(new MethodFlowRequest(RunBox, Array.Empty<string>(), false));
+    MethodFlowDto flow = api.MethodFlowFor(new MethodFlowRequest(RunBox, Array.Empty<string>(), Array.Empty<string>(), true, false));
     FlowNodeDto added = flow.Root.Branches.SelectMany(branch => branch.Nodes).Single(node => node.PlanStatus?.Statuses.Contains(PlanStatus.New) == true);
     Assert.Equal(LoadBox, added.Box);
   }
@@ -638,7 +638,7 @@ public class OpenSystemApiPlanTests
     OpenSystemApi api = NewApi(openSystem);
     api.StartPlan(PlanId, "Add payments", null, Links);
     api.AddFlowStep(new FlowStepDraft(RunBox, FlowNodeKind.MemberUse, LoadBox, null, null, new FlowPlace(null, 0, "0")));
-    MethodFlowDto flow = api.MethodFlowFor(new MethodFlowRequest(RunBox, Array.Empty<string>(), false));
+    MethodFlowDto flow = api.MethodFlowFor(new MethodFlowRequest(RunBox, Array.Empty<string>(), Array.Empty<string>(), true, false));
     FlowStepRef step = flow.Root.Branches.SelectMany(branch => branch.Nodes).Single(node => node.PlanStatus?.Statuses.Contains(PlanStatus.New) == true).Step!.Value;
 
     // When
@@ -659,7 +659,7 @@ public class OpenSystemApiPlanTests
     CodeBoxRef pay = CodeBoxRef.ForNode(ApiOwner, PlannedMemberNamed(openSystem, "Pay"));
 
     // When
-    MethodFlowDto flow = api.MethodFlowFor(new MethodFlowRequest(pay, Array.Empty<string>(), false));
+    MethodFlowDto flow = api.MethodFlowFor(new MethodFlowRequest(pay, Array.Empty<string>(), Array.Empty<string>(), true, false));
 
     // Then
     Assert.Empty(flow.Root.Branches.SelectMany(branch => branch.Nodes));

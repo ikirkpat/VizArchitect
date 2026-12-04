@@ -771,7 +771,7 @@ public class OpenSystemApiTests
     system.SetExternalPackages(new[] { package });
     OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
     CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(OrdersId, apiId);
-    MethodFlowRequest request = new MethodFlowRequest(CodeBoxRef.ForNode(owner, place.Key), Array.Empty<string>(), false);
+    MethodFlowRequest request = new MethodFlowRequest(CodeBoxRef.ForNode(owner, place.Key), Array.Empty<string>(), Array.Empty<string>(), true, false);
 
     // When
     MethodFlowDto flow = api.MethodFlowFor(request);
@@ -789,7 +789,7 @@ public class OpenSystemApiTests
   {
     // Given
     OpenSystemApi api = ApiWithPlaceUsingSave(out CodeOwnerRef owner, out CodeNode place, out _);
-    MethodFlowRequest request = new MethodFlowRequest(CodeBoxRef.ForNode(owner, place.Key), Array.Empty<string>(), false);
+    MethodFlowRequest request = new MethodFlowRequest(CodeBoxRef.ForNode(owner, place.Key), Array.Empty<string>(), Array.Empty<string>(), true, false);
 
     // When
     MethodFlowDto flow = api.MethodFlowFor(request);
@@ -806,7 +806,7 @@ public class OpenSystemApiTests
   {
     // Given
     OpenSystemApi api = ApiWithPlaceUsingSave(out CodeOwnerRef owner, out CodeNode place, out _);
-    MethodFlowRequest request = new MethodFlowRequest(CodeBoxRef.ForNode(owner, place.Key), Array.Empty<string>(), false);
+    MethodFlowRequest request = new MethodFlowRequest(CodeBoxRef.ForNode(owner, place.Key), Array.Empty<string>(), Array.Empty<string>(), true, false);
 
     // When
     MethodFlowDto flow = api.MethodFlowFor(request);

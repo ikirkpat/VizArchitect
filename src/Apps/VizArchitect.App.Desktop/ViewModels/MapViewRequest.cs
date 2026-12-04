@@ -14,4 +14,7 @@ public enum MapViewRequest
 
   /// <summary>Pan so the selected box is in the middle of the view.</summary>
   CenterOnSelectedBox,
+
+  /// <summary>Zoom and pan back to the level's <see cref="MapLevelViewModel.PendingView"/>.</summary>
+  RestoreView,
 }

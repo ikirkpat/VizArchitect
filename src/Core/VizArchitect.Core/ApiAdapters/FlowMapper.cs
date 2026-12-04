@@ -22,7 +22,12 @@ public static class FlowMapper
   /// <summary>Turns a method flow query from the API into the domain's.</summary>
   public static MethodFlowQuery ToQuery(MethodFlowRequest request)
   {
-    return new MethodFlowQuery(CodeMapMapper.ToDomain(request.Member), request.Collapsed, request.ShowsPlatformLibraries);
+    return new MethodFlowQuery(
+      CodeMapMapper.ToDomain(request.Member),
+      request.Collapsed,
+      request.Opened,
+      request.OpensUsedMembers,
+      request.ShowsPlatformLibraries);
   }
 
   /// <summary>

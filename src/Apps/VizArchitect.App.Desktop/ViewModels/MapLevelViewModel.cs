@@ -389,6 +389,46 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public void RequestResetLayout() => ViewRequested?.Invoke(this, MapViewRequest.ResetLayout);
 
   /// <summary>
+  /// How far the map last showed this level zoomed and panned; null before it was shown. The map
+  /// notes it as it changes.
+  /// </summary>
+  public MapViewSpot? View { get; private set; }
+
+  /// <summary>
+  /// The view the map is asked to go back to with <see cref="RestoreView"/>; null until then.
+  /// </summary>
+  public MapViewSpot? PendingView { get; private set; }
+
+  /// <summary>
+  /// Notes how far the map shows this level zoomed and panned now. Called by the map.
+  /// </summary>
+  public void NoteView(MapViewSpot view) => View = view;
+
+  /// <summary>
+  /// Asks the map to zoom and pan this level back to a view kept earlier.
+  /// </summary>
+  public void RestoreView(MapViewSpot view)
+  {
+    PendingView = view;
+    ViewRequested?.Invoke(this, MapViewRequest.RestoreView);
+  }
+
+  /// <summary>
+  /// Selects the box with this key, without moving the view. Does nothing when the level has no
+  /// such box.
+  /// </summary>
+  public void Select(string key)
+  {
+    MapBoxViewModel? box = AllBoxes.FirstOrDefault(candidate => candidate.Key == key);
+    if (box is null)
+    {
+      return;
+    }
+
+    SelectedBox = box;
+  }
+
+  /// <summary>
   /// The level View → Find searches from: null for the world and system levels, which search the
   /// whole system as their inside.
   /// </summary>
@@ -441,7 +481,13 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     OpenSystem.Changed -= OnOpenSystemChanged;
     Activity.PropertyChanged -= OnActivityPropertyChanged;
+    IsClosed = true;
   }
+
+  /// <summary>
+  /// Whether the level is gone for good, so Back and Forward refuse it without showing it.
+  /// </summary>
+  public bool IsClosed { get; private set; }
 
   /// <summary>
   /// Whether a map action is running. The level's commands wait until it's done, and the map

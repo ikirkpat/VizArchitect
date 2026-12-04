@@ -169,7 +169,9 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   to a member already on the path, leaves external members as leaves, turns an interface or
   overridable use into a decision over its implementations (`ImplementationFinder`, through
   `CodeIndex`'s inherits and implements links and shown names), leaves out platform libraries
-  unless shown, leaves out collapsed paths' children, and groups runs of uses of one type into
+  unless shown, starts each used member below the top with its own flow closed, unless it's in
+  `Opened` or `OpensUsedMembers` is set (passed inner functions still show), builds nothing under
+  a closed node or a collapsed path, and groups runs of uses of one type into
   class boxes (`ClassBoxRuns`, `FlowClassBox`; none for the scoped member's own type). It refuses a
   member that isn't there, has no flow, or whose build unit was read before flows were
   (`NoSuchMemberReason`, `NoFlowReason`, `NotRefreshedReason`). The result is a `MethodFlowTree` of

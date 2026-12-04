@@ -27,6 +27,7 @@ public partial class SystemMapViewModel : ObservableObject
     new Dictionary<CodeScopeRef, CodeLevelViewModel>();
   private readonly Dictionary<CodeBoxRef, MethodFlowLevelViewModel> flowLevels =
     new Dictionary<CodeBoxRef, MethodFlowLevelViewModel>();
+  private readonly NavigationHistory history = new NavigationHistory();
 
   [ObservableProperty]
   private MapLevelViewModel level;
@@ -49,6 +50,8 @@ public partial class SystemMapViewModel : ObservableObject
   private IReadOnlyCollection<string> hiddenLabelPatterns = Array.Empty<string>();
 
   private CodeGrouping shownGrouping;
+  private bool isMovingThroughHistory;
+  private PendingArrival? pendingArrival;
 
   /// <summary>
   /// Creates the map for an open system.
@@ -80,6 +83,7 @@ public partial class SystemMapViewModel : ObservableObject
     PlanChanges = new PlanChangesViewModel(openSystem, dialogs, JumpTo);
     PlanChanges.Reload();
     level.PropertyChanged += OnShownLevelPropertyChanged;
+    history.Visit(level);
     RebuildBreadcrumbs();
     openSystem.Changed += OnOpenSystemChanged;
   }
@@ -175,14 +179,22 @@ public partial class SystemMapViewModel : ObservableObject
   /// </summary>
   public void OpenFlowLevel(CodeBoxRef member)
   {
-    if (!flowLevels.TryGetValue(member, out MethodFlowLevelViewModel? flowLevel))
+    if (flowLevels.TryGetValue(member, out MethodFlowLevelViewModel? flowLevel))
     {
-      flowLevel = new MethodFlowLevelViewModel(OpenSystem, member, dialogs, ShowOptions, openInEditor, Activity);
-      flowLevel.PropertyChanged += OnFlowLevelPropertyChanged;
-      flowLevels[member] = flowLevel;
+      Level = flowLevel;
+      return;
     }
 
+    flowLevel = new MethodFlowLevelViewModel(OpenSystem, member, dialogs, ShowOptions, openInEditor, Activity, OpenCode);
+    flowLevel.PropertyChanged += OnFlowLevelPropertyChanged;
+    flowLevels[member] = flowLevel;
     Level = flowLevel;
+
+    // A new level starts reading at once; a read that already failed says why now.
+    if (flowLevel.GoneReason is string reason)
+    {
+      _ = dialogs.ShowError(reason);
+    }
   }
 
   /// <summary>
@@ -295,6 +307,147 @@ public partial class SystemMapViewModel : ObservableObject
 
       return string.Format(CultureInfo.CurrentCulture, MapText.CodeLocationFormat, codeLocation);
     }
+  }
+
+  /// <summary>
+  /// Goes back to the place shown before this one, with what was selected and the view of that
+  /// visit.
+  /// </summary>
+  [RelayCommand(CanExecute = nameof(CanGoBack))]
+  private void GoBack() => MoveThroughHistory(history.Back);
+
+  private bool CanGoBack() => history.CanGoBack && !Activity.IsBusy;
+
+  /// <summary>
+  /// Goes forward again to the place the architect went back from.
+  /// </summary>
+  [RelayCommand(CanExecute = nameof(CanGoForward))]
+  private void GoForward() => MoveThroughHistory(history.Forward);
+
+  private bool CanGoForward() => history.CanGoForward && !Activity.IsBusy;
+
+  /// <summary>
+  /// The places before the current one, newest first, for the list beside Back.
+  /// </summary>
+  public IReadOnlyList<HistoryPlace> BackPlaces => history.BackPlaces;
+
+  /// <summary>
+  /// Goes back to a place picked from the list beside Back, as Back does.
+  /// </summary>
+  [RelayCommand(CanExecute = nameof(CanGoBackTo))]
+  private void GoBackTo(HistoryPlace? place)
+  {
+    if (place is null)
+    {
+      return;
+    }
+
+    MoveThroughHistory(() => history.BackTo(place));
+  }
+
+  private bool CanGoBackTo(HistoryPlace? place) => !Activity.IsBusy;
+
+  // Keeps how the architect left the current place, then moves and shows where the move lands.
+  // A place whose level is already closed is refused before it shows. Any other shows, and stays
+  // pending until its level loads or reports it's gone (D7).
+  private void MoveThroughHistory(Func<HistoryPlace?> move)
+  {
+    history.Leave(Level.SelectedBox?.Key, Level.View);
+    HistoryPlace from = history.Current!;
+    if (move() is not HistoryPlace place)
+    {
+      return;
+    }
+
+    if (place.Level.IsClosed)
+    {
+      ForgetGonePlace(place, from);
+      return;
+    }
+
+    pendingArrival = new PendingArrival(place, from);
+    ShowPlace(place);
+  }
+
+  // The level just shown by Back, Forward or the list turned out to be gone: close it, show the
+  // place the architect came from as they left it, and say so. False for any other level.
+  private bool ReturnIfArriving(MapLevelViewModel level)
+  {
+    if (pendingArrival is not PendingArrival arrival || arrival.Place.Level != level)
+    {
+      return false;
+    }
+
+    pendingArrival = null;
+    CloseLevelQuietly(arrival.Place.Level);
+    history.ReturnTo(arrival.From);
+    ShowPlace(arrival.From);
+    ForgetGonePlace(arrival.Place, arrival.From);
+    return true;
+  }
+
+  // The architect stays at the place they came from; the gone place is dropped, so Back and
+  // Forward move past it (OQ38).
+  private void ForgetGonePlace(HistoryPlace gone, HistoryPlace from)
+  {
+    history.ReturnTo(from);
+    history.Drop(gone);
+    NotifyHistoryChanged();
+    _ = dialogs.ShowError(MapText.PlaceGone);
+  }
+
+
+  // Shows a place from the history as the architect left it: its level, what was selected, and
+  // how far it was zoomed and panned.
+  private void ShowPlace(HistoryPlace? place)
+  {
+    if (place is null)
+    {
+      return;
+    }
+
+    isMovingThroughHistory = true;
+    try
+    {
+      Level = place.Level;
+    }
+    finally
+    {
+      isMovingThroughHistory = false;
+    }
+
+    // The level may have found out it's gone as it showed, and the map already came back.
+    if (Level != place.Level)
+    {
+      return;
+    }
+
+    RestoreSelection(place.SelectedKey);
+    if (place.View is MapViewSpot view)
+    {
+      Level.RestoreView(view);
+    }
+
+    NotifyHistoryChanged();
+  }
+
+  private void RestoreSelection(string? selectedKey)
+  {
+    if (selectedKey is null)
+    {
+      Level.SelectedBox = null;
+      return;
+    }
+
+    Level.Select(selectedKey);
+  }
+
+  private void NotifyHistoryChanged()
+  {
+    GoBackCommand.NotifyCanExecuteChanged();
+    GoForwardCommand.NotifyCanExecuteChanged();
+    GoBackToCommand.NotifyCanExecuteChanged();
+    OnPropertyChanged(nameof(BackPlaces));
   }
 
   [RelayCommand]
@@ -419,17 +572,31 @@ public partial class SystemMapViewModel : ObservableObject
       return;
     }
 
+    if (!isMovingThroughHistory)
+    {
+      history.Leave(oldValue.SelectedBox?.Key, oldValue.View);
+    }
+
     oldValue.PropertyChanged -= OnShownLevelPropertyChanged;
     oldValue.IsShown = false;
   }
 
   partial void OnLevelChanged(MapLevelViewModel value)
   {
-    value.IsShown = true;
+    if (!isMovingThroughHistory)
+    {
+      pendingArrival = null;
+      history.Visit(value);
+      NotifyHistoryChanged();
+    }
+
     RebuildBreadcrumbs();
     Palette.Reload(value);
     Details.Select(value.SelectedBox);
     value.PropertyChanged += OnShownLevelPropertyChanged;
+
+    // Last, since showing may reload the level at once and find it's gone, moving the map on.
+    value.IsShown = true;
   }
 
   // A palette entry dropped on the level shown starts a draft in the details panel, unless the
@@ -560,10 +727,16 @@ public partial class SystemMapViewModel : ObservableObject
     }
   }
 
+  // The breadcrumbs for the level shown. The last one names the current place in the history.
   private void RebuildBreadcrumbs()
   {
     Breadcrumbs.Clear();
+    AddBreadcrumbs();
+    history.NameCurrent(Breadcrumbs[^1].Text);
+  }
 
+  private void AddBreadcrumbs()
+  {
     bool isWorldLevel = Level == worldLevel;
     Breadcrumbs.Add(new BreadcrumbViewModel(MapText.World, GoToWorldCommand, isWorldLevel));
     if (isWorldLevel)
@@ -634,12 +807,46 @@ public partial class SystemMapViewModel : ObservableObject
     }
   }
 
-  // A method flow keeps the breadcrumbs up to date as it reloads.
+  // A method flow keeps the breadcrumbs up to date as it reloads. One that can't show says why,
+  // unless Back or Forward just led to it: then the map comes back.
   private void OnFlowLevelPropertyChanged(object? sender, PropertyChangedEventArgs args)
   {
-    if (args.PropertyName == nameof(MethodFlowLevelViewModel.Path) && Level == sender)
+    if (sender is not MethodFlowLevelViewModel flowLevel)
     {
-      RebuildBreadcrumbs();
+      return;
+    }
+
+    if (args.PropertyName == nameof(MethodFlowLevelViewModel.GoneReason) && flowLevel.GoneReason is string reason)
+    {
+      if (ReturnIfArriving(flowLevel))
+      {
+        return;
+      }
+
+      if (Level == flowLevel)
+      {
+        _ = dialogs.ShowError(reason);
+      }
+
+      return;
+    }
+
+    if (args.PropertyName == nameof(MethodFlowLevelViewModel.Path))
+    {
+      EndArrival(flowLevel);
+      if (Level == flowLevel)
+      {
+        RebuildBreadcrumbs();
+      }
+    }
+  }
+
+  // A level that loaded fine has arrived.
+  private void EndArrival(MapLevelViewModel level)
+  {
+    if (pendingArrival?.Place.Level == level)
+    {
+      pendingArrival = null;
     }
   }
 
@@ -654,13 +861,22 @@ public partial class SystemMapViewModel : ObservableObject
 
     if (args.PropertyName == nameof(CodeLevelViewModel.IsScopeGone) && codeLevel.IsScopeGone)
     {
-      CloseCodeLevel(codeLevel);
+      if (!ReturnIfArriving(codeLevel))
+      {
+        CloseCodeLevel(codeLevel);
+      }
+
+      return;
       return;
     }
 
-    if (args.PropertyName == nameof(CodeLevelViewModel.Path) && Level == codeLevel)
+    if (args.PropertyName == nameof(CodeLevelViewModel.Path))
     {
-      RebuildBreadcrumbs();
+      EndArrival(codeLevel);
+      if (Level == codeLevel)
+      {
+        RebuildBreadcrumbs();
+      }
     }
   }
 
@@ -695,6 +911,7 @@ public partial class SystemMapViewModel : ObservableObject
     SetCodeLocationCommand.NotifyCanExecuteChanged();
     EditSystemDetailsCommand.NotifyCanExecuteChanged();
     DropFromPaletteCommand.NotifyCanExecuteChanged();
+    NotifyHistoryChanged();
   }
 
   // Drops a code level for good: it's forgotten and stops following the system's changes.
@@ -703,6 +920,29 @@ public partial class SystemMapViewModel : ObservableObject
     codeLevels.Remove(codeLevel.Scope);
     codeLevel.PropertyChanged -= OnCodeLevelPropertyChanged;
     codeLevel.Close();
+  }
+
+  // Drops a method flow's level for good, as for a code level.
+  private void CloseFlowLevelQuietly(MethodFlowLevelViewModel flowLevel)
+  {
+    flowLevels.Remove(flowLevel.Member);
+    flowLevel.PropertyChanged -= OnFlowLevelPropertyChanged;
+    flowLevel.Close();
+  }
+
+  // Drops a code or method flow level that turned out to be gone.
+  private void CloseLevelQuietly(MapLevelViewModel level)
+  {
+    if (level is CodeLevelViewModel codeLevel)
+    {
+      CloseCodeLevelQuietly(codeLevel);
+      return;
+    }
+
+    if (level is MethodFlowLevelViewModel flowLevel)
+    {
+      CloseFlowLevelQuietly(flowLevel);
+    }
   }
 
   private void OnOpenSystemChanged(object? sender, OpenSystemChangedEventArgs args)
@@ -721,4 +961,8 @@ public partial class SystemMapViewModel : ObservableObject
     SetCodeLocationCommand.NotifyCanExecuteChanged();
     EditSystemDetailsCommand.NotifyCanExecuteChanged();
   }
+
+  // A place Back, Forward or the list just showed, until its level loads or reports it's gone,
+  // and the place the architect came from.
+  private sealed record PendingArrival(HistoryPlace Place, HistoryPlace From);
 }

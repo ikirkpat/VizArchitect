@@ -32,7 +32,10 @@ public sealed record FlowTreeNode(
   /// <summary>For an arrow back, the path of the earlier node it points to; otherwise null.</summary>
   public string? LoopsBackTo { get; init; }
 
-  /// <summary>Whether the screen collapsed it, so its branches are left out.</summary>
+  /// <summary>
+  /// Whether it's closed: the screen collapsed it, so its branches are left out, or it's a used
+  /// member whose own flow isn't open, so only the inner functions passed to it are below it.
+  /// </summary>
   public bool IsCollapsed { get; init; }
 
   /// <summary>Whether it has anything below it to collapse.</summary>

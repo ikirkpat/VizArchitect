@@ -66,7 +66,7 @@ public sealed class FlowCommands
       return runner.Read(call, openSystem =>
       {
         CodeBoxRef member = ScopeText.ParseBox(memberText);
-        MethodFlowRequest request = new MethodFlowRequest(member, Array.Empty<string>(), showsPlatformLibraries);
+        MethodFlowRequest request = new MethodFlowRequest(member, Array.Empty<string>(), Array.Empty<string>(), true, showsPlatformLibraries);
         MethodFlowDto flow = openSystem.MethodFlowFor(request);
         return OutputMapper.FlowOf(member, flow);
       });
@@ -216,7 +216,7 @@ public sealed class FlowCommands
   // The step as the member's flow shows it now.
   private static FlowNodeDto CurrentStep(IOpenSystem openSystem, FlowStepRef step)
   {
-    MethodFlowDto flow = openSystem.MethodFlowFor(new MethodFlowRequest(step.Member, Array.Empty<string>(), false));
+    MethodFlowDto flow = openSystem.MethodFlowFor(new MethodFlowRequest(step.Member, Array.Empty<string>(), Array.Empty<string>(), false, false));
     return WithChildren(flow.Root).FirstOrDefault(node => node.Step == step)
       ?? throw new DomainRuleException(string.Format(CliText.NoFlowStepFormat, step.Key));
   }

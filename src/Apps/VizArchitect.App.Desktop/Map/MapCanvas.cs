@@ -318,6 +318,7 @@ public sealed partial class MapCanvas : Control
       current.Viewport.Reset();
     }
 
+    Level?.NoteView(current.Viewport.SpotOf());
     WatchLevel(Level);
     MarkPlacementsStale();
   }
@@ -407,7 +408,7 @@ public sealed partial class MapCanvas : Control
     if (drag == PointerDrag.Panning)
     {
       Viewport.PanBy(pointerPosition - lastPointerPosition);
-      InvalidateVisual();
+      OnViewMoved();
     }
 
     if (drag == PointerDrag.MovingBox)
@@ -425,7 +426,7 @@ public sealed partial class MapCanvas : Control
 
     Point pointerPosition = args.GetPosition(this);
     Viewport.ZoomAt(pointerPosition, args.Delta.Y);
-    InvalidateVisual();
+    OnViewMoved();
     args.Handled = true;
   }
 
@@ -720,6 +721,12 @@ public sealed partial class MapCanvas : Control
       return;
     }
 
+    if (request == MapViewRequest.RestoreView)
+    {
+      RestorePendingView();
+      return;
+    }
+
     if (request == MapViewRequest.ResetLayout)
     {
       current.Placements.Clear();
@@ -739,6 +746,25 @@ public sealed partial class MapCanvas : Control
     }
 
     Viewport.CenterOn(box.Center, Bounds.Size);
+    OnViewMoved();
+  }
+
+  // Zooms and pans back to the view the level asked for.
+  private void RestorePendingView()
+  {
+    if (Level?.PendingView is not MapViewSpot spot)
+    {
+      return;
+    }
+
+    Viewport.MoveTo(spot);
+    OnViewMoved();
+  }
+
+  // The level keeps how far it's zoomed and panned, so Back can bring that view back.
+  private void OnViewMoved()
+  {
+    Level?.NoteView(Viewport.SpotOf());
     InvalidateVisual();
   }
 
@@ -753,7 +779,7 @@ public sealed partial class MapCanvas : Control
 
     Rect content = boxes.Values.Aggregate((all, box) => all.Union(box));
     Viewport.FitTo(content, Bounds.Size);
-    InvalidateVisual();
+    OnViewMoved();
   }
 
   private void MarkPlacementsStale()

@@ -74,7 +74,7 @@ thinking: the app passes what's shown and expanded, and draws what comes back. E
 its `Spot`: where its code is on this machine (full path, path inside the code location, line) or
 why not (`Problem`), or null when it has nothing to open. `LinkTargetsFor` takes a `LinkEndRef`, so it
 works for a build unit or a system. `MethodFlowFor` is a read like `CodeMapFor`: the app passes
-the member, its collapsed paths and whether platform libraries show, and draws the `MethodFlowDto` that comes back. `CodeMapFor`,
+the member, its collapsed paths, the used members it has opened (`Opened`; used members start closed unless `OpensUsedMembers`), and whether platform libraries show, and draws the `MethodFlowDto` that comes back. `CodeMapFor`,
 `LinkTargetsFor`, `Find` and `MethodFlowFor` are safe to call from
 any thread: they show the system as of the last `Changed`. Everything else is called on the thread
 that opened the system.

@@ -380,28 +380,40 @@ public sealed class BoxPlacements
     allSpots = placed;
   }
 
-  // A node moves on its own; a class box takes its members with it.
+  // A node takes every node below it with them, so they keep their spots relative to it; a class
+  // box takes its members, and every node below them, with it.
   private void MoveInFlow(string key, Point topLeft)
   {
-    if (spots.TryGetValue(key, out Rect spot))
-    {
-      spots[key] = new Rect(topLeft, spot.Size);
-      FrameClassBoxes();
-      return;
-    }
-
-    if (!allSpots.TryGetValue(key, out Rect frame))
+    if (!allSpots.TryGetValue(key, out Rect spot))
     {
       return;
     }
 
-    Vector moved = topLeft - frame.TopLeft;
-    foreach (MapBoxViewModel member in lastBoxes.Where(box => box.ClassBoxId == key && spots.ContainsKey(box.Key)))
+    Vector moved = topLeft - spot.TopLeft;
+    List<MapBoxViewModel> movedNodes = lastBoxes
+      .Where(box => box.Key == key || box.ClassBoxId == key)
+      .Where(box => box.FlowPath is not null)
+      .ToList();
+
+    HashSet<string> movedKeys = lastBoxes
+      .Where(box => box.FlowPath is string path && movedNodes.Any(node => IsAtOrBelow(path, node.FlowPath!)))
+      .Select(box => box.Key)
+      .Where(spots.ContainsKey)
+      .ToHashSet();
+
+    foreach (string movedKey in movedKeys)
     {
-      spots[member.Key] = spots[member.Key].Translate(moved);
+      spots[movedKey] = spots[movedKey].Translate(moved);
     }
 
     FrameClassBoxes();
+  }
+
+  // Whether a node's path is the given node's own or one below it: a child's path is its
+  // parent's, then its branch and place.
+  private static bool IsAtOrBelow(string path, string nodePath)
+  {
+    return path == nodePath || path.StartsWith(nodePath + ".", StringComparison.Ordinal);
   }
 
   // Which group a box is laid out in: how far from the scope, and whose it is.

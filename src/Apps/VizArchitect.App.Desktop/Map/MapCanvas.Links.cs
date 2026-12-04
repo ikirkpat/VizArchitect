@@ -243,6 +243,7 @@ public sealed partial class MapCanvas
     if (result.Step == LinkGestureStep.Pan)
     {
       Viewport.PanBy(result.PanBy);
+      Level?.NoteView(Viewport.SpotOf());
     }
 
     pointerMapPoint = Viewport.ToMapPoint(screenPoint);

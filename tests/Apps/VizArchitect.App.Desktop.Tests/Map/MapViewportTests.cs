@@ -1,5 +1,6 @@
 using Avalonia;
 using VizArchitect.App.Desktop.Map;
+using VizArchitect.App.Desktop.ViewModels;
 
 namespace VizArchitect.App.Desktop.Tests.Map;
 
@@ -46,6 +47,24 @@ public class MapViewportTests
     // Then
     Assert.Equal(1, zoom);
     Assert.Equal(new Vector(0, 0), pan);
+  }
+
+  [Fact]
+  public void SpotOf_ThenMoveTo_GivesTheSameZoomAndPan()
+  {
+    // Given
+    MapViewport viewport = new MapViewport();
+    viewport.ZoomAt(new Point(100, 80), 3);
+    viewport.PanBy(new Vector(30, -12));
+    MapViewSpot spot = viewport.SpotOf();
+    MapViewport other = new MapViewport();
+
+    // When
+    other.MoveTo(spot);
+
+    // Then
+    Assert.Equal(viewport.Zoom, other.Zoom);
+    Assert.Equal(viewport.Pan, other.Pan);
   }
 
   [Fact]

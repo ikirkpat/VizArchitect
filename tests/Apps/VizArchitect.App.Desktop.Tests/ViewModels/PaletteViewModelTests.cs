@@ -90,7 +90,8 @@ public class PaletteViewModelTests
       new ScriptedDialogService(),
       () => CodeShowOptions.Default,
       NoCodeEditor.Open,
-      new MapActivity(new InlineBackgroundRunner()));
+      new MapActivity(new InlineBackgroundRunner()),
+      scope => { });
     PaletteViewModel palette = new PaletteViewModel(openSystem);
 
     // When

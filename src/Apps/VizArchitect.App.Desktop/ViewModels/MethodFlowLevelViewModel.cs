@@ -23,11 +23,11 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
 
   private const int DepthOfComponentLevel = 2;
 
-  // Commands for what a method flow's boxes can't do, which never run.
-  private static readonly IRelayCommand<MapBoxViewModel?> NoOpen = new RelayCommand<MapBoxViewModel?>(box => { }, box => false);
-
   private readonly Func<CodeShowOptions> showOptions;
+  private readonly Action<CodeScopeRef> openCode;
+  private readonly RelayCommand<MapBoxViewModel?> openClassBox;
   private readonly HashSet<string> collapsed = new HashSet<string>(StringComparer.Ordinal);
+  private readonly HashSet<string> opened = new HashSet<string>(StringComparer.Ordinal);
   private readonly AsyncRelayCommand removeSelectedStep;
   private Dictionary<string, FlowSpot> spots = new Dictionary<string, FlowSpot>(StringComparer.Ordinal);
   private IReadOnlyList<CodeCrumbDto> path = Array.Empty<CodeCrumbDto>();
@@ -41,17 +41,21 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   /// <param name="showOptions">What the View menu says to show: platform libraries among them.</param>
   /// <param name="openInEditor">Opens a node's code in the code editor, or shows why it can't be opened.</param>
   /// <param name="activity">Runs the level's slow work, with the map busy meanwhile.</param>
+  /// <param name="openCode">Shows a code level, for a class box opened to its type.</param>
   public MethodFlowLevelViewModel(
     IOpenSystem openSystem,
     CodeBoxRef member,
     IDialogService dialogs,
     Func<CodeShowOptions> showOptions,
     Func<CodeSpotDto, Task> openInEditor,
-    MapActivity activity)
+    MapActivity activity,
+    Action<CodeScopeRef> openCode)
     : base(openSystem, dialogs, activity, openInEditor)
   {
     Member = member;
     this.showOptions = showOptions;
+    this.openCode = openCode;
+    openClassBox = new RelayCommand<MapBoxViewModel?>(OpenClassBox, CanOpenClassBox);
     removeSelectedStep = new AsyncRelayCommand(RemoveSelectedStep, CanRemoveSelectedStep);
 
     RequestReload();
@@ -70,6 +74,13 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
     get => path;
     private set => SetProperty(ref path, value);
   }
+
+  /// <summary>
+  /// Why the flow can't show, as Core said at the last reload: the member is gone, or it has no
+  /// flow to show; null after a good reload. Raised on every reload that fails, even for the same
+  /// reason, so the map can act on each one.
+  /// </summary>
+  public string? GoneReason { get; private set; }
 
   /// <inheritdoc />
   public override IReadOnlyList<MapMenuItemViewModel> MapMenuItems { get; } = Array.Empty<MapMenuItemViewModel>();
@@ -103,8 +114,11 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   public override int Depth => DepthOfComponentLevel + Math.Max(Path.Count, 1);
 
   /// <inheritdoc />
-  /// <remarks>A node has nothing below it to open: its steps are already shown under it.</remarks>
-  public override IRelayCommand<MapBoxViewModel?> OpenBoxCommand => NoOpen;
+  /// <remarks>
+  /// Only a class box opens: it goes to its type's level, as the type's box does on the other
+  /// levels. A node has nothing below it to open, since its steps are shown under it.
+  /// </remarks>
+  public override IRelayCommand<MapBoxViewModel?> OpenBoxCommand => openClassBox;
 
   /// <inheritdoc />
   /// <remarks>Removes the selected step from its member's flow, under a plan.</remarks>
@@ -127,17 +141,51 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   }
 
   /// <summary>
-  /// Hides the steps under the node at this path, or shows them again when they're hidden. The
-  /// collapsed nodes are kept while the system is open.
+  /// Shows what's under a closed node, or hides what's under an open one. A used member's own
+  /// flow starts closed, so opening one remembers it as opened. What's opened and collapsed is kept
+  /// while the system is open. Does nothing for a box that isn't a node.
   /// </summary>
-  public void Toggle(string path)
+  public void Toggle(MapBoxViewModel box)
   {
-    if (!collapsed.Remove(path))
+    if (box.FlowPath is not string nodePath)
     {
-      collapsed.Add(path);
+      return;
+    }
+
+    bool isUsedMember = box.FlowNode?.Kind == FlowNodeKind.MemberUse && box.FlowNode.Box is not null;
+    if (box.IsFlowCollapsed)
+    {
+      Open(nodePath, isUsedMember);
+    }
+    else
+    {
+      Close(nodePath, isUsedMember);
     }
 
     RequestReload();
+  }
+
+  // A used member is opened by name, since its own flow starts closed; anything else just stops
+  // being collapsed.
+  private void Open(string nodePath, bool isUsedMember)
+  {
+    collapsed.Remove(nodePath);
+    if (isUsedMember)
+    {
+      opened.Add(nodePath);
+    }
+  }
+
+  // A used member the architect opened goes back to how it starts, closed; anything else is
+  // collapsed.
+  private void Close(string nodePath, bool isUsedMember)
+  {
+    if (isUsedMember && opened.Remove(nodePath))
+    {
+      return;
+    }
+
+    collapsed.Add(nodePath);
   }
 
   /// <summary>
@@ -193,16 +241,16 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
-  protected override void ShowContentsOf(MapBoxViewModel box) => Toggle(box.FlowPath!);
+  protected override void ShowContentsOf(MapBoxViewModel box) => Toggle(box);
 
   /// <inheritdoc />
-  protected override void HideContentsOf(MapBoxViewModel box) => Toggle(box.FlowPath!);
+  protected override void HideContentsOf(MapBoxViewModel box) => Toggle(box);
 
   /// <inheritdoc />
   protected override async Task ReloadAsync(IReadOnlyList<ItemIdChange> idChanges)
   {
     int number = NextReloadNumber();
-    MethodFlowRequest request = new MethodFlowRequest(Member, collapsed.ToList(), showOptions().ShowsPlatformLibraries);
+    MethodFlowRequest request = new MethodFlowRequest(Member, collapsed.ToList(), opened.ToList(), false, showOptions().ShowsPlatformLibraries);
     DrawnFlow drawn;
     try
     {
@@ -217,7 +265,8 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
 
       ReplaceBoxes(Array.Empty<MapBoxViewModel>());
       ReplaceLines(Array.Empty<MapLineViewModel>());
-      await Dialogs.ShowError(exception.Message);
+      GoneReason = exception.Message;
+      OnPropertyChanged(nameof(GoneReason));
       return;
     }
 
@@ -236,6 +285,12 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
       }
     }
 
+    if (GoneReason is not null)
+    {
+      GoneReason = null;
+      OnPropertyChanged(nameof(GoneReason));
+    }
+
     spots = drawn.Spots;
     ReplaceBoxes(drawn.Boxes);
     ReplaceLines(drawn.Lines);
@@ -246,8 +301,34 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   /// <inheritdoc />
   protected override void OnSelectionChanged()
   {
+    openClassBox.NotifyCanExecuteChanged();
     removeSelectedStep.NotifyCanExecuteChanged();
     OnPropertyChanged(nameof(BoxMenuItems));
+  }
+
+  // Opens the class box clicked, or the selected one when the box menu's Open is picked. Only the
+  // system's own types have a level to go to; an outside package's type says why not.
+  private void OpenClassBox(MapBoxViewModel? box)
+  {
+    MapBoxViewModel? opened = box ?? SelectedBox;
+    if (opened?.Shape != BoxShape.ClassBox || opened.Node is not CodeBoxRef type)
+    {
+      return;
+    }
+
+    if (type.Owner.BuildUnit is null)
+    {
+      _ = Dialogs.ShowError(MapText.ExternalClassBoxReason);
+      return;
+    }
+
+    openCode(CodeScopeRef.ForBox(type));
+  }
+
+  private bool CanOpenClassBox(MapBoxViewModel? box)
+  {
+    MapBoxViewModel? opened = box ?? SelectedBox;
+    return opened?.Shape == BoxShape.ClassBox;
   }
 
   // The flow's boxes and lines. Their number grows with the flow, so this runs in the background.

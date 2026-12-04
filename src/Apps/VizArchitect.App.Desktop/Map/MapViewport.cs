@@ -1,4 +1,5 @@
 using Avalonia;
+using VizArchitect.App.Desktop.ViewModels;
 
 namespace VizArchitect.App.Desktop.Map;
 
@@ -47,6 +48,21 @@ public sealed class MapViewport
   /// Where a map point is shown on screen.
   /// </summary>
   public Point ToScreenPoint(Point mapPoint) => (mapPoint * Zoom) + Pan;
+
+  /// <summary>
+  /// The zoom and pan now, as plain numbers a view model can keep.
+  /// </summary>
+  public MapViewSpot SpotOf() => new MapViewSpot(Zoom, Pan.X, Pan.Y);
+
+  /// <summary>
+  /// Zooms and pans to a view kept earlier. Stops at <see cref="ClosestZoom"/> and
+  /// <see cref="FarthestZoom"/>.
+  /// </summary>
+  public void MoveTo(MapViewSpot spot)
+  {
+    Zoom = Math.Clamp(spot.Zoom, FarthestZoom, ClosestZoom);
+    Pan = new Vector(spot.PanX, spot.PanY);
+  }
 
   /// <summary>
   /// Moves the view by a distance on screen, as when the user drags the map.

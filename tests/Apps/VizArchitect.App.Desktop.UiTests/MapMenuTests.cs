@@ -72,11 +72,12 @@ public class MapMenuTests
     // Then
     SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
     ItemsControl breadcrumbs = mapView.FindControl<ItemsControl>(SystemMapView.BreadcrumbsName)!;
+    Visual breadcrumbBar = breadcrumbs.GetVisualParent()!;
 
     List<string?> buttonNames = mapView
       .GetVisualDescendants()
       .OfType<Button>()
-      .Where(button => !button.GetVisualAncestors().Contains(breadcrumbs))
+      .Where(button => !button.GetVisualAncestors().Contains(breadcrumbBar))
       .Where(button => button.IsEffectivelyVisible)
       .Select(button => button.Name)
       .ToList();

@@ -43,6 +43,49 @@ public class BoxPlacementsTests
   }
 
   [Fact]
+  public void Move_FlowNode_TakesEveryNodeBelowItWithIt()
+  {
+    // Given
+    List<MapBoxViewModel> boxes = FlowBoxesWithSteps();
+    BoxPlacements placements = new BoxPlacements();
+    placements.SyncFlow(boxes);
+    Rect root = placements.All["0"];
+    Rect save = placements.All["0.0.0"];
+    Rect saveStep = placements.All["0.0.0.0.0"];
+    Rect saveStepChild = placements.All["0.0.0.0.0.0.0"];
+    Rect load = placements.All["0.0.1"];
+    Vector moved = new Vector(50, 30);
+
+    // When
+    placements.Move("0.0.0", save.TopLeft + moved);
+
+    // Then
+    Assert.Equal(save.Translate(moved), placements.All["0.0.0"]);
+    Assert.Equal(saveStep.Translate(moved), placements.All["0.0.0.0.0"]);
+    Assert.Equal(saveStepChild.Translate(moved), placements.All["0.0.0.0.0.0.0"]);
+    Assert.Equal(load, placements.All["0.0.1"]);
+    Assert.Equal(root, placements.All["0"]);
+  }
+
+  [Fact]
+  public void Move_ClassBoxOnAFlow_TakesItsMembersStepsWithIt()
+  {
+    // Given
+    List<MapBoxViewModel> boxes = FlowBoxesWithSteps();
+    BoxPlacements placements = new BoxPlacements();
+    placements.SyncFlow(boxes);
+    Rect saveStep = placements.All["0.0.0.0.0"];
+    Rect frame = placements.All["box-0"];
+    Vector moved = new Vector(-40, 20);
+
+    // When
+    placements.Move("box-0", frame.TopLeft + moved);
+
+    // Then
+    Assert.Equal(saveStep.Translate(moved), placements.All["0.0.0.0.0"]);
+  }
+
+  [Fact]
   public void Sync_WithNoSpotsYet_LaysOutEveryBoxWithGroupLayout()
   {
     // Given
@@ -510,6 +553,15 @@ public class BoxPlacementsTests
       MapBoxViewModel.ForFlowNode(save),
       MapBoxViewModel.ForFlowNode(load),
     };
+  }
+
+  // FlowBoxes, with a step under Save() and a step under that one.
+  private static List<MapBoxViewModel> FlowBoxesWithSteps()
+  {
+    List<MapBoxViewModel> boxes = FlowBoxes();
+    boxes.Add(MapBoxViewModel.ForFlowNode(FlowNode("0.0.0.0.0", "if saved")));
+    boxes.Add(MapBoxViewModel.ForFlowNode(FlowNode("0.0.0.0.0.0.0", "return")));
+    return boxes;
   }
 
   private static FlowNodeDto FlowNode(string path, string name)

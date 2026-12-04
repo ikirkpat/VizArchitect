@@ -29,6 +29,12 @@ public partial class SystemMapView : UserControl
   /// <summary>The name of the menu a right-click on a link's line opens.</summary>
   public const string LineMenuName = "LineMenu";
 
+  /// <summary>The name of the Back split button: its main part goes back, its arrow lists past places.</summary>
+  public const string BackButtonName = "BackButton";
+
+  /// <summary>The name of the Forward button beside Back.</summary>
+  public const string ForwardButtonName = "ForwardButton";
+
   /// <summary>The name of the breadcrumbs above the map.</summary>
   public const string BreadcrumbsName = "Breadcrumbs";
 

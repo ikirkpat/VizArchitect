@@ -44,29 +44,54 @@
       <views:PalettePanel x:Name="Palette"
                           DockPanel.Dock="Top"
                           DataContext="{Binding Palette}" />
-      <ItemsControl x:Name="Breadcrumbs"
-                    DockPanel.Dock="Top"
-                    Margin="8,0,8,4"
-                    ItemsSource="{Binding Breadcrumbs}">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate>
-            <StackPanel Orientation="Horizontal" Spacing="4" />
-          </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:BreadcrumbViewModel">
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <Button Content="{Binding Text}"
-                      Command="{Binding Command}"
-                      IsEnabled="{Binding !IsCurrent}"
-                      Classes="breadcrumb" />
-              <TextBlock Text="{x:Static text:MapText.BreadcrumbSeparator}"
-                         VerticalAlignment="Center"
-                         IsVisible="{Binding !IsCurrent}" />
-            </StackPanel>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+      <DockPanel DockPanel.Dock="Top" Margin="8,0,8,4">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="2" Margin="0,0,8,0">
+          <SplitButton x:Name="BackButton"
+                       Content="{x:Static text:MapText.BackArrow}"
+                       ToolTip.Tip="{x:Static text:MapText.Back}"
+                       Command="{Binding GoBackCommand}">
+            <SplitButton.Flyout>
+              <MenuFlyout ItemsSource="{Binding BackPlaces}">
+                <MenuFlyout.ItemContainerTheme>
+                  <ControlTheme TargetType="MenuItem"
+                                BasedOn="{StaticResource {x:Type MenuItem}}"
+                                x:DataType="vm:HistoryPlace">
+                    <Setter Property="Header" Value="{Binding Name}" />
+                    <Setter Property="Command" Value="{Binding $parent[SplitButton].((vm:SystemMapViewModel)DataContext).GoBackToCommand}" />
+                    <Setter Property="CommandParameter" Value="{Binding}" />
+                  </ControlTheme>
+                </MenuFlyout.ItemContainerTheme>
+              </MenuFlyout>
+            </SplitButton.Flyout>
+          </SplitButton>
+          <Button x:Name="ForwardButton"
+                  Content="{x:Static text:MapText.ForwardArrow}"
+                  ToolTip.Tip="{x:Static text:MapText.Forward}"
+                  Command="{Binding GoForwardCommand}" />
+        </StackPanel>
+        <ItemsControl x:Name="Breadcrumbs"
+                      VerticalAlignment="Center"
+                      ItemsSource="{Binding Breadcrumbs}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="4" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:BreadcrumbViewModel">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <Button Content="{Binding Text}"
+                        Command="{Binding Command}"
+                        IsEnabled="{Binding !IsCurrent}"
+                        Classes="breadcrumb" />
+                <TextBlock Text="{x:Static text:MapText.BreadcrumbSeparator}"
+                           VerticalAlignment="Center"
+                           IsVisible="{Binding !IsCurrent}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </DockPanel>
       <Border x:Name="MismatchBar"
               DockPanel.Dock="Top"
               Margin="8,0,8,4"

@@ -42,8 +42,13 @@ diagram".
   Uses of the same type one after another share a box; a use of another type between them splits
   it, but a decision, loop, try block or exit doesn't. Members of the scoped member's own type get
   no box.
-- The flow starts fully drawn. The architect can collapse a node's branches by hand and open them
-  again; what's collapsed is kept while the system is open.
+- The flow starts with only the scoped member's own steps open, including the steps inside its
+  decisions, loops, try blocks and inner functions; each member it uses starts collapsed. The
+  architect can open and collapse any node's branches by hand; what's opened and collapsed is kept
+  while the system is open.
+- Double-clicking a class box of the system's own type scopes to that type's level, as on the
+  other levels of the map. An external type's class box can't be scoped into; double-clicking it
+  says why.
 - Selecting any node highlights every copy of that same node drawn now (every use of a member, the
   arrow back to it and the top; the same step wherever its member is expanded; every class box of a
   type), and only those. Selecting a member doesn't highlight its type's class boxes.

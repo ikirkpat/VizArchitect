@@ -256,6 +256,109 @@ public class MethodFlowBuilderTests
   }
 
   [Fact]
+  public void Build_UsedMemberBelowTheTop_StartsWithItsOwnFlowClosed()
+  {
+    // Given
+    CodeNode service = Type("T:Orders.Service", "Service");
+    CodeNode save = Member("M:Orders.Service.Save", "Save()", service);
+    CodeNode load = Member("M:Orders.Service.Load", "Load()", service, FlowOf(FlowStep.ForMemberUse("0", UseOf(save), 20)));
+    CodeNode place = Member("M:Orders.Service.Place", "Place()", service, FlowOf(FlowStep.ForMemberUse("0", UseOf(load), 10)));
+    SoftwareSystem system = SystemWithApiCode(service, save, load, place);
+
+    // When
+    MethodFlowTree tree = BuildScopedInto(system, place);
+
+    // Then
+    FlowTreeNode loadNode = Assert.Single(Assert.Single(tree.Root.Branches).Nodes);
+    Assert.True(loadNode.IsCollapsed);
+    Assert.True(loadNode.CanCollapse);
+    Assert.Empty(loadNode.Branches);
+  }
+
+  [Fact]
+  public void Build_UsedMemberInOpened_ExpandsItsOwnFlow()
+  {
+    // Given
+    CodeNode service = Type("T:Orders.Service", "Service");
+    CodeNode save = Member("M:Orders.Service.Save", "Save()", service);
+    CodeNode load = Member("M:Orders.Service.Load", "Load()", service, FlowOf(FlowStep.ForMemberUse("0", UseOf(save), 20)));
+    CodeNode place = Member("M:Orders.Service.Place", "Place()", service, FlowOf(FlowStep.ForMemberUse("0", UseOf(load), 10)));
+    SoftwareSystem system = SystemWithApiCode(service, save, load, place);
+    string loadPath = Assert.Single(BuildScopedInto(system, place).Root.Branches[0].Nodes).Path;
+
+    // When
+    MethodFlowTree tree = BuildScopedInto(system, place, loadPath);
+
+    // Then
+    FlowTreeNode loadNode = Assert.Single(Assert.Single(tree.Root.Branches).Nodes);
+    Assert.False(loadNode.IsCollapsed);
+    FlowTreeNode saveNode = Assert.Single(Assert.Single(loadNode.Branches).Nodes);
+    Assert.Equal(new CodeBoxKey(Api, save.Key), saveNode.Box);
+  }
+
+  [Fact]
+  public void Build_ClosedUsedMember_KeepsTheInnerFunctionsPassedToIt()
+  {
+    // Given
+    CodeNode service = Type("T:Orders.Service", "Service");
+    CodeNode save = Member("M:Orders.Service.Save", "Save()", service);
+    CodeNode each = Member("M:Orders.Service.Each", "Each()", service, FlowOf(FlowStep.ForMemberUse("0", UseOf(save), 30)));
+    FlowStep lambda = new FlowStep("1", FlowNodeKind.InnerFunction, null, null, "item => …", 11, new[] { new FlowBranch(null, new[] { FlowStep.ForMemberUse("0", UseOf(save), 11) }) });
+    FlowStep eachUse = new FlowStep("0", FlowNodeKind.MemberUse, UseOf(each), null, null, 10, new[] { new FlowBranch(null, new[] { lambda }) });
+    CodeNode place = Member("M:Orders.Service.Place", "Place()", service, FlowOf(eachUse));
+    SoftwareSystem system = SystemWithApiCode(service, save, each, place);
+
+    // When
+    MethodFlowTree tree = BuildScopedInto(system, place);
+
+    // Then
+    FlowTreeNode eachNode = Assert.Single(Assert.Single(tree.Root.Branches).Nodes);
+    Assert.True(eachNode.IsCollapsed);
+    FlowTreeNode lambdaNode = Assert.Single(Assert.Single(eachNode.Branches).Nodes);
+    Assert.Equal(FlowNodeKind.InnerFunction, lambdaNode.Kind);
+    Assert.Single(Assert.Single(lambdaNode.Branches).Nodes);
+  }
+
+  [Fact]
+  public void Build_OpensUsedMembers_ExpandsEveryUsedMember()
+  {
+    // Given
+    CodeNode service = Type("T:Orders.Service", "Service");
+    CodeNode save = Member("M:Orders.Service.Save", "Save()", service);
+    CodeNode load = Member("M:Orders.Service.Load", "Load()", service, FlowOf(FlowStep.ForMemberUse("0", UseOf(save), 20)));
+    CodeNode place = Member("M:Orders.Service.Place", "Place()", service, FlowOf(FlowStep.ForMemberUse("0", UseOf(load), 10)));
+    SoftwareSystem system = SystemWithApiCode(service, save, load, place);
+    MethodFlowQuery query = new MethodFlowQuery(new CodeBoxKey(Api, place.Key), Array.Empty<string>(), Array.Empty<string>(), true, false);
+
+    // When
+    MethodFlowTree tree = MethodFlowBuilder.Build(system, new CodeIndex(system), query);
+
+    // Then
+    FlowTreeNode loadNode = Assert.Single(Assert.Single(tree.Root.Branches).Nodes);
+    Assert.False(loadNode.IsCollapsed);
+    Assert.Single(Assert.Single(loadNode.Branches).Nodes);
+  }
+
+  [Fact]
+  public void Build_DecisionInTheScopedMethod_StartsOpen()
+  {
+    // Given
+    CodeNode service = Type("T:Orders.Service", "Service");
+    CodeNode save = Member("M:Orders.Service.Save", "Save()", service);
+    FlowStep decision = new FlowStep("0", FlowNodeKind.Decision, null, "valid", null, 10, new[] { new FlowBranch("valid", new[] { FlowStep.ForMemberUse("0", UseOf(save), 11) }) });
+    CodeNode place = Member("M:Orders.Service.Place", "Place()", service, FlowOf(decision));
+    SoftwareSystem system = SystemWithApiCode(service, save, place);
+
+    // When
+    MethodFlowTree tree = BuildScopedInto(system, place);
+
+    // Then
+    FlowTreeNode decisionNode = Assert.Single(Assert.Single(tree.Root.Branches).Nodes);
+    Assert.False(decisionNode.IsCollapsed);
+    Assert.Single(Assert.Single(decisionNode.Branches).Nodes);
+  }
+
+  [Fact]
   public void Build_SameMemberTwice_SameCopyKeyDifferentPaths()
   {
     // Given
@@ -352,7 +455,14 @@ public class MethodFlowBuilderTests
 
   private static MethodFlowTree Build(SoftwareSystem system, CodeNode member, bool showsPlatformLibraries = false, params string[] collapsed)
   {
-    MethodFlowQuery query = new MethodFlowQuery(new CodeBoxKey(Api, member.Key), collapsed, showsPlatformLibraries);
+    MethodFlowQuery query = new MethodFlowQuery(new CodeBoxKey(Api, member.Key), collapsed, Array.Empty<string>(), true, showsPlatformLibraries);
+    return MethodFlowBuilder.Build(system, new CodeIndex(system), query);
+  }
+
+  // Asks the way the desktop does on scoping in: used members start closed unless opened.
+  private static MethodFlowTree BuildScopedInto(SoftwareSystem system, CodeNode member, params string[] opened)
+  {
+    MethodFlowQuery query = new MethodFlowQuery(new CodeBoxKey(Api, member.Key), Array.Empty<string>(), opened, false, false);
     return MethodFlowBuilder.Build(system, new CodeIndex(system), query);
   }
 

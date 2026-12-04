@@ -65,7 +65,13 @@ files it reads and writes through `VizArchitect.Core`.
   which shows components. External systems can't be opened. Double-clicking a component, or
   picking Open in its menu, drills down to its level, which shows its build units. Opening a
   system starts on the System level. Breadcrumbs above the map, starting with World, show where
-  you are; clicking one goes back up. Going down starts at the starting
+  you are; clicking one goes back up. Back and Forward, left of the breadcrumbs, move through the
+  levels visited, as in a web browser. Back's drop-down lists the earlier places, newest first.
+  Alt+Left, Alt+Right and the mouse's back and forward buttons do the same. Every change of level
+  is a place, except moves made by Back and Forward. Going back brings back what was selected and
+  the zoom and scroll of that visit. The history lasts while the system is open. A place whose
+  level the map has already closed is refused; any other place that no longer exists shows for a
+  moment, then the map comes back, says so, and drops it. Going down starts at the starting
   view; going back up shows the level as you left it. A level with nothing on it shows a hint
   saying how to add something. Double-clicking a build unit, or picking Open in its menu, drills
   into its code: its top namespaces or folders, depending on the grouping. Any box with contents
@@ -74,8 +80,14 @@ files it reads and writes through `VizArchitect.Core`.
   its method flow: the member at the top, its steps fanning out in code order (decisions, loops,
   try blocks and exits as their own shapes, used members inside a frame for their type labeled
   "Build unit › Namespace.Type"), each used member's own flow below it, and a dashed arrow back to
-  a member already above it on the path. Selecting any node highlights every drawn copy of it.
-  Branches collapse like boxes. The breadcrumbs end with the member.
+  a member already above it on the path. A member or class box of an outside package is gray,
+  as on code levels. Dragging a node takes every node below it along, keeping their spots
+  relative to it; dragging a class box takes its members and the nodes below them. Selecting any
+  node highlights every drawn copy of it.
+  It starts with only the member's own steps open: each member it uses starts collapsed, and opens
+  like a box. Branches collapse like boxes, and what's open is kept while the system is open.
+  Double-clicking a class box of the system's own code goes to its type's level; an external one
+  says why it can't. The breadcrumbs end with the member.
   Opening a box of another build unit goes to that build unit's levels. The breadcrumbs grow with
   each step: World › system › component › build unit › namespace › type. A box with contents can
   also be expanded in place (Expand in its menu, its +/− toggle, or Ctrl+E), showing its contents
@@ -350,10 +362,14 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   `CodeLevelViewModel`, one per code scope visited, shows a `CodeMapDto` from
   `IOpenSystem.CodeMapFor` and keeps its expanded boxes. `MethodFlowLevelViewModel`, one per
   member visited, shows a `MethodFlowDto` from `IOpenSystem.MethodFlowFor` (each node a
-  `MapBoxViewModel` with its `FlowNode`) and keeps its collapsed paths; the highlighted copy key is
-  the selected node's. It also does the flow's plan edits: `DropAt` for palette drops,
+  `MapBoxViewModel` with its `FlowNode`) and keeps its collapsed paths and the used members it has
+  opened (Core starts used members closed); the highlighted copy key is the selected node's. A flow
+  that can't show sets `GoneReason`, and the map decides what to say. It also does the flow's plan edits: `DropAt` for palette drops,
   `MoveStep`, Remove Step, and Revert Change through `PlanItemOf`. Levels don't work out
-  roll-ups, which nodes show, copies, class boxes or arrows back; Core does.
+  roll-ups, which nodes show, copies, class boxes or arrows back; Core does. `NavigationHistory`,
+  one per `SystemMapViewModel`, holds the places visited: a level, its name, the selected box's key
+  and its view (`MapViewSpot`). The map control notes each level's view on
+  `MapLevelViewModel.NoteView` and restores a saved one on `MapViewRequest.RestoreView`.
 - **Shared fields are their own view model.** A field with behavior used by several dialogs (the
   code path with its Browse buttons, `CodePathFieldViewModel`) is a small view model the dialogs
   hold, shown by a matching user control in `Views/` (`CodePathField`).

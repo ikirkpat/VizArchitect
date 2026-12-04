@@ -77,7 +77,8 @@ public sealed class MapBoxViewModel
     HasFlow = box.HasFlow;
   }
 
-  // A box on a method flow level: a node of the flow, or a class box around some of them.
+  // A box on a method flow level: a node of the flow, or a class box around some of them. One
+  // standing for an outside package's member or type is gray, as on code levels.
   private MapBoxViewModel(
     string key,
     string name,
@@ -105,6 +106,7 @@ public sealed class MapBoxViewModel
     Spot = spot;
     PlanStatus = planStatus;
     LayoutGroupKey = string.Empty;
+    Ownership = node?.Owner.PackageKey is null ? BoxOwnership.Owned : BoxOwnership.External;
   }
 
   // A copy of a box holding other children.
