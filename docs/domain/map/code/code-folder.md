@@ -50,7 +50,7 @@ A code folder is also a different way of grouping the same types as a [Namespace
 - **is changed by** [Plan Change](../../planning/plan-change.md)
 
 **Sources:** [Request 012](../../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../../specs/007-build-unit-code-map/request.md),
-[Product discovery](../../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/CodeNode.cs`,
+[Product discovery](../../../product/discovery/general.md), `src/Core/VizArchitect.Core/Systems/CodeNode.cs`,
 `src/Core/VizArchitect.Domain.Common/`, `src/Adapters/VizArchitect.CodePort.Net/SymbolReader.cs`,
 `src/Core/VizArchitect.Core/Storage/CodeNodeFileDocument.cs`,
 `src/Apps/VizArchitect.App.Desktop/ViewModels/CodeLevelViewModel.cs`,

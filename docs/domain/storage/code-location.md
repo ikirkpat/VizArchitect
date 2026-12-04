@@ -76,7 +76,7 @@ inside the repository.
 
 **Sources:** [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 003](../../../specs/003-component-build-units/request.md),
-[Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Settings/`,
+[Product discovery](../../product/discovery/general.md), `src/Core/VizArchitect.Core/Settings/`,
 `src/Core/VizArchitect.Core/Editing/OpenSystem.cs`,
 `src/Core/VizArchitect.Core/Systems/SoftwareSystem.cs`, `src/Core/VizArchitect.Core/Storage/`,
 `src/Apps/VizArchitect.App.Desktop/ViewModels/`, `src/Apps/VizArchitect.App.Desktop/Views/`,

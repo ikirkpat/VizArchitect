@@ -20,7 +20,7 @@ There is one kind of caller: the person running the app.
 
 There are no roles, permissions, admins or shared access. Sharing a system folder with other
 people (through git, a file share, a zip) happens outside the app
-([discovery Q13](../../../product/discovery.md)), and each person then opens it in their own copy
+([discovery Q13](../../../product/discovery/general.md)), and each person then opens it in their own copy
 of the app.
 
 ## Code Architecture

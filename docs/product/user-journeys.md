@@ -1,7 +1,7 @@
 # VizArchitect — User Journeys
 
 Step-by-step walkthroughs of how people would use VizArchitect v1, built only from the decisions in
-[discovery.md](discovery.md). Each step cites the decision it relies on. Where a journey needed
+[discovery/general.md](discovery/general.md). Each step cites the decision it relies on. Where a journey needed
 something discovery hadn't decided, the step is marked **GAP** and listed at the end. All gaps are
 now answered; see **Gap answers**, and **Decisions so far** in discovery.
 

@@ -79,7 +79,7 @@ system's Code Location points; the system folder may sit inside it, but only poi
 
 **Sources:** [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 013](../../../specs/013-system-file-extension/request.md),
-[Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Storage/`,
+[Product discovery](../../product/discovery/general.md), `src/Core/VizArchitect.Core/Storage/`,
 `src/Core/VizArchitect.Core/Editing/OpenSystem.cs`,
 `src/Core/VizArchitect.Core/Editing/SystemSessions.cs`,
 `src/Apps/VizArchitect.App.Desktop/Dialogs/AvaloniaDialogService.cs`,

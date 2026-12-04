@@ -84,7 +84,7 @@ holds the touched types and members, each closed until it's expanded too.
 - **can be in** [Package Group](package-group.md) — at most one, by name
 
 **Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../specs/007-build-unit-code-map/request.md),
-[Product discovery](../../product/discovery.md),
+[Product discovery](../../product/discovery/general.md),
 `src/Core/VizArchitect.Core/Systems/ExternalPackage.cs`,
 `src/Core/VizArchitect.Core/Generating/RunPackages.cs`,
 `src/Adapters/VizArchitect.CodePort.Net/PackageLocation.cs`,

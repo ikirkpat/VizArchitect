@@ -81,6 +81,6 @@ has no fields, isn't stored, and pairs separate source and target points instead
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Request 008](../../../specs/008-pattern-roll-up-into/request.md),
-[Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/Integrations/`,
+[Product discovery](../../product/discovery/general.md), `src/Core/VizArchitect.Core/Systems/Integrations/`,
 `src/Core/VizArchitect.Core/Systems/SoftwareSystem.Integrations.cs`,
 `src/Core/VizArchitect.Core/Storage/IntegrationFileDocument.cs`, `src/Core/VizArchitect.Core.Api/`

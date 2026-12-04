@@ -39,8 +39,8 @@ reopened.
 
 | Current state | Where |
 |---|---|
-| Each user sets where the code is; nothing machine-specific in the folder | `docs/product/discovery.md:172` |
-| One code location per system in v1 | `docs/product/discovery.md:174` |
+| Each user sets where the code is; nothing machine-specific in the folder | `docs/product/discovery/general.md:172` |
+| One code location per system in v1 | `docs/product/discovery/general.md:174` |
 | Remembered right away, not on save | `request.md` OQ10 |
 | No code exists yet | — |
 

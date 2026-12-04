@@ -65,6 +65,6 @@ reference" look the same and differ only by name.
 **Sources:** [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
-[Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/Integrations/`,
+[Product discovery](../../product/discovery/general.md), `src/Core/VizArchitect.Core/Systems/Integrations/`,
 `src/Core/VizArchitect.Domain.Common/`, `src/Apps/VizArchitect.App.Desktop/Map/`,
 `src/Core/VizArchitect.Core.Api/`

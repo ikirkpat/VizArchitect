@@ -87,7 +87,7 @@ C# adapter is the only one.
 - **finds** [Inner Function](../map/code/flow/inner-function.md)
 
 **Sources:** [Request 015](../../../specs/015-method-flow-diagram/request.md), [Request 007](../../../specs/007-build-unit-code-map/request.md),
-[Product discovery](../../product/discovery.md), [Design notes](../../product/design-notes.md),
+[Product discovery](../../product/discovery/general.md), [Design notes](../../product/design-notes.md),
 `src/Core/VizArchitect.CodePort/`, `src/Adapters/VizArchitect.CodePort.Net/`,
 `src/Core/VizArchitect.Core/Generating/`, `src/Core/VizArchitect.Core/Systems/BuildUnit.cs`,
 `src/Core/VizArchitect.Core/Storage/BuildUnitFileDocument.cs`,

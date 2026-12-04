@@ -92,6 +92,6 @@ another system it talks to, with nothing below it. The product notes call these 
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Request 013](../../../specs/013-system-file-extension/request.md),
-[Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/`,
+[Product discovery](../../product/discovery/general.md), `src/Core/VizArchitect.Core/Systems/`,
 `src/Core/VizArchitect.Core/Editing/`, `src/Core/VizArchitect.Core/Storage/`,
 `src/Apps/VizArchitect.App.Desktop/ViewModels/`, `src/Apps/VizArchitect.App.Desktop/Views/`

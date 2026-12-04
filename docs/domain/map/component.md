@@ -78,7 +78,7 @@ about different systems.
 **Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 003](../../../specs/003-component-build-units/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
-[Product discovery](../../product/discovery.md), [Design notes](../../product/design-notes.md),
+[Product discovery](../../product/discovery/general.md), [Design notes](../../product/design-notes.md),
 `src/Core/VizArchitect.Core/Systems/`, `src/Core/VizArchitect.Core/Editing/Changes/`,
 `src/Core/VizArchitect.Core/Storage/`, `src/Apps/VizArchitect.App.Desktop/ViewModels/`,
 `src/Apps/VizArchitect.App.Desktop/Map/`

@@ -5,7 +5,7 @@ code. Once a note's code exists, it gets a proper architecture doc under `docs/a
 (for example, through `/mich-docs-init-module-architecture` for a module), and the note points to
 that doc instead.
 
-Product decisions these notes rely on live in [discovery.md](discovery.md).
+Product decisions these notes rely on live in [discovery/general.md](discovery/general.md).
 
 _Started 2026-11-24._
 

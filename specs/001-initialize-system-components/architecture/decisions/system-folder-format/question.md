@@ -41,10 +41,10 @@ back. The folder needs a file layout.
 
 | Current state | Where |
 |---|---|
-| A system is a folder of files with a root index file | `docs/product/discovery.md:164-169` |
-| The folder holds the actual state and, later, plans as diffs | `docs/product/discovery.md:176-179` |
-| Files should be readable, but speed wins | `docs/product/discovery.md:180-181` |
-| Nothing machine-specific goes in the folder | `docs/product/discovery.md:172` |
+| A system is a folder of files with a root index file | `docs/product/discovery/general.md:164-169` |
+| The folder holds the actual state and, later, plans as diffs | `docs/product/discovery/general.md:176-179` |
+| Files should be readable, but speed wins | `docs/product/discovery/general.md:180-181` |
+| Nothing machine-specific goes in the folder | `docs/product/discovery/general.md:172` |
 | No code exists yet | — |
 
 ## What's fixed

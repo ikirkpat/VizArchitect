@@ -73,7 +73,7 @@ folder is the one as of the last save.
 [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
-[Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/SoftwareSystem.cs`,
+[Product discovery](../../product/discovery/general.md), `src/Core/VizArchitect.Core/Systems/SoftwareSystem.cs`,
 `src/Core/VizArchitect.Core/Storage/`, `src/Core/VizArchitect.Core/Editing/OpenSystem.cs`,
 `src/Apps/VizArchitect.App.Desktop/ViewModels/SystemMapViewModel.cs`,
 `src/Apps/VizArchitect.App.Desktop/Text/MapText.cs`

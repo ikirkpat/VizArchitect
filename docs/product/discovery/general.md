@@ -3,7 +3,7 @@
 Running notes from product discovery. This is not a spec or a design. It records what we've decided,
 what we're unsure about, and what still needs answers.
 
-Early design decisions (before any code exists) live in [design-notes.md](design-notes.md).
+Early design decisions (before any code exists) live in [design-notes.md](../design-notes.md).
 
 Each decision is tagged with the question that settled it (Q1 to Q45, or Contradictions A to C from
 the review). Bullets under **"What follows from this (our reading, not confirmed)"** are our
@@ -299,7 +299,7 @@ the code; the user can override them", along with Q5 and Q35._
 
 ### From the user journeys
 
-Gaps found by walking through the [user journeys](user-journeys.md) (G1 to G9):
+Gaps found by walking through the [user journeys](../user-journeys.md) (G1 to G9):
 
 - **G1: Creating a system folder.** The user picks where the folder goes and where the code is.
   _(Updated by U2: adapters are no longer detected. The user selects one for each build unit

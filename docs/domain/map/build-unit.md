@@ -139,6 +139,6 @@ of the system "external build units"; they're owned, and aren't
 [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Request 011](../../../specs/011-jump-to-code/request.md),
-[Product discovery](../../product/discovery.md), `src/Core/VizArchitect.Core/Systems/`,
+[Product discovery](../../product/discovery/general.md), `src/Core/VizArchitect.Core/Systems/`,
 `src/Core/VizArchitect.Core/Editing/`, `src/Core/VizArchitect.Core/Storage/`,
 `src/Apps/VizArchitect.App.Desktop/ViewModels/`, `src/Apps/VizArchitect.App.Desktop/Views/`
