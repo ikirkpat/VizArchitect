@@ -26,6 +26,10 @@ public sealed class AnswerWriter
   private const string EmptyAnswerText = "ok";
   private const string PlanLineFormat = "plan: {0}";
 
+  // A method flow nests four levels of JSON for each step down (node, branches, branch, nodes),
+  // and a real flow with every used member open goes far deeper than the serializer's usual 64.
+  private const int MaxJsonDepth = 4096;
+
   // Answers go to a terminal or an agent, never into a web page, so quotes, apostrophes and angle
   // brackets are written as they are rather than escaped for HTML.
   private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
@@ -34,6 +38,7 @@ public sealed class AnswerWriter
     IndentSize = 2,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    MaxDepth = MaxJsonDepth,
   };
 
   private readonly TextWriter output;

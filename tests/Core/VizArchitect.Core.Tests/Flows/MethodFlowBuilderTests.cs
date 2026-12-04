@@ -90,6 +90,27 @@ public class MethodFlowBuilderTests
   }
 
   [Fact]
+  public void Build_ArrowBack_IsAMemberUseStep()
+  {
+    // Given
+    CodeNode service = Type("T:Orders.Service", "Service");
+    CodeKey placeKey = CodeKey.Parse("M:Orders.Service.Place");
+    CodeKey loadKey = CodeKey.Parse("M:Orders.Service.Load");
+    CodeNode load = Member(loadKey.Value, "Load()", service, FlowOf(FlowStep.ForMemberUse("0", LinkEnd.ForCode(ItemKind.Member, Api, placeKey), 20)));
+    CodeNode place = Member(placeKey.Value, "Place()", service, FlowOf(FlowStep.ForMemberUse("0", LinkEnd.ForCode(ItemKind.Member, Api, loadKey), 10)));
+    SoftwareSystem system = SystemWithApiCode(service, load, place);
+
+    // When
+    MethodFlowTree tree = Build(system, place);
+
+    // Then
+    FlowTreeNode loadNode = Assert.Single(Assert.Single(tree.Root.Branches).Nodes);
+    FlowTreeNode arrowBack = Assert.Single(Assert.Single(loadNode.Branches).Nodes);
+    Assert.Equal(FlowNodeKind.ArrowBack, arrowBack.Kind);
+    Assert.Equal(FlowNodeKind.MemberUse, arrowBack.StepKind);
+  }
+
+  [Fact]
   public void Build_ExternalMember_IsALeaf()
   {
     // Given
@@ -165,6 +186,27 @@ public class MethodFlowBuilderTests
     FlowTreeNode emailNode = Assert.Single(decision.Branches[0].Nodes);
     Assert.Equal(new CodeBoxKey(Api, emailSend.Key), emailNode.Box);
     Assert.Equal(new CodeBoxKey(Api, save.Key), Assert.Single(Assert.Single(emailNode.Branches).Nodes).Box);
+  }
+
+  [Fact]
+  public void Build_InterfaceUse_IsAMemberUseStepDrawnAsADecision()
+  {
+    // Given
+    CodeNode service = Type("T:Orders.Service", "Service");
+    CodeNode notifier = new CodeNode(CodeKey.Parse("T:Orders.INotifier"), CodeNodeKind.Type, "«interface»", "INotifier", null, null);
+    CodeNode send = Member("M:Orders.INotifier.Send", "Send()", notifier);
+    CodeNode email = Type("T:Orders.Email", "Email");
+    CodeNode emailSend = Member("M:Orders.Email.Send", "Send()", email, FlowOf(FlowStep.ForExit("0", "return", 30)));
+    CodeNode place = Member("M:Orders.Service.Place", "Place()", service, FlowOf(FlowStep.ForMemberUse("0", UseOf(send), 10)));
+    SoftwareSystem system = SystemWithApiCode(new[] { Implements(email, notifier) }, service, notifier, send, email, emailSend, place);
+
+    // When
+    MethodFlowTree tree = Build(system, place);
+
+    // Then
+    FlowTreeNode decision = Assert.Single(Assert.Single(tree.Root.Branches).Nodes);
+    Assert.Equal(FlowNodeKind.Decision, decision.Kind);
+    Assert.Equal(FlowNodeKind.MemberUse, decision.StepKind);
   }
 
   [Fact]

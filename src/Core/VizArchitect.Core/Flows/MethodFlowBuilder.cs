@@ -151,6 +151,12 @@ public sealed class MethodFlowBuilder
     return node with { CanCollapse = hasChildren };
   }
 
+  // A used member's node is a member use step only when it stands for a step of the code.
+  private static FlowNodeKind? MemberUseKindOf(FlowStepKey? stepKey)
+  {
+    return stepKey is null ? null : FlowNodeKind.MemberUse;
+  }
+
   // A node the screen collapsed, with nothing built below it. It's only marked collapsed when it
   // had something below it to hide.
   private static FlowTreeNode Closed(FlowTreeNode node, bool hasChildren)
@@ -184,7 +190,10 @@ public sealed class MethodFlowBuilder
     }
 
     string name = step.Name ?? step.Text ?? string.Empty;
-    FlowTreeNode node = new FlowTreeNode(path, FlowCopyKeys.OfStep(stepKey), step.Kind, name, step.Text, null, NoTreeBranches, stepKey, step.Line);
+    FlowTreeNode node = new FlowTreeNode(path, FlowCopyKeys.OfStep(stepKey), step.Kind, name, step.Text, null, NoTreeBranches, stepKey, step.Line)
+    {
+      StepKind = step.Kind,
+    };
     if (collapsed.Contains(path))
     {
       return Closed(node, HasShownSteps(step.Branches));
@@ -220,7 +229,10 @@ public sealed class MethodFlowBuilder
     IReadOnlyList<CodeBoxKey> implementations,
     string path)
   {
-    FlowTreeNode node = new FlowTreeNode(path, FlowCopyKeys.OfMember(used), FlowNodeKind.Decision, NameOf(used), null, used, NoTreeBranches, stepKey, step.Line);
+    FlowTreeNode node = new FlowTreeNode(path, FlowCopyKeys.OfMember(used), FlowNodeKind.Decision, NameOf(used), null, used, NoTreeBranches, stepKey, step.Line)
+    {
+      StepKind = FlowNodeKind.MemberUse,
+    };
     if (collapsed.Contains(path))
     {
       return Closed(node, true);
@@ -257,6 +269,7 @@ public sealed class MethodFlowBuilder
       FlowTreeNode arrowBack = new FlowTreeNode(path, copyKey, FlowNodeKind.ArrowBack, NameOf(used), null, used, NoTreeBranches, stepKey, line)
       {
         LoopsBackTo = earlierPath,
+        StepKind = MemberUseKindOf(stepKey),
       };
 
       if (collapsed.Contains(path))
@@ -268,7 +281,10 @@ public sealed class MethodFlowBuilder
     }
 
     MethodFlow? usedFlow = OwnedFlowOf(used);
-    FlowTreeNode node = new FlowTreeNode(path, copyKey, FlowNodeKind.MemberUse, NameOf(used), null, used, NoTreeBranches, stepKey, line);
+    FlowTreeNode node = new FlowTreeNode(path, copyKey, FlowNodeKind.MemberUse, NameOf(used), null, used, NoTreeBranches, stepKey, line)
+    {
+      StepKind = MemberUseKindOf(stepKey),
+    };
     bool hasOwnSteps = usedFlow is not null && HasShownSteps(usedFlow.Steps);
     if (collapsed.Contains(path))
     {

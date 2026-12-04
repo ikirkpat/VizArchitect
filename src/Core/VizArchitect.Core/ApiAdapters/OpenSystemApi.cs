@@ -388,7 +388,8 @@ public sealed class OpenSystemApi : IOpenSystem
   {
     CodeOwner codeOwner = SystemMapper.ToDomain(owner);
     ItemId? adapterId = AdapterIdOf(codeOwner);
-    CodeKey key = planningHelp.KeyFor(adapterId, parent, kind, kindLabel, name, details);
+    IReadOnlyCollection<CodeKey> knownTypes = ShownSystem.TypeKeys();
+    CodeKey key = planningHelp.KeyFor(adapterId, parent, kind, kindLabel, name, details, knownTypes);
     string shownName = planningHelp.NameFor(adapterId, kind, kindLabel, name, details);
     Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(kind), codeOwner, key);
     ApplyPlanOnlyEdit(Planning.PlanEditKind.Add, item, CodeNodeFields(key, kindLabel, shownName, description, parent, details, null));
@@ -409,7 +410,8 @@ public sealed class OpenSystemApi : IOpenSystem
     CodeKey key = current.Key;
     if (ChangesItsKey(current, kindLabel, shownName, details))
     {
-      key = planningHelp.KeyFor(adapterId, parent, current.Kind, kindLabel, name, details);
+      IReadOnlyCollection<CodeKey> knownTypes = ShownSystem.TypeKeys();
+      key = planningHelp.KeyFor(adapterId, parent, current.Kind, kindLabel, name, details, knownTypes);
     }
 
     Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(current.Kind), owner, current.Key);

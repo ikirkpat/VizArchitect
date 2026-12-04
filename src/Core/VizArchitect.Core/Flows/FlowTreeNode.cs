@@ -40,4 +40,11 @@ public sealed record FlowTreeNode(
 
   /// <summary>Whether it has anything below it to collapse.</summary>
   public bool CanCollapse { get; init; }
+
+  /// <summary>
+  /// For a step, the kind it has in its member's code, which a plan edits it as: a member use
+  /// drawn as a decision over implementations or as an arrow back is still a member use. Null for
+  /// nodes that aren't steps.
+  /// </summary>
+  public FlowNodeKind? StepKind { get; init; }
 }

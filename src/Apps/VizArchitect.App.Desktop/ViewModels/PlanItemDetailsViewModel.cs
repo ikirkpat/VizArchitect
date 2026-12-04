@@ -110,7 +110,9 @@ public partial class PlanItemDetailsViewModel : ObservableObject
   /// <summary>The code item's detail fields, from the planning help.</summary>
   public ObservableCollection<PlanDetailFieldViewModel> Details { get; } = new ObservableCollection<PlanDetailFieldViewModel>();
 
-  private FlowNodeKind? StepKind => selectedStep?.Kind ?? (draftItem?.Kind == PaletteItemKind.MemberUse ? FlowNodeKind.MemberUse : null);
+  // A step is edited as the kind it has in the code, not the kind it's drawn as: a member use
+  // drawn as a decision over implementations is still a member use.
+  private FlowNodeKind? StepKind => selectedStep?.StepKind ?? selectedStep?.Kind ?? (draftItem?.Kind == PaletteItemKind.MemberUse ? FlowNodeKind.MemberUse : null);
 
   private PaletteItemKind? ShownKind
   {
@@ -269,9 +271,10 @@ public partial class PlanItemDetailsViewModel : ObservableObject
   private void ApplyToStep(FlowNodeDto step)
   {
     FlowStepRef stepRef = step.Step!.Value;
-    CodeBoxRef? uses = step.Kind == FlowNodeKind.MemberUse ? UsesPicker.Picked ?? step.Box : null;
-    string? name = step.Kind == FlowNodeKind.InnerFunction ? step.Name : null;
-    FlowStepDraft draft = new FlowStepDraft(stepRef.Member, step.Kind, uses, OptionalTextOf(StepText), name, new FlowPlace(null, 0, null));
+    FlowNodeKind kind = step.StepKind ?? step.Kind;
+    CodeBoxRef? uses = kind == FlowNodeKind.MemberUse ? UsesPicker.Picked ?? step.Box : null;
+    string? name = kind == FlowNodeKind.InnerFunction ? step.Name : null;
+    FlowStepDraft draft = new FlowStepDraft(stepRef.Member, kind, uses, OptionalTextOf(StepText), name, new FlowPlace(null, 0, null));
     openSystem.EditFlowStep(stepRef, draft);
   }
 

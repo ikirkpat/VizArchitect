@@ -149,6 +149,26 @@ public class PlanItemDetailsViewModelTests
   }
 
   [Fact]
+  public void Step_InterfaceUseDrawnAsADecision_EditsItAsAMemberUse()
+  {
+    // Given
+    FakeOpenSystem openSystem = SystemWithPlanOpen();
+    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem);
+    CodeBoxRef send = CodeBoxRef.ForNode(PlaceMember.Owner, CodeKey.Parse("M:Shop.INotifier.Send"));
+    FlowNodeDto notify = new FlowNodeDto("0.0.0", "member:send", FlowNodeKind.Decision, "Send()", null, send, null, Array.Empty<FlowBranchDto>(), null, false, false, null, null, new FlowStepRef(PlaceMember, "0"), FlowNodeKind.MemberUse);
+    details.Select(MapBoxViewModel.ForFlowNode(notify));
+
+    // When
+    details.ApplyCommand.Execute(null);
+
+    // Then
+    Assert.True(details.HasUses);
+    Assert.False(details.HasStepText);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(new FlowStepDraft(PlaceMember, FlowNodeKind.MemberUse, send, null, null, new FlowPlace(null, 0, null)), write.Arguments[1]);
+  }
+
+  [Fact]
   public void Step_Refused_ShowsReasonUnderFields()
   {
     // Given

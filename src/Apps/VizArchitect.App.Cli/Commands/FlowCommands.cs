@@ -66,7 +66,7 @@ public sealed class FlowCommands
       return runner.Read(call, openSystem =>
       {
         CodeBoxRef member = ScopeText.ParseBox(memberText);
-        MethodFlowRequest request = new MethodFlowRequest(member, Array.Empty<string>(), Array.Empty<string>(), true, showsPlatformLibraries);
+        MethodFlowRequest request = new MethodFlowRequest(member, Array.Empty<string>(), Array.Empty<string>(), false, showsPlatformLibraries);
         MethodFlowDto flow = openSystem.MethodFlowFor(request);
         return OutputMapper.FlowOf(member, flow);
       });
@@ -104,7 +104,8 @@ public sealed class FlowCommands
     return command;
   }
 
-  // Options left out keep what the step has.
+  // Options left out keep what the step has. A step is edited as the kind it has in the code,
+  // which a member use drawn as a decision over implementations or an arrow back doesn't show.
   private Command BuildEdit()
   {
     Argument<string> memberArgument = MemberArgument();
@@ -121,10 +122,11 @@ public sealed class FlowCommands
         {
           FlowStepRef step = StepOf(parseResult, memberArgument, stepArgument);
           FlowNodeDto current = CurrentStep(openSystem, step);
-          CodeBoxRef? uses = current.Kind == FlowNodeKind.MemberUse ? content.UsesIn(parseResult) ?? current.Box : null;
+          FlowNodeKind kind = current.StepKind ?? current.Kind;
+          CodeBoxRef? uses = kind == FlowNodeKind.MemberUse ? content.UsesIn(parseResult) ?? current.Box : null;
           string? text = OptionalText.Edited(parseResult.GetValue(content.Text), current.Text);
-          string? name = current.Kind == FlowNodeKind.InnerFunction ? parseResult.GetValue(content.Name) ?? current.Name : null;
-          FlowStepDraft draft = new FlowStepDraft(step.Member, current.Kind, uses, text, name, new FlowPlace(null, 0, null));
+          string? name = kind == FlowNodeKind.InnerFunction ? parseResult.GetValue(content.Name) ?? current.Name : null;
+          FlowStepDraft draft = new FlowStepDraft(step.Member, kind, uses, text, name, new FlowPlace(null, 0, null));
           openSystem.EditFlowStep(step, draft);
         },
         openSystem => new EmptyOutput());

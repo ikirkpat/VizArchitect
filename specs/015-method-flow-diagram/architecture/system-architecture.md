@@ -114,8 +114,10 @@ No new services, projects or test projects. Every part goes into a project that 
     member below the top starts with its own flow closed, unless it's in `Opened`. Its passed
     inner functions still show. `MethodFlowBuilder` builds nothing under a closed node, so a
     first read covers only the scoped method's own steps. The flow level keeps `opened` and
-    `collapsed` while the system is open (OQ31). `flow show` sends `OpensUsedMembers` true and
-    still prints the whole flow.
+    `collapsed` while the system is open (OQ31). `flow show` first sent `OpensUsedMembers` true
+    and printed the whole flow. Changed later on 2026-12-04: on a real member that answer was
+    hundreds of megabytes, so `flow show` now sends it false and prints one level at a time,
+    as the desktop starts. An agent walks further with `flow show` on a used member's `uses`.
   - *Class boxes.* Double-clicking a class box runs `MethodFlowLevelViewModel.OpenClassBox`. A
     type of the system's own code opens its code level through `OpenCode`, as on other levels.
     An external type says why it can't.

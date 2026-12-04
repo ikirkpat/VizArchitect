@@ -390,7 +390,10 @@ $ vizarchitect link targets system --point system-dependency
 
 ### `link add <source> <target>`
 
-Adds a link.
+Adds a link. In a plan, the ends can also be types or members, written
+`node:<build-unit or package>#<code key>`. That's how a plan says a planned class implements an
+interface or inherits a base class, so method flows show it as one of the interface's
+implementations.
 
 - **Takes:** `<source>`, `<target>`, `--source-point` **required**, `--target-point`
   **required**, `--pattern` **required** (the pattern's ID), `--session`.
@@ -403,6 +406,10 @@ $ vizarchitect link add system external-system:stripe --source-point system-depe
 { "ok": true, "result": { "link": { "source": "system", "sourcePoint": "system-dependency",
   "target": "external-system:stripe", "targetPoint": "system-dependency-target",
   "pattern": "calls out to", "patternId": "calls-out-to", "isFromCode": false } } }
+```
+
+```console
+$ vizarchitect link add 'node:build-unit:orders/api#T:Shop.EmailNotifier' 'node:build-unit:orders/api#T:Shop.INotifier' --source-point type --target-point interface --pattern implements --plan add-payments
 ```
 
 ### `link remove <source> <target>`
@@ -669,8 +676,10 @@ and inner functions, and the members it uses. A plan can add, change, move and r
 
 ### `flow show <member>`
 
-Shows a member's method flow as a tree, each member it uses with its own flow below it, as the
-method flow level does in the desktop app.
+Shows a member's method flow as a tree, one level at a time, as the method flow level starts in
+the desktop app: the member's own steps, with each member it uses closed (`isCollapsed: true`,
+showing only the inner functions passed to it). To walk further, run `flow show` again on a used
+member's `uses`; only what's walked into is read.
 
 - **Takes:** `<member>`, `--platform-libraries` (also show members of platform libraries).
 - **Prints:** `{ member, path, root, classBoxes }`. `root` is the node for the member, and every
@@ -688,7 +697,7 @@ $ vizarchitect flow show node:build-unit:orders/api#M:Shop.Orders.Order.Place --
       "branches": [ { "label": "order.IsValid", "nodes": [
         { "path": "0.0.0.0.0", "copyKey": "member:save", "kind": "member-use", "name": "Save()",
           "uses": "node:build-unit:orders/api#M:Shop.Orders.Store.Save", "classBox": "box-0", "step": "0.0",
-          "isCollapsed": false, "branches": [], "planStatus": ["new"] } ] } ] } ] } ] },
+          "isCollapsed": true, "branches": [], "planStatus": ["new"] } ] } ] } ] } ] },
   "classBoxes": [ { "id": "box-0", "label": "Orders API › Shop.Orders.Store", "type": "node:build-unit:orders/api#T:Shop.Orders.Store" } ] } }
 ```
 

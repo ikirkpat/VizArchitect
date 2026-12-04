@@ -802,6 +802,21 @@ public class OpenSystemApiTests
   }
 
   [Fact]
+  public void MethodFlowFor_Step_SaysWhatKindOfStepItIs()
+  {
+    // Given
+    OpenSystemApi api = ApiWithPlaceUsingSave(out CodeOwnerRef owner, out CodeNode place, out _);
+    MethodFlowRequest request = new MethodFlowRequest(CodeBoxRef.ForNode(owner, place.Key), Array.Empty<string>(), Array.Empty<string>(), true, false);
+
+    // When
+    MethodFlowDto flow = api.MethodFlowFor(request);
+
+    // Then
+    Assert.Equal(FlowNodeKind.Decision, flow.Root.Branches[0].Nodes[1].StepKind);
+    Assert.Null(flow.Root.StepKind);
+  }
+
+  [Fact]
   public void MethodFlowFor_Member_HasASpotAtItsDeclaration()
   {
     // Given

@@ -122,6 +122,10 @@ List what a link from a source point could end at, and why not when it can't.
 .BI "link remove " "source target"
 Add or remove a link; both need
 .BR \-\-source-point ", " \-\-target-point " and " \-\-pattern .
+In a plan, an end can be a type or member,
+.BR node: \fIbuild-unit\fR # \fIcode key\fR,
+such as a planned class that implements an interface
+.RB ( "\-\-source-point type \-\-target-point interface \-\-pattern implements" ).
 .TP
 .B patterns list
 List the integration patterns, and the source points on each kind of item.
@@ -246,7 +250,14 @@ the file, and the line of a type or member, or why it can't be opened.
 .TP
 .BI "flow show " member
 Show a member's method flow as a tree: its decisions, loops, try blocks, exits and the members it
-uses, each used member with its own flow below it.
+uses, one level at a time: each used member starts closed
+.RB ( isCollapsed ),
+showing only the inner functions passed to it.
+Run
+.B flow show
+on its
+.B uses
+to walk into its own flow.
 .I member
 is written as code boxes are
 .RI ( "node:<build unit>#<code key>" ).

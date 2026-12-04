@@ -369,6 +369,43 @@ public class OpenSystemApiPlanTests
   }
 
   [Fact]
+  public void AddCodeNode_ParameterOfATypeTheSystemHas_GivesTheLanguageThatType()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    openSystem.System.EditBuildUnit(Orders, ApiId, ApiId, "Orders API", null, null, ItemId.Parse("csharp"));
+    OpenSystemApi api = NewApiWithHelp(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    Dictionary<string, string> details = new Dictionary<string, string> { ["parameters"] = "Order" };
+
+    // When
+    api.AddCodeNode(ApiOwner, CodeKey.Parse("T:Shop.Root"), CodeNodeKind.Member, "method", "Bill", null, details);
+
+    // Then
+    CodeKey key = CodeKey.Parse("T:Shop.Root.Bill(T:Shop.Orders.Order)");
+    Assert.NotNull(openSystem.PlannedView!.Shown.CodeNodeOf(CodeOwner.ForBuildUnit(Orders, ApiId), key));
+  }
+
+  [Fact]
+  public void AddCodeNode_ParameterOfAPlannedType_GivesTheLanguageThatType()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    openSystem.System.EditBuildUnit(Orders, ApiId, ApiId, "Orders API", null, null, ItemId.Parse("csharp"));
+    OpenSystemApi api = NewApiWithHelp(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.AddCodeNode(ApiOwner, CodeKey.Parse("N:Shop.Orders"), CodeNodeKind.Type, "class", "Invoice", null, NoDetails);
+    Dictionary<string, string> details = new Dictionary<string, string> { ["parameters"] = "Invoice" };
+
+    // When
+    api.AddCodeNode(ApiOwner, CodeKey.Parse("T:Shop.Root"), CodeNodeKind.Member, "method", "Bill", null, details);
+
+    // Then
+    CodeKey key = CodeKey.Parse("T:Shop.Root.Bill(N:Shop.Orders.Invoice)");
+    Assert.NotNull(openSystem.PlannedView!.Shown.CodeNodeOf(CodeOwner.ForBuildUnit(Orders, ApiId), key));
+  }
+
+  [Fact]
   public void EditCodeNode_AMemberWithItsShownName_KeepsItsKey()
   {
     // Given

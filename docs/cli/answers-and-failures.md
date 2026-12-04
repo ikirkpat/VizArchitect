@@ -275,7 +275,7 @@ have nothing to report. Run `flow show` to see a flow step change.
 | `root.branches.label` | What leads into the branch, such as a condition or `else`. Left out with none. |
 | `root.branches.nodes` | The nodes in the branch, in order. |
 | `root.loopsBackTo` | On an arrow back, the path of the node further up it points to. |
-| `root.isCollapsed` | Whether the node's branches are hidden. |
+| `root.isCollapsed` | Whether the node's branches are hidden: a used member's own flow isn't shown here; run `flow show` on its `uses` to walk into it. |
 | `root.code` | Where its code is, as on a `map show` box. |
 | `root.step` | The step's key in its member's flow, as `flow edit`, `move`, `remove` and `revert` take it. Left out on nodes that aren't steps. |
 | `classBoxes` | The boxes for the types whose members the flow uses. |

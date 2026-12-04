@@ -24,7 +24,17 @@ public interface ICodePlanningHelp
   /// <param name="kindLabel">Its label, one of <see cref="Help"/>'s labels for its kind.</param>
   /// <param name="name">Its name.</param>
   /// <param name="details">Its detail fields, by name, as <see cref="Help"/> lists them.</param>
-  CodeKey KeyFor(CodeKey? parent, CodeNodeKind kind, string kindLabel, string name, IReadOnlyDictionary<string, string> details);
+  /// <param name="knownTypes">
+  /// The keys of every type the system has, written or planned, so a type named in its details can
+  /// be found wherever it is.
+  /// </param>
+  CodeKey KeyFor(
+    CodeKey? parent,
+    CodeNodeKind kind,
+    string kindLabel,
+    string name,
+    IReadOnlyDictionary<string, string> details,
+    IReadOnlyCollection<CodeKey> knownTypes);
 
   /// <summary>
   /// The name the map will show for a planned code item once it's written and read by the adapter,

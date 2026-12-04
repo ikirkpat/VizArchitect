@@ -45,7 +45,8 @@ the installed .NET SDK itself (see task T002 in
   labels).
 - **Planning** — `CSharpPlanningHelp` with the helpers for code that isn't written yet:
   `PlannedParameter` (one typed parameter line), `PlannedTypes` (a typed type in its
-  documentation-comment-ID and shown forms), `PlannedOperator` (operator symbols and metadata names)
+  documentation-comment-ID and shown forms), `KnownTypeNames` and `PlannedTypeScope` (where a typed
+  type's short name is looked up), `PlannedOperator` (operator symbols and metadata names)
   and `PlannedNames` (planned names in `NodeNames`' form).
 
 Consumers depend on `ICodeAdapter`, never on `CSharpCodeAdapter`: Core gets every registered
@@ -98,9 +99,10 @@ auto-properties don't.
   doc-comment ID, so it matches the key the adapter reads once the code is written: generic arity
   (`Box`1`, `Map``1`), method type parameters as ``` ``0 ```, `@` for `ref` / `out` / `in`, arrays,
   `System.Nullable{…}` for nullable value types, `op_` names for operators, and `~` and the return
-  type for conversions. Without the code there's nothing to look a type name up in, so built-in and
-  well-known types (`PlannedTypes`) get their full names and any other unqualified type is taken to
-  be in the namespace of the member's type. `PlannedNames` gives the matching name the map shows
+  type for conversions. An unqualified type name is looked up in this order: built-in types; a type
+  the system already has, written or planned (`KnownTypeNames`: the one in the member's type's
+  namespace, otherwise the only one); well-known types (`PlannedTypes`); and last, the namespace of
+  the member's type. `PlannedNames` gives the matching name the map shows
   (`Pay(string, int)`), and a name read back from the map is planned again from the part before
   `(`.
 

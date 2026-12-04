@@ -66,11 +66,18 @@ public sealed class CSharpPlanningHelp : ICodePlanningHelp
   });
 
   /// <inheritdoc />
-  public CodeKey KeyFor(CodeKey? parent, CodeNodeKind kind, string kindLabel, string name, IReadOnlyDictionary<string, string> details)
+  public CodeKey KeyFor(
+    CodeKey? parent,
+    CodeNodeKind kind,
+    string kindLabel,
+    string name,
+    IReadOnlyDictionary<string, string> details,
+    IReadOnlyCollection<CodeKey> knownTypes)
   {
     IReadOnlyList<PlannedParameter> parameters = ParametersOf(details);
     string? returnType = details.GetValueOrDefault(ReturnTypeField);
-    return CodeKeys.For(parent, kind, kindLabel, name, parameters, returnType);
+    KnownTypeNames typeNames = new KnownTypeNames(knownTypes);
+    return CodeKeys.For(parent, kind, kindLabel, name, parameters, returnType, typeNames);
   }
 
   /// <inheritdoc />

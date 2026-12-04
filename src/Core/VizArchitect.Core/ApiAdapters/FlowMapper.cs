@@ -74,7 +74,8 @@ public static class FlowMapper
       node.CanCollapse,
       SpotOf(node, spots),
       planned is null ? null : PlanMapper.StatusOf(planned, PlanItemOf(node)),
-      step);
+      step,
+      node.StepKind);
   }
 
   // A step is its own plan item; the member a flow starts at is a member.

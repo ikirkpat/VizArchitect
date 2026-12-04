@@ -20,6 +20,7 @@ namespace VizArchitect.Core.Api;
 /// <param name="Spot">Where its code is on this machine, or why it can't be opened; null when it has none (a planned step).</param>
 /// <param name="PlanStatus">What the open plan does to it; null with no plan open.</param>
 /// <param name="Step">The step it is in its member's flow, for a plan to change; null for the top and for nodes that aren't steps of their own member's code.</param>
+/// <param name="StepKind">For a step, the kind a plan edits it as, which can differ from <paramref name="Kind"/>: a member use drawn as a decision over implementations or as an arrow back; null for nodes that aren't steps.</param>
 public sealed record FlowNodeDto(
   string Path,
   string CopyKey,
@@ -34,4 +35,5 @@ public sealed record FlowNodeDto(
   bool CanCollapse,
   CodeSpotDto? Spot,
   PlanStatusDto? PlanStatus,
-  FlowStepRef? Step);
+  FlowStepRef? Step,
+  FlowNodeKind? StepKind = null);

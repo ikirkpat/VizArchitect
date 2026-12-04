@@ -174,7 +174,8 @@ public static class CliText
     "system, component:<id>, build-unit:<component>/<id>, package:<name>@<version> or node:<build-unit or package>#<code key>.";
 
   /// <summary>How a link end is written.</summary>
-  public const string LinkEndForms = "system, external-system:<id> or build-unit:<component>/<id>.";
+  public const string LinkEndForms =
+    "system, external-system:<id>, build-unit:<component>/<id>, or a type or member written node:<build-unit or package>#<code key> (in a plan).";
 
   /// <summary>Describes <c>system edit</c>.</summary>
   public const string SystemEditCommand =
@@ -283,7 +284,7 @@ public static class CliText
 
   /// <summary>Describes <c>link add</c>.</summary>
   public const string LinkAddCommand =
-    "Link two build units in one component, or two systems, through a pattern that pairs the points, and save.";
+    "Link two build units in one component, two systems, or (in a plan) two types or members, such as a planned class that implements an interface, through a pattern that pairs the points, and save.";
 
   /// <summary>Describes <c>link remove</c>.</summary>
   public const string LinkRemoveCommand = "Remove a link made by hand, and save.";
@@ -965,7 +966,7 @@ public static class CliText
 
   /// <summary>Describes <c>flow show</c>.</summary>
   public const string FlowShowCommand =
-    "Show a member's method flow as a tree: its decisions, loops, try blocks, exits and the members it uses, each used member with its own flow below it.";
+    "Show a member's method flow as a tree: its own decisions, loops, try blocks, exits and the members it uses, one level at a time. Each used member starts closed (isCollapsed): run flow show on its uses to see its own flow.";
 
   /// <summary>The shape of <c>flow show</c>'s result.</summary>
   public const string FlowShowResult =
@@ -1027,7 +1028,7 @@ public static class CliText
 
   /// <summary>What this result field means.</summary>
   public const string FlowNodeIsCollapsedField =
-    "Whether the node's branches are hidden.";
+    "Whether the node's branches are hidden: a used member's own flow isn't shown here; run flow show on its uses to walk into it.";
 
   /// <summary>What this result field means.</summary>
   public const string FlowNodeStepField =

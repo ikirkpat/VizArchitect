@@ -54,7 +54,7 @@ public class FlowCommandsTests
   }
 
   [Fact]
-  public async Task Show_Member_AsksForEveryUsedMembersOwnFlow()
+  public async Task Show_Member_LeavesEachUsedMembersOwnFlowClosed()
   {
     // Given
     FakeSystemSessions sessions = new FakeSystemSessions();
@@ -67,7 +67,7 @@ public class FlowCommandsTests
 
     // Then
     MethodFlowRequest request = Assert.Single(openSystem.MethodFlowRequests);
-    Assert.True(request.OpensUsedMembers);
+    Assert.False(request.OpensUsedMembers);
     Assert.Empty(request.Opened);
     Assert.Empty(request.Collapsed);
   }
@@ -146,6 +146,26 @@ public class FlowCommandsTests
     Assert.Equal(nameof(IOpenSystem.EditFlowStep), write.Method);
     Assert.Equal(new FlowStepRef(Place, "0"), write.Arguments[0]);
     Assert.Equal(new FlowStepDraft(Place, FlowNodeKind.Decision, null, "order.IsPaid", null, new FlowPlace(null, 0, null)), write.Arguments[1]);
+  }
+
+  [Fact]
+  public async Task Edit_InterfaceUseDrawnAsADecision_ChangesWhatItUses()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutInWithAPlan(sessions);
+    FlowNodeDto notify = new FlowNodeDto("0.0.0", "member:notify", FlowNodeKind.Decision, "Send()", null, Save, null, Array.Empty<FlowBranchDto>(), null, false, false, null, null, new FlowStepRef(Place, "0"), FlowNodeKind.MemberUse);
+    FlowNodeDto root = new FlowNodeDto("0", "member:place", FlowNodeKind.Method, "Place()", null, Place, null, new[] { new FlowBranchDto(null, new[] { notify }) }, null, false, true, null, null, null);
+    openSystem.ScriptMethodFlow(Place, new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), Array.Empty<CodeCrumbDto>()));
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("flow", "edit", PlaceText, "0", "--uses", PlaceText, "--plan", "add-payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(new FlowStepDraft(Place, FlowNodeKind.MemberUse, Place, null, null, new FlowPlace(null, 0, null)), write.Arguments[1]);
   }
 
   [Fact]

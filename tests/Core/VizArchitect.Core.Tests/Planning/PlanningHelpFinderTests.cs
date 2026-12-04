@@ -9,6 +9,8 @@ public class PlanningHelpFinderTests
 {
   private static readonly IReadOnlyDictionary<string, string> NoDetails = new Dictionary<string, string>();
 
+  private static readonly CodeKey[] NoTypes = Array.Empty<CodeKey>();
+
   [Fact]
   public void HelpFor_ABuildUnitWithAHelpedAdapter_GivesItsHelp()
   {
@@ -18,7 +20,7 @@ public class PlanningHelpFinderTests
 
     // When
     CodePlanningInfo info = finder.HelpFor(help.AdapterId);
-    CodeKey key = finder.KeyFor(help.AdapterId, CodeKey.Parse("N:Shop"), CodeNodeKind.Type, "class", "Order", NoDetails);
+    CodeKey key = finder.KeyFor(help.AdapterId, CodeKey.Parse("N:Shop"), CodeNodeKind.Type, "class", "Order", NoDetails, NoTypes);
 
     // Then
     Assert.Same(help.Help, info);
@@ -51,8 +53,8 @@ public class PlanningHelpFinderTests
     PlanningHelpFinder finder = new PlanningHelpFinder(Array.Empty<ICodePlanningHelp>());
 
     // When
-    CodeKey top = finder.KeyFor(null, null, CodeNodeKind.Namespace, "«namespace»", "Shop", NoDetails);
-    CodeKey inside = finder.KeyFor(null, top, CodeNodeKind.Type, "«type»", "Order", NoDetails);
+    CodeKey top = finder.KeyFor(null, null, CodeNodeKind.Namespace, "«namespace»", "Shop", NoDetails, NoTypes);
+    CodeKey inside = finder.KeyFor(null, top, CodeNodeKind.Type, "«type»", "Order", NoDetails, NoTypes);
 
     // Then
     Assert.Equal(CodeKey.Parse("Shop"), top);
