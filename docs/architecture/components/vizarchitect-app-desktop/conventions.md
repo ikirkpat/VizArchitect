@@ -104,7 +104,8 @@ files it reads and writes through `VizArchitect.Core`.
   kind of item the level shown can hold, dragged onto the map), the change list on the left (a
   tree; clicking an entry goes to it the way a Find result does; each entry has Revert Change),
   and the details panel on the right (the fields of a palette draft or a selected planned code
-  item or package). The change list and details panel collapse. All three are hidden with no plan
+  item or package). The change list and details panel collapse. Dragging the change list's right
+  edge resizes it (screen state, never saved). All three are hidden with no plan
   open. On a method flow, the palette offers member use, decision, loop, try block and exit;
   dropping one on a node puts it after that node (on the member at the top, first in its flow; on
   a branch's line, first in that branch). A member use opens a draft in the details panel to pick

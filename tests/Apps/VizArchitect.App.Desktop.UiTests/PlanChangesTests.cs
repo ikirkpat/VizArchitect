@@ -68,6 +68,30 @@ public class PlanChangesTests
     Assert.Equal(new object?[] { PlanItemRef.ForComponent(OrdersId) }, write.Arguments);
   }
 
+  [AvaloniaFact]
+  public async Task DragTheRightEdge_WidensTheChangeList()
+  {
+    // Given
+    (MainWindowViewModel viewModel, FakeOpenSystem openSystem) = NewShopWithApi();
+    MainWindow window = await OpenShop(viewModel);
+    Settle(window, () => openSystem.OpenPlan(PlanId));
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    PlanChangesPanel panel = mapView.FindControl<PlanChangesPanel>(SystemMapView.PlanChangesName)!;
+    Border grip = panel.FindControl<Border>(PlanChangesPanel.ResizeGripName)!;
+    double widthBefore = panel.Bounds.Width;
+    Point start = grip.TranslatePoint(grip.Bounds.Center - grip.Bounds.Position, window)!.Value;
+    Point end = start + new Point(100, 0);
+
+    // When
+    window.MouseDown(start, MouseButton.Left);
+    window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+    window.MouseUp(end, MouseButton.Left);
+    Settle(window, () => { });
+
+    // Then
+    Assert.Equal(widthBefore + 100, panel.Bounds.Width);
+  }
+
   private static Button JumpButtonNamed(PlanChangesPanel panel, string name)
   {
     return panel.GetVisualDescendants()
