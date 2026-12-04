@@ -35,7 +35,7 @@ public class MismatchTests
     bool isShownBefore = bar.IsVisible;
 
     // When
-    viewModel.Map!.Level.SelectedLine = viewModel.Map.Level.Lines[0];
+    viewModel.Map!.Level.Selection.Replace(viewModel.Map.Level.Lines[0]);
     Dispatcher.UIThread.RunJobs();
     bool isShownAfterSelect = bar.IsVisible;
     string? shownText = text.Text;
@@ -62,7 +62,7 @@ public class MismatchTests
     MapCanvas canvas = mapView.FindControl<MapCanvas>(SystemMapView.CanvasName)!;
 
     // When
-    viewModel.Map!.Level.SelectedLine = viewModel.Map.Level.Lines[0];
+    viewModel.Map!.Level.Selection.Replace(viewModel.Map.Level.Lines[0]);
     Dispatcher.UIThread.RunJobs();
 
     // Then
@@ -82,7 +82,7 @@ public class MismatchTests
     TextBlock text = mapView.FindControl<TextBlock>(SystemMapView.MismatchTextName)!;
 
     // When
-    viewModel.Map!.Level.SelectedLine = viewModel.Map.Level.Lines[0];
+    viewModel.Map!.Level.Selection.Replace(viewModel.Map.Level.Lines[0]);
     Dispatcher.UIThread.RunJobs();
 
     // Then

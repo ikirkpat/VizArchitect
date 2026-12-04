@@ -107,7 +107,6 @@ public sealed partial class MapCanvas : Control
   private PointerDrag drag = PointerDrag.None;
   private Point dragStartPosition;
   private Point lastPointerPosition;
-  private Point draggedBoxStartTopLeft;
 
   static MapCanvas()
   {
@@ -130,6 +129,7 @@ public sealed partial class MapCanvas : Control
     None,
     Panning,
     MovingBox,
+    SelectingArea,
   }
 
   /// <summary>
@@ -139,21 +139,6 @@ public sealed partial class MapCanvas : Control
   {
     get => GetValue(LevelProperty);
     set => SetValue(LevelProperty, value);
-  }
-
-  /// <summary>
-  /// The selected box on the level shown, if any. Clicking a box selects it.
-  /// </summary>
-  public MapBoxViewModel? SelectedBox
-  {
-    get => Level?.SelectedBox;
-    private set
-    {
-      if (Level is not null)
-      {
-        Level.SelectedBox = value;
-      }
-    }
   }
 
   /// <summary>
@@ -287,6 +272,7 @@ public sealed partial class MapCanvas : Control
     DrawLineLabels(context);
     DrawHoverIcons(context);
     DrawLinkBeingDrawn(context);
+    DrawSelectionArea(context);
   }
 
   /// <inheritdoc />
@@ -355,19 +341,15 @@ public sealed partial class MapCanvas : Control
       return;
     }
 
-    SelectedBox = pressedBox;
-    if (pressedBox is null && Level is not null)
-    {
-      Level.SelectedLine = null;
-    }
-
-
     PointerPointProperties buttons = args.GetCurrentPoint(this).Properties;
     if (buttons.IsRightButtonPressed)
     {
+      Level?.SelectForMenu(pressedBox);
       OpenMenu(pressedAt, pressedBox);
       return;
     }
+
+    SelectPressed(args, pressedBox);
 
     if (buttons.IsLeftButtonPressed && HandleTogglePress(pressedBox, pressedAt))
     {
@@ -383,6 +365,12 @@ public sealed partial class MapCanvas : Control
     if (args.ClickCount == DoubleClickCount && pressedBox is not null)
     {
       OpenBox(pressedBox);
+      return;
+    }
+
+    if (pressedBox is null && IsTogglePress(args))
+    {
+      StartSelectionArea(args);
       return;
     }
 
@@ -413,7 +401,12 @@ public sealed partial class MapCanvas : Control
 
     if (drag == PointerDrag.MovingBox)
     {
-      MoveDraggedBox(pointerPosition);
+      MoveDraggedBoxes(pointerPosition);
+    }
+
+    if (drag == PointerDrag.SelectingArea)
+    {
+      GrowSelectionArea(pointerPosition);
     }
 
     lastPointerPosition = pointerPosition;
@@ -440,9 +433,15 @@ public sealed partial class MapCanvas : Control
       return;
     }
 
+    if (drag == PointerDrag.SelectingArea)
+    {
+      FinishSelectionArea();
+    }
+
     if (drag == PointerDrag.MovingBox)
     {
-      DropDraggedStep(args.GetPosition(this));
+      DropDraggedStep(MapPointOf(args));
+      FinishMovingBoxes(MapPointOf(args));
     }
 
     drag = PointerDrag.None;
@@ -450,20 +449,28 @@ public sealed partial class MapCanvas : Control
   }
 
   // On a method flow, a step dragged onto another node moves there in its member's flow. The drag
-  // itself only moves the box on screen; Core is asked once, on release.
-  private void DropDraggedStep(Point pointerPosition)
+  // itself only moves the box on screen; Core is asked once, on release. Only a drag of one step
+  // moves it.
+  private void DropDraggedStep(Point releasePoint)
   {
-    if (Level is not MethodFlowLevelViewModel flow || SelectedBox?.FlowPath is null || !IsPastDragThreshold(pointerPosition - dragStartPosition))
+    if (Level is not MethodFlowLevelViewModel flow || !isPastDragThreshold || draggedKeys.Count != 1)
     {
       return;
     }
 
-    string? targetKey = current.Placements.BoxAt(Viewport.ToMapPoint(pointerPosition), SelectedBox.Key);
+    MapBoxViewModel? dragged = BoxWithKey(draggedKeys[0]);
+    if (dragged?.FlowPath is null)
+    {
+      return;
+    }
+
+    string? targetKey = current.Placements.BoxAt(releasePoint, dragged.Key);
     if (BoxWithKey(targetKey) is MapBoxViewModel target && target.FlowPath is not null)
     {
-      flow.MoveStep(SelectedBox, target);
+      flow.MoveStep(dragged, target);
     }
   }
+
 
   private static double FiniteOrZero(double length)
   {
@@ -477,19 +484,33 @@ public sealed partial class MapCanvas : Control
 
   private void OpenMenu(Point pressedAt, MapBoxViewModel? pressedBox)
   {
+    if (Level is null)
+    {
+      return;
+    }
+
     if (pressedBox is not null)
     {
-      BoxMenu?.Open(this);
+      OpenIfItShowsAnything(BoxMenu, Level.BoxMenuItems);
       return;
     }
 
-    if (MapMenu is null)
+    if (OpenIfItShowsAnything(MapMenu, Level.MapMenuItems))
     {
-      return;
+      current.Placements.PlaceNextNewAt(pressedAt);
+    }
+  }
+
+  // A menu with no entries isn't opened at all. Returns whether it was opened.
+  private bool OpenIfItShowsAnything(ContextMenu? menu, IReadOnlyList<MapMenuItemViewModel> items)
+  {
+    if (menu is null || Level is null || !Level.HasMenuItems(items))
+    {
+      return false;
     }
 
-    current.Placements.PlaceNextNewAt(pressedAt);
-    MapMenu.Open(this);
+    menu.Open(this);
+    return true;
   }
 
   /// <summary>
@@ -565,27 +586,7 @@ public sealed partial class MapCanvas : Control
       return;
     }
 
-    // A box inside an expanded box moves within that box.
-    if (!current.Placements.CanMove(pressedBox.Key))
-    {
-      return;
-    }
-
-    drag = PointerDrag.MovingBox;
-    draggedBoxStartTopLeft = LaidOutBoxes[pressedBox.Key].TopLeft;
-  }
-
-  private void MoveDraggedBox(Point pointerPosition)
-  {
-    Vector screenDistance = pointerPosition - dragStartPosition;
-    if (SelectedBox is null || !IsPastDragThreshold(screenDistance))
-    {
-      return;
-    }
-
-    Vector mapDistance = screenDistance / Viewport.Zoom;
-    current.Placements.Move(SelectedBox.Key, draggedBoxStartTopLeft + mapDistance);
-    InvalidateVisual();
+    StartMovingBoxes(pressedBox);
   }
 
   // A small wobble while clicking a box shouldn't move it.
@@ -696,7 +697,7 @@ public sealed partial class MapCanvas : Control
 
   private void OnLevelPropertyChanged(object? sender, PropertyChangedEventArgs args)
   {
-    if (args.PropertyName == nameof(MapLevelViewModel.SelectedBox) || args.PropertyName == nameof(MapLevelViewModel.SelectedLine))
+    if (args.PropertyName == nameof(MapLevelViewModel.Selection))
     {
       InvalidateVisual();
     }
@@ -736,16 +737,21 @@ public sealed partial class MapCanvas : Control
     FitToView();
   }
 
-  // Pans so the selected box is in the middle of the view, keeping the zoom.
+  // Pans so the selected boxes are in the middle of the view, keeping the zoom: the middle of the
+  // area holding them all.
   private void CenterOnSelectedBox()
   {
-    string? key = Level?.SelectedBox?.Key;
-    if (key is null || !LaidOutBoxes.TryGetValue(key, out Rect box))
+    List<Rect> selected = (Level?.Selection.ShownBoxes() ?? Array.Empty<MapBoxViewModel>())
+      .Where(box => LaidOutBoxes.ContainsKey(box.Key))
+      .Select(box => LaidOutBoxes[box.Key])
+      .ToList();
+    if (selected.Count == 0)
     {
       return;
     }
 
-    Viewport.CenterOn(box.Center, Bounds.Size);
+    Rect area = selected.Aggregate((first, second) => first.Union(second));
+    Viewport.CenterOn(area.Center, Bounds.Size);
     OnViewMoved();
   }
 

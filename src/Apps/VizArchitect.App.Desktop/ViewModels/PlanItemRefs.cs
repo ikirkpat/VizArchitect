@@ -9,8 +9,8 @@ namespace VizArchitect.App.Desktop.ViewModels;
 public static class PlanItemRefs
 {
   /// <summary>
-  /// The item a code box is: a code node of its kind, or the package, build unit or component that
-  /// owns code.
+  /// The item a code box is: a code node of its kind, the package, build unit or component that
+  /// owns code, or a package group.
   /// </summary>
   /// <param name="box">The box.</param>
   /// <param name="kind">The code node's kind; unused for a box with no code key.</param>
@@ -29,6 +29,11 @@ public static class PlanItemRefs
     if (box.Owner.BuildUnit is BuildUnitRef buildUnit)
     {
       return PlanItemRef.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id);
+    }
+
+    if (box.Owner.PackageGroupId is ItemId groupId)
+    {
+      return PlanItemRef.ForPackageGroup(groupId);
     }
 
     return PlanItemRef.ForComponent(box.Owner.ComponentId!);

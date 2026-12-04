@@ -81,7 +81,8 @@ Which failures each command can give:
 | `describe`, `man` | `usage`, `disk` |
 | Reads: `system show`, every `list`, `link targets`, `map show`, `find`, `patterns list`, `code-location show`; and `code-location pick`, `unlock` | `usage`, `folder`, `disk` |
 | `flow show` | `usage`, `folder`, `disk`, `rule` (no flow for the member, or its code needs refreshing) |
-| Changes: `system edit`, every `add`, `edit`, `move`, `remove` and `revert`, `code generate`, `code refresh-all`, `code grouping`, `code-location set` | `usage`, `folder`, `disk`, `rule`, `locked` |
+| `package-group show` | `usage`, `folder`, `disk`, `rule` (no group with that ID) |
+| Changes: `system edit`, every `add`, `edit`, `move`, `remove` and `revert`, `package-group join` and `leave`, `code generate`, `code refresh-all`, `code grouping`, `code-location set` | `usage`, `folder`, `disk`, `rule`, `locked` |
 | `system create` | `usage`, `disk`, `rule` |
 | `lock` | `usage`, `folder`, `disk`, `locked` |
 
@@ -102,6 +103,8 @@ Scopes, boxes and link ends are written as text, the same way going in and comin
 | `package:<name>@<version>` | An external package a build unit uses. |
 | `node:<owner>#<code key>` | A namespace, folder, file, type or member inside a build unit or package, such as `node:build-unit:orders/api#N:VizArchitect`. |
 | `external-system:<id>` | An external system (link ends only). |
+| `package-group:<id>` | A package group (plan change entries only). |
+| `package-in-group:<package name>` | A package's place in a package group (plan change entries only). |
 | `link:<source>-><target>` | A link, by its two ends in the forms above (plan change entries only). |
 | `<member> step <key>` | A step in a member's method flow: the member as a `node:` box, and the step's key as `flow show` prints it (plan change entries only). Pass the two parts to `flow revert <member> <step>`. |
 
@@ -110,8 +113,9 @@ Scopes, boxes and link ends are written as text, the same way going in and comin
 ### `{}`
 
 `component remove`, `build-unit remove`, `external-system remove`, `link remove`, `code remove`,
-`package remove`, `flow add`, `flow edit`, `flow move`, `flow remove`, every `revert` and `unlock`
-have nothing to report. Run `flow show` to see a flow step change.
+`package remove`, `package-group remove`, `package-group leave`, `flow add`, `flow edit`,
+`flow move`, `flow remove`, every `revert` and `unlock` have nothing to report. Run `flow show` to
+see a flow step change.
 
 ### System details
 
@@ -190,6 +194,41 @@ have nothing to report. Run `flow show` to see a flow step change.
 | `pattern` | The name of the integration pattern it follows. |
 | `patternId` | The ID of that pattern, as `link add --pattern` takes it. |
 | `isFromCode` | Whether it was found in code, rather than made by hand. Only links made by hand can be removed. |
+
+### Package groups
+
+`package-group list` gives `{ packageGroups: [...] }`; `package-group show`, `add`, `edit` and
+`join` give `{ packageGroup: {...} }`.
+
+```text
+{ packageGroups: [{ id, name, description?, packages }] }
+{ packageGroup: { id, name, description?, packages } }
+```
+
+| Field | Meaning |
+|---|---|
+| `packageGroups` | Every package group, in the order they were made. |
+| `packageGroup` | The package group as it is now. |
+| `id` | Its ID. |
+| `name` | Its name. |
+| `description` | Its description, if any. |
+| `packages` | The names of the packages in it. Can be empty: a group stays when its last package leaves. |
+
+A package (from `package add` and `package edit`) also carries `group`: the ID of the package group
+it's in, left out when it's in none.
+
+The `rule` failures the `package-group` commands give:
+
+| `error.message` | When |
+|---|---|
+| `There's no package group with the ID "<id>".` | No group has that ID. |
+| `Another package group already has the ID "<id>".` | `add` or `edit` gives an ID another group has. |
+| `Another package group is already named "<name>".` | `add` or `edit` gives a name another group has. Capitals don't matter. |
+| `A name is required.` | The name is empty or only spaces. |
+| `A package group needs at least one package.` | `add` is given no package. |
+| `There's no external package named "<name>".` | A package name matches no external package. |
+| `Open a plan first: only a plan has changes to revert.` | `revert` without a plan. |
+| `The plan doesn't change this item or anything inside it.` | `revert` with nothing to revert. |
 
 ### Link targets
 
@@ -426,6 +465,6 @@ A change in `system show`'s `changes` tree:
 | `what` | What a rename or move was from, such as `renamed from Sales`. |
 | `planProblem` | As above. |
 | `level` | The `map show --scope` that shows it; left out for the system and external systems. |
-| `children` | The changes inside it. The tree follows the map: system, components, build units, namespaces or folders, types. A member's change shows on its type, a removed box without what's inside it, and a link under the box its source is drawn in. |
+| `children` | The changes inside it. The tree follows the map: system, components, build units, namespaces or folders, types. A member's change shows on its type, a removed box without what's inside it, a link under the box its source is drawn in, and a package put in a group (`package-in-group:`) under its `package-group:` change. |
 
 A command marked **Plan only** in [commands.md](commands.md) fails as `rule` without a plan.

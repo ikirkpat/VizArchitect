@@ -1,5 +1,6 @@
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Editing.Changes;
 
@@ -27,5 +28,12 @@ public sealed class AddIntegrationChange : ISystemChange
   public IReadOnlyList<ItemRef> FilesToDelete { get; } = Array.Empty<ItemRef>();
 
   /// <inheritdoc />
-  public void ApplyTo(SoftwareSystem system) => system.AddIntegration(link);
+  public ChangeSummary? Summary { get; private set; }
+
+  /// <inheritdoc />
+  public void ApplyTo(SoftwareSystem system)
+  {
+    system.AddIntegration(link);
+    Summary = ChangeSummary.ForLink(ChangeAction.Linked, link, system);
+  }
 }

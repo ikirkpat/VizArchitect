@@ -385,7 +385,8 @@ public sealed class OpenSystem
     ReadLock();
 
     await RememberHeldMachineCodeLocation();
-    RaiseChanged(null);
+    ChangeSummary saved = ChangeSummary.ForOne(ChangeAction.Saved, ItemKind.System, System.Name);
+    RaiseChanged(null, saved);
   }
 
   /// <summary>
@@ -647,7 +648,7 @@ public sealed class OpenSystem
 
   // A plan deleted here, or gone after a reload, is closed before anyone hears of the change, and
   // the planned view is rebuilt from what's there now.
-  private void RaiseChanged(ISystemChange? change)
+  private void RaiseChanged(ISystemChange? change, ChangeSummary? summary = null)
   {
     bool openPlanIsGone = OpenPlanId is not null && System.Plans.All(plan => plan.Id != OpenPlanId);
     if (openPlanIsGone)
@@ -657,7 +658,7 @@ public sealed class OpenSystem
 
     PlannedView = OpenPlanId is null ? null : OverlayMerge.Build(System, System.PlanWithId(OpenPlanId));
 
-    SystemChangedEventArgs args = new SystemChangedEventArgs(change);
+    SystemChangedEventArgs args = new SystemChangedEventArgs(change, summary);
     Changed?.Invoke(this, args);
   }
 

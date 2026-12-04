@@ -34,6 +34,9 @@ public static class PlanFields
   /// <summary>A package's version.</summary>
   public const string Version = "version";
 
+  /// <summary>The package group a package is in, by ID; null for none.</summary>
+  public const string GroupId = "groupId";
+
   /// <summary>Starts the name of each of a code item's detail fields, such as <c>detail.parameters</c>.</summary>
   public const string DetailPrefix = "detail.";
 

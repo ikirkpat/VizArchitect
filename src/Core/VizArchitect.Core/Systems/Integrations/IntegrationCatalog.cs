@@ -336,7 +336,7 @@ public sealed class IntegrationCatalog
     List<IntegrationPattern> patterns)
   {
     ItemKind[] onBuildUnits = { ItemKind.BuildUnit };
-    ItemKind[] onBuildUnitsAndPackages = { ItemKind.BuildUnit, ItemKind.ExternalPackage };
+    ItemKind[] onBuildUnitsAndPackages = { ItemKind.BuildUnit, ItemKind.ExternalPackage, ItemKind.PackageGroup };
     bool isAutomatic = true;
     bool doesBlockLoops = true;
 
@@ -475,6 +475,7 @@ public sealed class IntegrationCatalog
       ItemKind.Member,
       ItemKind.BuildUnit,
       ItemKind.ExternalPackage,
+      ItemKind.PackageGroup,
       ItemKind.Component,
     };
 

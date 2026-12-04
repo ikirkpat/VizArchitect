@@ -30,7 +30,6 @@ public static class PlanChangeTree
   private const string ExitKindLabel = "«exit»";
   private const string InnerFunctionKindLabel = "«inner function»";
   private const string MemberKindLabel = "«member»";
-  private const string LinkNameFormat = "{0} → {1}";
   private const string RenamedFormat = "renamed from {0}";
   private const string MovedFormat = "moved from {0}";
   private const string WhatSeparator = ", ";
@@ -107,7 +106,7 @@ public static class PlanChangeTree
     IReadOnlyDictionary<string, string?>? flaggedFields = planned.FlaggedAdditionAt(place)?.Fields;
     return new PlanChangeNode(
       place,
-      flaggedFields?.GetValueOrDefault(PlanFields.Name) ?? NameOf(place, shown),
+      flaggedFields?.GetValueOrDefault(PlanFields.Name) ?? PlanItemNames.Of(place, shown),
       flaggedFields?.GetValueOrDefault(PlanFields.KindLabel) ?? KindLabelOf(place, shown),
       planned.StatusOf(place),
       WhatOf(place, planned, actual),
@@ -134,7 +133,8 @@ public static class PlanChangeTree
   }
 
   // A link sits under the box its source is drawn in (the system, when that's the source);
-  // everything else under what holds it.
+  // everything else under what holds it, so a package's place in a group sits under the group it's
+  // in, or under the system when it's in none.
   private static PlanItemRef? TreeParentOf(PlanItemRef place, SoftwareSystem shown)
   {
     if (place.Link is not null)
@@ -155,35 +155,6 @@ public static class PlanChangeTree
     }
 
     return current;
-  }
-
-  private static string NameOf(PlanItemRef place, SoftwareSystem system)
-  {
-    if (place.Link is not null)
-    {
-      string source = NameOf(PlanItemRef.ForEnd(place.Link.Source), system);
-      string target = NameOf(PlanItemRef.ForEnd(place.Link.Target), system);
-      return string.Format(CultureInfo.InvariantCulture, LinkNameFormat, source, target);
-    }
-
-    if (place.IsCodeNode)
-    {
-      return system.CodeNodeOf(place.CodeOwner!, place.CodeKey!)?.Name ?? place.CodeKey!.Value;
-    }
-
-    if (place.IsFlowStep)
-    {
-      return StepNameOf(place, system);
-    }
-
-    return place.Kind switch
-    {
-      ItemKind.System => system.Name,
-      ItemKind.Component => system.Components.FirstOrDefault(component => component.Id == place.Id)?.Name ?? place.Id!.Value,
-      ItemKind.BuildUnit => BuildUnitOf(place, system)?.Name ?? place.Id!.Value,
-      ItemKind.ExternalSystem => system.ExternalSystems.FirstOrDefault(external => external.Id == place.Id)?.Name ?? place.Id!.Value,
-      _ => system.ExternalPackages.FirstOrDefault(package => package.Key == place.CodeOwner!.PackageKey)?.Name ?? place.CodeOwner!.PackageKey!,
-    };
   }
 
   private static string KindLabelOf(PlanItemRef place, SoftwareSystem system)
@@ -210,28 +181,9 @@ public static class PlanChangeTree
       ItemKind.Component => CodeMapBuilder.ComponentKindLabel,
       ItemKind.BuildUnit => CodeMapBuilder.BuildUnitKindLabel,
       ItemKind.ExternalSystem => ExternalSystemKindLabel,
+      ItemKind.PackageGroup => CodeMapBuilder.PackageGroupKindLabel,
       _ => CodeMapBuilder.PackageKindLabel,
     };
-  }
-
-  // A step reads as the member it uses, its name, or its text, as its node on the flow does.
-  private static string StepNameOf(PlanItemRef place, SoftwareSystem system)
-  {
-    FlowStep? step = system.FlowStepOf(place.CodeOwner!, place.CodeKey!, place.StepKey!);
-    if (step?.Uses is LinkEnd uses)
-    {
-      return NameOf(PlanItemRef.ForEnd(uses), system);
-    }
-
-    return step?.Name ?? step?.Text ?? place.StepKey!;
-  }
-
-  private static BuildUnit? BuildUnitOf(PlanItemRef place, SoftwareSystem system)
-  {
-    return system.Components
-      .Where(component => component.Id == place.ComponentId)
-      .SelectMany(component => component.BuildUnits)
-      .FirstOrDefault(buildUnit => buildUnit.Id == place.Id);
   }
 
   // What a rename or move was from, from the item's change; null for anything else.
@@ -247,13 +199,13 @@ public static class PlanChangeTree
     List<string> notes = new List<string>();
     if (entry.Fields.ContainsKey(PlanFields.Name) || entry.Fields.ContainsKey(PlanFields.Id))
     {
-      notes.Add(string.Format(CultureInfo.InvariantCulture, RenamedFormat, NameOf(actualPlace, actual)));
+      notes.Add(string.Format(CultureInfo.InvariantCulture, RenamedFormat, PlanItemNames.Of(actualPlace, actual)));
     }
 
     if (entry.Fields.ContainsKey(PlanFields.ComponentId) || entry.Fields.ContainsKey(PlanFields.Parent))
     {
       PlanItemRef? actualParent = actualPlace.ParentOf(actual);
-      string from = actualParent is null ? string.Empty : NameOf(actualParent, actual);
+      string from = actualParent is null ? string.Empty : PlanItemNames.Of(actualParent, actual);
       notes.Add(string.Format(CultureInfo.InvariantCulture, MovedFormat, from));
     }
 

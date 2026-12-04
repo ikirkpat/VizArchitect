@@ -26,6 +26,24 @@ public class ComponentChangeTests
   }
 
   [Fact]
+  public void AddComponentChange_SetsAnAddedSummaryWithTheName()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    AddComponentChange change = new AddComponentChange(ItemId.Parse("orders"), "Orders", null);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    ChangeSummary summary = change.Summary!;
+    Assert.Equal(ChangeAction.Added, summary.Action);
+    Assert.Equal(ItemKind.Component, summary.ItemKind);
+    Assert.Equal(new[] { "Orders" }, summary.ItemNames);
+    Assert.Equal(1, summary.Count);
+  }
+
+  [Fact]
   public void EditComponentChange_WhenTheIdChanges_DeletesTheOldFileAndWritesTheNewOne()
   {
     // Given
@@ -42,6 +60,26 @@ public class ComponentChangeTests
     Assert.Equal(newId, system.Components[0].Id);
     Assert.Equal(new[] { ItemRef.ForComponent(newId) }, change.FilesToWrite);
     Assert.Equal(new[] { ItemRef.ForComponent(oldId) }, change.FilesToDelete);
+  }
+
+  [Fact]
+  public void EditComponentChange_WithANewId_WritesTheFilesOfGroupsHomedOnIt()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId oldId = ItemId.Parse("orders");
+    ItemId newId = ItemId.Parse("sales");
+    ItemId loggingId = ItemId.Parse("logging");
+    system.AddComponent(oldId, "Orders", null);
+    system.SetExternalPackages(new[] { new ExternalPackage("Serilog", "3.1.0", false, Array.Empty<CodeNode>()) });
+    system.AddPackageGroup(loggingId, "Logging", null, new[] { "Serilog" }, GroupHome.ForComponent(oldId));
+    EditComponentChange change = new EditComponentChange(oldId, newId, "Sales", null);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Contains(ItemRef.ForPackageGroup(loggingId), change.FilesToWrite);
   }
 
   [Fact]

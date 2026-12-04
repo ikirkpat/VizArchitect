@@ -67,7 +67,7 @@ public class WorldLevelViewModelTests
     WorldLevelViewModel level = NewLevel(openSystem);
 
     // When
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
 
     // Then
     Assert.Equal(new[] { MapText.Open, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom }, level.BoxMenuItems.Select(item => item.Header));
@@ -82,7 +82,7 @@ public class WorldLevelViewModelTests
     IntegrationDto link = CallsOutToLink(LinkEndRef.ForSystem(ShopId), LinkEndRef.ForExternalSystem(PaymentsId));
     openSystem.StartWithIntegrations(link);
     WorldLevelViewModel level = NewLevel(openSystem);
-    level.SelectedBox = level.Boxes.Single(box => box.Id == PaymentsId);
+    level.Selection.Replace(level.Boxes.Single(box => box.Id == PaymentsId));
 
     // When
     level.HideCommand.Execute(null);
@@ -90,7 +90,7 @@ public class WorldLevelViewModelTests
     // Then
     Assert.DoesNotContain(level.Boxes, box => box.Id == PaymentsId);
     Assert.Empty(level.Lines);
-    Assert.Null(level.SelectedBox);
+    Assert.Null(level.Selection.SingleBox);
     HiddenBoxViewModel hidden = Assert.Single(level.HiddenBoxes);
     Assert.Equal("Payments", hidden.Name);
   }
@@ -103,7 +103,7 @@ public class WorldLevelViewModelTests
     IntegrationDto link = CallsOutToLink(LinkEndRef.ForSystem(ShopId), LinkEndRef.ForExternalSystem(PaymentsId));
     openSystem.StartWithIntegrations(link);
     WorldLevelViewModel level = NewLevel(openSystem);
-    level.SelectedBox = level.Boxes.Single(box => box.Id == PaymentsId);
+    level.Selection.Replace(level.Boxes.Single(box => box.Id == PaymentsId));
     level.HideCommand.Execute(null);
 
     // When
@@ -123,7 +123,7 @@ public class WorldLevelViewModelTests
     WorldLevelViewModel level = NewLevel(openSystem);
 
     // When
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
 
     // Then
     Assert.False(level.RemoveSelectedCommand.CanExecute(null));
@@ -317,7 +317,7 @@ public class WorldLevelViewModelTests
     openSystem.StartWithIntegrations(CallsOutToLink(LinkEndRef.ForSystem(ShopId), LinkEndRef.ForExternalSystem(PaymentsId)));
     ScriptedDialogService dialogs = new ScriptedDialogService();
     WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedLine = level.Lines[0];
+    level.Selection.Replace(level.Lines[0]);
 
     // When
     await level.RemoveSelectedCommand.ExecuteAsync(null);
@@ -338,7 +338,7 @@ public class WorldLevelViewModelTests
     WorldLevelViewModel level = NewLevel(openSystem);
 
     // When
-    level.SelectedBox = level.Boxes[1];
+    level.Selection.Replace(level.Boxes[1]);
 
     // Then
     string[] expected = { MapText.EditExternalSystem, MapText.RenameExternalSystem, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveExternalSystem };
@@ -370,7 +370,7 @@ public class WorldLevelViewModelTests
     FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
     ScriptedDialogService dialogs = new ScriptedDialogService();
     WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedBox = level.Boxes[1];
+    level.Selection.Replace(level.Boxes[1]);
     dialogs.AnswerDialog(dialogViewModel =>
     {
       ExternalSystemDialogViewModel dialog = (ExternalSystemDialogViewModel)dialogViewModel;
@@ -392,7 +392,7 @@ public class WorldLevelViewModelTests
     FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
     ScriptedDialogService dialogs = new ScriptedDialogService();
     WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedBox = level.Boxes[2];
+    level.Selection.Replace(level.Boxes[2]);
     dialogs.AnswerDialog(dialogViewModel =>
     {
       RenameExternalSystemDialogViewModel dialog = (RenameExternalSystemDialogViewModel)dialogViewModel;
@@ -418,7 +418,7 @@ public class WorldLevelViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerConfirm(false);
     WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedBox = level.Boxes[1];
+    level.Selection.Replace(level.Boxes[1]);
 
     // When
     await level.RemoveSelectedCommand.ExecuteAsync(null);
@@ -438,7 +438,7 @@ public class WorldLevelViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerConfirm(true);
     WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedBox = level.Boxes[1];
+    level.Selection.Replace(level.Boxes[1]);
 
     // When
     await level.RemoveSelectedCommand.ExecuteAsync(null);
@@ -457,7 +457,7 @@ public class WorldLevelViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerConfirm(false);
     WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedBox = level.Boxes[2];
+    level.Selection.Replace(level.Boxes[2]);
 
     // When
     await level.RemoveSelectedCommand.ExecuteAsync(null);
@@ -498,7 +498,7 @@ public class WorldLevelViewModelTests
     openSystem.LockBy(EditLockHolder.Desktop, new DateTimeOffset(2026, 11, 30, 10, 42, 0, TimeSpan.Zero));
     MapBoxViewModel payments = level.Boxes.Single(box => box.Key == "payments");
     MapBoxViewModel shop = level.Boxes.Single(box => box.Key == "shop");
-    level.SelectedBox = payments;
+    level.Selection.Replace(payments);
 
     // Then
     Assert.True(level.IsReadOnly);

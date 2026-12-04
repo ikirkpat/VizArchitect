@@ -402,4 +402,64 @@ public class OverlayMergeTests
   {
     return fields.ToDictionary(field => field.Name, field => field.Value);
   }
+
+  [Fact]
+  public void Build_WithAnAddedGroupAndMemberships_ShowsTheGroupWithItsPackages()
+  {
+    // Given
+    PlanItemRef logging = PlanItemRef.ForPackageGroup(ItemId.Parse("logging"));
+    PlanEntry group = PlanEntry.For(logging, PlanEntryChange.Added, Fields((PlanFields.Name, "Logging"), (PlanFields.Description, null)));
+    PlanEntry serilog = PlanEntry.For(PlanItemRef.ForPackageMembership("Serilog"), PlanEntryChange.Changed, Fields((PlanFields.GroupId, "logging")));
+    PlanEntry nlog = PlanEntry.For(PlanItemRef.ForPackageMembership("NLog"), PlanEntryChange.Changed, Fields((PlanFields.GroupId, "logging")));
+
+    // When
+    PlannedSystem planned = OverlayMerge.Build(ShopWithPackages("Serilog", "NLog"), PlanWith(serilog, nlog, group));
+
+    // Then
+    Assert.Empty(planned.Flags);
+    PackageGroup shown = Assert.Single(planned.Shown.PackageGroups);
+    Assert.Equal("Logging", shown.Name);
+    Assert.Equal(new[] { "Serilog", "NLog" }, shown.PackageNames);
+  }
+
+  [Fact]
+  public void Build_AMembershipEntryForAGroupThatIsGone_IsFlagged()
+  {
+    // Given
+    PlanEntry joins = PlanEntry.For(PlanItemRef.ForPackageMembership("Serilog"), PlanEntryChange.Changed, Fields((PlanFields.GroupId, "logging")));
+
+    // When
+    PlannedSystem planned = OverlayMerge.Build(ShopWithPackages("Serilog"), PlanWith(joins));
+
+    // Then
+    PlanFlag flag = Assert.Single(planned.Flags);
+    Assert.Same(joins, flag.Entry);
+    Assert.Contains("logging", flag.Reason);
+  }
+
+  [Fact]
+  public void Build_ARemovedGroup_StaysDrawnRemovedWithItsPackages()
+  {
+    // Given
+    SoftwareSystem actual = ShopWithPackages("Serilog");
+    actual.AddPackageGroup(ItemId.Parse("logging"), "Logging", null, new[] { "Serilog" }, null);
+    PlanItemRef group = PlanItemRef.ForPackageGroup(ItemId.Parse("logging"));
+    PlanEntry removes = PlanEntry.For(group, PlanEntryChange.Removed, Fields());
+
+    // When
+    PlannedSystem planned = OverlayMerge.Build(actual, PlanWith(removes));
+
+    // Then
+    Assert.Empty(planned.Flags);
+    Assert.True(planned.Shown.IsRemoved(group));
+    Assert.Equal(ItemId.Parse("logging"), planned.Shown.GroupOfPackage("Serilog")!.Id);
+    Assert.Equal(new[] { PlanStatus.Removed }, planned.StatusOf(group).Statuses);
+  }
+
+  internal static SoftwareSystem ShopWithPackages(params string[] names)
+  {
+    SoftwareSystem system = Shop();
+    system.SetExternalPackages(names.Select(name => new ExternalPackage(name, "1.0.0", false, Array.Empty<CodeNode>())));
+    return system;
+  }
 }

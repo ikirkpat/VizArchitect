@@ -204,7 +204,8 @@ public sealed partial class FakeOpenSystem
   public void AddExternalPackage(string name, string version)
   {
     RecordPlanWrite(nameof(AddExternalPackage), name, version);
-    ExternalPackageDto package = PackageOf(name, version);
+    PackageGroupDto? group = Current.PackageGroups.FirstOrDefault(candidate => candidate.PackageNames.Contains(name, StringComparer.OrdinalIgnoreCase));
+    ExternalPackageDto package = PackageOf(name, version) with { GroupId = group?.Id };
     Current = Current with { ExternalPackages = Current.ExternalPackages.Append(package).ToList() };
     MarkChanged(null);
   }

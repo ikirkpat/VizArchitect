@@ -1576,4 +1576,118 @@ public class CodeMapBuilderTests
   {
     return key.StartsWith("T:", StringComparison.Ordinal) ? ItemKind.Type : ItemKind.Member;
   }
+
+  [Fact]
+  public void Build_GroupedPackages_AreInsideAClosedGroupBox()
+  {
+    // Given
+    SoftwareSystem system = ApiCallingLogging();
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"));
+
+    // Then
+    CodeMapBox group = Assert.Single(map.Boxes, box => box.Key.Owner.IsPackageGroup);
+    Assert.Equal(LoggingGroupBox, group.Key);
+    Assert.Equal("Logging", group.Name);
+    Assert.Equal(CodeMapBuilder.PackageGroupKindLabel, group.KindLabel);
+    Assert.Equal(CodeOwnership.External, group.Ownership);
+    Assert.False(group.IsExpanded);
+    Assert.Empty(group.Children);
+    Assert.DoesNotContain(map.Boxes, box => box.Key.Owner.PackageKey is not null);
+  }
+
+  [Fact]
+  public void Build_ExpandedGroup_HoldsOnlyItsShownPackages()
+  {
+    // Given
+    SoftwareSystem system = ApiCallingLogging("Unused");
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"), expanded: new[] { LoggingGroupBox });
+
+    // Then
+    CodeMapBox group = Assert.Single(map.Boxes, box => box.Key == LoggingGroupBox);
+    Assert.True(group.IsExpanded);
+    Assert.Equal(new[] { "NLog", "Serilog" }, group.Children.Select(box => box.Name).Order());
+  }
+
+  [Fact]
+  public void Build_LinksIntoAClosedGroupsPackages_RollUpToOneLinePerPattern()
+  {
+    // Given
+    SoftwareSystem system = ApiCallingLogging();
+
+    // When
+    CodeMap componentLevel = Build(system, CodeScope.ForComponent(OrdersId));
+    CodeMap namespaceLevel = Build(system, NodeScope(Api, "N:Shop"));
+
+    // Then
+    CodeMapLine fromApi = Assert.Single(componentLevel.Lines, line => line.To == LoggingGroupBox);
+    Assert.Equal(new CodeBoxKey(Api, null), fromApi.From);
+    Assert.Equal(IntegrationCatalog.PackageReferenceId, fromApi.PatternId);
+    Assert.Equal(2, fromApi.Count);
+    Assert.False(fromApi.IsMissingReference);
+    CodeMapLine fromRoot = Assert.Single(namespaceLevel.Lines, line => line.To == LoggingGroupBox);
+    Assert.Equal(new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Root")), fromRoot.From);
+    Assert.Equal(IntegrationCatalog.ReferencesId, fromRoot.PatternId);
+  }
+
+  [Fact]
+  public void Build_GroupOfOnlyHiddenPlatformLibraries_IsNotShown()
+  {
+    // Given
+    SoftwareSystem system = ApiCallingLogging(isPlatform: true);
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId));
+
+    // Then
+    Assert.DoesNotContain(AllBoxesOf(map), box => box.Key.Owner.IsPackageGroup);
+  }
+
+  [Fact]
+  public void Build_EmptyGroup_ShowsOnlyOnItsHomeScope()
+  {
+    // Given
+    SoftwareSystem system = ApiCallingLogging();
+    system.MovePackagesToGroup(new[] { "Serilog", "NLog" }, null, null);
+
+    // When
+    CodeMap home = Build(system, CodeScope.ForComponent(OrdersId));
+    CodeMap elsewhere = Build(system, NodeScope(Api, "T:Shop.Root"));
+
+    // Then
+    CodeMapBox group = Assert.Single(home.Boxes, box => box.Key == LoggingGroupBox);
+    Assert.Empty(group.Children);
+    Assert.DoesNotContain(elsewhere.Boxes, box => box.Key == LoggingGroupBox);
+  }
+
+  internal static readonly CodeBoxKey LoggingGroupBox = new CodeBoxKey(CodeOwner.ForPackageGroup(ItemId.Parse("logging")), null);
+
+  // Root.Run calls a type in Serilog and one in NLog; both are in the group "logging", made on the
+  // Orders component's level. Other package names are packages outside the group.
+  internal static SoftwareSystem ApiCallingLogging(string? otherPackage = null, bool isPlatform = false)
+  {
+    CodeOwner serilog = CodeOwner.ForPackage("serilog@3.1.0");
+    CodeOwner nlog = CodeOwner.ForPackage("nlog@5.2.0");
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Root.Run", serilog, "T:Serilog.Log", ItemKind.Type),
+      Calls(Api, "M:Shop.Root.Run", nlog, "T:NLog.Logger", ItemKind.Type));
+    List<ExternalPackage> packages = new List<ExternalPackage>
+    {
+      new ExternalPackage("Serilog", "3.1.0", isPlatform, new[] { Node("T:Serilog.Log", CodeNodeKind.Type, "«class»", "Log", null, null) }),
+      new ExternalPackage("NLog", "5.2.0", isPlatform, new[] { Node("T:NLog.Logger", CodeNodeKind.Type, "«class»", "Logger", null, null) }),
+    };
+    List<string> names = new List<string> { "Serilog", "NLog" };
+    if (otherPackage is not null)
+    {
+      packages.Add(new ExternalPackage(otherPackage, "1.0.0", isPlatform, Array.Empty<CodeNode>()));
+      names.Add(otherPackage);
+    }
+
+    system.SetExternalPackages(packages);
+    system.AddPackageGroup(ItemId.Parse("logging"), "Logging", null, names, GroupHome.ForComponent(OrdersId));
+    return system;
+  }
 }

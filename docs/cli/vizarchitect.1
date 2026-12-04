@@ -149,6 +149,37 @@ shared with the system (saved).
 .TP
 .BI "code-location pick " source
 Pick which code location this machine uses when the system has both.
+.SS Package groups
+A package group is a named group of external packages, drawn as one box.
+Packages are named by name, not key, and each is in one group at most.
+Group IDs and names are unique (names ignoring capitals).
+.TP
+.B package-group list
+.TQ
+.BI "package-group show " id
+List every package group, or show one, with the packages in it.
+.TP
+.BI "package-group add " id " \-\-name " name " \-\-package " name
+Make a group and put packages in it; repeat
+.B \-\-package
+for several.
+A group needs at least one package to start.
+.TP
+.BI "package-group edit " id
+Change or rename a group
+.RB ( \-\-new-id ", " \-\-name ", " \-\-description ).
+.TP
+.BI "package-group remove " id
+Ungroup a group; its packages stay, in no group.
+.TP
+.BI "package-group join " "id names" ...
+Move packages into a group, taking them out of the group they were in.
+.TP
+.BI "package-group leave " names ...
+Take packages out of their groups.
+A group left empty by
+.BR join " or " leave
+stays.
 .SS Plans
 Run any command with
 .BI \-\-plan " id"
@@ -228,6 +259,8 @@ Plan only.
 .BI "package revert " key
 .TQ
 .BI "flow revert " "member step"
+.TQ
+.BI "package-group revert " id
 Drop the plan's change to an item and every change inside it;
 .B system revert
 empties the plan.
@@ -238,6 +271,10 @@ A flow step's change shows in
 .B system show
 as
 .IR "member " step " key" .
+.B package-group revert
+drops the group's change and the changes that put packages in it, or with
+.BI \-\-package " name"
+only that package's change of group.
 .SS Looking around
 .TP
 .BI "map show \-\-scope " scope
@@ -334,6 +371,8 @@ package:<name>@<version>
 node:<owner>#<code key>
 external-system:<id>      (link ends only)
 <member> step <key>       (plan changes only: a step in a member's flow)
+package-group:<id>        (plan changes only)
+package-in-group:<name>   (plan changes only)
 .fi
 .RE
 .SH THE EDIT LOCK

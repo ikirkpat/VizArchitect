@@ -158,6 +158,32 @@ public class IntegrationCatalogTests
   }
 
   [Fact]
+  public void RollUpFor_CallsFromATypeIntoAPackageGroup_GivesReferences()
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+
+    // When
+    IntegrationPattern? pattern = catalog.RollUpFor(IntegrationCatalog.CallsId, ItemKind.Type, ItemKind.PackageGroup);
+
+    // Then
+    Assert.Equal(IntegrationCatalog.ReferencesId, pattern?.Id);
+  }
+
+  [Fact]
+  public void RollUpFor_CallsFromABuildUnitIntoAPackageGroup_GivesPackageReference()
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+
+    // When
+    IntegrationPattern? pattern = catalog.RollUpFor(IntegrationCatalog.CallsId, ItemKind.BuildUnit, ItemKind.PackageGroup);
+
+    // Then
+    Assert.Equal(IntegrationCatalog.PackageReferenceId, pattern?.Id);
+  }
+
+  [Fact]
   public void BuiltIn_PackageTargetPoint_IsOnBuildUnitsAndExternalPackages_AndSourceCodeOnlyOnBuildUnits()
   {
     // Given

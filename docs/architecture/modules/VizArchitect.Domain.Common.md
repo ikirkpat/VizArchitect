@@ -19,10 +19,11 @@ depend on another project.
 - **The project root** — every type is in the root folder and the `VizArchitect.Domain.Common`
   namespace: `ItemId`, `CodePath`, `CodeLocationSource`, `ItemKind` (the kinds of map item: component,
   build unit, system and external system; used by the Api's ID change and link ends, and by Core's
-  integration points; also namespace, code folder, code file, type, member, external package and
-  `FlowStep`, a step of a method flow that a plan changes), `FlowNodeKind` (the language-neutral
-  kind of a method flow node: member use, decision, loop, try block, exit, inner function, and the
-  drawn-only method at the top and arrow back),
+  integration points; also namespace, code folder, code file, type, member, external package,
+  package group, a package's membership in one, and `FlowStep`, a step of a method flow that a
+  plan changes), `FlowNodeKind` (the language-neutral kind of a method flow node: member use,
+  decision, loop, try block, exit, inner function, and the drawn-only method at the top and arrow
+  back),
   `IntegrationIcon` (which icon an integration point shows: package, arrow, call, inherits or
   implements; the app draws it), `PatternOrigin` (whether a pattern's links are explicit, made by
   hand or found in code, or roll-up only), `FoundPlace` (where an item View → Find turned up is
@@ -30,7 +31,7 @@ depend on another project.
   non-empty key a language adapter gives a code node), `CodeGrouping` (namespace or folder),
   `CodeNodeKind` (namespace, folder, file, type, member), `CodeOwnership` (viewed, other owned,
   external), `PlanStatus` (`New`, `Removed`, `Modified`, `Renamed`, `Moved`, `Unchanged`: what a
-  plan does to an item), `DomainRuleException`, `EditLockedException` and `SystemFolderException`.
+  plan does to an item), `ChangeAction` (what a change did, for confirmations), `DomainRuleException`, `EditLockedException` and `SystemFolderException`.
 
 ## Only value types and errors that cross the boundary
 

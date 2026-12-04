@@ -24,7 +24,7 @@ namespace VizArchitect.Core.Storage;
 public sealed class JsonSystemFolderStore : ISystemFolderStore
 {
   /// <summary>The version of the folder's file format this store writes.</summary>
-  public const int FormatVersion = 8;
+  public const int FormatVersion = 9;
 
   /// <summary>
   /// The edit lock file in the root of a system folder. It isn't part of the system: the store
@@ -66,6 +66,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   private const string CodeFolderName = "code";
   private const string ExternalPackagesFolderName = "external-packages";
   private const string PlansFolderName = "plans";
+  private const string PackageGroupsFolderName = "package-groups";
   private const string BuildUnitFileNameSeparator = ".";
   private const string ItemFileExtension = ".json";
   private const string PlanFileExtension = PlanFileFormat.Extension;
@@ -193,6 +194,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     integrations.AddRange(LoadLinksBetweenSystems(systemDocument, systemFilePath, systemId, savedExternalSystems));
     List<ExternalSystem> externalSystems = savedExternalSystems.Select(saved => saved.ExternalSystem).ToList();
     List<Plan> plans = await LoadPlans(folderPath);
+    List<PackageGroup> packageGroups = await LoadPackageGroups(folderPath);
 
     try
     {
@@ -207,7 +209,8 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
         externalSystems,
         externalPackages,
         systemDocument.CodeGrouping,
-        plans);
+        plans,
+        packageGroups);
     }
     catch (DomainRuleException exception)
     {
@@ -229,6 +232,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     Directory.CreateDirectory(Path.Combine(folderPath, CodeFolderName));
     Directory.CreateDirectory(Path.Combine(folderPath, ExternalPackagesFolderName));
     Directory.CreateDirectory(Path.Combine(folderPath, PlansFolderName));
+    Directory.CreateDirectory(Path.Combine(folderPath, PackageGroupsFolderName));
 
     foreach (ItemRef item in filesToDelete)
     {
@@ -559,6 +563,34 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     return plans.OrderBy(plan => plan.CreatedAt).ToList();
   }
 
+  // Reads every package group file. A file named after another group is refused.
+  private static async Task<List<PackageGroup>> LoadPackageGroups(string folderPath)
+  {
+    List<PackageGroup> groups = new List<PackageGroup>();
+    string groupsFolder = Path.Combine(folderPath, PackageGroupsFolderName);
+    if (!Directory.Exists(groupsFolder))
+    {
+      return groups;
+    }
+
+    string searchPattern = "*" + ItemFileExtension;
+    foreach (string filePath in Directory.EnumerateFiles(groupsFolder, searchPattern))
+    {
+      PackageGroupFileDocument document = await ReadDocument<PackageGroupFileDocument>(filePath);
+      PackageGroup group = PackageGroupOf(document, filePath);
+      string fileName = Path.GetFileName(filePath);
+      string expectedFileName = group.Id.Value + ItemFileExtension;
+      if (fileName != expectedFileName)
+      {
+        throw new SystemFolderException($"{fileName} holds the package group \"{group.Id}\", so it should be named {expectedFileName}.");
+      }
+
+      groups.Add(group);
+    }
+
+    return groups.OrderBy(group => group.Id.Value, StringComparer.Ordinal).ToList();
+  }
+
   private static async Task<List<SavedExternalSystem>> LoadExternalSystems(string folderPath, ItemId systemId)
   {
     List<SavedExternalSystem> saved = new List<SavedExternalSystem>();
@@ -701,6 +733,18 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     }
   }
 
+  private static PackageGroup PackageGroupOf(PackageGroupFileDocument document, string filePath)
+  {
+    try
+    {
+      return PackageGroupFiles.FromDocument(document);
+    }
+    catch (DomainRuleException exception)
+    {
+      throw new SystemFolderException($"{Path.GetFileName(filePath)} has a bad package group: {exception.Message}", exception);
+    }
+  }
+
   private static ItemId ParseId(string text, string filePath)
   {
     try
@@ -729,6 +773,12 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     {
       string planFileName = item.PlanId!.Value + PlanFileExtension;
       return Path.Combine(folderPath, PlansFolderName, planFileName);
+    }
+
+    if (item.IsPackageGroup)
+    {
+      string groupFileName = item.PackageGroupId!.Value + ItemFileExtension;
+      return Path.Combine(folderPath, PackageGroupsFolderName, groupFileName);
     }
 
     if (item.IsExternalPackage)
@@ -772,6 +822,12 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
       Plan plan = system.PlanWithId(item.PlanId!);
       string systemFile = ParentFolderPrefix + system.Id.Value + SystemFileExtension;
       return JsonSerializer.Serialize(PlanFiles.ToDocument(plan, systemFile), JsonOptions);
+    }
+
+    if (item.IsPackageGroup)
+    {
+      PackageGroup group = system.PackageGroups.Single(candidate => candidate.Id == item.PackageGroupId);
+      return JsonSerializer.Serialize(PackageGroupFiles.ToDocument(group), JsonOptions);
     }
 
     if (item.IsExternalPackage)

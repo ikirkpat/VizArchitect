@@ -13,13 +13,16 @@ namespace VizArchitect.Core.Planning.Entries;
 /// <param name="Fields">Its fields, by the names in <see cref="PlanFields"/>.</param>
 public abstract record PlanEntry(PlanItemRef Item, PlanEntryChange Change, IReadOnlyDictionary<string, string?> Fields)
 {
-  // Changes first, then removals, then additions; within each, parents before what's inside them.
-  private const int RanksPerChange = 100;
+  /// <summary>
+  /// How far apart the ranks of changes, removals and additions are: changes first, then removals,
+  /// then additions; within each, parents before what's inside them.
+  /// </summary>
+  protected const int RanksPerChange = 100;
 
   /// <summary>
   /// The order entries are applied in: lower first.
   /// </summary>
-  public int Rank => (ChangeOrder() * RanksPerChange) + Depth;
+  public virtual int Rank => (ChangeOrder() * RanksPerChange) + Depth;
 
   /// <summary>
   /// How deep the item sits: the system is 0, and anything inside an item is deeper than it.
@@ -53,6 +56,8 @@ public abstract record PlanEntry(PlanItemRef Item, PlanEntryChange Change, IRead
       ItemKind.BuildUnit => new BuildUnitEntry(item, change, fields),
       ItemKind.ExternalSystem => new ExternalSystemEntry(item, change, fields),
       ItemKind.ExternalPackage => new ExternalPackageEntry(item, change, fields),
+      ItemKind.PackageGroup => new PackageGroupEntry(item, change, fields),
+      ItemKind.PackageGroupMember => new PackageMembershipEntry(item, change, fields),
       _ => throw new ArgumentException($"A plan can't hold a {item.Kind} yet.", nameof(item)),
     };
   }

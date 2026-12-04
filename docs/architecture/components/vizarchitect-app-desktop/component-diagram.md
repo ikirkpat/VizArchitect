@@ -8,24 +8,27 @@ through every layer it touches. See [Components](components.md) for detail behin
 ```mermaid
 flowchart TB
     subgraph STARTUP["Startup  (Program.cs, App.axaml.cs)"]
-        Composition["Composition root\nApp.CreateMainWindow builds\nstore, settings, sessions, dialogs"]
+        Composition["Composition root\nApp.CreateMainWindow builds\nstore, settings, sessions, dialogs, toasts"]
     end
 
     subgraph VIEWS["Views  (Views/, Map/)"]
         Windows["Windows & dialogs\nMainWindow, SystemMapView,\nItemDetailsDialog, CodeLocationDialog, RenameDialog,\nBuildUnitDialog, CodePathDialog, CodePathField,\nMessageDialog, UnsavedChangesDialog"]
-        Text["UI text\nWindowText, MapText, DialogText"]
-        Canvas["Map drawing\nMapCanvas, LevelScreenState, MapViewport,\nBoxPlacements, GroupLayout"]
+        Text["UI text\nWindowText, MapText, DialogText, ToastText"]
+        Canvas["Map drawing\nMapCanvas, LevelScreenState, MapViewport,\nBoxPlacements, GroupLayout, PackageDrop"]
     end
 
     subgraph VMS["View Models  (ViewModels/)"]
-        MainVm["Main window & map (GenerateCode, CodeMapFor)\nMainWindowViewModel, SystemMapViewModel,\nMapLevelViewModel (System / Component),\nMapBoxViewModel, UnsavedWorkGuard"]
+        MainVm["Main window & map (GenerateCode, CodeMapFor)\nMainWindowViewModel, SystemMapViewModel,\nMapLevelViewModel (System / Component),\nMapBoxViewModel, UnsavedWorkGuard,\nPackageGroupMenu, ToastWording"]
+        Selection["MapSelection\none per level: selected boxes and lines"]
         PlanVms["Plan panels\nPlanChangesViewModel, PaletteViewModel,\nPlanItemDetailsViewModel"]
-        DialogVms["Dialog view models\nRuleCheckedDialogViewModel, ItemDetailsDialogViewModel,\nNewSystem/SystemDetails/Component/\nCodeLocation/Rename (Component, BuildUnit)/\nBuildUnit/CodePath, CodePathField"]
+        DialogVms["Dialog view models\nRuleCheckedDialogViewModel, ItemDetailsDialogViewModel,\nNewSystem/SystemDetails/Component/\nCodeLocation/Rename (Component, BuildUnit)/\nBuildUnit/CodePath, CodePathField,\nPackageGroup, RenamePackageGroup"]
     end
 
     subgraph DIALOGS["Dialog service  (Dialogs/)"]
         DialogPort["IDialogService\n+ UnsavedChoice"]
         DialogImpl["AvaloniaDialogService\nOS folder pickers, app dialogs"]
+        ToastPort["IToastService"]
+        ToastImpl["AvaloniaToastService\nstacked toasts that fade"]
     end
 
     subgraph LAUNCH["Launching  (Launching/)"]
@@ -63,7 +66,7 @@ flowchart TB
         Toolkit["CommunityToolkit.Mvvm\n(external)"]
     end
 
-    SystemFolder[("System folder\n<system-id>.vas, components/*.json,\nbuild-units/*.json, code/*.json,\nexternal-packages/*.json, plans/*.vap")]
+    SystemFolder[("System folder\n<system-id>.vas, components/*.json,\nbuild-units/*.json, code/*.json,\nexternal-packages/*.json, package-groups/*.json,\nplans/*.vap")]
     UserCode[("The user's code\n.csproj + .cs, read only")]
     MachineSettings[("Machine settings\napp-data/VizArchitect/code-locations.json")]
     CodeEditor[["Architect's code editor\n(separate process)"]]
@@ -86,6 +89,11 @@ flowchart TB
     MainVm -->|"creates"| DialogVms
     DialogVms --> DialogPort
     DialogPort -.->|"implemented by"| DialogImpl
+    MainVm -->|"holds one per level"| Selection
+    Canvas -->|"click, CTRL+click, CTRL+drag"| Selection
+    MainVm -->|"confirms each change via"| ToastPort
+    ToastPort -.->|"implemented by"| ToastImpl
+    Composition -->|"creates"| ToastImpl
     DialogImpl -->|"opens"| Windows
     MainVm -->|"CreateNew, Open, Save, edits"| ApiPorts
     DialogVms -->|"CreateNew, edits"| ApiPorts
@@ -111,7 +119,7 @@ flowchart TB
 ```
 
 **Caveats baked into this diagram:**
-- Views and view models both read the static text classes in `Text/` (`WindowText`, `MapText`, `DialogText`), and view models use `VizArchitect.Domain.Common` types directly. Those arrows are left out to keep the diagram readable.
+- Views and view models both read the static text classes in `Text/` (`WindowText`, `MapText`, `DialogText`, `ToastText`), and view models use `VizArchitect.Domain.Common` types directly. Those arrows are left out to keep the diagram readable.
 - Only Core and the C# adapter are in the dependency injection container (`AddVizArchitectCore`, `AddCSharpCodeAdapter`). `App.CreateMainWindow` (`App.axaml.cs`) builds the app's own pieces with `new`; tests build the same pieces with fakes of `VizArchitect.Core.Api` instead.
 - The app references `VizArchitect.Core` only for `AddVizArchitectCore`; the boundary is a convention, not enforced by visibility.
 - The app references `VizArchitect.CodePort.Net` only for `AddCSharpCodeAdapter`; all work with the adapter goes through Core.

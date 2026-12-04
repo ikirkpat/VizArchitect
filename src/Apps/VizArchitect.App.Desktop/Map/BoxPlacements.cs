@@ -36,6 +36,7 @@ public sealed class BoxPlacements
   private Dictionary<string, Rect> spots = new Dictionary<string, Rect>();
   private Dictionary<string, Rect> allSpots = new Dictionary<string, Rect>();
   private Dictionary<string, Rect> goneSpots = new Dictionary<string, Rect>();
+  private Dictionary<string, Rect> freeSpots = new Dictionary<string, Rect>();
   private IReadOnlyList<MapBoxViewModel> lastBoxes = Array.Empty<MapBoxViewModel>();
   private Point? rightClickSpot;
   private LayoutOrientation orientation = LayoutOrientation.TopToBottom;
@@ -86,6 +87,7 @@ public sealed class BoxPlacements
   {
     isFlow = false;
     nestedLayout.Reset();
+    freeSpots = new Dictionary<string, Rect>();
 
     Dictionary<string, Rect> keptSpots = new Dictionary<string, Rect>();
     List<MapBoxViewModel> unplacedBoxes = new List<MapBoxViewModel>();
@@ -195,6 +197,53 @@ public sealed class BoxPlacements
   }
 
   /// <summary>
+  /// Moves every box in <paramref name="keys"/> by <paramref name="delta"/>, for a drag of several
+  /// selected boxes. A box inside another one that moves goes along with it, so it isn't moved twice.
+  /// </summary>
+  /// <param name="keys">The keys of the boxes dragged.</param>
+  /// <param name="delta">How far they're dragged, in map units.</param>
+  public void MoveAll(IReadOnlyCollection<string> keys, Vector delta)
+  {
+    HashSet<string> carried = lastBoxes
+      .SelectMany(box => box.WithDescendants())
+      .Where(box => keys.Contains(box.Key))
+      .SelectMany(box => box.WithDescendants().Skip(1))
+      .Select(box => box.Key)
+      .ToHashSet();
+    foreach (string key in keys.Where(key => !carried.Contains(key) && allSpots.ContainsKey(key)))
+    {
+      Move(key, allSpots[key].TopLeft + delta);
+    }
+  }
+
+  /// <summary>
+  /// Moves boxes by <paramref name="delta"/> without keeping them inside the box that holds them,
+  /// so a package can be dragged out of its group's box. Where they're dragged to lasts until the
+  /// next <see cref="Sync"/> or <see cref="ForgetFreeSpots"/>.
+  /// </summary>
+  /// <param name="keys">The keys of the boxes dragged.</param>
+  /// <param name="delta">How far they're dragged, in map units.</param>
+  public void DragFree(IReadOnlyCollection<string> keys, Vector delta)
+  {
+    foreach (string key in keys.Where(allSpots.ContainsKey))
+    {
+      freeSpots[key] = allSpots[key].Translate(delta);
+    }
+
+    PlaceInsideBoxes();
+  }
+
+  /// <summary>
+  /// Puts boxes dragged with <see cref="DragFree"/> back where they belong, for a drag that changed
+  /// nothing.
+  /// </summary>
+  public void ForgetFreeSpots()
+  {
+    freeSpots = new Dictionary<string, Rect>();
+    PlaceInsideBoxes();
+  }
+
+  /// <summary>
   /// The key of the innermost box under a map point, or null if there's none.
   /// </summary>
   /// <param name="mapPoint">The point.</param>
@@ -217,6 +266,19 @@ public sealed class BoxPlacements
   }
 
   /// <summary>
+  /// The keys of the boxes lying wholly inside an area of the map, at every open depth: a box
+  /// inside an expanded box counts, one inside a closed box isn't shown, so it doesn't.
+  /// </summary>
+  /// <param name="area">The area, in map units.</param>
+  public IReadOnlyList<string> BoxesInside(Rect area)
+  {
+    return allSpots
+      .Where(spot => area.Contains(spot.Value))
+      .Select(spot => spot.Key)
+      .ToList();
+  }
+
+  /// <summary>
   /// Whether a box has a spot, so it can be dragged: a top box, or one inside an expanded box.
   /// </summary>
   public bool CanMove(string key) => allSpots.ContainsKey(key);
@@ -230,6 +292,7 @@ public sealed class BoxPlacements
     spots = new Dictionary<string, Rect>();
     allSpots = new Dictionary<string, Rect>();
     goneSpots = new Dictionary<string, Rect>();
+    freeSpots = new Dictionary<string, Rect>();
     rightClickSpot = null;
     nestedLayout.ForgetChildSpots();
   }
@@ -322,13 +385,25 @@ public sealed class BoxPlacements
     }
   }
 
-  // Every top box where it is, and every box inside an expanded one where it belongs inside it.
+  // Every top box where it is, every box inside an expanded one where it belongs inside it, and
+  // every box being dragged free where it's dragged to.
   private void PlaceInsideBoxes()
   {
+    if (isFlow)
+    {
+      FrameClassBoxes();
+      return;
+    }
+
     Dictionary<string, Rect> placed = new Dictionary<string, Rect>(spots);
     foreach (MapBoxViewModel box in lastBoxes.Where(candidate => spots.ContainsKey(candidate.Key)))
     {
       nestedLayout.AddSpots(placed, box, spots[box.Key].TopLeft);
+    }
+
+    foreach (KeyValuePair<string, Rect> freeSpot in freeSpots)
+    {
+      placed[freeSpot.Key] = freeSpot.Value;
     }
 
     allSpots = placed;

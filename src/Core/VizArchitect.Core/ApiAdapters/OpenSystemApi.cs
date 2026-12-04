@@ -191,6 +191,82 @@ public sealed class OpenSystemApi : IOpenSystem
   }
 
   /// <inheritdoc />
+  public void AddPackageGroup(ItemId id, string name, string? description, IReadOnlyList<string> packageNames, CodeScopeRef? home)
+  {
+    GroupHome? groupHome = SystemMapper.ToHome(home);
+    if (openSystem.OpenPlanId is not ItemId planId)
+    {
+      openSystem.Apply(new AddPackageGroupChange(id, name, description, packageNames, groupHome));
+      return;
+    }
+
+    // One entry for the group and one per package it holds (decision D2), made as one step.
+    Planning.PlanItemRef group = Planning.PlanItemRef.ForPackageGroup(id);
+    List<Planning.PlanEdit> edits = new List<Planning.PlanEdit>
+    {
+      new Planning.PlanEdit(Planning.PlanEditKind.Add, group, DetailsFields(id, name, description)),
+    };
+    edits.AddRange(packageNames.Select(packageName => MembershipEdit(packageName, id)));
+    ChangeSummary summary = ChangeSummary.ForMany(ChangeAction.Grouped, ItemKind.ExternalPackage, packageNames, name);
+    openSystem.Apply(new SetPlanEntryChange(planId, edits, openSystem.Clock, summary));
+  }
+
+  /// <inheritdoc />
+  public void RemoveItems(IReadOnlyList<Api.PlanItemRef> items)
+  {
+    List<Planning.PlanItemRef> domainItems = items.Select(PlanMapper.ToDomain).ToList();
+    if (openSystem.OpenPlanId is ItemId planId)
+    {
+      SoftwareSystem shown = ShownSystem;
+      List<string> names = domainItems.Select(item => Planning.PlanItemNames.Of(item, shown)).ToList();
+      List<Planning.PlanEdit> edits = domainItems
+        .Select(item => new Planning.PlanEdit(Planning.PlanEditKind.Remove, item, NoFields))
+        .ToList();
+      ChangeSummary summary = ChangeSummary.ForMany(ChangeAction.Removed, CommonKindOf(domainItems), names);
+      openSystem.Apply(new SetPlanEntryChange(planId, edits, openSystem.Clock, summary));
+      return;
+    }
+
+    RemoveItemsChange change = new RemoveItemsChange(domainItems);
+    openSystem.Apply(change);
+    if (change.Refused.Count > 0)
+    {
+      throw new DomainRuleException(string.Join(Environment.NewLine, change.Refused));
+    }
+  }
+
+  /// <inheritdoc />
+  public void RemovePackageGroup(ItemId id)
+  {
+    ApplyEdit(new RemovePackageGroupChange(id), Planning.PlanEditKind.Remove, Planning.PlanItemRef.ForPackageGroup(id), NoFields);
+  }
+
+  /// <inheritdoc />
+  public void EditPackageGroup(ItemId currentId, ItemId id, string name, string? description)
+  {
+    Planning.PlanItemRef item = Planning.PlanItemRef.ForPackageGroup(currentId);
+    ApplyEdit(new EditPackageGroupChange(currentId, id, name, description), Planning.PlanEditKind.Edit, item, DetailsFields(id, name, description));
+  }
+
+  /// <inheritdoc />
+  public void MovePackagesToGroup(IReadOnlyList<string> packageNames, ItemId? groupId, CodeScopeRef? home)
+  {
+    GroupHome? groupHome = SystemMapper.ToHome(home);
+    MovePackagesToGroupChange change = new MovePackagesToGroupChange(packageNames, groupId, groupHome);
+    if (openSystem.OpenPlanId is not ItemId planId)
+    {
+      openSystem.Apply(change);
+      return;
+    }
+
+    // One membership entry per package (decision D2), made as one step, summed up as the move is.
+    List<Planning.PlanEdit> edits = packageNames.Select(packageName => MembershipEdit(packageName, groupId)).ToList();
+    SoftwareSystem shown = openSystem.PlannedView?.Shown ?? openSystem.System;
+    change.ApplyTo(shown.Copy());
+    openSystem.Apply(new SetPlanEntryChange(planId, edits, openSystem.Clock, change.Summary));
+  }
+
+  /// <inheritdoc />
   public void EditExternalSystem(ItemId currentId, ItemId id, string name, string? description)
   {
     Planning.PlanItemRef item = Planning.PlanItemRef.ForExternalSystem(currentId);
@@ -527,6 +603,21 @@ public sealed class OpenSystemApi : IOpenSystem
     openSystem.Apply(change);
   }
 
+  // The one kind every item is, or null when they're of mixed kinds or include a link.
+  private static ItemKind? CommonKindOf(IReadOnlyList<Planning.PlanItemRef> items)
+  {
+    List<ItemKind?> kinds = items.Select(item => item.IsLink ? (ItemKind?)null : item.Kind).Distinct().ToList();
+    return kinds.Count == 1 ? kinds[0] : null;
+  }
+
+  // Puts a package, by name, in a group (or none) under a plan.
+  private static Planning.PlanEdit MembershipEdit(string packageName, ItemId? groupId)
+  {
+    Planning.PlanItemRef membership = Planning.PlanItemRef.ForPackageMembership(packageName);
+    Dictionary<string, string?> fields = new Dictionary<string, string?> { [Planning.PlanFields.GroupId] = groupId?.Value };
+    return new Planning.PlanEdit(Planning.PlanEditKind.Edit, membership, fields);
+  }
+
   // A change only a plan can make: refused with no plan open.
   private void ApplyPlanOnlyEdit(
     Planning.PlanEditKind kind,
@@ -683,6 +774,18 @@ public sealed class OpenSystemApi : IOpenSystem
   {
     snapshot = ReadSnapshot.Of(openSystem, disk);
     ItemIdChange? idChange = SystemMapper.IdChangeOf(args.Change);
-    Changed?.Invoke(this, new OpenSystemChangedEventArgs(idChange));
+    ChangeSummaryDto? summary = ChangeSummaryMapper.ToDto(args.Summary, OpenPlan());
+    Changed?.Invoke(this, new OpenSystemChangedEventArgs(idChange, summary));
+  }
+
+  // The plan open now, which the change went into; null with none open.
+  private Planning.Plan? OpenPlan()
+  {
+    if (openSystem.OpenPlanId is not ItemId planId)
+    {
+      return null;
+    }
+
+    return openSystem.System.PlanWithId(planId);
   }
 }

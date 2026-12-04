@@ -79,6 +79,15 @@ public static class DialogText
   /// <summary>The Remove external system confirmation's title.</summary>
   public const string RemoveExternalSystemTitle = "Remove external system";
 
+  /// <summary>The title of the dialog that groups external packages.</summary>
+  public const string AddPackageGroupTitle = "Group packages";
+
+  /// <summary>The title of the dialog that edits a package group.</summary>
+  public const string EditPackageGroupTitle = "Edit package group";
+
+  /// <summary>The title of the dialog that renames a package group.</summary>
+  public const string RenamePackageGroupTitle = "Rename package group";
+
   /// <summary>The Remove external system question: {0} is the external system's name.</summary>
   public const string RemoveExternalSystemQuestionFormat = "Remove \"{0}\"?";
 

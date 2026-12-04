@@ -15,6 +15,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   private readonly Func<IReadOnlyList<BuildUnitRef>, Task> generateCode;
   private readonly Action<CodeScopeRef> openCode;
   private readonly Func<CodeShowOptions> showOptions;
+  private readonly PackageGroupMenu groupMenu;
 
   /// <summary>
   /// Creates the level of the component with the given ID.
@@ -38,6 +39,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     MapActivity activity)
     : base(openSystem, dialogs, activity, openInEditor)
   {
+    groupMenu = new PackageGroupMenu(openSystem, dialogs, () => FindScope, CanEdit);
     ComponentId = componentId;
     this.generateCode = generateCode;
     this.openCode = openCode;
@@ -60,6 +62,10 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   public override IReadOnlyList<MapMenuItemViewModel> MapMenuItems { get; }
 
   /// <inheritdoc />
+  /// <remarks>Group Packages when every selected box is a whole external package.</remarks>
+  public override IReadOnlyList<MapMenuItemViewModel> SelectionMenuItems => groupMenu.GroupPackagesItems(Selection).Concat(RemoveSelectionMenuItems()).ToList();
+
+  /// <inheritdoc />
   /// <remarks>
   /// Generate Code becomes Refresh Code once the selected build unit has been generated.
   /// </remarks>
@@ -79,6 +85,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
         ExpandOrCollapseMenuItem(),
       };
 
+      items.AddRange(groupMenu.GroupItems(Selection));
       items.AddRange(OpenInEditorMenuItems());
       items.Add(HideMenuItem());
       items.Add(ShowConnectionsToMenuItem());
@@ -95,7 +102,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     get
     {
       List<MapMenuItemViewModel> items = new List<MapMenuItemViewModel>();
-      bool isCodeLine = SelectedLine is not null && SelectedLine.Link is null;
+      bool isCodeLine = Selection.SingleLine is not null && Selection.SingleLine.Link is null;
       if (!isCodeLine)
       {
         items.Add(new MapMenuItemViewModel(MapText.RemoveIntegration, RemoveIntegrationCommand));
@@ -120,7 +127,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   public override IRelayCommand<MapBoxViewModel?> OpenBoxCommand => OpenBuildUnitCommand;
 
   /// <inheritdoc />
-  public override IAsyncRelayCommand RemoveSelectedCommand => RemoveSelectedItemCommand;
+  protected override IAsyncRelayCommand RemoveOneCommand => RemoveSelectedItemCommand;
 
   /// <inheritdoc />
   protected override IReadOnlyList<SourcePointDto> ItemSourcePointsOf(MapBoxViewModel box)
@@ -168,6 +175,26 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
+  /// <remarks>
+  /// The component's own build units and package groups; under a plan, packages too. Other code
+  /// boxes belong to other levels.
+  /// </remarks>
+  protected override PlanItemRef? RemoveRefOf(MapBoxViewModel box)
+  {
+    if (box.Node is not CodeBoxRef node)
+    {
+      return PlanItemRef.ForBuildUnit(ComponentId, box.Id!);
+    }
+
+    if (box.IsPackageGroup || (OpenSystem.OpenPlanId is not null && box.PackageName is not null))
+    {
+      return PlanItemRefs.OfCodeBox(node, box.CodeKind);
+    }
+
+    return IsOwnBuildUnit(node) ? PlanItemRefs.OfCodeBox(node, box.CodeKind) : null;
+  }
+
+  /// <inheritdoc />
   protected override async Task ReloadAsync(IReadOnlyList<ItemIdChange> idChanges)
   {
     int number = NextReloadNumber();
@@ -189,7 +216,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
 
     IEnumerable<MapBoxViewModel> codeBoxes = codeMap.Boxes
       .Where(box => !IsOwnBuildUnit(box.Ref))
-      .Select(MapBoxViewModel.ForCode);
+      .Select(box => CodeBoxFor(box, idChanges));
 
     IEnumerable<MapLineViewModel> codeLines = codeMap.Lines.Select(line => LineFor(line, KeyOfCodeBox));
     ReplaceBoxes(boxes.Concat(codeBoxes));
@@ -308,7 +335,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   }
 
   [RelayCommand(CanExecute = nameof(CanActOnSelectedBox))]
-  private void OpenSelectedBuildUnit() => OpenBuildUnit(SelectedBox);
+  private void OpenSelectedBuildUnit() => OpenBuildUnit(Selection.SingleBox);
 
   [RelayCommand(CanExecute = nameof(CanEditSelectedBuildUnit))]
   private async Task EditBuildUnit()
@@ -377,7 +404,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   [RelayCommand(CanExecute = nameof(CanRemoveSelectedItem))]
   private async Task RemoveSelectedItem()
   {
-    if (SelectedLine is not null)
+    if (Selection.SingleLine is not null)
     {
       await RemoveIntegration();
       return;
@@ -411,7 +438,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     return isSource || isTarget;
   }
 
-  private bool CanActOnSelectedBox() => SelectedBox is not null && !IsBusy;
+  private bool CanActOnSelectedBox() => Selection.SingleBox is not null && !IsBusy;
 
   // Only this component's own build units can be edited, generated or removed here.
   private bool HasSelectedBuildUnit() => SelectedBuildUnitOrNull() is not null;
@@ -424,23 +451,23 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
 
   private bool CanRemoveSelectedItem()
   {
-    bool hasSelection = HasSelectedBuildUnit() || SelectedLine is not null;
+    bool hasSelection = HasSelectedBuildUnit() || Selection.SingleLine is not null;
     return hasSelection && Linking is null && CanEdit();
   }
 
   private BuildUnitDto? SelectedBuildUnitOrNull()
   {
-    if (SelectedBox?.Id is null)
+    if (Selection.SingleBox?.Id is null)
     {
       return null;
     }
 
-    return BuildUnits().FirstOrDefault(buildUnit => buildUnit.Id == SelectedBox.Id);
+    return BuildUnits().FirstOrDefault(buildUnit => buildUnit.Id == Selection.SingleBox.Id);
   }
 
   private BuildUnitDto SelectedBuildUnit()
   {
-    ItemId selectedId = SelectedBox!.Id!;
+    ItemId selectedId = Selection.SingleBox!.Id!;
     return BuildUnits().Single(buildUnit => buildUnit.Id == selectedId);
   }
 

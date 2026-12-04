@@ -19,6 +19,8 @@ public static class ScopeText
   private const string ComponentPrefix = "component:";
   private const string BuildUnitPrefix = "build-unit:";
   private const string PackagePrefix = "package:";
+  private const string PackageGroupPrefix = "package-group:";
+  private const string PackageInGroupPrefix = "package-in-group:";
   private const string NodePrefix = "node:";
   private const string ExternalSystemPrefix = "external-system:";
   private const string LinkPrefix = "link:";
@@ -257,6 +259,8 @@ public static class ScopeText
       ItemKind.System => SystemText,
       ItemKind.Component => ComponentPrefix + item.Id!.Value,
       ItemKind.BuildUnit => Format(new BuildUnitRef(item.ComponentId!, item.Id!)),
+      ItemKind.PackageGroup => PackageGroupPrefix + item.Id!.Value,
+      ItemKind.PackageGroupMember => PackageInGroupPrefix + item.PackageName,
       _ => ExternalSystemPrefix + item.Id!.Value,
     };
   }
@@ -271,6 +275,11 @@ public static class ScopeText
     if (owner.PackageKey is string packageKey)
     {
       return PackagePrefix + packageKey;
+    }
+
+    if (owner.PackageGroupId is ItemId groupId)
+    {
+      return PackageGroupPrefix + groupId.Value;
     }
 
     return ComponentPrefix + owner.ComponentId?.Value;

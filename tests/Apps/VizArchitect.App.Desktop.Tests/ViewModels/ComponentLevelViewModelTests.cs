@@ -151,7 +151,7 @@ public class ComponentLevelViewModelTests
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
 
     // When
     await level.RemoveSelectedCommand.ExecuteAsync(null);
@@ -172,7 +172,7 @@ public class ComponentLevelViewModelTests
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
 
     // When
     await level.RemoveSelectedCommand.ExecuteAsync(null);
@@ -300,7 +300,7 @@ public class ComponentLevelViewModelTests
     openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(Array.Empty<CodeBoxDto>(), new[] { shared }, Array.Empty<CodeCrumbDto>()));
     ScriptedDialogService dialogs = new ScriptedDialogService();
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedLine = Assert.Single(level.Lines);
+    level.Selection.Replace(Assert.Single(level.Lines));
 
     // When
     await level.ShowBreakdownCommand.ExecuteAsync(null);
@@ -331,7 +331,7 @@ public class ComponentLevelViewModelTests
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
 
     // When
-    level.SelectedLine = Assert.Single(level.Lines);
+    level.Selection.Replace(Assert.Single(level.Lines));
 
     // Then
     Assert.Equal(new[] { MapText.RemoveIntegration, MapText.ShowBreakdown }, level.LineMenuItems.Select(item => item.Header));
@@ -351,7 +351,7 @@ public class ComponentLevelViewModelTests
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
 
     // When
-    level.SelectedLine = Assert.Single(level.Lines);
+    level.Selection.Replace(Assert.Single(level.Lines));
 
     // Then
     Assert.Equal(new[] { MapText.ShowBreakdown }, level.LineMenuItems.Select(item => item.Header));
@@ -371,7 +371,7 @@ public class ComponentLevelViewModelTests
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
 
     // When
-    level.SelectedLine = Assert.Single(level.Lines);
+    level.Selection.Replace(Assert.Single(level.Lines));
 
     // Then
     string expected = string.Format(CultureInfo.CurrentCulture, MapText.MissingReferenceFormat, "Web", "Domain");
@@ -408,7 +408,7 @@ public class ComponentLevelViewModelTests
     level.StartLinking(web, packageManager);
 
     // Then
-    Assert.Same(web, level.SelectedBox);
+    Assert.Same(web, level.Selection.SingleBox);
     LinkingViewModel linking = Assert.IsType<LinkingViewModel>(level.Linking);
     Assert.Same(web, linking.Source);
     Assert.Equal(packageManager, linking.SourcePoint);
@@ -539,7 +539,7 @@ public class ComponentLevelViewModelTests
 
     // Then
     Assert.Null(level.Linking);
-    Assert.Equal("web", level.SelectedBox?.Key);
+    Assert.Equal("web", level.Selection.SingleBox?.Key);
   }
 
   [Fact]
@@ -574,20 +574,20 @@ public class ComponentLevelViewModelTests
   }
 
   [Fact]
-  public void SelectedLine_ClearsSelectedBox_AndTheOtherWayRound()
+  public void SelectionReplace_WithALineThenABox_KeepsOnlyTheLast()
   {
     // Given
     ComponentLevelViewModel level = LevelWithWebToDomainLink(NewOpenSystemWithOrders(), new ScriptedDialogService());
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
 
     // When
-    level.SelectedLine = level.Lines[0];
-    MapBoxViewModel? boxAfterSelectingLine = level.SelectedBox;
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Lines[0]);
+    MapBoxViewModel? boxAfterSelectingLine = level.Selection.SingleBox;
+    level.Selection.Replace(level.Boxes[0]);
 
     // Then
     Assert.Null(boxAfterSelectingLine);
-    Assert.Null(level.SelectedLine);
+    Assert.Null(level.Selection.SingleLine);
   }
 
   [Fact]
@@ -621,7 +621,7 @@ public class ComponentLevelViewModelTests
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
     ScriptedDialogService dialogs = new ScriptedDialogService();
     ComponentLevelViewModel level = LevelWithWebToDomainLink(openSystem, dialogs);
-    level.SelectedLine = level.Lines[0];
+    level.Selection.Replace(level.Lines[0]);
 
     // When
     await level.RemoveSelectedCommand.ExecuteAsync(null);
@@ -639,7 +639,7 @@ public class ComponentLevelViewModelTests
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
     ComponentLevelViewModel level = LevelWithWebToDomainLink(openSystem, new ScriptedDialogService());
-    level.SelectedLine = level.Lines[0];
+    level.Selection.Replace(level.Lines[0]);
 
     // When
     MapMenuItemViewModel item = Assert.Single(level.LineMenuItems);
@@ -662,7 +662,7 @@ public class ComponentLevelViewModelTests
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("data"), "Data", null, null, null);
     openSystem.StartWithIntegrations(PackageLink(OrdersId, "web", "domain"), PackageLink(OrdersId, "domain", "data"));
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedBox = level.Boxes.Single(box => box.Key == "domain");
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == "domain"));
 
     // When
     await level.RemoveSelectedCommand.ExecuteAsync(null);
@@ -683,7 +683,7 @@ public class ComponentLevelViewModelTests
     dialogs.AnswerConfirm(false);
     ComponentLevelViewModel level = LevelWithWebToDomainLink(openSystem, dialogs);
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("data"), "Data", null, null, null);
-    level.SelectedBox = level.Boxes.Single(box => box.Key == "data");
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == "data"));
 
     // When
     await level.RemoveSelectedCommand.ExecuteAsync(null);
@@ -732,12 +732,12 @@ public class ComponentLevelViewModelTests
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
     bool couldExpand = level.ExpandCommand.CanExecute(null);
 
     // When
     openSystem.LockBy(EditLockHolder.CliSession, new DateTimeOffset(2026, 11, 30, 10, 42, 0, TimeSpan.Zero));
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
     MapBoxViewModel box = level.Boxes[0];
 
     // Then
@@ -772,7 +772,7 @@ public class ComponentLevelViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     CodeEditorOpener opener = new CodeEditorOpener(settings, launcher, new CodeEditorPicker(settings, dialogs), dialogs);
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration, NoCode, () => CodeShowOptions.Default, opener.Open, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedBox = level.Boxes.Single(box => box.Id == apiId);
+    level.Selection.Replace(level.Boxes.Single(box => box.Id == apiId));
 
     // When
     await level.OpenInEditorCommand.ExecuteAsync(null);
@@ -819,7 +819,7 @@ public class ComponentLevelViewModelTests
     CodeBoxDto apiBox = new CodeBoxDto(apiRef, "Orders API", "«build unit»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false, Spot: spot);
     openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(new[] { apiBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedBox = level.Boxes.Single(box => box.Id == apiId);
+    level.Selection.Replace(level.Boxes.Single(box => box.Id == apiId));
     return level;
   }
 
@@ -839,7 +839,7 @@ public class ComponentLevelViewModelTests
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
 
     // When
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
 
     // Then
     Assert.Contains(level.BoxMenuItems, item => item.Header == MapText.GenerateCode);
@@ -857,7 +857,7 @@ public class ComponentLevelViewModelTests
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
 
     // When
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
 
     // Then
     Assert.Contains(level.BoxMenuItems, item => item.Header == MapText.RefreshCode);
@@ -886,7 +886,7 @@ public class ComponentLevelViewModelTests
       NoCodeEditor.Open,
       new MapActivity(new InlineBackgroundRunner()));
 
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
 
     // When
     await level.GenerateCodeCommand.ExecuteAsync(null);
@@ -948,7 +948,7 @@ public class ComponentLevelViewModelTests
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
 
     // When
-    level.SelectedBox = Assert.Single(level.Boxes);
+    level.Selection.Replace(Assert.Single(level.Boxes));
 
     // Then
     IEnumerable<string> enabled = level.BoxMenuItems.Where(item => item.Command.CanExecute(null)).Select(item => item.Header);
@@ -956,7 +956,7 @@ public class ComponentLevelViewModelTests
   }
 
   [Fact]
-  public void IsConnectedToSelectedBox_LinesToFromAndInsideTheSelectedBox()
+  public void IsConnectedToSelection_LinesToFromAndInsideTheSelectedBox()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
@@ -985,15 +985,15 @@ public class ComponentLevelViewModelTests
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
 
     // When
-    level.SelectedBox = level.Boxes.Single(box => box.Key == "api");
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == "api"));
 
     // Then
-    IEnumerable<bool> connected = level.Lines.Select(level.IsConnectedToSelectedBox);
+    IEnumerable<bool> connected = level.Lines.Select(level.IsConnectedToSelection);
     Assert.Equal(new[] { true, true, false }, connected);
   }
 
   [Fact]
-  public void IsConnectedToSelectedBox_NothingSelected_IsFalse()
+  public void IsConnectedToSelection_NothingSelected_IsFalse()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
@@ -1005,7 +1005,7 @@ public class ComponentLevelViewModelTests
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
 
     // When
-    bool isConnected = level.IsConnectedToSelectedBox(Assert.Single(level.Lines));
+    bool isConnected = level.IsConnectedToSelection(Assert.Single(level.Lines));
 
     // Then
     Assert.False(isConnected);
@@ -1067,7 +1067,7 @@ public class ComponentLevelViewModelTests
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
 
     // When
-    level.SelectedLine = Assert.Single(level.Lines);
+    level.Selection.Replace(Assert.Single(level.Lines));
 
     // Then
     MapMenuItemViewModel item = Assert.Single(level.LineMenuItems);
@@ -1088,7 +1088,7 @@ public class ComponentLevelViewModelTests
     CodeBoxDto apiBox = new CodeBoxDto(api, "Orders API", "«build unit»", null, CodeOwnership.Viewed, true, true, false, new[] { shopBox }, null, null, false);
     openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(new[] { apiBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
 
     // When
     level.ExpandCommand.Execute(null);
@@ -1239,7 +1239,7 @@ public class ComponentLevelViewModelTests
     openSystem.AddBuildUnit(OrdersId, apiId, "Orders API", null, CodePath.Parse("src/Old/Old.csproj"), ItemId.Parse("csharp"));
     List<IReadOnlyList<BuildUnitRef>> generated = new List<IReadOnlyList<BuildUnitRef>>();
     ComponentLevelViewModel level = LevelRecording(openSystem, dialogs, generated);
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
     dialogs.AnswerDialog(dialogViewModel =>
     {
       CodePathDialogViewModel dialog = (CodePathDialogViewModel)dialogViewModel;
@@ -1266,7 +1266,7 @@ public class ComponentLevelViewModelTests
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, CodePath.Parse("src/Api/Api.csproj"), ItemId.Parse("csharp"));
     List<IReadOnlyList<BuildUnitRef>> generated = new List<IReadOnlyList<BuildUnitRef>>();
     ComponentLevelViewModel level = LevelRecording(openSystem, dialogs, generated);
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
     dialogs.AnswerDialog(dialogViewModel =>
     {
       CodePathDialogViewModel dialog = (CodePathDialogViewModel)dialogViewModel;
@@ -1312,5 +1312,56 @@ public class ComponentLevelViewModelTests
       dialog.CodePath.Text = codePath;
       return dialog.Confirm();
     });
+  }
+
+  [Fact]
+  public void SelectionMenuItems_EveryItemRemovable_OffersRemove()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("data"), "Orders Data", null, null, null);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
+
+    // When
+    level.Selection.Replace(level.Boxes.Select(box => box.Key).ToList(), Array.Empty<MapLineViewModel>());
+
+    // Then
+    MapMenuItemViewModel remove = Assert.Single(level.SelectionMenuItems, item => item.Header == MapText.RemoveSelected);
+    remove.Command.Execute(null);
+    IReadOnlyList<PlanItemRef> removed = Assert.Single(openSystem.RemovedItemLists);
+    Assert.Equal(2, removed.Count);
+    Assert.All(removed, item => Assert.Equal(ItemKind.BuildUnit, item.Kind));
+  }
+
+  [Fact]
+  public void SelectionMenuItems_PackagesAndABuildUnit_OffersNoGroupPackages()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ItemId apiId = ItemId.Parse("api");
+    openSystem.AddBuildUnit(OrdersId, apiId, "Orders API", null, null, null);
+    CodeBoxRef api = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, apiId));
+    CodeBoxRef serilog = CodeBoxRef.ForOwner(CodeOwnerRef.ForPackage("serilog@3.1.0"));
+    CodeBoxRef nlog = CodeBoxRef.ForOwner(CodeOwnerRef.ForPackage("nlog@5.2.0"));
+    CodeBoxDto[] boxes =
+    {
+      new CodeBoxDto(api, "Orders API", "«build unit»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false),
+      new CodeBoxDto(serilog, "Serilog", "«external package»", null, CodeOwnership.External, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false),
+      new CodeBoxDto(nlog, "NLog", "«external package»", null, CodeOwnership.External, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false),
+    };
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(boxes, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
+    List<string> packageKeys = level.Boxes.Where(box => box.Name != "Orders API").Select(box => box.Key).ToList();
+
+    // When
+    level.Selection.Replace(level.Boxes.Select(box => box.Key).ToList(), Array.Empty<MapLineViewModel>());
+    bool offeredWithBuildUnit = level.SelectionMenuItems.Any(item => item.Header == MapText.GroupPackages);
+    level.Selection.Replace(packageKeys, Array.Empty<MapLineViewModel>());
+    bool offeredForPackages = level.SelectionMenuItems.Any(item => item.Header == MapText.GroupPackages);
+
+    // Then
+    Assert.False(offeredWithBuildUnit);
+    Assert.True(offeredForPackages);
   }
 }

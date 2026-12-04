@@ -66,6 +66,8 @@ public static class PlanMapper
       ItemKind.System => Api.PlanItemRef.ForSystem(item.Id!),
       ItemKind.Component => Api.PlanItemRef.ForComponent(item.Id!),
       ItemKind.BuildUnit => Api.PlanItemRef.ForBuildUnit(item.ComponentId!, item.Id!),
+      ItemKind.PackageGroup => Api.PlanItemRef.ForPackageGroup(item.Id!),
+      ItemKind.PackageGroupMember => Api.PlanItemRef.ForPackageMembership(item.PackageName!),
       _ => Api.PlanItemRef.ForExternalSystem(item.Id!),
     };
   }
@@ -95,6 +97,8 @@ public static class PlanMapper
       ItemKind.System => Planning.PlanItemRef.ForSystem(item.Id!),
       ItemKind.Component => Planning.PlanItemRef.ForComponent(item.Id!),
       ItemKind.BuildUnit => Planning.PlanItemRef.ForBuildUnit(item.ComponentId!, item.Id!),
+      ItemKind.PackageGroup => Planning.PlanItemRef.ForPackageGroup(item.Id!),
+      ItemKind.PackageGroupMember => Planning.PlanItemRef.ForPackageMembership(item.PackageName!),
       _ => Planning.PlanItemRef.ForExternalSystem(item.Id!),
     };
   }

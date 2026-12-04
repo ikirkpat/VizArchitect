@@ -29,11 +29,16 @@ public sealed class RemoveExternalSystemChange : ISystemChange
   public IReadOnlyList<ItemRef> FilesToDelete { get; }
 
   /// <inheritdoc />
+  public ChangeSummary? Summary { get; private set; }
+
+  /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
   {
     LinkEnd removed = LinkEnd.ForExternalSystem(id);
     IReadOnlyList<LinkEnd> sources = system.SourcesLinkingTo(removed);
+    string name = system.ExternalSystems.Single(external => external.Id == id).Name;
     system.RemoveExternalSystem(id);
+    Summary = ChangeSummary.ForOne(ChangeAction.Removed, ItemKind.ExternalSystem, name);
 
     filesToWrite = LinkFiles.Of(sources);
   }

@@ -26,14 +26,16 @@ namespace and folder parents, and for types and members the file they're written
 the code location) and the line, written as `null` when absent), and the "calls", "inherits" and "implements" links that start in it,
 one `external-packages/<name>@<version>.json` per external package, recording its name, version,
 whether it's a platform library, and only the namespaces, types and members the system's code
-touches, and one
+touches, one
+`package-groups/<id>.json` per package group, recording its ID, name, description, the package
+names in it and its home level, and one
 `external-systems/<id>.json` per external system, recording its owner system's ID and the links
 that start at it, in the same shape as the system's links, and one `plans/<plan-id>.vap` per plan
 (`.vap`, short for "VizArchitect Plan"): its ID, the path of the system file from the plan file
 (`systemFile`, such as `../shop.vas`, rewritten when a new system ID renames the system file), title, description, links, created and updated times, and its entries (one per item the
 plan adds, removes or changes, naming the item as the actual state does). The system file's format
-version is 6; folders written as version 1 to 4 still open, with no generated code, and folders
-without `plans/` still open. Folders with only
+version is 7, which adds `package-groups/`; folders written as version 1 to 4 still open, with no
+generated code, and folders without `plans/` or `package-groups/` still open. Folders with only
 `system.json` (from before the `.vas` file) aren't system folders. All files are indented JSON. Written by `JsonSystemFolderStore` (`src/Core/VizArchitect.Core/Storage/`) by the desktop on
 File → Save and by the command-line app after each change command, and only by the holder of the
 edit lock; only the files the changes touch are written, each through a temporary file and a move.

@@ -159,7 +159,7 @@ public class UnsavedWorkGuardTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerUnsaved(UnsavedChoice.Save);
     UnsavedWorkGuard guard = new UnsavedWorkGuard(dialogs, () => Task.FromResult(true));
-    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), CodeGrouping.Namespace);
+    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(), CodeGrouping.Namespace);
     FakeOpenSystem neverSaved = new FakeOpenSystem(system, null, true);
 
     // When
@@ -171,7 +171,7 @@ public class UnsavedWorkGuardTests
 
   private static FakeOpenSystem NewOpenSystem(bool hasUnsavedChanges)
   {
-    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), CodeGrouping.Namespace);
+    SystemDto system = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(), CodeGrouping.Namespace);
     return new FakeOpenSystem(system, "/systems/shop", hasUnsavedChanges);
   }
 }

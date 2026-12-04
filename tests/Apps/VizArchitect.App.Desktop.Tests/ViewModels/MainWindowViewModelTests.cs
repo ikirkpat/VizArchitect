@@ -189,7 +189,7 @@ public class MainWindowViewModelTests
     FakeSystemSessions sessions = new FakeSystemSessions();
     string folderPath = "/systems/shop";
     string name = "Shop";
-    SystemDto saved = new SystemDto(ItemId.Parse("shop"), name, null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), CodeGrouping.Namespace);
+    SystemDto saved = new SystemDto(ItemId.Parse("shop"), name, null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(), CodeGrouping.Namespace);
     sessions.PutSystem(folderPath, new FakeOpenSystem(saved, folderPath, false));
     MainWindowViewModel viewModel = NewViewModel(dialogs, sessions);
     dialogs.AnswerSystemFileToOpen(folderPath);
@@ -227,7 +227,7 @@ public class MainWindowViewModelTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeSystemSessions sessions = new FakeSystemSessions();
-    SystemDto saved = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), CodeGrouping.Namespace);
+    SystemDto saved = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(), CodeGrouping.Namespace);
     sessions.PutSystem("/s/shop.vas", new FakeOpenSystem(saved, "/s", false));
     MainWindowViewModel viewModel = NewViewModel(dialogs, sessions);
     dialogs.AnswerSystemFileToOpen("/s/shop.vas");
@@ -264,7 +264,7 @@ public class MainWindowViewModelTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeSystemSessions sessions = new FakeSystemSessions();
-    SystemDto saved = new SystemDto(ItemId.Parse("shop"), "Online Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), CodeGrouping.Namespace);
+    SystemDto saved = new SystemDto(ItemId.Parse("shop"), "Online Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(), CodeGrouping.Namespace);
     sessions.PutSystem("/s/shop.vas", new FakeOpenSystem(saved, "/s", false));
     sessions.HoldOpens();
     MainWindowViewModel viewModel = NewViewModel(dialogs, sessions);
@@ -308,7 +308,7 @@ public class MainWindowViewModelTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeSystemSessions sessions = new FakeSystemSessions();
-    SystemDto saved = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), CodeGrouping.Namespace);
+    SystemDto saved = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(), CodeGrouping.Namespace);
     sessions.PutSystem("/s/shop.vas", new FakeOpenSystem(saved, "/s", false));
     MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), "/s/shop.vas");
 
@@ -345,7 +345,7 @@ public class MainWindowViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeSystemSessions sessions = new FakeSystemSessions();
     ItemId planId = ItemId.Parse("add-payments");
-    SystemDto saved = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), CodeGrouping.Namespace);
+    SystemDto saved = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(), CodeGrouping.Namespace);
     FakeOpenSystem openSystem = new FakeOpenSystem(saved, "/s", false);
     openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
     sessions.PutSystem("/s/shop.vas", openSystem);
@@ -670,6 +670,53 @@ public class MainWindowViewModelTests
     await viewModel.NewSystemCommand.ExecuteAsync(null);
   }
 
+  [Fact]
+  public async Task Changed_WithASummary_ShowsOneToast()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    ScriptedToastService toasts = new ScriptedToastService();
+    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), toasts: toasts);
+    await StartShop(viewModel, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    ChangeSummaryDto summary = new ChangeSummaryDto(ChangeAction.Added, ItemKind.Component, new[] { "Orders" }, 1, null, null, null, 0);
+
+    // When
+    openSystem.RaiseChanged(summary);
+
+    // Then
+    Assert.Equal(new[] { ToastWording.TextOf(summary) }, toasts.Shown);
+  }
+
+  [Fact]
+  public async Task FolderChanged_ShowsTheReloadToast()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    ScriptedToastService toasts = new ScriptedToastService();
+    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), toasts: toasts);
+    await StartShop(viewModel, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+
+    // When
+    openSystem.RaiseFolderChanged(openSystem.Current);
+
+    // Then
+    Assert.Equal(new[] { ToastWording.ReloadedText }, toasts.Shown);
+  }
+
+  private static async Task StartShop(MainWindowViewModel viewModel, ScriptedDialogService dialogs)
+  {
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      NewSystemDialogViewModel dialog = (NewSystemDialogViewModel)dialogViewModel;
+      dialog.IdText = "shop";
+      dialog.Name = "Shop";
+      return dialog.Confirm();
+    });
+    await viewModel.NewSystemCommand.ExecuteAsync(null);
+  }
+
   private static MainWindowViewModel NewViewModel(ScriptedDialogService dialogs)
   {
     return NewViewModel(dialogs, new FakeSystemSessions());
@@ -898,7 +945,7 @@ public class MainWindowViewModelTests
     // Then
     Assert.False(canFindBeforeOpen);
     Assert.Null(openSystem.FindRequests[^1].Scope);
-    Assert.Equal("orders", viewModel.Map.Level.SelectedBox?.Key);
+    Assert.Equal("orders", viewModel.Map.Level.Selection.SingleBox?.Key);
   }
 
   [Fact]

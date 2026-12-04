@@ -47,11 +47,16 @@ public sealed class EditExternalSystemChange : ISystemChange
   public IReadOnlyList<ItemRef> FilesToDelete { get; }
 
   /// <inheritdoc />
+  public ChangeSummary? Summary { get; private set; }
+
+  /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
   {
     LinkEnd before = LinkEnd.ForExternalSystem(CurrentId);
     IReadOnlyList<LinkEnd> sources = system.SourcesLinkingTo(before);
+    string oldName = system.ExternalSystems.Single(external => external.Id == CurrentId).Name;
     system.EditExternalSystem(CurrentId, Id, name, description);
+    Summary = ChangeSummary.ForEdit(ItemKind.ExternalSystem, oldName, name);
     if (CurrentId == Id)
     {
       return;

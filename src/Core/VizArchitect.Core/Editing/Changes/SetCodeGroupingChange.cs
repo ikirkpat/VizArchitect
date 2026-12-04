@@ -26,5 +26,12 @@ public sealed class SetCodeGroupingChange : ISystemChange
   public IReadOnlyList<ItemRef> FilesToDelete { get; } = Array.Empty<ItemRef>();
 
   /// <inheritdoc />
-  public void ApplyTo(SoftwareSystem system) => system.SetCodeGrouping(grouping);
+  public ChangeSummary? Summary { get; private set; }
+
+  /// <inheritdoc />
+  public void ApplyTo(SoftwareSystem system)
+  {
+    system.SetCodeGrouping(grouping);
+    Summary = ChangeSummary.ForOne(ChangeAction.GroupingSet, ItemKind.System, system.Name);
+  }
 }

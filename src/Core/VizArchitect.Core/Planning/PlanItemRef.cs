@@ -5,7 +5,7 @@ namespace VizArchitect.Core.Planning;
 
 /// <summary>
 /// Names one item a plan changes: the system, a component, a build unit, an external system, an
-/// external package, a code node, a step of a member's method flow, or a link. A plan entry names its item by where the merge finds
+/// external package, a package group, a package's membership of a group, a code node, a step of a member's method flow, or a link. A plan entry names its item by where the merge finds
 /// it once the entries of the items holding it are applied: for a changed item, its parent as
 /// planned and its own ID or key as it is now; for an added item, its new place.
 /// </summary>
@@ -18,7 +18,8 @@ public sealed record PlanItemRef
     CodeOwner? codeOwner,
     CodeKey? codeKey,
     Integration? link,
-    string? stepKey = null)
+    string? stepKey = null,
+    string? packageName = null)
   {
     Kind = kind;
     ComponentId = componentId;
@@ -27,6 +28,7 @@ public sealed record PlanItemRef
     CodeKey = codeKey;
     Link = link;
     StepKey = stepKey;
+    PackageName = packageName;
   }
 
   /// <summary>What kind of item it is. A link has its source's kind.</summary>
@@ -49,6 +51,9 @@ public sealed record PlanItemRef
 
   /// <summary>The link, made by hand or found in code alike; null for any other kind.</summary>
   public Integration? Link { get; }
+
+  /// <summary>The package whose group membership it names, by name; null for any other kind.</summary>
+  public string? PackageName { get; }
 
   /// <summary>Whether it names a link.</summary>
   public bool IsLink => Link is not null;
@@ -89,6 +94,19 @@ public sealed record PlanItemRef
   {
     CodeOwner owner = Systems.CodeOwner.ForPackage(key);
     return new PlanItemRef(ItemKind.ExternalPackage, null, null, owner, null, null);
+  }
+
+  /// <summary>
+  /// The package group with this ID.
+  /// </summary>
+  public static PlanItemRef ForPackageGroup(ItemId id) => new PlanItemRef(ItemKind.PackageGroup, null, id, null, null, null);
+
+  /// <summary>
+  /// Which group the package with this name is in.
+  /// </summary>
+  public static PlanItemRef ForPackageMembership(string packageName)
+  {
+    return new PlanItemRef(ItemKind.PackageGroupMember, null, null, null, null, null, packageName: packageName);
   }
 
   /// <summary>
@@ -177,6 +195,11 @@ public sealed record PlanItemRef
       return ForComponent(ComponentId!);
     }
 
+    if (Kind == ItemKind.PackageGroupMember && system.GroupOfPackage(PackageName!) is PackageGroup group)
+    {
+      return ForPackageGroup(group.Id);
+    }
+
     return ForSystem(system.Id);
   }
 
@@ -246,7 +269,7 @@ public sealed record PlanItemRef
   /// The same item with another ID of its own: a component, build unit, external system or the
   /// system.
   /// </summary>
-  public PlanItemRef WithId(ItemId id) => new PlanItemRef(Kind, ComponentId, id, CodeOwner, CodeKey, Link, StepKey);
+  public PlanItemRef WithId(ItemId id) => new PlanItemRef(Kind, ComponentId, id, CodeOwner, CodeKey, Link, StepKey, PackageName);
 
   /// <summary>
   /// The same item under a new key written as text: a code item's key, a package's key, or the

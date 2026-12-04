@@ -143,6 +143,21 @@ public static class MapText
   /// <summary>Shows a box's contents inside it: a box menu item.</summary>
   public const string Expand = "Expand";
 
+  /// <summary>The menu item that puts the selected external packages in a new package group.</summary>
+  public const string GroupPackages = "Group Packages";
+
+  /// <summary>Removes every selected item, without asking: a menu item for several selected items.</summary>
+  public const string RemoveSelected = "Remove";
+
+  /// <summary>Edits the selected package group: a package group menu item.</summary>
+  public const string EditPackageGroup = "Edit";
+
+  /// <summary>Renames the selected package group: a package group menu item.</summary>
+  public const string RenamePackageGroup = "Rename";
+
+  /// <summary>Takes the packages out of the selected package group and removes it: a package group menu item.</summary>
+  public const string Ungroup = "Ungroup";
+
   /// <summary>Hides an expanded box's contents again: a box menu item.</summary>
   public const string Collapse = "Collapse";
 

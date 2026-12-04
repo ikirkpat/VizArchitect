@@ -15,7 +15,7 @@ flowchart TB
     end
 
     subgraph Stores["Data Stores"]
-        SystemFolder[("System folder\n<system-id>.vas + components/ + build-units/ + code/ + external-packages/ + external-systems/ + plans/ + .vizarchitect.lock")]
+        SystemFolder[("System folder\n<system-id>.vas + components/ + build-units/ + code/ + external-packages/ + package-groups/ + external-systems/ + plans/ + .vizarchitect.lock")]
         CodeLocations[("Machine code location settings\ncode-locations.json")]
         UserCode[("The user's code\n.csproj + .cs, read only (checked to exist on each level)")]
         EditorSettings[("Machine code editor settings\ncode-editor.json")]

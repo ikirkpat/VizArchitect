@@ -18,6 +18,8 @@ namespace VizArchitect.App.Desktop.UiTests;
 
 public class MapMenuTests
 {
+  private static readonly ItemId OrdersId = ItemId.Parse("orders");
+
   [AvaloniaFact]
   public void RightClickEmptySpace_AddComponent_PutsTheBoxWhereYouClicked()
   {
@@ -51,7 +53,7 @@ public class MapMenuTests
     // Then
     Assert.True(isMenuOpen);
     Assert.Equal(MapText.AddComponent, addComponent.Header);
-    Assert.Null(viewModel.Map!.Level.SelectedBox);
+    Assert.Null(viewModel.Map!.Level.Selection.SingleBox);
     Point expectedTopLeft = canvas.Viewport.ToMapPoint(rightClickSpot);
     Assert.Equal(expectedTopLeft, canvas.LaidOutBoxes[newComponentId].TopLeft);
   }
@@ -121,6 +123,52 @@ public class MapMenuTests
     Assert.Equal(new KeyGesture(Key.G, commandModifiers), openInEditor.InputGesture);
   }
 
+  [AvaloniaFact]
+  public void RightClickOnACodeLevelsEmptySpace_OpensNoMenu()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystem(window, dialogs);
+    ShowApiLevel(window, viewModel);
+    MapCanvas canvas = CanvasOf(window);
+    Point emptySpace = new Point(canvas.Bounds.Width - 20, canvas.Bounds.Height - 20);
+
+    // When
+    RightClickAt(window, canvas, emptySpace);
+
+    // Then
+    Assert.False(canvas.MapMenu!.IsOpen);
+  }
+
+  [AvaloniaFact]
+  public void RightClickOnASelectedBox_KeepsTheSelection()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystem(window, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    openSystem.AddComponent(OrdersId, "Orders", null);
+    openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
+    window.UpdateLayout();
+    MapCanvas canvas = CanvasOf(window);
+    Point ordersCenter = canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes["orders"].Center);
+    Point billingCenter = canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes["billing"].Center);
+    ClickAt(window, canvas, ordersCenter, RawInputModifiers.None);
+    ClickAt(window, canvas, billingCenter, RawInputModifiers.Control);
+
+    // When
+    RightClickAt(window, canvas, ordersCenter);
+
+    // Then
+    Assert.Equal(2, canvas.Level!.Selection.ShownBoxes().Count);
+  }
+
   private static MapCanvas CanvasOf(MainWindow window)
   {
     SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
@@ -133,6 +181,32 @@ public class MapMenuTests
     window.MouseDown(windowPoint, MouseButton.Right);
     window.MouseUp(windowPoint, MouseButton.Right);
     Dispatcher.UIThread.RunJobs();
+  }
+
+  private static void ClickAt(MainWindow window, MapCanvas canvas, Point canvasPoint, RawInputModifiers modifiers)
+  {
+    Point windowPoint = canvas.TranslatePoint(canvasPoint, window)!.Value;
+    window.MouseDown(windowPoint, MouseButton.Left, modifiers);
+    window.MouseUp(windowPoint, MouseButton.Left, modifiers);
+    Dispatcher.UIThread.RunJobs();
+  }
+
+  // Shows the Orders API build unit's level, holding one closed type.
+  private static void ShowApiLevel(MainWindow window, MainWindowViewModel viewModel)
+  {
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("api"));
+    CodeScopeRef apiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(api));
+    CodeBoxRef order = CodeBoxRef.ForNode(api, CodeKey.Parse("T:Shop.Order"));
+    CodeBoxDto orderBox = new CodeBoxDto(order, "Order", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, false, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeMapDto map = new CodeMapDto(new[] { orderBox }, Array.Empty<CodeLineDto>(), new[] { new CodeCrumbDto("Orders API", apiScope) });
+
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    openSystem.AddComponent(OrdersId, "Orders", null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    openSystem.ScriptCodeMap(apiScope, map);
+    viewModel.Map.OpenCode(apiScope);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
   }
 
   private static void StartSystem(MainWindow window, ScriptedDialogService dialogs)

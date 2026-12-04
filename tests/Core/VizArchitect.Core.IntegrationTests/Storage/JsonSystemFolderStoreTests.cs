@@ -107,7 +107,7 @@ public class JsonSystemFolderStoreTests
     // Then
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("orders-api.vas")));
     JsonElement root = json.RootElement;
-    Assert.Equal(8, root.GetProperty("formatVersion").GetInt32());
+    Assert.Equal(9, root.GetProperty("formatVersion").GetInt32());
     Assert.Equal("orders-api", root.GetProperty("id").GetString());
     Assert.Equal("Orders API", root.GetProperty("name").GetString());
     Assert.Equal("Takes orders", root.GetProperty("description").GetString());
@@ -1084,7 +1084,7 @@ public class JsonSystemFolderStoreTests
   }
 
   [Fact]
-  public async Task Save_WritesFormatVersion8()
+  public async Task Save_WritesFormatVersion9()
   {
     // Given
     using TempFolder temp = new TempFolder();
@@ -1096,7 +1096,7 @@ public class JsonSystemFolderStoreTests
 
     // Then
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("shop.vas")));
-    Assert.Equal(8, json.RootElement.GetProperty("formatVersion").GetInt32());
+    Assert.Equal(9, json.RootElement.GetProperty("formatVersion").GetInt32());
   }
 
   [Fact]
@@ -1217,5 +1217,71 @@ public class JsonSystemFolderStoreTests
     Assert.Equal(CodeGrouping.Folder, loaded.CodeGrouping);
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("shop.vas")));
     Assert.Equal("folder", json.RootElement.GetProperty("codeGrouping").GetString());
+  }
+
+  [Fact]
+  public async Task Save_ThenLoad_KeepsPackageGroupsWithTheirPackagesAndHome()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = ShopWithOrdersApiAndCore();
+    ExternalPackage serilog = new ExternalPackage("Serilog", "3.1.0", false, Array.Empty<CodeNode>());
+    ExternalPackage nlog = new ExternalPackage("NLog", "5.2.0", false, Array.Empty<CodeNode>());
+    system.SetExternalPackages(new[] { serilog, nlog });
+    ItemId loggingId = ItemId.Parse("logging");
+    GroupHome home = GroupHome.ForBox(CodeOwner.ForBuildUnit(OrdersId, ApiId), CodeKey.Parse("N:Shop"));
+    system.AddPackageGroup(loggingId, "Logging", "Log writers", new[] { "Serilog", "NLog" }, home);
+    List<ItemRef> files = AllFilesOf(system);
+    files.Add(ItemRef.ForExternalPackage(serilog.Key));
+    files.Add(ItemRef.ForExternalPackage(nlog.Key));
+    files.Add(ItemRef.ForPackageGroup(loggingId));
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    await store.Save(system, temp.Path, files, Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    Assert.True(File.Exists(temp.PathOf(Path.Combine("package-groups", "logging.json"))));
+    PackageGroup group = Assert.Single(loaded.PackageGroups);
+    Assert.Equal(loggingId, group.Id);
+    Assert.Equal("Logging", group.Name);
+    Assert.Equal("Log writers", group.Description);
+    Assert.Equal(new[] { "Serilog", "NLog" }, group.PackageNames);
+    Assert.Equal(home, group.Home);
+    using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("shop.vas")));
+    Assert.Equal(9, json.RootElement.GetProperty("formatVersion").GetInt32());
+  }
+
+  [Fact]
+  public async Task Load_AFormat6Folder_OpensWithNoGroups()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    WriteOrdersWithWebAndDomain(temp, 6, """{ "id": "web", "name": "Web", "componentId": "orders" }""");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    Assert.Empty(loaded.PackageGroups);
+  }
+
+  [Fact]
+  public async Task Load_AGroupFileWhoseNameDoesNotMatchItsId_ThrowsNamingTheFile()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    WriteOrdersWithWebAndDomain(temp, 7, """{ "id": "web", "name": "Web", "componentId": "orders" }""");
+    Directory.CreateDirectory(temp.PathOf("package-groups"));
+    File.WriteAllText(temp.PathOf(Path.Combine("package-groups", "other.json")), """{ "id": "logging", "name": "Logging", "packages": [] }""");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    SystemFolderException exception = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+
+    // Then
+    Assert.Contains("other.json", exception.Message);
   }
 }

@@ -77,7 +77,8 @@ public static class PlanFiles
       owner?.BuildUnitId?.Value,
       owner?.PackageKey,
       item.CodeKey?.Value,
-      StepKey: item.StepKey);
+      StepKey: item.StepKey,
+      PackageName: item.PackageName);
   }
 
   private static PlanItemRef FromDocument(PlanItemFileDocument document)
@@ -110,6 +111,8 @@ public static class PlanFiles
       ItemKind.BuildUnit => PlanItemRef.ForBuildUnit(IdOf(document.ComponentId), IdOf(document.Id)),
       ItemKind.Component => PlanItemRef.ForComponent(IdOf(document.Id)),
       ItemKind.ExternalSystem => PlanItemRef.ForExternalSystem(IdOf(document.Id)),
+      ItemKind.PackageGroup => PlanItemRef.ForPackageGroup(IdOf(document.Id)),
+      ItemKind.PackageGroupMember => PlanItemRef.ForPackageMembership(document.PackageName ?? string.Empty),
       _ => PlanItemRef.ForSystem(IdOf(document.Id)),
     };
   }

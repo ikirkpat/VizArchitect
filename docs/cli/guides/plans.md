@@ -39,6 +39,20 @@ $ vizarchitect package add Stripe.net --version 45.0.0
 
 `code kinds` says which kinds an owner can hold and which `--detail`s each takes.
 
+## Group packages
+
+Package groups work under a plan too. Making, changing or removing a group, and moving packages
+in or out of one, are saved in the plan:
+
+```console
+$ vizarchitect package-group add payments --name Payments --package Stripe.net
+$ vizarchitect package-group join payments Polly
+$ vizarchitect package-group leave Polly
+```
+
+In `system show`, the group shows as a `package-group:<id>` change, with each package the plan put
+in it as a `package-in-group:<package name>` change inside it.
+
 ## See the changes
 
 ```console
@@ -71,10 +85,13 @@ Each group has a `revert` that drops the plan's change to one item, and every ch
 $ vizarchitect component revert payments
 $ vizarchitect link revert component:orders component:payments
 $ vizarchitect code revert node:build-unit:orders/api#T:Shop.Orders.Invoice
+$ vizarchitect package-group revert payments
+$ vizarchitect package-group revert payments --package Polly
 $ vizarchitect system revert
 ```
 
-`system revert` drops every change in the plan.
+`package-group revert` drops the group's change and the changes that put packages in it; with
+`--package`, only that package's change of group. `system revert` drops every change in the plan.
 
 ## Change or delete the plan
 

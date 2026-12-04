@@ -381,4 +381,30 @@ public class SystemMapperTests
     system.ReplaceCodeSourceReferences(api, new[] { core });
     return system;
   }
+
+  [Fact]
+  public void Map_GivesPackageGroupsAndEachPackagesGroupId()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.SetExternalPackages(new[]
+    {
+      new ExternalPackage("Serilog", "3.1.0", false, Array.Empty<CodeNode>()),
+      new ExternalPackage("NLog", "5.2.0", false, Array.Empty<CodeNode>()),
+    });
+    ItemId loggingId = ItemId.Parse("logging");
+    system.AddPackageGroup(loggingId, "Logging", "Log writers", new[] { "Serilog" }, null);
+
+    // When
+    SystemDto dto = SystemMapper.ToDto(system, NoMarks);
+
+    // Then
+    PackageGroupDto group = Assert.Single(dto.PackageGroups);
+    Assert.Equal(loggingId, group.Id);
+    Assert.Equal("Logging", group.Name);
+    Assert.Equal("Log writers", group.Description);
+    Assert.Equal(new[] { "Serilog" }, group.PackageNames);
+    Assert.Equal(loggingId, dto.ExternalPackages.Single(package => package.Name == "Serilog").GroupId);
+    Assert.Null(dto.ExternalPackages.Single(package => package.Name == "NLog").GroupId);
+  }
 }

@@ -92,7 +92,7 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
     get
     {
       List<MapMenuItemViewModel> items = new List<MapMenuItemViewModel>();
-      if (SelectedBox?.HasToggle == true)
+      if (Selection.SingleBox?.HasToggle == true)
       {
         items.Add(ExpandOrCollapseMenuItem());
       }
@@ -122,7 +122,7 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
 
   /// <inheritdoc />
   /// <remarks>Removes the selected step from its member's flow, under a plan.</remarks>
-  public override IAsyncRelayCommand RemoveSelectedCommand => removeSelectedStep;
+  protected override IAsyncRelayCommand RemoveOneCommand => removeSelectedStep;
 
   // Steps change only under a plan, and not while another app holds the edit lock.
   private bool CanEditFlow => OpenSystem.OpenPlanId is not null && OpenSystem.CanEdit;
@@ -131,7 +131,7 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   /// What the selected box's copies share, or null with nothing selected: every box with this copy
   /// key is highlighted.
   /// </summary>
-  public string? HighlightedCopyKey => SelectedBox?.CopyKey;
+  public string? HighlightedCopyKey => Selection.SingleBox?.CopyKey;
 
   /// <inheritdoc />
   /// <remarks>Every copy of the selected node or class box is, the selected one among them.</remarks>
@@ -310,7 +310,7 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   // system's own types have a level to go to; an outside package's type says why not.
   private void OpenClassBox(MapBoxViewModel? box)
   {
-    MapBoxViewModel? opened = box ?? SelectedBox;
+    MapBoxViewModel? opened = box ?? Selection.SingleBox;
     if (opened?.Shape != BoxShape.ClassBox || opened.Node is not CodeBoxRef type)
     {
       return;
@@ -327,7 +327,7 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
 
   private bool CanOpenClassBox(MapBoxViewModel? box)
   {
-    MapBoxViewModel? opened = box ?? SelectedBox;
+    MapBoxViewModel? opened = box ?? Selection.SingleBox;
     return opened?.Shape == BoxShape.ClassBox;
   }
 
@@ -452,11 +452,11 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
     return box.FlowPath is string nodePath && spots.TryGetValue(nodePath, out FlowSpot? spot) ? spot.Node.Step : null;
   }
 
-  private bool CanRemoveSelectedStep() => CanEditFlow && SelectedBox is not null && StepOf(SelectedBox) is not null;
+  private bool CanRemoveSelectedStep() => CanEditFlow && Selection.SingleBox is not null && StepOf(Selection.SingleBox) is not null;
 
   private Task RemoveSelectedStep()
   {
-    if (SelectedBox is not null && StepOf(SelectedBox) is FlowStepRef step)
+    if (Selection.SingleBox is not null && StepOf(Selection.SingleBox) is FlowStepRef step)
     {
       Write(() => OpenSystem.RemoveFlowStep(step));
     }

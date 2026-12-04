@@ -116,7 +116,7 @@ public class ExpandTests
   {
     // Given
     MapCanvas canvas = ShowApiLevel(out MainWindow window, out MainWindowViewModel viewModel);
-    viewModel.Map!.Level.SelectedBox = viewModel.Map.Level.Boxes[0];
+    viewModel.Map!.Level.Selection.Replace(viewModel.Map.Level.Boxes[0]);
     canvas.Focus();
 
     // When

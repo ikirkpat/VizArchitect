@@ -37,4 +37,10 @@ public enum ItemKind
 
   /// <summary>One step of a member's method flow.</summary>
   FlowStep,
+
+  /// <summary>A named group of external packages, shown as one box on the map.</summary>
+  PackageGroup,
+
+  /// <summary>One external package's place in a package group, by package name.</summary>
+  PackageGroupMember,
 }

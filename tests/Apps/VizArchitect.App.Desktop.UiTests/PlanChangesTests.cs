@@ -43,7 +43,7 @@ public class PlanChangesTests
     Assert.Equal("Add payments", panel.FindControl<TextBlock>(PlanChangesPanel.PlanTitleName)!.Text);
     ComponentLevelViewModel level = Assert.IsType<ComponentLevelViewModel>(viewModel.Map!.Level);
     Assert.Equal(OrdersId, level.ComponentId);
-    Assert.Equal(ApiId.Value, level.SelectedBox?.Key);
+    Assert.Equal(ApiId.Value, level.Selection.SingleBox?.Key);
   }
 
   [AvaloniaFact]

@@ -22,8 +22,10 @@ carry. It references no NuGet packages.
   `ExternalSystemDto`, `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `LinkEndRef`, `SourcePointDto`, `LinkTargetsDto`,
   `LinkPairDto`, `LinkTargetDto`, `BuildUnitRef`, `LanguageAdapterDto`, `ExternalPackageDto`,
   `CodeOwnerRef`, `CodeMapRequest`, `CodeScopeRef`, `CodeBoxRef`, `CodeMapDto`, `CodeBoxDto`,
-  `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`, `PlanDto`, `PlanChangeDto`, `PlanItemRef`, `PlanStatusDto`, `PlanningHelpDto`, `PlanningKindDto`, `PlanningDetailDto`, `MethodFlowRequest`, `MethodFlowDto`, `FlowNodeDto`, `FlowBranchDto`, `FlowClassBoxDto`, `FlowStepDraft`, `FlowPlace`, `FlowStepRef`), `EditLockHolder`, `OpenSystemChangedEventArgs`, and `SystemFileFormat` (the system file's extension, `.vas`, a constant the desktop's file picker filters by). `ItemKind` is in
-  `VizArchitect.Domain.Common`.
+  `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`, `PlanDto`, `PlanChangeDto`, `PlanItemRef`, `PlanStatusDto`, `PlanningHelpDto`, `PlanningKindDto`, `PlanningDetailDto`, `MethodFlowRequest`, `MethodFlowDto`, `FlowNodeDto`, `FlowBranchDto`, `FlowClassBoxDto`, `FlowStepDraft`, `FlowPlace`, `FlowStepRef`, `PackageGroupDto`, `ChangeSummaryDto`), `EditLockHolder`, `OpenSystemChangedEventArgs`, and `SystemFileFormat` (the system file's extension, `.vas`, a constant the desktop's file picker filters by). `ItemKind` is in
+  `VizArchitect.Domain.Common`. Package groups show up as `SystemDto.PackageGroups`,
+  `ExternalPackageDto.GroupId` (the group a package's name is in), `CodeOwnerRef.ForPackageGroup`
+  (a group's box) and `PlanItemRef.ForPackageGroup` / `ForPackageMembership`.
 
 Front ends depend on this module and on `VizArchitect.Domain.Common`. Core implements the
 interfaces in its own `ApiAdapters/` folder (namespace `VizArchitect.Core.ApiAdapters`), which is
@@ -88,6 +90,10 @@ packages, `MoveBuildUnit`, and the flow writes `AddFlowStep`, `EditFlowStep`, `M
 `RevertPlanItem` and `DiscardUnsavedChanges` (drops pending changes and re-reads the folder) are
 writes; `OpenPlan` and `ClosePlan` are session writes that change nothing on disk.
 
+Package groups have their own writes: `AddPackageGroup`, `EditPackageGroup`,
+`RemovePackageGroup` and `MovePackagesToGroup`. `RemoveItems` removes several items as one change;
+it throws naming the ones a rule refused, after removing the rest.
+
 `IMachineSettings` holds this machine's code editor pick: `CodeEditor` and `HasShownEditorHint`
 are reads; `SetCodeEditor` and `MarkEditorHintShown` are writes returning `Task`. It needs no open
 system.
@@ -107,6 +113,9 @@ lists the exceptions it throws in `<exception>` tags (`IOpenSystem.cs`, `ISystem
 `IOpenSystem.Changed` is raised after every edit, save and code location change.
 `OpenSystemChangedEventArgs.IdChange` is non-null only when an item's ID changed. It says the
 item's kind (component, build unit, system or external system) and, for a build unit, its component, so screens can keep that item's box where it was.
+`OpenSystemChangedEventArgs.Summary` (a `ChangeSummaryDto`) says what the change just did
+(action, item kind, names, count, target, the open plan's ID and title, refused count), for
+screens to confirm it; it's null for events no user action caused.
 It carries nothing else about the change; screens re-read `Current` for everything they show.
 `Changed` is also raised when the edit lock's holder changes, so screens re-read `EditLock` and
 `CanEdit`. `FolderChanged` is raised after Core reads the system again because another app saved

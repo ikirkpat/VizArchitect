@@ -180,5 +180,8 @@
                  VerticalAlignment="Center"
                  FontSize="18" />
     </Border>
+    <WindowNotificationManager x:Name="ToastArea"
+                               Position="BottomRight"
+                               MaxItems="4" />
   </Panel>
 </Window>

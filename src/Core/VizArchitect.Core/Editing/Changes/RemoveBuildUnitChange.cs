@@ -33,6 +33,9 @@ public sealed class RemoveBuildUnitChange : ISystemChange
   public IReadOnlyList<ItemRef> FilesToDelete => filesToDelete;
 
   /// <inheritdoc />
+  public ChangeSummary? Summary { get; private set; }
+
+  /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
   {
     LinkEnd removed = LinkEnd.ForBuildUnit(componentId, id);
@@ -43,7 +46,9 @@ public sealed class RemoveBuildUnitChange : ISystemChange
       .Where(buildUnit => buildUnit.Id == id)
       .ToList();
 
+    string name = removedBuildUnit.Single().Name;
     system.RemoveBuildUnit(componentId, id);
+    Summary = ChangeSummary.ForOne(ChangeAction.Removed, ItemKind.BuildUnit, name);
 
     filesToWrite = LinkFiles.Of(sources);
     filesToDelete = filesToDelete.Concat(CodeFileRefs.Of(componentId, removedBuildUnit)).ToList();

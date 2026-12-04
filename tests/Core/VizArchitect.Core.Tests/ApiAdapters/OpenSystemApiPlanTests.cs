@@ -41,6 +41,27 @@ public class OpenSystemApiPlanTests
   }
 
   [Fact]
+  public void Changed_UnderAPlan_NamesThePlanIdAndTitle()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    List<ChangeSummaryDto?> summaries = new List<ChangeSummaryDto?>();
+    api.Changed += (sender, args) => summaries.Add(args.Summary);
+
+    // When
+    api.AddComponent(Payments, "Payments", null);
+
+    // Then
+    ChangeSummaryDto summary = Assert.Single(summaries)!;
+    Assert.Equal(ChangeAction.Added, summary.Action);
+    Assert.Equal(new[] { "Payments" }, summary.ItemNames);
+    Assert.Equal(PlanId, summary.PlanId);
+    Assert.Equal("Add payments", summary.PlanTitle);
+  }
+
+  [Fact]
   public void EditPlan_ChangesItsDetails()
   {
     // Given
@@ -741,6 +762,20 @@ public class OpenSystemApiPlanTests
     return new OpenSystemApi(openSystem, adapters, new FakeDiskProbe(), help);
   }
 
+  // Group "logging" holds Serilog and Dapper; NLog is in no group.
+  private static OpenSystem OpenSystemWithLogging()
+  {
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.System.SetExternalPackages(new[]
+    {
+      new ExternalPackage("Serilog", "3.1.0", false, Array.Empty<CodeNode>()),
+      new ExternalPackage("Dapper", "2.1.0", false, Array.Empty<CodeNode>()),
+      new ExternalPackage("NLog", "5.2.0", false, Array.Empty<CodeNode>()),
+    });
+    openSystem.System.AddPackageGroup(ItemId.Parse("logging"), "Logging", null, new[] { "Serilog", "Dapper" }, null);
+    return openSystem;
+  }
+
   private static SoftwareSystem SystemWithPlan()
   {
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
@@ -758,5 +793,223 @@ public class OpenSystemApiPlanTests
   {
     IReadOnlyList<ICodeAdapter> adapters = new ICodeAdapter[] { new FakeCodeAdapter() };
     return new OpenSystemApi(openSystem, adapters, new FakeDiskProbe());
+  }
+
+  [Fact]
+  public void EditPackageGroup_UnderAPlan_WithANewId_KeepsItsPlannedPackages()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.System.SetExternalPackages(new[]
+    {
+      new ExternalPackage("Serilog", "3.1.0", false, Array.Empty<CodeNode>()),
+      new ExternalPackage("NLog", "5.2.0", false, Array.Empty<CodeNode>()),
+    });
+    openSystem.System.AddPackageGroup(ItemId.Parse("logging"), "Logging", null, new[] { "Serilog" }, null);
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.MovePackagesToGroup(new[] { "NLog" }, ItemId.Parse("logging"), null);
+    ItemId writersId = ItemId.Parse("log-writers");
+
+    // When
+    api.EditPackageGroup(ItemId.Parse("logging"), writersId, "Log writers", null);
+
+    // Then
+    Assert.Equal(ItemId.Parse("logging"), Assert.Single(openSystem.System.PackageGroups).Id);
+    PackageGroupDto group = Assert.Single(api.Current.PackageGroups);
+    Assert.Equal(writersId, group.Id);
+    Assert.Equal("Log writers", group.Name);
+    Assert.Equal(new[] { "Serilog", "NLog" }, group.PackageNames);
+    Assert.Null(group.PlanStatus!.Value.Problem);
+  }
+
+  [Fact]
+  public void RemovePackageGroup_UnderAPlanThatAddedIt_DropsItsEntryAndItsMemberships()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.System.SetExternalPackages(new[] { new ExternalPackage("Serilog", "3.1.0", false, Array.Empty<CodeNode>()) });
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    ItemId loggingId = ItemId.Parse("logging");
+    api.AddPackageGroup(loggingId, "Logging", null, new[] { "Serilog" }, null);
+
+    // When
+    api.RemovePackageGroup(loggingId);
+
+    // Then
+    Assert.Empty(openSystem.System.PlanWithId(PlanId).Entries);
+    Assert.Empty(api.Current.PackageGroups);
+  }
+
+  [Fact]
+  public void RevertPlanItem_AGroup_DropsItsEntryAndItsMemberships()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.System.SetExternalPackages(new[]
+    {
+      new ExternalPackage("Serilog", "3.1.0", false, Array.Empty<CodeNode>()),
+      new ExternalPackage("NLog", "5.2.0", false, Array.Empty<CodeNode>()),
+    });
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    ItemId loggingId = ItemId.Parse("logging");
+    api.AddPackageGroup(loggingId, "Logging", null, new[] { "Serilog", "NLog" }, null);
+
+    // When
+    api.RevertPlanItem(PlanItemRef.ForPackageGroup(loggingId));
+
+    // Then
+    Assert.Empty(openSystem.System.PlanWithId(PlanId).Entries);
+    Assert.Empty(api.Current.PackageGroups);
+  }
+
+  [Fact]
+  public void RevertPlanItem_ARenamedGroupThatLostAPackage_LeavesThePackageOut()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithLogging();
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    ItemId loggingId = ItemId.Parse("logging");
+    ItemId logId = ItemId.Parse("log");
+    api.MovePackagesToGroup(new[] { "Dapper" }, null, null);
+    api.EditPackageGroup(loggingId, logId, "Logging", null);
+
+    // When
+    api.RevertPlanItem(PlanItemRef.ForPackageGroup(logId));
+
+    // Then
+    Core.Planning.Entries.PlanEntry kept = Assert.Single(openSystem.System.PlanWithId(PlanId).Entries);
+    Assert.Equal(Core.Planning.PlanItemRef.ForPackageMembership("Dapper"), kept.Item);
+    PackageGroupDto group = Assert.Single(api.Current.PackageGroups);
+    Assert.Equal(loggingId, group.Id);
+    Assert.Equal(new[] { "Serilog" }, group.PackageNames);
+  }
+
+  [Fact]
+  public void RevertPlanItem_ARenamedGroupWithAPackageMovedIn_LeavesNoEntryNamingTheNewId()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithLogging();
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    ItemId loggingId = ItemId.Parse("logging");
+    ItemId logId = ItemId.Parse("log");
+    api.MovePackagesToGroup(new[] { "NLog" }, loggingId, null);
+    api.EditPackageGroup(loggingId, logId, "Logging", null);
+
+    // When
+    api.RevertPlanItem(PlanItemRef.ForPackageGroup(logId));
+
+    // Then
+    Assert.Empty(openSystem.System.PlanWithId(PlanId).Entries);
+    PackageGroupDto group = Assert.Single(api.Current.PackageGroups);
+    Assert.Equal(loggingId, group.Id);
+    Assert.Equal(new[] { "Serilog", "Dapper" }, group.PackageNames);
+  }
+
+  [Fact]
+  public void RevertPlanItem_AMembership_DropsOnlyIt()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.System.SetExternalPackages(new[]
+    {
+      new ExternalPackage("Serilog", "3.1.0", false, Array.Empty<CodeNode>()),
+      new ExternalPackage("NLog", "5.2.0", false, Array.Empty<CodeNode>()),
+    });
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    ItemId loggingId = ItemId.Parse("logging");
+    api.AddPackageGroup(loggingId, "Logging", null, new[] { "Serilog", "NLog" }, null);
+
+    // When
+    api.RevertPlanItem(PlanItemRef.ForPackageMembership("NLog"));
+
+    // Then
+    Assert.Equal(2, openSystem.System.PlanWithId(PlanId).Entries.Count);
+    Assert.Equal(new[] { "Serilog" }, Assert.Single(api.Current.PackageGroups).PackageNames);
+  }
+
+  [Fact]
+  public void RemoveItems_UnderAPlan_FoldsEveryRemovalIntoThePlan()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    ItemId componentId = ItemId.Parse("orders");
+    openSystem.System.AddComponent(componentId, "Orders", null);
+    openSystem.System.AddExternalSystem(ItemId.Parse("stripe"), "Stripe", null);
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    List<ChangeSummaryDto?> summaries = new List<ChangeSummaryDto?>();
+    api.Changed += (sender, args) => summaries.Add(args.Summary);
+
+    // When
+    api.RemoveItems(new[] { PlanItemRef.ForComponent(componentId), PlanItemRef.ForExternalSystem(ItemId.Parse("stripe")) });
+
+    // Then
+    Assert.Equal(2, openSystem.System.PlanWithId(PlanId).Entries.Count);
+    Assert.Contains(api.Current.Components, component => component.Id == componentId);
+    ChangeSummaryDto summary = Assert.Single(summaries)!;
+    Assert.Equal(ChangeAction.Removed, summary.Action);
+    Assert.Equal(2, summary.Count);
+    Assert.Equal(PlanId, summary.PlanId);
+  }
+
+  [Fact]
+  public void AddPackageGroup_UnderAPlan_PlansTheGroupAndEachMembershipAsOneChange()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.System.SetExternalPackages(new[]
+    {
+      new ExternalPackage("Serilog", "3.1.0", false, Array.Empty<CodeNode>()),
+      new ExternalPackage("NLog", "5.2.0", false, Array.Empty<CodeNode>()),
+    });
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    List<ChangeSummaryDto?> summaries = new List<ChangeSummaryDto?>();
+    api.Changed += (sender, args) => summaries.Add(args.Summary);
+    ItemId loggingId = ItemId.Parse("logging");
+
+    // When
+    api.AddPackageGroup(loggingId, "Logging", null, new[] { "Serilog", "NLog" }, CodeScopeRef.ForSystem());
+
+    // Then
+    Assert.Empty(openSystem.System.PackageGroups);
+    Assert.Equal(3, openSystem.System.PlanWithId(PlanId).Entries.Count);
+    PackageGroupDto group = Assert.Single(api.Current.PackageGroups);
+    Assert.Equal(new[] { "Serilog", "NLog" }, group.PackageNames);
+    Assert.Equal(PlanStatus.New, Assert.Single(group.PlanStatus!.Value.Statuses));
+    ChangeSummaryDto summary = Assert.Single(summaries)!;
+    Assert.Equal(ChangeAction.Grouped, summary.Action);
+    Assert.Equal("Logging", summary.TargetName);
+    Assert.Equal(PlanId, summary.PlanId);
+  }
+
+  [Fact]
+  public void MovePackagesToGroup_UnderAPlan_PlansOneMembershipPerPackageAndSumsUpTheMove()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    openSystem.System.SetExternalPackages(new[] { new ExternalPackage("Serilog", "3.1.0", false, Array.Empty<CodeNode>()) });
+    openSystem.System.AddPackageGroup(ItemId.Parse("logging"), "Logging", null, new[] { "Serilog" }, null);
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    List<ChangeSummaryDto?> summaries = new List<ChangeSummaryDto?>();
+    api.Changed += (sender, args) => summaries.Add(args.Summary);
+
+    // When
+    api.MovePackagesToGroup(new[] { "Serilog" }, null, CodeScopeRef.ForSystem());
+
+    // Then
+    Assert.Equal(new[] { "Serilog" }, openSystem.System.PackageGroups[0].PackageNames);
+    Assert.Single(openSystem.System.PlanWithId(PlanId).Entries);
+    Assert.Empty(Assert.Single(api.Current.PackageGroups).PackageNames);
+    ChangeSummaryDto summary = Assert.Single(summaries)!;
+    Assert.Equal(ChangeAction.LeftGroup, summary.Action);
+    Assert.Equal("Logging", summary.TargetName);
   }
 }

@@ -42,6 +42,7 @@ public sealed class CommandTree
     Root.Add(new LinkCommands(options, runner).Build());
     Root.Add(new CodeCommands(options, runner).Build());
     Root.Add(new PackageCommands(options, runner).Build());
+    Root.Add(new PackageGroupCommands(options, runner).Build());
     Root.Add(new CodeLocationCommands(options, runner).Build());
     Root.Add(new MapCommands(options, runner).Build());
     Root.Add(new FlowCommands(options, runner).Build());

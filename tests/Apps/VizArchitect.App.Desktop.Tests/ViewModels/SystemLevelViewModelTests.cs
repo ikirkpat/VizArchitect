@@ -43,7 +43,7 @@ public class SystemLevelViewModelTests
     FakeOpenSystem openSystem = NewOpenSystem();
     openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, dialogs, OpenNothing, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
     string newName = "Orders API";
     string? idShownInDialog = null;
     dialogs.AnswerDialog(dialogViewModel =>
@@ -71,7 +71,7 @@ public class SystemLevelViewModelTests
     FakeOpenSystem openSystem = NewOpenSystem();
     openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, dialogs, OpenNothing, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
 
     // When
     await level.RemoveComponentCommand.ExecuteAsync(null);
@@ -91,7 +91,7 @@ public class SystemLevelViewModelTests
     string name = "Orders";
     openSystem.AddComponent(ItemId.Parse("orders"), name, null);
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, dialogs, OpenNothing, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
 
     // When
     await level.RemoveComponentCommand.ExecuteAsync(null);
@@ -110,7 +110,7 @@ public class SystemLevelViewModelTests
     FakeOpenSystem openSystem = NewOpenSystem();
     openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, dialogs, OpenNothing, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
 
     // When
     await level.RemoveComponentCommand.ExecuteAsync(null);
@@ -165,7 +165,7 @@ public class SystemLevelViewModelTests
     FakeOpenSystem openSystem = NewOpenSystem();
     openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, dialogs, OpenNothing, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
     string newName = "Orders API";
     string? idShownInDialog = null;
     dialogs.AnswerDialog(dialogViewModel =>
@@ -194,7 +194,7 @@ public class SystemLevelViewModelTests
 
     // When
     bool canRenameWithNothingSelected = level.RenameComponentCommand.CanExecute(null);
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
     bool canRenameWithABoxSelected = level.RenameComponentCommand.CanExecute(null);
 
     // Then
@@ -244,7 +244,7 @@ public class SystemLevelViewModelTests
     openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
     await openSystem.Save("shop");
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
 
     // When
     level.HideCommand.Execute(null);
@@ -262,7 +262,7 @@ public class SystemLevelViewModelTests
     FakeOpenSystem openSystem = NewOpenSystem();
     openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
     level.HideCommand.Execute(null);
 
     // When
@@ -280,9 +280,9 @@ public class SystemLevelViewModelTests
     openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
     openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
     level.HideCommand.Execute(null);
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
     level.HideCommand.Execute(null);
 
     // When
@@ -356,7 +356,7 @@ public class SystemLevelViewModelTests
 
     // When
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing, new MapActivity(new InlineBackgroundRunner()));
-    level.SelectedLine = Assert.Single(level.Lines);
+    level.Selection.Replace(Assert.Single(level.Lines));
 
     // Then
     MapLineViewModel shown = level.Lines[0];
@@ -376,7 +376,7 @@ public class SystemLevelViewModelTests
 
     // When
     openSystem.LockBy(EditLockHolder.CliCommand, new DateTimeOffset(2026, 11, 30, 10, 42, 0, TimeSpan.Zero));
-    level.SelectedBox = level.Boxes[0];
+    level.Selection.Replace(level.Boxes[0]);
 
     // Then
     Assert.True(level.IsReadOnly);

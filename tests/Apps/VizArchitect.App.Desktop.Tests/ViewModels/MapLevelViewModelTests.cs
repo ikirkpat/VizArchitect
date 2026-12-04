@@ -22,7 +22,7 @@ public class MapLevelViewModelTests
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
 
     // When
-    level.SelectedBox = level.Boxes.Single(box => box.Key == OrdersId.Value);
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == OrdersId.Value));
 
     // Then
     MapMenuItemViewModel revert = Assert.Single(level.BoxMenuItems, item => item.Header == MapText.RevertChange);
@@ -77,7 +77,7 @@ public class MapLevelViewModelTests
     level.Select(OrdersId.Value);
 
     // Then
-    Assert.Equal(OrdersId.Value, level.SelectedBox?.Key);
+    Assert.Equal(OrdersId.Value, level.Selection.SingleBox?.Key);
     Assert.Empty(requests);
   }
 
@@ -89,7 +89,7 @@ public class MapLevelViewModelTests
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
 
     // When
-    level.SelectedBox = level.Boxes.Single(box => box.Key == BillingId.Value);
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == BillingId.Value));
 
     // Then
     Assert.DoesNotContain(level.BoxMenuItems, item => item.Header == MapText.RevertChange);
@@ -118,7 +118,7 @@ public class MapLevelViewModelTests
     HeldBackgroundRunner runner = new HeldBackgroundRunner();
     MapActivity activity = new MapActivity(runner);
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, activity);
-    level.SelectedBox = level.Boxes.Single(box => box.Key == BillingId.Value);
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == BillingId.Value));
     bool couldRemoveBefore = level.RemoveSelectedCommand.CanExecute(null);
 
     // When
@@ -150,6 +150,114 @@ public class MapLevelViewModelTests
     Assert.True(isBusyWhileRunning);
     Assert.False(level.IsBusy);
     Assert.Equal(2, changed.Count(name => name == nameof(MapLevelViewModel.IsBusy)));
+  }
+
+  [Fact]
+  public void Selection_ReplacesSelectedBoxAndLine_MenusFollowIt()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithAPlanOpen();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    List<string?> changed = new List<string?>();
+    level.PropertyChanged += (sender, args) => changed.Add(args.PropertyName);
+    MapBoxViewModel orders = level.Boxes.Single(box => box.Key == OrdersId.Value);
+
+    // When
+    level.Selection.Replace(orders);
+
+    // Then
+    Assert.Same(orders, level.Selection.SingleBox);
+    Assert.Contains(nameof(MapLevelViewModel.BoxMenuItems), changed);
+    Assert.Contains(level.BoxMenuItems, item => item.Header == MapText.RevertChange);
+  }
+
+  [Fact]
+  public void Reload_KeepsSelectedKeysEvenWhenTheirBoxesAreHidden()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithAPlanOpen();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == OrdersId.Value));
+    level.HideCommand.Execute(null);
+
+    // When
+    openSystem.AddComponent(ItemId.Parse("payments"), "Payments", null);
+    bool isSelectedWhileHidden = level.Selection.Contains(OrdersId.Value);
+    level.Show(level.HiddenBoxes.ToList());
+
+    // Then
+    Assert.True(isSelectedWhileHidden);
+    Assert.Equal(OrdersId.Value, level.Selection.SingleBox?.Key);
+  }
+
+  [Fact]
+  public void RightClickOnUnselectedBox_ReplacesTheSelection()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithAPlanOpen();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    MapBoxViewModel orders = level.Boxes.Single(box => box.Key == OrdersId.Value);
+    MapBoxViewModel billing = level.Boxes.Single(box => box.Key == BillingId.Value);
+    level.Selection.Replace(orders);
+
+    // When
+    level.SelectForMenu(billing);
+
+    // Then
+    Assert.Same(billing, level.Selection.SingleBox);
+  }
+
+  [Fact]
+  public void BoxMenuItems_WithSeveralSelected_GivesSelectionMenuItems()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithAPlanOpen();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+
+    // When
+    level.Selection.Replace(new[] { OrdersId.Value, BillingId.Value }, Array.Empty<MapLineViewModel>());
+
+    // Then
+    Assert.Equal(level.SelectionMenuItems.Select(item => item.Header), level.BoxMenuItems.Select(item => item.Header));
+    Assert.Contains(level.BoxMenuItems, item => item.Header == MapText.RemoveSelected);
+    Assert.DoesNotContain(level.BoxMenuItems, item => item.Header == MapText.RevertChange);
+  }
+
+  [Fact]
+  public async Task RemoveSelected_WithSeveral_CallsRemoveItemsWithoutAsking()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithAPlanOpen();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, dialogs, componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.Selection.Replace(new[] { OrdersId.Value, BillingId.Value }, Array.Empty<MapLineViewModel>());
+
+    // When
+    await level.RemoveSelectedCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Empty(dialogs.ConfirmQuestionsAsked);
+    IReadOnlyList<PlanItemRef> removed = Assert.Single(openSystem.RemovedItemLists);
+    Assert.Equal(new[] { PlanItemRef.ForComponent(OrdersId), PlanItemRef.ForComponent(BillingId) }, removed.OrderBy(item => item.Id!.Value, StringComparer.Ordinal).Reverse());
+  }
+
+  [Fact]
+  public async Task RemoveSelected_WithOne_StillAsks()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithAPlanOpen();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerConfirm(false);
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, dialogs, componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == BillingId.Value));
+
+    // When
+    await level.RemoveSelectedCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Single(dialogs.ConfirmQuestionsAsked);
+    Assert.Empty(openSystem.RemovedItemLists);
+    Assert.Equal(2, openSystem.Current.Components.Count);
   }
 
   private static FakeOpenSystem ShopWithAPlanOpen()

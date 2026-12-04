@@ -1,0 +1,127 @@
+using VizArchitect.Core.Editing;
+using VizArchitect.Core.Editing.Changes;
+using VizArchitect.Core.Planning;
+using VizArchitect.Core.Systems;
+using VizArchitect.Core.Systems.Integrations;
+using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Domain.Common;
+
+namespace VizArchitect.Core.Tests.Editing.Changes;
+
+public class ChangeSummaryCoverageTests
+{
+  private static readonly ItemId ShopId = ItemId.Parse("shop");
+  private static readonly ItemId OrdersId = ItemId.Parse("orders");
+  private static readonly ItemId WebId = ItemId.Parse("web");
+  private static readonly ItemId DomainId = ItemId.Parse("domain");
+  private static readonly ItemId BankId = ItemId.Parse("bank");
+  private static readonly ItemId PlanId = ItemId.Parse("next");
+
+  [Fact]
+  public void EveryChangeClass_SetsASummaryWhenApplied()
+  {
+    // Given
+    IReadOnlyList<Func<SoftwareSystem, ISystemChange>> samples = Samples();
+    List<string> withoutSummary = new List<string>();
+    HashSet<Type> sampled = new HashSet<Type>();
+
+    // When
+    foreach (Func<SoftwareSystem, ISystemChange> sample in samples)
+    {
+      SoftwareSystem system = SampleSystem();
+      ISystemChange change = sample(system);
+      change.ApplyTo(system);
+      sampled.Add(change.GetType());
+      if (change.Summary is null)
+      {
+        withoutSummary.Add(change.GetType().Name);
+      }
+    }
+
+    // Then
+    IEnumerable<Type> changeTypes = typeof(ISystemChange).Assembly.GetTypes()
+      .Where(type => typeof(ISystemChange).IsAssignableFrom(type) && type.IsClass && !type.IsAbstract);
+    Assert.Empty(changeTypes.Where(type => !sampled.Contains(type)).Select(type => type.Name));
+    Assert.Empty(withoutSummary);
+  }
+
+  // One change of each kind, each made against a fresh sample system (some prepare it first).
+  private static IReadOnlyList<Func<SoftwareSystem, ISystemChange>> Samples()
+  {
+    FakeClock clock = FakeClock.AtTen();
+    PlanEdit addShipping = new PlanEdit(PlanEditKind.Add, PlanItemRef.ForComponent(ItemId.Parse("shipping")), NameFields("Shipping"));
+
+    return new List<Func<SoftwareSystem, ISystemChange>>
+    {
+      system => new AddComponentChange(ItemId.Parse("billing"), "Billing", null),
+      system => new EditComponentChange(OrdersId, OrdersId, "Orders and returns", null),
+      system => new RemoveComponentChange(OrdersId),
+      system => new AddBuildUnitChange(OrdersId, ItemId.Parse("api"), "API", null, null),
+      system => new EditBuildUnitChange(OrdersId, WebId, WebId, "Website", null, null),
+      system => new RemoveBuildUnitChange(OrdersId, WebId),
+      system => new AddExternalSystemChange(ItemId.Parse("mail"), "Mail", null),
+      system => new EditExternalSystemChange(BankId, BankId, "Big bank", null),
+      system => new RemoveExternalSystemChange(BankId),
+      system => new AddIntegrationChange(WebToDomain()),
+      system =>
+      {
+        system.AddIntegration(WebToDomain());
+        return new RemoveIntegrationChange(WebToDomain());
+      },
+      system => new EditSystemDetailsChange(ShopId, "Big shop", null),
+      system => new SetSharedCodeLocationChange("../code"),
+      system => new SetCodeGroupingChange(CodeGrouping.Folder),
+      system => new CreateSystemChange(),
+      system => new AddPackageGroupChange(ItemId.Parse("logging"), "Logging", null, new[] { "Serilog" }, null),
+      system => new MovePackagesToGroupChange(new[] { "Serilog" }, null, null),
+      system =>
+      {
+        system.AddPackageGroup(ItemId.Parse("logging"), "Logging", null, new[] { "Serilog" }, null);
+        return new EditPackageGroupChange(ItemId.Parse("logging"), ItemId.Parse("logging"), "Log writers", null);
+      },
+      system =>
+      {
+        system.AddPackageGroup(ItemId.Parse("logging"), "Logging", null, new[] { "Serilog" }, null);
+        return new RemovePackageGroupChange(ItemId.Parse("logging"));
+      },
+      system => new RemoveItemsChange(new[] { VizArchitect.Core.Planning.PlanItemRef.ForComponent(system.Components[0].Id) }),
+      system => new GenerateCodeChange(Array.Empty<PlannedBuildUnit>(), Array.Empty<ReadOutcome>(), Array.Empty<ExternalPackage>(), clock.Now),
+      system => new StartPlanChange(ItemId.Parse("later"), "Later", null, Array.Empty<string>(), clock),
+      system => new EditPlanChange(PlanId, PlanId, "Next up", null, Array.Empty<string>(), clock),
+      system => new DeletePlanChange(PlanId),
+      system => new SetPlanEntryChange(PlanId, addShipping, clock),
+      system =>
+      {
+        new SetPlanEntryChange(PlanId, addShipping, clock).ApplyTo(system);
+        return new RevertPlanItemChange(PlanId, PlanItemRef.ForComponent(ItemId.Parse("shipping")), clock);
+      },
+    };
+  }
+
+  private static SoftwareSystem SampleSystem()
+  {
+    SoftwareSystem system = new SoftwareSystem(ShopId, "Shop", null);
+    system.AddComponent(OrdersId, "Orders", null);
+    system.AddBuildUnit(OrdersId, WebId, "Web", null, null);
+    system.AddBuildUnit(OrdersId, DomainId, "Domain", null, null);
+    system.AddExternalSystem(BankId, "Bank", null);
+    system.AddPlan(PlanId, "Next", null, Array.Empty<string>(), FakeClock.AtTen().Now);
+    system.SetExternalPackages(new[] { new ExternalPackage("Serilog", "1.0.0", false, Array.Empty<CodeNode>()) });
+    return system;
+  }
+
+  private static Integration WebToDomain()
+  {
+    return new Integration(
+      LinkEnd.ForBuildUnit(OrdersId, WebId),
+      IntegrationCatalog.PackageManagerId,
+      LinkEnd.ForBuildUnit(OrdersId, DomainId),
+      IntegrationCatalog.PackageId,
+      IntegrationCatalog.PackageReferenceId);
+  }
+
+  private static IReadOnlyDictionary<string, string?> NameFields(string name)
+  {
+    return new Dictionary<string, string?> { [PlanFields.Name] = name, [PlanFields.Description] = null };
+  }
+}

@@ -1,7 +1,7 @@
 # Plan Change
 
 A plan change is one thing a plan does to the map: it adds, removes, modifies, renames or moves a
-box (a component, build unit, external system, external package, namespace, code folder, code
+box (a component, build unit, external system, external package, package group, namespace, code folder, code
 file, type or member, or the system's own details) or a line (a link). A planner makes one by
 changing the map while a plan is open, and takes it back with Revert Change. Each change is marked
 by its plan status, drawn in that status's color on the map, and listed in the plan's change list,
@@ -27,8 +27,11 @@ list, "plan status" (`PlanStatus`, `planStatus` in the command-line app) for how
   removed with it.
 - A box is "modified" whenever the plan changes anything inside it, up to the system itself. A
   member's change is never listed on its own; its type is listed as modified.
+- A package group the plan puts a package into is modified. A package the plan takes out of a group
+  is listed where it is now, not under the group it left, and reverting that group doesn't take it
+  back.
 - On the map, new is green, removed red, and modified, renamed or moved yellow, darker in scope and
-  lighter outside it. A box the system doesn't own (an external system or external package) keeps
+  lighter outside it. A box the system doesn't own (an external system, external package or package group) keeps
   its gray fill and takes the color on its border. A rolled-up line is green only if every change
   in it is new, red only if every change is removed, and yellow otherwise. Removed items stay
   drawn; moved items show in their new place.
@@ -95,6 +98,7 @@ with "This already exists in the code." instead.
 - **changes** [Build Unit](../map/build-unit.md)
 - **changes** [External System](../map/external-system.md)
 - **changes** [External Package](../map/external-package.md)
+- **changes** [Package Group](../map/package-group.md)
 - **changes** [Integration](../integration/integration.md) — including "calls", "inherits" and
   "implements" links
 - **changes** [Namespace](../map/code/namespace.md), [Code Folder](../map/code/code-folder.md),

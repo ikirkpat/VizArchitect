@@ -784,6 +784,8 @@ public class OpenSystemTests
 
     public IReadOnlyList<ItemRef> FilesToDelete { get; } = Array.Empty<ItemRef>();
 
+    public ChangeSummary? Summary { get; } = null;
+
     public void ApplyTo(SoftwareSystem system)
     {
       if (shouldBreakARule)

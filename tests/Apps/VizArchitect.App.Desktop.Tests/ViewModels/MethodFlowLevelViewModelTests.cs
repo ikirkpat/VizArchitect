@@ -349,7 +349,7 @@ public class MethodFlowLevelViewModelTests
     MethodFlowLevelViewModel level = NewLevel(openSystem);
 
     // When
-    level.SelectedBox = level.Boxes.Single(box => box.FlowPath == "0.0.0");
+    level.Selection.Replace(level.Boxes.Single(box => box.FlowPath == "0.0.0"));
 
     // Then
     Assert.Equal(new[] { "0.0.0", "0.0.2" }, level.Boxes.Where(level.IsHighlighted).Select(box => box.Key));
@@ -366,7 +366,7 @@ public class MethodFlowLevelViewModelTests
     MethodFlowLevelViewModel level = NewLevel(openSystem);
 
     // When
-    level.SelectedBox = level.Boxes.Single(box => box.FlowPath == "0.0.0");
+    level.Selection.Replace(level.Boxes.Single(box => box.FlowPath == "0.0.0"));
 
     // Then
     Assert.False(level.IsHighlighted(level.Boxes.Single(box => box.Key == "box-0")));
@@ -386,7 +386,7 @@ public class MethodFlowLevelViewModelTests
     MethodFlowLevelViewModel level = NewLevel(openSystem);
 
     // When
-    level.SelectedBox = level.Boxes.Single(box => box.Key == "box-0");
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == "box-0"));
 
     // Then
     Assert.Equal(new[] { "box-0", "box-1" }, level.Boxes.Where(level.IsHighlighted).Select(box => box.Key));
@@ -407,7 +407,7 @@ public class MethodFlowLevelViewModelTests
     ScriptedCodeEditorLauncher launcher = new ScriptedCodeEditorLauncher();
     CodeEditorOpener opener = new CodeEditorOpener(settings, launcher, new CodeEditorPicker(settings, dialogs), dialogs);
     MethodFlowLevelViewModel level = new MethodFlowLevelViewModel(openSystem, Place, dialogs, () => CodeShowOptions.Default, opener.Open, new MapActivity(new InlineBackgroundRunner()), scope => { });
-    level.SelectedBox = level.Boxes.Single(box => box.FlowPath == "0.0.0");
+    level.Selection.Replace(level.Boxes.Single(box => box.FlowPath == "0.0.0"));
 
     // When
     bool isInMenu = level.BoxMenuItems.Any(item => item.Header == MapText.OpenInEditor);
@@ -494,7 +494,7 @@ public class MethodFlowLevelViewModelTests
     // Given
     FakeOpenSystem openSystem = OpenSystemWithFlowUnderPlan(EditableFlow());
     MethodFlowLevelViewModel level = NewLevel(openSystem);
-    level.SelectedBox = BoxAt(level, "0.0");
+    level.Selection.Replace(BoxAt(level, "0.0"));
 
     // When
     await level.RemoveSelectedCommand.ExecuteAsync(null);
@@ -519,7 +519,7 @@ public class MethodFlowLevelViewModelTests
     // When
     noPlanLevel.DropFromPalette(decision, new MapDropSpot(0, 0), BoxAt(noPlanLevel, "0.0"));
     readOnlyLevel.MoveStep(BoxAt(readOnlyLevel, "0.2"), BoxAt(readOnlyLevel, "0.0"));
-    noPlanLevel.SelectedBox = BoxAt(noPlanLevel, "0.0");
+    noPlanLevel.Selection.Replace(BoxAt(noPlanLevel, "0.0"));
 
     // Then
     Assert.Empty(noPlan.PlanWrites);

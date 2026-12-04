@@ -18,14 +18,15 @@ icon where the arrow lands.
 **Also known as:** "target point" for short. "installed" in an earlier draft of request 005.
 
 **Rules:**
-- A target point can only be on the kinds of item it's set up for. "package" is for build units
-  and external packages, and "source code" for build units only; "system dependency target" is for
+- A target point can only be on the kinds of item it's set up for. "package" is for build units,
+  external packages and package groups, and "source code" for build units only; "system dependency target" is for
   systems.
 - A target point marked automatic is on every item of its kinds, and can't be removed from one.
 - Its icon shows only while a link is being drawn, on an item that can be the target.
 - Built-in target points are part of the product and can't be changed.
 - "target" is for types and members only; "base" and "interface" are for types only.
-- "referenced" is on every code item, build unit and external package.
+- "referenced" is on every code item, build unit, external package, package group and component.
+  "referenced" and "package" on a package group are used only when lines roll up.
 
 **Watch out:** the product notes describe an integration point as one named place on an item that
 others connect to (Q27, Contradiction A); here source and target points are separate concepts.
@@ -48,6 +49,7 @@ others connect to (Q27, Contradiction A); here source and target points are sepa
 - **is on** [External System](../map/external-system.md) — system dependency target,
   automatically
 - **is on** [Type](../map/code/type.md) — target, base and interface, automatically
+- **is on** [Package Group](../map/package-group.md) — referenced and package, automatically
 - **is on** [Member](../map/code/member.md) — target, automatically
 - **is paired by** [Integration Pattern](integration-pattern.md)
 - **is the end of** [Integration](integration.md)

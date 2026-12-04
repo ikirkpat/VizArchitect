@@ -4,7 +4,8 @@ namespace VizArchitect.Core.Api;
 
 /// <summary>
 /// Names one item a plan can change: the system, a component, a build unit, an external system, a
-/// code box (a node or a package), a link, or a step of a member's method flow.
+/// code box (a node or a package), a link, a step of a member's method flow, a package group, or a
+/// package's place in a group.
 /// </summary>
 /// <param name="Kind">What kind of item it is.</param>
 /// <param name="Id">The item's own ID; null for a code box or a link.</param>
@@ -12,13 +13,15 @@ namespace VizArchitect.Core.Api;
 /// <param name="Box">The code box, or a flow step's member; null for any other kind.</param>
 /// <param name="Link">The link; null for any other kind.</param>
 /// <param name="StepKey">A flow step's key in its member's flow; null for any other kind.</param>
+/// <param name="PackageName">The package's name, for its place in a group; null for any other kind.</param>
 public readonly record struct PlanItemRef(
   ItemKind Kind,
   ItemId? Id,
   ItemId? ComponentId,
   CodeBoxRef? Box,
   IntegrationRef? Link,
-  string? StepKey = null)
+  string? StepKey = null,
+  string? PackageName = null)
 {
   /// <summary>
   /// The open system, by its ID.
@@ -56,4 +59,17 @@ public readonly record struct PlanItemRef(
   /// The step with this key in the member's method flow.
   /// </summary>
   public static PlanItemRef ForFlowStep(CodeBoxRef member, string key) => new PlanItemRef(ItemKind.FlowStep, null, null, member, null, key);
+
+  /// <summary>
+  /// The package group with this ID.
+  /// </summary>
+  public static PlanItemRef ForPackageGroup(ItemId id) => new PlanItemRef(ItemKind.PackageGroup, id, null, null, null);
+
+  /// <summary>
+  /// The place in a package group of the package with this name.
+  /// </summary>
+  public static PlanItemRef ForPackageMembership(string packageName)
+  {
+    return new PlanItemRef(ItemKind.PackageGroupMember, null, null, null, null, PackageName: packageName);
+  }
 }

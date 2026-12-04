@@ -53,6 +53,8 @@ public partial class SystemMapViewModel : ObservableObject
   private bool isMovingThroughHistory;
   private PendingArrival? pendingArrival;
 
+  private MapBoxViewModel? detailsBox;
+
   /// <summary>
   /// Creates the map for an open system.
   /// </summary>
@@ -352,7 +354,7 @@ public partial class SystemMapViewModel : ObservableObject
   // pending until its level loads or reports it's gone (D7).
   private void MoveThroughHistory(Func<HistoryPlace?> move)
   {
-    history.Leave(Level.SelectedBox?.Key, Level.View);
+    history.Leave(Level.Selection.SingleBox?.Key, Level.View);
     HistoryPlace from = history.Current!;
     if (move() is not HistoryPlace place)
     {
@@ -435,7 +437,7 @@ public partial class SystemMapViewModel : ObservableObject
   {
     if (selectedKey is null)
     {
-      Level.SelectedBox = null;
+      Level.Selection.Clear();
       return;
     }
 
@@ -574,7 +576,7 @@ public partial class SystemMapViewModel : ObservableObject
 
     if (!isMovingThroughHistory)
     {
-      history.Leave(oldValue.SelectedBox?.Key, oldValue.View);
+      history.Leave(oldValue.Selection.SingleBox?.Key, oldValue.View);
     }
 
     oldValue.PropertyChanged -= OnShownLevelPropertyChanged;
@@ -592,7 +594,7 @@ public partial class SystemMapViewModel : ObservableObject
 
     RebuildBreadcrumbs();
     Palette.Reload(value);
-    Details.Select(value.SelectedBox);
+    SelectInDetails(value.Selection.SingleBox);
     value.PropertyChanged += OnShownLevelPropertyChanged;
 
     // Last, since showing may reload the level at once and find it's gone, moving the map on.
@@ -615,10 +617,19 @@ public partial class SystemMapViewModel : ObservableObject
 
   private void OnShownLevelPropertyChanged(object? sender, PropertyChangedEventArgs args)
   {
-    if (args.PropertyName == nameof(MapLevelViewModel.SelectedBox))
+    MapBoxViewModel? box = Level.Selection.SingleBox;
+    if (args.PropertyName == nameof(MapLevelViewModel.Selection) && !ReferenceEquals(box, detailsBox))
     {
-      Details.Select(Level.SelectedBox);
+      SelectInDetails(box);
     }
+  }
+
+  // The details panel starts again only when the one selected box changes, so a reload or a busy
+  // map doesn't throw away what's being typed there.
+  private void SelectInDetails(MapBoxViewModel? box)
+  {
+    detailsBox = box;
+    Details.Select(box);
   }
 
   // Showing platform libraries or external packages is screen state: every level showing code

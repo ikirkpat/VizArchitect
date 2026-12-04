@@ -30,7 +30,7 @@ public class ConnectionVisibilityTests
     // Given
     ComponentLevelViewModel level = LevelWithWebToDomainToData(out _);
     level.HideAllConnectionsCommand.Execute(null);
-    level.SelectedBox = level.Boxes.Single(box => box.Key == "domain");
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == "domain"));
 
     // When
     level.ShowConnectionsToCommand.Execute(null);
@@ -46,7 +46,7 @@ public class ConnectionVisibilityTests
     // Given
     ComponentLevelViewModel level = LevelWithWebToDomainToData(out _);
     level.HideAllConnectionsCommand.Execute(null);
-    level.SelectedBox = level.Boxes.Single(box => box.Key == "domain");
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == "domain"));
     level.ShowConnectionsToCommand.Execute(null);
 
     // When
@@ -89,7 +89,7 @@ public class ConnectionVisibilityTests
   {
     // Given
     ComponentLevelViewModel level = LevelWithWebToDomainToData(out _);
-    level.SelectedBox = level.Boxes.Single(box => box.Key == "domain");
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == "domain"));
     List<string> headers = level.BoxMenuItems.Select(item => item.Header).ToList();
     bool couldShowBefore = level.ShowConnectionsToCommand.CanExecute(null) || level.ShowConnectionsFromCommand.CanExecute(null);
 
@@ -102,6 +102,20 @@ public class ConnectionVisibilityTests
     Assert.False(couldShowBefore);
     Assert.True(level.ShowConnectionsToCommand.CanExecute(null));
     Assert.True(level.ShowConnectionsFromCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public void IsConnectedToSelection_CoversEverySelectedBox()
+  {
+    // Given
+    ComponentLevelViewModel level = LevelWithWebToDomainToData(out _);
+
+    // When
+    level.Selection.Replace(new[] { "web", "data" }, Array.Empty<MapLineViewModel>());
+
+    // Then
+    Assert.Equal(2, level.Lines.Count);
+    Assert.All(level.Lines, line => Assert.True(level.IsConnectedToSelection(line)));
   }
 
   private static ComponentLevelViewModel LevelWithWebToDomainToData(out FakeOpenSystem openSystem)

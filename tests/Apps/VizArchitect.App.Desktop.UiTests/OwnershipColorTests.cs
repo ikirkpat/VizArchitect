@@ -63,7 +63,7 @@ public class OwnershipColorTests
     ShowLevel(window, () => viewModel.Map!.GoToWorldCommand.Execute(null));
 
     // When
-    canvas.Level!.SelectedBox = canvas.Level.Boxes.Single(box => box.Key == PaymentsKey);
+    canvas.Level!.Selection.Replace(canvas.Level.Boxes.Single(box => box.Key == PaymentsKey));
     Dispatcher.UIThread.RunJobs();
 
     // Then
@@ -141,7 +141,7 @@ public class OwnershipColorTests
       new[] { orders },
       Array.Empty<IntegrationDto>(),
       new[] { payments },
-      Array.Empty<ExternalPackageDto>(),
+      Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(),
       CodeGrouping.Namespace);
 
     FakeSystemSessions sessions = new FakeSystemSessions();

@@ -9,13 +9,15 @@ link's line. Seven patterns come built in: "package reference", which pairs "pac
 dependency" → "system dependency target"; "calls", which pairs "reference" → "target" between
 types and members; "inherits", which pairs "derived" → "base" between types; "implements",
 which pairs "type" → "interface" between types; and "references", which pairs "referrer" →
-"referenced" between code items, or a code item and a build unit or external package, and is seen
+"referenced" between code items, or a code item and a build unit, external package or
+[package group](../map/package-group.md), and is seen
 only when links roll up; and "references code in", which pairs the same "referrer" → "referenced"
 between components and is also seen only when links roll up, on the System level and where
 component boxes meet on code levels. Each pattern can name one other pattern its links roll up into when the
 map hides their ends inside closed boxes; the built-in "calls", "inherits" and "implements" roll up
 into "references", "references" rolls up into "package reference", "package reference" rolls up
-into "references code in", and "references code in" and "calls out to" roll up into nothing. Each pattern's links are either explicit (made by hand or
+into "references code in", and "references code in" and "calls out to" roll up into nothing.
+"Package reference" lines can also end at a package group when they roll up. Each pattern's links are either explicit (made by hand or
 found in code) or roll-up only (never made, only drawn when links roll up); "references" and
 "references code in" are roll-up only. They aren't saved with a system and can't be changed; patterns users define themselves come later.
 

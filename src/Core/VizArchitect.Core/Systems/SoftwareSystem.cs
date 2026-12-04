@@ -44,7 +44,8 @@ public sealed partial class SoftwareSystem
     IEnumerable<ExternalSystem>? externalSystems = null,
     IEnumerable<ExternalPackage>? externalPackages = null,
     CodeGrouping codeGrouping = CodeGrouping.Namespace,
-    IEnumerable<Plan>? plans = null)
+    IEnumerable<Plan>? plans = null,
+    IEnumerable<PackageGroup>? packageGroups = null)
   {
     SoftwareSystem system = new SoftwareSystem(id, name, description);
     system.SharedCodeLocation = sharedCodeLocation;
@@ -82,6 +83,12 @@ public sealed partial class SoftwareSystem
 
     IEnumerable<ExternalPackage> savedPackages = externalPackages ?? Enumerable.Empty<ExternalPackage>();
     system.SetExternalPackages(savedPackages);
+
+    IEnumerable<PackageGroup> savedGroups = packageGroups ?? Enumerable.Empty<PackageGroup>();
+    foreach (PackageGroup group in savedGroups)
+    {
+      system.RestorePackageGroup(group);
+    }
 
     IEnumerable<Integration> savedIntegrations = integrations ?? Enumerable.Empty<Integration>();
     foreach (Integration integration in savedIntegrations)
@@ -217,6 +224,9 @@ public sealed partial class SoftwareSystem
     components[index] = new Component(id, name, description, Id, buildUnits);
     RePointLinks(end => MovedToComponent(end, currentId, id));
     RePointCodeLinks(owner => CodeOwnerMovedToComponent(owner, currentId, id));
+    RePointGroupHomes(
+      owner => CodeOwnerMovedToComponent(owner, currentId, id),
+      componentId => componentId == currentId ? id : componentId);
   }
 
   /// <summary>
@@ -287,6 +297,7 @@ public sealed partial class SoftwareSystem
     CodeOwner ownerBefore = CodeOwner.ForBuildUnit(componentId, currentId);
     CodeOwner ownerAfter = CodeOwner.ForBuildUnit(componentId, id);
     RePointCodeLinks(owner => owner == ownerBefore ? ownerAfter : owner);
+    RePointGroupHomes(owner => owner == ownerBefore ? ownerAfter : owner, componentId => componentId);
   }
 
   /// <summary>

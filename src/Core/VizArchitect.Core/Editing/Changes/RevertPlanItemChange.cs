@@ -47,6 +47,9 @@ public sealed class RevertPlanItemChange : ISystemChange
   public IReadOnlyList<ItemRef> FilesToDelete { get; } = Array.Empty<ItemRef>();
 
   /// <inheritdoc />
+  public ChangeSummary? Summary { get; private set; }
+
+  /// <inheritdoc />
   /// <exception cref="DomainRuleException">
   /// There's no such plan, or it doesn't change the item or anything inside it.
   /// </exception>
@@ -67,6 +70,10 @@ public sealed class RevertPlanItemChange : ISystemChange
     }
 
     system.SetPlanEntries(PlanId, kept, clock.Now);
+
+    string name = PlanItemNames.Of(shownPlace, planned.Shown);
+    ItemKind? kind = shownPlace.IsLink ? null : shownPlace.Kind;
+    Summary = ChangeSummary.ForOne(ChangeAction.Reverted, kind, name);
   }
 
   // The kept entries once steps that only fit next to a reverted step are reverted too, and the

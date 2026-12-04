@@ -62,7 +62,7 @@ public class MapNavigationTests
     // Then
     Point boxOnScreenAfter = canvas.Viewport.ToScreenPoint(boxTopLeft);
     Assert.Equal(boxOnScreenBefore + drag, boxOnScreenAfter);
-    Assert.Null(viewModel.Map.Level.SelectedBox);
+    Assert.Null(viewModel.Map.Level.Selection.SingleBox);
     Assert.Equal(pendingChangesBefore, ((FakeOpenSystem)viewModel.Map!.OpenSystem).Calls.Count);
   }
 
@@ -169,7 +169,7 @@ public class MapNavigationTests
     window.UpdateLayout();
 
     // Then
-    Assert.Equal(box.Key, viewModel.Map.Level.SelectedBox?.Key);
+    Assert.Equal(box.Key, viewModel.Map.Level.Selection.SingleBox?.Key);
     Assert.Equal(boundsBefore.TopLeft + drag, boundsAfterDrag.TopLeft);
     Assert.Equal(pendingChangesBefore, pendingChangesAfterDrag);
     Assert.Equal(boundsAfterDrag, canvas.LaidOutBoxes[box.Key]);

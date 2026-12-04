@@ -65,7 +65,7 @@ public class LoadingBarTests
 
     // Then
     Assert.NotEqual(panBefore, canvas.Viewport.Pan);
-    Assert.Null(canvas.Level!.SelectedBox);
+    Assert.Null(canvas.Level!.Selection.SingleBox);
     Assert.IsType<SystemLevelViewModel>(canvas.Level);
   }
 

@@ -25,6 +25,22 @@ public class BoxPlacementsTests
   }
 
   [Fact]
+  public void ForgetFreeSpots_OnAFlow_KeepsItsClassBoxesFramed()
+  {
+    // Given
+    List<MapBoxViewModel> boxes = FlowBoxes();
+    BoxPlacements placements = new BoxPlacements();
+    placements.SyncFlow(boxes);
+    Rect frame = placements.All["box-0"];
+
+    // When
+    placements.ForgetFreeSpots();
+
+    // Then
+    Assert.Equal(frame, placements.All["box-0"]);
+  }
+
+  [Fact]
   public void Move_ClassBoxOnAFlow_TakesItsMembersWithIt()
   {
     // Given
@@ -536,6 +552,87 @@ public class BoxPlacementsTests
     Rect save = placements.All[expandedOrder.Children[0].Key];
     Assert.True(placements.All[expandedOrder.Key].Contains(save));
     Assert.Equal(expandedOrder.Children[0].Key, placements.BoxAt(save.Center));
+  }
+
+  [Fact]
+  public void BoxesInside_GivesOnlyFullyEnclosedShownBoxesAtEveryOpenDepth()
+  {
+    // Given
+    MapBoxViewModel order = NestedBoxLayoutTests.Expanded("T:Order", NestedBoxLayoutTests.Leaf("M:Order.Save"));
+    MapBoxViewModel root = NestedBoxLayoutTests.Leaf("T:Root");
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(new[] { order, root });
+    placements.Move(root.Key, new Point(2000, 2000));
+    Rect orderSpot = placements.All[order.Key];
+    Rect aroundOrder = orderSpot.Inflate(1);
+    Rect rootSpot = placements.All[root.Key];
+    Rect overHalfOfRoot = new Rect(rootSpot.TopLeft, new Size(rootSpot.Width / 2, rootSpot.Height));
+
+    // When
+    IReadOnlyList<string> aroundOrderKeys = placements.BoxesInside(aroundOrder);
+    IReadOnlyList<string> overHalfOfRootKeys = placements.BoxesInside(overHalfOfRoot);
+
+    // Then
+    Assert.Equal(new[] { order.Key, order.Children[0].Key }.Order(), aroundOrderKeys.Order());
+    Assert.Empty(overHalfOfRootKeys);
+  }
+
+  [Fact]
+  public void BoxesInside_LeavesOutChildrenOfAClosedBox()
+  {
+    // Given
+    MapBoxViewModel closedOrder = NestedBoxLayoutTests.Leaf("T:Order");
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(new[] { closedOrder });
+    Rect aroundOrder = placements.All[closedOrder.Key].Inflate(1);
+
+    // When
+    IReadOnlyList<string> keys = placements.BoxesInside(aroundOrder);
+
+    // Then
+    Assert.Equal(new[] { closedOrder.Key }, keys);
+  }
+
+  [Fact]
+  public void MoveAll_MovesEverySelectedBox()
+  {
+    // Given
+    List<MapBoxViewModel> boxes = Boxes("orders", "billing", "shipping");
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(boxes);
+    Rect ordersBefore = placements.All[boxes[0].Key];
+    Rect billingBefore = placements.All[boxes[1].Key];
+    Rect shippingBefore = placements.All[boxes[2].Key];
+    Vector delta = new Vector(120, 40);
+
+    // When
+    placements.MoveAll(new[] { boxes[0].Key, boxes[1].Key }, delta);
+
+    // Then
+    Assert.Equal(ordersBefore.TopLeft + delta, placements.All[boxes[0].Key].TopLeft);
+    Assert.Equal(billingBefore.TopLeft + delta, placements.All[boxes[1].Key].TopLeft);
+    Assert.Equal(shippingBefore, placements.All[boxes[2].Key]);
+  }
+
+  [Fact]
+  public void DragFree_LetsAPackageLeaveItsGroupsBox()
+  {
+    // Given
+    MapBoxViewModel group = NestedBoxLayoutTests.Expanded("T:Order", NestedBoxLayoutTests.Leaf("M:Order.Save"));
+    string childKey = group.Children[0].Key;
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(new[] { group });
+    Rect groupBefore = placements.All[group.Key];
+    Rect childBefore = placements.All[childKey];
+    Vector delta = new Vector(-400, -300);
+
+    // When
+    placements.DragFree(new[] { childKey }, delta);
+
+    // Then
+    Assert.Equal(childBefore.TopLeft + delta, placements.All[childKey].TopLeft);
+    Assert.False(groupBefore.Intersects(placements.All[childKey]));
+    Assert.Equal(groupBefore, placements.All[group.Key]);
   }
 
   // A flow's root using Save() and Load(), both framed in one class box.

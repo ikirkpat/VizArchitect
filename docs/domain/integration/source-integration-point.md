@@ -28,7 +28,8 @@ shows its name.
 - Built-in source points are part of the product and can't be changed.
 - "reference" is for types and members only; "derived" and "type" are for types only.
 - "reference" doesn't block loops; "derived" and "type" do.
-- "referrer" is on every code item, build unit and external package; it doesn't block loops.
+- "referrer" is on every code item, build unit, external package, package group and component; it
+  doesn't block loops. It's used only when lines roll up.
 - A point is offered for drawing a link by hand only if a pattern whose links are made uses it, so
   "referrer" is never offered: only the roll-up-only "references" uses it.
 
@@ -57,6 +58,7 @@ reference" look the same and differ only by name.
 - **is on** [External System](../map/external-system.md) — system dependency, automatically
 - **is on** [Type](../map/code/type.md) — reference, derived and type, automatically
 - **is on** [Member](../map/code/member.md) — reference, automatically
+- **is on** [Package Group](../map/package-group.md) — referrer, automatically
 - **is paired by** [Integration Pattern](integration-pattern.md)
 - **is the start of** [Integration](integration.md)
 

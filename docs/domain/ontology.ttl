@@ -53,6 +53,10 @@
     rdfs:label "External System" ;
     rdfs:comment "A system the open system doesn't own but interacts with, such as an outside service or another team's system, added by hand in the world view and kept with the open system, with nothing below it." .
 
+:PackageGroup a owl:Class ;
+    rdfs:label "Package Group" ;
+    rdfs:comment "A named set of external packages an architect or agent puts together by hand, drawn as one gray box that lines into its packages roll up to, so the map can treat them as one unit." .
+
 :System a owl:Class ;
     rdfs:label "System" ;
     rdfs:comment "A user-defined system with its own ID, set up by hand to plan changes against, shown as one box in the world view next to the external systems it interacts with and drilled into to see its components." .
@@ -162,6 +166,11 @@
     rdfs:domain :ActualState ;
     rdfs:range :Integration .
 
+:actualStateHasPackageGroups a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :ActualState ;
+    rdfs:range :PackageGroup .
+
 :buildUnitHasCodeFiles a owl:ObjectProperty ;
     rdfs:label "has many" ;
     rdfs:domain :BuildUnit ;
@@ -231,6 +240,11 @@
     rdfs:label "changes" ;
     rdfs:domain :PlanChange ;
     rdfs:range :Namespace .
+
+:changesPackageGroup a owl:ObjectProperty ;
+    rdfs:label "changes" ;
+    rdfs:domain :PlanChange ;
+    rdfs:range :PackageGroup .
 
 :changesSystem a owl:ObjectProperty ;
     rdfs:label "changes" ;
@@ -716,6 +730,21 @@
     rdfs:label "opens" ;
     rdfs:domain :CodeEditor ;
     rdfs:range :Type .
+
+:packageGroupHasExternalPackages a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :PackageGroup ;
+    rdfs:range :ExternalPackage .
+
+:packageGroupHasSourceIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :PackageGroup ;
+    rdfs:range :SourceIntegrationPoint .
+
+:packageGroupHasTargetIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :PackageGroup ;
+    rdfs:range :TargetIntegrationPoint .
 
 :pairsSourceIntegrationPoints a owl:ObjectProperty ;
     rdfs:label "pairs" ;

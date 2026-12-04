@@ -116,6 +116,44 @@ public class OpenSystemApiTests
   }
 
   [Fact]
+  public void Changed_CarriesTheChangesSummary()
+  {
+    // Given
+    OpenSystemApi api = new OpenSystemApi(NewOpenSystem(null, null), Adapters, new FakeDiskProbe());
+    List<ChangeSummaryDto?> summaries = new List<ChangeSummaryDto?>();
+    api.Changed += (sender, args) => summaries.Add(args.Summary);
+
+    // When
+    api.AddComponent(ItemId.Parse("orders"), "Orders", null);
+
+    // Then
+    ChangeSummaryDto summary = Assert.Single(summaries)!;
+    Assert.Equal(ChangeAction.Added, summary.Action);
+    Assert.Equal(ItemKind.Component, summary.ItemKind);
+    Assert.Equal(new[] { "Orders" }, summary.ItemNames);
+    Assert.Null(summary.PlanId);
+  }
+
+  [Fact]
+  public async Task Save_RaisesASavedSummary()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
+    OpenSystemApi api = new OpenSystemApi(sessions.CreateNew("shop", "Shop", null), Adapters, new FakeDiskProbe());
+    List<ChangeSummaryDto?> summaries = new List<ChangeSummaryDto?>();
+    api.Changed += (sender, args) => summaries.Add(args.Summary);
+
+    // When
+    await api.Save(Path.GetFullPath("/systems/shop"));
+
+    // Then
+    ChangeSummaryDto summary = Assert.Single(summaries)!;
+    Assert.Equal(ChangeAction.Saved, summary.Action);
+    Assert.Equal(new[] { "Shop" }, summary.ItemNames);
+  }
+
+  [Fact]
   public async Task Save_WhenTheStoreFails_LetsTheErrorThrough()
   {
     // Given
@@ -335,6 +373,36 @@ public class OpenSystemApiTests
 
     // Then
     Assert.Equal("billing", Assert.Single(api.Current.Components).Id.Value);
+  }
+
+  [Fact]
+  public void RemoveItems_RaisesChangedOnceThenThrowsNamingRefusedItems()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(null, null);
+    openSystem.Apply(new AddComponentChange(OrdersId, "Orders", null));
+    openSystem.Apply(new AddComponentChange(ItemId.Parse("billing"), "Billing", null));
+    openSystem.System.SetExternalPackages(new[] { new ExternalPackage("Serilog", "3.1.0", false, Array.Empty<CodeNode>()) });
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
+    List<ChangeSummaryDto?> summaries = new List<ChangeSummaryDto?>();
+    api.Changed += (sender, args) => summaries.Add(args.Summary);
+    PlanItemRef[] items =
+    {
+      PlanItemRef.ForComponent(OrdersId),
+      PlanItemRef.ForComponent(ItemId.Parse("billing")),
+      PlanItemRef.ForBox(ItemKind.ExternalPackage, CodeBoxRef.ForOwner(CodeOwnerRef.ForPackage(openSystem.System.ExternalPackages[0].Key))),
+    };
+
+    // When
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(() => api.RemoveItems(items));
+
+    // Then
+    Assert.Empty(api.Current.Components);
+    Assert.Contains("Serilog", exception.Message);
+    ChangeSummaryDto summary = Assert.Single(summaries)!;
+    Assert.Equal(ChangeAction.Removed, summary.Action);
+    Assert.Equal(2, summary.Count);
+    Assert.Equal(1, summary.RefusedCount);
   }
 
   [Fact]
@@ -1297,5 +1365,30 @@ public class OpenSystemApiTests
     // Then
     Assert.Single(shown.Lines);
     Assert.Empty(hidden.Lines);
+  }
+
+  [Fact]
+  public void AddPackageGroup_AppliesTheChangeAndCurrentListsTheGroup()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(Path.GetFullPath("/systems/shop"), null);
+    openSystem.System.SetExternalPackages(new[]
+    {
+      new ExternalPackage("Serilog", "3.1.0", false, Array.Empty<CodeNode>()),
+      new ExternalPackage("NLog", "5.2.0", false, Array.Empty<CodeNode>()),
+    });
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
+    ItemId loggingId = ItemId.Parse("logging");
+
+    // When
+    api.AddPackageGroup(loggingId, "Logging", "Log writers", new[] { "Serilog", "NLog" }, CodeScopeRef.ForSystem());
+
+    // Then
+    PackageGroupDto group = Assert.Single(api.Current.PackageGroups);
+    Assert.Equal(loggingId, group.Id);
+    Assert.Equal("Logging", group.Name);
+    Assert.Equal(new[] { "Serilog", "NLog" }, group.PackageNames);
+    Assert.Equal(GroupHome.ForSystem(), openSystem.System.PackageGroups[0].Home);
+    Assert.True(api.HasUnsavedChanges);
   }
 }

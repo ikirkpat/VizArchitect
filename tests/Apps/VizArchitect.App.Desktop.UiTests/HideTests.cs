@@ -21,7 +21,7 @@ public class HideTests
     // Given
     MainWindow window = ShowSystemLevel(out MainWindowViewModel viewModel, "orders", "billing");
     MapCanvas canvas = CanvasOf(window);
-    viewModel.Map!.Level.SelectedBox = viewModel.Map.Level.Boxes.Single(box => box.Key == "orders");
+    viewModel.Map!.Level.Selection.Replace(viewModel.Map.Level.Boxes.Single(box => box.Key == "orders"));
     canvas.Focus();
 
     // When
@@ -104,7 +104,7 @@ public class HideTests
   private static void HideBox(MainWindowViewModel viewModel, string key)
   {
     MapLevelViewModel level = viewModel.Map!.Level;
-    level.SelectedBox = level.Boxes.Single(box => box.Key == key);
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == key));
     level.HideCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
   }

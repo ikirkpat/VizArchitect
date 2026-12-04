@@ -74,8 +74,10 @@ Shows the system's details.
   `changes: [{ item, kind, name, planStatus, what?, planProblem?, level?, children }]`, the plan's
   change tree, which follows the map. `item` is in its group's form (`component:orders`,
   `build-unit:orders/api`, `node:…`, `package:…`, `external-system:…`,
-  `link:<source>-><target>`, or `<member> step <key>` for a flow step); `level` is the
-  `map show --scope` that shows it.
+  `package-group:<id>`, `package-in-group:<package name>`, `link:<source>-><target>`, or
+  `<member> step <key>` for a flow step); `level` is the `map show --scope` that shows it. A
+  package put in a group by the plan shows as a `package-in-group:` change under its
+  `package-group:` change.
 - **Fails with:** `usage`, `folder`, `disk`.
 
 ```console
@@ -552,7 +554,8 @@ and remove packages; code items go in them with `code add package:<key> …`.
 Plans a new external package. **Plan only.**
 
 - **Takes:** `<name>`, `--version` **required**, `--session`.
-- **Prints:** `{ package: { key, name, version } }`
+- **Prints:** `{ package: { key, name, version, group? } }`; `group` is the ID of the package
+  group it's in, left out when it's in none.
 - **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
 
 ```console
@@ -583,6 +586,105 @@ Drops the plan's change to a package and every change inside it. **Plan only.**
 - **Takes:** the same arguments as its `remove`, `--session`.
 - **Prints:** `{}`
 - **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, or nothing to revert), `locked`.
+
+## Package groups
+
+A package group is a named group of external packages, drawn as one box on the map. Each package
+is in one group at most. Packages are named by their name, not their key; capitals don't matter.
+Group IDs must be unique, and so must group names (ignoring capitals). Under a plan, these changes
+go into the plan like any other.
+
+### `package-group list`
+
+Lists every package group and the packages in it.
+
+- **Takes:** nothing.
+- **Prints:** `{ packageGroups: [{ id, name, description?, packages }] }`, in the order the groups
+  were made.
+- **Fails with:** `usage`, `folder`, `disk`.
+
+### `package-group show <id>`
+
+Shows one package group and the packages in it.
+
+- **Takes:** `<id>`.
+- **Prints:** `{ packageGroup: { id, name, description?, packages } }`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no group with that ID).
+
+### `package-group add <id>`
+
+Makes a package group and puts packages in it. A package that was in another group leaves that
+group; the old group stays, even if it's left empty. A group must start with at least one package.
+
+- **Takes:** `<id>`, `--name` **required**, `--description`, `--package <name>` **required**
+  (repeat it for several), `--session`.
+- **Prints:** `{ packageGroup: { id, name, description?, packages } }`
+- **Fails with:** `usage` (such as no `--package`), `folder`, `disk`, `rule` (such as an ID or name
+  already in use, or no package with that name), `locked`.
+
+```console
+$ vizarchitect package-group add payments --name Payments --package Stripe.net --plan add-payments
+{ "ok": true, "planId": "add-payments", "result": { "packageGroup": { "id": "payments", "name": "Payments", "packages": ["Stripe.net"], "planStatus": ["new"] } } }
+```
+
+### `package-group edit <id>`
+
+Changes or renames a package group. Its packages stay with it. Options left out keep what's there;
+an empty `--description` clears it.
+
+- **Takes:** `<id>`, `--new-id`, `--name`, `--description`, `--session`.
+- **Prints:** `{ packageGroup: { id, name, description?, packages } }`
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+```console
+$ vizarchitect package-group edit payments --description "Card payments"
+{ "ok": true, "result": { "packageGroup": { "id": "payments", "name": "Payments", "description": "Card payments", "packages": ["Stripe.net"] } } }
+```
+
+### `package-group remove <id>`
+
+Ungroups a package group. Its packages stay; they're just in no group now.
+
+- **Takes:** `<id>`, `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no group with that ID), `locked`.
+
+### `package-group join <id> <names>...`
+
+Moves packages, by name, into a package group. Each one leaves the group it was in; that group
+stays, even if it's left empty.
+
+- **Takes:** `<id>`, one or more package names, `--session`.
+- **Prints:** `{ packageGroup: { id, name, description?, packages } }`, the group they joined.
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no group with that ID, or no package with
+  one of the names), `locked`.
+
+```console
+$ vizarchitect package-group join payments Polly
+{ "ok": true, "result": { "packageGroup": { "id": "payments", "name": "Payments", "packages": ["Stripe.net", "Polly"] } } }
+```
+
+### `package-group leave <names>...`
+
+Takes packages, by name, out of the groups they're in. The groups stay, even if they're left empty.
+
+- **Takes:** one or more package names, `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no package with one of the names), `locked`.
+
+### `package-group revert <id>`
+
+Drops the plan's change to a package group, and the plan's changes that put packages in it. With
+`--package <name>`, drops only that package's change of group. **Plan only.**
+
+- **Takes:** `<id>`, `--package <name>`, `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, or nothing to revert), `locked`.
+
+```console
+$ vizarchitect package-group revert payments --package Polly --plan add-payments
+{ "ok": true, "planId": "add-payments", "result": {} }
+```
 
 ## Code locations
 
