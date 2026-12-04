@@ -4,6 +4,7 @@ Running notes from product discovery. This is not a spec or a design. It records
 what we're unsure about, and what still needs answers.
 
 Early design decisions (before any code exists) live in [design-notes.md](../design-notes.md).
+Ideas for after v1 live in [future-ideas.md](future-ideas.md).
 
 Each decision is tagged with the question that settled it (Q1 to Q45, or Contradictions A to C from
 the review). Bullets under **"What follows from this (our reading, not confirmed)"** are our
@@ -47,6 +48,7 @@ Checked 2026-11-24. Feature claims come from vendor sites and are not tested unl
 | Structurizr, LikeC4 | C4 diagrams written in a text language, with zooming | You write the model by hand; it isn't read from code |
 | ArchToCode, ArchitectMe, Archify | Show architecture changes in pull requests | Review happens after the code is written, not before |
 | NDepend, Understand, Sourcetrail (discontinued) | Dependency graphs and control-flow graphs from code | No planning layer; no C4-style top levels |
+| [Plannotator](https://plannotator.ai/) (checked 2026-12-04) | Free, open-source review screen for AI agents' markdown plans and code diffs. Hooks into the plan step of about ten agents (Claude Code, Codex, Gemini and others) and sends the reviewer's comments straight back to the agent | Plans and diffs are reviewed as text; no map of the code, no diagrams, no zoom levels. Its automatic hook into the agent's plan step is worth copying (see [future-ideas.md](future-ideas.md)) |
 
 ## Decisions so far
 
