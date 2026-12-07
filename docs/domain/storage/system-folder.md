@@ -1,7 +1,7 @@
 # System Folder
 
-A system folder is the folder of files that holds one system: its details, its actual state and
-its plans. It points to where the system's code lives but doesn't contain the code. The app makes
+A system folder is the folder of files that holds one system: its details, its actual state, and
+the plans saved in its plans folder. It points to where the system's code lives but doesn't contain the code. The app makes
 it at the system's first **File → Save**, in a place the user picks, and the user comes back to the
 system later by opening its system file from the File menu. Sharing the folder is how people give
 someone the system: the team shares it however it likes, for example by committing it to the
@@ -37,6 +37,9 @@ it, and can do so at the same time.
 - In the command-line app, a system can be created straight into a folder that's empty or doesn't
   exist yet.
 - System folders never refer to each other.
+- Plans can be kept outside the folder, in plan files anywhere a planner saves them. Sharing the
+  folder shares only the plans in its plans folder. The list of recent plans is kept on each
+  machine, never in the folder.
 - Opening the system file doesn't read the code, so it stays fast. The app never reopens the last
   system on its own; it starts with no system open.
 - Its files should be readable by people, unless that would noticeably slow the product down.
@@ -73,12 +76,13 @@ system's Code Location points; the system folder may sit inside it, but only poi
 - **holds many** [External System](../map/external-system.md) — one `external-systems/<id>.json`
   file each
 - **holds one** [Edit Lock](edit-lock.md) — which app may change the system right now
-- **holds many** [Plan](../planning/plan.md) — each as a difference from the actual state
+- **holds many** [Plan File](plan-file.md) — the plans saved in its plans folder
 - **points to** [Code Location](code-location.md) — where the code lives; a shared code location is kept in the
   folder as a path relative to it
 
 **Sources:** [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 013](../../../specs/013-system-file-extension/request.md),
+[Request 017](../../../specs/017-plans-outside-system-folder/request.md),
 [Product discovery](../../product/discovery/general.md), `src/Core/VizArchitect.Core/Storage/`,
 `src/Core/VizArchitect.Core/Editing/OpenSystem.cs`,
 `src/Core/VizArchitect.Core/Editing/SystemSessions.cs`,

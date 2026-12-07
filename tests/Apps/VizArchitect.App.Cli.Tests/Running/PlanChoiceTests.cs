@@ -11,10 +11,10 @@ public class PlanChoiceTests
     Func<string, string?> environment = EnvironmentWithPlan("from-environment");
 
     // When
-    string? planId = PlanChoice.From(" from-option ", false, environment);
+    PlanArgument? plan = PlanChoice.From(" from-option ", false, environment);
 
     // Then
-    Assert.Equal("from-option", planId);
+    Assert.Equal("from-option", plan?.Text);
   }
 
   [Fact]
@@ -24,10 +24,10 @@ public class PlanChoiceTests
     Func<string, string?> environment = EnvironmentWithPlan(" from-environment ");
 
     // When
-    string? planId = PlanChoice.From(null, false, environment);
+    PlanArgument? plan = PlanChoice.From(null, false, environment);
 
     // Then
-    Assert.Equal("from-environment", planId);
+    Assert.Equal("from-environment", plan?.Text);
   }
 
   [Fact]
@@ -37,10 +37,10 @@ public class PlanChoiceTests
     Func<string, string?> environment = EnvironmentWithPlan("from-environment");
 
     // When
-    string? planId = PlanChoice.From(null, true, environment);
+    PlanArgument? plan = PlanChoice.From(null, true, environment);
 
     // Then
-    Assert.Null(planId);
+    Assert.Null(plan);
   }
 
   [Fact]
@@ -50,10 +50,24 @@ public class PlanChoiceTests
     Func<string, string?> environment = EnvironmentWithPlan("  ");
 
     // When
-    string? planId = PlanChoice.From(" ", false, environment);
+    PlanArgument? plan = PlanChoice.From(" ", false, environment);
 
     // Then
-    Assert.Null(planId);
+    Assert.Null(plan);
+  }
+
+  [Fact]
+  public void From_AValueEndingInVap_IsAFile()
+  {
+    // Given
+    Func<string, string?> environment = EnvironmentWithPlan("from-environment");
+
+    // When
+    PlanArgument? plan = PlanChoice.From("../archive/payments.vap", false, environment);
+
+    // Then
+    Assert.True(plan?.IsFile);
+    Assert.Equal("/work/archive/payments.vap", plan?.FullPath("/work/shop"));
   }
 
   private static Func<string, string?> EnvironmentWithPlan(string value)

@@ -51,6 +51,47 @@ public sealed class AvaloniaDialogService : IDialogService
   }
 
   /// <inheritdoc />
+  public async Task<string?> PickPlanFileToSave(string suggestedName, string? startFolder)
+  {
+    IStorageProvider storage = getOwner().StorageProvider;
+    IStorageFolder? startLocation = await StartLocation(storage, startFolder);
+    FilePickerSaveOptions options = new FilePickerSaveOptions
+    {
+      Title = DialogText.PickPlanFileToSaveTitle,
+      SuggestedFileName = suggestedName,
+      SuggestedStartLocation = startLocation,
+      DefaultExtension = PlanFileFormat.Extension,
+      FileTypeChoices = new[] { PlanFileType() },
+      ShowOverwritePrompt = true,
+    };
+
+    IStorageFile? file = await storage.SaveFilePickerAsync(options);
+    return file?.TryGetLocalPath();
+  }
+
+  /// <inheritdoc />
+  public async Task<string?> PickPlanFileToOpen(string? startFolder)
+  {
+    IStorageProvider storage = getOwner().StorageProvider;
+    IStorageFolder? startLocation = await StartLocation(storage, startFolder);
+    FilePickerOpenOptions options = new FilePickerOpenOptions
+    {
+      Title = DialogText.PickPlanFileToOpenTitle,
+      AllowMultiple = false,
+      SuggestedStartLocation = startLocation,
+      FileTypeFilter = new[] { PlanFileType() },
+    };
+
+    IReadOnlyList<IStorageFile> files = await storage.OpenFilePickerAsync(options);
+    if (files.Count == 0)
+    {
+      return null;
+    }
+
+    return files[0].TryGetLocalPath();
+  }
+
+  /// <inheritdoc />
   public Task<string?> PickCodeFolder() => PickFolder(DialogText.PickCodeFolderTitle, null);
 
   /// <inheritdoc />
@@ -142,6 +183,11 @@ public sealed class AvaloniaDialogService : IDialogService
       return new OpenPlanDialog(openPlanDialog);
     }
 
+    if (dialogViewModel is PlanSystemDialogViewModel planSystemDialog)
+    {
+      return new PlanSystemDialog(planSystemDialog);
+    }
+
     if (dialogViewModel is CodeLocationDialogViewModel codeLocationDialog)
     {
       return new CodeLocationDialog(codeLocationDialog);
@@ -203,5 +249,14 @@ public sealed class AvaloniaDialogService : IDialogService
     }
 
     return folders[0].TryGetLocalPath();
+  }
+
+  private static FilePickerFileType PlanFileType()
+  {
+    string planFilePattern = "*" + PlanFileFormat.Extension;
+    return new FilePickerFileType(DialogText.PlanFileTypeName)
+    {
+      Patterns = new[] { planFilePattern },
+    };
   }
 }

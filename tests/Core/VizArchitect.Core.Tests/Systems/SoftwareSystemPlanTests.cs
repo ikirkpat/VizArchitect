@@ -75,7 +75,8 @@ public class SoftwareSystemPlanTests
     string[] newLinks = { "https://docs.example/payments" };
 
     // When
-    system.EditPlan(PlanId, newId, "Card payments", "Cards only", newLinks, EditedAt);
+    PlanPlace place = PlanPlace.InPlansFolderFor(PlanId);
+    system.EditPlan(place, newId, "Card payments", "Cards only", newLinks, EditedAt, place);
 
     // Then
     Plan plan = Assert.Single(system.Plans);
@@ -95,9 +96,43 @@ public class SoftwareSystemPlanTests
     system.AddPlan(PlanId, "Add payments", null, Links, StartedAt);
 
     // When
-    system.RemovePlan(PlanId);
+    system.RemovePlan(PlanPlace.InPlansFolderFor(PlanId));
 
     // Then
     Assert.Empty(system.Plans);
+  }
+
+  [Fact]
+  public void AddPlan_SameIdAtAFileOutsideThePlansFolder_IsAllowed()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddPlan(PlanId, "Add payments", null, Links, StartedAt);
+    string archived = Path.Combine(Path.GetTempPath(), "archive", "add-payments.vap");
+    PlanPlace place = PlanPlace.AtFile(archived);
+
+    // When
+    system.AddPlan(PlanId, "Add payments (archived)", null, Links, StartedAt, place);
+
+    // Then
+    Assert.Equal(2, system.Plans.Count);
+    Assert.Equal(place, system.Plans[1].Place);
+  }
+
+  [Fact]
+  public void AddPlan_SameIdInThePlansFolder_IsRefusedNamingThePlan()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddPlan(PlanId, "Add payments", null, Links, StartedAt);
+    PlanPlace place = PlanPlace.InPlansFolder("payments-again.vap");
+
+    // When
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(
+      () => system.AddPlan(PlanId, "Other", null, Links, StartedAt, place));
+
+    // Then
+    Assert.Contains("add-payments.vap", exception.Message);
+    Assert.Single(system.Plans);
   }
 }

@@ -1,3 +1,4 @@
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
 using VizArchitect.Domain.Common;
@@ -15,22 +16,35 @@ public sealed class StartPlanChange : ISystemChange
   private readonly IClock clock;
 
   /// <summary>
-  /// Creates the change.
+  /// Creates the change for a plan whose file goes at <paramref name="place"/>
+  /// (<c>&lt;id&gt;.vap</c> in the plans folder when null).
   /// </summary>
-  public StartPlanChange(ItemId id, string title, string? description, IReadOnlyList<string> links, IClock clock)
+  public StartPlanChange(
+    ItemId id,
+    string title,
+    string? description,
+    IReadOnlyList<string> links,
+    IClock clock,
+    PlanPlace? place = null)
   {
     Id = id;
+    Place = place ?? PlanPlace.InPlansFolderFor(id);
     this.title = title;
     this.description = description;
     this.links = links;
     this.clock = clock;
-    FilesToWrite = new[] { ItemRef.ForPlan(id) };
+    FilesToWrite = new[] { ItemRef.ForPlan(Place) };
   }
 
   /// <summary>
   /// The new plan's ID.
   /// </summary>
   public ItemId Id { get; }
+
+  /// <summary>
+  /// Where the new plan's file goes.
+  /// </summary>
+  public PlanPlace Place { get; }
 
   /// <inheritdoc />
   public IReadOnlyList<ItemRef> FilesToWrite { get; }
@@ -44,7 +58,7 @@ public sealed class StartPlanChange : ISystemChange
   /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
   {
-    system.AddPlan(Id, title, description, links, clock.Now);
+    system.AddPlan(Id, title, description, links, clock.Now, Place);
     Summary = ChangeSummary.ForOne(ChangeAction.PlanStarted, null, title);
   }
 }

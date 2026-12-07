@@ -219,7 +219,7 @@ public sealed class OpenSystemApi : IOpenSystem
   public void AddPackageGroup(ItemId id, string name, string? description, IReadOnlyList<string> packageNames, CodeScopeRef? home)
   {
     GroupHome? groupHome = SystemMapper.ToHome(home);
-    if (openSystem.OpenPlanId is not ItemId planId)
+    if (openSystem.OpenPlanPlace is not Planning.PlanPlace planPlace)
     {
       openSystem.Apply(new AddPackageGroupChange(id, name, description, packageNames, groupHome));
       return;
@@ -233,14 +233,14 @@ public sealed class OpenSystemApi : IOpenSystem
     };
     edits.AddRange(packageNames.Select(packageName => MembershipEdit(packageName, id)));
     ChangeSummary summary = ChangeSummary.ForMany(ChangeAction.Grouped, ItemKind.ExternalPackage, packageNames, name);
-    openSystem.Apply(new SetPlanEntryChange(planId, edits, openSystem.Clock, summary));
+    openSystem.Apply(new SetPlanEntryChange(planPlace, edits, openSystem.Clock, summary));
   }
 
   /// <inheritdoc />
   public void RemoveItems(IReadOnlyList<Api.PlanItemRef> items)
   {
     List<Planning.PlanItemRef> domainItems = items.Select(PlanMapper.ToDomain).ToList();
-    if (openSystem.OpenPlanId is ItemId planId)
+    if (openSystem.OpenPlanPlace is Planning.PlanPlace planPlace)
     {
       SoftwareSystem shown = ShownSystem;
       List<string> names = domainItems.Select(item => Planning.PlanItemNames.Of(item, shown)).ToList();
@@ -248,7 +248,7 @@ public sealed class OpenSystemApi : IOpenSystem
         .Select(item => new Planning.PlanEdit(Planning.PlanEditKind.Remove, item, NoFields))
         .ToList();
       ChangeSummary summary = ChangeSummary.ForMany(ChangeAction.Removed, CommonKindOf(domainItems), names);
-      openSystem.Apply(new SetPlanEntryChange(planId, edits, openSystem.Clock, summary));
+      openSystem.Apply(new SetPlanEntryChange(planPlace, edits, openSystem.Clock, summary));
       return;
     }
 
@@ -278,7 +278,7 @@ public sealed class OpenSystemApi : IOpenSystem
   {
     GroupHome? groupHome = SystemMapper.ToHome(home);
     MovePackagesToGroupChange change = new MovePackagesToGroupChange(packageNames, groupId, groupHome);
-    if (openSystem.OpenPlanId is not ItemId planId)
+    if (openSystem.OpenPlanPlace is not Planning.PlanPlace planPlace)
     {
       openSystem.Apply(change);
       return;
@@ -288,7 +288,7 @@ public sealed class OpenSystemApi : IOpenSystem
     List<Planning.PlanEdit> edits = packageNames.Select(packageName => MembershipEdit(packageName, groupId)).ToList();
     SoftwareSystem shown = openSystem.PlannedView?.Shown ?? openSystem.System;
     change.ApplyTo(shown.Copy());
-    openSystem.Apply(new SetPlanEntryChange(planId, edits, openSystem.Clock, change.Summary));
+    openSystem.Apply(new SetPlanEntryChange(planPlace, edits, openSystem.Clock, change.Summary));
   }
 
   /// <inheritdoc />
@@ -397,10 +397,13 @@ public sealed class OpenSystemApi : IOpenSystem
   }
 
   /// <inheritdoc />
-  public IReadOnlyList<PlanDto> Plans => openSystem.System.Plans.Select(PlanMapper.ToDto).ToList();
+  public IReadOnlyList<PlanDto> Plans => openSystem.System.Plans.Select(plan => PlanMapper.ToDto(plan, openSystem.FolderPath)).ToList();
 
   /// <inheritdoc />
   public ItemId? OpenPlanId => openSystem.OpenPlanId;
+
+  /// <inheritdoc />
+  public PlanRef? OpenPlanRef => openSystem.OpenPlanPlace is null ? null : PlanMapper.ToRef(openSystem.OpenPlanPlace);
 
   /// <inheritdoc />
   public IReadOnlyList<PlanChangeDto> PlanChanges
@@ -431,24 +434,47 @@ public sealed class OpenSystemApi : IOpenSystem
   }
 
   /// <inheritdoc />
-  public void StartPlan(ItemId id, string title, string? description, IReadOnlyList<string> links)
+  public void StartPlan(ItemId id, string title, string? description, IReadOnlyList<string> links, string? filePath = null)
   {
-    openSystem.Apply(new StartPlanChange(id, title, description, links, openSystem.Clock));
-    openSystem.OpenPlan(id);
+    Planning.PlanPlace? place = null;
+    if (filePath is not null)
+    {
+      string fullPath = Path.GetFullPath(filePath);
+      place = Planning.PlanPlace.AtFile(fullPath);
+    }
+
+    StartPlanChange change = new StartPlanChange(id, title, description, links, openSystem.Clock, place);
+    openSystem.Apply(change);
+    openSystem.OpenPlan(change.Place);
   }
 
   /// <inheritdoc />
-  public void EditPlan(ItemId currentId, ItemId id, string title, string? description, IReadOnlyList<string> links)
+  public void EditPlan(PlanRef plan, ItemId id, string title, string? description, IReadOnlyList<string> links)
   {
-    EditPlanChange change = new EditPlanChange(currentId, id, title, description, links, openSystem.Clock);
+    Planning.PlanPlace place = PlanMapper.ToDomain(plan);
+    EditPlanChange change = new EditPlanChange(place, id, title, description, links, openSystem.Clock);
     openSystem.Apply(change);
   }
 
   /// <inheritdoc />
-  public void DeletePlan(ItemId id) => openSystem.Apply(new DeletePlanChange(id));
+  public void DeletePlan(PlanRef plan)
+  {
+    Planning.PlanPlace place = PlanMapper.ToDomain(plan);
+    openSystem.Apply(new DeletePlanChange(place));
+  }
 
   /// <inheritdoc />
-  public void OpenPlan(ItemId id) => openSystem.OpenPlan(id);
+  public void OpenPlan(PlanRef plan)
+  {
+    Planning.PlanPlace place = PlanMapper.ToDomain(plan);
+    openSystem.OpenPlan(place);
+  }
+
+  /// <inheritdoc />
+  public Task OpenPlanFile(string planFilePath) => openSystem.OpenPlanFile(planFilePath);
+
+  /// <inheritdoc />
+  public Task SavePlanAs(string planFilePath, string? folderPath) => openSystem.SavePlanAs(planFilePath, folderPath);
 
   /// <inheritdoc />
   public void ClosePlan() => openSystem.ClosePlan();
@@ -459,12 +485,12 @@ public sealed class OpenSystemApi : IOpenSystem
   /// <inheritdoc />
   public void RevertPlanItem(PlanItemRef item)
   {
-    if (openSystem.OpenPlanId is not ItemId planId)
+    if (openSystem.OpenPlanPlace is not Planning.PlanPlace planPlace)
     {
       throw new DomainRuleException(OpenAPlanToRevertReason);
     }
 
-    openSystem.Apply(new RevertPlanItemChange(planId, PlanMapper.ToDomain(item), openSystem.Clock));
+    openSystem.Apply(new RevertPlanItemChange(planPlace, PlanMapper.ToDomain(item), openSystem.Clock));
   }
 
   /// <inheritdoc />
@@ -627,10 +653,10 @@ public sealed class OpenSystemApi : IOpenSystem
     Planning.PlanItemRef item,
     IReadOnlyDictionary<string, string?> fields)
   {
-    if (openSystem.OpenPlanId is ItemId planId)
+    if (openSystem.OpenPlanPlace is Planning.PlanPlace planPlace)
     {
       Planning.PlanEdit edit = new Planning.PlanEdit(kind, item, fields);
-      openSystem.Apply(new SetPlanEntryChange(planId, edit, openSystem.Clock));
+      openSystem.Apply(new SetPlanEntryChange(planPlace, edit, openSystem.Clock));
       return;
     }
 
@@ -658,13 +684,13 @@ public sealed class OpenSystemApi : IOpenSystem
     Planning.PlanItemRef item,
     IReadOnlyDictionary<string, string?> fields)
   {
-    if (openSystem.OpenPlanId is not ItemId planId)
+    if (openSystem.OpenPlanPlace is not Planning.PlanPlace planPlace)
     {
       throw new DomainRuleException(OpenAPlanFirstReason);
     }
 
     Planning.PlanEdit edit = new Planning.PlanEdit(kind, item, fields);
-    openSystem.Apply(new SetPlanEntryChange(planId, edit, openSystem.Clock));
+    openSystem.Apply(new SetPlanEntryChange(planPlace, edit, openSystem.Clock));
   }
 
   // Only a new name, label or details can give a code item a new key; a new description keeps it.
@@ -815,11 +841,11 @@ public sealed class OpenSystemApi : IOpenSystem
   // The plan open now, which the change went into; null with none open.
   private Planning.Plan? OpenPlan()
   {
-    if (openSystem.OpenPlanId is not ItemId planId)
+    if (openSystem.OpenPlanPlace is not Planning.PlanPlace planPlace)
     {
       return null;
     }
 
-    return openSystem.System.PlanWithId(planId);
+    return openSystem.System.PlanAt(planPlace);
   }
 }

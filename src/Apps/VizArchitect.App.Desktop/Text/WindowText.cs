@@ -32,6 +32,9 @@ public static class WindowText
   /// <summary>File → Save.</summary>
   public const string Save = "_Save";
 
+  /// <summary>File → Save As…, shown while a plan is open.</summary>
+  public const string SavePlanAs = "Save _As…";
+
   /// <summary>File → Exit.</summary>
   public const string Exit = "E_xit";
 

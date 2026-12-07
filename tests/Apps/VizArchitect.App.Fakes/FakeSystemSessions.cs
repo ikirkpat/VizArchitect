@@ -22,6 +22,7 @@ public sealed class FakeSystemSessions : ISystemSessions
   private int sessionCount;
   private Exception? openFailure;
   private Exception? systemFileInFailure;
+  private Exception? copyFailure;
   private TaskCompletionSource? heldOpens;
 
   /// <summary>
@@ -82,6 +83,11 @@ public sealed class FakeSystemSessions : ISystemSessions
   /// </summary>
   public void FailSystemFileInWith(Exception exception) => systemFileInFailure = exception;
 
+  /// <summary>
+  /// Makes every <see cref="CopyPlan"/> throw this exception, as Core does when it refuses a copy.
+  /// </summary>
+  public void FailCopyWith(Exception exception) => copyFailure = exception;
+
   /// <inheritdoc />
   public FolderCheckDto CheckFolder(string folderPath)
   {
@@ -128,6 +134,30 @@ public sealed class FakeSystemSessions : ISystemSessions
     }
 
     return Task.FromResult(planFile);
+  }
+
+  /// <summary>
+  /// Each plan copy asked for, in order.
+  /// </summary>
+  public List<PlanCopy> Copies { get; } = new List<PlanCopy>();
+
+  /// <summary>
+  /// Records the copy; a source with no plan file put isn't a plan file.
+  /// </summary>
+  public Task CopyPlan(string sourcePlanFile, string target, bool overwrite)
+  {
+    if (copyFailure is not null)
+    {
+      throw copyFailure;
+    }
+
+    if (!planFilesByPath.ContainsKey(sourcePlanFile))
+    {
+      throw new SystemFolderException($"There's no plan file {sourcePlanFile}.");
+    }
+
+    Copies.Add(new PlanCopy(sourcePlanFile, target, overwrite));
+    return Task.CompletedTask;
   }
 
   /// <summary>
@@ -207,4 +237,9 @@ public sealed class FakeSystemSessions : ISystemSessions
     endedSessions.Add(sessionId);
     sessionsBySystemFile.Remove(systemFilePath);
   }
+
+  /// <summary>
+  /// One plan copy asked for.
+  /// </summary>
+  public sealed record PlanCopy(string SourcePlanFile, string Target, bool Overwrite);
 }

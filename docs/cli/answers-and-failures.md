@@ -25,7 +25,7 @@ A command that failed:
 - Dates and times are ISO 8601 with an offset, such as `2026-12-01T10:00:37.3486599-05:00`.
 - `error.message` is written for the reader, in the same words the desktop app would show.
 - `error.lock` is there only for a `locked` failure.
-- `planId` is there only when the command ran under a plan (see [Plans](#plans)).
+- `planId` and `planFile` are there only when the command ran under a plan (see [Plans](#plans)).
 
 The one exception is `vizarchitect man` without `--json`, which prints the man page's roff text
 and nothing else. Its failures are still JSON answers.
@@ -46,7 +46,7 @@ Agents should leave it off.
 | Kind | What causes it | What to do next |
 |---|---|---|
 | `usage` | The command line is wrong: an unknown command or option, a missing argument, or text such as a scope or ID that can't be read. | Fix the command line. Check it with `describe`. |
-| `folder` | The system file can't be opened: it isn't a `.vas` file, isn't there, or has another `.vas` file beside it; or, without `--system`, the current folder holds no `.vas` file or several; or the folder can't be read. | Check `--system`, or run the command in the system folder. |
+| `folder` | The system file can't be opened: it isn't a `.vas` file, isn't there, or has another `.vas` file beside it; or, without `--system`, the current folder holds no `.vas` file or several, or a `.vap` plan file given names a system file that isn't there; or the folder can't be read. | Check `--system`, or run the command in the system folder. |
 | `rule` | A change breaks one of the product's rules: an ID already in use, an item that doesn't exist, a link its pattern doesn't allow, or a folder that already holds a system (a `.vas` file). | Nothing was saved. Read `error.message`; it says which rule. Fix the input and try again. |
 | `locked` | Another app holds the system's edit lock. | Nothing was saved. Read `error.lock` (below). If it's your own session, pass its token with `--session` or `VIZARCHITECT_SESSION`. If it's the desktop, wait for its user to save or discard. See [guides/edit-lock.md](guides/edit-lock.md). |
 | `disk` | A file couldn't be read or written. | Check the path and its permissions, then try again. |
@@ -80,10 +80,11 @@ Which failures each command can give:
 |---|---|
 | `describe`, `man` | `usage`, `disk` |
 | Reads: `system show`, every `list`, `link targets`, `find`, `patterns list`, `code-location show`; and `code-location pick`, `unlock` | `usage`, `folder`, `disk` |
+| `plan show`, `plan copy` | `usage`, `folder`, `disk`, `rule` (no plan with that ID; for `plan copy`, also a file already at the target without `--overwrite`) |
 | `map show` | `usage`, `folder`, `disk`, `rule` (`--diffs-only` with no plan open: "Diffs only needs an open plan.") |
 | `flow show` | `usage`, `folder`, `disk`, `rule` (no flow for the member, its code needs refreshing, or `--diffs-only` with no plan open: "Diffs only needs an open plan.") |
 | `package-group show` | `usage`, `folder`, `disk`, `rule` (no group with that ID) |
-| Changes: `system edit`, every `add`, `edit`, `move`, `remove` and `revert`, `package-group join` and `leave`, `code generate`, `code refresh-all`, `code grouping`, `code-location set` | `usage`, `folder`, `disk`, `rule`, `locked` |
+| Changes: `system edit`, `plan start`, every `add`, `edit`, `move`, `remove` and `revert`, `package-group join` and `leave`, `code generate`, `code refresh-all`, `code grouping`, `code-location set` | `usage`, `folder`, `disk`, `rule`, `locked` |
 | `system create` | `usage`, `disk`, `rule` |
 | `lock` | `usage`, `folder`, `disk`, `locked` |
 
@@ -115,7 +116,7 @@ Scopes, boxes and link ends are written as text, the same way going in and comin
 
 `component remove`, `build-unit remove`, `external-system remove`, `link remove`, `code remove`,
 `package remove`, `package-group remove`, `package-group leave`, `flow add`, `flow edit`,
-`flow move`, `flow remove`, every `revert` and `unlock` have nothing to report. Run `flow show` to
+`flow move`, `flow remove`, every `revert` but `plan revert`, and `unlock` have nothing to report. Run `flow show` to
 see a flow step change.
 
 ### System details
@@ -123,8 +124,7 @@ see a flow step change.
 `system show`, `system create`, `system edit`.
 
 ```text
-{ id, name, description?, codeGrouping, lastRefreshedAt?, codeLocation?,
-  plans?: [{ id, title }], plan?: { ... }, changes?: [{ ... }] }
+{ id, name, description?, codeGrouping, lastRefreshedAt?, codeLocation? }
 ```
 
 | Field | Meaning |
@@ -135,9 +135,6 @@ see a flow step change.
 | `codeGrouping` | How code is grouped on the map: `namespace` or `folder`. |
 | `lastRefreshedAt` | When Refresh All last ran, if ever. |
 | `codeLocation` | Where its code is on this machine (the code location in use), if set. |
-| `plans` | `system show` only: every plan, `{ id, title }`. |
-| `plan` | The plan in use, if any (see [Plans](#plans)). |
-| `changes` | `system show` under a plan: the plan's change tree (see [Plans](#plans)). |
 
 ### Components and external systems
 
@@ -429,31 +426,52 @@ The `rule` failures the `package-group` commands give:
 | `commands.failures` | Each kind of failure it can give, and when. |
 | `docs.manPage` | How to open the man page once `vizarchitect man --install` has run. |
 | `docs.folder` | The full path of this docs folder. |
-| `planFields` | The fields a plan adds to every answer and item: `planId`, `planStatus`, `planProblem`. |
+| `planFields` | The fields a plan adds to every answer and item: `planId`, `planFile`, `planStatus`, `planProblem`. |
 
 ## Plans
 
-With `--plan <id>` or `VIZARCHITECT_PLAN` set (and no `--no-plan`), every command runs under that
-plan. Reads show the system as planned; changes go into the plan, and the system itself is left
-alone. See [guides/plans.md](guides/plans.md).
+With `--plan <id|path>` or `VIZARCHITECT_PLAN` set (and no `--no-plan`), every command but the
+`plan` commands runs under that plan. An ID names the plan with that ID in the plans folder; a
+value ending in `.vap` is a plan file anywhere. With a `.vap` file and no `--system`, the command
+opens the system the plan file names, and fails as `folder` if that system file isn't there. A
+`plan` command names its plan as its first argument instead, the same two ways. Reads show the
+system as planned; changes go into the plan, and the system itself is left alone. See
+[guides/plans.md](guides/plans.md).
 
 ```json
-{ "ok": true, "planId": "add-payments", "result": { ... } }
+{ "ok": true, "planId": "add-payments", "planFile": "/home/me/systems/shop/plans/add-payments.vap", "result": { ... } }
 ```
 
 | Field | Where | Meaning |
 |---|---|---|
 | `planId` | The answer | The plan the command ran under. |
+| `planFile` | The answer | The full path of the plan's file, which may be outside the system folder. |
 | `planStatus` | Each item read | What the plan does to it: a list of `new`, `removed`, `modified`, `renamed`, `moved` or `unchanged`, such as `["renamed", "moved"]`. |
 | `planProblem` | Each item read | Why its change no longer lines up with the system, such as `This already exists in the code.` Left out when it does. |
 
-A plan:
+`plan list` gives a list of plans, `plan show`, `start`, `edit` and `revert` give one plan with
+its change tree, `plan remove` gives the plan it deleted, and `plan copy` gives the copy:
 
 ```text
-{ id, title, description?, links: [url], createdAt, updatedAt }
+[{ id, title, file?, recent }]
+{ id, title, description?, links: [url], createdAt, updatedAt, file?, recent, changes: [{ ... }] }
+{ id, file? }
+{ id, title, file, systemFile }
 ```
 
-A change in `system show`'s `changes` tree:
+| Field | Meaning |
+|---|---|
+| `id` | The plan's ID. |
+| `title` | Its title. |
+| `description` | Its description, if any. |
+| `links` | Links to related work. |
+| `createdAt`, `updatedAt` | When it was started and last changed. |
+| `file` | The full path of its file; left out before the system's first save. For `plan copy`, the copy's file. |
+| `recent` | `true` for a plan file outside the plans folder, listed from this machine's recent plans. |
+| `changes` | Its change tree (below). |
+| `systemFile` | `plan copy` only: the full path of the system file the copy names. |
+
+A change in `plan show`'s `changes` tree:
 
 ```text
 { item, kind, name, planStatus, what?, planProblem?, level?, children: [ ... ] }

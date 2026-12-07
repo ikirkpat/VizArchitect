@@ -43,13 +43,15 @@ Each domain concept has its own `.md` file, named after the concept and written 
       - [Method Flow](map/code/flow/method-flow.md) — what happens when a method, property with code or operator runs, shown by scoping into it: its steps fanning out in written order, each used member expanding into its own flow until it reaches an external member or arrows back to one further up the same path; editable in a plan.
       - [Try Block](map/code/flow/try-block.md) — a `try … catch … finally` in a method's code, with the normal path, each catch and the `finally` as its branches.
 - Planning
-  - [Plan](planning/plan.md) — a named set of proposed changes to one system, kept in its system folder as a difference from its actual state, which a planner starts, changes and deletes and a reviewer opens to see the system as if the changes were built.
+  - [Plan](planning/plan.md) — a named set of proposed changes to one system, kept in a plan file (in its system folder by default, or anywhere a planner saves it) as a difference from its actual state, which a planner starts, changes and deletes and a reviewer opens to see the system as if the changes were built.
   - [Plan Change](planning/plan-change.md) — one thing a plan adds, removes, modifies, renames or moves on the map, or changes in a method's flow, marked by its plan status, shown in that status's color on the map and in the plan's change list, and flagged when it no longer lines up with the actual state.
+  - [Recent Plans](planning/recent-plans.md) — the plan files kept outside a system's plans folder that this machine opened, started, saved or copied most recently for that system, up to 10, listed with the system's plans by both apps.
 - Storage
   - [Code Location](storage/code-location.md) — where a system's code lives, kept on one machine as a full path or shared with the system as a path relative to its folder.
   - [Edit Lock](storage/edit-lock.md) — which app may change a system right now: one app at a time holds it, and while one does, every other app can only read the system.
+  - [Plan File](storage/plan-file.md) — the `.vap` file that holds one plan, kept in its system folder's plans folder or anywhere a planner saves it, pointing by a relative path to the system file it belongs to, which is only the default system to open it with.
   - [System File](storage/system-file.md) — the one `.vas` ("VizArchitect System") file at the top of a system folder, named after the system's ID, that describes the system and that people open to open it.
-  - [System Folder](storage/system-folder.md) — the folder that holds one system's system file, details, actual state and plans, worked on by the desktop and command-line apps, one at a time, and that people share to give someone the system.
+  - [System Folder](storage/system-folder.md) — the folder that holds one system's system file, details, actual state and the plans saved in it, worked on by the desktop and command-line apps, one at a time, and that people share to give someone the system.
 - Tools
   - [Code Editor](tools/code-editor.md) — the app on the architect's machine where they read and change code, picked once per machine (or the computer's default app until they do), which the product opens a build unit's, code file's, type's or member's file in, at the line where it's written.
 

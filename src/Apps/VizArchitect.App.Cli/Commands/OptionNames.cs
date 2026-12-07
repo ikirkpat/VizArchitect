@@ -14,6 +14,9 @@ public static class OptionNames
   /// <summary>An item's new ID.</summary>
   public const string NewId = "--new-id";
 
+  /// <summary>Lets a copy write over a file that's already there.</summary>
+  public const string Overwrite = "--overwrite";
+
   /// <summary>An item's name.</summary>
   public const string Name = "--name";
 
@@ -47,23 +50,14 @@ public static class OptionNames
   /// <summary>An integration pattern.</summary>
   public const string Pattern = "--pattern";
 
-  /// <summary>Starts a plan with this ID, and opens it.</summary>
-  public const string StartPlan = "--start-plan";
+  /// <summary>A plan's title.</summary>
+  public const string Title = "--title";
 
-  /// <summary>A new ID for the plan.</summary>
-  public const string PlanNewId = "--plan-new-id";
+  /// <summary>A link of a plan's; repeated for several.</summary>
+  public const string Link = "--link";
 
-  /// <summary>The plan's title.</summary>
-  public const string PlanTitle = "--plan-title";
-
-  /// <summary>The plan's description.</summary>
-  public const string PlanDescription = "--plan-description";
-
-  /// <summary>A link of the plan's; repeated for several.</summary>
-  public const string PlanLink = "--plan-link";
-
-  /// <summary>Deletes the plan.</summary>
-  public const string DeletePlan = "--delete-plan";
+  /// <summary>Where a file goes: a folder, or the file itself.</summary>
+  public const string Path = "--path";
 
   /// <summary>An external package's name; repeated for several.</summary>
   public const string Package = "--package";

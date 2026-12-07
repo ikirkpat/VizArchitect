@@ -70,8 +70,8 @@ public class MethodFlowTests
     StartSystemWithOrdersAndItsApi(window, viewModel, dialogs);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
     ItemId planId = ItemId.Parse("test");
-    openSystem.StartWithPlans(new PlanDto(planId, "Test", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
-    openSystem.OpenPlan(planId);
+    openSystem.StartWithPlans(new PlanDto(planId, "Test", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
     CodeScopeRef orderScope = CodeScopeRef.ForBox(Order);
     CodeCrumbDto[] orderPath = { new CodeCrumbDto("Orders API", ApiScope), new CodeCrumbDto("Order", orderScope) };
     PlanStatusDto unchanged = new PlanStatusDto(new[] { PlanStatus.Unchanged }, null);

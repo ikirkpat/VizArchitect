@@ -56,16 +56,20 @@ product from outside. Each run is one command; it prints one answer to standard 
   out, the command uses the one `.vas` file in the current folder, and fails with `folder` if
   there's none or several. JSON is the default answer. Every command that changes the system also takes `--session`,
   defaulting to the `VIZARCHITECT_SESSION` environment variable.
-- **Any command can run under a plan.** `--plan <planId>` (or `VIZARCHITECT_PLAN`, read like
-  `VIZARCHITECT_SESSION`) runs it under that plan; `--no-plan` ignores the variable. Under a plan,
+- **Any command can run under a plan.** `--plan <id|path>` (or `VIZARCHITECT_PLAN`, read like
+  `VIZARCHITECT_SESSION`) runs it under that plan, named by the ID of a plan in the plans folder or
+  by its `.vap` file; with a `.vap` and no `--system`, the system is the one the plan file names; `--no-plan` ignores the variable. Under a plan,
   changes go into the plan, reads show the system as planned, every answer (success or failure)
-  carries `planId` at its root, and every item carries `planStatus` (and `planProblem` when
+  carries `planId` (and `planFile`) at its root, and every item carries `planStatus` (and `planProblem` when
   flagged).
-- **Plan-level actions are options and verbs on what's there.** They're options on `system edit`
-  (`--start-plan`, `--plan-title`, `--plan-description`, `--plan-link`, `--plan-new-id`,
-  `--delete-plan`) and parts of `system show` (`plans`, `plan`, `changes`); each group with
-  changeable items has a `revert` verb (decision D5 of
-  [request 012](../../../../specs/012-plans-on-the-map/architecture/decisions/cli-plan-actions/question.md)).
+- **Plans are managed in the `plan` group.** `plan list`, `plan show <plan>`, `plan start <id>`
+  (`--title`, `--description`, `--link`, `--path`), `plan edit <plan>` (`--new-id`, …),
+  `plan remove`, `plan copy <plan> <target>` (no edit lock) and `plan revert` (every change). The
+  plan is the first argument, an ID or a `.vap` path, read the way `--plan` is; these commands
+  ignore `VIZARCHITECT_PLAN`. Each group with changeable items keeps its own `revert` verb for one
+  item's change (decision D4 of
+  [request 017](../../../../specs/017-plans-outside-system-folder/architecture/decisions/cli-plan-group/question.md),
+  replacing D5 of request 012).
 - **Scopes, boxes and link ends are written as text**, the same way going in and coming out:
   `system`, `component:<id>`, `build-unit:<component>/<id>`, `package:<name>@<version>`,
   `node:<owner>#<code key>`, and, for link ends, `external-system:<id>`. A box a command prints can

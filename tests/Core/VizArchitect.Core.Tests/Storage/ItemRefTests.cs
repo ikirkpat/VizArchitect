@@ -1,5 +1,5 @@
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Storage;
-using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Tests.Storage;
 
@@ -9,15 +9,15 @@ public class ItemRefTests
   public void ForPlan_NamesThePlansFile()
   {
     // Given
-    ItemId planId = ItemId.Parse("add-payments");
+    PlanPlace place = PlanPlace.InPlansFolder("add-payments.vap");
 
     // When
-    ItemRef item = ItemRef.ForPlan(planId);
+    ItemRef item = ItemRef.ForPlan(place);
 
     // Then
     Assert.True(item.IsPlan);
-    Assert.Equal(planId, item.PlanId);
+    Assert.Equal(place, item.PlanPlace);
     Assert.False(item.IsSystem);
-    Assert.NotEqual(ItemRef.ForPlan(ItemId.Parse("other")), item);
+    Assert.NotEqual(ItemRef.ForPlan(PlanPlace.InPlansFolder("other.vap")), item);
   }
 }

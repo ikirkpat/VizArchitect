@@ -25,6 +25,15 @@ public static class DialogText
   /// <summary>The New Plan dialog's title.</summary>
   public const string NewPlanTitle = "New plan";
 
+  /// <summary>The label of where a new plan's file goes.</summary>
+  public const string SaveToLabel = "Save to:";
+
+  /// <summary>The button that picks where a new plan's file goes.</summary>
+  public const string SaveToButton = "Save to…";
+
+  /// <summary>Where a new plan's file goes when no other place was picked.</summary>
+  public const string PlansFolderSaveTo = "The system's plans folder";
+
   /// <summary>The Open Plan dialog's title.</summary>
   public const string OpenPlanTitle = "Open plan";
 
@@ -231,6 +240,33 @@ public static class DialogText
 
   /// <summary>The name the system file picker shows for <c>.vas</c> files.</summary>
   public const string SystemFileTypeName = "VizArchitect system";
+
+  /// <summary>The title of the dialog that asks which system to open a plan file with.</summary>
+  public const string PlanSystemTitle = "Open the plan with which system?";
+
+  /// <summary>Says the path below is the system the plan was made from.</summary>
+  public const string PlanSystemFoundLabel = "This plan was made from the system at:";
+
+  /// <summary>Says the system the plan was made from isn't where the plan says.</summary>
+  public const string PlanSystemNotFoundLabel = "This plan was made from a system that's no longer at:";
+
+  /// <summary>The button that opens a plan file with the system it names.</summary>
+  public const string UsePlansSystemButton = "Open with This System";
+
+  /// <summary>The button that picks another system to open a plan file with.</summary>
+  public const string ChooseAnotherSystemButton = "Choose Another System…";
+
+  /// <summary>The title of the picker for a plan file to open.</summary>
+  public const string PickPlanFileToOpenTitle = "Open a plan file";
+
+  /// <summary>The Open Plan dialog's button that picks a plan file anywhere.</summary>
+  public const string BrowseButton = "Browse…";
+
+  /// <summary>The title of the picker for where to save a plan file.</summary>
+  public const string PickPlanFileToSaveTitle = "Save the plan as";
+
+  /// <summary>The name the plan file picker shows for <c>.vap</c> files.</summary>
+  public const string PlanFileTypeName = "VizArchitect plan";
 
   /// <summary>The title of the picker for the code's folder.</summary>
   public const string PickCodeFolderTitle = "Choose where the system's code is";

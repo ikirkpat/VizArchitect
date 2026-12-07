@@ -18,12 +18,14 @@ public static class CorePorts
     IEditLockStore? editLockStore = null,
     IClock? clock = null,
     IFolderWatcher? folderWatcher = null,
-    IHeartbeat? heartbeat = null)
+    IHeartbeat? heartbeat = null,
+    IRecentPlans? recentPlans = null)
   {
     IEditLockStore lockStore = editLockStore ?? new FakeEditLockStore();
     IClock usedClock = clock ?? FakeClock.AtTen();
     IFolderWatcher watcher = folderWatcher ?? new FakeFolderWatcher();
     IHeartbeat usedHeartbeat = heartbeat ?? new FakeHeartbeat();
-    return new OpenSystemPorts(store, settings, lockStore, usedClock, watcher, usedHeartbeat);
+    IRecentPlans usedRecentPlans = recentPlans ?? new FakeRecentPlans();
+    return new OpenSystemPorts(store, settings, lockStore, usedClock, watcher, usedHeartbeat, usedRecentPlans);
   }
 }

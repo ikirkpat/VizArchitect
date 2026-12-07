@@ -57,6 +57,9 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   /// <summary>Why a plan file that names no system file can't be opened; <c>{0}</c> is its name.</summary>
   public const string PlanNamesNoSystemFileMessageFormat = "{0} doesn't say which system file it belongs to.";
 
+  /// <summary>The message when a plan is copied onto a file that's there; {0} is the file.</summary>
+  public const string PlanFileAlreadyThereMessageFormat = "There's already a file at {0}. Overwrite it to replace it.";
+
   private const char StampPathSeparator = '/';
 
   private const string SystemFileExtension = SystemFileFormat.Extension;
@@ -65,12 +68,12 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   private const string ExternalSystemsFolderName = "external-systems";
   private const string CodeFolderName = "code";
   private const string ExternalPackagesFolderName = "external-packages";
-  private const string PlansFolderName = "plans";
+  private const string PlansFolderName = PlanPlace.PlansFolderName;
   private const string PackageGroupsFolderName = "package-groups";
   private const string BuildUnitFileNameSeparator = ".";
   private const string ItemFileExtension = ".json";
   private const string PlanFileExtension = PlanFileFormat.Extension;
-  private const string ParentFolderPrefix = "../";
+  private const char PointerSeparator = '/';
 
   private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
   {
@@ -159,19 +162,22 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   }
 
   /// <inheritdoc />
-  public FolderStamp StampOf(string folderPath)
+  public FolderStamp StampOf(string folderPath, IReadOnlyCollection<string> planFiles)
   {
-    if (!Directory.Exists(folderPath))
+    IEnumerable<FolderStampEntry> folderFiles = Enumerable.Empty<FolderStampEntry>();
+    if (Directory.Exists(folderPath))
     {
-      return FolderStamp.Empty;
+      folderFiles = Directory
+        .EnumerateFiles(folderPath, "*", SearchOption.AllDirectories)
+        .Where(filePath => IsSystemFile(folderPath, filePath))
+        .Select(filePath => StampEntryOf(folderPath, filePath));
     }
 
-    IEnumerable<FolderStampEntry> files = Directory
-      .EnumerateFiles(folderPath, "*", SearchOption.AllDirectories)
-      .Where(filePath => IsSystemFile(folderPath, filePath))
-      .Select(filePath => StampEntryOf(folderPath, filePath));
+    IEnumerable<FolderStampEntry> outsideFiles = planFiles
+      .Where(File.Exists)
+      .Select(PlanFileStampEntryOf);
 
-    return FolderStamp.Of(files);
+    return FolderStamp.Of(folderFiles.Concat(outsideFiles));
   }
 
   /// <inheritdoc />
@@ -241,8 +247,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
     foreach (ItemRef item in filesToWrite)
     {
-      string json = SerializeItem(system, item);
-      await SafeFileWriter.Write(FilePathOf(folderPath, system, item), json);
+      await WriteItem(system, folderPath, item);
     }
 
     if (!filesToWrite.Contains(ItemRef.TheSystem))
@@ -263,15 +268,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   {
     string fullPath = Path.GetFullPath(planFilePath);
     string fileName = Path.GetFileName(fullPath);
-    if (!HasPlanFileExtension(fullPath))
-    {
-      throw new SystemFolderException(string.Format(NotAPlanFileMessageFormat, fileName));
-    }
-
-    if (!File.Exists(fullPath))
-    {
-      throw new SystemFolderException(string.Format(NoSuchPlanFileMessageFormat, planFilePath));
-    }
+    RequirePlanFile(fullPath, planFilePath);
 
     PlanFileDocument document = await ReadDocument<PlanFileDocument>(fullPath);
     ItemId planId = ParseId(document.Id, fullPath);
@@ -282,25 +279,90 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
     string planFolder = Path.GetDirectoryName(fullPath)!;
     string systemFilePath = Path.GetFullPath(Path.Combine(planFolder, document.SystemFile));
-    if (!File.Exists(systemFilePath))
-    {
-      throw new SystemFolderException(string.Format(NoSuchSystemFileMessageFormat, systemFilePath));
-    }
+    bool isSystemFileFound = File.Exists(systemFilePath);
 
-    return new SavedPlanFile(systemFilePath, planId);
+    return new SavedPlanFile(systemFilePath, planId, document.Title, isSystemFileFound);
   }
 
-  // A new system ID renames the system file, so every plan file is rewritten to name the new one.
+  /// <inheritdoc />
+  public async Task CopyPlanFile(string sourcePlanFile, string targetPlanFile, bool overwrite)
+  {
+    string targetPath = Path.GetFullPath(targetPlanFile);
+    if (File.Exists(targetPath) && !overwrite)
+    {
+      throw new DomainRuleException(string.Format(PlanFileAlreadyThereMessageFormat, targetPath));
+    }
+
+    SavedPlanFile source = await PlanFileOf(sourcePlanFile);
+    string sourcePath = Path.GetFullPath(sourcePlanFile);
+    PlanFileDocument document = await ReadDocument<PlanFileDocument>(sourcePath);
+
+    string targetFolder = Path.GetDirectoryName(targetPath)!;
+    Directory.CreateDirectory(targetFolder);
+    string systemFile = PointerFrom(targetFolder, source.SystemFilePath);
+    PlanFileDocument copy = document with { SystemFile = systemFile };
+
+    string json = JsonSerializer.Serialize(copy, JsonOptions);
+    await SafeFileWriter.Write(targetPath, json);
+  }
+
+  /// <inheritdoc />
+  public async Task<IReadOnlyDictionary<string, ItemId>> PlanIdsIn(string plansFolder)
+  {
+    Dictionary<string, ItemId> planIds = new Dictionary<string, ItemId>();
+    if (!Directory.Exists(plansFolder))
+    {
+      return planIds;
+    }
+
+    string searchPattern = "*" + PlanFileExtension;
+    foreach (string filePath in Directory.EnumerateFiles(plansFolder, searchPattern))
+    {
+      PlanFileDocument document = await ReadDocument<PlanFileDocument>(filePath);
+      string fullPath = Path.GetFullPath(filePath);
+      planIds[fullPath] = ParseId(document.Id, filePath);
+    }
+
+    return planIds;
+  }
+
+  /// <inheritdoc />
+  public async Task<Plan> LoadPlanFile(string planFilePath)
+  {
+    string fullPath = Path.GetFullPath(planFilePath);
+    RequirePlanFile(fullPath, planFilePath);
+
+    PlanFileDocument document = await ReadDocument<PlanFileDocument>(fullPath);
+    ItemId planId = ParseId(document.Id, fullPath);
+    PlanPlace place = PlanPlace.AtFile(fullPath);
+    return PlanOf(document, planId, place, fullPath);
+  }
+
+  private static void RequirePlanFile(string fullPath, string givenPath)
+  {
+    if (!PlanFileFormat.IsPlanFile(fullPath))
+    {
+      string fileName = Path.GetFileName(fullPath);
+      throw new SystemFolderException(string.Format(NotAPlanFileMessageFormat, fileName));
+    }
+
+    if (!File.Exists(fullPath))
+    {
+      throw new SystemFolderException(string.Format(NoSuchPlanFileMessageFormat, givenPath));
+    }
+  }
+
+  // A new system ID renames the system file, so every plan file is rewritten to name the new one,
+  // wherever it is.
   private static async Task RewritePlanFiles(SoftwareSystem system, string folderPath, IReadOnlyCollection<ItemRef> written)
   {
     IEnumerable<ItemRef> planFiles = system.Plans
-      .Select(plan => ItemRef.ForPlan(plan.Id))
+      .Select(plan => ItemRef.ForPlan(plan.Place))
       .Where(planFile => !written.Contains(planFile));
 
     foreach (ItemRef planFile in planFiles)
     {
-      string json = SerializeItem(system, planFile);
-      await SafeFileWriter.Write(FilePathOf(folderPath, system, planFile), json);
+      await WriteItem(system, folderPath, planFile);
     }
   }
 
@@ -333,12 +395,6 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
       .ToList();
   }
 
-  private static bool HasPlanFileExtension(string filePath)
-  {
-    string extension = Path.GetExtension(filePath);
-    return extension.Equals(PlanFileExtension, StringComparison.OrdinalIgnoreCase);
-  }
-
   private static bool HasSystemFileExtension(string filePath)
   {
     string extension = Path.GetExtension(filePath);
@@ -354,6 +410,14 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     }
 
     return !filePath.EndsWith(SafeFileWriter.TemporarySuffix, StringComparison.Ordinal);
+  }
+
+  // A plan file outside the folder is named by its full path, so it can't match a file inside.
+  private static FolderStampEntry PlanFileStampEntryOf(string planFilePath)
+  {
+    FileInfo file = new FileInfo(planFilePath);
+    string fullPath = file.FullName.Replace(Path.DirectorySeparatorChar, StampPathSeparator);
+    return new FolderStampEntry(fullPath, file.Length, file.LastWriteTimeUtc);
   }
 
   private static FolderStampEntry StampEntryOf(string folderPath, string filePath)
@@ -535,7 +599,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     return packages;
   }
 
-  // Reads every plan file. A file named after another plan is refused.
+  // Reads every plan file in the plans folder, whatever it's named.
   private static async Task<List<Plan>> LoadPlans(string folderPath)
   {
     List<Plan> plans = new List<Plan>();
@@ -551,13 +615,9 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
       PlanFileDocument document = await ReadDocument<PlanFileDocument>(filePath);
       ItemId planId = ParseId(document.Id, filePath);
       string fileName = Path.GetFileName(filePath);
-      string expectedFileName = planId.Value + PlanFileExtension;
-      if (fileName != expectedFileName)
-      {
-        throw new SystemFolderException($"{fileName} holds the plan \"{planId}\", so it should be named {expectedFileName}.");
-      }
+      PlanPlace place = PlanPlace.InPlansFolder(fileName);
 
-      plans.Add(PlanOf(document, planId, filePath));
+      plans.Add(PlanOf(document, planId, place, filePath));
     }
 
     return plans.OrderBy(plan => plan.CreatedAt).ToList();
@@ -721,11 +781,11 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     }
   }
 
-  private static Plan PlanOf(PlanFileDocument document, ItemId planId, string filePath)
+  private static Plan PlanOf(PlanFileDocument document, ItemId planId, PlanPlace place, string filePath)
   {
     try
     {
-      return PlanFiles.FromDocument(document, planId);
+      return PlanFiles.FromDocument(document, planId, place);
     }
     catch (DomainRuleException exception)
     {
@@ -771,8 +831,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   {
     if (item.IsPlan)
     {
-      string planFileName = item.PlanId!.Value + PlanFileExtension;
-      return Path.Combine(folderPath, PlansFolderName, planFileName);
+      return item.PlanPlace!.FullPathIn(folderPath)!;
     }
 
     if (item.IsPackageGroup)
@@ -815,15 +874,45 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     return Path.Combine(folderPath, ComponentsFolderName, fileName);
   }
 
-  private static string SerializeItem(SoftwareSystem system, ItemRef item)
+  private static async Task WriteItem(SoftwareSystem system, string folderPath, ItemRef item)
   {
+    string filePath = FilePathOf(folderPath, system, item);
     if (item.IsPlan)
     {
-      Plan plan = system.PlanWithId(item.PlanId!);
-      string systemFile = ParentFolderPrefix + system.Id.Value + SystemFileExtension;
-      return JsonSerializer.Serialize(PlanFiles.ToDocument(plan, systemFile), JsonOptions);
+      await WritePlan(system, folderPath, item.PlanPlace!, filePath);
+      return;
     }
 
+    string json = SerializeItem(system, item);
+    await SafeFileWriter.Write(filePath, json);
+  }
+
+  // A plan file may be anywhere, so its folder is made if it isn't there, and it names the system
+  // saving it by its path from the plan file's folder.
+  private static async Task WritePlan(SoftwareSystem system, string folderPath, PlanPlace place, string planFilePath)
+  {
+    string planFolder = Path.GetDirectoryName(planFilePath)!;
+    Directory.CreateDirectory(planFolder);
+
+    string systemFilePath = FilePathOf(folderPath, system, ItemRef.TheSystem);
+    string systemFile = PointerFrom(planFolder, systemFilePath);
+    Plan plan = system.PlanAt(place);
+    PlanFileDocument document = PlanFiles.ToDocument(plan, systemFile);
+
+    string json = JsonSerializer.Serialize(document, JsonOptions);
+    await SafeFileWriter.Write(planFilePath, json);
+  }
+
+  // A plan file names its system file by the path from the plan file's folder, with / between
+  // folders on every platform.
+  private static string PointerFrom(string planFolder, string systemFilePath)
+  {
+    string relativePath = Path.GetRelativePath(planFolder, systemFilePath);
+    return relativePath.Replace(Path.DirectorySeparatorChar, PointerSeparator);
+  }
+
+  private static string SerializeItem(SoftwareSystem system, ItemRef item)
+  {
     if (item.IsPackageGroup)
     {
       PackageGroup group = system.PackageGroups.Single(candidate => candidate.Id == item.PackageGroupId);

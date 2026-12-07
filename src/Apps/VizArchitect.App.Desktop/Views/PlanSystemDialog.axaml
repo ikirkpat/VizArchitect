@@ -1,0 +1,31 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:text="using:VizArchitect.App.Desktop.Text"
+        xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
+        x:Class="VizArchitect.App.Desktop.Views.PlanSystemDialog"
+        x:DataType="vm:PlanSystemDialogViewModel"
+        Title="{x:Static text:DialogText.PlanSystemTitle}"
+        Width="480"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="16" Spacing="8">
+    <TextBlock Text="{Binding PlanTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+    <TextBlock Text="{x:Static text:DialogText.PlanSystemFoundLabel}" IsVisible="{Binding IsSystemFileFound}" />
+    <TextBlock Text="{x:Static text:DialogText.PlanSystemNotFoundLabel}" IsVisible="{Binding !IsSystemFileFound}" />
+    <TextBlock x:Name="SystemPathText"
+               Text="{Binding SystemFilePath}"
+               TextWrapping="Wrap"
+               Opacity="0.8" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,8,0,0">
+      <Button x:Name="UsePlansSystemButton"
+              Content="{x:Static text:DialogText.UsePlansSystemButton}"
+              IsDefault="True"
+              Command="{Binding UsePlansSystemCommand}" />
+      <Button x:Name="ChooseAnotherButton"
+              Content="{x:Static text:DialogText.ChooseAnotherSystemButton}"
+              Command="{Binding ChooseAnotherCommand}" />
+      <Button Content="{x:Static text:DialogText.Cancel}" IsCancel="True" Click="OnCancel" />
+    </StackPanel>
+  </StackPanel>
+</Window>

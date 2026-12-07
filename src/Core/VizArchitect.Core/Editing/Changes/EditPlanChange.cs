@@ -1,3 +1,4 @@
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
 using VizArchitect.Domain.Common;
@@ -6,7 +7,9 @@ namespace VizArchitect.Core.Editing.Changes;
 
 /// <summary>
 /// Changes a plan's ID, title, description and links; it's updated at the clock's time. The next
-/// save writes its file, and deletes the file under its old ID if the ID changed.
+/// save writes its file. When the ID changes and the file is named after the old ID
+/// (<c>&lt;old id&gt;.vap</c>), the file is renamed after the new one; a file named anything else
+/// keeps its name.
 /// </summary>
 public sealed class EditPlanChange : ISystemChange
 {
@@ -16,49 +19,45 @@ public sealed class EditPlanChange : ISystemChange
   private readonly IClock clock;
 
   /// <summary>
-  /// Creates the change for the plan that has <paramref name="currentId"/> now.
+  /// Creates the change for the plan whose file is at <paramref name="place"/> now.
   /// </summary>
   public EditPlanChange(
-    ItemId currentId,
+    PlanPlace place,
     ItemId id,
     string title,
     string? description,
     IReadOnlyList<string> links,
     IClock clock)
   {
-    CurrentId = currentId;
+    Place = place;
+    NewPlace = place;
     Id = id;
     this.title = title;
     this.description = description;
     this.links = links;
     this.clock = clock;
-
-    FilesToWrite = new[] { ItemRef.ForPlan(id) };
-    if (currentId == id)
-    {
-      FilesToDelete = Array.Empty<ItemRef>();
-    }
-    else
-    {
-      FilesToDelete = new[] { ItemRef.ForPlan(currentId) };
-    }
   }
 
   /// <summary>
-  /// The plan's ID before this change.
+  /// Where the plan's file is before this change.
   /// </summary>
-  public ItemId CurrentId { get; }
+  public PlanPlace Place { get; }
 
   /// <summary>
-  /// The plan's ID after this change; the same as <see cref="CurrentId"/> if it didn't change.
+  /// Where the plan's file is after this change; set when the change is applied.
+  /// </summary>
+  public PlanPlace NewPlace { get; private set; }
+
+  /// <summary>
+  /// The plan's ID after this change.
   /// </summary>
   public ItemId Id { get; }
 
   /// <inheritdoc />
-  public IReadOnlyList<ItemRef> FilesToWrite { get; }
+  public IReadOnlyList<ItemRef> FilesToWrite { get; private set; } = Array.Empty<ItemRef>();
 
   /// <inheritdoc />
-  public IReadOnlyList<ItemRef> FilesToDelete { get; }
+  public IReadOnlyList<ItemRef> FilesToDelete { get; private set; } = Array.Empty<ItemRef>();
 
   /// <inheritdoc />
   public ChangeSummary? Summary { get; private set; }
@@ -66,7 +65,28 @@ public sealed class EditPlanChange : ISystemChange
   /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
   {
-    system.EditPlan(CurrentId, Id, title, description, links, clock.Now);
+    Plan current = system.PlanAt(Place);
+    PlanPlace newPlace = NewPlaceOf(current);
+    system.EditPlan(Place, Id, title, description, links, clock.Now, newPlace);
+
+    NewPlace = newPlace;
+    FilesToWrite = new[] { ItemRef.ForPlan(newPlace) };
+    if (newPlace != Place)
+    {
+      FilesToDelete = new[] { ItemRef.ForPlan(Place) };
+    }
+
     Summary = ChangeSummary.ForOne(ChangeAction.PlanEdited, null, title);
+  }
+
+  private PlanPlace NewPlaceOf(Plan current)
+  {
+    bool isIdChanged = current.Id != Id;
+    if (isIdChanged && Place.IsNamedAfter(current.Id))
+    {
+      return Place.RenamedFor(Id);
+    }
+
+    return Place;
   }
 }

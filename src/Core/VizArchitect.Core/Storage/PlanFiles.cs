@@ -33,12 +33,12 @@ public static class PlanFiles
   /// the system here: one that no longer lines up is flagged when the plan is shown.
   /// </summary>
   /// <exception cref="DomainRuleException">An entry names an item with an ID or key that isn't valid.</exception>
-  public static Plan FromDocument(PlanFileDocument document, ItemId id)
+  public static Plan FromDocument(PlanFileDocument document, ItemId id, PlanPlace place)
   {
     IReadOnlyList<string> links = document.Links ?? Array.Empty<string>();
     IReadOnlyList<PlanEntryFileDocument> savedEntries = document.Entries ?? Array.Empty<PlanEntryFileDocument>();
     List<PlanEntry> entries = savedEntries.Select(FromDocument).ToList();
-    return new Plan(id, document.Title, document.Description, links, document.CreatedAt, document.UpdatedAt, entries);
+    return new Plan(id, document.Title, document.Description, links, document.CreatedAt, document.UpdatedAt, entries, place);
   }
 
   private static PlanEntryFileDocument ToDocument(PlanEntry entry)

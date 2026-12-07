@@ -209,8 +209,8 @@ public class PlanItemDetailsViewModelTests
   private static FakeOpenSystem SystemWithPlanOpen()
   {
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
-    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt));
-    openSystem.OpenPlan(PlanId);
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt, FakePlans.InPlansFolder(PlanId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId));
     openSystem.PlanningHelp = TypeHelp;
     return openSystem;
   }

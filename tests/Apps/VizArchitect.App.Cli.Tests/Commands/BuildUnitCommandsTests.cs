@@ -8,7 +8,7 @@ namespace VizArchitect.App.Cli.Tests.Commands;
 
 public class BuildUnitCommandsTests
 {
-  private static readonly PlanDto Payments = new PlanDto(ItemId.Parse("add-payments"), "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch);
+  private static readonly PlanDto Payments = new PlanDto(ItemId.Parse("add-payments"), "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(ItemId.Parse("add-payments")), null);
 
   [Fact]
   public async Task Remove_UnderAPlan_ListStillShowsIt()

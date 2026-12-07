@@ -11,18 +11,44 @@ namespace VizArchitect.App.Fakes;
 /// </summary>
 public sealed partial class FakeOpenSystem
 {
+  /// <summary>The folder inside a system folder that holds its plans, as Core names it.</summary>
+  public const string PlansFolderName = "plans";
+
   /// <summary>The reason a plan-only write is refused with no plan open.</summary>
   public const string NoPlanOpenReason = "Open a plan first.";
 
   private readonly List<PlanWrite> planWrites = new List<PlanWrite>();
   private readonly List<CodeOwnerRef> planningHelpRequests = new List<CodeOwnerRef>();
+  private readonly Dictionary<string, PlanDto> planFilesOnDisk = new Dictionary<string, PlanDto>();
   private SystemDto? actualCurrent;
+  private PlanRef? openPlanRef;
 
   /// <inheritdoc />
   public IReadOnlyList<PlanDto> Plans { get; set; } = Array.Empty<PlanDto>();
 
   /// <inheritdoc />
   public ItemId? OpenPlanId { get; set; }
+
+  /// <summary>
+  /// Where the open plan's file is. Null with no plan open; with <see cref="OpenPlanId"/> set and
+  /// no place given, the plan named after it in the plans folder.
+  /// </summary>
+  public PlanRef? OpenPlanRef
+  {
+    get
+    {
+      if (OpenPlanId is not ItemId id)
+      {
+        return null;
+      }
+
+      return openPlanRef ?? FakePlans.InPlansFolder(id);
+    }
+    set
+    {
+      openPlanRef = value;
+    }
+  }
 
   /// <inheritdoc />
   public IReadOnlyList<PlanChangeDto> PlanChanges { get; set; } = Array.Empty<PlanChangeDto>();
@@ -61,56 +87,123 @@ public sealed partial class FakeOpenSystem
   }
 
   /// <inheritdoc />
-  public void StartPlan(ItemId id, string title, string? description, IReadOnlyList<string> links)
+  public void StartPlan(ItemId id, string title, string? description, IReadOnlyList<string> links, string? filePath = null)
   {
     Edit(nameof(StartPlan));
-    PlanDto plan = new PlanDto(id, title, description, links, PlanTime, PlanTime);
+    PlanRef planRef = filePath is null ? FakePlans.InPlansFolder(id) : PlanRef.ForFile(filePath);
+    PlanDto plan = new PlanDto(id, title, description, links, PlanTime, PlanTime, planRef, filePath);
     Plans = Plans.Append(plan).ToList();
     OpenPlanId = id;
+    OpenPlanRef = planRef;
     MarkChanged(null);
   }
 
   /// <inheritdoc />
-  public void EditPlan(ItemId currentId, ItemId id, string title, string? description, IReadOnlyList<string> links)
+  public void EditPlan(PlanRef plan, ItemId id, string title, string? description, IReadOnlyList<string> links)
   {
     Edit(nameof(EditPlan));
-    Plans = Plans
-      .Select(plan => plan.Id == currentId ? plan with { Id = id, Title = title, Description = description, Links = links, UpdatedAt = PlanTime } : plan)
-      .ToList();
+    PlanDto current = PlanAt(plan);
+    PlanRef newRef = plan;
+    if (plan == FakePlans.InPlansFolder(current.Id))
+    {
+      newRef = FakePlans.InPlansFolder(id);
+    }
 
-    if (OpenPlanId == currentId)
+    PlanDto edited = current with { Id = id, Title = title, Description = description, Links = links, UpdatedAt = PlanTime, Ref = newRef };
+    Plans = Plans.Select(candidate => candidate.Ref == plan ? edited : candidate).ToList();
+    if (OpenPlanRef == plan)
     {
       OpenPlanId = id;
+      OpenPlanRef = newRef;
     }
 
     MarkChanged(null);
   }
 
   /// <inheritdoc />
-  public void DeletePlan(ItemId id)
+  public void DeletePlan(PlanRef plan)
   {
     Edit(nameof(DeletePlan));
-    Plans = Plans.Where(plan => plan.Id != id).ToList();
-    if (OpenPlanId == id)
+    Plans = Plans.Where(candidate => candidate.Ref != plan).ToList();
+    if (OpenPlanRef == plan)
     {
       OpenPlanId = null;
+      OpenPlanRef = null;
     }
 
     MarkChanged(null);
   }
 
-  /// <inheritdoc />
-  public void OpenPlan(ItemId id)
+  /// <summary>
+  /// Puts a plan file at a path, for <see cref="OpenPlanFile"/> to read. The plan is named by that
+  /// file.
+  /// </summary>
+  public void PutPlanFile(string planFilePath, PlanDto plan)
   {
-    Record(nameof(OpenPlan));
-    if (!Plans.Any(plan => plan.Id == id))
+    PlanRef planRef = PlanRef.ForFile(planFilePath);
+    planFilesOnDisk[planFilePath] = plan with { Ref = planRef, FilePath = planFilePath };
+  }
+
+  /// <summary>
+  /// Opens the listed plan with that file (for a file in the system folder's <c>plans</c> folder, the
+  /// plan with that file name there), or else the plan put there with <see cref="PutPlanFile"/>,
+  /// listing it from then on.
+  /// </summary>
+  public Task OpenPlanFile(string planFilePath)
+  {
+    Record(nameof(OpenPlanFile));
+    PlanRef inPlansFolder = PlanRef.ForPlansFolder(Path.GetFileName(planFilePath));
+    bool isInPlansFolder = FolderPath is not null && Path.Combine(FolderPath, PlansFolderName, Path.GetFileName(planFilePath)) == planFilePath;
+    PlanDto? listed = Plans.FirstOrDefault(plan => plan.FilePath == planFilePath || (isInPlansFolder && plan.Ref == inPlansFolder));
+    if (listed is null)
     {
-      throw new DomainRuleException($"There's no plan with the ID \"{id}\".");
+      if (!planFilesOnDisk.TryGetValue(planFilePath, out PlanDto? onDisk))
+      {
+        throw new SystemFolderException($"There's no plan file {planFilePath}.");
+      }
+
+      Plans = Plans.Append(onDisk).ToList();
+      listed = onDisk;
     }
 
-    // As in Core, edits made while a plan is open show only until it's closed.
+    Open(listed);
+    return Task.CompletedTask;
+  }
+
+  /// <summary>
+  /// The plan file the last Save As wrote the open plan to, or null if none ran.
+  /// </summary>
+  public string? SavedPlanAs { get; private set; }
+
+  /// <summary>
+  /// Saves as <see cref="Save"/> does, with the open plan moved to that file and kept open there.
+  /// </summary>
+  public async Task SavePlanAs(string planFilePath, string? folderPath)
+  {
+    Record(nameof(SavePlanAs));
+    PlanDto open = Plans.First(plan => plan.Ref == OpenPlanRef);
+    await Save(folderPath);
+
+    PlanDto moved = open with { Ref = PlanRef.ForFile(planFilePath), FilePath = planFilePath, IsRecent = true };
+    Plans = Plans.Append(moved).ToList();
+    SavedPlanAs = planFilePath;
+    Open(moved);
+  }
+
+  /// <inheritdoc />
+  public void OpenPlan(PlanRef plan)
+  {
+    Record(nameof(OpenPlan));
+    PlanDto opened = PlanAt(plan);
+    Open(opened);
+  }
+
+  // As in Core, edits made while a plan is open show only until it's closed.
+  private void Open(PlanDto opened)
+  {
     actualCurrent ??= Current;
-    OpenPlanId = id;
+    OpenPlanId = opened.Id;
+    OpenPlanRef = opened.Ref;
     Changed?.Invoke(this, new OpenSystemChangedEventArgs(null));
   }
 
@@ -119,6 +212,7 @@ public sealed partial class FakeOpenSystem
   {
     Record(nameof(ClosePlan));
     OpenPlanId = null;
+    OpenPlanRef = null;
     Current = actualCurrent ?? Current;
     actualCurrent = null;
     Changed?.Invoke(this, new OpenSystemChangedEventArgs(null));
@@ -234,6 +328,18 @@ public sealed partial class FakeOpenSystem
   private static ExternalPackageDto PackageOf(string name, string version)
   {
     return new ExternalPackageDto(name.Trim() + "@" + version.Trim(), name.Trim(), version.Trim(), false);
+  }
+
+  private PlanDto PlanAt(PlanRef plan)
+  {
+    PlanDto? found = Plans.FirstOrDefault(candidate => candidate.Ref == plan);
+    if (found is null)
+    {
+      string place = plan.FilePath ?? plan.PlansFolderFileName ?? string.Empty;
+      throw new DomainRuleException($"There's no plan at \"{place}\".");
+    }
+
+    return found;
   }
 
   private void WritePlan(string methodName, params object?[] arguments)

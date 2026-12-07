@@ -66,8 +66,48 @@ public static class ResultFields
   public static readonly IReadOnlyList<ResultField> PlanFields = new[]
   {
     new ResultField("planId", CliText.PlanIdAnswerField),
+    new ResultField("planFile", CliText.PlanFileAnswerField),
     new ResultField("planStatus", CliText.PlanStatusAnswerField),
     new ResultField("planProblem", CliText.PlanProblemAnswerField),
+  };
+
+  /// <summary>The system's plans, as <c>plan list</c> gives them.</summary>
+  public static readonly IReadOnlyList<ResultField> PlanList = new[]
+  {
+    new ResultField("id", CliText.IdField),
+    new ResultField("title", CliText.PlanTitleField),
+    new ResultField("file", CliText.PlanFileField),
+    new ResultField("recent", CliText.PlanRecentField),
+  };
+
+  /// <summary>The plan <c>plan remove</c> deleted.</summary>
+  public static readonly IReadOnlyList<ResultField> RemovedPlan = new[]
+  {
+    new ResultField("id", CliText.IdField),
+    new ResultField("file", CliText.PlanFileField),
+  };
+
+  /// <summary>The copy <c>plan copy</c> made.</summary>
+  public static readonly IReadOnlyList<ResultField> CopiedPlan = new[]
+  {
+    new ResultField("id", CliText.IdField),
+    new ResultField("title", CliText.PlanTitleField),
+    new ResultField("file", CliText.PlanFileField),
+    new ResultField("systemFile", CliText.PlanSystemFileField),
+  };
+
+  /// <summary>A plan's details and change tree, as <c>plan show</c> gives them.</summary>
+  public static readonly IReadOnlyList<ResultField> PlanShow = new[]
+  {
+    new ResultField("id", CliText.IdField),
+    new ResultField("title", CliText.PlanTitleField),
+    new ResultField("description", CliText.DescriptionField),
+    new ResultField("links", CliText.PlanLinksField),
+    new ResultField("createdAt", CliText.PlanCreatedAtField),
+    new ResultField("updatedAt", CliText.PlanUpdatedAtField),
+    new ResultField("file", CliText.PlanFileField),
+    new ResultField("recent", CliText.PlanRecentField),
+    new ResultField("changes", CliText.PlanChangesField),
   };
 
   /// <summary>A system's details.</summary>
@@ -79,16 +119,6 @@ public static class ResultFields
     new ResultField("codeGrouping", CliText.CodeGroupingField),
     new ResultField("lastRefreshedAt", CliText.LastRefreshedAtField),
     new ResultField("codeLocation", CliText.SystemCodeLocationField),
-    new ResultField("plans", CliText.PlansField),
-    new ResultField("plans.id", CliText.IdField),
-    new ResultField("plans.title", CliText.PlanTitleField),
-    new ResultField("plan", CliText.PlanField),
-    new ResultField("plan.id", CliText.IdField),
-    new ResultField("plan.title", CliText.PlanTitleField),
-    new ResultField("plan.description", CliText.DescriptionField),
-    new ResultField("plan.links", CliText.PlanLinksField),
-    new ResultField("plan.createdAt", CliText.PlanCreatedAtField),
-    new ResultField("plan.updatedAt", CliText.PlanUpdatedAtField),
   };
 
   /// <summary>A list of components.</summary>

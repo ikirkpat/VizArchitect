@@ -1,4 +1,6 @@
+using VizArchitect.Core.Api;
 using VizArchitect.Core.Editing.Changes;
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Settings;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
@@ -62,6 +64,38 @@ public sealed class SystemSessions
   public Task<SavedPlanFile> PlanFileOf(string planFilePath) => ports.Store.PlanFileOf(planFilePath);
 
   /// <summary>
+  /// Copies a plan file. The copy keeps the plan's ID and still names the source's system file; it
+  /// joins that system's recent plans unless it's in its plans folder. No system is opened and no
+  /// edit lock is taken.
+  /// </summary>
+  /// <param name="sourcePlanFile">The plan file to copy.</param>
+  /// <param name="target">A <c>.vap</c> file, or a folder to put <c>&lt;plan id&gt;.vap</c> in.</param>
+  /// <param name="overwrite">Whether a file already at the target is replaced.</param>
+  /// <exception cref="DomainRuleException">
+  /// A file is already there and <paramref name="overwrite"/> is false, or the target is in the
+  /// system's plans folder, where another plan file has the same ID.
+  /// </exception>
+  /// <exception cref="SystemFolderException">The source can't be read.</exception>
+  public async Task CopyPlan(string sourcePlanFile, string target, bool overwrite)
+  {
+    SavedPlanFile source = await ports.Store.PlanFileOf(sourcePlanFile);
+    string targetFile = Path.GetFullPath(PlanFileFormat.FileFor(target, source.PlanId));
+    string systemFolder = ports.Store.FolderOf(source.SystemFilePath);
+    string plansFolder = Path.GetFullPath(Path.Combine(systemFolder, PlanPlace.PlansFolderName));
+    bool isInPlansFolder = Path.GetDirectoryName(targetFile) == plansFolder;
+    if (isInPlansFolder)
+    {
+      await RequireIdIsFreeIn(plansFolder, source.PlanId, targetFile);
+    }
+
+    await ports.Store.CopyPlanFile(sourcePlanFile, targetFile, overwrite);
+    if (!isInPlansFolder)
+    {
+      await ports.RecentPlans.Note(source.SystemFilePath, targetFile);
+    }
+  }
+
+  /// <summary>
   /// Starts a new system. Nothing is written: the whole system is unsaved work until its first save.
   /// </summary>
   /// <exception cref="DomainRuleException">The ID or name isn't allowed.</exception>
@@ -89,7 +123,7 @@ public sealed class SystemSessions
   public async Task<OpenSystem> Open(string systemFilePath, string? sessionId = null)
   {
     string folderPath = ports.Store.FolderOf(systemFilePath);
-    StampedSystem loaded = await LoadSteady(ports.Store, folderPath);
+    StampedSystem loaded = await LoadSteady(ports.Store, ports.RecentPlans, folderPath, Array.Empty<string>());
     MachineCodeLocation? machineCodeLocation = await ports.CodeLocationSettings.Get(folderPath);
     Editor editor = NewEditor(sessionId);
     return new OpenSystem(loaded.System, folderPath, ports, editor, machineCodeLocation, loaded.Stamp);
@@ -144,21 +178,81 @@ public sealed class SystemSessions
 
   /// <summary>
   /// Reads the system in a folder, reading it again if the folder's stamp moved while it was read,
-  /// up to <see cref="MaxReads"/> times. After that, the last read is kept.
+  /// up to <see cref="MaxReads"/> times. After that, the last read is kept. This machine's recent
+  /// plans for it are then added after the plans folder's, newest first; one that can't be read is
+  /// taken off the recent list. The stamp also covers <paramref name="planFiles"/>, the plan files
+  /// outside the folder that the caller watches.
   /// </summary>
-  public static async Task<StampedSystem> LoadSteady(ISystemFolderStore store, string folderPath)
+  public static async Task<StampedSystem> LoadSteady(
+    ISystemFolderStore store,
+    IRecentPlans recentPlans,
+    string folderPath,
+    IReadOnlyCollection<string> planFiles)
+  {
+    StampedSystem loaded = await LoadSteadyFolder(store, folderPath, planFiles);
+    await AttachRecentPlans(store, recentPlans, folderPath, loaded.System);
+    return loaded;
+  }
+
+  private static async Task<StampedSystem> LoadSteadyFolder(
+    ISystemFolderStore store,
+    string folderPath,
+    IReadOnlyCollection<string> planFiles)
   {
     for (int read = 1; read < MaxReads; read++)
     {
-      FolderStamp before = store.StampOf(folderPath);
-      StampedSystem loaded = await LoadOnce(store, folderPath);
+      FolderStamp before = store.StampOf(folderPath, planFiles);
+      StampedSystem loaded = await LoadOnce(store, folderPath, planFiles);
       if (before.Equals(loaded.Stamp))
       {
         return loaded;
       }
     }
 
-    return await LoadOnce(store, folderPath);
+    return await LoadOnce(store, folderPath, planFiles);
+  }
+
+  // A recent plan is a file outside the plans folder; one listed already is left as it is.
+  private static async Task AttachRecentPlans(ISystemFolderStore store, IRecentPlans recentPlans, string folderPath, SoftwareSystem system)
+  {
+    string systemFilePath = store.SystemFileIn(folderPath);
+    IReadOnlyList<string> planFiles = await recentPlans.For(systemFilePath);
+    foreach (string planFile in planFiles)
+    {
+      PlanPlace place = PlanPlace.AtFile(planFile);
+      if (system.HasPlanAt(place))
+      {
+        continue;
+      }
+
+      try
+      {
+        Plan plan = await store.LoadPlanFile(planFile);
+        system.AttachPlan(plan);
+      }
+      catch (Exception exception) when (exception is SystemFolderException or DomainRuleException or IOException or UnauthorizedAccessException)
+      {
+        await recentPlans.Forget(systemFilePath, planFile);
+      }
+    }
+  }
+
+  // Plan IDs are unique in a plans folder. The file being replaced doesn't count: an overwrite
+  // takes its place.
+  private async Task RequireIdIsFreeIn(string plansFolder, ItemId planId, string targetFile)
+  {
+    IReadOnlyDictionary<string, ItemId> planIds = await ports.Store.PlanIdsIn(plansFolder);
+    string? sameId = planIds
+      .Where(planFile => planFile.Value == planId && planFile.Key != targetFile)
+      .Select(planFile => planFile.Key)
+      .FirstOrDefault();
+    if (sameId is null)
+    {
+      return;
+    }
+
+    PlanPlace taken = PlanPlace.InPlansFolder(Path.GetFileName(sameId));
+    throw new DomainRuleException(string.Format(SoftwareSystem.PlanIdTakenReasonFormat, planId, taken));
   }
 
   private EditLock NewEditLock(Editor editor) => new EditLock(ports.EditLockStore, ports.Clock, editor);
@@ -178,10 +272,13 @@ public sealed class SystemSessions
     return Editor.Desktop();
   }
 
-  private static async Task<StampedSystem> LoadOnce(ISystemFolderStore store, string folderPath)
+  private static async Task<StampedSystem> LoadOnce(
+    ISystemFolderStore store,
+    string folderPath,
+    IReadOnlyCollection<string> planFiles)
   {
     SoftwareSystem system = await store.Load(folderPath);
-    FolderStamp stamp = store.StampOf(folderPath);
+    FolderStamp stamp = store.StampOf(folderPath, planFiles);
     return new StampedSystem(system, stamp);
   }
 }

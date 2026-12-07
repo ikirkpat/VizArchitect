@@ -20,34 +20,34 @@ public sealed class SetPlanEntryChange : ISystemChange
   /// <summary>
   /// Creates the change.
   /// </summary>
-  /// <param name="planId">The plan.</param>
+  /// <param name="planPlace">Where the plan's file is.</param>
   /// <param name="edit">The edit, naming its item by its place in the shown system.</param>
   /// <param name="clock">Tells the time the plan is updated at.</param>
-  public SetPlanEntryChange(ItemId planId, PlanEdit edit, IClock clock)
-    : this(planId, new[] { edit }, clock, null)
+  public SetPlanEntryChange(PlanPlace planPlace, PlanEdit edit, IClock clock)
+    : this(planPlace, new[] { edit }, clock, null)
   {
   }
 
   /// <summary>
   /// Creates a change that makes several edits at once, as one step.
   /// </summary>
-  /// <param name="planId">The plan.</param>
+  /// <param name="planPlace">Where the plan's file is.</param>
   /// <param name="edits">The edits, in order, each naming its item by its place in the shown system.</param>
   /// <param name="clock">Tells the time the plan is updated at.</param>
   /// <param name="summary">What the edits do together; null sums up the first one.</param>
-  public SetPlanEntryChange(ItemId planId, IReadOnlyList<PlanEdit> edits, IClock clock, ChangeSummary? summary)
+  public SetPlanEntryChange(PlanPlace planPlace, IReadOnlyList<PlanEdit> edits, IClock clock, ChangeSummary? summary)
   {
-    PlanId = planId;
+    PlanPlace = planPlace;
     this.edits = edits;
     this.clock = clock;
     this.summary = summary;
-    FilesToWrite = new[] { ItemRef.ForPlan(planId) };
+    FilesToWrite = new[] { ItemRef.ForPlan(planPlace) };
   }
 
   /// <summary>
-  /// The plan the edit goes into.
+  /// Where the file of the plan the edit goes into is.
   /// </summary>
-  public ItemId PlanId { get; }
+  public PlanPlace PlanPlace { get; }
 
   /// <inheritdoc />
   public IReadOnlyList<ItemRef> FilesToWrite { get; }
@@ -64,7 +64,7 @@ public sealed class SetPlanEntryChange : ISystemChange
   /// </exception>
   public void ApplyTo(SoftwareSystem system)
   {
-    Plan plan = system.PlanWithId(PlanId);
+    Plan plan = system.PlanAt(PlanPlace);
     PlannedSystem before = OverlayMerge.Build(system, plan);
     PlannedSystem current = before;
     IReadOnlyList<PlanEntry> entries = plan.Entries;
@@ -76,7 +76,7 @@ public sealed class SetPlanEntryChange : ISystemChange
 
     RequireNoNewFlag(before, current);
 
-    system.SetPlanEntries(PlanId, entries, clock.Now);
+    system.SetPlanEntries(PlanPlace, entries, clock.Now);
     Summary = summary ?? ChangeSummary.ForPlanEdit(edits[0], before.Shown, current.Shown);
   }
 

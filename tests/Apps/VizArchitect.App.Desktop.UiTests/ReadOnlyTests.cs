@@ -69,7 +69,7 @@ public class ReadOnlyTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeOpenSystem openSystem = SavedSystem();
-    PlanDto payments = new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), TwentyToEleven, TwentyToEleven);
+    PlanDto payments = new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), TwentyToEleven, TwentyToEleven, FakePlans.InPlansFolder(PlanId), null);
     openSystem.StartWithPlans(payments);
     openSystem.OpenPlanId = PlanId;
     MainWindow window = await ShowWindowWith(openSystem, dialogs);

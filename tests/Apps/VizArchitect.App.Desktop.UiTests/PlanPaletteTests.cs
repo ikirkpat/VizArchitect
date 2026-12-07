@@ -29,7 +29,7 @@ public class PlanPaletteTests
     // Given
     (MainWindowViewModel viewModel, FakeOpenSystem openSystem) = NewShopWithApi();
     MainWindow window = await OpenShop(viewModel);
-    openSystem.OpenPlan(PlanId);
+    openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId));
     Settle(window, () => viewModel.Map!.OpenCode(ApiScope));
     SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
     MapCanvas canvas = mapView.FindControl<MapCanvas>(SystemMapView.CanvasName)!;
@@ -60,7 +60,7 @@ public class PlanPaletteTests
     // Given
     (MainWindowViewModel viewModel, FakeOpenSystem openSystem) = NewShopWithApi();
     MainWindow window = await OpenShop(viewModel);
-    openSystem.OpenPlan(PlanId);
+    openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId));
     Settle(window, () => viewModel.Map!.OpenComponent(OrdersId));
     Settle(window, () => viewModel.Map!.OpenCode(ApiScope));
     SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
@@ -93,7 +93,7 @@ public class PlanPaletteTests
     });
     MainWindow window = await OpenShop(viewModel);
     window.Width = 400;
-    openSystem.OpenPlan(PlanId);
+    openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId));
 
     // When
     Settle(window, () => viewModel.Map!.OpenCode(ApiScope));
@@ -115,7 +115,7 @@ public class PlanPaletteTests
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, folderPath, false);
     openSystem.AddComponent(OrdersId, "Orders", null);
     openSystem.AddBuildUnit(OrdersId, ApiId, "Orders API", null, null, null);
-    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(PlanId), null));
     openSystem.PlanningHelp = new PlanningHelpDto(new[]
     {
       new PlanningKindDto(CodeNodeKind.Type, new[] { "«class»" }, Array.Empty<PlanningDetailDto>()),

@@ -6,9 +6,10 @@ using System.Text.Json.Serialization;
 namespace VizArchitect.App.Cli.Output;
 
 /// <summary>
-/// Prints a command's answer: one JSON object, <c>{ ok, planId?, result }</c> or
-/// <c>{ ok, planId?, error }</c>, or, when readable text is asked for, the same content as indented
-/// <c>name: value</c> lines, after a <c>plan: &lt;id&gt;</c> line under a plan.
+/// Prints a command's answer: one JSON object, <c>{ ok, planId?, planFile?, result }</c> or
+/// <c>{ ok, planId?, planFile?, error }</c>, or, when readable text is asked for, the same content
+/// as indented <c>name: value</c> lines, after <c>plan: &lt;id&gt;</c> and
+/// <c>plan file: &lt;path&gt;</c> lines under a plan.
 /// </summary>
 public sealed class AnswerWriter
 {
@@ -25,6 +26,7 @@ public sealed class AnswerWriter
   private const string ListItemMark = "- ";
   private const string EmptyAnswerText = "ok";
   private const string PlanLineFormat = "plan: {0}";
+  private const string PlanFileLineFormat = "plan file: {0}";
 
   // A method flow nests four levels of JSON for each step down (node, branches, branch, nodes),
   // and a real flow with every used member open goes far deeper than the serializer's usual 64.
@@ -57,15 +59,16 @@ public sealed class AnswerWriter
   /// <param name="result">One of the output records.</param>
   /// <param name="isText">Whether to print readable text instead of JSON.</param>
   /// <param name="planId">The plan the command ran under, or null for the actual state.</param>
-  public int Ok(object result, bool isText, string? planId = null)
+  /// <param name="planFile">The full path of that plan's file, if known.</param>
+  public int Ok(object result, bool isText, string? planId = null, string? planFile = null)
   {
     if (isText)
     {
-      WriteText(result, planId);
+      WriteText(result, planId, planFile);
     }
     else
     {
-      WriteJson(new OkAnswer(true, planId, result));
+      WriteJson(new OkAnswer(true, planId, planFile, result));
     }
 
     return OkExitCode;
@@ -78,15 +81,16 @@ public sealed class AnswerWriter
   /// <param name="error">Why the command failed.</param>
   /// <param name="isText">Whether to print readable text instead of JSON.</param>
   /// <param name="planId">The plan the command ran under, or null for the actual state.</param>
-  public int Fail(ErrorOutput error, bool isText, string? planId = null)
+  /// <param name="planFile">The full path of that plan's file, if known.</param>
+  public int Fail(ErrorOutput error, bool isText, string? planId = null, string? planFile = null)
   {
     if (isText)
     {
-      WriteText(new TextError(error), planId);
+      WriteText(new TextError(error), planId, planFile);
     }
     else
     {
-      WriteJson(new FailAnswer(false, planId, error));
+      WriteJson(new FailAnswer(false, planId, planFile, error));
     }
 
     if (error.Kind == ErrorKinds.Usage)
@@ -113,7 +117,7 @@ public sealed class AnswerWriter
     output.WriteLine(json);
   }
 
-  private void WriteText(object content, string? planId)
+  private void WriteText(object content, string? planId, string? planFile)
   {
     JsonNode? node = JsonSerializer.SerializeToNode(content, JsonOptions);
     List<string> lines = new List<string>();
@@ -121,6 +125,11 @@ public sealed class AnswerWriter
     if (lines.Count == 0)
     {
       lines.Add(EmptyAnswerText);
+    }
+
+    if (planFile is not null)
+    {
+      lines.Insert(0, string.Format(PlanFileLineFormat, planFile));
     }
 
     if (planId is not null)
@@ -196,9 +205,9 @@ public sealed class AnswerWriter
     return node?.ToJsonString() ?? string.Empty;
   }
 
-  private sealed record OkAnswer(bool Ok, string? PlanId, object Result);
+  private sealed record OkAnswer(bool Ok, string? PlanId, string? PlanFile, object Result);
 
-  private sealed record FailAnswer(bool Ok, string? PlanId, ErrorOutput Error);
+  private sealed record FailAnswer(bool Ok, string? PlanId, string? PlanFile, ErrorOutput Error);
 
   private sealed record TextError(ErrorOutput Error);
 }

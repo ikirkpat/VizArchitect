@@ -30,12 +30,15 @@ public sealed class OpenSystem
   private readonly List<ISystemChange> pendingChanges = new List<ISystemChange>();
   private readonly HashSet<BuildUnitKey> markedNew = new HashSet<BuildUnitKey>();
   private readonly ISystemFolderStore store;
+  private readonly IRecentPlans recentPlans;
   private readonly ICodeLocationSettings codeLocationSettings;
   private readonly EditLock editLock;
   private readonly IFolderWatcher folderWatcher;
   private readonly SynchronizationContext? ownerContext;
   private readonly IDisposable heartbeat;
   private IDisposable? folderWatch;
+  private IDisposable? planFileWatch;
+  private string? watchedPlanFile;
   private readonly IDisposable? settingsWatch;
   private bool isClosed;
   private MachineCodeLocation? machineCodeLocation;
@@ -61,6 +64,7 @@ public sealed class OpenSystem
     System = system;
     FolderPath = folderPath;
     store = ports.Store;
+    recentPlans = ports.RecentPlans;
     codeLocationSettings = ports.CodeLocationSettings;
     Clock = ports.Clock;
     editLock = new EditLock(ports.EditLockStore, ports.Clock, editor);
@@ -69,7 +73,7 @@ public sealed class OpenSystem
     LoadedStamp = loadedStamp;
     ownerContext = SynchronizationContext.Current;
     ReadLock();
-    WatchFolder();
+    UpdateWatches();
 
     TimeSpan interval = TimeSpan.FromSeconds(HeartbeatSeconds);
     heartbeat = ports.Heartbeat.Start(interval, () => OnOwnerThread(Beat));
@@ -141,9 +145,15 @@ public sealed class OpenSystem
   public IClock Clock { get; }
 
   /// <summary>
-  /// The plan open now, or null when the actual state is shown. Session state; never saved.
+  /// Where the file of the plan open now is, or null when the actual state is shown. Session state;
+  /// never saved.
   /// </summary>
-  public ItemId? OpenPlanId { get; private set; }
+  public PlanPlace? OpenPlanPlace { get; private set; }
+
+  /// <summary>
+  /// The ID of the plan open now, or null when the actual state is shown.
+  /// </summary>
+  public ItemId? OpenPlanId => OpenPlanPlace is null ? null : System.PlanAt(OpenPlanPlace).Id;
 
   /// <summary>
   /// The system as the open plan has it, rebuilt whenever the system changes or is read again;
@@ -308,12 +318,34 @@ public sealed class OpenSystem
   /// Opens a plan, closing any other, so the app shows and edits the system as planned. Nothing is
   /// saved. Raises <see cref="Changed"/>.
   /// </summary>
-  /// <exception cref="DomainRuleException">There's no plan with that ID.</exception>
-  public void OpenPlan(ItemId id)
+  /// <exception cref="DomainRuleException">There's no plan at that place.</exception>
+  public void OpenPlan(PlanPlace place)
   {
-    System.PlanWithId(id);
-    OpenPlanId = id;
+    System.PlanAt(place);
+    OpenPlanPlace = place;
     RaiseChanged(null);
+  }
+
+  /// <summary>
+  /// Opens the plan in a plan file, closing any other. A file in this system's plans folder opens
+  /// that plan; a file anywhere else is read, added to the system's plans if it isn't there yet,
+  /// and opened. Nothing is saved, and no edit lock is taken. Raises <see cref="Changed"/>.
+  /// </summary>
+  /// <exception cref="SystemFolderException">The file isn't a plan file, isn't there, or can't be read.</exception>
+  /// <exception cref="DomainRuleException">There's no plan with that file in the plans folder.</exception>
+  /// <exception cref="IOException">The file can't be read from disk.</exception>
+  public async Task OpenPlanFile(string planFilePath)
+  {
+    string fullPath = Path.GetFullPath(planFilePath);
+    PlanPlace place = PlaceOf(fullPath, FolderPath);
+    if (!System.HasPlanAt(place))
+    {
+      Plan plan = await store.LoadPlanFile(fullPath);
+      System.AttachPlan(plan);
+    }
+
+    OpenPlan(place);
+    await NoteRecent(new[] { place });
   }
 
   /// <summary>
@@ -321,7 +353,7 @@ public sealed class OpenSystem
   /// </summary>
   public void ClosePlan()
   {
-    OpenPlanId = null;
+    OpenPlanPlace = null;
     RaiseChanged(null);
   }
 
@@ -343,7 +375,7 @@ public sealed class OpenSystem
     pendingChanges.Clear();
 
     // Called on the desktop's UI thread, so the folder is read on a worker thread, as in Apply.
-    Task<StampedSystem> reading = Task.Run(() => SystemSessions.LoadSteady(store, folderPath));
+    Task<StampedSystem> reading = Task.Run(() => SystemSessions.LoadSteady(store, recentPlans, folderPath, PlanFilesToStamp()));
     StampedSystem reloaded = reading.GetAwaiter().GetResult();
     if (!Editor.IsSession)
     {
@@ -365,8 +397,7 @@ public sealed class OpenSystem
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was written.</exception>
   public async Task Save(string? folderPath)
   {
-    string targetFolder = folderPath ?? FolderPath
-      ?? throw new InvalidOperationException("A system's first save needs a folder.");
+    string targetFolder = TargetFolderFor(folderPath);
 
     TakeEditLockIn(targetFolder);
     List<ItemRef> filesToWrite = GatherFilesToWrite();
@@ -374,9 +405,10 @@ public sealed class OpenSystem
     await store.Save(System, targetFolder, filesToWrite, filesToDelete);
 
     FolderPath = targetFolder;
-    WatchFolder();
+    await UpdateRecentPlans(filesToWrite, filesToDelete);
+    UpdateWatches();
     pendingChanges.Clear();
-    LoadedStamp = store.StampOf(targetFolder);
+    LoadedStamp = store.StampOf(targetFolder, PlanFilesToStamp());
     if (!Editor.IsSession)
     {
       editLock.Release(targetFolder);
@@ -387,6 +419,44 @@ public sealed class OpenSystem
     await RememberHeldMachineCodeLocation();
     ChangeSummary saved = ChangeSummary.ForOne(ChangeAction.Saved, ItemKind.System, System.Name);
     RaiseChanged(null, saved);
+  }
+
+  /// <summary>
+  /// Saves every pending change, with the open plan moved to another file first. The plan's old
+  /// file isn't deleted: it stays as it was last saved, and the system is read again so it's listed
+  /// too. The plan stays open at its new file. If the write fails, the plan stays at its old file.
+  /// </summary>
+  /// <param name="planFilePath">The plan's new file.</param>
+  /// <param name="folderPath">
+  /// Where to save the system. Needed the first time; after that, null saves to its folder.
+  /// </param>
+  /// <exception cref="InvalidOperationException">No plan is open, or the system has never been saved and no folder was given.</exception>
+  /// <exception cref="DomainRuleException">The new file is in the plans folder, where a plan has the same ID; nothing was changed.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was written.</exception>
+  public async Task SavePlanAs(string planFilePath, string? folderPath)
+  {
+    PlanPlace place = OpenPlanPlace
+      ?? throw new InvalidOperationException("Save As needs an open plan.");
+    string targetFolder = TargetFolderFor(folderPath);
+
+    string fullPath = Path.GetFullPath(planFilePath);
+    PlanPlace newPlace = PlaceOf(fullPath, targetFolder);
+    MovePlanChange move = new MovePlanChange(place, newPlace);
+    Apply(move);
+    try
+    {
+      await Save(folderPath);
+    }
+    catch
+    {
+      UndoMove(move);
+      throw;
+    }
+
+    List<string> newPlanFiles = FilesOutsidePlansFolder(new[] { newPlace }).ToList();
+    StampedSystem reloaded = await SystemSessions.LoadSteady(store, recentPlans, targetFolder, newPlanFiles);
+    OpenPlanPlace = newPlace;
+    UseReloaded(reloaded);
   }
 
   /// <summary>
@@ -420,13 +490,13 @@ public sealed class OpenSystem
     }
 
     string folderPath = FolderPath!;
-    FolderStamp stamp = store.StampOf(folderPath);
+    FolderStamp stamp = store.StampOf(folderPath, PlanFilesToStamp());
     if (stamp.Equals(LoadedStamp))
     {
       return;
     }
 
-    StampedSystem reloaded = await SystemSessions.LoadSteady(store, folderPath);
+    StampedSystem reloaded = await SystemSessions.LoadSteady(store, recentPlans, folderPath, PlanFilesToStamp());
     if (!CanReload())
     {
       return;
@@ -442,8 +512,7 @@ public sealed class OpenSystem
   public void Close()
   {
     isClosed = true;
-    folderWatch?.Dispose();
-    folderWatch = null;
+    UpdateWatches();
     settingsWatch?.Dispose();
     heartbeat.Dispose();
 
@@ -485,14 +554,42 @@ public sealed class OpenSystem
     ReadLock();
   }
 
-  private void WatchFolder()
+  // The system folder is watched once it has one, and so is the open plan's file when it's outside
+  // the plans folder: another app writing either reloads the system. Opening another plan moves the
+  // file watch, and closing the system stops both.
+  private void UpdateWatches()
   {
-    if (FolderPath is null || folderWatch is not null)
+    bool isWatchable = FolderPath is not null && !isClosed;
+    if (!isWatchable)
+    {
+      folderWatch?.Dispose();
+      folderWatch = null;
+    }
+    else if (folderWatch is null)
+    {
+      folderWatch = folderWatcher.Watch(FolderPath!, () => OnOwnerThread(OnFolderTouched));
+    }
+
+    string? planFile = isWatchable ? PlanFilesToStamp().SingleOrDefault() : null;
+    if (planFile == watchedPlanFile)
     {
       return;
     }
 
-    folderWatch = folderWatcher.Watch(FolderPath, () => OnOwnerThread(OnFolderTouched));
+    planFileWatch?.Dispose();
+    planFileWatch = null;
+    watchedPlanFile = planFile;
+    if (planFile is not null)
+    {
+      planFileWatch = folderWatcher.WatchFile(planFile, () => OnOwnerThread(OnFolderTouched));
+    }
+  }
+
+  // The plan files outside the folder that the stamp covers: the open plan's, if it's outside.
+  private List<string> PlanFilesToStamp()
+  {
+    IEnumerable<PlanPlace> openPlace = OpenPlanPlace is null ? Array.Empty<PlanPlace>() : new[] { OpenPlanPlace };
+    return FilesOutsidePlansFolder(openPlace).ToList();
   }
 
   // Watches and heartbeats call back on a worker thread; their work runs on the thread that opened
@@ -533,6 +630,54 @@ public sealed class OpenSystem
     }
 
     _ = RereadMachineCodeLocation();
+    _ = ReloadIfRecentPlansChanged();
+  }
+
+  // Another app on this machine may have opened or saved a plan file for this system, which puts
+  // it on the recent plans this system lists.
+  private async Task ReloadIfRecentPlansChanged()
+  {
+    if (!CanReload())
+    {
+      return;
+    }
+
+    string folderPath = FolderPath!;
+    try
+    {
+      string systemFilePath = store.SystemFileIn(folderPath);
+      IReadOnlyList<string> recent = await recentPlans.For(systemFilePath);
+      if (ListsRecentPlans(recent))
+      {
+        return;
+      }
+
+      StampedSystem reloaded = await Task.Run(() => SystemSessions.LoadSteady(store, recentPlans, folderPath, PlanFilesToStamp()));
+      if (!CanReload())
+      {
+        return;
+      }
+
+      UseReloaded(reloaded);
+    }
+    catch (Exception exception) when (exception is SystemFolderException or IOException or UnauthorizedAccessException)
+    {
+      return;
+    }
+  }
+
+  private bool ListsRecentPlans(IReadOnlyList<string> recent)
+  {
+    IEnumerable<PlanPlace> places = System.Plans.Select(plan => plan.Place);
+    HashSet<string> listed = FilesOutsidePlansFolder(places).ToHashSet(StringComparer.Ordinal);
+    return listed.SetEquals(recent);
+  }
+
+  private static IEnumerable<string> FilesOutsidePlansFolder(IEnumerable<PlanPlace> places)
+  {
+    return places
+      .Where(place => !place.IsInPlansFolder)
+      .Select(place => place.FilePath!);
   }
 
   // Another app on this machine may have set the code location or the pick between the two.
@@ -595,7 +740,7 @@ public sealed class OpenSystem
       return;
     }
 
-    FolderStamp stamp = store.StampOf(folderPath);
+    FolderStamp stamp = store.StampOf(folderPath, PlanFilesToStamp());
     if (stamp.Equals(LoadedStamp))
     {
       return;
@@ -603,7 +748,7 @@ public sealed class OpenSystem
 
     // Apply is synchronous and the desktop calls it on its UI thread, so the folder is read on a
     // worker thread: a read continuing on the blocked UI thread would never finish.
-    Task<StampedSystem> reading = Task.Run(() => SystemSessions.LoadSteady(store, folderPath));
+    Task<StampedSystem> reading = Task.Run(() => SystemSessions.LoadSteady(store, recentPlans, folderPath, PlanFilesToStamp()));
     StampedSystem reloaded = reading.GetAwaiter().GetResult();
     UseReloaded(reloaded);
   }
@@ -637,26 +782,119 @@ public sealed class OpenSystem
     }
   }
 
-  // The open plan follows a new ID.
+  // After a save, plan files written outside a plans folder go on this machine's recent plans for
+  // the system, and those deleted come off it.
+  private async Task UpdateRecentPlans(IEnumerable<ItemRef> filesWritten, IEnumerable<ItemRef> filesDeleted)
+  {
+    List<string> written = FilesOutsidePlansFolder(PlanPlacesOf(filesWritten)).ToList();
+    List<string> deleted = FilesOutsidePlansFolder(PlanPlacesOf(filesDeleted)).ToList();
+    if (FolderPath is null || written.Count + deleted.Count == 0)
+    {
+      return;
+    }
+
+    string systemFilePath = store.SystemFileIn(FolderPath);
+    foreach (string planFile in written)
+    {
+      await recentPlans.Note(systemFilePath, planFile);
+    }
+
+    foreach (string planFile in deleted)
+    {
+      await recentPlans.Forget(systemFilePath, planFile);
+    }
+  }
+
+  private static IEnumerable<PlanPlace> PlanPlacesOf(IEnumerable<ItemRef> files)
+  {
+    return files.Where(item => item.IsPlan).Select(item => item.PlanPlace!);
+  }
+
+  // Plan files outside the plans folder go on this machine's recent plans for the system, once
+  // it has a folder.
+  private async Task NoteRecent(IEnumerable<PlanPlace> places)
+  {
+    if (FolderPath is null)
+    {
+      return;
+    }
+
+    List<string> planFiles = FilesOutsidePlansFolder(places).ToList();
+
+    if (planFiles.Count == 0)
+    {
+      return;
+    }
+
+    string systemFilePath = store.SystemFileIn(FolderPath);
+    foreach (string planFile in planFiles)
+    {
+      await recentPlans.Note(systemFilePath, planFile);
+    }
+  }
+
+  // A file in this system's plans folder is named by its file name there; any other by its path.
+  private static PlanPlace PlaceOf(string fullPath, string? systemFolder)
+  {
+    string fileName = Path.GetFileName(fullPath);
+    PlanPlace inPlansFolder = PlanPlace.InPlansFolder(fileName);
+    string? plansFolderPath = inPlansFolder.FullPathIn(systemFolder);
+    if (plansFolderPath is not null && PathsAreSame(plansFolderPath, fullPath))
+    {
+      return inPlansFolder;
+    }
+
+    return PlanPlace.AtFile(fullPath);
+  }
+
+  private static bool PathsAreSame(string first, string second)
+  {
+    string firstFull = Path.GetFullPath(first);
+    string secondFull = Path.GetFullPath(second);
+    return string.Equals(firstFull, secondFull, StringComparison.Ordinal);
+  }
+
+  // The open plan follows its file when an edit renames it.
   private void FollowOpenPlan(ISystemChange change)
   {
-    if (change is EditPlanChange edit && edit.CurrentId == OpenPlanId)
+    if (change is EditPlanChange edit && edit.Place == OpenPlanPlace)
     {
-      OpenPlanId = edit.Id;
+      OpenPlanPlace = edit.NewPlace;
     }
+
+    if (change is MovePlanChange move && move.Place == OpenPlanPlace)
+    {
+      OpenPlanPlace = move.NewPlace;
+    }
+  }
+
+  private string TargetFolderFor(string? folderPath)
+  {
+    return folderPath ?? FolderPath
+      ?? throw new InvalidOperationException("A system's first save needs a folder.");
+  }
+
+  // A Save As whose write failed: the plan goes back to its old file, still open.
+  private void UndoMove(MovePlanChange move)
+  {
+    pendingChanges.Remove(move);
+    System.MovePlan(move.NewPlace, move.Place);
+    OpenPlanPlace = move.Place;
+    RaiseChanged(null);
   }
 
   // A plan deleted here, or gone after a reload, is closed before anyone hears of the change, and
   // the planned view is rebuilt from what's there now.
   private void RaiseChanged(ISystemChange? change, ChangeSummary? summary = null)
   {
-    bool openPlanIsGone = OpenPlanId is not null && System.Plans.All(plan => plan.Id != OpenPlanId);
+    bool openPlanIsGone = OpenPlanPlace is not null && !System.HasPlanAt(OpenPlanPlace);
     if (openPlanIsGone)
     {
-      OpenPlanId = null;
+      OpenPlanPlace = null;
     }
 
-    PlannedView = OpenPlanId is null ? null : OverlayMerge.Build(System, System.PlanWithId(OpenPlanId));
+    PlannedView = OpenPlanPlace is null ? null : OverlayMerge.Build(System, System.PlanAt(OpenPlanPlace));
+    UpdateWatches();
 
     SystemChangedEventArgs args = new SystemChangedEventArgs(change, summary);
     Changed?.Invoke(this, args);
@@ -725,9 +963,14 @@ public sealed class OpenSystem
 
   private List<ItemRef> GatherFilesToDelete(List<ItemRef> filesToWrite)
   {
+    // A plan moved by Save As keeps its old file, as it was last saved.
+    List<ItemRef> movedAway = pendingChanges
+      .OfType<MovePlanChange>()
+      .Select(move => ItemRef.ForPlan(move.Place))
+      .ToList();
     IEnumerable<ItemRef> writtenButGone = pendingChanges
       .SelectMany(change => change.FilesToWrite)
-      .Where(item => !ExistsNow(item));
+      .Where(item => !ExistsNow(item) && !movedAway.Contains(item));
 
     return pendingChanges
       .SelectMany(change => change.FilesToDelete)
@@ -756,7 +999,7 @@ public sealed class OpenSystem
 
     if (item.IsPlan)
     {
-      return System.Plans.Any(plan => plan.Id == item.PlanId);
+      return System.HasPlanAt(item.PlanPlace!);
     }
 
     Component? component = System.Components.FirstOrDefault(candidate => candidate.Id == item.ComponentId);

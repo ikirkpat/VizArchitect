@@ -22,6 +22,9 @@ public partial class MainWindow : Window
   /// <summary>The name of the File → Save menu item.</summary>
   public const string SaveMenuItemName = "SaveMenuItem";
 
+  /// <summary>The name of the File → Save As… menu item.</summary>
+  public const string SavePlanAsMenuItemName = "SavePlanAsMenuItem";
+
   /// <summary>The name of the File → Exit menu item.</summary>
   public const string ExitMenuItemName = "ExitMenuItem";
 
@@ -143,6 +146,7 @@ public partial class MainWindow : Window
     DataContext = viewModel;
     SetMenuShortcuts(viewModel);
     viewModel.CloseRequested += OnCloseRequested;
+    viewModel.BringToFrontRequested += OnBringToFrontRequested;
     Opened += OnOpened;
     Closing += OnClosing;
     AddHandler(PointerPressedEvent, OnPointerPressedAnywhere, RoutingStrategies.Tunnel);
@@ -157,6 +161,7 @@ public partial class MainWindow : Window
     SetShortcut(NewSystemMenuItem, new KeyGesture(Key.N, commandModifiers), viewModel.NewSystemCommand);
     SetShortcut(OpenSystemMenuItem, new KeyGesture(Key.O, commandModifiers), viewModel.OpenSystemCommand);
     SetShortcut(SaveMenuItem, new KeyGesture(Key.S, commandModifiers), viewModel.SaveCommand);
+    SetShortcut(SavePlanAsMenuItem, new KeyGesture(Key.S, commandModifiers | KeyModifiers.Alt), viewModel.SavePlanAsCommand);
 
     SetShortcut(
       EditSystemCodeLocationMenuItem,
@@ -189,6 +194,18 @@ public partial class MainWindow : Window
   {
     isCloseConfirmed = true;
     Close();
+  }
+
+  // A later launch handed over a plan file: the window comes back from the taskbar and to the
+  // front, so the user sees it open.
+  private void OnBringToFrontRequested(object? sender, EventArgs args)
+  {
+    if (WindowState == WindowState.Minimized)
+    {
+      WindowState = WindowState.Normal;
+    }
+
+    Activate();
   }
 
   // Closing can't wait for the user's answer, so it's cancelled, and the window closes again

@@ -32,7 +32,8 @@ reads its arguments, makes a `CommandCall` with `CliOptions.CallFrom`, and hands
 
 | Class | Commands |
 |---|---|
-| `SystemCommands` | `system show`, `create`, `edit` (with the plan options, through `PlanEdit`), `revert` |
+| `SystemCommands` | `system show`, `create`, `edit` |
+| `PlanCommands` | `plan list`, `show`, `start` (`--title`, `--description`, `--link`, `--path`), `edit` (`--new-id`, `--title`, `--description`, `--link`), `remove`, `copy` (`--overwrite`), `revert`: the plan is the first argument, an ID or a `.vap` path (`plan start` takes the new ID), read the way `--plan` is; they ignore `VIZARCHITECT_PLAN`. `start` and `edit` go through `PlanEdit`; `copy` runs through `SystemFolderRunner.Run` and takes no edit lock |
 | `ComponentCommands`, `ExternalSystemCommands` | `list`, `add`, `edit`, `remove`, `revert` |
 | `BuildUnitCommands` | `build-unit list`, `add`, `edit`, `remove`, `move`, `revert` |
 | `LinkCommands` | `link list`, `targets`, `add`, `remove`, `revert` |
@@ -64,8 +65,10 @@ by path, such as `components.id`), and `CommandFailures` the failure lists sever
 groups; `OptionNames` also holds the flow's `Uses`, `StepText` (`--step-text`, since `--text` is
 the global readable-output switch), `Branch` and `After`. `OptionNames.DiffsOnly` (`--diffs-only`) is used by `map show` and `flow show`; `map show` declares `CommandFailures.ReadRefusable`, since Core refuses a diffs-only read with no plan. `CliOptions` also holds the recursive
 `--plan` and `--no-plan`, resolved by `PlanChoice` (`--plan`, else `VIZARCHITECT_PLAN`, unless
-`--no-plan`). `PlanOptions` holds only `system edit`'s plan options (`--start-plan`,
-`--plan-title`, `--plan-description`, `--plan-link`, `--plan-new-id`, `--delete-plan`).
+`--no-plan`). `--plan` takes an ID or a `.vap` path, read into a `PlanArgument` (`Running/`) and
+kept as `CommandCall.Plan`. `PlanOptions` holds the options of `plan start` (`--title`,
+`--description`, `--link`, `--path`) and `plan edit` (`--new-id`, `--title`, `--description`,
+`--link`), read into a `PlanEdit`.
 `RevertVerb` builds each group's `revert`, `DetailOptions` reads `--detail name=value`, and
 `PlanningKinds` matches a `--kind` label to the owner's planning help.
 
@@ -82,8 +85,14 @@ machine's settings (no save, no lock); `Run` runs any work and maps Core's error
 `UnauthorizedAccessException` → `disk`). Every system it opens is closed afterwards.
 `SystemFilePathOf` gives the command's system file: the one `--system` names, or the current
 folder's one `.vas` file from `ISystemSessions.SystemFileIn`. It's called inside `Run`, so a missing
-or doubled file is a `folder` failure. With a plan in the call, it opens that plan right after
-opening the system, and hands its ID to `AnswerWriter` for every answer, success or failure.
+or doubled file is a `folder` failure. With a `.vap` plan and no `--system`, the system comes
+from the plan file's `systemFile` pointer (`ISystemSessions.PlanFileOf`). With a plan in the call,
+it opens that plan right after opening the system (a path plan through `IOpenSystem.OpenPlanFile`,
+an ID through `PlanLookup.InPlansFolder` and `OpenPlan`), and hands its ID and file to
+`AnswerWriter` for every answer, success or failure. The `plan` group's first argument goes
+through the same path as `--plan`. `PlansFolderFileOf` gives the file of a plan in the plans
+folder by ID, for `plan copy`; `FullPathOf` turns a typed path into a full one from the working
+folder.
 
 ### `ManPage`
 
@@ -101,8 +110,9 @@ plan item; link ends accept `node:` under a plan, a plan change's link item is
 `link:<source>-><target>`, a flow step is `<member> step <key>`, and a package's membership in a
 group is `package-in-group:<name>`); `LinkText` holds a link's five parts as typed;
 `SessionToken` picks `--session` or `VIZARCHITECT_SESSION`; `OptionalText` reads optional text
-(blank means none, left out of an edit keeps what's there); `CommandCall` is how a command was
-called (folder, text, output, session).
+(blank means none, left out of an edit keeps what's there); `PlanArgument` is a plan as typed, an
+ID or a `.vap` path (`IsFile`, `Id`, `FullPath`); `CommandCall` is how a command was
+called (folder, text, output, session, plan).
 
 ## Output (`Output/`, `Text/`)
 
@@ -114,7 +124,8 @@ on; `BoxOutput.Code` is a `CodeOutput` (`File`, `Path`, `Line`, `Problem`) from 
 `CodeSpotDto`, null when the box has nothing to open): plain strings, numbers, booleans and lists, with scopes and boxes written by `ScopeText` and
 enums in camelCase. List results are wrapped (`ComponentsOutput`, …), single results too
 (`SingleComponentOutput`, …), and a command with nothing to report prints `EmptyOutput` (`{}`).
-Plans add `PlanOutput`, `PlanSummaryOutput`, `PlanChangeOutput`, `PackageOutput`,
+Plans add `PlanListOutput` (`PlanListOf`), `PlanShowOutput` (`PlanShowOf`), `RemovedPlanOutput`
+(`RemovedPlanOf`), `CopiedPlanOutput` (`CopiedPlanOf`), `PlanChangeOutput`, `PackageOutput`,
 `PlanningKindOutput` and `PlanningDetailOutput`; `PlanStatusText` writes an item's `planStatus`
 and `planProblem`. `flow show` prints a `FlowOutput` (the member, its path, the root node and
 the class boxes): each node a `FlowNodeOutput` (path, copy key, kind, name, text, what it uses,
@@ -126,9 +137,9 @@ location as the same `code` object a map box has), and each class box a `FlowCla
 
 ### `AnswerWriter`
 
-Prints `{ ok: true, planId?, result }` or `{ ok: false, planId?, error: { kind, message, lock? } }` as indented
+Prints `{ ok: true, planId?, planFile?, result }` or `{ ok: false, planId?, planFile?, error: { kind, message, lock? } }` as indented
 camelCase JSON, leaving out nulls, or, with `--text`, the same content as indented `name: value`
-lines, after a `plan: <id>` line under a plan. It owns the exit codes: 0 ok, 1 error, 2 usage. `ErrorKinds` holds the five kinds. `Page` prints
+lines, after a `plan: <id>` line (and a `plan file: <path>` line) under a plan. It owns the exit codes: 0 ok, 1 error, 2 usage. `ErrorKinds` holds the five kinds. `Page` prints
 text as is, for `man` without `--json`.
 
 ### `CliText`

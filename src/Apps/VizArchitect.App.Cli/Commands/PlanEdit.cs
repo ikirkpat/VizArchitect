@@ -6,90 +6,49 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.App.Cli.Commands;
 
 /// <summary>
-/// What <c>system edit</c>'s plan options ask for: start a plan, change the plan given with
-/// <c>--plan</c>, delete it, or nothing. Options left out keep what the plan has.
+/// What the options of <c>plan start</c> or <c>plan edit</c> ask for. Options left out keep what
+/// the plan has.
 /// </summary>
-/// <param name="StartPlanId">The ID to start a plan with, or null.</param>
 /// <param name="NewId">A new ID for the plan, or null.</param>
 /// <param name="Title">The plan's title, or null.</param>
 /// <param name="Description">The plan's description, or null; blank clears it.</param>
 /// <param name="Links">The plan's links; none keeps the plan's.</param>
-/// <param name="IsDelete">Whether to delete the plan.</param>
+/// <param name="Path">Where a new plan's file goes, as typed: a folder or a <c>.vap</c> file, or null.</param>
 public sealed record PlanEdit(
-  string? StartPlanId,
   string? NewId,
   string? Title,
   string? Description,
   IReadOnlyList<string> Links,
-  bool IsDelete)
+  string? Path)
 {
-  /// <summary>Whether any plan option was given.</summary>
-  public bool IsAny => StartPlanId is not null || IsDelete || ChangesDetails;
-
   private bool ChangesDetails => NewId is not null || Title is not null || Description is not null || Links.Count > 0;
 
   /// <summary>
-  /// Does what the options ask for.
+  /// Starts a plan and opens it.
   /// </summary>
   /// <param name="openSystem">The open system.</param>
-  /// <param name="planId">The plan given with <c>--plan</c>, or null.</param>
-  /// <exception cref="FormatException">The options don't go together.</exception>
-  /// <exception cref="DomainRuleException">Core refused the change, or there's no such plan.</exception>
-  public void ApplyTo(IOpenSystem openSystem, string? planId)
+  /// <param name="id">The new plan's ID.</param>
+  /// <param name="filePath">The full path of its file, or null for the plans folder.</param>
+  /// <exception cref="DomainRuleException">Core refused the plan.</exception>
+  public void Start(IOpenSystem openSystem, ItemId id, string? filePath)
   {
-    RequireOptionsGoTogether(planId);
-    if (StartPlanId is not null)
-    {
-      Start(openSystem);
-      return;
-    }
-
-    if (planId is null)
-    {
-      return;
-    }
-
-    ItemId id = ItemId.Parse(planId);
-    if (IsDelete)
-    {
-      openSystem.DeletePlan(id);
-      return;
-    }
-
-    Edit(openSystem, id);
-  }
-
-  private void RequireOptionsGoTogether(string? planId)
-  {
-    if (StartPlanId is not null && planId is not null)
-    {
-      throw new FormatException(CliText.StartPlanWithPlanReason);
-    }
-
-    if (IsDelete && (StartPlanId is not null || ChangesDetails))
-    {
-      throw new FormatException(CliText.DeletePlanWithOthersReason);
-    }
-
-    bool changesAPlan = IsDelete || ChangesDetails;
-    if (changesAPlan && StartPlanId is null && planId is null)
-    {
-      throw new FormatException(CliText.PlanOptionsNeedAPlanReason);
-    }
-  }
-
-  private void Start(IOpenSystem openSystem)
-  {
-    ItemId id = ItemId.Parse(StartPlanId!);
     string? description = OptionalText.Of(Description);
-    openSystem.StartPlan(id, Title ?? string.Empty, description, Links);
+    openSystem.StartPlan(id, Title ?? string.Empty, description, Links, filePath);
   }
 
-  private void Edit(IOpenSystem openSystem, ItemId currentId)
+  /// <summary>
+  /// Changes the open plan.
+  /// </summary>
+  /// <exception cref="FormatException">No option was given.</exception>
+  /// <exception cref="DomainRuleException">Core refused the change.</exception>
+  public void Edit(IOpenSystem openSystem)
   {
-    PlanDto current = openSystem.Plans.FirstOrDefault(plan => plan.Id == currentId)
-      ?? throw new DomainRuleException(string.Format(CliText.NoPlanFormat, currentId));
+    if (!ChangesDetails)
+    {
+      throw new FormatException(CliText.PlanEditNeedsAnOptionReason);
+    }
 
+    PlanDto current = openSystem.Plans.First(plan => plan.Ref == openSystem.OpenPlanRef);
     ItemId id = current.Id;
     if (NewId is not null)
     {
@@ -103,6 +62,6 @@ public sealed record PlanEdit(
       links = Links;
     }
 
-    openSystem.EditPlan(currentId, id, Title ?? current.Title, description, links);
+    openSystem.EditPlan(current.Ref, id, Title ?? current.Title, description, links);
   }
 }

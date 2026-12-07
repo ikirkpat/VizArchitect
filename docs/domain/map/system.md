@@ -85,10 +85,11 @@ another system it talks to, with nothing below it. The product notes call these 
 - **is described by** [System File](../storage/system-file.md) — named after its ID
 - **has one** [Code Location](../storage/code-location.md) — optional; where the system's code is
 - **has many** [Plan](../planning/plan.md) — planned changes, kept as a difference from the actual
-  state
+  state: those in its plans folder, and its recent plans on each machine
+- **has** [Recent Plans](../planning/recent-plans.md) — per machine
 - **is changed by** [Plan Change](../planning/plan-change.md) — its details
 
-**Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 001](../../../specs/001-initialize-system-components/request.md),
+**Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 017](../../../specs/017-plans-outside-system-folder/request.md), [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Request 013](../../../specs/013-system-file-extension/request.md),

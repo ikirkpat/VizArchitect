@@ -3,10 +3,12 @@ using VizArchitect.Core.Api;
 using VizArchitect.Core.ApiAdapters;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Settings;
+using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Core.Tests.Fakes;
 using VizArchitect.Domain.Common;
+using PlanPlace = VizArchitect.Core.Planning.PlanPlace;
 
 namespace VizArchitect.Core.Tests.ApiAdapters;
 
@@ -15,6 +17,8 @@ public class OpenSystemApiPlanTests
   private const string SavedFolderPath = "/systems/shop";
 
   private static readonly ItemId PlanId = ItemId.Parse("add-payments");
+  private static readonly PlanRef PlanFile = PlanRef.ForPlansFolder("add-payments.vap");
+  private static readonly DateTimeOffset StartedAt = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
   private static readonly ItemId Orders = ItemId.Parse("orders");
   private static readonly ItemId Payments = ItemId.Parse("payments");
   private static readonly ItemId ApiId = ItemId.Parse("api");
@@ -39,6 +43,82 @@ public class OpenSystemApiPlanTests
     Assert.Single(openSystem.System.Plans);
     Assert.Equal(PlanId, openSystem.OpenPlanId);
     Assert.True(api.HasUnsavedChanges);
+  }
+
+  [Fact]
+  public async Task StartPlan_WithAFilePath_SavesThePlanAtThatFile()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    OpenSystemApi api = NewSavedApi(store, system);
+    string filePath = Path.Combine(Path.GetTempPath(), "archive", "payments.vap");
+
+    // When
+    api.StartPlan(PlanId, "Add payments", null, Links, filePath);
+    await api.Save(null);
+
+    // Then
+    PlanPlace place = PlanPlace.AtFile(filePath);
+    FakeSystemFolderStore.SaveCall save = Assert.Single(store.SaveCalls);
+    Assert.Contains(ItemRef.ForPlan(place), save.FilesToWrite);
+    Assert.Equal(PlanRef.ForFile(filePath), api.OpenPlanRef);
+  }
+
+  [Fact]
+  public async Task OpenPlanFile_AFileElsewhere_AttachesAndOpensIt()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    string planFile = Path.GetFullPath("/archive/payments.vap");
+    store.PutPlanFile(planFile, new Core.Planning.Plan(PlanId, "Add payments", null, Links, StartedAt, StartedAt));
+    OpenSystemApi api = NewSavedApi(store, new SoftwareSystem(ItemId.Parse("shop"), "Shop", null));
+
+    // When
+    await api.OpenPlanFile(planFile);
+
+    // Then
+    PlanDto plan = Assert.Single(api.Plans);
+    Assert.Equal(PlanRef.ForFile(planFile), plan.Ref);
+    Assert.Equal(planFile, plan.FilePath);
+    Assert.Equal(PlanRef.ForFile(planFile), api.OpenPlanRef);
+    Assert.False(api.HasUnsavedChanges);
+  }
+
+  [Fact]
+  public async Task OpenPlanFile_AFileInThisSystemsPlansFolder_OpensThatPlan()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddPlan(PlanId, "Add payments", null, Links, StartedAt);
+    OpenSystemApi api = NewSavedApi(new FakeSystemFolderStore(), system);
+    string planFile = Path.Combine(SavedFolderPath, "plans", "add-payments.vap");
+
+    // When
+    await api.OpenPlanFile(planFile);
+
+    // Then
+    Assert.Single(api.Plans);
+    Assert.Equal(PlanFile, api.OpenPlanRef);
+  }
+
+  [Fact]
+  public async Task OpenPlanFile_SameIdAsAFolderPlan_ListsBoth()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    string planFile = Path.GetFullPath("/archive/add-payments.vap");
+    store.PutPlanFile(planFile, new Core.Planning.Plan(PlanId, "Add payments (old)", null, Links, StartedAt, StartedAt));
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddPlan(PlanId, "Add payments", null, Links, StartedAt);
+    OpenSystemApi api = NewSavedApi(store, system);
+
+    // When
+    await api.OpenPlanFile(planFile);
+
+    // Then
+    Assert.Equal(new[] { PlanFile, PlanRef.ForFile(planFile) }, api.Plans.Select(plan => plan.Ref));
+    Assert.Equal(PlanRef.ForFile(planFile), api.OpenPlanRef);
   }
 
   [Fact]
@@ -72,7 +152,7 @@ public class OpenSystemApiPlanTests
     ItemId newId = ItemId.Parse("card-payments");
 
     // When
-    api.EditPlan(PlanId, newId, "Card payments", "Cards only", Array.Empty<string>());
+    api.EditPlan(PlanFile, newId, "Card payments", "Cards only", Array.Empty<string>());
 
     // Then
     PlanDto plan = Assert.Single(api.Plans);
@@ -92,7 +172,7 @@ public class OpenSystemApiPlanTests
     api.StartPlan(PlanId, "Add payments", null, Links);
 
     // When
-    api.DeletePlan(PlanId);
+    api.DeletePlan(PlanFile);
 
     // Then
     Assert.Empty(api.Plans);
@@ -114,7 +194,8 @@ public class OpenSystemApiPlanTests
 
     // Then
     Assert.Equal(2, plans.Count);
-    Assert.Equal(new PlanDto(PlanId, "Add payments", "Cards", Links, now, now), plans[0]);
+    PlanDto expected = new PlanDto(PlanId, "Add payments", "Cards", Links, now, now, PlanFile, null);
+    Assert.Equal(expected, plans[0]);
     Assert.Equal("Split orders", plans[1].Title);
   }
 
@@ -129,11 +210,11 @@ public class OpenSystemApiPlanTests
     OpenSystemApi api = NewApi(openSystem);
 
     // When
-    api.OpenPlan(PlanId);
+    api.OpenPlan(PlanFile);
     ItemId? openedId = api.OpenPlanId;
     api.ClosePlan();
     ItemId? closedId = api.OpenPlanId;
-    api.DeletePlan(PlanId);
+    api.DeletePlan(PlanFile);
     api.DiscardUnsavedChanges();
 
     // Then
@@ -156,7 +237,7 @@ public class OpenSystemApiPlanTests
 
     // Then
     Assert.Empty(openSystem.System.Components);
-    Assert.Single(openSystem.System.PlanWithId(PlanId).Entries);
+    Assert.Single(openSystem.System.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
     Assert.Contains(api.Current.Components, component => component.Id == Payments);
   }
 
@@ -332,7 +413,7 @@ public class OpenSystemApiPlanTests
 
     // Then
     Assert.NotNull(openSystem.System.BuildUnitWithId(Orders, ApiId).Code);
-    Assert.Empty(openSystem.System.PlanWithId(PlanId).Entries);
+    Assert.Empty(openSystem.System.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
     Assert.True(api.Current.Components[0].BuildUnits[0].HasCode);
   }
 
@@ -639,7 +720,7 @@ public class OpenSystemApiPlanTests
     api.RevertPlanItem(PlanItemRef.ForComponent(Payments));
 
     // Then
-    Assert.Empty(openSystem.System.PlanWithId(PlanId).Entries);
+    Assert.Empty(openSystem.System.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
     Assert.DoesNotContain(api.Current.Components, component => component.Id == Payments);
   }
 
@@ -704,7 +785,7 @@ public class OpenSystemApiPlanTests
     api.RevertPlanItem(PlanItemRef.ForFlowStep(step.Member, step.Key));
 
     // Then
-    Assert.Empty(openSystem.System.PlanWithId(PlanId).Entries);
+    Assert.Empty(openSystem.System.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
   }
 
   [Fact]
@@ -790,6 +871,14 @@ public class OpenSystemApiPlanTests
     return new OpenSystem(system, null, CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings()), Editor.Desktop());
   }
 
+  private static OpenSystemApi NewSavedApi(FakeSystemFolderStore store, SoftwareSystem system)
+  {
+    store.PutSystem(SavedFolderPath, system);
+    OpenSystemPorts ports = CorePorts.With(store, new FakeCodeLocationSettings());
+    OpenSystem openSystem = new OpenSystem(system, SavedFolderPath, ports, Editor.Desktop());
+    return NewApi(openSystem);
+  }
+
   internal static OpenSystemApi NewApi(OpenSystem openSystem)
   {
     IReadOnlyList<ICodeAdapter> adapters = new ICodeAdapter[] { new FakeCodeAdapter() };
@@ -839,7 +928,7 @@ public class OpenSystemApiPlanTests
     api.RemovePackageGroup(loggingId);
 
     // Then
-    Assert.Empty(openSystem.System.PlanWithId(PlanId).Entries);
+    Assert.Empty(openSystem.System.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
     Assert.Empty(api.Current.PackageGroups);
   }
 
@@ -862,7 +951,7 @@ public class OpenSystemApiPlanTests
     api.RevertPlanItem(PlanItemRef.ForPackageGroup(loggingId));
 
     // Then
-    Assert.Empty(openSystem.System.PlanWithId(PlanId).Entries);
+    Assert.Empty(openSystem.System.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
     Assert.Empty(api.Current.PackageGroups);
   }
 
@@ -882,7 +971,7 @@ public class OpenSystemApiPlanTests
     api.RevertPlanItem(PlanItemRef.ForPackageGroup(logId));
 
     // Then
-    Core.Planning.Entries.PlanEntry kept = Assert.Single(openSystem.System.PlanWithId(PlanId).Entries);
+    Core.Planning.Entries.PlanEntry kept = Assert.Single(openSystem.System.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
     Assert.Equal(Core.Planning.PlanItemRef.ForPackageMembership("Dapper"), kept.Item);
     PackageGroupDto group = Assert.Single(api.Current.PackageGroups);
     Assert.Equal(loggingId, group.Id);
@@ -905,7 +994,7 @@ public class OpenSystemApiPlanTests
     api.RevertPlanItem(PlanItemRef.ForPackageGroup(logId));
 
     // Then
-    Assert.Empty(openSystem.System.PlanWithId(PlanId).Entries);
+    Assert.Empty(openSystem.System.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
     PackageGroupDto group = Assert.Single(api.Current.PackageGroups);
     Assert.Equal(loggingId, group.Id);
     Assert.Equal(new[] { "Serilog", "Dapper" }, group.PackageNames);
@@ -930,7 +1019,7 @@ public class OpenSystemApiPlanTests
     api.RevertPlanItem(PlanItemRef.ForPackageMembership("NLog"));
 
     // Then
-    Assert.Equal(2, openSystem.System.PlanWithId(PlanId).Entries.Count);
+    Assert.Equal(2, openSystem.System.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries.Count);
     Assert.Equal(new[] { "Serilog" }, Assert.Single(api.Current.PackageGroups).PackageNames);
   }
 
@@ -951,7 +1040,7 @@ public class OpenSystemApiPlanTests
     api.RemoveItems(new[] { PlanItemRef.ForComponent(componentId), PlanItemRef.ForExternalSystem(ItemId.Parse("stripe")) });
 
     // Then
-    Assert.Equal(2, openSystem.System.PlanWithId(PlanId).Entries.Count);
+    Assert.Equal(2, openSystem.System.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries.Count);
     Assert.Contains(api.Current.Components, component => component.Id == componentId);
     ChangeSummaryDto summary = Assert.Single(summaries)!;
     Assert.Equal(ChangeAction.Removed, summary.Action);
@@ -980,7 +1069,7 @@ public class OpenSystemApiPlanTests
 
     // Then
     Assert.Empty(openSystem.System.PackageGroups);
-    Assert.Equal(3, openSystem.System.PlanWithId(PlanId).Entries.Count);
+    Assert.Equal(3, openSystem.System.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries.Count);
     PackageGroupDto group = Assert.Single(api.Current.PackageGroups);
     Assert.Equal(new[] { "Serilog", "NLog" }, group.PackageNames);
     Assert.Equal(PlanStatus.New, Assert.Single(group.PlanStatus!.Value.Statuses));
@@ -1007,7 +1096,7 @@ public class OpenSystemApiPlanTests
 
     // Then
     Assert.Equal(new[] { "Serilog" }, openSystem.System.PackageGroups[0].PackageNames);
-    Assert.Single(openSystem.System.PlanWithId(PlanId).Entries);
+    Assert.Single(openSystem.System.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
     Assert.Empty(Assert.Single(api.Current.PackageGroups).PackageNames);
     ChangeSummaryDto summary = Assert.Single(summaries)!;
     Assert.Equal(ChangeAction.LeftGroup, summary.Action);

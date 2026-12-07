@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.Core.Api;
-using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
@@ -16,7 +15,7 @@ public partial class PlanChangesViewModel : ObservableObject
   private readonly IDialogService dialogs;
   private readonly Action<PlanChangeDto> jump;
   private readonly PlanChangeExpansion expansion = new PlanChangeExpansion();
-  private ItemId? listedPlanId;
+  private PlanRef? listedPlan;
 
   [ObservableProperty]
   private bool isShown;
@@ -57,19 +56,19 @@ public partial class PlanChangesViewModel : ObservableObject
   public void Reload()
   {
     Items.Clear();
-    PlanDto? plan = openSystem.Plans.FirstOrDefault(candidate => candidate.Id == openSystem.OpenPlanId);
+    PlanDto? plan = openSystem.Plans.FirstOrDefault(candidate => candidate.Ref == openSystem.OpenPlanRef);
     if (plan is null)
     {
       Header = string.Empty;
       IsShown = false;
-      listedPlanId = null;
+      listedPlan = null;
       return;
     }
 
-    if (plan.Id != listedPlanId)
+    if (plan.Ref != listedPlan)
     {
       expansion.Forget();
-      listedPlanId = plan.Id;
+      listedPlan = plan.Ref;
     }
 
     Header = plan.Title;

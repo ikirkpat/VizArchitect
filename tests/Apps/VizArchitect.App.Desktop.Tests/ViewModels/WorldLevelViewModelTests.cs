@@ -517,8 +517,8 @@ public class WorldLevelViewModelTests
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
     ItemId planId = ItemId.Parse("tidy");
-    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
-    openSystem.OpenPlan(planId);
+    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
     openSystem.OutsideDiffsSystems.Add(EmailId);
     openSystem.OutsideDiffsSystems.Add(openSystem.Current.Id);
 

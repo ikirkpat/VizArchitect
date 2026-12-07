@@ -1,3 +1,4 @@
+using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Fakes;
@@ -16,7 +17,7 @@ public class PlanDialogViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
-    PlanDialogViewModel dialog = PlanDialogViewModel.ForNew(openSystem);
+    PlanDialogViewModel dialog = PlanDialogViewModel.ForNew(openSystem, new ScriptedDialogService());
     dialog.IdText = "add-payments";
     dialog.PlanTitle = "Add payments";
     dialog.Description = "Take cards";
@@ -43,7 +44,7 @@ public class PlanDialogViewModelTests
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
     string reason = "A plan needs a title.";
     openSystem.FailNextWith(reason);
-    PlanDialogViewModel dialog = PlanDialogViewModel.ForNew(openSystem);
+    PlanDialogViewModel dialog = PlanDialogViewModel.ForNew(openSystem, new ScriptedDialogService());
     dialog.IdText = "add-payments";
 
     // When
@@ -56,11 +57,54 @@ public class PlanDialogViewModelTests
   }
 
   [Fact]
+  public async Task ForNew_SaveTo_PicksAFileAndStartsThePlanThere()
+  {
+    // Given
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerPlanFileToSave("/archive/add-payments.vap");
+    PlanDialogViewModel dialog = PlanDialogViewModel.ForNew(openSystem, dialogs);
+    dialog.IdText = "add-payments";
+    dialog.PlanTitle = "Add payments";
+
+    // When
+    await dialog.BrowseSaveToCommand.ExecuteAsync(null);
+    bool isClosing = dialog.Confirm();
+
+    // Then
+    Assert.True(isClosing);
+    Assert.Equal("add-payments.vap", Assert.Single(dialogs.PlanFilePicks).SuggestedName);
+    Assert.Equal("/archive/add-payments.vap", dialog.SaveToPath);
+    Assert.Equal(PlanRef.ForFile("/archive/add-payments.vap"), Assert.Single(openSystem.Plans).Ref);
+  }
+
+  [Fact]
+  public async Task ForNew_SaveToBackedOut_KeepsThePlansFolder()
+  {
+    // Given
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerPlanFileToSave(null);
+    PlanDialogViewModel dialog = PlanDialogViewModel.ForNew(openSystem, dialogs);
+    dialog.IdText = "add-payments";
+    dialog.PlanTitle = "Add payments";
+
+    // When
+    await dialog.BrowseSaveToCommand.ExecuteAsync(null);
+    bool isClosing = dialog.Confirm();
+
+    // Then
+    Assert.True(isClosing);
+    Assert.Equal((null, DialogText.PlansFolderSaveTo), (dialog.SaveToPath, dialog.SaveToText));
+    Assert.Equal(FakePlans.InPlansFolder(PlanId), Assert.Single(openSystem.Plans).Ref);
+  }
+
+  [Fact]
   public void Edit_FillsTheFieldsFromTheOpenPlan()
   {
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
-    PlanDto plan = new PlanDto(PlanId, "Add payments", "Take cards", new[] { "a", "b" }, StartedAt, StartedAt);
+    PlanDto plan = new PlanDto(PlanId, "Add payments", "Take cards", new[] { "a", "b" }, StartedAt, StartedAt, FakePlans.InPlansFolder(PlanId), null);
     openSystem.StartWithPlans(plan);
 
     // When

@@ -54,7 +54,7 @@ public static class SampleSystem
   public static FakeOpenSystem PutInWithAPlan(FakeSystemSessions sessions)
   {
     FakeOpenSystem openSystem = PutIn(sessions);
-    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(PlanId), null));
     return openSystem;
   }
 

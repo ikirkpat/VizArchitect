@@ -2,7 +2,6 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:text="using:VizArchitect.App.Desktop.Text"
         xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
-        xmlns:api="using:VizArchitect.Core.Api"
         x:Class="VizArchitect.App.Desktop.Views.OpenPlanDialog"
         x:DataType="vm:OpenPlanDialogViewModel"
         Title="{x:Static text:DialogText.OpenPlanTitle}"
@@ -17,14 +16,27 @@
              Height="200"
              DoubleTapped="OnOk">
       <ListBox.ItemTemplate>
-        <DataTemplate x:DataType="api:PlanDto">
-          <TextBlock Text="{Binding Title}" />
+        <DataTemplate x:DataType="vm:OpenPlanChoice">
+          <StackPanel>
+            <TextBlock Text="{Binding Title}" />
+            <TextBlock Text="{Binding Path}"
+                       FontSize="11"
+                       Opacity="0.7"
+                       TextTrimming="PathSegmentEllipsis"
+                       IsVisible="{Binding Path, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
         </DataTemplate>
       </ListBox.ItemTemplate>
     </ListBox>
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button Content="{x:Static text:DialogText.OpenPlanConfirm}" IsDefault="True" Click="OnOk" />
-      <Button Content="{x:Static text:DialogText.Cancel}" IsCancel="True" Click="OnCancel" />
-    </StackPanel>
+    <DockPanel>
+      <Button x:Name="BrowseButton"
+              DockPanel.Dock="Left"
+              Content="{x:Static text:DialogText.BrowseButton}"
+              Command="{Binding BrowseCommand}" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button Content="{x:Static text:DialogText.OpenPlanConfirm}" IsDefault="True" Click="OnOk" />
+        <Button Content="{x:Static text:DialogText.Cancel}" IsCancel="True" Click="OnCancel" />
+      </StackPanel>
+    </DockPanel>
   </StackPanel>
 </Window>

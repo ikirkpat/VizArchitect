@@ -1,8 +1,8 @@
 namespace VizArchitect.Core.Storage;
 
 /// <summary>
-/// Says when files in a folder (or its subfolders) were written, so an open system can notice what
-/// other apps save.
+/// Says when files in a folder (or its subfolders), or one file, were written, so an open system can
+/// notice what other apps save.
 /// </summary>
 public interface IFolderWatcher
 {
@@ -12,4 +12,11 @@ public interface IFolderWatcher
   /// </summary>
   /// <returns>Disposing it stops the watch.</returns>
   IDisposable Watch(string folderPath, Action touched);
+
+  /// <summary>
+  /// Starts watching one file. <paramref name="touched"/> is called once writes to it settle, on a
+  /// worker thread. Other files in its folder are ignored.
+  /// </summary>
+  /// <returns>Disposing it stops the watch.</returns>
+  IDisposable WatchFile(string filePath, Action touched);
 }

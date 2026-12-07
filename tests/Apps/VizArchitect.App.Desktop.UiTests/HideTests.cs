@@ -168,8 +168,8 @@ public class HideTests
     openSystem.ScriptCodeMap(CodeScopeRef.ForSystem(), new CodeMapDto(new[] { ordersBox, billingBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
     openSystem.OutsideDiffs.Add(billing);
     ItemId planId = ItemId.Parse("add-payments");
-    openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
-    openSystem.OpenPlan(planId);
+    openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
     Dispatcher.UIThread.RunJobs();
   }
 

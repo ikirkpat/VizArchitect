@@ -403,8 +403,8 @@ public class SystemLevelViewModelTests
     CodeBoxDto billingBox = new CodeBoxDto(billing, "Billing", "«component»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
     openSystem.ScriptCodeMap(CodeScopeRef.ForSystem(), new CodeMapDto(new[] { ordersBox, billingBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
     ItemId planId = ItemId.Parse("tidy");
-    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
-    openSystem.OpenPlan(planId);
+    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
     openSystem.OutsideDiffs.Add(billing);
 
     // When

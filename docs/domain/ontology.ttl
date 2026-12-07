@@ -114,11 +114,15 @@
 # Planning
 :Plan a owl:Class ;
     rdfs:label "Plan" ;
-    rdfs:comment "A named set of proposed changes to one system, kept in its system folder as a difference from its actual state, which a planner starts, changes and deletes and a reviewer opens to see the system as if the changes were built." .
+    rdfs:comment "A named set of proposed changes to one system, kept in a plan file (in its system folder by default, or anywhere a planner saves it) as a difference from its actual state, which a planner starts, changes and deletes and a reviewer opens to see the system as if the changes were built." .
 
 :PlanChange a owl:Class ;
     rdfs:label "Plan Change" ;
     rdfs:comment "One thing a plan adds, removes, modifies, renames or moves on the map, or changes in a method's flow, marked by its plan status, shown in that status's color on the map and in the plan's change list, and flagged when it no longer lines up with the actual state." .
+
+:RecentPlans a owl:Class ;
+    rdfs:label "Recent Plans" ;
+    rdfs:comment "The plan files kept outside a system's plans folder that this machine opened, started, saved or copied most recently for that system, up to 10, listed with the system's plans by both apps." .
 
 # Storage
 :CodeLocation a owl:Class ;
@@ -129,13 +133,17 @@
     rdfs:label "Edit Lock" ;
     rdfs:comment "Which app may change a system right now: one app at a time holds it, and while one does, every other app can only read the system." .
 
+:PlanFile a owl:Class ;
+    rdfs:label "Plan File" ;
+    rdfs:comment "The .vap file that holds one plan, kept in its system folder's plans folder or anywhere a planner saves it, pointing by a relative path to the system file it belongs to, which is only the default system to open it with." .
+
 :SystemFile a owl:Class ;
     rdfs:label "System File" ;
     rdfs:comment "The one .vas (VizArchitect System) file at the top of a system folder, named after the system's ID, that describes the system and that people open to open it." .
 
 :SystemFolder a owl:Class ;
     rdfs:label "System Folder" ;
-    rdfs:comment "The folder that holds one system's system file, details, actual state and plans, and that people share to give someone the system." .
+    rdfs:comment "The folder that holds one system's system file, details, actual state and the plans saved in its plans folder, and that people share to give someone the system." .
 
 # Tools
 :CodeEditor a owl:Class ;
@@ -516,6 +524,11 @@
     rdfs:domain :System ;
     rdfs:range :Plan .
 
+:hasRecentPlans a owl:ObjectProperty ;
+    rdfs:label "has" ;
+    rdfs:domain :System ;
+    rdfs:range :RecentPlans .
+
 :hasSourceIntegrationPoints a owl:ObjectProperty ;
     rdfs:label "has many" ;
     rdfs:domain :BuildUnit ;
@@ -541,10 +554,10 @@
     rdfs:domain :SystemFolder ;
     rdfs:range :ExternalSystem .
 
-:holdsPlans a owl:ObjectProperty ;
+:holdsPlanFiles a owl:ObjectProperty ;
     rdfs:label "holds many" ;
     rdfs:domain :SystemFolder ;
-    rdfs:range :Plan .
+    rdfs:range :PlanFile .
 
 :holdsSystem a owl:ObjectProperty ;
     rdfs:label "holds one" ;
@@ -596,6 +609,11 @@
     rdfs:domain :PlanChange ;
     rdfs:range :ActualState .
 
+:isKeptInPlanFile a owl:ObjectProperty ;
+    rdfs:label "is kept in" ;
+    rdfs:domain :Plan ;
+    rdfs:range :PlanFile .
+
 :isKeptInStepWithMemberUse a owl:ObjectProperty ;
     rdfs:label "is kept in step with" ;
     rdfs:domain :Integration ;
@@ -640,6 +658,11 @@
     rdfs:label "makes many" ;
     rdfs:domain :Member ;
     rdfs:range :MemberUse .
+
+:mayBeOnRecentPlans a owl:ObjectProperty ;
+    rdfs:label "may be on" ;
+    rdfs:domain :Plan ;
+    rdfs:range :RecentPlans .
 
 :memberHasMethodFlow a owl:ObjectProperty ;
     rdfs:label "has one" ;
@@ -790,6 +813,11 @@
     rdfs:label "points to" ;
     rdfs:domain :SystemFolder ;
     rdfs:range :CodeLocation .
+
+:pointsToSystemFile a owl:ObjectProperty ;
+    rdfs:label "points to" ;
+    rdfs:domain :PlanFile ;
+    rdfs:range :SystemFile .
 
 :readsBuildUnit a owl:ObjectProperty ;
     rdfs:label "reads" ;

@@ -7,26 +7,29 @@ exists. The system itself never changes under a plan; the plan holds only what's
 ## Start a plan
 
 ```console
-$ vizarchitect system edit --start-plan add-payments --plan-title "Add payments" --plan-link https://tickets.example/PAY-1
-{ "ok": true, "planId": "add-payments", "result": { "id": "shop", "name": "Shop", "codeGrouping": "namespace",
-  "plan": { "id": "add-payments", "title": "Add payments", "links": ["https://tickets.example/PAY-1"], "createdAt": "2026-12-01T09:00:00-05:00", "updatedAt": "2026-12-01T09:00:00-05:00" } } }
+$ vizarchitect plan start add-payments --title "Add payments" --link https://tickets.example/PAY-1
+{ "ok": true, "planId": "add-payments", "planFile": "/home/me/systems/shop/plans/add-payments.vap", "result": {
+  "id": "add-payments", "title": "Add payments", "links": ["https://tickets.example/PAY-1"], "createdAt": "2026-12-01T09:00:00-05:00", "updatedAt": "2026-12-01T09:00:00-05:00",
+  "file": "/home/me/systems/shop/plans/add-payments.vap", "recent": false, "changes": [] } }
 $ export VIZARCHITECT_PLAN=add-payments
 ```
 
-`system show` lists every plan as `plans`.
+A plan is saved as its own file, `<id>.vap`. By default it goes in the system's plans folder
+(`plans/` beside the system file). `--path` puts it somewhere else: give a folder for `<id>.vap`
+in it, or a `.vap` file. A file that's already there fails as `rule`.
 
-## Work under a plan
+`plan list` lists the plans in the plans folder, then the plan files outside it that this machine
+has used recently (`recent: true`).
 
-Pass `--plan <id>` to each command, or set `VIZARCHITECT_PLAN`. `--no-plan` turns it off for one
-command. Under a plan:
+## Name a plan
 
-- **Reads show the system as planned.** Every item carries `planStatus`, such as `["new"]` or
-  `["renamed", "moved"]`, and the answer carries `planId`.
-- **Changes go into the plan.** `component add`, `link add`, `build-unit edit` and the rest work as
-  usual, but the change is saved in the plan, not in the system.
-- **Some commands work only under a plan**: `build-unit move`, `code add/edit/move/remove`,
-  `package add/edit/remove`, and every `revert`. Without a plan they fail as `rule`.
-- Changes still need the edit lock, as in [edit-lock.md](edit-lock.md). Reads never do.
+A plan is named by its ID when it's in the plans folder, or by its `.vap` file path wherever it
+is. With a `.vap` file and no `--system`, the command opens the system the plan file names; if
+that system file isn't there, it fails as `folder`.
+
+The `plan` commands take the plan as their first argument, such as `plan show add-payments` or
+`plan show ~/sketches/try-queues.vap`. They ignore `VIZARCHITECT_PLAN`, and giving `--plan` to
+one fails as `usage`.
 
 ## Plan code
 
@@ -50,16 +53,16 @@ $ vizarchitect package-group join payments Polly
 $ vizarchitect package-group leave Polly
 ```
 
-In `system show`, the group shows as a `package-group:<id>` change, with each package the plan put
+In `plan show`, the group shows as a `package-group:<id>` change, with each package the plan put
 in it as a `package-in-group:<package name>` change inside it.
 
 ## See the changes
 
 ```console
-$ vizarchitect system show
+$ vizarchitect plan show add-payments
 ```
 
-Under a plan, `result.changes` is the plan's change tree. It follows the map: the system, then
+`result.changes` is the plan's change tree. It follows the map: the system, then
 components, build units, namespaces or folders, and types. Each entry has `item`, `kind`, `name`,
 `planStatus`, `what` (what a rename or move was from), `level` (the `map show --scope` that shows
 it) and `children`. See [answers-and-failures.md](../answers-and-failures.md#plans).
@@ -101,19 +104,27 @@ $ vizarchitect link revert component:orders component:payments
 $ vizarchitect code revert node:build-unit:orders/api#T:Shop.Orders.Invoice
 $ vizarchitect package-group revert payments
 $ vizarchitect package-group revert payments --package Polly
-$ vizarchitect system revert
+$ vizarchitect plan revert add-payments
 ```
 
 `package-group revert` drops the group's change and the changes that put packages in it; with
-`--package`, only that package's change of group. `system revert` drops every change in the plan.
+`--package`, only that package's change of group. `plan revert` drops every change in the plan and keeps the plan.
 
-## Change or delete the plan
+## Change, copy or delete the plan
 
 ```console
-$ vizarchitect system edit --plan-title "Take payments" --plan-description "Card payments through Stripe"
-$ vizarchitect system edit --plan-new-id take-payments
-$ vizarchitect system edit --delete-plan
+$ vizarchitect plan edit add-payments --title "Take payments" --description "Card payments through Stripe"
+$ vizarchitect plan edit add-payments --new-id take-payments
+$ vizarchitect plan copy take-payments ~/sketches
+$ vizarchitect plan remove take-payments
 ```
 
-`--plan-link` replaces the plan's links with the ones given; repeat it for several. Deleting a plan
-removes it from the system folder straight away. It never touches the system or other plans.
+`plan edit` needs at least one option. `--link` replaces the plan's links with the ones given;
+repeat it for several. A new ID renames a plan file named after the old ID.
+
+`plan copy` copies the plan's file to a folder (as `<id>.vap`) or to a `.vap` file. The copy names
+the same system, by its path from its new place. It takes no edit lock. A file already at the
+target fails as `rule` unless you pass `--overwrite`.
+
+`plan remove` deletes the plan and its file straight away. It never touches the system or other
+plans.

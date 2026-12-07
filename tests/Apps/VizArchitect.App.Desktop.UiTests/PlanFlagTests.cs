@@ -27,7 +27,7 @@ public class PlanFlagTests
     MainWindow window = await OpenShop(viewModel);
 
     // When
-    openSystem.OpenPlan(PlanId);
+    openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId));
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();
 
@@ -46,7 +46,7 @@ public class PlanFlagTests
     ComponentDto orders = new ComponentDto(OrdersId, "Orders", null, Array.Empty<BuildUnitDto>(), flagged);
     SystemDto shop = FakeOpenSystem.NewSystem().Current with { Components = new[] { orders } };
     openSystem = new FakeOpenSystem(shop, folderPath, false);
-    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(PlanId), null));
 
     FakeSystemSessions sessions = new FakeSystemSessions();
     sessions.PutSystem(folderPath, openSystem);

@@ -113,7 +113,7 @@ public class PaletteViewModelTests
 
   private static void OpenAPlan(FakeOpenSystem openSystem)
   {
-    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt));
-    openSystem.OpenPlan(PlanId);
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt, FakePlans.InPlansFolder(PlanId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId));
   }
 }

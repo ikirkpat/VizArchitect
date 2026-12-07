@@ -911,7 +911,6 @@ public partial class SystemMapViewModel : ObservableObject
       }
 
       return;
-      return;
     }
 
     if (args.PropertyName == nameof(CodeLevelViewModel.Path))

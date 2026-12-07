@@ -97,11 +97,16 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `Close` (except for a session, which keeps it until it ends), and reloads on outside changes when it has no unsaved work. Its ports come in one
   `OpenSystemPorts` record. `SystemSessions` also starts and ends edit sessions, and reads a
   folder steadily (`LoadSteady`: again if its stamp moved while reading). `OpenSystem` also holds
-  `OpenPlanId` (session state, never saved), `OpenPlan`, `ClosePlan`, `DiscardUnsavedChanges`
+  `OpenPlanId` (session state, never saved), `OpenPlan`, `OpenPlanFile` (attaches a plan file from
+  anywhere), `SavePlanAs` (saves all unsaved work, moving the open plan to a new file through
+  `MovePlanChange`; the old file stays), `ClosePlan`, `DiscardUnsavedChanges`
   (clears pending changes, reloads, lets go of the lock) and `PlannedView`, rebuilt on every
-  `Changed` and reload.
+  `Changed` and reload. `SystemSessions.CopyPlan` copies a plan file with no system open and no
+  edit lock.
 - **`Planning/`** — plans. `Plan` (ID, title, description, links, created and updated times,
-  entries) is held in `SoftwareSystem.Plans` (partial file `SoftwareSystem.Plans.cs`). `PlanEntry`
+  entries) is held in `SoftwareSystem.Plans` (partial file `SoftwareSystem.Plans.cs`), keyed by its
+  `PlanPlace`: where a plan's file is, either the plans folder plus a file name or a full path.
+  It's the plan's key. `PlanEntry`
   (one record per item kind: `ComponentEntry`, `BuildUnitEntry`, `ExternalSystemEntry`,
   `SystemDetailsEntry`, `ExternalPackageEntry`, `CodeNodeEntry`, `LinkEntry`, `FlowStepEntry`,
   `PackageGroupEntry`, `PackageMembershipEntry`) is `Added`, `Removed` or `Changed` for one
@@ -231,11 +236,14 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `PackageGroupFiles` maps it (`ToDocument`, `FromDocument`) and works out which group files a
   change writes or deletes (`OfGroupsThatChanged`, which also counts a changed home, and
   `OfGroupsRemoved`).
-  `PlanFileDocument` and `PlanEntryFileDocument` are a plan's file shapes, written under
-  `JsonSystemFolderStore.PlansFolderName` as `<plan-id>.vap` (`PlanFileFormat.Extension`, in
-  Core.Api) and named by `ItemRef.ForPlan`. Each plan file names its system file by its path from
-  the plan file (`systemFile`, `../<system-id>.vas`); a save that renames the system file rewrites
-  every plan file. `PlanFileOf` reads a plan file alone and gives back its system file and plan ID
+  `PlanFileDocument` and `PlanEntryFileDocument` are a plan's file shapes, written at the plan's
+  place: under `JsonSystemFolderStore.PlansFolderName` (any name, `<plan-id>.vap` by default) or
+  anywhere outside (`PlanFileFormat.Extension`, in Core.Api), and named by `ItemRef.ForPlan`. Each
+  plan file names its system file by its path from the plan file (`systemFile`, such as
+  `../<system-id>.vas`), written from the saving system; a save that renames the system file
+  rewrites every plan file. `CopyPlanFile` copies a plan file as it is, `PlanIdsIn` reads the plan
+  IDs in a plans folder, and `StampOf(folder, planFiles)` also stamps the open system's plan files
+  outside the folder. `PlanFileOf` reads a plan file alone and gives back its system file and plan ID
   (`SavedPlanFile`), for opening a system from a plan file. A folder that can't be read throws
   `VizArchitect.Domain.Common`'s `SystemFolderException`.
 - **`Settings/`** — this machine's own code location settings, kept outside every system folder.
@@ -243,6 +251,9 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   code location is used is `VizArchitect.Domain.Common`'s `CodeLocationSource`.
   `ICodeEditorSettings` / `JsonCodeEditorSettings` keep this machine's code editor pick (a
   `CodeEditorChoice`) and whether the hint was shown, in their own file, `code-editor.json`.
+  `IRecentPlans` / `JsonRecentPlans` keep the recent plans list (the plan files outside a plans
+  folder each system used last on this machine) in `recent-plans.json`, noted by `OpenSystem` and
+  `SystemSessions`.
 
 Front ends work through `VizArchitect.Core.Api`, which `ApiAdapters/` implements over
 `SystemSessions` and `OpenSystem`. `AddVizArchitectCore` picks the store and settings
@@ -425,8 +436,9 @@ Rules in the code today:
 - A build unit added by generation goes in the component of the build unit that uses it, with
   `-2`, `-3`… on a taken ID and " 2", " 3"… on a taken name. A build unit with the same code path
   anywhere in the system is used instead.
-- A plan's ID follows `ItemId`'s rules and is unique among the system's plans; its title can't be
-  blank.
+- A plan's ID follows `ItemId`'s rules and is unique only among plans in the plans folder
+  (`PlanIdTakenReasonFormat`); a plan outside it may share an ID. Two plans can't be at the same
+  place (`PlanPlaceTakenReasonFormat`). Its title can't be blank.
 - A plan's entries are checked by merging them through `SoftwareSystem`'s own methods; there's no
   second copy of the rules.
 - Generated contents still come only from `GenerateCodeChange` in the actual state; the `Planned…`
@@ -455,8 +467,9 @@ making one, so a folder edited by hand can't load a system that breaks them.
 ## Ports with one JSON implementation each, registered by `AddVizArchitectCore`
 
 Anything that touches disk sits behind an interface in this module: `ISystemFolderStore`,
-`IEditLockStore`, `IFolderWatcher` and `IDiskProbe` (`Storage/`), `ICodeLocationSettings` and
-`ICodeEditorSettings` (`Settings/`), and,
+`IEditLockStore`, `IFolderWatcher` (which also watches a single file, `WatchFile`, for each plan file
+outside the folder) and `IDiskProbe` (`Storage/`), `ICodeLocationSettings`, `ICodeEditorSettings`
+and `IRecentPlans` (`Settings/`), and,
 for time, `IClock` and `IHeartbeat` (`Editing/`). `Editing/` depends only on the interfaces.
 `ApiAdapters/ServiceCollectionExtensions.AddVizArchitectCore` registers the real ones as single
 shared instances; front ends call it once at startup, and unit tests pass fakes instead.
@@ -473,7 +486,8 @@ services.AddSingleton<ISystemSessions, SystemSessionsApi>();
 `VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath()`
 (`<app-data>/VizArchitect/code-locations.json`), and an open system watches its folder.
 `JsonCodeEditorSettings` takes `CodeEditorSettingsFilePathInUse()`; neither app sets
-`CodeEditorSettingsFilePath`, so it's `code-editor.json` in the same folder. `AddVizArchitectCore`
+`CodeEditorSettingsFilePath`, so it's `code-editor.json` in the same folder; `JsonRecentPlans` takes
+`RecentPlansFilePathInUse()` the same way (`recent-plans.json`). `AddVizArchitectCore`
 also registers `IMachineSettings` (`MachineSettingsApi`). `AddVizArchitectCore` throws `ArgumentException` if
 the path isn't set.
 
@@ -485,7 +499,9 @@ component, recording its owner's ID, and one `build-units/<component-id>.<build-
 build unit, recording its owner component's ID, and one `external-systems/<id>.json` per external
 system, recording its owner's ID and its outgoing links, one `code/<component-id>.<build-unit-id>.json`
 per generated build unit, and one `external-packages/<name>@<version>.json` (lower case) per external
-package, one `package-groups/<id>.json` per package group, and one `plans/<plan-id>.vap` per plan
+package, one `package-groups/<id>.json` per package group, and a plan's file at its place:
+`plans/<name>.vap` (any name; `<id>.vap` by default) or anywhere outside. Its `systemFile` pointer
+is relative to the plan file and is written from the saving system
 ([decision D2](../../../specs/001-initialize-system-components/architecture/decisions/system-folder-format/question.md)).
 A build unit's file name carries its component's ID as an exception to "named after the item",
 since build unit IDs are unique only within their component
@@ -601,10 +617,13 @@ on `Systems/SoftwareSystem.cs`). The XML doc comments and user-facing messages a
   `tests/Core/VizArchitect.Core.IntegrationTests` (`Storage/`, `Settings/`), each test in its own
   `TempFolder`. `JsonEditLockStore`, `FileSystemFolderWatcher`, `FileSystemDiskProbe`, `StampOf`
   and the folder check are integration tested in `Storage/` too, and `JsonCodeEditorSettings` in
-  `Settings/`. See [Integration Tests](../test-suites/integration-tests/README.md).
+  `Settings/`, with `JsonRecentPlansTests`. Plans outside the plans folder are integration tested
+  in `JsonSystemFolderStorePlanTests`. See [Integration Tests](../test-suites/integration-tests/README.md).
 - `Planning/` is unit tested in `tests/Core/VizArchitect.Core.Tests/Planning/` (`OverlayMergeTests`,
   `PlanEditorTests`, `PlannedSystemTests`, `DiffFocusTests`; flow step entries use the `FlowPlans` helpers), plan changes in `Editing/Changes/PlanChangeTests.cs`,
   and plan files in `tests/Core/VizArchitect.Core.IntegrationTests/Storage/`.
+  `SoftwareSystemPlanTests`, `OpenSystemPlanTests` and `SystemSessionsTests` cover plan places,
+  attaching a plan file, Save As, copy and recent plans.
   `FakeCodePlanningHelp` stands in for a language's help.
 - Test names are `Method_WhatHappens` (for example
   `Save_WhenTheFolderCannotBeWritten_ThrowsAndLeavesExistingFilesWhole`), and each test is split

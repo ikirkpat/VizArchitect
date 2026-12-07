@@ -7,4 +7,6 @@ namespace VizArchitect.Core.Storage;
 /// </summary>
 /// <param name="SystemFilePath">The full path of the system file the plan names.</param>
 /// <param name="PlanId">The ID of the plan the file holds.</param>
-public sealed record SavedPlanFile(string SystemFilePath, ItemId PlanId);
+/// <param name="Title">The plan's title.</param>
+/// <param name="IsSystemFileFound">Whether the system file the plan names is there.</param>
+public sealed record SavedPlanFile(string SystemFilePath, ItemId PlanId, string Title, bool IsSystemFileFound);

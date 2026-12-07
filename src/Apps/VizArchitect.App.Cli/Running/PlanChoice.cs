@@ -10,12 +10,12 @@ public static class PlanChoice
   public const string EnvironmentVariable = "VIZARCHITECT_PLAN";
 
   /// <summary>
-  /// The plan's ID, trimmed, or null when the command runs on the actual state.
+  /// The plan, by ID or file, trimmed, or null when the command runs on the actual state.
   /// </summary>
   /// <param name="option">The <c>--plan</c> option's value, if given.</param>
   /// <param name="isNoPlan">Whether <c>--no-plan</c> was given.</param>
   /// <param name="environment">Reads an environment variable.</param>
-  public static string? From(string? option, bool isNoPlan, Func<string, string?> environment)
+  public static PlanArgument? From(string? option, bool isNoPlan, Func<string, string?> environment)
   {
     if (isNoPlan)
     {
@@ -24,7 +24,7 @@ public static class PlanChoice
 
     if (!string.IsNullOrWhiteSpace(option))
     {
-      return option.Trim();
+      return new PlanArgument(option.Trim());
     }
 
     string? fromEnvironment = environment(EnvironmentVariable);
@@ -33,6 +33,6 @@ public static class PlanChoice
       return null;
     }
 
-    return fromEnvironment.Trim();
+    return new PlanArgument(fromEnvironment.Trim());
   }
 }

@@ -18,10 +18,14 @@ How to read the entries:
 - Every change saves straight away. Change commands take `--session <token>` (default:
   `VIZARCHITECT_SESSION`); without a session, the change holds the edit lock only while it runs.
   See [guides/edit-lock.md](guides/edit-lock.md).
-- Every command also takes `--plan <id>` (default: `VIZARCHITECT_PLAN`) and `--no-plan`. Under a
-  plan, reads show the system as planned and changes go into the plan; the answer carries
-  `planId`, and each item read carries `planStatus` (and `planProblem` when its change no longer
-  lines up). Commands marked **Plan only** fail as `rule` without a plan. See
+- Every command also takes `--plan <id|path>` (default: `VIZARCHITECT_PLAN`) and `--no-plan`. An
+  ID names the plan with that ID in the system's plans folder; a value ending in `.vap` is a plan
+  file anywhere, and with no `--system` it opens the system that file names. Under a plan, reads
+  show the system as planned and changes go into the plan; the answer carries `planId` and
+  `planFile` (the plan's full file path), and each item read carries `planStatus` (and
+  `planProblem` when its change no longer lines up). Commands marked **Plan only** fail as `rule`
+  without a plan. The `plan` commands are the exception: they ignore `VIZARCHITECT_PLAN`, name
+  their plan as an argument, and fail as `usage` if given `--plan`. See
   [guides/plans.md](guides/plans.md).
 
 The examples run in a system folder called `shop`, holding `shop.vas`, so they leave out
@@ -69,26 +73,13 @@ $ vizarchitect man --install
 Shows the system's details.
 
 - **Takes:** nothing.
-- **Prints:** `{ id, name, description?, codeGrouping, lastRefreshedAt?, codeLocation?, plans: [{ id, title }] }`;
-  under a plan also `plan: { id, title, description?, links, createdAt, updatedAt }` and
-  `changes: [{ item, kind, name, planStatus, what?, planProblem?, level?, children }]`, the plan's
-  change tree, which follows the map. `item` is in its group's form (`component:orders`,
-  `build-unit:orders/api`, `node:…`, `package:…`, `external-system:…`,
-  `package-group:<id>`, `package-in-group:<package name>`, `link:<source>-><target>`, or
-  `<member> step <key>` for a flow step); `level` is the `map show --scope` that shows it. A
-  package put in a group by the plan shows as a `package-in-group:` change under its
-  `package-group:` change.
+- **Prints:** `{ id, name, description?, codeGrouping, lastRefreshedAt?, codeLocation? }`. For the
+  system's plans and a plan's changes, use `plan list` and `plan show`.
 - **Fails with:** `usage`, `folder`, `disk`.
 
 ```console
 $ vizarchitect system show
-{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "The online shop", "codeGrouping": "namespace", "plans": [] } }
-$ vizarchitect system show --plan add-payments
-{ "ok": true, "planId": "add-payments", "result": { "id": "shop", "name": "Shop", "codeGrouping": "namespace",
-  "plans": [{ "id": "add-payments", "title": "Add payments" }], "planStatus": ["modified"],
-  "plan": { "id": "add-payments", "title": "Add payments", "links": [], "createdAt": "2026-12-01T09:00:00-05:00", "updatedAt": "2026-12-01T09:05:00-05:00" },
-  "changes": [{ "item": "system", "kind": "«system»", "name": "Shop", "planStatus": ["modified"], "children": [
-    { "item": "component:payments", "kind": "«component»", "name": "Payments", "planStatus": ["new"], "children": [] } ] }] } }
+{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "The online shop", "codeGrouping": "namespace" } }
 ```
 
 ### `system create <folder>`
@@ -111,39 +102,146 @@ $ vizarchitect system create ~/systems/shop --id shop --name Shop --description 
 
 Changes the system's ID, name or description. Options left out keep what's there. A new ID
 renames the system file straight away (`--id store` turns `shop.vas` into `store.vas`), so name
-the new file in later commands that pass `--system`.
+the new file in later commands that pass `--system`. To start or change a plan, use the `plan`
+commands.
 
-It also starts, changes and deletes plans: `--start-plan <id>` with `--plan-title` starts one
-(and ignores `VIZARCHITECT_PLAN`); with `--plan <id>`, `--plan-new-id`, `--plan-title`,
-`--plan-description` and `--plan-link` (repeat it; the links given replace the plan's) change that
-plan, and `--delete-plan` deletes it.
-
-- **Takes:** `--id`, `--name`, `--description`, `--start-plan`, `--plan-new-id`, `--plan-title`,
-  `--plan-description`, `--plan-link`, `--delete-plan`, `--session`.
-- **Prints:** the system's details, as `system show`; `plan` too when a plan was started or
-  changed.
-- **Fails with:** `usage` (such as `--start-plan` with `--plan`), `folder`, `disk`, `rule`,
-  `locked`.
+- **Takes:** `--id`, `--name`, `--description`, `--session`.
+- **Prints:** the system's details, as `system show`.
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
 
 ```console
 $ vizarchitect system edit --description "Sells things online"
 { "ok": true, "result": { "id": "shop", "name": "Shop", "description": "Sells things online", "codeGrouping": "namespace", "codeLocation": "/home/me/src/shop" } }
-$ vizarchitect system edit --start-plan add-payments --plan-title "Add payments" --plan-link https://tickets.example/PAY-1
-{ "ok": true, "planId": "add-payments", "result": { "id": "shop", "name": "Shop", "codeGrouping": "namespace",
-  "plan": { "id": "add-payments", "title": "Add payments", "links": ["https://tickets.example/PAY-1"], "createdAt": "2026-12-01T09:00:00-05:00", "updatedAt": "2026-12-01T09:00:00-05:00" } } }
 ```
 
-### `system revert`
+## Plans
 
-Drops every change in the plan given with `--plan`, which empties it. **Plan only.**
+A plan is a set of changes to the system, kept apart from it. A plan's file (`<id>.vap`) lives in
+the system's plans folder (`plans/` beside the system file) or anywhere else. The `plan` commands
+ignore `VIZARCHITECT_PLAN`. A command about one plan names it as its first argument `<plan>`: its
+ID in the plans folder, or its `.vap` file anywhere (with no `--system`, that opens the system the
+file names). Giving `--plan` as well fails as `usage`. See [guides/plans.md](guides/plans.md).
 
-- **Takes:** `--session`.
-- **Prints:** `{}`
-- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, or nothing to revert), `locked`.
+### `plan list`
+
+Lists the system's plans: those in its plans folder first, then this machine's recent plan files
+for it that are outside the plans folder, newest first.
+
+- **Takes:** nothing.
+- **Prints:** `[{ id, title, file?, recent }]`. `file` is the plan's full file path (left out
+  before the system's first save); `recent` is `true` for a plan file outside the plans folder.
+- **Fails with:** `usage`, `folder`, `disk`.
 
 ```console
-$ vizarchitect system revert --plan add-payments
-{ "ok": true, "planId": "add-payments", "result": {} }
+$ vizarchitect plan list
+{ "ok": true, "result": [
+  { "id": "add-payments", "title": "Add payments", "file": "/home/me/systems/shop/plans/add-payments.vap", "recent": false },
+  { "id": "try-queues", "title": "Try queues", "file": "/home/me/sketches/try-queues.vap", "recent": true } ] }
+```
+
+### `plan show <plan>`
+
+Shows a plan's details and the change tree of everything it changes.
+
+- **Takes:** `<plan>`.
+- **Prints:** `{ id, title, description?, links, createdAt, updatedAt, file?, recent, changes: [{ item, kind, name, planStatus, what?, planProblem?, level?, children }] }`.
+  `changes` is the plan's change tree, which follows the map. `item` is in its group's form
+  (`component:orders`, `build-unit:orders/api`, `node:…`, `package:…`, `external-system:…`,
+  `package-group:<id>`, `package-in-group:<package name>`, `link:<source>-><target>`, or
+  `<member> step <key>` for a flow step); `level` is the `map show --scope` that shows it. A
+  package put in a group by the plan shows as a `package-in-group:` change under its
+  `package-group:` change.
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan with that ID).
+
+```console
+$ vizarchitect plan show add-payments
+{ "ok": true, "planId": "add-payments", "planFile": "/home/me/systems/shop/plans/add-payments.vap", "result": {
+  "id": "add-payments", "title": "Add payments", "links": [], "createdAt": "2026-12-01T09:00:00-05:00", "updatedAt": "2026-12-01T09:05:00-05:00",
+  "file": "/home/me/systems/shop/plans/add-payments.vap", "recent": false,
+  "changes": [{ "item": "system", "kind": "«system»", "name": "Shop", "planStatus": ["modified"], "children": [
+    { "item": "component:payments", "kind": "«component»", "name": "Payments", "planStatus": ["new"], "children": [] } ] }] } }
+```
+
+### `plan start <id>`
+
+Starts a plan with this ID and opens it, and saves. Its file goes in the plans folder, or at
+`--path`: a folder there gets `<id>.vap` in it, and a `.vap` path is used as it is. The plan's file
+names the system by its path from there.
+
+- **Takes:** `<id>` (unique among the plans in the plans folder), `--title` **required**,
+  `--description`, `--link` (repeat it for several), `--path <folder or .vap file>`, `--session`.
+- **Prints:** the plan's details, as `plan show`.
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (the ID is taken, or a file is already at
+  that path), `locked`.
+
+```console
+$ vizarchitect plan start add-payments --title "Add payments" --link https://tickets.example/PAY-1
+{ "ok": true, "planId": "add-payments", "planFile": "/home/me/systems/shop/plans/add-payments.vap", "result": {
+  "id": "add-payments", "title": "Add payments", "links": ["https://tickets.example/PAY-1"], "createdAt": "2026-12-01T09:00:00-05:00", "updatedAt": "2026-12-01T09:00:00-05:00",
+  "file": "/home/me/systems/shop/plans/add-payments.vap", "recent": false, "changes": [] } }
+```
+
+### `plan edit <plan>`
+
+Changes a plan's ID, title, description or links, and saves. Options left out keep what's there.
+A plan file named after its old ID is renamed after the new one.
+
+- **Takes:** `<plan>`, `--new-id`, `--title`, `--description` (empty clears it), `--link` (repeat
+  it; the links given replace the plan's), `--session`. At least one option is needed.
+- **Prints:** the plan's details, as `plan show`.
+- **Fails with:** `usage` (no option given), `folder`, `disk`, `rule`, `locked`.
+
+```console
+$ vizarchitect plan edit add-payments --new-id take-payments --title "Take payments"
+{ "ok": true, "planId": "take-payments", "planFile": "/home/me/systems/shop/plans/take-payments.vap", "result": {
+  "id": "take-payments", "title": "Take payments", "links": ["https://tickets.example/PAY-1"], "createdAt": "2026-12-01T09:00:00-05:00", "updatedAt": "2026-12-01T09:10:00-05:00",
+  "file": "/home/me/systems/shop/plans/take-payments.vap", "recent": false, "changes": [ ... ] } }
+```
+
+### `plan remove <plan>`
+
+Deletes a plan and its file, and saves. It never touches the system or other plans.
+
+- **Takes:** `<plan>`, `--session`.
+- **Prints:** `{ id, file? }`, the plan that was deleted.
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+```console
+$ vizarchitect plan remove take-payments
+{ "ok": true, "planId": "take-payments", "result": { "id": "take-payments", "file": "/home/me/systems/shop/plans/take-payments.vap" } }
+```
+
+### `plan revert <plan>`
+
+Drops every change in a plan, which empties it, and saves. The plan itself stays.
+
+- **Takes:** `<plan>`, `--session`.
+- **Prints:** the plan's details, as `plan show`.
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (nothing to revert), `locked`.
+
+```console
+$ vizarchitect plan revert add-payments
+{ "ok": true, "planId": "add-payments", "planFile": "/home/me/systems/shop/plans/add-payments.vap", "result": {
+  "id": "add-payments", "title": "Add payments", "links": [], "createdAt": "2026-12-01T09:00:00-05:00", "updatedAt": "2026-12-01T09:20:00-05:00",
+  "file": "/home/me/systems/shop/plans/add-payments.vap", "recent": false, "changes": [] } }
+```
+
+### `plan copy <plan> <target>`
+
+Copies a plan's file to `<target>`: a folder, for `<id>.vap` in it, or a `.vap` file. The copy
+names the same system, by its path from its new place. Takes no edit lock, so it has no
+`--session`.
+
+- **Takes:** `<plan>`, `<target>`, `--overwrite` (write over a plan file that's already at the
+  target).
+- **Prints:** `{ id, title, file, systemFile }`: the copy's full file path and the full path of
+  the system file it names.
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan with that ID, or a file is already at
+  the target and `--overwrite` wasn't given).
+
+```console
+$ vizarchitect plan copy add-payments ~/sketches
+{ "ok": true, "result": { "id": "add-payments", "title": "Add payments", "file": "/home/me/sketches/add-payments.vap", "systemFile": "/home/me/systems/shop/shop.vas" } }
 ```
 
 ## Components
@@ -863,7 +961,7 @@ Plans removing a step, with the steps inside it. **Plan only.**
 
 ### `flow revert <member> <step>`
 
-Drops the plan's change to a step and to the steps inside it. In `system show`'s `changes`, a
+Drops the plan's change to a step and to the steps inside it. In `plan show`'s `changes`, a
 step's change shows as `<member> step <key>`. **Plan only.**
 
 - **Takes:** the same arguments as its `remove`, `--session`.

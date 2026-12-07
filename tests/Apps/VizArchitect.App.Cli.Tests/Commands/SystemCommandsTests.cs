@@ -78,4 +78,67 @@ public class SystemCommandsTests
     Assert.Equal("Online store", openSystem.Current.Description);
     Assert.Equal("store", answer.Result.GetProperty("id").GetString());
   }
+
+  [Fact]
+  public async Task Edit_StartPlanOption_IsNoLongerKnown()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    SampleSystem.PutIn(sessions);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("system", "edit", "--start-plan", "add-payments", "--plan-title", "Add payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.UsageExitCode, answer.ExitCode);
+  }
+
+  [Fact]
+  public async Task Show_HasNoPlansPlanOrChanges()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    SampleSystem.PutInWithAPlan(sessions);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("system", "show", "--plan", "add-payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    string[] planParts = new[] { "plans", "plan", "changes" };
+    Assert.DoesNotContain(answer.Result.EnumerateObject(), property => planParts.Contains(property.Name));
+  }
+
+  [Fact]
+  public async Task Revert_IsNoLongerKnown()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    SampleSystem.PutInWithAPlan(sessions);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("system", "revert", "--plan", "add-payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.UsageExitCode, answer.ExitCode);
+  }
+
+  [Fact]
+  public async Task PlanWithNoPlan_IsAUsageError()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    SampleSystem.PutIn(sessions);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("system", "show", "--plan", "add-payments", "--no-plan");
+
+    // Then
+    Assert.Equal(AnswerWriter.UsageExitCode, answer.ExitCode);
+    Assert.Equal(ErrorKinds.Usage, answer.ErrorKind);
+  }
 }

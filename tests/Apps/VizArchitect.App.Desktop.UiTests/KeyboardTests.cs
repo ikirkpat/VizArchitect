@@ -158,6 +158,26 @@ public class KeyboardTests
   }
 
   [AvaloniaFact]
+  public void CommandAltS_WithAPlanOpen_SavesThePlanAs()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = PlanTests.SavedShop();
+    ItemId planId = ItemId.Parse("add-payments");
+    DateTimeOffset startedAt = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+    openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), startedAt, startedAt, FakePlans.InPlansFolder(planId), null));
+    openSystem.OpenPlanId = planId;
+    MainWindow window = PlanTests.OpenWindowOn(openSystem, dialogs);
+    dialogs.AnswerPlanFileToSave("/archive/payments.vap");
+
+    // When
+    PressCommandKey(window, Key.S, PhysicalKey.S, RawInputModifiers.Alt);
+
+    // Then
+    Assert.Equal("/archive/payments.vap", openSystem.SavedPlanAs);
+  }
+
+  [AvaloniaFact]
   public void CommandO_OpensLikeFileOpen()
   {
     // Given

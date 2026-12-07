@@ -31,12 +31,53 @@ public static class CliText
   /// <summary>Describes <c>system show</c>.</summary>
   public const string SystemShowCommand = "Show the system's details.";
 
+  /// <summary>Describes the <c>plan</c> command group.</summary>
+  public const string PlanGroup =
+    "The system's plans: list, show, start, edit, remove, copy and revert them. These commands ignore VIZARCHITECT_PLAN.";
+
+  /// <summary>Describes <c>plan list</c>.</summary>
+  public const string PlanListCommand =
+    "List the system's plans: those in its plans folder, then this machine's recent plan files for it, newest first.";
+
+  /// <summary>The shape of <c>plan list</c>'s result.</summary>
+  public const string PlanListResult = "[{ id, title, file?, recent }]";
+
+  /// <summary>Describes <c>plan show</c>.</summary>
+  public const string PlanShowCommand = "Show a plan's details and the change tree of everything it changes.";
+
+  /// <summary>The shape of a plan's details and change tree.</summary>
+  public const string PlanShowResult =
+    "{ id, title, description?, links, createdAt, updatedAt, file?, recent, changes: [{ item, kind, name, planStatus, what?, planProblem?, level?, children }] }";
+
+  /// <summary>Describes the plan argument of the <c>plan</c> commands.</summary>
+  public const string PlanArgument =
+    "The plan: its ID in the plans folder, or its .vap file anywhere. A .vap file with no --system opens the system the file names.";
+
+  /// <summary>Why a plan can't start at a file that's already there; {0} is the file.</summary>
+  public const string PlanFileAlreadyThereFormat =
+    "There's already a file at {0}. Pick another --path.";
+
+  /// <summary>Why <c>--plan</c> can't go with a <c>plan</c> command.</summary>
+  public const string PlanOptionWithPlanCommandReason =
+    "The plan commands name their plan as an argument, not with --plan.";
+
+  /// <summary>Means a plan's <c>changes</c> field.</summary>
+  public const string PlanChangesField =
+    "The plan's change tree: each item it changes, with planStatus, what changed and the items inside it.";
+
+  /// <summary>Means a plan's <c>file</c> field.</summary>
+  public const string PlanFileField = "The full path of the plan's file; left out before the system's first save.";
+
+  /// <summary>Means a plan's <c>recent</c> field.</summary>
+  public const string PlanRecentField =
+    "Whether the plan's file is outside the plans folder, listed from this machine's recent plans.";
+
   /// <summary>Describes <c>system create</c>.</summary>
   public const string SystemCreateCommand =
     "Create a system and save it straight into a folder that's empty or doesn't exist yet.";
 
   /// <summary>The shape of a system's details.</summary>
-  public const string SystemResult = "{ id, name, description?, codeGrouping, lastRefreshedAt?, codeLocation?, plans?: [{ id, title }], plan?: { id, title, description?, links, createdAt, updatedAt } }";
+  public const string SystemResult = "{ id, name, description?, codeGrouping, lastRefreshedAt?, codeLocation? }";
 
   /// <summary>Describes the folder argument of <c>system create</c>.</summary>
   public const string NewSystemFolderArgument =
@@ -187,10 +228,10 @@ public static class CliText
 
   /// <summary>Describes <c>system edit</c>.</summary>
   public const string SystemEditCommand =
-    "Change the system's ID, name or description, start a plan (--start-plan), or change or delete the plan given with --plan, and save. Options left out keep what's there.";
+    "Change the system's ID, name or description, and save. Options left out keep what's there. Use the plan commands to start or change a plan.";
 
   /// <summary>Describes <c>--plan</c>.</summary>
-  public const string PlanOption = "The plan to work under: reads show the system as planned, and changes go into the plan. Defaults to the VIZARCHITECT_PLAN environment variable.";
+  public const string PlanOption = "The plan to work under, by its ID in the plans folder or by its .vap file anywhere: reads show the system as planned, and changes go into the plan. A .vap file with no --system opens the system the file names. Defaults to the VIZARCHITECT_PLAN environment variable.";
 
   /// <summary>Describes <c>--no-plan</c>.</summary>
   public const string NoPlanOption = "Work on the actual state, ignoring the VIZARCHITECT_PLAN environment variable.";
@@ -198,32 +239,60 @@ public static class CliText
   /// <summary>Why <c>--plan</c> can't go with <c>--no-plan</c>.</summary>
   public const string PlanWithNoPlanReason = "--plan and --no-plan can't go together.";
 
-  /// <summary>Describes <c>--start-plan</c>.</summary>
-  public const string StartPlanOption = "Start a plan with this ID and open it; give its title with --plan-title.";
+  /// <summary>Describes <c>plan start</c>.</summary>
+  public const string PlanStartCommand =
+    "Start a plan with this ID and open it, in the plans folder or at --path, and save.";
 
-  /// <summary>Describes <c>--plan-new-id</c>.</summary>
-  public const string PlanNewIdOption = "A new ID for the plan given with --plan.";
+  /// <summary>Describes the ID argument of <c>plan start</c>.</summary>
+  public const string NewPlanIdArgument = "The new plan's ID. It must be unique among the plans in the plans folder.";
 
-  /// <summary>Describes <c>--plan-title</c>.</summary>
+  /// <summary>Describes <c>plan edit</c>.</summary>
+  public const string PlanEditCommand =
+    "Change a plan's ID, title, description or links, and save. Options left out keep what's there. A plan file named after its old ID is renamed after the new one.";
+
+  /// <summary>Describes <c>plan remove</c>.</summary>
+  public const string PlanRemoveCommand = "Delete a plan and its file, and save.";
+
+  /// <summary>The shape of <c>plan remove</c>'s result.</summary>
+  public const string PlanRemoveResult = "{ id, file? }";
+
+  /// <summary>Describes <c>plan revert</c>.</summary>
+  public const string PlanRevertCommand = "Revert every change in a plan, keeping the plan, and save.";
+
+  /// <summary>Describes <c>plan copy</c>.</summary>
+  public const string PlanCopyCommand =
+    "Copy a plan's file to a folder, as <id>.vap in it, or to a .vap file. The copy names the same system, by its path from its new place. Takes no edit lock.";
+
+  /// <summary>The shape of <c>plan copy</c>'s result.</summary>
+  public const string PlanCopyResult = "{ id, title, file, systemFile }";
+
+  /// <summary>Describes the target argument of <c>plan copy</c>.</summary>
+  public const string CopyTargetArgument = "Where the copy goes: a folder, for <id>.vap in it, or a .vap file.";
+
+  /// <summary>Describes <c>plan copy --overwrite</c>.</summary>
+  public const string PlanOverwriteOption = "Write over a plan file that's already at the target.";
+
+  /// <summary>Describes the system file a copied plan names.</summary>
+  public const string PlanSystemFileField = "The full path of the system file the plan names.";
+
+  /// <summary>Describes the <c>plan</c> commands' <c>--new-id</c>.</summary>
+  public const string PlanNewIdOption = "A new ID for the plan.";
+
+  /// <summary>Describes the <c>plan</c> commands' <c>--title</c>.</summary>
   public const string PlanTitleOption = "The plan's title.";
 
-  /// <summary>Describes <c>--plan-description</c>.</summary>
+  /// <summary>Describes the <c>plan</c> commands' <c>--description</c>.</summary>
   public const string PlanDescriptionOption = "The plan's description; empty clears it.";
 
-  /// <summary>Describes <c>--plan-link</c>.</summary>
+  /// <summary>Describes the <c>plan</c> commands' <c>--link</c>.</summary>
   public const string PlanLinkOption = "A link to related work (a ticket, document or pull request). Repeat it for several; the links given replace the plan's.";
 
-  /// <summary>Describes <c>--delete-plan</c>.</summary>
-  public const string DeletePlanOption = "Delete the plan given with --plan.";
+  /// <summary>Describes <c>plan start --path</c>.</summary>
+  public const string PlanPathOption =
+    "Where the plan's file goes: a folder, for <id>.vap in it, or a .vap file. Left out, it goes in the plans folder. It names the system by its path from there.";
 
-  /// <summary>Why <c>--start-plan</c> can't go with <c>--plan</c>.</summary>
-  public const string StartPlanWithPlanReason = "--start-plan starts a new plan, so it can't go with --plan.";
-
-  /// <summary>Why <c>--delete-plan</c> can't go with other plan options.</summary>
-  public const string DeletePlanWithOthersReason = "--delete-plan deletes the plan, so it can't go with --start-plan or other plan options.";
-
-  /// <summary>Why the plan options need a plan.</summary>
-  public const string PlanOptionsNeedAPlanReason = "Name the plan to change or delete with --plan.";
+  /// <summary>Why <c>plan edit</c> needs an option.</summary>
+  public const string PlanEditNeedsAnOptionReason = "Give --new-id, --title, --description or --link to say what to change.";
 
   /// <summary>Why a plan can't be found: {0} is the ID given.</summary>
   public const string NoPlanFormat = "There's no plan with the ID \"{0}\".";
@@ -382,9 +451,6 @@ public static class CliText
   /// <summary>Describes <c>package edit</c>.</summary>
   public const string PackageEditCommand =
     "Change an external package's name or version in the plan given with --plan, and save; options left out keep what it has. Plan only.";
-
-  /// <summary>Describes <c>system revert</c>.</summary>
-  public const string SystemRevertCommand = "Revert every change in the plan given with --plan, and save. Plan only.";
 
   /// <summary>Describes <c>component revert</c>.</summary>
   public const string ComponentRevertCommand = "Revert a component's change in the plan given with --plan, and every change inside it, and save. Plan only.";
@@ -716,7 +782,18 @@ public static class CliText
 
   /// <summary>What the <c>planId</c> answer field means.</summary>
   public const string PlanIdAnswerField =
-    "At the root of every answer given under a plan: the plan's ID, from --plan or VIZARCHITECT_PLAN.";
+    "At the root of every answer given under a plan: the plan's ID, whether --plan or VIZARCHITECT_PLAN named it by ID or by its .vap file.";
+
+  /// <summary>
+  /// The failure when a plan file given without <c>--system</c> names a system file that isn't
+  /// there; {0} is that system file.
+  /// </summary>
+  public const string PlanSystemFileMissingFormat =
+    "The plan file belongs to the system file {0}, which isn't there. Pass --system to say which system to use.";
+
+  /// <summary>What the <c>planFile</c> answer field means.</summary>
+  public const string PlanFileAnswerField =
+    "At the root of every answer given under a plan: the full path of the plan's file, which may be outside the system folder.";
 
   /// <summary>What the <c>planStatus</c> answer field means.</summary>
   public const string PlanStatusAnswerField =
@@ -737,12 +814,6 @@ public static class CliText
   /// <summary>What this result field means.</summary>
   public const string SystemCodeLocationField =
     "Where its code is on this machine (the code location in use), if set.";
-
-  /// <summary>Means the <c>plans</c> field.</summary>
-  public const string PlansField = "The system's plans (system show only).";
-
-  /// <summary>Means the <c>plan</c> field.</summary>
-  public const string PlanField = "The plan the command ran under or started, if any.";
 
   /// <summary>Means a plan's <c>title</c> field.</summary>
   public const string PlanTitleField = "The plan's title.";

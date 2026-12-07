@@ -19,7 +19,6 @@ public static class OutputMapper
   {
     SystemDto system = openSystem.Current;
     string codeGrouping = NameOf(system.CodeGrouping);
-    PlanOutput? plan = OpenPlanOf(openSystem);
     return new SystemOutput(
       system.Id.Value,
       system.Name,
@@ -27,28 +26,39 @@ public static class OutputMapper
       codeGrouping,
       system.LastRefreshedAt,
       openSystem.CodeLocation,
-      null,
-      plan,
       PlanStatusText.Of(system.PlanStatus),
       PlanProblem: PlanStatusText.ProblemOf(system.PlanStatus));
   }
 
   /// <summary>
-  /// The open system's details for <c>system show</c>: <see cref="SystemOf"/> and its plans.
+  /// The system's plans for <c>plan list</c>: those in the plans folder, then this machine's recent
+  /// plan files, as Core lists them.
   /// </summary>
-  public static SystemOutput SystemShowOf(IOpenSystem openSystem)
+  public static List<PlanListOutput> PlanListOf(IOpenSystem openSystem)
   {
-    List<PlanSummaryOutput> plans = openSystem.Plans
-      .Select(plan => new PlanSummaryOutput(plan.Id.Value, plan.Title))
+    return openSystem.Plans
+      .Select(plan => new PlanListOutput(plan.Id.Value, plan.Title, plan.FilePath, plan.IsRecent))
       .ToList();
+  }
 
-    List<PlanChangeOutput>? changes = null;
-    if (openSystem.OpenPlanId is not null)
-    {
-      changes = openSystem.PlanChanges.Select(PlanChangeOf).ToList();
-    }
-
-    return SystemOf(openSystem) with { Plans = plans, Changes = changes };
+  /// <summary>
+  /// The open plan's details and change tree, for <c>plan show</c> and the <c>plan</c> commands
+  /// that change it.
+  /// </summary>
+  public static PlanShowOutput PlanShowOf(IOpenSystem openSystem)
+  {
+    PlanDto plan = openSystem.Plans.First(candidate => candidate.Ref == openSystem.OpenPlanRef);
+    List<PlanChangeOutput> changes = openSystem.PlanChanges.Select(PlanChangeOf).ToList();
+    return new PlanShowOutput(
+      plan.Id.Value,
+      plan.Title,
+      plan.Description,
+      plan.Links,
+      plan.CreatedAt,
+      plan.UpdatedAt,
+      plan.FilePath,
+      plan.IsRecent,
+      changes);
   }
 
   /// <summary>
@@ -70,22 +80,19 @@ public static class OutputMapper
   }
 
   /// <summary>
-  /// A plan's details.
+  /// The plan <c>plan remove</c> deletes, read before it's gone.
   /// </summary>
-  public static PlanOutput PlanOf(PlanDto plan)
+  public static RemovedPlanOutput RemovedPlanOf(PlanDto plan)
   {
-    return new PlanOutput(plan.Id.Value, plan.Title, plan.Description, plan.Links, plan.CreatedAt, plan.UpdatedAt);
+    return new RemovedPlanOutput(plan.Id.Value, plan.FilePath);
   }
 
-  private static PlanOutput? OpenPlanOf(IOpenSystem openSystem)
+  /// <summary>
+  /// The copy <c>plan copy</c> made of a plan file, at <paramref name="copyFilePath"/>.
+  /// </summary>
+  public static CopiedPlanOutput CopiedPlanOf(PlanFileDto planFile, string copyFilePath)
   {
-    PlanDto? plan = openSystem.Plans.FirstOrDefault(candidate => candidate.Id == openSystem.OpenPlanId);
-    if (plan is null)
-    {
-      return null;
-    }
-
-    return PlanOf(plan);
+    return new CopiedPlanOutput(planFile.PlanId.Value, planFile.Title, copyFilePath, planFile.SystemFilePath);
   }
 
   /// <summary>

@@ -30,7 +30,8 @@ touches, one
 `package-groups/<id>.json` per package group, recording its ID, name, description, the package
 names in it and its home level, and one
 `external-systems/<id>.json` per external system, recording its owner system's ID and the links
-that start at it, in the same shape as the system's links, and one `plans/<plan-id>.vap` per plan
+that start at it, in the same shape as the system's links, and one `plans/<name>.vap` per plan kept in the plans folder (`<plan-id>.vap` by default; a plan
+file can also be kept anywhere outside the folder)
 (`.vap`, short for "VizArchitect Plan"): its ID, the path of the system file from the plan file
 (`systemFile`, such as `../shop.vas`, rewritten when a new system ID renames the system file), title, description, links, created and updated times, and its entries (one per item the
 plan adds, removes or changes, naming the item as the actual state does). The system file's format
@@ -71,6 +72,16 @@ The path is `VizArchitectCoreOptions.CodeEditorSettingsFilePathInUse()`: the
 settings file (neither app sets it, so it's the same place as
 `DefaultCodeEditorSettingsFilePath()`). Tests use a temporary file, `FakeCodeEditorSettings` or
 `FakeMachineSettings`. Used by VizArchitect.App.Desktop.
+
+### Machine recent plans (`recent-plans.json`)
+One JSON file per user at `<app-data>/VizArchitect/recent-plans.json`, never in a system folder.
+Keyed by system file path, it holds the 10 plan files outside a plans folder that each system used
+most recently on this machine. Written by `JsonRecentPlans` (`src/Core/VizArchitect.Core/Settings/`)
+through `SafeFileWriter` when a plan outside the plans folder is opened, started, saved or copied;
+read by both apps through `IOpenSystem.Plans`. The path is
+`VizArchitectCoreOptions.RecentPlansFilePathInUse()`: the `RecentPlansFilePath` option if set, else
+`recent-plans.json` beside the code location settings file. Tests use a temporary file. Used by
+VizArchitect.App.Desktop and VizArchitect.App.Cli.
 
 ### The user's code
 The code each build unit's code path points to, inside the system's code location: for C#, a

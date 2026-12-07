@@ -49,6 +49,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VizArchitect.App.Cli.Tests"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VizArchitect.Core.PerformanceTests", "tests\Core\VizArchitect.Core.PerformanceTests\VizArchitect.Core.PerformanceTests.csproj", "{6A92E291-B6EF-4F96-88EE-3E916C27A0FB}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VizArchitect.App.Desktop.IntegrationTests", "tests\Apps\VizArchitect.App.Desktop.IntegrationTests\VizArchitect.App.Desktop.IntegrationTests.csproj", "{D22A97F1-3AB5-4C62-9165-FF8A0DC81DEA}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -239,6 +241,18 @@ Global
 		{6A92E291-B6EF-4F96-88EE-3E916C27A0FB}.Release|x64.Build.0 = Release|Any CPU
 		{6A92E291-B6EF-4F96-88EE-3E916C27A0FB}.Release|x86.ActiveCfg = Release|Any CPU
 		{6A92E291-B6EF-4F96-88EE-3E916C27A0FB}.Release|x86.Build.0 = Release|Any CPU
+		{D22A97F1-3AB5-4C62-9165-FF8A0DC81DEA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D22A97F1-3AB5-4C62-9165-FF8A0DC81DEA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D22A97F1-3AB5-4C62-9165-FF8A0DC81DEA}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{D22A97F1-3AB5-4C62-9165-FF8A0DC81DEA}.Debug|x64.Build.0 = Debug|Any CPU
+		{D22A97F1-3AB5-4C62-9165-FF8A0DC81DEA}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{D22A97F1-3AB5-4C62-9165-FF8A0DC81DEA}.Debug|x86.Build.0 = Debug|Any CPU
+		{D22A97F1-3AB5-4C62-9165-FF8A0DC81DEA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D22A97F1-3AB5-4C62-9165-FF8A0DC81DEA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D22A97F1-3AB5-4C62-9165-FF8A0DC81DEA}.Release|x64.ActiveCfg = Release|Any CPU
+		{D22A97F1-3AB5-4C62-9165-FF8A0DC81DEA}.Release|x64.Build.0 = Release|Any CPU
+		{D22A97F1-3AB5-4C62-9165-FF8A0DC81DEA}.Release|x86.ActiveCfg = Release|Any CPU
+		{D22A97F1-3AB5-4C62-9165-FF8A0DC81DEA}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -265,5 +279,6 @@ Global
 		{0ECC09BB-BDAD-4039-B09B-0E22F3A72237} = {7F29A119-E594-BBDB-3E36-EB91333163E2}
 		{DEFB91E5-8DE3-42AF-850E-508737FEABA4} = {7F29A119-E594-BBDB-3E36-EB91333163E2}
 		{6A92E291-B6EF-4F96-88EE-3E916C27A0FB} = {5C35D9BE-388A-8745-CD5F-BB8E361A8720}
+		{D22A97F1-3AB5-4C62-9165-FF8A0DC81DEA} = {7F29A119-E594-BBDB-3E36-EB91333163E2}
 	EndGlobalSection
 EndGlobal

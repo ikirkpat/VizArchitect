@@ -23,4 +23,43 @@ public class FileSystemFolderWatcherTests
     // Then
     Assert.Equal(1, timesTouched);
   }
+
+  [Fact]
+  public async Task WatchFile_TheFileChanges_CallsBackOnce()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    string planFile = temp.PathOf("payments.vap");
+    File.WriteAllText(planFile, "{}");
+    FileSystemFolderWatcher watcher = new FileSystemFolderWatcher();
+    int timesTouched = 0;
+    using IDisposable watch = watcher.WatchFile(planFile, () => Interlocked.Increment(ref timesTouched));
+
+    // When
+    File.WriteAllText(planFile, "{ \"id\": \"payments\" }");
+    File.WriteAllText(planFile, "{ \"id\": \"payments\", \"title\": \"Payments\" }");
+    await Task.Delay(FileSystemFolderWatcher.QuietMilliseconds * 5, TestContext.Current.CancellationToken);
+
+    // Then
+    Assert.Equal(1, timesTouched);
+  }
+
+  [Fact]
+  public async Task WatchFile_AnotherFileInTheFolderChanges_DoesNotCallBack()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    string planFile = temp.PathOf("payments.vap");
+    File.WriteAllText(planFile, "{}");
+    FileSystemFolderWatcher watcher = new FileSystemFolderWatcher();
+    int timesTouched = 0;
+    using IDisposable watch = watcher.WatchFile(planFile, () => Interlocked.Increment(ref timesTouched));
+
+    // When
+    File.WriteAllText(temp.PathOf("notes.txt"), "Ship it.");
+    await Task.Delay(FileSystemFolderWatcher.QuietMilliseconds * 5, TestContext.Current.CancellationToken);
+
+    // Then
+    Assert.Equal(0, timesTouched);
+  }
 }

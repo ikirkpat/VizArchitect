@@ -22,6 +22,7 @@ public partial class MainWindowViewModel : ObservableObject
   private readonly CodeEditorOpener codeEditorOpener;
   private readonly UnsavedWorkGuard unsavedWorkGuard;
   private readonly string? startupFile;
+  private string? waitingHandOver;
 
   /// <summary>Whether a system is being opened, which shows the opening overlay.</summary>
   [ObservableProperty]
@@ -34,6 +35,7 @@ public partial class MainWindowViewModel : ObservableObject
   [ObservableProperty]
   [NotifyPropertyChangedFor(nameof(Title))]
   [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+  [NotifyCanExecuteChangedFor(nameof(SavePlanAsCommand))]
   [NotifyCanExecuteChangedFor(nameof(FitToViewCommand))]
   [NotifyCanExecuteChangedFor(nameof(ResetLayoutCommand))]
   [NotifyCanExecuteChangedFor(nameof(EditSystemCodeLocationCommand))]
@@ -78,6 +80,7 @@ public partial class MainWindowViewModel : ObservableObject
   /// or null to start with no system open.
   /// </param>
   /// <param name="toasts">Confirms each change with a toast; null shows none.</param>
+  /// <param name="runningApp">Hands over plan files from later launches; null takes none.</param>
   public MainWindowViewModel(
     ISystemSessions sessions,
     IDialogService dialogs,
@@ -85,7 +88,8 @@ public partial class MainWindowViewModel : ObservableObject
     ICodeEditorLauncher codeEditorLauncher,
     IBackgroundRunner backgroundRunner,
     string? startupFile = null,
-    IToastService? toasts = null)
+    IToastService? toasts = null,
+    IRunningApp? runningApp = null)
   {
     this.toasts = toasts;
     this.backgroundRunner = backgroundRunner;
@@ -95,12 +99,27 @@ public partial class MainWindowViewModel : ObservableObject
     codeEditorPicker = new CodeEditorPicker(machineSettings, dialogs);
     codeEditorOpener = new CodeEditorOpener(machineSettings, codeEditorLauncher, codeEditorPicker, dialogs);
     unsavedWorkGuard = new UnsavedWorkGuard(dialogs, SaveOpenSystem);
+    if (runningApp is not null)
+    {
+      runningApp.FileHandedOver += OnFileHandedOver;
+    }
   }
 
   /// <summary>
   /// Raised when the window should close. Unsaved work has already been dealt with.
   /// </summary>
   public event EventHandler? CloseRequested;
+
+  /// <summary>
+  /// Raised when a later launch hands over a plan file, so the window comes to the front.
+  /// </summary>
+  public event EventHandler? BringToFrontRequested;
+
+  /// <summary>
+  /// The opening of the plan file a later launch last handed over; done once it's open, or once
+  /// it's waiting for the system being opened or the code being generated.
+  /// </summary>
+  public Task HandedOverWork { get; private set; } = Task.CompletedTask;
 
   /// <summary>
   /// The window title: the open system's name, then the open plan's title if a plan is open,
@@ -312,7 +331,8 @@ public partial class MainWindowViewModel : ObservableObject
     return extension.Equals(PlanFileFormat.Extension, StringComparison.OrdinalIgnoreCase);
   }
 
-  // Opens the system a plan file belongs to, then the plan.
+  // With no system open, asks which system to open a plan file with (the one it names, or
+  // another), opens that system, then the plan.
   private async Task OpenPlanFile(string planFilePath)
   {
     PlanFileDto planFile;
@@ -326,21 +346,67 @@ public partial class MainWindowViewModel : ObservableObject
       return;
     }
 
-    bool isOpen = await OpenSystemFile(planFile.SystemFilePath);
+    PlanSystemDialogViewModel dialog = new PlanSystemDialogViewModel(planFile, dialogs);
+    bool isConfirmed = await dialogs.ShowDialog(dialog);
+    if (!isConfirmed || dialog.Chosen is null)
+    {
+      return;
+    }
+
+    bool isOpen = await OpenSystemFile(dialog.Chosen);
     if (!isOpen)
     {
       return;
     }
 
-    try
-    {
-      Map!.OpenSystem.OpenPlan(planFile.PlanId);
-    }
-    catch (DomainRuleException exception)
-    {
-      await dialogs.ShowError(exception.Message);
-    }
+    await OpenPlanShowingErrors(() => Map!.OpenSystem.OpenPlanFile(planFilePath));
   }
+
+  // A plan file from a later launch: opened against the open system, after the usual question about
+  // unsaved work, or with no system open, as a plan file opens at startup. While a system is
+  // opening or code is generating, it waits until that's done.
+  private void OnFileHandedOver(object? sender, string planFilePath)
+  {
+    BringToFrontRequested?.Invoke(this, EventArgs.Empty);
+    if (IsOpening || Map?.IsGenerating == true)
+    {
+      waitingHandOver = planFilePath;
+      return;
+    }
+
+    HandedOverWork = OpenHandedOverFile(planFilePath);
+  }
+
+  private async Task OpenHandedOverFile(string planFilePath)
+  {
+    if (Map is null)
+    {
+      await OpenPlanFile(planFilePath);
+      return;
+    }
+
+    bool canSwitch = await ConfirmSwitchPlan();
+    if (!canSwitch)
+    {
+      return;
+    }
+
+    await OpenPlanShowingErrors(() => Map.OpenSystem.OpenPlanFile(planFilePath));
+  }
+
+  // Opens the plan file a later launch handed over while the app was busy.
+  private void OpenWaitingHandOver()
+  {
+    if (waitingHandOver is not string planFilePath || IsOpening || Map?.IsGenerating == true)
+    {
+      return;
+    }
+
+    waitingHandOver = null;
+    HandedOverWork = OpenHandedOverFile(planFilePath);
+  }
+
+  partial void OnIsOpeningChanged(bool value) => OpenWaitingHandOver();
 
   // Shows "Opening {name}…" while the system is read, with the name read from its file first. A
   // file that can't be read fails there, before the overlay shows.
@@ -375,20 +441,15 @@ public partial class MainWindowViewModel : ObservableObject
   public async Task<bool> SaveOpenSystem()
   {
     IOpenSystem openSystem = Map!.OpenSystem;
-
-    string? newFolder = null;
-    if (openSystem.FolderPath is null)
+    string? folderPath = await FolderToSaveIn(openSystem);
+    if (folderPath is null)
     {
-      newFolder = await PickUsableFolder();
-      if (newFolder is null)
-      {
-        return false;
-      }
+      return false;
     }
 
     try
     {
-      await openSystem.Save(newFolder);
+      await openSystem.Save(folderPath);
     }
     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
     {
@@ -403,6 +464,41 @@ public partial class MainWindowViewModel : ObservableObject
   private async Task Save()
   {
     await SaveOpenSystem();
+  }
+
+  // File → Save As… (Command+Alt+S): saves everything, with the open plan written to a file the
+  // user picks. The plan's old file stays as it was last saved.
+  [RelayCommand(CanExecute = nameof(CanEditOpenPlan))]
+  private async Task SavePlanAs()
+  {
+    IOpenSystem openSystem = Map!.OpenSystem;
+    PlanDto plan = CurrentPlan()!;
+    string? folderPath = await FolderToSaveIn(openSystem);
+    if (folderPath is null)
+    {
+      return;
+    }
+
+    string suggestedName = Path.GetFileName(plan.FilePath) ?? plan.Ref.PlansFolderFileName!;
+    string? startFolder = Path.GetDirectoryName(plan.FilePath);
+    string? planFilePath = await dialogs.PickPlanFileToSave(suggestedName, startFolder);
+    if (planFilePath is null)
+    {
+      return;
+    }
+
+    try
+    {
+      await openSystem.SavePlanAs(planFilePath, folderPath);
+    }
+    catch (DomainRuleException exception)
+    {
+      await dialogs.ShowError(exception.Message);
+    }
+    catch (Exception exception) when (exception is SystemFolderException or IOException or UnauthorizedAccessException)
+    {
+      await dialogs.ShowError(WindowText.SaveFailedPrefix + exception.Message);
+    }
   }
 
   [RelayCommand(CanExecute = nameof(HasOpenSystem))]
@@ -528,7 +624,7 @@ public partial class MainWindowViewModel : ObservableObject
       return;
     }
 
-    PlanDialogViewModel dialog = PlanDialogViewModel.ForNew(Map!.OpenSystem);
+    PlanDialogViewModel dialog = PlanDialogViewModel.ForNew(Map!.OpenSystem, dialogs);
     await dialogs.ShowDialog(dialog);
   }
 
@@ -556,7 +652,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     try
     {
-      openSystem.DeletePlan(plan.Id);
+      openSystem.DeletePlan(plan.Ref);
     }
     catch (DomainRuleException exception)
     {
@@ -575,9 +671,9 @@ public partial class MainWindowViewModel : ObservableObject
   private async Task OpenPlan()
   {
     IOpenSystem openSystem = Map!.OpenSystem;
-    OpenPlanDialogViewModel dialog = new OpenPlanDialogViewModel(openSystem.Plans);
+    OpenPlanDialogViewModel dialog = new OpenPlanDialogViewModel(openSystem.Plans, dialogs, openSystem.FolderPath);
     bool isConfirmed = await dialogs.ShowDialog(dialog);
-    if (!isConfirmed || dialog.Picked is null)
+    if (!isConfirmed || (dialog.Picked is null && dialog.PickedFile is null))
     {
       return;
     }
@@ -588,14 +684,33 @@ public partial class MainWindowViewModel : ObservableObject
       return;
     }
 
+    await OpenPlanShowingErrors(() => OpenPickedPlan(openSystem, dialog));
+  }
+
+  // Opens a plan, from the list or a file, against the open system. A plan Core refuses, or a file
+  // that can't be read, is shown as an error, and what was open stays open.
+  private async Task OpenPlanShowingErrors(Func<Task> open)
+  {
     try
     {
-      openSystem.OpenPlan(dialog.Picked.Id);
+      await open();
     }
-    catch (DomainRuleException exception)
+    catch (Exception exception) when (exception is DomainRuleException or SystemFolderException or IOException or UnauthorizedAccessException)
     {
       await dialogs.ShowError(exception.Message);
     }
+  }
+
+  // A plan file picked with Browse… opens against the open system, wherever it is.
+  private static Task OpenPickedPlan(IOpenSystem openSystem, OpenPlanDialogViewModel dialog)
+  {
+    if (dialog.PickedFile is not null)
+    {
+      return openSystem.OpenPlanFile(dialog.PickedFile);
+    }
+
+    openSystem.OpenPlan(dialog.Picked!.Ref);
+    return Task.CompletedTask;
   }
 
   [RelayCommand(CanExecute = nameof(CanClosePlan))]
@@ -628,15 +743,15 @@ public partial class MainWindowViewModel : ObservableObject
   private PlanDto? CurrentPlan()
   {
     IOpenSystem? openSystem = Map?.OpenSystem;
-    if (openSystem?.OpenPlanId is null)
+    if (openSystem?.OpenPlanRef is null)
     {
       return null;
     }
 
-    return openSystem.Plans.FirstOrDefault(plan => plan.Id == openSystem.OpenPlanId);
+    return openSystem.Plans.FirstOrDefault(plan => plan.Ref == openSystem.OpenPlanRef);
   }
 
-  private bool CanOpenAPlan() => Map is not null && !Map.IsGenerating && Map.OpenSystem.Plans.Count > 0;
+  private bool CanOpenAPlan() => Map is not null && !Map.IsGenerating;
 
   private bool CanClosePlan() => Map is not null && !Map.IsGenerating && CurrentPlan() is not null;
 
@@ -650,6 +765,18 @@ public partial class MainWindowViewModel : ObservableObject
 
   // While code is generating the system can't change under the run, or be left.
   private bool IsNotGenerating() => Map?.IsGenerating != true;
+
+  // The system's folder, or for a system never saved, a usable folder the user picks. Null if
+  // the user backed out.
+  private async Task<string?> FolderToSaveIn(IOpenSystem openSystem)
+  {
+    if (openSystem.FolderPath is not null)
+    {
+      return openSystem.FolderPath;
+    }
+
+    return await PickUsableFolder();
+  }
 
   private async Task<string?> PickUsableFolder()
   {
@@ -714,7 +841,9 @@ public partial class MainWindowViewModel : ObservableObject
       return;
     }
 
+    OpenWaitingHandOver();
     SaveCommand.NotifyCanExecuteChanged();
+    SavePlanAsCommand.NotifyCanExecuteChanged();
     EditSystemCodeLocationCommand.NotifyCanExecuteChanged();
     GroupByFolderCommand.NotifyCanExecuteChanged();
     RefreshAllCodeCommand.NotifyCanExecuteChanged();
@@ -745,6 +874,7 @@ public partial class MainWindowViewModel : ObservableObject
     OnPropertyChanged(nameof(LockBannerText));
     OnPropertyChanged(nameof(IsTakeOverShown));
     SaveCommand.NotifyCanExecuteChanged();
+    SavePlanAsCommand.NotifyCanExecuteChanged();
     EditSystemCodeLocationCommand.NotifyCanExecuteChanged();
     GroupByFolderCommand.NotifyCanExecuteChanged();
     RefreshAllCodeCommand.NotifyCanExecuteChanged();

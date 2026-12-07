@@ -36,6 +36,7 @@ public sealed class CommandTree
     SystemFolderRunner runner = new SystemFolderRunner(sessions, workingFolder);
     Root.Add(new DescribeCommand(options, runner, docsFolder).Build());
     Root.Add(new SystemCommands(options, runner, sessions).Build());
+    Root.Add(new PlanCommands(options, runner, sessions).Build());
     Root.Add(new ComponentCommands(options, runner).Build());
     Root.Add(new BuildUnitCommands(options, runner).Build());
     Root.Add(new ExternalSystemCommands(options, runner).Build());

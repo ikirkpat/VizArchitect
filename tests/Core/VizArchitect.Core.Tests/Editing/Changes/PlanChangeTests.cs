@@ -34,27 +34,47 @@ public class PlanChangeTests
     // Then
     Plan plan = Assert.Single(system.Plans);
     Assert.Equal(clock.Now, plan.CreatedAt);
-    Assert.Equal(new[] { ItemRef.ForPlan(PlanId) }, change.FilesToWrite);
+    Assert.Equal(new[] { ItemRef.ForPlan(PlanPlace.InPlansFolderFor(PlanId)) }, change.FilesToWrite);
     Assert.Empty(change.FilesToDelete);
   }
 
   [Fact]
-  public void EditPlanChange_WithANewId_WritesTheNewFileAndDeletesTheOld()
+  public void EditPlanChange_FileNamedAfterTheOldId_IsRenamed()
   {
     // Given
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     FakeClock clock = FakeClock.AtTen();
     system.AddPlan(PlanId, "Add payments", null, NoLinks, clock.Now);
     ItemId newId = ItemId.Parse("card-payments");
-    EditPlanChange change = new EditPlanChange(PlanId, newId, "Card payments", null, NoLinks, clock);
+    EditPlanChange change = new EditPlanChange(PlanPlace.InPlansFolderFor(PlanId), newId, "Card payments", null, NoLinks, clock);
 
     // When
     change.ApplyTo(system);
 
     // Then
     Assert.Equal(newId, system.Plans[0].Id);
-    Assert.Equal(new[] { ItemRef.ForPlan(newId) }, change.FilesToWrite);
-    Assert.Equal(new[] { ItemRef.ForPlan(PlanId) }, change.FilesToDelete);
+    Assert.Equal(new[] { ItemRef.ForPlan(PlanPlace.InPlansFolderFor(newId)) }, change.FilesToWrite);
+    Assert.Equal(new[] { ItemRef.ForPlan(PlanPlace.InPlansFolderFor(PlanId)) }, change.FilesToDelete);
+  }
+
+  [Fact]
+  public void EditPlanChange_FileNamedSomethingElse_KeepsItsName()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    FakeClock clock = FakeClock.AtTen();
+    PlanPlace place = PlanPlace.InPlansFolder("payments-draft.vap");
+    system.AddPlan(PlanId, "Add payments", null, NoLinks, clock.Now, place);
+    ItemId newId = ItemId.Parse("card-payments");
+    EditPlanChange change = new EditPlanChange(place, newId, "Card payments", null, NoLinks, clock);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Equal(place, system.Plans[0].Place);
+    Assert.Equal(new[] { ItemRef.ForPlan(place) }, change.FilesToWrite);
+    Assert.Empty(change.FilesToDelete);
   }
 
   [Fact]
@@ -63,7 +83,7 @@ public class PlanChangeTests
     // Given
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     system.AddPlan(PlanId, "Add payments", null, NoLinks, FakeClock.AtTen().Now);
-    DeletePlanChange change = new DeletePlanChange(PlanId);
+    DeletePlanChange change = new DeletePlanChange(PlanPlace.InPlansFolderFor(PlanId));
 
     // When
     change.ApplyTo(system);
@@ -71,7 +91,7 @@ public class PlanChangeTests
     // Then
     Assert.Empty(system.Plans);
     Assert.Empty(change.FilesToWrite);
-    Assert.Equal(new[] { ItemRef.ForPlan(PlanId) }, change.FilesToDelete);
+    Assert.Equal(new[] { ItemRef.ForPlan(PlanPlace.InPlansFolderFor(PlanId)) }, change.FilesToDelete);
   }
 
   [Fact]
@@ -80,16 +100,16 @@ public class PlanChangeTests
     // Given
     SoftwareSystem system = ShopWithPlan(FakeClock.AtTen());
     PlanEdit edit = new PlanEdit(PlanEditKind.Add, PlanItemRef.ForComponent(ItemId.Parse("shipping")), NameFields("Shipping"));
-    SetPlanEntryChange change = new SetPlanEntryChange(PlanId, edit, FakeClock.AtTen());
+    SetPlanEntryChange change = new SetPlanEntryChange(PlanPlace.InPlansFolderFor(PlanId), edit, FakeClock.AtTen());
 
     // When
     change.ApplyTo(system);
 
     // Then
-    PlanEntry entry = Assert.Single(system.PlanWithId(PlanId).Entries);
+    PlanEntry entry = Assert.Single(system.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
     Assert.Equal(PlanEntryChange.Added, entry.Change);
     Assert.DoesNotContain(system.Components, component => component.Id == ItemId.Parse("shipping"));
-    Assert.Equal(new[] { ItemRef.ForPlan(PlanId) }, change.FilesToWrite);
+    Assert.Equal(new[] { ItemRef.ForPlan(PlanPlace.InPlansFolderFor(PlanId)) }, change.FilesToWrite);
     Assert.Empty(change.FilesToDelete);
   }
 
@@ -99,14 +119,14 @@ public class PlanChangeTests
     // Given
     SoftwareSystem system = ShopWithPlan(FakeClock.AtTen());
     PlanEdit edit = new PlanEdit(PlanEditKind.Add, PlanItemRef.ForComponent(ItemId.Parse("shipping")), NameFields("Billing"));
-    SetPlanEntryChange change = new SetPlanEntryChange(PlanId, edit, FakeClock.AtTen());
+    SetPlanEntryChange change = new SetPlanEntryChange(PlanPlace.InPlansFolderFor(PlanId), edit, FakeClock.AtTen());
 
     // When
     DomainRuleException exception = Assert.Throws<DomainRuleException>(() => change.ApplyTo(system));
 
     // Then
     Assert.Contains("Billing", exception.Message);
-    Assert.Empty(system.PlanWithId(PlanId).Entries);
+    Assert.Empty(system.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
   }
 
   [Fact]
@@ -117,13 +137,13 @@ public class PlanChangeTests
     SoftwareSystem system = ShopWithPlan(clock);
     clock.Advance(TimeSpan.FromHours(1));
     PlanEdit edit = new PlanEdit(PlanEditKind.Remove, PlanItemRef.ForComponent(ItemId.Parse("billing")), new Dictionary<string, string?>());
-    SetPlanEntryChange change = new SetPlanEntryChange(PlanId, edit, clock);
+    SetPlanEntryChange change = new SetPlanEntryChange(PlanPlace.InPlansFolderFor(PlanId), edit, clock);
 
     // When
     change.ApplyTo(system);
 
     // Then
-    Plan plan = system.PlanWithId(PlanId);
+    Plan plan = system.PlanAt(PlanPlace.InPlansFolderFor(PlanId));
     Assert.Equal(clock.Now, plan.UpdatedAt);
     Assert.NotEqual(plan.CreatedAt, plan.UpdatedAt);
   }
@@ -133,14 +153,14 @@ public class PlanChangeTests
   {
     // Given
     SoftwareSystem system = ShopWithEntries(BillingRenamed, ShippingAdded);
-    RevertPlanItemChange change = new RevertPlanItemChange(PlanId, PlanItemRef.ForComponent(Billing), FakeClock.AtTen());
+    RevertPlanItemChange change = new RevertPlanItemChange(PlanPlace.InPlansFolderFor(PlanId), PlanItemRef.ForComponent(Billing), FakeClock.AtTen());
 
     // When
     change.ApplyTo(system);
 
     // Then
-    Assert.Equal(new[] { ShippingAdded }, system.PlanWithId(PlanId).Entries);
-    Assert.Equal(new[] { ItemRef.ForPlan(PlanId) }, change.FilesToWrite);
+    Assert.Equal(new[] { ShippingAdded }, system.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
+    Assert.Equal(new[] { ItemRef.ForPlan(PlanPlace.InPlansFolderFor(PlanId)) }, change.FilesToWrite);
   }
 
   [Fact]
@@ -148,13 +168,13 @@ public class PlanChangeTests
   {
     // Given
     SoftwareSystem system = ShopWithEntries(BillingRenamed, ShippingAdded, ShippingApiAdded);
-    RevertPlanItemChange change = new RevertPlanItemChange(PlanId, PlanItemRef.ForComponent(Shipping), FakeClock.AtTen());
+    RevertPlanItemChange change = new RevertPlanItemChange(PlanPlace.InPlansFolderFor(PlanId), PlanItemRef.ForComponent(Shipping), FakeClock.AtTen());
 
     // When
     change.ApplyTo(system);
 
     // Then
-    Assert.Equal(new[] { BillingRenamed }, system.PlanWithId(PlanId).Entries);
+    Assert.Equal(new[] { BillingRenamed }, system.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
   }
 
   [Fact]
@@ -162,13 +182,13 @@ public class PlanChangeTests
   {
     // Given
     SoftwareSystem system = ShopWithEntries(BillingRenamed, ShippingAdded, ShippingApiAdded);
-    RevertPlanItemChange change = new RevertPlanItemChange(PlanId, PlanItemRef.ForSystem(system.Id), FakeClock.AtTen());
+    RevertPlanItemChange change = new RevertPlanItemChange(PlanPlace.InPlansFolderFor(PlanId), PlanItemRef.ForSystem(system.Id), FakeClock.AtTen());
 
     // When
     change.ApplyTo(system);
 
     // Then
-    Assert.Empty(system.PlanWithId(PlanId).Entries);
+    Assert.Empty(system.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
   }
 
   [Fact]
@@ -176,14 +196,14 @@ public class PlanChangeTests
   {
     // Given
     SoftwareSystem system = ShopWithEntries(ShippingAdded);
-    RevertPlanItemChange change = new RevertPlanItemChange(PlanId, PlanItemRef.ForComponent(Billing), FakeClock.AtTen());
+    RevertPlanItemChange change = new RevertPlanItemChange(PlanPlace.InPlansFolderFor(PlanId), PlanItemRef.ForComponent(Billing), FakeClock.AtTen());
 
     // When
     Action revert = () => change.ApplyTo(system);
 
     // Then
     Assert.Throws<DomainRuleException>(revert);
-    Assert.Equal(new[] { ShippingAdded }, system.PlanWithId(PlanId).Entries);
+    Assert.Equal(new[] { ShippingAdded }, system.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
   }
 
   [Fact]
@@ -193,13 +213,13 @@ public class PlanChangeTests
     PlanEntry step = AddedStep("p1", FlowStepEntry.FieldsFor(FlowNodeKind.MemberUse, FlowPlans.Load, null, null, new FlowStepPlace(null, 0, "0")));
     PlanEntry link = PlanEntry.For(PlanItemRef.ForLink(FlowPlans.Calls(FlowPlans.Run, FlowPlans.Load)), PlanEntryChange.Added, NoFields);
     SoftwareSystem system = FlowShopWithEntries(step, link);
-    RevertPlanItemChange change = new RevertPlanItemChange(PlanId, step.Item, FakeClock.AtTen());
+    RevertPlanItemChange change = new RevertPlanItemChange(PlanPlace.InPlansFolderFor(PlanId), step.Item, FakeClock.AtTen());
 
     // When
     change.ApplyTo(system);
 
     // Then
-    Assert.Empty(system.PlanWithId(PlanId).Entries);
+    Assert.Empty(system.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
   }
 
   [Fact]
@@ -210,13 +230,13 @@ public class PlanChangeTests
     PlanEntry second = AddedStep("p2", FlowStepEntry.FieldsFor(FlowNodeKind.Exit, null, "return", null, new FlowStepPlace(null, 0, "p1")));
     PlanEntry other = AddedStep("p3", FlowStepEntry.FieldsFor(FlowNodeKind.Exit, null, "break", null, new FlowStepPlace(null, 0, "1")));
     SoftwareSystem system = FlowShopWithEntries(first, second, other);
-    RevertPlanItemChange change = new RevertPlanItemChange(PlanId, first.Item, FakeClock.AtTen());
+    RevertPlanItemChange change = new RevertPlanItemChange(PlanPlace.InPlansFolderFor(PlanId), first.Item, FakeClock.AtTen());
 
     // When
     change.ApplyTo(system);
 
     // Then
-    Assert.Equal(new[] { other }, system.PlanWithId(PlanId).Entries);
+    Assert.Equal(new[] { other }, system.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
   }
 
   [Fact]
@@ -226,13 +246,13 @@ public class PlanChangeTests
     PlanEntry step = AddedStep("p1", FlowStepEntry.FieldsFor(FlowNodeKind.MemberUse, FlowPlans.Load, null, null, new FlowStepPlace(null, 0, "0")));
     PlanEntry link = PlanEntry.For(PlanItemRef.ForLink(FlowPlans.Calls(FlowPlans.Run, FlowPlans.Load)), PlanEntryChange.Added, NoFields);
     SoftwareSystem system = FlowShopWithEntries(step, link);
-    RevertPlanItemChange change = new RevertPlanItemChange(PlanId, link.Item, FakeClock.AtTen());
+    RevertPlanItemChange change = new RevertPlanItemChange(PlanPlace.InPlansFolderFor(PlanId), link.Item, FakeClock.AtTen());
 
     // When
     change.ApplyTo(system);
 
     // Then
-    Assert.Equal(new[] { step }, system.PlanWithId(PlanId).Entries);
+    Assert.Equal(new[] { step }, system.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
   }
 
   private static PlanEntry AddedStep(string key, IReadOnlyDictionary<string, string?> fields)
@@ -245,7 +265,7 @@ public class PlanChangeTests
     FakeClock clock = FakeClock.AtTen();
     SoftwareSystem system = FlowPlans.Shop();
     system.AddPlan(PlanId, "Add payments", null, NoLinks, clock.Now);
-    system.SetPlanEntries(PlanId, entries, clock.Now);
+    system.SetPlanEntries(PlanPlace.InPlansFolderFor(PlanId), entries, clock.Now);
     return system;
   }
 
@@ -253,7 +273,7 @@ public class PlanChangeTests
   {
     FakeClock clock = FakeClock.AtTen();
     SoftwareSystem system = ShopWithPlan(clock);
-    system.SetPlanEntries(PlanId, entries, clock.Now);
+    system.SetPlanEntries(PlanPlace.InPlansFolderFor(PlanId), entries, clock.Now);
     return system;
   }
 

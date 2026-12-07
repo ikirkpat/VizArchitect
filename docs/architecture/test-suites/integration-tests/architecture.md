@@ -88,6 +88,10 @@ Failures are checked with `Assert.Throws<...>` (for example, loading a folder wi
   per adapter (`CSharpCodeAdapterTests`), and one sample project per case (`NestedTypes`,
   `PartialTypes`, `CallsThroughPrivate`, `Inheritance`, `ProjectReferences`, `PackageReferences`,
   `NotCSharp`).
+- The desktop app's tests are in `tests/Apps/VizArchitect.App.Desktop.IntegrationTests`, mirroring
+  `src/Apps/VizArchitect.App.Desktop`: `Launching/PipeRunningAppTests.cs`, named after
+  `PipeRunningApp`. Each test talks over a real named pipe with its own unique name, so tests
+  don't meet each other or a running app.
 - Test methods are named `<Method>_<Scenario or expected result>`, with more underscores only to
   split a long scenario (planned: `CheckFolder_AnEmptyOrMissingFolderIsUsable`,
   `Load_AfterSave_RoundTripsTheSystemItsComponentsSharedCodeLocationAndLastRefreshed`,

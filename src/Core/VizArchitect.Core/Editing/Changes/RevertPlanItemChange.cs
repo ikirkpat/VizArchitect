@@ -24,21 +24,21 @@ public sealed class RevertPlanItemChange : ISystemChange
   /// <summary>
   /// Creates the change.
   /// </summary>
-  /// <param name="planId">The plan.</param>
+  /// <param name="planPlace">Where the plan's file is.</param>
   /// <param name="shownPlace">The item, at its place in the shown system.</param>
   /// <param name="clock">Tells the time the plan is updated at.</param>
-  public RevertPlanItemChange(ItemId planId, PlanItemRef shownPlace, IClock clock)
+  public RevertPlanItemChange(PlanPlace planPlace, PlanItemRef shownPlace, IClock clock)
   {
-    PlanId = planId;
+    PlanPlace = planPlace;
     this.shownPlace = shownPlace;
     this.clock = clock;
-    FilesToWrite = new[] { ItemRef.ForPlan(planId) };
+    FilesToWrite = new[] { ItemRef.ForPlan(planPlace) };
   }
 
   /// <summary>
-  /// The plan the change is reverted in.
+  /// Where the file of the plan the change is reverted in is.
   /// </summary>
-  public ItemId PlanId { get; }
+  public PlanPlace PlanPlace { get; }
 
   /// <inheritdoc />
   public IReadOnlyList<ItemRef> FilesToWrite { get; }
@@ -55,7 +55,7 @@ public sealed class RevertPlanItemChange : ISystemChange
   /// </exception>
   public void ApplyTo(SoftwareSystem system)
   {
-    Plan plan = system.PlanWithId(PlanId);
+    Plan plan = system.PlanAt(PlanPlace);
     PlannedSystem planned = OverlayMerge.Build(system, plan);
     HashSet<PlanEntry> reverted = planned.EntriesInside(shownPlace).ToHashSet();
     if (reverted.Count == 0)
@@ -69,7 +69,7 @@ public sealed class RevertPlanItemChange : ISystemChange
       kept = WithStepsFollowing(system, plan, planned, reverted);
     }
 
-    system.SetPlanEntries(PlanId, kept, clock.Now);
+    system.SetPlanEntries(PlanPlace, kept, clock.Now);
 
     string name = PlanItemNames.Of(shownPlace, planned.Shown);
     ItemKind? kind = shownPlace.IsLink ? null : shownPlace.Kind;

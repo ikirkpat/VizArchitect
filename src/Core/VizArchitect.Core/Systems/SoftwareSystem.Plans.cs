@@ -12,11 +12,17 @@ public sealed partial class SoftwareSystem
   /// <summary>The reason a plan with a blank title is refused.</summary>
   public const string BlankPlanTitleReason = "A plan needs a title.";
 
-  /// <summary>The reason a plan whose ID another plan has is refused; <c>{0}</c> is the ID.</summary>
-  public const string PlanIdTakenReasonFormat = "There's already a plan with the ID \"{0}\".";
+  /// <summary>
+  /// The reason a plan whose ID another plan in the plans folder has is refused; <c>{0}</c> is the
+  /// ID and <c>{1}</c> the other plan's file.
+  /// </summary>
+  public const string PlanIdTakenReasonFormat = "There's already a plan with the ID \"{0}\" in the plans folder ({1}).";
 
-  /// <summary>The reason given when there's no plan with an ID; <c>{0}</c> is the ID.</summary>
-  public const string NoSuchPlanReasonFormat = "There's no plan with the ID \"{0}\".";
+  /// <summary>The reason a plan whose file another plan has is refused; <c>{0}</c> is the place.</summary>
+  public const string PlanPlaceTakenReasonFormat = "There's already a plan at \"{0}\".";
+
+  /// <summary>The reason given when there's no plan at a place; <c>{0}</c> is the place.</summary>
+  public const string NoSuchPlanReasonFormat = "There's no plan at \"{0}\".";
 
   private const string NoSuchSystemReasonFormat = "There's no system with the ID \"{0}\".";
 
@@ -24,68 +30,118 @@ public sealed partial class SoftwareSystem
   private readonly HashSet<PlanItemRef> removedItems = new HashSet<PlanItemRef>();
 
   /// <summary>
-  /// The system's plans, in the order they were started.
+  /// The system's plans, in the order they were started or attached.
   /// </summary>
   public IReadOnlyList<Plan> Plans => plans;
 
   /// <summary>
-  /// The plan with this ID.
+  /// The plan whose file is at this place.
   /// </summary>
-  /// <exception cref="DomainRuleException">There's no plan with that ID.</exception>
-  public Plan PlanWithId(ItemId id) => plans[IndexOfPlan(id)];
+  /// <exception cref="DomainRuleException">There's no plan at that place.</exception>
+  public Plan PlanAt(PlanPlace place) => plans[IndexOfPlan(place)];
 
   /// <summary>
-  /// Starts a plan, created and updated now.
+  /// Whether a plan's file is at this place.
   /// </summary>
-  /// <exception cref="DomainRuleException">Another plan has the ID, or the title is blank.</exception>
-  public void AddPlan(ItemId id, string title, string? description, IReadOnlyList<string> links, DateTimeOffset now)
-  {
-    RequirePlanIsValid(null, id, title);
-
-    Plan plan = new Plan(id, title, description, links, now, now);
-    plans.Add(plan);
-  }
+  public bool HasPlanAt(PlanPlace place) => plans.Any(plan => plan.Place == place);
 
   /// <summary>
-  /// Changes a plan's ID, title, description and links. It keeps when it was created, and is
-  /// updated now.
+  /// Starts a plan, created and updated now, with its file at <paramref name="place"/>
+  /// (<c>&lt;id&gt;.vap</c> in the plans folder when null).
   /// </summary>
   /// <exception cref="DomainRuleException">
-  /// There's no plan with <paramref name="currentId"/>, another plan has the new ID, or the title is
+  /// Another plan in the plans folder has the ID, a plan is at that place already, or the title is
   /// blank.
   /// </exception>
-  public void EditPlan(
-    ItemId currentId,
+  public void AddPlan(
     ItemId id,
     string title,
     string? description,
     IReadOnlyList<string> links,
-    DateTimeOffset now)
+    DateTimeOffset now,
+    PlanPlace? place = null)
   {
-    int index = IndexOfPlan(currentId);
-    RequirePlanIsValid(currentId, id, title);
+    Plan plan = new Plan(id, title, description, links, now, now, null, place);
+    RequirePlanIsValid(null, plan);
 
+    plans.Add(plan);
+  }
+
+  /// <summary>
+  /// Adds a plan read from a file outside the plans folder. Its ID isn't checked: IDs are unique
+  /// only among the plans in the plans folder.
+  /// </summary>
+  /// <exception cref="DomainRuleException">A plan is at its place already, or its title is blank.</exception>
+  /// <exception cref="ArgumentException">The plan is in the plans folder.</exception>
+  public void AttachPlan(Plan plan)
+  {
+    if (plan.Place.IsInPlansFolder)
+    {
+      throw new ArgumentException("Only a plan outside the plans folder is attached.", nameof(plan));
+    }
+
+    RequirePlanIsValid(null, plan);
+    plans.Add(plan);
+  }
+
+  /// <summary>
+  /// Changes a plan's ID, title, description and links, and moves its file to
+  /// <paramref name="newPlace"/>. It keeps when it was created, and is updated now.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// There's no plan at <paramref name="place"/>, another plan in the plans folder has the new ID,
+  /// or the title is blank.
+  /// </exception>
+  public void EditPlan(
+    PlanPlace place,
+    ItemId id,
+    string title,
+    string? description,
+    IReadOnlyList<string> links,
+    DateTimeOffset now,
+    PlanPlace newPlace)
+  {
+    int index = IndexOfPlan(place);
     Plan current = plans[index];
-    plans[index] = new Plan(id, title, description, links, current.CreatedAt, now, current.Entries);
+    Plan edited = new Plan(id, title, description, links, current.CreatedAt, now, current.Entries, newPlace);
+    RequirePlanIsValid(place, edited);
+
+    plans[index] = edited;
+  }
+
+  /// <summary>
+  /// Moves a plan to another file. Nothing else about it changes.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// There's no plan at that place, another plan is at the new place, or the new place is in the
+  /// plans folder and a plan there has the same ID.
+  /// </exception>
+  public void MovePlan(PlanPlace place, PlanPlace newPlace)
+  {
+    int index = IndexOfPlan(place);
+    Plan moved = plans[index].WithPlace(newPlace);
+    RequirePlanIsValid(place, moved);
+
+    plans[index] = moved;
   }
 
   /// <summary>
   /// Removes a plan.
   /// </summary>
-  /// <exception cref="DomainRuleException">There's no plan with that ID.</exception>
-  public void RemovePlan(ItemId id)
+  /// <exception cref="DomainRuleException">There's no plan at that place.</exception>
+  public void RemovePlan(PlanPlace place)
   {
-    int index = IndexOfPlan(id);
+    int index = IndexOfPlan(place);
     plans.RemoveAt(index);
   }
 
   /// <summary>
   /// Replaces a plan's entries; it's updated now.
   /// </summary>
-  /// <exception cref="DomainRuleException">There's no plan with that ID.</exception>
-  public void SetPlanEntries(ItemId planId, IReadOnlyList<PlanEntry> entries, DateTimeOffset now)
+  /// <exception cref="DomainRuleException">There's no plan at that place.</exception>
+  public void SetPlanEntries(PlanPlace place, IReadOnlyList<PlanEntry> entries, DateTimeOffset now)
   {
-    int index = IndexOfPlan(planId);
+    int index = IndexOfPlan(place);
     plans[index] = plans[index].WithEntries(entries, now);
   }
 
@@ -239,30 +295,43 @@ public sealed partial class SoftwareSystem
   // A saved plan goes through the same rules as a new one, keeping its saved times.
   private void RestorePlan(Plan plan)
   {
-    RequirePlanIsValid(null, plan.Id, plan.Title);
+    RequirePlanIsValid(null, plan);
     plans.Add(plan);
   }
 
-  private void RequirePlanIsValid(ItemId? currentId, ItemId id, string title)
+  // Plan IDs are unique only among the plans in the plans folder: a copy kept anywhere else may
+  // share its ID.
+  private void RequirePlanIsValid(PlanPlace? currentPlace, Plan plan)
   {
-    if (string.IsNullOrWhiteSpace(title))
+    if (string.IsNullOrWhiteSpace(plan.Title))
     {
       throw new DomainRuleException(BlankPlanTitleReason);
     }
 
-    bool isTaken = plans.Any(plan => plan.Id == id && plan.Id != currentId);
-    if (isTaken)
+    Plan? atPlace = plans.FirstOrDefault(other => other.Place == plan.Place && other.Place != currentPlace);
+    if (atPlace is not null)
     {
-      throw new DomainRuleException(string.Format(PlanIdTakenReasonFormat, id));
+      throw new DomainRuleException(string.Format(PlanPlaceTakenReasonFormat, atPlace.Place));
+    }
+
+    if (!plan.Place.IsInPlansFolder)
+    {
+      return;
+    }
+
+    Plan? sameId = plans.FirstOrDefault(other => other.Place.IsInPlansFolder && other.Id == plan.Id && other.Place != currentPlace);
+    if (sameId is not null)
+    {
+      throw new DomainRuleException(string.Format(PlanIdTakenReasonFormat, plan.Id, sameId.Place));
     }
   }
 
-  private int IndexOfPlan(ItemId id)
+  private int IndexOfPlan(PlanPlace place)
   {
-    int index = plans.FindIndex(plan => plan.Id == id);
+    int index = plans.FindIndex(plan => plan.Place == place);
     if (index < 0)
     {
-      throw new DomainRuleException(string.Format(NoSuchPlanReasonFormat, id));
+      throw new DomainRuleException(string.Format(NoSuchPlanReasonFormat, place));
     }
 
     return index;

@@ -10,6 +10,7 @@ public sealed class VizArchitectCoreOptions
   private const string AppDataFolderName = "VizArchitect";
   private const string CodeLocationSettingsFileName = "code-locations.json";
   private const string CodeEditorSettingsFileName = "code-editor.json";
+  private const string RecentPlansFileName = "recent-plans.json";
 
   /// <summary>
   /// The full path of this machine's code location settings file. Required.
@@ -21,6 +22,12 @@ public sealed class VizArchitectCoreOptions
   /// <c>code-editor.json</c> in the same folder as the code location settings file.
   /// </summary>
   public string CodeEditorSettingsFilePath { get; set; } = string.Empty;
+
+  /// <summary>
+  /// The full path of this machine's recent plans file. When it isn't set, it's
+  /// <c>recent-plans.json</c> in the same folder as the code location settings file.
+  /// </summary>
+  public string RecentPlansFilePath { get; set; } = string.Empty;
 
   /// <summary>
   /// Which app Core runs in, so the edit lock can name it. The desktop app unless set.
@@ -61,9 +68,28 @@ public sealed class VizArchitectCoreOptions
     return CodeEditorSettingsFilePathBeside(CodeLocationSettingsFilePath);
   }
 
+  /// <summary>
+  /// The recent plans file to use: the one set, or <c>recent-plans.json</c> beside the code
+  /// location settings file.
+  /// </summary>
+  public string RecentPlansFilePathInUse()
+  {
+    if (!string.IsNullOrEmpty(RecentPlansFilePath))
+    {
+      return RecentPlansFilePath;
+    }
+
+    return FileBeside(CodeLocationSettingsFilePath, RecentPlansFileName);
+  }
+
   private static string CodeEditorSettingsFilePathBeside(string codeLocationSettingsFilePath)
   {
+    return FileBeside(codeLocationSettingsFilePath, CodeEditorSettingsFileName);
+  }
+
+  private static string FileBeside(string codeLocationSettingsFilePath, string fileName)
+  {
     string folder = Path.GetDirectoryName(codeLocationSettingsFilePath) ?? string.Empty;
-    return Path.Combine(folder, CodeEditorSettingsFileName);
+    return Path.Combine(folder, fileName);
   }
 }

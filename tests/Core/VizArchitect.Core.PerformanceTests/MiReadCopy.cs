@@ -106,7 +106,7 @@ public sealed class MiReadCopy : IAsyncDisposable
     ISystemSessions sessions = provider.GetRequiredService<ISystemSessions>();
     IOpenSystem system = await sessions.Open(Path.Combine(folderPath, SystemFileName), null);
     system.StartPlan(PlanId, PlanTitle, null, Array.Empty<string>());
-    system.OpenPlan(PlanId);
+    system.OpenPlan(system.OpenPlanRef!.Value);
     return new MiReadCopy(folderPath, provider, system);
   }
 

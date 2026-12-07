@@ -87,13 +87,14 @@ public class ChangeSummaryCoverageTests
       system => new RemoveItemsChange(new[] { VizArchitect.Core.Planning.PlanItemRef.ForComponent(system.Components[0].Id) }),
       system => new GenerateCodeChange(Array.Empty<PlannedBuildUnit>(), Array.Empty<ReadOutcome>(), Array.Empty<ExternalPackage>(), clock.Now),
       system => new StartPlanChange(ItemId.Parse("later"), "Later", null, Array.Empty<string>(), clock),
-      system => new EditPlanChange(PlanId, PlanId, "Next up", null, Array.Empty<string>(), clock),
-      system => new DeletePlanChange(PlanId),
-      system => new SetPlanEntryChange(PlanId, addShipping, clock),
+      system => new EditPlanChange(PlanPlace.InPlansFolderFor(PlanId), PlanId, "Next up", null, Array.Empty<string>(), clock),
+      system => new DeletePlanChange(PlanPlace.InPlansFolderFor(PlanId)),
+      system => new MovePlanChange(PlanPlace.InPlansFolderFor(PlanId), PlanPlace.AtFile("/archive/next.vap")),
+      system => new SetPlanEntryChange(PlanPlace.InPlansFolderFor(PlanId), addShipping, clock),
       system =>
       {
-        new SetPlanEntryChange(PlanId, addShipping, clock).ApplyTo(system);
-        return new RevertPlanItemChange(PlanId, PlanItemRef.ForComponent(ItemId.Parse("shipping")), clock);
+        new SetPlanEntryChange(PlanPlace.InPlansFolderFor(PlanId), addShipping, clock).ApplyTo(system);
+        return new RevertPlanItemChange(PlanPlace.InPlansFolderFor(PlanId), PlanItemRef.ForComponent(ItemId.Parse("shipping")), clock);
       },
     };
   }

@@ -47,7 +47,7 @@ public class SystemSessionsApiTests
     string planFilePath = Path.GetFullPath("/systems/shop/plans/add-payments.vap");
     string systemFilePath = Path.GetFullPath("/systems/shop/shop.vas");
     ItemId planId = ItemId.Parse("add-payments");
-    store.PlanFiles[planFilePath] = new SavedPlanFile(systemFilePath, planId);
+    store.PlanFiles[planFilePath] = new SavedPlanFile(systemFilePath, planId, "Add payments", true);
     SystemSessionsApi sessions = NewSessions(store);
 
     // When
@@ -56,6 +56,64 @@ public class SystemSessionsApiTests
     // Then
     Assert.Equal(systemFilePath, planFile.SystemFilePath);
     Assert.Equal(planId, planFile.PlanId);
+  }
+
+  [Fact]
+  public async Task CopyPlan_IntoThePlansFolderNextToTheSameId_IsRefused()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    string sourceFile = Path.GetFullPath("/archive/add-payments.vap");
+    string systemFilePath = Path.GetFullPath("/systems/shop/shop.vas");
+    ItemId planId = ItemId.Parse("add-payments");
+    store.PlanFiles[sourceFile] = new SavedPlanFile(systemFilePath, planId, "Add payments", true);
+    store.PlansFolderFiles[Path.GetFullPath("/systems/shop/plans/add-payments.vap")] = planId;
+    SystemSessionsApi sessions = NewSessions(store);
+
+    // When
+    Task copying = sessions.CopyPlan(sourceFile, Path.GetFullPath("/systems/shop/plans/payments-again.vap"), false);
+
+    // Then
+    DomainRuleException refused = await Assert.ThrowsAsync<DomainRuleException>(() => copying);
+    Assert.Contains("\"add-payments\"", refused.Message);
+  }
+
+  [Fact]
+  public async Task CopyPlan_ToAFolder_NamesTheFileAfterTheId()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    string sourceFile = Path.GetFullPath("/systems/shop/plans/add-payments.vap");
+    string systemFilePath = Path.GetFullPath("/systems/shop/shop.vas");
+    ItemId planId = ItemId.Parse("add-payments");
+    store.PlanFiles[sourceFile] = new SavedPlanFile(systemFilePath, planId, "Add payments", true);
+    SystemSessionsApi sessions = NewSessions(store);
+
+    // When
+    await sessions.CopyPlan(sourceFile, Path.GetFullPath("/archive"), false);
+
+    // Then
+    FakeSystemFolderStore.PlanCopy copy = Assert.Single(store.Copies);
+    Assert.Equal(Path.GetFullPath("/archive/add-payments.vap"), copy.TargetPlanFile);
+  }
+
+  [Fact]
+  public async Task CopyPlan_Elsewhere_IsNotedAsRecent()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    FakeRecentPlans recentPlans = new FakeRecentPlans();
+    string sourceFile = Path.GetFullPath("/systems/shop/plans/add-payments.vap");
+    string systemFilePath = Path.GetFullPath("/systems/shop/shop.vas");
+    store.PlanFiles[sourceFile] = new SavedPlanFile(systemFilePath, ItemId.Parse("add-payments"), "Add payments", true);
+    SystemSessionsApi sessions = NewSessions(store, recentPlans);
+    string copyFile = Path.GetFullPath("/archive/payments.vap");
+
+    // When
+    await sessions.CopyPlan(sourceFile, copyFile, false);
+
+    // Then
+    Assert.Equal(new[] { copyFile }, await recentPlans.For(systemFilePath));
   }
 
   [Fact]
@@ -131,9 +189,10 @@ public class SystemSessionsApiTests
     Assert.Equal(EditLockHolder.CliSession, openSystem.EditLock?.Holder);
   }
 
-  private static SystemSessionsApi NewSessions(FakeSystemFolderStore store)
+  private static SystemSessionsApi NewSessions(FakeSystemFolderStore store, FakeRecentPlans? recentPlans = null)
   {
-    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
+    OpenSystemPorts ports = CorePorts.With(store, new FakeCodeLocationSettings(), recentPlans: recentPlans);
+    SystemSessions sessions = new SystemSessions(ports, FrontEnd.Desktop);
     return new SystemSessionsApi(sessions, Array.Empty<ICodeAdapter>(), new FakeDiskProbe(), new PlanningHelpFinder(Array.Empty<ICodePlanningHelp>()));
   }
 }

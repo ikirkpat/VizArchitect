@@ -8,8 +8,7 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.App.Cli.Commands;
 
 /// <summary>
-/// The <c>system</c> commands: <c>show</c>, <c>create</c> and <c>edit</c>, which also starts,
-/// changes and deletes plans.
+/// The <c>system</c> commands: <c>show</c>, <c>create</c> and <c>edit</c>.
 /// </summary>
 public sealed class SystemCommands
 {
@@ -40,9 +39,6 @@ public sealed class SystemCommands
     group.Add(BuildShow());
     group.Add(BuildCreate());
     group.Add(BuildEdit());
-    group.Add(new RevertVerb(options, runner).Build(
-      CliText.SystemRevertCommand,
-      (parseResult, openSystem) => PlanItemRef.ForSystem(openSystem.Current.Id)));
     return group;
   }
 
@@ -58,7 +54,7 @@ public sealed class SystemCommands
     command.SetAction(parseResult =>
     {
       CommandCall call = options.CallFrom(parseResult);
-      return runner.Read(call, OutputMapper.SystemShowOf);
+      return runner.Read(call, OutputMapper.SystemOf);
     });
 
     return command;
@@ -106,7 +102,6 @@ public sealed class SystemCommands
     Option<string?> idOption = ItemOptions.Id(false);
     Option<string?> nameOption = ItemOptions.Name(false);
     Option<string?> descriptionOption = ItemOptions.Description();
-    PlanOptions planOptions = new PlanOptions();
 
     CliCommand command = new CliCommand(
 
@@ -123,7 +118,6 @@ public sealed class SystemCommands
     command.Add(idOption);
     command.Add(nameOption);
     command.Add(descriptionOption);
-    planOptions.AddTo(command);
     command.Add(options.Session);
     command.SetAction(parseResult =>
     {
@@ -131,29 +125,9 @@ public sealed class SystemCommands
       string? idText = parseResult.GetValue(idOption);
       string? name = parseResult.GetValue(nameOption);
       string? descriptionText = parseResult.GetValue(descriptionOption);
-      PlanEdit planEdit = planOptions.Read(parseResult);
-
-      // Starting a plan opens none first and ignores VIZARCHITECT_PLAN: only a --plan given with
-      // it is a mistake, which the plan edit reports.
-      string? planId = call.PlanId;
-      if (planEdit.StartPlanId is not null)
-      {
-        planId = options.PlanOptionOf(parseResult);
-        call = call with { PlanId = null };
-      }
-
-      bool editsSystem = idText is not null || name is not null || descriptionText is not null || !planEdit.IsAny;
-
       return runner.Change(
         call,
-        openSystem =>
-        {
-          planEdit.ApplyTo(openSystem, planId);
-          if (editsSystem)
-          {
-            EditSystemDetails(openSystem, idText, name, descriptionText);
-          }
-        },
+        openSystem => EditSystemDetails(openSystem, idText, name, descriptionText),
         OutputMapper.SystemOf);
     });
 

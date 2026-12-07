@@ -9,7 +9,7 @@ public sealed class FakeFolderWatcher : IFolderWatcher
 {
   private readonly List<FolderWatch> watches = new List<FolderWatch>();
 
-  /// <summary>The folders being watched now, once per watch.</summary>
+  /// <summary>The folders and files being watched now, once per watch.</summary>
   public IReadOnlyList<string> WatchedPaths => watches.Select(watch => watch.FolderPath).ToList();
 
   /// <inheritdoc />
@@ -20,8 +20,12 @@ public sealed class FakeFolderWatcher : IFolderWatcher
     return watch;
   }
 
+  /// <inheritdoc />
+  public IDisposable WatchFile(string filePath, Action touched) => Watch(filePath, touched);
+
   /// <summary>
-  /// Tells every watch on <paramref name="folderPath"/> that files in it were written.
+  /// Tells every watch on <paramref name="folderPath"/> (a folder, or a watched file) that it was
+  /// written.
   /// </summary>
   public void Touch(string folderPath)
   {

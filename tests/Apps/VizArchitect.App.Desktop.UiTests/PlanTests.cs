@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.Text;
@@ -43,12 +44,60 @@ public class PlanTests
   }
 
   [AvaloniaFact]
+  public void NewPlan_SaveTo_ShowsThePickedPath()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerPlanFileToSave("/archive/add-payments.vap");
+    PlanDialogViewModel dialogViewModel = PlanDialogViewModel.ForNew(SavedShop(), dialogs);
+    PlanDialog dialog = new PlanDialog(dialogViewModel);
+    dialog.Show();
+    TextBlock saveTo = dialog.FindControl<TextBlock>(PlanDialog.SaveToTextName)!;
+    string before = saveTo.Text!;
+
+    // When
+    dialog.FindControl<Button>(PlanDialog.SaveToButtonName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal((DialogText.PlansFolderSaveTo, "/archive/add-payments.vap"), (before, saveTo.Text));
+  }
+
+  [AvaloniaFact]
+  public void OpenPlan_ListsRecentPlansAndBrowse()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerPlanFileToOpen("/archive/split-orders.vap");
+    PlanDto inPlansFolder = new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt, FakePlans.InPlansFolder(PlanId), "/systems/shop/plans/add-payments.vap");
+    PlanDto recent = new PlanDto(ItemId.Parse("refunds"), "Refunds", null, Array.Empty<string>(), StartedAt, StartedAt, PlanRef.ForFile("/archive/refunds.vap"), "/archive/refunds.vap", true);
+    OpenPlanDialogViewModel dialogViewModel = new OpenPlanDialogViewModel(new[] { inPlansFolder, recent }, dialogs, "/systems/shop");
+    OpenPlanDialog dialog = new OpenPlanDialog(dialogViewModel);
+    dialog.Show();
+    Dispatcher.UIThread.RunJobs();
+    List<string?> shownTexts = dialog.FindControl<ListBox>(OpenPlanDialog.PlanListName)!
+      .GetVisualDescendants()
+      .OfType<TextBlock>()
+      .Where(textBlock => textBlock.IsEffectivelyVisible)
+      .Select(textBlock => textBlock.Text)
+      .ToList();
+
+    // When
+    dialog.FindControl<Button>(OpenPlanDialog.BrowseButtonName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(new[] { "Add payments", "Refunds", "/archive/refunds.vap" }, shownTexts);
+    Assert.Equal("/archive/split-orders.vap", dialogViewModel.PickedFile);
+  }
+
+  [AvaloniaFact]
   public void PlanDeletePlan_Confirm_PlanGoesAndTitleDropsIt()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeOpenSystem openSystem = SavedShop();
-    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt));
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt, FakePlans.InPlansFolder(PlanId), null));
     openSystem.OpenPlanId = PlanId;
     MainWindow window = OpenWindowOn(openSystem, dialogs);
     dialogs.AnswerConfirm(true);
@@ -68,7 +117,7 @@ public class PlanTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeOpenSystem openSystem = SavedShop();
-    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt));
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt, FakePlans.InPlansFolder(PlanId), null));
     MainWindow window = OpenWindowOn(openSystem, dialogs);
     dialogs.AnswerDialog(dialogViewModel =>
     {
@@ -91,7 +140,7 @@ public class PlanTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, "/systems/shop", true);
-    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt));
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt, FakePlans.InPlansFolder(PlanId), null));
     openSystem.OpenPlanId = PlanId;
     MainWindow window = OpenWindowOn(openSystem, dialogs);
     dialogs.AnswerUnsaved(UnsavedChoice.Cancel);
@@ -106,15 +155,34 @@ public class PlanTests
   }
 
   [AvaloniaFact]
+  public void FileMenu_SaveAs_ShowsOnlyWhileAPlanIsOpen()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = SavedShop();
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt, FakePlans.InPlansFolder(PlanId), null));
+    MainWindow window = OpenWindowOn(openSystem, dialogs);
+    MenuItem saveAs = window.FindControl<MenuItem>(MainWindow.SavePlanAsMenuItemName)!;
+    bool isShownWithNoPlan = saveAs.IsVisible;
+
+    // When
+    openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId));
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal((false, true), (isShownWithNoPlan, saveAs.IsVisible));
+  }
+
+  [AvaloniaFact]
   public void AddComponent_WithAPlanOpen_ShowsItAndClosingThePlanHidesIt()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeOpenSystem openSystem = SavedShop();
-    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt));
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt, FakePlans.InPlansFolder(PlanId), null));
     MainWindow window = OpenWindowOn(openSystem, dialogs);
     MainWindowViewModel viewModel = (MainWindowViewModel)window.DataContext!;
-    openSystem.OpenPlan(PlanId);
+    openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId));
     Dispatcher.UIThread.RunJobs();
 
     // When
@@ -138,10 +206,10 @@ public class PlanTests
     openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
     openSystem.AnswerCodeMap(request => ComponentBoxesOf(openSystem));
     openSystem.OutsideDiffs.Add(CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(ItemId.Parse("billing"))));
-    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt));
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt, FakePlans.InPlansFolder(PlanId), null));
     MainWindow window = OpenWindowOn(openSystem, dialogs);
     MainWindowViewModel viewModel = (MainWindowViewModel)window.DataContext!;
-    openSystem.OpenPlan(PlanId);
+    openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId));
     Dispatcher.UIThread.RunJobs();
     viewModel.ToggleDiffsOnlyCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();

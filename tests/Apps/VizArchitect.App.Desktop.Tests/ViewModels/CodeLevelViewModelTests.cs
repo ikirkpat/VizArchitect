@@ -1162,8 +1162,8 @@ public class CodeLevelViewModelTests
   private static void OpenAPlan(FakeOpenSystem openSystem)
   {
     ItemId planId = ItemId.Parse("add-payments");
-    openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
-    openSystem.OpenPlan(planId);
+    openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
   }
 
   internal static FakeOpenSystem OpenSystemWithApi(bool hasCode)

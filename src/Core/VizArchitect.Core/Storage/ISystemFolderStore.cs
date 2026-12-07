@@ -1,4 +1,6 @@
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Systems;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Storage;
 
@@ -40,19 +42,48 @@ public interface ISystemFolderStore
   Task<string> SystemNameIn(string folderPath);
 
   /// <summary>
-  /// The system file a plan file names, and the plan it holds, read from the plan file alone.
+  /// The system file a plan file names, whether it's there, and the plan it holds, read from the
+  /// plan file alone.
   /// </summary>
   /// <exception cref="VizArchitect.Domain.Common.SystemFolderException">
-  /// The file isn't a <c>.vap</c> file, can't be read, or names no system file, or one that isn't
-  /// there.
+  /// The file isn't a <c>.vap</c> file, can't be read, or names no system file.
   /// </exception>
   Task<SavedPlanFile> PlanFileOf(string planFilePath);
 
   /// <summary>
-  /// What the folder's files look like now, leaving out the edit lock file and half-written
-  /// files, so another app's save can be noticed. A folder that isn't there has the empty stamp.
+  /// Reads the plan in a plan file anywhere, with its place set to that file.
   /// </summary>
-  FolderStamp StampOf(string folderPath);
+  /// <exception cref="VizArchitect.Domain.Common.SystemFolderException">
+  /// The file isn't a <c>.vap</c> file, isn't there, or can't be read.
+  /// </exception>
+  Task<Plan> LoadPlanFile(string planFilePath);
+
+  /// <summary>
+  /// Copies a plan file to <paramref name="targetPlanFile"/>, making its folder if needed. The copy
+  /// keeps the plan's ID and everything in it, and names the same system file as the source, by its
+  /// path from the copy's folder. The source isn't changed.
+  /// </summary>
+  /// <exception cref="VizArchitect.Domain.Common.DomainRuleException">
+  /// A file is already at the target and <paramref name="overwrite"/> is false.
+  /// </exception>
+  /// <exception cref="VizArchitect.Domain.Common.SystemFolderException">
+  /// The source isn't a <c>.vap</c> file, isn't there, can't be read, or names no system file.
+  /// </exception>
+  Task CopyPlanFile(string sourcePlanFile, string targetPlanFile, bool overwrite);
+
+  /// <summary>
+  /// The ID of the plan in each plan file in a plans folder, by the file's full path. A folder
+  /// that isn't there has none.
+  /// </summary>
+  /// <exception cref="VizArchitect.Domain.Common.SystemFolderException">A plan file can't be read.</exception>
+  Task<IReadOnlyDictionary<string, ItemId>> PlanIdsIn(string plansFolder);
+
+  /// <summary>
+  /// What the folder's files and <paramref name="planFiles"/> (plan files outside it) look like
+  /// now, leaving out the edit lock file and half-written files, so another app's save can be
+  /// noticed. A folder that isn't there adds nothing, and nor does a plan file that isn't there.
+  /// </summary>
+  FolderStamp StampOf(string folderPath, IReadOnlyCollection<string> planFiles);
 
   /// <summary>
   /// Reads the system in this folder.

@@ -77,8 +77,8 @@ public class MethodFlowPlanTests
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, folderPath, false);
     openSystem.AddComponent(OrdersId, "Orders", null);
     openSystem.AddBuildUnit(OrdersId, ApiId, "Orders API", null, null, null);
-    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
-    openSystem.OpenPlan(PlanId);
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(PlanId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId));
 
     // Like Core, a decision the plan adds shows, as new, at the end of the flow.
     openSystem.AnswerMethodFlow(_ => PlaceFlow(openSystem.PlanWrites.Any(write => write.Method == nameof(IOpenSystem.AddFlowStep))));

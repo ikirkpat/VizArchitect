@@ -52,6 +52,10 @@ public partial class App : Application
 
     string? startupFile = StartupFileOf(desktop.Args);
 
+    // Later launches with a plan file hand it to this app; their files arrive on the UI thread.
+    PipeRunningApp runningApp = PipeRunningApp.ForThisUser(SynchronizationContext.Current);
+    desktop.Exit += (sender, args) => runningApp.Dispose();
+
     MainWindowViewModel viewModel = new MainWindowViewModel(
       sessions,
       dialogs,
@@ -59,8 +63,10 @@ public partial class App : Application
       codeEditorLauncher,
       new TaskBackgroundRunner(),
       startupFile,
-      toasts);
+      toasts,
+      runningApp);
 
+    runningApp.Listen();
     return new MainWindow(viewModel);
   }
 

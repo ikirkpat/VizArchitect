@@ -1,6 +1,7 @@
 using VizArchitect.Domain.Common;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.Editing;
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
 
@@ -80,6 +81,60 @@ public sealed class FakeSystemFolderStore : ISystemFolderStore
     return Task.FromResult(planFile);
   }
 
+  /// <summary>
+  /// The plan in each plan file path, for <see cref="LoadPlanFile"/>, set by a test with
+  /// <see cref="PutPlanFile"/>.
+  /// </summary>
+  public Dictionary<string, Plan> LoadablePlanFiles { get; } = new Dictionary<string, Plan>();
+
+  /// <summary>
+  /// Puts a plan in a file at a full path, for <see cref="LoadPlanFile"/> to read, with its place
+  /// set to that file.
+  /// </summary>
+  public void PutPlanFile(string planFilePath, Plan plan)
+  {
+    PlanPlace place = PlanPlace.AtFile(planFilePath);
+    LoadablePlanFiles[planFilePath] = plan.WithPlace(place);
+  }
+
+  /// <inheritdoc />
+  public Task<Plan> LoadPlanFile(string planFilePath)
+  {
+    if (!LoadablePlanFiles.TryGetValue(planFilePath, out Plan? plan))
+    {
+      throw new SystemFolderException($"There's no plan file {planFilePath}.");
+    }
+
+    return Task.FromResult(plan);
+  }
+
+  /// <summary>
+  /// Each copy made, in order.
+  /// </summary>
+  public List<PlanCopy> Copies { get; } = new List<PlanCopy>();
+
+  /// <summary>
+  /// The plan files in plans folders, by full path, with the ID each holds, for
+  /// <see cref="PlanIdsIn"/>.
+  /// </summary>
+  public Dictionary<string, ItemId> PlansFolderFiles { get; } = new Dictionary<string, ItemId>();
+
+  /// <inheritdoc />
+  public Task CopyPlanFile(string sourcePlanFile, string targetPlanFile, bool overwrite)
+  {
+    Copies.Add(new PlanCopy(sourcePlanFile, targetPlanFile, overwrite));
+    return Task.CompletedTask;
+  }
+
+  /// <inheritdoc />
+  public Task<IReadOnlyDictionary<string, ItemId>> PlanIdsIn(string plansFolder)
+  {
+    IReadOnlyDictionary<string, ItemId> planIds = PlansFolderFiles
+      .Where(file => Path.GetDirectoryName(file.Key) == plansFolder)
+      .ToDictionary(file => file.Key, file => file.Value);
+    return Task.FromResult(planIds);
+  }
+
   /// <inheritdoc />
   public FolderCheck CheckFolder(string folderPath)
   {
@@ -132,7 +187,7 @@ public sealed class FakeSystemFolderStore : ISystemFolderStore
   }
 
   /// <inheritdoc />
-  public FolderStamp StampOf(string folderPath)
+  public FolderStamp StampOf(string folderPath, IReadOnlyCollection<string> planFiles)
   {
     if (stamps.Count > 0)
     {
@@ -170,6 +225,11 @@ public sealed class FakeSystemFolderStore : ISystemFolderStore
     saveCalls.Add(call);
     return Task.CompletedTask;
   }
+
+  /// <summary>
+  /// One plan file copied.
+  /// </summary>
+  public sealed record PlanCopy(string SourcePlanFile, string TargetPlanFile, bool Overwrite);
 
   /// <summary>
   /// What one save was sent.

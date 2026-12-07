@@ -22,7 +22,7 @@ carry. It references no NuGet packages.
   `ExternalSystemDto`, `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `LinkEndRef`, `SourcePointDto`, `LinkTargetsDto`,
   `LinkPairDto`, `LinkTargetDto`, `BuildUnitRef`, `LanguageAdapterDto`, `ExternalPackageDto`,
   `CodeOwnerRef`, `CodeMapRequest`, `CodeScopeRef`, `CodeBoxRef`, `CodeMapDto`, `CodeBoxDto`,
-  `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`, `PlanDto`, `PlanChangeDto`, `PlanItemRef`, `PlanStatusDto`, `PlanningHelpDto`, `PlanningKindDto`, `PlanningDetailDto`, `MethodFlowRequest`, `MethodFlowDto`, `FlowNodeDto`, `FlowBranchDto`, `FlowClassBoxDto`, `FlowStepDraft`, `FlowPlace`, `FlowStepRef`, `PackageGroupDto`, `ChangeSummaryDto`), `EditLockHolder`, `OpenSystemChangedEventArgs`, and `SystemFileFormat` (the system file's extension, `.vas`, a constant the desktop's file picker filters by). `ItemKind` is in
+  `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`, `PlanDto`, `PlanRef`, `PlanFileDto`, `PlanChangeDto`, `PlanItemRef`, `PlanStatusDto`, `PlanningHelpDto`, `PlanningKindDto`, `PlanningDetailDto`, `MethodFlowRequest`, `MethodFlowDto`, `FlowNodeDto`, `FlowBranchDto`, `FlowClassBoxDto`, `FlowStepDraft`, `FlowPlace`, `FlowStepRef`, `PackageGroupDto`, `ChangeSummaryDto`), `EditLockHolder`, `OpenSystemChangedEventArgs`, `SystemFileFormat` (the system file's extension, `.vas`, a constant the desktop's file picker filters by), and `PlanFileFormat` (the plan file's extension, `.vap`, and `FileFor`). `ItemKind` is in
   `VizArchitect.Domain.Common`. Package groups show up as `SystemDto.PackageGroups`,
   `ExternalPackageDto.GroupId` (the group a package's name is in), `CodeOwnerRef.ForPackageGroup`
   (a group's box) and `PlanItemRef.ForPackageGroup` / `ForPackageMembership`.
@@ -87,7 +87,7 @@ diffs. Every box returned under a plan says whether Diffs Only would hide it (`I
 also on `SystemDto` and `ExternalSystemDto` for the world level); a diffs-only read says which kept
 boxes had neighbors left out (`HasLeftOutNeighbors`).
 
-A plan is a mode of `IOpenSystem`: `OpenPlan` / `ClosePlan` set `OpenPlanId`, and while it's set,
+A plan is a mode of `IOpenSystem`: `OpenPlan` / `ClosePlan` set `OpenPlanRef` (and `OpenPlanId`), and while it's set,
 today's writes change the plan and reads show the system as planned. Plan-only writes (code nodes,
 packages, `MoveBuildUnit`, and the flow writes `AddFlowStep`, `EditFlowStep`, `MoveFlowStep` and
 `RemoveFlowStep`) throw `DomainRuleException` with no plan open. A flow step is named in a plan by
@@ -95,6 +95,12 @@ packages, `MoveBuildUnit`, and the flow writes `AddFlowStep`, `EditFlowStep`, `M
 `PlanChanges` and `PlanningHelpFor` are reads; `StartPlan`, `EditPlan`, `DeletePlan`,
 `RevertPlanItem` and `DiscardUnsavedChanges` (drops pending changes and re-reads the folder) are
 writes; `OpenPlan` and `ClosePlan` are session writes that change nothing on disk.
+
+Plans are named by `PlanRef` (their file place: a file name in the plans folder, or a full path),
+not their ID; `OpenPlanId` remains for display, beside `OpenPlanRef`. `OpenPlanFile`, `SavePlanAs`
+and `ISystemSessions.CopyPlan` take file paths. `PlanFileFormat.FileFor` is the shared rule for a
+place given as a folder or a `.vap` path: a `.vap` path is that file, anything else is a folder
+holding `<id>.vap`.
 
 Package groups have their own writes: `AddPackageGroup`, `EditPackageGroup`,
 `RemovePackageGroup` and `MovePackagesToGroup`. `RemoveItems` removes several items as one change;
@@ -114,7 +120,9 @@ A broken rule throws `DomainRuleException`, and a folder that can't be read thro
 the user. Disk problems let `IOException` and `UnauthorizedAccessException` through. Every member
 lists the exceptions it throws in `<exception>` tags (`IOpenSystem.cs`, `ISystemSessions.cs`).
 `CodeMapFor` and `MethodFlowFor` throw `DomainRuleException` for a `DiffsOnly` read with no plan
-open.
+open. Starting, editing, saving as or copying a plan into the plans folder throws `DomainRuleException` when a
+plan there has the same ID, and `CopyPlan` throws it when a file is already at the target and it
+wasn't asked to overwrite.
 
 ## The change event carries only what screens need
 

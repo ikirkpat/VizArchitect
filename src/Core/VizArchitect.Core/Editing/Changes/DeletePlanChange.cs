@@ -1,3 +1,4 @@
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
 using VizArchitect.Domain.Common;
@@ -5,23 +6,23 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.Core.Editing.Changes;
 
 /// <summary>
-/// Deletes a plan. The next save deletes its file.
+/// Deletes a plan. The next save deletes its file, wherever it is.
 /// </summary>
 public sealed class DeletePlanChange : ISystemChange
 {
   /// <summary>
-  /// Creates the change.
+  /// Creates the change for the plan whose file is at <paramref name="place"/>.
   /// </summary>
-  public DeletePlanChange(ItemId id)
+  public DeletePlanChange(PlanPlace place)
   {
-    Id = id;
-    FilesToDelete = new[] { ItemRef.ForPlan(id) };
+    Place = place;
+    FilesToDelete = new[] { ItemRef.ForPlan(place) };
   }
 
   /// <summary>
-  /// The deleted plan's ID.
+  /// Where the deleted plan's file is.
   /// </summary>
-  public ItemId Id { get; }
+  public PlanPlace Place { get; }
 
   /// <inheritdoc />
   public IReadOnlyList<ItemRef> FilesToWrite { get; } = Array.Empty<ItemRef>();
@@ -35,8 +36,8 @@ public sealed class DeletePlanChange : ISystemChange
   /// <inheritdoc />
   public void ApplyTo(SoftwareSystem system)
   {
-    string title = system.PlanWithId(Id).Title;
-    system.RemovePlan(Id);
+    string title = system.PlanAt(Place).Title;
+    system.RemovePlan(Place);
     Summary = ChangeSummary.ForOne(ChangeAction.PlanDeleted, null, title);
   }
 }

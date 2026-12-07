@@ -19,6 +19,19 @@
     <TextBox Text="{Binding Description}" AcceptsReturn="True" Height="60" TextWrapping="Wrap" />
     <TextBlock Text="{x:Static text:DialogText.PlanLinksLabel}" />
     <TextBox Text="{Binding LinksText}" AcceptsReturn="True" Height="60" />
+    <TextBlock Text="{x:Static text:DialogText.SaveToLabel}" IsVisible="{Binding IsNew}" />
+    <DockPanel IsVisible="{Binding IsNew}">
+      <Button x:Name="SaveToButton"
+              DockPanel.Dock="Right"
+              Margin="8,0,0,0"
+              Content="{x:Static text:DialogText.SaveToButton}"
+              Command="{Binding BrowseSaveToCommand}" />
+      <TextBlock x:Name="SaveToText"
+                 Text="{Binding SaveToText}"
+                 VerticalAlignment="Center"
+                 TextTrimming="PathSegmentEllipsis"
+                 ToolTip.Tip="{Binding SaveToText}" />
+    </DockPanel>
     <TextBlock Text="{Binding ErrorMessage}"
                Foreground="Firebrick"
                TextWrapping="Wrap"

@@ -11,11 +11,51 @@ namespace VizArchitect.Core.ApiAdapters;
 public static class PlanMapper
 {
   /// <summary>
-  /// A plan's details as front ends read them.
+  /// A plan's details as front ends read them, for a system whose folder is
+  /// <paramref name="systemFolder"/> (null for a system never saved).
   /// </summary>
-  public static PlanDto ToDto(Plan plan)
+  public static PlanDto ToDto(Plan plan, string? systemFolder)
   {
-    return new PlanDto(plan.Id, plan.Title, plan.Description, plan.Links, plan.CreatedAt, plan.UpdatedAt);
+    PlanRef planRef = ToRef(plan.Place);
+    string? filePath = plan.Place.FullPathIn(systemFolder);
+    bool isRecent = !plan.Place.IsInPlansFolder;
+
+    return new PlanDto(
+      plan.Id,
+      plan.Title,
+      plan.Description,
+      plan.Links,
+      plan.CreatedAt,
+      plan.UpdatedAt,
+      planRef,
+      filePath,
+      isRecent);
+  }
+
+  /// <summary>
+  /// Where a plan's file is, in the Api's terms.
+  /// </summary>
+  public static PlanRef ToRef(PlanPlace place)
+  {
+    if (place.IsInPlansFolder)
+    {
+      return PlanRef.ForPlansFolder(place.FileName);
+    }
+
+    return PlanRef.ForFile(place.FilePath!);
+  }
+
+  /// <summary>
+  /// Where a plan's file is, from the Api's terms.
+  /// </summary>
+  public static PlanPlace ToDomain(PlanRef plan)
+  {
+    if (plan.FilePath is not null)
+    {
+      return PlanPlace.AtFile(plan.FilePath);
+    }
+
+    return PlanPlace.InPlansFolder(plan.PlansFolderFileName!);
   }
 
   /// <summary>
@@ -73,7 +113,7 @@ public static class PlanMapper
   }
 
   /// <summary>
-  /// An item a plan can change, in Core's terms: the reverse of <see cref="ToRef"/>.
+  /// An item a plan can change, in Core's terms: the reverse of <see cref="ToRef(Planning.PlanItemRef)"/>.
   /// </summary>
   public static Planning.PlanItemRef ToDomain(Api.PlanItemRef item)
   {

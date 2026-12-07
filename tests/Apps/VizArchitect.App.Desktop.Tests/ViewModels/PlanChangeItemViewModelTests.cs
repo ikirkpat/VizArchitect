@@ -124,8 +124,8 @@ public class PlanChangeItemViewModelTests
   private static FakeOpenSystem SystemWithPlanOpen()
   {
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
-    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
-    openSystem.OpenPlan(PlanId);
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(PlanId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId));
     return openSystem;
   }
 }

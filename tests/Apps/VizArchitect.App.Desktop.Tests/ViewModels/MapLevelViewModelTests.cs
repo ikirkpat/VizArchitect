@@ -485,8 +485,8 @@ public class MapLevelViewModelTests
     openSystem.ScriptCodeMap(CodeScopeRef.ForSystem(), new CodeMapDto(boxes, codeLines, Array.Empty<CodeCrumbDto>()));
     if (planIsOpen)
     {
-      openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
-      openSystem.OpenPlan(PlanId);
+      openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(PlanId), null));
+      openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId));
     }
 
     return openSystem;
@@ -525,8 +525,8 @@ public class MapLevelViewModelTests
     ComponentDto billing = new ComponentDto(BillingId, "Billing", null, Array.Empty<BuildUnitDto>(), unchanged);
     SystemDto shop = FakeOpenSystem.NewSystem().Current with { Components = new[] { orders, billing } };
     FakeOpenSystem openSystem = new FakeOpenSystem(shop, FolderPath, false);
-    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
-    openSystem.OpenPlan(PlanId);
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(PlanId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId));
     openSystem.PlanChanges = new[]
     {
       new PlanChangeDto(PlanItemRef.ForComponent(OrdersId), "Orders", "«component»", renamed, null, null, null, Array.Empty<PlanChangeDto>()),

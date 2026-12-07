@@ -1,9 +1,9 @@
 namespace VizArchitect.Core.Storage;
 
 /// <summary>
-/// Watches a folder and its subfolders with a <see cref="FileSystemWatcher"/>. A save writes many
-/// files, so it calls back once, after <see cref="QuietMilliseconds"/> with no more writes. A
-/// folder that isn't there isn't watched.
+/// Watches a folder and its subfolders, or one file, with a <see cref="FileSystemWatcher"/>. A save
+/// writes many files, so it calls back once, after <see cref="QuietMilliseconds"/> with no more
+/// writes. A folder that isn't there isn't watched.
 /// </summary>
 public sealed class FileSystemFolderWatcher : IFolderWatcher
 {
@@ -13,7 +13,16 @@ public sealed class FileSystemFolderWatcher : IFolderWatcher
   /// <inheritdoc />
   public IDisposable Watch(string folderPath, Action touched)
   {
-    return new SettlingWatch(folderPath, touched);
+    return new SettlingWatch(folderPath, null, touched);
+  }
+
+  /// <inheritdoc />
+  public IDisposable WatchFile(string filePath, Action touched)
+  {
+    string fullPath = Path.GetFullPath(filePath);
+    string folderPath = Path.GetDirectoryName(fullPath)!;
+    string fileName = Path.GetFileName(fullPath);
+    return new SettlingWatch(folderPath, fileName, touched);
   }
 
   private sealed class SettlingWatch : IDisposable
@@ -21,7 +30,8 @@ public sealed class FileSystemFolderWatcher : IFolderWatcher
     private readonly Timer quietTimer;
     private readonly FileSystemWatcher? watcher;
 
-    public SettlingWatch(string folderPath, Action touched)
+    // With a file name, only that file in the folder is watched; without, the whole folder tree.
+    public SettlingWatch(string folderPath, string? fileName, Action touched)
     {
       quietTimer = new Timer(_ => touched(), null, Timeout.Infinite, Timeout.Infinite);
       if (!Directory.Exists(folderPath))
@@ -30,7 +40,12 @@ public sealed class FileSystemFolderWatcher : IFolderWatcher
       }
 
       watcher = new FileSystemWatcher(folderPath);
-      watcher.IncludeSubdirectories = true;
+      watcher.IncludeSubdirectories = fileName is null;
+      if (fileName is not null)
+      {
+        watcher.Filter = fileName;
+      }
+
       watcher.Changed += (sender, args) => RestartQuietTime();
       watcher.Created += (sender, args) => RestartQuietTime();
       watcher.Deleted += (sender, args) => RestartQuietTime();

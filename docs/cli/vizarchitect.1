@@ -38,7 +38,10 @@ Every answer is one JSON object on standard output:
 .PP
 Field names are camelCase, and fields with no value are left out.
 A list result is wrapped in an object named for what it holds, such as
-.BR "{ \(dqcomponents\(dq: [...] }" ;
+.BR "{ \(dqcomponents\(dq: [...] }"
+(except
+.BR "plan list" ,
+which gives the list itself);
 a single item in one named for the item, such as
 .BR "{ \(dqcomponent\(dq: {...} }" ;
 and a command with nothing to report gives
@@ -181,22 +184,61 @@ A group left empty by
 .BR join " or " leave
 stays.
 .SS Plans
-Run any command with
-.BI \-\-plan " id"
+Run any other command with
+.BI \-\-plan " id|path"
 to work under a plan: reads show the system as planned, and changes go into the plan, not the
 actual state.
+The
+.B plan
+commands ignore
+.BR VIZARCHITECT_PLAN :
+a command about one plan names it as its first argument
+.IR plan ,
+by its ID in the plans folder or by its .vap file anywhere; giving
+.B \-\-plan
+as well is a
+.B usage
+failure.
 .TP
-.BI "system edit \-\-start-plan " id " \-\-plan-title " title
-Start a plan and open it.
-.BR \-\-plan-new-id ", " \-\-plan-title ", " \-\-plan-description ", " \-\-plan-link
-change the plan given with
-.BR \-\-plan ;
-.B \-\-delete-plan
-deletes it.
+.B plan list
+List the plans in the plans folder, then this machine's recent plan files outside it, as
+.RB "[{ id, title, file?, recent }]" .
 .TP
-.BR "system show"
-Under a plan, also prints the plan and its change tree
+.BI "plan show " plan
+Show a plan's details and its change tree
 .RB ( changes ).
+.TP
+.BI "plan start " id " \-\-title " title
+Start a plan and open it
+.RB ( \-\-description ", " \-\-link ", " \-\-path ).
+.BI \-\-path " folder"
+writes
+.IR id .vap
+there, and a .vap path is used as it is; left out, the plan goes in the plans folder.
+A file already at that path fails as
+.BR rule .
+.TP
+.BI "plan edit " plan
+Change a plan's ID, title, description or links
+.RB ( \-\-new-id ", " \-\-title ", " \-\-description ", " \-\-link ).
+Needs at least one option.
+.TP
+.BI "plan remove " plan
+Delete a plan and its file.
+.TP
+.BI "plan revert " plan
+Drop every change in a plan, keeping the plan.
+.TP
+.BI "plan copy " "plan target"
+Copy a plan's file to a folder (as
+.IR id .vap)
+or to a .vap file, naming the same system by its path from there.
+Takes no edit lock.
+A file already at the target fails as
+.B rule
+unless
+.B \-\-overwrite
+is given.
 .TP
 .BI "build-unit move " "component id" " \-\-to " component
 Move a build unit, with its code, to another component. Plan only.
@@ -244,8 +286,6 @@ Each answers with
 .BR {} .
 Plan only.
 .TP
-.B system revert
-.TQ
 .BI "component revert " id
 .TQ
 .BI "build-unit revert " "component id"
@@ -261,14 +301,12 @@ Plan only.
 .BI "flow revert " "member step"
 .TQ
 .BI "package-group revert " id
-Drop the plan's change to an item and every change inside it;
-.B system revert
-empties the plan.
+Drop the plan's change to an item and every change inside it.
 .B link revert
 takes the same options as
 .BR "link remove" .
 A flow step's change shows in
-.B system show
+.B plan show
 as
 .IR "member " step " key" .
 .B package-group revert
@@ -351,8 +389,17 @@ The session a change runs in, from
 Every command that changes the system takes it. Defaults to
 .BR VIZARCHITECT_SESSION .
 .TP
-.BI \-\-plan " id"
-The plan to work under. Every command takes it. Defaults to
+.BI \-\-plan " id|path"
+The plan to work under: an ID names the plan with that ID in the plans folder, and a value ending
+in .vap is a plan file anywhere.
+With a .vap file and no
+.BR \-\-system ,
+the command opens the system the plan file names, and fails as
+.B folder
+if that system file isn't there.
+Every command but the
+.B plan
+commands takes it. Defaults to
 .BR VIZARCHITECT_PLAN .
 .TP
 .B \-\-no-plan
@@ -410,9 +457,16 @@ says who holds it and since when.
 The command-line app can't take the lock from the desktop; wait for its user to save or
 discard, then try again.
 .SH PLANS
+A plan is saved as its own file,
+.IR id .vap,
+in the system's plans folder
+.RI ( <system folder>/plans/ )
+or anywhere else.
 An answer given under a plan carries
 .B planId
-at its root. Each item read carries
+and
+.B planFile
+(the plan's full file path) at its root. Each item read carries
 .BR planStatus :
 a list of
 .BR new ", " removed ", " modified ", " renamed ", " moved " or " unchanged .
@@ -431,7 +485,8 @@ The command failed: see
 .B rule
 (a change broke a rule; nothing was saved),
 .B folder
-(not a .vas system file, no such file, no .vas file or several in the folder, or it can't be read),
+(not a .vas system file, no such file, no .vas file or several in the folder, a .vap plan file
+whose system file isn't there, or it can't be read),
 .B locked
 (another app holds the edit lock), or
 .B disk
@@ -449,11 +504,15 @@ The session token change commands use when
 isn't given.
 .TP
 .B VIZARCHITECT_PLAN
-The plan commands work under when neither
+The plan to work under when neither
 .B \-\-plan
 nor
 .B \-\-no-plan
-is given.
+is given: an ID or a .vap file, as
+.BR \-\-plan .
+The
+.B plan
+commands ignore it.
 .TP
 .B XDG_DATA_HOME
 Where
@@ -484,6 +543,11 @@ It holds
 .TP
 .I <system folder>/.vizarchitect.lock
 The system's edit lock. Keep it out of version control.
+.TP
+.I <system folder>/plans/
+The system's plans folder: one
+.IR id .vap
+file per plan.
 .TP
 .I ~/.local/share/man/man1/vizarchitect.1
 This page, once installed. If

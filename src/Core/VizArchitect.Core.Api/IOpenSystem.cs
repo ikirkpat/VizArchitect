@@ -346,12 +346,17 @@ public interface IOpenSystem
   IReadOnlyList<PlanDto> Plans { get; }
 
   /// <summary>
-  /// The plan open now, or null when the map shows the actual state. While a plan is open, the
-  /// writes that change the system's items change the plan instead, and <see cref="Current"/>,
-  /// <see cref="CodeMapFor"/>, <see cref="Find"/> and <see cref="LinkTargetsFor"/> show the system
-  /// as planned. Never saved.
+  /// The ID of the plan open now, or null when the map shows the actual state. While a plan is
+  /// open, the writes that change the system's items change the plan instead, and
+  /// <see cref="Current"/>, <see cref="CodeMapFor"/>, <see cref="Find"/> and
+  /// <see cref="LinkTargetsFor"/> show the system as planned. Never saved.
   /// </summary>
   ItemId? OpenPlanId { get; }
+
+  /// <summary>
+  /// Where the file of the plan open now is, or null when the map shows the actual state.
+  /// </summary>
+  PlanRef? OpenPlanRef { get; }
 
   /// <summary>
   /// The open plan's change list: a tree that follows the map. Empty with no plan open.
@@ -366,34 +371,53 @@ public interface IOpenSystem
   PlanningHelpDto PlanningHelpFor(CodeOwnerRef owner);
 
   /// <summary>
-  /// Starts a plan and opens it.
-  /// </summary>
-  /// <exception cref="DomainRuleException">The ID isn't valid or is taken, or the title is blank.</exception>
-  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
-  void StartPlan(ItemId id, string title, string? description, IReadOnlyList<string> links);
-
-  /// <summary>
-  /// Changes a plan's ID, title, description and links.
+  /// Starts a plan and opens it. Its file goes at <paramref name="filePath"/>, a full path ending in
+  /// <c>.vap</c>, or, when null, as <c>&lt;id&gt;.vap</c> in the system folder's plans folder. The
+  /// file is written on the next save.
   /// </summary>
   /// <exception cref="DomainRuleException">
-  /// There's no plan with <paramref name="currentId"/>, the new ID is taken, or the title is blank.
+  /// The ID isn't valid or another plan in the plans folder has it, a plan is at that file
+  /// already, or the title is blank.
   /// </exception>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
-  void EditPlan(ItemId currentId, ItemId id, string title, string? description, IReadOnlyList<string> links);
+  void StartPlan(ItemId id, string title, string? description, IReadOnlyList<string> links, string? filePath = null);
 
   /// <summary>
-  /// Deletes a plan, closing it if it's open.
+  /// Changes a plan's ID, title, description and links. When the ID changes and the plan's file is
+  /// named after the old ID (<c>&lt;old id&gt;.vap</c>), the file is renamed after the new one on the
+  /// next save; a file named anything else keeps its name.
   /// </summary>
-  /// <exception cref="DomainRuleException">There's no plan with that ID.</exception>
+  /// <exception cref="DomainRuleException">
+  /// There's no such plan, another plan in the plans folder has the new ID, or the title is blank.
+  /// </exception>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
-  void DeletePlan(ItemId id);
+  void EditPlan(PlanRef plan, ItemId id, string title, string? description, IReadOnlyList<string> links);
+
+  /// <summary>
+  /// Deletes a plan, closing it if it's open. The next save deletes its file, wherever it is.
+  /// </summary>
+  /// <exception cref="DomainRuleException">There's no such plan.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void DeletePlan(PlanRef plan);
 
   /// <summary>
   /// Opens a plan, closing any other. It changes only what this app shows and edits; nothing is
   /// saved.
   /// </summary>
-  /// <exception cref="DomainRuleException">There's no plan with that ID.</exception>
-  void OpenPlan(ItemId id);
+  /// <exception cref="DomainRuleException">There's no such plan.</exception>
+  void OpenPlan(PlanRef plan);
+
+  /// <summary>
+  /// Opens the plan in a plan file, closing any other. A file in this system's plans folder opens
+  /// that plan; a file anywhere else is read against this system and listed in <see cref="Plans"/>
+  /// from then on. Changes that don't fit this system's actual state are flagged, never changed.
+  /// Nothing is saved, and no edit lock is taken.
+  /// </summary>
+  /// <param name="planFilePath">The plan file: a <c>.vap</c> file anywhere.</param>
+  /// <exception cref="SystemFolderException">The file isn't a plan file, isn't there, or can't be read.</exception>
+  /// <exception cref="DomainRuleException">There's no plan with that file in the plans folder.</exception>
+  /// <exception cref="IOException">The file can't be read from disk.</exception>
+  Task OpenPlanFile(string planFilePath);
 
   /// <summary>
   /// Closes the open plan, so the map shows the actual state again. Does nothing with no plan open.
@@ -548,6 +572,21 @@ public interface IOpenSystem
   /// <exception cref="UnauthorizedAccessException">The folder can't be written.</exception>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   Task Save(string? folderPath);
+
+  /// <summary>
+  /// Writes every unsaved edit, with the open plan moved to another file. The plan's old file
+  /// stays as it was last saved and is still listed; the plan stays open at its new file. A system
+  /// never saved needs <paramref name="folderPath"/>, as for <see cref="Save"/>. If the write
+  /// fails, the plan stays at its old file and the unsaved edits are kept.
+  /// </summary>
+  /// <param name="planFilePath">The plan's new file: a <c>.vap</c> file anywhere.</param>
+  /// <param name="folderPath">The folder of a system's first save, or null.</param>
+  /// <exception cref="DomainRuleException">The new file is in the plans folder, where a plan has the same ID; nothing was changed.</exception>
+  /// <exception cref="SystemFolderException">The folder or the plan file can't be written or read back.</exception>
+  /// <exception cref="IOException">A file can't be written.</exception>
+  /// <exception cref="UnauthorizedAccessException">A file can't be written.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  Task SavePlanAs(string planFilePath, string? folderPath);
 
   /// <summary>
   /// Keeps the code location on this machine only and uses it. Remembered right away; not unsaved

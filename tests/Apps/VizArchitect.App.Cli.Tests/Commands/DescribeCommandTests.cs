@@ -82,11 +82,11 @@ public class DescribeCommandTests
     List<string?> planFields = answer.Result.GetProperty("planFields").EnumerateArray()
       .Select(field => field.GetProperty("name").GetString())
       .ToList();
-    Assert.Equal(new[] { "planId", "planStatus", "planProblem" }, planFields);
+    Assert.Equal(new[] { "planId", "planFile", "planStatus", "planProblem" }, planFields);
     List<string?> paths = commands.Select(command => command.GetProperty("path").GetString()).ToList();
     string[] newVerbs =
     {
-      "system revert", "component revert", "build-unit revert", "build-unit move", "external-system revert", "link revert",
+      "plan revert", "component revert", "build-unit revert", "build-unit move", "external-system revert", "link revert",
       "code kinds", "code add", "code edit", "code move", "code remove", "code revert",
       "package add", "package edit", "package remove", "package revert",
       "package-group join", "package-group leave",
@@ -214,6 +214,33 @@ public class DescribeCommandTests
     JsonElement docs = answer.Result.GetProperty("docs");
     Assert.Equal("man vizarchitect", docs.GetProperty("manPage").GetString());
     Assert.Equal("/opt/vizarchitect/docs", docs.GetProperty("folder").GetString());
+  }
+
+  [Theory]
+  [InlineData("plan list", "id title file recent", "usage folder disk")]
+  [InlineData("plan show", "id title description links createdAt updatedAt file recent changes", "usage folder disk rule")]
+  [InlineData("plan start", "id title description links createdAt updatedAt file recent changes", "usage folder disk rule locked")]
+  [InlineData("plan edit", "id title description links createdAt updatedAt file recent changes", "usage folder disk rule locked")]
+  [InlineData("plan remove", "id file", "usage folder disk rule locked")]
+  [InlineData("plan revert", "id title description links createdAt updatedAt file recent changes", "usage folder disk rule locked")]
+  [InlineData("plan copy", "id title file systemFile", "usage folder disk rule")]
+  public async Task Describe_ListsThePlanGroup(string path, string fields, string failures)
+  {
+    // Given
+    CliRun run = new CliRun(new FakeSystemSessions());
+
+    // When
+    CliAnswer answer = await run.Run("describe");
+
+    // Then
+    List<JsonElement> commands = answer.Result.GetProperty("commands").EnumerateArray().ToList();
+    JsonElement command = CommandAt(commands, path);
+    List<string?> kinds = command.GetProperty("failures")
+      .EnumerateArray()
+      .Select(failure => failure.GetProperty("kind").GetString())
+      .ToList();
+    Assert.Equal(fields.Split(' '), FieldNamesOf(command));
+    Assert.Equal(failures.Split(' '), kinds);
   }
 
   private static JsonElement CommandAt(List<JsonElement> commands, string path)

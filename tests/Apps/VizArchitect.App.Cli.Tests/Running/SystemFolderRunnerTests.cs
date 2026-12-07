@@ -1,6 +1,7 @@
 using System.Text.Json;
 using VizArchitect.App.Cli.Output;
 using VizArchitect.App.Cli.Running;
+using VizArchitect.App.Cli.Text;
 using VizArchitect.App.Fakes;
 using VizArchitect.Core.Api;
 using VizArchitect.Domain.Common;
@@ -132,10 +133,10 @@ public class SystemFolderRunnerTests
     // Given
     FakeSystemSessions sessions = new FakeSystemSessions();
     FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
-    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(PlanId), null));
     SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
     StringWriter output = new StringWriter();
-    CommandCall call = new CommandCall(null, false, output, null, "add-payments");
+    CommandCall call = new CommandCall(null, false, output, null, new PlanArgument("add-payments"));
     ItemId? openWhenAnswering = null;
 
     // When
@@ -153,6 +154,98 @@ public class SystemFolderRunnerTests
   }
 
   [Fact]
+  public async Task Read_WithAPlanFileAndNoSystem_OpensThePlansSystemThenThePlanFile()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem("shop", "Shop").Current, "/systems/shop", false);
+    sessions.PutSystem("/systems/shop/shop.vas", openSystem);
+    sessions.PutPlanFile("/archive/payments.vap", new PlanFileDto("/systems/shop/shop.vas", PlanId, "Add payments", true));
+    PlanDto plan = new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, PlanRef.ForFile("/archive/payments.vap"), "/archive/payments.vap", true);
+    openSystem.PutPlanFile("/archive/payments.vap", plan);
+    SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
+    StringWriter output = new StringWriter();
+    CommandCall call = new CommandCall(null, false, output, null, new PlanArgument("/archive/payments.vap"));
+    PlanRef? openWhenAnswering = null;
+
+    // When
+    int exitCode = await runner.Read(call, system =>
+    {
+      openWhenAnswering = system.OpenPlanRef;
+      return OutputMapper.SystemOf(system);
+    });
+
+    // Then
+    CliAnswer answer = new CliAnswer(exitCode, output.ToString());
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    Assert.Equal(PlanRef.ForFile("/archive/payments.vap"), openWhenAnswering);
+  }
+
+  [Fact]
+  public async Task Read_WithAPlanFileWhoseSystemIsMissing_FailsAsFolder()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    sessions.PutPlanFile("/archive/payments.vap", new PlanFileDto("/systems/gone/shop.vas", PlanId, "Add payments", false));
+    SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
+    StringWriter output = new StringWriter();
+    CommandCall call = new CommandCall(null, false, output, null, new PlanArgument("/archive/payments.vap"));
+
+    // When
+    int exitCode = await runner.Read(call, system => OutputMapper.SystemOf(system));
+
+    // Then
+    CliAnswer answer = new CliAnswer(exitCode, output.ToString());
+    Assert.Equal(ErrorKinds.Folder, answer.ErrorKind);
+    Assert.Equal(string.Format(CliText.PlanSystemFileMissingFormat, "/systems/gone/shop.vas"), answer.Error.GetProperty("message").GetString());
+  }
+
+  [Fact]
+  public async Task Read_WithAPlanId_OpensThePlansFolderPlanWithThatId()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    PlanDto elsewhere = new PlanDto(PlanId, "Archived payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, PlanRef.ForFile("/archive/add-payments.vap"), "/archive/add-payments.vap", true);
+    PlanDto inPlansFolder = new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(PlanId), null);
+    openSystem.StartWithPlans(elsewhere, inPlansFolder);
+    SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
+    StringWriter output = new StringWriter();
+    CommandCall call = new CommandCall(null, false, output, null, new PlanArgument("add-payments"));
+    PlanRef? openWhenAnswering = null;
+
+    // When
+    await runner.Read(call, system =>
+    {
+      openWhenAnswering = system.OpenPlanRef;
+      return OutputMapper.SystemOf(system);
+    });
+
+    // Then
+    Assert.Equal(FakePlans.InPlansFolder(PlanId), openWhenAnswering);
+  }
+
+  [Fact]
+  public async Task Read_UnderAPlan_AnswersWithPlanFile()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    PlanDto plan = new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(PlanId), "/work/shop/plans/add-payments.vap");
+    openSystem.StartWithPlans(plan);
+    SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
+    StringWriter output = new StringWriter();
+    CommandCall call = new CommandCall(null, false, output, null, new PlanArgument("add-payments"));
+
+    // When
+    int exitCode = await runner.Read(call, system => OutputMapper.SystemOf(system));
+
+    // Then
+    CliAnswer answer = new CliAnswer(exitCode, output.ToString());
+    Assert.Equal("/work/shop/plans/add-payments.vap", answer.Json.GetProperty("planFile").GetString());
+  }
+
+  [Fact]
   public async Task Read_WithNoSuchPlan_FailsAsRuleWithPlanId()
   {
     // Given
@@ -160,7 +253,7 @@ public class SystemFolderRunnerTests
     FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
     SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
     StringWriter output = new StringWriter();
-    CommandCall call = new CommandCall(null, false, output, null, "add-payments");
+    CommandCall call = new CommandCall(null, false, output, null, new PlanArgument("add-payments"));
 
     // When
     int exitCode = await runner.Read(call, system => OutputMapper.SystemOf(system));
@@ -178,11 +271,11 @@ public class SystemFolderRunnerTests
     // Given
     FakeSystemSessions sessions = new FakeSystemSessions();
     FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
-    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(PlanId), null));
     openSystem.LockBy(EditLockHolder.Desktop, DateTimeOffset.UnixEpoch);
     SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
     StringWriter output = new StringWriter();
-    CommandCall call = new CommandCall(null, false, output, null, "add-payments");
+    CommandCall call = new CommandCall(null, false, output, null, new PlanArgument("add-payments"));
 
     // When
     int exitCode = await runner.Change(

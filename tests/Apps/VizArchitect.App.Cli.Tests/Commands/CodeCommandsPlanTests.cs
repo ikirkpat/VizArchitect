@@ -200,7 +200,7 @@ public class CodeCommandsPlanTests
   private static FakeOpenSystem PlannedSystemIn(FakeSystemSessions sessions)
   {
     FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
-    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt));
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt, FakePlans.InPlansFolder(PlanId), null));
     openSystem.PlanningHelp = TypeHelp;
     return openSystem;
   }

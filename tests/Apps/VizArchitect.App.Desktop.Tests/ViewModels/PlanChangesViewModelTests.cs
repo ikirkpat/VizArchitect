@@ -183,8 +183,8 @@ public class PlanChangesViewModelTests
     changes.Reload();
     changes.Items[0].Children[0].IsExpanded = true;
     ItemId otherPlanId = ItemId.Parse("add-refunds");
-    openSystem.StartWithPlans(new PlanDto(otherPlanId, "Add refunds", null, Array.Empty<string>(), StartedAt, StartedAt));
-    openSystem.OpenPlan(otherPlanId);
+    openSystem.StartWithPlans(new PlanDto(otherPlanId, "Add refunds", null, Array.Empty<string>(), StartedAt, StartedAt, FakePlans.InPlansFolder(otherPlanId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(otherPlanId));
 
     // When
     changes.Reload();
@@ -245,7 +245,7 @@ public class PlanChangesViewModelTests
 
   private static void OpenAPlan(FakeOpenSystem openSystem)
   {
-    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt));
-    openSystem.OpenPlan(PlanId);
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt, FakePlans.InPlansFolder(PlanId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId));
   }
 }

@@ -12,13 +12,14 @@ public sealed class Plan
   /// <summary>
   /// Creates a plan. The rules are checked by <see cref="Systems.SoftwareSystem"/>, which holds it.
   /// </summary>
-  /// <param name="id">Its ID, unique among the system's plans; its file is named after it.</param>
+  /// <param name="id">Its ID, unique among the plans in the system folder's plans folder.</param>
   /// <param name="title">Its title.</param>
   /// <param name="description">An optional description.</param>
   /// <param name="links">Links to related work, such as tickets or documents.</param>
   /// <param name="createdAt">When it was started.</param>
   /// <param name="updatedAt">When it was last changed.</param>
   /// <param name="entries">The items it touches, one entry each; none when null.</param>
+  /// <param name="place">Where its file is; <c>&lt;id&gt;.vap</c> in the plans folder when null.</param>
   public Plan(
     ItemId id,
     string title,
@@ -26,7 +27,8 @@ public sealed class Plan
     IReadOnlyList<string> links,
     DateTimeOffset createdAt,
     DateTimeOffset updatedAt,
-    IReadOnlyList<PlanEntry>? entries = null)
+    IReadOnlyList<PlanEntry>? entries = null,
+    PlanPlace? place = null)
   {
     Id = id;
     Title = title;
@@ -35,9 +37,10 @@ public sealed class Plan
     CreatedAt = createdAt;
     UpdatedAt = updatedAt;
     Entries = entries ?? Array.Empty<PlanEntry>();
+    Place = place ?? PlanPlace.InPlansFolderFor(id);
   }
 
-  /// <summary>Its ID, unique among the system's plans.</summary>
+  /// <summary>Its ID, unique among the plans in the system folder's plans folder.</summary>
   public ItemId Id { get; }
 
   /// <summary>Its title.</summary>
@@ -61,10 +64,23 @@ public sealed class Plan
   public IReadOnlyList<PlanEntry> Entries { get; }
 
   /// <summary>
+  /// Where its file is: in the system folder's plans folder, or anywhere else.
+  /// </summary>
+  public PlanPlace Place { get; }
+
+  /// <summary>
   /// The same plan with other entries, updated at <paramref name="updatedAt"/>.
   /// </summary>
   public Plan WithEntries(IReadOnlyList<PlanEntry> entries, DateTimeOffset updatedAt)
   {
-    return new Plan(Id, Title, Description, Links, CreatedAt, updatedAt, entries);
+    return new Plan(Id, Title, Description, Links, CreatedAt, updatedAt, entries, Place);
+  }
+
+  /// <summary>
+  /// The same plan, with its file at another place.
+  /// </summary>
+  public Plan WithPlace(PlanPlace place)
+  {
+    return new Plan(Id, Title, Description, Links, CreatedAt, UpdatedAt, Entries, place);
   }
 }

@@ -323,8 +323,8 @@ public class ViewMenuTests
     openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(new[] { apiBox, coreBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
     openSystem.OutsideDiffs.Add(core);
     ItemId planId = ItemId.Parse("add-payments");
-    openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
-    openSystem.OpenPlan(planId);
+    openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
     Dispatcher.UIThread.RunJobs();
     MenuItem diffsOnly = window.FindControl<MenuItem>(MainWindow.DiffsOnlyMenuItemName)!;
     MapCanvas canvas = CanvasOf(window);
@@ -356,8 +356,8 @@ public class ViewMenuTests
     MenuItem diffsOnly = window.FindControl<MenuItem>(MainWindow.DiffsOnlyMenuItemName)!;
     bool isVisibleWithNoPlan = diffsOnly.IsVisible;
     ItemId planId = ItemId.Parse("add-payments");
-    openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
-    openSystem.OpenPlan(planId);
+    openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
     Dispatcher.UIThread.RunJobs();
     diffsOnly.Command!.Execute(null);
     Dispatcher.UIThread.RunJobs();

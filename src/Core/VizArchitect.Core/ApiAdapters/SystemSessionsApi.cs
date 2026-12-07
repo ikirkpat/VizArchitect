@@ -63,8 +63,11 @@ public sealed class SystemSessionsApi : ISystemSessions
   public async Task<PlanFileDto> PlanFileOf(string planFilePath)
   {
     SavedPlanFile planFile = await sessions.PlanFileOf(planFilePath);
-    return new PlanFileDto(planFile.SystemFilePath, planFile.PlanId);
+    return new PlanFileDto(planFile.SystemFilePath, planFile.PlanId, planFile.Title, planFile.IsSystemFileFound);
   }
+
+  /// <inheritdoc />
+  public Task CopyPlan(string sourcePlanFile, string target, bool overwrite) => sessions.CopyPlan(sourcePlanFile, target, overwrite);
 
   /// <inheritdoc />
   public Task<string> StartEditSession(string systemFilePath) => sessions.StartEditSession(systemFilePath);

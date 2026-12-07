@@ -1,4 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.Core.Api;
 using VizArchitect.Domain.Common;
@@ -7,14 +9,16 @@ namespace VizArchitect.App.Desktop.ViewModels;
 
 /// <summary>
 /// Asks for a plan's ID, title, description and links (one per line), to start a plan or edit the
-/// open one.
+/// open one. A new plan can also be given a file to save to, anywhere; by default it goes in the
+/// system's plans folder.
 /// </summary>
 public partial class PlanDialogViewModel : RuleCheckedDialogViewModel
 {
   private const char LineBreak = '\n';
 
   private readonly IOpenSystem openSystem;
-  private readonly ItemId? editedId;
+  private readonly IDialogService? dialogs;
+  private readonly PlanRef? edited;
 
   [ObservableProperty]
   private string idText;
@@ -28,10 +32,15 @@ public partial class PlanDialogViewModel : RuleCheckedDialogViewModel
   [ObservableProperty]
   private string linksText;
 
-  private PlanDialogViewModel(IOpenSystem openSystem, PlanDto? edited, string title)
+  [ObservableProperty]
+  [NotifyPropertyChangedFor(nameof(SaveToText))]
+  private string? saveToPath;
+
+  private PlanDialogViewModel(IOpenSystem openSystem, IDialogService? dialogs, PlanDto? edited, string title)
   {
     this.openSystem = openSystem;
-    editedId = edited?.Id;
+    this.dialogs = dialogs;
+    this.edited = edited?.Ref;
     Title = title;
     idText = edited?.Id.Value ?? string.Empty;
     planTitle = edited?.Title ?? string.Empty;
@@ -45,16 +54,31 @@ public partial class PlanDialogViewModel : RuleCheckedDialogViewModel
   public string Title { get; }
 
   /// <summary>
+  /// Whether the dialog starts a new plan, which can be given a file to save to.
+  /// </summary>
+  public bool IsNew => edited is null;
+
+  /// <summary>
+  /// Where the new plan's file goes, as the dialog shows it.
+  /// </summary>
+  public string SaveToText => SaveToPath ?? DialogText.PlansFolderSaveTo;
+
+  /// <summary>
   /// A dialog that starts a new plan, which opens once it's started.
   /// </summary>
-  public static PlanDialogViewModel ForNew(IOpenSystem openSystem) => new PlanDialogViewModel(openSystem, null, DialogText.NewPlanTitle);
+  /// <param name="openSystem">The open system.</param>
+  /// <param name="dialogs">Asks where to save the plan's file.</param>
+  public static PlanDialogViewModel ForNew(IOpenSystem openSystem, IDialogService dialogs)
+  {
+    return new PlanDialogViewModel(openSystem, dialogs, null, DialogText.NewPlanTitle);
+  }
 
   /// <summary>
   /// A dialog that edits a plan, filled in with what it has now.
   /// </summary>
   public static PlanDialogViewModel ForEdit(IOpenSystem openSystem, PlanDto plan)
   {
-    return new PlanDialogViewModel(openSystem, plan, DialogText.EditPlanTitle);
+    return new PlanDialogViewModel(openSystem, null, plan, DialogText.EditPlanTitle);
   }
 
   /// <inheritdoc />
@@ -68,12 +92,28 @@ public partial class PlanDialogViewModel : RuleCheckedDialogViewModel
       .Where(link => link.Length > 0)
       .ToList();
 
-    if (editedId is null)
+    if (edited is not PlanRef plan)
     {
-      openSystem.StartPlan(id, PlanTitle, optionalDescription, links);
+      openSystem.StartPlan(id, PlanTitle, optionalDescription, links, SaveToPath);
       return;
     }
 
-    openSystem.EditPlan(editedId, id, PlanTitle, optionalDescription, links);
+    openSystem.EditPlan(plan, id, PlanTitle, optionalDescription, links);
+  }
+
+  // Picks the new plan's file, named after its ID, starting where the last pick was or in the
+  // system's folder. Backing out keeps what was there. Only a new plan has the choice.
+  [RelayCommand(CanExecute = nameof(IsNew))]
+  private async Task BrowseSaveTo()
+  {
+    string suggestedName = IdText.Trim() + PlanFileFormat.Extension;
+    string? startFolder = Path.GetDirectoryName(SaveToPath) ?? openSystem.FolderPath;
+    string? picked = await dialogs!.PickPlanFileToSave(suggestedName, startFolder);
+    if (picked is null)
+    {
+      return;
+    }
+
+    SaveToPath = picked;
   }
 }

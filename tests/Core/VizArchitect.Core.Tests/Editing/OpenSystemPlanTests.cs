@@ -1,6 +1,7 @@
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Planning;
+using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Tests.Fakes;
 using VizArchitect.Domain.Common;
@@ -20,7 +21,7 @@ public class OpenSystemPlanTests
     openSystem.Changed += (sender, args) => timesChanged++;
 
     // When
-    openSystem.OpenPlan(ItemId.Parse("cache"));
+    openSystem.OpenPlan(PlanPlace.InPlansFolderFor(ItemId.Parse("cache")));
 
     // Then
     Assert.Equal(ItemId.Parse("cache"), openSystem.OpenPlanId);
@@ -34,7 +35,7 @@ public class OpenSystemPlanTests
     OpenSystem openSystem = NewOpenSystem(SystemWithPlan(), null);
 
     // When
-    DomainRuleException exception = Assert.Throws<DomainRuleException>(() => openSystem.OpenPlan(ItemId.Parse("other")));
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(() => openSystem.OpenPlan(PlanPlace.InPlansFolderFor(ItemId.Parse("other"))));
 
     // Then
     Assert.Contains("other", exception.Message);
@@ -46,7 +47,7 @@ public class OpenSystemPlanTests
   {
     // Given
     OpenSystem openSystem = NewOpenSystem(SystemWithPlan(), null);
-    openSystem.OpenPlan(ItemId.Parse("cache"));
+    openSystem.OpenPlan(PlanPlace.InPlansFolderFor(ItemId.Parse("cache")));
     int timesChanged = 0;
     openSystem.Changed += (sender, args) => timesChanged++;
 
@@ -63,10 +64,10 @@ public class OpenSystemPlanTests
   {
     // Given
     OpenSystem openSystem = NewOpenSystem(SystemWithPlan(), null);
-    openSystem.OpenPlan(ItemId.Parse("cache"));
+    openSystem.OpenPlan(PlanPlace.InPlansFolderFor(ItemId.Parse("cache")));
 
     // When
-    openSystem.Apply(new DeletePlanChange(ItemId.Parse("cache")));
+    openSystem.Apply(new DeletePlanChange(PlanPlace.InPlansFolderFor(ItemId.Parse("cache"))));
 
     // Then
     Assert.Null(openSystem.OpenPlanId);
@@ -81,7 +82,7 @@ public class OpenSystemPlanTests
     SoftwareSystem saved = SystemWithPlan();
     store.PutSystem(SavedFolderPath, saved);
     OpenSystem openSystem = NewOpenSystem(SystemWithPlan(), SavedFolderPath, store, lockStore);
-    openSystem.Apply(new DeletePlanChange(ItemId.Parse("cache")));
+    openSystem.Apply(new DeletePlanChange(PlanPlace.InPlansFolderFor(ItemId.Parse("cache"))));
     bool tookTheLock = lockStore.RecordIn(SavedFolderPath) is not null;
     int timesChanged = 0;
     openSystem.Changed += (sender, args) => timesChanged++;
@@ -104,7 +105,7 @@ public class OpenSystemPlanTests
     FakeSystemFolderStore store = new FakeSystemFolderStore();
     store.PutSystem(SavedFolderPath, SystemWithPlan());
     OpenSystem openSystem = NewOpenSystem(SystemWithPlan(), SavedFolderPath, store);
-    openSystem.OpenPlan(ItemId.Parse("cache"));
+    openSystem.OpenPlan(PlanPlace.InPlansFolderFor(ItemId.Parse("cache")));
     openSystem.Apply(new StartPlanChange(ItemId.Parse("later"), "Later", null, Array.Empty<string>(), openSystem.Clock));
 
     // When
@@ -120,7 +121,7 @@ public class OpenSystemPlanTests
     // Given
     FakeSystemFolderStore store = new FakeSystemFolderStore();
     OpenSystem openSystem = NewOpenSystem(SystemWithPlan(), null, store);
-    openSystem.Apply(new DeletePlanChange(ItemId.Parse("cache")));
+    openSystem.Apply(new DeletePlanChange(PlanPlace.InPlansFolderFor(ItemId.Parse("cache"))));
 
     // When
     openSystem.DiscardUnsavedChanges();
@@ -135,7 +136,7 @@ public class OpenSystemPlanTests
   {
     // Given
     OpenSystem openSystem = NewOpenSystem(SystemWithPlan(), null);
-    openSystem.OpenPlan(ItemId.Parse("cache"));
+    openSystem.OpenPlan(PlanPlace.InPlansFolderFor(ItemId.Parse("cache")));
     PlannedSystem? before = openSystem.PlannedView;
     PlanEdit edit = new PlanEdit(
       PlanEditKind.Add,
@@ -143,7 +144,7 @@ public class OpenSystemPlanTests
       new Dictionary<string, string?> { [PlanFields.Name] = "Cache store" });
 
     // When
-    openSystem.Apply(new SetPlanEntryChange(ItemId.Parse("cache"), edit, openSystem.Clock));
+    openSystem.Apply(new SetPlanEntryChange(PlanPlace.InPlansFolderFor(ItemId.Parse("cache")), edit, openSystem.Clock));
 
     // Then
     Assert.NotNull(before);
@@ -157,7 +158,7 @@ public class OpenSystemPlanTests
   {
     // Given
     OpenSystem openSystem = NewOpenSystem(SystemWithPlan(), null);
-    openSystem.OpenPlan(ItemId.Parse("cache"));
+    openSystem.OpenPlan(PlanPlace.InPlansFolderFor(ItemId.Parse("cache")));
 
     // When
     openSystem.ClosePlan();
@@ -177,12 +178,12 @@ public class OpenSystemPlanTests
     system.AddComponent(orders, "Orders", null);
     system.AddBuildUnit(orders, api, "Api", null, null);
     OpenSystem openSystem = NewOpenSystem(system, null);
-    openSystem.OpenPlan(ItemId.Parse("cache"));
+    openSystem.OpenPlan(PlanPlace.InPlansFolderFor(ItemId.Parse("cache")));
     PlanEdit edit = new PlanEdit(
       PlanEditKind.Add,
       PlanItemRef.ForCode(ItemKind.Type, CodeOwner.ForBuildUnit(orders, api), cart),
       new Dictionary<string, string?> { [PlanFields.Name] = "Cart", [PlanFields.KindLabel] = "«class»" });
-    openSystem.Apply(new SetPlanEntryChange(ItemId.Parse("cache"), edit, openSystem.Clock));
+    openSystem.Apply(new SetPlanEntryChange(PlanPlace.InPlansFolderFor(ItemId.Parse("cache")), edit, openSystem.Clock));
     CodeNode cartNode = new CodeNode(cart, CodeNodeKind.Type, "«class»", "Cart", null, null);
     ReadOutcome outcome = ReadOutcome.Read(orders, api, new[] { cartNode }, Array.Empty<Integration>(), Array.Empty<LinkEnd>());
 
@@ -192,7 +193,264 @@ public class OpenSystemPlanTests
     // Then
     PlanFlag flag = Assert.Single(openSystem.PlannedView!.Flags);
     Assert.Equal(OverlayMerge.AlreadyInCodeReason, flag.Reason);
-    Assert.Single(openSystem.System.PlanWithId(ItemId.Parse("cache")).Entries);
+    Assert.Single(openSystem.System.PlanAt(PlanPlace.InPlansFolderFor(ItemId.Parse("cache"))).Entries);
+  }
+
+  [Fact]
+  public void StartPlan_SameIdInThePlansFolder_IsRefused()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(SystemWithPlan(), null);
+    PlanPlace place = PlanPlace.InPlansFolder("cache-again.vap");
+    StartPlanChange change = new StartPlanChange(ItemId.Parse("cache"), "Cache again", null, Array.Empty<string>(), openSystem.Clock, place);
+
+    // When
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(() => openSystem.Apply(change));
+
+    // Then
+    string expected = string.Format(SoftwareSystem.PlanIdTakenReasonFormat, "cache", "cache.vap");
+    Assert.Equal(expected, exception.Message);
+    Assert.Single(openSystem.System.Plans);
+  }
+
+  [Fact]
+  public async Task OpenPlanFile_Elsewhere_IsNotedAsRecent()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    FakeRecentPlans recentPlans = new FakeRecentPlans();
+    string folderPath = Path.GetFullPath(SavedFolderPath);
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    store.PutSystem(folderPath, system);
+    string planFile = Path.GetFullPath("/archive/payments.vap");
+    DateTimeOffset startedAt = FakeClock.AtTen().Now;
+    store.PutPlanFile(planFile, new Plan(ItemId.Parse("payments"), "Payments", null, Array.Empty<string>(), startedAt, startedAt));
+    OpenSystemPorts ports = CorePorts.With(store, new FakeCodeLocationSettings(), recentPlans: recentPlans);
+    OpenSystem openSystem = new OpenSystem(system, folderPath, ports, Editor.Desktop());
+
+    // When
+    await openSystem.OpenPlanFile(planFile);
+
+    // Then
+    string systemFilePath = Path.Combine(folderPath, "shop.vas");
+    Assert.Equal(new[] { planFile }, await recentPlans.For(systemFilePath));
+  }
+
+  [Fact]
+  public async Task Save_APlanStartedElsewhere_IsNotedAsRecent()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    FakeRecentPlans recentPlans = new FakeRecentPlans();
+    string folderPath = Path.GetFullPath(SavedFolderPath);
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    store.PutSystem(folderPath, system);
+    OpenSystemPorts ports = CorePorts.With(store, new FakeCodeLocationSettings(), recentPlans: recentPlans);
+    OpenSystem openSystem = new OpenSystem(system, folderPath, ports, Editor.Desktop());
+    string planFile = Path.GetFullPath("/archive/payments.vap");
+    PlanPlace place = PlanPlace.AtFile(planFile);
+    openSystem.Apply(new StartPlanChange(ItemId.Parse("payments"), "Payments", null, Array.Empty<string>(), openSystem.Clock, place));
+
+    // When
+    await openSystem.Save(null);
+
+    // Then
+    string systemFilePath = Path.Combine(folderPath, "shop.vas");
+    Assert.Equal(new[] { planFile }, await recentPlans.For(systemFilePath));
+  }
+
+  [Fact]
+  public async Task DeletePlan_Elsewhere_ForgetsItFromRecent()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    FakeRecentPlans recentPlans = new FakeRecentPlans();
+    string folderPath = Path.GetFullPath(SavedFolderPath);
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    string planFile = Path.GetFullPath("/archive/payments.vap");
+    PlanPlace place = PlanPlace.AtFile(planFile);
+    DateTimeOffset startedAt = FakeClock.AtTen().Now;
+    system.AddPlan(ItemId.Parse("payments"), "Payments", null, Array.Empty<string>(), startedAt, place);
+    store.PutSystem(folderPath, system);
+    string systemFilePath = Path.Combine(folderPath, "shop.vas");
+    await recentPlans.Note(systemFilePath, planFile);
+    OpenSystemPorts ports = CorePorts.With(store, new FakeCodeLocationSettings(), recentPlans: recentPlans);
+    OpenSystem openSystem = new OpenSystem(system, folderPath, ports, Editor.Desktop());
+    openSystem.Apply(new DeletePlanChange(place));
+
+    // When
+    await openSystem.Save(null);
+
+    // Then
+    Assert.Empty(await recentPlans.For(systemFilePath));
+  }
+
+  [Fact]
+  public async Task SavePlanAs_WritesThePlanAtTheNewFile_AndKeepsTheOldFile()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    string folderPath = Path.GetFullPath(SavedFolderPath);
+    SoftwareSystem system = SystemWithPlan();
+    store.PutSystem(folderPath, system);
+    OpenSystem openSystem = NewOpenSystem(system, folderPath, store);
+    PlanPlace oldPlace = PlanPlace.InPlansFolderFor(ItemId.Parse("cache"));
+    openSystem.OpenPlan(oldPlace);
+    openSystem.Apply(new EditPlanChange(oldPlace, ItemId.Parse("cache"), "Add a bigger cache", null, Array.Empty<string>(), openSystem.Clock));
+    string planFile = Path.GetFullPath("/archive/cache.vap");
+
+    // When
+    await openSystem.SavePlanAs(planFile, null);
+
+    // Then
+    FakeSystemFolderStore.SaveCall save = Assert.Single(store.SaveCalls);
+    Assert.Contains(ItemRef.ForPlan(PlanPlace.AtFile(planFile)), save.FilesToWrite);
+    Assert.Empty(save.FilesToDelete);
+  }
+
+  [Fact]
+  public async Task SavePlanAs_KeepsThePlanOpenAtItsNewFile()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    string folderPath = Path.GetFullPath(SavedFolderPath);
+    SoftwareSystem system = SystemWithPlan();
+    store.PutSystem(folderPath, system);
+    OpenSystem openSystem = NewOpenSystem(system, folderPath, store);
+    openSystem.OpenPlan(PlanPlace.InPlansFolderFor(ItemId.Parse("cache")));
+    string planFile = Path.GetFullPath("/archive/cache.vap");
+
+    // When
+    await openSystem.SavePlanAs(planFile, null);
+
+    // Then
+    Assert.Equal(PlanPlace.AtFile(planFile), openSystem.OpenPlanPlace);
+  }
+
+  [Fact]
+  public async Task SavePlanAs_WriteFails_KeepsThePlanOpenAtItsOldFile()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    store.SaveFailure = new IOException("The disk is full.");
+    string folderPath = Path.GetFullPath(SavedFolderPath);
+    SoftwareSystem system = SystemWithPlan();
+    store.PutSystem(folderPath, system);
+    OpenSystem openSystem = NewOpenSystem(system, folderPath, store);
+    PlanPlace oldPlace = PlanPlace.InPlansFolderFor(ItemId.Parse("cache"));
+    openSystem.OpenPlan(oldPlace);
+    string planFile = Path.GetFullPath("/archive/cache.vap");
+
+    // When
+    Task saving = openSystem.SavePlanAs(planFile, null);
+
+    // Then
+    await Assert.ThrowsAsync<IOException>(() => saving);
+    Assert.Equal(oldPlace, openSystem.OpenPlanPlace);
+  }
+
+  [Fact]
+  public async Task SavePlanAs_IntoThePlansFolderNextToTheSameId_IsRefused()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    string folderPath = Path.GetFullPath(SavedFolderPath);
+    SoftwareSystem system = SystemWithPlan();
+    PlanPlace elsewhere = PlanPlace.AtFile(Path.GetFullPath("/archive/cache.vap"));
+    system.AddPlan(ItemId.Parse("cache"), "Archived cache", null, Array.Empty<string>(), FakeClock.AtTen().Now, elsewhere);
+    store.PutSystem(folderPath, system);
+    OpenSystem openSystem = NewOpenSystem(system, folderPath, store);
+    openSystem.OpenPlan(elsewhere);
+    string planFile = Path.Combine(folderPath, PlanPlace.PlansFolderName, "cache-copy.vap");
+
+    // When
+    Task saving = openSystem.SavePlanAs(planFile, null);
+
+    // Then
+    DomainRuleException refused = await Assert.ThrowsAsync<DomainRuleException>(() => saving);
+    Assert.Contains("\"cache\"", refused.Message);
+  }
+
+  [Fact]
+  public async Task OpenPlanFileElsewhere_FileTouchedByAnotherApp_Reloads()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    FakeFolderWatcher watcher = new FakeFolderWatcher();
+    string folderPath = Path.GetFullPath(SavedFolderPath);
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    store.PutSystem(folderPath, system);
+    string planFile = Path.GetFullPath("/archive/payments.vap");
+    DateTimeOffset startedAt = FakeClock.AtTen().Now;
+    store.PutPlanFile(planFile, new Plan(ItemId.Parse("payments"), "Payments", null, Array.Empty<string>(), startedAt, startedAt));
+    OpenSystemPorts ports = CorePorts.With(store, new FakeCodeLocationSettings(), folderWatcher: watcher);
+    OpenSystem openSystem = new OpenSystem(system, folderPath, ports, Editor.Desktop(), null, FolderStamp.Empty);
+    await openSystem.OpenPlanFile(planFile);
+    TaskCompletionSource folderChanged = new TaskCompletionSource();
+    openSystem.FolderChanged += (sender, args) => folderChanged.TrySetResult();
+    FolderStamp written = FolderStamp.Of(new[] { new FolderStampEntry(planFile, 20, DateTime.UnixEpoch) });
+    store.ScriptStamps(written);
+
+    // When
+    watcher.Touch(planFile);
+    await folderChanged.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+    // Then
+    Assert.Equal(written, openSystem.LoadedStamp);
+  }
+
+  [Fact]
+  public async Task OpenAnotherPlan_StopsWatchingTheOldFile()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    FakeFolderWatcher watcher = new FakeFolderWatcher();
+    string folderPath = Path.GetFullPath(SavedFolderPath);
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    store.PutSystem(folderPath, system);
+    DateTimeOffset startedAt = FakeClock.AtTen().Now;
+    string paymentsFile = Path.GetFullPath("/archive/payments.vap");
+    store.PutPlanFile(paymentsFile, new Plan(ItemId.Parse("payments"), "Payments", null, Array.Empty<string>(), startedAt, startedAt));
+    string refundsFile = Path.GetFullPath("/archive/refunds.vap");
+    store.PutPlanFile(refundsFile, new Plan(ItemId.Parse("refunds"), "Refunds", null, Array.Empty<string>(), startedAt, startedAt));
+    OpenSystemPorts ports = CorePorts.With(store, new FakeCodeLocationSettings(), folderWatcher: watcher);
+    OpenSystem openSystem = new OpenSystem(system, folderPath, ports, Editor.Desktop());
+    await openSystem.OpenPlanFile(paymentsFile);
+
+    // When
+    await openSystem.OpenPlanFile(refundsFile);
+
+    // Then
+    Assert.Equal(new[] { folderPath, refundsFile }, watcher.WatchedPaths);
+  }
+
+  [Fact]
+  public async Task SettingsFolderTouched_RecentPlansChanged_ReloadsTheList()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    FakeRecentPlans recentPlans = new FakeRecentPlans();
+    FakeFolderWatcher watcher = new FakeFolderWatcher();
+    string settingsFolder = "/home/me/.config/VizArchitect";
+    string folderPath = Path.GetFullPath(SavedFolderPath);
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    store.PutSystem(folderPath, system);
+    string planFile = Path.GetFullPath("/archive/payments.vap");
+    DateTimeOffset startedAt = FakeClock.AtTen().Now;
+    store.PutPlanFile(planFile, new Plan(ItemId.Parse("payments"), "Payments", null, Array.Empty<string>(), startedAt, startedAt));
+    OpenSystemPorts ports = CorePorts.With(store, new FakeCodeLocationSettings(), folderWatcher: watcher, recentPlans: recentPlans) with { SettingsFolderPath = settingsFolder };
+    OpenSystem openSystem = new OpenSystem(system, folderPath, ports, Editor.Desktop(), null, FolderStamp.Empty);
+    TaskCompletionSource folderChanged = new TaskCompletionSource();
+    openSystem.FolderChanged += (sender, args) => folderChanged.TrySetResult();
+    string systemFilePath = Path.Combine(folderPath, "shop.vas");
+    await recentPlans.Note(systemFilePath, planFile);
+
+    // When
+    watcher.Touch(settingsFolder);
+    await folderChanged.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+    // Then
+    Assert.True(openSystem.System.HasPlanAt(PlanPlace.AtFile(planFile)));
   }
 
   private static SoftwareSystem SystemWithPlan()

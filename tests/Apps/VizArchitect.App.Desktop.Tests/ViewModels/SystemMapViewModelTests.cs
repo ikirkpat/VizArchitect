@@ -332,8 +332,8 @@ public class SystemMapViewModelTests
     // Given
     FakeOpenSystem openSystem = OpenSystemWithApi();
     ItemId planId = ItemId.Parse("tidy");
-    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
-    openSystem.OpenPlan(planId);
+    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
     CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id);
     CodeBoxRef plannedSave = CodeBoxRef.ForNode(api, CodeKey.Parse("M:Shop.Order.Save"));
     FlowNodeDto root = new FlowNodeDto("0", "member:save", FlowNodeKind.Method, "Save()", null, plannedSave, null, Array.Empty<FlowBranchDto>(), null, false, false, null, null, null);
@@ -456,10 +456,10 @@ public class SystemMapViewModelTests
     SystemMapViewModel map = MapWithOrdersAndBilling(out _, out _);
     FakeOpenSystem openSystem = (FakeOpenSystem)map.OpenSystem;
     ItemId planId = ItemId.Parse("tidy");
-    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
 
     // When
-    openSystem.OpenPlan(planId);
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
 
     // Then
     Assert.False(map.GoBackCommand.CanExecute(null));
@@ -1182,7 +1182,7 @@ public class SystemMapViewModelTests
     map.ToggleDiffsOnly();
 
     // When
-    openSystem.OpenPlan(ItemId.Parse("tidy-up"));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(ItemId.Parse("tidy-up")));
 
     // Then
     Assert.True(map.IsDiffsOnly);
@@ -1214,10 +1214,10 @@ public class SystemMapViewModelTests
   private static void OpenPlans(FakeOpenSystem openSystem, params string[] planIds)
   {
     PlanDto[] plans = planIds
-      .Select(id => new PlanDto(ItemId.Parse(id), id, null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch))
+      .Select(id => new PlanDto(ItemId.Parse(id), id, null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(ItemId.Parse(id)), null))
       .ToArray();
     openSystem.StartWithPlans(plans);
-    openSystem.OpenPlan(plans[0].Id);
+    openSystem.OpenPlan(plans[0].Ref);
   }
 
   [Fact]

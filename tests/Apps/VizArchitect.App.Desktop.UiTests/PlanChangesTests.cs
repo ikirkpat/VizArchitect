@@ -30,7 +30,7 @@ public class PlanChangesTests
     // Given
     (MainWindowViewModel viewModel, FakeOpenSystem openSystem) = NewShopWithApi();
     MainWindow window = await OpenShop(viewModel);
-    Settle(window, () => openSystem.OpenPlan(PlanId));
+    Settle(window, () => openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId)));
     SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
     PlanChangesPanel panel = mapView.FindControl<PlanChangesPanel>(SystemMapView.PlanChangesName)!;
     Button apiEntry = JumpButtonNamed(panel, "Orders API");
@@ -52,7 +52,7 @@ public class PlanChangesTests
     // Given
     (MainWindowViewModel viewModel, FakeOpenSystem openSystem) = NewShopWithOrdersRenamed();
     MainWindow window = await OpenShop(viewModel);
-    Settle(window, () => openSystem.OpenPlan(PlanId));
+    Settle(window, () => openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId)));
     SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
     MapCanvas canvas = mapView.FindControl<MapCanvas>(SystemMapView.CanvasName)!;
     Point center = canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes[OrdersId.Value].Center);
@@ -74,7 +74,7 @@ public class PlanChangesTests
     // Given
     (MainWindowViewModel viewModel, FakeOpenSystem openSystem) = NewShopWithApi();
     MainWindow window = await OpenShop(viewModel);
-    Settle(window, () => openSystem.OpenPlan(PlanId));
+    Settle(window, () => openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId)));
     SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
     PlanChangesPanel panel = mapView.FindControl<PlanChangesPanel>(SystemMapView.PlanChangesName)!;
     Border grip = panel.FindControl<Border>(PlanChangesPanel.ResizeGripName)!;
@@ -99,7 +99,7 @@ public class PlanChangesTests
     (MainWindowViewModel viewModel, FakeOpenSystem openSystem) = NewShopWithApi();
     openSystem.PlanChanges = new[] { SystemChange(CartFileChange()) };
     MainWindow window = await OpenShop(viewModel);
-    Settle(window, () => openSystem.OpenPlan(PlanId));
+    Settle(window, () => openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId)));
     SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
     PlanChangesPanel panel = mapView.FindControl<PlanChangesPanel>(SystemMapView.PlanChangesName)!;
     TreeViewItem file = EntryNamed(panel, "Cart.cs");
@@ -151,7 +151,7 @@ public class PlanChangesTests
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, folderPath, false);
     openSystem.AddComponent(OrdersId, "Orders", null);
     openSystem.AddBuildUnit(OrdersId, ApiId, "Orders API", null, null, null);
-    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(PlanId), null));
     openSystem.PlanChanges = new[] { SystemChange() };
 
     FakeSystemSessions sessions = new FakeSystemSessions();
@@ -169,7 +169,7 @@ public class PlanChangesTests
     ComponentDto orders = new ComponentDto(OrdersId, "Orders", null, Array.Empty<BuildUnitDto>(), renamed);
     SystemDto shop = FakeOpenSystem.NewSystem().Current with { Components = new[] { orders } };
     FakeOpenSystem openSystem = new FakeOpenSystem(shop, folderPath, false);
-    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(PlanId), null));
     openSystem.PlanChanges = new[]
     {
       new PlanChangeDto(PlanItemRef.ForComponent(OrdersId), "Orders", "«component»", renamed, "renamed from Sales", null, null, Array.Empty<PlanChangeDto>()),

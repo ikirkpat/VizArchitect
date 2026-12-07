@@ -45,6 +45,8 @@ public static class ServiceCollectionExtensions
     JsonCodeEditorSettings codeEditorSettings = new JsonCodeEditorSettings(options.CodeEditorSettingsFilePathInUse());
     services.AddSingleton<ICodeEditorSettings>(codeEditorSettings);
     services.AddSingleton<IMachineSettings, MachineSettingsApi>();
+    JsonRecentPlans recentPlans = new JsonRecentPlans(options.RecentPlansFilePathInUse());
+    services.AddSingleton<IRecentPlans>(recentPlans);
     string? settingsFolderPath = Path.GetDirectoryName(options.CodeLocationSettingsFilePath);
     services.AddSingleton(provider => PortsFrom(provider, settingsFolderPath));
     services.AddSingleton(provider => SessionsFrom(provider, frontEnd));
@@ -61,7 +63,8 @@ public static class ServiceCollectionExtensions
     IClock clock = provider.GetRequiredService<IClock>();
     IFolderWatcher folderWatcher = provider.GetRequiredService<IFolderWatcher>();
     IHeartbeat heartbeat = provider.GetRequiredService<IHeartbeat>();
-    return new OpenSystemPorts(store, settings, editLockStore, clock, folderWatcher, heartbeat, settingsFolderPath);
+    IRecentPlans recentPlans = provider.GetRequiredService<IRecentPlans>();
+    return new OpenSystemPorts(store, settings, editLockStore, clock, folderWatcher, heartbeat, recentPlans, settingsFolderPath);
   }
 
   private static SystemSessions SessionsFrom(IServiceProvider provider, FrontEnd frontEnd)

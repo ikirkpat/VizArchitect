@@ -1,4 +1,5 @@
 using VizArchitect.App.Cli.Output;
+using VizArchitect.App.Cli.Text;
 using VizArchitect.Core.Api;
 using VizArchitect.Domain.Common;
 
@@ -10,8 +11,9 @@ namespace VizArchitect.App.Cli.Running;
 /// <see cref="ErrorKinds.Usage"/>, a change refused because another app holds the edit lock is
 /// <see cref="ErrorKinds.Locked"/>, a broken rule is <see cref="ErrorKinds.Rule"/>, a folder
 /// that can't be read is <see cref="ErrorKinds.Folder"/>, and a disk problem is
-/// <see cref="ErrorKinds.Disk"/>. Under a plan, the plan is opened before the command runs, and
-/// every answer, success or failure, carries its ID.
+/// <see cref="ErrorKinds.Disk"/>. Under a plan, named by ID or by its <c>.vap</c> file, the plan is
+/// opened before the command runs, and every answer, success or failure, carries its ID and file
+/// as far as they're known. A plan file with no <c>--system</c> opens the system it names.
 /// </summary>
 public sealed class SystemFolderRunner
 {
@@ -50,6 +52,25 @@ public sealed class SystemFolderRunner
   /// The full path of a file or folder the command line named, taken from the working folder.
   /// </summary>
   public string FullPathOf(string path) => Path.GetFullPath(path, workingFolder);
+
+  /// <summary>
+  /// The file of the plan with this ID in the plans folder of the command's system. Nothing is
+  /// written, and no edit lock is taken.
+  /// </summary>
+  /// <exception cref="DomainRuleException">The plans folder has no plan with that ID.</exception>
+  public async Task<string> PlansFolderFileOf(CommandCall call, ItemId id)
+  {
+    IOpenSystem openSystem = await sessions.Open(SystemFilePathOf(call), null);
+    try
+    {
+      PlanDto plan = PlanLookup.InPlansFolder(openSystem, id);
+      return plan.FilePath ?? throw new DomainRuleException(string.Format(CliText.NoPlanFormat, id));
+    }
+    finally
+    {
+      openSystem.Close();
+    }
+  }
 
   /// <summary>
   /// Opens the system in the command's folder and prints what <paramref name="answer"/> reads
@@ -146,7 +167,7 @@ public sealed class SystemFolderRunner
     return RunOn(call, async () =>
     {
       object result = await work();
-      return new Answered(result, call.PlanId);
+      return new Answered(result, CalledPlanId(call), CalledPlanFile(call));
     });
   }
 
@@ -170,20 +191,28 @@ public sealed class SystemFolderRunner
     return Answer(call, async writer =>
     {
       Answered answered = await work();
-      return writer.Ok(answered.Result, call.IsText, answered.PlanId);
+      return writer.Ok(answered.Result, call.IsText, answered.PlanId, answered.PlanFile);
     });
   }
 
   // The plan open after the command, which a command can start, rename or delete; else the one
   // it was called under.
-  private static Answered AnsweredOn(IOpenSystem openSystem, CommandCall call, Func<IOpenSystem, object> answer)
+  private Answered AnsweredOn(IOpenSystem openSystem, CommandCall call, Func<IOpenSystem, object> answer)
   {
     object result = answer(openSystem);
-    string? planId = openSystem.OpenPlanId?.Value ?? call.PlanId;
-    return new Answered(result, planId);
+    string? planId = openSystem.OpenPlanId?.Value ?? CalledPlanId(call);
+    PlanDto? openPlan = openSystem.Plans.FirstOrDefault(plan => plan.Ref == openSystem.OpenPlanRef);
+    string? planFile = openPlan?.FilePath ?? CalledPlanFile(call);
+    return new Answered(result, planId, planFile);
   }
 
-  private static async Task<int> Answer(CommandCall call, Func<AnswerWriter, Task<int>> printResult)
+  // The plan the command was called under, as an answer names it: an ID as given, or a file by
+  // its full path.
+  private static string? CalledPlanId(CommandCall call) => call.Plan is { IsFile: false } plan ? plan.Text : null;
+
+  private string? CalledPlanFile(CommandCall call) => call.Plan is { IsFile: true } plan ? plan.FullPath(workingFolder) : null;
+
+  private async Task<int> Answer(CommandCall call, Func<AnswerWriter, Task<int>> printResult)
   {
     AnswerWriter writer = new AnswerWriter(call.Output);
 
@@ -199,7 +228,7 @@ public sealed class SystemFolderRunner
     {
       LockOutput holder = new LockOutput(exception.Holder, exception.Since, exception.Machine);
       ErrorOutput error = new ErrorOutput(ErrorKinds.Locked, exception.Message, holder);
-      return writer.Fail(error, call.IsText, call.PlanId);
+      return writer.Fail(error, call.IsText, CalledPlanId(call), CalledPlanFile(call));
     }
     catch (DomainRuleException exception)
     {
@@ -224,16 +253,16 @@ public sealed class SystemFolderRunner
   // opened.
   private async Task<IOpenSystem> Open(CommandCall call, string? sessionId)
   {
-    string systemFilePath = SystemFilePathOf(call);
+    string systemFilePath = await SystemFilePathFor(call);
     IOpenSystem openSystem = await sessions.Open(systemFilePath, sessionId);
-    if (call.PlanId is null)
+    if (call.Plan is null)
     {
       return openSystem;
     }
 
     try
     {
-      openSystem.OpenPlan(ItemId.Parse(call.PlanId));
+      await OpenPlanIn(openSystem, call.Plan);
       return openSystem;
     }
     catch
@@ -243,11 +272,41 @@ public sealed class SystemFolderRunner
     }
   }
 
-  private static int Fail(AnswerWriter writer, CommandCall call, string kind, Exception exception)
+  // A plan file given with no --system opens the system file it names.
+  private async Task<string> SystemFilePathFor(CommandCall call)
   {
-    ErrorOutput error = new ErrorOutput(kind, exception.Message, null);
-    return writer.Fail(error, call.IsText, call.PlanId);
+    if (call.SystemFilePath is not null || call.Plan is not { IsFile: true } plan)
+    {
+      return SystemFilePathOf(call);
+    }
+
+    PlanFileDto planFile = await sessions.PlanFileOf(plan.FullPath(workingFolder));
+    if (!planFile.IsSystemFileFound)
+    {
+      throw new SystemFolderException(string.Format(CliText.PlanSystemFileMissingFormat, planFile.SystemFilePath));
+    }
+
+    return planFile.SystemFilePath;
   }
 
-  private sealed record Answered(object Result, string? PlanId);
+  // A plan file opens wherever it is; an ID opens the plan in the plans folder with that ID.
+  private async Task OpenPlanIn(IOpenSystem openSystem, PlanArgument plan)
+  {
+    if (plan.IsFile)
+    {
+      await openSystem.OpenPlanFile(plan.FullPath(workingFolder));
+      return;
+    }
+
+    PlanDto inPlansFolder = PlanLookup.InPlansFolder(openSystem, plan.Id);
+    openSystem.OpenPlan(inPlansFolder.Ref);
+  }
+
+  private int Fail(AnswerWriter writer, CommandCall call, string kind, Exception exception)
+  {
+    ErrorOutput error = new ErrorOutput(kind, exception.Message, null);
+    return writer.Fail(error, call.IsText, CalledPlanId(call), CalledPlanFile(call));
+  }
+
+  private sealed record Answered(object Result, string? PlanId, string? PlanFile);
 }

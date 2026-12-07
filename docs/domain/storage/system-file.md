@@ -57,6 +57,7 @@ packages, external systems and the edit lock.
 - **belongs to** [System Folder](system-folder.md) — one per folder, at its top
 - **describes** [System](../map/system.md) — its details, its links to other systems and its shared
   code location
+- **is pointed to by** [Plan File](plan-file.md) — as the default system to open the plan with
 
 **Sources:** [Request 013](../../../specs/013-system-file-extension/request.md),
 [Request 013 architecture](../../../specs/013-system-file-extension/architecture/system-architecture.md),

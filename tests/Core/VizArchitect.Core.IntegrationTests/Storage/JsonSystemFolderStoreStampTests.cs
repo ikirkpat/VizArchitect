@@ -15,18 +15,39 @@ public class JsonSystemFolderStoreStampTests
     File.WriteAllText(temp.PathOf("shop.vas"), "{}");
     File.WriteAllText(temp.PathOf(Path.Combine("components", "orders.json")), "{}");
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    FolderStamp first = store.StampOf(temp.Path);
+    FolderStamp first = store.StampOf(temp.Path, Array.Empty<string>());
 
     // When
     File.WriteAllText(temp.PathOf(JsonSystemFolderStore.EditLockFileName), "{ \"holder\": \"desktop\" }");
     File.WriteAllText(temp.PathOf("shop.vas.saving"), "{ half");
-    FolderStamp withLockFile = store.StampOf(temp.Path);
+    FolderStamp withLockFile = store.StampOf(temp.Path, Array.Empty<string>());
     File.WriteAllText(temp.PathOf(Path.Combine("components", "orders.json")), "{ \"name\": \"Orders\" }");
-    FolderStamp afterWrite = store.StampOf(temp.Path);
+    FolderStamp afterWrite = store.StampOf(temp.Path, Array.Empty<string>());
 
     // Then
     Assert.Equal(first, withLockFile);
     Assert.NotEqual(first, afterWrite);
+  }
+
+  [Fact]
+  public void StampOf_WithAPlanFileElsewhere_ChangesWhenThatFileChanges()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    string systemFolder = temp.PathOf("shop");
+    Directory.CreateDirectory(systemFolder);
+    File.WriteAllText(Path.Combine(systemFolder, "shop.vas"), "{}");
+    string planFile = temp.PathOf("payments.vap");
+    File.WriteAllText(planFile, "{}");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    FolderStamp before = store.StampOf(systemFolder, new[] { planFile });
+
+    // When
+    File.WriteAllText(planFile, "{ \"id\": \"payments\" }");
+    FolderStamp after = store.StampOf(systemFolder, new[] { planFile });
+
+    // Then
+    Assert.NotEqual(before, after);
   }
 
   [Fact]
@@ -37,12 +58,12 @@ public class JsonSystemFolderStoreStampTests
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     JsonSystemFolderStore store = new JsonSystemFolderStore();
     await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
-    FolderStamp before = store.StampOf(temp.Path);
+    FolderStamp before = store.StampOf(temp.Path, Array.Empty<string>());
     system.EditDetails(ItemId.Parse("store"), "Shop", null);
 
     // When
     await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
-    FolderStamp after = store.StampOf(temp.Path);
+    FolderStamp after = store.StampOf(temp.Path, Array.Empty<string>());
 
     // Then
     Assert.NotEqual(before, after);

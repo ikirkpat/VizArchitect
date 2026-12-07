@@ -1,6 +1,7 @@
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Tests.Fakes;
 using VizArchitect.Domain.Common;
@@ -36,6 +37,56 @@ public class SystemSessionsTests
 
     // When / Then
     Assert.Throws<DomainRuleException>(() => sessions.CreateNew("Online Shop", "Shop", null));
+  }
+
+  [Fact]
+  public async Task Open_AttachesTheRecentPlansThatExist_AfterTheFolderPlans()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    FakeRecentPlans recentPlans = new FakeRecentPlans();
+    string folderPath = Path.GetFullPath("/systems/shop");
+    string systemFilePath = Path.Combine(folderPath, "shop.vas");
+    DateTimeOffset startedAt = FakeClock.AtTen().Now;
+    SoftwareSystem saved = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    saved.AddPlan(ItemId.Parse("cache"), "Add a cache", null, Array.Empty<string>(), startedAt);
+    store.PutSystem(folderPath, saved);
+    string older = Path.GetFullPath("/archive/older.vap");
+    string newer = Path.GetFullPath("/archive/newer.vap");
+    store.PutPlanFile(older, new Plan(ItemId.Parse("older"), "Older", null, Array.Empty<string>(), startedAt, startedAt));
+    store.PutPlanFile(newer, new Plan(ItemId.Parse("newer"), "Newer", null, Array.Empty<string>(), startedAt, startedAt));
+    await recentPlans.Note(systemFilePath, older);
+    await recentPlans.Note(systemFilePath, newer);
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings(), recentPlans: recentPlans), FrontEnd.Desktop);
+
+    // When
+    OpenSystem openSystem = await sessions.Open(systemFilePath);
+
+    // Then
+    PlanPlace[] expected = { PlanPlace.InPlansFolder("cache.vap"), PlanPlace.AtFile(newer), PlanPlace.AtFile(older) };
+    Assert.Equal(expected, openSystem.System.Plans.Select(plan => plan.Place));
+    Assert.Empty(openSystem.PendingChanges);
+  }
+
+  [Fact]
+  public async Task Open_ARecentPlanThatCantBeRead_IsForgotten()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    FakeRecentPlans recentPlans = new FakeRecentPlans();
+    string folderPath = Path.GetFullPath("/systems/shop");
+    string systemFilePath = Path.Combine(folderPath, "shop.vas");
+    store.PutSystem(folderPath, new SoftwareSystem(ItemId.Parse("shop"), "Shop", null));
+    string gone = Path.GetFullPath("/archive/gone.vap");
+    await recentPlans.Note(systemFilePath, gone);
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings(), recentPlans: recentPlans), FrontEnd.Desktop);
+
+    // When
+    OpenSystem openSystem = await sessions.Open(systemFilePath);
+
+    // Then
+    Assert.Empty(openSystem.System.Plans);
+    Assert.Empty(await recentPlans.For(systemFilePath));
   }
 
   [Fact]

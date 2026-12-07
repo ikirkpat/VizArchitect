@@ -108,7 +108,7 @@ public class LinkCommandsTests
     // Given
     FakeSystemSessions sessions = new FakeSystemSessions();
     FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
-    openSystem.StartWithPlans(new PlanDto(ItemId.Parse("add-payments"), "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
+    openSystem.StartWithPlans(new PlanDto(ItemId.Parse("add-payments"), "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(ItemId.Parse("add-payments")), null));
     CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(SampleSystem.CoreId, SampleSystem.ApiId);
     CodeOwnerRef data = CodeOwnerRef.ForBuildUnit(SampleSystem.CoreId, SampleSystem.DataId);
     CodeBoxRef checkout = ScriptNode(openSystem, api, "M:Shop.Checkout.Pay", "Pay", CodeNodeKind.Member);

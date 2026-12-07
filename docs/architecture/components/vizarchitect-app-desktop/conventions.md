@@ -42,7 +42,8 @@ files it reads and writes through `VizArchitect.Core`.
 ### The screen
 
 - **One main window, one menu bar.** The main window holds the File menu (New system, Open system,
-  Save, Exit), the Edit menu (Edit System Code Location, Refresh All Code, the Plan submenu, Code Editor… (pick the
+  Save, Save As… (Cmd+Alt+S, only while a plan is open: writes all unsaved work, with the open plan
+  to a picked `.vap`; the old file stays), Exit), the Edit menu (Edit System Code Location, Refresh All Code, the Plan submenu, Code Editor… (pick the
   editor Open in Editor uses on this machine; works with no system open and while read-only)), the View menu (Fit to
   View, Reset Layout, the checkable Group Code by Folder (it and every other check item, Line
   Labels' too, keep the menu open when clicked, so several can be changed in a row), Show External Packages, Show Platform
@@ -107,6 +108,10 @@ files it reads and writes through `VizArchitect.Core`.
   a View toggle aren't counted.
 - **Plans have their own submenu, under Edit.** Edit → Plan → New Plan…, Open Plan…, Close Plan,
   Edit Plan…, Delete Plan…. The open plan's title shows in the window title and at the top of the change list.
+  New Plan… can save the plan to a picked file (Save to…). Open Plan… lists the folder's plans, then
+  this machine's recent plans with their paths, and Browse… opens any `.vap` against the open
+  system. Opening a `.vap` with no system open asks which system to use: its own (with the path
+  shown) or one picked.
 - **While a plan is open, the window docks three more parts**: the palette above the map (every
   kind of item the level shown can hold, dragged onto the map), the change list on the left (a
   tree; clicking an entry goes to it the way a Find result does; each entry has Revert Change;
@@ -283,7 +288,9 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
 6. **Launching** (`Launching/`) — starts outside programs the app hands off to:
    `ICodeEditorLauncher` and `ProcessCodeEditorLauncher`, which opens a file at a line in the
    picked code editor (`KnownCodeEditors`) or the OS default app. The interface depends on
-   Core.Api DTOs only; view models use it so they can be tested with a fake.
+   Core.Api DTOs only; view models use it so they can be tested with a fake. `IRunningApp` and
+   `PipeRunningApp`: a `.vap` launch hands its file to a running app over a per-user named pipe
+   (`VizArchitect-<user>`); the running app guards unsaved work and opens it.
 
 #### Thematic Rules:
 
@@ -429,6 +436,12 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
 - **Behind an interface, failures as `IOException`.** A launcher turns a program that can't be
   started into an `IOException` with a message for the user (`MapText.CodeEditorCannotStartFormat`),
   so commands catch it like any file error.
+- **One running app per user.** `Program.Main` hands a `.vap` first argument to a running app
+  through `PipeRunningApp.HandOver` (one line in, "ok" back, a 1-second timeout) and exits if it
+  was taken. `App.CreateMainWindow` calls `Listen`; if another app already owns the pipe, this one
+  doesn't listen. `MainWindowViewModel` hears `FileHandedOver`, raises `BringToFrontRequested`, and
+  opens the file once any open or code generation in progress is done, asking about unsaved work
+  first.
 
 ### Dialog service
 

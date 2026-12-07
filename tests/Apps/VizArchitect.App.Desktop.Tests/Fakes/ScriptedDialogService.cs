@@ -10,6 +10,10 @@ public sealed class ScriptedDialogService : IDialogService
 {
   private readonly Queue<string?> foldersToSave = new Queue<string?>();
   private readonly Queue<string?> systemFilesToOpen = new Queue<string?>();
+  private readonly Queue<string?> planFilesToSave = new Queue<string?>();
+  private readonly List<PlanFilePick> planFilePicks = new List<PlanFilePick>();
+  private readonly Queue<string?> planFilesToOpen = new Queue<string?>();
+  private readonly List<string?> planFileOpenStartFolders = new List<string?>();
   private readonly Queue<string?> codeFolders = new Queue<string?>();
   private readonly Queue<string?> buildUnitFiles = new Queue<string?>();
   private readonly Queue<string?> buildUnitFolders = new Queue<string?>();
@@ -43,6 +47,16 @@ public sealed class ScriptedDialogService : IDialogService
   public IReadOnlyList<string?> BuildUnitPickerStartFolders => buildUnitPickerStartFolders;
 
   /// <summary>
+  /// What each "where to save the plan file" picker suggested, in order.
+  /// </summary>
+  public IReadOnlyList<PlanFilePick> PlanFilePicks => planFilePicks;
+
+  /// <summary>
+  /// The folder each "which plan file to open" question started in, in order.
+  /// </summary>
+  public IReadOnlyList<string?> PlanFileOpenStartFolders => planFileOpenStartFolders;
+
+  /// <summary>
   /// How many times the user was asked about unsaved work.
   /// </summary>
   public int UnsavedQuestionsAsked { get; private set; }
@@ -61,6 +75,16 @@ public sealed class ScriptedDialogService : IDialogService
   /// Queues the answer to the next "which system file to open" question. Null backs out.
   /// </summary>
   public void AnswerSystemFileToOpen(string? systemFilePath) => systemFilesToOpen.Enqueue(systemFilePath);
+
+  /// <summary>
+  /// Queues the answer to the next "where to save the plan file" question. Null backs out.
+  /// </summary>
+  public void AnswerPlanFileToSave(string? planFilePath) => planFilesToSave.Enqueue(planFilePath);
+
+  /// <summary>
+  /// Queues the answer to the next "which plan file to open" question. Null backs out.
+  /// </summary>
+  public void AnswerPlanFileToOpen(string? planFilePath) => planFilesToOpen.Enqueue(planFilePath);
 
   /// <summary>
   /// Queues the answer to the next "where is the code" question. Null backs out.
@@ -100,6 +124,22 @@ public sealed class ScriptedDialogService : IDialogService
 
   /// <inheritdoc />
   public Task<string?> PickSystemFileToOpen() => Task.FromResult(Next(systemFilesToOpen, "system file to open"));
+
+  /// <inheritdoc />
+  public Task<string?> PickPlanFileToSave(string suggestedName, string? startFolder)
+  {
+    planFilePicks.Add(new PlanFilePick(suggestedName, startFolder));
+    string? planFilePath = Next(planFilesToSave, "plan file to save");
+    return Task.FromResult(planFilePath);
+  }
+
+  /// <inheritdoc />
+  public Task<string?> PickPlanFileToOpen(string? startFolder)
+  {
+    planFileOpenStartFolders.Add(startFolder);
+    string? planFilePath = Next(planFilesToOpen, "plan file to open");
+    return Task.FromResult(planFilePath);
+  }
 
   /// <inheritdoc />
   public Task<string?> PickCodeFolder() => Task.FromResult(Next(codeFolders, "code folder"));
@@ -168,4 +208,9 @@ public sealed class ScriptedDialogService : IDialogService
 
     return answers.Dequeue();
   }
+
+  /// <summary>
+  /// What a "where to save the plan file" picker suggested.
+  /// </summary>
+  public sealed record PlanFilePick(string SuggestedName, string? StartFolder);
 }

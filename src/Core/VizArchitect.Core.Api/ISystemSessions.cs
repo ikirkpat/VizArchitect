@@ -37,15 +37,30 @@ public interface ISystemSessions
   Task<string> SystemNameIn(string systemFilePath);
 
   /// <summary>
-  /// The system file a plan file belongs to, and the plan it holds, read from the plan file alone.
+  /// The system file a plan file belongs to, whether it's there, and the plan it holds, read from
+  /// the plan file alone.
   /// </summary>
-  /// <param name="planFilePath">The plan file: a <c>.vap</c> file in a system folder's <c>plans</c> folder.</param>
+  /// <param name="planFilePath">The plan file: a <c>.vap</c> file anywhere.</param>
   /// <exception cref="SystemFolderException">
-  /// The file isn't a <c>.vap</c> file, isn't there, can't be read, or names no system file, or one
-  /// that isn't there.
+  /// The file isn't a <c>.vap</c> file, isn't there, can't be read, or names no system file.
   /// </exception>
   /// <exception cref="IOException">The file can't be read from disk.</exception>
   Task<PlanFileDto> PlanFileOf(string planFilePath);
+
+  /// <summary>
+  /// Copies a plan file. The copy keeps the plan's ID and still finds the same system; it's listed
+  /// with that system's plans from then on. No system is opened and no edit lock is taken.
+  /// </summary>
+  /// <param name="sourcePlanFile">The plan file to copy.</param>
+  /// <param name="target">A <c>.vap</c> file, or a folder to put <c>&lt;plan id&gt;.vap</c> in.</param>
+  /// <param name="overwrite">Whether a file already at the target is replaced.</param>
+  /// <exception cref="DomainRuleException">
+  /// A file is already there and <paramref name="overwrite"/> is false, or the target is in the
+  /// system's plans folder, where another plan file has the same ID.
+  /// </exception>
+  /// <exception cref="SystemFolderException">The source isn't a plan file, isn't there, or can't be read.</exception>
+  /// <exception cref="IOException">A file can't be read or written.</exception>
+  Task CopyPlan(string sourcePlanFile, string target, bool overwrite);
 
   /// <summary>
   /// Opens the system a system file describes, with no unsaved work. Its folder is the system

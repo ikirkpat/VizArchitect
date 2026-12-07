@@ -93,8 +93,9 @@ public sealed class CliOptions
 
   /// <summary>
   /// Why the shared options given don't go together, or null when they do: <c>--plan</c> with
-  /// <c>--no-plan</c>. A command validator can't check this, since the options are on the root
-  /// and a root validator doesn't run for a subcommand.
+  /// <c>--no-plan</c>, or <c>--plan</c> given to a <c>plan</c> command, which names its plan as an
+  /// argument. A command validator can't check this, since the options are on the root and a root
+  /// validator doesn't run for a subcommand.
   /// </summary>
   public string? MisuseOf(ParseResult parseResult)
   {
@@ -105,13 +106,16 @@ public sealed class CliOptions
       return CliText.PlanWithNoPlanReason;
     }
 
+    bool isPlanCommand = parseResult.CommandResult.Command.Parents
+      .OfType<Command>()
+      .Any(parent => parent.Name == PlanCommands.GroupName);
+    if (hasPlan && isPlanCommand)
+    {
+      return CliText.PlanOptionWithPlanCommandReason;
+    }
+
     return null;
   }
-
-  /// <summary>
-  /// The plan named with <c>--plan</c> itself, ignoring <c>VIZARCHITECT_PLAN</c>, or null.
-  /// </summary>
-  public string? PlanOptionOf(ParseResult parseResult) => OptionalText.Of(parseResult.GetValue(Plan));
 
   /// <summary>
   /// Reads how a command was called: its system file, whether it prints text, where it prints, the
@@ -127,7 +131,7 @@ public sealed class CliOptions
     string? sessionId = SessionToken.From(sessionOption, environment);
     string? planOption = parseResult.GetValue(Plan);
     bool isNoPlan = parseResult.GetValue(NoPlan);
-    string? planId = PlanChoice.From(planOption, isNoPlan, environment);
-    return new CommandCall(systemFilePath, isText, output, sessionId, planId);
+    PlanArgument? plan = PlanChoice.From(planOption, isNoPlan, environment);
+    return new CommandCall(systemFilePath, isText, output, sessionId, plan);
   }
 }
