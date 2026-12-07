@@ -79,7 +79,7 @@ public class PlanChangeItemViewModelTests
     PlanChangeDto change = Orders() with { Status = flagged };
 
     // When
-    PlanChangeItemViewModel item = new PlanChangeItemViewModel(change, entry => { }, entry => Task.CompletedTask, () => true);
+    PlanChangeItemViewModel item = new PlanChangeItemViewModel(change, entry => { }, entry => Task.CompletedTask, () => true, new PlanChangeExpansion());
 
     // Then
     Assert.True(item.HasProblem);

@@ -111,6 +111,102 @@ public class PlanChangesViewModelTests
     Assert.Equal(ApiId.Value, level.Selection.SingleBox?.Key);
   }
 
+  [Fact]
+  public void Reload_StartsTypesCollapsed_AndTheFilesHoldingThemOpen()
+  {
+    // Given
+    FakeOpenSystem openSystem = SystemWithPlanOpen();
+    PlanChangeDto pay = Code(ItemKind.Member, "M:Shop.Cart.Pay", "Pay", "«method»");
+    PlanChangeDto cart = Code(ItemKind.Type, "T:Shop.Cart", "Cart", "«class»", pay);
+    PlanChangeDto cartFile = Code(ItemKind.CodeFile, "file:Cart.cs", "Cart.cs", "«file»", cart);
+    openSystem.PlanChanges = new[] { BuildUnitChange(cartFile) };
+    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, new ScriptedDialogService(), change => { });
+
+    // When
+    changes.Reload();
+
+    // Then
+    PlanChangeItemViewModel api = changes.Items[0];
+    PlanChangeItemViewModel file = api.Children[0];
+    Assert.True(api.IsExpanded);
+    Assert.True(file.IsExpanded);
+    Assert.False(file.Children[0].IsExpanded);
+  }
+
+  [Fact]
+  public void Reload_StartsAFileWithNoTypeChangesCollapsed()
+  {
+    // Given
+    FakeOpenSystem openSystem = SystemWithPlanOpen();
+    PlanChangeDto main = Code(ItemKind.Member, "M:Shop.Startup.Main", "Main", "«method»");
+    PlanChangeDto programFile = Code(ItemKind.CodeFile, "file:Program.cs", "Program.cs", "«file»", main);
+    openSystem.PlanChanges = new[] { BuildUnitChange(programFile) };
+    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, new ScriptedDialogService(), change => { });
+
+    // When
+    changes.Reload();
+
+    // Then
+    Assert.False(changes.Items[0].Children[0].IsExpanded);
+  }
+
+  [Fact]
+  public void Reload_KeepsWhatTheUserExpanded()
+  {
+    // Given
+    FakeOpenSystem openSystem = SystemWithPlanOpen();
+    PlanChangeDto cart = Code(ItemKind.Type, "T:Shop.Cart", "Cart", "«class»");
+    PlanChangeDto cartFile = Code(ItemKind.CodeFile, "file:Cart.cs", "Cart.cs", "«file»", cart);
+    openSystem.PlanChanges = new[] { BuildUnitChange(cartFile) };
+    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, new ScriptedDialogService(), change => { });
+    changes.Reload();
+    changes.Items[0].Children[0].Children[0].IsExpanded = true;
+    changes.Items[0].Children[0].IsExpanded = false;
+
+    // When
+    changes.Reload();
+
+    // Then
+    PlanChangeItemViewModel file = changes.Items[0].Children[0];
+    Assert.False(file.IsExpanded);
+    Assert.True(file.Children[0].IsExpanded);
+  }
+
+  [Fact]
+  public void Reload_AnotherPlan_StartsFromTheDefaults()
+  {
+    // Given
+    FakeOpenSystem openSystem = SystemWithPlanOpen();
+    PlanChangeDto cart = Code(ItemKind.Type, "T:Shop.Cart", "Cart", "«class»");
+    openSystem.PlanChanges = new[] { BuildUnitChange(cart) };
+    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, new ScriptedDialogService(), change => { });
+    changes.Reload();
+    changes.Items[0].Children[0].IsExpanded = true;
+    ItemId otherPlanId = ItemId.Parse("add-refunds");
+    openSystem.StartWithPlans(new PlanDto(otherPlanId, "Add refunds", null, Array.Empty<string>(), StartedAt, StartedAt));
+    openSystem.OpenPlan(otherPlanId);
+
+    // When
+    changes.Reload();
+
+    // Then
+    Assert.False(changes.Items[0].Children[0].IsExpanded);
+  }
+
+  private static PlanChangeDto BuildUnitChange(params PlanChangeDto[] children)
+  {
+    PlanItemRef item = PlanItemRef.ForBuildUnit(OrdersId, ApiId);
+    CodeScopeRef level = CodeScopeRef.ForComponent(OrdersId);
+    return Change(item, "Orders API", "«build unit»", PlanStatus.Unchanged, null, level, children);
+  }
+
+  private static PlanChangeDto Code(ItemKind kind, string key, string name, string kindLabel, params PlanChangeDto[] children)
+  {
+    CodeBoxRef box = CodeBoxRef.ForNode(Api, CodeKey.Parse(key));
+    PlanItemRef item = PlanItemRef.ForBox(kind, box);
+    return Change(item, name, kindLabel, PlanStatus.Modified, null, null, children);
+  }
+
   private static PlanChangeDto SystemChange()
   {
     PlanChangeDto cart = new PlanChangeDto(

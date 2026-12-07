@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VizArchitect.Core.Api;
 
@@ -7,11 +8,15 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// One entry in the plan's change list: the item, how the plan changes it, and the entries inside
 /// it. Clicking it goes to the item on the map, the way a Find result does.
 /// </summary>
-public sealed partial class PlanChangeItemViewModel
+public sealed partial class PlanChangeItemViewModel : ObservableObject
 {
   private readonly Action<PlanChangeDto> jump;
   private readonly Func<PlanChangeDto, Task> revert;
   private readonly Func<bool> canRevert;
+  private readonly PlanChangeExpansion expansion;
+
+  [ObservableProperty]
+  private bool isExpanded;
 
   /// <summary>
   /// Shows one entry of the change tree, and the entries inside it.
@@ -20,17 +25,21 @@ public sealed partial class PlanChangeItemViewModel
   /// <param name="jump">Shows an entry's level with its box selected.</param>
   /// <param name="revert">Reverts an entry's change and those inside it.</param>
   /// <param name="canRevert">Whether reverting is on: not while another app holds the edit lock.</param>
+  /// <param name="expansion">Which entries are open, and keeps what the user opens or closes.</param>
   public PlanChangeItemViewModel(
     PlanChangeDto change,
     Action<PlanChangeDto> jump,
     Func<PlanChangeDto, Task> revert,
-    Func<bool> canRevert)
+    Func<bool> canRevert,
+    PlanChangeExpansion expansion)
   {
     Change = change;
     this.jump = jump;
     this.revert = revert;
     this.canRevert = canRevert;
-    Children = change.Children.Select(child => new PlanChangeItemViewModel(child, jump, revert, canRevert)).ToList();
+    this.expansion = expansion;
+    IsExpanded = expansion.IsExpanded(change);
+    Children = change.Children.Select(child => new PlanChangeItemViewModel(child, jump, revert, canRevert, expansion)).ToList();
   }
 
   /// <summary>The entry, as Core gave it.</summary>
@@ -62,6 +71,11 @@ public sealed partial class PlanChangeItemViewModel
 
   /// <summary>The entries inside it.</summary>
   public IReadOnlyList<PlanChangeItemViewModel> Children { get; }
+
+  partial void OnIsExpandedChanged(bool value)
+  {
+    expansion.Note(Change.Item, value);
+  }
 
   [RelayCommand]
   private void Jump()

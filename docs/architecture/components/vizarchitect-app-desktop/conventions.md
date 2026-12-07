@@ -109,7 +109,9 @@ files it reads and writes through `VizArchitect.Core`.
   Edit Plan…, Delete Plan…. The open plan's title shows in the window title and at the top of the change list.
 - **While a plan is open, the window docks three more parts**: the palette above the map (every
   kind of item the level shown can hold, dragged onto the map), the change list on the left (a
-  tree; clicking an entry goes to it the way a Find result does; each entry has Revert Change),
+  tree; clicking an entry goes to it the way a Find result does; each entry has Revert Change;
+  types start collapsed, and so do files with no type change inside them, while everything above
+  starts open; what the user opens or closes is kept while the same plan stays open, never saved),
   and the details panel on the right (the fields of a palette draft or a selected planned code
   item or package). The change list and details panel collapse. Dragging the change list's right
   edge resizes it (screen state, never saved). All three are hidden with no plan

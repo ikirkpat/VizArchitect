@@ -45,8 +45,8 @@
                   ItemsSource="{Binding Items}"
                   IsVisible="{Binding IsTreeShown}">
           <TreeView.Styles>
-            <Style Selector="TreeViewItem">
-              <Setter Property="IsExpanded" Value="True" />
+            <Style Selector="TreeViewItem" x:DataType="vm:PlanChangeItemViewModel">
+              <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
             </Style>
           </TreeView.Styles>
           <TreeView.ItemTemplate>
