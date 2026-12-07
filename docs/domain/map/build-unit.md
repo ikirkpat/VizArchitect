@@ -134,6 +134,7 @@ of the system "external build units"; they're owned, and aren't
 - **is opened in** [Code Editor](../tools/code-editor.md) — the file its code path points to
 - **is part of** [Plan](../planning/plan.md) — when added in a plan
 - **is changed by** [Plan Change](../planning/plan-change.md)
+- **can be drawn in** [Folded Box](code/folded-box.md) — when it's open and part of a run of open boxes that each show only the next
 
 **Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 003](../../../specs/003-component-build-units/request.md),
 [Request 005](../../../specs/005-build-unit-installs-integration/request.md),

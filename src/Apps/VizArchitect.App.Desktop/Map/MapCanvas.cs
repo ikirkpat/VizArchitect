@@ -121,6 +121,7 @@ public sealed partial class MapCanvas : Control
   {
     DragDrop.SetAllowDrop(this, true);
     AddHandler(DragDrop.DragOverEvent, OnDragOver);
+    AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
     AddHandler(DragDrop.DropEvent, OnDrop);
   }
 
@@ -233,6 +234,11 @@ public sealed partial class MapCanvas : Control
       return null;
     }
 
+    if (LabelLineSpotOf(box.Key) is Rect line)
+    {
+      return ToggleOnLine(line);
+    }
+
     return new Rect(bounds.Right - ToggleInset - ToggleSize, bounds.Top + ToggleInset, ToggleSize, ToggleSize);
   }
 
@@ -261,7 +267,7 @@ public sealed partial class MapCanvas : Control
     DrawLines(context);
     foreach (MapBoxViewModel box in AllCurrentBoxes())
     {
-      if (!LaidOutBoxes.TryGetValue(box.Key, out Rect bounds))
+      if (!LaidOutBoxes.TryGetValue(box.Key, out Rect bounds) || current.Placements.IsLabelLine(box.Key))
       {
         continue;
       }
@@ -269,6 +275,7 @@ public sealed partial class MapCanvas : Control
       DrawBox(context, box, bounds);
     }
 
+    DrawLabelLines(context);
     DrawLineLabels(context);
     DrawHoverIcons(context);
     DrawLinkBeingDrawn(context);
@@ -540,10 +547,23 @@ public sealed partial class MapCanvas : Control
     bool isPaletteItem = args.DataTransfer.Contains(PaletteDragFormat.Item);
     bool canTakeIt = isPaletteItem && Level?.IsBusy != true;
     args.DragEffects = canTakeIt ? DragDropEffects.Copy : DragDropEffects.None;
+    if (!canTakeIt)
+    {
+      ClearDropTarget();
+      return;
+    }
+
+    ShowDropTargetAt(args.GetPosition(this));
+  }
+
+  private void OnDragLeave(object? sender, DragEventArgs args)
+  {
+    ClearDropTarget();
   }
 
   private void OnDrop(object? sender, DragEventArgs args)
   {
+    ClearDropTarget();
     PaletteItemViewModel? item = args.DataTransfer.TryGetValue(PaletteDragFormat.Item);
     if (item is null)
     {
@@ -810,7 +830,27 @@ public sealed partial class MapCanvas : Control
       return;
     }
 
-    current.Placements.Sync(boxes);
+    IReadOnlySet<string> foldedKeys = FoldedKeysNow(boxes);
+    current.Placements.Sync(boxes, foldedKeys);
+  }
+
+  // The boxes that fold into their only child, on a level that folds them; the lines drawn decide
+  // which boxes are kept apart.
+  private IReadOnlySet<string> FoldedKeysNow(IReadOnlyList<MapBoxViewModel> boxes)
+  {
+    if (Level is null || !Level.FoldsBoxes)
+    {
+      return new HashSet<string>();
+    }
+
+    HashSet<string> lineEndKeys = new HashSet<string>();
+    foreach (MapLineViewModel line in Level.Lines)
+    {
+      lineEndKeys.Add(line.SourceKey);
+      lineEndKeys.Add(line.TargetKey);
+    }
+
+    return BoxFolding.FoldedKeys(boxes, lineEndKeys);
   }
 
   // What's behind a box's contents: its usual fill, or none below the header while it's expanded.
@@ -825,9 +865,9 @@ public sealed partial class MapCanvas : Control
   }
 
   // An expanded box's header: its full width, from its top down past its text.
-  private static Rect HeaderOf(MapBoxViewModel box, Rect bounds)
+  private Rect HeaderOf(MapBoxViewModel box, Rect bounds)
   {
-    double height = NestedBoxLayout.HeaderHeightOf(box);
+    double height = current.Placements.HeaderHeightOf(box);
     return new Rect(bounds.Left, bounds.Top, bounds.Width, height);
   }
 
@@ -896,6 +936,11 @@ public sealed partial class MapCanvas : Control
       DrawHeaderDivider(context, box, bounds);
     }
 
+    if (IsFoldedBoxLastLevel(box))
+    {
+      return;
+    }
+
     BoxTexts texts = TextsOf(box, bounds);
     if (texts.KindLabel is not null)
     {
@@ -938,7 +983,7 @@ public sealed partial class MapCanvas : Control
   }
 
   // The header gets the box's usual fill, kept inside the box's rounded corners.
-  private static void DrawHeaderFill(DrawingContext context, MapBoxViewModel box, Rect bounds, double cornerRadius)
+  private void DrawHeaderFill(DrawingContext context, MapBoxViewModel box, Rect bounds, double cornerRadius)
   {
     Rect header = HeaderOf(box, bounds);
     RoundedRect outline = new RoundedRect(bounds, cornerRadius);
@@ -950,7 +995,7 @@ public sealed partial class MapCanvas : Control
 
   // A thin line under an expanded box's header, in the usual border color whatever its look, so
   // the header reads apart from the area holding its children.
-  private static void DrawHeaderDivider(DrawingContext context, MapBoxViewModel box, Rect bounds)
+  private void DrawHeaderDivider(DrawingContext context, MapBoxViewModel box, Rect bounds)
   {
     Rect header = HeaderOf(box, bounds);
     Pen divider = new Pen(BoxBorder, BorderThickness);
@@ -994,7 +1039,7 @@ public sealed partial class MapCanvas : Control
 
   // A box's text, top to bottom: its kind label, its name, and a type's base types. The name gets
   // one line when there are base types, so all three fit in a closed box.
-  private static BoxTexts TextsOf(MapBoxViewModel box, Rect bounds)
+  private BoxTexts TextsOf(MapBoxViewModel box, Rect bounds)
   {
     FormattedText? baseTypes = BaseTypesText(box, bounds);
     int nameLineCount = baseTypes is null ? 2 : 1;
@@ -1013,11 +1058,11 @@ public sealed partial class MapCanvas : Control
   }
 
   // A closed box has its text in the middle; an expanded one has it at the top, above its children.
-  private static double TextTopOf(MapBoxViewModel box, Rect bounds, double textHeight)
+  private double TextTopOf(MapBoxViewModel box, Rect bounds, double textHeight)
   {
     if (box.IsExpanded)
     {
-      return bounds.Top + ((NestedBoxLayout.HeaderHeightOf(box) - textHeight) / 2);
+      return bounds.Top + ((current.Placements.HeaderHeightOf(box) - textHeight) / 2);
     }
 
     return bounds.Center.Y - (textHeight / 2);

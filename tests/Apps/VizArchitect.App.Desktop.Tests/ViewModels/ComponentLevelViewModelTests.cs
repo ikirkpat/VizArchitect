@@ -61,6 +61,19 @@ public class ComponentLevelViewModelTests
   }
 
   [Fact]
+  public void FoldsBoxes_IsFalse()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+
+    // When
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
+
+    // Then
+    Assert.False(level.FoldsBoxes);
+  }
+
+  [Fact]
   public void EmptyHint_IsTheAddBuildUnitHint()
   {
     // Given

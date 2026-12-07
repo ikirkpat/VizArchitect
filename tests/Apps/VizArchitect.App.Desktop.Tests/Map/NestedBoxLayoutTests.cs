@@ -119,6 +119,127 @@ public class NestedBoxLayoutTests
     Assert.Equal(NestedBoxLayout.BaseTypesLineHeight, baseTypeHeader - plainHeader);
   }
 
+  [Fact]
+  public void Layout_ExpandedBox_LeavesPaddingBetweenHeaderAndChildren()
+  {
+    // Given
+    MapBoxViewModel save = Leaf("M:Order.Save");
+    MapBoxViewModel order = Expanded("T:Order", save);
+    NestedBoxLayout layout = new NestedBoxLayout();
+
+    // When
+    IReadOnlyDictionary<string, Rect> spots = layout.Layout(new[] { order });
+
+    // Then
+    double expectedTop = spots[order.Key].Top + layout.HeaderHeightOf(order) + NestedBoxLayout.Padding;
+    Assert.Equal(expectedTop, spots[save.Key].Top);
+  }
+
+  [Fact]
+  public void SizeOf_ExpandedBox_HasPaddingAboveAndBelowItsChildren()
+  {
+    // Given
+    MapBoxViewModel save = Leaf("M:Order.Save");
+    MapBoxViewModel order = Expanded("T:Order", save);
+    NestedBoxLayout layout = new NestedBoxLayout();
+
+    // When
+    Size size = layout.SizeOf(order);
+
+    // Then
+    double expectedHeight = layout.HeaderHeightOf(order) + (2 * NestedBoxLayout.Padding) + BoxPlacements.BoxSize.Height;
+    Assert.Equal(expectedHeight, size.Height);
+  }
+
+  [Fact]
+  public void Layout_FoldedChain_GivesTheLastLevelTheWholeBox()
+  {
+    // Given
+    MapBoxViewModel context = Leaf("T:MiReadContext");
+    MapBoxViewModel user = Leaf("T:User");
+    MapBoxViewModel storage = Expanded("N:Core.MiRead.Storage", context, user);
+    MapBoxViewModel miRead = Expanded("N:Core.MiRead", storage);
+    MapBoxViewModel core = Expanded("N:Core", miRead);
+    NestedBoxLayout layout = new NestedBoxLayout();
+    layout.UseFolds(new HashSet<string> { core.Key, miRead.Key });
+
+    // When
+    IReadOnlyDictionary<string, Rect> spots = layout.Layout(new[] { core });
+
+    // Then
+    Rect storageSpot = spots[storage.Key];
+    Assert.Equal(spots[core.Key].TopLeft, storageSpot.TopLeft);
+    Assert.True(storageSpot.Contains(spots[context.Key]));
+    Assert.True(storageSpot.Contains(spots[user.Key]));
+  }
+
+  [Fact]
+  public void Layout_FoldedChain_GivesEachLevelAboveItsIndentedLabelLine()
+  {
+    // Given
+    MapBoxViewModel storage = Expanded("N:Core.MiRead.Storage", Leaf("T:MiReadContext"), Leaf("T:User"));
+    MapBoxViewModel miRead = Expanded("N:Core.MiRead", storage);
+    MapBoxViewModel core = Expanded("N:Core", miRead);
+    NestedBoxLayout layout = new NestedBoxLayout();
+    layout.UseFolds(new HashSet<string> { core.Key, miRead.Key });
+
+    // When
+    IReadOnlyDictionary<string, Rect> spots = layout.Layout(new[] { core });
+
+    // Then
+    Rect box = spots[storage.Key];
+    Rect coreLine = spots[core.Key];
+    Rect miReadLine = spots[miRead.Key];
+    Assert.Equal(new Rect(box.Left, box.Top, box.Width, NestedBoxLayout.LabelLineHeight), coreLine);
+    Assert.Equal(coreLine.Bottom, miReadLine.Top);
+    Assert.Equal(NestedBoxLayout.LabelLineHeight, miReadLine.Height);
+    Assert.Equal(box.Left + NestedBoxLayout.LabelIndent, miReadLine.Left);
+    Assert.Equal(box.Right, miReadLine.Right);
+  }
+
+  [Fact]
+  public void HeaderHeightOf_FoldedChainLastLevel_HasOneLabelLinePerLevel()
+  {
+    // Given
+    MapBoxViewModel context = Leaf("T:MiReadContext");
+    MapBoxViewModel storage = Expanded("N:Core.MiRead.Storage", context, Leaf("T:User"));
+    MapBoxViewModel miRead = Expanded("N:Core.MiRead", storage);
+    MapBoxViewModel core = Expanded("N:Core", miRead);
+    NestedBoxLayout layout = new NestedBoxLayout();
+    layout.UseFolds(new HashSet<string> { core.Key, miRead.Key });
+
+    // When
+    IReadOnlyDictionary<string, Rect> spots = layout.Layout(new[] { core });
+
+    // Then
+    double header = layout.HeaderHeightOf(storage);
+    Assert.Equal(3 * NestedBoxLayout.LabelLineHeight, header);
+    Assert.True(spots[context.Key].Top >= spots[storage.Key].Top + header + NestedBoxLayout.Padding);
+  }
+
+  [Fact]
+  public void FoldedChainOf_KeyInAChain_GivesItsLevelsTopToLast()
+  {
+    // Given
+    MapBoxViewModel context = Leaf("T:MiReadContext");
+    MapBoxViewModel storage = Expanded("N:Core.MiRead.Storage", context, Leaf("T:User"));
+    MapBoxViewModel miRead = Expanded("N:Core.MiRead", storage);
+    MapBoxViewModel core = Expanded("N:Core", miRead);
+    NestedBoxLayout layout = new NestedBoxLayout();
+    layout.UseFolds(new HashSet<string> { core.Key, miRead.Key });
+    layout.Layout(new[] { core });
+
+    // When
+    FoldedChain? fromMiddle = layout.FoldedChainOf(miRead.Key);
+
+    // Then
+    string[] expected = new[] { core.Key, miRead.Key, storage.Key };
+    Assert.Equal(expected, fromMiddle!.Keys);
+    Assert.Equal(expected, layout.FoldedChainOf(core.Key)!.Keys);
+    Assert.Equal(expected, layout.FoldedChainOf(storage.Key)!.Keys);
+    Assert.Null(layout.FoldedChainOf(context.Key));
+  }
+
   internal static MapBoxViewModel Leaf(string key)
   {
     CodeNodeKind kind = key.StartsWith("M:", StringComparison.Ordinal) ? CodeNodeKind.Member : CodeNodeKind.Type;

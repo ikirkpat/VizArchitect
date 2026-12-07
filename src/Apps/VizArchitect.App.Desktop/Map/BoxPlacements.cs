@@ -31,6 +31,8 @@ public sealed class BoxPlacements
 
   private const double GapBelowPlacedBoxes = 40;
 
+  private static readonly IReadOnlySet<string> NoFolds = new HashSet<string>();
+
   private readonly GroupLayout groupLayout = new GroupLayout();
   private readonly NestedBoxLayout nestedLayout;
   private Dictionary<string, Rect> spots = new Dictionary<string, Rect>();
@@ -85,8 +87,20 @@ public sealed class BoxPlacements
   /// <param name="boxes">Every box on the level.</param>
   public void Sync(IReadOnlyList<MapBoxViewModel> boxes)
   {
+    Sync(boxes, NoFolds);
+  }
+
+  /// <summary>
+  /// Catches up with the box list as <see cref="Sync(IReadOnlyList{MapBoxViewModel})"/> does, laying
+  /// out each run of folded boxes as one box: the run's last level gets the whole box, and each
+  /// level above it gets its line in the box's header as its spot.
+  /// </summary>
+  /// <param name="boxes">Every box on the level.</param>
+  /// <param name="foldedKeys">The keys of the boxes that fold into their only child, from <see cref="BoxFolding"/>.</param>
+  public void Sync(IReadOnlyList<MapBoxViewModel> boxes, IReadOnlySet<string> foldedKeys)
+  {
     isFlow = false;
-    nestedLayout.Reset();
+    nestedLayout.UseFolds(foldedKeys);
     freeSpots = new Dictionary<string, Rect>();
 
     Dictionary<string, Rect> keptSpots = new Dictionary<string, Rect>();
@@ -174,13 +188,22 @@ public sealed class BoxPlacements
 
   /// <summary>
   /// Moves a box so its top-left corner is at <paramref name="topLeft"/>. A box inside an expanded
-  /// box stays within that box's content area, and the box grows to fit it.
+  /// box stays within that box's content area, and the box grows to fit it. A level of a folded box
+  /// moves the whole folded box by the same distance.
   /// </summary>
   public void Move(string key, Point topLeft)
   {
     if (isFlow)
     {
       MoveInFlow(key, topLeft);
+      return;
+    }
+
+    string top = ChainTopOf(key);
+    if (top != key && allSpots.TryGetValue(key, out Rect level) && allSpots.TryGetValue(top, out Rect topSpot))
+    {
+      Point topTopLeft = topSpot.TopLeft + (topLeft - level.TopLeft);
+      Move(top, topTopLeft);
       return;
     }
 
@@ -279,6 +302,27 @@ public sealed class BoxPlacements
   }
 
   /// <summary>
+  /// Whether a box's spot is its line in a folded box's header: it's a level of a folded box, but
+  /// not the last, which owns the whole box.
+  /// </summary>
+  public bool IsLabelLine(string key)
+  {
+    FoldedChain? chain = FoldedChainOf(key);
+    return chain is not null && chain.Last != key;
+  }
+
+  /// <summary>
+  /// The folded box a box is a level of, as it was last laid out, or null when it isn't folded.
+  /// </summary>
+  public FoldedChain? FoldedChainOf(string key) => nestedLayout.FoldedChainOf(key);
+
+  /// <summary>
+  /// The room at the top of an expanded box for its text, as it was last laid out: taller for the
+  /// last level of a folded box, one line per level.
+  /// </summary>
+  public double HeaderHeightOf(MapBoxViewModel box) => nestedLayout.HeaderHeightOf(box);
+
+  /// <summary>
   /// Whether a box has a spot, so it can be dragged: a top box, or one inside an expanded box.
   /// </summary>
   public bool CanMove(string key) => allSpots.ContainsKey(key);
@@ -295,6 +339,19 @@ public sealed class BoxPlacements
     freeSpots = new Dictionary<string, Rect>();
     rightClickSpot = null;
     nestedLayout.ForgetChildSpots();
+  }
+
+  // The key of the top level of the folded box a box is a level of, or the box's own key when it
+  // isn't folded: the top level's spot is where the folded box sits.
+  private string ChainTopOf(string key)
+  {
+    FoldedChain? chain = FoldedChainOf(key);
+    if (chain is null)
+    {
+      return key;
+    }
+
+    return chain.Top;
   }
 
   private Rect? KnownSpotOf(MapBoxViewModel box)

@@ -70,6 +70,10 @@
     rdfs:label "Code Folder" ;
     rdfs:comment "A folder of a build unit's code on disk, which can hold other folders and files, shown when the map is grouped by folder." .
 
+:FoldedBox a owl:Class ;
+    rdfs:label "Folded Box" ;
+    rdfs:comment "One box drawn on a code level in place of a run of open boxes that each show only the next, listing each level on its own indented line and showing the last level's contents." .
+
 :Member a owl:Class ;
     rdfs:label "Member" ;
     rdfs:comment "Something public inside a type, such as a method, property, field, constructor, event, indexer, operator or enum value, which can call and be called and has nothing below it on the map, though a method, property with code or operator can be scoped into to see its method flow." .
@@ -479,6 +483,36 @@
     rdfs:domain :LanguageAdapter ;
     rdfs:range :Type .
 
+:foldedBoxStandsForBuildUnits a owl:ObjectProperty ;
+    rdfs:label "stands for" ;
+    rdfs:domain :FoldedBox ;
+    rdfs:range :BuildUnit .
+
+:foldedBoxStandsForCodeFiles a owl:ObjectProperty ;
+    rdfs:label "stands for" ;
+    rdfs:domain :FoldedBox ;
+    rdfs:range :CodeFile .
+
+:foldedBoxStandsForCodeFolders a owl:ObjectProperty ;
+    rdfs:label "stands for" ;
+    rdfs:domain :FoldedBox ;
+    rdfs:range :CodeFolder .
+
+:foldedBoxStandsForExternalPackages a owl:ObjectProperty ;
+    rdfs:label "stands for" ;
+    rdfs:domain :FoldedBox ;
+    rdfs:range :ExternalPackage .
+
+:foldedBoxStandsForNamespaces a owl:ObjectProperty ;
+    rdfs:label "stands for" ;
+    rdfs:domain :FoldedBox ;
+    rdfs:range :Namespace .
+
+:foldedBoxStandsForTypes a owl:ObjectProperty ;
+    rdfs:label "stands for" ;
+    rdfs:domain :FoldedBox ;
+    rdfs:range :Type .
+
 :followsIntegrationPattern a owl:ObjectProperty ;
     rdfs:label "follows" ;
     rdfs:domain :Integration ;
@@ -623,6 +657,11 @@
     rdfs:label "is the base of" ;
     rdfs:domain :ActualState ;
     rdfs:range :Plan .
+
+:keepsFoldedBoxLevelsApart a owl:ObjectProperty ;
+    rdfs:label "keeps apart a level of" ;
+    rdfs:domain :Integration ;
+    rdfs:range :FoldedBox .
 
 :loopHoldsDecisions a owl:ObjectProperty ;
     rdfs:label "holds" ;

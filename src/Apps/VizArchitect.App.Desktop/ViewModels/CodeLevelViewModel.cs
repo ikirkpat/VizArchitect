@@ -66,6 +66,9 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   /// <inheritdoc />
   public override CodeScopeRef? FindScope => Scope;
 
+  /// <inheritdoc />
+  public override bool FoldsBoxes => true;
+
   /// <summary>
   /// The way down to the level, as Core worked it out at the last reload.
   /// </summary>

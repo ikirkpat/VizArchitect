@@ -94,7 +94,7 @@ public class CodeLinkTests
   }
 
   [AvaloniaFact]
-  public void CodeLevel_OutsideNode_IsDrawnInsideItsNamespaceBuildUnitAndComponentBoxes()
+  public void CodeLevel_OutsideNode_IsDrawnInsideItsFoldedNamespaceBuildUnitAndComponentBox()
   {
     // Given
     CodeBoxDto order = TypeBox("T:Shop.Order", "Order");
@@ -113,8 +113,8 @@ public class CodeLinkTests
     Rect apiSpot = canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(apiBox.Ref)];
     Rect shopSpot = canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(shopRef)];
     Rect rootSpot = canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(root.Ref)];
-    Assert.True(ordersSpot.Contains(apiSpot));
-    Assert.True(apiSpot.Contains(shopSpot));
+    Assert.True(shopSpot.Contains(ordersSpot));
+    Assert.True(shopSpot.Contains(apiSpot));
     Assert.True(shopSpot.Contains(rootSpot));
     Assert.Equal(MapBoxViewModel.KeyOf(root.Ref), Assert.Single(canvas.DrawnLines).Line.TargetKey);
   }

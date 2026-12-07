@@ -31,6 +31,7 @@ Each domain concept has its own `.md` file, named after the concept and written 
   - Code
     - [Code File](map/code/code-file.md) — one file of a build unit's code, holding the types written in it, shown when the map is grouped by folder.
     - [Code Folder](map/code/code-folder.md) — a folder of a build unit's code on disk, which can hold other folders and files, shown when the map is grouped by folder.
+    - [Folded Box](map/code/folded-box.md) — one box drawn on a code level in place of a run of open boxes that each show only the next, listing each level on its own indented line and showing the last level's contents, each line still acting as its level's own box.
     - [Member](map/code/member.md) — something public inside a type, such as a method, property, field, constructor, event, indexer, operator or enum value, which can call and be called and has nothing below it on the map, though a method, property with code or operator can be scoped into to see its method flow.
     - [Namespace](map/code/namespace.md) — a logical group of types that a build unit's code declares, which can hold other namespaces, shown when the map is grouped by namespace.
     - [Type](map/code/type.md) — a public class, abstract class, struct, interface, record, enum or delegate in a build unit's code or touched in an external package, which holds members and can call, be called, inherit and implement.

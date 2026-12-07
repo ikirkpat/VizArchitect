@@ -48,6 +48,7 @@ A code folder is also a different way of grouping the same types as a [Namespace
   referenced, automatically
 - **is found by** [Language Adapter](../../adapters/language-adapter.md)
 - **is changed by** [Plan Change](../../planning/plan-change.md)
+- **can be drawn in** [Folded Box](folded-box.md) — when it's open and part of a run of open boxes that each show only the next
 
 **Sources:** [Request 012](../../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../../product/discovery/general.md), `src/Core/VizArchitect.Core/Systems/CodeNode.cs`,

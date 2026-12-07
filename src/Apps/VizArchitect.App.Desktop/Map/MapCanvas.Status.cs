@@ -50,8 +50,14 @@ public sealed partial class MapCanvas
       return Array.Empty<ShownBadge>();
     }
 
-    List<ShownBadge> badges = new List<ShownBadge>();
     double left = bounds.Left + BadgeInset;
+    if (LabelLineSpotOf(box.Key) is Rect line)
+    {
+      bounds = line;
+      left = LabelLineTexts(box, line).End + BadgeGap;
+    }
+
+    List<ShownBadge> badges = new List<ShownBadge>();
     if (box.IsCodeNotFound)
     {
       ShownBadge codeNotFound = BadgeAt(MapText.CodeNotFound, left, bounds.Top + BadgeInset, box.CodeProblem);

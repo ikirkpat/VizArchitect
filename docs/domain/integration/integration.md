@@ -99,6 +99,7 @@ these to be found from the code later; how hand-drawn links fit a refresh is sti
 - **is changed by** [Plan Change](../planning/plan-change.md)
 - **is kept in step with** [Member Use](../map/code/flow/member-use.md) — in a plan, for "calls"
   links
+- **keeps apart** a level of a [Folded Box](../map/code/folded-box.md) — the level its line starts or ends at
 
 **Sources:** [Request 015](../../../specs/015-method-flow-diagram/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),

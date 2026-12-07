@@ -44,13 +44,19 @@ public sealed partial class MapCanvas
   public bool IsLinking => Level?.Linking is not null;
 
   /// <summary>
-  /// The source point icons shown beside the hovered box, in map units. None while linking.
+  /// The source point icons shown beside the hovered box, in map units. None while linking, and
+  /// none on a folded box's line: no line ever ends at one, and code links can't be drawn by hand.
   /// </summary>
   public IReadOnlyList<ShownIcon> ShownIcons
   {
     get
     {
       if (Level is null || hoveredBox is null || IsLinking || !LaidOutBoxes.TryGetValue(hoveredBox.Key, out Rect box))
+      {
+        return Array.Empty<ShownIcon>();
+      }
+
+      if (current.Placements.IsLabelLine(hoveredBox.Key))
       {
         return Array.Empty<ShownIcon>();
       }

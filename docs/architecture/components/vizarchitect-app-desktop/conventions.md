@@ -93,6 +93,13 @@ files it reads and writes through `VizArchitect.Core`.
   each step: World › system › component › build unit › namespace › type. A box with contents can
   also be expanded in place (Expand in its menu, its +/− toggle, or Ctrl+E), showing its contents
   inside it; several can be, and inside each other. Expanded boxes are screen state.
+  On a code level, an expanded box whose only shown box is itself expanded, with something shown
+  inside, folds into it: the two (and any more down the run) are drawn as one box whose header
+  lists each level on its own line, indented one step per level, with the last level's contents
+  inside. Hidden boxes don't count. A box a drawn line starts or ends at never folds, and package
+  groups don't. Each label line takes clicks, right-clicks, double-clicks, toggles, palette drops,
+  Find and the selection box as its level's own box; dragging one moves the whole box. Folds are
+  worked out again each time the level is laid out, and never saved.
 - **Boxes can be hidden to narrow the focus.** Hide in any box's menu, or Ctrl+H (Cmd+H), takes
   the box off its level, with the boxes inside it and every line to any of them. View → Show
   Hidden… opens a dialog with a search box (matching any part of a box's name or kind label) over a
@@ -181,7 +188,9 @@ files it reads and writes through `VizArchitect.Core`.
   in the system (other build units, and nodes at the edge of a code level from elsewhere in the
   same build unit) are light blue; external systems and external packages are gray. An expanded box keeps its color in its header
   (kind label, name, base types), with a thin line under it, and has no fill below it, so the map shows through behind the
-  boxes inside it; they keep their own colors. Selection and the linking looks change only the border. The lines going to and from the selected box (or a box inside it) are drawn in the selection color, a little thicker, on top of the others. The colors
+  boxes inside it; they keep their own colors. It leaves the same gap under its header as at its
+  sides and bottom. In a folded box, each label line keeps its own level's color, plan look and
+  marks; the outline takes the last level's. Selection and the linking looks change only the border. The lines going to and from the selected box (or a box inside it) are drawn in the selection color, a little thicker, on top of the others. The colors
   are drawn by the app and never saved.
 - **Actions on the open system itself are buttons above the map (Edit system, Refresh all code)
   or Edit menu items (Edit System Code Location, Refresh All Code).**
@@ -349,7 +358,12 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   zoom and pan, `LinkGeometry` places icons, line ends, arrowheads and labels and hit-tests lines,
   and `LinkGesture` tells a drag from a click when linking, and a pan from an activation.
   `NestedBoxLayout` places an expanded box's children inside it, keeping each child's spot inside
-  its box and laying out new children with `GroupLayout`. `FlowTreeLayout` lays out a method flow
+  its box and laying out new children with `GroupLayout`. `BoxFolding` works out which expanded
+  boxes fold into their only child, from the level's shown boxes and lines, each time the canvas
+  lays out a level whose `MapLevelViewModel.FoldsBoxes` is true (code levels); `NestedBoxLayout`
+  lays out each run (`FoldedChain`) as one box, giving the last level the whole box and each level
+  above it its label line as its spot, so hit-testing finds a level by its line. View models don't
+  know about folds. `FlowTreeLayout` lays out a method flow
   as a tree by its nodes' paths, with room for each class frame.
 
 ### View models

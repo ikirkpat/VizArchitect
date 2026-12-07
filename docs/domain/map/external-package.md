@@ -82,6 +82,7 @@ holds the touched types and members, each closed until it's expanded too.
 - **is changed by** [Plan Change](../planning/plan-change.md)
 - **is shown in** [Method Flow](code/flow/method-flow.md) — its members are leaves
 - **can be in** [Package Group](package-group.md) — at most one, by name
+- **can be drawn in** [Folded Box](code/folded-box.md) — when it's open and part of a run of open boxes that each show only the next
 
 **Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../product/discovery/general.md),

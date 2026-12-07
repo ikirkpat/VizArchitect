@@ -129,6 +129,20 @@ public class CodeLevelViewModelTests
   }
 
   [Fact]
+  public void FoldsBoxes_IsTrue()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type)));
+
+    // When
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // Then
+    Assert.True(level.FoldsBoxes);
+  }
+
+  [Fact]
   public void HasMenuItems_IsFalseForTheEmptyMapMenu()
   {
     // Given

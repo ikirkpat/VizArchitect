@@ -109,6 +109,12 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public IEnumerable<MapBoxViewModel> AllBoxes => Boxes.SelectMany(box => box.WithDescendants());
 
   /// <summary>
+  /// Whether the map folds a run of expanded boxes that each show only the next into one box.
+  /// Only code levels do.
+  /// </summary>
+  public virtual bool FoldsBoxes => false;
+
+  /// <summary>
   /// Whether the box is drawn picked out as another copy of what the selected box stands for. Only
   /// a method flow, which draws a member as often as it's used, has copies.
   /// </summary>

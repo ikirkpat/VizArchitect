@@ -17,7 +17,9 @@ level (Q10). Shown on the map with the «namespace» label.
 - Every one has the "referrer" source point and the "referenced" target point automatically, used
   only by "references" lines when links roll up.
 - Only namespaces that hold a public type, directly or through namespaces inside them, are shown.
-- A namespace inside another one is shown inside it, one box per part of its name.
+- A namespace inside another one is shown inside it, one box per part of its name, unless the
+  outer one is open and shows only that one, open, with no line ending at either; then they're
+  drawn as one [Folded Box](folded-box.md), one line per part of the name.
 - Namespaces are shown only when the system's code is grouped by namespace. Switching grouping
   changes only how the code is shown, not what's in the build unit.
 
@@ -49,6 +51,7 @@ is where its file sits on disk.
   referenced, automatically
 - **is found by** [Language Adapter](../../adapters/language-adapter.md)
 - **is changed by** [Plan Change](../../planning/plan-change.md)
+- **can be drawn in** [Folded Box](folded-box.md) — when it's open and part of a run of open boxes that each show only the next
 
 **Sources:** [Request 012](../../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../../product/discovery/general.md), `src/Core/VizArchitect.Core/Systems/CodeNode.cs`,

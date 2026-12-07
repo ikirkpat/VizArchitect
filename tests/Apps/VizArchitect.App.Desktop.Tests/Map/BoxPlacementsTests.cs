@@ -214,6 +214,113 @@ public class BoxPlacementsTests
   }
 
   [Fact]
+  public void Sync_WithFoldedKeys_LaysOutTheChainAsOneBox()
+  {
+    // Given
+    MapBoxViewModel context = NestedBoxLayoutTests.Leaf("T:MiReadContext");
+    MapBoxViewModel user = NestedBoxLayoutTests.Leaf("T:User");
+    MapBoxViewModel storage = NestedBoxLayoutTests.Expanded("N:Core.MiRead.Storage", context, user);
+    MapBoxViewModel miRead = NestedBoxLayoutTests.Expanded("N:Core.MiRead", storage);
+    MapBoxViewModel core = NestedBoxLayoutTests.Expanded("N:Core", miRead);
+    BoxPlacements placements = new BoxPlacements();
+
+    // When
+    placements.Sync(new[] { core }, new HashSet<string> { core.Key, miRead.Key });
+
+    // Then
+    Rect box = placements.All[storage.Key];
+    Assert.True(box.Contains(placements.All[core.Key]));
+    Assert.True(box.Contains(placements.All[miRead.Key]));
+    Assert.True(box.Contains(placements.All[context.Key]));
+    Assert.True(box.Contains(placements.All[user.Key]));
+  }
+
+  [Fact]
+  public void Move_ALabelLine_MovesTheWholeFoldedBox()
+  {
+    // Given
+    MapBoxViewModel storage = NestedBoxLayoutTests.Expanded("N:Core.MiRead.Storage", NestedBoxLayoutTests.Leaf("T:MiReadContext"), NestedBoxLayoutTests.Leaf("T:User"));
+    MapBoxViewModel miRead = NestedBoxLayoutTests.Expanded("N:Core.MiRead", storage);
+    MapBoxViewModel core = NestedBoxLayoutTests.Expanded("N:Core", miRead);
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(new[] { core }, new HashSet<string> { core.Key, miRead.Key });
+    Rect coreBefore = placements.All[core.Key];
+    Rect miReadBefore = placements.All[miRead.Key];
+    Rect storageBefore = placements.All[storage.Key];
+    Vector distance = new Vector(100, 50);
+
+    // When
+    placements.Move(miRead.Key, miReadBefore.TopLeft + distance);
+
+    // Then
+    Assert.Equal(coreBefore.Translate(distance), placements.All[core.Key]);
+    Assert.Equal(miReadBefore.Translate(distance), placements.All[miRead.Key]);
+    Assert.Equal(storageBefore.Translate(distance), placements.All[storage.Key]);
+  }
+
+  [Fact]
+  public void MoveAll_TwoLevelsOfOneChain_MovesTheBoxOnce()
+  {
+    // Given
+    MapBoxViewModel storage = NestedBoxLayoutTests.Expanded("N:Core.MiRead.Storage", NestedBoxLayoutTests.Leaf("T:MiReadContext"), NestedBoxLayoutTests.Leaf("T:User"));
+    MapBoxViewModel miRead = NestedBoxLayoutTests.Expanded("N:Core.MiRead", storage);
+    MapBoxViewModel core = NestedBoxLayoutTests.Expanded("N:Core", miRead);
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(new[] { core }, new HashSet<string> { core.Key, miRead.Key });
+    Rect storageBefore = placements.All[storage.Key];
+    Vector distance = new Vector(100, 50);
+
+    // When
+    placements.MoveAll(new[] { core.Key, storage.Key }, distance);
+
+    // Then
+    Assert.Equal(storageBefore.Translate(distance), placements.All[storage.Key]);
+  }
+
+  [Fact]
+  public void BoxAt_FoldedChain_GivesTheLevelUnderThePoint()
+  {
+    // Given
+    MapBoxViewModel storage = NestedBoxLayoutTests.Expanded("N:Core.MiRead.Storage", NestedBoxLayoutTests.Leaf("T:MiReadContext"), NestedBoxLayoutTests.Leaf("T:User"));
+    MapBoxViewModel miRead = NestedBoxLayoutTests.Expanded("N:Core.MiRead", storage);
+    MapBoxViewModel core = NestedBoxLayoutTests.Expanded("N:Core", miRead);
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(new[] { core }, new HashSet<string> { core.Key, miRead.Key });
+    Rect box = placements.All[storage.Key];
+    Point onMiReadLine = placements.All[miRead.Key].Center;
+    Point belowTheHeader = new Point(box.Left + 2, box.Bottom - 2);
+
+    // When
+    string? atMiReadLine = placements.BoxAt(onMiReadLine);
+    string? atTheInside = placements.BoxAt(belowTheHeader);
+
+    // Then
+    Assert.Equal(miRead.Key, atMiReadLine);
+    Assert.Equal(storage.Key, atTheInside);
+  }
+
+  [Fact]
+  public void IsLabelLine_FoldedLevelsAboveTheLast_AreLabelLines()
+  {
+    // Given
+    MapBoxViewModel context = NestedBoxLayoutTests.Leaf("T:MiReadContext");
+    MapBoxViewModel storage = NestedBoxLayoutTests.Expanded("N:Core.MiRead.Storage", context, NestedBoxLayoutTests.Leaf("T:User"));
+    MapBoxViewModel miRead = NestedBoxLayoutTests.Expanded("N:Core.MiRead", storage);
+    MapBoxViewModel core = NestedBoxLayoutTests.Expanded("N:Core", miRead);
+    BoxPlacements placements = new BoxPlacements();
+
+    // When
+    placements.Sync(new[] { core }, new HashSet<string> { core.Key, miRead.Key });
+
+    // Then
+    Assert.True(placements.IsLabelLine(core.Key));
+    Assert.True(placements.IsLabelLine(miRead.Key));
+    Assert.False(placements.IsLabelLine(storage.Key));
+    Assert.False(placements.IsLabelLine(context.Key));
+    Assert.Equal(new[] { core.Key, miRead.Key, storage.Key }, placements.FoldedChainOf(miRead.Key)!.Keys);
+  }
+
+  [Fact]
   public void Move_BoxInsideAnExpandedBox_StaysBelowTheHeaderAndInsideTheLeftEdge()
   {
     // Given
@@ -227,7 +334,7 @@ public class BoxPlacementsTests
     placements.Move(saveKey, orderSpot.TopLeft - new Vector(300, 300));
 
     // Then
-    Point contentTopLeft = orderSpot.TopLeft + new Vector(NestedBoxLayout.Padding, NestedBoxLayout.HeaderHeight);
+    Point contentTopLeft = orderSpot.TopLeft + new Vector(NestedBoxLayout.Padding, NestedBoxLayout.HeaderHeight + NestedBoxLayout.Padding);
     Assert.Equal(contentTopLeft, placements.All[saveKey].TopLeft);
   }
 

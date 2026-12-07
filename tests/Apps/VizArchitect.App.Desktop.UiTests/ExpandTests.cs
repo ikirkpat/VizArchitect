@@ -91,6 +91,25 @@ public class ExpandTests
   }
 
   [AvaloniaFact]
+  public void Expand_LeavesTheSameGapUnderTheHeaderAsAtTheSides()
+  {
+    // Given
+    MapCanvas canvas = ShowApiLevel(out MainWindow window, out _);
+    string orderKey = MapBoxViewModel.KeyOf(Order);
+
+    // When
+    ClickAt(window, canvas, canvas.ToggleSpotOf(orderKey)!.Value.Center);
+
+    // Then
+    Rect order = canvas.LaidOutBoxes[orderKey];
+    Rect save = canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(Save)];
+    Rect header = canvas.HeaderSpotOf(orderKey)!.Value;
+    double sideGap = save.Left - order.Left;
+    double topGap = save.Top - header.Bottom;
+    Assert.Equal(sideGap, topGap);
+  }
+
+  [AvaloniaFact]
   public void DragABoxInsideAnExpandedBox_MovesItWithinThatBox()
   {
     // Given
