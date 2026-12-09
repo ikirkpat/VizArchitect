@@ -7,6 +7,7 @@
         x:DataType="vm:MainWindowViewModel"
         Width="1200"
         Height="800"
+        Icon="/Assets/vizarchitect.png"
         Title="{Binding Title}">
   <Window.KeyBindings>
     <KeyBinding Gesture="Ctrl+F" Command="{Binding FindCommand}" />

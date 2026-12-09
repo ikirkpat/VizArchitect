@@ -17,6 +17,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The same icon the .deb installs, so the window and the app launcher match. -->
+    <AvaloniaResource Include="../../../builders/assets/vizarchitect.png" Link="Assets/vizarchitect.png" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../Core/VizArchitect.Core.Api/VizArchitect.Core.Api.csproj" />
     <ProjectReference Include="../../Core/VizArchitect.Domain.Common/VizArchitect.Domain.Common.csproj" />
     <!-- Referenced only for AddVizArchitectCore at startup; everything else goes through Core.Api. -->

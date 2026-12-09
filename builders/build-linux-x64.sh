@@ -31,6 +31,9 @@ INSTALL_DIR=/usr/lib/$PACKAGE_NAME
 DESKTOP_BINARY=$INSTALL_DIR/desktop/VizArchitect.App.Desktop
 CLI_BINARY=$INSTALL_DIR/cli/vizarchitect
 DESKTOP_COMMAND=$PACKAGE_NAME-desktop
+# The class name Avalonia gives the app's windows: the desktop app's assembly name.
+# The dock matches windows to the desktop entry by it, to show the app's icon.
+DESKTOP_WINDOW_CLASS=VizArchitect.App.Desktop
 CLI_COMMAND=$PACKAGE_NAME
 
 APP_ID=org.michdev.$PACKAGE_NAME
@@ -97,6 +100,7 @@ Type=Application
 Name=VizArchitect
 Exec=$DESKTOP_COMMAND %f
 Icon=$PACKAGE_NAME
+StartupWMClass=$DESKTOP_WINDOW_CLASS
 Terminal=false
 Categories=$APP_CATEGORY;
 EOF
