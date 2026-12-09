@@ -5,7 +5,7 @@
 # Run from the repo root.
 #
 # Example usage
-#   ./builders/linux-x64.sh 1.0.0-alpha1
+#   ./builders/build-linux-x64.sh 1.0.0-alpha1
 #
 # The version is SemVer, as in git tags. The apps report it as-is; the package
 # uses the Debian form, where "~" makes a pre-release sort before its release
@@ -23,6 +23,7 @@ DEB_VERSION="${VERSION/-/\~}"
 PACKAGE_NAME=vizarchitect
 OUTPUT_DIR=bld
 BINARY_SOURCE=bld/linux-x64
+PUBLISH_SCRIPT=builders/assets/build-linux-x64-binaries.sh
 STAGING_DIR=$BINARY_SOURCE/deb
 DEB_FILE=$OUTPUT_DIR/$PACKAGE_NAME-$VERSION-linux-x64.deb
 
@@ -55,9 +56,9 @@ MAN_PAGE_SOURCE=docs/cli/$CLI_COMMAND.1
 MAN_PAGE_INSTALL_PATH=/usr/share/man/man1/$CLI_COMMAND.1.gz
 
 build_binaries() {
-  ./build.sh clean
-  ./build.sh desktop "$VERSION"
-  ./build.sh cli "$VERSION"
+  "./$PUBLISH_SCRIPT" clean
+  "./$PUBLISH_SCRIPT" desktop "$VERSION"
+  "./$PUBLISH_SCRIPT" cli "$VERSION"
 }
 
 reset_staging_dir() {

@@ -16,7 +16,8 @@ xUnit v3 (`xunit.v3` 3.2.2), run with `xunit.runner.visualstudio` 3.1.5 and `Mic
 18.12.0. No mocking or assertion libraries; `System.Text.Json` reads the app's JSON answers.
 Versions are set centrally in `Directory.Packages.props`; the project file is
 `tests/Apps/VizArchitect.App.Cli.ReleaseTests/VizArchitect.App.Cli.ReleaseTests.csproj`. It has no
-project references: the tests reach the app only through `build.sh` and its publish folder.
+project references: the tests reach the app only through
+`builders/assets/build-linux-x64-binaries.sh` and its publish folder.
 
 ## Setup
 
@@ -24,7 +25,7 @@ Each test publishes the app, restores its sample, and makes a system in its own 
 folder:
 
 ```csharp
-Assert.SkipUnless(OperatingSystem.IsLinux(), "build.sh publishes for Linux only.");
+Assert.SkipUnless(OperatingSystem.IsLinux(), "build-linux-x64-binaries.sh publishes for Linux only.");
 string repoRoot = RepoRoot();
 string cli = Path.Combine(repoRoot, PublishedCliPath);
 string sampleFolder = Path.Combine(AppContext.BaseDirectory, SampleFolderName);
@@ -73,12 +74,13 @@ Assert.True(buildUnit.TryGetProperty("lastGeneratedAt", out _), generate.Output)
 ## Test infrastructure
 
 - **`ProcessRunner`** (`ProcessRunner.cs`) — runs a program to the end and returns a
-  `ProcessResult` with its exit code and everything it printed. Use it for `build.sh`, `dotnet`
-  and the published app.
+  `ProcessResult` with its exit code and everything it printed. Use it for
+  `builders/assets/build-linux-x64-binaries.sh`, `dotnet` and the published app.
 - **`TestProjects/`** — the sample C# projects the published app reads (`TestProjects/Hello/`, a
   `net10.0` project with one class, `Greeter`), copied to the output folder and kept apart from the
   repo's build settings by their own `Directory.Build.props`, `Directory.Build.targets` and
   `Directory.Packages.props`. A release test project keeps its own samples rather than reading
   another test project's.
-- **`build.sh`** at the repo root — the only way these tests publish, so they check the same
-  settings and output folder (`bld/linux-x64/<app>/`) that `builders/linux-x64.sh` packages.
+- **`builders/assets/build-linux-x64-binaries.sh`** — the only way these tests publish, so they
+  check the same settings and output folder (`bld/linux-x64/<app>/`) that
+  `builders/build-linux-x64.sh` packages.

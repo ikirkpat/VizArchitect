@@ -1,8 +1,8 @@
 # Release Tests
 
-The release tests (`tests/Apps/VizArchitect.App.Cli.ReleaseTests`) build an app with `build.sh`
-exactly as it ships, then run the published app from its publish folder against a sample C#
-project, and fail when it can't read it.
+The release tests (`tests/Apps/VizArchitect.App.Cli.ReleaseTests`) build an app with
+`builders/assets/build-linux-x64-binaries.sh` exactly as it ships, then run the published app from
+its publish folder against a sample C# project, and fail when it can't read it.
 
 Run the whole suite on Linux with
 `dotnet test tests/Apps/VizArchitect.App.Cli.ReleaseTests -- xUnit.Explicit=only`; nothing else

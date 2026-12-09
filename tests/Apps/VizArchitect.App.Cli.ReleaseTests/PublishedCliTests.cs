@@ -3,16 +3,17 @@ using System.Text.Json;
 namespace VizArchitect.App.Cli.ReleaseTests;
 
 /// <summary>
-/// The command-line app as it ships: built by <c>build.sh</c>, then run from its publish folder.
+/// The command-line app as it ships: built by
+/// <c>builders/assets/build-linux-x64-binaries.sh</c>, then run from its publish folder.
 /// Running from source can't catch a publish that leaves out files the app needs, so this test
-/// publishes first. A publish takes about a minute, and <c>build.sh</c> publishes for Linux only,
-/// so run it on Linux with <c>-- xUnit.Explicit=only</c>.
+/// publishes first. A publish takes about a minute, and the script publishes for Linux only, so
+/// run it on Linux with <c>-- xUnit.Explicit=only</c>.
 /// </summary>
 [Trait("Category", "Release")]
 public class PublishedCliTests
 {
   private const string SolutionFileName = "VizArchitect.sln";
-  private const string BuildScript = "build.sh";
+  private const string BuildScript = "builders/assets/build-linux-x64-binaries.sh";
   private const string CliBuildTarget = "cli";
   private const string PublishedCliPath = "bld/linux-x64/cli/vizarchitect";
   private const string SampleFolderName = "TestProjects";
@@ -24,7 +25,7 @@ public class PublishedCliTests
   public async Task PublishedCli_ReadsASampleProject()
   {
     // Given
-    Assert.SkipUnless(OperatingSystem.IsLinux(), "build.sh publishes for Linux only.");
+    Assert.SkipUnless(OperatingSystem.IsLinux(), "build-linux-x64-binaries.sh publishes for Linux only.");
     string repoRoot = RepoRoot();
     string cli = Path.Combine(repoRoot, PublishedCliPath);
     string sampleFolder = Path.Combine(AppContext.BaseDirectory, SampleFolderName);

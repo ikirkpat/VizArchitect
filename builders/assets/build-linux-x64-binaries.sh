@@ -1,13 +1,14 @@
 #!/bin/bash
 
 # ====================================
-# Builds the VizArchitect applications
-# 
+# Publishes the VizArchitect applications for linux x64.
+# Run from the repo root.
+#
 # Example usage
-#   ./build.sh clean
-#   ./build.sh desktop
-#   ./build.sh cli
-#   ./build.sh cli 1.0.0-alpha1
+#   ./builders/assets/build-linux-x64-binaries.sh clean
+#   ./builders/assets/build-linux-x64-binaries.sh desktop
+#   ./builders/assets/build-linux-x64-binaries.sh cli
+#   ./builders/assets/build-linux-x64-binaries.sh cli 1.0.0-alpha1
 #
 # The optional second argument is the app version (SemVer); it defaults to
 # 0.0.0-dev so local builds never claim to be a release.
