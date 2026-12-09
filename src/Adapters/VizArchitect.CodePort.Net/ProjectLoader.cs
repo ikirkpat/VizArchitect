@@ -46,7 +46,10 @@ internal sealed class ProjectLoader
 
       return new LoadedProject(project, compilation, null);
     }
-    catch (Exception exception) when (exception is InvalidOperationException or IOException or InvalidDataException)
+    // Loading calls into Roslyn and MSBuild, whose failure types aren't documented (a missing build
+    // host throws a plain Exception, and no dotnet to start it a Win32Exception), so every failure
+    // but cancellation becomes the load's problem rather than ending the caller's command.
+    catch (Exception exception) when (exception is not OperationCanceledException)
     {
       return LoadedProject.WithProblem(exception.Message);
     }

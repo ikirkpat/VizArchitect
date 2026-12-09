@@ -1,0 +1,84 @@
+using System.Text.Json;
+
+namespace VizArchitect.App.Cli.ReleaseTests;
+
+/// <summary>
+/// The command-line app as it ships: built by <c>build.sh</c>, then run from its publish folder.
+/// Running from source can't catch a publish that leaves out files the app needs, so this test
+/// publishes first. A publish takes about a minute, and <c>build.sh</c> publishes for Linux only,
+/// so run it on Linux with <c>-- xUnit.Explicit=only</c>.
+/// </summary>
+[Trait("Category", "Release")]
+public class PublishedCliTests
+{
+  private const string SolutionFileName = "VizArchitect.sln";
+  private const string BuildScript = "build.sh";
+  private const string CliBuildTarget = "cli";
+  private const string PublishedCliPath = "bld/linux-x64/cli/vizarchitect";
+  private const string SampleFolderName = "TestProjects";
+  private const string SampleProjectPath = "Hello/Hello.csproj";
+  private const string ComponentId = "app";
+  private const string BuildUnitId = "hello";
+
+  [Fact(Explicit = true)]
+  public async Task PublishedCli_ReadsASampleProject()
+  {
+    // Given
+    Assert.SkipUnless(OperatingSystem.IsLinux(), "build.sh publishes for Linux only.");
+    string repoRoot = RepoRoot();
+    string cli = Path.Combine(repoRoot, PublishedCliPath);
+    string sampleFolder = Path.Combine(AppContext.BaseDirectory, SampleFolderName);
+    await RunOrFail("bash", repoRoot, BuildScript, CliBuildTarget);
+    await RunOrFail("dotnet", sampleFolder, "restore", SampleProjectPath);
+    DirectoryInfo systemFolder = Directory.CreateTempSubdirectory();
+
+    try
+    {
+      await RunOrFail(cli, systemFolder.FullName, "system", "create", systemFolder.FullName, "--id", "demo", "--name", "Demo");
+      await RunOrFail(cli, systemFolder.FullName, "code-location", "set", sampleFolder, "--shared");
+      await RunOrFail(cli, systemFolder.FullName, "component", "add", ComponentId, "--name", "App");
+      await RunOrFail(cli, systemFolder.FullName, "build-unit", "add", ComponentId, BuildUnitId, "--name", "Hello", "--code-path", SampleProjectPath, "--adapter", "csharp");
+
+      // When
+      string buildUnitRef = $"build-unit:{ComponentId}/{BuildUnitId}";
+      ProcessResult generate = await ProcessRunner.Run(cli, systemFolder.FullName, "code", "generate", buildUnitRef);
+
+      // Then
+      Assert.True(generate.ExitCode == 0, generate.Output);
+      JsonElement buildUnit = FirstBuildUnit(generate.Output);
+      Assert.False(buildUnit.TryGetProperty("codeProblem", out JsonElement problem), problem.ToString());
+      Assert.True(buildUnit.TryGetProperty("lastGeneratedAt", out _), generate.Output);
+    }
+    finally
+    {
+      systemFolder.Delete(true);
+    }
+  }
+
+  // The repo root is the nearest folder above the test's output that holds the solution file.
+  private static string RepoRoot()
+  {
+    DirectoryInfo? folder = new DirectoryInfo(AppContext.BaseDirectory);
+    while (folder is not null && !File.Exists(Path.Combine(folder.FullName, SolutionFileName)))
+    {
+      folder = folder.Parent;
+    }
+
+    Assert.NotNull(folder);
+    return folder.FullName;
+  }
+
+  private static async Task RunOrFail(string fileName, string workingDirectory, params string[] arguments)
+  {
+    ProcessResult result = await ProcessRunner.Run(fileName, workingDirectory, arguments);
+    string command = $"{fileName} {string.Join(' ', arguments)}";
+    Assert.True(result.ExitCode == 0, $"{command} exited with {result.ExitCode}:\n{result.Output}");
+  }
+
+  private static JsonElement FirstBuildUnit(string answer)
+  {
+    using JsonDocument document = JsonDocument.Parse(answer);
+    JsonElement buildUnits = document.RootElement.GetProperty("result").GetProperty("buildUnits");
+    return buildUnits[0].Clone();
+  }
+}

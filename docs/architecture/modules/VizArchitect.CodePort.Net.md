@@ -58,7 +58,10 @@ Every way a read can fail becomes `CodeReadResult.WithProblem(...)` with a messa
 user, kept as a constant: a missing file, a file that isn't a project, a project that isn't C#
 (`CSharpCodeAdapter.NotFoundFormat`, `NotAProjectFormat`, `NotCSharpFormat`), and anything MSBuild
 can't load (`CannotLoadFormat`, which tells the user to check the SDK and the restore).
-`ProjectLoader.Load` catches only the I/O and invalid-operation errors a load can raise. Warnings
+`ProjectLoader.Load` turns every failure from loading, except cancellation, into the load's
+problem: loading calls into Roslyn and MSBuild, whose failure types aren't documented. Among them
+are a missing build host (a plain `Exception`) and no `dotnet` to start it (a `Win32Exception`).
+The exception's message goes into the problem text. Warnings
 never stop a read: it loads with warnings-as-errors switched off (`TreatWarningsAsErrors`,
 `WarningsAsErrors`, `MSBuildTreatWarningsAsErrors`, `MSBuildWarningsAsErrors`,
 `CodeAnalysisTreatWarningsAsErrors`), since a read never produces a build, and because the
@@ -141,6 +144,10 @@ adapter's ID. The desktop app calls it in `App.CreateMainWindow` before
   `CSharpPlanningHelpTests` checks planned keys and names against `PlannedOverloads`, a sample of
   overloads, operators and generics. `CSharpFlowTests` reads the `Flows` sample: each step kind,
   helpers in line, inner functions and step keys.
+  `NoDotnetTests` reads a sample with `PATH` pointing at an empty folder, so the build host's
+  `dotnet` can't be found, and checks the read gives the "couldn't be loaded" problem. Because it
+  changes the process environment, it's in `ProcessEnvironmentCollection`, which runs on its own
+  after the parallel tests.
 - Sample projects live in `TestProjects/<case>/`, one per case, copied to the output folder and
   kept apart from the repo's build settings by their own `Directory.Build.props`,
   `Directory.Build.targets` and `Directory.Packages.props`. Add a new case there rather than

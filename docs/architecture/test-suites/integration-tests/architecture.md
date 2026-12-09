@@ -51,6 +51,11 @@ files. Each test starts from an empty folder of its own, so tests can't see each
 can run in parallel. When a test needs files to already be there (for example, a folder that
 isn't empty), it writes them itself with `File` and `Directory` calls.
 
+The one exception is a test that has to change the test process's environment (such as `PATH`):
+the environment is shared by every test in the process, so such a test goes in
+`ProcessEnvironmentCollection` (`DisableParallelization = true`), sets the value in a `try`, and
+puts it back in the `finally`. It still takes no shared files.
+
 ## Execution
 
 Call the public methods of the class under test directly, with a path inside the temporary folder

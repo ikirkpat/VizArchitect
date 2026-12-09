@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!-- The sample C# project the published app reads. It's data, not part of this build. -->
+  <ItemGroup>
+    <Compile Remove="TestProjects/**" />
+    <None Remove="TestProjects/**" />
+    <None Include="TestProjects/**" Exclude="TestProjects/**/bin/**;TestProjects/**/obj/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
