@@ -331,4 +331,33 @@ public class SystemFolderRunnerTests
     // Then
     Assert.Equal(new[] { "session-7" }, sessions.OpenedEditorIds);
   }
+
+  [Fact]
+  public async Task ChangeNotes_OpensTheNamedPlan_RunsTheWrite_DoesNotSaveOrTakeTheLock()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(PlanId), null));
+    SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
+    StringWriter output = new StringWriter();
+    CommandCall call = new CommandCall(null, false, output, null, new PlanArgument("add-payments"));
+    ItemId? openWhenWriting = null;
+
+    // When
+    int exitCode = await runner.ChangeNotes(
+      call,
+      system =>
+      {
+        openWhenWriting = system.OpenPlanId;
+        return Task.CompletedTask;
+      },
+      system => new EmptyOutput());
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, exitCode);
+    Assert.Equal(PlanId, openWhenWriting);
+    Assert.DoesNotContain(nameof(IOpenSystem.Save), openSystem.Calls);
+    Assert.Equal(new string?[] { null }, sessions.OpenedEditorIds);
+  }
 }

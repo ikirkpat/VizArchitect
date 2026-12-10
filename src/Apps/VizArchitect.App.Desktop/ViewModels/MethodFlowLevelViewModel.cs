@@ -83,7 +83,11 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   public string? GoneReason { get; private set; }
 
   /// <inheritdoc />
-  public override IReadOnlyList<MapMenuItemViewModel> MapMenuItems { get; } = Array.Empty<MapMenuItemViewModel>();
+  protected override IReadOnlyList<MapMenuItemViewModel> LevelMapMenuItems { get; } = Array.Empty<MapMenuItemViewModel>();
+
+  /// <inheritdoc />
+  /// <remarks>The member whose flow is shown.</remarks>
+  protected override ThreadViewRef ThreadView => new ThreadViewRef(PlanItemRef.ForBox(ItemKind.Member, Member));
 
   /// <inheritdoc />
   /// <remarks>Expand or Collapse on a node with steps under it, then Open in Editor, then Remove Step under a plan.</remarks>
@@ -232,6 +236,10 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
 
     return DropAt(item, member, place);
   }
+
+  /// <inheritdoc />
+  /// <remarks>A flow's lines join steps, not links, so they take no comments.</remarks>
+  protected override NoteTargetRef? TargetOf(MapLineViewModel line) => null;
 
   /// <inheritdoc />
   /// <remarks>A step is its own plan item, so Revert Change undoes just that step's change.</remarks>

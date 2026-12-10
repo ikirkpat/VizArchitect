@@ -40,6 +40,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private bool isShown = true;
   private bool isOutOfDate;
   private int reloadNumber;
+  private readonly CommentMenu commentMenu;
 
   /// <summary>
   /// Creates a level of the open system's map whose boxes have no code to open.
@@ -54,6 +55,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
     Activity = activity;
     Selection = new MapSelection(() => AllBoxes, () => Lines);
     Selection.Changed += OnSelectionObjectChanged;
+    commentMenu = new CommentMenu(openSystem, dialogs, SelectionPlace, InsidePlace);
+    Comments = new CommentThreadsViewModel(openSystem, dialogs, activity, () => ThreadView, () => AllBoxes.ToList(), () => Lines.ToList(), TargetOf, TargetOf);
     openSystem.Changed += OnOpenSystemChanged;
     activity.PropertyChanged += OnActivityPropertyChanged;
   }
@@ -86,6 +89,12 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// The boxes and lines selected on this level. Screen state: kept while the system is open.
   /// </summary>
   public MapSelection Selection { get; }
+
+  /// <summary>
+  /// The open plan's comment threads on this level, matched to what it draws, and which markers
+  /// are open. Read again after each reload; none with no plan open.
+  /// </summary>
+  public CommentThreadsViewModel Comments { get; }
 
   /// <summary>
   /// Raised when the user asks for a change to how this level is shown that only the map can make,
@@ -178,9 +187,10 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public bool IsMismatchRefreshShown => Selection.SingleLine?.Mismatch is not null;
 
   /// <summary>
-  /// The entries of the menu shown when empty space on this level is right-clicked.
+  /// The entries of the menu shown when empty space on this level is right-clicked: the level's
+  /// own, and Comment while a plan is open.
   /// </summary>
-  public abstract IReadOnlyList<MapMenuItemViewModel> MapMenuItems { get; }
+  public IReadOnlyList<MapMenuItemViewModel> MapMenuItems => commentMenu.WithInsideItem(LevelMapMenuItems);
 
   /// <summary>
   /// The entries of the menu shown when a box on this level is right-clicked. With several shown
@@ -193,18 +203,18 @@ public abstract partial class MapLevelViewModel : ObservableObject
     {
       if (HasSeveralSelected())
       {
-        return SelectionMenuItems;
+        return commentMenu.WithSelectionItem(SelectionMenuItems);
       }
 
       // The level's own list is kept as is when nothing is added, so the menu isn't rebuilt.
       MapBoxViewModel? box = Selection.SingleBox;
       IReadOnlyList<MapMenuItemViewModel> items = WithShowConnectedNodes(LevelBoxMenuItems, box);
-      if (!IsChangedByOpenPlan(box?.PlanLook) || box is null || PlanItemOf(box) is null)
+      if (IsChangedByOpenPlan(box?.PlanLook) && box is not null && PlanItemOf(box) is not null)
       {
-        return items;
+        items = items.Append(new MapMenuItemViewModel(MapText.RevertChange, RevertSelectedBoxChangeCommand)).ToList();
       }
 
-      return items.Append(new MapMenuItemViewModel(MapText.RevertChange, RevertSelectedBoxChangeCommand)).ToList();
+      return commentMenu.WithSelectionItem(items);
     }
   }
 
@@ -219,16 +229,22 @@ public abstract partial class MapLevelViewModel : ObservableObject
     {
       if (HasSeveralSelected())
       {
-        return SelectionMenuItems;
+        return commentMenu.WithSelectionItem(SelectionMenuItems);
       }
 
       MapLineViewModel? line = Selection.SingleLine;
-      if (!IsChangedByOpenPlan(line?.PlanLook) || line?.Link is null)
+      IReadOnlyList<MapMenuItemViewModel> items = LevelLineMenuItems;
+      if (IsChangedByOpenPlan(line?.PlanLook) && line?.Link is not null)
       {
-        return LevelLineMenuItems;
+        items = items.Append(new MapMenuItemViewModel(MapText.RevertChange, RevertSelectedLineChangeCommand)).ToList();
       }
 
-      return LevelLineMenuItems.Append(new MapMenuItemViewModel(MapText.RevertChange, RevertSelectedLineChangeCommand)).ToList();
+      if (line is not null && TargetOf(line) is null)
+      {
+        return items;
+      }
+
+      return commentMenu.WithSelectionItem(items);
     }
   }
 
@@ -278,9 +294,20 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   /// <summary>
+  /// The level's own entries of the empty-space menu.
+  /// </summary>
+  protected abstract IReadOnlyList<MapMenuItemViewModel> LevelMapMenuItems { get; }
+
+  /// <summary>
   /// The level's own entries of the box menu.
   /// </summary>
   protected abstract IReadOnlyList<MapMenuItemViewModel> LevelBoxMenuItems { get; }
+
+  /// <summary>
+  /// Which threads the level shows, and what a comment on its empty space is inside: the world
+  /// view, or the system, component, code box or member the level looks at.
+  /// </summary>
+  protected abstract ThreadViewRef ThreadView { get; }
 
   /// <summary>
   /// The level's own entries of the line menu. None on levels without lines.
@@ -748,6 +775,32 @@ public abstract partial class MapLevelViewModel : ObservableObject
   protected virtual PlanItemRef? PlanItemOf(MapBoxViewModel box) => null;
 
   /// <summary>
+  /// What a comment on a box is on, or null when the box can't be commented on.
+  /// </summary>
+  protected NoteTargetRef? TargetOf(MapBoxViewModel box)
+  {
+    PlanItemRef? itemOnLevel = PlanItemOf(box);
+    return PlanItemRefs.NoteTargetOf(box, itemOnLevel);
+  }
+
+  /// <summary>
+  /// What a comment on a line is on: the line between its two boxes, with its pattern; null when
+  /// either box can't be commented on.
+  /// </summary>
+  protected virtual NoteTargetRef? TargetOf(MapLineViewModel line)
+  {
+    MapBoxViewModel? source = AllBoxes.FirstOrDefault(box => box.Key == line.SourceKey);
+    MapBoxViewModel? target = AllBoxes.FirstOrDefault(box => box.Key == line.TargetKey);
+    if (source is null || target is null || TargetOf(source)?.Item is not PlanItemRef from || TargetOf(target)?.Item is not PlanItemRef to)
+    {
+      return null;
+    }
+
+    NoteLineRef noteLine = PlanItemRefs.NoteLineOf(line, from, to, OpenSystem.IntegrationPatterns);
+    return NoteTargetRef.ForLine(noteLine);
+  }
+
+  /// <summary>
   /// Where a palette draft dropped on this level goes once applied: nowhere in particular, unless
   /// the level says otherwise.
   /// </summary>
@@ -835,7 +888,29 @@ public abstract partial class MapLevelViewModel : ObservableObject
     List<ItemIdChange> idChanges = pendingIdChanges.ToList();
     pendingIdChanges.Clear();
     isOutOfDate = false;
-    _ = Activity.Run(() => ReloadAsync(idChanges));
+    _ = ReloadThenReadComments(idChanges);
+  }
+
+  // The comments are read once the level's boxes and lines are in, to be matched to them.
+  private async Task ReloadThenReadComments(IReadOnlyList<ItemIdChange> idChanges)
+  {
+    await Activity.Run(() => ReloadAsync(idChanges));
+    await Comments.Reload();
+  }
+
+  /// <summary>
+  /// Reads the level's comment threads again now if it's shown, after a note was written;
+  /// otherwise marks it out of date, so it reads them when it's shown again.
+  /// </summary>
+  public void ReloadComments()
+  {
+    if (!IsShown)
+    {
+      isOutOfDate = true;
+      return;
+    }
+
+    _ = Comments.Reload();
   }
 
   /// <summary>
@@ -959,6 +1034,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
     isEveryBoxHiddenByDiffsOnly = Boxes.Count == 0 && allBoxes.Any(box => diffsOnlyHiddenKeys.Contains(box.Key));
     hiddenByDiffsOnly = HiddenByDiffsOnlyOf(allBoxes, diffsOnlyHiddenKeys);
+    Comments.Rematch();
     NotifyHiddenBoxesChanged();
     OnPropertyChanged(nameof(IsEmpty));
     OnPropertyChanged(nameof(ShownEmptyHint));
@@ -980,6 +1056,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
       Lines.Add(line);
     }
 
+    Comments.Rematch();
     NotifySelectionChanged();
   }
 
@@ -1638,6 +1715,26 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
   // Any change to the system ends a link being drawn: what Core said it could reach may no longer
   // hold.
+  // A comment on the selection is on every shown selected box and line it can name.
+  private ThreadPlaceDto? SelectionPlace()
+  {
+    IEnumerable<NoteTargetRef?> boxTargets = Selection.ShownBoxes().Select(TargetOf);
+    IEnumerable<NoteTargetRef?> lineTargets = Selection.ShownLines().Select(TargetOf);
+    List<NoteTargetRef> targets = boxTargets.Concat(lineTargets).OfType<NoteTargetRef>().ToList();
+    return targets.Count == 0 ? null : ThreadPlaceDto.OnItems(targets);
+  }
+
+  // A comment on empty space is inside what the level looks at.
+  private ThreadPlaceDto InsidePlace()
+  {
+    if (ThreadView.Scope is PlanItemRef scope)
+    {
+      return ThreadPlaceDto.InsideOf(scope);
+    }
+
+    return ThreadPlaceDto.InsideWorld();
+  }
+
   private void OnOpenSystemChanged(object? sender, OpenSystemChangedEventArgs args)
   {
     CancelLinking();
@@ -1648,6 +1745,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
     ReloadWhenShown();
     OnPropertyChanged(nameof(IsReadOnly));
+    OnPropertyChanged(nameof(MapMenuItems));
     NotifySelectionChanged();
   }
 

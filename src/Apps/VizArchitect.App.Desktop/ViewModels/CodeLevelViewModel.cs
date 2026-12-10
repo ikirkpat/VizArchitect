@@ -88,7 +88,11 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
-  public override IReadOnlyList<MapMenuItemViewModel> MapMenuItems { get; } = Array.Empty<MapMenuItemViewModel>();
+  protected override IReadOnlyList<MapMenuItemViewModel> LevelMapMenuItems { get; } = Array.Empty<MapMenuItemViewModel>();
+
+  /// <inheritdoc />
+  /// <remarks>The box looked into. A code node's kind isn't known here; Core names it by its kind in the code.</remarks>
+  protected override ThreadViewRef ThreadView => new ThreadViewRef(ScopeItem());
 
   /// <inheritdoc />
   /// <remarks>Group Packages when every selected box is a whole external package.</remarks>
@@ -322,6 +326,22 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   private Task ShowFromCodeOnly() => Dialogs.ShowError(MapText.FromCodeOnly);
 
   private bool IsPlanOpen => OpenSystem.OpenPlanId is not null;
+
+  // The item the level looks into: its box, or the component or system for a scope with none.
+  private PlanItemRef ScopeItem()
+  {
+    if (Scope.Box is CodeBoxRef box)
+    {
+      return PlanItemRefs.OfCodeBox(box, null);
+    }
+
+    if (Scope.ComponentId is ItemId componentId)
+    {
+      return PlanItemRef.ForComponent(componentId);
+    }
+
+    return PlanItemRef.ForSystem(OpenSystem.Current.Id);
+  }
 
   // Removes the selected code item, or package, in the open plan.
   [RelayCommand(CanExecute = nameof(CanRemoveCodeItem))]

@@ -132,6 +132,11 @@ public sealed partial class MapCanvas
       return BoxLook.Highlighted;
     }
 
+    if (IsCommentHighlighted(boxKey))
+    {
+      return BoxLook.Highlighted;
+    }
+
     return BoxLook.Normal;
   }
 

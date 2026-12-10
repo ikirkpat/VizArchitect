@@ -159,6 +159,17 @@ public sealed class SystemFolderRunner
   }
 
   /// <summary>
+  /// Opens the system in the command's folder and the plan named, makes one note write, which is
+  /// written straight to the plan file, and prints what <paramref name="answer"/> reads. Nothing is
+  /// saved, no edit lock is taken, and no session is used: notes never fail as locked.
+  /// </summary>
+  /// <returns>The command's exit code.</returns>
+  public Task<int> ChangeNotes(CommandCall call, Func<IOpenSystem, Task> write, Func<IOpenSystem, object> answer)
+  {
+    return ChangeThisMachine(call, write, answer);
+  }
+
+  /// <summary>
   /// Runs <paramref name="work"/> and prints the result it gives, or the failure it throws.
   /// </summary>
   /// <returns>The command's exit code.</returns>

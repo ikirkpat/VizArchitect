@@ -263,23 +263,27 @@ public sealed partial class MapCanvas : Control
     // A transparent fill lets empty space take pointer input.
     context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
 
-    using DrawingContext.PushedState transform = context.PushTransform(Viewport.Transform);
-    DrawLines(context);
-    foreach (MapBoxViewModel box in AllCurrentBoxes())
+    using (context.PushTransform(Viewport.Transform))
     {
-      if (!LaidOutBoxes.TryGetValue(box.Key, out Rect bounds) || current.Placements.IsLabelLine(box.Key))
+      DrawLines(context);
+      foreach (MapBoxViewModel box in AllCurrentBoxes())
       {
-        continue;
+        if (!LaidOutBoxes.TryGetValue(box.Key, out Rect bounds) || current.Placements.IsLabelLine(box.Key))
+        {
+          continue;
+        }
+
+        DrawBox(context, box, bounds);
       }
 
-      DrawBox(context, box, bounds);
+      DrawLabelLines(context);
+      DrawLineLabels(context);
+      DrawHoverIcons(context);
+      DrawLinkBeingDrawn(context);
+      DrawSelectionArea(context);
     }
 
-    DrawLabelLines(context);
-    DrawLineLabels(context);
-    DrawHoverIcons(context);
-    DrawLinkBeingDrawn(context);
-    DrawSelectionArea(context);
+    DrawCommentMarkers(context);
   }
 
   /// <inheritdoc />
@@ -330,6 +334,11 @@ public sealed partial class MapCanvas : Control
     base.OnPointerPressed(args);
 
     Focus();
+    if (HandleCommentPress(args))
+    {
+      return;
+    }
+
     if (Level?.IsBusy == true)
     {
       StartPanWhileBusy(args);
@@ -713,6 +722,8 @@ public sealed partial class MapCanvas : Control
       watchedLevel.ViewRequested += OnViewRequested;
       watchedLevel.PropertyChanged += OnLevelPropertyChanged;
     }
+
+    WatchComments(watchedLevel);
   }
 
   private void OnLevelPropertyChanged(object? sender, PropertyChangedEventArgs args)

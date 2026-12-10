@@ -9,12 +9,12 @@ through every layer it touches. See [Components](components.md) for detail behin
 flowchart TB
     subgraph START["Startup (Program.cs, Startup.cs)"]
         Program["Program\nMain: builds services, runs the tree"]
-        Startup["Startup\nAddVizArchitectCore (FrontEnd.CommandLine),\nAddCSharpCodeAdapter"]
+        Startup["Startup\nAddVizArchitectCore (FrontEnd.CommandLine,\nNoteAuthorFinder), AddCSharpCodeAdapter"]
     end
 
     subgraph CMD["Commands (Commands/)"]
         Tree["CommandTree\nroot command, parse errors → usage"]
-        Groups["Command groups\nSystemCommands, ComponentCommands, BuildUnitCommands,\nExternalSystemCommands, LinkCommands, CodeCommands,\nCodeLocationCommands, MapCommands, FindCommand,\nPatternCommands, LockCommands, PackageCommands"]
+        Groups["Command groups\nSystemCommands, ComponentCommands, BuildUnitCommands,\nExternalSystemCommands, LinkCommands, CodeCommands,\nCodeLocationCommands, MapCommands, FindCommand,\nPatternCommands, LockCommands, PackageCommands,\nCommentCommands"]
         Describe["DescribeCommand\nwalks the tree"]
         ManCmd["ManCommand\nman, --install, --json"]
         Shared["Shared options\nCliOptions, ItemOptions, OptionNames,\nCommandNames, CliCommand"]
@@ -22,9 +22,10 @@ flowchart TB
     end
 
     subgraph RUN["Running (Running/)"]
-        Runner["SystemFolderRunner\nRead / Change / ChangeThisMachine / Run"]
+        Runner["SystemFolderRunner\nRead / Change / ChangeThisMachine /\nChangeNotes / Run"]
         TextForms["Text forms\nScopeText, LinkText, SessionToken, PlanChoice,\nOptionalText, CommandCall"]
         ManPageBox["ManPage\nreads and installs vizarchitect.1"]
+        AuthorFinder["GitNoteAuthorFinder\nIGitConfig, ProcessGitConfig\n(the app's INoteAuthorFinder)"]
     end
 
     subgraph OUT["Output (Output/, Text/)"]
@@ -39,7 +40,8 @@ flowchart TB
         CoreImpl["VizArchitect.Core\nSystemSessions, OpenSystem, EditLock"]
     end
 
-    Folder[("System folder\n+ .vizarchitect.lock")]
+    Folder[("System folder\n+ .vizarchitect.lock\n(plan files hold comment threads)")]
+    Git[["git\n(optional; author's email)"]]
     Settings[("Machine code location settings")]
     Docs[("docs/ beside the app\nreference docs, vizarchitect.1")]
     UserMan[("~/.local/share/man/man1")]
@@ -67,6 +69,9 @@ flowchart TB
     Startup -.->|"registers"| CoreImpl
     CoreImpl --> Folder
     CoreImpl --> Settings
+    Startup -->|"creates, passes as NoteAuthorFinder"| AuthorFinder
+    CoreImpl -->|"via INoteAuthorFinder"| AuthorFinder
+    AuthorFinder -.->|"starts git config user.email"| Git
 ```
 
 **Caveats baked into this diagram:**
@@ -76,6 +81,10 @@ flowchart TB
 - Each run handles one command and exits. The runner opens the system for that command, closes it
   afterwards (letting go of a one-off command's edit lock), and nothing is kept between runs except
   the files: the system folder, its lock file and the settings file.
+- `comment` writes go through `SystemFolderRunner.ChangeNotes`: no edit lock, no session and no
+  save. Core writes the plan file's threads straight away, so they work while the desktop holds the
+  lock. Core asks `GitNoteAuthorFinder` (through `INoteAuthorFinder`) who the author is, which may
+  start `git`.
 - Parsing, `--help` and typo suggestions come from System.CommandLine (external); the app only
   turns a parse error into a `usage` answer.
 - `man` without `--json` is the one command that prints something other than a JSON answer on

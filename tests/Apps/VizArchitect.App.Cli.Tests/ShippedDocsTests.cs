@@ -30,6 +30,7 @@ public class ShippedDocsTests
   [InlineData("guides/create-a-system.md")]
   [InlineData("guides/look-around-the-map.md")]
   [InlineData("guides/change-the-system.md")]
+  [InlineData("guides/comments.md")]
   [InlineData("guides/read-code.md")]
   [InlineData("guides/edit-lock.md")]
   [InlineData("guides/plans.md")]

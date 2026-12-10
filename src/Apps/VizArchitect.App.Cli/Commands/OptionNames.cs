@@ -64,4 +64,16 @@ public static class OptionNames
 
   /// <summary>Reads only what a plan changes, what a changed line joins to it, and what holds them.</summary>
   public const string DiffsOnly = "--diffs-only";
+
+  /// <summary>A note's Markdown text; not <c>--text</c>, which asks for readable output.</summary>
+  public const string Message = "--message";
+
+  /// <summary>Makes a comment an inside comment: inside the box given, or the world view.</summary>
+  public const string Inside = "--inside";
+
+  /// <summary>Only threads on this box or line.</summary>
+  public const string On = "--on";
+
+  /// <summary>Only threads waiting for an agent: whose last note isn't an agent's.</summary>
+  public const string Waiting = "--waiting";
 }

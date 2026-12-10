@@ -1,0 +1,73 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:md="https://github.com/whistyun/Markdown.Avalonia.Tight"
+             xmlns:text="using:VizArchitect.App.Desktop.Text"
+             xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
+             x:Class="VizArchitect.App.Desktop.Views.CommentThreadView"
+             x:DataType="vm:CommentThreadViewModel"
+             Width="320">
+  <Border Background="#FFFDF5"
+          BorderBrush="#C9B458"
+          BorderThickness="1"
+          CornerRadius="6"
+          Padding="8">
+    <StackPanel Spacing="8">
+      <ItemsControl x:Name="NotesList" ItemsSource="{Binding Notes}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="8" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:NoteViewModel">
+            <StackPanel Spacing="2">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="{Binding AuthorText}" FontWeight="SemiBold" FontSize="12" />
+                <TextBlock Text="{Binding WrittenText}" Foreground="Gray" FontSize="11" />
+                <TextBlock Text="{Binding EditedText}" Foreground="Gray" FontSize="11" FontStyle="Italic" />
+              </StackPanel>
+              <md:MarkdownScrollViewer Markdown="{Binding Text}" MaxHeight="240" IsVisible="{Binding !IsEditing}" />
+              <StackPanel Orientation="Horizontal"
+                          HorizontalAlignment="Right"
+                          Spacing="4"
+                          IsVisible="{Binding IsMine}">
+                <Button x:Name="EditButton"
+                        Content="{x:Static text:MapText.EditNote}"
+                        Command="{Binding EditCommand}"
+                        IsVisible="{Binding !IsEditing}" />
+                <Button x:Name="DeleteButton"
+                        Content="{x:Static text:MapText.DeleteNote}"
+                        Command="{Binding DeleteCommand}"
+                        IsVisible="{Binding !IsEditing}" />
+              </StackPanel>
+              <StackPanel Spacing="4" IsVisible="{Binding IsEditing}">
+                <TextBox x:Name="EditTextBox"
+                         Text="{Binding EditText}"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         MaxHeight="240" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="4">
+                  <Button x:Name="SaveButton"
+                          Content="{x:Static text:MapText.SaveNote}"
+                          Command="{Binding SaveEditCommand}" />
+                  <Button Content="{x:Static text:MapText.CancelEditNote}"
+                          Command="{Binding CancelEditCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBox x:Name="ReplyTextBox"
+               Text="{Binding ReplyText}"
+               Watermark="{x:Static text:MapText.ReplyHint}"
+               AcceptsReturn="True"
+               TextWrapping="Wrap"
+               MaxHeight="160" />
+      <Button x:Name="ReplyButton"
+              Content="{x:Static text:MapText.Reply}"
+              Command="{Binding ReplyCommand}"
+              HorizontalAlignment="Right" />
+    </StackPanel>
+  </Border>
+</UserControl>

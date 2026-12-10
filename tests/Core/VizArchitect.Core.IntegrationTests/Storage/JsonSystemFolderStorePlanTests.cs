@@ -1,5 +1,6 @@
 using VizArchitect.Core.Planning;
 using VizArchitect.Core.Planning.Entries;
+using VizArchitect.Core.Planning.Feedback;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
 using VizArchitect.Domain.Common;
@@ -12,6 +13,8 @@ public class JsonSystemFolderStorePlanTests
   private static readonly PlanPlace Place = PlanPlace.InPlansFolderFor(PlanId);
   private static readonly DateTimeOffset StartedAt = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
   private static readonly string PlanFile = Path.Combine("plans", "add-payments.vap");
+  private static readonly NoteAuthor Ian = new NoteAuthor("ian@example.com", false);
+  private static readonly ThreadPlace OnShop = ThreadPlace.InsideOf(PlanItemRef.ForSystem(ItemId.Parse("shop")));
 
   [Fact]
   public async Task Save_APlan_WritesPlansIdVapAndLoadReadsItBack()
@@ -36,6 +39,61 @@ public class JsonSystemFolderStorePlanTests
     Assert.Equal(links, plan.Links);
     Assert.Equal(StartedAt, plan.CreatedAt);
     Assert.Equal(StartedAt, plan.UpdatedAt);
+  }
+
+  [Fact]
+  public async Task WritePlan_KeepsTheThreadsOnDisk()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddPlan(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt);
+    ItemRef[] planItems = { ItemRef.TheSystem, ItemRef.ForPlan(Place) };
+    await store.Save(system, temp.Path, planItems, Array.Empty<ItemRef>());
+    JsonPlanNoteStore notes = new JsonPlanNoteStore();
+    await notes.Update(temp.PathOf(PlanFile), threads => threads.Start(OnShop, "Why?", Ian, StartedAt));
+    system.EditPlan(Place, PlanId, "Take payments", null, Array.Empty<string>(), StartedAt, Place);
+
+    // When
+    await store.Save(system, temp.Path, planItems, Array.Empty<ItemRef>());
+
+    // Then
+    PlanThreads kept = await notes.ThreadsIn(temp.PathOf(PlanFile));
+    Assert.Equal("Why?", Assert.Single(kept.All).Comment.Text);
+    Assert.Equal("Take payments", Assert.Single((await store.Load(temp.Path)).Plans).Title);
+  }
+
+  [Fact]
+  public async Task WritePlan_FileChangedMeanwhile_RetriesAndKeepsTheNewThreads()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddPlan(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt);
+    ItemRef[] planItems = { ItemRef.TheSystem, ItemRef.ForPlan(Place) };
+    await new JsonSystemFolderStore().Save(system, temp.Path, planItems, Array.Empty<ItemRef>());
+    JsonPlanNoteStore notes = new JsonPlanNoteStore();
+    bool hasWritten = false;
+    async Task AnotherAppWrites()
+    {
+      if (hasWritten)
+      {
+        return;
+      }
+
+      hasWritten = true;
+      await notes.Update(temp.PathOf(PlanFile), threads => threads.Start(OnShop, "Meanwhile", Ian, StartedAt));
+    }
+
+    JsonSystemFolderStore store = new JsonSystemFolderStore(new PlanFileRetry(AnotherAppWrites));
+
+    // When
+    await store.Save(system, temp.Path, planItems, Array.Empty<ItemRef>());
+
+    // Then
+    PlanThreads kept = await notes.ThreadsIn(temp.PathOf(PlanFile));
+    Assert.Equal("Meanwhile", Assert.Single(kept.All).Comment.Text);
   }
 
   [Fact]

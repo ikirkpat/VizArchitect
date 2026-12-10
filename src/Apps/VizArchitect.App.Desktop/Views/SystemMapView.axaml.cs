@@ -20,6 +20,9 @@ public partial class SystemMapView : UserControl
   /// <summary>The name of the status bar's code location text.</summary>
   public const string CodeLocationTextName = "CodeLocationText";
 
+  /// <summary>The name of the layer over the map holding the open comment threads.</summary>
+  public const string CommentLayerName = "CommentLayer";
+
   /// <summary>The name of the menu a right-click on empty map space opens.</summary>
   public const string MapMenuName = "MapMenu";
 

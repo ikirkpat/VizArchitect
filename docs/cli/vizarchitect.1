@@ -357,6 +357,60 @@ With no plan open it fails with
 .TP
 .BI "find " text
 Find components, build units and code by part of their name, best match first.
+.SS Comments
+Comments are notes on a plan: a comment starts a thread, and replies follow it.
+Every
+.B comment
+command needs a plan
+.RB ( \-\-plan
+or
+.BR VIZARCHITECT_PLAN );
+with none, it fails as
+.BR rule .
+A note write goes straight to the plan file: it takes no edit lock, so it never fails as
+.BR locked ,
+has no
+.B \-\-session
+and no save.
+A note written here is an agent's
+.RB ( "isAgent: true" ),
+signed with your git email, or your login name without one.
+A box or line is written as in
+.BR "TEXT FORMS" ;
+a line is
+.IR "line:<pattern id>:<from box>-><to box>" .
+.TP
+.B comment list
+List the plan's threads, oldest first, without their text:
+.RB "{ threads: [{ id, on, inside?, insideWorld?, author, replyCount, lastReplyBy? }] }" .
+.BI \-\-on " box|line"
+keeps the threads on it;
+.B \-\-waiting
+keeps the threads whose last note wasn't written by an agent.
+.TP
+.BI "comment show " thread
+Show one thread and every note in it, comment first:
+.RB "{ thread: { id, on, inside?, insideWorld?, notes: [{ id, author, writtenAt, editedAt?, text }] } }" .
+.TP
+.BI "comment add " "targets ..." " \-\-message " markdown
+Start a thread on one or more boxes and lines.
+With
+.BR \-\-inside ,
+start it inside the one box given, or inside the world view with none.
+.TP
+.BI "comment reply " thread " \-\-message " markdown
+Add a reply at the end of a thread.
+.TP
+.BI "comment edit " "thread note" " \-\-message " markdown
+Change the text of one of your own notes (written from the command line) and mark it edited.
+.TP
+.BI "comment remove " "thread note"
+Delete one of your own notes.
+Deleting a thread's comment deletes the whole thread, replies and all.
+.PP
+.BR "comment add" ", " reply ", " edit " and " remove
+answer with
+.BR {} .
 .SS Sessions and help
 .TP
 .B lock
@@ -386,7 +440,9 @@ Print readable text for a person instead of JSON. Every command takes it.
 .BI \-\-session " token"
 The session a change runs in, from
 .BR lock .
-Every command that changes the system takes it. Defaults to
+Every command that changes the system takes it, but not the
+.B comment
+commands. Defaults to
 .BR VIZARCHITECT_SESSION .
 .TP
 .BI \-\-plan " id|path"
@@ -431,6 +487,7 @@ external-system:<id>      (link ends only)
 <member> step <key>       (plan changes only: a step in a member's flow)
 package-group:<id>        (plan changes only)
 package-in-group:<name>   (plan changes only)
+line:<pattern id>:<from box>-><to box>   (comments only: a line on the map)
 .fi
 .RE
 .SH THE EDIT LOCK
@@ -456,6 +513,11 @@ and
 says who holds it and since when.
 The command-line app can't take the lock from the desktop; wait for its user to save or
 discard, then try again.
+.PP
+The
+.B comment
+commands never take the lock: a note is written straight to the plan file, even while another
+app holds it.
 .SH PLANS
 A plan is saved as its own file,
 .IR id .vap,

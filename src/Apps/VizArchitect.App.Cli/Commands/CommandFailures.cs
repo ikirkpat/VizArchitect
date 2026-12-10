@@ -16,6 +16,7 @@ public static class CommandFailures
   private static readonly CommandFailure Locked = new CommandFailure(ErrorKinds.Locked, CliText.LockedFailureWhen);
   private static readonly CommandFailure NoSuchItem = new CommandFailure(ErrorKinds.Rule, CliText.NoSuchItemFailureWhen);
   private static readonly CommandFailure CreateRule = new CommandFailure(ErrorKinds.Rule, CliText.CreateRuleFailureWhen);
+  private static readonly CommandFailure NotesRule = new CommandFailure(ErrorKinds.Rule, CliText.NotesRuleFailureWhen);
 
   /// <summary>A command that needs no system folder, such as <c>describe</c> or <c>man</c>.</summary>
   public static readonly IReadOnlyList<CommandFailure> NoFolder = new[] { Usage, Disk };
@@ -37,4 +38,7 @@ public static class CommandFailures
 
   /// <summary><c>lock</c>: takes the edit lock, so it fails while another app holds it.</summary>
   public static readonly IReadOnlyList<CommandFailure> Lock = new[] { Usage, Folder, Disk, Locked };
+
+  /// <summary>A <c>comment</c> command: works under a plan, and never takes the edit lock.</summary>
+  public static readonly IReadOnlyList<CommandFailure> Notes = new[] { Usage, Folder, Disk, NotesRule };
 }

@@ -4,7 +4,8 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.App.Desktop.ViewModels;
 
 /// <summary>
-/// Names map boxes the way a plan names its items, for Revert Change.
+/// Names map boxes the way a plan names its items, for Revert Change, and boxes and lines the way
+/// a comment names what it's on.
 /// </summary>
 public static class PlanItemRefs
 {
@@ -37,6 +38,46 @@ public static class PlanItemRefs
     }
 
     return PlanItemRef.ForComponent(box.Owner.ComponentId!);
+  }
+
+  /// <summary>
+  /// What a comment on a box is on: a method flow's member at the top, or the member a member use
+  /// uses; otherwise the item the level names the box by, or, for a code box it doesn't name, its
+  /// code item. Null for a box nothing can name.
+  /// </summary>
+  /// <param name="box">The box.</param>
+  /// <param name="itemOnLevel">The item the level names the box by, if any.</param>
+  public static NoteTargetRef? NoteTargetOf(MapBoxViewModel box, PlanItemRef? itemOnLevel)
+  {
+    if (box.FlowNode is FlowNodeDto node && node.Box is CodeBoxRef member && (node.Kind == FlowNodeKind.MemberUse || node.Step is null))
+    {
+      PlanItemRef memberItem = PlanItemRef.ForBox(ItemKind.Member, member);
+      return NoteTargetRef.ForItem(memberItem);
+    }
+
+    if (itemOnLevel is PlanItemRef item)
+    {
+      return NoteTargetRef.ForItem(item);
+    }
+
+    if (box.Node is CodeBoxRef codeBox)
+    {
+      PlanItemRef codeItem = OfCodeBox(codeBox, box.CodeKind);
+      return NoteTargetRef.ForItem(codeItem);
+    }
+
+    return null;
+  }
+
+  /// <summary>
+  /// What a comment on a line is on: the items of its two boxes and the pattern its label names;
+  /// no pattern when none has that name.
+  /// </summary>
+  public static NoteLineRef NoteLineOf(MapLineViewModel line, PlanItemRef from, PlanItemRef to, IReadOnlyList<IntegrationPatternDto> patterns)
+  {
+    IntegrationPatternDto? pattern = patterns.FirstOrDefault(candidate => candidate.Name == line.Label);
+    ItemId? patternId = pattern?.Id;
+    return new NoteLineRef(from, to, patternId);
   }
 
   private static ItemKind ItemKindOf(CodeNodeKind? kind)

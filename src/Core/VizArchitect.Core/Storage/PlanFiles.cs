@@ -54,7 +54,10 @@ public static class PlanFiles
     return PlanEntry.For(item, document.Change, fields);
   }
 
-  private static PlanItemFileDocument ToDocument(PlanItemRef item)
+  /// <summary>
+  /// An item as a plan file names it.
+  /// </summary>
+  internal static PlanItemFileDocument ToDocument(PlanItemRef item)
   {
     if (item.Link is not null)
     {
@@ -81,7 +84,11 @@ public static class PlanFiles
       PackageName: item.PackageName);
   }
 
-  private static PlanItemRef FromDocument(PlanItemFileDocument document)
+  /// <summary>
+  /// The item a plan file names.
+  /// </summary>
+  /// <exception cref="DomainRuleException">It has an ID or key that isn't valid.</exception>
+  internal static PlanItemRef FromDocument(PlanItemFileDocument document)
   {
     if (document.Link is not null)
     {

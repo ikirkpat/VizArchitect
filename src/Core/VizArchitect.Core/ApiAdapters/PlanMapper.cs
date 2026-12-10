@@ -186,7 +186,7 @@ public static class PlanMapper
     return CodeScopeRef.ForBox(parentBox);
   }
 
-  // A box: a code node, or the package, build unit or component that owns code.
+  // A box: a code node, or the package, build unit, package group or component that owns code.
   private static Planning.PlanItemRef BoxItemOf(ItemKind kind, CodeBoxRef box)
   {
     if (box.Key is CodeKey key)
@@ -202,6 +202,11 @@ public static class PlanMapper
     if (box.Owner.BuildUnit is BuildUnitRef buildUnit)
     {
       return Planning.PlanItemRef.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id);
+    }
+
+    if (box.Owner.PackageGroupId is ItemId groupId)
+    {
+      return Planning.PlanItemRef.ForPackageGroup(groupId);
     }
 
     return Planning.PlanItemRef.ForComponent(box.Owner.ComponentId!);

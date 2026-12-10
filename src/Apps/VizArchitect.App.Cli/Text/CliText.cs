@@ -1237,4 +1237,90 @@ public static class CliText
 
   /// <summary>Says a member's flow has no such step; {0} is the step's key.</summary>
   public const string NoFlowStepFormat = "There's no step \"{0}\" in this flow.";
+
+  /// <summary>Describes the <c>comment</c> command group.</summary>
+  public const string CommentGroup =
+    "Comments on a plan: threads on boxes and lines, or inside a box or the world view, with replies. Needs --plan. Written straight to the plan file: no edit lock, no session, no save.";
+
+  /// <summary>Describes <c>comment add</c>.</summary>
+  public const string CommentAddCommand =
+    "Start a thread with a comment on one or more boxes and lines, or, with --inside, inside one box or (with none) the world view.";
+
+  /// <summary>Describes <c>comment reply</c>.</summary>
+  public const string CommentReplyCommand = "Add a reply at the end of a thread.";
+
+  /// <summary>Describes <c>comment edit</c>.</summary>
+  public const string CommentEditCommand = "Change the text of one of your own notes (written from the command line) and mark it edited.";
+
+  /// <summary>Describes <c>comment remove</c>.</summary>
+  public const string CommentRemoveCommand = "Delete one of your own notes (written from the command line). Deleting a thread's comment deletes the whole thread, replies and all.";
+
+  /// <summary>Describes a <c>comment</c> command's note argument.</summary>
+  public const string NoteArgument = "The note's ID, as comment show gives it.";
+
+  /// <summary>Describes <c>comment add</c>'s targets.</summary>
+  public const string CommentTargetsArgument =
+    "Each box or line the comment is on: a box as system, external-system:<id>, component:<id>, build-unit:<component>/<id>, package:<name>@<version>, package-group:<id>, node:<owner>#<key> or \"<member> step <key>\"; a line as line:<pattern id>:<from box>-><to box>.";
+
+  /// <summary>Describes <c>comment --message</c>.</summary>
+  public const string CommentMessageOption = "The note's text, in Markdown. Required, and can't be blank.";
+
+  /// <summary>Describes <c>comment add --inside</c>.</summary>
+  public const string CommentInsideOption = "Comment inside the one box given, or inside the world view with no box given.";
+
+  /// <summary>Says <c>comment add</c> was given no target and no <c>--inside</c>.</summary>
+  public const string CommentNeedsATargetReason = "Name at least one box or line, or give --inside to comment inside the world view.";
+
+  /// <summary>Says <c>comment add --inside</c> was given more than one target.</summary>
+  public const string CommentInsideOneBoxReason = "--inside takes one box at most: the box to comment inside.";
+
+  /// <summary>Explains a rule failure of a <c>comment</c> command.</summary>
+  public const string NotesRuleFailureWhen =
+    "No plan is open (give --plan), the message is blank, or a thread, note, box or line named isn't in the plan, or the note isn't yours. Nothing was written; the message says which.";
+
+  /// <summary>Describes <c>comment show</c>.</summary>
+  public const string CommentShowCommand = "Show one thread of the plan: where it is, and every note, comment first.";
+
+  /// <summary>Describes a <c>comment</c> command's thread argument.</summary>
+  public const string ThreadArgument = "The thread's ID, as comment list shows it (t-…).";
+
+  /// <summary>The shape of <c>comment show</c>'s result.</summary>
+  public const string CommentShowResult = "{ thread: { id, on: [target], inside?, insideWorld?, notes: [ { id, author: { name, isAgent }, writtenAt, editedAt?, text } ] } }";
+
+  /// <summary>Describes a thread's <c>id</c> field.</summary>
+  public const string ThreadIdField = "The thread's ID, which comment show, reply, edit and remove take.";
+
+  /// <summary>Describes a thread's <c>on</c> field.</summary>
+  public const string ThreadOnField = "Each box and line the comment is on that's in the plan now, written as comment add takes them; empty for an inside comment.";
+
+  /// <summary>Describes a thread's <c>inside</c> field.</summary>
+  public const string ThreadInsideField = "For a comment inside a box, the box; left out otherwise.";
+
+  /// <summary>Describes a thread's <c>insideWorld</c> field.</summary>
+  public const string ThreadInsideWorldField = "True for a comment inside the world view; left out otherwise.";
+
+  /// <summary>Describes a thread's <c>notes</c> field.</summary>
+  public const string ThreadNotesField = "Every note, comment first: id, author { name, isAgent }, writtenAt, editedAt (left out when never edited) and the Markdown text.";
+
+  /// <summary>Describes <c>comment list</c>.</summary>
+  public const string CommentListCommand =
+    "List the plan's threads, oldest first: where each is, who commented, how many replies and who wrote the last. Threads whose boxes and lines are all gone from the plan are left out. No note text: read a thread with comment show.";
+
+  /// <summary>Describes <c>comment list --on</c>.</summary>
+  public const string CommentOnOption = "Only threads on this box or line, written as comment add takes it.";
+
+  /// <summary>Describes <c>comment list --waiting</c>.</summary>
+  public const string CommentWaitingOption = "Only threads waiting for an agent: whose last note wasn't written by an agent.";
+
+  /// <summary>The shape of <c>comment list</c>'s result.</summary>
+  public const string CommentListResult = "{ threads: [ { id, on: [target], inside?, insideWorld?, author: { name, isAgent }, replyCount, lastReplyBy? } ] }";
+
+  /// <summary>Describes a listed thread's <c>author</c> field.</summary>
+  public const string ThreadAuthorField = "Who wrote the comment: name (a git email or login name) and isAgent (written through the command line).";
+
+  /// <summary>Describes a listed thread's <c>replyCount</c> field.</summary>
+  public const string ThreadReplyCountField = "How many replies the thread has.";
+
+  /// <summary>Describes a listed thread's <c>lastReplyBy</c> field.</summary>
+  public const string ThreadLastReplyByField = "Who wrote the last reply; left out with none.";
 }

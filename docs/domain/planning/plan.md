@@ -8,7 +8,8 @@ system folder's plans folder by default or anywhere a planner saves it, as a dif
 actual state (only what it adds, changes or removes). Only plans in the plans folder travel with the
 folder when the team shares it. A
 reviewer opens it to see the system as if the changes were built, with each change colored by its
-status. A plan lasts until a planner deletes it.
+status. Reviewers and agents leave comments on its nodes and connections, which stay with the plan
+as threads. A plan lasts until a planner deletes it.
 
 **Also known as:** `Plan` in the domain code, `PlanDto` in the API, "planned view" for the system
 as a plan would leave it (`PlannedSystem`).
@@ -20,6 +21,9 @@ as a plan would leave it (`PlannedSystem`).
   folder's plans folder; plans kept elsewhere are told apart by their file. A new plan's file is
   named after its ID unless the planner names it; when the ID changes, a file named after the old
   ID is renamed to match. Its title can't be blank.
+- A plan has any number of [Thread](feedback/thread.md)s. They aren't plan changes: they never
+  change a plan status, aren't listed with the changes, aren't checked or flagged, and reverting or
+  emptying the plan leaves them alone.
 - A system can have any number of plans. Plans are independent differences from the actual state;
   one plan can't build on another.
 - A plan holds one change per item it touches. Every change is checked against the actual state
@@ -32,7 +36,7 @@ as a plan would leave it (`PlannedSystem`).
   always change the actual state.
 - Opening a plan changes nothing on disk. Starting, editing, reverting changes in and deleting a
   plan need the system's [Edit Lock](../storage/edit-lock.md), like any change; reading one never
-  does.
+  does. Adding, editing and deleting notes never need it.
 - Save As (desktop, only while a plan is open) writes the plan to a new file and saves everything
   else, leaving the old file as it was. Copying (command line) writes a copy with the same ID that
   points to the same system, and never needs the edit lock.
@@ -43,7 +47,9 @@ as a plan would leave it (`PlannedSystem`).
 - In the command-line app, a command runs under a plan only when it's named, by ID or by its
   file's path (`--plan` or `VIZARCHITECT_PLAN`), and every answer given under a plan names it as
   `planId`. Plans are listed, shown, started, edited, removed, copied and emptied with the `plan`
-  commands.
+  commands. The plan's threads are listed, shown, started, replied to, edited and deleted with
+  `comment list`, `comment show`, `comment add`, `comment reply`, `comment edit` and
+  `comment remove`, which need `--plan` and never take the edit lock.
 
 **Watch out:** "open plan" means the plan the app is showing right now, which is kept only for
 the session and never saved; it isn't a state of the plan itself. A plan's system is a default,
@@ -89,6 +95,7 @@ not a fixed link: the same plan file can be opened against another system. A "pl
   [External System](../map/external-system.md)s, [External Package](../map/external-package.md)s and
   [Integration](../integration/integration.md)s it adds
 - **is changed under** [Edit Lock](../storage/edit-lock.md) — like any change
+- **has many** [Thread](feedback/thread.md) — the feedback left on it
 
 **Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md),
 [Request 017](../../../specs/017-plans-outside-system-folder/request.md),

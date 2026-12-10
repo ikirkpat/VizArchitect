@@ -22,6 +22,13 @@ public interface IOpenSystem
   event EventHandler? FolderChanged;
 
   /// <summary>
+  /// Raised after a note is written in the open plan, and after notes another app wrote there are
+  /// read; screens read the threads again. Never raised with <see cref="Changed"/>: notes aren't
+  /// unsaved work. Raised on the thread that opened the system.
+  /// </summary>
+  event EventHandler? NotesChanged;
+
+  /// <summary>
   /// The system as it is now, with every unsaved edit.
   /// </summary>
   SystemDto Current { get; }
@@ -622,4 +629,77 @@ public interface IOpenSystem
   /// work is dropped. Call it when the system is replaced or the app closes.
   /// </summary>
   void Close();
+
+  /// <summary>
+  /// The open plan's threads that match the filter, oldest first, each with only the nodes and
+  /// lines found in the plan now; threads with none found are out of date and left out. Safe from
+  /// any thread.
+  /// </summary>
+  /// <exception cref="DomainRuleException">No plan is open, or the filter's node or line isn't in the plan.</exception>
+  IReadOnlyList<ThreadDto> Threads(ThreadFilter filter);
+
+  /// <summary>
+  /// The open plan's threads a map view may show: threads on nodes and lines with a target other
+  /// than the view's own scope, and the inside threads of the scope (or of the world view), each
+  /// with only the nodes and lines found in the plan now. Empty with no plan open. Safe from any
+  /// thread.
+  /// </summary>
+  IReadOnlyList<ThreadDto> ThreadsOn(ThreadViewRef view);
+
+  /// <summary>
+  /// One thread of the open plan, comment first, with only the nodes and lines found in the plan
+  /// now. Safe from any thread: it reads the system as of the last <see cref="Changed"/> or
+  /// <see cref="NotesChanged"/>.
+  /// </summary>
+  /// <exception cref="DomainRuleException">No plan is open, or there's no such thread, or none of its nodes and lines are in the plan now.</exception>
+  ThreadDto Thread(string threadId);
+
+  /// <summary>
+  /// Starts a thread in the open plan: a comment on nodes and lines, inside a scope, or inside the
+  /// world view, written as this app's author, now. Needs no edit lock, and is saved at once (held
+  /// until the plan's first save, for a plan never saved). Raises <see cref="NotesChanged"/>.
+  /// </summary>
+  /// <param name="place">Where the comment is made; a build unit may be named as its code box.</param>
+  /// <param name="text">The comment's Markdown text.</param>
+  /// <exception cref="DomainRuleException">No plan is open, the text is blank, or a node or line isn't in the plan.</exception>
+  /// <exception cref="IOException">The plan file couldn't be read or written, or another app kept writing it.</exception>
+  /// <exception cref="UnauthorizedAccessException">The plan file can't be written by this app.</exception>
+  Task StartThread(ThreadPlaceDto place, string text);
+
+  /// <summary>
+  /// Adds a reply at the end of one of the open plan's threads, written as this app's author, now.
+  /// Needs no edit lock, and is saved at once (held until the plan's first save, for a plan never
+  /// saved). Raises <see cref="NotesChanged"/>.
+  /// </summary>
+  /// <param name="threadId">The thread's ID.</param>
+  /// <param name="text">The reply's Markdown text.</param>
+  /// <exception cref="DomainRuleException">No plan is open, the text is blank, or the thread isn't in the plan or is out of date.</exception>
+  /// <exception cref="IOException">The plan file couldn't be read or written, or another app kept writing it.</exception>
+  /// <exception cref="UnauthorizedAccessException">The plan file can't be written by this app.</exception>
+  Task Reply(string threadId, string text);
+
+  /// <summary>
+  /// Changes the text of one of this app author's notes in the open plan and marks it edited now.
+  /// Needs no edit lock, and is saved at once (held until the plan's first save, for a plan never
+  /// saved). Raises <see cref="NotesChanged"/>.
+  /// </summary>
+  /// <param name="threadId">The note's thread.</param>
+  /// <param name="noteId">The note: the comment or a reply.</param>
+  /// <param name="text">The new Markdown text.</param>
+  /// <exception cref="DomainRuleException">No plan is open, the text is blank, the thread or note isn't in the plan, or the note isn't this app author's.</exception>
+  /// <exception cref="IOException">The plan file couldn't be read or written, or another app kept writing it.</exception>
+  /// <exception cref="UnauthorizedAccessException">The plan file can't be written by this app.</exception>
+  Task EditNote(string threadId, string noteId, string text);
+
+  /// <summary>
+  /// Deletes one of this app author's notes from the open plan: a reply goes alone, and a thread's
+  /// comment takes the whole thread with it. Needs no edit lock, and is saved at once (held until
+  /// the plan's first save, for a plan never saved). Raises <see cref="NotesChanged"/>.
+  /// </summary>
+  /// <param name="threadId">The note's thread.</param>
+  /// <param name="noteId">The note: the comment or a reply.</param>
+  /// <exception cref="DomainRuleException">No plan is open, the thread or note isn't in the plan, or the note isn't this app author's.</exception>
+  /// <exception cref="IOException">The plan file couldn't be read or written, or another app kept writing it.</exception>
+  /// <exception cref="UnauthorizedAccessException">The plan file can't be written by this app.</exception>
+  Task RemoveNote(string threadId, string noteId);
 }

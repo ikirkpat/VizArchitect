@@ -69,6 +69,11 @@ public interface IDialogService
   Task ShowInfo(string title, string message);
 
   /// <summary>
+  /// Asks for a comment's Markdown text. Returns it, never blank, or null if the user backs out.
+  /// </summary>
+  Task<string?> AskComment();
+
+  /// <summary>
   /// Shows the dialog for a dialog view model. Returns true if the user confirmed it.
   /// </summary>
   Task<bool> ShowDialog(object dialogViewModel);

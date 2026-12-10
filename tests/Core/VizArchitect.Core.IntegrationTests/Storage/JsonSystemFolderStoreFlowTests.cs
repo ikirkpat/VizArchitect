@@ -173,7 +173,11 @@ public class JsonSystemFolderStoreFlowTests
     using TempFolder temp = new TempFolder();
     WriteFormat9ShopWithAnInlineFlow(temp);
     ServiceCollection services = new ServiceCollection();
-    services.AddVizArchitectCore(options => options.CodeLocationSettingsFilePath = temp.PathOf("code-locations.json"));
+    services.AddVizArchitectCore(options =>
+    {
+      options.CodeLocationSettingsFilePath = temp.PathOf("code-locations.json");
+      options.NoteAuthorFinder = new FixedNoteAuthorFinder();
+    });
     using ServiceProvider provider = services.BuildServiceProvider();
     ISystemSessions sessions = provider.GetRequiredService<ISystemSessions>();
     IOpenSystem system = await sessions.Open(temp.PathOf("shop.vas"), null);

@@ -465,6 +465,39 @@ public class SystemMapViewModelTests
     Assert.False(map.GoBackCommand.CanExecute(null));
   }
 
+  [Fact]
+  public void NotesChanged_ReloadsTheShownLevelsComments()
+  {
+    // Given
+    FakeOpenSystem openSystem = MapLevelViewModelTests.ShopWithLines(true, ("orders", "billing"));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+
+    // When
+    openSystem.RaiseNotesChanged(CommentThreadsViewModelTests.ThreadOn("t-1", NoteTargetRef.ForItem(PlanItemRef.ForComponent(ItemId.Parse("orders")))));
+
+    // Then
+    Assert.Single(map.Level.Comments.Threads);
+  }
+
+  [Fact]
+  public void PlanOpened_ReloadsComments()
+  {
+    // Given
+    FakeOpenSystem openSystem = MapLevelViewModelTests.ShopWithLines(false, ("orders", "billing"));
+    ItemId planId = ItemId.Parse("tidy");
+    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    openSystem.RaiseNotesChanged(CommentThreadsViewModelTests.ThreadOn("t-1", NoteTargetRef.ForItem(PlanItemRef.ForComponent(ItemId.Parse("orders")))));
+    bool hadThreads = map.Level.Comments.Threads.Count > 0;
+
+    // When
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
+
+    // Then
+    Assert.False(hadThreads);
+    Assert.Single(map.Level.Comments.Threads);
+  }
+
   private static SystemMapViewModel MapWithOrdersAndBilling(out ItemId ordersId, out ItemId billingId)
   {
     return MapWithOrdersAndBilling(out ordersId, out billingId, out _);

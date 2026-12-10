@@ -128,3 +128,8 @@ target fails as `rule` unless you pass `--overwrite`.
 
 `plan remove` deletes the plan and its file straight away. It never touches the system or other
 plans.
+
+## Talk about the plan
+
+People and agents can leave comments on a plan's boxes and lines, and reply to each other. See
+[comments.md](comments.md).

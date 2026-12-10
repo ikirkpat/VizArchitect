@@ -45,7 +45,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     this.openCode = openCode;
     this.showOptions = showOptions;
 
-    MapMenuItems = new[]
+    LevelMapMenuItems = new[]
     {
       new MapMenuItemViewModel(MapText.AddBuildUnit, AddBuildUnitCommand),
     };
@@ -59,7 +59,11 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   public ItemId ComponentId { get; private set; }
 
   /// <inheritdoc />
-  public override IReadOnlyList<MapMenuItemViewModel> MapMenuItems { get; }
+  protected override IReadOnlyList<MapMenuItemViewModel> LevelMapMenuItems { get; }
+
+  /// <inheritdoc />
+  /// <remarks>The component.</remarks>
+  protected override ThreadViewRef ThreadView => new ThreadViewRef(PlanItemRef.ForComponent(ComponentId));
 
   /// <inheritdoc />
   /// <remarks>Group Packages when every selected box is a whole external package.</remarks>

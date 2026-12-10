@@ -41,6 +41,7 @@ public sealed class OpenSystem
   private string? watchedPlanFile;
   private readonly IDisposable? settingsWatch;
   private bool isClosed;
+  private (string File, string? Part)? planPartSeen;
   private MachineCodeLocation? machineCodeLocation;
   private bool isMachineCodeLocationHeld;
 
@@ -72,6 +73,7 @@ public sealed class OpenSystem
     this.machineCodeLocation = machineCodeLocation;
     LoadedStamp = loadedStamp;
     ownerContext = SynchronizationContext.Current;
+    Notes = new PlanNotes(ports.NoteStore, ports.NoteAuthorFinder, ports.Clock, () => CodeLocation, KeepStampAcross);
     ReadLock();
     UpdateWatches();
 
@@ -160,6 +162,12 @@ public sealed class OpenSystem
   /// null with no plan open. Never saved.
   /// </summary>
   public PlannedSystem? PlannedView { get; private set; }
+
+  /// <summary>
+  /// The open plan's threads, written through their own path: no edit lock, no unsaved work, and
+  /// <see cref="PlanNotes.NotesChanged"/> rather than <see cref="Changed"/>.
+  /// </summary>
+  public PlanNotes Notes { get; }
 
   /// <summary>
   /// Whether code is being generated now. Never saved.
@@ -408,7 +416,9 @@ public sealed class OpenSystem
     await UpdateRecentPlans(filesToWrite, filesToDelete);
     UpdateWatches();
     pendingChanges.Clear();
+    await FlushHeldNotes();
     LoadedStamp = store.StampOf(targetFolder, PlanFilesToStamp());
+    TakePlanPartSeen();
     if (!Editor.IsSession)
     {
       editLock.Release(targetFolder);
@@ -619,7 +629,47 @@ public sealed class OpenSystem
       RaiseChanged(null);
     }
 
-    _ = ReloadWhenReadable();
+    _ = FollowFolderTouch();
+  }
+
+  // Notes another app wrote are read first. When they're all that changed, the folder is taken as
+  // read again, so nothing reloads and unsaved work stays; otherwise the usual reload runs.
+  private async Task FollowFolderTouch()
+  {
+    await Notes.Reread();
+    if (await TakeStampIfOnlyThreadsChanged())
+    {
+      return;
+    }
+
+    await ReloadWhenReadable();
+  }
+
+  // Only the open plan's file changed since the folder was read, and only in its threads: its plan
+  // part is the one seen when it was read or saved.
+  private async Task<bool> TakeStampIfOnlyThreadsChanged()
+  {
+    string? planFile = Notes.PlanFile;
+    if (isClosed || FolderPath is null || LoadedStamp is null || planFile is null || planPartSeen is not (string seenFile, string seenPart) || seenFile != planFile)
+    {
+      return false;
+    }
+
+    FolderStamp stamp = store.StampOf(FolderPath, PlanFilesToStamp());
+    string stampPath = FolderStamp.PathOf(FolderPath, planFile);
+    if (!stamp.DiffersOnlyIn(LoadedStamp, stampPath))
+    {
+      return false;
+    }
+
+    string? planPart = await Notes.PlanPartOfOpenFile();
+    if (planPart != seenPart)
+    {
+      return false;
+    }
+
+    LoadedStamp = stamp;
+    return true;
   }
 
   private void OnSettingsTouched()
@@ -765,6 +815,7 @@ public sealed class OpenSystem
     System = reloaded.System;
     LoadedStamp = reloaded.Stamp;
     RaiseChanged(null);
+    TakePlanPartSeen();
     FolderChanged?.Invoke(this, EventArgs.Empty);
   }
 
@@ -895,9 +946,117 @@ public sealed class OpenSystem
 
     PlannedView = OpenPlanPlace is null ? null : OverlayMerge.Build(System, System.PlanAt(OpenPlanPlace));
     UpdateWatches();
+    FollowOpenPlanFile();
 
     SystemChangedEventArgs args = new SystemChangedEventArgs(change, summary);
     Changed?.Invoke(this, args);
+  }
+
+  // Notes follow the open plan's file: read from it once it's saved, held until then.
+  private void FollowOpenPlanFile()
+  {
+    if (OpenPlanPlace is null)
+    {
+      Notes.UsePlanFile(null, false);
+      return;
+    }
+
+    string? planFile = OpenPlanPlace.FullPathIn(FolderPath);
+    bool isSaved = planFile is not null && !IsMadeByPendingChange(OpenPlanPlace);
+    string? followed = Notes.PlanFile;
+    string? movedFromFile = MovedFrom(OpenPlanPlace)?.FullPathIn(FolderPath);
+    if (!isSaved && planFile is not null && movedFromFile is not null && movedFromFile == followed)
+    {
+      Notes.CarryOver(planFile);
+      return;
+    }
+
+    Notes.UsePlanFile(planFile, isSaved);
+    if (Notes.PlanFile != followed)
+    {
+      TakePlanPartSeen();
+    }
+  }
+
+  // Where a plan at this place was moved or renamed from since the last save, or null.
+  private PlanPlace? MovedFrom(PlanPlace place)
+  {
+    for (int index = pendingChanges.Count - 1; index >= 0; index--)
+    {
+      PlanPlace? from = pendingChanges[index] switch
+      {
+        EditPlanChange edit when edit.NewPlace == place && edit.Place != place => edit.Place,
+        MovePlanChange move when move.NewPlace == place => move.Place,
+        _ => null,
+      };
+
+      if (from is not null)
+      {
+        return from;
+      }
+    }
+
+    return null;
+  }
+
+  // Threads held for a plan file never written before go to it once a save has written it.
+  private async Task FlushHeldNotes()
+  {
+    if (OpenPlanPlace is null || OpenPlanPlace.FullPathIn(FolderPath) != Notes.PlanFile)
+    {
+      return;
+    }
+
+    await Notes.Flush();
+  }
+
+  // Remembers the open plan file's plan part as read now, so a later touch can tell whether only
+  // its threads changed. Read on a worker thread, as the desktop calls this on its UI thread.
+  private void TakePlanPartSeen()
+  {
+    string? planFile = Notes.PlanFile;
+    if (planFile is null)
+    {
+      planPartSeen = null;
+      return;
+    }
+
+    string? planPart = Task.Run(Notes.PlanPartOfOpenFile).GetAwaiter().GetResult();
+    planPartSeen = (planFile, planPart);
+  }
+
+  // A plan at this place has no file until the next save: it was started, renamed or moved there.
+  private bool IsMadeByPendingChange(PlanPlace place)
+  {
+    foreach (ISystemChange change in pendingChanges)
+    {
+      bool isMadeHere = change switch
+      {
+        StartPlanChange start => start.Place == place,
+        EditPlanChange edit => edit.NewPlace == place && edit.Place != place,
+        MovePlanChange move => move.NewPlace == place,
+        _ => false,
+      };
+
+      if (isMadeHere)
+      {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  // A note write touches the plan file; when the folder was as last read just before, it's taken
+  // as read again just after, so the write doesn't look like another app's save.
+  private async Task KeepStampAcross(Func<Task> write)
+  {
+    bool wasCurrent = FolderPath is not null && LoadedStamp is not null && store.StampOf(FolderPath, PlanFilesToStamp()).Equals(LoadedStamp);
+    await write();
+    if (wasCurrent)
+    {
+      LoadedStamp = store.StampOf(FolderPath!, PlanFilesToStamp());
+    }
   }
 
   private string? ResolvedSharedCodeLocation()

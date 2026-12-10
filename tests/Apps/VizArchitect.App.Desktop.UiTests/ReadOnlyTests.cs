@@ -3,6 +3,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
 using VizArchitect.App.Fakes;
@@ -90,6 +91,34 @@ public class ReadOnlyTests
     Assert.False(CanRun(window, MainWindow.DeletePlanMenuItemName));
     Assert.True(CanRun(window, MainWindow.OpenPlanMenuItemName));
     Assert.True(CanRun(window, MainWindow.ClosePlanMenuItemName));
+  }
+
+  [AvaloniaFact]
+  public async Task ReadOnly_CommentStillWorks()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    ItemId ordersId = ItemId.Parse("orders");
+    ComponentDto[] components = { new ComponentDto(ordersId, "Orders", null, Array.Empty<BuildUnitDto>(), null) };
+    SystemDto shop = FakeOpenSystem.NewSystem().Current with { Components = components };
+    FakeOpenSystem openSystem = new FakeOpenSystem(shop, Path.GetFullPath("/systems/shop"), false);
+    PlanDto payments = new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), TwentyToEleven, TwentyToEleven, FakePlans.InPlansFolder(PlanId), null);
+    openSystem.StartWithPlans(payments);
+    openSystem.OpenPlanId = PlanId;
+    MainWindow window = await ShowWindowWith(openSystem, dialogs);
+    openSystem.LockBy(EditLockHolder.CliSession, TwentyToEleven);
+    Dispatcher.UIThread.RunJobs();
+    MapLevelViewModel level = ((MainWindowViewModel)window.DataContext!).Map!.Level;
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == ordersId.Value));
+    dialogs.AnswerComment("Why?");
+
+    // When
+    MapMenuItemViewModel comment = level.BoxMenuItems.Single(item => item.Header == MapText.Comment);
+    await ((IAsyncRelayCommand)comment.Command!).ExecuteAsync(null);
+
+    // Then
+    Assert.False(openSystem.CanEdit);
+    Assert.Single(openSystem.NoteWrites);
   }
 
   // A menu item in a closed menu never reads as enabled, so its bound command is asked instead.

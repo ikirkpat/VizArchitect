@@ -17,7 +17,8 @@ How to read the entries:
 - An item's ID uses `a-z`, `0-9` and `-`, and starts with a letter.
 - Every change saves straight away. Change commands take `--session <token>` (default:
   `VIZARCHITECT_SESSION`); without a session, the change holds the edit lock only while it runs.
-  See [guides/edit-lock.md](guides/edit-lock.md).
+  See [guides/edit-lock.md](guides/edit-lock.md). The `comment` commands are the exception: they
+  write straight to the plan file, take no edit lock and no `--session`.
 - Every command also takes `--plan <id|path>` (default: `VIZARCHITECT_PLAN`) and `--no-plan`. An
   ID names the plan with that ID in the system's plans folder; a value ending in `.vap` is a plan
   file anywhere, and with no `--system` it opens the system that file names. Under a plan, reads
@@ -967,6 +968,130 @@ step's change shows as `<member> step <key>`. **Plan only.**
 - **Takes:** the same arguments as its `remove`, `--session`.
 - **Prints:** `{}`
 - **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, or nothing to revert), `locked`.
+
+## Comments
+
+Comments are notes people and agents leave on a plan. A comment starts a thread, and others reply
+under it. A thread sits on one or more boxes and lines, inside one box, or inside the world view.
+Every `comment` command needs a plan (`--plan` or `VIZARCHITECT_PLAN`); with none, it fails as
+`rule`.
+
+A note write goes straight to the plan file. It takes no edit lock, so it works while the desktop
+app or a session holds the lock, and it has no `--session` (giving one fails as `usage`) and no
+save. A note written here is marked as an agent's (`isAgent: true`) and signed with your git
+email, or your login name when git has none. You can change or delete only your own notes: those
+written from the command line under that same name.
+
+`<thread>` is a thread's ID, as `comment list` prints it (`t-…`). `<note>` is a note's ID, as
+`comment show` prints it (`n-…`). A box or line is written the way `comment add` takes it:
+
+- a box as `system`, `component:<id>`, `build-unit:<component>/<id>`, `external-system:<id>`,
+  `package:<name>@<version>`, `package-group:<id>`, `node:<owner>#<key>` or
+  `"<member> step <key>"` (a step in a method flow; quote it, as it has spaces);
+- a line as `line:<pattern id>:<from box>-><to box>`, such as
+  `line:calls-out-to:build-unit:orders/api->build-unit:payments/api`. The pattern ID is the one
+  `patterns list` gives (not the pattern's name that `map show` prints). Quote it in the shell,
+  as `>` redirects output.
+
+The note's text (`--message`) is Markdown, and can't be blank.
+
+### `comment list`
+
+Lists the plan's threads, oldest first: where each is, who commented, how many replies it has and
+who wrote the last. A thread whose boxes and lines are all gone from the plan is left out. It
+prints no note text; read a thread with `comment show`.
+
+- **Takes:** `--on <box or line>` (only threads on it), `--waiting` (only threads waiting for an
+  agent: their last note wasn't written by an agent).
+- **Prints:** `{ threads: [{ id, on: [target], inside?, insideWorld?, author: { name, isAgent }, replyCount, lastReplyBy? }] }`.
+  `on` lists the boxes and lines the thread is on that are still in the plan; it's empty for a
+  thread inside a box or the world view. `inside` is the box a thread is inside, and
+  `insideWorld` is `true` for a thread inside the world view.
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, or the `--on` box or line isn't in
+  the plan).
+
+```console
+$ vizarchitect comment list --waiting --plan add-payments
+{ "ok": true, "planId": "add-payments", "planFile": "/home/me/systems/shop/plans/add-payments.vap", "result": { "threads": [
+  { "id": "t-3f9c2a41", "on": ["component:payments"], "author": { "name": "kim@example.com", "isAgent": false }, "replyCount": 0 } ] } }
+```
+
+### `comment show <thread>`
+
+Shows one thread: where it is, and every note in it, comment first.
+
+- **Takes:** `<thread>`.
+- **Prints:** `{ thread: { id, on: [target], inside?, insideWorld?, notes: [{ id, author: { name, isAgent }, writtenAt, editedAt?, text }] } }`.
+  `editedAt` is left out on a note that was never edited. `text` is the note's Markdown.
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, or no such thread).
+
+```console
+$ vizarchitect comment show t-3f9c2a41 --plan add-payments
+{ "ok": true, "planId": "add-payments", "planFile": "/home/me/systems/shop/plans/add-payments.vap", "result": { "thread": {
+  "id": "t-3f9c2a41", "on": ["component:payments"], "notes": [
+    { "id": "n-8b10d7e2", "author": { "name": "kim@example.com", "isAgent": false }, "writtenAt": "2026-12-01T09:30:00-05:00",
+      "text": "Should this be its own component, or part of **Orders**?" } ] } } }
+```
+
+### `comment add <targets>...`
+
+Starts a thread with a comment on one or more boxes and lines. With `--inside`, the thread goes
+inside the one box given instead, or inside the world view when no box is given.
+
+- **Takes:** `<targets>...` (the boxes and lines the comment is on; none with `--inside` for the
+  world view), `--message <markdown>` **required**, `--inside`.
+- **Prints:** `{}`
+- **Fails with:** `usage` (no box or line without `--inside`, more than one with `--inside`, a
+  line with `--inside`, or a box or line that can't be read), `folder`, `disk`, `rule` (no plan, a
+  blank message, or a box or line that isn't in the plan).
+
+```console
+$ vizarchitect comment add component:payments component:orders --message "These two share a database. Is that on purpose?" --plan add-payments
+{ "ok": true, "planId": "add-payments", "planFile": "/home/me/systems/shop/plans/add-payments.vap", "result": {} }
+```
+
+### `comment reply <thread>`
+
+Adds a reply at the end of a thread.
+
+- **Takes:** `<thread>`, `--message <markdown>` **required**.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, a blank message, or no such
+  thread).
+
+```console
+$ vizarchitect comment reply t-3f9c2a41 --message "Its own component: it talks to Stripe, and Orders shouldn't." --plan add-payments
+{ "ok": true, "planId": "add-payments", "planFile": "/home/me/systems/shop/plans/add-payments.vap", "result": {} }
+```
+
+### `comment edit <thread> <note>`
+
+Changes the text of one of your own notes and marks it edited (`editedAt`).
+
+- **Takes:** `<thread>`, `<note>`, `--message <markdown>` **required**.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, a blank message, no such thread or
+  note, or the note isn't yours).
+
+```console
+$ vizarchitect comment edit t-3f9c2a41 n-c41e09aa --message "Its own component: it's the only part that talks to Stripe." --plan add-payments
+{ "ok": true, "planId": "add-payments", "planFile": "/home/me/systems/shop/plans/add-payments.vap", "result": {} }
+```
+
+### `comment remove <thread> <note>`
+
+Deletes one of your own notes. Deleting a thread's comment (its first note) deletes the whole
+thread, replies and all.
+
+- **Takes:** `<thread>`, `<note>`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, no such thread or note, or the note
+  isn't yours).
+
+```console
+$ vizarchitect comment remove t-3f9c2a41 n-c41e09aa --plan add-payments
+{ "ok": true, "planId": "add-payments", "planFile": "/home/me/systems/shop/plans/add-payments.vap", "result": {} }
+```
 
 ## Sessions
 

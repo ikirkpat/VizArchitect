@@ -348,4 +348,26 @@ public static class ResultFields
       .Select(field => new ResultField(parentName + PathSeparator + field.Name, field.Meaning))
       .ToList();
   }
+
+  /// <summary><c>comment show</c>'s result.</summary>
+  public static readonly IReadOnlyList<ResultField> Thread = new[]
+  {
+    new ResultField("thread.id", CliText.ThreadIdField),
+    new ResultField("thread.on", CliText.ThreadOnField),
+    new ResultField("thread.inside", CliText.ThreadInsideField),
+    new ResultField("thread.insideWorld", CliText.ThreadInsideWorldField),
+    new ResultField("thread.notes", CliText.ThreadNotesField),
+  };
+
+  /// <summary><c>comment list</c>'s result.</summary>
+  public static readonly IReadOnlyList<ResultField> ThreadList = new[]
+  {
+    new ResultField("threads.id", CliText.ThreadIdField),
+    new ResultField("threads.on", CliText.ThreadOnField),
+    new ResultField("threads.inside", CliText.ThreadInsideField),
+    new ResultField("threads.insideWorld", CliText.ThreadInsideWorldField),
+    new ResultField("threads.author", CliText.ThreadAuthorField),
+    new ResultField("threads.replyCount", CliText.ThreadReplyCountField),
+    new ResultField("threads.lastReplyBy", CliText.ThreadLastReplyByField),
+  };
 }

@@ -20,8 +20,11 @@ public static class ServiceCollectionExtensions
   /// <c>ICodePlanningHelp</c> to plans.
   /// </summary>
   /// <param name="services">The container to register into.</param>
-  /// <param name="configure">Sets the options; <see cref="VizArchitectCoreOptions.CodeLocationSettingsFilePath"/> is required.</param>
-  /// <exception cref="ArgumentException">The settings file path isn't set.</exception>
+  /// <param name="configure">
+  /// Sets the options; <see cref="VizArchitectCoreOptions.CodeLocationSettingsFilePath"/> and
+  /// <see cref="VizArchitectCoreOptions.NoteAuthorFinder"/> are required.
+  /// </param>
+  /// <exception cref="ArgumentException">The settings file path or the note author finder isn't set.</exception>
   public static IServiceCollection AddVizArchitectCore(
     this IServiceCollection services,
     Action<VizArchitectCoreOptions> configure)
@@ -33,6 +36,11 @@ public static class ServiceCollectionExtensions
       throw new ArgumentException("The code location settings file path must be set.", nameof(configure));
     }
 
+    if (options.NoteAuthorFinder is null)
+    {
+      throw new ArgumentException("The note author finder must be set.", nameof(configure));
+    }
+
     JsonCodeLocationSettings codeLocationSettings = new JsonCodeLocationSettings(options.CodeLocationSettingsFilePath);
     FrontEnd frontEnd = options.FrontEnd;
     services.AddSingleton<ISystemFolderStore, JsonSystemFolderStore>();
@@ -42,6 +50,8 @@ public static class ServiceCollectionExtensions
     services.AddSingleton<IFolderWatcher, FileSystemFolderWatcher>();
     services.AddSingleton<IHeartbeat, PeriodicHeartbeat>();
     services.AddSingleton<IDiskProbe, FileSystemDiskProbe>();
+    services.AddSingleton(options.NoteAuthorFinder);
+    services.AddSingleton<IPlanNoteStore>(new JsonPlanNoteStore());
     JsonCodeEditorSettings codeEditorSettings = new JsonCodeEditorSettings(options.CodeEditorSettingsFilePathInUse());
     services.AddSingleton<ICodeEditorSettings>(codeEditorSettings);
     services.AddSingleton<IMachineSettings, MachineSettingsApi>();
@@ -64,7 +74,20 @@ public static class ServiceCollectionExtensions
     IFolderWatcher folderWatcher = provider.GetRequiredService<IFolderWatcher>();
     IHeartbeat heartbeat = provider.GetRequiredService<IHeartbeat>();
     IRecentPlans recentPlans = provider.GetRequiredService<IRecentPlans>();
-    return new OpenSystemPorts(store, settings, editLockStore, clock, folderWatcher, heartbeat, recentPlans, settingsFolderPath);
+    IPlanNoteStore noteStore = provider.GetRequiredService<IPlanNoteStore>();
+    INoteAuthorFinder noteAuthorFinder = provider.GetRequiredService<INoteAuthorFinder>();
+
+    return new OpenSystemPorts(
+      store,
+      settings,
+      editLockStore,
+      clock,
+      folderWatcher,
+      heartbeat,
+      recentPlans,
+      noteStore,
+      noteAuthorFinder,
+      settingsFolderPath);
   }
 
   private static SystemSessions SessionsFrom(IServiceProvider provider, FrontEnd frontEnd)

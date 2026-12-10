@@ -365,4 +365,34 @@ public static class MapText
 
   /// <summary>What a level says when Diffs Only hid every box on it.</summary>
   public const string DiffsOnlyEmptyHint = "Nothing in this plan changes here.";
+
+  /// <summary>Starts a comment thread in the open plan: on the boxes and lines selected, or inside the level shown.</summary>
+  public const string Comment = "Comment";
+
+  /// <summary>How an agent's note names its author; {0} is the email or login name.</summary>
+  public const string AgentAuthorFormat = "agent ({0})";
+
+  /// <summary>Says a note was edited; {0} is when.</summary>
+  public const string EditedFormat = "edited {0}";
+
+  /// <summary>How a note's times are shown, in this machine's time.</summary>
+  public const string NoteTimeFormat = "yyyy-MM-dd HH:mm";
+
+  /// <summary>The button that adds the reply typed under an open thread.</summary>
+  public const string Reply = "Reply";
+
+  /// <summary>The hint in an open thread's empty reply box.</summary>
+  public const string ReplyHint = "Reply… (Markdown)";
+
+  /// <summary>The button that starts editing one of this app's own notes.</summary>
+  public const string EditNote = "Edit";
+
+  /// <summary>The button that saves an edited note.</summary>
+  public const string SaveNote = "Save";
+
+  /// <summary>The button that stops editing a note without saving.</summary>
+  public const string CancelEditNote = "Cancel";
+
+  /// <summary>The button that deletes one of this app's own notes.</summary>
+  public const string DeleteNote = "Delete";
 }

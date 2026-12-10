@@ -34,12 +34,20 @@ that start at it, in the same shape as the system's links, and one `plans/<name>
 file can also be kept anywhere outside the folder)
 (`.vap`, short for "VizArchitect Plan"): its ID, the path of the system file from the plan file
 (`systemFile`, such as `../shop.vas`, rewritten when a new system ID renames the system file), title, description, links, created and updated times, and its entries (one per item the
-plan adds, removes or changes, naming the item as the actual state does). The system file's format
+plan adds, removes or changes, naming the item as the actual state does), and its threads
+(`threads`: one per thread, with its ID, its place (the items it's on, each a plan item or a line
+between two items with a pattern, or the item it's inside, or the world view), and its notes in
+order, each with its ID, Markdown text, author name, whether an agent wrote it, and when it was
+written and last edited). The system file's format
 version is 7, which adds `package-groups/`; folders written as version 1 to 4 still open, with no
 generated code, and folders without `plans/` or `package-groups/` still open. Folders with only
 `system.json` (from before the `.vas` file) aren't system folders. All files are indented JSON. Written by `JsonSystemFolderStore` (`src/Core/VizArchitect.Core/Storage/`) by the desktop on
 File → Save and by the command-line app after each change command, and only by the holder of the
 edit lock; only the files the changes touch are written, each through a temporary file and a move.
+Threads are the exception: either app writes them right away, without the edit lock, through
+`JsonPlanNoteStore`; every write of a plan file rereads its threads and writes only if the file
+didn't change since, retrying up to 5 times (`PlanFileRetry`). A plan file with no `threads` reads
+as having none.
 Read when the system is opened, and by the command-line app on every command. Also holds
 `.vizarchitect.lock` while an app holds the system's edit lock: a JSON record of the holder
 (`desktop`, `cli-session` or `cli-command`), its ID, machine, since and last activity, written by
@@ -108,3 +116,10 @@ and line, on Open in Editor (`ProcessCodeEditorLauncher` in
 `src/Apps/VizArchitect.App.Desktop/Launching/`), and never talks to it afterwards. Not found or
 not startable → an error message pointing to Edit → Code Editor…. Used by
 VizArchitect.App.Desktop.
+
+### git
+The user's own git, if installed. Each app starts it (`git -C <code location> config user.email`,
+then `git config --global user.email`) to name a note's author (`GitNoteAuthorFinder` in
+`src/Apps/VizArchitect.App.Desktop/Launching/` and `src/Apps/VizArchitect.App.Cli/Running/`).
+Read only, with a 2-second timeout; missing git or no email falls back to the login name. Used by
+VizArchitect.App.Desktop and VizArchitect.App.Cli.

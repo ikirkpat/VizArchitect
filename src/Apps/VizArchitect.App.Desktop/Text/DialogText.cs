@@ -349,4 +349,19 @@ public static class DialogText
 
   /// <summary>The editor picker's entry for an editor given by its command.</summary>
   public const string OtherEditorName = "Other…";
+
+  /// <summary>The Comment dialog's title.</summary>
+  public const string CommentTitle = "Comment";
+
+  /// <summary>Says what the Comment dialog's text box takes.</summary>
+  public const string CommentHint = "Write your comment. Markdown is shown formatted.";
+
+  /// <summary>The title of the question asked before deleting a thread's comment.</summary>
+  public const string DeleteThreadTitle = "Delete comment";
+
+  /// <summary>Asked before deleting a thread's comment, which deletes its replies too.</summary>
+  public const string DeleteThreadQuestion = "Delete this comment and every reply to it? This can't be undone.";
+
+  /// <summary>The button that deletes the thread.</summary>
+  public const string DeleteThreadConfirm = "Delete";
 }

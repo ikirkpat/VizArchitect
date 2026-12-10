@@ -26,6 +26,7 @@ This folder is in the project at `docs/cli/`, and ships beside the `vizarchitect
 | [guides/change-the-system.md](guides/change-the-system.md) | Make one change, or several in a session; what to do when a change fails. |
 | [guides/read-code.md](guides/read-code.md) | Set the code location and code paths, read code, check for problems, find a box's file and line. |
 | [guides/plans.md](guides/plans.md) | Start a plan, sketch changes and code under it, see its changes, revert them, and fix changes that no longer line up. |
+| [guides/comments.md](guides/comments.md) | Read and answer the comments on a plan: list threads, read one, start one on boxes, lines or inside a box, reply, and change or delete your own notes. |
 | [guides/edit-lock.md](guides/edit-lock.md) | How the two apps take turns, sessions, and what to do about a `locked` failure. |
 
 `vizarchitect describe` gives the same command details as `commands.md`, as JSON, straight from

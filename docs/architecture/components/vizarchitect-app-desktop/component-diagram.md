@@ -14,12 +14,13 @@ flowchart TB
     subgraph VIEWS["Views  (Views/, Map/)"]
         Windows["Windows & dialogs\nMainWindow, SystemMapView,\nItemDetailsDialog, CodeLocationDialog, RenameDialog,\nBuildUnitDialog, CodePathDialog, CodePathField,\nMessageDialog, UnsavedChangesDialog"]
         Text["UI text\nWindowText, MapText, DialogText, ToastText"]
-        Canvas["Map drawing\nMapCanvas, LevelScreenState, MapViewport,\nBoxPlacements, GroupLayout, PackageDrop"]
+        Canvas["Map drawing\nMapCanvas, LevelScreenState, MapViewport,\nBoxPlacements, GroupLayout, PackageDrop,\nCommentMarkerLayout, CommentLayer"]
     end
 
     subgraph VMS["View Models  (ViewModels/)"]
         MainVm["Main window & map (GenerateCode, CodeMapFor)\nMainWindowViewModel, SystemMapViewModel,\nMapLevelViewModel (System / Component),\nMapBoxViewModel, UnsavedWorkGuard,\nPackageGroupMenu, ToastWording"]
         Selection["MapSelection\none per level: selected boxes and lines"]
+        CommentVms["Comments\nCommentMenu, CommentThreadsViewModel, ThreadMatch,\nCommentThreadViewModel, NoteViewModel,\nCommentDialogViewModel"]
         PlanVms["Plan panels\nPlanChangesViewModel, PaletteViewModel,\nPlanItemDetailsViewModel"]
         DialogVms["Dialog view models\nRuleCheckedDialogViewModel, ItemDetailsDialogViewModel,\nNewSystem/SystemDetails/Component/\nCodeLocation/Rename (Component, BuildUnit)/\nBuildUnit/CodePath, CodePathField,\nPackageGroup, RenamePackageGroup"]
     end
@@ -33,6 +34,7 @@ flowchart TB
 
     subgraph LAUNCH["Launching  (Launching/)"]
         Launcher["ICodeEditorLauncher\nProcessCodeEditorLauncher, KnownCodeEditors"]
+        AuthorFinder["GitNoteAuthorFinder\nIGitConfig, ProcessGitConfig\n(the app's INoteAuthorFinder)"]
     end
 
     subgraph API["VizArchitect.Core.Api  (src/Core/VizArchitect.Core.Api)"]
@@ -64,12 +66,14 @@ flowchart TB
     subgraph EXT["External packages"]
         Avalonia["Avalonia 12 + Fluent theme\n(external)"]
         Toolkit["CommunityToolkit.Mvvm\n(external)"]
+        Markdown["Markdown.Avalonia.Tight\n(external)"]
     end
 
     SystemFolder[("System folder\n<system-id>.vas, components/*.json,\nbuild-units/*.json, code/*.json,\nexternal-packages/*.json, package-groups/*.json,\nplans/*.vap")]
     UserCode[("The user's code\n.csproj + .cs, read only")]
     MachineSettings[("Machine settings\napp-data/VizArchitect/code-locations.json")]
     CodeEditor[["Architect's code editor\n(separate process)"]]
+    Git[["git\n(optional; author's email)"]]
 
     Composition -->|"creates"| MainVm
     Composition -->|"creates"| Windows
@@ -103,6 +107,14 @@ flowchart TB
     MainVm -->|"creates"| PlanVms
     PlanVms -->|"PlanChanges, RevertPlanItem,\nPlanningHelpFor, plan edits"| ApiPorts
     Launcher -.->|"starts a process with file + line"| CodeEditor
+    MainVm -->|"each level holds"| CommentVms
+    CommentVms -->|"ThreadsOn, StartThread, Reply,\nEditNote, RemoveNote"| ApiPorts
+    CommentVms -.->|"listens to IOpenSystem.NotesChanged"| ApiPorts
+    CommentVms -->|"AskComment, Confirm"| DialogPort
+    Canvas -->|"markers toggle threads"| CommentVms
+    Composition -->|"creates, passes as NoteAuthorFinder"| AuthorFinder
+    Adapters -->|"via INoteAuthorFinder"| AuthorFinder
+    AuthorFinder -.->|"starts git config user.email"| Git
     Composition -->|"creates"| Launcher
     Adapters -.->|"implements"| ApiPorts
     Adapters --> Sessions
@@ -114,6 +126,7 @@ flowchart TB
     Store -->|"read on open, write on Save"| SystemFolder
     Settings -->|"read on open, write right away"| MachineSettings
     Windows -.-> Avalonia
+    Windows -.-> Markdown
     MainVm -.-> Toolkit
     DialogVms -.-> Toolkit
 ```
@@ -123,9 +136,9 @@ flowchart TB
 - Only Core and the C# adapter are in the dependency injection container (`AddVizArchitectCore`, `AddCSharpCodeAdapter`). `App.CreateMainWindow` (`App.axaml.cs`) builds the app's own pieces with `new`; tests build the same pieces with fakes of `VizArchitect.Core.Api` instead.
 - The app references `VizArchitect.Core` only for `AddVizArchitectCore`; the boundary is a convention, not enforced by visibility.
 - The app references `VizArchitect.CodePort.Net` only for `AddCSharpCodeAdapter`; all work with the adapter goes through Core.
-- `Launching/` is the only place the app starts another program: the code editor, which it never talks to after starting it. Core's `CodeSpotFinder` and the code editor settings file (`code-editor.json`) sit behind `IOpenSystem.CodeMapFor` and `IMachineSettings` and are left out of the Core box to keep the diagram readable.
+- `Launching/` is the only place the app starts another program: the code editor, which it never talks to after starting it, and `git`, which `GitNoteAuthorFinder` asks for the user's email (Core calls it through `INoteAuthorFinder`, the one port the app implements for Core). Core's `CodeSpotFinder` and the code editor settings file (`code-editor.json`) sit behind `IOpenSystem.CodeMapFor` and `IMachineSettings` and are left out of the Core box to keep the diagram readable.
 - Nothing in the app writes files itself. Every read and write of the system folder and the settings file goes through `VizArchitect.Core.Api` to `VizArchitect.Core`.
-- The system folder isn't written until File → Save. The machine settings file is written as soon as the user sets this machine's code location.
+- The system folder isn't written until File → Save, except a plan file's comment threads, which Core writes right away, without the edit lock. The machine settings file is written as soon as the user sets this machine's code location.
 - `GroupLayout` only places the boxes; `MapCanvas` draws them itself. Box positions are not saved.
 
 ## Request Flow Example — Add a component from the right-click menu, then File → Save

@@ -41,13 +41,14 @@ product from outside. Each run is one command; it prints one answer to standard 
 
 - **Commands are `<group> <verb>`.** Each item group is a command (`system`, `component`,
   `build-unit`, `external-system`, `link`, `code`, `package`, `package-group`, `code-location`, `map`,
-  `patterns`) with verbs under it (`list`, `show`, `add`, `edit`, `remove`, and a few of its own).
+  `patterns`, `comment`) with verbs under it (`list`, `show`, `add`, `edit`, `remove`, and a few of its own).
   `join` and `leave` are used only by `package-group`, for moving packages in and out of a group
   ([decision D4](../../../../specs/014-external-package-groups/architecture/decisions/cli-membership/question.md)). A few stand alone:
   `describe`, `find`, `lock`, `unlock`. The `flow` group (`show`, `add`, `edit`, `move`,
   `remove`, `revert`) takes a member box (`node:<owner>#<code key>`) as its first argument and,
   for a verb on one step (`edit`, `move`, `remove`, `revert`), the step key second; a step's condition or keyword is `--step-text`, since `--text` already asks for
-  readable output.
+  readable output. In the same way, a note's Markdown text in the `comment` group (`list`, `show`,
+  `add`, `reply`, `edit`, `remove`) is `--message`.
 - **An item's identity is positional; everything else is an option.** The IDs that pick the item
   are arguments (`build-unit edit <component> <id>`); its fields are options (`--name`,
   `--description`, `--code-path`). An `edit` keeps any field left out; an empty value clears an
@@ -74,7 +75,8 @@ product from outside. Each run is one command; it prints one answer to standard 
   `system`, `component:<id>`, `build-unit:<component>/<id>`, `package:<name>@<version>`,
   `node:<owner>#<code key>`, and, for link ends, `external-system:<id>`. A box a command prints can
   be passed straight back to `map show --open` or `--scope`. A flow step a plan changes is written
-  `<member> step <key>`.
+  `<member> step <key>`. A comment on a line names it `line:<pattern-id>:<from>-><to>`, each end a
+  box.
 - **Every answer has one shape:** `{ "ok": true, "result": <result> }` or
   `{ "ok": false, "error": { "kind", "message", "lock"? } }`, camelCase, nulls left out. A list
   result is wrapped in an object named for what it holds (`{ "components": [...] }`), a single item
@@ -93,7 +95,8 @@ product from outside. Each run is one command; it prints one answer to standard 
 Exceptions: `system create` takes the new folder as an argument instead of `--system`, and names the system
 file after the system's ID;
 `code-location set --machine` and `code-location pick` change only this machine's settings, so
-they don't save the system and take no edit lock. `man` prints the man page's roff text, not a
+they don't save the system and take no edit lock. `comment` writes save straight away and take no
+edit lock or `--session`, so they never fail as `locked`; every `comment` command needs a plan. `man` prints the man page's roff text, not a
 JSON answer, unless `--json` is given; its failures are JSON as usual (decision D2 of
 `specs/010-cli-reference-docs`).
 

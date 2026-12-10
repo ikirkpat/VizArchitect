@@ -153,6 +153,15 @@ public sealed class AvaloniaDialogService : IDialogService
   }
 
   /// <inheritdoc />
+  public async Task<string?> AskComment()
+  {
+    CommentDialogViewModel dialog = new CommentDialogViewModel();
+    CommentDialog window = new CommentDialog(dialog);
+    bool? isConfirmed = await window.ShowDialog<bool?>(getOwner());
+    return isConfirmed == true ? dialog.Text : null;
+  }
+
+  /// <inheritdoc />
   public async Task<bool> ShowDialog(object dialogViewModel)
   {
     Window dialog = CreateDialogFor(dialogViewModel);

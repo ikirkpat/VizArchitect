@@ -15,7 +15,11 @@ public class ServiceCollectionExtensionsTests
     // Given
     ServiceCollection services = new ServiceCollection();
     string settingsPath = Path.Combine(Path.GetTempPath(), "never-written", "code-locations.json");
-    services.AddVizArchitectCore(options => options.CodeLocationSettingsFilePath = settingsPath);
+    services.AddVizArchitectCore(options =>
+    {
+      options.CodeLocationSettingsFilePath = settingsPath;
+      options.NoteAuthorFinder = FakeNoteAuthorFinder.Person();
+    });
     using ServiceProvider provider = services.BuildServiceProvider();
 
     // When
@@ -35,7 +39,11 @@ public class ServiceCollectionExtensionsTests
     // Given
     ServiceCollection services = new ServiceCollection();
     string settingsPath = Path.Combine(Path.GetTempPath(), "never-written", "code-locations.json");
-    services.AddVizArchitectCore(options => options.CodeLocationSettingsFilePath = settingsPath);
+    services.AddVizArchitectCore(options =>
+    {
+      options.CodeLocationSettingsFilePath = settingsPath;
+      options.NoteAuthorFinder = FakeNoteAuthorFinder.Person();
+    });
     using ServiceProvider provider = services.BuildServiceProvider();
 
     // When
@@ -53,7 +61,11 @@ public class ServiceCollectionExtensionsTests
     // Given
     ServiceCollection services = new ServiceCollection();
     string settingsPath = Path.Combine(Path.GetTempPath(), "never-written", "code-locations.json");
-    services.AddVizArchitectCore(options => options.CodeLocationSettingsFilePath = settingsPath);
+    services.AddVizArchitectCore(options =>
+    {
+      options.CodeLocationSettingsFilePath = settingsPath;
+      options.NoteAuthorFinder = FakeNoteAuthorFinder.Person();
+    });
     using ServiceProvider provider = services.BuildServiceProvider();
 
     // When
@@ -70,7 +82,11 @@ public class ServiceCollectionExtensionsTests
     ServiceCollection services = new ServiceCollection();
     string settingsPath = Path.Combine(Path.GetTempPath(), "never-written", "code-locations.json");
     services.AddSingleton<ICodeAdapter, FakeCodeAdapter>();
-    services.AddVizArchitectCore(options => options.CodeLocationSettingsFilePath = settingsPath);
+    services.AddVizArchitectCore(options =>
+    {
+      options.CodeLocationSettingsFilePath = settingsPath;
+      options.NoteAuthorFinder = FakeNoteAuthorFinder.Person();
+    });
     using ServiceProvider provider = services.BuildServiceProvider();
     ISystemSessions sessions = provider.GetRequiredService<ISystemSessions>();
 
@@ -80,5 +96,19 @@ public class ServiceCollectionExtensionsTests
     // Then
     LanguageAdapterDto adapter = Assert.Single(openSystem.LanguageAdapters);
     Assert.Equal("C#", adapter.Name);
+  }
+
+  [Fact]
+  public void AddVizArchitectCore_WithoutNoteAuthorFinder_ThrowsArgumentException()
+  {
+    // Given
+    ServiceCollection services = new ServiceCollection();
+    string settingsPath = Path.Combine(Path.GetTempPath(), "never-written", "code-locations.json");
+
+    // When
+    void Add() => services.AddVizArchitectCore(options => options.CodeLocationSettingsFilePath = settingsPath);
+
+    // Then
+    Assert.Throws<ArgumentException>(Add);
   }
 }

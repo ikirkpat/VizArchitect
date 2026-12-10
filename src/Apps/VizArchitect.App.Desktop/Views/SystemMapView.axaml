@@ -138,6 +138,7 @@
             <ContextMenu x:Name="LineMenu" ItemsSource="{Binding Level.LineMenuItems}" />
           </map:MapCanvas.LineMenu>
         </map:MapCanvas>
+        <map:CommentLayer x:Name="CommentLayer" Map="{Binding #Canvas}" ClipToBounds="True" />
         <TextBlock x:Name="EmptyHint"
                    Text="{Binding Level.ShownEmptyHint}"
                    IsVisible="{Binding Level.IsEmpty}"

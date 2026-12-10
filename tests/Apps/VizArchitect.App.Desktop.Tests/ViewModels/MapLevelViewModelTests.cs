@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
@@ -218,7 +219,7 @@ public class MapLevelViewModelTests
     level.Selection.Replace(new[] { OrdersId.Value, BillingId.Value }, Array.Empty<MapLineViewModel>());
 
     // Then
-    Assert.Equal(level.SelectionMenuItems.Select(item => item.Header), level.BoxMenuItems.Select(item => item.Header));
+    Assert.Equal(level.SelectionMenuItems.Select(item => item.Header).Append(MapText.Comment), level.BoxMenuItems.Select(item => item.Header));
     Assert.Contains(level.BoxMenuItems, item => item.Header == MapText.RemoveSelected);
     Assert.DoesNotContain(level.BoxMenuItems, item => item.Header == MapText.RevertChange);
   }
@@ -467,7 +468,105 @@ public class MapLevelViewModelTests
 
   // A shop whose components are named by the lines' ends, with those lines on its System level as
   // Core gives it; with a plan open or not.
-  private static FakeOpenSystem ShopWithLines(bool planIsOpen, params (string From, string To)[] lines)
+  [Fact]
+  public async Task CommentOnSelection_StartsOneThreadOnEverySelectedBoxAndLine()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithLines(true, ("orders", "billing"));
+    openSystem.IntegrationPatterns = openSystem.IntegrationPatterns.Append(new IntegrationPatternDto(ItemId.Parse("references"), "references code in")).ToList();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerComment("Why?");
+    SystemLevelViewModel level = CommentMenuTests.LevelOn(openSystem, dialogs);
+    level.Selection.Replace(new[] { "orders", "billing" }, level.Lines);
+
+    // When
+    await ((IAsyncRelayCommand)CommentMenuTests.CommentItem(level.BoxMenuItems).Command).ExecuteAsync(null);
+
+    // Then
+    PlanItemRef orders = PlanItemRef.ForComponent(OrdersId);
+    PlanItemRef billing = PlanItemRef.ForComponent(BillingId);
+    NoteTargetRef[] targets =
+    {
+      NoteTargetRef.ForItem(orders),
+      NoteTargetRef.ForItem(billing),
+      NoteTargetRef.ForLine(new NoteLineRef(orders, billing, ItemId.Parse("references"))),
+    };
+    NoteWrite write = Assert.Single(openSystem.NoteWrites);
+    Assert.Equal(new object?[] { ThreadPlaceDto.OnItems(targets), "Why?" }, write.Arguments);
+  }
+
+  [Fact]
+  public async Task CommentOnEmptySpace_StartsAnInsideThreadOnTheScope()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithLines(true, ("orders", "billing"));
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerComment("About the system");
+    SystemLevelViewModel level = CommentMenuTests.LevelOn(openSystem, dialogs);
+
+    // When
+    await ((IAsyncRelayCommand)CommentMenuTests.CommentItem(level.MapMenuItems).Command).ExecuteAsync(null);
+
+    // Then
+    NoteWrite write = Assert.Single(openSystem.NoteWrites);
+    Assert.Equal(ThreadPlaceDto.InsideOf(PlanItemRef.ForSystem(openSystem.Current.Id)), write.Arguments[0]);
+  }
+
+  [Fact]
+  public async Task Comment_DialogCancelled_WritesNothing()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithLines(true, ("orders", "billing"));
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerComment(null);
+    SystemLevelViewModel level = CommentMenuTests.LevelOn(openSystem, dialogs);
+    level.Selection.Replace(CommentMenuTests.BoxOf(level, "orders"));
+
+    // When
+    await ((IAsyncRelayCommand)CommentMenuTests.CommentItem(level.BoxMenuItems).Command).ExecuteAsync(null);
+
+    // Then
+    Assert.Empty(openSystem.NoteWrites);
+  }
+
+  [Fact]
+  public async Task Comment_StartFails_ShowsTheError()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithLines(true, ("orders", "billing"));
+    openSystem.FailNextWith("The plan file is being written by another app; try again.");
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerComment("Why?");
+    SystemLevelViewModel level = CommentMenuTests.LevelOn(openSystem, dialogs);
+    level.Selection.Replace(CommentMenuTests.BoxOf(level, "orders"));
+
+    // When
+    await ((IAsyncRelayCommand)CommentMenuTests.CommentItem(level.BoxMenuItems).Command).ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(new[] { "The plan file is being written by another app; try again." }, dialogs.ErrorsShown);
+  }
+
+  [Fact]
+  public void Reload_ReadsThreadsOnInTheBackground()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithLines(true, ("orders", "billing"));
+    openSystem.RaiseNotesChanged(CommentThreadsViewModelTests.ThreadOn("t-1", NoteTargetRef.ForItem(PlanItemRef.ForComponent(OrdersId))));
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(runner));
+    bool isReadYet = level.Comments.Threads.Count > 0;
+
+    // When
+    runner.FinishWork();
+
+    // Then
+    Assert.False(isReadYet);
+    Assert.False(level.IsBusy);
+    Assert.Single(level.Comments.Threads);
+  }
+
+  internal static FakeOpenSystem ShopWithLines(bool planIsOpen, params (string From, string To)[] lines)
   {
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, false);
     List<string> ids = lines.SelectMany(line => new[] { line.From, line.To }).Distinct().ToList();
@@ -517,7 +616,7 @@ public class MapLevelViewModelTests
     return openSystem;
   }
 
-  private static FakeOpenSystem ShopWithAPlanOpen()
+  internal static FakeOpenSystem ShopWithAPlanOpen()
   {
     PlanStatusDto renamed = new PlanStatusDto(new[] { PlanStatus.Renamed }, null);
     PlanStatusDto unchanged = new PlanStatusDto(new[] { PlanStatus.Unchanged }, null);

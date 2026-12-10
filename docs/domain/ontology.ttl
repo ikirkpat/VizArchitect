@@ -118,7 +118,7 @@
 # Planning
 :Plan a owl:Class ;
     rdfs:label "Plan" ;
-    rdfs:comment "A named set of proposed changes to one system, kept in a plan file (in its system folder by default, or anywhere a planner saves it) as a difference from its actual state, which a planner starts, changes and deletes and a reviewer opens to see the system as if the changes were built." .
+    rdfs:comment "A named set of proposed changes to one system, kept in a plan file (in its system folder by default, or anywhere a planner saves it) as a difference from its actual state, which a planner starts, changes and deletes and a reviewer opens to see the system as if the changes were built and to comment on it." .
 
 :PlanChange a owl:Class ;
     rdfs:label "Plan Change" ;
@@ -128,6 +128,25 @@
     rdfs:label "Recent Plans" ;
     rdfs:comment "The plan files kept outside a system's plans folder that this machine opened, started, saved or copied most recently for that system, up to 10, listed with the system's plans by both apps." .
 
+# Planning/Feedback
+:Comment a owl:Class ;
+    rdfs:subClassOf :Note ;
+    rdfs:label "Comment" ;
+    rdfs:comment "The note that starts a thread, made on one or more nodes and connections of a plan, or inside the node or world view being viewed." .
+
+:Note a owl:Class ;
+    rdfs:label "Note" ;
+    rdfs:comment "A piece of feedback written in a plan, a comment or a reply, holding its Markdown text, its author (an email or login name, and whether an agent or a person wrote it), when it was written and when it was last edited." .
+
+:Reply a owl:Class ;
+    rdfs:subClassOf :Note ;
+    rdfs:label "Reply" ;
+    rdfs:comment "A note added to the end of a thread, answering the notes before it." .
+
+:Thread a owl:Class ;
+    rdfs:label "Thread" ;
+    rdfs:comment "A conversation kept in a plan, made of one comment and its replies in the order they were written, shown only while at least one of its comment's nodes or connections can still be found." .
+
 # Storage
 :CodeLocation a owl:Class ;
     rdfs:label "Code Location" ;
@@ -135,11 +154,11 @@
 
 :EditLock a owl:Class ;
     rdfs:label "Edit Lock" ;
-    rdfs:comment "Which app may change a system right now: one app at a time holds it, and while one does, every other app can only read the system." .
+    rdfs:comment "Which app may change a system right now: one app at a time holds it, and while one does, every other app can only read the system and add, edit or delete notes on a plan." .
 
 :PlanFile a owl:Class ;
     rdfs:label "Plan File" ;
-    rdfs:comment "The .vap file that holds one plan, kept in its system folder's plans folder or anywhere a planner saves it, pointing by a relative path to the system file it belongs to, which is only the default system to open it with." .
+    rdfs:comment "The .vap file that holds one plan and its threads, kept in its system folder's plans folder or anywhere a planner saves it, pointing by a relative path to the system file it belongs to, which is only the default system to open it with." .
 
 :SystemFile a owl:Class ;
     rdfs:label "System File" ;
@@ -307,6 +326,11 @@
     rdfs:label "has many" ;
     rdfs:domain :CodeFolder ;
     rdfs:range :TargetIntegrationPoint .
+
+:commentIsOnIntegration a owl:ObjectProperty ;
+    rdfs:label "is on" ;
+    rdfs:domain :Comment ;
+    rdfs:range :Integration .
 
 :controlsWhoMayChangePlan a owl:ObjectProperty ;
     rdfs:label "controls who may change" ;
@@ -573,6 +597,11 @@
     rdfs:domain :BuildUnit ;
     rdfs:range :TargetIntegrationPoint .
 
+:hasThread a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :Plan ;
+    rdfs:range :Thread .
+
 :holdsActualState a owl:ObjectProperty ;
     rdfs:label "holds one" ;
     rdfs:domain :SystemFolder ;
@@ -602,6 +631,11 @@
     rdfs:label "holds one" ;
     rdfs:domain :SystemFolder ;
     rdfs:range :SystemFile .
+
+:holdsThread a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :PlanFile ;
+    rdfs:range :Thread .
 
 :innerFunctionHoldsDecisions a owl:ObjectProperty ;
     rdfs:label "holds" ;
@@ -868,6 +902,11 @@
     rdfs:domain :LanguageAdapter ;
     rdfs:range :CodeLocation .
 
+:replyAnswersComment a owl:ObjectProperty ;
+    rdfs:label "answers" ;
+    rdfs:domain :Reply ;
+    rdfs:range :Comment .
+
 :startsAtBuildUnit a owl:ObjectProperty ;
     rdfs:label "starts at" ;
     rdfs:domain :Integration ;
@@ -907,6 +946,26 @@
     rdfs:label "has many" ;
     rdfs:domain :System ;
     rdfs:range :TargetIntegrationPoint .
+
+:takesAuthorFromCodeLocation a owl:ObjectProperty ;
+    rdfs:label "takes its author from" ;
+    rdfs:domain :Note ;
+    rdfs:range :CodeLocation .
+
+:threadHasComment a owl:ObjectProperty ;
+    rdfs:label "has one" ;
+    rdfs:domain :Thread ;
+    rdfs:range :Comment .
+
+:threadHasNotes a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :Thread ;
+    rdfs:range :Note .
+
+:threadHasReplies a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :Thread ;
+    rdfs:range :Reply .
 
 :tryBlockHoldsDecisions a owl:ObjectProperty ;
     rdfs:label "holds" ;

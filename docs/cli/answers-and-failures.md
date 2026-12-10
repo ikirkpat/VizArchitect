@@ -87,6 +87,7 @@ Which failures each command can give:
 | Changes: `system edit`, `plan start`, every `add`, `edit`, `move`, `remove` and `revert`, `package-group join` and `leave`, `code generate`, `code refresh-all`, `code grouping`, `code-location set` | `usage`, `folder`, `disk`, `rule`, `locked` |
 | `system create` | `usage`, `disk`, `rule` |
 | `lock` | `usage`, `folder`, `disk`, `locked` |
+| Comments: every `comment` command | `usage`, `folder`, `disk`, `rule` (no plan open, a blank message, a thread, note, box or line named that isn't in the plan, or a note that isn't yours). Never `locked`: comments take no edit lock. |
 
 A build unit whose code can't be read is **not** a failure: `code generate` and
 `code refresh-all` still work, and the build unit's `codeProblem` says why.
@@ -109,6 +110,7 @@ Scopes, boxes and link ends are written as text, the same way going in and comin
 | `package-in-group:<package name>` | A package's place in a package group (plan change entries only). |
 | `link:<source>-><target>` | A link, by its two ends in the forms above (plan change entries only). |
 | `<member> step <key>` | A step in a member's method flow: the member as a `node:` box, and the step's key as `flow show` prints it (plan change entries only). Pass the two parts to `flow revert <member> <step>`. |
+| `line:<pattern id>:<from box>-><to box>` | A line on the map, by the ID of the pattern it follows (as `patterns list` gives it) and its two boxes in the forms above (comments only). |
 
 ## Results
 
@@ -116,7 +118,8 @@ Scopes, boxes and link ends are written as text, the same way going in and comin
 
 `component remove`, `build-unit remove`, `external-system remove`, `link remove`, `code remove`,
 `package remove`, `package-group remove`, `package-group leave`, `flow add`, `flow edit`,
-`flow move`, `flow remove`, every `revert` but `plan revert`, and `unlock` have nothing to report. Run `flow show` to
+`flow move`, `flow remove`, every `revert` but `plan revert`, `comment add`, `comment reply`,
+`comment edit`, `comment remove` and `unlock` have nothing to report. Run `flow show` to
 see a flow step change.
 
 ### System details
@@ -382,6 +385,31 @@ The `rule` failures the `package-group` commands give:
 | Field | Meaning |
 |---|---|
 | `codeGrouping` | How code is grouped on the map now: `namespace` or `folder`. |
+
+### Threads
+
+`comment list` and `comment show`.
+
+```text
+{ threads: [{ id, on: [target], inside?, insideWorld?, author: { name, isAgent }, replyCount, lastReplyBy? }] }
+{ thread: { id, on: [target], inside?, insideWorld?, notes: [{ id, author: { name, isAgent }, writtenAt, editedAt?, text }] } }
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | The thread's ID (`t-…`), which `comment show`, `reply`, `edit` and `remove` take. |
+| `on` | Each box and line the comment is on that's in the plan now, written as `comment add` takes them. Empty for a thread inside a box or the world view. |
+| `inside` | For a thread inside a box, the box. Left out otherwise. |
+| `insideWorld` | `true` for a thread inside the world view. Left out otherwise. |
+| `author` | `comment list` only: who wrote the comment. `name` is a git email or login name; `isAgent` is `true` when it was written from the command line. |
+| `replyCount` | `comment list` only: how many replies the thread has. |
+| `lastReplyBy` | `comment list` only: who wrote the last reply, as `author`. Left out when there are none. |
+| `notes` | `comment show` only: every note, comment first. |
+| `notes.id` | The note's ID (`n-…`), which `comment edit` and `remove` take. |
+| `notes.author` | Who wrote it, as `author`. |
+| `notes.writtenAt` | When it was written. |
+| `notes.editedAt` | When it was last edited. Left out when it never was. |
+| `notes.text` | The note's text, in Markdown. |
 
 ### Session
 

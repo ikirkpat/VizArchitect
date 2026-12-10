@@ -26,7 +26,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   {
     this.openComponent = openComponent;
 
-    MapMenuItems = new[]
+    LevelMapMenuItems = new[]
     {
       new MapMenuItemViewModel(MapText.AddComponent, AddComponentCommand),
     };
@@ -45,7 +45,11 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
-  public override IReadOnlyList<MapMenuItemViewModel> MapMenuItems { get; }
+  protected override IReadOnlyList<MapMenuItemViewModel> LevelMapMenuItems { get; }
+
+  /// <inheritdoc />
+  /// <remarks>The open system.</remarks>
+  protected override ThreadViewRef ThreadView => new ThreadViewRef(PlanItemRef.ForSystem(OpenSystem.Current.Id));
 
   /// <inheritdoc />
   protected override IReadOnlyList<MapMenuItemViewModel> LevelBoxMenuItems { get; }

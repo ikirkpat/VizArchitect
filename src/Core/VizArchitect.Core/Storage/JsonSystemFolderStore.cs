@@ -87,7 +87,6 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   /// </summary>
   public const string FlowsFolderWithoutCodeMessageFormat = "{0} holds method flows of a build unit with no generated code.";
 
-  private const char StampPathSeparator = '/';
 
   private const string SystemFileExtension = SystemFileFormat.Extension;
   private const string ComponentsFolderName = "components";
@@ -103,7 +102,8 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   private const string PlanFileExtension = PlanFileFormat.Extension;
   private const char PointerSeparator = '/';
 
-  private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+  // Shared with PlanFileRetry, which writes plan files too.
+  internal static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
   {
     WriteIndented = true,
     IndentSize = 2,
@@ -115,6 +115,17 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     WriteIndented = false,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
   };
+
+  private readonly PlanFileRetry planRetry;
+
+  /// <summary>
+  /// Creates a store that writes plan files through <paramref name="planRetry"/>, or an ordinary
+  /// one, so a plan save keeps the threads another app wrote meanwhile.
+  /// </summary>
+  public JsonSystemFolderStore(PlanFileRetry? planRetry = null)
+  {
+    this.planRetry = planRetry ?? new PlanFileRetry();
+  }
 
   /// <inheritdoc />
   public FolderCheck CheckFolder(string folderPath)
@@ -389,7 +400,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
   // A new system ID renames the system file, so every plan file is rewritten to name the new one,
   // wherever it is.
-  private static async Task RewritePlanFiles(SoftwareSystem system, string folderPath, IReadOnlyCollection<ItemRef> written)
+  private async Task RewritePlanFiles(SoftwareSystem system, string folderPath, IReadOnlyCollection<ItemRef> written)
   {
     IEnumerable<ItemRef> planFiles = system.Plans
       .Select(plan => ItemRef.ForPlan(plan.Place))
@@ -451,15 +462,14 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   private static FolderStampEntry PlanFileStampEntryOf(string planFilePath)
   {
     FileInfo file = new FileInfo(planFilePath);
-    string fullPath = file.FullName.Replace(Path.DirectorySeparatorChar, StampPathSeparator);
+    string fullPath = FolderStamp.FullPathOf(file.FullName);
     return new FolderStampEntry(fullPath, file.Length, file.LastWriteTimeUtc);
   }
 
   private static FolderStampEntry StampEntryOf(string folderPath, string filePath)
   {
     FileInfo file = new FileInfo(filePath);
-    string systemPath = Path.GetRelativePath(folderPath, filePath);
-    string relativePath = systemPath.Replace(Path.DirectorySeparatorChar, StampPathSeparator);
+    string relativePath = FolderStamp.PathOf(folderPath, filePath);
     return new FolderStampEntry(relativePath, file.Length, file.LastWriteTimeUtc);
   }
 
@@ -892,11 +902,22 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
   private static async Task<T> ReadDocument<T>(string filePath)
   {
+    string json = await File.ReadAllTextAsync(filePath);
+    return DocumentOf<T>(json, filePath);
+  }
+
+  /// <summary>
+  /// The document a file's text holds.
+  /// </summary>
+  /// <param name="json">The file's text.</param>
+  /// <param name="filePath">The file, for the message when it can't be read.</param>
+  /// <exception cref="SystemFolderException">The text is empty or isn't the document's JSON.</exception>
+  internal static T DocumentOf<T>(string json, string filePath)
+  {
     string fileName = Path.GetFileName(filePath);
 
     try
     {
-      string json = await File.ReadAllTextAsync(filePath);
       return JsonSerializer.Deserialize<T>(json, JsonOptions)
         ?? throw new SystemFolderException($"{fileName} is empty.");
     }
@@ -999,7 +1020,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     return Path.Combine(folderPath, ComponentsFolderName, fileName);
   }
 
-  private static async Task WriteItem(SoftwareSystem system, string folderPath, ItemRef item)
+  private async Task WriteItem(SoftwareSystem system, string folderPath, ItemRef item)
   {
     string filePath = FilePathOf(folderPath, system, item);
     if (item.IsPlan)
@@ -1083,7 +1104,9 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
   // A plan file may be anywhere, so its folder is made if it isn't there, and it names the system
   // saving it by its path from the plan file's folder.
-  private static async Task WritePlan(SoftwareSystem system, string folderPath, PlanPlace place, string planFilePath)
+  // A plan file also holds the plan's threads, which notes write without a save: the threads on
+  // disk are kept, read again and the write tried again if another app writes the file meanwhile.
+  private async Task WritePlan(SoftwareSystem system, string folderPath, PlanPlace place, string planFilePath)
   {
     string planFolder = Path.GetDirectoryName(planFilePath)!;
     Directory.CreateDirectory(planFolder);
@@ -1093,9 +1116,9 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     Plan plan = system.PlanAt(place);
     PlanFileDocument document = PlanFiles.ToDocument(plan, systemFile);
 
-    string json = JsonSerializer.Serialize(document, JsonOptions);
-    await SafeFileWriter.Write(planFilePath, json);
+    await planRetry.Update(planFilePath, onDisk => document with { Threads = onDisk?.Threads });
   }
+
 
   // A plan file names its system file by the path from the plan file's folder, with / between
   // folders on every platform.

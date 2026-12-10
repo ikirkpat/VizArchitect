@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Fakes;
 using VizArchitect.App.Desktop.Text;
@@ -531,7 +532,27 @@ public class WorldLevelViewModelTests
     Assert.True(level.Boxes.Single(box => box.Id == openSystem.Current.Id).IsOutsideDiffs);
   }
 
-  private static WorldLevelViewModel NewLevel(FakeOpenSystem openSystem)
+  [Fact]
+  public async Task CommentOnEmptySpace_StartsAThreadInsideTheWorld()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
+    ItemId planId = ItemId.Parse("tidy");
+    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerComment("About everything");
+    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, dialogs, ShowNothing, new MapActivity(new InlineBackgroundRunner()));
+
+    // When
+    await ((IAsyncRelayCommand)CommentMenuTests.CommentItem(level.MapMenuItems).Command).ExecuteAsync(null);
+
+    // Then
+    NoteWrite write = Assert.Single(openSystem.NoteWrites);
+    Assert.Equal(ThreadPlaceDto.InsideWorld(), write.Arguments[0]);
+  }
+
+  internal static WorldLevelViewModel NewLevel(FakeOpenSystem openSystem)
   {
     return new WorldLevelViewModel(openSystem, new ScriptedDialogService(), ShowNothing, new MapActivity(new InlineBackgroundRunner()));
   }

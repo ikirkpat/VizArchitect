@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Launching;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.Text;
@@ -558,6 +559,23 @@ public class MethodFlowLevelViewModelTests
     Assert.DoesNotContain(level.Boxes, box => box.FlowPath == "0.2");
     MapMenuItemViewModel item = Assert.Single(level.BoxMenuItems, candidate => candidate.Header == MapText.ShowConnectedNodes);
     Assert.Same(level.ShowConnectedNodesCommand, item.Command);
+  }
+
+  [Fact]
+  public async Task CommentOnEmptySpace_IsInsideTheMember()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithFlowUnderPlan(EditableFlow());
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerComment("About Place");
+    MethodFlowLevelViewModel level = NewLevel(openSystem, dialogs);
+
+    // When
+    await ((IAsyncRelayCommand)CommentMenuTests.CommentItem(level.MapMenuItems).Command).ExecuteAsync(null);
+
+    // Then
+    NoteWrite write = Assert.Single(openSystem.NoteWrites);
+    Assert.Equal(ThreadPlaceDto.InsideOf(PlanItemRef.ForBox(ItemKind.Member, Place)), write.Arguments[0]);
   }
 
   // Place uses Save, decides on paid (with a use of Load, else nothing), then returns.

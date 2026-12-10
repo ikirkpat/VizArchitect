@@ -1,9 +1,9 @@
 # Plan File
 
 A plan file is the one `.vap` ("VizArchitect Plan") file that holds one [Plan](../planning/plan.md):
-its details and its changes. By default it's kept in its [System Folder](system-folder.md)'s plans
-folder, as `plans/<plan-id>.vap`, but a planner can save it anywhere, such as next to a ticket's
-other files. It names the [System File](system-file.md) of the system it was made from, by a path
+its details, its changes and its threads. By default it's kept in its
+[System Folder](system-folder.md)'s plans folder, as `plans/<plan-id>.vap`, but a planner can save
+it anywhere, such as next to a ticket's other files. It names the [System File](system-file.md) of the system it was made from, by a path
 relative to itself, but that system is only the default to open it with: the same plan file can be
 opened against another system. People open it from Plan → Open Plan…, by double-clicking it, or
 with the command-line app's `--plan`.
@@ -13,8 +13,8 @@ with the command-line app's `--plan`.
 names where a plan file goes.
 
 **Rules:**
-- A plan file holds exactly one plan. Its name ends in `.vap`; only a `.vap` file can be opened as
-  a plan.
+- A plan file holds exactly one plan, with its threads. Its name ends in `.vap`; only a `.vap`
+  file can be opened as a plan.
 - It names its system by a path to the system file. The product always writes a path relative to
   the plan file, wherever the plan is saved; a full path is read too. When the plan is saved, it
   points to the system it was saved with.
@@ -30,16 +30,19 @@ names where a plan file goes.
   apart by their path.
 - When a plan's ID changes, a file named after the old ID is renamed to match; a file the planner
   named something else keeps its name.
-- Save As (desktop, only while a plan is open) writes the plan to a new file and leaves the old
-  file as it was; the app then works on the new file. Copying (command line) writes a copy with the
-  same ID that points to the same system file, is refused if a file is already there unless told
-  to overwrite, and never needs the [Edit Lock](edit-lock.md).
+- Save As (desktop, only while a plan is open) writes the plan, with every thread, to a new file
+  and leaves the old file as it was; the app then works on the new file. Copying (command line)
+  writes a copy, with every thread, with the same ID that points to the same system file, is
+  refused if a file is already there unless told to overwrite, and never needs the
+  [Edit Lock](edit-lock.md).
 - A plan file kept outside the plans folder joins the system's Recent Plans on this machine when
   either app opens, starts, saves or copies it. Deleting the plan deletes its file wherever it's
   kept and drops it from Recent Plans; copies elsewhere are untouched.
 - Only plan files in the plans folder travel with the system folder when the team shares it.
 - When another app changes the open plan's file and there's no unsaved work, the desktop app
-  reloads it.
+  reloads it. Notes are written to the file straight away, without the edit lock; the desktop
+  shows notes another app wrote even while it has unsaved work, and saving never drops them. A
+  plan never saved keeps its notes until its first save.
 
 **Watch out:** a plan file is not the plan's system. It only names a system file as a default, and
 the plan inside it can be opened against another system; its changes are then checked against that
@@ -78,6 +81,7 @@ system's actual state, and any that don't line up are flagged, never changed.
   system to open it with
 - **belongs to** [System Folder](system-folder.md) — when it's saved in the folder's plans folder;
   otherwise it's kept anywhere a planner saves it
+- **holds** [Thread](../planning/feedback/thread.md)s — of its plan
 
 **Sources:** [Request 017](../../../specs/017-plans-outside-system-folder/request.md),
 [Request 017 architecture](../../../specs/017-plans-outside-system-folder/architecture/system-architecture.md),

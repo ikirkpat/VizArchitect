@@ -73,6 +73,8 @@ inside the repository.
   folder as a path relative to it
 - **contains the code of** [Build Unit](../map/build-unit.md) — each build unit's code path is
   inside it
+- **names the author of** [Note](../planning/feedback/note.md) — its repository's git email is the
+  first choice for who wrote a note
 
 **Sources:** [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 003](../../../specs/003-component-build-units/request.md),

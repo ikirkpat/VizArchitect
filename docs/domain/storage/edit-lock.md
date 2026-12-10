@@ -10,10 +10,12 @@ system in its system folder, naming the app holding it and since when.
 ends it); `EditLock`, `EditLockRecord` and `.vizarchitect.lock` in the code.
 
 **Rules:**
-- At most one app holds a system's edit lock, and only that app can change the system.
+- At most one app holds a system's edit lock, and only that app can change the system. Notes on a
+  plan are the exception: either app can add, edit or delete them while another app holds the
+  lock.
 - While another app holds it, the command-line app refuses changes at once with a "locked" error
-  naming which app holds it and since when, and the desktop app is read only, with a banner
-  saying the same.
+  naming which app holds it and since when (its `comment` commands, which only write notes, aren't
+  refused), and the desktop app is read only, with a banner saying the same.
 - The command-line app can't take the lock from the desktop: the desktop user must save or
   discard first. The desktop can take over an agent's session, after asking; the agent's next
   command in that session is refused.

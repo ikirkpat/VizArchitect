@@ -1,3 +1,4 @@
+using VizArchitect.App.Cli.Text;
 using VizArchitect.Core.Api;
 using VizArchitect.Domain.Common;
 
@@ -24,6 +25,8 @@ public static class ScopeText
   private const string NodePrefix = "node:";
   private const string ExternalSystemPrefix = "external-system:";
   private const string LinkPrefix = "link:";
+  private const string LinePrefix = "line:";
+  private const char LinePatternSeparator = ':';
   private const string LinkArrow = "->";
   private const string StepSeparator = " step ";
   private const char BuildUnitSeparator = '/';
@@ -168,6 +171,83 @@ public static class ScopeText
   }
 
   /// <summary>
+  /// Reads what a comment is on: a box (as <see cref="CliText.CommentTargetsArgument"/> lists), or a
+  /// line written <c>line:&lt;pattern id&gt;:&lt;from box&gt;-&gt;&lt;to box&gt;</c>.
+  /// </summary>
+  /// <param name="text">The target as written.</param>
+  /// <param name="systemId">The open system's ID, for <c>system</c>.</param>
+  /// <param name="codeKindOf">The kind of a code node named.</param>
+  /// <exception cref="FormatException">The text isn't a box or line.</exception>
+  /// <exception cref="DomainRuleException">An ID or code key in it isn't valid.</exception>
+  public static NoteTargetRef NoteTargetOf(string text, ItemId systemId, Func<CodeBoxRef, ItemKind> codeKindOf)
+  {
+    string trimmed = text.Trim();
+    if (!trimmed.StartsWith(LinePrefix, StringComparison.Ordinal))
+    {
+      PlanItemRef item = NoteBoxOf(trimmed, systemId, codeKindOf);
+      return NoteTargetRef.ForItem(item);
+    }
+
+    string line = trimmed.Substring(LinePrefix.Length);
+    int patternEnd = line.IndexOf(LinePatternSeparator);
+    int arrow = line.IndexOf(LinkArrow, StringComparison.Ordinal);
+    if (patternEnd <= 0 || arrow < patternEnd)
+    {
+      throw new FormatException($"\"{trimmed}\" isn't a line. Write it as line:<pattern id>:<from box>-><to box>.");
+    }
+
+    ItemId patternId = ItemId.Parse(line.Substring(0, patternEnd));
+    string fromText = line.Substring(patternEnd + 1, arrow - patternEnd - 1);
+    string toText = line.Substring(arrow + LinkArrow.Length);
+    PlanItemRef from = NoteBoxOf(fromText, systemId, codeKindOf);
+    PlanItemRef to = NoteBoxOf(toText, systemId, codeKindOf);
+    return NoteTargetRef.ForLine(new NoteLineRef(from, to, patternId));
+  }
+
+  /// <summary>
+  /// Where a comment is made, from its targets: on them all, or with <paramref name="isInside"/>,
+  /// inside the one box given or the world view with none.
+  /// </summary>
+  /// <exception cref="FormatException">No target without inside, more than one with it, or a line to comment inside.</exception>
+  public static ThreadPlaceDto PlaceOf(IReadOnlyList<NoteTargetRef> targets, bool isInside)
+  {
+    if (!isInside)
+    {
+      if (targets.Count == 0)
+      {
+        throw new FormatException(CliText.CommentNeedsATargetReason);
+      }
+
+      return ThreadPlaceDto.OnItems(targets);
+    }
+
+    if (targets.Count == 0)
+    {
+      return ThreadPlaceDto.InsideWorld();
+    }
+
+    if (targets.Count > 1 || targets[0].Item is not PlanItemRef scope)
+    {
+      throw new FormatException(CliText.CommentInsideOneBoxReason);
+    }
+
+    return ThreadPlaceDto.InsideOf(scope);
+  }
+
+  /// <summary>
+  /// Writes what a comment is on the way <see cref="NoteTargetOf"/> reads it.
+  /// </summary>
+  public static string Format(NoteTargetRef target)
+  {
+    if (target.Line is NoteLineRef line)
+    {
+      return LinePrefix + line.PatternId?.Value + LinePatternSeparator + Format(line.From) + LinkArrow + Format(line.To);
+    }
+
+    return Format(target.Item!.Value);
+  }
+
+  /// <summary>
   /// Writes a scope the way <see cref="ParseScope"/> reads it.
   /// </summary>
   public static string Format(CodeScopeRef scope)
@@ -283,6 +363,57 @@ public static class ScopeText
     }
 
     return ComponentPrefix + owner.ComponentId?.Value;
+  }
+
+  // A box a comment is on, in any form Format(PlanItemRef) writes but a link's.
+  private static PlanItemRef NoteBoxOf(string text, ItemId systemId, Func<CodeBoxRef, ItemKind> codeKindOf)
+  {
+    string trimmed = text.Trim();
+    int step = trimmed.IndexOf(StepSeparator, StringComparison.Ordinal);
+    if (step >= 0)
+    {
+      CodeBoxRef member = ParseBox(trimmed.Substring(0, step));
+      string stepKey = trimmed.Substring(step + StepSeparator.Length).Trim();
+      return PlanItemRef.ForFlowStep(member, stepKey);
+    }
+
+    if (trimmed == SystemText)
+    {
+      return PlanItemRef.ForSystem(systemId);
+    }
+
+    if (trimmed.StartsWith(ExternalSystemPrefix, StringComparison.Ordinal))
+    {
+      ItemId id = ItemId.Parse(trimmed.Substring(ExternalSystemPrefix.Length));
+      return PlanItemRef.ForExternalSystem(id);
+    }
+
+    if (trimmed.StartsWith(ComponentPrefix, StringComparison.Ordinal))
+    {
+      ItemId id = ItemId.Parse(trimmed.Substring(ComponentPrefix.Length));
+      return PlanItemRef.ForComponent(id);
+    }
+
+    if (trimmed.StartsWith(PackageGroupPrefix, StringComparison.Ordinal))
+    {
+      ItemId id = ItemId.Parse(trimmed.Substring(PackageGroupPrefix.Length));
+      return PlanItemRef.ForPackageGroup(id);
+    }
+
+    if (trimmed.StartsWith(BuildUnitPrefix, StringComparison.Ordinal))
+    {
+      BuildUnitRef buildUnit = ParseBuildUnit(trimmed);
+      return PlanItemRef.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id);
+    }
+
+    CodeBoxRef box = ParseBox(trimmed);
+    if (box.Key is null)
+    {
+      return PlanItemRef.ForBox(ItemKind.ExternalPackage, box);
+    }
+
+    ItemKind kind = codeKindOf(box);
+    return PlanItemRef.ForBox(kind, box);
   }
 
   private static FormatException NotABuildUnit(string text)

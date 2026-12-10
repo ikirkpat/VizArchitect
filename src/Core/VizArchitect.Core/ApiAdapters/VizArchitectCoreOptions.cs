@@ -1,3 +1,4 @@
+using VizArchitect.Core.Api;
 using VizArchitect.Core.Editing;
 
 namespace VizArchitect.Core.ApiAdapters;
@@ -33,6 +34,12 @@ public sealed class VizArchitectCoreOptions
   /// Which app Core runs in, so the edit lock can name it. The desktop app unless set.
   /// </summary>
   public FrontEnd FrontEnd { get; set; } = FrontEnd.Desktop;
+
+  /// <summary>
+  /// Finds who writes this app's notes. Required: it's the one port the app supplies itself, since
+  /// each app finds its author its own way.
+  /// </summary>
+  public INoteAuthorFinder? NoteAuthorFinder { get; set; }
 
   /// <summary>
   /// The settings file every front end on this machine uses, so they share one code location:

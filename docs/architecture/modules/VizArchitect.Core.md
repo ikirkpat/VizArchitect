@@ -42,6 +42,10 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   shown name from the language's planning help (`PlanningHelpFinder.KeyFor`, `NameFor`), and a
   planned flow step's key is `plan-` and 8 hex characters; `PlanMapper` maps plans and the change tree; `SystemMapper`
   and `CodeMapMapper` fill `PlanStatus`; `FlowMapper` maps a method flow to its DTOs.
+  `ThreadMapper` (public static) maps threads to their DTOs and back, naming a build unit shown as
+  a code box as its build unit (through `PlanMapper.ToDomain`); `ReadSnapshot` also keeps the open
+  plan's threads (resolved lazily), so the thread reads are safe from any thread;
+  `VizArchitectCoreOptions.NoteAuthorFinder` is the app's `INoteAuthorFinder`.
 - **`Systems/`** — the domain model: `SoftwareSystem`, `Component`, `BuildUnit` and `ItemName`,
   plus `ExternalSystem` (a system the open system talks to, held in
   `SoftwareSystem.ExternalSystems`, with its members in the partial file
@@ -102,7 +106,12 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `MovePlanChange`; the old file stays), `ClosePlan`, `DiscardUnsavedChanges`
   (clears pending changes, reloads, lets go of the lock) and `PlannedView`, rebuilt on every
   `Changed` and reload. `SystemSessions.CopyPlan` copies a plan file with no system open and no
-  edit lock.
+  edit lock. `PlanNotes`, held by `OpenSystem` (`Notes`), writes the open plan's threads (start,
+  reply, edit, remove) straight away through `IPlanNoteStore`, holds them in memory for a plan
+  never saved until `Save` writes them (`Flush`), carries them to a plan's new file after Save As
+  or an ID rename (`CarryOver`), rereads them when the plan file is touched (`Reread`), and raises
+  `NotesChanged`. `OpenSystem` remembers the open plan file's plan part (the file without its
+  threads) and skips the reload when only its threads changed.
 - **`Planning/`** — plans. `Plan` (ID, title, description, links, created and updated times,
   entries) is held in `SoftwareSystem.Plans` (partial file `SoftwareSystem.Plans.cs`), keyed by its
   `PlanPlace`: where a plan's file is, either the plans folder plus a file name or a full path.
@@ -138,6 +147,13 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   (`SystemMapper` for the world); the mappers set the marks, and a `DiffsOnly` request leaves the
   outside boxes and their lines out, refused with no plan open. Depends on `Systems/` and
   `VizArchitect.CodePort`.
+- **`Planning/Feedback/`** — plan comments. `PlanThreads` (immutable; its rules throw
+  `DomainRuleException`: blank text, no such thread or note, not your note; `Start` makes the thread
+  and note IDs), `NoteThread`, `Note`, `NoteAuthor`, `ThreadPlace`, `NoteTarget`, `NoteLine`;
+  `ThreadResolver` finds each target in a snapshot's planned view and `CodeIndex` (a line by its
+  two ends and a link that rolls up to its pattern), and `Normalized` names each code node by its
+  kind in the code, so every app's refs match; `ThreadsOnView` and `ThreadFilters` pick threads
+  for a view or a filter. Depends on `Planning/` and `CodeMaps/`' `CodeIndex`.
 - **`Editing/Changes/`** — one class per kind of change (`AddComponentChange`,
   `EditComponentChange`, `RemoveComponentChange`, `AddBuildUnitChange`, `EditBuildUnitChange`,
   `RemoveBuildUnitChange`, `AddExternalSystemChange`, `EditExternalSystemChange`,
@@ -249,6 +265,15 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   outside the folder. `PlanFileOf` reads a plan file alone and gives back its system file and plan ID
   (`SavedPlanFile`), for opening a system from a plan file. A folder that can't be read throws
   `VizArchitect.Domain.Common`'s `SystemFolderException`.
+  `IPlanNoteStore` / `JsonPlanNoteStore` read and update a plan file's threads (`ThreadsIn`,
+  `Update`) and give the file without its threads (`PlanPartOf`); `PlanFileRetry` rereads a plan
+  file and its stamp, applies a change, and writes only if the stamp didn't move, up to 5 tries
+  (then an `IOException`). `JsonSystemFolderStore` takes an optional `PlanFileRetry`, and its
+  `WritePlan` writes through it, keeping the threads on disk (so a save fails rather than
+  overwrite a plan file it can't read). `ThreadFileDocument`, `NoteFileDocument` and
+  `NoteTargetFileDocument` (mapped by `ThreadFiles`) are the thread shapes inside
+  `PlanFileDocument.Threads`. `FolderStamp.PathOf` / `FullPathOf` name a stamp's files and
+  `DiffersOnlyIn` says whether two stamps differ only in one file.
 - **`Settings/`** — this machine's own code location settings, kept outside every system folder.
   `ICodeLocationSettings` is the port; `JsonCodeLocationSettings` is the only implementation. Which
   code location is used is `VizArchitect.Domain.Common`'s `CodeLocationSource`.
@@ -337,6 +362,11 @@ The one exception is this machine's own code location (`OpenSystem.SetMachineCod
 ([decision D4](../../../specs/001-initialize-system-components/architecture/decisions/code-location-storage/question.md)).
 For a system never saved, it's held and written at the first save.
 
+The second exception is plan comments: `PlanNotes` writes the open plan file's threads right
+away, never through `Apply`, never as unsaved work and never under the edit lock, and raises
+`NotesChanged`, not `Changed`
+([decision D1](../../../specs/020-plan-comments/architecture/decisions/notes-write-path/question.md)).
+
 While a plan is open, `OpenSystemApi` wraps today's edits in a `SetPlanEntryChange`, whose `ApplyTo`
 folds the edit into the plan and refuses it (with the flag's reason) if the merged plan would flag
 it. Generating, Refresh All, the grouping and the code location always change the actual state.
@@ -354,6 +384,10 @@ fresh; only a session can be taken over (`EditLock.TakeOver`, which then takes t
 taker). Every write goes through `EditLock.Take` first, and a refused take throws
 `EditLockedException` naming the holder. Times come from `IClock`, so tests use `FakeClock`.
 
+Except threads: either app writes them, and every plan file write (threads or plan) goes through
+`PlanFileRetry`, so a write never loses what the other app wrote in between
+([decision D2](../../../specs/020-plan-comments/architecture/decisions/shared-plan-file/question.md)).
+
 ## Write methods return nothing; screens reload on `Changed`
 
 Following [Code Style](../../conventions/code-style.md), every method that changes state returns
@@ -361,7 +395,8 @@ Following [Code Style](../../conventions/code-style.md), every method that chang
 `PickCodeLocationSource`, `TakeOverEditLock`, `Close`, `SystemSessions.EndEditSession`, the
 `SoftwareSystem` edit methods, the `Set…` methods on
 `ICodeLocationSettings` and `ICodeEditorSettings`, and `CodeGeneration.Run` / `RunAll` (behind `GenerateCode`,
-`RefreshAllCode`); `SetCodeGrouping` is an ordinary change. A run's problems are saved on each
+`RefreshAllCode`), and `PlanNotes`' writes (`Start`, `Reply`, `Edit`, `Remove`, which raise
+`NotesChanged`, not `Changed`); `SetCodeGrouping` is an ordinary change. A run's problems are saved on each
 build unit (`CodeProblem`) for screens to read, not returned. `OpenSystem.MarkedNew` and
 `IsGenerating` are session state that's never saved. `OpenSystem` raises `Changed` after any of them so screens re-read what
 they show. Only reads (`Load`, `Get`, `CheckFolder`, `CodePathFor`), the factories that make an
@@ -475,7 +510,11 @@ Anything that touches disk sits behind an interface in this module: `ISystemFold
 `IEditLockStore`, `IFolderWatcher` (which also watches a single file, `WatchFile`, for each plan file
 outside the folder) and `IDiskProbe` (`Storage/`), `ICodeLocationSettings`, `ICodeEditorSettings`
 and `IRecentPlans` (`Settings/`), and,
-for time, `IClock` and `IHeartbeat` (`Editing/`). `Editing/` depends only on the interfaces.
+for time, `IClock` and `IHeartbeat` (`Editing/`), and `IPlanNoteStore` (`Storage/`) for plan
+files' threads. `Editing/` depends only on the interfaces. `INoteAuthorFinder` (from
+`VizArchitect.Core.Api`) is the one port Core doesn't implement: each app passes its own through
+`VizArchitectCoreOptions.NoteAuthorFinder`
+([decision D4](../../../specs/020-plan-comments/architecture/decisions/author-lookup/question.md)).
 `ApiAdapters/ServiceCollectionExtensions.AddVizArchitectCore` registers the real ones as single
 shared instances; front ends call it once at startup, and unit tests pass fakes instead.
 
@@ -494,7 +533,7 @@ services.AddSingleton<ISystemSessions, SystemSessionsApi>();
 `CodeEditorSettingsFilePath`, so it's `code-editor.json` in the same folder; `JsonRecentPlans` takes
 `RecentPlansFilePathInUse()` the same way (`recent-plans.json`). `AddVizArchitectCore`
 also registers `IMachineSettings` (`MachineSettingsApi`). `AddVizArchitectCore` throws `ArgumentException` if
-the path isn't set.
+the path or `NoteAuthorFinder` isn't set.
 
 ## The system folder: one JSON file per item, with its own file shapes
 
@@ -515,6 +554,7 @@ package, one `package-groups/<id>.json` per package group, and a plan's file at 
 `plans/<name>.vap` (any name; `<id>.vap` by default) or anywhere outside. Its `systemFile` pointer
 is relative to the plan file and is written from the saving system
 ([decision D2](../../../specs/001-initialize-system-components/architecture/decisions/system-folder-format/question.md)).
+A plan file also holds the plan's comments as `threads`; a file without it has none.
 A build unit's file name carries its component's ID as an exception to "named after the item",
 since build unit IDs are unique only within their component
 ([decision D4](../../../specs/003-component-build-units/architecture/decisions/build-unit-files/question.md)).
@@ -645,6 +685,13 @@ on `Systems/SoftwareSystem.cs`). The XML doc comments and user-facing messages a
   `SoftwareSystemPlanTests`, `OpenSystemPlanTests` and `SystemSessionsTests` cover plan places,
   attaching a plan file, Save As, copy and recent plans.
   `FakeCodePlanningHelp` stands in for a language's help.
+- `Planning/Feedback/` is unit tested in `tests/Core/VizArchitect.Core.Tests/Planning/Feedback/`
+  (`PlanThreadsTests`, `ThreadResolverTests`, `ThreadsOnViewTests`, `ThreadFiltersTests`),
+  `PlanNotes` in `Editing/PlanNotesTests` (and `OpenSystemNotesTests`) with `FakePlanNoteStore`
+  and `FakeNoteAuthorFinder`, and the thread reads and writes in
+  `ApiAdapters/OpenSystemApiNotesTests` and `ThreadMapperTests`. `JsonPlanNoteStore` and
+  `PlanFileRetry` are integration tested in `Storage/` against real files (including a change
+  landing between read and write), with `FixedNoteAuthorFinder`.
 - Test names are `Method_WhatHappens` (for example
   `Save_WhenTheFolderCannotBeWritten_ThrowsAndLeavesExistingFilesWhole`), and each test is split
   with `// Given`, `// When`, `// Then` comments.

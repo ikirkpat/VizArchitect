@@ -80,6 +80,12 @@ public sealed class MapActivity : ObservableObject
   }
 
   /// <summary>
+  /// Runs a small read off the UI thread without making the map busy, for reads beside the map's
+  /// own, such as a level's comment threads, which shouldn't hold up map actions.
+  /// </summary>
+  public Task<T> RunAside<T>(Func<T> work) => runner.Run(work);
+
+  /// <summary>
   /// Shows the loading bar at once, without waiting out <see cref="BarDelay"/>, and waits
   /// <see cref="FrameDelay"/> so the bar gets drawn before heavy work on the UI thread starts. Call
   /// it inside <see cref="Run"/>, just before work known to be heavy; outside a busy stretch it

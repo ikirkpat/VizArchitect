@@ -41,7 +41,11 @@ public partial class App : Application
     ServiceCollection services = new ServiceCollection();
     services.AddCSharpCodeAdapter();
     string settingsFilePath = VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath();
-    services.AddVizArchitectCore(options => options.CodeLocationSettingsFilePath = settingsFilePath);
+    services.AddVizArchitectCore(options =>
+    {
+      options.CodeLocationSettingsFilePath = settingsFilePath;
+      options.NoteAuthorFinder = new GitNoteAuthorFinder(new ProcessGitConfig());
+    });
     ServiceProvider provider = services.BuildServiceProvider();
     ISystemSessions sessions = provider.GetRequiredService<ISystemSessions>();
     IMachineSettings machineSettings = provider.GetRequiredService<IMachineSettings>();

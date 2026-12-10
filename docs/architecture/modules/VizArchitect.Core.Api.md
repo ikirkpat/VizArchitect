@@ -22,7 +22,7 @@ carry. It references no NuGet packages.
   `ExternalSystemDto`, `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `LinkEndRef`, `SourcePointDto`, `LinkTargetsDto`,
   `LinkPairDto`, `LinkTargetDto`, `BuildUnitRef`, `LanguageAdapterDto`, `ExternalPackageDto`,
   `CodeOwnerRef`, `CodeMapRequest`, `CodeScopeRef`, `CodeBoxRef`, `CodeMapDto`, `CodeBoxDto`,
-  `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`, `PlanDto`, `PlanRef`, `PlanFileDto`, `PlanChangeDto`, `PlanItemRef`, `PlanStatusDto`, `PlanningHelpDto`, `PlanningKindDto`, `PlanningDetailDto`, `MethodFlowRequest`, `MethodFlowDto`, `FlowNodeDto`, `FlowBranchDto`, `FlowClassBoxDto`, `FlowStepDraft`, `FlowPlace`, `FlowStepRef`, `PackageGroupDto`, `ChangeSummaryDto`), `EditLockHolder`, `OpenSystemChangedEventArgs`, `SystemFileFormat` (the system file's extension, `.vas`, a constant the desktop's file picker filters by), and `PlanFileFormat` (the plan file's extension, `.vap`, and `FileFor`). `ItemKind` is in
+  `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`, `PlanDto`, `PlanRef`, `PlanFileDto`, `PlanChangeDto`, `PlanItemRef`, `PlanStatusDto`, `PlanningHelpDto`, `PlanningKindDto`, `PlanningDetailDto`, `MethodFlowRequest`, `MethodFlowDto`, `FlowNodeDto`, `FlowBranchDto`, `FlowClassBoxDto`, `FlowStepDraft`, `FlowPlace`, `FlowStepRef`, `PackageGroupDto`, `ChangeSummaryDto`, and for plan comments `ThreadDto`, `NoteDto`, `NoteAuthorDto`, `ThreadPlaceDto`, `NoteTargetRef`, `NoteLineRef`, `ThreadViewRef`, `ThreadFilter`), `INoteAuthorFinder` (see below), `EditLockHolder`, `OpenSystemChangedEventArgs`, `SystemFileFormat` (the system file's extension, `.vas`, a constant the desktop's file picker filters by), and `PlanFileFormat` (the plan file's extension, `.vap`, and `FileFor`). `ItemKind` is in
   `VizArchitect.Domain.Common`. Package groups show up as `SystemDto.PackageGroups`,
   `ExternalPackageDto.GroupId` (the group a package's name is in), `CodeOwnerRef.ForPackageGroup`
   (a group's box) and `PlanItemRef.ForPackageGroup` / `ForPackageMembership`.
@@ -106,6 +106,16 @@ Package groups have their own writes: `AddPackageGroup`, `EditPackageGroup`,
 `RemovePackageGroup` and `MovePackagesToGroup`. `RemoveItems` removes several items as one change;
 it throws naming the ones a rule refused, after removing the rest.
 
+Plan comments have their own reads and writes. `Threads`, `Thread` and `ThreadsOn` are reads, safe
+from any thread. `StartThread`, `Reply`, `EditNote` and `RemoveNote` are writes returning `Task`
+that never take the edit lock and never throw `EditLockedException`; they never add unsaved work,
+and they raise `NotesChanged`, not `Changed`. Threads name their items with `PlanItemRef` (as the
+plan shows them) and lines with `NoteLineRef`.
+
+`INoteAuthorFinder` is the one interface here that apps implement and Core calls: each app passes
+its own to `AddVizArchitectCore` (through `VizArchitectCoreOptions.NoteAuthorFinder`), and Core asks
+it who writes that app's notes.
+
 `IMachineSettings` holds this machine's code editor pick: `CodeEditor` and `HasShownEditorHint`
 are reads; `SetCodeEditor` and `MarkEditorHintShown` are writes returning `Task`. It needs no open
 system.
@@ -136,6 +146,8 @@ It carries nothing else about the change; screens re-read `Current` for everythi
 `Changed` is also raised when the edit lock's holder changes, so screens re-read `EditLock` and
 `CanEdit`. `FolderChanged` is raised after Core reads the system again because another app saved
 to its folder, just after `Changed`; both are raised on the thread that opened the system.
+`NotesChanged` is raised after a note write and when another app's notes are read; screens re-read
+the threads.
 
 ## Testing
 
@@ -155,3 +167,5 @@ to its folder, just after `Changed`; both are raised on the thread that opened t
   (`FailGenerateWith`). Its scripted boxes can carry a `Spot`. It answers scripted
   `MethodFlowDto`s per member (`ScriptMethodFlow`, or `AnswerMethodFlow`), keeps the
   `MethodFlowRequests` it was asked, and records flow writes in `PlanWrites` like other plan writes.
+  `FakeOpenSystem` keeps threads in memory, records note writes (`NoteWrites`), and
+  `RaiseNotesChanged(threads)` acts out the other app's note.

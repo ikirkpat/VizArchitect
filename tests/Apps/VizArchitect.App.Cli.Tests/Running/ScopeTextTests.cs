@@ -8,6 +8,7 @@ public class ScopeTextTests
 {
   private static readonly ItemId CoreId = ItemId.Parse("core");
   private static readonly ItemId ApiId = ItemId.Parse("api");
+  private static readonly ItemId ShopId = ItemId.Parse("shop");
 
   [Fact]
   public void Parse_ReadsEveryScopeForm_AndRefusesOthers()
@@ -75,5 +76,57 @@ public class ScopeTextTests
     // Then
     Assert.Equal("package-group:logging", groupText);
     Assert.Equal("package-in-group:NLog", membershipText);
+  }
+
+  [Fact]
+  public void NoteTarget_LineText_ReadsPatternAndEnds()
+  {
+    // Given
+    string text = "line:rest-api:component:orders->component:billing";
+
+    // When
+    NoteTargetRef target = ScopeText.NoteTargetOf(text, ShopId, box => ItemKind.Type);
+
+    // Then
+    PlanItemRef orders = PlanItemRef.ForComponent(ItemId.Parse("orders"));
+    PlanItemRef billing = PlanItemRef.ForComponent(ItemId.Parse("billing"));
+    Assert.Equal(NoteTargetRef.ForLine(new NoteLineRef(orders, billing, ItemId.Parse("rest-api"))), target);
+    Assert.Equal(text, ScopeText.Format(target));
+  }
+
+  [Fact]
+  public void NoteTarget_BoxText_ReadsAPlanItemRef()
+  {
+    // Given
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(CoreId, ApiId);
+
+    // When
+    NoteTargetRef buildUnit = ScopeText.NoteTargetOf("build-unit:core/api", ShopId, box => ItemKind.Type);
+    NoteTargetRef node = ScopeText.NoteTargetOf("node:build-unit:core/api#T:Shop.Cart", ShopId, box => ItemKind.Type);
+    NoteTargetRef system = ScopeText.NoteTargetOf("system", ShopId, box => ItemKind.Type);
+    NoteTargetRef external = ScopeText.NoteTargetOf("external-system:stripe", ShopId, box => ItemKind.Type);
+    NoteTargetRef group = ScopeText.NoteTargetOf("package-group:logging", ShopId, box => ItemKind.Type);
+    NoteTargetRef step = ScopeText.NoteTargetOf("node:build-unit:core/api#M:Shop.Run step s1", ShopId, box => ItemKind.Member);
+
+    // Then
+    Assert.Equal(NoteTargetRef.ForItem(PlanItemRef.ForBuildUnit(CoreId, ApiId)), buildUnit);
+    Assert.Equal(NoteTargetRef.ForItem(PlanItemRef.ForBox(ItemKind.Type, CodeBoxRef.ForNode(api, CodeKey.Parse("T:Shop.Cart")))), node);
+    Assert.Equal(NoteTargetRef.ForItem(PlanItemRef.ForSystem(ShopId)), system);
+    Assert.Equal(NoteTargetRef.ForItem(PlanItemRef.ForExternalSystem(ItemId.Parse("stripe"))), external);
+    Assert.Equal(NoteTargetRef.ForItem(PlanItemRef.ForPackageGroup(ItemId.Parse("logging"))), group);
+    Assert.Equal(NoteTargetRef.ForItem(PlanItemRef.ForFlowStep(CodeBoxRef.ForNode(api, CodeKey.Parse("M:Shop.Run")), "s1")), step);
+  }
+
+  [Theory]
+  [InlineData("line:rest-api:component:orders")]
+  [InlineData("line:component:orders->component:billing")]
+  [InlineData("everything")]
+  public void NoteTarget_BadLine_IsAUsageError(string text)
+  {
+    // When
+    void Read() => ScopeText.NoteTargetOf(text, ShopId, box => ItemKind.Type);
+
+    // Then
+    Assert.Throws<FormatException>(Read);
   }
 }

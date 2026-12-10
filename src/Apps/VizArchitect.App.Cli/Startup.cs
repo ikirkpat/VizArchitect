@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using VizArchitect.App.Cli.Running;
 using VizArchitect.CodePort.Net;
 using VizArchitect.Core.ApiAdapters;
 using VizArchitect.Core.Editing;
@@ -12,8 +13,8 @@ namespace VizArchitect.App.Cli;
 public static class Startup
 {
   /// <summary>
-  /// Registers Core, using the code location settings file every app on this machine shares, and
-  /// the C# language adapter.
+  /// Registers Core, using the code location settings file every app on this machine shares and
+  /// git to find who writes notes, and the C# language adapter.
   /// </summary>
   public static ServiceProvider Services()
   {
@@ -24,6 +25,7 @@ public static class Startup
     {
       options.CodeLocationSettingsFilePath = settingsFilePath;
       options.FrontEnd = FrontEnd.CommandLine;
+      options.NoteAuthorFinder = new GitNoteAuthorFinder(new ProcessGitConfig());
     });
     return services.BuildServiceProvider();
   }

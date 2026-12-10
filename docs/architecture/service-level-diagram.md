@@ -1,7 +1,7 @@
 # Service-Level Diagram
 
 Two diagrams, split for readability: internal services and data stores first, then external
-system integrations. Dashed arrows are non-HTTP or lower-frequency relationships (MSBuild evaluation, starting the code editor). See
+system integrations. Dashed arrows are non-HTTP or lower-frequency relationships (MSBuild evaluation, starting the code editor, asking git for the author's email). See
 [Services](services.md) and [External Dependencies](external-dependencies.md) for detail behind
 each node, and [Open Questions](open-questions.md) for caveats called out inline below.
 
@@ -15,7 +15,7 @@ flowchart TB
     end
 
     subgraph Stores["Data Stores"]
-        SystemFolder[("System folder\n<system-id>.vas + components/ + build-units/ + code/ + external-packages/ + package-groups/ + external-systems/ + plans/ + .vizarchitect.lock")]
+        SystemFolder[("System folder\n<system-id>.vas + components/ + build-units/ + code/ + external-packages/ + package-groups/ + external-systems/ + plans/ (+ threads) + .vizarchitect.lock")]
         CodeLocations[("Machine code location settings\ncode-locations.json")]
         UserCode[("The user's code\n.csproj + .cs, read only (checked to exist on each level)")]
         EditorSettings[("Machine code editor settings\ncode-editor.json")]
@@ -23,17 +23,20 @@ flowchart TB
     end
 
     CodeEditor[["Architect's code editor\n(VS Code, Rider, Visual Studio, other, or the default app)"]]
+    Git[["git\n(optional; author's email)"]]
 
-    DesktopApp -->|"local file I/O: read on Open and when it changes, write on Save while holding the edit lock"| SystemFolder
+    DesktopApp -->|"local file I/O: read on Open and when it changes, write on Save while holding the edit lock; plan comments written right away without it"| SystemFolder
     DesktopApp -->|"local file I/O: read on Open, write right away"| CodeLocations
     DesktopApp -->|"local file I/O: read only, on Generate / Refresh"| UserCode
     DesktopApp -.->|"MSBuild evaluates projects"| DotNetSdk
     DesktopApp -->|"local file I/O: read on Open in Editor, write right away"| EditorSettings
     DesktopApp -.->|"starts a process with file + line"| CodeEditor
-    CliApp -->|"local file I/O: read per command, write after each change while holding the edit lock"| SystemFolder
+    DesktopApp -.->|"starts git config user.email"| Git
+    CliApp -->|"local file I/O: read per command, write after each change while holding the edit lock; `comment` writes right away without it"| SystemFolder
     CliApp -->|"local file I/O: read, write right away"| CodeLocations
     CliApp -->|"local file I/O: read only, on code generate / refresh-all"| UserCode
     CliApp -.->|"MSBuild evaluates projects"| DotNetSdk
+    CliApp -.->|"starts git config user.email"| Git
 ```
 
 **Caveats baked into this diagram:**
@@ -46,6 +49,8 @@ flowchart TB
 - The app reads the user's code only when they generate or refresh a build unit, through the C# adapter (`VizArchitect.CodePort.Net`); it never writes it. Reading needs the .NET SDK installed and the project restored.
 - The desktop starts the architect's code editor as a separate process; it never talks to it after that. The command-line app only reports file and line.
 - The code editor pick is per machine and used only by the desktop.
+- Comments (threads in a plan file) are the one write that skips the edit lock. Either app writes them right away; every plan file write rereads the file's threads and writes only if the file didn't change meanwhile, retrying up to 5 times, so neither app's notes are lost.
+- Both apps may start `git` to read the user's email for a note's author; without git they use the login name.
 
 ## External System Integrations
 
@@ -65,8 +70,10 @@ flowchart LR
 | VizArchitect.App.Desktop | The user's code | Local file I/O (read only) | `CSharpCodeAdapter` in `VizArchitect.CodePort.Net`, called by Core's `CodeGeneration`; path = code location + code path; each level checks its boxes' files exist (`FileSystemDiskProbe`) |
 | VizArchitect.App.Desktop | Machine code editor settings | Local file I/O (JSON) | `JsonCodeEditorSettings` in `VizArchitect.Core`; path from `VizArchitectCoreOptions.CodeEditorSettingsFilePathInUse()`: `code-editor.json` beside the code location settings file |
 | VizArchitect.App.Desktop | Architect's code editor | Process start | `ProcessCodeEditorLauncher`; the command from `KnownCodeEditors` or the Other… command, or the OS default app |
+| VizArchitect.App.Desktop | git | Process start | `GitNoteAuthorFinder` (`Launching/`), `git -C <code location> config user.email`, then `--global`; 2 s timeout |
 | VizArchitect.App.Desktop | .NET SDK | MSBuild in its own build host process (`MSBuildWorkspace`) | Found on the machine; missing SDK or unrestored project → the build unit's "code not found" reason |
 | VizArchitect.App.Cli | System folder | Local file I/O (JSON) + edit lock file | `JsonSystemFolderStore` and `JsonEditLockStore` in `VizArchitect.Core`; system file from `--system`, or the one `.vas` file in the current folder |
 | VizArchitect.App.Cli | Machine code location settings | Local file I/O (JSON) | Same file as the desktop, from `VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath` |
 | VizArchitect.App.Cli | The user's code | Local file I/O (read only) | `CSharpCodeAdapter`, as for the desktop; each level checks its boxes' files exist (`FileSystemDiskProbe`) |
 | VizArchitect.App.Cli | .NET SDK | MSBuild in its own build host process (`MSBuildWorkspace`) | As for the desktop |
+| VizArchitect.App.Cli | git | Process start | `GitNoteAuthorFinder` (`Running/`), as for the desktop |

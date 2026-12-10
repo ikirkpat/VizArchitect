@@ -104,6 +104,7 @@ public sealed class MiReadCopy : IAsyncDisposable
     {
       options.CodeLocationSettingsFilePath = Path.Combine(folderPath, SettingsFileName);
       options.FrontEnd = FrontEnd.CommandLine;
+      options.NoteAuthorFinder = new FixedNoteAuthorFinder();
     });
     ServiceProvider provider = services.BuildServiceProvider();
     ISystemSessions sessions = provider.GetRequiredService<ISystemSessions>();

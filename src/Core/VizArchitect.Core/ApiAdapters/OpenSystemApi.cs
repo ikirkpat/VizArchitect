@@ -1,9 +1,11 @@
+using System.Globalization;
 using VizArchitect.CodePort;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.CodeMaps;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Flows;
 using VizArchitect.Core.Planning.Entries;
+using VizArchitect.Core.Planning.Feedback;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Finding;
 using VizArchitect.Core.Generating;
@@ -35,6 +37,12 @@ public sealed class OpenSystemApi : IOpenSystem
   /// <summary>Why a diffs-only read with no plan open is refused.</summary>
   public const string DiffsOnlyNeedsAPlanReason = "Diffs only needs an open plan.";
 
+  /// <summary>Why a note read or write with no plan open is refused.</summary>
+  public const string OpenAPlanForNotesReason = "Open a plan first: comments belong to a plan.";
+
+  /// <summary>Why a comment on a node or line the plan doesn't have is refused; {0} names it.</summary>
+  public const string NoSuchTargetReasonFormat = "There's nothing at {0} in the plan to comment on.";
+
   private static readonly IReadOnlyDictionary<string, string?> NoFields = new Dictionary<string, string?>();
   private static readonly IReadOnlyDictionary<string, string> NoDetails = new Dictionary<string, string>();
 
@@ -62,6 +70,7 @@ public sealed class OpenSystemApi : IOpenSystem
     snapshot = ReadSnapshot.Of(openSystem, disk);
     openSystem.Changed += OnOpenSystemChanged;
     openSystem.FolderChanged += OnFolderChanged;
+    openSystem.Notes.NotesChanged += OnNotesChanged;
   }
 
   /// <inheritdoc />
@@ -69,6 +78,9 @@ public sealed class OpenSystemApi : IOpenSystem
 
   /// <inheritdoc />
   public event EventHandler? FolderChanged;
+
+  /// <inheritdoc />
+  public event EventHandler? NotesChanged;
 
   /// <inheritdoc />
   public SystemDto Current => SystemMapper.ToDto(ShownSystem, openSystem.MarkedNew, openSystem.PlannedView);
@@ -617,6 +629,86 @@ public sealed class OpenSystemApi : IOpenSystem
   }
 
   /// <inheritdoc />
+  public IReadOnlyList<ThreadDto> Threads(ThreadFilter filter)
+  {
+    ReadSnapshot read = RequirePlanForNotes();
+    NoteTarget? on = null;
+    if (filter.On is NoteTargetRef onRef)
+    {
+      ThreadResolver resolver = read.Resolver;
+      NoteTarget asNamed = ThreadMapper.TargetOf(onRef);
+      on = resolver.Normalized(asNamed);
+      ThreadPlace onPlace = ThreadPlace.OnItems(new[] { on });
+      RequireFound(resolver, onPlace);
+    }
+
+    NoteAuthor appAuthor = openSystem.Notes.Author;
+    IReadOnlyList<NoteThread> matched = ThreadFilters.Match(read.ResolvedThreads, on, filter.IsWaitingForAgent);
+    return matched.Select(thread => ThreadMapper.ThreadOf(thread, appAuthor)).ToList();
+  }
+
+  /// <inheritdoc />
+  public IReadOnlyList<ThreadDto> ThreadsOn(ThreadViewRef view)
+  {
+    ReadSnapshot read = snapshot;
+    if (read.Planned is null)
+    {
+      return Array.Empty<ThreadDto>();
+    }
+
+    Planning.PlanItemRef? scope = null;
+    if (view.Scope is Api.PlanItemRef scopeRef)
+    {
+      Planning.PlanItemRef asNamed = PlanMapper.ToDomain(scopeRef);
+      NoteTarget scopeTarget = NoteTarget.ForItem(asNamed);
+      scope = read.Resolver.Normalized(scopeTarget).Item;
+    }
+
+    NoteAuthor appAuthor = openSystem.Notes.Author;
+    IReadOnlyList<NoteThread> shown = ThreadsOnView.For(read.ResolvedThreads, scope);
+    return shown.Select(thread => ThreadMapper.ThreadOf(thread, appAuthor)).ToList();
+  }
+
+  /// <inheritdoc />
+  public ThreadDto Thread(string threadId)
+  {
+    NoteThread thread = RequireCurrentThread(threadId);
+    return ThreadMapper.ThreadOf(thread, openSystem.Notes.Author);
+  }
+
+  /// <inheritdoc />
+  public async Task StartThread(ThreadPlaceDto place, string text)
+  {
+    ReadSnapshot read = RequirePlanForNotes();
+    ThreadResolver resolver = read.Resolver;
+    ThreadPlace asNamed = ThreadMapper.PlaceOf(place);
+    ThreadPlace domainPlace = resolver.Normalized(asNamed);
+    RequireFound(resolver, domainPlace);
+    await openSystem.Notes.Start(domainPlace, text);
+  }
+
+  /// <inheritdoc />
+  public async Task Reply(string threadId, string text)
+  {
+    RequireCurrentThread(threadId);
+    await openSystem.Notes.Reply(threadId, text);
+  }
+
+  /// <inheritdoc />
+  public async Task EditNote(string threadId, string noteId, string text)
+  {
+    RequireCurrentThread(threadId);
+    await openSystem.Notes.Edit(threadId, noteId, text);
+  }
+
+  /// <inheritdoc />
+  public async Task RemoveNote(string threadId, string noteId)
+  {
+    RequireCurrentThread(threadId);
+    await openSystem.Notes.Remove(threadId, noteId);
+  }
+
+  /// <inheritdoc />
   public Task Save(string? folderPath) => openSystem.Save(folderPath);
 
   /// <inheritdoc />
@@ -643,6 +735,52 @@ public sealed class OpenSystemApi : IOpenSystem
     if (isDiffsOnly && read.Planned is null)
     {
       throw new DomainRuleException(DiffsOnlyNeedsAPlanReason);
+    }
+  }
+
+  // Notes belong to a plan, so they need one open; gives the snapshot to read them from.
+  // The open plan's thread with this ID, while it's still current: one whose nodes and lines are
+  // all gone is out of date and refused like a missing one.
+  private NoteThread RequireCurrentThread(string threadId)
+  {
+    ReadSnapshot read = RequirePlanForNotes();
+    NoteThread? thread = read.ResolvedThreads.FirstOrDefault(candidate => candidate.Id == threadId);
+    if (thread is null)
+    {
+      string reason = string.Format(CultureInfo.InvariantCulture, PlanThreads.NoSuchThreadReasonFormat, threadId);
+      throw new DomainRuleException(reason);
+    }
+
+    return thread;
+  }
+
+  private ReadSnapshot RequirePlanForNotes()
+  {
+    ReadSnapshot read = snapshot;
+    if (read.Planned is null)
+    {
+      throw new DomainRuleException(OpenAPlanForNotesReason);
+    }
+
+    return read;
+  }
+
+  // A comment can only be made on what the plan shows now: every node and line, or the scope.
+  private static void RequireFound(ThreadResolver resolver, ThreadPlace place)
+  {
+    if (place.Inside is Planning.PlanItemRef scope && !resolver.FindsItem(scope))
+    {
+      string name = ThreadMapper.NameOf(NoteTarget.ForItem(scope));
+      string reason = string.Format(NoSuchTargetReasonFormat, name);
+      throw new DomainRuleException(reason);
+    }
+
+    NoteTarget? missing = place.Targets.FirstOrDefault(target => !resolver.Finds(target));
+    if (missing is not null)
+    {
+      string name = ThreadMapper.NameOf(missing);
+      string reason = string.Format(NoSuchTargetReasonFormat, name);
+      throw new DomainRuleException(reason);
     }
   }
 
@@ -827,6 +965,13 @@ public sealed class OpenSystemApi : IOpenSystem
   }
 
   private void OnFolderChanged(object? sender, EventArgs args) => FolderChanged?.Invoke(this, args);
+
+  // Thread reads see each note write from a new snapshot, taken here on the open system's thread.
+  private void OnNotesChanged(object? sender, EventArgs args)
+  {
+    snapshot = ReadSnapshot.Of(openSystem, disk);
+    NotesChanged?.Invoke(this, args);
+  }
 
   // Reads see each change, code location changes included, from a new snapshot taken here on the
   // open system's own thread.

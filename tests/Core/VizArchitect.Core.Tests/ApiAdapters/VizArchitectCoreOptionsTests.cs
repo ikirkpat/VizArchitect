@@ -31,4 +31,17 @@ public class VizArchitectCoreOptionsTests
     // Then
     Assert.Equal(expected, path);
   }
+
+  [Fact]
+  public void NoteAuthorFinder_IsNullByDefault()
+  {
+    // Given
+    VizArchitectCoreOptions options = new VizArchitectCoreOptions();
+
+    // When
+    Api.INoteAuthorFinder? finder = options.NoteAuthorFinder;
+
+    // Then
+    Assert.Null(finder);
+  }
 }

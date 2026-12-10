@@ -374,6 +374,57 @@ public static class OutputMapper
     return new CodeOutput(spot.FilePath, spot.Path?.Value, spot.Line, spot.Problem);
   }
 
+  /// <summary>
+  /// One thread for <c>comment show</c>: every note, comment first.
+  /// </summary>
+  public static SingleThreadOutput ThreadOf(ThreadDto thread)
+  {
+    List<NoteOutput> notes = new[] { thread.Comment }.Concat(thread.Replies).Select(NoteOf).ToList();
+    List<string> on = OnOf(thread.Place);
+    string? inside = InsideOf(thread.Place);
+    bool? insideWorld = InsideWorldOf(thread.Place);
+    ThreadOutput output = new ThreadOutput(thread.Id, on, inside, insideWorld, notes);
+    return new SingleThreadOutput(output);
+  }
+
+  /// <summary>
+  /// The threads for <c>comment list</c>: where each is and who's talking, without their text.
+  /// </summary>
+  public static ThreadListOutput ThreadListOf(IReadOnlyList<ThreadDto> threads)
+  {
+    List<ThreadSummaryOutput> summaries = threads.Select(ThreadSummaryOf).ToList();
+    return new ThreadListOutput(summaries);
+  }
+
+  /// <summary>
+  /// Who wrote a note.
+  /// </summary>
+  public static AuthorOutput AuthorOf(NoteAuthorDto author) => new AuthorOutput(author.Name, author.IsAgent);
+
+  private static ThreadSummaryOutput ThreadSummaryOf(ThreadDto thread)
+  {
+    List<string> on = OnOf(thread.Place);
+    string? inside = InsideOf(thread.Place);
+    bool? insideWorld = InsideWorldOf(thread.Place);
+    AuthorOutput author = AuthorOf(thread.Comment.Author);
+    AuthorOutput? lastReplyBy = thread.Replies.Count == 0 ? null : AuthorOf(thread.Replies[^1].Author);
+    return new ThreadSummaryOutput(thread.Id, on, inside, insideWorld, author, thread.Replies.Count, lastReplyBy);
+  }
+
+  // Each box and line a thread is on, as comment add takes them.
+  private static List<string> OnOf(ThreadPlaceDto place) => place.Targets.Select(ScopeText.Format).ToList();
+
+  private static string? InsideOf(ThreadPlaceDto place) => place.Inside is PlanItemRef scope ? ScopeText.Format(scope) : null;
+
+  // Left out unless true, as the answer shows it.
+  private static bool? InsideWorldOf(ThreadPlaceDto place) => place.IsInsideWorld ? true : null;
+
+  private static NoteOutput NoteOf(NoteDto note)
+  {
+    AuthorOutput author = AuthorOf(note.Author);
+    return new NoteOutput(note.Id, author, note.WrittenAt, note.EditedAt, note.Text);
+  }
+
   private static LineOutput LineOf(CodeLineDto line)
   {
     string from = ScopeText.Format(line.From);

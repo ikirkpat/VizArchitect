@@ -138,6 +138,17 @@ files it reads and writes through `VizArchitect.Core`.
   external systems and packages keep their gray fill and take the color on their border. A
   flagged change shows a warning badge ("⚠ Plan") with its reason. Find results show the same color
   and label.
+- **Plans can be commented on.** While a plan is open, every right-click menu has Comment: on a
+  box, a line or the selection, it starts a thread on them; on empty space, a thread inside the
+  level shown. Comment asks for the text in a small dialog (Markdown). Each item with threads gets
+  a marker (a circle with a count) on its first drawn item (a box's top-right corner, or a line's
+  label), threads on the same item sharing one; the level's inside threads share one marker in the
+  map's top-right corner. Clicking a marker opens its threads beside it: each note's author (an
+  agent's marked as such), when it was written and edited, and its text as Markdown, with a reply
+  box at the bottom, and Edit and Delete on the user's own notes (deleting a thread's first note
+  asks first and deletes the whole thread). An open marker highlights the thread's other boxes.
+  Notes save straight away, never as unsaved work, and work while read only. Notes the other app
+  writes appear without a reload. Markers and threads show only while a plan is open.
 - **Leaving a plan asks to save first.** Opening, starting or closing a plan, including opening
   one from the actual state, asks Save / Discard / Cancel when there's unsaved work (Save /
   Cancel for a system never saved). Delete Plan… deletes only the open plan, after asking, and
@@ -234,7 +245,7 @@ files it reads and writes through `VizArchitect.Core`.
   the system is off (Edit System Code Location, Refresh All Code, Group Code by Folder, the
   buttons above the map, every Add / Edit / Rename / Remove / Generate menu item, linking and
   Delete, the palette, Apply, Revert Change, and New, Edit and Delete Plan), and Open Plan, Close
-  Plan, opening, expanding, hiding, Find, Open in Editor and the View menu stay on. A banner above the map
+  Plan, opening, expanding, hiding, Find, Open in Editor, Comment (and the comment threads) and the View menu stay on. A banner above the map
   names the app holding the lock and since when; for a command-line session it offers Take Over,
   which asks first. With nothing unsaved, the app reloads what other apps save, keeping the
   user's place.
@@ -300,6 +311,8 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
    Core.Api DTOs only; view models use it so they can be tested with a fake. `IRunningApp` and
    `PipeRunningApp`: a `.vap` launch hands its file to a running app over a per-user named pipe
    (`VizArchitect-<user>`); the running app guards unsaved work and opens it.
+   `GitNoteAuthorFinder` (with `IGitConfig` and `ProcessGitConfig`) is the app's
+   `INoteAuthorFinder`: it names a note's author by `git config user.email`, or the login name.
 
 #### Thematic Rules:
 
@@ -377,6 +390,10 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   `IOpenSystem.Changed` and re-reads everything it shows from `Current`: it rebuilds its
   collections and raises `PropertyChanged` for computed text. Computed text such as `Title` or
   `StatusText` is a plain getter over `IOpenSystem`, not a stored field.
+- **Notes don't raise `Changed`.** A level re-reads its threads (`ThreadsOn`) on `NotesChanged`,
+  after each reload and when a plan opens, through `MapActivity.RunAside`, which runs off the UI
+  thread without making the map busy. Comment commands don't check `CanEdit()`, since notes take no
+  edit lock.
 - **Slow reads in the background, through `MapActivity`.** A map action's slow part (a level's
   reload, working out call targets) runs through the shared `MapActivity`. While it runs, other
   map actions aren't accepted (pan and zoom still work), and after `MapActivity.BarDelay` the

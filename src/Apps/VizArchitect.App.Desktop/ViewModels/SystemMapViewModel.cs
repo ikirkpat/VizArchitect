@@ -93,6 +93,7 @@ public partial class SystemMapViewModel : ObservableObject
     history.Visit(level);
     RebuildBreadcrumbs();
     openSystem.Changed += OnOpenSystemChanged;
+    openSystem.NotesChanged += OnNotesChanged;
   }
 
   /// <summary>
@@ -217,6 +218,7 @@ public partial class SystemMapViewModel : ObservableObject
   public void Close()
   {
     OpenSystem.Changed -= OnOpenSystemChanged;
+    OpenSystem.NotesChanged -= OnNotesChanged;
     foreach (MapLevelViewModel keptLevel in KeptLevels())
     {
       keptLevel.Close();
@@ -985,6 +987,15 @@ public partial class SystemMapViewModel : ObservableObject
     if (level is MethodFlowLevelViewModel flowLevel)
     {
       CloseFlowLevelQuietly(flowLevel);
+    }
+  }
+
+  // A note was written: the shown level reads its threads again, the others when next shown.
+  private void OnNotesChanged(object? sender, EventArgs args)
+  {
+    foreach (MapLevelViewModel keptLevel in KeptLevels())
+    {
+      keptLevel.ReloadComments();
     }
   }
 

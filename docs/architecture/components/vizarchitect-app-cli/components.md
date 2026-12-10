@@ -11,8 +11,9 @@ and runs one command line through a new `CommandTree` over the current folder, t
 environment variables and the `docs` folder beside the executable (`AppContext.BaseDirectory`), printing to standard output and returning the exit code. `Startup` is the
 only place the app touches Core and the C# adapter directly: `AddCSharpCodeAdapter` and
 `AddVizArchitectCore`, with the settings file both apps share
-(`VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath()`) and `FrontEnd.CommandLine`, so
-Core names the app's locks `cli-command` or `cli-session`.
+(`VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath()`), `FrontEnd.CommandLine`, so
+Core names the app's locks `cli-command` or `cli-session`, and `NoteAuthorFinder` (a
+`GitNoteAuthorFinder` over a `ProcessGitConfig`).
 
 ## Commands (`Commands/`)
 
@@ -41,6 +42,7 @@ reads its arguments, makes a `CommandCall` with `CliOptions.CallFrom`, and hands
 | `PackageCommands` | `package add`, `edit`, `remove`, `revert` |
 | `FlowCommands` | `flow show` (`--platform-libraries`, `--diffs-only`), `add` (`--kind`, `--uses`, `--step-text`, `--name`, `--parent`, `--branch`, `--after`), `edit` (`--uses`, `--step-text`, `--name`), `move` (`--parent`, `--branch`, `--after`), `remove`, `revert`: a member box, then (but for `show` and `add`) a step key |
 | `PackageGroupCommands` | `package-group list`, `show`, `add`, `edit`, `remove`, `revert`, `join`, `leave`: lists, shows, makes, changes and ungroups package groups, and moves packages in and out of them |
+| `CommentCommands` | `comment list` (`--on`, `--waiting`), `show <thread>`, `add <targets...>` (`--message`, `--inside`), `reply <thread>` (`--message`), `edit <thread> <note>` (`--message`), `remove <thread> <note>`: reads and writes a plan's comment threads. All need a plan; the writes run through `SystemFolderRunner.ChangeNotes` and take no edit lock, no session and no save |
 | `CodeLocationCommands` | `code-location show`, `set`, `pick` |
 | `MapCommands` | `map show` (with `--diffs-only`) |
 | `FindCommand` | `find` |
@@ -60,7 +62,8 @@ those two declarations; `ResultFields` holds the field lists by result shape (ne
 by path, such as `components.id`), and `CommandFailures` the failure lists several commands share
 (`NoFolder`, `Read`, `ReadRefusable` (a read Core can refuse with a rule error, such as
 `flow show` for a member with no flow), `ReadOne` (a read of one item by its ID, such as
-`package-group show`), `Change`, `Create`, `Lock`).
+`package-group show`), `Change`, `Create`, `Lock`, and `Notes`, the `comment` commands', which
+can't fail as `locked`).
 `CommandNames.Move` and `OptionNames.Kind` and `Parent` are shared by the `code` and `flow`
 groups; `OptionNames` also holds the flow's `Uses`, `StepText` (`--step-text`, since `--text` is
 the global readable-output switch), `Branch` and `After`. `OptionNames.DiffsOnly` (`--diffs-only`) is used by `map show` and `flow show`; `map show` declares `CommandFailures.ReadRefusable`, since Core refuses a diffs-only read with no plan. `CliOptions` also holds the recursive
@@ -68,7 +71,9 @@ the global readable-output switch), `Branch` and `After`. `OptionNames.DiffsOnly
 `--no-plan`). `--plan` takes an ID or a `.vap` path, read into a `PlanArgument` (`Running/`) and
 kept as `CommandCall.Plan`. `PlanOptions` holds the options of `plan start` (`--title`,
 `--description`, `--link`, `--path`) and `plan edit` (`--new-id`, `--title`, `--description`,
-`--link`), read into a `PlanEdit`.
+`--link`), read into a `PlanEdit`. `OptionNames.Message` (`--message`, a note's text, named so
+because `--text` asks for readable output), `On`, `Waiting` and `Inside` are the `comment`
+group's.
 `RevertVerb` builds each group's `revert`, `DetailOptions` reads `--detail name=value`, and
 `PlanningKinds` matches a `--kind` label to the owner's planning help.
 
@@ -79,7 +84,8 @@ kept as `CommandCall.Plan`. `PlanOptions` holds the options of `plan start` (`--
 Runs a command's work against a system folder and prints the answer. `Read` opens the system and
 prints what a function reads from it; `Change` opens it (as the command's session, if any), makes
 one change, saves it straight away and prints the result; `ChangeThisMachine` changes only this
-machine's settings (no save, no lock); `Run` runs any work and maps Core's errors to `error.kind`
+machine's settings (no save, no lock); `ChangeNotes` makes one note write, which goes straight to
+the plan file (no save, no lock, no session, so never `locked`); `Run` runs any work and maps Core's errors to `error.kind`
 (`FormatException` → `usage`, `EditLockedException` → `locked` with the holder,
 `DomainRuleException` → `rule`, `SystemFolderException` → `folder`, `IOException` /
 `UnauthorizedAccessException` → `disk`). Every system it opens is closed afterwards.
@@ -108,11 +114,21 @@ prints the page through `AnswerWriter.Page`.
 `node:<owner>#<key>`, `external-system:<id>`, `package-group:<id>` for a package group's box or
 plan item; link ends accept `node:` under a plan, a plan change's link item is
 `link:<source>-><target>`, a flow step is `<member> step <key>`, and a package's membership in a
-group is `package-in-group:<name>`); `LinkText` holds a link's five parts as typed;
+group is `package-in-group:<name>`). For comments, `NoteTargetOf` reads a target (a box, or a line
+written `line:<pattern-id>:<from>-><to>`), `PlaceOf` turns targets (and `--inside`) into a
+`ThreadPlaceDto`, and `Format(NoteTargetRef)` writes a target back; `LinkText` holds a link's five parts as typed;
 `SessionToken` picks `--session` or `VIZARCHITECT_SESSION`; `OptionalText` reads optional text
 (blank means none, left out of an edit keeps what's there); `PlanArgument` is a plan as typed, an
 ID or a `.vap` path (`IsFile`, `Id`, `FullPath`); `CommandCall` is how a command was
 called (folder, text, output, session, plan).
+
+### `GitNoteAuthorFinder`
+
+The app's `INoteAuthorFinder`, passed to `AddVizArchitectCore` in `Startup`: a note's author is
+the code location's `git config user.email`, then the general one, then the login name, and is
+always marked as an agent. It asks git through `IGitConfig`; `ProcessGitConfig` runs `git -C
+<folder> config user.email` (or `git config --global user.email`) with a 2-second limit, and
+missing git, a failed run or no email gives null.
 
 ## Output (`Output/`, `Text/`)
 
@@ -133,7 +149,10 @@ its class box, its `FlowBranchOutput`s, the arrow back's target, its step key, a
 location as the same `code` object a map box has), and each class box a `FlowClassBoxOutput`.
 `BoxOutput` and `FlowNodeOutput` carry `hasLeftOutNeighbors`, set only for a diffs-only read.
 `FlowKindText` writes and reads a node's kind (`member-use`, `try-block`, …). Package groups add
-`PackageGroupOutput`, `SinglePackageGroupOutput` and `PackageGroupListOutput`.
+`PackageGroupOutput`, `SinglePackageGroupOutput` and `PackageGroupListOutput`. Comments add
+`ThreadListOutput` (`ThreadListOf`) of `ThreadSummaryOutput`s (where a thread is and who's talking,
+no note text) for `comment list`, and `SingleThreadOutput` (`ThreadOf`) holding a `ThreadOutput`
+with its `NoteOutput`s (each with an `AuthorOutput`) for `comment show`; the writes print `{}`.
 
 ### `AnswerWriter`
 

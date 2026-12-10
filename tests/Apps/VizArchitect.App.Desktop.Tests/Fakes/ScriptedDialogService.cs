@@ -22,6 +22,7 @@ public sealed class ScriptedDialogService : IDialogService
   private readonly List<bool> unsavedDiscardOffers = new List<bool>();
   private readonly Queue<Func<object, bool>> dialogAnswers = new Queue<Func<object, bool>>();
   private readonly Queue<bool> confirmAnswers = new Queue<bool>();
+  private readonly Queue<string?> comments = new Queue<string?>();
   private readonly List<string> errorsShown = new List<string>();
   private readonly List<ShownInfo> infoShown = new List<ShownInfo>();
   private readonly List<string> confirmQuestionsAsked = new List<string>();
@@ -114,6 +115,11 @@ public sealed class ScriptedDialogService : IDialogService
   public void AnswerConfirm(bool isConfirmed) => confirmAnswers.Enqueue(isConfirmed);
 
   /// <summary>
+  /// Queues the answer to the next Comment dialog: the text typed, or null to back out.
+  /// </summary>
+  public void AnswerComment(string? text) => comments.Enqueue(text);
+
+  /// <summary>
   /// Queues the next dialog's answer. The function gets the dialog's view model, can fill it in
   /// as the user would, and returns true to confirm or false to cancel.
   /// </summary>
@@ -190,6 +196,9 @@ public sealed class ScriptedDialogService : IDialogService
     infoShown.Add(new ShownInfo(title, message));
     return Task.CompletedTask;
   }
+
+  /// <inheritdoc />
+  public Task<string?> AskComment() => Task.FromResult(Next(comments, "comment"));
 
   /// <inheritdoc />
   public Task<bool> ShowDialog(object dialogViewModel)

@@ -49,6 +49,7 @@ public sealed class CommandTree
     Root.Add(new FlowCommands(options, runner).Build());
     Root.Add(new FindCommand(options, runner).Build());
     Root.Add(new PatternCommands(options, runner).Build());
+    Root.Add(new CommentCommands(options, runner).Build());
 
     LockCommands lockCommands = new LockCommands(options, runner, sessions);
     Root.Add(lockCommands.BuildLock());

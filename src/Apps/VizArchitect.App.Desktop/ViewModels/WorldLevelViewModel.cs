@@ -30,7 +30,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   {
     this.showSystemLevel = showSystemLevel;
 
-    MapMenuItems = new[]
+    LevelMapMenuItems = new[]
     {
       new MapMenuItemViewModel(MapText.AddExternalSystem, AddExternalSystemCommand),
     };
@@ -59,7 +59,11 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
-  public override IReadOnlyList<MapMenuItemViewModel> MapMenuItems { get; }
+  protected override IReadOnlyList<MapMenuItemViewModel> LevelMapMenuItems { get; }
+
+  /// <inheritdoc />
+  /// <remarks>The world view: no scope.</remarks>
+  protected override ThreadViewRef ThreadView => new ThreadViewRef(null);
 
   /// <summary>
   /// The entries of the menu for the selected box: Open for the open system's box; Edit, Rename and

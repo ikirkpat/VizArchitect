@@ -16,7 +16,11 @@ public class AddVizArchitectCoreTests
     string systemFile = Path.Combine(systemFolder, "shop.vas");
     string codePath = temp.PathOf("shop-code");
     ServiceCollection services = new ServiceCollection();
-    services.AddVizArchitectCore(options => options.CodeLocationSettingsFilePath = settingsFile);
+    services.AddVizArchitectCore(options =>
+    {
+      options.CodeLocationSettingsFilePath = settingsFile;
+      options.NoteAuthorFinder = new FixedNoteAuthorFinder();
+    });
     using ServiceProvider provider = services.BuildServiceProvider();
     ISystemSessions sessions = provider.GetRequiredService<ISystemSessions>();
     await sessions.CreateNew("shop", "Shop", null).Save(systemFolder);
@@ -38,7 +42,11 @@ public class AddVizArchitectCoreTests
     string codeLocationsFile = temp.PathOf(Path.Combine("app-data", "code-locations.json"));
     string codeEditorFile = temp.PathOf(Path.Combine("app-data", "code-editor.json"));
     ServiceCollection services = new ServiceCollection();
-    services.AddVizArchitectCore(options => options.CodeLocationSettingsFilePath = codeLocationsFile);
+    services.AddVizArchitectCore(options =>
+    {
+      options.CodeLocationSettingsFilePath = codeLocationsFile;
+      options.NoteAuthorFinder = new FixedNoteAuthorFinder();
+    });
     using ServiceProvider provider = services.BuildServiceProvider();
     IMachineSettings settings = provider.GetRequiredService<IMachineSettings>();
 
@@ -48,5 +56,27 @@ public class AddVizArchitectCoreTests
     // Then
     Assert.True(File.Exists(codeEditorFile));
     Assert.Contains("vscode", await File.ReadAllTextAsync(codeEditorFile, TestContext.Current.CancellationToken));
+  }
+
+  [Fact]
+  public void AddVizArchitectCore_RegistersTheAppsNoteAuthorFinder()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    string settingsFile = temp.PathOf(Path.Combine("app-data", "code-locations.json"));
+    FixedNoteAuthorFinder finder = new FixedNoteAuthorFinder();
+    ServiceCollection services = new ServiceCollection();
+    services.AddVizArchitectCore(options =>
+    {
+      options.CodeLocationSettingsFilePath = settingsFile;
+      options.NoteAuthorFinder = finder;
+    });
+    using ServiceProvider provider = services.BuildServiceProvider();
+
+    // When
+    INoteAuthorFinder registered = provider.GetRequiredService<INoteAuthorFinder>();
+
+    // Then
+    Assert.Same(finder, registered);
   }
 }

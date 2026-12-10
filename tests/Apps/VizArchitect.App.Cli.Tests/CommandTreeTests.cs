@@ -1,3 +1,5 @@
+using System.CommandLine;
+using VizArchitect.App.Cli.Commands;
 using VizArchitect.App.Cli.Output;
 using VizArchitect.App.Fakes;
 
@@ -64,5 +66,19 @@ public class CommandTreeTests
     // Then
     Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
     Assert.Equal("Other", answer.Result.GetProperty("name").GetString());
+  }
+
+  [Fact]
+  public void Tree_HasCommentGroupWithItsSixVerbs()
+  {
+    // Given
+    CliRun run = new CliRun(new FakeSystemSessions());
+    CommandTree tree = new CommandTree(run.Sessions, run.WorkingFolder, name => null, run.DocsFolder);
+
+    // When
+    Command group = tree.Root.Subcommands.Single(command => command.Name == "comment");
+
+    // Then
+    Assert.Equal(new[] { "list", "show", "add", "reply", "edit", "remove" }, group.Subcommands.Select(command => command.Name));
   }
 }
