@@ -648,10 +648,21 @@ public sealed class OpenSystemApi : IOpenSystem
   }
 
   /// <inheritdoc />
+  public IReadOnlyList<ListedThreadDto> ThreadList()
+  {
+    if (PlannedSnapshot() is not ReadSnapshot read)
+    {
+      return Array.Empty<ListedThreadDto>();
+    }
+
+    NoteAuthor appAuthor = openSystem.Notes.Author;
+    return read.ResolvedThreads.Select(thread => ThreadMapper.ListedOf(thread, appAuthor, read.Shown)).ToList();
+  }
+
+  /// <inheritdoc />
   public IReadOnlyList<ThreadDto> ThreadsOn(ThreadViewRef view)
   {
-    ReadSnapshot read = snapshot;
-    if (read.Planned is null)
+    if (PlannedSnapshot() is not ReadSnapshot read)
     {
       return Array.Empty<ThreadDto>();
     }
@@ -752,6 +763,18 @@ public sealed class OpenSystemApi : IOpenSystem
     }
 
     return thread;
+  }
+
+  // The last snapshot when a plan is open, or null with none: thread reads then give nothing.
+  private ReadSnapshot? PlannedSnapshot()
+  {
+    ReadSnapshot read = snapshot;
+    if (read.Planned is null)
+    {
+      return null;
+    }
+
+    return read;
   }
 
   private ReadSnapshot RequirePlanForNotes()

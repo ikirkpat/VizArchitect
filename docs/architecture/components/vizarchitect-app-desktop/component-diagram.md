@@ -21,7 +21,7 @@ flowchart TB
         MainVm["Main window & map (GenerateCode, CodeMapFor)\nMainWindowViewModel, SystemMapViewModel,\nMapLevelViewModel (System / Component),\nMapBoxViewModel, UnsavedWorkGuard,\nPackageGroupMenu, ToastWording"]
         Selection["MapSelection\none per level: selected boxes and lines"]
         CommentVms["Comments\nCommentMenu, CommentThreadsViewModel, ThreadMatch,\nCommentThreadViewModel, NoteViewModel,\nCommentDialogViewModel"]
-        PlanVms["Plan panels\nPlanChangesViewModel, PaletteViewModel,\nPlanItemDetailsViewModel"]
+        PlanVms["Plan panels\nPlanChangesViewModel, PaletteViewModel,\nPlanItemDetailsViewModel,\nPlanCommentsViewModel, PlanCommentRowViewModel"]
         DialogVms["Dialog view models\nRuleCheckedDialogViewModel, ItemDetailsDialogViewModel,\nNewSystem/SystemDetails/Component/\nCodeLocation/Rename (Component, BuildUnit)/\nBuildUnit/CodePath, CodePathField,\nPackageGroup, RenamePackageGroup"]
     end
 
@@ -108,6 +108,7 @@ flowchart TB
     PlanVms -->|"PlanChanges, RevertPlanItem,\nPlanningHelpFor, plan edits"| ApiPorts
     Launcher -.->|"starts a process with file + line"| CodeEditor
     MainVm -->|"each level holds"| CommentVms
+    PlanVms -->|"ThreadList, NotesChanged"| ApiPorts
     CommentVms -->|"ThreadsOn, StartThread, Reply,\nEditNote, RemoveNote"| ApiPorts
     CommentVms -.->|"listens to IOpenSystem.NotesChanged"| ApiPorts
     CommentVms -->|"AskComment, Confirm"| DialogPort

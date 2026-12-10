@@ -153,7 +153,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `ThreadResolver` finds each target in a snapshot's planned view and `CodeIndex` (a line by its
   two ends and a link that rolls up to its pattern), and `Normalized` names each code node by its
   kind in the code, so every app's refs match; `ThreadsOnView` and `ThreadFilters` pick threads
-  for a view or a filter. Depends on `Planning/` and `CodeMaps/`' `CodeIndex`.
+  for a view or a filter; `ThreadShownPlace` works out the view a thread shows in, for
+  `ListedThreadDto.ShowsIn`, and `ThreadMapper.ListedOf` names targets with `PlanItemNames`. Depends on `Planning/` and `CodeMaps/`' `CodeIndex`.
 - **`Editing/Changes/`** — one class per kind of change (`AddComponentChange`,
   `EditComponentChange`, `RemoveComponentChange`, `AddBuildUnitChange`, `EditBuildUnitChange`,
   `RemoveBuildUnitChange`, `AddExternalSystemChange`, `EditExternalSystemChange`,
@@ -686,7 +687,7 @@ on `Systems/SoftwareSystem.cs`). The XML doc comments and user-facing messages a
   attaching a plan file, Save As, copy and recent plans.
   `FakeCodePlanningHelp` stands in for a language's help.
 - `Planning/Feedback/` is unit tested in `tests/Core/VizArchitect.Core.Tests/Planning/Feedback/`
-  (`PlanThreadsTests`, `ThreadResolverTests`, `ThreadsOnViewTests`, `ThreadFiltersTests`),
+  (`PlanThreadsTests`, `ThreadResolverTests`, `ThreadsOnViewTests`, `ThreadFiltersTests`, `ThreadShownPlaceTests`),
   `PlanNotes` in `Editing/PlanNotesTests` (and `OpenSystemNotesTests`) with `FakePlanNoteStore`
   and `FakeNoteAuthorFinder`, and the thread reads and writes in
   `ApiAdapters/OpenSystemApiNotesTests` and `ThreadMapperTests`. `JsonPlanNoteStore` and

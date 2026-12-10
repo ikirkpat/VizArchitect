@@ -768,14 +768,19 @@ public sealed partial class MapCanvas : Control
     FitToView();
   }
 
-  // Pans so the selected boxes are in the middle of the view, keeping the zoom: the middle of the
-  // area holding them all.
+  // Pans so the selected boxes and lines are in the middle of the view, keeping the zoom: the
+  // middle of the area holding them all, a line counting by its label's spot.
   private void CenterOnSelectedBox()
   {
     List<Rect> selected = (Level?.Selection.ShownBoxes() ?? Array.Empty<MapBoxViewModel>())
       .Where(box => LaidOutBoxes.ContainsKey(box.Key))
       .Select(box => LaidOutBoxes[box.Key])
       .ToList();
+    IReadOnlyList<MapLineViewModel> selectedLines = Level?.Selection.ShownLines() ?? Array.Empty<MapLineViewModel>();
+    IEnumerable<Rect> lineSpots = DrawnLines
+      .Where(drawn => selectedLines.Contains(drawn.Line))
+      .Select(drawn => new Rect(drawn.LabelSpot, drawn.LabelSpot));
+    selected.AddRange(lineSpots);
     if (selected.Count == 0)
     {
       return;

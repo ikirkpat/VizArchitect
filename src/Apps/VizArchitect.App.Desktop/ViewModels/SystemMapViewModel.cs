@@ -87,7 +87,8 @@ public partial class SystemMapViewModel : ObservableObject
     Palette = new PaletteViewModel(openSystem);
     Palette.Reload(level);
     Details = new PlanItemDetailsViewModel(openSystem);
-    PlanChanges = new PlanChangesViewModel(openSystem, dialogs, JumpTo);
+    PlanCommentsViewModel comments = new PlanCommentsViewModel(openSystem, Activity, ShowThread);
+    PlanChanges = new PlanChangesViewModel(openSystem, dialogs, JumpTo, comments);
     PlanChanges.Reload();
     level.PropertyChanged += OnShownLevelPropertyChanged;
     history.Visit(level);
@@ -142,6 +143,16 @@ public partial class SystemMapViewModel : ObservableObject
   /// component shown, if any. The last one is the level shown.
   /// </summary>
   public ObservableCollection<BreadcrumbViewModel> Breadcrumbs { get; } = new ObservableCollection<BreadcrumbViewModel>();
+
+  /// <summary>
+  /// Shows a thread clicked in the comments list: goes to the level where its marker draws, then
+  /// opens it alone there and selects what it's on.
+  /// </summary>
+  public void ShowThread(ListedThreadDto listed)
+  {
+    OpenView(listed.ShowsIn);
+    Level.Reveal(listed);
+  }
 
   /// <summary>
   /// Shows a component's level. A component opened before shows the same level again, so its
@@ -468,6 +479,43 @@ public partial class SystemMapViewModel : ObservableObject
     GoForwardCommand.NotifyCanExecuteChanged();
     GoBackToCommand.NotifyCanExecuteChanged();
     OnPropertyChanged(nameof(BackPlaces));
+  }
+
+  // Goes to the level that shows this view: the world, the system, a component, a member's flow,
+  // or the code level of a build unit, package, package group or code node.
+  private void OpenView(ThreadViewRef view)
+  {
+    if (view.Scope is not PlanItemRef scope)
+    {
+      GoToWorld();
+      return;
+    }
+
+    switch (scope.Kind)
+    {
+      case ItemKind.System:
+        GoToSystemLevel();
+        return;
+      case ItemKind.Component:
+        OpenComponent(scope.Id!);
+        return;
+      case ItemKind.Member when scope.Box is CodeBoxRef member:
+        OpenFlowLevel(member);
+        return;
+    }
+
+    CodeBoxRef box = scope.Box ?? OwnerBoxOf(scope);
+    CodeScopeRef codeScope = CodeScopeRef.ForBox(box);
+    OpenCode(codeScope);
+  }
+
+  // The box of a build unit or package group, which a plan names by ID rather than by box.
+  private static CodeBoxRef OwnerBoxOf(PlanItemRef item)
+  {
+    CodeOwnerRef owner = item.Kind == ItemKind.PackageGroup
+      ? CodeOwnerRef.ForPackageGroup(item.Id!)
+      : CodeOwnerRef.ForBuildUnit(item.ComponentId!, item.Id!);
+    return CodeBoxRef.ForOwner(owner);
   }
 
   [RelayCommand]
@@ -990,9 +1038,11 @@ public partial class SystemMapViewModel : ObservableObject
     }
   }
 
-  // A note was written: the shown level reads its threads again, the others when next shown.
+  // A note was written: the comments list and the shown level read their threads again, the other
+  // levels when next shown.
   private void OnNotesChanged(object? sender, EventArgs args)
   {
+    _ = PlanChanges.Comments.Reload();
     foreach (MapLevelViewModel keptLevel in KeptLevels())
     {
       keptLevel.ReloadComments();

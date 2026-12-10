@@ -80,6 +80,33 @@ public static class PlanItemRefs
     return new NoteLineRef(from, to, patternId);
   }
 
+  /// <summary>
+  /// The key a level draws a comment's node under: a code box's key for a code node, package or
+  /// package group, and the item's ID for the system, a component, a build unit or an external
+  /// system. Null for a line, which has no box.
+  /// </summary>
+  public static string? BoxKeyOf(NoteTargetRef target)
+  {
+    if (target.Item is not PlanItemRef item)
+    {
+      return null;
+    }
+
+    if (item.Box is CodeBoxRef box)
+    {
+      return MapBoxViewModel.KeyOf(box);
+    }
+
+    if (item.Kind == ItemKind.PackageGroup)
+    {
+      CodeOwnerRef group = CodeOwnerRef.ForPackageGroup(item.Id!);
+      CodeBoxRef groupBox = CodeBoxRef.ForOwner(group);
+      return MapBoxViewModel.KeyOf(groupBox);
+    }
+
+    return item.Id?.Value;
+  }
+
   private static ItemKind ItemKindOf(CodeNodeKind? kind)
   {
     return kind switch

@@ -121,4 +121,59 @@ public class PlanItemRefsTests
   {
     return new FlowNodeDto(path, "step:" + path, kind, "step", null, box, null, Array.Empty<FlowBranchDto>(), null, false, false, null, null, null);
   }
+
+  public static TheoryData<string, string> BoxKeyCases()
+  {
+    return new TheoryData<string, string>
+    {
+      { "component", "orders" },
+      { "build unit", "api" },
+      { "external system", "stripe" },
+      { "code node", MapBoxViewModel.KeyOf(CodeBoxRef.ForNode(CodeOwnerRef.ForBuildUnit(ItemId.Parse("orders"), ItemId.Parse("api")), CodeKey.Parse("T:Shop.Order"))) },
+      { "package group", MapBoxViewModel.KeyOf(CodeBoxRef.ForOwner(CodeOwnerRef.ForPackageGroup(ItemId.Parse("logging")))) },
+    };
+  }
+
+  [Theory]
+  [MemberData(nameof(BoxKeyCases))]
+  public void BoxKeyOf_ANode_IsTheKeyItsLevelDrawsItUnder(string kind, string expected)
+  {
+    // Given
+    NoteTargetRef target = NoteTargetRef.ForItem(NodeOfKind(kind));
+
+    // When
+    string? key = PlanItemRefs.BoxKeyOf(target);
+
+    // Then
+    Assert.Equal(expected, key);
+  }
+
+  [Fact]
+  public void BoxKeyOf_ALine_IsNull()
+  {
+    // Given
+    PlanItemRef orders = PlanItemRef.ForComponent(ItemId.Parse("orders"));
+    PlanItemRef billing = PlanItemRef.ForComponent(ItemId.Parse("billing"));
+    NoteTargetRef line = NoteTargetRef.ForLine(new NoteLineRef(orders, billing, null));
+
+    // When
+    string? key = PlanItemRefs.BoxKeyOf(line);
+
+    // Then
+    Assert.Null(key);
+  }
+
+  private static PlanItemRef NodeOfKind(string kind)
+  {
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId apiId = ItemId.Parse("api");
+    return kind switch
+    {
+      "component" => PlanItemRef.ForComponent(ordersId),
+      "build unit" => PlanItemRef.ForBuildUnit(ordersId, apiId),
+      "external system" => PlanItemRef.ForExternalSystem(ItemId.Parse("stripe")),
+      "code node" => PlanItemRef.ForBox(ItemKind.Type, CodeBoxRef.ForNode(CodeOwnerRef.ForBuildUnit(ordersId, apiId), CodeKey.Parse("T:Shop.Order"))),
+      _ => PlanItemRef.ForPackageGroup(ItemId.Parse("logging")),
+    };
+  }
 }

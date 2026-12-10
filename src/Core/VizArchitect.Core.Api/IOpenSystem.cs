@@ -647,6 +647,14 @@ public interface IOpenSystem
   IReadOnlyList<ThreadDto> ThreadsOn(ThreadViewRef view);
 
   /// <summary>
+  /// The open plan's threads for its comments list, oldest first, each with only the nodes and
+  /// lines found in the plan now, named as the plan shows them, and the map view it shows in;
+  /// threads with none found are out of date and left out. Empty with no plan open. Safe from any
+  /// thread.
+  /// </summary>
+  IReadOnlyList<ListedThreadDto> ThreadList();
+
+  /// <summary>
   /// One thread of the open plan, comment first, with only the nodes and lines found in the plan
   /// now. Safe from any thread: it reads the system as of the last <see cref="Changed"/> or
   /// <see cref="NotesChanged"/>.

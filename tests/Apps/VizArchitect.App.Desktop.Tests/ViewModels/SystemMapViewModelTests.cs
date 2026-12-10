@@ -480,6 +480,110 @@ public class SystemMapViewModelTests
   }
 
   [Fact]
+  public void NotesChanged_ReloadsTheCommentsList()
+  {
+    // Given
+    FakeOpenSystem openSystem = MapLevelViewModelTests.ShopWithLines(true, ("orders", "billing"));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    openSystem.ListedThreads = new[] { PlanCommentsViewModelTests.Listed("t-1") };
+
+    // When
+    openSystem.RaiseNotesChanged();
+
+    // Then
+    Assert.Single(map.PlanChanges.Comments.Rows);
+  }
+
+  [Fact]
+  public void ShowThread_ShowsInTheWorld_GoesToTheWorldLevel()
+  {
+    // Given
+    SystemMapViewModel map = new SystemMapViewModel(OpenSystemWithApi(), new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+
+    // When
+    map.ShowThread(ListedShowingIn(null));
+
+    // Then
+    Assert.IsType<WorldLevelViewModel>(map.Level);
+  }
+
+  [Fact]
+  public void ShowThread_ShowsInTheSystem_GoesToTheSystemLevel()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.OpenComponent(ApiRef.ComponentId);
+
+    // When
+    map.ShowThread(ListedShowingIn(PlanItemRef.ForSystem(openSystem.Current.Id)));
+
+    // Then
+    Assert.IsType<SystemLevelViewModel>(map.Level);
+  }
+
+  [Fact]
+  public void ShowThread_ShowsInAComponent_GoesToItsLevel()
+  {
+    // Given
+    SystemMapViewModel map = new SystemMapViewModel(OpenSystemWithApi(), new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+
+    // When
+    map.ShowThread(ListedShowingIn(PlanItemRef.ForComponent(ApiRef.ComponentId)));
+
+    // Then
+    Assert.Equal(ApiRef.ComponentId, Assert.IsType<ComponentLevelViewModel>(map.Level).ComponentId);
+  }
+
+  [Fact]
+  public void ShowThread_ShowsInABox_GoesToItsCodeLevel()
+  {
+    // Given
+    SystemMapViewModel map = new SystemMapViewModel(OpenSystemWithApi(), new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+
+    // When
+    map.ShowThread(ListedShowingIn(PlanItemRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id)));
+
+    // Then
+    Assert.Equal(ApiScope(), Assert.IsType<CodeLevelViewModel>(map.Level).Scope);
+  }
+
+  [Fact]
+  public void ShowThread_ShowsInAMember_GoesToItsFlowLevel()
+  {
+    // Given
+    SystemMapViewModel map = new SystemMapViewModel(OpenSystemWithApi(), new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id);
+    CodeBoxRef save = CodeBoxRef.ForNode(api, CodeKey.Parse("M:Shop.Order.Save"));
+
+    // When
+    map.ShowThread(ListedShowingIn(PlanItemRef.ForBox(ItemKind.Member, save)));
+
+    // Then
+    Assert.Equal(save, Assert.IsType<MethodFlowLevelViewModel>(map.Level).Member);
+  }
+
+  [Fact]
+  public void ShowThread_OpensTheThreadAloneOnThatLevel()
+  {
+    // Given
+    FakeOpenSystem openSystem = MapLevelViewModelTests.ShopWithLines(true, ("orders", "billing"));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.OpenComponent(ItemId.Parse("orders"));
+    ThreadDto thread = CommentThreadsViewModelTests.ThreadOn("t-1", NoteTargetRef.ForItem(PlanItemRef.ForComponent(ItemId.Parse("orders"))));
+    openSystem.RaiseNotesChanged(thread);
+    ListedThreadDto listed = new ListedThreadDto(thread, Array.Empty<NamedTargetDto>(), null, new ThreadViewRef(PlanItemRef.ForSystem(openSystem.Current.Id)));
+
+    // When
+    map.ShowThread(listed);
+
+    // Then
+    Assert.IsType<SystemLevelViewModel>(map.Level);
+    Assert.Equal(new[] { "t-1" }, map.Level.Comments.OpenThreadIds);
+    Assert.True(map.Level.Selection.Contains("orders"));
+  }
+
+  [Fact]
   public void PlanOpened_ReloadsComments()
   {
     // Given
@@ -764,6 +868,12 @@ public class SystemMapViewModelTests
     // Then
     Assert.Equal(new[] { "Code is already being generated." }, dialogs.ErrorsShown);
     Assert.False(map.IsGenerating);
+  }
+
+  private static ListedThreadDto ListedShowingIn(PlanItemRef? scope)
+  {
+    ThreadDto thread = new ThreadDto("t-1", ThreadPlaceDto.InsideOf(PlanItemRef.ForComponent(ApiRef.ComponentId)), CommentThreadsViewModelTests.Note("n-1"), Array.Empty<NoteDto>());
+    return new ListedThreadDto(thread, Array.Empty<NamedTargetDto>(), null, new ThreadViewRef(scope));
   }
 
   private static FakeOpenSystem OpenSystemWithApi()

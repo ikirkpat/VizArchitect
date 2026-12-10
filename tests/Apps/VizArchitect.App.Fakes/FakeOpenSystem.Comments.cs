@@ -58,6 +58,28 @@ public sealed partial class FakeOpenSystem
     return threads.ToList();
   }
 
+  /// <summary>
+  /// What <see cref="ThreadList"/> gives while a plan is open; empty unless a test sets it. Kept
+  /// apart from the held threads, since the fake can't name nodes or place threads.
+  /// </summary>
+  public IReadOnlyList<ListedThreadDto> ListedThreads { get; set; } = Array.Empty<ListedThreadDto>();
+
+  /// <summary>How many times <see cref="ThreadList"/> was read.</summary>
+  public int ThreadListReads { get; private set; }
+
+  /// <inheritdoc />
+  /// <remarks>Gives <see cref="ListedThreads"/> while a plan is open, and counts the read.</remarks>
+  public IReadOnlyList<ListedThreadDto> ThreadList()
+  {
+    ThreadListReads++;
+    if (OpenPlanId is null)
+    {
+      return Array.Empty<ListedThreadDto>();
+    }
+
+    return ListedThreads.ToList();
+  }
+
   /// <summary>Why <see cref="EditNote"/> and <see cref="RemoveNote"/> refuse a note that isn't held.</summary>
   public const string NoSuchNoteReason = "There's no such note.";
 

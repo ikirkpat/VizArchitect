@@ -295,11 +295,44 @@ public static class MapText
   /// <summary>The change list's heading, above the plan's title.</summary>
   public const string PlanChangesHeading = "Plan changes";
 
-  /// <summary>The change list's toggle, which hides the tree and keeps the title.</summary>
-  public const string PlanChangesCollapse = "Collapse";
-
   /// <summary>The change list's text when the plan changes nothing yet.</summary>
   public const string PlanChangesEmpty = "No changes yet.";
+
+  /// <summary>The comments list's heading, with how many threads it lists.</summary>
+  public const string CommentsHeadingFormat = "Comments ({0})";
+
+  /// <summary>A side panel section's toggle while the section is open: clicking it hides the section's contents.</summary>
+  public const string SectionCollapse = "Collapse";
+
+  /// <summary>A side panel section's toggle while the section is collapsed: clicking it shows the contents again.</summary>
+  public const string SectionExpand = "Expand";
+
+  /// <summary>The comments list's text when the plan has no threads.</summary>
+  public const string CommentsEmpty = "No comments yet.";
+
+  /// <summary>Goes between the names of what a comment is on, in the comments list.</summary>
+  public const string CommentTargetSeparator = ", ";
+
+  /// <summary>A comments list row's first names, then how many more the comment is on.</summary>
+  public const string CommentTargetsMoreFormat = "{0} +{1} more";
+
+  /// <summary>A line a comment is on, in the comments list: its two ends.</summary>
+  public const string CommentLineFormat = "{0} → {1}";
+
+  /// <summary>Where an inside comment is, in the comments list: the node it's inside.</summary>
+  public const string CommentInsideFormat = "Inside {0}";
+
+  /// <summary>Where a comment inside the world view is, in the comments list.</summary>
+  public const string CommentInsideWorld = "World view";
+
+  /// <summary>A comments list row's reply count when there's one reply.</summary>
+  public const string CommentOneReply = "1 reply";
+
+  /// <summary>A comments list row's reply count for none or several.</summary>
+  public const string CommentRepliesFormat = "{0} replies";
+
+  /// <summary>Who replied last to a thread, in the comments list.</summary>
+  public const string CommentLastReplierFormat = "last: {0}";
 
   /// <summary>The palette's heading.</summary>
   public const string PaletteHeading = "Drag onto the map:";

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using VizArchitect.App.Desktop.Dialogs;
+using VizArchitect.App.Desktop.Text;
 using VizArchitect.Core.Api;
 
 namespace VizArchitect.App.Desktop.ViewModels;
@@ -25,6 +26,7 @@ public partial class PlanChangesViewModel : ObservableObject
 
   [ObservableProperty]
   [NotifyPropertyChangedFor(nameof(IsTreeShown))]
+  [NotifyPropertyChangedFor(nameof(CollapseButtonText))]
   private bool isCollapsed;
 
   /// <summary>
@@ -33,11 +35,13 @@ public partial class PlanChangesViewModel : ObservableObject
   /// <param name="openSystem">The system whose open plan is listed.</param>
   /// <param name="dialogs">Asks before a revert that drops more than one change.</param>
   /// <param name="jump">Shows an entry's level with its box selected.</param>
-  public PlanChangesViewModel(IOpenSystem openSystem, IDialogService dialogs, Action<PlanChangeDto> jump)
+  /// <param name="comments">The plan's comments list, shown under the tree.</param>
+  public PlanChangesViewModel(IOpenSystem openSystem, IDialogService dialogs, Action<PlanChangeDto> jump, PlanCommentsViewModel comments)
   {
     this.openSystem = openSystem;
     this.dialogs = dialogs;
     this.jump = jump;
+    Comments = comments;
   }
 
   /// <summary>
@@ -46,16 +50,27 @@ public partial class PlanChangesViewModel : ObservableObject
   public ObservableCollection<PlanChangeItemViewModel> Items { get; } = new ObservableCollection<PlanChangeItemViewModel>();
 
   /// <summary>
-  /// Whether the tree shows under the title: not while collapsed.
+  /// The plan's comments list, shown under the tree and collapsed with it.
+  /// </summary>
+  public PlanCommentsViewModel Comments { get; }
+
+  /// <summary>
+  /// Whether the change tree shows under the title: not while collapsed. The comments list
+  /// collapses on its own (<see cref="PlanCommentsViewModel.IsCollapsed"/>).
   /// </summary>
   public bool IsTreeShown => !IsCollapsed;
 
+  /// <summary>The collapse toggle's text: what clicking it does, Collapse or Expand.</summary>
+  public string CollapseButtonText => IsCollapsed ? MapText.SectionExpand : MapText.SectionCollapse;
+
   /// <summary>
-  /// Re-reads the plan's title and change tree: none, and hidden, with no plan open.
+  /// Re-reads the plan's title and change tree, and starts reading its comments list again: none,
+  /// and hidden, with no plan open.
   /// </summary>
   public void Reload()
   {
     Items.Clear();
+    _ = Comments.Reload();
     PlanDto? plan = openSystem.Plans.FirstOrDefault(candidate => candidate.Ref == openSystem.OpenPlanRef);
     if (plan is null)
     {

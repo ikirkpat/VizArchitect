@@ -253,6 +253,57 @@ public class OpenSystemApiNotesTests
   }
 
   [Fact]
+  public void ThreadList_WithNoPlanOpen_IsEmpty()
+  {
+    // Given
+    OpenSystemApi api = ApiOn(new FakePlanNoteStore(), isPlanOpen: false);
+
+    // When
+    IReadOnlyList<ListedThreadDto> threads = api.ThreadList();
+
+    // Then
+    Assert.Empty(threads);
+  }
+
+  [Fact]
+  public void ThreadList_LeavesOutOutOfDateThreadsAndKeepsOldestFirst()
+  {
+    // Given
+    FakePlanNoteStore noteStore = new FakePlanNoteStore();
+    NoteTarget billing = NoteTarget.ForItem(Core.Planning.PlanItemRef.ForComponent(BillingId));
+    NoteTarget gone = NoteTarget.ForItem(Core.Planning.PlanItemRef.ForComponent(ItemId.Parse("gone")));
+    NoteThread first = ThreadResolverTests.ThreadOn(billing);
+    NoteThread outOfDate = ThreadResolverTests.ThreadOn(gone) with { Id = "t-00000002" };
+    NoteThread third = ThreadResolverTests.ThreadAt(ThreadPlace.InsideWorld()) with { Id = "t-00000003" };
+    noteStore.Put(CacheFile, PlanThreads.Of(new[] { first, outOfDate, third }));
+    OpenSystemApi api = ApiOn(noteStore);
+
+    // When
+    IReadOnlyList<ListedThreadDto> threads = api.ThreadList();
+
+    // Then
+    Assert.Equal(new[] { "t-00000001", "t-00000003" }, threads.Select(listed => listed.Thread.Id));
+  }
+
+  [Fact]
+  public void ThreadList_GivesEachThreadItsNamesAndWhereItShows()
+  {
+    // Given
+    FakePlanNoteStore noteStore = new FakePlanNoteStore();
+    NoteTarget billing = NoteTarget.ForItem(Core.Planning.PlanItemRef.ForComponent(BillingId));
+    noteStore.Put(CacheFile, PlanThreads.Of(new[] { ThreadResolverTests.ThreadOn(billing) }));
+    OpenSystemApi api = ApiOn(noteStore);
+
+    // When
+    IReadOnlyList<ListedThreadDto> threads = api.ThreadList();
+
+    // Then
+    ListedThreadDto listed = Assert.Single(threads);
+    Assert.Equal("Billing", Assert.Single(listed.Targets).Name);
+    Assert.Equal(new ThreadViewRef(Api.PlanItemRef.ForSystem(ItemId.Parse("shop"))), listed.ShowsIn);
+  }
+
+  [Fact]
   public void ThreadsOn_NoPlanOpen_IsEmpty()
   {
     // Given

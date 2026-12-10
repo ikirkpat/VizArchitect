@@ -20,7 +20,7 @@ public class PlanChangeItemViewModelTests
     FakeOpenSystem openSystem = SystemWithPlanOpen();
     ScriptedDialogService dialogs = new ScriptedDialogService();
     openSystem.PlanChanges = new[] { Orders() };
-    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, dialogs, change => { });
+    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, dialogs, change => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
     changes.Reload();
 
     // When
@@ -41,7 +41,7 @@ public class PlanChangeItemViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerConfirm(true);
     openSystem.PlanChanges = new[] { Orders(BuildUnit("api"), BuildUnit("web")) };
-    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, dialogs, change => { });
+    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, dialogs, change => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
     changes.Reload();
 
     // When
@@ -61,7 +61,7 @@ public class PlanChangeItemViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerConfirm(false);
     openSystem.PlanChanges = new[] { Orders(BuildUnit("api"), BuildUnit("web")) };
-    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, dialogs, change => { });
+    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, dialogs, change => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
     changes.Reload();
 
     // When
@@ -97,7 +97,7 @@ public class PlanChangeItemViewModelTests
     PlanChangeDto nlog = new PlanChangeDto(membership, "NLog", "«external package»", IsNew, null, null, null, Array.Empty<PlanChangeDto>());
     PlanChangeDto logging = new PlanChangeDto(PlanItemRef.ForPackageGroup(ItemId.Parse("logging")), "Logging", "«package group»", IsNew, null, null, null, new[] { nlog });
     openSystem.PlanChanges = new[] { logging };
-    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, dialogs, change => { });
+    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, dialogs, change => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
     changes.Reload();
 
     // When

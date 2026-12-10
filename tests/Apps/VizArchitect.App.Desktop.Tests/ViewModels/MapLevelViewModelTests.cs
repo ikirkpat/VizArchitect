@@ -548,6 +548,66 @@ public class MapLevelViewModelTests
   }
 
   [Fact]
+  public void Reveal_AHiddenTargetBox_ShowsItAgain()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithLines(true, ("orders", "billing"));
+    NoteTargetRef onOrders = NoteTargetRef.ForItem(PlanItemRef.ForComponent(OrdersId));
+    openSystem.RaiseNotesChanged(CommentThreadsViewModelTests.ThreadOn("t-1", onOrders));
+    SystemLevelViewModel level = CommentMenuTests.LevelOn(openSystem);
+    level.Selection.Replace(CommentMenuTests.BoxOf(level, "orders"));
+    level.HideCommand.Execute(null);
+
+    // When
+    level.Reveal(Listed(openSystem.HeldThreads[0]));
+
+    // Then
+    Assert.Empty(level.HiddenBoxes);
+    Assert.Equal(new[] { "t-1" }, level.Comments.OpenThreadIds);
+  }
+
+  [Fact]
+  public void Reveal_SelectsTheDrawnTargetBoxesAndLinesAndAsksToCenter()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithLines(true, ("orders", "billing"));
+    openSystem.IntegrationPatterns = openSystem.IntegrationPatterns.Append(new IntegrationPatternDto(ItemId.Parse("references"), "references code in")).ToList();
+    PlanItemRef orders = PlanItemRef.ForComponent(OrdersId);
+    PlanItemRef billing = PlanItemRef.ForComponent(BillingId);
+    NoteTargetRef line = NoteTargetRef.ForLine(new NoteLineRef(orders, billing, ItemId.Parse("references")));
+    openSystem.RaiseNotesChanged(CommentThreadsViewModelTests.ThreadOn("t-1", NoteTargetRef.ForItem(orders), line));
+    SystemLevelViewModel level = CommentMenuTests.LevelOn(openSystem);
+    List<MapViewRequest> requests = new List<MapViewRequest>();
+    level.ViewRequested += (sender, request) => requests.Add(request);
+
+    // When
+    level.Reveal(Listed(openSystem.HeldThreads[0]));
+
+    // Then
+    Assert.True(level.Selection.Contains("orders"));
+    Assert.Single(level.Selection.Lines);
+    Assert.Equal(new[] { MapViewRequest.CenterOnSelectedBox }, requests);
+  }
+
+  [Fact]
+  public void Reveal_AnInsideThread_LeavesTheSelectionAlone()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithLines(true, ("orders", "billing"));
+    ThreadPlaceDto insideShop = ThreadPlaceDto.InsideOf(PlanItemRef.ForSystem(openSystem.Current.Id));
+    openSystem.RaiseNotesChanged(new ThreadDto("t-1", insideShop, CommentThreadsViewModelTests.Note("n-1"), Array.Empty<NoteDto>()));
+    SystemLevelViewModel level = CommentMenuTests.LevelOn(openSystem);
+    level.Selection.Replace(CommentMenuTests.BoxOf(level, "billing"));
+
+    // When
+    level.Reveal(Listed(openSystem.HeldThreads[0]));
+
+    // Then
+    Assert.True(level.Selection.Contains("billing"));
+    Assert.Equal(new[] { "t-1" }, level.Comments.OpenThreadIds);
+  }
+
+  [Fact]
   public void Reload_ReadsThreadsOnInTheBackground()
   {
     // Given
@@ -564,6 +624,11 @@ public class MapLevelViewModelTests
     Assert.False(isReadYet);
     Assert.False(level.IsBusy);
     Assert.Single(level.Comments.Threads);
+  }
+
+  private static ListedThreadDto Listed(ThreadDto thread)
+  {
+    return new ListedThreadDto(thread, Array.Empty<NamedTargetDto>(), null, new ThreadViewRef(null));
   }
 
   internal static FakeOpenSystem ShopWithLines(bool planIsOpen, params (string From, string To)[] lines)

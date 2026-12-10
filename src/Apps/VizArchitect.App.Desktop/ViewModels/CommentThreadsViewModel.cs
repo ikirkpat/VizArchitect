@@ -6,7 +6,8 @@ namespace VizArchitect.App.Desktop.ViewModels;
 
 /// <summary>
 /// A level's comment threads: each thread on nodes and lines matched to the boxes and lines the
-/// level draws, the inside threads of what it looks into, and which markers are open. Threads are
+/// level draws, the inside threads of what it looks into, and which markers are open, whole or with
+/// one thread opened alone from the comments list. Threads are
 /// read from Core in the background (without making the map busy) after each reload of the level
 /// and each note write, and matched
 /// again whenever the drawn boxes and lines change. Shown only while a plan is open.
@@ -22,9 +23,11 @@ public sealed class CommentThreadsViewModel : ObservableObject
   private readonly Func<MapBoxViewModel, NoteTargetRef?> targetOfBox;
   private readonly Func<MapLineViewModel, NoteTargetRef?> targetOfLine;
   private readonly HashSet<string> openAnchors = new HashSet<string>();
+  private readonly HashSet<string> openThreadIds = new HashSet<string>();
   private Dictionary<string, CommentThreadViewModel> threadViews = new Dictionary<string, CommentThreadViewModel>();
   private IReadOnlyList<ThreadDto> read = Array.Empty<ThreadDto>();
   private int readNumber;
+  private string? pendingReveal;
 
   /// <summary>
   /// Creates a level's threads, with none read yet.
@@ -67,6 +70,18 @@ public sealed class CommentThreadsViewModel : ObservableObject
   public IReadOnlySet<string> OpenAnchors => openAnchors;
 
   /// <summary>
+  /// The threads opened alone, from the comments list: their marker shows only them while the
+  /// marker itself isn't open.
+  /// </summary>
+  public IReadOnlySet<string> OpenThreadIds => openThreadIds;
+
+  /// <summary>
+  /// Raised when a thread asked for with <see cref="Reveal"/> is matched and opened: with its match,
+  /// or null for an inside thread.
+  /// </summary>
+  public event EventHandler<ThreadMatch?>? ThreadRevealed;
+
+  /// <summary>
   /// The shown threads with these IDs, in the order given; IDs not shown are skipped.
   /// </summary>
   public IReadOnlyList<CommentThreadViewModel> ThreadViewsOf(IEnumerable<string> threadIds)
@@ -75,17 +90,60 @@ public sealed class CommentThreadsViewModel : ObservableObject
   }
 
   /// <summary>
-  /// Opens a marker's threads, or closes them when they're open.
+  /// Opens all of a marker's threads, or closes the marker when it's open, whole or with a thread
+  /// opened alone.
   /// </summary>
   /// <param name="anchor">The marker's anchor key: the box or line it sits on, or the inside marker's key.</param>
-  public void Toggle(string anchor)
+  /// <param name="threadIds">The threads the marker holds.</param>
+  public void Toggle(string anchor, IReadOnlyList<string> threadIds)
   {
-    if (!openAnchors.Remove(anchor))
+    bool isOpen = openAnchors.Contains(anchor) || threadIds.Any(openThreadIds.Contains);
+    if (isOpen)
+    {
+      openAnchors.Remove(anchor);
+      openThreadIds.ExceptWith(threadIds);
+    }
+    else
     {
       openAnchors.Add(anchor);
     }
 
-    OnPropertyChanged(nameof(OpenAnchors));
+    OnOpenChanged();
+  }
+
+  /// <summary>
+  /// The threads a marker shows: all of them when the marker is open, otherwise the ones opened
+  /// alone; none when it's closed.
+  /// </summary>
+  /// <param name="anchor">The marker's anchor key.</param>
+  /// <param name="threadIds">The threads the marker holds, in its order.</param>
+  public IReadOnlyList<string> ShownThreadIdsOf(string anchor, IReadOnlyList<string> threadIds)
+  {
+    if (openAnchors.Contains(anchor))
+    {
+      return threadIds;
+    }
+
+    return threadIds.Where(openThreadIds.Contains).ToList();
+  }
+
+  /// <summary>
+  /// Opens one thread alone: its marker shows only it, unless the marker is open whole.
+  /// </summary>
+  public void OpenAlone(string threadId)
+  {
+    openThreadIds.Add(threadId);
+    OnOpenChanged();
+  }
+
+  /// <summary>
+  /// Opens a thread alone as soon as it's matched, now or after a later read, and then raises
+  /// <see cref="ThreadRevealed"/>.
+  /// </summary>
+  public void Reveal(string threadId)
+  {
+    pendingReveal = threadId;
+    RevealIfMatched();
   }
 
   /// <summary>
@@ -138,9 +196,31 @@ public sealed class CommentThreadsViewModel : ObservableObject
       openAnchors.Clear();
     }
 
+    openThreadIds.IntersectWith(threadViews.Keys);
     OnPropertyChanged(nameof(Threads));
     OnPropertyChanged(nameof(Inside));
+    OnOpenChanged();
+    RevealIfMatched();
+  }
+
+  // Opens the thread waiting to be revealed once it's matched, and says so.
+  private void RevealIfMatched()
+  {
+    if (pendingReveal is not string threadId || !threadViews.ContainsKey(threadId))
+    {
+      return;
+    }
+
+    pendingReveal = null;
+    ThreadMatch? match = Threads.FirstOrDefault(candidate => candidate.Thread.Id == threadId);
+    OpenAlone(threadId);
+    ThreadRevealed?.Invoke(this, match);
+  }
+
+  private void OnOpenChanged()
+  {
     OnPropertyChanged(nameof(OpenAnchors));
+    OnPropertyChanged(nameof(OpenThreadIds));
   }
 
   // A thread's view, kept from the last match while the thread is unchanged, so what's typed in it

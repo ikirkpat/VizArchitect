@@ -125,7 +125,14 @@ files it reads and writes through `VizArchitect.Core`.
   types start collapsed, and so do files with no type change inside them, while everything above
   starts open; what the user opens or closes is kept while the same plan stays open, never saved),
   and the details panel on the right (the fields of a palette draft or a selected planned code
-  item or package). The change list and details panel collapse. Dragging the change list's right
+  item or package). Under the change list, the comments list shows the open plan's threads,
+  oldest first: up to three of the comment's boxes and lines ("+N more" after that), or "Inside X" /
+  "World view" for an inside comment, the author, the reply count and who replied last; "No
+  comments yet" with none. It has its own Collapse toggle, apart from the change list's; with the
+  change list collapsed, it moves up under the plan's title. Clicking a row goes to the level the
+  thread shows on (Core's `ListedThreadDto.ShowsIn`), brings back hidden target boxes, selects the
+  targets drawn there, centers on them and opens that thread alone at its marker. The change list
+  and details panel collapse. Dragging the change list's right
   edge resizes it (screen state, never saved). All three are hidden with no plan
   open. On a method flow, the palette offers member use, decision, loop, try block and exit;
   dropping one on a node puts it after that node (on the member at the top, first in its flow; on
@@ -143,7 +150,8 @@ files it reads and writes through `VizArchitect.Core`.
   level shown. Comment asks for the text in a small dialog (Markdown). Each item with threads gets
   a marker (a circle with a count) on its first drawn item (a box's top-right corner, or a line's
   label), threads on the same item sharing one; the level's inside threads share one marker in the
-  map's top-right corner. Clicking a marker opens its threads beside it: each note's author (an
+  map's top-right corner. Clicking a marker opens its threads beside it (a marker opened from the comments list shows only
+  that thread; clicking a marker that's open, fully or partly, closes it): each note's author (an
   agent's marked as such), when it was written and edited, and its text as Markdown, with a reply
   box at the bottom, and Edit and Delete on the user's own notes (deleting a thread's first note
   asks first and deletes the whole thread). An open marker highlights the thread's other boxes.
@@ -392,7 +400,9 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   `StatusText` is a plain getter over `IOpenSystem`, not a stored field.
 - **Notes don't raise `Changed`.** A level re-reads its threads (`ThreadsOn`) on `NotesChanged`,
   after each reload and when a plan opens, through `MapActivity.RunAside`, which runs off the UI
-  thread without making the map busy. Comment commands don't check `CanEdit()`, since notes take no
+  thread without making the map busy. The comments list (`PlanCommentsViewModel`) does the same
+  with `ThreadList`: `PlanChangesViewModel.Reload` (plan open and every `Changed`) and
+  `SystemMapViewModel` on `NotesChanged` both reload it. Comment commands don't check `CanEdit()`, since notes take no
   edit lock.
 - **Slow reads in the background, through `MapActivity`.** A map action's slow part (a level's
   reload, working out call targets) runs through the shared `MapActivity`. While it runs, other

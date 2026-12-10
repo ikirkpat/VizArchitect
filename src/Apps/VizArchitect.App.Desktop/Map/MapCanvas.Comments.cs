@@ -11,7 +11,8 @@ namespace VizArchitect.App.Desktop.Map;
 /// <summary>
 /// The comments part of the map: a circle with a comment mark and a count on each item with
 /// threads, and one pinned to the top-right corner for the level's inside threads. Markers are drawn
-/// at a fixed size, whatever the zoom. Clicking one opens or closes its threads; an open marker's
+/// at a fixed size, whatever the zoom. Clicking one opens or closes its threads; a marker is drawn
+/// open while any of its threads is shown, whole or opened alone from the comments list, and those
 /// threads highlight their other drawn boxes. Shown only while a plan is open.
 /// </summary>
 public sealed partial class MapCanvas
@@ -74,16 +75,15 @@ public sealed partial class MapCanvas
   private bool IsCommentHighlighted(string boxKey)
   {
     CommentThreadsViewModel? comments = Level?.Comments;
-    if (comments is null || comments.OpenAnchors.Count == 0)
+    if (comments is null || (comments.OpenAnchors.Count == 0 && comments.OpenThreadIds.Count == 0))
     {
       return false;
     }
 
-    HashSet<string> openThreadIds = CommentMarkers
-      .Where(marker => comments.OpenAnchors.Contains(marker.AnchorKey))
-      .SelectMany(marker => marker.ThreadIds)
+    HashSet<string> shownThreadIds = CommentMarkers
+      .SelectMany(marker => comments.ShownThreadIdsOf(marker.AnchorKey, marker.ThreadIds))
       .ToHashSet();
-    return comments.Threads.Any(match => openThreadIds.Contains(match.Thread.Id) && match.BoxKeys.Contains(boxKey) && !comments.OpenAnchors.Contains(boxKey));
+    return comments.Threads.Any(match => shownThreadIds.Contains(match.Thread.Id) && match.BoxKeys.Contains(boxKey) && !comments.OpenAnchors.Contains(boxKey));
   }
 
   private void WatchComments(MapLevelViewModel? level)
@@ -109,7 +109,7 @@ public sealed partial class MapCanvas
     PostCommentsMoved();
   }
 
-  // A left click on a marker opens or closes its threads.
+  // A left click on a marker opens all its threads, or closes it when any are shown.
   private bool HandleCommentPress(PointerPressedEventArgs args)
   {
     if (!args.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Level is null)
@@ -124,7 +124,7 @@ public sealed partial class MapCanvas
       return false;
     }
 
-    Level.Comments.Toggle(pressed.AnchorKey);
+    Level.Comments.Toggle(pressed.AnchorKey, pressed.ThreadIds);
     args.Handled = true;
     return true;
   }
@@ -145,7 +145,7 @@ public sealed partial class MapCanvas
     {
       Point center = ScreenSpotOf(marker);
       spots.Add(center);
-      bool isOpen = comments?.OpenAnchors.Contains(marker.AnchorKey) == true;
+      bool isOpen = comments?.ShownThreadIdsOf(marker.AnchorKey, marker.ThreadIds).Count > 0;
       IBrush fill = isOpen ? OpenCommentMarkerFill : CommentMarkerFill;
       context.DrawEllipse(fill, CommentMarkerPen, center, CommentMarkerRadius, CommentMarkerRadius);
 

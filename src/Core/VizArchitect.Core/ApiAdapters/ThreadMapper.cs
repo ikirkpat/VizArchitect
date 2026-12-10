@@ -1,5 +1,7 @@
 using VizArchitect.Core.Api;
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Planning.Feedback;
+using VizArchitect.Core.Systems;
 
 namespace VizArchitect.Core.ApiAdapters;
 
@@ -56,6 +58,22 @@ public static class ThreadMapper
   }
 
   /// <summary>
+  /// A thread for the comments list: the thread, its targets named as <paramref name="shown"/>
+  /// names them, the name of the node an inside comment is inside, and the view it shows in.
+  /// </summary>
+  /// <param name="thread">The thread, with only the targets found now.</param>
+  /// <param name="appAuthor">This app's author, to mark its own notes.</param>
+  /// <param name="shown">The system as the plan shows it.</param>
+  public static ListedThreadDto ListedOf(NoteThread thread, NoteAuthor appAuthor, SoftwareSystem shown)
+  {
+    ThreadDto dto = ThreadOf(thread, appAuthor);
+    List<NamedTargetDto> targets = thread.Place.Targets.Select(target => NamedTargetOf(target, shown)).ToList();
+    string? insideName = thread.Place.Inside is null ? null : PlanItemNames.Of(thread.Place.Inside, shown);
+    ThreadViewRef showsIn = ViewOf(ThreadShownPlace.For(thread.Place, shown));
+    return new ListedThreadDto(dto, targets, insideName, showsIn);
+  }
+
+  /// <summary>
   /// Where a comment is made, in the Api's terms.
   /// </summary>
   public static ThreadPlaceDto PlaceOf(ThreadPlace place)
@@ -102,6 +120,31 @@ public static class ThreadMapper
     }
 
     return NameOf(target.Item!);
+  }
+
+  private static NamedTargetDto NamedTargetOf(NoteTarget target, SoftwareSystem shown)
+  {
+    NoteTargetRef targetRef = TargetRefOf(target);
+    if (target.Line is NoteLine line)
+    {
+      string fromName = PlanItemNames.Of(line.From, shown);
+      string toName = PlanItemNames.Of(line.To, shown);
+      return new NamedTargetDto(targetRef, fromName, toName);
+    }
+
+    string name = PlanItemNames.Of(target.Item!, shown);
+    return new NamedTargetDto(targetRef, name, null);
+  }
+
+  private static ThreadViewRef ViewOf(Planning.PlanItemRef? scope)
+  {
+    if (scope is null)
+    {
+      return new ThreadViewRef(null);
+    }
+
+    Api.PlanItemRef scopeRef = PlanMapper.ToRef(scope);
+    return new ThreadViewRef(scopeRef);
   }
 
   private static NoteDto NoteOf(Note note, NoteAuthor appAuthor)

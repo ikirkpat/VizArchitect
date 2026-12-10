@@ -110,7 +110,12 @@ Plan comments have their own reads and writes. `Threads`, `Thread` and `ThreadsO
 from any thread. `StartThread`, `Reply`, `EditNote` and `RemoveNote` are writes returning `Task`
 that never take the edit lock and never throw `EditLockedException`; they never add unsaved work,
 and they raise `NotesChanged`, not `Changed`. Threads name their items with `PlanItemRef` (as the
-plan shows them) and lines with `NoteLineRef`.
+plan shows them) and lines with `NoteLineRef`. `ThreadList` is the read behind the desktop's
+comments list: the same threads as `Threads` with no filter (empty with no plan open), each as a
+`ListedThreadDto` that also names its found targets (`NamedTargetDto`: the node's name, or a line's
+two ends), names the scope of an inside comment (`InsideName`), and says which view it shows in
+(`ShowsIn`, a `ThreadViewRef`): its first found target's parent (a line's ends' nearest shared
+parent, a flow step's member), the inside scope, or the world view. Safe from any thread.
 
 `INoteAuthorFinder` is the one interface here that apps implement and Core calls: each app passes
 its own to `AddVizArchitectCore` (through `VizArchitectCoreOptions.NoteAuthorFinder`), and Core asks

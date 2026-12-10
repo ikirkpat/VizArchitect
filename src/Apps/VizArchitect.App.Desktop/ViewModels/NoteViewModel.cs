@@ -52,7 +52,7 @@ public sealed partial class NoteViewModel : ObservableObject
   public string Id => Note.Id;
 
   /// <summary>Who wrote it: the email, with "agent" in front for an agent's note.</summary>
-  public string AuthorText => Note.Author.IsAgent ? string.Format(CultureInfo.CurrentCulture, MapText.AgentAuthorFormat, Note.Author.Name) : Note.Author.Name;
+  public string AuthorText => NoteAuthorText.Of(Note.Author);
 
   /// <summary>When it was written, in this machine's time.</summary>
   public string WrittenText => TimeText(Note.WrittenAt);

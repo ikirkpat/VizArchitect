@@ -57,6 +57,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
     Selection.Changed += OnSelectionObjectChanged;
     commentMenu = new CommentMenu(openSystem, dialogs, SelectionPlace, InsidePlace);
     Comments = new CommentThreadsViewModel(openSystem, dialogs, activity, () => ThreadView, () => AllBoxes.ToList(), () => Lines.ToList(), TargetOf, TargetOf);
+    Comments.ThreadRevealed += OnThreadRevealed;
     openSystem.Changed += OnOpenSystemChanged;
     activity.PropertyChanged += OnActivityPropertyChanged;
   }
@@ -556,11 +557,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// </summary>
   public void SelectAndCenter(string key)
   {
-    HiddenBoxViewModel? hiddenBox = HiddenBoxes.FirstOrDefault(candidate => candidate.Key == key);
-    if (hiddenBox is not null)
-    {
-      Show(new[] { hiddenBox });
-    }
+    ShowIfHidden(new[] { key });
 
     MapBoxViewModel? box = AllBoxes.FirstOrDefault(candidate => candidate.Key == key);
     if (box is null)
@@ -569,6 +566,45 @@ public abstract partial class MapLevelViewModel : ObservableObject
     }
 
     Selection.Replace(box);
+    ViewRequested?.Invoke(this, MapViewRequest.CenterOnSelectedBox);
+  }
+
+  /// <summary>
+  /// Shows a thread from the comments list: brings back its target boxes that are hidden, then,
+  /// once its targets are matched to what's drawn, opens it alone at its marker, selects the boxes
+  /// and lines it's on and asks to center on them. An inside thread selects nothing.
+  /// </summary>
+  public void Reveal(ListedThreadDto listed)
+  {
+    List<string> targetKeys = listed.Thread.Place.Targets
+      .Select(PlanItemRefs.BoxKeyOf)
+      .OfType<string>()
+      .ToList();
+    ShowIfHidden(targetKeys);
+    Comments.Reveal(listed.Thread.Id);
+  }
+
+  // Shows again the boxes with these keys that are hidden; the rest are left as they are.
+  private void ShowIfHidden(IReadOnlyCollection<string> keys)
+  {
+    List<HiddenBoxViewModel> hiddenBoxes = HiddenBoxes.Where(hiddenBox => keys.Contains(hiddenBox.Key)).ToList();
+    if (hiddenBoxes.Count == 0)
+    {
+      return;
+    }
+
+    Show(hiddenBoxes);
+  }
+
+  // A revealed thread's drawn boxes and lines become the selection, and the map centers on them.
+  private void OnThreadRevealed(object? sender, ThreadMatch? match)
+  {
+    if (match is null)
+    {
+      return;
+    }
+
+    Selection.Replace(match.BoxKeys, match.Lines);
     ViewRequested?.Invoke(this, MapViewRequest.CenterOnSelectedBox);
   }
 

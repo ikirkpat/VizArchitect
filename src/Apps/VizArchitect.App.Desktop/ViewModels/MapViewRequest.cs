@@ -12,7 +12,7 @@ public enum MapViewRequest
   /// <summary>Lay every box out again, then fit them all in view.</summary>
   ResetLayout,
 
-  /// <summary>Pan so the selected box is in the middle of the view.</summary>
+  /// <summary>Pan so the selected boxes and lines are in the middle of the view.</summary>
   CenterOnSelectedBox,
 
   /// <summary>Zoom and pan back to the level's <see cref="MapLevelViewModel.PendingView"/>.</summary>

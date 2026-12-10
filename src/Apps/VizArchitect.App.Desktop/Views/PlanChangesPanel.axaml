@@ -29,7 +29,7 @@
           <DockPanel>
             <ToggleButton x:Name="CollapseButton"
                           DockPanel.Dock="Right"
-                          Content="{x:Static text:MapText.PlanChangesCollapse}"
+                          Content="{Binding CollapseButtonText}"
                           IsChecked="{Binding IsCollapsed}" />
             <TextBlock x:Name="PlanTitle"
                        Text="{Binding Header}"
@@ -41,6 +41,20 @@
                      Foreground="Gray"
                      IsVisible="{Binding !Items.Count}" />
         </StackPanel>
+        <!-- Under the tree; with the tree collapsed it moves up under the title and may grow. -->
+        <Panel Classes="comments" Classes.treeCollapsed="{Binding IsCollapsed}">
+          <Panel.Styles>
+            <Style Selector="Panel.comments">
+              <Setter Property="DockPanel.Dock" Value="Bottom" />
+              <Setter Property="MaxHeight" Value="320" />
+            </Style>
+            <Style Selector="Panel.comments.treeCollapsed">
+              <Setter Property="DockPanel.Dock" Value="Top" />
+              <Setter Property="MaxHeight" Value="Infinity" />
+            </Style>
+          </Panel.Styles>
+          <views:PlanCommentsList x:Name="CommentsList" DataContext="{Binding Comments}" />
+        </Panel>
         <TreeView x:Name="ChangeTree"
                   ItemsSource="{Binding Items}"
                   IsVisible="{Binding IsTreeShown}">

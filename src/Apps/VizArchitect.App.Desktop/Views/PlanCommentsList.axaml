@@ -1,0 +1,57 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:text="using:VizArchitect.App.Desktop.Text"
+             xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
+             x:Class="VizArchitect.App.Desktop.Views.PlanCommentsList"
+             x:DataType="vm:PlanCommentsViewModel">
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="0,8,0,4">
+      <ToggleButton x:Name="CollapseButton"
+                    DockPanel.Dock="Right"
+                    Content="{Binding CollapseButtonText}"
+                    IsChecked="{Binding IsCollapsed}" />
+      <TextBlock x:Name="Heading"
+                 Text="{Binding HeadingText}"
+                 Foreground="Gray"
+                 FontSize="11"
+                 VerticalAlignment="Center" />
+    </DockPanel>
+    <DockPanel IsVisible="{Binding AreRowsShown}">
+      <TextBlock DockPanel.Dock="Top"
+                 Margin="0,0,0,4"
+                 Text="{x:Static text:MapText.CommentsEmpty}"
+                 Foreground="Gray"
+                 IsVisible="{Binding IsEmpty}" />
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl x:Name="Rows" ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PlanCommentRowViewModel">
+              <Button x:Name="RowButton"
+                      Background="Transparent"
+                      BorderBrush="LightGray"
+                      BorderThickness="1"
+                      CornerRadius="4"
+                      Padding="6,4"
+                      Margin="0,0,0,4"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left"
+                      Command="{Binding ShowCommand}">
+                <StackPanel Spacing="2">
+                  <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Where}" />
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock FontSize="11" Text="{Binding AuthorText}" />
+                    <TextBlock FontSize="11" Foreground="Gray" Text="{Binding ReplyCountText}" />
+                  </StackPanel>
+                  <TextBlock FontSize="11"
+                             Foreground="Gray"
+                             Text="{Binding LastReplierText}"
+                             IsVisible="{Binding HasLastReplier}" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </DockPanel>
+  </DockPanel>
+</UserControl>

@@ -54,15 +54,15 @@ public sealed class CommentLayer : Canvas
 
   private void OnCommentsMoved(object? sender, EventArgs args) => Follow();
 
-  // Shows the threads of the markers open now, beside them; a marker's panel is kept while it
-  // holds the same threads, so text typed in it stays.
+  // Shows the threads of the markers open now, whole or with a thread opened alone, beside them; a
+  // marker's panel is kept while it holds the same threads, so text typed in it stays.
   private void Follow()
   {
     MapCanvas? map = Map;
     CommentThreadsViewModel? comments = map?.Level?.Comments;
     List<CommentMarker> open = map is null || comments is null
       ? new List<CommentMarker>()
-      : map.CommentMarkers.Where(marker => comments.OpenAnchors.Contains(marker.AnchorKey)).ToList();
+      : map.CommentMarkers.Where(marker => comments.ShownThreadIdsOf(marker.AnchorKey, marker.ThreadIds).Count > 0).ToList();
 
     foreach (string gone in shown.Keys.Except(open.Select(marker => marker.AnchorKey)).ToList())
     {
@@ -72,7 +72,8 @@ public sealed class CommentLayer : Canvas
 
     foreach (CommentMarker marker in open)
     {
-      IReadOnlyList<CommentThreadViewModel> threads = comments!.ThreadViewsOf(marker.ThreadIds);
+      IReadOnlyList<string> shownIds = comments!.ShownThreadIdsOf(marker.AnchorKey, marker.ThreadIds);
+      IReadOnlyList<CommentThreadViewModel> threads = comments.ThreadViewsOf(shownIds);
       if (!shown.TryGetValue(marker.AnchorKey, out OpenMarker? openMarker) || !openMarker.Threads.SequenceEqual(threads))
       {
         if (openMarker is not null)

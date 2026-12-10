@@ -6,8 +6,8 @@ using Avalonia.Input;
 namespace VizArchitect.App.Desktop.Views;
 
 /// <summary>
-/// The change list, docked left of the map while a plan is open: the plan's title and its change
-/// tree. Clicking an entry goes to its item on the map. Dragging its right edge resizes it,
+/// The change list, docked left of the map while a plan is open: the plan's title, its change
+/// tree, and its comments list under the tree. Clicking an entry goes to its item on the map. Dragging its right edge resizes it,
 /// between its MinWidth and MaxWidth; the width is screen state, never saved.
 /// </summary>
 public partial class PlanChangesPanel : UserControl
@@ -18,11 +18,14 @@ public partial class PlanChangesPanel : UserControl
   /// <summary>The name of the change tree.</summary>
   public const string ChangeTreeName = "ChangeTree";
 
-  /// <summary>The name of the toggle that collapses the tree.</summary>
+  /// <summary>The name of the toggle that collapses the tree; the comments list has its own.</summary>
   public const string CollapseButtonName = "CollapseButton";
 
   /// <summary>The name of each entry's button, which goes to its item.</summary>
   public const string JumpButtonName = "JumpButton";
+
+  /// <summary>The name of the comments list, under the tree.</summary>
+  public const string CommentsListName = "CommentsList";
 
   /// <summary>The name of the strip along the right edge that is dragged to resize the panel.</summary>
   public const string ResizeGripName = "ResizeGrip";
