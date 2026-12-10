@@ -186,6 +186,136 @@ public class OpenSystemApiCodeMoveTests
     Assert.Equal("Helps", moved.Description);
   }
 
+  [Fact]
+  public void MoveCodeNode_ThatMakesABuildUnitUseAnother_AddsAPackageReference()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(Shop());
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Move code", null, Array.Empty<string>());
+
+    // When
+    api.MoveCodeNode(HelperBox, CodeBoxRef.ForOwner(DomainRef));
+
+    // Then
+    Integration needed = SavedReference(PayUnit, DomainUnit);
+    Integration added = Assert.Single(openSystem.PlannedView!.Shown.AllLinks(), link => link.IsSameLinkAs(needed));
+    Assert.True(added.IsFromCode);
+  }
+
+  [Fact]
+  public void MoveCodeNode_WithRemovesUnusedLinks_RemovesTheSavedLinkItLeavesUnused()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(Shop());
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Move code", null, Array.Empty<string>());
+
+    // When
+    api.MoveCodeNode(HelperBox, CodeBoxRef.ForOwner(DomainRef), true);
+
+    // Then
+    Core.Planning.PlanItemRef unused = Core.Planning.PlanItemRef.ForLink(SavedReference(PayUnit, WebUnit));
+    Assert.True(openSystem.PlannedView!.Shown.IsRemoved(unused));
+  }
+
+  [Fact]
+  public void MoveCodeNode_WithoutRemovesUnusedLinks_KeepsIt()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(Shop());
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Move code", null, Array.Empty<string>());
+
+    // When
+    api.MoveCodeNode(HelperBox, CodeBoxRef.ForOwner(DomainRef));
+
+    // Then
+    Core.Planning.PlanItemRef unused = Core.Planning.PlanItemRef.ForLink(SavedReference(PayUnit, WebUnit));
+    Assert.False(openSystem.PlannedView!.Shown.IsRemoved(unused));
+  }
+
+  [Fact]
+  public void MoveCodeNode_IntoAPackage_AddsNoLink()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(Shop());
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Move code", null, Array.Empty<string>());
+
+    // When
+    api.MoveCodeNode(CodeBoxRef.ForNode(WebRef, Page), CodeBoxRef.ForOwner(CodeOwnerRef.ForPackage("json@1.0.0")), true);
+
+    // Then
+    IReadOnlyList<Core.Planning.Entries.PlanEntry> entries = openSystem.System.PlanAt(Core.Planning.PlanPlace.InPlansFolderFor(PlanId)).Entries;
+    Assert.DoesNotContain(entries, entry => entry.Item.IsLink && entry.Change == Core.Planning.PlanEntryChange.Added);
+  }
+
+  [Fact]
+  public void MoveCodeNode_AfterCodeMoveCheckForOnTheSameSnapshot_GivesTheSameChangeAsWithoutIt()
+  {
+    // Given
+    OpenSystem checkedFirst = OpenSystemOn(Shop());
+    OpenSystem notChecked = OpenSystemOn(Shop());
+    OpenSystemApi checkedApi = NewApi(checkedFirst);
+    OpenSystemApi notCheckedApi = NewApi(notChecked);
+    checkedApi.StartPlan(PlanId, "Move code", null, Array.Empty<string>());
+    notCheckedApi.StartPlan(PlanId, "Move code", null, Array.Empty<string>());
+    checkedApi.CodeMoveCheckFor(HelperBox, CodeBoxRef.ForOwner(DomainRef));
+
+    // When
+    checkedApi.MoveCodeNode(HelperBox, CodeBoxRef.ForOwner(DomainRef), true);
+    notCheckedApi.MoveCodeNode(HelperBox, CodeBoxRef.ForOwner(DomainRef), true);
+
+    // Then
+    Assert.Equal(EntriesOf(notChecked), EntriesOf(checkedFirst));
+  }
+
+  [Fact]
+  public void MoveCodeNode_WhenTheSystemChangedSinceTheCheck_RefusesAMoveThatNowMakesALoop()
+  {
+    // Given
+    OpenSystemApi api = NewApi(OpenSystemOn(Shop()));
+    api.StartPlan(PlanId, "Move code", null, Array.Empty<string>());
+    CodeBoxRef pageBox = CodeBoxRef.ForNode(WebRef, Page);
+    CodeMoveCheckDto check = api.CodeMoveCheckFor(pageBox, CodeBoxRef.ForOwner(PayRef));
+    Integration placeCallsSend = CodeMaps.CodeMapBuilderTests.Calls(DomainOwner, Place.Value, PayOwner, Send.Value, ItemKind.Member);
+    api.AddIntegration(SystemMapper.ToRef(placeCallsSend));
+
+    // When
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(() => api.MoveCodeNode(pageBox, CodeBoxRef.ForOwner(PayRef)));
+
+    // Then
+    Assert.Null(check.RefusedReason);
+    Assert.Equal("This would make a loop: Pay → Domain → Pay.", exception.Message);
+  }
+
+  [Fact]
+  public void MoveCodeNode_WhenALinkEditWouldBeFlagged_KeepsNothing()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(Shop());
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Move code", null, Array.Empty<string>());
+    CodeMoveCheckDto check = api.CodeMoveCheckFor(HelperBox, CodeBoxRef.ForOwner(DomainRef));
+    openSystem.System.AddIntegration(SavedReference(PayUnit, DomainUnit) with { IsFromCode = true });
+
+    // When
+    Assert.Throws<DomainRuleException>(() => api.MoveCodeNode(HelperBox, CodeBoxRef.ForOwner(DomainRef)));
+
+    // Then
+    Assert.Single(check.LinksAdded);
+    Assert.Empty(EntriesOf(openSystem));
+  }
+
+  private static IReadOnlyList<(Core.Planning.PlanItemRef, Core.Planning.PlanEntryChange, string)> EntriesOf(OpenSystem openSystem)
+  {
+    IReadOnlyList<Core.Planning.Entries.PlanEntry> entries = openSystem.System.PlanAt(Core.Planning.PlanPlace.InPlansFolderFor(PlanId)).Entries;
+    return entries
+      .Select(entry => (entry.Item, entry.Change, string.Join(";", entry.Fields.OrderBy(field => field.Key).Select(field => $"{field.Key}={field.Value}"))))
+      .ToList();
+  }
+
   private static OpenSystem OpenSystemOn(SoftwareSystem system)
   {
     return new OpenSystem(system, null, CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings()), Editor.Desktop());

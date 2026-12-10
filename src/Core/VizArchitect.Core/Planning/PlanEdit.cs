@@ -1,3 +1,5 @@
+using VizArchitect.Core.Systems;
+
 namespace VizArchitect.Core.Planning;
 
 /// <summary>
@@ -9,4 +11,11 @@ namespace VizArchitect.Core.Planning;
 /// The item's fields after the edit, by the names in <see cref="PlanFields"/>: all of them for an add
 /// or an edit (an edit's can hold a new <see cref="PlanFields.Id"/>), none for a remove.
 /// </param>
-public sealed record PlanEdit(PlanEditKind Kind, PlanItemRef Item, IReadOnlyDictionary<string, string?> Fields);
+/// <param name="LinksAdded">For a code item's move to another owner, the "package reference" links it adds; otherwise null.</param>
+/// <param name="LinksRemoved">For a code item's move to another owner, the saved links it takes away; otherwise null.</param>
+public sealed record PlanEdit(
+  PlanEditKind Kind,
+  PlanItemRef Item,
+  IReadOnlyDictionary<string, string?> Fields,
+  IReadOnlyList<Integration>? LinksAdded = null,
+  IReadOnlyList<Integration>? LinksRemoved = null);

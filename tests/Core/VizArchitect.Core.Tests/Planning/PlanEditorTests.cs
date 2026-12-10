@@ -1,6 +1,7 @@
 using VizArchitect.Core.Planning;
 using VizArchitect.Core.Planning.Entries;
 using VizArchitect.Core.Systems;
+using VizArchitect.Core.Tests.Systems;
 using VizArchitect.Domain.Common;
 using static VizArchitect.Core.Tests.Planning.OverlayMergeTests;
 
@@ -10,6 +11,96 @@ public class PlanEditorTests
 {
   private static readonly PlanItemRef Billing = PlanItemRef.ForComponent(ItemId.Parse("billing"));
   private static readonly PlanItemRef Shipping = PlanItemRef.ForComponent(ItemId.Parse("shipping"));
+
+  private static readonly PlanItemRef MovedHelper = PlanItemRef.ForCode(ItemKind.Type, CodeMoveSystems.WebOwner, CodeMoveSystems.Helper);
+
+  [Fact]
+  public void FollowMoveLinks_WritesAnAddedLinkEntryTaggedWithTheMovedItem()
+  {
+    // Given
+    Integration needed = CodeMoveSystems.SavedReference(CodeMoveSystems.PayUnit, CodeMoveSystems.DomainUnit) with { IsFromCode = true };
+
+    // When
+    IReadOnlyList<PlanEntry> entries = PlanEditor.FollowMoveLinks(Array.Empty<PlanEntry>(), MovedHelper, new[] { needed }, Array.Empty<Integration>());
+
+    // Then
+    PlanEntry entry = Assert.Single(entries);
+    Assert.Equal((PlanItemRef.ForLink(needed), PlanEntryChange.Added), (entry.Item, entry.Change));
+    Assert.Equal(("Type", "orders", "web", "T:Web.Helper"), FollowsOf(entry));
+  }
+
+  [Fact]
+  public void FollowMoveLinks_WritesARemovedLinkEntryTaggedWithTheMovedItem()
+  {
+    // Given
+    Integration unused = CodeMoveSystems.SavedReference(CodeMoveSystems.PayUnit, CodeMoveSystems.WebUnit);
+
+    // When
+    IReadOnlyList<PlanEntry> entries = PlanEditor.FollowMoveLinks(Array.Empty<PlanEntry>(), MovedHelper, Array.Empty<Integration>(), new[] { unused });
+
+    // Then
+    PlanEntry entry = Assert.Single(entries);
+    Assert.Equal((PlanItemRef.ForLink(unused), PlanEntryChange.Removed), (entry.Item, entry.Change));
+    Assert.Equal(("Type", "orders", "web", "T:Web.Helper"), FollowsOf(entry));
+  }
+
+  [Fact]
+  public void Fold_AMoveBackToItsActualPlace_DropsItsTaggedLinkEntries()
+  {
+    // Given
+    SoftwareSystem actual = CodeMoveSystems.Shop();
+    PlanEntry moved = PlanEntry.For(
+      MovedHelper,
+      PlanEntryChange.Changed,
+      Fields((PlanFields.Parent, null), (PlanFields.OwnerBuildUnitId, "domain")));
+    Integration needed = CodeMoveSystems.SavedReference(CodeMoveSystems.PayUnit, CodeMoveSystems.DomainUnit) with { IsFromCode = true };
+    IReadOnlyList<PlanEntry> before = PlanEditor.FollowMoveLinks(new[] { moved }, MovedHelper, new[] { needed }, Array.Empty<Integration>());
+    PlannedSystem planned = OverlayMerge.Build(actual, PlanWith(before.ToArray()));
+    CodeNode helper = actual.CodeNodeOf(CodeMoveSystems.WebOwner, CodeMoveSystems.Helper)!;
+    PlanEdit back = new PlanEdit(
+      PlanEditKind.Edit,
+      PlanItemRef.ForCode(ItemKind.Type, CodeMoveSystems.DomainOwner, CodeMoveSystems.Helper),
+      Fields(
+        (PlanFields.Id, helper.Key.Value),
+        (PlanFields.Name, helper.Name),
+        (PlanFields.Description, helper.Description),
+        (PlanFields.KindLabel, helper.KindLabel),
+        (PlanFields.Parent, CodeMoveSystems.WebNamespace.Value),
+        (PlanFields.OwnerComponentId, "orders"),
+        (PlanFields.OwnerBuildUnitId, "web"),
+        (PlanFields.OwnerPackage, null)));
+
+    // When
+    IReadOnlyList<PlanEntry> entries = PlanEditor.Fold(before, back, actual, planned);
+
+    // Then
+    Assert.Empty(entries);
+  }
+
+  [Fact]
+  public void TaggedWith_IsTrueForTheItemOrSomethingInsideIt()
+  {
+    // Given
+    Integration needed = CodeMoveSystems.SavedReference(CodeMoveSystems.PayUnit, CodeMoveSystems.DomainUnit) with { IsFromCode = true };
+    PlanEntry entry = Assert.Single(PlanEditor.FollowMoveLinks(Array.Empty<PlanEntry>(), MovedHelper, new[] { needed }, Array.Empty<Integration>()));
+    PlanItemRef web = PlanItemRef.ForBuildUnit(CodeMoveSystems.OrdersId, CodeMoveSystems.WebId);
+    PlanItemRef page = PlanItemRef.ForCode(ItemKind.Type, CodeMoveSystems.WebOwner, CodeMoveSystems.Page);
+
+    // When
+    bool[] tagged = { PlanEditor.TaggedWith(entry, MovedHelper), PlanEditor.TaggedWith(entry, web), PlanEditor.TaggedWith(entry, page) };
+
+    // Then
+    Assert.Equal(new[] { true, true, false }, tagged);
+  }
+
+  private static (string?, string?, string?, string?) FollowsOf(PlanEntry entry)
+  {
+    return (
+      entry.Fields[PlanFields.FollowsKind],
+      entry.Fields[PlanFields.FollowsComponentId],
+      entry.Fields[PlanFields.FollowsBuildUnitId],
+      entry.Fields[PlanFields.FollowsKey]);
+  }
 
   [Fact]
   public void Fold_AddWithNoEntry_MakesAdded()

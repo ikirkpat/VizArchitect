@@ -18,6 +18,7 @@ public static class PlanEditor
   public const string RemovedItemReason = "The plan removes this. Revert the removal to change it.";
 
   private static readonly IReadOnlyDictionary<string, string?> NoFields = new Dictionary<string, string?>();
+  private static readonly string[] OwnerFieldNames = { PlanFields.OwnerComponentId, PlanFields.OwnerBuildUnitId, PlanFields.OwnerPackage };
 
   /// <summary>
   /// The plan's entries after the edit.
@@ -45,6 +46,7 @@ public static class PlanEditor
     };
 
     folded = WithMembershipsFollowingGroupId(folded, edit);
+    folded = WithMoveLinksFollowing(folded, edit, key);
     if (!edit.Item.IsFlowStep)
     {
       return folded;
@@ -175,6 +177,121 @@ public static class PlanEditor
 
     others.Add(PlanEntry.For(key, PlanEntryChange.Removed, NoFields));
     return others;
+  }
+
+  /// <summary>
+  /// The entries with the "package reference" links a code item's move adds and takes away, each
+  /// tagged with the moved item so they go when the move does. The links an earlier move of the
+  /// same item tagged are replaced. A link the plan already changed the other way just loses that
+  /// entry.
+  /// </summary>
+  /// <param name="entries">The plan's entries with the move made.</param>
+  /// <param name="moved">The moved item, as the actual state names it.</param>
+  /// <param name="added">The links the move adds.</param>
+  /// <param name="removed">The saved links it takes away.</param>
+  public static IReadOnlyList<PlanEntry> FollowMoveLinks(
+    IReadOnlyList<PlanEntry> entries,
+    PlanItemRef moved,
+    IReadOnlyList<Integration> added,
+    IReadOnlyList<Integration> removed)
+  {
+    List<PlanEntry> earlier = entries.Where(entry => IsTaggedWith(entry, moved)).ToList();
+    List<PlanEntry> result = entries.Where(entry => !IsTaggedWith(entry, moved)).ToList();
+    IReadOnlyDictionary<string, string?> tags = FollowsFieldsOf(moved);
+    IEnumerable<(Integration Link, PlanEntryChange Change)> changes = added
+      .Select(link => (link, PlanEntryChange.Added))
+      .Concat(removed.Select(link => (link, PlanEntryChange.Removed)));
+
+    foreach ((Integration link, PlanEntryChange change) in changes)
+    {
+      PlanItemRef item = PlanItemRef.ForLink(link);
+      PlanEntry? existing = result.FirstOrDefault(entry => entry.Item == item);
+      if (existing is not null)
+      {
+        if (existing.Change != change)
+        {
+          result.Remove(existing);
+        }
+
+        continue;
+      }
+
+      bool undoesEarlier = earlier.Any(entry => entry.Item == item && entry.Change != change);
+      if (!undoesEarlier)
+      {
+        result.Add(PlanEntry.For(item, change, tags));
+      }
+    }
+
+    return result;
+  }
+
+  /// <summary>
+  /// Whether an entry is a link a code item's move added or took away, for this item or for one
+  /// inside it.
+  /// </summary>
+  public static bool TaggedWith(PlanEntry entry, PlanItemRef item)
+  {
+    PlanItemRef? follows = FollowsOf(entry);
+    return follows is not null && (follows == item || follows.IsUnder(item));
+  }
+
+  // A code item's edit carries the links its move to another owner adds and takes away. With
+  // none, and no move to another owner left in its entry, the links it tagged earlier go.
+  private static IReadOnlyList<PlanEntry> WithMoveLinksFollowing(IReadOnlyList<PlanEntry> entries, PlanEdit edit, PlanItemRef key)
+  {
+    bool isCodeEdit = edit.Kind == PlanEditKind.Edit && edit.Item.CodeKey is not null && !edit.Item.IsFlowStep && !edit.Item.IsLink;
+    if (!isCodeEdit)
+    {
+      return entries;
+    }
+
+    if (edit.LinksAdded is not null || edit.LinksRemoved is not null)
+    {
+      IReadOnlyList<Integration> added = edit.LinksAdded ?? Array.Empty<Integration>();
+      IReadOnlyList<Integration> removed = edit.LinksRemoved ?? Array.Empty<Integration>();
+      return FollowMoveLinks(entries, key, added, removed);
+    }
+
+    PlanEntry? entry = entries.FirstOrDefault(candidate => candidate.Item == key);
+    bool isStillMoved = entry is not null && OwnerFieldNames.Any(entry.Fields.ContainsKey);
+    if (isStillMoved)
+    {
+      return entries;
+    }
+
+    return entries.Where(candidate => !IsTaggedWith(candidate, key)).ToList();
+  }
+
+  private static bool IsTaggedWith(PlanEntry entry, PlanItemRef item) => FollowsOf(entry) == item;
+
+  // The moved item a link entry came with, or null for an entry that didn't come with a move.
+  private static PlanItemRef? FollowsOf(PlanEntry entry)
+  {
+    string? key = entry.Fields.GetValueOrDefault(PlanFields.FollowsKey);
+    string? kind = entry.Fields.GetValueOrDefault(PlanFields.FollowsKind);
+    if (key is null || kind is null)
+    {
+      return null;
+    }
+
+    string? package = entry.Fields.GetValueOrDefault(PlanFields.FollowsPackage);
+    CodeOwner owner = package is not null
+      ? CodeOwner.ForPackage(package)
+      : CodeOwner.ForBuildUnit(ItemId.Parse(entry.Fields[PlanFields.FollowsComponentId]!), ItemId.Parse(entry.Fields[PlanFields.FollowsBuildUnitId]!));
+    return PlanItemRef.ForCode(Enum.Parse<ItemKind>(kind), owner, CodeKey.Parse(key));
+  }
+
+  private static IReadOnlyDictionary<string, string?> FollowsFieldsOf(PlanItemRef moved)
+  {
+    return new Dictionary<string, string?>
+    {
+      [PlanFields.FollowsKind] = moved.Kind.ToString(),
+      [PlanFields.FollowsComponentId] = moved.CodeOwner!.ComponentId?.Value,
+      [PlanFields.FollowsBuildUnitId] = moved.CodeOwner.BuildUnitId?.Value,
+      [PlanFields.FollowsPackage] = moved.CodeOwner.PackageKey,
+      [PlanFields.FollowsKey] = moved.CodeKey!.Value,
+    };
   }
 
   // A membership names its group by the ID the plan shows, so a group's new ID carries its

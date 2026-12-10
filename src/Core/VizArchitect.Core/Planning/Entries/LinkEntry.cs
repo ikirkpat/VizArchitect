@@ -37,7 +37,11 @@ public sealed record LinkEntry(PlanItemRef Item, PlanEntryChange Change, IReadOn
       return;
     }
 
-    shown.AddIntegration(place.Link);
+    // A link a code item's move needs is the code's, as a refresh would find it, so it may join
+    // build units in different components.
+    bool followsAMove = Fields.ContainsKey(PlanFields.FollowsKey);
+    Integration link = place.Link with { IsFromCode = followsAMove };
+    shown.AddIntegration(link);
   }
 
   /// <inheritdoc />
