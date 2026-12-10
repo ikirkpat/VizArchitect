@@ -17,7 +17,10 @@ public static class OverlayMerge
 
   /// <summary>
   /// The system as planned. Entries are applied in <see cref="PlanEntry.Rank"/> order: changes,
-  /// then removals, then additions, parents before what's inside them. Flow steps go last, once
+  /// then removals, then additions, parents before what's inside them. An entry a rule refuses is
+  /// tried again once the others are in, in rounds, since a change can rely on a later addition
+  /// (a code item moved into a namespace the plan adds); one that still doesn't fit is flagged with
+  /// its last reason. Flow steps go last, once
   /// every member is in place: added and changed ones in rounds, since a step can be placed after
   /// or inside another planned step, then removed ones.
   /// </summary>
@@ -32,6 +35,8 @@ public static class OverlayMerge
     {
       Apply(entry, actual, shown, places, entriesByShownPlace, flags);
     }
+
+    RetryRefused(shown, places, entriesByShownPlace, flags);
 
     List<PlanEntry> steps = plan.Entries.Where(entry => entry.Item.IsFlowStep).ToList();
     List<PlanEntry> waiting = steps.Where(entry => entry.Change != PlanEntryChange.Removed).ToList();
@@ -76,6 +81,24 @@ public static class OverlayMerge
     catch (DomainRuleException exception)
     {
       flags.Add(new PlanFlag(entry, exception.Message));
+    }
+  }
+
+  // Tries the entries a rule refused again, in rounds, while any round fits one more; each that
+  // fits loses its flag. An entry already in the code stays flagged.
+  private static void RetryRefused(
+    SoftwareSystem shown,
+    ShownPlaces places,
+    Dictionary<PlanItemRef, PlanEntry> entriesByShownPlace,
+    List<PlanFlag> flags)
+  {
+    bool isAnyApplied = true;
+    while (isAnyApplied)
+    {
+      List<PlanFlag> refused = flags.Where(flag => flag.Reason != AlreadyInCodeReason).ToList();
+      List<PlanFlag> applied = refused.Where(flag => TryApply(flag.Entry, shown, places, entriesByShownPlace)).ToList();
+      flags.RemoveAll(applied.Contains);
+      isAnyApplied = applied.Count > 0;
     }
   }
 

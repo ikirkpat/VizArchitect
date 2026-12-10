@@ -153,7 +153,9 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   method flow on the plan's shown copy, so steps can be planned in it. `OverlayMerge.Build`
   copies the actual state and applies the entries through `SoftwareSystem`'s methods by `Rank`
   (removals marked, not deleted; then renames and moves; then edits; then additions; parents
-  first), flagging any entry whose item is gone, that a rule refuses, or whose added item the code
+  first); an entry a rule refuses is tried again, in rounds, once the others are in (so a code item
+  can move into a namespace the plan adds). It flags any entry whose item is gone, that a rule
+  still refuses, or whose added item the code
   now has (`AlreadyInCodeReason`: the same key, or, for a code node, one of the same kind and shown
   name under the same parent, since a planned key can't always guess the language's). The result is a `PlannedSystem`: the shown system, `StatusOf`
   (a `PlanStatusSet`, with ripple-up and the flag's problem; remembered per item, since a planned

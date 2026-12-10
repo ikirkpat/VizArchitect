@@ -120,6 +120,42 @@ public class OpenSystemApiCodeMoveTests
   }
 
   [Fact]
+  public void MoveCodeNode_IntoANamespaceAddedInThePlan_PutsItThere()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(Shop());
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Move code", null, Array.Empty<string>());
+    api.AddCodeNode(WebRef, null, CodeNodeKind.Namespace, "«namespace»", "Sales", null, new Dictionary<string, string>());
+    CodeNode sales = openSystem.PlannedView!.Shown.CodeNodesOf(WebOwner).Single(node => node.Name == "Sales");
+
+    // When
+    api.MoveCodeNode(HelperBox, CodeBoxRef.ForNode(WebRef, sales.Key));
+
+    // Then
+    CodeNode moved = openSystem.PlannedView!.Shown.CodeNodeOf(WebOwner, Helper)!;
+    Assert.Equal(sales.Key, moved.NamespaceParent);
+  }
+
+  [Fact]
+  public void MoveCodeNode_IntoANamespaceAddedInThePlanInAnotherBuildUnit_PutsItThere()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(Shop());
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Move code", null, Array.Empty<string>());
+    api.AddCodeNode(PayRef, null, CodeNodeKind.Namespace, "«namespace»", "Sales", null, new Dictionary<string, string>());
+    CodeNode sales = openSystem.PlannedView!.Shown.CodeNodesOf(PayOwner).Single(node => node.Name == "Sales");
+
+    // When
+    api.MoveCodeNode(HelperBox, CodeBoxRef.ForNode(PayRef, sales.Key));
+
+    // Then
+    CodeNode moved = openSystem.PlannedView!.Shown.CodeNodeOf(PayOwner, Helper)!;
+    Assert.Equal(sales.Key, moved.NamespaceParent);
+  }
+
+  [Fact]
   public void MoveCodeNode_ToAnOwnersTop_PutsItAtTheTop()
   {
     // Given
