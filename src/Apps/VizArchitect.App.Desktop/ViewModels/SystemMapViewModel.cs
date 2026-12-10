@@ -73,7 +73,7 @@ public partial class SystemMapViewModel : ObservableObject
     this.openInEditor = openInEditor;
     Activity = new MapActivity(backgroundRunner);
     Activity.PropertyChanged += OnActivityPropertyChanged;
-    moveMenu = new CodeMoveMenu(openSystem, () => Cut, CutCode);
+    moveMenu = new CodeMoveMenu(openSystem, dialogs, Activity, () => Cut, CutCode, () => Cut = null);
 
     worldLevel = new WorldLevelViewModel(openSystem, dialogs, GoToSystemLevel, Activity);
     worldLevel.IsShown = false;

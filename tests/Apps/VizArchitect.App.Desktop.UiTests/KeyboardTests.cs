@@ -253,7 +253,7 @@ public class KeyboardTests
   }
 
   [AvaloniaFact]
-  public void CommandV_FitsTheLevelInView()
+  public void Command0_FitsTheLevelInView()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
@@ -265,7 +265,7 @@ public class KeyboardTests
     viewModel.Map!.Level.ViewRequested += (sender, request) => requests.Add(request);
 
     // When
-    PressCommandKey(window, Key.V, PhysicalKey.V);
+    PressCommandKey(window, Key.D0, PhysicalKey.Digit0);
 
     // Then
     Assert.Equal(new[] { MapViewRequest.FitToView }, requests);

@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.Text;
@@ -23,6 +24,8 @@ public class CodeMoveTests
   private static readonly CodeScopeRef ApiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(Api));
   private static readonly CodeBoxRef Order = CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Order"));
   private static readonly string OrderKey = MapBoxViewModel.KeyOf(Order);
+  private static readonly CodeBoxRef Billing = CodeBoxRef.ForNode(Api, CodeKey.Parse("N:Billing"));
+  private static readonly string BillingKey = MapBoxViewModel.KeyOf(Billing);
 
   [AvaloniaFact]
   public void RightClickACodeBoxUnderAPlan_ShowsCut()
@@ -88,6 +91,117 @@ public class CodeMoveTests
     Assert.Null(canvas.BorderDashesOf(OrderKey));
   }
 
+  [AvaloniaFact]
+  public void PasteFromTheBoxMenu_MovesTheCutItem()
+  {
+    // Given
+    MapCanvas canvas = ShowApiLevel(out MainWindow window, out MainWindowViewModel viewModel, isPlanOpen: true);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    openSystem.ScriptMoveTargets(new CodeMoveTargetsDto(new Dictionary<CodeBoxRef, string?> { [Billing] = null }));
+    viewModel.Map.CutCode(Order, "Order");
+
+    // When
+    RightClickAt(window, canvas, canvas.LaidOutBoxes[BillingKey].Center);
+    MenuItem paste = canvas.BoxMenu!.GetRealizedContainers().OfType<MenuItem>().Single(item => Equals(item.Header, MapText.Paste));
+    paste.Command!.Execute(paste.CommandParameter);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(new object?[] { Order, Billing, false }, write.Arguments);
+    Assert.Null(viewModel.Map.Cut);
+  }
+
+  [AvaloniaFact]
+  public void CtrlV_WithNothingSelected_PastesIntoTheLevelsScope()
+  {
+    // Given
+    MapCanvas canvas = ShowApiLevel(out MainWindow window, out MainWindowViewModel viewModel, isPlanOpen: true);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    viewModel.Map.CutCode(Order, "Order");
+    viewModel.Map.Level.Selection.Clear();
+    canvas.Focus();
+
+    // When
+    window.KeyPress(Key.V, RawInputModifiers.Control, PhysicalKey.V, "v");
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(new object?[] { Order, CodeBoxRef.ForOwner(Api), false }, write.Arguments);
+  }
+
+  [AvaloniaFact]
+  public void CtrlV_WhereRefused_ShowsAnErrorWindow()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MapCanvas canvas = ShowApiLevel(out MainWindow window, out MainWindowViewModel viewModel, isPlanOpen: true, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    string reason = "There's already a class named \"Order\" there.";
+    openSystem.ScriptMoveTargets(new CodeMoveTargetsDto(new Dictionary<CodeBoxRef, string?> { [Billing] = reason }));
+    viewModel.Map.CutCode(Order, "Order");
+    viewModel.Map.Level.Selection.Replace(viewModel.Map.Level.Boxes.Single(box => box.Key == BillingKey));
+    canvas.Focus();
+
+    // When
+    window.KeyPress(Key.V, RawInputModifiers.Control, PhysicalKey.V, "v");
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(new[] { reason }, dialogs.ErrorsShown);
+    Assert.Empty(openSystem.PlanWrites);
+  }
+
+  [AvaloniaFact]
+  public void Paste_ThatLeavesALinkUnused_AsksTheQuestion()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MapCanvas canvas = ShowApiLevel(out MainWindow window, out MainWindowViewModel viewModel, isPlanOpen: true, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    LinkEndRef web = LinkEndRef.ForBuildUnit(OrdersId, ItemId.Parse("web"));
+    LinkEndRef api = LinkEndRef.ForBuildUnit(OrdersId, ItemId.Parse("api"));
+    IntegrationRef link = new IntegrationRef(web, ItemId.Parse("source-reference"), api, ItemId.Parse("source-code"), ItemId.Parse("package-reference"));
+    CodeMoveLinkDto unused = new CodeMoveLinkDto(new IntegrationDto(link, "package reference", false), "Web", "Orders API");
+    openSystem.ScriptMoveCheck(Billing, new CodeMoveCheckDto(null, "Orders API", Array.Empty<CodeMoveLinkDto>(), new[] { unused }));
+    openSystem.ScriptMoveTargets(new CodeMoveTargetsDto(new Dictionary<CodeBoxRef, string?> { [Billing] = null }));
+    viewModel.Map.CutCode(Order, "Order");
+    viewModel.Map.Level.Selection.Replace(viewModel.Map.Level.Boxes.Single(box => box.Key == BillingKey));
+    dialogs.AnswerConfirm(true);
+    canvas.Focus();
+
+    // When
+    window.KeyPress(Key.V, RawInputModifiers.Control, PhysicalKey.V, "v");
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    string question = string.Format(System.Globalization.CultureInfo.CurrentCulture, DialogText.RemoveUnusedReferenceQuestionFormat, "Web", "Orders API");
+    Assert.Equal(new[] { question }, dialogs.ConfirmQuestionsAsked);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(new object?[] { Order, Billing, true }, write.Arguments);
+  }
+
+  [AvaloniaFact]
+  public void CtrlX_InTheDetailsNameBox_LeavesTheBoxUncut()
+  {
+    // Given
+    MapCanvas canvas = ShowApiLevel(out MainWindow window, out MainWindowViewModel viewModel, isPlanOpen: true);
+    viewModel.Map!.Level.Selection.Replace(viewModel.Map.Level.Boxes.Single(box => box.Key == OrderKey));
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    TextBox nameBox = window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == PlanItemDetailsPanel.NameBoxName);
+    nameBox.Focus();
+    nameBox.SelectAll();
+
+    // When
+    window.KeyPress(Key.X, RawInputModifiers.Control, PhysicalKey.X, "x");
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Null(viewModel.Map.Cut);
+  }
+
   private static void RightClickAt(MainWindow window, MapCanvas canvas, Point mapPoint)
   {
     Point windowPoint = canvas.TranslatePoint(canvas.Viewport.ToScreenPoint(mapPoint), window)!.Value;
@@ -96,9 +210,9 @@ public class CodeMoveTests
     Dispatcher.UIThread.RunJobs();
   }
 
-  private static MapCanvas ShowApiLevel(out MainWindow window, out MainWindowViewModel viewModel, bool isPlanOpen)
+  private static MapCanvas ShowApiLevel(out MainWindow window, out MainWindowViewModel viewModel, bool isPlanOpen, ScriptedDialogService? dialogService = null)
   {
-    ScriptedDialogService dialogs = new ScriptedDialogService();
+    ScriptedDialogService dialogs = dialogService ?? new ScriptedDialogService();
     viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
     window = new MainWindow(viewModel);
     window.Show();
@@ -116,7 +230,8 @@ public class CodeMoveTests
     openSystem.AddComponent(OrdersId, "Orders", null);
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
     CodeBoxDto order = new CodeBoxDto(Order, "Order", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
-    openSystem.AnswerCodeMap(request => new CodeMapDto(new[] { order }, Array.Empty<CodeLineDto>(), new[] { new CodeCrumbDto("Orders API", ApiScope) }));
+    CodeBoxDto billing = new CodeBoxDto(Billing, "Billing", "«namespace»", CodeNodeKind.Namespace, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    openSystem.AnswerCodeMap(request => new CodeMapDto(new[] { order, billing }, Array.Empty<CodeLineDto>(), new[] { new CodeCrumbDto("Orders API", ApiScope) }));
     if (isPlanOpen)
     {
       openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());

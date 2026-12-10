@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using VizArchitect.App.Desktop.Map;
 
 namespace VizArchitect.App.Desktop.Views;
 
@@ -80,16 +81,22 @@ public partial class SystemMapView : UserControl
     UseCommandKey(Key.E);
     UseCommandKey(Key.H);
     UseCommandKey(Key.G);
-    UseCommandKey(Key.X);
+    MapCanvas canvas = this.FindControl<MapCanvas>(CanvasName)!;
+    UseCommandKey(canvas.KeyBindings, Key.X);
+    UseCommandKey(canvas.KeyBindings, Key.V);
   }
 
   // Ctrl+E (Cmd+E on macOS) expands the selected box, or collapses it when it's expanded; Ctrl+H
-  // (Cmd+H) hides it; Ctrl+G (Cmd+G) opens its code in the code editor; Ctrl+X (Cmd+X) cuts its
-  // code item for a move. The XAML binds each to its
+  // (Cmd+H) hides it; Ctrl+G (Cmd+G) opens its code in the code editor. The XAML binds each to its
   // command; the platform decides its modifier key.
-  private void UseCommandKey(Key key)
+  private void UseCommandKey(Key key) => UseCommandKey(KeyBindings, key);
+
+  // Ctrl+X (Cmd+X) on the map cuts the selected code item for a move, and Ctrl+V (Cmd+V) pastes the
+  // cut item into the selected box. They're bound on the map itself, not here, so a text box keeps
+  // its own.
+  private static void UseCommandKey(IList<KeyBinding> keyBindings, Key key)
   {
-    KeyBinding binding = KeyBindings.Single(candidate => candidate.Gesture?.Key == key);
+    KeyBinding binding = keyBindings.Single(candidate => candidate.Gesture?.Key == key);
     binding.Gesture = new KeyGesture(key, PlatformKeys.CommandModifiers());
   }
 }

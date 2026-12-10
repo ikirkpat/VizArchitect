@@ -199,18 +199,19 @@ The write:
 
 Desktop Paste:
 
-- [ ] T081 [P] [A2] RED (unit): in `DesktopTests/ViewModels/CodeMoveMenuTests.cs`, `Paste_IsGrayedOutUntilTargetsAllowThatBox`, `Paste_TargetIsTheSelectedBoxElseTheLevelsScope`, `CtrlV_OnARefusedTarget_ShowsTheReasonAsAnError`. Fails today: no Paste.
-- [ ] T082 [P] [A2] RED (unit): in `DesktopTests/ViewModels/CodeMoveMenuTests.cs`, `Paste_ChecksInTheBackgroundThenCallsMoveCodeNode`, `Paste_WithLinksLeftUnused_AsksOncePerLink_YesRemovesThem` (wording from `DialogText`), `Paste_WhenMoveCodeNodeRefuses_ShowsTheError`, `Paste_ClearsTheCut`. Fails today: no Paste.
-- [ ] T083 [A2] GREEN: Paste in `Desktop/ViewModels/CodeMoveMenu.cs` (`TargetOf`, `AskAboutUnusedLinks`, `CodeMoveCheckFor` through `MapActivity.RunInBackground`, then `MoveCodeNode` on the UI thread), `PasteCommand` (always enabled with a plan and a cut) and the Paste menu item in `Desktop/ViewModels/CodeLevelViewModel.cs`, `MapText.Paste`, and the remove-unused-reference title and question format in `Desktop/Text/DialogText.cs`.
-- [ ] T084 [A2] REFACTOR: tidy `CodeMoveMenu`; run `DesktopTests`.
-- [ ] T085 [P] [A2] RED (headless UI): in `UiTests/CodeMoveTests.cs`, `PasteFromTheBoxMenu_MovesTheCutItem`, `CtrlV_WithNothingSelected_PastesIntoTheLevelsScope`, `CtrlV_WhereRefused_ShowsAnErrorWindow`, `Paste_ThatLeavesALinkUnused_AsksTheQuestion`. Fails today: no Paste or Ctrl+V binding.
-- [ ] T086 [A2] GREEN: the Ctrl+V key binding in `Desktop/Views/SystemMapView.axaml`.
+- [x] T081 [P] [A2] RED (unit): in `DesktopTests/ViewModels/CodeMoveMenuTests.cs`, `Paste_IsGrayedOutUntilTargetsAllowThatBox`, `Paste_TargetIsTheSelectedBoxElseTheLevelsScope`, `CtrlV_OnARefusedTarget_ShowsTheReasonAsAnError`. Fails today: no Paste.
+- [x] T082 [P] [A2] RED (unit): in `DesktopTests/ViewModels/CodeMoveMenuTests.cs`, `Paste_ChecksInTheBackgroundThenCallsMoveCodeNode`, `Paste_WithLinksLeftUnused_AsksOncePerLink_YesRemovesThem` (wording from `DialogText`), `Paste_WhenMoveCodeNodeRefuses_ShowsTheError`, `Paste_ClearsTheCut`. Fails today: no Paste.
+- [x] T083 [A2] GREEN: Paste in `Desktop/ViewModels/CodeMoveMenu.cs` (`TargetOf`, `AskAboutUnusedLinks`, `CodeMoveCheckFor` through `MapActivity.RunInBackground`, then `MoveCodeNode` on the UI thread), `PasteCommand` (always enabled with a plan and a cut) and the Paste menu item in `Desktop/ViewModels/CodeLevelViewModel.cs`, `MapText.Paste`, and the remove-unused-reference title and question format in `Desktop/Text/DialogText.cs`.
+- [x] T084 [A2] REFACTOR: tidy `CodeMoveMenu`; run `DesktopTests`.
+- [x] T085 [P] [A2] RED (headless UI): in `UiTests/CodeMoveTests.cs`, `PasteFromTheBoxMenu_MovesTheCutItem`, `CtrlV_WithNothingSelected_PastesIntoTheLevelsScope`, `CtrlV_WhereRefused_ShowsAnErrorWindow`, `Paste_ThatLeavesALinkUnused_AsksTheQuestion`. Fails today: no Paste or Ctrl+V binding.
+- [x] T086 [A2] GREEN: the Ctrl+V key binding in `Desktop/Views/SystemMapView.axaml`.
+  - Note: Ctrl+V binds to a new `SystemMapViewModel.PasteCutCommand` (enabled only while something is cut), like Ctrl+X. A UI test added along the way, `CtrlX_InTheDetailsNameBox_LeavesTheBoxUncut`, showed that bindings on `SystemMapView` beat a focused text box. So Ctrl+X, Ctrl+V and Esc are bound on the `MapCanvas` itself and act only while the map has focus. With several unused links, each gets its own question, and any Yes removes them all, since `MoveCodeNode` takes one flag.
 
 Fit to View moves to Ctrl+0 (OQ13):
 
-- [ ] T087 [P] [A2] RED (headless UI): change `UiTests/MainWindowTests.cs:97` to expect `KeyGesture(Key.D0, commandModifiers)` for Fit to View, and `UiTests/KeyboardTests.cs:268` to press Ctrl+0 (`Key.D0`, `PhysicalKey.Digit0`). Fails today: Fit to View is Ctrl+V.
-- [ ] T088 [A2] GREEN: `Desktop/Views/MainWindow.axaml.cs:172` gives Fit to View `Key.D0`.
-- [ ] T089 [A2] REFACTOR: run `UiTests` (Ctrl+V on the map now only pastes).
+- [x] T087 [P] [A2] RED (headless UI): change `UiTests/MainWindowTests.cs:97` to expect `KeyGesture(Key.D0, commandModifiers)` for Fit to View, and `UiTests/KeyboardTests.cs:268` to press Ctrl+0 (`Key.D0`, `PhysicalKey.Digit0`). Fails today: Fit to View is Ctrl+V.
+- [x] T088 [A2] GREEN: `Desktop/Views/MainWindow.axaml.cs:172` gives Fit to View `Key.D0`.
+- [x] T089 [A2] REFACTOR: run `UiTests` (Ctrl+V on the map now only pastes).
 
 Command line:
 

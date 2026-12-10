@@ -1,3 +1,4 @@
+using System.Globalization;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
@@ -14,6 +15,7 @@ public class CodeMoveMenuTests
   private static readonly CodeOwnerRef Api = CodeOwnerRef.ForBuildUnit(OrdersId, ApiId);
   private static readonly CodeScopeRef ApiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(Api));
   private static readonly CodeBoxRef Order = CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Order"));
+  private static readonly CodeBoxRef Billing = CodeBoxRef.ForNode(Api, CodeKey.Parse("N:Billing"));
 
   [Fact]
   public void ItemsFor_UnderAPlan_HasCutEnabled()
@@ -21,7 +23,7 @@ public class CodeMoveMenuTests
     // Given
     FakeOpenSystem openSystem = OpenSystemWithOrder();
     openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
-    CodeMoveMenu menu = new CodeMoveMenu(openSystem, () => null, (node, name) => { });
+    CodeMoveMenu menu = NewMenu(openSystem, null);
 
     // When
     IReadOnlyList<MapMenuItemViewModel> items = menu.ItemsFor(OrderBox(openSystem));
@@ -36,7 +38,7 @@ public class CodeMoveMenuTests
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithOrder();
-    CodeMoveMenu menu = new CodeMoveMenu(openSystem, () => null, (node, name) => { });
+    CodeMoveMenu menu = NewMenu(openSystem, null);
 
     // When
     IReadOnlyList<MapMenuItemViewModel> items = menu.ItemsFor(OrderBox(openSystem));
@@ -53,7 +55,7 @@ public class CodeMoveMenuTests
     FakeOpenSystem openSystem = OpenSystemWithOrder();
     openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
     List<(CodeBoxRef Node, string Name)> cuts = new List<(CodeBoxRef Node, string Name)>();
-    CodeMoveMenu menu = new CodeMoveMenu(openSystem, () => null, (node, name) => cuts.Add((node, name)));
+    CodeMoveMenu menu = new CodeMoveMenu(openSystem, new ScriptedDialogService(), new MapActivity(new InlineBackgroundRunner()), () => null, (node, name) => cuts.Add((node, name)), () => { });
 
     // When
     menu.Cut(OrderBox(openSystem));
@@ -62,11 +64,190 @@ public class CodeMoveMenuTests
     Assert.Equal(new[] { (Order, "Order") }, cuts);
   }
 
+  [Fact]
+  public void Paste_IsGrayedOutUntilTargetsAllowThatBox()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrder();
+    openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
+    MapBoxViewModel billing = BillingBox(openSystem);
+    CodeCut checking = new CodeCut(Order, "Order", null);
+    CodeCut allowed = checking with { Targets = TargetsWith(Billing, null) };
+    CodeCut refused = checking with { Targets = TargetsWith(Billing, "There's already a class named \"Order\" there.") };
+
+    // When
+    bool canPasteWhileChecking = PasteItemOf(NewMenu(openSystem, checking), billing).Command.CanExecute(null);
+    bool canPasteWhereAllowed = PasteItemOf(NewMenu(openSystem, allowed), billing).Command.CanExecute(null);
+    bool canPasteWhereRefused = PasteItemOf(NewMenu(openSystem, refused), billing).Command.CanExecute(null);
+    bool canPasteWithNothingCut = PasteItemOf(NewMenu(openSystem, null), billing).Command.CanExecute(null);
+
+    // Then
+    Assert.False(canPasteWhileChecking);
+    Assert.True(canPasteWhereAllowed);
+    Assert.False(canPasteWhereRefused);
+    Assert.False(canPasteWithNothingCut);
+  }
+
+  [Fact]
+  public void Paste_TargetIsTheSelectedBoxElseTheLevelsScope()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrder();
+    MapBoxViewModel billing = BillingBox(openSystem);
+
+    // When
+    CodeBoxRef? intoSelected = CodeMoveMenu.TargetOf(billing, ApiScope);
+    CodeBoxRef? intoScope = CodeMoveMenu.TargetOf(null, ApiScope);
+
+    // Then
+    Assert.Equal(Billing, intoSelected);
+    Assert.Equal(CodeBoxRef.ForOwner(Api), intoScope);
+  }
+
+  [Fact]
+  public async Task CtrlV_OnARefusedTarget_ShowsTheReasonAsAnError()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrder();
+    openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
+    string reason = "There's already a class named \"Order\" there.";
+    CodeCut cut = new CodeCut(Order, "Order", TargetsWith(Billing, reason));
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    CodeMoveMenu menu = new CodeMoveMenu(openSystem, dialogs, new MapActivity(new InlineBackgroundRunner()), () => cut, (node, name) => { }, () => { });
+
+    // When
+    await menu.Paste(Billing);
+
+    // Then
+    Assert.Equal(new[] { reason }, dialogs.ErrorsShown);
+    Assert.Empty(openSystem.PlanWrites);
+  }
+
+  [Fact]
+  public async Task Paste_ChecksInTheBackgroundThenCallsMoveCodeNode()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrder();
+    openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
+    CodeCut cut = new CodeCut(Order, "Order", TargetsWith(Billing, null));
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    CodeMoveMenu menu = new CodeMoveMenu(openSystem, new ScriptedDialogService(), new MapActivity(runner), () => cut, (node, name) => { }, () => { });
+
+    // When
+    Task paste = menu.Paste(Billing);
+    bool isMovedBeforeTheCheck = openSystem.PlanWrites.Count > 0;
+    runner.FinishWork();
+    await paste;
+
+    // Then
+    Assert.False(isMovedBeforeTheCheck);
+    Assert.Equal(new[] { (Order, Billing) }, openSystem.MoveChecks);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.MoveCodeNode), write.Method);
+    Assert.Equal(new object?[] { Order, Billing, false }, write.Arguments);
+  }
+
+  [Fact]
+  public async Task Paste_WithLinksLeftUnused_AsksOncePerLink_YesRemovesThem()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrder();
+    openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
+    CodeMoveLinkDto webToApi = UnusedLink("web", "Web", "Orders API");
+    CodeMoveLinkDto payToApi = UnusedLink("pay", "Pay", "Orders API");
+    openSystem.ScriptMoveCheck(Billing, new CodeMoveCheckDto(null, "Orders API", Array.Empty<CodeMoveLinkDto>(), new[] { webToApi, payToApi }));
+    CodeCut cut = new CodeCut(Order, "Order", TargetsWith(Billing, null));
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerConfirm(false);
+    dialogs.AnswerConfirm(true);
+    CodeMoveMenu menu = new CodeMoveMenu(openSystem, dialogs, new MapActivity(new InlineBackgroundRunner()), () => cut, (node, name) => { }, () => { });
+
+    // When
+    await menu.Paste(Billing);
+
+    // Then
+    string[] questions =
+    {
+      string.Format(CultureInfo.CurrentCulture, DialogText.RemoveUnusedReferenceQuestionFormat, "Web", "Orders API"),
+      string.Format(CultureInfo.CurrentCulture, DialogText.RemoveUnusedReferenceQuestionFormat, "Pay", "Orders API"),
+    };
+    Assert.Equal(questions, dialogs.ConfirmQuestionsAsked);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(new object?[] { Order, Billing, true }, write.Arguments);
+  }
+
+  [Fact]
+  public async Task Paste_WhenMoveCodeNodeRefuses_ShowsTheError()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrder();
+    openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
+    CodeCut cut = new CodeCut(Order, "Order", TargetsWith(Billing, null));
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    bool isCleared = false;
+    CodeMoveMenu menu = new CodeMoveMenu(openSystem, dialogs, new MapActivity(new InlineBackgroundRunner()), () => cut, (node, name) => { }, () => isCleared = true);
+    openSystem.FailNextWith("This would make a loop: Pay → Orders API → Pay.");
+
+    // When
+    await menu.Paste(Billing);
+
+    // Then
+    Assert.Equal(new[] { "This would make a loop: Pay → Orders API → Pay." }, dialogs.ErrorsShown);
+    Assert.False(isCleared);
+  }
+
+  [Fact]
+  public async Task Paste_ClearsTheCut()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrder();
+    openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
+    CodeCut cut = new CodeCut(Order, "Order", TargetsWith(Billing, null));
+    bool isCleared = false;
+    CodeMoveMenu menu = new CodeMoveMenu(openSystem, new ScriptedDialogService(), new MapActivity(new InlineBackgroundRunner()), () => cut, (node, name) => { }, () => isCleared = true);
+
+    // When
+    await menu.Paste(Billing);
+
+    // Then
+    Assert.True(isCleared);
+  }
+
+  private static CodeMoveMenu NewMenu(FakeOpenSystem openSystem, CodeCut? cut)
+  {
+    return new CodeMoveMenu(openSystem, new ScriptedDialogService(), new MapActivity(new InlineBackgroundRunner()), () => cut, (node, name) => { }, () => { });
+  }
+
+  private static MapMenuItemViewModel PasteItemOf(CodeMoveMenu menu, MapBoxViewModel box)
+  {
+    return Assert.Single(menu.ItemsFor(box), item => item.Header == MapText.Paste);
+  }
+
+  private static CodeMoveTargetsDto TargetsWith(CodeBoxRef target, string? refusedReason)
+  {
+    return new CodeMoveTargetsDto(new Dictionary<CodeBoxRef, string?> { [target] = refusedReason });
+  }
+
+  private static CodeMoveLinkDto UnusedLink(string sourceId, string sourceName, string targetName)
+  {
+    LinkEndRef source = LinkEndRef.ForBuildUnit(OrdersId, ItemId.Parse(sourceId));
+    LinkEndRef target = LinkEndRef.ForBuildUnit(OrdersId, ApiId);
+    IntegrationRef link = new IntegrationRef(source, ItemId.Parse("source-reference"), target, ItemId.Parse("source-code"), ItemId.Parse("package-reference"));
+    return new CodeMoveLinkDto(new IntegrationDto(link, "package reference", false), sourceName, targetName);
+  }
+
+  private static MapBoxViewModel BillingBox(FakeOpenSystem openSystem)
+  {
+    CodeLevelViewModel level = CodeLevelViewModelTests.NewLevel(openSystem, ApiScope);
+    return level.Boxes.Single(box => box.Name == "Billing");
+  }
+
   private static FakeOpenSystem OpenSystemWithOrder()
   {
     FakeOpenSystem openSystem = CodeLevelViewModelTests.OpenSystemWithApi(hasCode: true);
     CodeBoxDto order = CodeLevelViewModelTests.Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
-    openSystem.ScriptCodeMap(ApiScope, CodeLevelViewModelTests.MapOf(order));
+    CodeBoxDto billing = CodeLevelViewModelTests.Box("N:Billing", "Billing", "«namespace»", CodeNodeKind.Namespace);
+    openSystem.ScriptCodeMap(ApiScope, CodeLevelViewModelTests.MapOf(order, billing));
     return openSystem;
   }
 

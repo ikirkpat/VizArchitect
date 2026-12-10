@@ -169,7 +169,7 @@ public partial class MainWindow : Window
       viewModel.EditSystemCodeLocationCommand);
 
     SetShortcut(RefreshAllCodeMenuItem, new KeyGesture(Key.R, commandModifiers), viewModel.RefreshAllCodeCommand);
-    SetShortcut(FitToViewMenuItem, new KeyGesture(Key.V, commandModifiers), viewModel.FitToViewCommand);
+    SetShortcut(FitToViewMenuItem, new KeyGesture(Key.D0, commandModifiers), viewModel.FitToViewCommand);
     SetShortcut(ResetLayoutMenuItem, new KeyGesture(Key.L, commandModifiers), viewModel.ResetLayoutCommand);
   }
 

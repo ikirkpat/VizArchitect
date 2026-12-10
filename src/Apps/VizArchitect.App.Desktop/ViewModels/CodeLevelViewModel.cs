@@ -37,7 +37,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   /// <param name="openInEditor">Opens a box's code in the code editor, or shows why it can't be opened.</param>
   /// <param name="activity">Runs the level's slow work, with the map busy meanwhile.</param>
   /// <param name="openFlow">Shows a member's method flow; nothing happens when it's null.</param>
-  /// <param name="moveMenu">Cuts code items for a move, shared with the map; with none, the level offers no Cut.</param>
+  /// <param name="moveMenu">Cuts and pastes code items for a move, shared with the map; with none, the level offers neither.</param>
   public CodeLevelViewModel(
     IOpenSystem openSystem,
     CodeScopeRef scope,
@@ -261,6 +261,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
     OpenCodeBoxCommand.NotifyCanExecuteChanged();
     RemoveCodeItemCommand.NotifyCanExecuteChanged();
     CutCommand.NotifyCanExecuteChanged();
+    PasteCommand.NotifyCanExecuteChanged();
     OnPropertyChanged(nameof(BoxMenuItems));
   }
 
@@ -342,6 +343,19 @@ public partial class CodeLevelViewModel : MapLevelViewModel
       moveMenu?.Cut(box);
     }
   }
+
+  // Ctrl+V: pastes the cut item into the selected box, or the level's scope with nothing selected.
+  // Enabled whenever something is cut, so a refusal is shown rather than nothing happening.
+  [RelayCommand(CanExecute = nameof(CanPaste))]
+  private async Task Paste()
+  {
+    if (CodeMoveMenu.TargetOf(Selection.SingleBox, Scope) is CodeBoxRef target && moveMenu is not null)
+    {
+      await moveMenu.Paste(target);
+    }
+  }
+
+  private bool CanPaste() => moveMenu?.HasCut == true && IsPlanOpen;
 
   private bool CanCut() => moveMenu is not null && IsPlanOpen && Selection.SingleBox is MapBoxViewModel box && CodeMoveMenu.CanMove(box);
 

@@ -25,6 +25,7 @@ public partial class SystemMapViewModel
       cut = value;
       OnPropertyChanged();
       ClearCutCommand.NotifyCanExecuteChanged();
+      PasteCutCommand.NotifyCanExecuteChanged();
       if (previousNode != value?.Node)
       {
         MarkCutOnLevels();
@@ -52,6 +53,17 @@ public partial class SystemMapViewModel
     if (Level is CodeLevelViewModel codeLevel && codeLevel.CutCommand.CanExecute(null))
     {
       codeLevel.CutCommand.Execute(null);
+    }
+  }
+
+  // Ctrl+V: pastes the cut item on a code level, into the selected box or the level's scope. Only
+  // while something is cut, so Ctrl+V otherwise still reaches a text box.
+  [RelayCommand(CanExecute = nameof(IsSomethingCut))]
+  private async Task PasteCut()
+  {
+    if (Level is CodeLevelViewModel codeLevel && codeLevel.PasteCommand.CanExecute(null))
+    {
+      await codeLevel.PasteCommand.ExecuteAsync(null);
     }
   }
 

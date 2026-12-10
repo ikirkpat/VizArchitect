@@ -64,6 +64,18 @@ public static class DialogText
   /// <summary>The Revert Change confirmation's question: {0} is how many changes it drops.</summary>
   public const string RevertChangesQuestionFormat = "This reverts {0} changes: this item's, those inside it, and any build-unit links its move added or removed. Revert them?";
 
+  /// <summary>The question asked when a pasted code item's move leaves a package reference unused.</summary>
+  public const string RemoveUnusedReferenceTitle = "Remove unused package reference";
+
+  /// <summary>
+  /// The unused package reference question: {0} is the build unit the link starts at, {1} the one it
+  /// ends at.
+  /// </summary>
+  public const string RemoveUnusedReferenceQuestionFormat = "After this move, no code in {0} uses {1}. Remove the package reference from {0} to {1}?";
+
+  /// <summary>The unused package reference question's button.</summary>
+  public const string RemoveUnusedReferenceConfirm = "Remove";
+
   /// <summary>The Revert Change confirmation's button.</summary>
   public const string RevertChangesConfirm = "Revert";
 

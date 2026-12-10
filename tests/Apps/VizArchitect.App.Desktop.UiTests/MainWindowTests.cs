@@ -94,7 +94,7 @@ public class MainWindowTests
     KeyModifiers commandModifiers = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
     MenuItem fitToView = window.FindControl<MenuItem>(MainWindow.FitToViewMenuItemName)!;
     MenuItem resetLayout = window.FindControl<MenuItem>(MainWindow.ResetLayoutMenuItemName)!;
-    Assert.Equal(new KeyGesture(Key.V, commandModifiers), fitToView.InputGesture);
+    Assert.Equal(new KeyGesture(Key.D0, commandModifiers), fitToView.InputGesture);
     Assert.Equal(new KeyGesture(Key.L, commandModifiers), resetLayout.InputGesture);
   }
 
