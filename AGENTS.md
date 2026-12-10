@@ -1,5 +1,9 @@
 # AGENTS.md
 
+# Main Only for Now
+
+For now, do not branch off for work. We're just going to push straight to main. It's only one developer working on this so branching makes little sense right now and just adds too much overhead.
+
 ## Tone
 
 From now on, explain things in a plain-English senior engineer tone. Easy to
