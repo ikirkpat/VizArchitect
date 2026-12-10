@@ -507,6 +507,23 @@ public interface IOpenSystem
   void MoveCodeNode(CodeBoxRef node, CodeBoxRef toParent, bool removesUnusedLinks = false);
 
   /// <summary>
+  /// Whether a code item may move to a parent (a code node, or <see cref="CodeBoxRef.ForOwner"/>
+  /// for a build unit's or package's top), and the "package reference" links between build units
+  /// the move would add and leave unused. Changes nothing. Only under a plan.
+  /// Safe to call from any thread: it shows the system as of the last <see cref="Changed"/>.
+  /// </summary>
+  /// <exception cref="DomainRuleException">No plan is open, or there's no such node.</exception>
+  CodeMoveCheckDto CodeMoveCheckFor(CodeBoxRef node, CodeBoxRef toParent);
+
+  /// <summary>
+  /// Where a code item may move: for every code node and every build unit's and package's top,
+  /// why the move there is refused, or null when it's allowed. Changes nothing. Only under a plan.
+  /// Safe to call from any thread: it shows the system as of the last <see cref="Changed"/>.
+  /// </summary>
+  /// <exception cref="DomainRuleException">No plan is open, or there's no such node.</exception>
+  CodeMoveTargetsDto CodeMoveTargetsFor(CodeBoxRef node);
+
+  /// <summary>
   /// Removes a code item and everything inside it. Only under a plan.
   /// </summary>
   /// <exception cref="DomainRuleException">No plan is open, or there's no such node.</exception>

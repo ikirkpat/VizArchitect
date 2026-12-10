@@ -49,6 +49,8 @@ public sealed class MiReadCopy : IAsyncDisposable
     + "MiRead.Data.SIS.Ports.Enrollment.IStaffRepository,"
     + "MiRead.Data.SIS.Ports.Assessments.IAssessmentRepository)";
 
+  private const string SisServiceKey = "T:MiRead.Data.SIS.Adapters.MiGDL.SisService";
+
   private static readonly ItemId PlanId = ItemId.Parse("performance");
 
   private readonly string folderPath;
@@ -77,6 +79,16 @@ public sealed class MiReadCopy : IAsyncDisposable
     {
       CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(CoreComponentId, BusinessBuildUnitId);
       return CodeBoxRef.ForNode(owner, CodeKey.Parse(CorrectGoalsKey));
+    }
+  }
+
+  /// <summary><c>SisService</c>, a type in the SIS adapters build unit.</summary>
+  public static CodeBoxRef SisService
+  {
+    get
+    {
+      CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(CoreComponentId, SisAdaptersBuildUnitId);
+      return CodeBoxRef.ForNode(owner, CodeKey.Parse(SisServiceKey));
     }
   }
 

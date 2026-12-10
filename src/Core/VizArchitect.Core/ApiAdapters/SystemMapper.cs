@@ -284,7 +284,10 @@ public static class SystemMapper
       integration.PatternId);
   }
 
-  private static IntegrationDto ToDto(Integration integration, PlannedSystem? planned)
+  /// <summary>
+  /// A link, with its status under the open plan.
+  /// </summary>
+  public static IntegrationDto ToDto(Integration integration, PlannedSystem? planned)
   {
     IntegrationRef link = ToRef(integration);
     string patternName = IntegrationCatalog.BuiltIn.Pattern(integration.PatternId).Name;

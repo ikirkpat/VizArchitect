@@ -80,10 +80,10 @@ Every target at once (D3):
 
 The API reads:
 
-- [ ] T024 [P] [A3] RED (performance): `CodeMoveTargetsFor_ATypeInMiRead_TakesHalfASecondAtMost` in `PerfTests/CodeMoveTimingTests.cs` (one warm-up call, a type of `SisAdaptersBuildUnitId`, result not empty, ≤ 0.5 s). Add the type's key to `PerfTests/MiReadCopy.cs`. Fails today: `CodeMoveTargetsFor` doesn't exist.
-- [ ] T025 [P] [A3] RED (unit): in `CoreTests/ApiAdapters/OpenSystemApiCodeMoveTests.cs`, `CodeMoveTargetsFor_WithNoPlanOpen_Throws`, `CodeMoveTargetsFor_GivesTheVerdictForEveryTarget`, `CodeMoveCheckFor_ARefusedMove_GivesTheReason`, `CodeMoveCheckFor_AnAllowedMove_GivesTheOldOwnersNameAndTheLinksItAddsAndLeavesUnused` (with each link's source and target names), `CodeMoveCheckFor_ChangesNothing`. Fails today: neither read exists.
-- [ ] T026 [A3] GREEN: add `CodeMoveCheckFor(node, toParent)` and `CodeMoveTargetsFor(node)` to `Api/IOpenSystem.cs` (documented safe from any thread). In `Core/ApiAdapters/OpenSystemApi.cs` both read the current `ReadSnapshot`; add `Core/ApiAdapters/MovePreparation.cs` (node, target, snapshot, verdict) and `PrepareMove(read, node, toParent)`; map to the DTOs. Make `Fakes/FakeOpenSystem.Plans.cs` answer them from `ScriptMoveCheck` / `ScriptMoveTargets`.
-- [ ] T027 [A3] REFACTOR: tidy the mapping (a small mapper method per DTO next to `PlanMapper`'s style); run the unit tests and T024.
+- [x] T024 [P] [A3] RED (performance): `CodeMoveTargetsFor_ATypeInMiRead_TakesHalfASecondAtMost` in `PerfTests/CodeMoveTimingTests.cs` (one warm-up call, a type of `SisAdaptersBuildUnitId`, result not empty, ≤ 0.5 s). Add the type's key to `PerfTests/MiReadCopy.cs`. Fails today: `CodeMoveTargetsFor` doesn't exist.
+- [x] T025 [P] [A3] RED (unit): in `CoreTests/ApiAdapters/OpenSystemApiCodeMoveTests.cs`, `CodeMoveTargetsFor_WithNoPlanOpen_Throws`, `CodeMoveTargetsFor_GivesTheVerdictForEveryTarget`, `CodeMoveCheckFor_ARefusedMove_GivesTheReason`, `CodeMoveCheckFor_AnAllowedMove_GivesTheOldOwnersNameAndTheLinksItAddsAndLeavesUnused` (with each link's source and target names), `CodeMoveCheckFor_ChangesNothing`. Fails today: neither read exists.
+- [x] T026 [A3] GREEN: add `CodeMoveCheckFor(node, toParent)` and `CodeMoveTargetsFor(node)` to `Api/IOpenSystem.cs` (documented safe from any thread). In `Core/ApiAdapters/OpenSystemApi.cs` both read the current `ReadSnapshot`; add `Core/ApiAdapters/MovePreparation.cs` (node, target, snapshot, verdict) and `PrepareMove(read, node, toParent)`; map to the DTOs. Make `Fakes/FakeOpenSystem.Plans.cs` answer them from `ScriptMoveCheck` / `ScriptMoveTargets`.
+- [x] T027 [A3] REFACTOR: tidy the mapping (a small mapper method per DTO next to `PlanMapper`'s style); run the unit tests and T024.
 
 ## Phase 4: A4 Carry the connections (request 2, 4, D2)
 

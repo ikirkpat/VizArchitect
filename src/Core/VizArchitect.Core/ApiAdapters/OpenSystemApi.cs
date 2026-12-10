@@ -55,6 +55,7 @@ public sealed class OpenSystemApi : IOpenSystem
   private readonly CodeGeneration generation;
   private readonly Planning.PlanningHelpFinder planningHelp;
   private volatile ReadSnapshot snapshot;
+  private volatile MovePreparation? lastMove;
 
   /// <summary>
   /// Wraps an open system.
@@ -577,6 +578,26 @@ public sealed class OpenSystemApi : IOpenSystem
   }
 
   /// <inheritdoc />
+  public CodeMoveCheckDto CodeMoveCheckFor(CodeBoxRef node, CodeBoxRef toParent)
+  {
+    ReadSnapshot read = RequirePlanForMoves();
+    MovePreparation preparation = PrepareMove(read, node, toParent);
+    lastMove = preparation;
+    CodeOwner fromOwner = SystemMapper.ToDomain(node.Owner);
+    return CodeMoveMapper.ToDto(preparation.Verdict, fromOwner, read.Shown, read.Planned);
+  }
+
+  /// <inheritdoc />
+  public CodeMoveTargetsDto CodeMoveTargetsFor(CodeBoxRef node)
+  {
+    ReadSnapshot read = RequirePlanForMoves();
+    CodeOwner owner = SystemMapper.ToDomain(node.Owner);
+    CodeKey key = RequireNodeKey(node);
+    CodeMoveTargets targets = read.Shown.PlannedCodeMoveTargetsFor(owner, key);
+    return CodeMoveMapper.ToDto(targets);
+  }
+
+  /// <inheritdoc />
   public void RemoveCodeNode(CodeBoxRef node)
   {
     (CodeOwner owner, CodeNode current) = ShownCodeNode(node);
@@ -787,6 +808,38 @@ public sealed class OpenSystemApi : IOpenSystem
     return read;
   }
 
+  // A move is worked out on the last snapshot, which needs a plan open.
+  private ReadSnapshot RequirePlanForMoves()
+  {
+    ReadSnapshot read = snapshot;
+    if (read.Planned is null)
+    {
+      throw new DomainRuleException(OpenAPlanFirstReason);
+    }
+
+    return read;
+  }
+
+  // The verdict on a code item's move, on one snapshot.
+  private static MovePreparation PrepareMove(ReadSnapshot read, CodeBoxRef node, CodeBoxRef toParent)
+  {
+    CodeOwner owner = SystemMapper.ToDomain(node.Owner);
+    CodeKey key = RequireNodeKey(node);
+    if (read.Shown.CodeNodeOf(owner, key) is null)
+    {
+      throw new DomainRuleException(string.Format(SoftwareSystem.NoSuchCodeItemReasonFormat, key));
+    }
+
+    CodeOwner toOwner = SystemMapper.ToDomain(toParent.Owner);
+    CodeMoveVerdict verdict = read.Shown.CodeMoveVerdictFor(owner, key, toOwner, toParent.Key);
+    return new MovePreparation(node, toParent, read, verdict);
+  }
+
+  private static CodeKey RequireNodeKey(CodeBoxRef box)
+  {
+    return box.Key ?? throw new DomainRuleException(string.Format(SoftwareSystem.NoSuchCodeItemReasonFormat, string.Empty));
+  }
+
   private ReadSnapshot RequirePlanForNotes()
   {
     ReadSnapshot read = snapshot;
@@ -909,7 +962,7 @@ public sealed class OpenSystemApi : IOpenSystem
   private (CodeOwner Owner, CodeNode Node) ShownCodeNode(CodeBoxRef box)
   {
     CodeOwner owner = SystemMapper.ToDomain(box.Owner);
-    CodeKey key = box.Key ?? throw new DomainRuleException(string.Format(SoftwareSystem.NoSuchCodeItemReasonFormat, string.Empty));
+    CodeKey key = RequireNodeKey(box);
     CodeNode node = ShownSystem.CodeNodeOf(owner, key)
       ?? throw new DomainRuleException(string.Format(SoftwareSystem.NoSuchCodeItemReasonFormat, key));
     return (owner, node);
