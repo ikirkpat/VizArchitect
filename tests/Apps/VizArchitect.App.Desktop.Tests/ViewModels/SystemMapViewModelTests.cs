@@ -1597,4 +1597,37 @@ public class SystemMapViewModelTests
     Assert.Empty(map.HiddenLabelPatterns);
     Assert.Contains(nameof(SystemMapViewModel.HiddenLabelPatterns), changed);
   }
+
+  [Fact]
+  public void HideAllLabels_HidesEveryPatternsLabels_AndShowAllLabelsShowsThemAgain()
+  {
+    // Given
+    SystemMapViewModel map = new SystemMapViewModel(OpenSystemWithApi(), new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.LabelToggles.Single(toggle => toggle.Name == "calls").ToggleCommand.Execute(null);
+
+    // When
+    map.HideAllLabelsCommand.Execute(null);
+    IReadOnlyCollection<string> hidden = map.HiddenLabelPatterns;
+    bool isAnyShownAfterHiding = map.LabelToggles.Any(toggle => toggle.IsShown);
+    map.ShowAllLabelsCommand.Execute(null);
+
+    // Then
+    Assert.Equal(new[] { "package reference", "calls out to", "calls" }, hidden);
+    Assert.False(isAnyShownAfterHiding);
+    Assert.All(map.LabelToggles, toggle => Assert.True(toggle.IsShown));
+    Assert.Empty(map.HiddenLabelPatterns);
+  }
+
+  [Fact]
+  public void LineLabelsMenu_ListsHideAllAndShowAllBeforeThePatterns()
+  {
+    // When
+    SystemMapViewModel map = new SystemMapViewModel(OpenSystemWithApi(), new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+
+    // Then
+    string[] expected = { WindowText.HideAllLineLabels, WindowText.ShowAllLineLabels, "package reference", "calls out to", "calls" };
+    Assert.Equal(expected, map.LineLabelsMenu.Select(entry => entry.Name));
+    Assert.False(map.LineLabelsMenu[0].IsShown);
+    Assert.False(map.LineLabelsMenu[1].IsShown);
+  }
 }

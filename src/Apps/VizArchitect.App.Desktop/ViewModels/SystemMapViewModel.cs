@@ -85,6 +85,12 @@ public partial class SystemMapViewModel : ObservableObject
     LabelToggles = openSystem.IntegrationPatterns
       .Select(pattern => new LabelToggleViewModel(pattern.Name, OnLabelToggled))
       .ToList();
+    ILineLabelsEntry[] labelActions =
+    {
+      new LineLabelsActionViewModel(WindowText.HideAllLineLabels, HideAllLabelsCommand),
+      new LineLabelsActionViewModel(WindowText.ShowAllLineLabels, ShowAllLabelsCommand),
+    };
+    LineLabelsMenu = labelActions.Concat(LabelToggles).ToList();
 
     Palette = new PaletteViewModel(openSystem);
     Palette.Reload(level);
@@ -129,6 +135,11 @@ public partial class SystemMapViewModel : ObservableObject
   /// never saved.
   /// </summary>
   public IReadOnlyList<LabelToggleViewModel> LabelToggles { get; }
+
+  /// <summary>
+  /// The View → Line Labels submenu: Hide All and Show All, then <see cref="LabelToggles"/>.
+  /// </summary>
+  public IReadOnlyList<ILineLabelsEntry> LineLabelsMenu { get; }
 
   /// <summary>
   /// The names of the patterns whose lines are drawn without their label. A new collection after
@@ -732,6 +743,24 @@ public partial class SystemMapViewModel : ObservableObject
   private bool CanEdit() => !IsReadOnly && !Activity.IsBusy;
 
   private CodeShowOptions ShowOptions() => new CodeShowOptions(ShowsPlatformLibraries, ShowsExternalPackages, ShowsOtherBuildUnits);
+
+  // View → Line Labels → Hide All: every pattern's labels hidden.
+  [RelayCommand]
+  private void HideAllLabels() => ShowAllLabelsAs(false);
+
+  // View → Line Labels → Show All: every pattern's labels shown.
+  [RelayCommand]
+  private void ShowAllLabels() => ShowAllLabelsAs(true);
+
+  private void ShowAllLabelsAs(bool isShown)
+  {
+    foreach (LabelToggleViewModel toggle in LabelToggles)
+    {
+      toggle.IsShown = isShown;
+    }
+
+    OnLabelToggled();
+  }
 
   private void OnLabelToggled()
   {

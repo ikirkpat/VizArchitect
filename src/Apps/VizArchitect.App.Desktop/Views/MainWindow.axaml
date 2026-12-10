@@ -122,9 +122,9 @@
           <MenuItem x:Name="LineLabelsMenuItem"
                     Classes="labelToggles"
                     Header="{x:Static text:WindowText.LineLabels}"
-                    ItemsSource="{Binding Map.LabelToggles}">
+                    ItemsSource="{Binding Map.LineLabelsMenu}">
             <MenuItem.Styles>
-              <Style Selector="MenuItem.labelToggles > MenuItem" x:DataType="vm:LabelToggleViewModel">
+              <Style Selector="MenuItem.labelToggles > MenuItem" x:DataType="vm:ILineLabelsEntry">
                 <Setter Property="Header" Value="{Binding Name}" />
                 <Setter Property="ToggleType" Value="CheckBox" />
                 <Setter Property="StaysOpenOnClick" Value="True" />

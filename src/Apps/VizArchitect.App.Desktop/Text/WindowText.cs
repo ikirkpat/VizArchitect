@@ -95,6 +95,12 @@ public static class WindowText
   /// <summary>View menu: a submenu with one entry per pattern, each showing or hiding its lines' labels.</summary>
   public const string LineLabels = "_Line Labels";
 
+  /// <summary>View → Line Labels: hides every pattern's labels.</summary>
+  public const string HideAllLineLabels = "_Hide All";
+
+  /// <summary>View → Line Labels: shows every pattern's labels.</summary>
+  public const string ShowAllLineLabels = "_Show All";
+
   /// <summary>View menu: shows the platform's own libraries, such as System.Console, on code levels.</summary>
   public const string ShowPlatformLibraries = "Show _Platform Libraries";
 

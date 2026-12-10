@@ -6,7 +6,7 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// <summary>
 /// One View → Line Labels entry: whether the labels of one pattern's lines are shown.
 /// </summary>
-public partial class LabelToggleViewModel : ObservableObject
+public partial class LabelToggleViewModel : ObservableObject, ILineLabelsEntry
 {
   private readonly Action changed;
 

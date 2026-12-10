@@ -561,9 +561,38 @@ public class ViewMenuTests
 
     // Then
     Assert.Equal(WindowText.LineLabels, lineLabels.Header);
-    Assert.Equal(3, patterns.Count);
+    Assert.Equal(5, patterns.Count);
     Assert.True(isShownAtFirst);
     Assert.False(canvas.DrawnLines[0].IsLabelShown);
     Assert.False(packageReference.IsChecked);
+  }
+
+  [AvaloniaFact]
+  public void LineLabels_HideAll_HidesEveryLabel_AndShowAllBringsThemBack()
+  {
+    // Given
+    MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
+    StartSystemInOrders(window, viewModel, dialogs, new[] { PackageLink("web", "domain") }, "web", "domain");
+    MenuItem lineLabels = window.FindControl<MenuItem>(MainWindow.LineLabelsMenuItemName)!;
+    window.FindControl<MenuItem>(MainWindow.ViewMenuName)!.Open();
+    Dispatcher.UIThread.RunJobs();
+    lineLabels.Open();
+    Dispatcher.UIThread.RunJobs();
+    List<MenuItem> entries = lineLabels.GetRealizedContainers().OfType<MenuItem>().ToList();
+    MenuItem hideAll = entries.Single(item => Equals(item.Header, WindowText.HideAllLineLabels));
+    MenuItem showAll = entries.Single(item => Equals(item.Header, WindowText.ShowAllLineLabels));
+    MapCanvas canvas = CanvasOf(window);
+
+    // When
+    ClickMenuItem(hideAll);
+    bool isShownAfterHideAll = canvas.DrawnLines[0].IsLabelShown;
+    bool areMenusOpenAfterHideAll = lineLabels.IsSubMenuOpen;
+    ClickMenuItem(showAll);
+
+    // Then
+    Assert.False(isShownAfterHideAll);
+    Assert.True(areMenusOpenAfterHideAll);
+    Assert.True(canvas.DrawnLines[0].IsLabelShown);
+    Assert.All(entries.Skip(2), item => Assert.True(item.IsChecked));
   }
 }
