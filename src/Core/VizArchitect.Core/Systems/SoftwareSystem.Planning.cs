@@ -121,24 +121,48 @@ public sealed partial class SoftwareSystem
   /// Moves a code item into another item of the same owner, or to the top.
   /// </summary>
   /// <exception cref="DomainRuleException">
-  /// There's no such owner, item or new parent, the kind doesn't fit it, or it's the item itself
-  /// or inside it.
+  /// There's no such owner, item or new parent, the kind doesn't fit it, it's the item itself or
+  /// inside it, or an item of the same kind and name is already there.
   /// </exception>
   public void MovePlannedCodeNode(CodeOwner owner, CodeKey key, CodeKey? toParent)
   {
     List<CodeNode> nodes = PlannableNodesOf(owner);
+    string? refusal = CodeMoveRefusalOf(owner, key, owner, toParent);
+    if (refusal is not null)
+    {
+      throw new DomainRuleException(refusal);
+    }
+
     int index = IndexOfNode(nodes, key);
     CodeNode node = nodes[index];
     CodeNode? parentNode = ParentNodeIn(nodes, toParent);
-    RequireKindFits(node.Kind, parentNode);
-    if (toParent is not null && IsAtOrInside(nodes, toParent, key))
-    {
-      throw new DomainRuleException(MoveInsideItselfReason);
-    }
-
     (CodeKey? namespaceParent, CodeKey? folderParent) = ParentsUnder(parentNode);
     nodes[index] = new CodeNode(node.Key, node.Kind, node.KindLabel, node.Name, namespaceParent, folderParent, node.Spot, node.Description, node.Details, node.Flow);
     ReplaceNodes(owner, nodes);
+  }
+
+  /// <summary>
+  /// The keys of a code item and everything inside it, in either grouping: what moves with it.
+  /// </summary>
+  public IReadOnlySet<CodeKey> SubtreeOf(CodeOwner owner, CodeKey key)
+  {
+    ILookup<CodeKey, CodeKey> children = ChildrenByParent(CodeNodesOf(owner));
+    HashSet<CodeKey> subtree = new HashSet<CodeKey> { key };
+    Queue<CodeKey> waiting = new Queue<CodeKey>();
+    waiting.Enqueue(key);
+    while (waiting.Count > 0)
+    {
+      CodeKey current = waiting.Dequeue();
+      foreach (CodeKey child in children[current])
+      {
+        if (subtree.Add(child))
+        {
+          waiting.Enqueue(child);
+        }
+      }
+    }
+
+    return subtree;
   }
 
   /// <summary>
@@ -286,12 +310,7 @@ public sealed partial class SoftwareSystem
   // Every type and member of the build units' code and the packages, as link ends.
   private IEnumerable<LinkEnd> CodeEnds()
   {
-    IEnumerable<CodeOwner> owners = components
-      .SelectMany(component => component.BuildUnits)
-      .Select(buildUnit => CodeOwner.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id))
-      .Concat(externalPackages.Select(package => CodeOwner.ForPackage(package.Key)));
-
-    foreach (CodeOwner owner in owners)
+    foreach (CodeOwner owner in CodeOwners())
     {
       foreach (CodeNode node in CodeNodesOf(owner).Where(node => node.Kind is CodeNodeKind.Type or CodeNodeKind.Member))
       {
@@ -379,6 +398,18 @@ public sealed partial class SoftwareSystem
   // types; only types hold members.
   private static void RequireKindFits(CodeNodeKind kind, CodeNode? parent)
   {
+    string? refusal = KindRefusalOf(kind, parent);
+    if (refusal is not null)
+    {
+      throw new DomainRuleException(refusal);
+    }
+  }
+
+  /// <summary>
+  /// Why an item of this kind can't go in this parent, or at the top; null when it fits.
+  /// </summary>
+  internal static string? KindRefusalOf(CodeNodeKind kind, CodeNode? parent)
+  {
     CodeNodeKind? parentKind = parent?.Kind;
     bool fits = kind switch
     {
@@ -389,14 +420,19 @@ public sealed partial class SoftwareSystem
       _ => parentKind is null or CodeNodeKind.Namespace or CodeNodeKind.File or CodeNodeKind.Type,
     };
 
-    if (!fits)
+    if (fits)
     {
-      string where = parentKind is null ? AtTheTopText : string.Format(InsideFormat, KindName(parentKind.Value));
-      throw new DomainRuleException(string.Format(KindDoesNotFitReasonFormat, KindName(kind), where));
+      return null;
     }
+
+    string where = parentKind is null ? AtTheTopText : string.Format(InsideFormat, KindName(parentKind.Value));
+    return string.Format(KindDoesNotFitReasonFormat, KindName(kind), where);
   }
 
-  private static string KindName(CodeNodeKind kind) => kind.ToString().ToLowerInvariant();
+  /// <summary>
+  /// A code node kind as a word in a reason, such as "type".
+  /// </summary>
+  internal static string KindName(CodeNodeKind kind) => kind.ToString().ToLowerInvariant();
 
   // A planned item's parent in each grouping: a namespace holds it by namespace, a folder or file
   // by folder, and a type in both.
@@ -431,38 +467,17 @@ public sealed partial class SoftwareSystem
     return new CodeNode(node.Key, node.Kind, node.KindLabel, node.Name, namespaceParent, folderParent, node.Spot, node.Description, node.Details, node.Flow);
   }
 
-  // Whether an item is the given one, or inside it in either grouping.
-  private static bool IsAtOrInside(List<CodeNode> nodes, CodeKey candidate, CodeKey ancestor)
+  // Each node's key under each of its parents, in both groupings.
+  private static ILookup<CodeKey, CodeKey> ChildrenByParent(IEnumerable<CodeNode> nodes)
   {
-    Dictionary<CodeKey, CodeNode> byKey = nodes.ToDictionary(node => node.Key);
-    HashSet<CodeKey> seen = new HashSet<CodeKey>();
-    Queue<CodeKey> waiting = new Queue<CodeKey>();
-    waiting.Enqueue(candidate);
-    while (waiting.Count > 0)
-    {
-      CodeKey current = waiting.Dequeue();
-      if (current == ancestor)
-      {
-        return true;
-      }
+    IEnumerable<(CodeKey Parent, CodeKey Child)> byNamespace = nodes
+      .Where(node => node.NamespaceParent is not null)
+      .Select(node => (node.NamespaceParent!, node.Key));
+    IEnumerable<(CodeKey Parent, CodeKey Child)> byFolder = nodes
+      .Where(node => node.FolderParent is not null)
+      .Select(node => (node.FolderParent!, node.Key));
 
-      if (!seen.Add(current) || !byKey.TryGetValue(current, out CodeNode? node))
-      {
-        continue;
-      }
-
-      if (node.NamespaceParent is not null)
-      {
-        waiting.Enqueue(node.NamespaceParent);
-      }
-
-      if (node.FolderParent is not null)
-      {
-        waiting.Enqueue(node.FolderParent);
-      }
-    }
-
-    return false;
+    return byNamespace.Concat(byFolder).ToLookup(pair => pair.Parent, pair => pair.Child);
   }
 
   private void RequireCodeEndExists(LinkEnd end)

@@ -47,36 +47,36 @@ phases appear in dependency order, not number order.
 
 Path finder (shared by the saved-link loop check and the build-unit loop):
 
-- [ ] T006 [P] [A3] RED (unit): `LinkPathsTests.Find_WhenTargetIsReachable_ReturnsTheShortestPath` and `Find_WhenTargetIsNotReachable_ReturnsNull` in `CoreTests/Systems/LinkPathsTests.cs`. Fails today: `LinkPaths` doesn't exist.
-- [ ] T007 [A3] GREEN: add `Core/Systems/LinkPaths.cs`, a static breadth-first `Find<T>(from, to, next)` returning the path or null.
-- [ ] T008 [A3] REFACTOR: make `SoftwareSystem.Reaches` in `Core/Systems/SoftwareSystem.Integrations.cs` use `LinkPaths.Find` (path != null); `SoftwareSystemIntegrationTests` stays green.
+- [x] T006 [P] [A3] RED (unit): `LinkPathsTests.Find_WhenTargetIsReachable_ReturnsTheShortestPath` and `Find_WhenTargetIsNotReachable_ReturnsNull` in `CoreTests/Systems/LinkPathsTests.cs`. Fails today: `LinkPaths` doesn't exist.
+- [x] T007 [A3] GREEN: add `Core/Systems/LinkPaths.cs`, a static breadth-first `Find<T>(from, to, next)` returning the path or null.
+- [x] T008 [A3] REFACTOR: make `SoftwareSystem.Reaches` in `Core/Systems/SoftwareSystem.Integrations.cs` use `LinkPaths.Find` (path != null); `SoftwareSystemIntegrationTests` stays green.
 
 Build-unit dependencies:
 
-- [ ] T009 [P] [A3] RED (unit): in `CoreTests/Systems/BuildUnitDependenciesTests.cs`, `Of_CountsSavedPackageReferencesBetweenBuildUnits`, `Of_CountsCodeLinksThatCrossBuildUnits`, `Of_IgnoresPackagesComponentsAndLinksInsideOneBuildUnit`. Fails today: `BuildUnitDependencies` doesn't exist.
-- [ ] T010 [P] [A3] RED (unit): in `CoreTests/Systems/BuildUnitDependenciesTests.cs`, `WithMove_TakesTheMovedLinksCountFromTheOldPairAndAddsItToTheNew`, `WithMove_ALinkBetweenTheItemAndItsNewBuildUnitNoLongerCounts`, `WithMove_ALinkBetweenTheItemAndItsOldBuildUnitNowCounts`. Fails today: no `WithMove`.
-- [ ] T011 [P] [A3] RED (unit): in `CoreTests/Systems/BuildUnitDependenciesTests.cs`, `Loop_WhenBuildUnitsDependOnEachOther_ReturnsThePath`, `Loop_WithNoCycle_ReturnsNull`, `LinksNeeded_ReturnsAPackageReferenceForEachPairWithCodeButNoSavedLink`, `LinksUnused_ReturnsSavedPackageReferencesNoCodeUsesAnyMore`. Fails today: no such members.
-- [ ] T012 [A3] GREEN: add `Core/Systems/BuildUnitDependencies.cs`, a value holding counts per pair of build units: `Of(system)`, `WithMove(movedLinks, fromOwner, toOwner)`, `Loop()` (through `LinkPaths.Find`), `LinksNeeded()`, `LinksUnused(owners)`. One pass over `AllLinks()` with dictionary lookups, never a list search per link (architecture: big systems).
-- [ ] T013 [A3] REFACTOR: tidy `BuildUnitDependencies` (names, private helpers); its tests stay green.
+- [x] T009 [P] [A3] RED (unit): in `CoreTests/Systems/BuildUnitDependenciesTests.cs`, `Of_CountsSavedPackageReferencesBetweenBuildUnits`, `Of_CountsCodeLinksThatCrossBuildUnits`, `Of_IgnoresPackagesComponentsAndLinksInsideOneBuildUnit`. Fails today: `BuildUnitDependencies` doesn't exist.
+- [x] T010 [P] [A3] RED (unit): in `CoreTests/Systems/BuildUnitDependenciesTests.cs`, `WithMove_TakesTheMovedLinksCountFromTheOldPairAndAddsItToTheNew`, `WithMove_ALinkBetweenTheItemAndItsNewBuildUnitNoLongerCounts`, `WithMove_ALinkBetweenTheItemAndItsOldBuildUnitNowCounts`. Fails today: no `WithMove`.
+- [x] T011 [P] [A3] RED (unit): in `CoreTests/Systems/BuildUnitDependenciesTests.cs`, `Loop_WhenBuildUnitsDependOnEachOther_ReturnsThePath`, `Loop_WithNoCycle_ReturnsNull`, `LinksNeeded_ReturnsAPackageReferenceForEachPairWithCodeButNoSavedLink`, `LinksUnused_ReturnsSavedPackageReferencesNoCodeUsesAnyMore`. Fails today: no such members.
+- [x] T012 [A3] GREEN: add `Core/Systems/BuildUnitDependencies.cs`, a value holding counts per pair of build units: `Of(system)`, `WithMove(movedLinks, fromOwner, toOwner)`, `Loop()` (through `LinkPaths.Find`), `LinksNeeded()`, `LinksUnused(owners)`. One pass over `AllLinks()` with dictionary lookups, never a list search per link (architecture: big systems).
+- [x] T013 [A3] REFACTOR: tidy `BuildUnitDependencies` (names, private helpers); its tests stay green.
 
 Links of a moved subtree:
 
-- [ ] T014 [P] [A3] RED (unit): `CodeMoveLinksTests.Of_ReturnsEveryCodeLinkIntoOrOutOfTheItemAndAnythingInsideIt` and `Of_MarksWhichEndsAreInsideTheSubtree` in `CoreTests/Systems/CodeMoveLinksTests.cs`. Fails today: `CodeMoveLinks` doesn't exist.
-- [ ] T015 [A3] GREEN: add `Core/Systems/CodeMoveLinks.cs` (`Of(system, owner, key)`), one pass over the code links.
-- [ ] T016 [A3] REFACTOR: share the subtree walk with `SoftwareSystem.IsAtOrInside` (`Core/Systems/SoftwareSystem.Planning.cs:435`) where it reads the same; tests stay green.
+- [x] T014 [P] [A3] RED (unit): `CodeMoveLinksTests.Of_ReturnsEveryCodeLinkIntoOrOutOfTheItemAndAnythingInsideIt` and `Of_MarksWhichEndsAreInsideTheSubtree` in `CoreTests/Systems/CodeMoveLinksTests.cs`. Fails today: `CodeMoveLinks` doesn't exist.
+- [x] T015 [A3] GREEN: add `Core/Systems/CodeMoveLinks.cs` (`Of(system, owner, key)`), one pass over the code links.
+- [x] T016 [A3] REFACTOR: share the subtree walk with `SoftwareSystem.IsAtOrInside` (`Core/Systems/SoftwareSystem.Planning.cs:435`) where it reads the same; tests stay green.
 
 The one rule (D5):
 
-- [ ] T017 [P] [A3] RED (unit): in `CoreTests/Systems/SoftwareSystemCodeMoveTests.cs`, `CodeMoveRefusalOf_AKindThatDoesntFitTheParentInAnotherBuildUnit_IsRefused`, `CodeMoveRefusalOf_AParentInsideTheItem_IsRefused`, `CodeMoveRefusalOf_ASameKindSameNameItemInTheOtherBuildUnit_IsRefused` (request 3.3: today only its own build unit is checked), `CodeMoveRefusalOf_ANodeWithTheSameKeyInTheNewOwner_IsRefused`. Fails today: `CodeMoveRefusalOf` doesn't exist.
-- [ ] T018 [P] [A3] RED (unit): in `CoreTests/Systems/SoftwareSystemCodeMoveTests.cs`, `CodeMoveVerdictFor_AMoveThatMakesABuildUnitLoop_IsRefusedNamingTheLoop` ("This would make a loop: Web → Domain → Web."), `CodeMoveVerdictFor_AnAllowedMove_GivesTheLinksItAddsAndLeavesUnused`, `CodeMoveVerdictFor_InsideOneOwner_AddsNoLinks`, `CodeMoveVerdictFor_IntoAPackageThatUsesTheSystemsCode_IsAllowed` (request 3.5). Fails today: `CodeMoveVerdictFor` doesn't exist.
-- [ ] T019 [A3] GREEN: add `Core/Systems/CodeMoveVerdict.cs` and, in `Core/Systems/SoftwareSystem.Planning.cs`, `CodeMoveRefusalOf(owner, key, toOwner, toParent)`, `CodeMoveVerdictFor(owner, key, toOwner, toParent, dependencies, movedLinks)` and `BuildUnitLoopReasonFormat`.
-- [ ] T020 [A3] REFACTOR: make the in-owner `MovePlannedCodeNode` (`SoftwareSystem.Planning.cs:127`) use `CodeMoveRefusalOf` instead of its inline `RequireKindFits` / `IsAtOrInside` checks; `SoftwareSystemPlannedCodeTests` stays green.
+- [x] T017 [P] [A3] RED (unit): in `CoreTests/Systems/SoftwareSystemCodeMoveTests.cs`, `CodeMoveRefusalOf_AKindThatDoesntFitTheParentInAnotherBuildUnit_IsRefused`, `CodeMoveRefusalOf_AParentInsideTheItem_IsRefused`, `CodeMoveRefusalOf_ASameKindSameNameItemInTheOtherBuildUnit_IsRefused` (request 3.3: today only its own build unit is checked), `CodeMoveRefusalOf_ANodeWithTheSameKeyInTheNewOwner_IsRefused`. Fails today: `CodeMoveRefusalOf` doesn't exist.
+- [x] T018 [P] [A3] RED (unit): in `CoreTests/Systems/SoftwareSystemCodeMoveTests.cs`, `CodeMoveVerdictFor_AMoveThatMakesABuildUnitLoop_IsRefusedNamingTheLoop` ("This would make a loop: Web → Domain → Web."), `CodeMoveVerdictFor_AnAllowedMove_GivesTheLinksItAddsAndLeavesUnused`, `CodeMoveVerdictFor_InsideOneOwner_AddsNoLinks`, `CodeMoveVerdictFor_IntoAPackageThatUsesTheSystemsCode_IsAllowed` (request 3.5). Fails today: `CodeMoveVerdictFor` doesn't exist.
+- [x] T019 [A3] GREEN: add `Core/Systems/CodeMoveVerdict.cs` and, in `Core/Systems/SoftwareSystem.Planning.cs`, `CodeMoveRefusalOf(owner, key, toOwner, toParent)`, `CodeMoveVerdictFor(owner, key, toOwner, toParent, dependencies, movedLinks)` and `BuildUnitLoopReasonFormat`.
+- [x] T020 [A3] REFACTOR: make the in-owner `MovePlannedCodeNode` (`SoftwareSystem.Planning.cs:127`) use `CodeMoveRefusalOf` instead of its inline `RequireKindFits` / `IsAtOrInside` checks; `SoftwareSystemPlannedCodeTests` stays green.
 
 Every target at once (D3):
 
-- [ ] T021 [P] [A3] RED (unit): `PlannedCodeMoveTargetsFor_GivesAReasonOrNullForEveryCodeBoxAndOwnerTop` and `PlannedCodeMoveTargetsFor_RefusesEveryTargetInABuildUnitThatWouldMakeALoop` in `CoreTests/Systems/SoftwareSystemCodeMoveTests.cs`. Fails today: no such method.
-- [ ] T022 [A3] GREEN: add `Core/Systems/CodeMoveTargets.cs` and `SoftwareSystem.PlannedCodeMoveTargetsFor(owner, key)`: builds `BuildUnitDependencies.Of` and `CodeMoveLinks.Of` once, then asks `CodeMoveVerdictFor` per target (loop worked out once per owner).
-- [ ] T023 [A3] REFACTOR: tidy `PlannedCodeMoveTargetsFor` beside `PlannedCodeLinkTargetsFor`; tests stay green.
+- [x] T021 [P] [A3] RED (unit): `PlannedCodeMoveTargetsFor_GivesAReasonOrNullForEveryCodeBoxAndOwnerTop` and `PlannedCodeMoveTargetsFor_RefusesEveryTargetInABuildUnitThatWouldMakeALoop` in `CoreTests/Systems/SoftwareSystemCodeMoveTests.cs`. Fails today: no such method.
+- [x] T022 [A3] GREEN: add `Core/Systems/CodeMoveTargets.cs` and `SoftwareSystem.PlannedCodeMoveTargetsFor(owner, key)`: builds `BuildUnitDependencies.Of` and `CodeMoveLinks.Of` once, then asks `CodeMoveVerdictFor` per target (loop worked out once per owner).
+- [x] T023 [A3] REFACTOR: tidy `PlannedCodeMoveTargetsFor` beside `PlannedCodeLinkTargetsFor`; tests stay green.
 
 The API reads:
 

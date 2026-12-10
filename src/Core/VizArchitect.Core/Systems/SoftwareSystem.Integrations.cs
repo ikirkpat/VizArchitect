@@ -264,34 +264,16 @@ public sealed partial class SoftwareSystem
   // Whether following links of one pattern from one item ever arrives at another.
   private bool Reaches(LinkEnd from, LinkEnd to, ItemId patternId)
   {
-    HashSet<LinkEnd> visited = new HashSet<LinkEnd>();
-    Queue<LinkEnd> waiting = new Queue<LinkEnd>();
-    waiting.Enqueue(from);
+    IReadOnlyList<LinkEnd>? path = LinkPaths.Find(from, to, current => TargetsOf(current, patternId));
+    return path is not null;
+  }
 
-    while (waiting.Count > 0)
-    {
-      LinkEnd current = waiting.Dequeue();
-      if (current == to)
-      {
-        return true;
-      }
-
-      if (!visited.Add(current))
-      {
-        continue;
-      }
-
-      IEnumerable<LinkEnd> next = integrations
-        .Where(integration => integration.PatternId == patternId && integration.Source == current)
-        .Select(integration => integration.Target);
-
-      foreach (LinkEnd end in next)
-      {
-        waiting.Enqueue(end);
-      }
-    }
-
-    return false;
+  // The items one link of a pattern away from an item.
+  private IEnumerable<LinkEnd> TargetsOf(LinkEnd source, ItemId patternId)
+  {
+    return integrations
+      .Where(integration => integration.PatternId == patternId && integration.Source == source)
+      .Select(integration => integration.Target);
   }
 
   // Whether the pair's target point is on every item of this kind without being added by hand.
