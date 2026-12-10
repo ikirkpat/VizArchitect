@@ -153,14 +153,11 @@
                    VerticalAlignment="Center"
                    Foreground="Gray"
                    FontSize="16" />
-        <ProgressBar x:Name="LoadingBar"
-                     IsVisible="{Binding Activity.IsBarShown}"
-                     IsIndeterminate="True"
-                     IsHitTestVisible="False"
-                     Background="#C9DDF5"
-                     VerticalAlignment="Top"
-                     Height="3"
-                     MinHeight="3" />
+        <views:LoadingStrip x:Name="LoadingBar"
+                            IsVisible="{Binding Activity.IsBarShown}"
+                            IsHitTestVisible="False"
+                            VerticalAlignment="Top"
+                            Height="3" />
       </Panel>
     </DockPanel>
     <Border x:Name="BusyOverlay"

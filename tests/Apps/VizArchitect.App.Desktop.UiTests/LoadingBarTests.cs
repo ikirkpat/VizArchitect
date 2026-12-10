@@ -29,7 +29,7 @@ public class LoadingBarTests
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     StartSystemWithOrders(window, viewModel, dialogs);
-    ProgressBar loadingBar = LoadingBarOf(window);
+    LoadingStrip loadingBar = LoadingBarOf(window);
 
     // When
     Settle(window, () => viewModel.Map!.OpenComponent(OrdersId));
@@ -55,12 +55,35 @@ public class LoadingBarTests
     StartSystemWithOrders(window, viewModel, dialogs);
 
     // When
-    ProgressBar loadingBar = LoadingBarOf(window);
+    LoadingStrip loadingBar = LoadingBarOf(window);
 
     // Then
     ISolidColorBrush track = Assert.IsAssignableFrom<ISolidColorBrush>(loadingBar.Background);
     Assert.Equal(byte.MaxValue, track.Color.A);
     Assert.Equal(1, track.Opacity);
+  }
+
+  [AvaloniaFact]
+  public void LoadingBar_WhileShown_SlidesItsStripOnTheRenderThread_AndStopsWhenHidden()
+  {
+    // Given
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs, runner);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithOrders(window, viewModel, dialogs);
+    LoadingStrip loadingBar = LoadingBarOf(window);
+
+    // When
+    Settle(window, () => viewModel.Map!.OpenComponent(OrdersId));
+    Settle(window, runner.EndDelays);
+    bool isSlidingWhileShown = loadingBar.IsSliding;
+    Settle(window, runner.FinishWork);
+
+    // Then
+    Assert.True(isSlidingWhileShown);
+    Assert.False(loadingBar.IsSliding);
   }
 
   [AvaloniaFact]
@@ -89,10 +112,10 @@ public class LoadingBarTests
     Assert.IsType<SystemLevelViewModel>(canvas.Level);
   }
 
-  private static ProgressBar LoadingBarOf(MainWindow window)
+  private static LoadingStrip LoadingBarOf(MainWindow window)
   {
     SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
-    return mapView.FindControl<ProgressBar>(SystemMapView.LoadingBarName)!;
+    return mapView.FindControl<LoadingStrip>(SystemMapView.LoadingBarName)!;
   }
 
   private static MapCanvas CanvasOf(MainWindow window)

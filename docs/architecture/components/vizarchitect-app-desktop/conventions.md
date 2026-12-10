@@ -438,6 +438,9 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   UI thread in one step. The UI thread only applies results and draws. Small, fixed-size work
   (one box, one menu) can stay on the UI thread. A UI thread blocked by work can't show the
   loading bar, since `MapActivity`'s delay finishes on the UI thread too.
+- **Animations that must run during a freeze go through the compositor.** A style animation runs
+  on the UI thread and stops while it's busy. The loading bar (`LoadingStrip`) is moved with a
+  composition animation instead, which runs on the render thread.
 - **One view model per map level.** A level derives from `MapLevelViewModel`: its boxes
   (`MapBoxViewModel`), selection, right-click menus as data (`MapMenuItemViewModel`, text from
   `MapText`), empty hint, depth, and its open and remove commands, plus its lines
