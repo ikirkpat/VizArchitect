@@ -28,6 +28,14 @@ flowchart LR
   CoreMove --> Changed[Changed → levels reload, toast]
 ```
 
+Ctrl+V is only Paste: View → Fit to View moves to Ctrl+0 (Cmd+0) in `MainWindow` (request 2.1.4).
+
+```mermaid
+flowchart LR
+  Planner([Planner]) -->|Ctrl+0 / Cmd+0, or View → Fit to View| Win[MainWindow key binding CHANGED]
+  Win --> Fit[MainWindowViewModel.FitToViewCommand: unchanged]
+```
+
 The box menu reads the cut's `Targets`, worked out in the background on Cut (D3), so Paste is
 grayed out where it's refused without waiting. The links are checked in the background on Paste;
 the UI thread only asks the question and applies the move, reusing that check's work (D4).

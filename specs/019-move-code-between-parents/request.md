@@ -54,6 +54,8 @@ A = already in the product, B = in the product but needs to change, C = not in t
          Ctrl+V shows an error window with the reason (the reasons are in 3). **C**
       3. **Does the Parent field in the item's details stay?** Yes, for moves inside its build
          unit. **A**
+      4. **What happens to View → Fit to View, which uses Ctrl+V today?** It moves to Ctrl+0
+         (Cmd+0), so Ctrl+V only pastes (OQ13). **B**
    2. **In the command line?** `--parent` on `code move` takes a full reference that names the build
       unit or external package as well as the parent, the same way nodes are named elsewhere on the
       command line. A reference to the build unit or package itself means its top (OQ2). **B**
@@ -181,7 +183,7 @@ reference" Integration between build units, and Cut and Paste are desktop gestur
 - Relationships: the item moves *from* its parent *to* a new parent (a namespace, code folder, code
   file or type) or the top of a Build Unit or External Package, under a Plan.
 - Policies: the paste target is the selected box, **or** the scoped item **if** nothing is
-  selected; **only** with the edit lock.
+  selected; **only** with the edit lock. Ctrl+V only pastes; Fit to View moves to Ctrl+0.
 
 **Check the move (3)**
 - Relationships: the move is checked against the new parent's kind, the items already there, and
@@ -343,6 +345,9 @@ No change: the concepts' one-phrase summaries and their relationships stay the s
     - **Answer:** It changes nothing. The item is drawn faded, with a dashed outline instead of a
       solid one, and remembered until it's pasted, another item is cut, Esc is pressed, or the plan
       is closed. Paste does the whole move as one change. Cut is grayed out with no plan open.
+13. **OQ13** (2.1): Ctrl+V (Cmd+V) is already the shortcut for View → Fit to View in the desktop.
+    Which one should Ctrl+V do, and what shortcut does the other one get?
+    - **Answer:** Ctrl+V (Cmd+V) pastes. View → Fit to View moves to Ctrl+0 (Cmd+0).
 
 ## Completion checks
 
@@ -354,4 +359,5 @@ No change: the concepts' one-phrase summaries and their relationships stay the s
 - [x] C5 nothing in the outcome cites or refers to code or parts of the codebase.
 
 Fixed while checking: External Package was added to domain changes, since code items can now move
-into and out of one (C3).
+into and out of one (C3). OQ13's answer added breakdown 2.1.4; Fit to View's shortcut is a screen
+detail, not a domain concept, so domain changes stay the same (C3).

@@ -9,6 +9,7 @@ flowchart LR
     DState["SystemMapViewModel.Cut: map-wide, faded dashed box NEW"]
     DBg["background: targets on Cut, links check on Paste NEW (D3)"]
     DAsk["remove unused package reference? Confirm NEW"]
+    DFit["View → Fit to View: Ctrl+0, was Ctrl+V CHANGED"]
   end
   subgraph Cli[VizArchitect.App.Cli CHANGED]
     CMove["code move --parent full ref CHANGED, --remove-unused-links NEW"]
@@ -74,6 +75,17 @@ link entries it writes carry a few new fields.
 - **Followed links show as "moved".** A code link with no entry whose shown ends differ from its
   actual ends is "moved", and the change list lists it under its new source. The old owner (and its
   component) is "modified" as well as the new one.
+- **A moved member's flow still opens.** `MethodFlowBuilder` builds a member's flow from its own
+  node even when its new build unit was never read since flows (a build unit the plan adds, or one
+  never generated); today it would say "Refresh this build unit".
+- **Comments go out of date, as today.** A comment on the moved item, on something inside it, or on
+  a link that followed it, isn't found after the move, by the existing comment rule (a node the plan
+  moved isn't found). Nothing in the comment code changes.
+- **Big systems.** One build unit can hold about 100,000 code links. The loop check walks every
+  code link once per cross-owner move in each plan merge, so it stays one pass with dictionary
+  lookups, and two new performance tests time it (where a cut item may go; a move then the code map).
+- **Ctrl+V only pastes.** View → Fit to View moves from Ctrl+V to Ctrl+0 (Cmd+0) in `MainWindow`
+  (request OQ13), so the window has no Ctrl+V binding to fight the map's Paste.
 - **Cut is screen state.** `SystemMapViewModel` keeps the cut item across levels until it's
   pasted, another is cut, Esc is pressed, or the plan closes. Nothing in Core knows about it.
 
@@ -99,7 +111,7 @@ link entries it writes carry a few new fields.
 | Request action | Flow charts |
 |---|---|
 | 1 Pick the item | `desktop/flows/cut.md` (with the background targets), `cli/flows/move.md` |
-| 2 Pick where it goes | `desktop/flows/paste.md`, `cli/flows/move.md`, `core/flows/carry-connections.md` |
+| 2 Pick where it goes | `desktop/flows/paste.md` (with Fit to View's new shortcut), `cli/flows/move.md`, `core/flows/carry-connections.md` |
 | 3 Check the move | `core/flows/check-move.md` (every target, and one target with links), `desktop/flows/paste.md` |
 | 4 Carry the connections | `core/flows/carry-connections.md` |
 | 5 Keep build-unit links in step | `core/flows/keep-build-unit-links.md` |
@@ -108,6 +120,23 @@ link entries it writes carry a few new fields.
 | 8 Recheck a saved move | `core/flows/recheck.md` |
 
 Fixed while checking:
+
+- **Rechecked against the code on 2026-12-10** (13 commits since this plan: plan comments, the
+  comments list, method flows in their own files, a faster load for big build units, the .deb
+  build). The Core and command-line design still fits: `IOpenSystem.MoveCodeNode`, `code move`,
+  the CLI's reference forms (`ScopeText`), `ReadSnapshot` and the box menus (now wrapped by
+  `CommentMenu`, with `LevelBoxMenuItems` still the level's own list) are as the plan expects, and
+  method flows are still held on their nodes in memory. Found and fixed:
+  - A member moved into a build unit not read since flows would show "Refresh this build unit"
+    instead of its flow (request 4.4). Added the `MethodFlowBuilder` change (C1, C5).
+  - The performance-tests docs ask for a test for anything that could slow big systems, and a
+    build unit can hold about 100,000 code links. Added two performance tests to the doc changes
+    (C4, C5).
+  - Comments (request 020) arrived after this plan. Noted that threads on a moved item go out of
+    date by the existing comment rule; no design change (C2).
+  - Ctrl+V was already Fit to View. Sent to the request as OQ13; answered: Ctrl+V pastes and Fit to
+    View moves to Ctrl+0. Added the `MainWindow` change to the desktop class diagram and paste flow,
+    and the shortcut list change to the doc changes (C1, C4, C5).
 
 - Added the unchanged domain classes the actions touch (`CodeNode`, `Integration`, `MethodFlow`,
   `FlowStep`, `BuildUnit`, `Component`, the catalog, `OpenSystem`'s edit lock) to the Core class

@@ -310,7 +310,12 @@ public sealed class CodeCommands
 
       return runner.Change(
         call,
-        openSystem => openSystem.MoveCodeNode(NodeOf(nodeText), ParentOf(parentText)),
+        openSystem =>
+        {
+          CodeBoxRef node = NodeOf(nodeText);
+          CodeBoxRef parent = MoveParentOf(node, parentText);
+          openSystem.MoveCodeNode(node, parent);
+        },
         openSystem =>
         {
           CodeBoxRef node = NodeOf(nodeText);
@@ -395,6 +400,17 @@ public sealed class CodeCommands
     }
 
     return box;
+  }
+
+  // Where code move puts the node: a node of its own build unit or package, or its top.
+  private static CodeBoxRef MoveParentOf(CodeBoxRef node, string? text)
+  {
+    if (text is null)
+    {
+      return CodeBoxRef.ForOwner(node.Owner);
+    }
+
+    return NodeOf(text);
   }
 
   private static CodeKey? ParentOf(string? text)

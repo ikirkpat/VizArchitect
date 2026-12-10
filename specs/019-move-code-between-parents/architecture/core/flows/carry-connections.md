@@ -32,5 +32,7 @@ flowchart LR
   Save --> Changed[Changed: summary moved]
 ```
 
-A moved member's flow is on its node, so it goes with it unchanged. Inside one owner, the move
+A moved member's flow is on its node, so it goes with it unchanged. `MethodFlowBuilder` shows a
+member's own flow even when its new build unit was never read since flows (a build unit the plan
+adds, or one never generated), so the flow still opens after the move. Inside one owner, the move
 is the same entry with only `parent`, as today.

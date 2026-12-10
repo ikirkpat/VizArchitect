@@ -368,6 +368,18 @@ public partial class PlanItemDetailsViewModel : ObservableObject
     }
   }
 
+  // The Parent field names a node of the item's own build unit or package; blank is its top.
+  private CodeBoxRef ParentBoxOf(CodeBoxRef node)
+  {
+    if (string.IsNullOrWhiteSpace(ParentText))
+    {
+      return CodeBoxRef.ForOwner(node.Owner);
+    }
+
+    CodeKey parent = CodeKey.Parse(ParentText.Trim());
+    return CodeBoxRef.ForNode(node.Owner, parent);
+  }
+
   // A move goes first, since an edit can give the item a new key.
   private void ApplyToSelected()
   {
@@ -380,7 +392,7 @@ public partial class PlanItemDetailsViewModel : ObservableObject
 
     if (ParentText.Trim() != shownParentText)
     {
-      CodeKey? parent = string.IsNullOrWhiteSpace(ParentText) ? null : CodeKey.Parse(ParentText.Trim());
+      CodeBoxRef parent = ParentBoxOf(node);
       openSystem.MoveCodeNode(node, parent);
       shownParentText = ParentText.Trim();
     }

@@ -74,8 +74,9 @@ thread", add `CodeMoveCheckFor` and `CodeMoveTargetsFor` to the list. In the pla
   on the UI thread. When the
   move would leave a saved package reference unused, it asks whether to remove it. The cut item is
   screen state, kept by `SystemMapViewModel`."
-- **The screen**, "Menu items have shortcuts": add "Cut is Ctrl+X (Cmd+X) and Paste is Ctrl+V
-  (Cmd+V) on the map, bound on the map view so text boxes keep their own".
+- **The screen**, "Menu items have shortcuts": change "Fit to View (V)" to "Fit to View (0)", and
+  add "Cut is Ctrl+X (Cmd+X) and Paste is Ctrl+V (Cmd+V) on the map, bound on the map view so text
+  boxes keep their own".
 
 - **Slow reads in the background, through `MapActivity`**: in "calls `IOpenSystem.CodeMapFor`,
   `MethodFlowFor` or `LinkTargetsFor` through `MapActivity.RunInBackground`", add
@@ -101,6 +102,24 @@ thread", add `CodeMoveCheckFor` and `CodeMoveTargetsFor` to the list. In the pla
 - **View Models**, `PlanReverter`: add "It counts the link changes that came with a move
   (`PlanChangeDto.Follows`) among those a revert drops."
 - **Map drawing**, `MapCanvas.cs`: add "A box that `IsCut` is drawn faded, with a dashed outline."
+
+## `test-suites/performance-tests/description.md`
+
+- **Purpose**, add to the numbered list:
+  - "7. **Where a cut code item may go** takes 0.5 s at most
+    (`CodeMoveTargetsFor_ATypeInMiRead_TakesHalfASecondAtMost`: `CodeMoveTargetsFor` on a type of
+    `SisAdaptersBuildUnitId`, the same target as working out call targets)."
+  - "8. **A code item's move to another build unit, followed by the shown level's code map**, takes
+    1 s at most (`MoveCodeNodeToAnotherBuildUnit_ThenCodeMapFor_TakesOneSecondAtMost`: `MoveCodeNode`
+    of a type into another build unit of MiRead, then `CodeMapFor` of its new build unit)."
+- After "the method flow targets come from request 015 (…)", add "; the code move targets from
+  request 019 (`specs/019-move-code-between-parents/request.md`)".
+
+## `test-suites/performance-tests/architecture.md`
+
+- **Test infrastructure**, `MiReadCopy.cs`: no new file. Add to the list of IDs it holds the second
+  build unit and the type the move tests use, as the file already asks ("Add new MiRead IDs to
+  `MiReadCopy`").
 
 ## `components/vizarchitect-app-cli/components.md`
 

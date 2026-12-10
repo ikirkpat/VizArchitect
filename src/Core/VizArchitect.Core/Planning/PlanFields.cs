@@ -66,4 +66,28 @@ public static class PlanFields
 
   /// <summary>The package holding the member a member use uses.</summary>
   public const string UsesPackage = "usesPackage";
+
+  /// <summary>The component of a code item's new build unit: the plan moves it to another owner.</summary>
+  public const string OwnerComponentId = "ownerComponentId";
+
+  /// <summary>A code item's new build unit: the plan moves it to another owner.</summary>
+  public const string OwnerBuildUnitId = "ownerBuildUnitId";
+
+  /// <summary>A code item's new package, by key: the plan moves it to another owner.</summary>
+  public const string OwnerPackage = "ownerPackage";
+
+  /// <summary>The kind of the moved code item a link entry came with.</summary>
+  public const string FollowsKind = "followsKind";
+
+  /// <summary>The component of the build unit holding the moved code item a link entry came with.</summary>
+  public const string FollowsComponentId = "followsComponentId";
+
+  /// <summary>The build unit holding the moved code item a link entry came with.</summary>
+  public const string FollowsBuildUnitId = "followsBuildUnitId";
+
+  /// <summary>The package holding the moved code item a link entry came with.</summary>
+  public const string FollowsPackage = "followsPackage";
+
+  /// <summary>The key of the moved code item a link entry came with.</summary>
+  public const string FollowsKey = "followsKey";
 }

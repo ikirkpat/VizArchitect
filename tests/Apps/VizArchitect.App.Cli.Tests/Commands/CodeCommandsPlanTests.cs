@@ -128,7 +128,8 @@ public class CodeCommandsPlanTests
     IReadOnlyList<object?> edit = openSystem.PlanWrites[0].Arguments;
     Assert.Equal(new object?[] { Cart, "«class»", "Basket", "Holds items" }, edit.Take(4));
     Assert.Equal("Entity", ((IReadOnlyDictionary<string, string>)edit[4]!)["baseTypes"]);
-    Assert.Equal(new object?[] { Cart, SalesKey }, openSystem.PlanWrites[1].Arguments);
+    CodeBoxRef sales = CodeBoxRef.ForNode(Data, SalesKey);
+    Assert.Equal(new object?[] { Cart, sales, false }, openSystem.PlanWrites[1].Arguments);
     Assert.Equal(new object?[] { Cart }, openSystem.PlanWrites[2].Arguments);
     Assert.Equal("node:build-unit:core/data#T:Shop.Basket", edited.Result.GetProperty("box").GetProperty("key").GetString());
     Assert.Equal(CartText, moved.Result.GetProperty("box").GetProperty("key").GetString());

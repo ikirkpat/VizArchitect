@@ -541,7 +541,7 @@ public class OpenSystemApiPlanTests
 
     // When
     api.EditCodeNode(order, "«class»", "Order", "One order", NoDetails);
-    api.MoveCodeNode(order, CodeKey.Parse("N:Shop"));
+    api.MoveCodeNode(order, CodeBoxRef.ForNode(ApiOwner, CodeKey.Parse("N:Shop")));
     api.RemoveCodeNode(root);
 
     // Then

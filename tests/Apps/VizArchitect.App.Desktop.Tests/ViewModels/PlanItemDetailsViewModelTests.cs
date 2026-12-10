@@ -107,7 +107,8 @@ public class PlanItemDetailsViewModelTests
     // Then
     PlanWrite write = Assert.Single(openSystem.PlanWrites);
     Assert.Equal(nameof(IOpenSystem.MoveCodeNode), write.Method);
-    Assert.Equal(new object?[] { Cart, CodeKey.Parse("N:Shop.Sales") }, write.Arguments);
+    CodeBoxRef sales = CodeBoxRef.ForNode(Cart.Owner, CodeKey.Parse("N:Shop.Sales"));
+    Assert.Equal(new object?[] { Cart, sales, false }, write.Arguments);
   }
 
   [Fact]

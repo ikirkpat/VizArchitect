@@ -55,6 +55,9 @@ classDiagram
     class SystemMapView {
       key bindings Ctrl+X, Ctrl+V, Esc [CHANGED]
     }
+    class MainWindow {
+      Fit to View shortcut Ctrl+0 / Cmd+0, was Ctrl+V [CHANGED]
+    }
   }
 
   class IOpenSystem {
@@ -107,3 +110,7 @@ classDiagram
   each names its two build units.)
 - The details panel's Parent field stays, for moves inside the item's own build unit (request 2.1.3).
 - Key bindings live on `SystemMapView`, like Ctrl+E, so text boxes keep their own Ctrl+X and Ctrl+V.
+- **Ctrl+V only pastes (request 2.1.4).** `MainWindow` gives View → Fit to View `Key.D0` with the
+  command key (Ctrl+0, Cmd+0) in place of `Key.V`, through the same `SetShortcut`, so no window key
+  binding takes Ctrl+V. The UI tests that check Fit to View's gesture and press it
+  (`MainWindowTests`, `KeyboardTests`) change to Ctrl+0.

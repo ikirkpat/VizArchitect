@@ -43,6 +43,9 @@ public sealed class OpenSystemApi : IOpenSystem
   /// <summary>Why a comment on a node or line the plan doesn't have is refused; {0} names it.</summary>
   public const string NoSuchTargetReasonFormat = "There's nothing at {0} in the plan to comment on.";
 
+  /// <summary>Why a code item can't move to another build unit or package.</summary>
+  public const string OtherOwnerMoveReason = "A code item can only move inside its own build unit or package.";
+
   private static readonly IReadOnlyDictionary<string, string?> NoFields = new Dictionary<string, string?>();
   private static readonly IReadOnlyDictionary<string, string> NoDetails = new Dictionary<string, string>();
 
@@ -558,11 +561,18 @@ public sealed class OpenSystemApi : IOpenSystem
   }
 
   /// <inheritdoc />
-  public void MoveCodeNode(CodeBoxRef node, CodeKey? toParent)
+  public void MoveCodeNode(CodeBoxRef node, CodeBoxRef toParent, bool removesUnusedLinks = false)
   {
     (CodeOwner owner, CodeNode current) = ShownCodeNode(node);
+    CodeOwner toOwner = SystemMapper.ToDomain(toParent.Owner);
+    if (toOwner != owner)
+    {
+      throw new DomainRuleException(OtherOwnerMoveReason);
+    }
+
     Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(current.Kind), owner, current.Key);
-    IReadOnlyDictionary<string, string?> fields = CodeNodeFields(current.Key, current.KindLabel, current.Name, current.Description, toParent, current.Details, null);
+    CodeKey? parent = toParent.Key;
+    IReadOnlyDictionary<string, string?> fields = CodeNodeFields(current.Key, current.KindLabel, current.Name, current.Description, parent, current.Details, null);
     ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, item, fields);
   }
 

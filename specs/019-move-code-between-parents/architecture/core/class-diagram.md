@@ -158,6 +158,12 @@ classDiagram
     }
   }
 
+  namespace Flows {
+    class MethodFlowBuilder {
+      Build() [CHANGED: a member carrying its own flow shows it, even in a build unit not read since flows]
+    }
+  }
+
   namespace EditingLock {
     class OpenSystem {
       Apply(change) takes the EditLock
@@ -201,6 +207,7 @@ classDiagram
   ExternalPackage --> CodeNode
   ExternalPackage --> Integration
   CodeNode --> MethodFlow
+  MethodFlowBuilder --> CodeNode
   MethodFlow --> FlowStep
   Integration --> IntegrationCatalog
   BuildUnitDependencies --> Integration
@@ -245,6 +252,19 @@ classDiagram
   the current one (reference equality); otherwise it calls `PrepareMove` on the current snapshot
   itself. Either way it applies one `SetPlanEntryChange` through `OpenSystem.Apply`, which still
   merges before and after and refuses a new flag, so it stays the final word.
+- **A moved member's flow still shows (request 4.4).** `MethodFlowBuilder.Build` refuses a member
+  whose build unit was last read before flows were (`NotRefreshedReason`). A member moved into a
+  build unit the plan adds, or one never generated, would hit that, though it carries its flow on its
+  node. So the check only applies when the member has no flow of its own: a node with a `Flow` is
+  built from it. Nothing else about the flow read changes.
+- **Comments need no change.** A comment is found under the name it was saved with, and one the
+  plan moved isn't found (`docs/domain/planning/feedback/comment.md`). So after a move to another
+  owner, a thread on the item, on something inside it, or on a link that followed it is out of
+  date, as for a move inside one owner today. `ThreadResolver` is untouched.
+- **Performance.** A build unit can hold about 100,000 code links. `BuildUnitDependencies.Of` and
+  `CodeMoveLinks.Of` each walk every code link once per cross-owner move entry in a merge, so they
+  must stay one pass with dictionary lookups, never a list search per link. Two new performance tests
+  guard it (see `doc-changes.md`).
 - The app's test fake (`FakeOpenSystem`) gets `CodeMoveCheckFor` (scripted with `ScriptMoveCheck`) and `CodeMoveTargetsFor` (scripted with
   `ScriptMoveTargets`)
   and records `MoveCodeNode` with its new arguments in `PlanWrites`.

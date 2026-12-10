@@ -12,6 +12,7 @@ namespace VizArchitect.Core.Api;
 /// <param name="Level">The level it's drawn on, to go to it: null for the system's level.</param>
 /// <param name="Box">Its box on that level; null for an item whose box is keyed by its ID (a component or build unit), or a link.</param>
 /// <param name="Children">The changes inside it.</param>
+/// <param name="Follows">The moved code item a link change came with; null for any other change.</param>
 public sealed record PlanChangeDto(
   PlanItemRef Item,
   string Name,
@@ -20,4 +21,5 @@ public sealed record PlanChangeDto(
   string? What,
   CodeScopeRef? Level,
   CodeBoxRef? Box,
-  IReadOnlyList<PlanChangeDto> Children);
+  IReadOnlyList<PlanChangeDto> Children,
+  PlanItemRef? Follows = null);

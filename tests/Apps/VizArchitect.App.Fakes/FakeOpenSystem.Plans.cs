@@ -277,7 +277,10 @@ public sealed partial class FakeOpenSystem
   }
 
   /// <inheritdoc />
-  public void MoveCodeNode(CodeBoxRef node, CodeKey? toParent) => WritePlan(nameof(MoveCodeNode), node, toParent);
+  public void MoveCodeNode(CodeBoxRef node, CodeBoxRef toParent, bool removesUnusedLinks = false)
+  {
+    WritePlan(nameof(MoveCodeNode), node, toParent, removesUnusedLinks);
+  }
 
   /// <inheritdoc />
   public void RemoveCodeNode(CodeBoxRef node) => WritePlan(nameof(RemoveCodeNode), node);

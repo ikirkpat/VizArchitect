@@ -494,13 +494,17 @@ public interface IOpenSystem
     IReadOnlyDictionary<string, string> details);
 
   /// <summary>
-  /// Moves a code item into another node of its build unit, or to its top. Only under a plan.
+  /// Moves a code item into another code node, or to the top of a build unit or package. Only
+  /// under a plan.
   /// </summary>
+  /// <param name="node">The code item to move.</param>
+  /// <param name="toParent">The code node it goes in, or <see cref="CodeBoxRef.ForOwner"/> for the top of a build unit or package.</param>
+  /// <param name="removesUnusedLinks">Whether to remove the saved package references the move leaves unused.</param>
   /// <exception cref="DomainRuleException">
   /// No plan is open, there's no such node or parent, or the node's kind doesn't fit the parent.
   /// </exception>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
-  void MoveCodeNode(CodeBoxRef node, CodeKey? toParent);
+  void MoveCodeNode(CodeBoxRef node, CodeBoxRef toParent, bool removesUnusedLinks = false);
 
   /// <summary>
   /// Removes a code item and everything inside it. Only under a plan.
