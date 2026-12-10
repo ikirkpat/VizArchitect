@@ -42,7 +42,11 @@ it, and can do so at the same time.
   machine, never in the folder.
 - Opening the system file doesn't read the code, so it stays fast. The app never reopens the last
   system on its own; it starts with no system open.
-- Its files should be readable by people, unless that would noticeably slow the product down.
+- Its files should be readable by people, except the files the product writes from reading code
+  (each build unit's code, each member's method flow, each external package), which are minified
+  so they stay small enough to share.
+- Each member's method flow is kept in a file of its own, so no one file grows with the size of a
+  build unit's code.
 - Merge conflicts in a shared folder are the team's to resolve; VizArchitect doesn't handle them.
 
 **Watch out:** the system folder is not the folder with the code. The code is wherever the
@@ -57,7 +61,10 @@ system's Code Location points; the system folder may sit inside it, but only poi
 - **Data** — `ISystemFolderStore` (`src/Core/VizArchitect.Core/Storage/ISystemFolderStore.cs`),
   kept as JSON by `JsonSystemFolderStore`
   (`src/Core/VizArchitect.Core/Storage/JsonSystemFolderStore.cs`): the system file, `<system-id>.vas`, at the root
-  (`SystemFileDocument`) and one `components/<id>.json` per component (`ComponentFileDocument`).
+  (`SystemFileDocument`), one `components/<id>.json` per component (`ComponentFileDocument`), and,
+  per generated build unit, `code/<component-id>.<build-unit-id>.json` and a
+  `flows/<component-id>.<build-unit-id>/` folder of one file per member's method flow
+  (`FlowFileDocument`, named by `FlowFileNames`, `src/Core/VizArchitect.Core/Storage/FlowFileNames.cs`).
   `FolderCheck` (`src/Core/VizArchitect.Core/Storage/FolderCheck.cs`) says whether a folder can be
   used and why not, `SafeFileWriter` (`src/Core/VizArchitect.Core/Storage/SafeFileWriter.cs`)
   makes sure a failed save never leaves a file half written, and `SystemFolderException`
@@ -83,6 +90,7 @@ system's Code Location points; the system folder may sit inside it, but only poi
 **Sources:** [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 013](../../../specs/013-system-file-extension/request.md),
 [Request 017](../../../specs/017-plans-outside-system-folder/request.md),
+[Request 020](../../../specs/020-split-method-flow-files/request.md),
 [Product discovery](../../product/discovery/general.md), `src/Core/VizArchitect.Core/Storage/`,
 `src/Core/VizArchitect.Core/Editing/OpenSystem.cs`,
 `src/Core/VizArchitect.Core/Editing/SystemSessions.cs`,

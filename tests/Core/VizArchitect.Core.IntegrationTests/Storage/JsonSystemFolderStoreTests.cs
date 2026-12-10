@@ -107,7 +107,7 @@ public class JsonSystemFolderStoreTests
     // Then
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("orders-api.vas")));
     JsonElement root = json.RootElement;
-    Assert.Equal(9, root.GetProperty("formatVersion").GetInt32());
+    Assert.Equal(10, root.GetProperty("formatVersion").GetInt32());
     Assert.Equal("orders-api", root.GetProperty("id").GetString());
     Assert.Equal("Orders API", root.GetProperty("name").GetString());
     Assert.Equal("Takes orders", root.GetProperty("description").GetString());
@@ -998,7 +998,7 @@ public class JsonSystemFolderStoreTests
   }
 
   [Fact]
-  public async Task Load_CodeFileWithoutHasFlows_HasFlowsFalse()
+  public async Task Load_CodeFileWithoutHasFlowFiles_HasFlowsFalse()
   {
     // Given
     using TempFolder temp = new TempFolder();
@@ -1010,7 +1010,7 @@ public class JsonSystemFolderStoreTests
     await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
     string codeFilePath = temp.PathOf(Path.Combine("code", "orders.api.json"));
     JsonNode codeFile = JsonNode.Parse(File.ReadAllText(codeFilePath))!;
-    codeFile.AsObject().Remove("hasFlows");
+    codeFile.AsObject().Remove("hasFlowFiles");
     File.WriteAllText(codeFilePath, codeFile.ToJsonString());
 
     // When
@@ -1084,7 +1084,7 @@ public class JsonSystemFolderStoreTests
   }
 
   [Fact]
-  public async Task Save_WritesFormatVersion9()
+  public async Task Save_WritesFormatVersion10()
   {
     // Given
     using TempFolder temp = new TempFolder();
@@ -1096,7 +1096,7 @@ public class JsonSystemFolderStoreTests
 
     // Then
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("shop.vas")));
-    Assert.Equal(9, json.RootElement.GetProperty("formatVersion").GetInt32());
+    Assert.Equal(10, json.RootElement.GetProperty("formatVersion").GetInt32());
   }
 
   [Fact]
@@ -1250,7 +1250,7 @@ public class JsonSystemFolderStoreTests
     Assert.Equal(new[] { "Serilog", "NLog" }, group.PackageNames);
     Assert.Equal(home, group.Home);
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("shop.vas")));
-    Assert.Equal(9, json.RootElement.GetProperty("formatVersion").GetInt32());
+    Assert.Equal(10, json.RootElement.GetProperty("formatVersion").GetInt32());
   }
 
   [Fact]

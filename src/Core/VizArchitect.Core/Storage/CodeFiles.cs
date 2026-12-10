@@ -4,12 +4,16 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.Core.Storage;
 
 /// <summary>
-/// Maps generated code between Core's types and the code and external package file shapes. A bad
-/// key, ID or kind becomes a <see cref="SystemFolderException"/> naming the file.
+/// Maps generated code between Core's types and the code, flow and external package file shapes. A
+/// bad key, ID or kind becomes a <see cref="SystemFolderException"/> naming the file. Empty lists
+/// are written as null, so compact JSON leaves them out; reading treats a missing list as empty.
 /// </summary>
 internal static class CodeFiles
 {
-  /// <summary>A build unit's generated contents, as its code file holds them.</summary>
+  /// <summary>
+  /// A build unit's generated contents, as its code file holds them: without its members' method
+  /// flows, which <see cref="FlowDocumentsOf"/> gives as files of their own.
+  /// </summary>
   public static BuildUnitCodeFileDocument ToDocument(BuildUnit buildUnit, BuildUnitCode code)
   {
     List<CodeNodeFileDocument> nodes = code.Nodes.Select(ToDocument).ToList();
@@ -20,35 +24,80 @@ internal static class CodeFiles
       buildUnit.Id.Value,
       code.LastGeneratedAt,
       code.CodeProblem,
-      nodes,
-      links,
+      NullIfEmpty(nodes),
+      NullIfEmpty(links),
       code.HasFlows);
+  }
+
+  /// <summary>One flow file per member of the build unit that has a method flow.</summary>
+  public static List<FlowFileDocument> FlowDocumentsOf(BuildUnitCode code)
+  {
+    return code.Nodes
+      .Where(node => node.Flow is not null)
+      .Select(node => FlowDocumentOf(node.Key, node.Flow!))
+      .ToList();
+  }
+
+  private static FlowFileDocument FlowDocumentOf(CodeKey member, MethodFlow flow)
+  {
+    List<FlowStepFileDocument> steps = StepDocumentsOf(flow.Steps);
+    return new FlowFileDocument(member.Value, NullIfEmpty(steps));
   }
 
   /// <summary>An external package, as its file holds it.</summary>
   public static ExternalPackageFileDocument ToDocument(ExternalPackage package)
   {
     List<CodeNodeFileDocument> nodes = package.Nodes.Select(ToDocument).ToList();
-    return new ExternalPackageFileDocument(package.Name, package.Version, package.IsPlatform, nodes);
+    return new ExternalPackageFileDocument(package.Name, package.Version, package.IsPlatform, NullIfEmpty(nodes));
   }
 
-  /// <summary>The generated contents a code file holds.</summary>
-  public static BuildUnitCode FromDocument(BuildUnitCodeFileDocument document, CodeOwner owner, string filePath)
+  /// <summary>
+  /// The generated contents a code file holds, each member given its method flow from
+  /// <paramref name="flowsByMember"/> (by member key). Its build unit has flows only when the code
+  /// file says they were written to files of their own.
+  /// </summary>
+  public static BuildUnitCode FromDocument(
+    BuildUnitCodeFileDocument document,
+    IReadOnlyDictionary<string, MethodFlow> flowsByMember,
+    CodeOwner owner,
+    string filePath)
   {
     IReadOnlyList<CodeNodeFileDocument> savedNodes = document.Nodes ?? Array.Empty<CodeNodeFileDocument>();
     IReadOnlyList<CodeLinkFileDocument> savedLinks = document.Links ?? Array.Empty<CodeLinkFileDocument>();
-    List<CodeNode> nodes = savedNodes.Select(node => FromDocument(node, filePath)).ToList();
+    List<CodeNode> nodes = savedNodes.Select(node => NodeWithFlowFrom(node, flowsByMember, filePath)).ToList();
     List<Integration> links = savedLinks.Select(link => FromDocument(link, owner, filePath)).ToList();
 
-    return new BuildUnitCode(document.LastGeneratedAt, document.CodeProblem, nodes, links, document.HasFlows);
+    return new BuildUnitCode(document.LastGeneratedAt, document.CodeProblem, nodes, links, document.HasFlowFiles);
+  }
+
+  /// <summary>The method flow a flow file holds.</summary>
+  public static MethodFlow FlowOf(FlowFileDocument document, string filePath)
+  {
+    return new MethodFlow(StepsOf(document.Steps, filePath));
   }
 
   /// <summary>The external package a package file holds.</summary>
   public static ExternalPackage FromDocument(ExternalPackageFileDocument document, string filePath)
   {
     IReadOnlyList<CodeNodeFileDocument> savedNodes = document.Nodes ?? Array.Empty<CodeNodeFileDocument>();
-    List<CodeNode> nodes = savedNodes.Select(node => FromDocument(node, filePath)).ToList();
+    List<CodeNode> nodes = savedNodes.Select(node => FromDocument(node, null, filePath)).ToList();
     return new ExternalPackage(document.Name, document.Version, document.IsPlatform, nodes);
+  }
+
+  private static CodeNode NodeWithFlowFrom(CodeNodeFileDocument node, IReadOnlyDictionary<string, MethodFlow> flowsByMember, string filePath)
+  {
+    flowsByMember.TryGetValue(node.Key, out MethodFlow? flow);
+    return FromDocument(node, flow, filePath);
+  }
+
+  private static List<T>? NullIfEmpty<T>(List<T> items)
+  {
+    if (items.Count == 0)
+    {
+      return null;
+    }
+
+    return items;
   }
 
   private static CodeNodeFileDocument ToDocument(CodeNode node)
@@ -61,8 +110,7 @@ internal static class CodeFiles
       node.NamespaceParent?.Value,
       node.FolderParent?.Value,
       node.Spot?.File.Value,
-      node.Spot?.Line,
-      node.Flow is null ? null : new FlowFileDocument(StepDocumentsOf(node.Flow.Steps)));
+      node.Spot?.Line);
   }
 
   private static List<FlowStepFileDocument> StepDocumentsOf(IReadOnlyList<FlowStep> steps)
@@ -74,7 +122,7 @@ internal static class CodeFiles
   {
     CodeOwner? usesOwner = step.Uses?.CodeOwner;
     List<FlowBranchFileDocument> branches = step.Branches
-      .Select(branch => new FlowBranchFileDocument(branch.Label, StepDocumentsOf(branch.Steps)))
+      .Select(branch => new FlowBranchFileDocument(branch.Label, NullIfEmpty(StepDocumentsOf(branch.Steps))))
       .ToList();
 
     return new FlowStepFileDocument(
@@ -88,7 +136,7 @@ internal static class CodeFiles
       step.Text,
       step.Name,
       step.Line,
-      branches);
+      NullIfEmpty(branches));
   }
 
   private static CodeLinkFileDocument ToDocument(Integration link)
@@ -108,13 +156,12 @@ internal static class CodeFiles
       link.PatternId.Value);
   }
 
-  private static CodeNode FromDocument(CodeNodeFileDocument node, string filePath)
+  private static CodeNode FromDocument(CodeNodeFileDocument node, MethodFlow? flow, string filePath)
   {
     CodeKey key = ParseKey(node.Key, filePath);
     CodeKey? namespaceParent = ParseOptionalKey(node.NamespaceParent, filePath);
     CodeKey? folderParent = ParseOptionalKey(node.FolderParent, filePath);
     CodeSpot? spot = SpotOf(node, filePath);
-    MethodFlow? flow = node.Flow is null ? null : new MethodFlow(StepsOf(node.Flow.Steps, filePath));
     return new CodeNode(key, node.Kind, node.KindLabel, node.Name, namespaceParent, folderParent, spot, flow: flow);
   }
 
@@ -221,7 +268,8 @@ internal static class CodeFiles
     }
   }
 
-  private static CodeKey ParseKey(string text, string filePath)
+  /// <summary>A code key read from <paramref name="filePath"/>; a blank one is refused naming the file.</summary>
+  public static CodeKey ParseKey(string text, string filePath)
   {
     try
     {

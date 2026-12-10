@@ -22,8 +22,10 @@ diagram".
   have none. Trying to scope into one says why instead ("This member has no method flow: only
   methods, properties with code and operators have one.").
 - A member's method flow is read only when its build unit is generated or refreshed. A build unit
-  last read before method flows were added must be refreshed first ("Refresh this build unit to
-  see its method flows.").
+  last read before method flows were added, or saved before each flow was kept in its own file,
+  must be refreshed first ("Refresh this build unit to see its method flows.").
+- A method flow is kept in its own file and names the members it uses; it never holds a copy of
+  their flows.
 - A member a plan adds gets an empty method flow while that plan is open, and can be scoped into
   and built from empty.
 - Steps are kept in the order the code is written. A decision, loop, try block or inner function
@@ -82,9 +84,10 @@ aren't "calls" links either: see [Member Use](member-use.md).
   (`src/Adapters/VizArchitect.CodePort.Net/`, `src/Core/VizArchitect.CodePort/CodeFlowInfo.cs`).
   A plan's flow changes are `FlowStepEntry`
   (`src/Core/VizArchitect.Core/Planning/Entries/FlowStepEntry.cs`).
-- **Data** — the `flow` of its member's node in the build unit's
-  `code/<component-id>.<build-unit-id>.json` (`FlowFileDocument`, `FlowStepFileDocument`,
-  `FlowBranchFileDocument`, `src/Core/VizArchitect.Core/Storage/`).
+- **Data** — its own file, `flows/<component-id>.<build-unit-id>/<Type>.<Member>-<hash>.json`,
+  named by `FlowFileNames` (`FlowFileDocument`, `FlowStepFileDocument`, `FlowBranchFileDocument`,
+  `src/Core/VizArchitect.Core/Storage/`); the build unit's code file says it has flow files
+  (`hasFlowFiles`).
 - **UI** — the method flow level (`MethodFlowLevelViewModel`,
   `src/Apps/VizArchitect.App.Desktop/ViewModels/MethodFlowLevelViewModel.cs`), laid out by
   `FlowTreeLayout` and drawn by `MapCanvas.Flows.cs` (`src/Apps/VizArchitect.App.Desktop/Map/`);
@@ -110,6 +113,8 @@ aren't "calls" links either: see [Member Use](member-use.md).
 - **is opened in** [Code Editor](../../../tools/code-editor.md) — each node, at its line
 
 **Sources:** [Request 015](../../../../../specs/015-method-flow-diagram/request.md),
+[Request 020](../../../../../specs/020-split-method-flow-files/request.md),
+`src/Core/VizArchitect.Core/Storage/FlowFileNames.cs`,
 `src/Core/VizArchitect.Core/Systems/MethodFlow.cs`, `src/Core/VizArchitect.Core/Systems/FlowStep.cs`,
 `src/Core/VizArchitect.Core/Systems/SoftwareSystem.Flows.cs`,
 `src/Core/VizArchitect.Core/Systems/SoftwareSystem.Planning.cs`,
