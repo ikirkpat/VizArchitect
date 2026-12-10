@@ -51,6 +51,12 @@ stopwatch.Stop();
 For an action made of a change and a read (`PlanChange_ThenTheShownComponentsCodeMap_TakesASecondAtMost`),
 both calls go inside the stopwatch.
 
+Reading and writing the system folder (`FolderTimingTests`) is timed on `JsonSystemFolderStore`
+itself, on `miRead.FolderPath`, after one untimed run so the disk cache is warm.
+
+The suite runs one test at a time (`TestParallelization.cs` turns off xUnit's parallel test
+classes), since a test running beside another shares the CPU and disk and reads as slower.
+
 ## Assertion
 
 Check two things: the result isn't empty (so a fast but broken read doesn't pass), and the time
@@ -67,7 +73,7 @@ after the targets in the bug's request.
 ## Naming and organization
 
 - One project, `tests/Core/VizArchitect.Core.PerformanceTests`, flat, with no subfolders.
-- Test classes are named after what they time: `MapActionTimingTests.cs`.
+- Test classes are named after what they time: `MapActionTimingTests.cs`, `FolderTimingTests.cs`.
 - Test methods are named `<Action>_<Scope>_<TargetPhrase>`, e.g.
   `CallTargets_FromAMethodUnderAPlan_TakeHalfASecondAtMost`.
 
@@ -76,7 +82,8 @@ after the targets in the bug's request.
 - **`MiReadCopy.cs`** — opens a temporary copy of `sample_systems/MiRead` with an empty plan open,
   and deletes it on `DisposeAsync`. It also holds the MiRead IDs the tests use:
   `CoreComponentId`, `SisAdaptersBuildUnitId`, `ReferencePointId`, and `SisServiceConstructor`
-  (a member a call can start from). It finds the repo root by walking up to `VizArchitect.sln`.
+  (a member a call can start from), and gives the copy's `FolderPath`. It finds the repo root by
+  walking up to `VizArchitect.sln`.
 
 Add new MiRead IDs to `MiReadCopy` rather than to a test. There is no other shared
 infrastructure.

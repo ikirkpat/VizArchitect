@@ -30,6 +30,27 @@ public class JsonSystemFolderStoreStampTests
   }
 
   [Fact]
+  public void StampOf_AFlowFileChanges_TheStampMoves()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    string flowsFolder = temp.PathOf(Path.Combine("flows", "orders.api"));
+    Directory.CreateDirectory(flowsFolder);
+    File.WriteAllText(temp.PathOf("shop.vas"), "{}");
+    string flowFile = Path.Combine(flowsFolder, "Service.Place-9c1f0a7e42b3.json");
+    File.WriteAllText(flowFile, "{\"member\":\"M:Orders.Service.Place\"}");
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    FolderStamp before = store.StampOf(temp.Path, Array.Empty<string>());
+
+    // When
+    File.WriteAllText(flowFile, "{\"member\":\"M:Orders.Service.Place\",\"steps\":[{\"key\":\"0\"}]}");
+    FolderStamp after = store.StampOf(temp.Path, Array.Empty<string>());
+
+    // Then
+    Assert.NotEqual(before, after);
+  }
+
+  [Fact]
   public void StampOf_WithAPlanFileElsewhere_ChangesWhenThatFileChanges()
   {
     // Given

@@ -8,14 +8,17 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.Core.Storage;
 
 /// <summary>
-/// Keeps a system folder as indented JSON: its system file, <c>&lt;system-id&gt;.vas</c>, at the root, which records the links
+/// Keeps a system folder as JSON: its system file, <c>&lt;system-id&gt;.vas</c>, at the root, which records the links
 /// that start at the open system, one <c>components/&lt;id&gt;.json</c> per component that records
 /// its owner's ID, one <c>build-units/&lt;component-id&gt;.&lt;id&gt;.json</c> per build unit that
 /// records its owner component's ID and the links that start at it, one
 /// <c>external-systems/&lt;id&gt;.json</c> per external system that records its owner's ID and the
 /// links that start at it, one <c>code/&lt;component-id&gt;.&lt;id&gt;.json</c> per build unit whose
-/// code was generated, and one <c>external-packages/&lt;name&gt;@&lt;version&gt;.json</c> per
-/// external package.
+/// code was generated, with one <c>flows/&lt;component-id&gt;.&lt;id&gt;/</c> folder beside it holding
+/// a file per member with a method flow, and one <c>external-packages/&lt;name&gt;@&lt;version&gt;.json</c>
+/// per external package. Files people read and review are indented; the files written from reading
+/// code (code, flow and external package files) are compact, with empty values left out, so they
+/// stay small enough to share.
 /// </summary>
 /// <remarks>
 /// A build unit's ID is unique only within its component, so its file name also carries the
@@ -24,7 +27,7 @@ namespace VizArchitect.Core.Storage;
 public sealed class JsonSystemFolderStore : ISystemFolderStore
 {
   /// <summary>The version of the folder's file format this store writes.</summary>
-  public const int FormatVersion = 9;
+  public const int FormatVersion = 10;
 
   /// <summary>
   /// The edit lock file in the root of a system folder. It isn't part of the system: the store
@@ -60,6 +63,30 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   /// <summary>The message when a plan is copied onto a file that's there; {0} is the file.</summary>
   public const string PlanFileAlreadyThereMessageFormat = "There's already a file at {0}. Overwrite it to replace it.";
 
+  /// <summary>
+  /// Why a build unit's flows can't be saved when two members' flow files would share a name;
+  /// <c>{0}</c> is the second member's key and <c>{1}</c> the file name.
+  /// </summary>
+  public const string FlowFileNameTakenMessageFormat = "The method flow of {0} can't be saved: another member's flow already has the file name {1}.";
+
+  /// <summary>
+  /// Why a flow file named for another member can't be read; <c>{0}</c> is the file, <c>{1}</c> the
+  /// member whose flow it holds and <c>{2}</c> the name it should have.
+  /// </summary>
+  public const string FlowFileMisnamedMessageFormat = "{0} holds the method flow of {1}, so it should be named {2}.";
+
+  /// <summary>
+  /// Why a flow file for a member its build unit doesn't have can't be read; <c>{0}</c> is the file,
+  /// <c>{1}</c> the member, <c>{2}</c> the build unit's ID and <c>{3}</c> its component's ID.
+  /// </summary>
+  public const string FlowFileForMissingMemberMessageFormat = "{0} holds the method flow of {1}, which isn't in \"{2}\" in \"{3}\".";
+
+  /// <summary>
+  /// Why a flows folder whose build unit has no code file can't be read; <c>{0}</c> is the folder,
+  /// such as <c>flows/orders.api</c>.
+  /// </summary>
+  public const string FlowsFolderWithoutCodeMessageFormat = "{0} holds method flows of a build unit with no generated code.";
+
   private const char StampPathSeparator = '/';
 
   private const string SystemFileExtension = SystemFileFormat.Extension;
@@ -67,11 +94,12 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   private const string BuildUnitsFolderName = "build-units";
   private const string ExternalSystemsFolderName = "external-systems";
   private const string CodeFolderName = "code";
+  private const string FlowsFolderName = "flows";
   private const string ExternalPackagesFolderName = "external-packages";
   private const string PlansFolderName = PlanPlace.PlansFolderName;
   private const string PackageGroupsFolderName = "package-groups";
   private const string BuildUnitFileNameSeparator = ".";
-  private const string ItemFileExtension = ".json";
+  internal const string ItemFileExtension = ".json";
   private const string PlanFileExtension = PlanFileFormat.Extension;
   private const char PointerSeparator = '/';
 
@@ -80,6 +108,12 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     WriteIndented = true,
     IndentSize = 2,
     Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+  };
+
+  private static readonly JsonSerializerOptions CompactJsonOptions = new JsonSerializerOptions(JsonOptions)
+  {
+    WriteIndented = false,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
   };
 
   /// <inheritdoc />
@@ -236,13 +270,14 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     Directory.CreateDirectory(Path.Combine(folderPath, BuildUnitsFolderName));
     Directory.CreateDirectory(Path.Combine(folderPath, ExternalSystemsFolderName));
     Directory.CreateDirectory(Path.Combine(folderPath, CodeFolderName));
+    Directory.CreateDirectory(Path.Combine(folderPath, FlowsFolderName));
     Directory.CreateDirectory(Path.Combine(folderPath, ExternalPackagesFolderName));
     Directory.CreateDirectory(Path.Combine(folderPath, PlansFolderName));
     Directory.CreateDirectory(Path.Combine(folderPath, PackageGroupsFolderName));
 
     foreach (ItemRef item in filesToDelete)
     {
-      File.Delete(FilePathOf(folderPath, system, item));
+      DeleteItem(system, folderPath, item);
     }
 
     foreach (ItemRef item in filesToWrite)
@@ -526,6 +561,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   // or whose name doesn't match it, is refused.
   private static async Task<List<Component>> AddCode(string folderPath, List<Component> components)
   {
+    CheckEveryFlowsFolderHasACodeFile(folderPath);
     string codeFolder = Path.Combine(folderPath, CodeFolderName);
     if (!Directory.Exists(codeFolder))
     {
@@ -536,13 +572,102 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     foreach (string filePath in Directory.EnumerateFiles(codeFolder, searchPattern))
     {
       BuildUnitCodeFileDocument document = await ReadDocument<BuildUnitCodeFileDocument>(filePath);
-      components = WithCodeFrom(document, components, filePath);
+      IReadOnlyDictionary<string, MethodFlow> flows = await ReadFlowFiles(folderPath, document, filePath);
+      components = WithCodeFrom(document, flows, components, filePath);
     }
 
     return components;
   }
 
-  private static List<Component> WithCodeFrom(BuildUnitCodeFileDocument document, List<Component> components, string filePath)
+  // The method flows in a code file's flows folder, by member key. A code file written before flows
+  // had files of their own has none to read.
+  private static async Task<IReadOnlyDictionary<string, MethodFlow>> ReadFlowFiles(
+    string folderPath,
+    BuildUnitCodeFileDocument document,
+    string codeFilePath)
+  {
+    Dictionary<string, MethodFlow> flows = new Dictionary<string, MethodFlow>(StringComparer.Ordinal);
+    if (!document.HasFlowFiles)
+    {
+      return flows;
+    }
+
+    ItemId componentId = ParseId(document.ComponentId, codeFilePath);
+    ItemId buildUnitId = ParseId(document.BuildUnitId, codeFilePath);
+    string flowsFolder = FlowsFolderOf(folderPath, componentId, buildUnitId);
+    if (!Directory.Exists(flowsFolder))
+    {
+      return flows;
+    }
+
+    HashSet<string> memberKeys = (document.Nodes ?? Array.Empty<CodeNodeFileDocument>())
+      .Select(node => node.Key)
+      .ToHashSet(StringComparer.Ordinal);
+
+    string searchPattern = "*" + ItemFileExtension;
+    foreach (string filePath in Directory.EnumerateFiles(flowsFolder, searchPattern))
+    {
+      FlowFileDocument flow = await ReadDocument<FlowFileDocument>(filePath);
+      CheckFlowFile(flow, memberKeys, componentId, buildUnitId, filePath);
+      flows[flow.Member] = CodeFiles.FlowOf(flow, filePath);
+    }
+
+    return flows;
+  }
+
+  // A flow file must be named after its member, and its member must be in its build unit.
+  private static void CheckFlowFile(
+    FlowFileDocument flow,
+    HashSet<string> memberKeys,
+    ItemId componentId,
+    ItemId buildUnitId,
+    string filePath)
+  {
+    string fileName = Path.GetFileName(filePath);
+    CodeKey member = CodeFiles.ParseKey(flow.Member, filePath);
+    string expectedFileName = FlowFileNames.NameOf(member);
+    if (fileName != expectedFileName)
+    {
+      string misnamed = string.Format(FlowFileMisnamedMessageFormat, fileName, member, expectedFileName);
+      throw new SystemFolderException(misnamed);
+    }
+
+    if (!memberKeys.Contains(member.Value))
+    {
+      string missing = string.Format(FlowFileForMissingMemberMessageFormat, fileName, member, buildUnitId, componentId);
+      throw new SystemFolderException(missing);
+    }
+  }
+
+  // Each build unit's flows folder sits beside its code file, so a folder without one is refused.
+  private static void CheckEveryFlowsFolderHasACodeFile(string folderPath)
+  {
+    string flowsRoot = Path.Combine(folderPath, FlowsFolderName);
+    if (!Directory.Exists(flowsRoot))
+    {
+      return;
+    }
+
+    foreach (string flowsFolder in Directory.EnumerateDirectories(flowsRoot))
+    {
+      string folderName = Path.GetFileName(flowsFolder);
+      string codeFilePath = Path.Combine(folderPath, CodeFolderName, folderName + ItemFileExtension);
+      if (File.Exists(codeFilePath))
+      {
+        continue;
+      }
+
+      string shownFolder = FlowsFolderName + PointerSeparator + folderName;
+      string message = string.Format(FlowsFolderWithoutCodeMessageFormat, shownFolder);
+      throw new SystemFolderException(message);
+    }
+  }
+
+  private static List<Component> WithCodeFrom(
+    BuildUnitCodeFileDocument document,
+    IReadOnlyDictionary<string, MethodFlow> flows,
+    List<Component> components,
+    string filePath)
   {
     ItemId componentId = ParseId(document.ComponentId, filePath);
     ItemId buildUnitId = ParseId(document.BuildUnitId, filePath);
@@ -561,7 +686,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     }
 
     CodeOwner owner = CodeOwner.ForBuildUnit(componentId, buildUnitId);
-    BuildUnitCode code = CodeFiles.FromDocument(document, owner, filePath);
+    BuildUnitCode code = CodeFiles.FromDocument(document, flows, owner, filePath);
     List<BuildUnit> buildUnits = component.BuildUnits
       .Select(candidate => candidate.Id == buildUnitId ? candidate.WithCode(code) : candidate)
       .ToList();
@@ -883,8 +1008,77 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
       return;
     }
 
+    if (item.IsBuildUnitCode)
+    {
+      await WriteFlowFiles(system, folderPath, item);
+    }
+
     string json = SerializeItem(system, item);
     await SafeFileWriter.Write(filePath, json);
+  }
+
+  // A build unit's code goes with its flows folder. The folder is deleted first: a failure part-way
+  // then leaves a code file missing some flows, which still opens, rather than a flows folder with no
+  // code file, which doesn't.
+  private static void DeleteItem(SoftwareSystem system, string folderPath, ItemRef item)
+  {
+    if (item.IsBuildUnitCode)
+    {
+      string flowsFolder = FlowsFolderOf(folderPath, item.ComponentId!, item.BuildUnitId!);
+      if (Directory.Exists(flowsFolder))
+      {
+        Directory.Delete(flowsFolder, true);
+      }
+    }
+
+    File.Delete(FilePathOf(folderPath, system, item));
+  }
+
+  // Writes a file per member of the build unit with a method flow, then deletes the flow files of
+  // members that no longer have one. The code file is written after these, so it never says the
+  // build unit has flows its folder doesn't hold.
+  private static async Task WriteFlowFiles(SoftwareSystem system, string folderPath, ItemRef item)
+  {
+    Component component = system.Components.Single(candidate => candidate.Id == item.ComponentId);
+    BuildUnit buildUnit = component.BuildUnits.Single(candidate => candidate.Id == item.BuildUnitId);
+    string flowsFolder = FlowsFolderOf(folderPath, item.ComponentId!, item.BuildUnitId!);
+    Directory.CreateDirectory(flowsFolder);
+
+    HashSet<string> written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    foreach (FlowFileDocument flow in CodeFiles.FlowDocumentsOf(buildUnit.Code!))
+    {
+      string fileName = FlowFileNames.NameOf(CodeKey.Parse(flow.Member));
+      if (!written.Add(fileName))
+      {
+        string message = string.Format(FlowFileNameTakenMessageFormat, flow.Member, fileName);
+        throw new SystemFolderException(message);
+      }
+
+      string json = JsonSerializer.Serialize(flow, CompactJsonOptions);
+      await SafeFileWriter.Write(Path.Combine(flowsFolder, fileName), json);
+    }
+
+    DeleteFlowFilesNotIn(flowsFolder, written);
+  }
+
+  private static void DeleteFlowFilesNotIn(string flowsFolder, HashSet<string> keptFileNames)
+  {
+    string searchPattern = "*" + ItemFileExtension;
+    foreach (string filePath in Directory.EnumerateFiles(flowsFolder, searchPattern).ToList())
+    {
+      if (keptFileNames.Contains(Path.GetFileName(filePath)))
+      {
+        continue;
+      }
+
+      File.Delete(filePath);
+    }
+  }
+
+  private static string FlowsFolderOf(string folderPath, ItemId componentId, ItemId buildUnitId)
+  {
+    string folderName = componentId.Value + BuildUnitFileNameSeparator + buildUnitId.Value;
+    return Path.Combine(folderPath, FlowsFolderName, folderName);
   }
 
   // A plan file may be anywhere, so its folder is made if it isn't there, and it names the system
@@ -922,7 +1116,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     if (item.IsExternalPackage)
     {
       ExternalPackage package = system.ExternalPackages.Single(candidate => candidate.Key == item.PackageKey);
-      return JsonSerializer.Serialize(CodeFiles.ToDocument(package), JsonOptions);
+      return JsonSerializer.Serialize(CodeFiles.ToDocument(package), CompactJsonOptions);
     }
 
     if (item.IsExternalSystem)
@@ -940,7 +1134,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     if (item.IsBuildUnitCode)
     {
       BuildUnit generated = component.BuildUnits.Single(candidate => candidate.Id == item.BuildUnitId);
-      return JsonSerializer.Serialize(CodeFiles.ToDocument(generated, generated.Code!), JsonOptions);
+      return JsonSerializer.Serialize(CodeFiles.ToDocument(generated, generated.Code!), CompactJsonOptions);
     }
 
     if (item.IsBuildUnit)

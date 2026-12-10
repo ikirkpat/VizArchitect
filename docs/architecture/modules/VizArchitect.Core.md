@@ -228,9 +228,12 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `.vizarchitect.lock` record, `EditLockRecord`, `EditLockFileDocument`), `IFolderWatcher`
   (`FileSystemFolderWatcher`), `FolderStamp` and `ISystemFolderStore.StampOf` let apps take turns
   and notice each other's saves. `IDiskProbe` (`FileSystemDiskProbe`) says whether a path is a file
-  or a folder. `CodeNodeFileDocument` holds a type's or member's `file` and `line`, and a member's
-  `flow` (`FlowFileDocument`, `FlowStepFileDocument`, `FlowBranchFileDocument`);
-  `BuildUnitCodeFileDocument` holds `hasFlows`.
+  or a folder. `CodeNodeFileDocument` holds a type's or member's `file` and `line`. A member's
+  method flow is a file of its own, `FlowFileDocument` (its `member` key and `steps`, with
+  `FlowStepFileDocument` and `FlowBranchFileDocument`), named by `FlowFileNames.NameOf`;
+  `CodeFiles.FlowDocumentsOf` gives a build unit's flow files and `CodeFiles.FlowOf` reads one.
+  `BuildUnitCodeFileDocument` holds `hasFlowFiles`, which a code file written before flows had
+  their own files doesn't have.
   `PackageGroupFileDocument` (with `GroupHomeFileDocument`) is a package group's file shape, written
   under `JsonSystemFolderStore.PackageGroupsFolderName` and named by `ItemRef.ForPackageGroup`;
   `PackageGroupFiles` maps it (`ToDocument`, `FromDocument`) and works out which group files a
@@ -311,7 +314,9 @@ other `.vas` file at the folder's top, new file first so a failed save never lea
 without one
 ([decision D2](../../../specs/013-system-file-extension/architecture/decisions/file-follows-id/question.md)).
 `OpenSystem.Save` merges every change's
-lists, drops writes for items that no longer exist, and turns them into deletes. `GenerateCodeChange` writes the code file of each build unit it read, the build unit files of build
+lists, drops writes for items that no longer exist, and turns them into deletes. `GenerateCodeChange` writes the code file of each build unit it read (writing
+`ItemRef.ForBuildUnitCode` writes its flow files, deletes its stale ones, and writes the code file
+last; deleting it deletes its `flows/` folder, then the code file), the build unit files of build
 units it added or whose generated "source reference" links changed, and the files of the external
 packages it touched, and deletes the files of packages nothing uses any more; after a Refresh All
 it also writes the system file. Removing or re-IDing a build unit or component deletes or renames
@@ -498,7 +503,14 @@ a folder a system folder; any `.vas` name opens), one `components/<component-id>
 component, recording its owner's ID, and one `build-units/<component-id>.<build-unit-id>.json` per
 build unit, recording its owner component's ID, and one `external-systems/<id>.json` per external
 system, recording its owner's ID and its outgoing links, one `code/<component-id>.<build-unit-id>.json`
-per generated build unit, and one `external-packages/<name>@<version>.json` (lower case) per external
+per generated build unit, one `flows/<component-id>.<build-unit-id>/` folder per generated build
+unit holding one `<Type>.<Member>-<hash>.json` per member with a method flow (the readable part is
+the key's last two dotted parts in safe characters, cut to 60; the hash is the first 12 hex
+characters of the key's SHA-256), so no file grows with a build unit's flows
+([decision D1](../../../specs/020-split-method-flow-files/architecture/decisions/flow-file-names/question.md),
+[decision D2](../../../specs/020-split-method-flow-files/architecture/decisions/flow-folder-layout/question.md)).
+It's the only kind folder with a subfolder per owner, so a build unit's flows are cleared as one.
+And one `external-packages/<name>@<version>.json` (lower case) per external
 package, one `package-groups/<id>.json` per package group, and a plan's file at its place:
 `plans/<name>.vap` (any name; `<id>.vap` by default) or anywhere outside. Its `systemFile` pointer
 is relative to the plan file and is written from the saving system
@@ -512,7 +524,7 @@ and a folder holding only it is still empty enough for a new system.
 `JsonSystemFolderStore` keeps the file names in constants (`SystemFileExtension`, from
 `SystemFileFormat.Extension`, `ComponentsFolderName`, `BuildUnitsFolderName`,
 `ExternalSystemsFolderName`, `CodeFolderName`, `ExternalPackagesFolderName`,
-`PackageGroupsFolderName`, `ItemFileExtension`),
+`PackageGroupsFolderName`, `FlowsFolderName`, `ItemFileExtension`),
 and its user-facing messages about the system file too (`NoSystemFileMessage`,
 `SeveralSystemFilesMessageFormat`, `NotASystemFileMessageFormat`, …). `CheckFolder` refuses a folder
 holding any `.vas` file as already holding a system. Enums are written as camelCase strings.
@@ -523,11 +535,18 @@ holding any `.vas` file as already holding a system. Enums are written as camelC
   The system file and each external system's file hold their outgoing links as `integrations`
   (`SystemLinkFileDocument`), naming the target system by ID. Domain types are
   never serialized directly; the store maps between the two.
-- Both JSON classes use `JsonSerializerDefaults.Web` (camelCase names) with `WriteIndented = true`
-  and `IndentSize = 2`.
-- The system file carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `9`, which
-  has both `package-groups/` and method flows: flows on code nodes, `hasFlows` on code files, and
-  flow step entries with a `stepKey` in plan files. Version 8 folders have flows but no package
+- Both JSON classes use `JsonSerializerDefaults.Web` (camelCase names). Files people read and
+  review (the system file, component, build unit, external system, package group and plan files,
+  and `JsonCodeLocationSettings`' file) use `WriteIndented = true` and `IndentSize = 2`.
+  **Exception:** the files written from reading code (code, flow and external package files) use
+  `CompactJsonOptions`: no indenting, and `null`s and empty lists left out, so they stay small
+  enough to push to GitHub
+  ([decision D3](../../../specs/020-split-method-flow-files/architecture/decisions/compact-shape/question.md)).
+- The system file carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `10`, which
+  keeps each member's flow in `flows/` with `hasFlowFiles` on code files. Version 9 folders have
+  flows on code nodes and `hasFlows` on code files: they still open, but their flows are skipped and
+  each build unit reads as not refreshed until it's refreshed. Version 9 has both `package-groups/`
+  and method flows, and flow step entries with a `stepKey` in plan files. Version 8 folders have flows but no package
   groups, and version 7 folders package groups but no flows; version 6 added `plans/`. Version 1
   folders, which have no build units, version 2 folders, which have no links, version 3
   folders, which have no external systems, version 4 folders, which have no generated code, and
@@ -554,7 +573,8 @@ system file that isn't there, a folder with no `.vas` file or with more than one
 parsed (`ReadDocument`), a bad ID (`ParseId`), a component file owned by another system, a build
 unit file whose name doesn't match its data or whose component isn't in the system, an external system file owned by another system, a link to
 a system that isn't there, a code file whose build unit isn't in the system, an external package
-file whose name doesn't match its data, a bad code path, and a domain rule the saved system breaks (around `SoftwareSystem.Restore`).
+file whose name doesn't match its data, a flows folder with no code file, a flow file not named
+after its member or holding the flow of a member its build unit doesn't have, a bad code path, and a domain rule the saved system breaks (around `SoftwareSystem.Restore`).
 
 ```csharp
 catch (DomainRuleException exception)

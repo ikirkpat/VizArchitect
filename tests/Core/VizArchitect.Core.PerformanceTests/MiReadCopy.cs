@@ -64,6 +64,9 @@ public sealed class MiReadCopy : IAsyncDisposable
   /// <summary>The open copy, with an empty plan open.</summary>
   public IOpenSystem System { get; }
 
+  /// <summary>The temporary system folder the copy is in.</summary>
+  public string FolderPath => folderPath;
+
   /// <summary>
   /// <c>SeasonalReadingPlan.CorrectGoals</c>, a method whose method flow, with platform libraries
   /// hidden, is 201 nodes.
