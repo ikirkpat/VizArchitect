@@ -117,7 +117,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
       items.AddRange(groupMenu.GroupItems(Selection));
 
       items.AddRange(OpenInEditorMenuItems());
-      items.AddRange(moveMenu?.ItemsFor(Selection.SingleBox) ?? Array.Empty<MapMenuItemViewModel>());
+      items.AddRange(moveMenu?.ItemsFor(Selection.SingleBox, OpenToShowMoved) ?? Array.Empty<MapMenuItemViewModel>());
       if (IsPlanOpen)
       {
         items.Add(new MapMenuItemViewModel(MapText.RemoveCodeItem, RemoveSelectedCommand));
@@ -351,7 +351,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   {
     if (CodeMoveMenu.TargetOf(Selection.SingleBox, Scope) is CodeBoxRef target && moveMenu is not null)
     {
-      await moveMenu.Paste(target);
+      await moveMenu.Paste(target, OpenToShowMoved);
     }
   }
 

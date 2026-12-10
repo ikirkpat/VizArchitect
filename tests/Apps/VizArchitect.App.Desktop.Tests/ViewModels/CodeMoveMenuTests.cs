@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.Input;
 using System.Globalization;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.Text;
@@ -225,6 +226,44 @@ public class CodeMoveMenuTests
   }
 
   [Fact]
+  public async Task PasteCommand_IntoAClosedBox_MovesItAndOpensTheBox()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrder();
+    openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
+    InlineBackgroundRunner runner = new InlineBackgroundRunner();
+    CodeLevelViewModel level = LevelWithMoves(openSystem, new ScriptedDialogService(), runner, new CodeCut(Order, "Order", null));
+    level.Selection.Replace(level.Boxes.Single(box => box.Name == "Billing"));
+
+    // When
+    await level.PasteCommand.ExecuteAsync(null);
+
+    // Then
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(new object?[] { Order, Billing, false }, write.Arguments);
+    Assert.Contains(Billing, openSystem.CodeMapRequests[^1].Expanded);
+  }
+
+  [Fact]
+  public async Task PasteMenuItem_IntoAClosedBox_MovesItAndOpensTheBox()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrder();
+    openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
+    InlineBackgroundRunner runner = new InlineBackgroundRunner();
+    CodeLevelViewModel level = LevelWithMoves(openSystem, new ScriptedDialogService(), runner, new CodeCut(Order, "Order", TargetsWith(Billing, null)));
+    level.Selection.Replace(level.Boxes.Single(box => box.Name == "Billing"));
+    MapMenuItemViewModel paste = level.BoxMenuItems.Single(item => item.Header == MapText.Paste);
+
+    // When
+    await ((IAsyncRelayCommand)paste.Command).ExecuteAsync(null);
+
+    // Then
+    Assert.Single(openSystem.PlanWrites);
+    Assert.Contains(Billing, openSystem.CodeMapRequests[^1].Expanded);
+  }
+
+  [Fact]
   public async Task DropCodeItems_UnderAPlan_MovesItIntoTheBoxAndOpensIt()
   {
     // Given
@@ -334,10 +373,10 @@ public class CodeMoveMenuTests
     Assert.Empty(openSystem.PlanWrites);
   }
 
-  private static CodeLevelViewModel LevelWithMoves(FakeOpenSystem openSystem, ScriptedDialogService dialogs, InlineBackgroundRunner runner)
+  private static CodeLevelViewModel LevelWithMoves(FakeOpenSystem openSystem, ScriptedDialogService dialogs, InlineBackgroundRunner runner, CodeCut? cut = null)
   {
     MapActivity activity = new MapActivity(runner);
-    CodeMoveMenu menu = new CodeMoveMenu(openSystem, dialogs, activity, () => null, (node, name) => { }, () => { });
+    CodeMoveMenu menu = new CodeMoveMenu(openSystem, dialogs, activity, () => cut, (node, name) => { }, () => { });
     return new CodeLevelViewModel(openSystem, ApiScope, dialogs, opened => { }, refs => Task.CompletedTask, () => CodeShowOptions.Default, NoCodeEditor.Open, activity, null, menu);
   }
 

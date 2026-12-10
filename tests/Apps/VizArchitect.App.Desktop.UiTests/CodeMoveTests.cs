@@ -223,6 +223,32 @@ public class CodeMoveTests
   }
 
   [AvaloniaFact]
+  public void DragAClassOntoAnotherClass_UnderAPlan_DrawsItInsideThatClass()
+  {
+    // Given
+    MapCanvas canvas = ShowApiLevel(out MainWindow window, out MainWindowViewModel viewModel, isPlanOpen: true);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeBoxDto cartInside = new CodeBoxDto(Cart, "Cart", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeBoxDto orderHolding = new CodeBoxDto(Order, "Order", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, true, true, false, new[] { cartInside }, null, null, false);
+    CodeBoxDto billing = new CodeBoxDto(Billing, "Billing", "«namespace»", CodeNodeKind.Namespace, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeMapDto afterMove = new CodeMapDto(new[] { orderHolding, billing }, Array.Empty<CodeLineDto>(), new[] { new CodeCrumbDto("Orders API", ApiScope) });
+    CodeBoxDto order = new CodeBoxDto(Order, "Order", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeBoxDto cart = new CodeBoxDto(Cart, "Cart", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeMapDto beforeMove = new CodeMapDto(new[] { order, cart, billing }, Array.Empty<CodeLineDto>(), new[] { new CodeCrumbDto("Orders API", ApiScope) });
+    CodeBoxDto orderClosed = orderHolding with { IsExpanded = false, Children = Array.Empty<CodeBoxDto>() };
+    CodeMapDto afterMoveClosed = afterMove with { Boxes = new[] { orderClosed, billing } };
+    openSystem.AnswerCodeMap(request => openSystem.PlanWrites.Count == 0 ? beforeMove : request.Expanded.Contains(Order) ? afterMove : afterMoveClosed);
+
+    // When
+    DragFrom(window, canvas, canvas.LaidOutBoxes[CartKey].Center, canvas.LaidOutBoxes[OrderKey].Center);
+
+    // Then
+    Rect orderSpot = canvas.LaidOutBoxes[OrderKey];
+    Rect cartSpot = canvas.LaidOutBoxes[CartKey];
+    Assert.True(orderSpot.Contains(cartSpot), $"Cart {cartSpot} isn't inside Order {orderSpot}.");
+  }
+
+  [AvaloniaFact]
   public void DragSeveralSelectedClassesOntoANamespace_UnderAPlan_MovesEachThere()
   {
     // Given

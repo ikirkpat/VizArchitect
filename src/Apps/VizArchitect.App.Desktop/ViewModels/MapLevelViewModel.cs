@@ -1225,13 +1225,25 @@ public abstract partial class MapLevelViewModel : ObservableObject
       return;
     }
 
-    if (!target.IsExpanded)
+    OpenToShowMoved(into);
+    await MoveCodeItems(nodes, into);
+  }
+
+  /// <summary>
+  /// Opens the box items are moved into, when it's on this level and closed, so they show inside it
+  /// once the move reloads the level. Nothing happens for a box that isn't shown.
+  /// </summary>
+  /// <param name="into">The box the items move into.</param>
+  protected void OpenToShowMoved(CodeBoxRef into)
+  {
+    MapBoxViewModel? box = AllBoxes.FirstOrDefault(candidate => candidate.Node == into);
+    if (box is null || box.IsExpanded)
     {
-      expanded.Add(into);
-      collapsed.Remove(into);
+      return;
     }
 
-    await MoveCodeItems(nodes, into);
+    expanded.Add(into);
+    collapsed.Remove(into);
   }
 
   /// <summary>

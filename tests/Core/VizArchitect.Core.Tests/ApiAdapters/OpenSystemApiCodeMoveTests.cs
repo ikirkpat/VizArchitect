@@ -156,6 +156,42 @@ public class OpenSystemApiCodeMoveTests
   }
 
   [Fact]
+  public void MoveCodeNode_IntoAnotherClass_ShowsItInsideThatClassInCodeMapFor()
+  {
+    // Given
+    OpenSystemApi api = NewApi(OpenSystemOn(Shop()));
+    api.StartPlan(PlanId, "Move code", null, Array.Empty<string>());
+    CodeBoxRef page = CodeBoxRef.ForNode(WebRef, Page);
+
+    // When
+    api.MoveCodeNode(HelperBox, page);
+
+    // Then
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(page), Array.Empty<CodeBoxRef>(), false);
+    CodeMapDto map = api.CodeMapFor(request);
+    Assert.Contains(FlattenBoxes(map.Boxes), box => box.Ref == HelperBox);
+  }
+
+  [Fact]
+  public void MoveCodeNode_IntoAnotherClass_ShowsItInsideThatClassFromTheNamespace()
+  {
+    // Given
+    OpenSystemApi api = NewApi(OpenSystemOn(Shop()));
+    api.StartPlan(PlanId, "Move code", null, Array.Empty<string>());
+    CodeBoxRef page = CodeBoxRef.ForNode(WebRef, Page);
+
+    // When
+    api.MoveCodeNode(HelperBox, page);
+
+    // Then
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForNode(WebRef, WebNamespace)), new[] { page }, false);
+    CodeMapDto map = api.CodeMapFor(request);
+    CodeBoxDto pageBox = Assert.Single(map.Boxes, box => box.Ref == page);
+    Assert.Contains(FlattenBoxes(pageBox.Children), box => box.Ref == HelperBox);
+    Assert.DoesNotContain(map.Boxes, box => box.Ref == HelperBox);
+  }
+
+  [Fact]
   public void MoveCodeNode_ToAnOwnersTop_PutsItAtTheTop()
   {
     // Given

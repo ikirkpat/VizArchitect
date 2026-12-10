@@ -49,7 +49,9 @@ public sealed class CodeMoveMenu
   /// Cut for a code item's box, grayed out with no plan open; and Paste for any code box, grayed
   /// out unless something is cut and Core said it may go into that box. Nothing for other boxes.
   /// </summary>
-  public IReadOnlyList<MapMenuItemViewModel> ItemsFor(MapBoxViewModel? box)
+  /// <param name="box">The box the menu is for.</param>
+  /// <param name="openToShow">Opens the box Paste moves into, so the item shows inside it.</param>
+  public IReadOnlyList<MapMenuItemViewModel> ItemsFor(MapBoxViewModel? box, Action<CodeBoxRef>? openToShow = null)
   {
     List<MapMenuItemViewModel> items = new List<MapMenuItemViewModel>();
     if (box?.Node is not CodeBoxRef target)
@@ -63,7 +65,7 @@ public sealed class CodeMoveMenu
       items.Add(new MapMenuItemViewModel(MapText.Cut, cut));
     }
 
-    AsyncRelayCommand paste = new AsyncRelayCommand(() => Paste(target), () => IsAllowedTarget(target));
+    AsyncRelayCommand paste = new AsyncRelayCommand(() => Paste(target, openToShow), () => IsAllowedTarget(target));
     items.Add(new MapMenuItemViewModel(MapText.Paste, paste));
     return items;
   }
@@ -86,7 +88,11 @@ public sealed class CodeMoveMenu
   /// reference the move leaves unused, then moves it and ends the cut. The links are checked in
   /// the background, and so is the move itself. Does nothing when nothing is cut.
   /// </summary>
-  public async Task Paste(CodeBoxRef target)
+  /// <param name="target">The box it moves into.</param>
+  /// <param name="openToShow">
+  /// Opens the target's box before the move, so the item shows inside it once the level reloads.
+  /// </param>
+  public async Task Paste(CodeBoxRef target, Action<CodeBoxRef>? openToShow = null)
   {
     if (currentCut() is not CodeCut cut)
     {
@@ -99,6 +105,7 @@ public sealed class CodeMoveMenu
       return;
     }
 
+    openToShow?.Invoke(target);
     if (await Move(cut.Node, target))
     {
       clearCut();
