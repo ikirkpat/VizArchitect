@@ -371,6 +371,13 @@ public sealed class MapBoxViewModel
   public IReadOnlyList<MapBoxViewModel> Children { get; } = Array.Empty<MapBoxViewModel>();
 
   /// <summary>
+  /// Whether it's the box of the code item cut for a move, or a box inside it, drawn faded with a
+  /// dashed outline until it's pasted or the cut is cleared. Set by its level; screen state, never
+  /// saved.
+  /// </summary>
+  public bool IsCut { get; set; }
+
+  /// <summary>
   /// The box and every box inside it, however deep.
   /// </summary>
   public IEnumerable<MapBoxViewModel> WithDescendants()

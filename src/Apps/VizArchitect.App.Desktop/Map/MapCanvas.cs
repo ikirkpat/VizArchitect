@@ -95,6 +95,9 @@ public sealed partial class MapCanvas : Control
   /// </summary>
   public static readonly IBrush ExpandedBoxFill = Brushes.Transparent;
 
+  /// <summary>How opaque the cut code item's box, and the boxes inside it, are drawn: faded.</summary>
+  public const double CutBoxOpacity = 0.45;
+
   /// <summary>The fill of an external system's or external package's box: gray.</summary>
   public static readonly IBrush ExternalBoxFill = new SolidColorBrush(Color.FromRgb(0xE2, 0xE2, 0xE2));
 
@@ -728,7 +731,7 @@ public sealed partial class MapCanvas : Control
 
   private void OnLevelPropertyChanged(object? sender, PropertyChangedEventArgs args)
   {
-    if (args.PropertyName == nameof(MapLevelViewModel.Selection))
+    if (args.PropertyName is nameof(MapLevelViewModel.Selection) or nameof(MapLevelViewModel.CutNode))
     {
       InvalidateVisual();
     }
@@ -919,12 +922,28 @@ public sealed partial class MapCanvas : Control
     return SelectedBorderThickness;
   }
 
+  // The cut code item's box, and the boxes inside it, are drawn faded with a dashed outline, until
+  // it's pasted or the cut is cleared.
   private void DrawBox(DrawingContext context, MapBoxViewModel box, Rect bounds)
+  {
+    if (!box.IsCut)
+    {
+      DrawBoxAsIs(context, box, bounds);
+      return;
+    }
+
+    using (context.PushOpacity(CutBoxOpacity))
+    {
+      DrawBoxAsIs(context, box, bounds);
+    }
+  }
+
+  private void DrawBoxAsIs(DrawingContext context, MapBoxViewModel box, Rect bounds)
   {
     BoxLook look = LookOf(box.Key, box);
     IBrush borderBrush = BorderOf(box, look);
     double borderThickness = BorderThicknessOf(look);
-    Pen border = new Pen(borderBrush, borderThickness);
+    Pen border = new Pen(borderBrush, borderThickness, BorderDashesOf(box));
     if (box.Shape == BoxShape.ClassBox)
     {
       DrawClassFrame(context, box, bounds, border);
@@ -972,6 +991,28 @@ public sealed partial class MapCanvas : Control
     DrawToggle(context, box);
     DrawStatus(context, box, bounds);
   }
+
+  /// <summary>
+  /// How opaque a box on the level shown is drawn: <see cref="CutBoxOpacity"/> for the cut code
+  /// item's box and those inside it, otherwise 1.
+  /// </summary>
+  public double OpacityOf(string boxKey)
+  {
+    MapBoxViewModel box = Level!.AllBoxes.Single(candidate => candidate.Key == boxKey);
+    return box.IsCut ? CutBoxOpacity : 1;
+  }
+
+  /// <summary>
+  /// The dashes of a box's outline on the level shown: dashed for the cut code item's box and
+  /// those inside it, otherwise null (a solid line).
+  /// </summary>
+  public IDashStyle? BorderDashesOf(string boxKey)
+  {
+    MapBoxViewModel box = Level!.AllBoxes.Single(candidate => candidate.Key == boxKey);
+    return BorderDashesOf(box);
+  }
+
+  private static IDashStyle? BorderDashesOf(MapBoxViewModel box) => box.IsCut ? DashStyle.Dash : null;
 
   /// <summary>
   /// What's behind a box's contents on the level shown: its usual fill while it's closed, or

@@ -1068,6 +1068,173 @@ public class SystemMapViewModelTests
     Assert.Equal(new[] { MapViewRequest.CenterOnSelectedBox }, requests);
   }
 
+  [Fact]
+  public void Cut_MarksThatBoxIsCutOnEveryLevel()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrderOnTwoLevels();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.OpenCode(ShopNamespaceScope());
+    CodeLevelViewModel namespaceLevel = (CodeLevelViewModel)map.Level;
+    map.OpenCode(ApiScope());
+    CodeLevelViewModel apiLevel = (CodeLevelViewModel)map.Level;
+    apiLevel.Selection.Replace(OrderBoxOn(apiLevel));
+
+    // When
+    apiLevel.CutCommand.Execute(null);
+
+    // Then
+    Assert.Equal(OrderRef(), map.Cut?.Node);
+    Assert.Equal("Order", map.Cut?.Name);
+    Assert.True(OrderBoxOn(apiLevel).IsCut);
+    Assert.True(OrderBoxOn(namespaceLevel).IsCut);
+  }
+
+  [Fact]
+  public void ClearCutCommand_ClearsTheCut()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrderOnTwoLevels();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.OpenCode(ApiScope());
+    map.CutCode(OrderRef(), "Order");
+
+    // When
+    map.ClearCutCommand.Execute(null);
+
+    // Then
+    Assert.Null(map.Cut);
+    Assert.False(OrderBoxOn(map.Level).IsCut);
+  }
+
+  [Fact]
+  public void ClosingThePlan_ClearsTheCut()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrderOnTwoLevels();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.OpenCode(ApiScope());
+    map.CutCode(OrderRef(), "Order");
+
+    // When
+    openSystem.ClosePlan();
+
+    // Then
+    Assert.Null(map.Cut);
+    Assert.False(OrderBoxOn(map.Level).IsCut);
+  }
+
+  [Fact]
+  public void CuttingAnother_ReplacesTheCut()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrderOnTwoLevels();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.OpenCode(ApiScope());
+    map.CutCode(OrderRef(), "Order");
+    CodeBoxRef cart = CodeBoxRef.ForNode(ApiOwner(), CodeKey.Parse("T:Shop.Cart"));
+
+    // When
+    map.CutCode(cart, "Cart");
+
+    // Then
+    Assert.Equal(cart, map.Cut?.Node);
+    Assert.False(OrderBoxOn(map.Level).IsCut);
+  }
+
+  [Fact]
+  public void Cut_FillsTargetsInTheBackground()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrderOnTwoLevels();
+    CodeMoveTargetsDto targets = TargetsAllowingTheApi();
+    openSystem.ScriptMoveTargets(targets);
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, runner);
+    map.OpenCode(ApiScope());
+    runner.FinishWork();
+
+    // When
+    map.CutCode(OrderRef(), "Order");
+
+    // Then
+    Assert.Null(map.Cut?.Targets);
+    runner.FinishWork();
+    Assert.Same(targets, map.Cut?.Targets);
+  }
+
+  [Fact]
+  public void Cut_TargetsForAnItemNoLongerCut_AreDropped()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrderOnTwoLevels();
+    openSystem.ScriptMoveTargets(TargetsAllowingTheApi());
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, runner);
+    map.OpenCode(ApiScope());
+    runner.FinishWork();
+    map.CutCode(OrderRef(), "Order");
+    CodeBoxRef cart = CodeBoxRef.ForNode(ApiOwner(), CodeKey.Parse("T:Shop.Cart"));
+    map.CutCode(cart, "Cart");
+
+    // When
+    runner.FinishWorkAt(0);
+
+    // Then
+    Assert.Equal(cart, map.Cut?.Node);
+    Assert.Null(map.Cut?.Targets);
+  }
+
+  [Fact]
+  public void Changed_ClearsTargetsAndFillsThemAgain()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrderOnTwoLevels();
+    CodeMoveTargetsDto targets = TargetsAllowingTheApi();
+    openSystem.ScriptMoveTargets(targets);
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, runner);
+    map.OpenCode(ApiScope());
+    runner.FinishWork();
+    map.CutCode(OrderRef(), "Order");
+    runner.FinishWork();
+
+    // When
+    openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
+
+    // Then
+    Assert.Null(map.Cut?.Targets);
+    runner.FinishWork();
+    Assert.Same(targets, map.Cut?.Targets);
+  }
+
+  private static FakeOpenSystem OpenSystemWithOrderOnTwoLevels()
+  {
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    CodeBoxDto order = new CodeBoxDto(OrderRef(), "Order", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeMapDto map = new CodeMapDto(new[] { order }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>());
+    openSystem.ScriptCodeMap(ApiScope(), map);
+    openSystem.ScriptCodeMap(ShopNamespaceScope(), map);
+    openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
+    return openSystem;
+  }
+
+  private static CodeMoveTargetsDto TargetsAllowingTheApi()
+  {
+    return new CodeMoveTargetsDto(new Dictionary<CodeBoxRef, string?> { [CodeBoxRef.ForOwner(ApiOwner())] = null });
+  }
+
+  private static MapBoxViewModel OrderBoxOn(MapLevelViewModel level)
+  {
+    return level.Boxes.Single(box => box.Name == "Order");
+  }
+
+  private static CodeOwnerRef ApiOwner() => CodeOwnerRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id);
+
+  private static CodeBoxRef OrderRef() => CodeBoxRef.ForNode(ApiOwner(), CodeKey.Parse("T:Shop.Order"));
+
+  private static CodeScopeRef ShopNamespaceScope() => CodeScopeRef.ForBox(CodeBoxRef.ForNode(ApiOwner(), CodeKey.Parse("N:Shop")));
+
   private static CodeScopeRef ApiScope()
   {
     CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ApiRef.ComponentId, ApiRef.Id);

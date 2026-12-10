@@ -30,6 +30,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private List<MapLineViewModel> allLines = new List<MapLineViewModel>();
   private HashSet<string> offScreenKeys = new HashSet<string>();
   private bool isDiffsOnly;
+  private CodeBoxRef? cutNode;
   private bool isEveryBoxHiddenByDiffsOnly;
   private readonly HashSet<string> connectionsShownTo = new HashSet<string>();
   private readonly HashSet<string> connectionsShownFrom = new HashSet<string>();
@@ -634,6 +635,22 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   /// <summary>
+  /// The code item cut for a move, whose box is marked <see cref="MapBoxViewModel.IsCut"/> on
+  /// this level; null when nothing is cut. Set on every level by the map.
+  /// </summary>
+  public CodeBoxRef? CutNode
+  {
+    get => cutNode;
+    set
+    {
+      if (SetProperty(ref cutNode, value))
+      {
+        MarkCutBox();
+      }
+    }
+  }
+
+  /// <summary>
   /// Turns Diffs Only off on every level, as Show All Hidden does while it's on. Set by the map;
   /// null for a level on its own, which turns it off only on itself.
   /// </summary>
@@ -1049,6 +1066,24 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// </summary>
   protected abstract void OnSelectionChanged();
 
+  // Marks the cut item's box and the boxes inside it, which move with it.
+  private void MarkCutBox()
+  {
+    foreach (MapBoxViewModel box in Boxes)
+    {
+      MarkCut(box, false);
+    }
+  }
+
+  private void MarkCut(MapBoxViewModel box, bool isInsideCut)
+  {
+    box.IsCut = isInsideCut || (cutNode is not null && box.Node == cutNode);
+    foreach (MapBoxViewModel child in box.Children)
+    {
+      MarkCut(child, box.IsCut);
+    }
+  }
+
   /// <summary>
   /// Replaces the boxes with new ones. The selection keeps its keys, so a box with the same key is
   /// still selected. Hidden boxes, and the boxes inside them, are left out: the ones hidden with
@@ -1068,6 +1103,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
       Boxes.Add(box.Without(hiddenKeys));
     }
 
+    MarkCutBox();
     isEveryBoxHiddenByDiffsOnly = Boxes.Count == 0 && allBoxes.Any(box => diffsOnlyHiddenKeys.Contains(box.Key));
     hiddenByDiffsOnly = HiddenByDiffsOnlyOf(allBoxes, diffsOnlyHiddenKeys);
     Comments.Rematch();

@@ -23,6 +23,8 @@
     <KeyBinding Gesture="Ctrl+E" Command="{Binding Level.ToggleExpandCommand}" />
     <KeyBinding Gesture="Ctrl+H" Command="{Binding Level.HideCommand}" />
     <KeyBinding Gesture="Ctrl+G" Command="{Binding Level.OpenInEditorCommand}" />
+    <KeyBinding Gesture="Ctrl+X" Command="{Binding CutSelectedCommand}" />
+    <KeyBinding Gesture="Escape" Command="{Binding ClearCutCommand}" />
     <KeyBinding Gesture="Ctrl+OemQuotes" Command="{Binding Level.HideAllConnectionsCommand}" />
   </UserControl.KeyBindings>
   <Panel>

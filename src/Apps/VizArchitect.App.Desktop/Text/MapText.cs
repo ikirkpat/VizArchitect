@@ -364,6 +364,9 @@ public static class MapText
   /// <summary>The palette entry that adds an exit to a method flow.</summary>
   public const string PaletteExit = "Exit";
 
+  /// <summary>Picks a code box to move under the open plan, until it's pasted somewhere: a code box menu item.</summary>
+  public const string Cut = "Cut";
+
   /// <summary>Removes the selected code item or package in the open plan: a code box menu item.</summary>
   public const string RemoveCodeItem = "Remove";
 

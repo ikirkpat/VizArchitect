@@ -80,10 +80,12 @@ public partial class SystemMapView : UserControl
     UseCommandKey(Key.E);
     UseCommandKey(Key.H);
     UseCommandKey(Key.G);
+    UseCommandKey(Key.X);
   }
 
   // Ctrl+E (Cmd+E on macOS) expands the selected box, or collapses it when it's expanded; Ctrl+H
-  // (Cmd+H) hides it; Ctrl+G (Cmd+G) opens its code in the code editor. The XAML binds each to its
+  // (Cmd+H) hides it; Ctrl+G (Cmd+G) opens its code in the code editor; Ctrl+X (Cmd+X) cuts its
+  // code item for a move. The XAML binds each to its
   // command; the platform decides its modifier key.
   private void UseCommandKey(Key key)
   {

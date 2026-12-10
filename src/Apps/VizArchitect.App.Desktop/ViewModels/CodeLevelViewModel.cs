@@ -21,6 +21,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   private readonly Func<IReadOnlyList<BuildUnitRef>, Task> generateCode;
   private readonly Func<CodeShowOptions> showOptions;
   private readonly PackageGroupMenu groupMenu;
+  private readonly CodeMoveMenu? moveMenu;
   private IReadOnlyList<CodeCrumbDto> path = Array.Empty<CodeCrumbDto>();
   private bool isScopeGone;
 
@@ -36,6 +37,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   /// <param name="openInEditor">Opens a box's code in the code editor, or shows why it can't be opened.</param>
   /// <param name="activity">Runs the level's slow work, with the map busy meanwhile.</param>
   /// <param name="openFlow">Shows a member's method flow; nothing happens when it's null.</param>
+  /// <param name="moveMenu">Cuts code items for a move, shared with the map; with none, the level offers no Cut.</param>
   public CodeLevelViewModel(
     IOpenSystem openSystem,
     CodeScopeRef scope,
@@ -45,10 +47,12 @@ public partial class CodeLevelViewModel : MapLevelViewModel
     Func<CodeShowOptions> showOptions,
     Func<CodeSpotDto, Task> openInEditor,
     MapActivity activity,
-    Action<CodeBoxRef>? openFlow = null)
+    Action<CodeBoxRef>? openFlow = null,
+    CodeMoveMenu? moveMenu = null)
     : base(openSystem, dialogs, activity, openInEditor)
   {
     groupMenu = new PackageGroupMenu(openSystem, dialogs, () => FindScope, CanEdit);
+    this.moveMenu = moveMenu;
     Scope = scope;
     this.openCode = openCode;
     this.openFlow = openFlow ?? (member => { });
@@ -113,6 +117,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
       items.AddRange(groupMenu.GroupItems(Selection));
 
       items.AddRange(OpenInEditorMenuItems());
+      items.AddRange(moveMenu?.ItemsFor(Selection.SingleBox) ?? Array.Empty<MapMenuItemViewModel>());
       if (IsPlanOpen)
       {
         items.Add(new MapMenuItemViewModel(MapText.RemoveCodeItem, RemoveSelectedCommand));
@@ -255,6 +260,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   {
     OpenCodeBoxCommand.NotifyCanExecuteChanged();
     RemoveCodeItemCommand.NotifyCanExecuteChanged();
+    CutCommand.NotifyCanExecuteChanged();
     OnPropertyChanged(nameof(BoxMenuItems));
   }
 
@@ -326,6 +332,18 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   private Task ShowFromCodeOnly() => Dialogs.ShowError(MapText.FromCodeOnly);
 
   private bool IsPlanOpen => OpenSystem.OpenPlanId is not null;
+
+  // Ctrl+X: cuts the selected code item for a move under the open plan.
+  [RelayCommand(CanExecute = nameof(CanCut))]
+  private void Cut()
+  {
+    if (Selection.SingleBox is MapBoxViewModel box)
+    {
+      moveMenu?.Cut(box);
+    }
+  }
+
+  private bool CanCut() => moveMenu is not null && IsPlanOpen && Selection.SingleBox is MapBoxViewModel box && CodeMoveMenu.CanMove(box);
 
   // The item the level looks into: its box, or the component or system for a scope with none.
   private PlanItemRef ScopeItem()

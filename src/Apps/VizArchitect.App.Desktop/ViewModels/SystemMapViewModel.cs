@@ -28,6 +28,7 @@ public partial class SystemMapViewModel : ObservableObject
   private readonly Dictionary<CodeBoxRef, MethodFlowLevelViewModel> flowLevels =
     new Dictionary<CodeBoxRef, MethodFlowLevelViewModel>();
   private readonly NavigationHistory history = new NavigationHistory();
+  private readonly CodeMoveMenu moveMenu;
 
   [ObservableProperty]
   private MapLevelViewModel level;
@@ -72,6 +73,7 @@ public partial class SystemMapViewModel : ObservableObject
     this.openInEditor = openInEditor;
     Activity = new MapActivity(backgroundRunner);
     Activity.PropertyChanged += OnActivityPropertyChanged;
+    moveMenu = new CodeMoveMenu(openSystem, () => Cut, CutCode);
 
     worldLevel = new WorldLevelViewModel(openSystem, dialogs, GoToSystemLevel, Activity);
     worldLevel.IsShown = false;
@@ -164,6 +166,7 @@ public partial class SystemMapViewModel : ObservableObject
     {
       componentLevel = new ComponentLevelViewModel(OpenSystem, componentId, dialogs, GenerateCode, OpenCode, ShowOptions, openInEditor, Activity);
       componentLevel.IsDiffsOnly = IsDiffsOnly;
+      componentLevel.CutNode = CutNode;
       componentLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
       componentLevels[componentId] = componentLevel;
     }
@@ -186,9 +189,10 @@ public partial class SystemMapViewModel : ObservableObject
 
     if (!codeLevels.TryGetValue(scope, out CodeLevelViewModel? codeLevel))
     {
-      codeLevel = new CodeLevelViewModel(OpenSystem, scope, dialogs, OpenCode, GenerateCode, ShowOptions, openInEditor, Activity, OpenFlowLevel);
+      codeLevel = new CodeLevelViewModel(OpenSystem, scope, dialogs, OpenCode, GenerateCode, ShowOptions, openInEditor, Activity, OpenFlowLevel, moveMenu);
       codeLevel.PropertyChanged += OnCodeLevelPropertyChanged;
       codeLevel.IsDiffsOnly = IsDiffsOnly;
+      codeLevel.CutNode = CutNode;
       codeLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
       codeLevels[scope] = codeLevel;
     }
@@ -211,6 +215,7 @@ public partial class SystemMapViewModel : ObservableObject
     flowLevel = new MethodFlowLevelViewModel(OpenSystem, member, dialogs, ShowOptions, openInEditor, Activity, OpenCode);
     flowLevel.PropertyChanged += OnFlowLevelPropertyChanged;
     flowLevel.IsDiffsOnly = IsDiffsOnly;
+    flowLevel.CutNode = CutNode;
     flowLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
     flowLevels[member] = flowLevel;
     Level = flowLevel;
@@ -1058,6 +1063,7 @@ public partial class SystemMapViewModel : ObservableObject
       TurnOffDiffsOnly();
     }
 
+    FollowCutChange();
     FollowGroupingChange();
     FollowComponentIdChange(args.IdChange);
     DropLevelsOfRemovedComponents();
