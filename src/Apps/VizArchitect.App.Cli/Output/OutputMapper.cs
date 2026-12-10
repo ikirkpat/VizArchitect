@@ -130,6 +130,21 @@ public static class OutputMapper
   }
 
   /// <summary>
+  /// What <c>code move</c> answers: the item's box in its new place, the links the move added and
+  /// left unused, and whether those were removed.
+  /// </summary>
+  /// <param name="box">The moved item's box; null if no level shows it.</param>
+  /// <param name="check">What Core said the move does to the links, asked before the move.</param>
+  /// <param name="removesUnusedLinks">Whether the move was asked to remove the links it leaves unused.</param>
+  public static MovedOutput Moved(CodeBoxDto? box, CodeMoveCheckDto check, bool removesUnusedLinks)
+  {
+    BoxOutput? boxOutput = box is null ? null : BoxOf(box);
+    List<LinkOutput> added = check.LinksAdded.Select(link => LinkOf(link.Link)).ToList();
+    List<LinkOutput> unused = check.LinksLeftUnused.Select(link => LinkOf(link.Link)).ToList();
+    return new MovedOutput(boxOutput, added, unused, removesUnusedLinks && unused.Count > 0);
+  }
+
+  /// <summary>
   /// A saved link.
   /// </summary>
   public static LinkOutput LinkOf(IntegrationDto integration)

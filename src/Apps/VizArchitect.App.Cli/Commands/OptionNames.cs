@@ -26,6 +26,9 @@ public static class OptionNames
   /// <summary>The item to put a new or moved item in.</summary>
   public const string Parent = "--parent";
 
+  /// <summary>Removes the saved package references a code item's move leaves unused.</summary>
+  public const string RemoveUnusedLinks = "--remove-unused-links";
+
   /// <summary>The code item a flow step uses.</summary>
   public const string Uses = "--uses";
 

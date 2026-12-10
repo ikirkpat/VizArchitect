@@ -198,6 +198,100 @@ public class CodeCommandsPlanTests
     Assert.Equal(new object?[] { PlanItemRef.ForBox(ItemKind.Type, Cart) }, write.Arguments);
   }
 
+  [Fact]
+  public async Task CodeMove_ParentInAnotherBuildUnit_SendsThatBox()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = PlannedSystemIn(sessions);
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(SampleSystem.CoreId, SampleSystem.ApiId);
+    CodeBoxRef apiSales = CodeBoxRef.ForNode(api, SalesKey);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForBox(apiSales), MapOf(BoxOf(CodeBoxRef.ForNode(api, CartKey), "Cart")));
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("code", "move", CartText, "--parent", "node:build-unit:core/api#N:Shop.Sales", "--plan", "add-payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(new object?[] { Cart, apiSales, false }, write.Arguments);
+    Assert.Equal("node:build-unit:core/api#T:Shop.Cart", answer.Result.GetProperty("box").GetProperty("key").GetString());
+  }
+
+  [Theory]
+  [InlineData("build-unit:core/api")]
+  [InlineData("package:serilog@3.1.0")]
+  public async Task CodeMove_ParentABuildUnitOrPackage_MeansItsTop(string parentText)
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = PlannedSystemIn(sessions);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("code", "move", CartText, "--parent", parentText, "--plan", "add-payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    CodeBoxRef parent = (CodeBoxRef)write.Arguments[1]!;
+    Assert.Null(parent.Key);
+    Assert.Equal(parentText.StartsWith("package:", StringComparison.Ordinal) ? CodeOwnerRef.ForPackage("serilog@3.1.0") : CodeOwnerRef.ForBuildUnit(SampleSystem.CoreId, SampleSystem.ApiId), parent.Owner);
+  }
+
+  [Fact]
+  public async Task CodeMove_ParentAComponent_IsAUsageFailure()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = PlannedSystemIn(sessions);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("code", "move", CartText, "--parent", "component:core", "--plan", "add-payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.UsageExitCode, answer.ExitCode);
+    Assert.Equal(ErrorKinds.Usage, answer.ErrorKind);
+    Assert.Empty(openSystem.PlanWrites);
+  }
+
+  [Fact]
+  public async Task CodeMove_RemoveUnusedLinks_IsPassedOn()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = PlannedSystemIn(sessions);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("code", "move", CartText, "--parent", "build-unit:core/api", "--remove-unused-links", "--plan", "add-payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(true, write.Arguments[2]);
+  }
+
+  [Fact]
+  public async Task CodeMove_ALoopRefusal_IsARuleFailure()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = PlannedSystemIn(sessions);
+    openSystem.FailNextWith("This would make a loop: Data → API → Data.");
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("code", "move", CartText, "--parent", "build-unit:core/api", "--plan", "add-payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.ErrorExitCode, answer.ExitCode);
+    Assert.Equal(ErrorKinds.Rule, answer.ErrorKind);
+    Assert.Equal("This would make a loop: Data → API → Data.", answer.Error.GetProperty("message").GetString());
+  }
+
   private static FakeOpenSystem PlannedSystemIn(FakeSystemSessions sessions)
   {
     FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);

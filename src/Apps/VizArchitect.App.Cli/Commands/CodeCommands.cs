@@ -291,36 +291,44 @@ public sealed class CodeCommands
   {
     Argument<string> nodeArgument = NodeArgument();
     Option<string?> parentOption = new Option<string?>(OptionNames.Parent) { Description = CliText.MoveParentOption };
+    Option<bool> removeUnusedLinksOption = new Option<bool>(OptionNames.RemoveUnusedLinks) { Description = CliText.RemoveUnusedLinksOption };
 
     CliCommand command = new CliCommand(
       CommandNames.Move,
       CliText.CodeMoveCommand,
-      CliText.BoxResult,
-      ResultFields.Box,
+      CliText.MovedResult,
+      ResultFields.Moved,
       CommandFailures.Change);
 
     command.Add(nodeArgument);
     command.Add(parentOption);
+    command.Add(removeUnusedLinksOption);
     command.Add(options.Session);
     command.SetAction(parseResult =>
     {
       CommandCall call = options.CallFrom(parseResult);
       string nodeText = parseResult.GetRequiredValue(nodeArgument);
       string? parentText = parseResult.GetValue(parentOption);
+      bool removesUnusedLinks = parseResult.GetValue(removeUnusedLinksOption);
+      CodeMoveCheckDto? check = null;
 
+      // The check comes first, for the links the move changes; a refusal still comes from the move.
       return runner.Change(
         call,
         openSystem =>
         {
           CodeBoxRef node = NodeOf(nodeText);
           CodeBoxRef parent = MoveParentOf(node, parentText);
-          openSystem.MoveCodeNode(node, parent);
+          check = openSystem.CodeMoveCheckFor(node, parent);
+          openSystem.MoveCodeNode(node, parent, removesUnusedLinks);
         },
         openSystem =>
         {
           CodeBoxRef node = NodeOf(nodeText);
-          CodeScopeRef level = CodeBoxes.LevelUnder(node.Owner, ParentOf(parentText));
-          return BoxAnswer(CodeBoxes.WithRef(openSystem, level, node));
+          CodeBoxRef parent = MoveParentOf(node, parentText);
+          CodeBoxRef moved = CodeBoxRef.ForNode(parent.Owner, node.Key!);
+          CodeScopeRef level = CodeBoxes.LevelUnder(parent.Owner, parent.Key);
+          return OutputMapper.Moved(CodeBoxes.WithRef(openSystem, level, moved), check!, removesUnusedLinks);
         });
     });
 
@@ -402,7 +410,8 @@ public sealed class CodeCommands
     return box;
   }
 
-  // Where code move puts the node: a node of its own build unit or package, or its top.
+  // Where code move puts the node: a code item in any build unit or package, or the top of a build
+  // unit or package; with none given, the top of its own.
   private static CodeBoxRef MoveParentOf(CodeBoxRef node, string? text)
   {
     if (text is null)
@@ -410,7 +419,13 @@ public sealed class CodeCommands
       return CodeBoxRef.ForOwner(node.Owner);
     }
 
-    return NodeOf(text);
+    CodeBoxRef parent = ScopeText.ParseBox(text);
+    if (parent.Owner.ComponentId is not null)
+    {
+      throw new FormatException(string.Format(CliText.NotAMoveParentFormat, text));
+    }
+
+    return parent;
   }
 
   private static CodeKey? ParentOf(string? text)

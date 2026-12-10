@@ -24,6 +24,34 @@ public class OutputMapperPlanTests
   }
 
   [Fact]
+  public void Moved_GivesTheBoxTheAddedLinksTheUnusedLinksAndWhetherTheyWereRemoved()
+  {
+    // Given
+    CodeOwnerRef data = CodeOwnerRef.ForBuildUnit(Orders, ItemId.Parse("data"));
+    CodeBoxDto box = new CodeBoxDto(CodeBoxRef.ForNode(data, CodeKey.Parse("T:Shop.Cart")), "Cart", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, false, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeMoveLinkDto added = MoveLink("web", "data");
+    CodeMoveLinkDto unused = MoveLink("web", "api");
+    CodeMoveCheckDto check = new CodeMoveCheckDto(null, "API", new[] { added }, new[] { unused });
+
+    // When
+    MovedOutput output = OutputMapper.Moved(box, check, true);
+
+    // Then
+    Assert.Equal("node:build-unit:orders/data#T:Shop.Cart", output.Box?.Key);
+    Assert.Equal(new[] { OutputMapper.LinkOf(added.Link) }, output.AddedLinks);
+    Assert.Equal(new[] { OutputMapper.LinkOf(unused.Link) }, output.UnusedLinks);
+    Assert.True(output.RemovedUnusedLinks);
+  }
+
+  private static CodeMoveLinkDto MoveLink(string sourceId, string targetId)
+  {
+    LinkEndRef source = LinkEndRef.ForBuildUnit(Orders, ItemId.Parse(sourceId));
+    LinkEndRef target = LinkEndRef.ForBuildUnit(Orders, ItemId.Parse(targetId));
+    IntegrationRef link = new IntegrationRef(source, ItemId.Parse("source-reference"), target, ItemId.Parse("source-code"), ItemId.Parse("package-reference"));
+    return new CodeMoveLinkDto(new IntegrationDto(link, "package reference", true), sourceId, targetId);
+  }
+
+  [Fact]
   public void AFlaggedItem_WritesPlanProblem()
   {
     // Given

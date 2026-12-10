@@ -533,7 +533,29 @@ public static class CliText
   public const string ParentOption = "The code item to put it in, written node:<build-unit or package>#<code key>; left out, it goes at the top.";
 
   /// <summary>Describes <c>code move</c>'s <c>--parent</c>.</summary>
-  public const string MoveParentOption = "The code item to move it into, written node:<build-unit or package>#<code key>; left out, it moves to the top.";
+  public const string MoveParentOption =
+    "Where to move it: a code item, written node:<build-unit or package>#<code key>, in any build unit or package; or a build unit (build-unit:<component>/<id>) or package (package:<name>@<version>), for its top. Left out, it moves to the top of its own build unit or package.";
+
+  /// <summary>Describes <c>code move --remove-unused-links</c>.</summary>
+  public const string RemoveUnusedLinksOption =
+    "Also remove the saved package references between build units that no code uses after the move. Left out, they stay and are listed in unusedLinks.";
+
+  /// <summary>The shape of <c>code move</c>'s result.</summary>
+  public const string MovedResult =
+    "{ box: { key, kind, name, ownership, canOpen, isOpen, children, planStatus }, addedLinks: [{ source, sourcePoint, target, targetPoint, pattern, patternId, isFromCode, planStatus }], unusedLinks: [same], removedUnusedLinks }";
+
+  /// <summary>Describes <c>code move</c>'s added links.</summary>
+  public const string MovedAddedLinksField = "The package references between build units the move added, since the item's code now needs them.";
+
+  /// <summary>Describes <c>code move</c>'s unused links.</summary>
+  public const string MovedUnusedLinksField = "The saved package references between build units that no code uses after the move.";
+
+  /// <summary>Describes <c>code move</c>'s removedUnusedLinks.</summary>
+  public const string MovedRemovedUnusedLinksField = "Whether the move removed the unused links, as --remove-unused-links asks.";
+
+  /// <summary>Says a code move's --parent can't hold code; {0} is the text.</summary>
+  public const string NotAMoveParentFormat =
+    "\"{0}\" can't hold code. Give a code item (node:…), a build unit (build-unit:…) or a package (package:…).";
 
   /// <summary>Describes <c>--detail</c>.</summary>
   public const string DetailOption =

@@ -215,11 +215,12 @@ Fit to View moves to Ctrl+0 (OQ13):
 
 Command line:
 
-- [ ] T090 [P] [A2] RED (unit): in `CliTests/Commands/CodeCommandsPlanTests.cs`, `CodeMove_ParentInAnotherBuildUnit_SendsThatBox`, `CodeMove_ParentABuildUnitOrPackage_MeansItsTop`, `CodeMove_ParentAComponent_IsAUsageFailure`, `CodeMove_RemoveUnusedLinks_IsPassedOn`, `CodeMove_ALoopRefusal_IsARuleFailure`. Fails today: `--parent` takes only a node of the item's own owner and there's no `--remove-unused-links`.
-- [ ] T091 [P] [A2] RED (unit): `Moved_GivesTheBoxTheAddedLinksTheUnusedLinksAndWhetherTheyWereRemoved` in `CliTests/Output/OutputMapperPlanTests.cs`. Fails today: no `OutputMapper.Moved`.
-- [ ] T092 [A2] GREEN: `Cli/Commands/CodeCommands.cs` (`BuildMove`: `ParentOf` through `ScopeText.ParseBox`, asks `CodeMoveCheckFor` then `MoveCodeNode`), `Cli/Commands/OptionNames.cs` (`RemoveUnusedLinks`), `Cli/Commands/ResultFields.cs`, new `Cli/Output/MovedOutput.cs`, `Cli/Output/OutputMapper.cs` (`Moved`), `Cli/Text/CliText.cs` (`MoveParentOption`, `RemoveUnusedLinksOption`, `MovedResult`).
-- [ ] T093 [A2] REFACTOR: tidy; run `CliTests`.
-- [ ] T094 [A2] Update `docs/cli/commands.md` and `docs/cli/vizarchitect.1` for `code move`'s `--parent` forms, `--remove-unused-links` and the new answer; run `CliTests` (`ShippedDocsTests`, `CommandTreeTests`).
+- [x] T090 [P] [A2] RED (unit): in `CliTests/Commands/CodeCommandsPlanTests.cs`, `CodeMove_ParentInAnotherBuildUnit_SendsThatBox`, `CodeMove_ParentABuildUnitOrPackage_MeansItsTop`, `CodeMove_ParentAComponent_IsAUsageFailure`, `CodeMove_RemoveUnusedLinks_IsPassedOn`, `CodeMove_ALoopRefusal_IsARuleFailure`. Fails today: `--parent` takes only a node of the item's own owner and there's no `--remove-unused-links`.
+- [x] T091 [P] [A2] RED (unit): `Moved_GivesTheBoxTheAddedLinksTheUnusedLinksAndWhetherTheyWereRemoved` in `CliTests/Output/OutputMapperPlanTests.cs`. Fails today: no `OutputMapper.Moved`.
+- [x] T092 [A2] GREEN: `Cli/Commands/CodeCommands.cs` (`BuildMove`: `ParentOf` through `ScopeText.ParseBox`, asks `CodeMoveCheckFor` then `MoveCodeNode`), `Cli/Commands/OptionNames.cs` (`RemoveUnusedLinks`), `Cli/Commands/ResultFields.cs`, new `Cli/Output/MovedOutput.cs`, `Cli/Output/OutputMapper.cs` (`Moved`), `Cli/Text/CliText.cs` (`MoveParentOption`, `RemoveUnusedLinksOption`, `MovedResult`).
+  - Note: `CodeMove_ParentAComponent_IsAUsageFailure` passed when written, since today any parent that isn't a code item is refused as `usage`. It stays as a guard test. `MoveParentOf` refuses a component with the new `CliText.NotAMoveParentFormat`. `removedUnusedLinks` is true only when the flag was given and some link was left unused.
+- [x] T093 [A2] REFACTOR: tidy; run `CliTests`.
+- [x] T094 [A2] Update `docs/cli/commands.md` and `docs/cli/vizarchitect.1` for `code move`'s `--parent` forms, `--remove-unused-links` and the new answer; run `CliTests` (`ShippedDocsTests`, `CommandTreeTests`).
 
 ## Phase 11: Polish
 

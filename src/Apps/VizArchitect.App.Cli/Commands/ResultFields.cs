@@ -314,6 +314,13 @@ public static class ResultFields
     new ResultField("box.children", CliText.BoxChildrenField),
   };
 
+  /// <summary><c>code move</c>'s result: the moved item's box and the links the move changed.</summary>
+  public static readonly IReadOnlyList<ResultField> Moved = Box
+    .Concat(With(new ResultField("addedLinks", CliText.MovedAddedLinksField), Under("addedLinks", LinkItem)))
+    .Concat(With(new ResultField("unusedLinks", CliText.MovedUnusedLinksField), Under("unusedLinks", LinkItem)))
+    .Append(new ResultField("removedUnusedLinks", CliText.MovedRemovedUnusedLinksField))
+    .ToList();
+
   /// <summary><c>code grouping</c>'s result.</summary>
   public static readonly IReadOnlyList<ResultField> CodeGrouping = new[]
   {

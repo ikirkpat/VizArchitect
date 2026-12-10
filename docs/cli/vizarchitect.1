@@ -256,7 +256,10 @@ List the kinds of code item a build unit or package can plan, with their details
 Plan a code item: add one
 .RB ( \-\-parent ", " \-\-description ", " \-\-detail " name=value),"
 change it, move it under another
-.BR \-\-parent ,
+.B \-\-parent
+in any build unit or package
+.RB ( \-\-remove\-unused\-links
+drops package references the move leaves unused),
 or remove it. Plan only.
 .TP
 .BI "package add " name " \-\-version " version

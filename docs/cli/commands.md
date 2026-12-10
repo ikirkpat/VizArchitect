@@ -621,11 +621,21 @@ keep what's there. **Plan only.**
 
 ### `code move <node>`
 
-Moves a code item under another parent in the same owner. **Plan only.**
+Moves a code item, with everything inside it, under another parent: in its own build unit or
+package, or in another one. Code that used it, and the "package reference" links between build
+units, follow it. **Plan only.**
 
-- **Takes:** `<node>`, `--parent <node>` (none: the top of its owner), `--session`.
-- **Prints:** `{ box }`
-- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+- **Takes:** `<node>`; `--parent <ref>`: a code item (`node:<build-unit or package>#<code key>`)
+  in any build unit or package, or a build unit (`build-unit:<component>/<id>`) or package
+  (`package:<name>@<version>`) for its top (none: the top of the item's own build unit or
+  package); `--remove-unused-links` to also remove the saved package references no code uses
+  after the move; `--session`.
+- **Prints:** `{ box, addedLinks: [link], unusedLinks: [link], removedUnusedLinks }`: the item's
+  box in its new place, the package references the move added, the saved ones it leaves unused,
+  and whether those were removed.
+- **Fails with:** `usage` (a bad reference, or a component as the parent), `folder`, `disk`,
+  `rule` (no plan open; a kind that can't go there; into itself; one of the same kind and name is
+  already there; or "This would make a loop: A → B → A."), `locked`.
 
 ### `code remove <node>`
 
