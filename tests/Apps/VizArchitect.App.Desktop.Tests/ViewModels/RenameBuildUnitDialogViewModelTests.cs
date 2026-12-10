@@ -11,7 +11,7 @@ public class RenameBuildUnitDialogViewModelTests
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
 
   [Fact]
-  public void Accept_ChangesIdAndNameAndKeepsDescriptionAndCodePath()
+  public async Task Accept_ChangesIdAndNameAndKeepsDescriptionAndCodePath()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrdersApi(null);
@@ -21,7 +21,7 @@ public class RenameBuildUnitDialogViewModelTests
     dialog.Name = "Web API";
 
     // When
-    bool isClosed = dialog.Confirm();
+    bool isClosed = await dialog.Confirm();
 
     // Then
     Assert.True(isClosed);

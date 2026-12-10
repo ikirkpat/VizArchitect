@@ -84,7 +84,7 @@ public sealed class CodeMoveMenu
   /// <summary>
   /// Moves the cut item into the target: shows why when Core refuses, asks about each package
   /// reference the move leaves unused, then moves it and ends the cut. The links are checked in
-  /// the background; the move itself is made on the UI thread. Does nothing when nothing is cut.
+  /// the background, and so is the move itself. Does nothing when nothing is cut.
   /// </summary>
   public async Task Paste(CodeBoxRef target)
   {
@@ -113,8 +113,8 @@ public sealed class CodeMoveMenu
   /// <summary>
   /// Moves code items into the target, one after another, as a drop of several boxes does: checks
   /// every move in the background first, and when Core refuses any, shows why and moves none; then
-  /// asks about each package reference the moves leave unused, and moves them on the UI thread. The
-  /// loading bar shows at once while they're checked, and again, drawn first, while they're moved.
+  /// asks about each package reference the moves leave unused, and moves them in the background. The
+  /// loading bar shows at once while they're checked, and again while they're moved.
   /// Gives whether they moved.
   /// </summary>
   public async Task<bool> MoveAll(IReadOnlyList<CodeBoxRef> nodes, CodeBoxRef target)
@@ -131,11 +131,14 @@ public sealed class CodeMoveMenu
       bool removesUnusedLinks = await AskAboutUnusedLinks(checks);
       await activity.Run(async () =>
       {
-        await activity.ShowBarBeforeHeavyWork();
-        foreach (CodeBoxRef node in nodes)
+        activity.ShowBar();
+        await activity.WriteInBackground(() =>
         {
-          openSystem.MoveCodeNode(node, target, removesUnusedLinks);
-        }
+          foreach (CodeBoxRef node in nodes)
+          {
+            openSystem.MoveCodeNode(node, target, removesUnusedLinks);
+          }
+        });
       });
       return true;
     }

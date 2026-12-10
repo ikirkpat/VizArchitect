@@ -20,7 +20,7 @@ public sealed class ScriptedDialogService : IDialogService
   private readonly List<string?> buildUnitPickerStartFolders = new List<string?>();
   private readonly Queue<UnsavedChoice> unsavedChoices = new Queue<UnsavedChoice>();
   private readonly List<bool> unsavedDiscardOffers = new List<bool>();
-  private readonly Queue<Func<object, bool>> dialogAnswers = new Queue<Func<object, bool>>();
+  private readonly Queue<Func<object, Task<bool>>> dialogAnswers = new Queue<Func<object, Task<bool>>>();
   private readonly Queue<bool> confirmAnswers = new Queue<bool>();
   private readonly Queue<string?> comments = new Queue<string?>();
   private readonly List<string> errorsShown = new List<string>();
@@ -123,7 +123,13 @@ public sealed class ScriptedDialogService : IDialogService
   /// Queues the next dialog's answer. The function gets the dialog's view model, can fill it in
   /// as the user would, and returns true to confirm or false to cancel.
   /// </summary>
-  public void AnswerDialog(Func<object, bool> answer) => dialogAnswers.Enqueue(answer);
+  public void AnswerDialog(Func<object, bool> answer) => dialogAnswers.Enqueue(dialog => Task.FromResult(answer(dialog)));
+
+  /// <summary>
+  /// Queues the answer to the next dialog shown, for a dialog whose OK runs in the background:
+  /// the dialog's own confirm, awaited.
+  /// </summary>
+  public void AnswerDialog(Func<object, Task<bool>> answer) => dialogAnswers.Enqueue(answer);
 
   /// <inheritdoc />
   public Task<string?> PickFolderToSave() => Task.FromResult(Next(foldersToSave, "folder to save"));
@@ -203,9 +209,8 @@ public sealed class ScriptedDialogService : IDialogService
   /// <inheritdoc />
   public Task<bool> ShowDialog(object dialogViewModel)
   {
-    Func<object, bool> answer = Next(dialogAnswers, "dialog answer");
-    bool isConfirmed = answer(dialogViewModel);
-    return Task.FromResult(isConfirmed);
+    Func<object, Task<bool>> answer = Next(dialogAnswers, "dialog answer");
+    return answer(dialogViewModel);
   }
 
   private static T Next<T>(Queue<T> answers, string whatWasAsked)

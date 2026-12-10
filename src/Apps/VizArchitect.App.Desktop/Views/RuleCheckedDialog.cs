@@ -11,13 +11,31 @@ namespace VizArchitect.App.Desktop.Views;
 /// </summary>
 public abstract class RuleCheckedDialog : Window
 {
+  // OK runs its write in the background; a second click while it runs does nothing.
+  private bool isConfirming;
+
   /// <summary>
   /// Handles the OK button.
   /// </summary>
-  protected void OnOk(object? sender, RoutedEventArgs args)
+  protected async void OnOk(object? sender, RoutedEventArgs args)
   {
+    if (isConfirming)
+    {
+      return;
+    }
+
     RuleCheckedDialogViewModel viewModel = (RuleCheckedDialogViewModel)DataContext!;
-    bool canClose = viewModel.Confirm();
+    isConfirming = true;
+    bool canClose;
+    try
+    {
+      canClose = await viewModel.Confirm();
+    }
+    finally
+    {
+      isConfirming = false;
+    }
+
     if (!canClose)
     {
       return;

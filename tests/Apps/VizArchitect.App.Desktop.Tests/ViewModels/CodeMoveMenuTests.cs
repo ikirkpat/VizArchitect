@@ -360,7 +360,7 @@ public class CodeMoveMenuTests
   }
 
   [Fact]
-  public async Task Move_BeforeMovingOnTheUiThread_ShowsTheLoadingBarFirst()
+  public async Task Move_WhileMoving_ShowsTheLoadingBarAndMovesInTheBackground()
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithOrder();
@@ -371,18 +371,19 @@ public class CodeMoveMenuTests
 
     // When
     Task move = menu.Move(Order, Billing);
+    runner.FinishWorkAt(0);
+    bool isBarShownWhileMoving = activity.IsBarShown;
+    bool isMovedOnTheUiThread = openSystem.PlanWrites.Count > 0;
     runner.FinishWork();
-    bool isBarShownBeforeTheMove = activity.IsBarShown;
-    bool isMovedBeforeTheBarIsDrawn = openSystem.PlanWrites.Count > 0;
-    runner.EndDelays();
     await move;
 
     // Then
-    Assert.True(isBarShownBeforeTheMove);
-    Assert.False(isMovedBeforeTheBarIsDrawn);
+    Assert.True(isBarShownWhileMoving);
+    Assert.False(isMovedOnTheUiThread);
     Assert.Single(openSystem.PlanWrites);
     Assert.False(activity.IsBarShown);
   }
+
 
   private static CodeMoveMenu NewMenu(FakeOpenSystem openSystem, CodeCut? cut)
   {

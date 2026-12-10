@@ -13,10 +13,10 @@ namespace VizArchitect.App.Desktop.ViewModels;
 public static class PlanReverter
 {
   /// <summary>
-  /// Reverts the item's change, after asking when more than one change goes; a refusal is shown as
-  /// an error.
+  /// Reverts the item's change in the background through the map's activity, after asking when
+  /// more than one change goes; a refusal is shown as an error.
   /// </summary>
-  public static async Task Revert(IOpenSystem openSystem, IDialogService dialogs, PlanItemRef item)
+  public static async Task Revert(IOpenSystem openSystem, IDialogService dialogs, MapActivity activity, PlanItemRef item)
   {
     int count = ChangeCountOf(openSystem.PlanChanges, item);
     if (count > 1)
@@ -31,7 +31,7 @@ public static class PlanReverter
 
     try
     {
-      openSystem.RevertPlanItem(item);
+      await activity.WriteInBackground(() => openSystem.RevertPlanItem(item));
     }
     catch (DomainRuleException exception)
     {

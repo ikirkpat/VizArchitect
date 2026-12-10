@@ -12,7 +12,7 @@ public class PackageGroupDialogViewModelTests
   private static readonly CodeScopeRef Home = CodeScopeRef.ForComponent(ItemId.Parse("orders"));
 
   [Fact]
-  public void ForAdd_Accept_CallsAddPackageGroupWithTheNamesAndHome()
+  public async Task ForAdd_Accept_CallsAddPackageGroupWithTheNamesAndHome()
   {
     // Given
     FakeOpenSystem openSystem = SystemWithLoggingPackages();
@@ -21,7 +21,7 @@ public class PackageGroupDialogViewModelTests
     dialog.Name = "Logging";
 
     // When
-    bool isClosing = dialog.Confirm();
+    bool isClosing = await dialog.Confirm();
 
     // Then
     Assert.True(isClosing);
@@ -33,7 +33,7 @@ public class PackageGroupDialogViewModelTests
   }
 
   [Fact]
-  public void Accept_WhenARuleBreaks_KeepsTheDialogOpenWithTheMessage()
+  public async Task Accept_WhenARuleBreaks_KeepsTheDialogOpenWithTheMessage()
   {
     // Given
     FakeOpenSystem openSystem = SystemWithLoggingPackages();
@@ -44,7 +44,7 @@ public class PackageGroupDialogViewModelTests
     dialog.Name = "Logging";
 
     // When
-    bool isClosing = dialog.Confirm();
+    bool isClosing = await dialog.Confirm();
 
     // Then
     Assert.False(isClosing);
@@ -53,7 +53,7 @@ public class PackageGroupDialogViewModelTests
   }
 
   [Fact]
-  public void ForEdit_Accept_CallsEditPackageGroup()
+  public async Task ForEdit_Accept_CallsEditPackageGroup()
   {
     // Given
     FakeOpenSystem openSystem = SystemWithLoggingPackages();
@@ -63,7 +63,7 @@ public class PackageGroupDialogViewModelTests
     dialog.Description = "Where logs go";
 
     // When
-    bool isClosing = dialog.Confirm();
+    bool isClosing = await dialog.Confirm();
 
     // Then
     Assert.True(isClosing);

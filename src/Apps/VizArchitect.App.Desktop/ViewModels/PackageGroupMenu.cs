@@ -17,6 +17,7 @@ public sealed class PackageGroupMenu
 
   private readonly IOpenSystem openSystem;
   private readonly IDialogService dialogs;
+  private readonly MapActivity activity;
   private readonly Func<CodeScopeRef?> home;
   private readonly Func<bool> canEdit;
 
@@ -25,12 +26,16 @@ public sealed class PackageGroupMenu
   /// </summary>
   /// <param name="openSystem">The open system.</param>
   /// <param name="dialogs">Shows the group dialog.</param>
+  /// <param name="activity">
+  /// The map's activity: the group dialogs and Ungroup write in the background through it.
+  /// </param>
   /// <param name="home">The level's scope, kept as a new group's home.</param>
   /// <param name="canEdit">Whether the level can make changes now.</param>
-  public PackageGroupMenu(IOpenSystem openSystem, IDialogService dialogs, Func<CodeScopeRef?> home, Func<bool> canEdit)
+  public PackageGroupMenu(IOpenSystem openSystem, IDialogService dialogs, MapActivity activity, Func<CodeScopeRef?> home, Func<bool> canEdit)
   {
     this.openSystem = openSystem;
     this.dialogs = dialogs;
+    this.activity = activity;
     this.home = home;
     this.canEdit = canEdit;
   }
@@ -78,7 +83,9 @@ public sealed class PackageGroupMenu
   {
     if (GroupWithId(groupId) is PackageGroupDto group)
     {
-      await dialogs.ShowDialog(PackageGroupDialogViewModel.ForEdit(openSystem, group));
+      PackageGroupDialogViewModel dialog = PackageGroupDialogViewModel.ForEdit(openSystem, group);
+      dialog.Activity = activity;
+      await dialogs.ShowDialog(dialog);
     }
   }
 
@@ -86,7 +93,9 @@ public sealed class PackageGroupMenu
   {
     if (GroupWithId(groupId) is PackageGroupDto group)
     {
-      await dialogs.ShowDialog(new RenamePackageGroupDialogViewModel(openSystem, group));
+      RenamePackageGroupDialogViewModel dialog = new RenamePackageGroupDialogViewModel(openSystem, group);
+      dialog.Activity = activity;
+      await dialogs.ShowDialog(dialog);
     }
   }
 
@@ -95,7 +104,7 @@ public sealed class PackageGroupMenu
   {
     try
     {
-      openSystem.RemovePackageGroup(groupId);
+      await activity.WriteInBackground(() => openSystem.RemovePackageGroup(groupId));
     }
     catch (DomainRuleException exception)
     {
@@ -111,6 +120,7 @@ public sealed class PackageGroupMenu
   private async Task GroupPackages(IReadOnlyList<string> names)
   {
     PackageGroupDialogViewModel dialog = PackageGroupDialogViewModel.ForAdd(openSystem, names, home());
+    dialog.Activity = activity;
     await dialogs.ShowDialog(dialog);
   }
 }

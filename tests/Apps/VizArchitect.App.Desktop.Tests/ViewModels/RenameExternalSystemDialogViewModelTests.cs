@@ -9,7 +9,7 @@ namespace VizArchitect.App.Desktop.Tests.ViewModels;
 public class RenameExternalSystemDialogViewModelTests
 {
   [Fact]
-  public void Confirm_KeepsTheDescription()
+  public async Task Confirm_KeepsTheDescription()
   {
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
@@ -20,7 +20,7 @@ public class RenameExternalSystemDialogViewModelTests
     dialog.Name = "Cards";
 
     // When
-    bool isClosing = dialog.Confirm();
+    bool isClosing = await dialog.Confirm();
 
     // Then
     Assert.True(isClosing);

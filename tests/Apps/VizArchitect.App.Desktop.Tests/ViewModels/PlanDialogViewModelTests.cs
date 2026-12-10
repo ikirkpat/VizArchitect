@@ -13,7 +13,7 @@ public class PlanDialogViewModelTests
   private static readonly DateTimeOffset StartedAt = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
 
   [Fact]
-  public void Ok_WithIdTitleDescriptionAndLinks_StartsThePlan()
+  public async Task Ok_WithIdTitleDescriptionAndLinks_StartsThePlan()
   {
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
@@ -24,7 +24,7 @@ public class PlanDialogViewModelTests
     dialog.LinksText = "https://tickets.example/PAY-1\n\n  https://docs.example/pay  \n";
 
     // When
-    bool isClosing = dialog.Confirm();
+    bool isClosing = await dialog.Confirm();
 
     // Then
     Assert.True(isClosing);
@@ -38,7 +38,7 @@ public class PlanDialogViewModelTests
   }
 
   [Fact]
-  public void Ok_WhenCoreRefuses_KeepsTheDialogOpenWithTheReason()
+  public async Task Ok_WhenCoreRefuses_KeepsTheDialogOpenWithTheReason()
   {
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
@@ -48,7 +48,7 @@ public class PlanDialogViewModelTests
     dialog.IdText = "add-payments";
 
     // When
-    bool isClosing = dialog.Confirm();
+    bool isClosing = await dialog.Confirm();
 
     // Then
     Assert.False(isClosing);
@@ -69,7 +69,7 @@ public class PlanDialogViewModelTests
 
     // When
     await dialog.BrowseSaveToCommand.ExecuteAsync(null);
-    bool isClosing = dialog.Confirm();
+    bool isClosing = await dialog.Confirm();
 
     // Then
     Assert.True(isClosing);
@@ -91,7 +91,7 @@ public class PlanDialogViewModelTests
 
     // When
     await dialog.BrowseSaveToCommand.ExecuteAsync(null);
-    bool isClosing = dialog.Confirm();
+    bool isClosing = await dialog.Confirm();
 
     // Then
     Assert.True(isClosing);
@@ -100,7 +100,7 @@ public class PlanDialogViewModelTests
   }
 
   [Fact]
-  public void Edit_FillsTheFieldsFromTheOpenPlan()
+  public async Task Edit_FillsTheFieldsFromTheOpenPlan()
   {
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
@@ -110,7 +110,7 @@ public class PlanDialogViewModelTests
     // When
     PlanDialogViewModel dialog = PlanDialogViewModel.ForEdit(openSystem, plan);
     dialog.PlanTitle = "Card payments";
-    bool isClosing = dialog.Confirm();
+    bool isClosing = await dialog.Confirm();
 
     // Then
     Assert.True(isClosing);

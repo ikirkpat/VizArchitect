@@ -13,7 +13,7 @@ public class BuildUnitDialogViewModelTests
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
 
   [Fact]
-  public void ForAdd_Accept_AddsTheBuildUnitWithItsRelativeCodePath()
+  public async Task ForAdd_Accept_AddsTheBuildUnitWithItsRelativeCodePath()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders(CodeLocation);
@@ -24,7 +24,7 @@ public class BuildUnitDialogViewModelTests
     dialog.CodePath.Text = Path.Combine(CodeLocation, "src", "Orders.Api", "Orders.Api.csproj");
 
     // When
-    bool isClosed = dialog.Confirm();
+    bool isClosed = await dialog.Confirm();
 
     // Then
     Assert.True(isClosed);
@@ -52,7 +52,7 @@ public class BuildUnitDialogViewModelTests
   }
 
   [Fact]
-  public void ForAdd_BlankCodePath_AddsItWithoutOne()
+  public async Task ForAdd_BlankCodePath_AddsItWithoutOne()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders(null);
@@ -62,7 +62,7 @@ public class BuildUnitDialogViewModelTests
     dialog.CodePath.Text = "  ";
 
     // When
-    bool isClosed = dialog.Confirm();
+    bool isClosed = await dialog.Confirm();
 
     // Then
     Assert.True(isClosed);
@@ -70,7 +70,7 @@ public class BuildUnitDialogViewModelTests
   }
 
   [Fact]
-  public void ForAdd_CodePathOutsideTheCodeLocation_StaysOpenWithTheReason()
+  public async Task ForAdd_CodePathOutsideTheCodeLocation_StaysOpenWithTheReason()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders(CodeLocation);
@@ -80,7 +80,7 @@ public class BuildUnitDialogViewModelTests
     dialog.CodePath.Text = Path.GetFullPath("/elsewhere/Api.csproj");
 
     // When
-    bool isClosed = dialog.Confirm();
+    bool isClosed = await dialog.Confirm();
 
     // Then
     Assert.False(isClosed);
@@ -89,7 +89,7 @@ public class BuildUnitDialogViewModelTests
   }
 
   [Fact]
-  public void ForAdd_TakenId_StaysOpenWithTheReason()
+  public async Task ForAdd_TakenId_StaysOpenWithTheReason()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders(null);
@@ -100,7 +100,7 @@ public class BuildUnitDialogViewModelTests
     dialog.Name = "Another API";
 
     // When
-    bool isClosed = dialog.Confirm();
+    bool isClosed = await dialog.Confirm();
 
     // Then
     Assert.False(isClosed);
@@ -121,7 +121,7 @@ public class BuildUnitDialogViewModelTests
   }
 
   [Fact]
-  public void ForEdit_IsFilledInAndAppliesEveryDetail()
+  public async Task ForEdit_IsFilledInAndAppliesEveryDetail()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders(CodeLocation);
@@ -138,7 +138,7 @@ public class BuildUnitDialogViewModelTests
     dialog.Name = "Web API";
     dialog.Description = null;
     dialog.CodePath.Text = "src/Web";
-    bool isClosed = dialog.Confirm();
+    bool isClosed = await dialog.Confirm();
 
     // Then
     Assert.Equal(DialogText.EditBuildUnitTitle, dialog.Title);
@@ -152,7 +152,7 @@ public class BuildUnitDialogViewModelTests
   }
 
   [Fact]
-  public void UnderAPlan_ChangingTheComponent_MovesTheBuildUnit()
+  public async Task UnderAPlan_ChangingTheComponent_MovesTheBuildUnit()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders(null);
@@ -168,7 +168,7 @@ public class BuildUnitDialogViewModelTests
     // When
     bool isComponentShown = dialog.IsComponentShown;
     dialog.SelectedComponent = dialog.Components.Single(choice => choice.Id == billingId);
-    bool isClosed = dialog.Confirm();
+    bool isClosed = await dialog.Confirm();
 
     // Then
     Assert.True(isComponentShown);

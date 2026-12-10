@@ -1,3 +1,4 @@
+using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Fakes;
 using VizArchitect.Core.Api;
@@ -25,11 +26,34 @@ public class PlanItemDetailsViewModelTests
   });
 
   [Fact]
+  public async Task Draft_Apply_AddsTheItemInTheBackground()
+  {
+    // Given
+    FakeOpenSystem openSystem = SystemWithPlanOpen();
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem, new MapActivity(runner));
+    details.StartDraft(ClassItem, PlanDraftPlace.InCode(Api, null));
+    details.Name = "Cart";
+
+    // When
+    Task apply = details.ApplyCommand.ExecuteAsync(null);
+    bool isAddedOnTheUiThread = openSystem.PlanWrites.Count > 0;
+    runner.FinishWork();
+    await apply;
+
+    // Then
+    Assert.False(isAddedOnTheUiThread);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.AddCodeNode), write.Method);
+    Assert.False(details.IsShown);
+  }
+
+  [Fact]
   public void Draft_Apply_AddsTheItem()
   {
     // Given
     FakeOpenSystem openSystem = SystemWithPlanOpen();
-    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem);
+    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem, new MapActivity(new InlineBackgroundRunner()));
     details.StartDraft(ClassItem, PlanDraftPlace.InCode(Api, null));
     details.Name = "Cart";
     details.Description = "Holds items";
@@ -53,7 +77,7 @@ public class PlanItemDetailsViewModelTests
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
     openSystem.PlanningHelp = TypeHelp;
-    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem);
+    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem, new MapActivity(new InlineBackgroundRunner()));
     details.StartDraft(ClassItem, PlanDraftPlace.InCode(Api, null));
     details.Name = "Cart";
 
@@ -72,7 +96,7 @@ public class PlanItemDetailsViewModelTests
     // Given
     FakeOpenSystem openSystem = SystemWithPlanOpen();
     ScriptCartUnder(openSystem, ApiScope);
-    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem);
+    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem, new MapActivity(new InlineBackgroundRunner()));
 
     // When
     details.Select(CartBox());
@@ -97,7 +121,7 @@ public class PlanItemDetailsViewModelTests
     // Given
     FakeOpenSystem openSystem = SystemWithPlanOpen();
     ScriptCartUnder(openSystem, ApiScope);
-    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem);
+    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem, new MapActivity(new InlineBackgroundRunner()));
     details.Select(CartBox());
     details.ParentText = "N:Shop.Sales";
 
@@ -116,7 +140,7 @@ public class PlanItemDetailsViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = SystemWithPlanOpen();
-    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem);
+    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem, new MapActivity(new InlineBackgroundRunner()));
     details.StartDraft(ClassItem, PlanDraftPlace.InCode(Api, null));
     details.Name = "Cart";
 
@@ -134,7 +158,7 @@ public class PlanItemDetailsViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = SystemWithPlanOpen();
-    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem);
+    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem, new MapActivity(new InlineBackgroundRunner()));
     details.Select(DecisionStepBox());
     details.StepText = "order.IsPaid";
 
@@ -154,7 +178,7 @@ public class PlanItemDetailsViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = SystemWithPlanOpen();
-    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem);
+    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem, new MapActivity(new InlineBackgroundRunner()));
     CodeBoxRef send = CodeBoxRef.ForNode(PlaceMember.Owner, CodeKey.Parse("M:Shop.INotifier.Send"));
     FlowNodeDto notify = new FlowNodeDto("0.0.0", "member:send", FlowNodeKind.Decision, "Send()", null, send, null, Array.Empty<FlowBranchDto>(), null, false, false, null, null, new FlowStepRef(PlaceMember, "0"), FlowNodeKind.MemberUse);
     details.Select(MapBoxViewModel.ForFlowNode(notify));
@@ -174,7 +198,7 @@ public class PlanItemDetailsViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = SystemWithPlanOpen();
-    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem);
+    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem, new MapActivity(new InlineBackgroundRunner()));
     details.Select(DecisionStepBox());
     openSystem.ClosePlan();
     details.StepText = "order.IsPaid";

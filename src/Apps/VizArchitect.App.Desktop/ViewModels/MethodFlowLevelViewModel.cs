@@ -210,7 +210,7 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
       return;
     }
 
-    Write(() => OpenSystem.MoveFlowStep(moved, place));
+    _ = Write(() => OpenSystem.MoveFlowStep(moved, place));
   }
 
   /// <inheritdoc />
@@ -409,7 +409,8 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
     }
 
     FlowNodeKind kind = KindOf(item.Kind);
-    Write(() => OpenSystem.AddFlowStep(new FlowStepDraft(member, kind, null, StartingTextOf(kind), null, place)));
+    FlowStepDraft draft = new FlowStepDraft(member, kind, null, StartingTextOf(kind), null, place);
+    _ = Write(() => OpenSystem.AddFlowStep(draft));
     return PlanDraftPlace.NoDraft;
   }
 
@@ -462,26 +463,25 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
 
   private bool CanRemoveSelectedStep() => CanEditFlow && Selection.SingleBox is not null && StepOf(Selection.SingleBox) is not null;
 
-  private Task RemoveSelectedStep()
+  private async Task RemoveSelectedStep()
   {
     if (Selection.SingleBox is not null && StepOf(Selection.SingleBox) is FlowStepRef step)
     {
-      Write(() => OpenSystem.RemoveFlowStep(step));
+      await Write(() => OpenSystem.RemoveFlowStep(step));
     }
-
-    return Task.CompletedTask;
   }
 
-  // Core refuses a step that doesn't fit; the reason shows in a message box.
-  private void Write(Action write)
+  // The write runs in the background; Core refuses a step that doesn't fit, and the reason shows
+  // in a message box.
+  private async Task Write(Action write)
   {
     try
     {
-      write();
+      await Activity.WriteInBackground(write);
     }
     catch (DomainRuleException exception)
     {
-      _ = Dialogs.ShowError(exception.Message);
+      await Dialogs.ShowError(exception.Message);
     }
   }
 

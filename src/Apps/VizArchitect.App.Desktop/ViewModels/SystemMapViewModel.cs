@@ -88,9 +88,9 @@ public partial class SystemMapViewModel : ObservableObject
 
     Palette = new PaletteViewModel(openSystem);
     Palette.Reload(level);
-    Details = new PlanItemDetailsViewModel(openSystem);
+    Details = new PlanItemDetailsViewModel(openSystem, Activity);
     PlanCommentsViewModel comments = new PlanCommentsViewModel(openSystem, Activity, ShowThread);
-    PlanChanges = new PlanChangesViewModel(openSystem, dialogs, JumpTo, comments);
+    PlanChanges = new PlanChangesViewModel(openSystem, dialogs, Activity, JumpTo, comments);
     PlanChanges.Reload();
     level.PropertyChanged += OnShownLevelPropertyChanged;
     history.Visit(level);
@@ -616,6 +616,7 @@ public partial class SystemMapViewModel : ObservableObject
   private async Task EditSystemDetails()
   {
     SystemDetailsDialogViewModel dialog = new SystemDetailsDialogViewModel(OpenSystem);
+    dialog.Activity = Activity;
     await dialogs.ShowDialog(dialog);
   }
 

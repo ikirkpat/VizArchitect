@@ -131,6 +131,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   private async Task AddComponent()
   {
     ComponentDialogViewModel dialog = ComponentDialogViewModel.ForAdd(OpenSystem);
+    dialog.Activity = Activity;
     await Dialogs.ShowDialog(dialog);
   }
 
@@ -153,6 +154,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   {
     ComponentDto component = SelectedComponent();
     ComponentDialogViewModel dialog = ComponentDialogViewModel.ForEdit(OpenSystem, component);
+    dialog.Activity = Activity;
     await Dialogs.ShowDialog(dialog);
   }
 
@@ -161,6 +163,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   {
     ComponentDto component = SelectedComponent();
     RenameComponentDialogViewModel dialog = new RenameComponentDialogViewModel(OpenSystem, component);
+    dialog.Activity = Activity;
     await Dialogs.ShowDialog(dialog);
   }
 
@@ -175,7 +178,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
       return;
     }
 
-    OpenSystem.RemoveComponent(component.Id);
+    await Activity.WriteInBackground(() => OpenSystem.RemoveComponent(component.Id));
   }
 
   private bool CanActOnSelectedBox() => Selection.SingleBox is not null && !IsBusy;

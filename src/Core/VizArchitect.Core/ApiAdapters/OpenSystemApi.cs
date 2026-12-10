@@ -58,6 +58,10 @@ public sealed partial class OpenSystemApi : IOpenSystem
   private volatile MovePreparation? lastMove;
   private readonly SynchronizationContext? ownerContext;
 
+  // Generation runs started here and not yet finished. A run starts on a background thread, so this
+  // says it's generating from the moment it's asked, before the run marks the open system.
+  private int runsGoing;
+
   /// <summary>
   /// Wraps an open system.
   /// </summary>
@@ -99,7 +103,7 @@ public sealed partial class OpenSystemApi : IOpenSystem
   }
 
   /// <inheritdoc />
-  public bool IsGenerating => openSystem.IsGenerating;
+  public bool IsGenerating => Volatile.Read(ref runsGoing) > 0 || openSystem.IsGenerating;
 
   /// <inheritdoc />
   public IReadOnlyList<IntegrationPatternDto> IntegrationPatterns
@@ -436,11 +440,25 @@ public sealed partial class OpenSystemApi : IOpenSystem
   public Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits)
   {
     List<BuildUnitKey> keys = buildUnits.Select(SystemMapper.ToDomain).ToList();
-    return Task.Run(() => generation.Run(openSystem, keys));
+    return GenerateInBackground(() => generation.Run(openSystem, keys));
   }
 
   /// <inheritdoc />
-  public Task RefreshAllCode() => Task.Run(() => generation.RunAll(openSystem));
+  public Task RefreshAllCode() => GenerateInBackground(() => generation.RunAll(openSystem));
+
+  // Runs a generation run on a background thread, counted as going from the moment it's asked.
+  private async Task GenerateInBackground(Func<Task> run)
+  {
+    Interlocked.Increment(ref runsGoing);
+    try
+    {
+      await Task.Run(run).ConfigureAwait(false);
+    }
+    finally
+    {
+      Interlocked.Decrement(ref runsGoing);
+    }
+  }
 
   /// <inheritdoc />
   public void RemoveBuildUnit(ItemId componentId, ItemId id)

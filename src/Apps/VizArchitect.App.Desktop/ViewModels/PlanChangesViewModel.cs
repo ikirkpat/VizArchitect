@@ -14,6 +14,7 @@ public partial class PlanChangesViewModel : ObservableObject
 {
   private readonly IOpenSystem openSystem;
   private readonly IDialogService dialogs;
+  private readonly MapActivity activity;
   private readonly Action<PlanChangeDto> jump;
   private readonly PlanChangeExpansion expansion = new PlanChangeExpansion();
   private PlanRef? listedPlan;
@@ -34,12 +35,14 @@ public partial class PlanChangesViewModel : ObservableObject
   /// </summary>
   /// <param name="openSystem">The system whose open plan is listed.</param>
   /// <param name="dialogs">Asks before a revert that drops more than one change.</param>
+  /// <param name="activity">The map's activity, which runs a revert in the background.</param>
   /// <param name="jump">Shows an entry's level with its box selected.</param>
   /// <param name="comments">The plan's comments list, shown under the tree.</param>
-  public PlanChangesViewModel(IOpenSystem openSystem, IDialogService dialogs, Action<PlanChangeDto> jump, PlanCommentsViewModel comments)
+  public PlanChangesViewModel(IOpenSystem openSystem, IDialogService dialogs, MapActivity activity, Action<PlanChangeDto> jump, PlanCommentsViewModel comments)
   {
     this.openSystem = openSystem;
     this.dialogs = dialogs;
+    this.activity = activity;
     this.jump = jump;
     Comments = comments;
   }
@@ -95,5 +98,5 @@ public partial class PlanChangesViewModel : ObservableObject
     IsShown = true;
   }
 
-  private Task Revert(PlanChangeDto change) => PlanReverter.Revert(openSystem, dialogs, change.Item);
+  private Task Revert(PlanChangeDto change) => PlanReverter.Revert(openSystem, dialogs, activity, change.Item);
 }

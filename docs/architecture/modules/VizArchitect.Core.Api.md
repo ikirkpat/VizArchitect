@@ -80,9 +80,11 @@ the member, its collapsed paths, the used members it has opened (`Opened`; used 
 says whether a code item may move to a parent, and the build-unit links the move would add or leave
 unused; it changes nothing. `CodeMoveTargetsFor` says where a code item may move: a refusal reason,
 or null, for every code box and owner top; it changes nothing. `CodeMapFor`,
-`LinkTargetsFor`, `Find`, `MethodFlowFor`, `CodeMoveCheckFor` and `CodeMoveTargetsFor` are safe to call from
-any thread: they show the system as of the last `Changed`. Everything else is called on the thread
-that opened the system.
+`LinkTargetsFor`, `Find`, `MethodFlowFor`, `CodeMoveCheckFor` and `CodeMoveTargetsFor`, and
+`Current`, `Plans` and `PlanChanges`, are safe to call from any thread: they show the system as of
+the last write. Writes are safe from any thread too: they run one at a time, and a write that
+returns `Task` runs on a background thread. Front ends should make every write off their UI
+thread.
 
 A read can carry screen-only flags that change what it returns, not what it is:
 `CodeMapRequest.DiffsOnly` and `MethodFlowRequest.DiffsOnly` leave out boxes outside a plan's
@@ -155,7 +157,9 @@ screens to confirm it; it's null for events no user action caused.
 It carries nothing else about the change; screens re-read `Current` for everything they show.
 `Changed` is also raised when the edit lock's holder changes, so screens re-read `EditLock` and
 `CanEdit`. `FolderChanged` is raised after Core reads the system again because another app saved
-to its folder, just after `Changed`; both are raised on the thread that opened the system.
+to its folder, just after `Changed`; both are raised on the thread that opened the system
+(posted to its `SynchronizationContext`), whichever thread made the write. With no
+`SynchronizationContext` (the CLI, tests), they're raised on the writing thread.
 `NotesChanged` is raised after a note write and when another app's notes are read; screens re-read
 the threads.
 

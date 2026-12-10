@@ -31,11 +31,33 @@ public class PlanReverterTests
     dialogs.AnswerConfirm(false);
 
     // When
-    await PlanReverter.Revert(openSystem, dialogs, helper);
+    await PlanReverter.Revert(openSystem, dialogs, new MapActivity(new InlineBackgroundRunner()), helper);
 
     // Then
     string question = string.Format(CultureInfo.CurrentCulture, DialogText.RevertChangesQuestionFormat, 3);
     Assert.Equal(new[] { question }, dialogs.ConfirmQuestionsAsked);
+  }
+
+  [Fact]
+  public async Task RevertChange_WithOneChange_RevertsItInTheBackground()
+  {
+    // Given
+    PlanItemRef helper = PlanItemRef.ForBox(ItemKind.Type, CodeBoxRef.ForNode(Domain, CodeKey.Parse("T:Web.Helper")));
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    openSystem.StartPlan(ItemId.Parse("move-helper"), "Move helper", null, Array.Empty<string>());
+    openSystem.PlanChanges = new[] { Change(helper, Moved, null) };
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+
+    // When
+    Task revert = PlanReverter.Revert(openSystem, new ScriptedDialogService(), new MapActivity(runner), helper);
+    bool isRevertedOnTheUiThread = openSystem.PlanWrites.Count > 0;
+    runner.FinishWork();
+    await revert;
+
+    // Then
+    Assert.False(isRevertedOnTheUiThread);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.RevertPlanItem), write.Method);
   }
 
   private static PlanChangeDto Change(PlanItemRef item, PlanStatusDto status, PlanItemRef? follows)

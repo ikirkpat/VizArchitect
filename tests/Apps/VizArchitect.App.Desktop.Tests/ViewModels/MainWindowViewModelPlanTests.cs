@@ -260,6 +260,28 @@ public class MainWindowViewModelPlanTests
   }
 
   [Fact]
+  public async Task ClosePlan_ClosesThePlanInTheBackground()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, false);
+    openSystem.StartWithPlans(Payments);
+    openSystem.OpenPlanId = PlanId;
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs, runner: runner);
+
+    // When
+    Task closing = viewModel.ClosePlanCommand.ExecuteAsync(null);
+    bool isClosedOnTheUiThread = openSystem.Calls.Contains(nameof(IOpenSystem.ClosePlan));
+    runner.FinishWork();
+    await closing;
+
+    // Then
+    Assert.False(isClosedOnTheUiThread);
+    Assert.Null(openSystem.OpenPlanId);
+  }
+
+  [Fact]
   public async Task ClosePlan_AsksToSaveThenCloses()
   {
     // Given
@@ -497,14 +519,23 @@ public class MainWindowViewModelPlanTests
       Array.Empty<PlanChangeDto>());
   }
 
-  internal static async Task<MainWindowViewModel> OpenedOn(FakeOpenSystem openSystem, ScriptedDialogService dialogs, ScriptedRunningApp? runningApp = null)
+  internal static async Task<MainWindowViewModel> OpenedOn(FakeOpenSystem openSystem, ScriptedDialogService dialogs, ScriptedRunningApp? runningApp = null, HeldBackgroundRunner? runner = null)
   {
     FakeSystemSessions sessions = new FakeSystemSessions();
     string systemFile = FolderPath + "/shop.vas";
     sessions.PutSystem(systemFile, openSystem);
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), null, null, runningApp);
+    IBackgroundRunner backgroundRunner = runner ?? (IBackgroundRunner)new InlineBackgroundRunner();
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), backgroundRunner, null, null, runningApp);
     dialogs.AnswerSystemFileToOpen(systemFile);
-    await viewModel.OpenSystemCommand.ExecuteAsync(null);
+    Task opening = viewModel.OpenSystemCommand.ExecuteAsync(null);
+    while (runner is not null && !opening.IsCompleted)
+    {
+      runner.FinishWork();
+      runner.EndDelays();
+      await Task.Yield();
+    }
+
+    await opening;
     return viewModel;
   }
 }

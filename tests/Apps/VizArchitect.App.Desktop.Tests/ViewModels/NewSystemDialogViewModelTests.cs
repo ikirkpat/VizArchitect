@@ -8,7 +8,7 @@ public class NewSystemDialogViewModelTests
   [Theory]
   [InlineData("Online Shop", "Shop")]
   [InlineData("shop", " ")]
-  public void Confirm_WithAnInvalidIdOrBlankName_ShowsTheReasonAndStaysOpen(string idText, string name)
+  public async Task Confirm_WithAnInvalidIdOrBlankName_ShowsTheReasonAndStaysOpen(string idText, string name)
   {
     // Given
     FakeSystemSessions sessions = new FakeSystemSessions();
@@ -17,7 +17,7 @@ public class NewSystemDialogViewModelTests
     dialog.Name = name;
 
     // When
-    bool isClosing = dialog.Confirm();
+    bool isClosing = await dialog.Confirm();
 
     // Then
     Assert.False(isClosing);

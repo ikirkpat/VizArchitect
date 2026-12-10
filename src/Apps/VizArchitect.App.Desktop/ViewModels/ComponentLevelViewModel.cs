@@ -39,7 +39,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     MapActivity activity)
     : base(openSystem, dialogs, activity, openInEditor)
   {
-    groupMenu = new PackageGroupMenu(openSystem, dialogs, () => FindScope, CanEdit);
+    groupMenu = new PackageGroupMenu(openSystem, dialogs, activity, () => FindScope, CanEdit);
     ComponentId = componentId;
     this.generateCode = generateCode;
     this.openCode = openCode;
@@ -158,6 +158,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   protected override async Task<LinkEndRef?> AddItemForLink()
   {
     BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForAdd(OpenSystem, ComponentId, Dialogs);
+    dialog.Activity = Activity;
     bool isAdded = await Dialogs.ShowDialog(dialog);
     if (!isAdded || dialog.AddedId is null)
     {
@@ -291,6 +292,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   private async Task AddBuildUnit()
   {
     BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForAdd(OpenSystem, ComponentId, Dialogs);
+    dialog.Activity = Activity;
     bool isAdded = await Dialogs.ShowDialog(dialog);
     if (!isAdded || dialog.AddedId is null)
     {
@@ -346,6 +348,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   {
     BuildUnitDto buildUnit = SelectedBuildUnit();
     BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForEdit(OpenSystem, buildUnit, Dialogs);
+    dialog.Activity = Activity;
     bool isEdited = await Dialogs.ShowDialog(dialog);
     if (!isEdited)
     {
@@ -361,6 +364,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   {
     BuildUnitDto buildUnit = SelectedBuildUnit();
     RenameBuildUnitDialogViewModel dialog = new RenameBuildUnitDialogViewModel(OpenSystem, buildUnit);
+    dialog.Activity = Activity;
     await Dialogs.ShowDialog(dialog);
   }
 
@@ -369,6 +373,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   {
     BuildUnitDto buildUnit = SelectedBuildUnit();
     CodePathDialogViewModel dialog = new CodePathDialogViewModel(OpenSystem, buildUnit, Dialogs);
+    dialog.Activity = Activity;
     bool isEdited = await Dialogs.ShowDialog(dialog);
     if (!isEdited)
     {
@@ -400,7 +405,8 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
       return;
     }
 
-    OpenSystem.RemoveBuildUnit(ComponentId, buildUnit.Id);
+    ItemId componentId = ComponentId;
+    await Activity.WriteInBackground(() => OpenSystem.RemoveBuildUnit(componentId, buildUnit.Id));
   }
 
   // Delete and Backspace remove whichever is selected: a line straight away, a build unit after

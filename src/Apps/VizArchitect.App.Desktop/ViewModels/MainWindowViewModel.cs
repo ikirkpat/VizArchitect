@@ -248,7 +248,8 @@ public partial class MainWindowViewModel : ObservableObject
 
     try
     {
-      Map!.OpenSystem.TakeOverEditLock();
+      IOpenSystem openSystem = Map!.OpenSystem;
+      await Map!.Activity.WriteInBackground(openSystem.TakeOverEditLock);
     }
     catch (Exception exception) when (exception is DomainRuleException or IOException or UnauthorizedAccessException)
     {
@@ -530,10 +531,11 @@ public partial class MainWindowViewModel : ObservableObject
 
   // View → Group Code by Folder switches the grouping, as unsaved work saved with the system.
   [RelayCommand(CanExecute = nameof(CanEditOpenSystem))]
-  private void GroupByFolder()
+  private async Task GroupByFolder()
   {
     CodeGrouping grouping = IsGroupedByFolder ? CodeGrouping.Namespace : CodeGrouping.Folder;
-    Map!.OpenSystem.SetCodeGrouping(grouping);
+    IOpenSystem openSystem = Map!.OpenSystem;
+    await Map!.Activity.WriteInBackground(() => openSystem.SetCodeGrouping(grouping));
   }
 
   // View → Show Platform Libraries: screen state only, never saved.
@@ -625,6 +627,7 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     PlanDialogViewModel dialog = PlanDialogViewModel.ForNew(Map!.OpenSystem, dialogs);
+    dialog.Activity = Map!.Activity;
     await dialogs.ShowDialog(dialog);
   }
 
@@ -633,6 +636,7 @@ public partial class MainWindowViewModel : ObservableObject
   {
     PlanDto plan = CurrentPlan()!;
     PlanDialogViewModel dialog = PlanDialogViewModel.ForEdit(Map!.OpenSystem, plan);
+    dialog.Activity = Map!.Activity;
     await dialogs.ShowDialog(dialog);
   }
 
@@ -652,7 +656,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     try
     {
-      openSystem.DeletePlan(plan.Ref);
+      await Map!.Activity.WriteInBackground(() => openSystem.DeletePlan(plan.Ref));
     }
     catch (DomainRuleException exception)
     {
@@ -684,7 +688,7 @@ public partial class MainWindowViewModel : ObservableObject
       return;
     }
 
-    await OpenPlanShowingErrors(() => OpenPickedPlan(openSystem, dialog));
+    await OpenPlanShowingErrors(() => OpenPickedPlan(openSystem, Map!.Activity, dialog));
   }
 
   // Opens a plan, from the list or a file, against the open system. A plan Core refuses, or a file
@@ -701,16 +705,17 @@ public partial class MainWindowViewModel : ObservableObject
     }
   }
 
-  // A plan file picked with Browse… opens against the open system, wherever it is.
-  private static Task OpenPickedPlan(IOpenSystem openSystem, OpenPlanDialogViewModel dialog)
+  // A plan file picked with Browse… opens against the open system, wherever it is. A plan from
+  // the list opens in the background.
+  private static Task OpenPickedPlan(IOpenSystem openSystem, MapActivity activity, OpenPlanDialogViewModel dialog)
   {
     if (dialog.PickedFile is not null)
     {
       return openSystem.OpenPlanFile(dialog.PickedFile);
     }
 
-    openSystem.OpenPlan(dialog.Picked!.Ref);
-    return Task.CompletedTask;
+    PlanRef plan = dialog.Picked!.Ref;
+    return activity.WriteInBackground(() => openSystem.OpenPlan(plan));
   }
 
   [RelayCommand(CanExecute = nameof(CanClosePlan))]
@@ -722,7 +727,8 @@ public partial class MainWindowViewModel : ObservableObject
       return;
     }
 
-    Map!.OpenSystem.ClosePlan();
+    IOpenSystem openSystem = Map!.OpenSystem;
+    await Map!.Activity.WriteInBackground(openSystem.ClosePlan);
   }
 
   // Unsaved work belongs to the plan, or actual state, it was made in: it's saved or dropped
@@ -731,7 +737,7 @@ public partial class MainWindowViewModel : ObservableObject
   {
     try
     {
-      return await unsavedWorkGuard.ConfirmSwitchPlan(Map!.OpenSystem);
+      return await unsavedWorkGuard.ConfirmSwitchPlan(Map!.OpenSystem, Map!.Activity);
     }
     catch (Exception exception) when (exception is SystemFolderException or IOException or UnauthorizedAccessException)
     {

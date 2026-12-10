@@ -89,7 +89,7 @@ public class UnsavedWorkGuardTests
     UnsavedWorkGuard guard = new UnsavedWorkGuard(dialogs, () => Task.FromResult(true));
 
     // When
-    bool canSwitch = await guard.ConfirmSwitchPlan(NewOpenSystem(false));
+    bool canSwitch = await guard.ConfirmSwitchPlan(NewOpenSystem(false), InlineActivity());
 
     // Then
     Assert.True(canSwitch);
@@ -110,7 +110,7 @@ public class UnsavedWorkGuardTests
     });
 
     // When
-    bool canSwitch = await guard.ConfirmSwitchPlan(NewOpenSystem(true));
+    bool canSwitch = await guard.ConfirmSwitchPlan(NewOpenSystem(true), InlineActivity());
 
     // Then
     Assert.True(canSwitch);
@@ -127,7 +127,7 @@ public class UnsavedWorkGuardTests
     FakeOpenSystem openSystem = NewOpenSystem(true);
 
     // When
-    bool canSwitch = await guard.ConfirmSwitchPlan(openSystem);
+    bool canSwitch = await guard.ConfirmSwitchPlan(openSystem, InlineActivity());
 
     // Then
     Assert.True(canSwitch);
@@ -145,7 +145,7 @@ public class UnsavedWorkGuardTests
     FakeOpenSystem openSystem = NewOpenSystem(true);
 
     // When
-    bool canSwitch = await guard.ConfirmSwitchPlan(openSystem);
+    bool canSwitch = await guard.ConfirmSwitchPlan(openSystem, InlineActivity());
 
     // Then
     Assert.False(canSwitch);
@@ -163,11 +163,35 @@ public class UnsavedWorkGuardTests
     FakeOpenSystem neverSaved = new FakeOpenSystem(system, null, true);
 
     // When
-    await guard.ConfirmSwitchPlan(neverSaved);
+    await guard.ConfirmSwitchPlan(neverSaved, InlineActivity());
 
     // Then
     Assert.Equal(new[] { false }, dialogs.UnsavedDiscardOffers);
   }
+
+  [Fact]
+  public async Task ConfirmSwitchPlan_Discard_DiscardsInTheBackground()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerUnsaved(UnsavedChoice.Discard);
+    UnsavedWorkGuard guard = new UnsavedWorkGuard(dialogs, () => Task.FromResult(true));
+    FakeOpenSystem openSystem = NewOpenSystem(true);
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+
+    // When
+    Task<bool> switching = guard.ConfirmSwitchPlan(openSystem, new MapActivity(runner));
+    bool isDiscardedOnTheUiThread = openSystem.Calls.Contains(nameof(IOpenSystem.DiscardUnsavedChanges));
+    runner.FinishWork();
+    bool canSwitch = await switching;
+
+    // Then
+    Assert.False(isDiscardedOnTheUiThread);
+    Assert.True(canSwitch);
+    Assert.Contains(nameof(IOpenSystem.DiscardUnsavedChanges), openSystem.Calls);
+  }
+
+  private static MapActivity InlineActivity() => new MapActivity(new InlineBackgroundRunner());
 
   private static FakeOpenSystem NewOpenSystem(bool hasUnsavedChanges)
   {

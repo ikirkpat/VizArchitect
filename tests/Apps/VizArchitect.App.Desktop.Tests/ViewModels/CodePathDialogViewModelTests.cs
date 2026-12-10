@@ -13,7 +13,7 @@ public class CodePathDialogViewModelTests
   private static readonly string CodeLocation = Path.GetFullPath("/code/shop");
 
   [Fact]
-  public void Accept_ChangesOnlyTheCodePath()
+  public async Task Accept_ChangesOnlyTheCodePath()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrdersApi(CodeLocation);
@@ -23,7 +23,7 @@ public class CodePathDialogViewModelTests
     dialog.CodePath.Text = Path.Combine(CodeLocation, "src", "Orders.Api");
 
     // When
-    bool isClosed = dialog.Confirm();
+    bool isClosed = await dialog.Confirm();
 
     // Then
     Assert.True(isClosed);
@@ -37,7 +37,7 @@ public class CodePathDialogViewModelTests
   }
 
   [Fact]
-  public void Accept_BlankClearsTheCodePath()
+  public async Task Accept_BlankClearsTheCodePath()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrdersApi(CodeLocation);
@@ -46,7 +46,7 @@ public class CodePathDialogViewModelTests
     dialog.CodePath.Text = string.Empty;
 
     // When
-    bool isClosed = dialog.Confirm();
+    bool isClosed = await dialog.Confirm();
 
     // Then
     Assert.True(isClosed);
@@ -54,7 +54,7 @@ public class CodePathDialogViewModelTests
   }
 
   [Fact]
-  public void Accept_OutsideTheCodeLocation_StaysOpenWithTheReason()
+  public async Task Accept_OutsideTheCodeLocation_StaysOpenWithTheReason()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrdersApi(CodeLocation);
@@ -63,7 +63,7 @@ public class CodePathDialogViewModelTests
     dialog.CodePath.Text = Path.GetFullPath("/elsewhere/Api");
 
     // When
-    bool isClosed = dialog.Confirm();
+    bool isClosed = await dialog.Confirm();
 
     // Then
     Assert.False(isClosed);

@@ -13,13 +13,27 @@ public abstract partial class RuleCheckedDialogViewModel : ObservableObject
   private string? errorMessage;
 
   /// <summary>
-  /// Tries what the dialog's OK does. Returns true if it worked and the dialog can close.
+  /// The map's activity, which runs the dialog's write to the open system in the background, with
+  /// the map busy; null runs it on the calling thread, for a dialog that writes nothing there.
   /// </summary>
-  public bool Confirm()
+  public MapActivity? Activity { get; set; }
+
+  /// <summary>
+  /// Tries what the dialog's OK does, in the background through <see cref="Activity"/> when it's
+  /// set. Returns true if it worked and the dialog can close.
+  /// </summary>
+  public async Task<bool> Confirm()
   {
     try
     {
-      Accept();
+      if (Activity is null)
+      {
+        Accept();
+      }
+      else
+      {
+        await Activity.WriteInBackground(Accept);
+      }
     }
     catch (DomainRuleException exception)
     {

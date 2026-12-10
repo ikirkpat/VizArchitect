@@ -11,7 +11,7 @@ public class ExternalSystemDialogViewModelTests
   private static readonly ItemId PaymentsId = ItemId.Parse("payments");
 
   [Fact]
-  public void ForAdd_Confirm_AddsTheExternalSystemAndSetsAddedId()
+  public async Task ForAdd_Confirm_AddsTheExternalSystemAndSetsAddedId()
   {
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
@@ -21,7 +21,7 @@ public class ExternalSystemDialogViewModelTests
     dialog.Description = " ";
 
     // When
-    bool isClosing = dialog.Confirm();
+    bool isClosing = await dialog.Confirm();
 
     // Then
     Assert.True(isClosing);
@@ -31,7 +31,7 @@ public class ExternalSystemDialogViewModelTests
   }
 
   [Fact]
-  public void ForAdd_WhenARuleIsBroken_ShowsTheMessageAndStaysOpen()
+  public async Task ForAdd_WhenARuleIsBroken_ShowsTheMessageAndStaysOpen()
   {
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
@@ -42,7 +42,7 @@ public class ExternalSystemDialogViewModelTests
     dialog.Name = "Another shop";
 
     // When
-    bool isClosing = dialog.Confirm();
+    bool isClosing = await dialog.Confirm();
 
     // Then
     Assert.False(isClosing);
@@ -52,7 +52,7 @@ public class ExternalSystemDialogViewModelTests
   }
 
   [Fact]
-  public void ForEdit_Confirm_EditsTheExternalSystem()
+  public async Task ForEdit_Confirm_EditsTheExternalSystem()
   {
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
@@ -65,7 +65,7 @@ public class ExternalSystemDialogViewModelTests
     dialog.Name = "Cards";
 
     // When
-    bool isClosing = dialog.Confirm();
+    bool isClosing = await dialog.Confirm();
 
     // Then
     Assert.True(isClosing);

@@ -9,7 +9,7 @@ namespace VizArchitect.App.Desktop.Tests.ViewModels;
 public class RenamePackageGroupDialogViewModelTests
 {
   [Fact]
-  public void Accept_KeepsTheDescription()
+  public async Task Accept_KeepsTheDescription()
   {
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
@@ -19,7 +19,7 @@ public class RenamePackageGroupDialogViewModelTests
     dialog.Name = "Log writers";
 
     // When
-    bool isClosing = dialog.Confirm();
+    bool isClosing = await dialog.Confirm();
 
     // Then
     Assert.True(isClosing);

@@ -119,8 +119,8 @@ files it reads and writes through `VizArchitect.Core`.
   (Ctrl+V / Cmd+V) moves it into the selected box, or the level's scope when nothing is selected,
   in any build unit or external package. Paste is grayed out in the menu where Core refuses the
   move, and Ctrl+V there shows Core's reason. Where the item may go is worked out in the background
-  when it's cut (and again after each change), and Paste's check of the links runs in the
-  background too; only the question and the move itself run on the UI thread. When the move would
+  when it's cut (and again after each change), and Paste's check of the links and the move itself
+  run in the background too; only the question runs on the UI thread. When the move would
   leave a saved package reference unused, it asks about each one whether to remove it; any Yes
   removes them all, since the move takes one choice. The cut item is screen state, kept by
   `SystemMapViewModel`. Dragging code items' boxes (one, or every selected one) onto another code
@@ -128,7 +128,7 @@ files it reads and writes through `VizArchitect.Core`.
   none moves; the box it would go into is outlined in blue while it's
   dragged over it; with no plan open, or dropped on empty space, a label
   line or its own parent, the drag only moves the box on screen. The loading bar shows at once
-  while a move is checked, and before the move itself, which runs on the UI thread.
+  while a move is checked, and again while it's made.
 - **Plans have their own submenu, under Edit.** Edit → Plan → New Plan…, Open Plan…, Close Plan,
   Edit Plan…, Delete Plan…. The open plan's title shows in the window title and at the top of the change list.
   New Plan… can save the plan to a picked file (Save to…). Open Plan… lists the folder's plans, then
@@ -428,8 +428,18 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   loading bar shows. A level builds its request on the UI thread, calls `IOpenSystem.CodeMapFor`,
   `MethodFlowFor`, `LinkTargetsFor`, `CodeMoveTargetsFor` or `CodeMoveCheckFor` through `MapActivity.RunInBackground` (which uses `IBackgroundRunner`,
   `Task.Run` in the app), and applies the result back on the UI thread, only if no newer reload
-  started meanwhile. Commands check `IsBusy` in their `CanExecute`. Writes stay on the UI thread.
-  Code generation keeps its own busy overlay (`IsGenerating`).
+  started meanwhile. Commands check `IsBusy` in their `CanExecute`. Code generation keeps its own
+  busy overlay (`IsGenerating`).
+- **Every write runs in the background, through `MapActivity`.** Do as much work as possible off
+  the UI thread, so the UI never blocks. A write to the open system is built on the UI thread from
+  what the screen shows (copy the field values first), then run with
+  `MapActivity.WriteInBackground`, which keeps the map busy and the loading bar on while it runs.
+  Core runs writes one at a time and posts `Changed` back to the UI thread, so the screen updates
+  there as before. Dialogs that write get the map's activity (`RuleCheckedDialogViewModel.Activity`)
+  and their OK runs `Accept` through it; a refusal still shows in the dialog. Writes that return
+  `Task` (Save, plan files, notes, code location, generation) already run in the background in
+  Core. The only writes left on the UI thread are closing the system as the window closes or
+  another system opens.
 - **Prefer the background for anything that grows with the system.** Not just Core reads: turning
   a result into boxes and lines, laying out nodes, and any other work whose cost grows with the
   number of nodes, boxes or lines should run off the UI thread too, inside the same

@@ -29,7 +29,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `Changed` into the Api's event with an `ItemIdChange`), `ReadSnapshot` (the unchanging copy of
   the state that `CodeMapFor`, `LinkTargetsFor`, `Find`, `MethodFlowFor`, `CodeMoveCheckFor` and `CodeMoveTargetsFor` read: the shown system, the planned
   view, the build units marked new, the code location, and a lazy `CodeIndex` and `CodeSpotFinder`;
-  `OpenSystemApi` takes a new one on each `Changed`, so those reads are safe from any thread;
+  it also holds the plans list and folder path behind `Current`, `Plans` and `PlanChanges`;
+  `OpenSystemApi` takes a new one inside each write, so those reads are safe from any thread;
   `OpenSystemApi` also keeps the last `CodeMoveCheckFor` answer (a `MovePreparation`, with the
   snapshot it read), and `MoveCodeNode` reuses it when it's for the same move and that snapshot is
   still the current one, and otherwise works the move out itself; the write still goes through
@@ -104,7 +105,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   by its system file (turning it into its folder with `ISystemFolderStore.FolderOf`), and hands back
   an `OpenSystem`, which is keyed by the folder from then on (`SystemFileIn` finds a folder's
   system file); `OpenSystem` holds the system with every change applied plus the
-  list of pending changes, and saves them. `ISystemChange` is here too, and
+  list of pending changes, and saves them. `WriteGate` (`OpenSystem.Writes`) lets one write to it
+  run at a time, from any thread. `ISystemChange` is here too, and
   `SystemChangedEventArgs`, which `OpenSystem.Changed` raises with the change just applied.
   `EditLock` takes, refreshes (a 30-second heartbeat while it protects unsaved work or a
   generation run, through the `IHeartbeat` port, `PeriodicHeartbeat` in production), lets go of
@@ -422,9 +424,16 @@ build unit (`CodeProblem`) for screens to read, not returned. `OpenSystem.Marked
 `IsGenerating` are session state that's never saved. `OpenSystem` raises `Changed` after any of them so screens re-read what
 they show. Only reads (`Load`, `Get`, `CheckFolder`, `CodePathFor`), the factories that make an
 `OpenSystem` (`SystemSessions.CreateNew`, `Open`) and `SystemSessions.StartEditSession` (which
-returns the session's token, like a factory) return values. Watcher and heartbeat callbacks run
-on the thread that opened the system (posted to its `SynchronizationContext`), so `Changed` and
-`FolderChanged` reach a front end on that thread.
+returns the session's token, like a factory) return values.
+
+Writes are safe from any thread. `OpenSystem.Writes` (a `WriteGate`) lets one write run at a time:
+every `OpenSystemApi` write, the watcher and heartbeat follow-ups, and the parts of a generation
+run that mark it and apply what it read (reading the code runs outside the gate). Writes that
+return `Task` run on a background thread. `OpenSystemApi` raises `Changed`, `NotesChanged` and
+`FolderChanged` on the thread that opened the system (posted to its `SynchronizationContext`), so
+they reach a front end on that thread; with no `SynchronizationContext`, or when already on it,
+they're raised at once, on the writing thread. An event handler must not wait for another write
+to finish, since with no `SynchronizationContext` it runs inside the gate.
 
 `Changed` is an `EventHandler<SystemChangedEventArgs>`. `Change` is the change `Apply` just
 applied, or null after `Save` and the code location methods. Screens still re-read everything;

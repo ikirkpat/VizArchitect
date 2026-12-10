@@ -26,7 +26,7 @@ public class RenameComponentDialogViewModelTests
   }
 
   [Fact]
-  public void Confirm_ChangesTheIdAndNameAndKeepsTheDescription()
+  public async Task Confirm_ChangesTheIdAndNameAndKeepsTheDescription()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystem();
@@ -40,7 +40,7 @@ public class RenameComponentDialogViewModelTests
     dialog.Name = newName;
 
     // When
-    bool isClosing = dialog.Confirm();
+    bool isClosing = await dialog.Confirm();
 
     // Then
     ComponentDto renamed = Assert.Single(openSystem.Current.Components);
@@ -51,7 +51,7 @@ public class RenameComponentDialogViewModelTests
   }
 
   [Fact]
-  public void Confirm_WithATakenName_StaysOpenWithTheReason()
+  public async Task Confirm_WithATakenName_StaysOpenWithTheReason()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystem();
@@ -64,7 +64,7 @@ public class RenameComponentDialogViewModelTests
     openSystem.FailNextWith(reason);
 
     // When
-    bool isClosing = dialog.Confirm();
+    bool isClosing = await dialog.Confirm();
 
     // Then
     Assert.False(isClosing);
@@ -73,7 +73,7 @@ public class RenameComponentDialogViewModelTests
   }
 
   [Fact]
-  public void Confirm_WithABadId_StaysOpenWithTheReason()
+  public async Task Confirm_WithABadId_StaysOpenWithTheReason()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystem();
@@ -83,7 +83,7 @@ public class RenameComponentDialogViewModelTests
     dialog.IdText = "Not An ID";
 
     // When
-    bool isClosing = dialog.Confirm();
+    bool isClosing = await dialog.Confirm();
 
     // Then
     Assert.False(isClosing);

@@ -39,14 +39,14 @@ public class CodeEditorDialogViewModelTests
   }
 
   [Fact]
-  public void Confirm_KnownEditor_GivesItAsPicked()
+  public async Task Confirm_KnownEditor_GivesItAsPicked()
   {
     // Given
     CodeEditorDialogViewModel dialog = new CodeEditorDialogViewModel(null);
     dialog.SelectedEditor = dialog.Editors.Single(editor => editor.Id == KnownCodeEditors.RiderId);
 
     // When
-    bool isClosed = dialog.Confirm();
+    bool isClosed = await dialog.Confirm();
 
     // Then
     Assert.True(isClosed);
@@ -54,7 +54,7 @@ public class CodeEditorDialogViewModelTests
   }
 
   [Fact]
-  public void Confirm_OtherWithoutFilePlaceholder_ShowsTheReasonAndStaysOpen()
+  public async Task Confirm_OtherWithoutFilePlaceholder_ShowsTheReasonAndStaysOpen()
   {
     // Given
     CodeEditorDialogViewModel dialog = new CodeEditorDialogViewModel(null);
@@ -62,7 +62,7 @@ public class CodeEditorDialogViewModelTests
     dialog.Command = "subl";
 
     // When
-    bool isClosed = dialog.Confirm();
+    bool isClosed = await dialog.Confirm();
 
     // Then
     Assert.False(isClosed);
@@ -71,7 +71,7 @@ public class CodeEditorDialogViewModelTests
   }
 
   [Fact]
-  public void Confirm_OtherWithFilePlaceholder_GivesTheCommandAsPicked()
+  public async Task Confirm_OtherWithFilePlaceholder_GivesTheCommandAsPicked()
   {
     // Given
     CodeEditorDialogViewModel dialog = new CodeEditorDialogViewModel(null);
@@ -79,7 +79,7 @@ public class CodeEditorDialogViewModelTests
     dialog.Command = "  subl {file}:{line}  ";
 
     // When
-    bool isClosed = dialog.Confirm();
+    bool isClosed = await dialog.Confirm();
 
     // Then
     Assert.True(isClosed);

@@ -243,6 +243,27 @@ public class MapLevelViewModelTests
   }
 
   [Fact]
+  public async Task RemoveSelected_WithSeveral_RemovesThemInTheBackground()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithAPlanOpen();
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(runner));
+    runner.FinishWork();
+    level.Selection.Replace(new[] { OrdersId.Value, BillingId.Value }, Array.Empty<MapLineViewModel>());
+
+    // When
+    Task remove = level.RemoveSelectedCommand.ExecuteAsync(null);
+    bool isRemovedOnTheUiThread = openSystem.RemovedItemLists.Count > 0;
+    runner.FinishWork();
+    await remove;
+
+    // Then
+    Assert.False(isRemovedOnTheUiThread);
+    Assert.Single(openSystem.RemovedItemLists);
+  }
+
+  [Fact]
   public async Task RemoveSelected_WithOne_StillAsks()
   {
     // Given

@@ -51,7 +51,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
     CodeMoveMenu? moveMenu = null)
     : base(openSystem, dialogs, activity, openInEditor)
   {
-    groupMenu = new PackageGroupMenu(openSystem, dialogs, () => FindScope, CanEdit);
+    groupMenu = new PackageGroupMenu(openSystem, dialogs, activity, () => FindScope, CanEdit);
     this.moveMenu = moveMenu;
     Scope = scope;
     this.openCode = openCode;
@@ -400,11 +400,12 @@ public partial class CodeLevelViewModel : MapLevelViewModel
     {
       if (node.Key is null)
       {
-        OpenSystem.RemoveExternalPackage(node.Owner.PackageKey!);
+        string packageKey = node.Owner.PackageKey!;
+        await Activity.WriteInBackground(() => OpenSystem.RemoveExternalPackage(packageKey));
         return;
       }
 
-      OpenSystem.RemoveCodeNode(node);
+      await Activity.WriteInBackground(() => OpenSystem.RemoveCodeNode(node));
     }
     catch (DomainRuleException exception)
     {

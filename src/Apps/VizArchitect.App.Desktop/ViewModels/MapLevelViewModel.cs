@@ -1143,7 +1143,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
     try
     {
-      OpenSystem.RemoveIntegration(link);
+      await Activity.WriteInBackground(() => OpenSystem.RemoveIntegration(link));
     }
     catch (DomainRuleException exception)
     {
@@ -1185,7 +1185,9 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
     try
     {
-      OpenSystem.MovePackagesToGroup(names, target?.PackageGroupId, FindScope);
+      ItemId? groupId = target?.PackageGroupId;
+      CodeScopeRef? home = FindScope;
+      await Activity.WriteInBackground(() => OpenSystem.MovePackagesToGroup(names, groupId, home));
     }
     catch (DomainRuleException exception)
     {
@@ -1260,7 +1262,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
     try
     {
-      OpenSystem.RemoveItems(RemoveRefsOfSelection()!);
+      IReadOnlyList<PlanItemRef> items = RemoveRefsOfSelection()!;
+      await Activity.WriteInBackground(() => OpenSystem.RemoveItems(items));
     }
     catch (DomainRuleException exception)
     {
@@ -1323,7 +1326,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     if (Selection.SingleBox is MapBoxViewModel box && PlanItemOf(box) is PlanItemRef item)
     {
-      await PlanReverter.Revert(OpenSystem, Dialogs, item);
+      await PlanReverter.Revert(OpenSystem, Dialogs, Activity, item);
     }
   }
 
@@ -1332,7 +1335,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     if (Selection.SingleLine?.Link is IntegrationRef link)
     {
-      await PlanReverter.Revert(OpenSystem, Dialogs, PlanItemRef.ForLink(link));
+      await PlanReverter.Revert(OpenSystem, Dialogs, Activity, PlanItemRef.ForLink(link));
     }
   }
 
@@ -1816,7 +1819,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     try
     {
-      OpenSystem.AddIntegration(link);
+      await Activity.WriteInBackground(() => OpenSystem.AddIntegration(link));
     }
     catch (DomainRuleException exception)
     {

@@ -3,11 +3,12 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace VizArchitect.App.Desktop.ViewModels;
 
 /// <summary>
-/// Runs the slow part of a map action (a level's reload, working out a link's targets) and says
-/// when the map is busy: other map actions wait while <see cref="IsBusy"/>, and the loading bar
-/// shows once a busy stretch has gone on longer than <see cref="BarDelay"/>. One per open system,
-/// shared by its levels. Used on the UI thread; only the work given to
-/// <see cref="RunInBackground{T}"/> runs off it.
+/// Runs the slow part of a map action (a level's reload, working out a link's targets, any write
+/// to the open system) off the UI thread and says when the map is busy: other map actions wait
+/// while <see cref="IsBusy"/>, and the loading bar shows once a busy stretch has gone on longer
+/// than <see cref="BarDelay"/>. One per open system, shared by its levels. Used on the UI thread;
+/// only the work given to <see cref="RunInBackground{T}"/> and <see cref="WriteInBackground(Action)"/>
+/// runs off it.
 /// </summary>
 public sealed class MapActivity : ObservableObject
 {
@@ -72,6 +73,45 @@ public sealed class MapActivity : ObservableObject
     try
     {
       return await runner.Run(work);
+    }
+    finally
+    {
+      End();
+    }
+  }
+
+  /// <summary>
+  /// Runs a write to the open system off the UI thread, with the map busy until it ends, however it
+  /// ends. A rule's refusal comes back as the task's exception, on the calling thread. Screens hear
+  /// of the change on the UI thread, through the open system's change event.
+  /// </summary>
+  public async Task WriteInBackground(Action write)
+  {
+    Begin();
+    try
+    {
+      await runner.Run(() =>
+      {
+        write();
+        return true;
+      });
+    }
+    finally
+    {
+      End();
+    }
+  }
+
+  /// <summary>
+  /// Runs an async write to the open system (a save, a note) off the UI thread, with the map busy
+  /// until it ends, however it ends.
+  /// </summary>
+  public async Task WriteInBackground(Func<Task> write)
+  {
+    Begin();
+    try
+    {
+      await await runner.Run(write);
     }
     finally
     {

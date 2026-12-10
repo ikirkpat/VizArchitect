@@ -16,6 +16,7 @@ namespace VizArchitect.App.Desktop.ViewModels;
 public partial class PlanItemDetailsViewModel : ObservableObject
 {
   private readonly IOpenSystem openSystem;
+  private readonly MapActivity activity;
   private PaletteItemViewModel? draftItem;
   private PlanDraftPlace draftPlace = PlanDraftPlace.None;
   private MapBoxViewModel? selected;
@@ -65,9 +66,12 @@ public partial class PlanItemDetailsViewModel : ObservableObject
   /// <summary>
   /// Creates the panel for an open system.
   /// </summary>
-  public PlanItemDetailsViewModel(IOpenSystem openSystem)
+  /// <param name="openSystem">The open system.</param>
+  /// <param name="activity">The map's activity, which runs Apply's writes in the background.</param>
+  public PlanItemDetailsViewModel(IOpenSystem openSystem, MapActivity activity)
   {
     this.openSystem = openSystem;
+    this.activity = activity;
     UsesPicker = new FlowUsesPicker(openSystem);
   }
 
@@ -183,13 +187,13 @@ public partial class PlanItemDetailsViewModel : ObservableObject
   }
 
   [RelayCommand(CanExecute = nameof(CanApply))]
-  private void Apply()
+  private async Task Apply()
   {
     try
     {
       if (draftItem is not null)
       {
-        AddDraft(draftItem);
+        await activity.WriteInBackground(DraftWriteOf(draftItem));
         Clear();
         IsShown = false;
         return;
@@ -197,12 +201,12 @@ public partial class PlanItemDetailsViewModel : ObservableObject
 
       if (selectedStep is not null)
       {
-        ApplyToStep(selectedStep);
+        await activity.WriteInBackground(StepWriteOf(selectedStep));
         Error = null;
         return;
       }
 
-      ApplyToSelected();
+      await ApplyToSelected();
       Error = null;
     }
     catch (DomainRuleException exception)
@@ -267,15 +271,16 @@ public partial class PlanItemDetailsViewModel : ObservableObject
     IsShown = true;
   }
 
-  // A step keeps its place when it's edited; only what it uses and its text change.
-  private void ApplyToStep(FlowNodeDto step)
+  // A step keeps its place when it's edited; only what it uses and its text change. The write is
+  // built here, from what the panel shows, and run in the background.
+  private Action StepWriteOf(FlowNodeDto step)
   {
     FlowStepRef stepRef = step.Step!.Value;
     FlowNodeKind kind = step.StepKind ?? step.Kind;
     CodeBoxRef? uses = kind == FlowNodeKind.MemberUse ? UsesPicker.Picked ?? step.Box : null;
     string? name = kind == FlowNodeKind.InnerFunction ? step.Name : null;
     FlowStepDraft draft = new FlowStepDraft(stepRef.Member, kind, uses, OptionalTextOf(StepText), name, new FlowPlace(null, 0, null));
-    openSystem.EditFlowStep(stepRef, draft);
+    return () => openSystem.EditFlowStep(stepRef, draft);
   }
 
   private void ShowPackage(string key)
@@ -341,30 +346,50 @@ public partial class PlanItemDetailsViewModel : ObservableObject
 
   private CodeNodeKind? CodeKindShown() => draftItem is not null ? draftItem.CodeKind : selected?.CodeKind;
 
-  private void AddDraft(PaletteItemViewModel item)
+  // The draft's write, built here from what the panel shows, to run in the background.
+  private Action DraftWriteOf(PaletteItemViewModel item)
   {
+    string name = Name;
+    string version = Version;
     string? shownDescription = OptionalTextOf(Description);
     switch (item.Kind)
     {
       case PaletteItemKind.ExternalSystem:
-        openSystem.AddExternalSystem(ItemId.Parse(IdText), Name, shownDescription);
-        break;
+      {
+        ItemId id = ItemId.Parse(IdText);
+        return () => openSystem.AddExternalSystem(id, name, shownDescription);
+      }
+
       case PaletteItemKind.Component:
-        openSystem.AddComponent(ItemId.Parse(IdText), Name, shownDescription);
-        break;
+      {
+        ItemId id = ItemId.Parse(IdText);
+        return () => openSystem.AddComponent(id, name, shownDescription);
+      }
+
       case PaletteItemKind.BuildUnit:
-        openSystem.AddBuildUnit(draftPlace.ComponentId!, ItemId.Parse(IdText), Name, shownDescription, null, null);
-        break;
+      {
+        ItemId id = ItemId.Parse(IdText);
+        ItemId componentId = draftPlace.ComponentId!;
+        return () => openSystem.AddBuildUnit(componentId, id, name, shownDescription, null, null);
+      }
+
       case PaletteItemKind.ExternalPackage:
-        openSystem.AddExternalPackage(Name, Version);
-        break;
+        return () => openSystem.AddExternalPackage(name, version);
       case PaletteItemKind.MemberUse:
+      {
         FlowStepDraft draft = new FlowStepDraft(draftPlace.FlowMember!.Value, FlowNodeKind.MemberUse, UsesPicker.Picked, null, null, draftPlace.FlowPlace!.Value);
-        openSystem.AddFlowStep(draft);
-        break;
+        return () => openSystem.AddFlowStep(draft);
+      }
+
       default:
-        openSystem.AddCodeNode(draftPlace.Owner!.Value, draftPlace.Parent, item.CodeKind!.Value, KindLabel ?? item.Label, Name, shownDescription, DetailValues());
-        break;
+      {
+        CodeOwnerRef owner = draftPlace.Owner!.Value;
+        CodeKey? parent = draftPlace.Parent;
+        CodeNodeKind kind = item.CodeKind!.Value;
+        string label = KindLabel ?? item.Label;
+        IReadOnlyDictionary<string, string> details = DetailValues();
+        return () => openSystem.AddCodeNode(owner, parent, kind, label, name, shownDescription, details);
+      }
     }
   }
 
@@ -380,26 +405,34 @@ public partial class PlanItemDetailsViewModel : ObservableObject
     return CodeBoxRef.ForNode(node.Owner, parent);
   }
 
-  // A move goes first, since an edit can give the item a new key.
-  private void ApplyToSelected()
+  // A move goes first, since an edit can give the item a new key. Each write is built here, from
+  // what the panel shows, and run in the background.
+  private async Task ApplyToSelected()
   {
     CodeBoxRef node = selected!.Node!.Value;
+    string name = Name;
     if (node.Key is null)
     {
-      openSystem.EditExternalPackage(node.Owner.PackageKey!, Name, Version);
+      string packageKey = node.Owner.PackageKey!;
+      string version = Version;
+      await activity.WriteInBackground(() => openSystem.EditExternalPackage(packageKey, name, version));
       return;
     }
 
-    if (ParentText.Trim() != shownParentText)
+    string parentText = ParentText.Trim();
+    if (parentText != shownParentText)
     {
       CodeBoxRef parent = ParentBoxOf(node);
-      openSystem.MoveCodeNode(node, parent);
-      shownParentText = ParentText.Trim();
+      await activity.WriteInBackground(() => openSystem.MoveCodeNode(node, parent));
+      shownParentText = parentText;
     }
 
     if (ChangesFields())
     {
-      openSystem.EditCodeNode(node, KindLabel ?? string.Empty, Name, OptionalTextOf(Description), DetailValues());
+      string label = KindLabel ?? string.Empty;
+      string? description = OptionalTextOf(Description);
+      IReadOnlyDictionary<string, string> details = DetailValues();
+      await activity.WriteInBackground(() => openSystem.EditCodeNode(node, label, name, description, details));
     }
   }
 

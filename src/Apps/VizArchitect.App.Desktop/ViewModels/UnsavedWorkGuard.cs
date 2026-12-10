@@ -55,15 +55,18 @@ public sealed class UnsavedWorkGuard
   /// <summary>
   /// Whether the user can open, close or start a plan now. Unsaved work belongs to the plan (or
   /// actual state) it was made in, so it's saved or dropped first. Discard reads the system again
-  /// from its folder, so it's offered only for a system that's been saved.
+  /// from its folder, so it's offered only for a system that's been saved; it runs in the
+  /// background through the map's activity.
   /// </summary>
+  /// <param name="openSystem">The open system.</param>
+  /// <param name="activity">The map's activity, which runs Discard in the background.</param>
   /// <returns>
   /// True with no unsaved work, or after Discard, or after a Save that finished. False after Cancel,
   /// or a Save that failed or that the user backed out of.
   /// </returns>
   /// <exception cref="VizArchitect.Domain.Common.SystemFolderException">Discard couldn't read the folder.</exception>
   /// <exception cref="IOException">Discard couldn't read the folder.</exception>
-  public async Task<bool> ConfirmSwitchPlan(IOpenSystem openSystem)
+  public async Task<bool> ConfirmSwitchPlan(IOpenSystem openSystem, MapActivity activity)
   {
     if (!openSystem.HasUnsavedChanges)
     {
@@ -74,7 +77,7 @@ public sealed class UnsavedWorkGuard
     UnsavedChoice choice = await dialogs.AskUnsaved(canDiscard);
     if (choice == UnsavedChoice.Discard)
     {
-      openSystem.DiscardUnsavedChanges();
+      await activity.WriteInBackground(openSystem.DiscardUnsavedChanges);
       return true;
     }
 

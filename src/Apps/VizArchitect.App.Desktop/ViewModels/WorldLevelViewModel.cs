@@ -108,6 +108,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   protected override async Task<LinkEndRef?> AddItemForLink()
   {
     ExternalSystemDialogViewModel dialog = ExternalSystemDialogViewModel.ForAdd(OpenSystem);
+    dialog.Activity = Activity;
     bool isAdded = await Dialogs.ShowDialog(dialog);
     if (!isAdded || dialog.AddedId is null)
     {
@@ -180,6 +181,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   private async Task AddExternalSystem()
   {
     ExternalSystemDialogViewModel dialog = ExternalSystemDialogViewModel.ForAdd(OpenSystem);
+    dialog.Activity = Activity;
     await Dialogs.ShowDialog(dialog);
   }
 
@@ -188,6 +190,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   {
     ExternalSystemDto externalSystem = SelectedExternalSystem();
     ExternalSystemDialogViewModel dialog = ExternalSystemDialogViewModel.ForEdit(OpenSystem, externalSystem);
+    dialog.Activity = Activity;
     await Dialogs.ShowDialog(dialog);
   }
 
@@ -196,6 +199,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   {
     ExternalSystemDto externalSystem = SelectedExternalSystem();
     RenameExternalSystemDialogViewModel dialog = new RenameExternalSystemDialogViewModel(OpenSystem, externalSystem);
+    dialog.Activity = Activity;
     await Dialogs.ShowDialog(dialog);
   }
 
@@ -216,7 +220,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
       return;
     }
 
-    OpenSystem.RemoveExternalSystem(externalSystem.Id);
+    await Activity.WriteInBackground(() => OpenSystem.RemoveExternalSystem(externalSystem.Id));
   }
 
   // Delete and Backspace remove whichever is selected: a line straight away, an external system

@@ -8,7 +8,7 @@ namespace VizArchitect.App.Desktop.Tests.ViewModels;
 public class CodeLocationDialogViewModelTests
 {
   [Fact]
-  public void ForANeverSavedSystem_OffersOnlyKeepOnThisMachine()
+  public async Task ForANeverSavedSystem_OffersOnlyKeepOnThisMachine()
   {
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
@@ -17,7 +17,7 @@ public class CodeLocationDialogViewModelTests
     dialog.IsShared = true;
 
     // When
-    bool isClosing = dialog.Confirm();
+    bool isClosing = await dialog.Confirm();
 
     // Then
     Assert.False(dialog.CanShare);
