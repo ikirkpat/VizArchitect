@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Tests.Fakes;
@@ -41,6 +42,25 @@ public class LoadingBarTests
     Assert.False(isShownBeforeTheDelay);
     Assert.True(isShownAfterTheDelay);
     Assert.False(loadingBar.IsVisible);
+  }
+
+  [AvaloniaFact]
+  public void LoadingBar_HasASolidTrack_SoItShowsBeforeItsStripSlidesIn()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs, new HeldBackgroundRunner());
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithOrders(window, viewModel, dialogs);
+
+    // When
+    ProgressBar loadingBar = LoadingBarOf(window);
+
+    // Then
+    ISolidColorBrush track = Assert.IsAssignableFrom<ISolidColorBrush>(loadingBar.Background);
+    Assert.Equal(byte.MaxValue, track.Color.A);
+    Assert.Equal(1, track.Opacity);
   }
 
   [AvaloniaFact]

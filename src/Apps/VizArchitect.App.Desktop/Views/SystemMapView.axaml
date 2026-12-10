@@ -157,6 +157,7 @@
                      IsVisible="{Binding Activity.IsBarShown}"
                      IsIndeterminate="True"
                      IsHitTestVisible="False"
+                     Background="#C9DDF5"
                      VerticalAlignment="Top"
                      Height="3"
                      MinHeight="3" />
