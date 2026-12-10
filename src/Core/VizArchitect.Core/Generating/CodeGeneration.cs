@@ -72,16 +72,18 @@ public sealed class CodeGeneration
 
   private async Task RunFor(OpenSystem openSystem, IReadOnlyList<BuildUnitKey> requested, bool isRefreshAll)
   {
-    openSystem.BeginGenerating();
+    // Reading the code is slow and changes nothing, so only marking the run and applying what it
+    // read hold the open system's write gate; other writes and the heartbeat go on in between.
+    openSystem.Writes.Run(openSystem.BeginGenerating);
     try
     {
       GenerationRun run = new GenerationRun(openSystem, adapters, now());
-      await run.ReadAll(requested);
-      run.Apply(isRefreshAll);
+      await run.ReadAll(requested).ConfigureAwait(false);
+      openSystem.Writes.Run(() => run.Apply(isRefreshAll));
     }
     finally
     {
-      openSystem.EndGenerating();
+      openSystem.Writes.Run(openSystem.EndGenerating);
     }
   }
 

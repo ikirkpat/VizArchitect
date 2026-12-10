@@ -19,7 +19,10 @@ namespace VizArchitect.Core.ApiAdapters;
 /// <summary>
 /// <see cref="IOpenSystem"/> over Core's <see cref="OpenSystem"/>: each edit becomes one of Core's
 /// change classes passed to <see cref="OpenSystem.Apply"/>, reads come back as DTOs, and Core's
-/// change event is raised again with only the ID change screens need.
+/// change event is raised again with only the ID change screens need. Safe to call from any
+/// thread: every write waits its turn at <see cref="OpenSystem.Writes"/>, async writes run on the
+/// thread pool, reads come from a snapshot taken after each write, and the events are raised on the
+/// thread that created it.
 /// </summary>
 public sealed partial class OpenSystemApi : IOpenSystem
 {
@@ -53,6 +56,7 @@ public sealed partial class OpenSystemApi : IOpenSystem
   private readonly Planning.PlanningHelpFinder planningHelp;
   private volatile ReadSnapshot snapshot;
   private volatile MovePreparation? lastMove;
+  private readonly SynchronizationContext? ownerContext;
 
   /// <summary>
   /// Wraps an open system.
@@ -67,6 +71,7 @@ public sealed partial class OpenSystemApi : IOpenSystem
     this.planningHelp = planningHelp ?? new Planning.PlanningHelpFinder(Array.Empty<ICodePlanningHelp>());
     this.codeAdapters = codeAdapters;
     this.disk = disk;
+    ownerContext = SynchronizationContext.Current;
     generation = new CodeGeneration(codeAdapters, () => DateTimeOffset.Now);
     snapshot = ReadSnapshot.Of(openSystem, disk);
     openSystem.Changed += OnOpenSystemChanged;
@@ -84,7 +89,14 @@ public sealed partial class OpenSystemApi : IOpenSystem
   public event EventHandler? NotesChanged;
 
   /// <inheritdoc />
-  public SystemDto Current => SystemMapper.ToDto(ShownSystem, openSystem.MarkedNew, openSystem.PlannedView);
+  public SystemDto Current
+  {
+    get
+    {
+      ReadSnapshot read = snapshot;
+      return SystemMapper.ToDto(read.Shown, read.MarkedNew, read.Planned);
+    }
+  }
 
   /// <inheritdoc />
   public bool IsGenerating => openSystem.IsGenerating;
@@ -214,127 +226,163 @@ public sealed partial class OpenSystemApi : IOpenSystem
   /// <inheritdoc />
   public void EditSystemDetails(ItemId id, string name, string? description)
   {
-    Planning.PlanItemRef item = Planning.PlanItemRef.ForSystem(ShownSystem.Id);
-    ApplyEdit(new EditSystemDetailsChange(id, name, description), Planning.PlanEditKind.Edit, item, DetailsFields(id, name, description));
+    openSystem.Writes.Run(() =>
+    {
+      Planning.PlanItemRef item = Planning.PlanItemRef.ForSystem(ShownSystem.Id);
+      ApplyEdit(new EditSystemDetailsChange(id, name, description), Planning.PlanEditKind.Edit, item, DetailsFields(id, name, description));
+    });
   }
 
   /// <inheritdoc />
-  public void SetCodeGrouping(CodeGrouping grouping) => openSystem.Apply(new SetCodeGroupingChange(grouping));
+  public void SetCodeGrouping(CodeGrouping grouping) => openSystem.Writes.Run(() => openSystem.Apply(new SetCodeGroupingChange(grouping)));
 
   /// <inheritdoc />
   public void AddExternalSystem(ItemId id, string name, string? description)
   {
-    Planning.PlanItemRef item = Planning.PlanItemRef.ForExternalSystem(id);
-    ApplyEdit(new AddExternalSystemChange(id, name, description), Planning.PlanEditKind.Add, item, DetailsFields(id, name, description));
+    openSystem.Writes.Run(() =>
+    {
+      Planning.PlanItemRef item = Planning.PlanItemRef.ForExternalSystem(id);
+      ApplyEdit(new AddExternalSystemChange(id, name, description), Planning.PlanEditKind.Add, item, DetailsFields(id, name, description));
+    });
   }
 
   /// <inheritdoc />
   public void AddPackageGroup(ItemId id, string name, string? description, IReadOnlyList<string> packageNames, CodeScopeRef? home)
   {
-    GroupHome? groupHome = SystemMapper.ToHome(home);
-    if (openSystem.OpenPlanPlace is not Planning.PlanPlace planPlace)
+    openSystem.Writes.Run(() =>
     {
-      openSystem.Apply(new AddPackageGroupChange(id, name, description, packageNames, groupHome));
-      return;
-    }
+      GroupHome? groupHome = SystemMapper.ToHome(home);
+      if (openSystem.OpenPlanPlace is not Planning.PlanPlace planPlace)
+      {
+        openSystem.Apply(new AddPackageGroupChange(id, name, description, packageNames, groupHome));
+        return;
+      }
 
-    // One entry for the group and one per package it holds (decision D2), made as one step.
-    Planning.PlanItemRef group = Planning.PlanItemRef.ForPackageGroup(id);
-    List<Planning.PlanEdit> edits = new List<Planning.PlanEdit>
-    {
-      new Planning.PlanEdit(Planning.PlanEditKind.Add, group, DetailsFields(id, name, description)),
-    };
-    edits.AddRange(packageNames.Select(packageName => MembershipEdit(packageName, id)));
-    ChangeSummary summary = ChangeSummary.ForMany(ChangeAction.Grouped, ItemKind.ExternalPackage, packageNames, name);
-    openSystem.Apply(new SetPlanEntryChange(planPlace, edits, openSystem.Clock, summary));
+      // One entry for the group and one per package it holds (decision D2), made as one step.
+      Planning.PlanItemRef group = Planning.PlanItemRef.ForPackageGroup(id);
+      List<Planning.PlanEdit> edits = new List<Planning.PlanEdit>
+      {
+        new Planning.PlanEdit(Planning.PlanEditKind.Add, group, DetailsFields(id, name, description)),
+      };
+      edits.AddRange(packageNames.Select(packageName => MembershipEdit(packageName, id)));
+      ChangeSummary summary = ChangeSummary.ForMany(ChangeAction.Grouped, ItemKind.ExternalPackage, packageNames, name);
+      openSystem.Apply(new SetPlanEntryChange(planPlace, edits, openSystem.Clock, summary));
+    });
   }
 
   /// <inheritdoc />
   public void RemoveItems(IReadOnlyList<Api.PlanItemRef> items)
   {
-    List<Planning.PlanItemRef> domainItems = items.Select(PlanMapper.ToDomain).ToList();
-    if (openSystem.OpenPlanPlace is Planning.PlanPlace planPlace)
+    openSystem.Writes.Run(() =>
     {
-      SoftwareSystem shown = ShownSystem;
-      List<string> names = domainItems.Select(item => Planning.PlanItemNames.Of(item, shown)).ToList();
-      List<Planning.PlanEdit> edits = domainItems
-        .Select(item => new Planning.PlanEdit(Planning.PlanEditKind.Remove, item, NoFields))
-        .ToList();
-      ChangeSummary summary = ChangeSummary.ForMany(ChangeAction.Removed, CommonKindOf(domainItems), names);
-      openSystem.Apply(new SetPlanEntryChange(planPlace, edits, openSystem.Clock, summary));
-      return;
-    }
+      List<Planning.PlanItemRef> domainItems = items.Select(PlanMapper.ToDomain).ToList();
+      if (openSystem.OpenPlanPlace is Planning.PlanPlace planPlace)
+      {
+        SoftwareSystem shown = ShownSystem;
+        List<string> names = domainItems.Select(item => Planning.PlanItemNames.Of(item, shown)).ToList();
+        List<Planning.PlanEdit> edits = domainItems
+          .Select(item => new Planning.PlanEdit(Planning.PlanEditKind.Remove, item, NoFields))
+          .ToList();
+        ChangeSummary summary = ChangeSummary.ForMany(ChangeAction.Removed, CommonKindOf(domainItems), names);
+        openSystem.Apply(new SetPlanEntryChange(planPlace, edits, openSystem.Clock, summary));
+        return;
+      }
 
-    RemoveItemsChange change = new RemoveItemsChange(domainItems);
-    openSystem.Apply(change);
-    if (change.Refused.Count > 0)
-    {
-      throw new DomainRuleException(string.Join(Environment.NewLine, change.Refused));
-    }
+      RemoveItemsChange change = new RemoveItemsChange(domainItems);
+      openSystem.Apply(change);
+      if (change.Refused.Count > 0)
+      {
+        throw new DomainRuleException(string.Join(Environment.NewLine, change.Refused));
+      }
+    });
   }
 
   /// <inheritdoc />
   public void RemovePackageGroup(ItemId id)
   {
-    ApplyEdit(new RemovePackageGroupChange(id), Planning.PlanEditKind.Remove, Planning.PlanItemRef.ForPackageGroup(id), NoFields);
+    openSystem.Writes.Run(() =>
+    {
+      ApplyEdit(new RemovePackageGroupChange(id), Planning.PlanEditKind.Remove, Planning.PlanItemRef.ForPackageGroup(id), NoFields);
+    });
   }
 
   /// <inheritdoc />
   public void EditPackageGroup(ItemId currentId, ItemId id, string name, string? description)
   {
-    Planning.PlanItemRef item = Planning.PlanItemRef.ForPackageGroup(currentId);
-    ApplyEdit(new EditPackageGroupChange(currentId, id, name, description), Planning.PlanEditKind.Edit, item, DetailsFields(id, name, description));
+    openSystem.Writes.Run(() =>
+    {
+      Planning.PlanItemRef item = Planning.PlanItemRef.ForPackageGroup(currentId);
+      ApplyEdit(new EditPackageGroupChange(currentId, id, name, description), Planning.PlanEditKind.Edit, item, DetailsFields(id, name, description));
+    });
   }
 
   /// <inheritdoc />
   public void MovePackagesToGroup(IReadOnlyList<string> packageNames, ItemId? groupId, CodeScopeRef? home)
   {
-    GroupHome? groupHome = SystemMapper.ToHome(home);
-    MovePackagesToGroupChange change = new MovePackagesToGroupChange(packageNames, groupId, groupHome);
-    if (openSystem.OpenPlanPlace is not Planning.PlanPlace planPlace)
+    openSystem.Writes.Run(() =>
     {
-      openSystem.Apply(change);
-      return;
-    }
+      GroupHome? groupHome = SystemMapper.ToHome(home);
+      MovePackagesToGroupChange change = new MovePackagesToGroupChange(packageNames, groupId, groupHome);
+      if (openSystem.OpenPlanPlace is not Planning.PlanPlace planPlace)
+      {
+        openSystem.Apply(change);
+        return;
+      }
 
-    // One membership entry per package (decision D2), made as one step, summed up as the move is.
-    List<Planning.PlanEdit> edits = packageNames.Select(packageName => MembershipEdit(packageName, groupId)).ToList();
-    SoftwareSystem shown = openSystem.PlannedView?.Shown ?? openSystem.System;
-    change.ApplyTo(shown.Copy());
-    openSystem.Apply(new SetPlanEntryChange(planPlace, edits, openSystem.Clock, change.Summary));
+      // One membership entry per package (decision D2), made as one step, summed up as the move is.
+      List<Planning.PlanEdit> edits = packageNames.Select(packageName => MembershipEdit(packageName, groupId)).ToList();
+      SoftwareSystem shown = openSystem.PlannedView?.Shown ?? openSystem.System;
+      change.ApplyTo(shown.Copy());
+      openSystem.Apply(new SetPlanEntryChange(planPlace, edits, openSystem.Clock, change.Summary));
+    });
   }
 
   /// <inheritdoc />
   public void EditExternalSystem(ItemId currentId, ItemId id, string name, string? description)
   {
-    Planning.PlanItemRef item = Planning.PlanItemRef.ForExternalSystem(currentId);
-    ApplyEdit(new EditExternalSystemChange(currentId, id, name, description), Planning.PlanEditKind.Edit, item, DetailsFields(id, name, description));
+    openSystem.Writes.Run(() =>
+    {
+      Planning.PlanItemRef item = Planning.PlanItemRef.ForExternalSystem(currentId);
+      ApplyEdit(new EditExternalSystemChange(currentId, id, name, description), Planning.PlanEditKind.Edit, item, DetailsFields(id, name, description));
+    });
   }
 
   /// <inheritdoc />
   public void RemoveExternalSystem(ItemId id)
   {
-    ApplyEdit(new RemoveExternalSystemChange(id), Planning.PlanEditKind.Remove, Planning.PlanItemRef.ForExternalSystem(id), NoFields);
+    openSystem.Writes.Run(() =>
+    {
+      ApplyEdit(new RemoveExternalSystemChange(id), Planning.PlanEditKind.Remove, Planning.PlanItemRef.ForExternalSystem(id), NoFields);
+    });
   }
 
   /// <inheritdoc />
   public void AddComponent(ItemId id, string name, string? description)
   {
-    Planning.PlanItemRef item = Planning.PlanItemRef.ForComponent(id);
-    ApplyEdit(new AddComponentChange(id, name, description), Planning.PlanEditKind.Add, item, DetailsFields(id, name, description));
+    openSystem.Writes.Run(() =>
+    {
+      Planning.PlanItemRef item = Planning.PlanItemRef.ForComponent(id);
+      ApplyEdit(new AddComponentChange(id, name, description), Planning.PlanEditKind.Add, item, DetailsFields(id, name, description));
+    });
   }
 
   /// <inheritdoc />
   public void EditComponent(ItemId currentId, ItemId id, string name, string? description)
   {
-    Planning.PlanItemRef item = Planning.PlanItemRef.ForComponent(currentId);
-    ApplyEdit(new EditComponentChange(currentId, id, name, description), Planning.PlanEditKind.Edit, item, DetailsFields(id, name, description));
+    openSystem.Writes.Run(() =>
+    {
+      Planning.PlanItemRef item = Planning.PlanItemRef.ForComponent(currentId);
+      ApplyEdit(new EditComponentChange(currentId, id, name, description), Planning.PlanEditKind.Edit, item, DetailsFields(id, name, description));
+    });
   }
 
   /// <inheritdoc />
   public void RemoveComponent(ItemId id)
   {
-    ApplyEdit(new RemoveComponentChange(id), Planning.PlanEditKind.Remove, Planning.PlanItemRef.ForComponent(id), NoFields);
+    openSystem.Writes.Run(() =>
+    {
+      ApplyEdit(new RemoveComponentChange(id), Planning.PlanEditKind.Remove, Planning.PlanItemRef.ForComponent(id), NoFields);
+    });
   }
 
   /// <inheritdoc />
@@ -346,11 +394,14 @@ public sealed partial class OpenSystemApi : IOpenSystem
     CodePath? codePath,
     ItemId? languageAdapterId)
   {
-    RequireKnownAdapter(languageAdapterId);
+    openSystem.Writes.Run(() =>
+    {
+      RequireKnownAdapter(languageAdapterId);
 
-    AddBuildUnitChange change = new AddBuildUnitChange(componentId, id, name, description, codePath, languageAdapterId);
-    Planning.PlanItemRef item = Planning.PlanItemRef.ForBuildUnit(componentId, id);
-    ApplyEdit(change, Planning.PlanEditKind.Add, item, BuildUnitFields(id, name, description, codePath, languageAdapterId));
+      AddBuildUnitChange change = new AddBuildUnitChange(componentId, id, name, description, codePath, languageAdapterId);
+      Planning.PlanItemRef item = Planning.PlanItemRef.ForBuildUnit(componentId, id);
+      ApplyEdit(change, Planning.PlanEditKind.Add, item, BuildUnitFields(id, name, description, codePath, languageAdapterId));
+    });
   }
 
   /// <inheritdoc />
@@ -363,54 +414,73 @@ public sealed partial class OpenSystemApi : IOpenSystem
     CodePath? codePath,
     ItemId? languageAdapterId)
   {
-    RequireKnownAdapter(languageAdapterId);
+    openSystem.Writes.Run(() =>
+    {
+      RequireKnownAdapter(languageAdapterId);
 
-    EditBuildUnitChange change = new EditBuildUnitChange(
-      componentId,
-      currentId,
-      id,
-      name,
-      description,
-      codePath,
-      languageAdapterId);
+      EditBuildUnitChange change = new EditBuildUnitChange(
+        componentId,
+        currentId,
+        id,
+        name,
+        description,
+        codePath,
+        languageAdapterId);
 
-    Planning.PlanItemRef item = Planning.PlanItemRef.ForBuildUnit(componentId, currentId);
-    ApplyEdit(change, Planning.PlanEditKind.Edit, item, BuildUnitFields(id, name, description, codePath, languageAdapterId));
+      Planning.PlanItemRef item = Planning.PlanItemRef.ForBuildUnit(componentId, currentId);
+      ApplyEdit(change, Planning.PlanEditKind.Edit, item, BuildUnitFields(id, name, description, codePath, languageAdapterId));
+    });
   }
 
   /// <inheritdoc />
   public Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits)
   {
     List<BuildUnitKey> keys = buildUnits.Select(SystemMapper.ToDomain).ToList();
-    return generation.Run(openSystem, keys);
+    return Task.Run(() => generation.Run(openSystem, keys));
   }
 
   /// <inheritdoc />
-  public Task RefreshAllCode() => generation.RunAll(openSystem);
+  public Task RefreshAllCode() => Task.Run(() => generation.RunAll(openSystem));
 
   /// <inheritdoc />
   public void RemoveBuildUnit(ItemId componentId, ItemId id)
   {
-    Planning.PlanItemRef item = Planning.PlanItemRef.ForBuildUnit(componentId, id);
-    ApplyEdit(new RemoveBuildUnitChange(componentId, id), Planning.PlanEditKind.Remove, item, NoFields);
+    openSystem.Writes.Run(() =>
+    {
+      Planning.PlanItemRef item = Planning.PlanItemRef.ForBuildUnit(componentId, id);
+      ApplyEdit(new RemoveBuildUnitChange(componentId, id), Planning.PlanEditKind.Remove, item, NoFields);
+    });
   }
 
   /// <inheritdoc />
   public void AddIntegration(IntegrationRef link)
   {
-    Integration integration = SystemMapper.ToDomain(link);
-    ApplyEdit(new AddIntegrationChange(integration), Planning.PlanEditKind.Add, Planning.PlanItemRef.ForLink(integration), NoFields);
+    openSystem.Writes.Run(() =>
+    {
+      Integration integration = SystemMapper.ToDomain(link);
+      ApplyEdit(new AddIntegrationChange(integration), Planning.PlanEditKind.Add, Planning.PlanItemRef.ForLink(integration), NoFields);
+    });
   }
 
   /// <inheritdoc />
   public void RemoveIntegration(IntegrationRef link)
   {
-    Integration integration = SystemMapper.ToDomain(link);
-    ApplyEdit(new RemoveIntegrationChange(integration), Planning.PlanEditKind.Remove, Planning.PlanItemRef.ForLink(integration), NoFields);
+    openSystem.Writes.Run(() =>
+    {
+      Integration integration = SystemMapper.ToDomain(link);
+      ApplyEdit(new RemoveIntegrationChange(integration), Planning.PlanEditKind.Remove, Planning.PlanItemRef.ForLink(integration), NoFields);
+    });
   }
 
   /// <inheritdoc />
-  public IReadOnlyList<PlanDto> Plans => openSystem.System.Plans.Select(plan => PlanMapper.ToDto(plan, openSystem.FolderPath)).ToList();
+  public IReadOnlyList<PlanDto> Plans
+  {
+    get
+    {
+      ReadSnapshot read = snapshot;
+      return read.Plans.Select(plan => PlanMapper.ToDto(plan, read.FolderPath)).ToList();
+    }
+  }
 
   /// <inheritdoc />
   public ItemId? OpenPlanId => openSystem.OpenPlanId;
@@ -423,7 +493,7 @@ public sealed partial class OpenSystemApi : IOpenSystem
   {
     get
     {
-      if (openSystem.PlannedView is not Planning.PlannedSystem planned)
+      if (snapshot.Planned is not Planning.PlannedSystem planned)
       {
         return Array.Empty<PlanChangeDto>();
       }
@@ -449,71 +519,89 @@ public sealed partial class OpenSystemApi : IOpenSystem
   /// <inheritdoc />
   public void StartPlan(ItemId id, string title, string? description, IReadOnlyList<string> links, string? filePath = null)
   {
-    Planning.PlanPlace? place = null;
-    if (filePath is not null)
+    openSystem.Writes.Run(() =>
     {
-      string fullPath = Path.GetFullPath(filePath);
-      place = Planning.PlanPlace.AtFile(fullPath);
-    }
+      Planning.PlanPlace? place = null;
+      if (filePath is not null)
+      {
+        string fullPath = Path.GetFullPath(filePath);
+        place = Planning.PlanPlace.AtFile(fullPath);
+      }
 
-    StartPlanChange change = new StartPlanChange(id, title, description, links, openSystem.Clock, place);
-    openSystem.Apply(change);
-    openSystem.OpenPlan(change.Place);
+      StartPlanChange change = new StartPlanChange(id, title, description, links, openSystem.Clock, place);
+      openSystem.Apply(change);
+      openSystem.OpenPlan(change.Place);
+    });
   }
 
   /// <inheritdoc />
   public void EditPlan(PlanRef plan, ItemId id, string title, string? description, IReadOnlyList<string> links)
   {
-    Planning.PlanPlace place = PlanMapper.ToDomain(plan);
-    EditPlanChange change = new EditPlanChange(place, id, title, description, links, openSystem.Clock);
-    openSystem.Apply(change);
+    openSystem.Writes.Run(() =>
+    {
+      Planning.PlanPlace place = PlanMapper.ToDomain(plan);
+      EditPlanChange change = new EditPlanChange(place, id, title, description, links, openSystem.Clock);
+      openSystem.Apply(change);
+    });
   }
 
   /// <inheritdoc />
   public void DeletePlan(PlanRef plan)
   {
-    Planning.PlanPlace place = PlanMapper.ToDomain(plan);
-    openSystem.Apply(new DeletePlanChange(place));
+    openSystem.Writes.Run(() =>
+    {
+      Planning.PlanPlace place = PlanMapper.ToDomain(plan);
+      openSystem.Apply(new DeletePlanChange(place));
+    });
   }
 
   /// <inheritdoc />
   public void OpenPlan(PlanRef plan)
   {
-    Planning.PlanPlace place = PlanMapper.ToDomain(plan);
-    openSystem.OpenPlan(place);
+    openSystem.Writes.Run(() =>
+    {
+      Planning.PlanPlace place = PlanMapper.ToDomain(plan);
+      openSystem.OpenPlan(place);
+    });
   }
 
   /// <inheritdoc />
-  public Task OpenPlanFile(string planFilePath) => openSystem.OpenPlanFile(planFilePath);
+  public Task OpenPlanFile(string planFilePath) => InBackground(() => openSystem.OpenPlanFile(planFilePath));
 
   /// <inheritdoc />
-  public Task SavePlanAs(string planFilePath, string? folderPath) => openSystem.SavePlanAs(planFilePath, folderPath);
+  public Task SavePlanAs(string planFilePath, string? folderPath) => InBackground(() => openSystem.SavePlanAs(planFilePath, folderPath));
 
   /// <inheritdoc />
-  public void ClosePlan() => openSystem.ClosePlan();
+  public void ClosePlan() => openSystem.Writes.Run(() => openSystem.ClosePlan());
 
   /// <inheritdoc />
-  public void DiscardUnsavedChanges() => openSystem.DiscardUnsavedChanges();
+  public void DiscardUnsavedChanges() => openSystem.Writes.Run(() => openSystem.DiscardUnsavedChanges());
 
   /// <inheritdoc />
   public void RevertPlanItem(PlanItemRef item)
   {
-    if (openSystem.OpenPlanPlace is not Planning.PlanPlace planPlace)
+    openSystem.Writes.Run(() =>
     {
-      throw new DomainRuleException(OpenAPlanToRevertReason);
-    }
+      if (openSystem.OpenPlanPlace is not Planning.PlanPlace planPlace)
+      {
+        throw new DomainRuleException(OpenAPlanToRevertReason);
+      }
 
-    openSystem.Apply(new RevertPlanItemChange(planPlace, PlanMapper.ToDomain(item), openSystem.Clock));
+      openSystem.Apply(new RevertPlanItemChange(planPlace, PlanMapper.ToDomain(item), openSystem.Clock));
+    });
   }
 
   /// <inheritdoc />
   public void MoveBuildUnit(ItemId componentId, ItemId id, ItemId toComponentId)
   {
-    BuildUnit buildUnit = ShownSystem.BuildUnitWithId(componentId, id);
-    Dictionary<string, string?> fields = BuildUnitFields(id, buildUnit.Name, buildUnit.Description, buildUnit.CodePath, buildUnit.LanguageAdapterId)
-      .ToDictionary(field => field.Key, field => field.Value);
-    fields[Planning.PlanFields.ComponentId] = toComponentId.Value;
-    ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, Planning.PlanItemRef.ForBuildUnit(componentId, id), fields);
+    openSystem.Writes.Run(() =>
+    {
+      BuildUnit buildUnit = ShownSystem.BuildUnitWithId(componentId, id);
+      Dictionary<string, string?> fields = BuildUnitFields(id, buildUnit.Name, buildUnit.Description, buildUnit.CodePath, buildUnit.LanguageAdapterId)
+        .ToDictionary(field => field.Key, field => field.Value);
+      fields[Planning.PlanFields.ComponentId] = toComponentId.Value;
+      ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, Planning.PlanItemRef.ForBuildUnit(componentId, id), fields);
+    });
   }
 
   /// <inheritdoc />
@@ -526,13 +614,16 @@ public sealed partial class OpenSystemApi : IOpenSystem
     string? description,
     IReadOnlyDictionary<string, string> details)
   {
-    CodeOwner codeOwner = SystemMapper.ToDomain(owner);
-    ItemId? adapterId = AdapterIdOf(codeOwner);
-    IReadOnlyCollection<CodeKey> knownTypes = ShownSystem.TypeKeys();
-    CodeKey key = planningHelp.KeyFor(adapterId, parent, kind, kindLabel, name, details, knownTypes);
-    string shownName = planningHelp.NameFor(adapterId, kind, kindLabel, name, details);
-    Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(kind), codeOwner, key);
-    ApplyPlanOnlyEdit(Planning.PlanEditKind.Add, item, CodeNodeFields(key, kindLabel, shownName, description, parent, details, null));
+    openSystem.Writes.Run(() =>
+    {
+      CodeOwner codeOwner = SystemMapper.ToDomain(owner);
+      ItemId? adapterId = AdapterIdOf(codeOwner);
+      IReadOnlyCollection<CodeKey> knownTypes = ShownSystem.TypeKeys();
+      CodeKey key = planningHelp.KeyFor(adapterId, parent, kind, kindLabel, name, details, knownTypes);
+      string shownName = planningHelp.NameFor(adapterId, kind, kindLabel, name, details);
+      Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(kind), codeOwner, key);
+      ApplyPlanOnlyEdit(Planning.PlanEditKind.Add, item, CodeNodeFields(key, kindLabel, shownName, description, parent, details, null));
+    });
   }
 
   /// <inheritdoc />
@@ -543,82 +634,109 @@ public sealed partial class OpenSystemApi : IOpenSystem
     string? description,
     IReadOnlyDictionary<string, string> details)
   {
-    (CodeOwner owner, CodeNode current) = ShownCodeNode(node);
-    CodeKey? parent = current.ParentIn(ShownSystem.CodeGrouping);
-    ItemId? adapterId = AdapterIdOf(owner);
-    string shownName = planningHelp.NameFor(adapterId, current.Kind, kindLabel, name, details);
-    CodeKey key = current.Key;
-    if (ChangesItsKey(current, kindLabel, shownName, details))
+    openSystem.Writes.Run(() =>
     {
-      IReadOnlyCollection<CodeKey> knownTypes = ShownSystem.TypeKeys();
-      key = planningHelp.KeyFor(adapterId, parent, current.Kind, kindLabel, name, details, knownTypes);
-    }
+      (CodeOwner owner, CodeNode current) = ShownCodeNode(node);
+      CodeKey? parent = current.ParentIn(ShownSystem.CodeGrouping);
+      ItemId? adapterId = AdapterIdOf(owner);
+      string shownName = planningHelp.NameFor(adapterId, current.Kind, kindLabel, name, details);
+      CodeKey key = current.Key;
+      if (ChangesItsKey(current, kindLabel, shownName, details))
+      {
+        IReadOnlyCollection<CodeKey> knownTypes = ShownSystem.TypeKeys();
+        key = planningHelp.KeyFor(adapterId, parent, current.Kind, kindLabel, name, details, knownTypes);
+      }
 
-    Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(current.Kind), owner, current.Key);
-    IReadOnlyDictionary<string, string?> fields = CodeNodeFields(key, kindLabel, shownName, description, parent, details, current.Details);
-    ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, item, WithOwnerFields(fields, owner));
+      Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(current.Kind), owner, current.Key);
+      IReadOnlyDictionary<string, string?> fields = CodeNodeFields(key, kindLabel, shownName, description, parent, details, current.Details);
+      ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, item, WithOwnerFields(fields, owner));
+    });
   }
 
   /// <inheritdoc />
   public void RemoveCodeNode(CodeBoxRef node)
   {
-    (CodeOwner owner, CodeNode current) = ShownCodeNode(node);
-    Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(current.Kind), owner, current.Key);
-    ApplyPlanOnlyEdit(Planning.PlanEditKind.Remove, item, NoFields);
+    openSystem.Writes.Run(() =>
+    {
+      (CodeOwner owner, CodeNode current) = ShownCodeNode(node);
+      Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(current.Kind), owner, current.Key);
+      ApplyPlanOnlyEdit(Planning.PlanEditKind.Remove, item, NoFields);
+    });
   }
 
   /// <inheritdoc />
   public void AddFlowStep(FlowStepDraft draft)
   {
-    (CodeOwner owner, CodeNode member) = ShownCodeNode(draft.Member);
-    string key = PlannedStepKeyPrefix + Guid.NewGuid().ToString(PlannedStepKeyFormat)[..PlannedStepKeyLength];
-    Planning.PlanItemRef item = Planning.PlanItemRef.ForFlowStep(owner, member.Key, key);
-    FlowStepPlace place = new FlowStepPlace(draft.Place.Parent, draft.Place.Branch, draft.Place.After);
-    ApplyPlanOnlyEdit(Planning.PlanEditKind.Add, item, StepFields(draft, place));
+    openSystem.Writes.Run(() =>
+    {
+      (CodeOwner owner, CodeNode member) = ShownCodeNode(draft.Member);
+      string key = PlannedStepKeyPrefix + Guid.NewGuid().ToString(PlannedStepKeyFormat)[..PlannedStepKeyLength];
+      Planning.PlanItemRef item = Planning.PlanItemRef.ForFlowStep(owner, member.Key, key);
+      FlowStepPlace place = new FlowStepPlace(draft.Place.Parent, draft.Place.Branch, draft.Place.After);
+      ApplyPlanOnlyEdit(Planning.PlanEditKind.Add, item, StepFields(draft, place));
+    });
   }
 
   /// <inheritdoc />
   public void EditFlowStep(FlowStepRef step, FlowStepDraft draft)
   {
-    (Planning.PlanItemRef item, _, FlowStepPlace place) = ShownFlowStep(step);
-    ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, item, StepFields(draft, place));
+    openSystem.Writes.Run(() =>
+    {
+      (Planning.PlanItemRef item, _, FlowStepPlace place) = ShownFlowStep(step);
+      ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, item, StepFields(draft, place));
+    });
   }
 
   /// <inheritdoc />
   public void MoveFlowStep(FlowStepRef step, FlowPlace place)
   {
-    (Planning.PlanItemRef item, FlowStep current, _) = ShownFlowStep(step);
-    FlowStepPlace newPlace = new FlowStepPlace(place.Parent, place.Branch, place.After);
-    IReadOnlyDictionary<string, string?> fields = FlowStepEntry.FieldsFor(current.Kind, current.Uses, current.Text, current.Name, newPlace);
-    ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, item, fields);
+    openSystem.Writes.Run(() =>
+    {
+      (Planning.PlanItemRef item, FlowStep current, _) = ShownFlowStep(step);
+      FlowStepPlace newPlace = new FlowStepPlace(place.Parent, place.Branch, place.After);
+      IReadOnlyDictionary<string, string?> fields = FlowStepEntry.FieldsFor(current.Kind, current.Uses, current.Text, current.Name, newPlace);
+      ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, item, fields);
+    });
   }
 
   /// <inheritdoc />
   public void RemoveFlowStep(FlowStepRef step)
   {
-    (Planning.PlanItemRef item, _, _) = ShownFlowStep(step);
-    ApplyPlanOnlyEdit(Planning.PlanEditKind.Remove, item, NoFields);
+    openSystem.Writes.Run(() =>
+    {
+      (Planning.PlanItemRef item, _, _) = ShownFlowStep(step);
+      ApplyPlanOnlyEdit(Planning.PlanEditKind.Remove, item, NoFields);
+    });
   }
 
   /// <inheritdoc />
   public void AddExternalPackage(string name, string version)
   {
-    Planning.PlanItemRef item = Planning.PlanItemRef.ForPackage(ExternalPackage.KeyOf(name.Trim(), version.Trim()));
-    ApplyPlanOnlyEdit(Planning.PlanEditKind.Add, item, PackageFields(name, version));
+    openSystem.Writes.Run(() =>
+    {
+      Planning.PlanItemRef item = Planning.PlanItemRef.ForPackage(ExternalPackage.KeyOf(name.Trim(), version.Trim()));
+      ApplyPlanOnlyEdit(Planning.PlanEditKind.Add, item, PackageFields(name, version));
+    });
   }
 
   /// <inheritdoc />
   public void EditExternalPackage(string key, string name, string version)
   {
-    Dictionary<string, string?> fields = PackageFields(name, version).ToDictionary(field => field.Key, field => field.Value);
-    fields[Planning.PlanFields.Id] = ExternalPackage.KeyOf(name.Trim(), version.Trim());
-    ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, Planning.PlanItemRef.ForPackage(key), fields);
+    openSystem.Writes.Run(() =>
+    {
+      Dictionary<string, string?> fields = PackageFields(name, version).ToDictionary(field => field.Key, field => field.Value);
+      fields[Planning.PlanFields.Id] = ExternalPackage.KeyOf(name.Trim(), version.Trim());
+      ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, Planning.PlanItemRef.ForPackage(key), fields);
+    });
   }
 
   /// <inheritdoc />
   public void RemoveExternalPackage(string key)
   {
-    ApplyPlanOnlyEdit(Planning.PlanEditKind.Remove, Planning.PlanItemRef.ForPackage(key), NoFields);
+    openSystem.Writes.Run(() =>
+    {
+      ApplyPlanOnlyEdit(Planning.PlanEditKind.Remove, Planning.PlanItemRef.ForPackage(key), NoFields);
+    });
   }
 
   /// <inheritdoc />
@@ -681,54 +799,66 @@ public sealed partial class OpenSystemApi : IOpenSystem
   }
 
   /// <inheritdoc />
-  public async Task StartThread(ThreadPlaceDto place, string text)
+  public Task StartThread(ThreadPlaceDto place, string text)
   {
-    ReadSnapshot read = RequirePlanForNotes();
-    ThreadResolver resolver = read.Resolver;
-    ThreadPlace asNamed = ThreadMapper.PlaceOf(place);
-    ThreadPlace domainPlace = resolver.Normalized(asNamed);
-    RequireFound(resolver, domainPlace);
-    await openSystem.Notes.Start(domainPlace, text);
+    return InBackground(async () =>
+    {
+      ReadSnapshot read = RequirePlanForNotes();
+      ThreadResolver resolver = read.Resolver;
+      ThreadPlace asNamed = ThreadMapper.PlaceOf(place);
+      ThreadPlace domainPlace = resolver.Normalized(asNamed);
+      RequireFound(resolver, domainPlace);
+      await openSystem.Notes.Start(domainPlace, text);
+    });
   }
 
   /// <inheritdoc />
-  public async Task Reply(string threadId, string text)
+  public Task Reply(string threadId, string text)
   {
-    RequireCurrentThread(threadId);
-    await openSystem.Notes.Reply(threadId, text);
+    return InBackground(async () =>
+    {
+      RequireCurrentThread(threadId);
+      await openSystem.Notes.Reply(threadId, text);
+    });
   }
 
   /// <inheritdoc />
-  public async Task EditNote(string threadId, string noteId, string text)
+  public Task EditNote(string threadId, string noteId, string text)
   {
-    RequireCurrentThread(threadId);
-    await openSystem.Notes.Edit(threadId, noteId, text);
+    return InBackground(async () =>
+    {
+      RequireCurrentThread(threadId);
+      await openSystem.Notes.Edit(threadId, noteId, text);
+    });
   }
 
   /// <inheritdoc />
-  public async Task RemoveNote(string threadId, string noteId)
+  public Task RemoveNote(string threadId, string noteId)
   {
-    RequireCurrentThread(threadId);
-    await openSystem.Notes.Remove(threadId, noteId);
+    return InBackground(async () =>
+    {
+      RequireCurrentThread(threadId);
+      await openSystem.Notes.Remove(threadId, noteId);
+    });
   }
 
   /// <inheritdoc />
-  public Task Save(string? folderPath) => openSystem.Save(folderPath);
+  public Task Save(string? folderPath) => InBackground(() => openSystem.Save(folderPath));
 
   /// <inheritdoc />
-  public Task SetMachineCodeLocation(string absolutePath) => openSystem.SetMachineCodeLocation(absolutePath);
+  public Task SetMachineCodeLocation(string absolutePath) => InBackground(() => openSystem.SetMachineCodeLocation(absolutePath));
 
   /// <inheritdoc />
-  public Task SetSharedCodeLocation(string absolutePath) => openSystem.SetSharedCodeLocation(absolutePath);
+  public Task SetSharedCodeLocation(string absolutePath) => InBackground(() => openSystem.SetSharedCodeLocation(absolutePath));
 
   /// <inheritdoc />
-  public Task PickCodeLocationSource(CodeLocationSource source) => openSystem.PickCodeLocationSource(source);
+  public Task PickCodeLocationSource(CodeLocationSource source) => InBackground(() => openSystem.PickCodeLocationSource(source));
 
   /// <inheritdoc />
-  public void TakeOverEditLock() => openSystem.TakeOverEditLock();
+  public void TakeOverEditLock() => openSystem.Writes.Run(() => openSystem.TakeOverEditLock());
 
   /// <inheritdoc />
-  public void Close() => openSystem.Close();
+  public void Close() => openSystem.Writes.Run(() => openSystem.Close());
 
   // The system reads show: as the open plan has it, or the actual state with no plan open.
   private SoftwareSystem ShownSystem => openSystem.PlannedView?.Shown ?? openSystem.System;
@@ -985,24 +1115,42 @@ public sealed partial class OpenSystemApi : IOpenSystem
     }
   }
 
-  private void OnFolderChanged(object? sender, EventArgs args) => FolderChanged?.Invoke(this, args);
+  private void OnFolderChanged(object? sender, EventArgs args) => Tell(() => FolderChanged?.Invoke(this, args));
 
-  // Thread reads see each note write from a new snapshot, taken here on the open system's thread.
+  // Thread reads see each note write from a new snapshot, taken here, inside the write.
   private void OnNotesChanged(object? sender, EventArgs args)
   {
     snapshot = ReadSnapshot.Of(openSystem, disk);
-    NotesChanged?.Invoke(this, args);
+    Tell(() => NotesChanged?.Invoke(this, args));
   }
 
-  // Reads see each change, code location changes included, from a new snapshot taken here on the
-  // open system's own thread.
+  // Reads see each change, code location changes included, from a new snapshot taken here, inside
+  // the write, so a read made after the write ends sees it even before screens hear of it.
   private void OnOpenSystemChanged(object? sender, SystemChangedEventArgs args)
   {
     snapshot = ReadSnapshot.Of(openSystem, disk);
     ItemIdChange? idChange = SystemMapper.IdChangeOf(args.Change);
     ChangeSummaryDto? summary = ChangeSummaryMapper.ToDto(args.Summary, OpenPlan());
-    Changed?.Invoke(this, new OpenSystemChangedEventArgs(idChange, summary));
+    OpenSystemChangedEventArgs changed = new OpenSystemChangedEventArgs(idChange, summary);
+    Tell(() => Changed?.Invoke(this, changed));
   }
+
+  // Screens hear of changes on the thread that opened the system (the desktop's UI thread), later,
+  // whatever thread the write ran on; with no such thread (tests, the command line), at once.
+  private void Tell(Action raise)
+  {
+    if (ownerContext is null || SynchronizationContext.Current == ownerContext)
+    {
+      raise();
+      return;
+    }
+
+    ownerContext.Post(_ => raise(), null);
+  }
+
+  // An async write starts on the thread pool, so no part of it runs on the caller's thread, and
+  // waits its turn at the write gate.
+  private Task InBackground(Func<Task> write) => Task.Run(() => openSystem.Writes.RunAsync(write));
 
   // The plan open now, which the change went into; null with none open.
   private Planning.Plan? OpenPlan()

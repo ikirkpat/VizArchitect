@@ -9,7 +9,9 @@ namespace VizArchitect.Core.Editing;
 
 /// <summary>
 /// The system open in the app. Holds the system with every change already applied, plus the list
-/// of changes made since the last save. Every change to the system goes through here.
+/// of changes made since the last save. Every change to the system goes through here, one at a
+/// time through <see cref="Writes"/>, on whatever thread it's made: events are raised on that
+/// thread, and <c>OpenSystemApi</c> passes them on to the thread that opened the system.
 /// </summary>
 public sealed class OpenSystem
 {
@@ -35,6 +37,7 @@ public sealed class OpenSystem
   private readonly EditLock editLock;
   private readonly IFolderWatcher folderWatcher;
   private readonly SynchronizationContext? ownerContext;
+  private readonly WriteGate writes = new WriteGate();
   private readonly IDisposable heartbeat;
   private IDisposable? folderWatch;
   private IDisposable? planFileWatch;
@@ -78,11 +81,11 @@ public sealed class OpenSystem
     UpdateWatches();
 
     TimeSpan interval = TimeSpan.FromSeconds(HeartbeatSeconds);
-    heartbeat = ports.Heartbeat.Start(interval, () => OnOwnerThread(Beat));
+    heartbeat = ports.Heartbeat.Start(interval, () => InBackground(Beat));
 
     if (ports.SettingsFolderPath is not null)
     {
-      settingsWatch = folderWatcher.Watch(ports.SettingsFolderPath, () => OnOwnerThread(OnSettingsTouched));
+      settingsWatch = folderWatcher.Watch(ports.SettingsFolderPath, () => InBackground(OnSettingsTouched));
     }
   }
 
@@ -94,9 +97,15 @@ public sealed class OpenSystem
 
   /// <summary>
   /// Raised after the system was read again because another app saved to its folder, just after
-  /// <see cref="Changed"/>. Raised on the thread that opened the system.
+  /// <see cref="Changed"/>, on the thread the reload ran on.
   /// </summary>
   public event EventHandler? FolderChanged;
+
+  /// <summary>
+  /// Lets one write run at a time. Every change, save and reload goes through it, from whatever
+  /// thread it runs on, so writes can run in the background while screens read snapshots.
+  /// </summary>
+  public WriteGate Writes => writes;
 
   /// <summary>
   /// Who is changing the system, as the edit lock names them.
@@ -577,7 +586,7 @@ public sealed class OpenSystem
     }
     else if (folderWatch is null)
     {
-      folderWatch = folderWatcher.Watch(FolderPath!, () => OnOwnerThread(OnFolderTouched));
+      folderWatch = folderWatcher.Watch(FolderPath!, () => InBackground(OnFolderTouched));
     }
 
     string? planFile = isWatchable ? PlanFilesToStamp().SingleOrDefault() : null;
@@ -591,7 +600,7 @@ public sealed class OpenSystem
     watchedPlanFile = planFile;
     if (planFile is not null)
     {
-      planFileWatch = folderWatcher.WatchFile(planFile, () => OnOwnerThread(OnFolderTouched));
+      planFileWatch = folderWatcher.WatchFile(planFile, () => InBackground(OnFolderTouched));
     }
   }
 
@@ -602,20 +611,31 @@ public sealed class OpenSystem
     return FilesOutsidePlansFolder(openPlace).ToList();
   }
 
-  // Watches and heartbeats call back on a worker thread; their work runs on the thread that opened
-  // the system (the desktop's UI thread), so screens only ever hear from Core on it.
-  private void OnOwnerThread(Action action)
+  // Watches and heartbeats call back on a worker thread. Their work is a write like any other: it
+  // runs in the background, behind the write gate, never on the thread that opened the system (the
+  // desktop's UI thread). Screens hear of what it changed on that thread, through OpenSystemApi.
+  // With no owner thread (tests, the command line), it starts on the calling thread.
+  private void InBackground(Func<Task> work)
   {
     if (ownerContext is null)
     {
-      action();
+      _ = Writes.RunAsync(work);
       return;
     }
 
-    ownerContext.Post(_ => action(), null);
+    _ = Task.Run(() => Writes.RunAsync(work));
   }
 
-  private void OnFolderTouched()
+  private void InBackground(Action work)
+  {
+    InBackground(() =>
+    {
+      work();
+      return Task.CompletedTask;
+    });
+  }
+
+  private async Task OnFolderTouched()
   {
     if (isClosed)
     {
@@ -629,7 +649,7 @@ public sealed class OpenSystem
       RaiseChanged(null);
     }
 
-    _ = FollowFolderTouch();
+    await FollowFolderTouch();
   }
 
   // Notes another app wrote are read first. When they're all that changed, the folder is taken as
@@ -672,15 +692,15 @@ public sealed class OpenSystem
     return true;
   }
 
-  private void OnSettingsTouched()
+  private async Task OnSettingsTouched()
   {
     if (isClosed)
     {
       return;
     }
 
-    _ = RereadMachineCodeLocation();
-    _ = ReloadIfRecentPlansChanged();
+    await RereadMachineCodeLocation();
+    await ReloadIfRecentPlansChanged();
   }
 
   // Another app on this machine may have opened or saved a plan file for this system, which puts
@@ -796,8 +816,8 @@ public sealed class OpenSystem
       return;
     }
 
-    // Apply is synchronous and the desktop calls it on its UI thread, so the folder is read on a
-    // worker thread: a read continuing on the blocked UI thread would never finish.
+    // Apply is synchronous, so the folder is read on a worker thread: a read continuing on a
+    // blocked calling thread with its own context would never finish.
     Task<StampedSystem> reading = Task.Run(() => SystemSessions.LoadSteady(store, recentPlans, folderPath, PlanFilesToStamp()));
     StampedSystem reloaded = reading.GetAwaiter().GetResult();
     UseReloaded(reloaded);

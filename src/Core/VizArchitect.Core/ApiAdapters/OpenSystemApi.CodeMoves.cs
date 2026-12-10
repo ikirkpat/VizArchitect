@@ -18,27 +18,30 @@ public sealed partial class OpenSystemApi
   /// <inheritdoc />
   public void MoveCodeNode(CodeBoxRef node, CodeBoxRef toParent, bool removesUnusedLinks = false)
   {
-    if (openSystem.OpenPlanPlace is not Planning.PlanPlace planPlace)
+    openSystem.Writes.Run(() =>
     {
-      throw new DomainRuleException(OpenAPlanFirstReason);
-    }
+      if (openSystem.OpenPlanPlace is not Planning.PlanPlace planPlace)
+      {
+        throw new DomainRuleException(OpenAPlanFirstReason);
+      }
 
-    (CodeOwner owner, CodeNode current) = ShownCodeNode(node);
-    MovePreparation preparation = PreparedMove(node, toParent);
-    if (preparation.Verdict.RefusedReason is string reason)
-    {
-      throw new DomainRuleException(reason);
-    }
+      (CodeOwner owner, CodeNode current) = ShownCodeNode(node);
+      MovePreparation preparation = PreparedMove(node, toParent);
+      if (preparation.Verdict.RefusedReason is string reason)
+      {
+        throw new DomainRuleException(reason);
+      }
 
-    ItemKind kind = SoftwareSystem.ItemKindOf(current.Kind);
-    Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(kind, owner, current.Key);
-    CodeOwner toOwner = SystemMapper.ToDomain(toParent.Owner);
-    IReadOnlyDictionary<string, string?> nodeFields = CodeNodeFields(current.Key, current.KindLabel, current.Name, current.Description, toParent.Key, current.Details, null);
-    IReadOnlyDictionary<string, string?> fields = WithOwnerFields(nodeFields, toOwner);
-    Planning.PlanEdit edit = MoveEditFor(item, fields, preparation, toOwner != owner, removesUnusedLinks);
-    string targetName = MoveTargetNameOf(preparation.Snapshot.Shown, toOwner, toParent.Key);
-    ChangeSummary summary = ChangeSummary.ForOne(ChangeAction.Moved, kind, current.Name, targetName);
-    openSystem.Apply(new SetPlanEntryChange(planPlace, new[] { edit }, openSystem.Clock, summary));
+      ItemKind kind = SoftwareSystem.ItemKindOf(current.Kind);
+      Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(kind, owner, current.Key);
+      CodeOwner toOwner = SystemMapper.ToDomain(toParent.Owner);
+      IReadOnlyDictionary<string, string?> nodeFields = CodeNodeFields(current.Key, current.KindLabel, current.Name, current.Description, toParent.Key, current.Details, null);
+      IReadOnlyDictionary<string, string?> fields = WithOwnerFields(nodeFields, toOwner);
+      Planning.PlanEdit edit = MoveEditFor(item, fields, preparation, toOwner != owner, removesUnusedLinks);
+      string targetName = MoveTargetNameOf(preparation.Snapshot.Shown, toOwner, toParent.Key);
+      ChangeSummary summary = ChangeSummary.ForOne(ChangeAction.Moved, kind, current.Name, targetName);
+      openSystem.Apply(new SetPlanEntryChange(planPlace, new[] { edit }, openSystem.Clock, summary));
+    });
   }
 
   /// <inheritdoc />

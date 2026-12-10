@@ -9,10 +9,10 @@ using VizArchitect.Core.Systems;
 namespace VizArchitect.Core.ApiAdapters;
 
 /// <summary>
-/// What the code map, method flow, link target, find and thread reads need, copied from the open
-/// system as it is at one moment. Nothing in it changes once it's taken, so those reads are safe from any thread
-/// while the open system goes on changing on its own thread. Its code index and spot finder are
-/// built on first use, once.
+/// What the reads need (the system shown, its code maps, method flows, link targets, finds, plans
+/// and threads), copied from the open system as it is at one moment, inside a write. Nothing in it
+/// changes once it's taken, so reads are safe from any thread while a write runs on another. Its
+/// code index and spot finder are built on first use, once.
 /// </summary>
 internal sealed class ReadSnapshot
 {
@@ -26,9 +26,13 @@ internal sealed class ReadSnapshot
     IReadOnlyCollection<BuildUnitKey> markedNew,
     string? codeLocation,
     IDiskProbe disk,
-    PlanThreads threads)
+    PlanThreads threads,
+    IReadOnlyList<Plan> plans,
+    string? folderPath)
   {
     Shown = shown;
+    Plans = plans;
+    FolderPath = folderPath;
     Planned = planned;
     MarkedNew = markedNew;
     index = new Lazy<CodeIndex>(() => new CodeIndex(shown), LazyThreadSafetyMode.ExecutionAndPublication);
@@ -44,6 +48,12 @@ internal sealed class ReadSnapshot
 
   /// <summary>The build units generating marked new.</summary>
   public IReadOnlyCollection<BuildUnitKey> MarkedNew { get; }
+
+  /// <summary>The system's plans, as they were when it was taken.</summary>
+  public IReadOnlyList<Plan> Plans { get; }
+
+  /// <summary>The system folder when it was taken, or null for a system never saved.</summary>
+  public string? FolderPath { get; }
 
   /// <summary>The shown system's code, indexed.</summary>
   public CodeIndex Index => index.Value;
@@ -67,6 +77,7 @@ internal sealed class ReadSnapshot
     SoftwareSystem shown = planned?.Shown ?? openSystem.System.Snapshot();
     List<BuildUnitKey> markedNew = openSystem.MarkedNew.ToList();
     PlanThreads threads = openSystem.Notes.Threads;
-    return new ReadSnapshot(shown, planned, markedNew, openSystem.CodeLocation, disk, threads);
+    List<Plan> plans = openSystem.System.Plans.ToList();
+    return new ReadSnapshot(shown, planned, markedNew, openSystem.CodeLocation, disk, threads, plans, openSystem.FolderPath);
   }
 }
