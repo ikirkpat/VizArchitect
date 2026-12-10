@@ -113,6 +113,17 @@ files it reads and writes through `VizArchitect.Core`.
   Hide or Diffs Only) brings back those boxes, one step out, with or without a plan open; while
   the level's connections are hidden it also brings back the lines between them. Boxes left off by
   a View toggle aren't counted.
+- **Code items move with Cut and Paste.** Under a plan, Cut (Ctrl+X / Cmd+X) marks a code box to
+  move; it's drawn faded with a dashed outline, with the boxes inside it, on every level until it's
+  pasted, another is cut, Esc is pressed or the plan closes, and nothing changes yet. Paste
+  (Ctrl+V / Cmd+V) moves it into the selected box, or the level's scope when nothing is selected,
+  in any build unit or external package. Paste is grayed out in the menu where Core refuses the
+  move, and Ctrl+V there shows Core's reason. Where the item may go is worked out in the background
+  when it's cut (and again after each change), and Paste's check of the links runs in the
+  background too; only the question and the move itself run on the UI thread. When the move would
+  leave a saved package reference unused, it asks about each one whether to remove it; any Yes
+  removes them all, since the move takes one choice. The cut item is screen state, kept by
+  `SystemMapViewModel`.
 - **Plans have their own submenu, under Edit.** Edit → Plan → New Plan…, Open Plan…, Close Plan,
   Edit Plan…, Delete Plan…. The open plan's title shows in the window title and at the top of the change list.
   New Plan… can save the plan to a picked file (Save to…). Open Plan… lists the folder's plans, then
@@ -178,7 +189,7 @@ files it reads and writes through `VizArchitect.Core`.
   a plan Remove Step and Revert Change on steps). Code levels have no Add, Rename
   or Remove. Each later level follows the same pattern. Under a plan, every changed box or line
   has Revert Change (asking first when it would drop more than one change); code boxes have
-  Remove, and types and members can be linked.
+  Remove, Cut and Paste, and types and members can be linked.
 - **Items are linked by dragging or clicking from a hover icon.** Hovering a build unit, or a
   system in the world level, shows
   its source integration points' icons beside it, each named in a tooltip. Dragging from one, or
@@ -233,8 +244,10 @@ files it reads and writes through `VizArchitect.Core`.
   shows one reload toast. View models never word or show toasts themselves. Errors still go to the
   error box.
 - **Menu items have shortcuts** using the platform's command key (Ctrl on Windows and Linux,
-  Cmd on macOS): New system (N), Open system (O), Save (S), Edit System Code Location (Shift+L), Refresh All Code (R), Fit to View (V), Reset Layout (L). Expand / Collapse is Ctrl+E (Cmd+E), Hide is Ctrl+H (Cmd+H) and Open in Editor is Ctrl+G
-  (Cmd+G) on the map, shown in the box menu. The menu shows them, and each runs
+  Cmd on macOS): New system (N), Open system (O), Save (S), Edit System Code Location (Shift+L), Refresh All Code (R), Fit to View (0), Reset Layout (L). Expand / Collapse is Ctrl+E (Cmd+E), Hide is Ctrl+H (Cmd+H) and Open in Editor is Ctrl+G
+  (Cmd+G) on the map, shown in the box menu. Cut is Ctrl+X (Cmd+X), Paste is Ctrl+V (Cmd+V) and
+  clearing the cut is Esc; they're bound on the map canvas itself, so they work only while the map
+  has focus and text boxes keep their own. The menu shows them, and each runs
   through a window key binding bound to its menu item's command, so it's greyed out when the
   item is.
 - **Anything that needs input opens a modal dialog owned by the main window.** OK applies the
@@ -408,7 +421,7 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   reload, working out call targets) runs through the shared `MapActivity`. While it runs, other
   map actions aren't accepted (pan and zoom still work), and after `MapActivity.BarDelay` the
   loading bar shows. A level builds its request on the UI thread, calls `IOpenSystem.CodeMapFor`,
-  `MethodFlowFor` or `LinkTargetsFor` through `MapActivity.RunInBackground` (which uses `IBackgroundRunner`,
+  `MethodFlowFor`, `LinkTargetsFor`, `CodeMoveTargetsFor` or `CodeMoveCheckFor` through `MapActivity.RunInBackground` (which uses `IBackgroundRunner`,
   `Task.Run` in the app), and applies the result back on the UI thread, only if no newer reload
   started meanwhile. Commands check `IsBusy` in their `CanExecute`. Writes stay on the UI thread.
   Code generation keeps its own busy overlay (`IsGenerating`).

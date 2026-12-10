@@ -33,6 +33,7 @@ own flow.
   method's first use of a member adds a planned "calls"
   [Integration](../../../integration/integration.md) between them; removing its last use removes
   it.
+- When a plan moves the member a member use uses, the member use follows it to its new place.
 
 **Watch out:** a member use isn't a "calls" [Integration](../../../integration/integration.md). A
 "calls" link says one member uses another, once, however many times, and rolls up to higher levels

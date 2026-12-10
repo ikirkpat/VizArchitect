@@ -81,8 +81,9 @@ after the targets in the bug's request.
 
 - **`MiReadCopy.cs`** — opens a temporary copy of `sample_systems/MiRead` with an empty plan open,
   and deletes it on `DisposeAsync`. It also holds the MiRead IDs the tests use:
-  `CoreComponentId`, `SisAdaptersBuildUnitId`, `ReferencePointId`, and `SisServiceConstructor`
-  (a member a call can start from), and gives the copy's `FolderPath`. It finds the repo root by
+  `CoreComponentId`, `SisAdaptersBuildUnitId`, `ReferencePointId`, `SisServiceConstructor`
+  (a member a call can start from), `SisService` (the type the code move tests move) and
+  `CoreApiBuildUnitId` (the build unit they move it into), and gives the copy's `FolderPath`. It finds the repo root by
   walking up to `VizArchitect.sln`.
 
 Add new MiRead IDs to `MiReadCopy` rather than to a test. There is no other shared

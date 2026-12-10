@@ -224,8 +224,8 @@ Command line:
 
 ## Phase 11: Polish
 
-- [ ] T095 [P] Apply the domain doc changes in `request.md` → **Domain changes** to `docs/domain/planning/plan-change.md`, `docs/domain/map/code/type.md`, `member.md`, `namespace.md`, `code-folder.md`, `code-file.md`, `docs/domain/map/external-package.md`, `docs/domain/integration/integration.md`, `integration-pattern.md`, `docs/domain/map/code/flow/member-use.md`.
-- [ ] T096 [P] Apply `architecture/doc-changes.md` to `docs/architecture/`: `services.md`, `modules/VizArchitect.Core.Api.md`, `modules/VizArchitect.Core.md`, `components/vizarchitect-app-desktop/conventions.md` (Cut, Paste, background reads, Fit to View (0)), `components/vizarchitect-app-desktop/components.md`, `components/vizarchitect-app-cli/components.md`, `test-suites/performance-tests/description.md` and `architecture.md`.
+- [x] T095 [P] Apply the domain doc changes in `request.md` → **Domain changes** to `docs/domain/planning/plan-change.md`, `docs/domain/map/code/type.md`, `member.md`, `namespace.md`, `code-folder.md`, `code-file.md`, `docs/domain/map/external-package.md`, `docs/domain/integration/integration.md`, `integration-pattern.md`, `docs/domain/map/code/flow/member-use.md`.
+- [x] T096 [P] Apply `architecture/doc-changes.md` to `docs/architecture/`: `services.md`, `modules/VizArchitect.Core.Api.md`, `modules/VizArchitect.Core.md`, `components/vizarchitect-app-desktop/conventions.md` (Cut, Paste, background reads, Fit to View (0)), `components/vizarchitect-app-desktop/components.md`, `components/vizarchitect-app-cli/components.md`, `test-suites/performance-tests/description.md` and `architecture.md`.
 - [ ] T097 Run the full suite (`dotnet test VizArchitect.sln`) and the performance suite in Release; every test passes and T024 / T041 meet their targets.
 
 ## Dependencies

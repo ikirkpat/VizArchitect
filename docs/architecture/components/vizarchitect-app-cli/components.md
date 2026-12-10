@@ -148,6 +148,8 @@ the class boxes): each node a `FlowNodeOutput` (path, copy key, kind, name, text
 its class box, its `FlowBranchOutput`s, the arrow back's target, its step key, and its code
 location as the same `code` object a map box has), and each class box a `FlowClassBoxOutput`.
 `BoxOutput` and `FlowNodeOutput` carry `hasLeftOutNeighbors`, set only for a diffs-only read.
+`MovedOutput` (`OutputMapper.Moved`) is `code move`'s answer: the box, the links the move added,
+the saved links it left unused, and whether they were removed (`--remove-unused-links`).
 `FlowKindText` writes and reads a node's kind (`member-use`, `try-block`, …). Package groups add
 `PackageGroupOutput`, `SinglePackageGroupOutput` and `PackageGroupListOutput`. Comments add
 `ThreadListOutput` (`ThreadListOf`) of `ThreadSummaryOutput`s (where a thread is and who's talking,

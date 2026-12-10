@@ -27,9 +27,14 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `VizArchitect.Core.ApiAdapters`, kept apart from the Api's own namespace): `SystemSessionsApi`,
   `OpenSystemApi` (builds change classes and calls `OpenSystem.Apply`, maps to DTOs, and turns
   `Changed` into the Api's event with an `ItemIdChange`), `ReadSnapshot` (the unchanging copy of
-  the state that `CodeMapFor`, `LinkTargetsFor`, `Find` and `MethodFlowFor` read: the shown system, the planned
+  the state that `CodeMapFor`, `LinkTargetsFor`, `Find`, `MethodFlowFor`, `CodeMoveCheckFor` and `CodeMoveTargetsFor` read: the shown system, the planned
   view, the build units marked new, the code location, and a lazy `CodeIndex` and `CodeSpotFinder`;
-  `OpenSystemApi` takes a new one on each `Changed`, so those reads are safe from any thread), `SystemMapper`, `MachineSettingsApi`
+  `OpenSystemApi` takes a new one on each `Changed`, so those reads are safe from any thread;
+  `OpenSystemApi` also keeps the last `CodeMoveCheckFor` answer (a `MovePreparation`, with the
+  snapshot it read), and `MoveCodeNode` reuses it when it's for the same move and that snapshot is
+  still the current one, and otherwise works the move out itself; the write still goes through
+  `OpenSystem.Apply`, which has the final word; its move members are in the partial file
+  `OpenSystemApi.CodeMoves.cs`), `SystemMapper`, `MachineSettingsApi`
   (`IMachineSettings` over `ICodeEditorSettings`),
   `ServiceCollectionExtensions.AddVizArchitectCore` and `VizArchitectCoreOptions` (with
   `DefaultCodeLocationSettingsFilePath()`, the settings file both apps use, the optional
@@ -58,7 +63,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `BuildUnitCode` is a build unit's generated contents (last generated time, "code not found"
   reason, `CodeNode`s and the code links that start in it); `CodeSpot` (a node's file inside the
   code location and line) is held on `CodeNode`; `ExternalPackage` (held in
-  `SoftwareSystem.ExternalPackages`), `CodeOwner` and `BuildUnitKey` go with it, and the code
+  `SoftwareSystem.ExternalPackages`, and which, in a plan's shown copy only, can hold code links
+  that start in code moved into it, `Links`), `CodeOwner` and `BuildUnitKey` go with it, and the code
   members are in the partial file `SoftwareSystem.Code.cs`. `LinkEnd` can also name a code node
   (`ForCode`). `MethodFlow`, `FlowStep` and `FlowBranch` are a member's flow, held on its
   `CodeNode.Flow`, and `BuildUnitCode.HasFlows` says whether its code was read since flows were;
@@ -70,6 +76,14 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `SoftwareSystem.PackageGroups.cs` (`AddPackageGroup`, `EditPackageGroup`, `RemovePackageGroup`,
   `MovePackagesToGroup`, `PrunePackageGroups`, `GroupOfPackage`); `CodeOwner.ForPackageGroup`
   names a group's box.
+  `BuildUnitDependencies` counts, per pair of build units, the links that make one depend on the
+  other (saved "package reference" links between build units, and code links that cross build
+  units). `WithMove` gives the counts after a code item's move; from them it finds a loop and the
+  links the move needs or leaves unused. `CodeMoveVerdictFor` (in the partial file
+  `SoftwareSystem.CodeMoves.cs`, with `MovePlannedCodeNode`) is the one place a code item's move is
+  judged: the move itself, `PlannedCodeMoveTargetsFor` (every target at once, like
+  `PlannedCodeLinkTargetsFor`) and the API's checks all ask it. `LinkPaths.Find` is the path
+  finder the saved-link loop check and the build-unit loop share.
   `Systems/Integrations/` holds the built-in integration catalog (`IntegrationCatalog.BuiltIn`,
   `SourceIntegrationPoint`, `TargetIntegrationPoint`, `IntegrationPattern`, `IntegrationPair`,
   `PatternPair`), with the `package reference` pattern between build units (its "package" point
@@ -127,7 +141,13 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   also follows the "calls" links (`FollowCallsLinks`, with a `FlowUseCount` per used member, before
   and after): a method's first use of a member adds a "calls" `LinkEntry`, and dropping its last
   use adds one that removes it (a link the plan itself added or removed just loses that entry);
-  reverting a step (`RevertPlanItemChange`) checks both again. A member a plan adds gets an empty
+  reverting a step (`RevertPlanItemChange`) checks both again. A code item's move to another
+  owner is its `CodeNodeEntry` with the owner fields (`ownerComponentId`, `ownerBuildUnitId`,
+  `ownerPackage`) beside `parent`; applying it records the new place of the item and everything
+  inside it in `ShownPlaces`. The "package reference" links a move adds or removes are `LinkEntry`s
+  tagged with the moved item (`follows…` fields, `FollowMoveLinks`); folding the move back to the
+  actual state, or reverting it (`RevertPlanItemChange`), drops them. A code link with no entry
+  whose ends moved is "moved", and the old owner is "modified" as well as the new one. A member a plan adds gets an empty
   method flow on the plan's shown copy, so steps can be planned in it. `OverlayMerge.Build`
   copies the actual state and applies the entries through `SoftwareSystem`'s methods by `Rank`
   (removals marked, not deleted; then renames and moves; then edits; then additions; parents
@@ -493,6 +513,12 @@ Rules in the code today:
   decision has its condition (`FlowStep`). A step's kind can't change, and a step can't move into
   itself.
 - A removed item stays in the shown system, so a plan can't add another item with its ID or name.
+- A plan can move a code item to another parent in any build unit or external package. Everything
+  inside it goes along, every code link end in it is re-pointed, links that start in it move to the
+  new owner, and every flow step that uses a moved member is re-pointed. The new place can't hold
+  an item of the same kind and name (or the same key), and the move is refused when the build
+  units would then depend on each other in a loop (`BuildUnitLoopReasonFormat`, naming the loop).
+  Packages and components don't count toward the loop.
 - Package group IDs use `ItemId`'s format; IDs and names (ignoring capital letters) are unique
   among groups. A group is made with at least one package name; one emptied later stays, unless a
   refresh emptied it. A package name is in at most one group; adding it to a group takes it out of

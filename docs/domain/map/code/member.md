@@ -18,8 +18,10 @@ written, its file and the line where it's declared, so the architect can open it
 
 **Rules:**
 - A member comes only from the code; it can't be added, changed or removed by hand
-  outside a plan. A plan can add, change, rename, move or remove one, or change its method flow,
-  needing only a name, plus any extra details its language has. A member's changes are never listed on their own; its type is listed as
+  outside a plan. A plan can add, change, rename or remove one, or change its method flow,
+  needing only a name, plus any extra details its language has, and move it to another type, in
+  any build unit of the system or external package; its method flow, its links and every member
+  use of it follow it. A member's changes are never listed on their own; its type is listed as
   modified. A planned method, constructor, indexer or operator is named with its parameter types,
   as it will be once written, so planned overloads can be told apart. A refresh
   makes it match the code.
@@ -66,7 +68,7 @@ written, its file and the line where it's declared, so the architect can open it
 
 **Related:**
 
-- **belongs to** [Type](type.md)
+- **belongs to** [Type](type.md) — in a plan, it can move to another
 - **has many** [Source Integration Point](../../integration/source-integration-point.md) —
   reference and referrer, automatically
 - **has many** [Target Integration Point](../../integration/target-integration-point.md) — target

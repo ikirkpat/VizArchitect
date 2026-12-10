@@ -12,8 +12,9 @@ level (Q10). Shown on the map with the «namespace» label.
 
 **Rules:**
 - A namespace comes only from the code; it can't be added, renamed or removed by hand
-  outside a plan. A plan can add, change, rename, move or remove one, needing only a name, plus
-  any extra details its language has. It's modified in a plan whenever the plan changes anything inside it.
+  outside a plan. A plan can add, change, rename or remove one, needing only a name, plus
+  any extra details its language has, and move it in its build unit or to another build unit of
+  the system (or, for a namespace, into or out of an external package), with everything inside it. It's modified in a plan whenever the plan changes anything inside it.
 - Every one has the "referrer" source point and the "referenced" target point automatically, used
   only by "references" lines when links roll up.
 - Only namespaces that hold a public type, directly or through namespaces inside them, are shown.
@@ -42,7 +43,7 @@ is where its file sits on disk.
 **Related:**
 
 - **belongs to** [Build Unit](../build-unit.md) — or to an
-  [External Package](../external-package.md)
+  [External Package](../external-package.md); in a plan, it can move to another
 - **has many** Namespace — the ones inside it
 - **has many** [Type](type.md)
 - **has many** [Source Integration Point](../../integration/source-integration-point.md) —

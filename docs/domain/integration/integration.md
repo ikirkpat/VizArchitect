@@ -54,6 +54,10 @@ it's counted on both. No link ever follows "references"; it's only a roll-up.
   "calls" link between them; while the
   plan is open, a changed line is drawn green, yellow or red, and a rolled-up line is green only if
   every change in it is new, red only if every change is removed, and yellow otherwise.
+- When a plan moves a type or member, or a box holding one, every code link into or out of it
+  follows it to its new place, even in another build unit or package, and is "moved".
+- A move adds the "package reference" links between build units that its code now needs, and
+  removes ones no code uses any more if the planner agrees.
 
 **Watch out:** the product notes plan "integration points" that other parts connect to (Q27,
 Contradiction A) and say integration points are never found from the code (Q28). Request 005 makes

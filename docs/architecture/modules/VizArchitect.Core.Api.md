@@ -19,7 +19,7 @@ carry. It references no NuGet packages.
 - **The project root** — every type is in the root folder and the `VizArchitect.Core.Api`
   namespace: the three interfaces (`ISystemSessions.cs`, `IOpenSystem.cs`, `IMachineSettings.cs`), the DTOs
   (`SystemDto`, `ComponentDto`, `BuildUnitDto`, `CodeLocationsDto`, `FolderCheckDto`,
-  `ExternalSystemDto`, `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `LinkEndRef`, `SourcePointDto`, `LinkTargetsDto`,
+  `ExternalSystemDto`, `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `LinkEndRef`, `SourcePointDto`, `LinkTargetsDto`, `CodeMoveCheckDto`, `CodeMoveLinkDto`, `CodeMoveTargetsDto`,
   `LinkPairDto`, `LinkTargetDto`, `BuildUnitRef`, `LanguageAdapterDto`, `ExternalPackageDto`,
   `CodeOwnerRef`, `CodeMapRequest`, `CodeScopeRef`, `CodeBoxRef`, `CodeMapDto`, `CodeBoxDto`,
   `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`, `PlanDto`, `PlanRef`, `PlanFileDto`, `PlanChangeDto`, `PlanItemRef`, `PlanStatusDto`, `PlanningHelpDto`, `PlanningKindDto`, `PlanningDetailDto`, `MethodFlowRequest`, `MethodFlowDto`, `FlowNodeDto`, `FlowBranchDto`, `FlowClassBoxDto`, `FlowStepDraft`, `FlowPlace`, `FlowStepRef`, `PackageGroupDto`, `ChangeSummaryDto`, and for plan comments `ThreadDto`, `NoteDto`, `NoteAuthorDto`, `ThreadPlaceDto`, `NoteTargetRef`, `NoteLineRef`, `ThreadViewRef`, `ThreadFilter`), `INoteAuthorFinder` (see below), `EditLockHolder`, `OpenSystemChangedEventArgs`, `SystemFileFormat` (the system file's extension, `.vas`, a constant the desktop's file picker filters by), and `PlanFileFormat` (the plan file's extension, `.vap`, and `FileFor`). `ItemKind` is in
@@ -76,8 +76,11 @@ thinking: the app passes what's shown and expanded, and draws what comes back. E
 its `Spot`: where its code is on this machine (full path, path inside the code location, line) or
 why not (`Problem`), or null when it has nothing to open. `LinkTargetsFor` takes a `LinkEndRef`, so it
 works for a build unit or a system. `MethodFlowFor` is a read like `CodeMapFor`: the app passes
-the member, its collapsed paths, the used members it has opened (`Opened`; used members start closed unless `OpensUsedMembers`), and whether platform libraries show, and draws the `MethodFlowDto` that comes back. `CodeMapFor`,
-`LinkTargetsFor`, `Find` and `MethodFlowFor` are safe to call from
+the member, its collapsed paths, the used members it has opened (`Opened`; used members start closed unless `OpensUsedMembers`), and whether platform libraries show, and draws the `MethodFlowDto` that comes back. `CodeMoveCheckFor`
+says whether a code item may move to a parent, and the build-unit links the move would add or leave
+unused; it changes nothing. `CodeMoveTargetsFor` says where a code item may move: a refusal reason,
+or null, for every code box and owner top; it changes nothing. `CodeMapFor`,
+`LinkTargetsFor`, `Find`, `MethodFlowFor`, `CodeMoveCheckFor` and `CodeMoveTargetsFor` are safe to call from
 any thread: they show the system as of the last `Changed`. Everything else is called on the thread
 that opened the system.
 
@@ -90,7 +93,9 @@ boxes had neighbors left out (`HasLeftOutNeighbors`).
 A plan is a mode of `IOpenSystem`: `OpenPlan` / `ClosePlan` set `OpenPlanRef` (and `OpenPlanId`), and while it's set,
 today's writes change the plan and reads show the system as planned. Plan-only writes (code nodes,
 packages, `MoveBuildUnit`, and the flow writes `AddFlowStep`, `EditFlowStep`, `MoveFlowStep` and
-`RemoveFlowStep`) throw `DomainRuleException` with no plan open. A flow step is named in a plan by
+`RemoveFlowStep`) throw `DomainRuleException` with no plan open. `MoveCodeNode` takes the new parent
+as a `CodeBoxRef`, a node or an owner's top in any build unit or external package, and whether to
+remove the build-unit links it leaves unused. A flow step is named in a plan by
 `PlanItemRef.ForFlowStep` (kind `ItemKind.FlowStep`, with its `StepKey`). `Plans`, `OpenPlanId`,
 `PlanChanges` and `PlanningHelpFor` are reads; `StartPlan`, `EditPlan`, `DeletePlan`,
 `RevertPlanItem` and `DiscardUnsavedChanges` (drops pending changes and re-reads the folder) are
@@ -172,5 +177,7 @@ the threads.
   (`FailGenerateWith`). Its scripted boxes can carry a `Spot`. It answers scripted
   `MethodFlowDto`s per member (`ScriptMethodFlow`, or `AnswerMethodFlow`), keeps the
   `MethodFlowRequests` it was asked, and records flow writes in `PlanWrites` like other plan writes.
+  It answers `CodeMoveCheckFor` from `ScriptMoveCheck` (keeping the checks asked in `MoveChecks`)
+  and `CodeMoveTargetsFor` from `ScriptMoveTargets`.
   `FakeOpenSystem` keeps threads in memory, records note writes (`NoteWrites`), and
   `RaiseNotesChanged(threads)` acts out the other app's note.

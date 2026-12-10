@@ -25,7 +25,10 @@ found in code) or roll-up only (never made, only drawn when links roll up); "ref
 
 **Rules:**
 - A pattern can be marked as blocking loops. If the pattern or a link's source point is marked, a
-  link that would lead back to its source through that pattern's links is refused. "Package
+  link that would lead back to its source through that pattern's links is refused. A plan's move
+  of a code item is refused the same way if the build units would then depend on each other in a
+  loop, counting saved "package reference" links and the code links that cross build units. The
+  reason names the build units in the loop. "Package
   reference" blocks loops. "Calls out to" doesn't, so two systems may call each other.
 - A link may only join two points the pattern pairs.
 - A pattern rolls up into at most one other pattern, or none. The named pattern may roll up again,

@@ -21,10 +21,17 @@ system the size of MiRead, with a plan open:
 6. **Taking in a build unit's code with about 100,000 code links** (as many as MiRead's backend
    tests) takes 0.2 s at most (`CodeLinkTimingTests`). This runs on every load and refresh. It is
    built in the test, not read from the sample, because the sample has no build unit that big.
+7. **Where a cut code item may go** takes 0.5 s at most
+   (`CodeMoveTargetsFor_ATypeInMiRead_TakesHalfASecondAtMost`: `CodeMoveTargetsFor` on a type of
+   `SisAdaptersBuildUnitId`, the same build unit as working out call targets).
+8. **A code item's move to another build unit, followed by the shown level's code map**, takes
+   1 s at most (`MoveCodeNodeToAnotherBuildUnit_ThenCodeMapFor_TakesOneSecondAtMost`: `MoveCodeNode`
+   of a type into another build unit of MiRead, then `CodeMapFor` of its new build unit).
 
 The first three targets come from bug 001 (the map froze on these actions), recorded in
 `specs/bugs/001-map-freezes-on-actions/request.md`; the method flow targets come from request 015
-(`specs/015-method-flow-diagram/request.md`). They are for a Release build, which is why the suite
+(`specs/015-method-flow-diagram/request.md`); the code move targets from request 019
+(`specs/019-move-code-between-parents/request.md`). They are for a Release build, which is why the suite
 is only run in Release.
 
 The saved MiRead sample has no method flows, so the two flow tests start from

@@ -11,8 +11,9 @@ other code folders and code files. Code folders are shown when the user groups t
 
 **Rules:**
 - A code folder comes only from the code; it can't be added, renamed or removed by hand
-  outside a plan. A plan can add, change, rename, move or remove one, needing only a name, plus
-  any extra details its language has. It's modified in a plan whenever the plan changes anything inside it.
+  outside a plan. A plan can add, change, rename or remove one, needing only a name, plus
+  any extra details its language has, and move it in its build unit or to another build unit of
+  the system, with everything inside it. It's modified in a plan whenever the plan changes anything inside it.
 - Every one has the "referrer" source point and the "referenced" target point automatically, used
   only by "references" lines when links roll up.
 - Only folders that hold a file with a public type, directly or through folders inside them, are
@@ -39,7 +40,7 @@ A code folder is also a different way of grouping the same types as a [Namespace
 
 **Related:**
 
-- **belongs to** [Build Unit](../build-unit.md)
+- **belongs to** [Build Unit](../build-unit.md) — in a plan, it can move to another
 - **has many** Code Folder — the ones inside it
 - **has many** [Code File](code-file.md)
 - **has many** [Source Integration Point](../../integration/source-integration-point.md) —

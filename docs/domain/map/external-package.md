@@ -40,6 +40,8 @@ unless the user turns on View → Show Platform Libraries. An architect or agent
   next File → Save in the desktop app; the command-line app saves it straight away.
 - While a plan is open, one the plan changes keeps its gray fill and takes a green, yellow or red
   border.
+- A plan can move code items into and out of an external package, as with a build unit's code,
+  even when the moved code uses the system's own code.
 
 **Watch out:** "external" means two things. An [External System](external-system.md) is a system in
 the world view that the user adds by hand; an external package is outside code a build unit uses,

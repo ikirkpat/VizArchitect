@@ -18,8 +18,11 @@ also the name of the "implements" pattern's source point.
 
 **Rules:**
 - A type comes only from the code; it can't be added, changed or removed by hand
-  outside a plan. A plan can add, change, rename, move or remove one, needing only a name, plus
-  any extra details its language has. It's modified in a plan whenever the plan changes anything inside it. A refresh makes
+  outside a plan. A plan can add, change, rename or remove one, needing only a name, plus
+  any extra details its language has, and move it in its build unit or package, to another build
+  unit of the system, or into or out of an external package; its members, the types inside it,
+  and every link to and from them follow it. In the other grouping it sits at the top of its new
+  owner. It's modified in a plan whenever the plan changes anything inside it. A refresh makes
   it match the code.
 - Only public types are shown, and only when every type holding them is public too.
 - A type split across several files is shown once, under the first of its files.
@@ -63,7 +66,8 @@ also the name of the "implements" pattern's source point.
 **Related:**
 
 - **belongs to** [Build Unit](../build-unit.md) — or to an
-  [External Package](../external-package.md)
+  [External Package](../external-package.md); in a plan, it can move to another, or to an
+  external package
 - **is part of** [Namespace](namespace.md) — when grouped by namespace
 - **is part of** [Code File](code-file.md) — the one it's written in (the first, if split); shown
   under it when grouped by folder

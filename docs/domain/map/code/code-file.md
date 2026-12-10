@@ -10,8 +10,9 @@ sit next to its project file.
 
 **Rules:**
 - A code file comes only from the code; it can't be added, renamed or removed by hand
-  outside a plan. A plan can add, change, rename, move or remove one, needing only a name, plus
-  any extra details its language has. It's modified in a plan whenever the plan changes anything inside it.
+  outside a plan. A plan can add, change, rename or remove one, needing only a name, plus
+  any extra details its language has, and move it in its build unit or to another build unit of
+  the system, with everything inside it. It's modified in a plan whenever the plan changes anything inside it.
 - Every one has the "referrer" source point and the "referenced" target point automatically, used
   only by "references" lines when links roll up.
 - Only files that hold a public type are shown.
@@ -36,7 +37,7 @@ sit next to its project file.
 
 **Related:**
 
-- **belongs to** [Build Unit](../build-unit.md)
+- **belongs to** [Build Unit](../build-unit.md) — in a plan, it can move to another
 - **is part of** [Code Folder](code-folder.md) — or at the top of the build unit
 - **has many** [Type](type.md) — the ones written in it
 - **has many** [Member](member.md) — the ones written in it

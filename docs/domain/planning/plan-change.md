@@ -34,7 +34,8 @@ list, "plan status" (`PlanStatus`, `planStatus` in the command-line app) for how
   lighter outside it. A box the system doesn't own (an external system, external package or package group) keeps
   its gray fill and takes the color on its border. A rolled-up line is green only if every change
   in it is new, red only if every change is removed, and yellow otherwise. Removed items stay
-  drawn; moved items show in their new place.
+  drawn; moved items show in their new place. A move to another build unit or package makes both
+  modified, and its entry says where it moved from.
 - The change list follows the map: the system, its components, build units, namespaces or folders,
   and types. A removed box is listed without what's inside it, and a link sits under the box its
   source is drawn in.
@@ -59,6 +60,19 @@ list, "plan status" (`PlanStatus`, `planStatus` in the command-line app) for how
   matching planned "calls" link: adding a method's first use of a member adds it; removing its last
   use removes it.
 - A flow change that no longer lines up with the code is flagged, like any other plan change.
+- A plan can move a code item to another parent in its own build unit, in another build unit of
+  the system, or in an external package, and out of an external package. Everything inside it goes
+  with it, and every connection follows it: each "calls", "inherits" and "implements" link into
+  or out of it or anything inside it, each member use of a moved member in another method flow,
+  and a moved member's own method flow. A followed link is "moved".
+- A move adds a "package reference" link between build units that now need one, and, if the
+  planner agrees, removes one no code uses any more. Reverting the move undoes both.
+- A move is refused, and nothing changes, if the build-unit dependencies after it (saved links
+  and those implied by code links) would make a loop; the reason names the build units in it. A
+  saved move that would now make a loop is flagged.
+- In the desktop, Cut (Ctrl+X) marks a code item to move, drawn faded with a dashed outline, and
+  Paste (Ctrl+V) moves it into the selected box, or the scoped item when nothing is selected.
+  Paste is grayed out where it isn't allowed, and Ctrl+V there shows why.
 
 **Watch out:** a plan change isn't a "change" in the sense of unsaved work (`ISystemChange`,
 `PendingChanges`): those are edits waiting for File → Save, and saving a plan change is one of
