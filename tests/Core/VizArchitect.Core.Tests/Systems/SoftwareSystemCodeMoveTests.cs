@@ -167,4 +167,150 @@ public class SoftwareSystemCodeMoveTests
     Assert.Equal(loop, targets.RefusedReasons[new CodeMoveTarget(PayOwner, PayNamespace)]);
     Assert.Equal(loop, targets.RefusedReasons[new CodeMoveTarget(PayOwner, Invoice)]);
   }
+  [Fact]
+  public void MovePlannedCodeNode_ToAnotherBuildUnit_TakesEverythingInsideIt()
+  {
+    // Given
+    SoftwareSystem system = Shop();
+
+    // When
+    system.MovePlannedCodeNode(WebOwner, WebNamespace, PayOwner, null);
+
+    // Then
+    CodeKey[] moved = { WebNamespace, Page, Show, Helper, Format };
+    Assert.All(moved, key => Assert.NotNull(system.CodeNodeOf(PayOwner, key)));
+    Assert.All(moved, key => Assert.Null(system.CodeNodeOf(WebOwner, key)));
+    Assert.Null(system.CodeNodeOf(PayOwner, WebNamespace)!.NamespaceParent);
+    Assert.Equal(Page, system.CodeNodeOf(PayOwner, Show)!.NamespaceParent);
+  }
+
+  [Fact]
+  public void MovePlannedCodeNode_ToAnotherBuildUnit_RePointsEveryLinkEndInTheSubtree()
+  {
+    // Given
+    SoftwareSystem system = Shop();
+
+    // When
+    system.MovePlannedCodeNode(WebOwner, Helper, DomainOwner, null);
+
+    // Then
+    Integration sendCallsFormat = Calls(PayOwner, Send.Value, DomainOwner, Format.Value, ItemKind.Member);
+    Assert.Contains(sendCallsFormat, system.AllLinks());
+    Assert.DoesNotContain(SendCallsFormat(), system.AllLinks());
+  }
+
+  [Fact]
+  public void MovePlannedCodeNode_LinksThatStartInTheSubtree_MoveToTheNewOwnersList()
+  {
+    // Given
+    SoftwareSystem toBuildUnit = Shop();
+    SoftwareSystem toPackage = Shop();
+
+    // When
+    toBuildUnit.MovePlannedCodeNode(WebOwner, Page, PayOwner, PayNamespace);
+    toPackage.MovePlannedCodeNode(WebOwner, Page, JsonOwner, null);
+
+    // Then
+    Integration payShowCallsPlace = Calls(PayOwner, Show.Value, DomainOwner, Place.Value, ItemKind.Member);
+    Assert.Contains(payShowCallsPlace, toBuildUnit.Components[1].BuildUnits[0].Code!.Links);
+    Assert.Empty(toBuildUnit.Components[0].BuildUnits[0].Code!.Links);
+    Integration jsonShowCallsPlace = Calls(JsonOwner, Show.Value, DomainOwner, Place.Value, ItemKind.Member);
+    Assert.Equal(new[] { jsonShowCallsPlace }, toPackage.ExternalPackages[0].Links);
+  }
+
+  [Fact]
+  public void MovePlannedCodeNode_OutOfAPackage_IntoABuildUnit_Works()
+  {
+    // Given
+    SoftwareSystem system = Shop();
+    CodeNode[] jsonNodes =
+    {
+      Node(JsonNamespace.Value, CodeNodeKind.Namespace, "«namespace»", "Json", null, null),
+      Node("T:Json.Writer", CodeNodeKind.Type, "«class»", "Writer", JsonNamespace.Value, null),
+      Node("M:Json.Writer.Write", CodeNodeKind.Member, "«method»", "Write()", "T:Json.Writer", "T:Json.Writer"),
+    };
+    system.SetExternalPackages(new[] { new ExternalPackage("Json", "1.0.0", false, jsonNodes) });
+
+    // When
+    system.MovePlannedCodeNode(JsonOwner, CodeKey.Parse("T:Json.Writer"), DomainOwner, DomainNamespace);
+
+    // Then
+    Assert.Equal(DomainNamespace, system.CodeNodeOf(DomainOwner, CodeKey.Parse("T:Json.Writer"))!.NamespaceParent);
+    Assert.NotNull(system.CodeNodeOf(DomainOwner, CodeKey.Parse("M:Json.Writer.Write")));
+    Assert.Single(system.ExternalPackages[0].Nodes);
+  }
+
+  [Fact]
+  public void MovePlannedCodeNode_RePointsEveryFlowStepThatUsesAMovedMember()
+  {
+    // Given
+    SoftwareSystem system = Shop();
+
+    // When
+    system.MovePlannedCodeNode(DomainOwner, Order, JsonOwner, null);
+
+    // Then
+    FlowStep step = Assert.Single(system.CodeNodeOf(WebOwner, Show)!.Flow!.Steps);
+    Assert.Equal(LinkEnd.ForCode(ItemKind.Member, JsonOwner, Place), step.Uses);
+  }
+
+  [Fact]
+  public void MovePlannedCodeNode_AMovedMemberKeepsItsFlow()
+  {
+    // Given
+    SoftwareSystem system = Shop();
+
+    // When
+    system.MovePlannedCodeNode(WebOwner, Page, PayOwner, null);
+
+    // Then
+    FlowStep step = Assert.Single(system.CodeNodeOf(PayOwner, Show)!.Flow!.Steps);
+    Assert.Equal(ShowCallsPlaceKey, step.Key);
+  }
+
+  [Fact]
+  public void MovePlannedCodeNode_AMovedTypeSitsAtTheTopOfItsNewOwnerInTheOtherGrouping()
+  {
+    // Given
+    SoftwareSystem system = Shop();
+    BuildUnitCode code = system.Components[0].BuildUnits[0].Code!;
+    CodeNode folder = Node("F:src", CodeNodeKind.Folder, "«folder»", "src", null, null);
+    List<CodeNode> nodes = code.Nodes
+      .Select(node => node.Key == Helper ? Node(Helper.Value, CodeNodeKind.Type, "«class»", "Helper", WebNamespace.Value, "F:src") : node)
+      .Append(folder)
+      .ToList();
+    system.SetBuildUnitCode(OrdersId, WebId, new BuildUnitCode(code.LastGeneratedAt, null, nodes, code.Links, true));
+    system.SetBuildUnitCode(OrdersId, DomainId, WithoutDomainHelper(system));
+
+    // When
+    system.MovePlannedCodeNode(WebOwner, Helper, DomainOwner, DomainNamespace);
+
+    // Then
+    CodeNode moved = system.CodeNodeOf(DomainOwner, Helper)!;
+    Assert.Equal((DomainNamespace, (CodeKey?)null), (moved.NamespaceParent, moved.FolderParent));
+  }
+
+  [Fact]
+  public void MovePlannedCodeNode_ARefusedMove_ChangesNothing()
+  {
+    // Given
+    SoftwareSystem system = Shop();
+    List<Integration> linksBefore = system.AllLinks().ToList();
+
+    // When
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(() => system.MovePlannedCodeNode(DomainOwner, Order, PayOwner, PayNamespace));
+
+    // Then
+    Assert.Equal("This would make a loop: Web → Pay → Web.", exception.Message);
+    Assert.NotNull(system.CodeNodeOf(DomainOwner, Order));
+    Assert.Null(system.CodeNodeOf(PayOwner, Order));
+    Assert.Equal(linksBefore, system.AllLinks());
+  }
+
+  private static BuildUnitCode WithoutDomainHelper(SoftwareSystem system)
+  {
+    BuildUnitCode code = system.Components[0].BuildUnits[1].Code!;
+    List<CodeNode> nodes = code.Nodes.Where(node => node.Key != DomainHelper).ToList();
+    return new BuildUnitCode(code.LastGeneratedAt, null, nodes, code.Links, true);
+  }
 }

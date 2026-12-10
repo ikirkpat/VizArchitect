@@ -85,6 +85,29 @@ public sealed record FlowStepEntry(PlanItemRef Item, PlanEntryChange Change, IRe
   }
 
   /// <inheritdoc />
+  protected override PlanEntry ResolvedThrough(ShownPlaces places)
+  {
+    LinkEnd? uses = UsesIn(Fields);
+    if (uses is null)
+    {
+      return this;
+    }
+
+    LinkEnd shownUses = places.ShownOf(PlanItemRef.ForEnd(uses)).ToEnd();
+    if (shownUses == uses)
+    {
+      return this;
+    }
+
+    Dictionary<string, string?> fields = Fields.ToDictionary(field => field.Key, field => field.Value);
+    fields[PlanFields.Uses] = shownUses.CodeKey?.Value;
+    fields[PlanFields.UsesComponentId] = shownUses.CodeOwner?.ComponentId?.Value;
+    fields[PlanFields.UsesBuildUnitId] = shownUses.CodeOwner?.BuildUnitId?.Value;
+    fields[PlanFields.UsesPackage] = shownUses.CodeOwner?.PackageKey;
+    return this with { Fields = fields };
+  }
+
+  /// <inheritdoc />
   protected override void Add(SoftwareSystem shown, PlanItemRef place)
   {
     FlowNodeKind kind = Enum.Parse<FlowNodeKind>(FieldOr(PlanFields.StepKind, null) ?? nameof(FlowNodeKind.MemberUse));

@@ -2,6 +2,7 @@ using VizArchitect.Core.Planning;
 using VizArchitect.Core.Planning.Entries;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Systems.Integrations;
+using VizArchitect.Core.Tests.Systems;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Tests.Planning;
@@ -390,6 +391,69 @@ public class OverlayMergeTests
     system.AddComponent(Orders, "Orders", null);
     system.AddBuildUnit(Billing, ItemId.Parse("core"), "Core", null, null);
     return system;
+  }
+
+  [Fact]
+  public void Build_ACodeNodeEntryWithOwnerFields_ShowsTheItemInItsNewOwner()
+  {
+    // Given
+    PlanEntry moved = MovesHelperToDomainsTop();
+
+    // When
+    PlannedSystem planned = OverlayMerge.Build(CodeMoveSystems.Shop(), PlanWith(moved));
+
+    // Then
+    Assert.NotNull(planned.Shown.CodeNodeOf(CodeMoveSystems.DomainOwner, CodeMoveSystems.Helper));
+    Assert.Null(planned.Shown.CodeNodeOf(CodeMoveSystems.WebOwner, CodeMoveSystems.Helper));
+    Assert.Empty(planned.Flags);
+  }
+
+  [Fact]
+  public void Build_ALaterEntryOnSomethingInsideTheMovedItem_FindsItInItsNewPlace()
+  {
+    // Given
+    PlanItemRef format = PlanItemRef.ForCode(ItemKind.Member, CodeMoveSystems.WebOwner, CodeMoveSystems.Format);
+    PlanEntry described = PlanEntry.For(format, PlanEntryChange.Changed, Fields((PlanFields.Description, "Formats")));
+
+    // When
+    PlannedSystem planned = OverlayMerge.Build(CodeMoveSystems.Shop(), PlanWith(MovesHelperToDomainsTop(), described));
+
+    // Then
+    Assert.Equal("Formats", planned.Shown.CodeNodeOf(CodeMoveSystems.DomainOwner, CodeMoveSystems.Format)!.Description);
+    Assert.Empty(planned.Flags);
+  }
+
+  [Fact]
+  public void Build_AFlowStepEntryUsingAMovedMember_FindsIt()
+  {
+    // Given
+    PlanItemRef order = PlanItemRef.ForCode(ItemKind.Type, CodeMoveSystems.DomainOwner, CodeMoveSystems.Order);
+    PlanEntry moved = PlanEntry.For(
+      order,
+      PlanEntryChange.Changed,
+      Fields((PlanFields.Parent, null), (PlanFields.OwnerPackage, "json@1.0.0")));
+    LinkEnd place = LinkEnd.ForCode(ItemKind.Member, CodeMoveSystems.DomainOwner, CodeMoveSystems.Place);
+    PlanItemRef step = PlanItemRef.ForFlowStep(CodeMoveSystems.WebOwner, CodeMoveSystems.Show, "planned-1");
+    IReadOnlyDictionary<string, string?> stepFields = FlowStepEntry.FieldsFor(FlowNodeKind.MemberUse, place, null, null, new FlowStepPlace(null, 0, null));
+    PlanEntry added = PlanEntry.For(step, PlanEntryChange.Added, stepFields);
+
+    // When
+    PlannedSystem planned = OverlayMerge.Build(CodeMoveSystems.Shop(), PlanWith(moved, added));
+
+    // Then
+    LinkEnd movedPlace = LinkEnd.ForCode(ItemKind.Member, CodeMoveSystems.JsonOwner, CodeMoveSystems.Place);
+    Assert.Equal(movedPlace, planned.Shown.FlowStepOf(CodeMoveSystems.WebOwner, CodeMoveSystems.Show, "planned-1")!.Uses);
+    Assert.Empty(planned.Flags);
+  }
+
+  // Moves Web's helper to the top of Domain.
+  private static PlanEntry MovesHelperToDomainsTop()
+  {
+    PlanItemRef helper = PlanItemRef.ForCode(ItemKind.Type, CodeMoveSystems.WebOwner, CodeMoveSystems.Helper);
+    return PlanEntry.For(
+      helper,
+      PlanEntryChange.Changed,
+      Fields((PlanFields.Parent, null), (PlanFields.OwnerComponentId, "orders"), (PlanFields.OwnerBuildUnitId, "domain")));
   }
 
   internal static Plan PlanWith(params PlanEntry[] entries)

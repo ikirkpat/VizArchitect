@@ -239,7 +239,7 @@ public sealed record PlanItemRef
 
     if (StepKey is not null)
     {
-      PlanItemRef member = MemberOfStep.WithParents(map);
+      PlanItemRef member = map(MemberOfStep);
       return ForFlowStep(member.CodeOwner!, member.CodeKey!, StepKey);
     }
 

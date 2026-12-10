@@ -98,6 +98,38 @@ public sealed partial class SoftwareSystem
     return new CodeMoveTargets(reasons);
   }
 
+  /// <summary>
+  /// Moves a code item, with everything inside it, into another item of its own owner or of
+  /// another build unit or package, or to an owner's top. In another owner, every link end and
+  /// every flow step's use of a moved item follows it, and the links that start in it go with it.
+  /// Judged by <see cref="CodeMoveVerdictFor(CodeOwner, CodeKey, CodeOwner, CodeKey?)"/> first, so a refused
+  /// move changes nothing.
+  /// </summary>
+  /// <exception cref="DomainRuleException">The verdict refuses the move: its reason.</exception>
+  public void MovePlannedCodeNode(CodeOwner owner, CodeKey key, CodeOwner toOwner, CodeKey? toParent)
+  {
+    string? refusal = toOwner == owner
+      ? CodeMoveRefusalOf(owner, key, toOwner, toParent)
+      : CodeMoveVerdictFor(owner, key, toOwner, toParent).RefusedReason;
+    if (refusal is not null)
+    {
+      throw new DomainRuleException(refusal);
+    }
+
+    if (toOwner == owner)
+    {
+      MoveInsideOwner(owner, key, toParent);
+      return;
+    }
+
+    IReadOnlySet<CodeKey> subtree = SubtreeOf(owner, key);
+    MoveNodesToOwner(owner, key, subtree, toOwner, toParent);
+    Func<LinkEnd, LinkEnd> newEndOf = end => IsMoved(end, owner, subtree) ? LinkEnd.ForCode(end.Kind, toOwner, end.CodeKey!) : end;
+    RePointCodeEnds(newEndOf);
+    ReHomeCodeLinks(owner, toOwner);
+    RePointMemberUses(newEndOf);
+  }
+
   private string? CodeMoveRefusalOf(CodeOwner owner, CodeKey key, CodeOwner toOwner, CodeKey? toParent, IReadOnlySet<CodeKey> subtree)
   {
     CodeNode? node = CodeNodeOf(owner, key);
@@ -147,6 +179,149 @@ public sealed partial class SoftwareSystem
     {
       return (null, exception.Message);
     }
+  }
+
+  private void MoveInsideOwner(CodeOwner owner, CodeKey key, CodeKey? toParent)
+  {
+    List<CodeNode> nodes = PlannableNodesOf(owner);
+    int index = IndexOfNode(nodes, key);
+    CodeNode? parentNode = ParentNodeIn(nodes, toParent);
+    (CodeKey? namespaceParent, CodeKey? folderParent) = ParentsUnder(parentNode);
+    nodes[index] = WithParents(nodes[index], namespaceParent, folderParent);
+    ReplaceNodes(owner, nodes);
+  }
+
+  // Takes the subtree's nodes out of the old owner and puts them in the new one. The moved item
+  // goes under its new parent; inside it, a parent that doesn't move along is gone, so a node sits
+  // at the top in that grouping.
+  private void MoveNodesToOwner(CodeOwner owner, CodeKey key, IReadOnlySet<CodeKey> subtree, CodeOwner toOwner, CodeKey? toParent)
+  {
+    List<CodeNode> fromNodes = PlannableNodesOf(owner);
+    List<CodeNode> toNodes = PlannableNodesOf(toOwner);
+    CodeNode? parentNode = ParentNodeIn(toNodes, toParent);
+    (CodeKey? namespaceParent, CodeKey? folderParent) = ParentsUnder(parentNode);
+
+    IEnumerable<CodeNode> moving = fromNodes
+      .Where(node => subtree.Contains(node.Key))
+      .Select(node => node.Key == key
+        ? WithParents(node, namespaceParent, folderParent)
+        : WithParents(node, KeptParent(node.NamespaceParent, subtree), KeptParent(node.FolderParent, subtree)));
+    List<CodeNode> staying = fromNodes.Where(node => !subtree.Contains(node.Key)).ToList();
+    List<CodeNode> arrived = toNodes.Concat(moving).ToList();
+
+    ReplaceNodes(owner, staying);
+    ReplaceNodes(toOwner, arrived);
+  }
+
+  private static CodeKey? KeptParent(CodeKey? parent, IReadOnlySet<CodeKey> subtree)
+  {
+    return parent is not null && subtree.Contains(parent) ? parent : null;
+  }
+
+  private static CodeNode WithParents(CodeNode node, CodeKey? namespaceParent, CodeKey? folderParent)
+  {
+    return new CodeNode(node.Key, node.Kind, node.KindLabel, node.Name, namespaceParent, folderParent, node.Spot, node.Description, node.Details, node.Flow);
+  }
+
+  private static bool IsMoved(LinkEnd end, CodeOwner owner, IReadOnlySet<CodeKey> subtree)
+  {
+    return end.IsCode && end.CodeOwner == owner && subtree.Contains(end.CodeKey!);
+  }
+
+  // The links in the old owner's list that now start in the new owner go to the new owner's list.
+  private void ReHomeCodeLinks(CodeOwner owner, CodeOwner toOwner)
+  {
+    List<Integration> links = CodeLinksOf(owner);
+    List<Integration> leaving = links.Where(link => link.Source.CodeOwner == toOwner).ToList();
+    if (leaving.Count == 0)
+    {
+      return;
+    }
+
+    List<Integration> staying = links.Where(link => link.Source.CodeOwner != toOwner).ToList();
+    List<Integration> arrived = CodeLinksOf(toOwner).Concat(leaving).ToList();
+    ReplaceCodeLinks(owner, staying);
+    ReplaceCodeLinks(toOwner, arrived);
+  }
+
+  private List<Integration> CodeLinksOf(CodeOwner owner)
+  {
+    if (owner.PackageKey is not null)
+    {
+      return externalPackages[IndexOfPackage(owner.PackageKey)].Links.ToList();
+    }
+
+    BuildUnit buildUnit = BuildUnitAt(owner.ComponentId!, owner.BuildUnitId!);
+    return CodeOrEmpty(buildUnit).Links.ToList();
+  }
+
+  private void ReplaceCodeLinks(CodeOwner owner, IReadOnlyList<Integration> links)
+  {
+    if (owner.PackageKey is not null)
+    {
+      int index = IndexOfPackage(owner.PackageKey);
+      ExternalPackage package = externalPackages[index];
+      externalPackages[index] = package.WithCode(package.Nodes, links);
+      return;
+    }
+
+    BuildUnit buildUnit = BuildUnitAt(owner.ComponentId!, owner.BuildUnitId!);
+    BuildUnitCode code = CodeOrEmpty(buildUnit);
+    ReplaceBuildUnit(buildUnit.WithCode(new BuildUnitCode(code.LastGeneratedAt, code.CodeProblem, code.Nodes, links, code.HasFlows)));
+  }
+
+  // Every flow step that uses a moved member uses it in its new place.
+  private void RePointMemberUses(Func<LinkEnd, LinkEnd> newEndOf)
+  {
+    foreach (CodeOwner owner in CodeOwners().ToList())
+    {
+      List<CodeNode> nodes = CodeNodesOf(owner).ToList();
+      bool isChanged = false;
+      for (int index = 0; index < nodes.Count; index++)
+      {
+        CodeNode node = nodes[index];
+        if (node.Flow is null)
+        {
+          continue;
+        }
+
+        IReadOnlyList<FlowStep> steps = UsesRePointed(node.Flow.Steps, newEndOf);
+        if (steps.SequenceEqual(node.Flow.Steps))
+        {
+          continue;
+        }
+
+        MethodFlow flow = new MethodFlow(steps);
+        nodes[index] = new CodeNode(node.Key, node.Kind, node.KindLabel, node.Name, node.NamespaceParent, node.FolderParent, node.Spot, node.Description, node.Details, flow);
+        isChanged = true;
+      }
+
+      if (isChanged)
+      {
+        ReplaceNodes(owner, nodes);
+      }
+    }
+  }
+
+  // The steps with each use re-pointed, at any depth; an unchanged step is the same object.
+  private static IReadOnlyList<FlowStep> UsesRePointed(IReadOnlyList<FlowStep> steps, Func<LinkEnd, LinkEnd> newEndOf)
+  {
+    return steps.Select(step => UsesRePointed(step, newEndOf)).ToList();
+  }
+
+  private static FlowStep UsesRePointed(FlowStep step, Func<LinkEnd, LinkEnd> newEndOf)
+  {
+    LinkEnd? uses = step.Uses is null ? null : newEndOf(step.Uses);
+    List<FlowBranch> branches = step.Branches
+      .Select(branch => branch with { Steps = UsesRePointed(branch.Steps, newEndOf) })
+      .ToList();
+    bool isSameBranches = branches.Zip(step.Branches).All(pair => pair.First.Steps.SequenceEqual(pair.Second.Steps));
+    if (uses == step.Uses && isSameBranches)
+    {
+      return step;
+    }
+
+    return new FlowStep(step.Key, step.Kind, uses, step.Text, step.Name, step.Line, branches);
   }
 
   // Every build unit and package: what can hold code.

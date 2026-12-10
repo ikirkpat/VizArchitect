@@ -12,6 +12,7 @@ namespace VizArchitect.Core.PerformanceTests;
 public class CodeMoveTimingTests
 {
   private static readonly TimeSpan MoveTargetsTarget = TimeSpan.FromMilliseconds(500);
+  private static readonly TimeSpan MoveTarget = TimeSpan.FromMilliseconds(1000);
 
   [Fact(Explicit = true)]
   public async Task CodeMoveTargetsFor_ATypeInMiRead_TakesHalfASecondAtMost()
@@ -29,5 +30,25 @@ public class CodeMoveTimingTests
     // Then
     Assert.NotEmpty(targets.RefusedReasons);
     Assert.True(stopwatch.Elapsed <= MoveTargetsTarget, $"Took {stopwatch.ElapsedMilliseconds} ms; the target is {MoveTargetsTarget.TotalMilliseconds} ms.");
+  }
+
+  [Fact(Explicit = true)]
+  public async Task MoveCodeNodeToAnotherBuildUnit_ThenCodeMapFor_TakesOneSecondAtMost()
+  {
+    // Given
+    await using MiReadCopy miRead = await MiReadCopy.Open();
+    CodeBoxRef type = MiReadCopy.SisService;
+    CodeBoxRef coreApi = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(MiReadCopy.CoreComponentId, MiReadCopy.CoreApiBuildUnitId));
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(coreApi), Array.Empty<CodeBoxRef>(), false);
+
+    // When
+    Stopwatch stopwatch = Stopwatch.StartNew();
+    miRead.System.MoveCodeNode(type, coreApi);
+    CodeMapDto map = miRead.System.CodeMapFor(request);
+    stopwatch.Stop();
+
+    // Then
+    Assert.NotEmpty(map.Boxes);
+    Assert.True(stopwatch.Elapsed <= MoveTarget, $"Took {stopwatch.ElapsedMilliseconds} ms; the target is {MoveTarget.TotalMilliseconds} ms.");
   }
 }

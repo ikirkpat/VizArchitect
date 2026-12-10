@@ -92,35 +92,35 @@ The API reads:
 
 Package links (D2):
 
-- [ ] T028 [P] [A4] RED (unit): in `CoreTests/Systems/SoftwareSystemPlannedCodeTests.cs`, `AddPlannedCodeLink_FromANodeInAPackage_IsKeptInThePackagesLinks` (fails today: refused, `SoftwareSystem.Planning.cs:190-192`) and `AllLinks_IncludesPackageLinks` (fails: `ExternalPackage` has no `Links`).
-- [ ] T029 [A4] GREEN: add `Links` and `WithCode(nodes, links)` to `Core/Systems/ExternalPackage.cs`; `AllLinks()` in `Core/Systems/SoftwareSystem.Code.cs` adds every package's links; `AddPlannedCodeLink` stores a link in its source owner.
-- [ ] T030 [A4] REFACTOR: tidy; `SoftwareSystemPlannedCodeTests` and `SoftwareSystemCodeTests` stay green.
+- [x] T028 [P] [A4] RED (unit): in `CoreTests/Systems/SoftwareSystemPlannedCodeTests.cs`, `AddPlannedCodeLink_FromANodeInAPackage_IsKeptInThePackagesLinks` (fails today: refused, `SoftwareSystem.Planning.cs:190-192`) and `AllLinks_IncludesPackageLinks` (fails: `ExternalPackage` has no `Links`).
+- [x] T029 [A4] GREEN: add `Links` and `WithCode(nodes, links)` to `Core/Systems/ExternalPackage.cs`; `AllLinks()` in `Core/Systems/SoftwareSystem.Code.cs` adds every package's links; `AddPlannedCodeLink` stores a link in its source owner.
+- [x] T030 [A4] REFACTOR: tidy; `SoftwareSystemPlannedCodeTests` and `SoftwareSystemCodeTests` stay green.
 
 The move on the plan's shown copy:
 
-- [ ] T031 [P] [A4] RED (unit): in `CoreTests/Systems/SoftwareSystemCodeMoveTests.cs`, `MovePlannedCodeNode_ToAnotherBuildUnit_TakesEverythingInsideIt` (namespace with its types and members), `MovePlannedCodeNode_ToAnotherBuildUnit_RePointsEveryLinkEndInTheSubtree`, `MovePlannedCodeNode_LinksThatStartInTheSubtree_MoveToTheNewOwnersList` (build unit → build unit, and build unit → package `Links`), `MovePlannedCodeNode_OutOfAPackage_IntoABuildUnit_Works`. Fails today: the method takes no target owner.
-- [ ] T032 [P] [A4] RED (unit): in `CoreTests/Systems/SoftwareSystemCodeMoveTests.cs`, `MovePlannedCodeNode_RePointsEveryFlowStepThatUsesAMovedMember`, `MovePlannedCodeNode_AMovedMemberKeepsItsFlow`, `MovePlannedCodeNode_AMovedTypeSitsAtTheTopOfItsNewOwnerInTheOtherGrouping` (request 4.6), `MovePlannedCodeNode_ARefusedMove_ChangesNothing` (all or nothing). Fails today: no cross-owner move.
-- [ ] T033 [A4] GREEN: in `Core/Systems/SoftwareSystem.Planning.cs`, `MovePlannedCodeNode(owner, key, toOwner, toParent)` asks `CodeMoveVerdictFor` first and throws on a reason; moves the subtree's nodes; `RePointCodeEnds` walks packages too; re-homes links to the new source owner; new `RePointMemberUses(newEndOf)`.
-- [ ] T034 [A4] REFACTOR: split the cross-owner steps into small private methods; all `SoftwareSystem*Tests` stay green.
+- [x] T031 [P] [A4] RED (unit): in `CoreTests/Systems/SoftwareSystemCodeMoveTests.cs`, `MovePlannedCodeNode_ToAnotherBuildUnit_TakesEverythingInsideIt` (namespace with its types and members), `MovePlannedCodeNode_ToAnotherBuildUnit_RePointsEveryLinkEndInTheSubtree`, `MovePlannedCodeNode_LinksThatStartInTheSubtree_MoveToTheNewOwnersList` (build unit → build unit, and build unit → package `Links`), `MovePlannedCodeNode_OutOfAPackage_IntoABuildUnit_Works`. Fails today: the method takes no target owner.
+- [x] T032 [P] [A4] RED (unit): in `CoreTests/Systems/SoftwareSystemCodeMoveTests.cs`, `MovePlannedCodeNode_RePointsEveryFlowStepThatUsesAMovedMember`, `MovePlannedCodeNode_AMovedMemberKeepsItsFlow`, `MovePlannedCodeNode_AMovedTypeSitsAtTheTopOfItsNewOwnerInTheOtherGrouping` (request 4.6), `MovePlannedCodeNode_ARefusedMove_ChangesNothing` (all or nothing). Fails today: no cross-owner move.
+- [x] T033 [A4] GREEN: in `Core/Systems/SoftwareSystem.Planning.cs`, `MovePlannedCodeNode(owner, key, toOwner, toParent)` asks `CodeMoveVerdictFor` first and throws on a reason; moves the subtree's nodes; `RePointCodeEnds` walks packages too; re-homes links to the new source owner; new `RePointMemberUses(newEndOf)`.
+- [x] T034 [A4] REFACTOR: split the cross-owner steps into small private methods; all `SoftwareSystem*Tests` stay green.
 
 A moved member's flow still opens:
 
-- [ ] T035 [P] [A4] RED (unit): `Build_AMemberWithItsOwnFlowInABuildUnitNotReadSinceFlows_ShowsItsFlow` in `CoreTests/Flows/MethodFlowBuilderTests.cs`. Fails today: `NotRefreshedReason` is thrown first (`Core/Flows/MethodFlowBuilder.cs:65`).
-- [ ] T036 [A4] GREEN: in `Core/Flows/MethodFlowBuilder.cs`, apply the "not read since flows" check only when the node has no `Flow`.
-- [ ] T037 [A4] REFACTOR: tidy the checks' order and doc comment; `MethodFlowBuilderTests` stays green.
+- [x] T035 [P] [A4] RED (unit): `Build_AMemberWithItsOwnFlowInABuildUnitNotReadSinceFlows_ShowsItsFlow` in `CoreTests/Flows/MethodFlowBuilderTests.cs`. Fails today: `NotRefreshedReason` is thrown first (`Core/Flows/MethodFlowBuilder.cs:65`).
+- [x] T036 [A4] GREEN: in `Core/Flows/MethodFlowBuilder.cs`, apply the "not read since flows" check only when the node has no `Flow`.
+- [x] T037 [A4] REFACTOR: tidy the checks' order and doc comment; `MethodFlowBuilderTests` stays green.
 
 The plan entry:
 
-- [ ] T038 [P] [A4] RED (unit): in `CoreTests/Planning/OverlayMergeTests.cs`, `ACodeNodeEntryWithOwnerFields_ShowsTheItemInItsNewOwner`, `ALaterEntryOnSomethingInsideTheMovedItem_FindsItInItsNewPlace`, `AFlowStepEntryUsingAMovedMember_FindsIt`. Fails today: `CodeNodeEntry` ignores the owner fields.
-- [ ] T039 [A4] GREEN: `Core/Planning/Entries/CodeNodeEntry.cs` `Edit()` reads the owner fields and calls the cross-owner `MovePlannedCodeNode`, returning the new place; new `MovedAlong(shown, place, newPlace)`; `Core/Planning/Entries/PlanEntry.cs` `ApplyTo()` records it in `Core/Planning/ShownPlaces.cs`; `FlowStepEntry` `uses` resolves through `ShownPlaces`.
-- [ ] T040 [A4] REFACTOR: tidy; `OverlayMergeTests` and `PlanEditorTests` stay green.
+- [x] T038 [P] [A4] RED (unit): in `CoreTests/Planning/OverlayMergeTests.cs`, `ACodeNodeEntryWithOwnerFields_ShowsTheItemInItsNewOwner`, `ALaterEntryOnSomethingInsideTheMovedItem_FindsItInItsNewPlace`, `AFlowStepEntryUsingAMovedMember_FindsIt`. Fails today: `CodeNodeEntry` ignores the owner fields.
+- [x] T039 [A4] GREEN: `Core/Planning/Entries/CodeNodeEntry.cs` `Edit()` reads the owner fields and calls the cross-owner `MovePlannedCodeNode`, returning the new place; new `MovedAlong(shown, place, newPlace)`; `Core/Planning/Entries/PlanEntry.cs` `ApplyTo()` records it in `Core/Planning/ShownPlaces.cs`; `FlowStepEntry` `uses` resolves through `ShownPlaces`.
+- [x] T040 [A4] REFACTOR: tidy; `OverlayMergeTests` and `PlanEditorTests` stay green.
 
 The write:
 
-- [ ] T041 [P] [A4] RED (performance): `MoveCodeNodeToAnotherBuildUnit_ThenCodeMapFor_TakesOneSecondAtMost` in `PerfTests/CodeMoveTimingTests.cs` (move a type into another MiRead build unit, then `CodeMapFor` of it, both in the stopwatch, ≤ 1 s). Add the second build unit's ID to `PerfTests/MiReadCopy.cs`. Fails today: T002's `MoveCodeNode` refuses another owner.
-- [ ] T042 [P] [A4] RED (unit): in `CoreTests/ApiAdapters/OpenSystemApiCodeMoveTests.cs`, `MoveCodeNode_ToANodeInAnotherBuildUnit_ShowsItThereInCodeMapFor`, `MoveCodeNode_ToAnOwnersTop_PutsItAtTheTop`, `MoveCodeNode_ARefusedMove_ThrowsAndLeavesThePlanUnchanged`, `MoveCodeNode_TheChangeSummary_SaysMovedAndNamesTheTarget`. Fails today: another owner is refused.
-- [ ] T043 [A4] GREEN: `OpenSystemApi.MoveCodeNode` builds the move edit with `parent` plus the owner fields (drop T002's temporary refusal) and applies it with `SetPlanEntryChange` through `OpenSystem.Apply`.
-- [ ] T044 [A4] REFACTOR: tidy `OpenSystemApi.MoveCodeNode`; run the unit tests and T041.
+- [x] T041 [P] [A4] RED (performance): `MoveCodeNodeToAnotherBuildUnit_ThenCodeMapFor_TakesOneSecondAtMost` in `PerfTests/CodeMoveTimingTests.cs` (move a type into another MiRead build unit, then `CodeMapFor` of it, both in the stopwatch, ≤ 1 s). Add the second build unit's ID to `PerfTests/MiReadCopy.cs`. Fails today: T002's `MoveCodeNode` refuses another owner.
+- [x] T042 [P] [A4] RED (unit): in `CoreTests/ApiAdapters/OpenSystemApiCodeMoveTests.cs`, `MoveCodeNode_ToANodeInAnotherBuildUnit_ShowsItThereInCodeMapFor`, `MoveCodeNode_ToAnOwnersTop_PutsItAtTheTop`, `MoveCodeNode_ARefusedMove_ThrowsAndLeavesThePlanUnchanged`, `MoveCodeNode_TheChangeSummary_SaysMovedAndNamesTheTarget`. Fails today: another owner is refused.
+- [x] T043 [A4] GREEN: `OpenSystemApi.MoveCodeNode` builds the move edit with `parent` plus the owner fields (drop T002's temporary refusal) and applies it with `SetPlanEntryChange` through `OpenSystem.Apply`.
+- [x] T044 [A4] REFACTOR: tidy `OpenSystemApi.MoveCodeNode`; run the unit tests and T041.
 
 ## Phase 5: A5 Keep build-unit links in step (request 5, D1, D4)
 

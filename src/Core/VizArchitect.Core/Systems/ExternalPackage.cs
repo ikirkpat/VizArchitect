@@ -14,11 +14,26 @@ public sealed class ExternalPackage
   /// <param name="isPlatform">Whether it's one of the platform's own libraries.</param>
   /// <param name="nodes">The nodes the system's code touches.</param>
   public ExternalPackage(string name, string version, bool isPlatform, IReadOnlyList<CodeNode> nodes)
+    : this(name, version, isPlatform, nodes, Array.Empty<Integration>())
+  {
+  }
+
+  /// <summary>
+  /// Creates an external package with code links from its nodes, which only a plan's move of code
+  /// into it gives it.
+  /// </summary>
+  /// <param name="name">The package's name, as written.</param>
+  /// <param name="version">The package's version.</param>
+  /// <param name="isPlatform">Whether it's one of the platform's own libraries.</param>
+  /// <param name="nodes">The nodes the system's code touches.</param>
+  /// <param name="links">The code links that start at its nodes.</param>
+  public ExternalPackage(string name, string version, bool isPlatform, IReadOnlyList<CodeNode> nodes, IReadOnlyList<Integration> links)
   {
     Name = name;
     Version = version;
     IsPlatform = isPlatform;
     Nodes = nodes;
+    Links = links;
     Key = KeyOf(name, version);
   }
 
@@ -36,6 +51,18 @@ public sealed class ExternalPackage
 
   /// <summary>The nodes the system's code touches.</summary>
   public IReadOnlyList<CodeNode> Nodes { get; }
+
+  /// <summary>
+  /// The code links that start at its nodes. Code read from a package has none; a plan's move of
+  /// code into it brings the moved code's links along.
+  /// </summary>
+  public IReadOnlyList<Integration> Links { get; }
+
+  /// <summary>The same package, with these nodes and links.</summary>
+  public ExternalPackage WithCode(IReadOnlyList<CodeNode> nodes, IReadOnlyList<Integration> links)
+  {
+    return new ExternalPackage(Name, Version, IsPlatform, nodes, links);
+  }
 
   /// <summary>The key of the package with this name and version.</summary>
   public static string KeyOf(string name, string version) => $"{name}@{version}".ToLowerInvariant();

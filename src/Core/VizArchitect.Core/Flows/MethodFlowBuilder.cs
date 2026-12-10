@@ -51,7 +51,9 @@ public sealed class MethodFlowBuilder
   /// <param name="index">The system's code, indexed.</param>
   /// <param name="query">What's asked for.</param>
   /// <exception cref="DomainRuleException">
-  /// There's no such member, its build unit was last read before flows were, or it has no flow.
+  /// There's no such member, or it has no flow: then, when its build unit was last read before
+  /// flows were, the reason asks to refresh it. A member with its own flow (one a plan moved in)
+  /// shows it either way.
   /// </exception>
   public static MethodFlowTree Build(SoftwareSystem system, CodeIndex index, MethodFlowQuery query)
   {
@@ -62,14 +64,10 @@ public sealed class MethodFlowBuilder
       throw new DomainRuleException(NoSuchMemberReason);
     }
 
-    if (member.Owner.IsBuildUnit && !HasFlows(system, member.Owner))
-    {
-      throw new DomainRuleException(NotRefreshedReason);
-    }
-
     if (node.Flow is null)
     {
-      throw new DomainRuleException(NoFlowReason);
+      bool isNotRefreshed = member.Owner.IsBuildUnit && !HasFlows(system, member.Owner);
+      throw new DomainRuleException(isNotRefreshed ? NotRefreshedReason : NoFlowReason);
     }
 
     MethodFlowBuilder builder = new MethodFlowBuilder(index, query);

@@ -43,9 +43,6 @@ public sealed class OpenSystemApi : IOpenSystem
   /// <summary>Why a comment on a node or line the plan doesn't have is refused; {0} names it.</summary>
   public const string NoSuchTargetReasonFormat = "There's nothing at {0} in the plan to comment on.";
 
-  /// <summary>Why a code item can't move to another build unit or package.</summary>
-  public const string OtherOwnerMoveReason = "A code item can only move inside its own build unit or package.";
-
   private static readonly IReadOnlyDictionary<string, string?> NoFields = new Dictionary<string, string?>();
   private static readonly IReadOnlyDictionary<string, string> NoDetails = new Dictionary<string, string>();
 
@@ -558,23 +555,34 @@ public sealed class OpenSystemApi : IOpenSystem
     }
 
     Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(current.Kind), owner, current.Key);
-    ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, item, CodeNodeFields(key, kindLabel, shownName, description, parent, details, current.Details));
+    IReadOnlyDictionary<string, string?> fields = CodeNodeFields(key, kindLabel, shownName, description, parent, details, current.Details);
+    ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, item, WithOwnerFields(fields, owner));
   }
 
   /// <inheritdoc />
   public void MoveCodeNode(CodeBoxRef node, CodeBoxRef toParent, bool removesUnusedLinks = false)
   {
-    (CodeOwner owner, CodeNode current) = ShownCodeNode(node);
-    CodeOwner toOwner = SystemMapper.ToDomain(toParent.Owner);
-    if (toOwner != owner)
+    if (openSystem.OpenPlanPlace is not Planning.PlanPlace planPlace)
     {
-      throw new DomainRuleException(OtherOwnerMoveReason);
+      throw new DomainRuleException(OpenAPlanFirstReason);
     }
 
-    Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(current.Kind), owner, current.Key);
-    CodeKey? parent = toParent.Key;
-    IReadOnlyDictionary<string, string?> fields = CodeNodeFields(current.Key, current.KindLabel, current.Name, current.Description, parent, current.Details, null);
-    ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, item, fields);
+    (CodeOwner owner, CodeNode current) = ShownCodeNode(node);
+    MovePreparation preparation = PreparedMove(node, toParent);
+    if (preparation.Verdict.RefusedReason is string reason)
+    {
+      throw new DomainRuleException(reason);
+    }
+
+    ItemKind kind = SoftwareSystem.ItemKindOf(current.Kind);
+    Planning.PlanItemRef item = Planning.PlanItemRef.ForCode(kind, owner, current.Key);
+    CodeOwner toOwner = SystemMapper.ToDomain(toParent.Owner);
+    IReadOnlyDictionary<string, string?> nodeFields = CodeNodeFields(current.Key, current.KindLabel, current.Name, current.Description, toParent.Key, current.Details, null);
+    IReadOnlyDictionary<string, string?> fields = WithOwnerFields(nodeFields, toOwner);
+    Planning.PlanEdit edit = new Planning.PlanEdit(Planning.PlanEditKind.Edit, item, fields);
+    string targetName = MoveTargetNameOf(preparation.Snapshot.Shown, toOwner, toParent.Key);
+    ChangeSummary summary = ChangeSummary.ForOne(ChangeAction.Moved, kind, current.Name, targetName);
+    openSystem.Apply(new SetPlanEntryChange(planPlace, new[] { edit }, openSystem.Clock, summary));
   }
 
   /// <inheritdoc />
@@ -818,6 +826,40 @@ public sealed class OpenSystemApi : IOpenSystem
     }
 
     return read;
+  }
+
+  // The last check's verdict when it was for this move on the current snapshot (D4); otherwise
+  // the move worked out now.
+  private MovePreparation PreparedMove(CodeBoxRef node, CodeBoxRef toParent)
+  {
+    ReadSnapshot read = snapshot;
+    MovePreparation? last = lastMove;
+    if (last is not null && last.IsFor(node, toParent, read))
+    {
+      return last;
+    }
+
+    return PrepareMove(read, node, toParent);
+  }
+
+  // The name of where a move puts an item: its new parent, or its new owner for the top.
+  private static string MoveTargetNameOf(SoftwareSystem shown, CodeOwner toOwner, CodeKey? toParent)
+  {
+    CodeNode? parent = toParent is null ? null : shown.CodeNodeOf(toOwner, toParent);
+    return parent?.Name ?? CodePaths.OwnerNameOf(shown, toOwner);
+  }
+
+  // A code item's fields with the build unit or package it's in, so an edit keeps a move to
+  // another one.
+  private static IReadOnlyDictionary<string, string?> WithOwnerFields(IReadOnlyDictionary<string, string?> fields, CodeOwner owner)
+  {
+    Dictionary<string, string?> withOwner = fields.ToDictionary(field => field.Key, field => field.Value);
+    foreach (KeyValuePair<string, string?> field in CodeNodeEntry.OwnerFieldsOf(owner))
+    {
+      withOwner[field.Key] = field.Value;
+    }
+
+    return withOwner;
   }
 
   // The verdict on a code item's move, on one snapshot.

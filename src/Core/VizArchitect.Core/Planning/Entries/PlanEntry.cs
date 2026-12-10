@@ -70,9 +70,10 @@ public abstract record PlanEntry(PlanItemRef Item, PlanEntryChange Change, IRead
   public PlanItemRef ApplyTo(SoftwareSystem shown, ShownPlaces places)
   {
     PlanItemRef place = places.ShownOf(Item);
+    PlanEntry resolved = ResolvedThrough(places);
     if (Change == PlanEntryChange.Added)
     {
-      Add(shown, place);
+      resolved.Add(shown, place);
       return place;
     }
 
@@ -82,9 +83,33 @@ public abstract record PlanEntry(PlanItemRef Item, PlanEntryChange Change, IRead
       return place;
     }
 
-    PlanItemRef changedPlace = Edit(shown, place);
+    PlanItemRef changedPlace = resolved.Edit(shown, place);
+    foreach ((PlanItemRef before, PlanItemRef after) in MovedAlong(shown, place, changedPlace))
+    {
+      PlanItemRef actualPlace = places.ActualOf(before);
+      places.Moved(actualPlace, after);
+    }
+
     places.Moved(Item, changedPlace);
     return changedPlace;
+  }
+
+  /// <summary>
+  /// The entry with the items its fields name found in the shown system, where the plan's earlier
+  /// changes may have moved them. Most entries name none, so they're the same.
+  /// </summary>
+  protected virtual PlanEntry ResolvedThrough(ShownPlaces places) => this;
+
+  /// <summary>
+  /// The items inside the entry's item that moved along with it, from where they were to where
+  /// they are now. None for most entries.
+  /// </summary>
+  /// <param name="shown">The shown system, after the entry's change.</param>
+  /// <param name="place">The entry's item's place before the change.</param>
+  /// <param name="newPlace">Its place after the change.</param>
+  protected virtual IEnumerable<(PlanItemRef Before, PlanItemRef After)> MovedAlong(SoftwareSystem shown, PlanItemRef place, PlanItemRef newPlace)
+  {
+    return Array.Empty<(PlanItemRef Before, PlanItemRef After)>();
   }
 
   /// <summary>

@@ -459,11 +459,30 @@ public class MethodFlowBuilderTests
   }
 
   [Fact]
-  public void Build_BuildUnitWithoutHasFlows_ThrowsDomainRuleException()
+  public void Build_AMemberWithItsOwnFlowInABuildUnitNotReadSinceFlows_ShowsItsFlow()
   {
     // Given
     CodeNode service = Type("T:Orders.Service", "Service");
     CodeNode place = Member("M:Orders.Service.Place", "Place()", service, FlowOf(FlowStep.ForExit("0", "return", 10)));
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddComponent(OrdersId, "Orders", null);
+    system.AddBuildUnit(OrdersId, ApiId, "Orders API", null, null);
+    system.SetBuildUnitCode(OrdersId, ApiId, new BuildUnitCode(GeneratedAt, null, new[] { service, place }, Array.Empty<Integration>()));
+
+    // When
+    MethodFlowTree tree = Build(system, place);
+
+    // Then
+    FlowTreeNode exit = Assert.Single(Assert.Single(tree.Root.Branches).Nodes);
+    Assert.Equal(FlowNodeKind.Exit, exit.Kind);
+  }
+
+  [Fact]
+  public void Build_AMemberWithNoFlowInABuildUnitNotReadSinceFlows_ThrowsDomainRuleException()
+  {
+    // Given
+    CodeNode service = Type("T:Orders.Service", "Service");
+    CodeNode place = Member("M:Orders.Service.Place", "Place()", service, null);
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     system.AddComponent(OrdersId, "Orders", null);
     system.AddBuildUnit(OrdersId, ApiId, "Orders API", null, null);

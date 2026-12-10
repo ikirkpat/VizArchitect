@@ -83,7 +83,7 @@ public class SoftwareSystemPlannedCodeTests
     SoftwareSystem system = SystemWithApiCode();
 
     // When
-    system.MovePlannedCodeNode(Api, Order, CodeKey.Parse("N:Shop"));
+    system.MovePlannedCodeNode(Api, Order, Api, CodeKey.Parse("N:Shop"));
 
     // Then
     CodeNode moved = system.CodeNodeOf(Api, Order)!;
@@ -191,5 +191,47 @@ public class SoftwareSystemPlannedCodeTests
     Integration link = Assert.Single(api.Code!.Links);
     Assert.Equal(movedApi, link.Source.CodeOwner);
     Assert.Equal(movedApi, link.Target.CodeOwner);
+  }
+  [Fact]
+  public void AddPlannedCodeLink_FromANodeInAPackage_IsKeptInThePackagesLinks()
+  {
+    // Given
+    SoftwareSystem system = CodeMoveSystems.Shop();
+    system.SetExternalPackages(new[] { JsonWithAWriter(Array.Empty<Integration>()) });
+    Integration writeCallsFormat = Calls(CodeMoveSystems.JsonOwner, "M:Json.Writer.Write", CodeMoveSystems.WebOwner, CodeMoveSystems.Format.Value, ItemKind.Member);
+
+    // When
+    system.AddPlannedCodeLink(writeCallsFormat);
+
+    // Then
+    Assert.Equal(new[] { writeCallsFormat }, system.ExternalPackages[0].Links);
+  }
+
+  [Fact]
+  public void AllLinks_IncludesPackageLinks()
+  {
+    // Given
+    Integration writeCallsFormat = Calls(CodeMoveSystems.JsonOwner, "M:Json.Writer.Write", CodeMoveSystems.WebOwner, CodeMoveSystems.Format.Value, ItemKind.Member);
+    SoftwareSystem system = CodeMoveSystems.Shop();
+    system.SetExternalPackages(new[] { JsonWithAWriter(new[] { writeCallsFormat }) });
+
+    // When
+    IEnumerable<Integration> links = system.AllLinks();
+
+    // Then
+    Assert.Contains(writeCallsFormat, links);
+  }
+
+  // The Json package with a Writer type and its Write method, and these links from its code.
+  private static ExternalPackage JsonWithAWriter(IReadOnlyList<Integration> links)
+  {
+    CodeNode[] nodes =
+    {
+      Node("N:Json", CodeNodeKind.Namespace, "«namespace»", "Json", null, null),
+      Node("T:Json.Writer", CodeNodeKind.Type, "«class»", "Writer", "N:Json", null),
+      Node("M:Json.Writer.Write", CodeNodeKind.Member, "«method»", "Write()", "T:Json.Writer", "T:Json.Writer"),
+    };
+
+    return new ExternalPackage("Json", "1.0.0", false, Array.Empty<CodeNode>()).WithCode(nodes, links);
   }
 }

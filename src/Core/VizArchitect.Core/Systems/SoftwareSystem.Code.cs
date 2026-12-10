@@ -37,8 +37,9 @@ public sealed partial class SoftwareSystem
       .SelectMany(component => component.BuildUnits)
       .Where(buildUnit => buildUnit.Code is not null)
       .SelectMany(buildUnit => buildUnit.Code!.Links);
+    IEnumerable<Integration> packageLinks = externalPackages.SelectMany(package => package.Links);
 
-    return integrations.Concat(codeLinks);
+    return integrations.Concat(codeLinks).Concat(packageLinks);
   }
 
   /// <summary>
@@ -320,6 +321,13 @@ public sealed partial class SoftwareSystem
         .ToList();
 
       components[componentIndex] = component.WithBuildUnits(buildUnits);
+    }
+
+    for (int packageIndex = 0; packageIndex < externalPackages.Count; packageIndex++)
+    {
+      ExternalPackage package = externalPackages[packageIndex];
+      List<Integration> links = package.Links.Select(link => LinkRePointed(link, newOwnerOf)).ToList();
+      externalPackages[packageIndex] = package.WithCode(package.Nodes, links);
     }
   }
 

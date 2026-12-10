@@ -23,6 +23,9 @@ public sealed class MiReadCopy : IAsyncDisposable
   /// <summary>The build unit holding <c>SisService</c>.</summary>
   public static readonly ItemId SisAdaptersBuildUnitId = ItemId.Parse("miread-data-sis-adapters-migdl");
 
+  /// <summary>The build unit holding MiRead's web API; the SIS adapters' types may move into it.</summary>
+  public static readonly ItemId CoreApiBuildUnitId = ItemId.Parse("core-api");
+
   /// <summary>The build unit holding MiRead's business rules.</summary>
   public static readonly ItemId BusinessBuildUnitId = ItemId.Parse("miread-business");
 

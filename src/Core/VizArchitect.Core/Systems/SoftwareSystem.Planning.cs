@@ -118,30 +118,6 @@ public sealed partial class SoftwareSystem
   }
 
   /// <summary>
-  /// Moves a code item into another item of the same owner, or to the top.
-  /// </summary>
-  /// <exception cref="DomainRuleException">
-  /// There's no such owner, item or new parent, the kind doesn't fit it, it's the item itself or
-  /// inside it, or an item of the same kind and name is already there.
-  /// </exception>
-  public void MovePlannedCodeNode(CodeOwner owner, CodeKey key, CodeKey? toParent)
-  {
-    List<CodeNode> nodes = PlannableNodesOf(owner);
-    string? refusal = CodeMoveRefusalOf(owner, key, owner, toParent);
-    if (refusal is not null)
-    {
-      throw new DomainRuleException(refusal);
-    }
-
-    int index = IndexOfNode(nodes, key);
-    CodeNode node = nodes[index];
-    CodeNode? parentNode = ParentNodeIn(nodes, toParent);
-    (CodeKey? namespaceParent, CodeKey? folderParent) = ParentsUnder(parentNode);
-    nodes[index] = new CodeNode(node.Key, node.Kind, node.KindLabel, node.Name, namespaceParent, folderParent, node.Spot, node.Description, node.Details, node.Flow);
-    ReplaceNodes(owner, nodes);
-  }
-
-  /// <summary>
   /// The keys of a code item and everything inside it, in either grouping: what moves with it.
   /// </summary>
   public IReadOnlySet<CodeKey> SubtreeOf(CodeOwner owner, CodeKey key)
@@ -198,28 +174,27 @@ public sealed partial class SoftwareSystem
     }
 
     ExternalPackage package = externalPackages[index];
-    externalPackages[index] = new ExternalPackage(name.Trim(), version.Trim(), package.IsPlatform, package.Nodes);
+    externalPackages[index] = new ExternalPackage(name.Trim(), version.Trim(), package.IsPlatform, package.Nodes, package.Links);
     CodeOwner before = CodeOwner.ForPackage(currentKey);
     CodeOwner after = CodeOwner.ForPackage(key);
     RePointCodeLinks(owner => owner == before ? after : owner);
   }
 
   /// <summary>
-  /// Adds a code link that isn't in the code yet to its source's build unit, as if it were found there.
+  /// Adds a code link that isn't in the code yet to its source's build unit or package, as if it
+  /// were found there.
   /// </summary>
   /// <exception cref="DomainRuleException">
-  /// An end isn't a type or member, the source isn't one of a build unit's own, the target isn't
-  /// there, the points or pattern don't fit, or it's there already.
+  /// An end isn't a type or member, an end isn't there, the points or pattern don't fit, or it's
+  /// there already.
   /// </exception>
   public void AddPlannedCodeLink(Integration link)
   {
-    if (!link.Source.IsCode || !link.Target.IsCode || !link.Source.CodeOwner!.IsBuildUnit)
+    if (!link.Source.IsCode || !link.Target.IsCode)
     {
       throw new DomainRuleException(CodeEndsReason);
     }
 
-    CodeOwner owner = link.Source.CodeOwner!;
-    BuildUnit buildUnit = BuildUnitAt(owner.ComponentId!, owner.BuildUnitId!);
     RequireCodeEndExists(link.Source);
     RequireCodeEndExists(link.Target);
     RequireCodeLinkFits(link);
@@ -228,6 +203,22 @@ public sealed partial class SoftwareSystem
       throw new DomainRuleException(AlreadyLinkedReason);
     }
 
+    AddCodeLinkTo(link.Source.CodeOwner!, link);
+  }
+
+  // Keeps a code link with the build unit or package its source is in.
+  private void AddCodeLinkTo(CodeOwner owner, Integration link)
+  {
+    if (owner.PackageKey is not null)
+    {
+      int index = IndexOfPackage(owner.PackageKey!);
+      ExternalPackage package = externalPackages[index];
+      List<Integration> packageLinks = package.Links.Append(link).ToList();
+      externalPackages[index] = package.WithCode(package.Nodes, packageLinks);
+      return;
+    }
+
+    BuildUnit buildUnit = BuildUnitAt(owner.ComponentId!, owner.BuildUnitId!);
     BuildUnitCode code = CodeOrEmpty(buildUnit);
     List<Integration> links = code.Links.Append(link).ToList();
     ReplaceBuildUnit(buildUnit.WithCode(new BuildUnitCode(code.LastGeneratedAt, code.CodeProblem, code.Nodes, links, code.HasFlows)));
@@ -342,7 +333,7 @@ public sealed partial class SoftwareSystem
     {
       int index = IndexOfPackage(owner.PackageKey);
       ExternalPackage package = externalPackages[index];
-      externalPackages[index] = new ExternalPackage(package.Name, package.Version, package.IsPlatform, nodes);
+      externalPackages[index] = package.WithCode(nodes, package.Links);
       return;
     }
 
@@ -499,6 +490,15 @@ public sealed partial class SoftwareSystem
         .ToList();
 
       components[componentIndex] = component.WithBuildUnits(buildUnits);
+    }
+
+    for (int packageIndex = 0; packageIndex < externalPackages.Count; packageIndex++)
+    {
+      ExternalPackage package = externalPackages[packageIndex];
+      List<Integration> links = package.Links
+        .Select(link => link with { Source = newEndOf(link.Source), Target = newEndOf(link.Target) })
+        .ToList();
+      externalPackages[packageIndex] = package.WithCode(package.Nodes, links);
     }
   }
 
