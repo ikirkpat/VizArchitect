@@ -6,8 +6,9 @@
              x:Class="VizArchitect.App.Desktop.Views.CommentThreadView"
              x:DataType="vm:CommentThreadViewModel"
              Width="320">
-  <Border Background="#FFFDF5"
-          BorderBrush="#C9B458"
+  <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+          BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+          TextElement.Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}"
           BorderThickness="1"
           CornerRadius="6"
           Padding="8">
@@ -23,10 +24,13 @@
             <StackPanel Spacing="2">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <TextBlock Text="{Binding AuthorText}" FontWeight="SemiBold" FontSize="12" />
-                <TextBlock Text="{Binding WrittenText}" Foreground="Gray" FontSize="11" />
-                <TextBlock Text="{Binding EditedText}" Foreground="Gray" FontSize="11" FontStyle="Italic" />
+                <TextBlock Text="{Binding WrittenText}" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" FontSize="11" />
+                <TextBlock Text="{Binding EditedText}" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" FontSize="11" FontStyle="Italic" />
               </StackPanel>
-              <md:MarkdownScrollViewer Markdown="{Binding Text}" MaxHeight="240" IsVisible="{Binding !IsEditing}" />
+              <md:MarkdownScrollViewer Markdown="{Binding Text}"
+                                       SelectionEnabled="True"
+                                       MaxHeight="240"
+                                       IsVisible="{Binding !IsEditing}" />
               <StackPanel Orientation="Horizontal"
                           HorizontalAlignment="Right"
                           Spacing="4"
