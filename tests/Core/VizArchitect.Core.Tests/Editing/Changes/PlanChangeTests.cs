@@ -5,6 +5,7 @@ using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Tests.Fakes;
 using VizArchitect.Core.Tests.Planning;
+using VizArchitect.Core.Tests.Systems;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Tests.Editing.Changes;
@@ -267,6 +268,28 @@ public class PlanChangeTests
     system.AddPlan(PlanId, "Add payments", null, NoLinks, clock.Now);
     system.SetPlanEntries(PlanPlace.InPlansFolderFor(PlanId), entries, clock.Now);
     return system;
+  }
+
+  [Fact]
+  public void RevertPlanItem_AMovedCodeItem_DropsTheLinkEntriesTaggedWithItOrInsideIt()
+  {
+    // Given
+    PlanItemRef helper = PlanItemRef.ForCode(ItemKind.Type, CodeMoveSystems.WebOwner, CodeMoveSystems.Helper);
+    PlanEntry moved = PlanEntry.For(helper, PlanEntryChange.Changed, OverlayMergeTests.Fields((PlanFields.Parent, null), (PlanFields.OwnerBuildUnitId, "domain")));
+    Integration needed = CodeMoveSystems.SavedReference(CodeMoveSystems.PayUnit, CodeMoveSystems.DomainUnit) with { IsFromCode = true };
+    IReadOnlyList<PlanEntry> entries = PlanEditor.FollowMoveLinks(new[] { moved }, helper, new[] { needed }, Array.Empty<Integration>());
+    FakeClock clock = FakeClock.AtTen();
+    SoftwareSystem system = CodeMoveSystems.Shop();
+    system.AddPlan(PlanId, "Move code", null, NoLinks, clock.Now);
+    system.SetPlanEntries(PlanPlace.InPlansFolderFor(PlanId), entries, clock.Now);
+    PlanItemRef shownHelper = PlanItemRef.ForCode(ItemKind.Type, CodeMoveSystems.DomainOwner, CodeMoveSystems.Helper);
+    RevertPlanItemChange change = new RevertPlanItemChange(PlanPlace.InPlansFolderFor(PlanId), shownHelper, clock);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Empty(system.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
   }
 
   private static SoftwareSystem ShopWithEntries(params PlanEntry[] entries)

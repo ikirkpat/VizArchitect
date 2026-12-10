@@ -168,13 +168,14 @@ The write:
 **Goal:** Revert Change on a moved item, or moving it back, puts the item, its connections and the build-unit links back as the actual state has them; the desktop's question counts the link changes too.
 **Test on its own:** after a cross-owner move that added a link, `RevertPlanItem` on the item leaves `PlanChanges` empty.
 
-- [ ] T066 [P] [A7] RED (unit): `RevertPlanItem_AMovedCodeItem_DropsTheLinkEntriesTaggedWithItOrInsideIt` in `CoreTests/Editing/Changes/PlanChangeTests.cs`. Fails today: tagged link entries stay.
-- [ ] T067 [P] [A7] RED (unit, guard test): `MoveCodeNode_BackToItsActualPlace_LeavesNoChange` in `CoreTests/ApiAdapters/OpenSystemApiCodeMoveTests.cs` (covered by T046's `Fold`).
-- [ ] T068 [A7] GREEN: `Core/Editing/Changes/RevertPlanItemChange.cs` drops entries `TaggedWith` the item or anything inside it.
-- [ ] T069 [A7] REFACTOR: tidy; `PlanChangeTests` stays green.
-- [ ] T070 [P] [A7] RED (unit): `RevertChange_OnAMovedBox_CountsTheLinkChangesThatCameWithIt` in `DesktopTests/ViewModels/CodeLevelViewModelTests.cs` (the question names every change dropped). Fails today: `PlanReverter.ChangeCountOf` ignores `Follows`.
-- [ ] T071 [A7] GREEN: `Desktop/ViewModels/PlanReverter.cs` `ChangeCountOf` also counts changes whose `Follows` is the item or inside it.
-- [ ] T072 [A7] REFACTOR: tidy `PlanReverter`; run `DesktopTests`.
+- [x] T066 [P] [A7] RED (unit): `RevertPlanItem_AMovedCodeItem_DropsTheLinkEntriesTaggedWithItOrInsideIt` in `CoreTests/Editing/Changes/PlanChangeTests.cs`. Fails today: tagged link entries stay.
+- [x] T067 [P] [A7] RED (unit, guard test): `MoveCodeNode_BackToItsActualPlace_LeavesNoChange` in `CoreTests/ApiAdapters/OpenSystemApiCodeMoveTests.cs` (covered by T046's `Fold`).
+- [x] T068 [A7] GREEN: `Core/Editing/Changes/RevertPlanItemChange.cs` drops entries `TaggedWith` the item or anything inside it.
+- [x] T069 [A7] REFACTOR: tidy; `PlanChangeTests` stays green.
+- [x] T070 [P] [A7] RED (unit): `RevertChange_OnAMovedBox_CountsTheLinkChangesThatCameWithIt` in `DesktopTests/ViewModels/CodeLevelViewModelTests.cs` (the question names every change dropped). Fails today: `PlanReverter.ChangeCountOf` ignores `Follows`.
+  - Note: the test went in a new `DesktopTests/ViewModels/PlanReverterTests.cs`, since it tests `PlanReverter` directly; the box menu only calls it. `DialogText.RevertChangesQuestionFormat` now also mentions the build-unit links.
+- [x] T071 [A7] GREEN: `Desktop/ViewModels/PlanReverter.cs` `ChangeCountOf` also counts changes whose `Follows` is the item or inside it.
+- [x] T072 [A7] REFACTOR: tidy `PlanReverter`; run `DesktopTests`.
 
 ## Phase 9: A1 Pick the item (request 1: desktop Cut)
 

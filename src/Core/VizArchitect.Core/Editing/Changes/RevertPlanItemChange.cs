@@ -11,6 +11,7 @@ namespace VizArchitect.Core.Editing.Changes;
 /// Reverts a plan's change to one item and every change inside it, by dropping their entries.
 /// Reverting the system drops every entry. Reverting a flow step also drops the planned steps
 /// placed after or inside it, and the "calls" links of its member follow the uses that are left.
+/// Reverting a code item's move also drops the build-unit links it added or took away.
 /// The next save writes the plan's file.
 /// </summary>
 public sealed class RevertPlanItemChange : ISystemChange
@@ -62,6 +63,10 @@ public sealed class RevertPlanItemChange : ISystemChange
     {
       throw new DomainRuleException(NothingToRevertReason);
     }
+
+    // The links a reverted move added or took away go with it.
+    List<PlanItemRef> revertedCode = reverted.Where(entry => entry.Item.IsCodeNode).Select(entry => entry.Item).ToList();
+    reverted.UnionWith(plan.Entries.Where(entry => revertedCode.Any(item => PlanEditor.TaggedWith(entry, item))));
 
     IReadOnlyList<PlanEntry> kept = plan.Entries.Where(entry => !reverted.Contains(entry)).ToList();
     if (reverted.Any(entry => entry.Item.IsFlowStep))

@@ -62,7 +62,7 @@ public static class DialogText
   public const string RevertChangesTitle = "Revert changes";
 
   /// <summary>The Revert Change confirmation's question: {0} is how many changes it drops.</summary>
-  public const string RevertChangesQuestionFormat = "This reverts {0} changes: this item's and those inside it. Revert them?";
+  public const string RevertChangesQuestionFormat = "This reverts {0} changes: this item's, those inside it, and any build-unit links its move added or removed. Revert them?";
 
   /// <summary>The Revert Change confirmation's button.</summary>
   public const string RevertChangesConfirm = "Revert";

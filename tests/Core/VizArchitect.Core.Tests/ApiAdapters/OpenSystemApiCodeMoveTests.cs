@@ -360,6 +360,23 @@ public class OpenSystemApiCodeMoveTests
     Assert.Equal(new[] { PlanStatus.Modified }, line.PlanStatus!.Value.Statuses);
   }
 
+  [Fact]
+  public void MoveCodeNode_BackToItsActualPlace_LeavesNoChange()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(Shop());
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Move code", null, Array.Empty<string>());
+    api.MoveCodeNode(HelperBox, CodeBoxRef.ForOwner(DomainRef), true);
+
+    // When
+    api.MoveCodeNode(CodeBoxRef.ForNode(DomainRef, Helper), CodeBoxRef.ForNode(WebRef, WebNamespace));
+
+    // Then
+    Assert.Empty(EntriesOf(openSystem));
+    Assert.Empty(api.PlanChanges);
+  }
+
   private static IEnumerable<PlanChangeDto> Flatten(IEnumerable<PlanChangeDto> changes)
   {
     return changes.SelectMany(change => Flatten(change.Children).Prepend(change));

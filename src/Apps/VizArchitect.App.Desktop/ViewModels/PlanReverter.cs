@@ -41,12 +41,25 @@ public static class PlanReverter
 
   /// <summary>
   /// How many changes reverting the item drops: its entry in the change tree and those inside it,
-  /// leaving out entries listed only because they hold changes.
+  /// leaving out entries listed only because they hold changes, plus the link changes that came
+  /// with a move of any of them.
   /// </summary>
   public static int ChangeCountOf(IReadOnlyList<PlanChangeDto> tree, PlanItemRef item)
   {
     PlanChangeDto? entry = Find(tree, item);
-    return entry is null ? 0 : CountIn(entry);
+    if (entry is null)
+    {
+      return 0;
+    }
+
+    HashSet<PlanItemRef> reverted = Flatten(new[] { entry }).Select(change => change.Item).ToHashSet();
+    int followingCount = Flatten(tree).Count(change => change.Follows is PlanItemRef follows && reverted.Contains(follows) && !reverted.Contains(change.Item));
+    return CountIn(entry) + followingCount;
+  }
+
+  private static IEnumerable<PlanChangeDto> Flatten(IEnumerable<PlanChangeDto> entries)
+  {
+    return entries.SelectMany(entry => Flatten(entry.Children).Prepend(entry));
   }
 
   private static PlanChangeDto? Find(IReadOnlyList<PlanChangeDto> tree, PlanItemRef item)
