@@ -226,7 +226,7 @@ Command line:
 
 - [x] T095 [P] Apply the domain doc changes in `request.md` → **Domain changes** to `docs/domain/planning/plan-change.md`, `docs/domain/map/code/type.md`, `member.md`, `namespace.md`, `code-folder.md`, `code-file.md`, `docs/domain/map/external-package.md`, `docs/domain/integration/integration.md`, `integration-pattern.md`, `docs/domain/map/code/flow/member-use.md`.
 - [x] T096 [P] Apply `architecture/doc-changes.md` to `docs/architecture/`: `services.md`, `modules/VizArchitect.Core.Api.md`, `modules/VizArchitect.Core.md`, `components/vizarchitect-app-desktop/conventions.md` (Cut, Paste, background reads, Fit to View (0)), `components/vizarchitect-app-desktop/components.md`, `components/vizarchitect-app-cli/components.md`, `test-suites/performance-tests/description.md` and `architecture.md`.
-- [ ] T097 Run the full suite (`dotnet test VizArchitect.sln`) and the performance suite in Release; every test passes and T024 / T041 meet their targets.
+- [x] T097 Run the full suite (`dotnet test VizArchitect.sln`) and the performance suite in Release; every test passes and T024 / T041 meet their targets.
 
 ## Dependencies
 
@@ -275,14 +275,22 @@ All → Polish
 
 ## Completion checks
 
+Rechecked by `/mich-implement` after the last task, against the task list as built.
+
 - [x] C1 every action with a flow chart has a phase.
 - [x] C2 every class, table, endpoint and chosen decision option in the design has a task.
 - [x] C3 every task traces back to the design, a decision or an answered open question.
 - [x] C4 every change to behavior is covered test-first: a RED task (or a marked guard test) before its GREEN task, and a REFACTOR task after it, as step 2 lays out.
 - [x] C5 every change has a RED task in each test suite whose When to use calls for one, and every RED task names its suite.
 
-Fixed while checking:
+Fixed while checking (when `/mich-tasks` wrote the list):
 
 - C2: `MovePreparation`, `lastMove` (D4), `MethodFlowBuilder`, `PlanReverter`, the CLI docs and `MiReadCopy`'s new IDs had no task; added T026, T052, T035–T037, T070–T072, T094, T024 / T041.
 - C4: the recheck (A8) and the all-or-nothing and package-use rules have no new code; their tests are marked guard tests (T049, T051, T054, T055, T058, T067), and T056 covers a GREEN/REFACTOR if a guard fails.
 - C5: the desktop changes add menu items and change what the map shows, so the headless UI suite needed RED tasks (T078, T085, T087); the performance suite needed T024 and T041.
+
+Changed while building (each noted under its task):
+
+- Pieces added that the design didn't name: `OpenSystemApi.CodeMoves.cs` and `SystemMapViewModel.CodeMoves.cs` (partial files), `SystemMapViewModel.CutSelectedCommand` / `PasteCutCommand` (the map's key bindings can't reach a code level's commands), and `DesktopTests/ViewModels/PlanReverterTests.cs`. Each falls under an existing task (T050, T076, T079, T086, T070), so C2 and C3 still hold.
+- One test added beyond the list: `UiTests/CodeMoveTests.cs` `CtrlX_InTheDetailsNameBox_LeavesTheBoxUncut`. It failed first (Ctrl+X in a text box cut the box), which moved the Ctrl+X, Ctrl+V and Esc bindings onto `MapCanvas` (under T086). C4 holds.
+- Not seen RED as a failing run: T024 (the timing test was written after the code it times and couldn't compile before), and T081 / T082 (written, then built only after `CodeMoveMenu` changed, so their RED was a compile failure that was never run). Each passed once its code was in.
