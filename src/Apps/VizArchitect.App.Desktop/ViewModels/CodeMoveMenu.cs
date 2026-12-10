@@ -9,7 +9,8 @@ namespace VizArchitect.App.Desktop.ViewModels;
 
 /// <summary>
 /// The move items of a code level's box menu: Cut picks a code item to move under the open plan,
-/// and Paste moves it into a box. The cut itself is the map's, shared by every level.
+/// and Paste moves it into a box. Dropping a code item's box onto another box moves it the same
+/// way. The cut itself is the map's, shared by every level.
 /// </summary>
 public sealed class CodeMoveMenu
 {
@@ -98,22 +99,36 @@ public sealed class CodeMoveMenu
       return;
     }
 
+    if (await Move(cut.Node, target))
+    {
+      clearCut();
+    }
+  }
+
+  /// <summary>
+  /// Moves a code item into the target, as Paste and a drop onto a box do: checks the move in the
+  /// background, shows why when Core refuses, asks about each package reference the move leaves
+  /// unused, then moves it on the UI thread. Gives whether it moved.
+  /// </summary>
+  public async Task<bool> Move(CodeBoxRef node, CodeBoxRef target)
+  {
     try
     {
-      CodeMoveCheckDto check = await activity.RunInBackground(() => openSystem.CodeMoveCheckFor(cut.Node, target));
+      CodeMoveCheckDto check = await activity.RunInBackground(() => openSystem.CodeMoveCheckFor(node, target));
       if (check.RefusedReason is not null)
       {
         await dialogs.ShowError(check.RefusedReason);
-        return;
+        return false;
       }
 
       bool removesUnusedLinks = await AskAboutUnusedLinks(check);
-      openSystem.MoveCodeNode(cut.Node, target, removesUnusedLinks);
-      clearCut();
+      openSystem.MoveCodeNode(node, target, removesUnusedLinks);
+      return true;
     }
     catch (DomainRuleException exception)
     {
       await dialogs.ShowError(exception.Message);
+      return false;
     }
   }
 

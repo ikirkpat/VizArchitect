@@ -113,7 +113,7 @@ files it reads and writes through `VizArchitect.Core`.
   Hide or Diffs Only) brings back those boxes, one step out, with or without a plan open; while
   the level's connections are hidden it also brings back the lines between them. Boxes left off by
   a View toggle aren't counted.
-- **Code items move with Cut and Paste.** Under a plan, Cut (Ctrl+X / Cmd+X) marks a code box to
+- **Code items move with Cut and Paste, or by dropping a box onto another.** Under a plan, Cut (Ctrl+X / Cmd+X) marks a code box to
   move; it's drawn faded with a dashed outline, with the boxes inside it, on every level until it's
   pasted, another is cut, Esc is pressed or the plan closes, and nothing changes yet. Paste
   (Ctrl+V / Cmd+V) moves it into the selected box, or the level's scope when nothing is selected,
@@ -123,7 +123,9 @@ files it reads and writes through `VizArchitect.Core`.
   background too; only the question and the move itself run on the UI thread. When the move would
   leave a saved package reference unused, it asks about each one whether to remove it; any Yes
   removes them all, since the move takes one choice. The cut item is screen state, kept by
-  `SystemMapViewModel`.
+  `SystemMapViewModel`. Dragging one code item's box onto another code box does the same move as
+  Paste into that box, and opens the box; with no plan open, or dropped on empty space, a label
+  line or its own parent, the drag only moves the box on screen.
 - **Plans have their own submenu, under Edit.** Edit → Plan → New Plan…, Open Plan…, Close Plan,
   Edit Plan…, Delete Plan…. The open plan's title shows in the window title and at the top of the change list.
   New Plan… can save the plan to a picked file (Save to…). Open Plan… lists the folder's plans, then

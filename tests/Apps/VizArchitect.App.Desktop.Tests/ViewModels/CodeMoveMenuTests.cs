@@ -213,6 +213,73 @@ public class CodeMoveMenuTests
     Assert.True(isCleared);
   }
 
+  [Fact]
+  public async Task DropCodeItem_UnderAPlan_MovesItIntoTheBoxAndOpensIt()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrder();
+    openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
+    CodeLevelViewModel level = LevelWithMoves(openSystem, new ScriptedDialogService());
+    MapBoxViewModel order = level.Boxes.Single(box => box.Name == "Order");
+    MapBoxViewModel billing = level.Boxes.Single(box => box.Name == "Billing");
+
+    // When
+    await level.DropCodeItem(order.Key, billing.Key);
+
+    // Then
+    Assert.Equal(new[] { (Order, Billing) }, openSystem.MoveChecks);
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(new object?[] { Order, Billing, false }, write.Arguments);
+    Assert.Contains(Billing, openSystem.CodeMapRequests[^1].Expanded);
+  }
+
+  [Fact]
+  public async Task DropCodeItem_WithNoPlanOpen_ChangesNothing()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrder();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    CodeLevelViewModel level = LevelWithMoves(openSystem, dialogs);
+    MapBoxViewModel order = level.Boxes.Single(box => box.Name == "Order");
+    MapBoxViewModel billing = level.Boxes.Single(box => box.Name == "Billing");
+
+    // When
+    await level.DropCodeItem(order.Key, billing.Key);
+
+    // Then
+    Assert.Empty(openSystem.MoveChecks);
+    Assert.Empty(openSystem.PlanWrites);
+    Assert.Empty(dialogs.ErrorsShown);
+  }
+
+  [Fact]
+  public async Task DropCodeItem_WhereRefused_ShowsTheReason()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrder();
+    openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
+    string reason = "There's already a class named \"Order\" there.";
+    openSystem.ScriptMoveCheck(Billing, new CodeMoveCheckDto(reason, "Orders API", Array.Empty<CodeMoveLinkDto>(), Array.Empty<CodeMoveLinkDto>()));
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    CodeLevelViewModel level = LevelWithMoves(openSystem, dialogs);
+    MapBoxViewModel order = level.Boxes.Single(box => box.Name == "Order");
+    MapBoxViewModel billing = level.Boxes.Single(box => box.Name == "Billing");
+
+    // When
+    await level.DropCodeItem(order.Key, billing.Key);
+
+    // Then
+    Assert.Equal(new[] { reason }, dialogs.ErrorsShown);
+    Assert.Empty(openSystem.PlanWrites);
+  }
+
+  private static CodeLevelViewModel LevelWithMoves(FakeOpenSystem openSystem, ScriptedDialogService dialogs)
+  {
+    MapActivity activity = new MapActivity(new InlineBackgroundRunner());
+    CodeMoveMenu menu = new CodeMoveMenu(openSystem, dialogs, activity, () => null, (node, name) => { }, () => { });
+    return new CodeLevelViewModel(openSystem, ApiScope, dialogs, opened => { }, refs => Task.CompletedTask, () => CodeShowOptions.Default, NoCodeEditor.Open, activity, null, menu);
+  }
+
   private static CodeMoveMenu NewMenu(FakeOpenSystem openSystem, CodeCut? cut)
   {
     return new CodeMoveMenu(openSystem, new ScriptedDialogService(), new MapActivity(new InlineBackgroundRunner()), () => cut, (node, name) => { }, () => { });

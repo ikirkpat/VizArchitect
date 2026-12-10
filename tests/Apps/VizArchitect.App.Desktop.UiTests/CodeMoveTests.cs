@@ -202,6 +202,50 @@ public class CodeMoveTests
     Assert.Null(viewModel.Map.Cut);
   }
 
+  [AvaloniaFact]
+  public void DragAClassOntoANamespace_UnderAPlan_MovesItThere()
+  {
+    // Given
+    MapCanvas canvas = ShowApiLevel(out MainWindow window, out MainWindowViewModel viewModel, isPlanOpen: true);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+
+    // When
+    DragFrom(window, canvas, canvas.LaidOutBoxes[OrderKey].Center, canvas.LaidOutBoxes[BillingKey].Center);
+
+    // Then
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.MoveCodeNode), write.Method);
+    Assert.Equal(new object?[] { Order, Billing, false }, write.Arguments);
+  }
+
+  [AvaloniaFact]
+  public void DragAClassOntoANamespace_WithNoPlanOpen_OnlyMovesTheBox()
+  {
+    // Given
+    MapCanvas canvas = ShowApiLevel(out MainWindow window, out MainWindowViewModel viewModel, isPlanOpen: false);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    Rect orderBefore = canvas.LaidOutBoxes[OrderKey];
+
+    // When
+    DragFrom(window, canvas, orderBefore.Center, canvas.LaidOutBoxes[BillingKey].Center);
+
+    // Then
+    Assert.Empty(openSystem.PlanWrites);
+    Assert.NotEqual(orderBefore, canvas.LaidOutBoxes[OrderKey]);
+  }
+
+  private static void DragFrom(MainWindow window, MapCanvas canvas, Point mapStart, Point mapEnd)
+  {
+    Point start = canvas.TranslatePoint(canvas.Viewport.ToScreenPoint(mapStart), window)!.Value;
+    Point end = canvas.TranslatePoint(canvas.Viewport.ToScreenPoint(mapEnd), window)!.Value;
+    window.MouseDown(start, MouseButton.Left);
+    window.MouseMove(start + ((end - start) / 2), RawInputModifiers.LeftMouseButton);
+    window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+    window.MouseUp(end, MouseButton.Left);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+  }
+
   private static void RightClickAt(MainWindow window, MapCanvas canvas, Point mapPoint)
   {
     Point windowPoint = canvas.TranslatePoint(canvas.Viewport.ToScreenPoint(mapPoint), window)!.Value;

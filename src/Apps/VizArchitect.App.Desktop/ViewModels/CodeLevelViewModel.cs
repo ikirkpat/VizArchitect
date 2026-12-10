@@ -355,6 +355,18 @@ public partial class CodeLevelViewModel : MapLevelViewModel
     }
   }
 
+  /// <inheritdoc />
+  protected override bool MovesCodeOnDrop => moveMenu is not null && IsPlanOpen;
+
+  /// <inheritdoc />
+  protected override async Task MoveCodeItem(CodeBoxRef node, CodeBoxRef into)
+  {
+    if (moveMenu is not null)
+    {
+      await moveMenu.Move(node, into);
+    }
+  }
+
   private bool CanPaste() => moveMenu?.HasCut == true && IsPlanOpen;
 
   private bool CanCut() => moveMenu is not null && IsPlanOpen && Selection.SingleBox is MapBoxViewModel box && CodeMoveMenu.CanMove(box);

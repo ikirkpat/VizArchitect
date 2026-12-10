@@ -1194,6 +1194,50 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   /// <summary>
+  /// Moves a code item's box dropped onto another code box into that box, under the open plan, as
+  /// Paste would, and opens the box so the item shows inside it. Does nothing on a level that
+  /// doesn't move code on a drop, with no plan open, or in read-only mode; a refusal is shown as
+  /// an error.
+  /// </summary>
+  /// <param name="itemKey">The key of the dropped code item's box.</param>
+  /// <param name="targetKey">The key of the box it was dropped on.</param>
+  public async Task DropCodeItem(string itemKey, string targetKey)
+  {
+    if (!MovesCodeOnDrop || !CanEdit())
+    {
+      return;
+    }
+
+    List<MapBoxViewModel> shown = AllBoxes.ToList();
+    MapBoxViewModel? item = shown.FirstOrDefault(box => box.Key == itemKey);
+    MapBoxViewModel? target = shown.FirstOrDefault(box => box.Key == targetKey);
+    if (item?.Node?.Key is null || target?.Node is not CodeBoxRef into)
+    {
+      return;
+    }
+
+    if (!target.IsExpanded)
+    {
+      expanded.Add(into);
+      collapsed.Remove(into);
+    }
+
+    await MoveCodeItem(item.Node.Value, into);
+  }
+
+  /// <summary>
+  /// Whether dropping a code item's box onto another box moves it there now: on a code level, under
+  /// a plan. False on other levels.
+  /// </summary>
+  protected virtual bool MovesCodeOnDrop => false;
+
+  /// <summary>
+  /// Moves a dropped code item into the box it was dropped on. Does nothing on levels that don't
+  /// move code on a drop.
+  /// </summary>
+  protected virtual Task MoveCodeItem(CodeBoxRef node, CodeBoxRef into) => Task.CompletedTask;
+
+  /// <summary>
   /// Removes the selection. One item goes through the level's own remove, which asks first for a
   /// box; several go together as one change, without asking, and any a rule refuses are shown as
   /// an error. Bound to the Delete and Backspace keys.
