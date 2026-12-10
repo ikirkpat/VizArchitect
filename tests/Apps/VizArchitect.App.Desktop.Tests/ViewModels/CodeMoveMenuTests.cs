@@ -16,6 +16,7 @@ public class CodeMoveMenuTests
   private static readonly CodeScopeRef ApiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(Api));
   private static readonly CodeBoxRef Order = CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Order"));
   private static readonly CodeBoxRef Billing = CodeBoxRef.ForNode(Api, CodeKey.Parse("N:Billing"));
+  private static readonly CodeBoxRef Cart = CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Cart"));
 
   [Fact]
   public void ItemsFor_UnderAPlan_HasCutEnabled()
@@ -137,6 +138,7 @@ public class CodeMoveMenuTests
     Task paste = menu.Paste(Billing);
     bool isMovedBeforeTheCheck = openSystem.PlanWrites.Count > 0;
     runner.FinishWork();
+    runner.EndDelays();
     await paste;
 
     // Then
@@ -160,10 +162,13 @@ public class CodeMoveMenuTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerConfirm(false);
     dialogs.AnswerConfirm(true);
-    CodeMoveMenu menu = new CodeMoveMenu(openSystem, dialogs, new MapActivity(new InlineBackgroundRunner()), () => cut, (node, name) => { }, () => { });
+    InlineBackgroundRunner runner = new InlineBackgroundRunner();
+    CodeMoveMenu menu = new CodeMoveMenu(openSystem, dialogs, new MapActivity(runner), () => cut, (node, name) => { }, () => { });
 
     // When
-    await menu.Paste(Billing);
+    Task paste = menu.Paste(Billing);
+    runner.EndDelays();
+    await paste;
 
     // Then
     string[] questions =
@@ -185,11 +190,14 @@ public class CodeMoveMenuTests
     CodeCut cut = new CodeCut(Order, "Order", TargetsWith(Billing, null));
     ScriptedDialogService dialogs = new ScriptedDialogService();
     bool isCleared = false;
-    CodeMoveMenu menu = new CodeMoveMenu(openSystem, dialogs, new MapActivity(new InlineBackgroundRunner()), () => cut, (node, name) => { }, () => isCleared = true);
+    InlineBackgroundRunner runner = new InlineBackgroundRunner();
+    CodeMoveMenu menu = new CodeMoveMenu(openSystem, dialogs, new MapActivity(runner), () => cut, (node, name) => { }, () => isCleared = true);
     openSystem.FailNextWith("This would make a loop: Pay → Orders API → Pay.");
 
     // When
-    await menu.Paste(Billing);
+    Task paste = menu.Paste(Billing);
+    runner.EndDelays();
+    await paste;
 
     // Then
     Assert.Equal(new[] { "This would make a loop: Pay → Orders API → Pay." }, dialogs.ErrorsShown);
@@ -204,27 +212,33 @@ public class CodeMoveMenuTests
     openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
     CodeCut cut = new CodeCut(Order, "Order", TargetsWith(Billing, null));
     bool isCleared = false;
-    CodeMoveMenu menu = new CodeMoveMenu(openSystem, new ScriptedDialogService(), new MapActivity(new InlineBackgroundRunner()), () => cut, (node, name) => { }, () => isCleared = true);
+    InlineBackgroundRunner runner = new InlineBackgroundRunner();
+    CodeMoveMenu menu = new CodeMoveMenu(openSystem, new ScriptedDialogService(), new MapActivity(runner), () => cut, (node, name) => { }, () => isCleared = true);
 
     // When
-    await menu.Paste(Billing);
+    Task paste = menu.Paste(Billing);
+    runner.EndDelays();
+    await paste;
 
     // Then
     Assert.True(isCleared);
   }
 
   [Fact]
-  public async Task DropCodeItem_UnderAPlan_MovesItIntoTheBoxAndOpensIt()
+  public async Task DropCodeItems_UnderAPlan_MovesItIntoTheBoxAndOpensIt()
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithOrder();
     openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
-    CodeLevelViewModel level = LevelWithMoves(openSystem, new ScriptedDialogService());
+    InlineBackgroundRunner runner = new InlineBackgroundRunner();
+    CodeLevelViewModel level = LevelWithMoves(openSystem, new ScriptedDialogService(), runner);
     MapBoxViewModel order = level.Boxes.Single(box => box.Name == "Order");
     MapBoxViewModel billing = level.Boxes.Single(box => box.Name == "Billing");
 
     // When
-    await level.DropCodeItem(order.Key, billing.Key);
+    Task drop = level.DropCodeItems(new[] { order.Key }, billing.Key);
+    runner.EndDelays();
+    await drop;
 
     // Then
     Assert.Equal(new[] { (Order, Billing) }, openSystem.MoveChecks);
@@ -234,17 +248,17 @@ public class CodeMoveMenuTests
   }
 
   [Fact]
-  public async Task DropCodeItem_WithNoPlanOpen_ChangesNothing()
+  public async Task DropCodeItems_WithNoPlanOpen_ChangesNothing()
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithOrder();
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    CodeLevelViewModel level = LevelWithMoves(openSystem, dialogs);
+    CodeLevelViewModel level = LevelWithMoves(openSystem, dialogs, new InlineBackgroundRunner());
     MapBoxViewModel order = level.Boxes.Single(box => box.Name == "Order");
     MapBoxViewModel billing = level.Boxes.Single(box => box.Name == "Billing");
 
     // When
-    await level.DropCodeItem(order.Key, billing.Key);
+    await level.DropCodeItems(new[] { order.Key }, billing.Key);
 
     // Then
     Assert.Empty(openSystem.MoveChecks);
@@ -253,7 +267,7 @@ public class CodeMoveMenuTests
   }
 
   [Fact]
-  public async Task DropCodeItem_WhereRefused_ShowsTheReason()
+  public async Task DropCodeItems_WhereRefused_ShowsTheReason()
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithOrder();
@@ -261,23 +275,113 @@ public class CodeMoveMenuTests
     string reason = "There's already a class named \"Order\" there.";
     openSystem.ScriptMoveCheck(Billing, new CodeMoveCheckDto(reason, "Orders API", Array.Empty<CodeMoveLinkDto>(), Array.Empty<CodeMoveLinkDto>()));
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    CodeLevelViewModel level = LevelWithMoves(openSystem, dialogs);
+    CodeLevelViewModel level = LevelWithMoves(openSystem, dialogs, new InlineBackgroundRunner());
     MapBoxViewModel order = level.Boxes.Single(box => box.Name == "Order");
     MapBoxViewModel billing = level.Boxes.Single(box => box.Name == "Billing");
 
     // When
-    await level.DropCodeItem(order.Key, billing.Key);
+    await level.DropCodeItems(new[] { order.Key }, billing.Key);
 
     // Then
     Assert.Equal(new[] { reason }, dialogs.ErrorsShown);
     Assert.Empty(openSystem.PlanWrites);
   }
 
-  private static CodeLevelViewModel LevelWithMoves(FakeOpenSystem openSystem, ScriptedDialogService dialogs)
+  [Fact]
+  public async Task DropCodeItems_SeveralUnderAPlan_MovesEachIntoTheBox()
   {
-    MapActivity activity = new MapActivity(new InlineBackgroundRunner());
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrderAndCart();
+    openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
+    InlineBackgroundRunner runner = new InlineBackgroundRunner();
+    CodeLevelViewModel level = LevelWithMoves(openSystem, new ScriptedDialogService(), runner);
+    MapBoxViewModel order = level.Boxes.Single(box => box.Name == "Order");
+    MapBoxViewModel cart = level.Boxes.Single(box => box.Name == "Cart");
+    MapBoxViewModel billing = level.Boxes.Single(box => box.Name == "Billing");
+
+    // When
+    Task drop = level.DropCodeItems(new[] { order.Key, cart.Key }, billing.Key);
+    runner.EndDelays();
+    await drop;
+
+    // Then
+    IEnumerable<object?[]> moves = openSystem.PlanWrites.Select(write => write.Arguments.ToArray());
+    Assert.Equal(new[] { new object?[] { Order, Billing, false }, new object?[] { Cart, Billing, false } }, moves);
+  }
+
+  [Fact]
+  public async Task DropCodeItems_WhereOneIsRefused_MovesNoneAndShowsTheReason()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrderAndCart();
+    openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
+    string reason = "There's already a class named \"Cart\" there.";
+    openSystem.ScriptMoveCheck(Cart, Billing, new CodeMoveCheckDto(reason, "Orders API", Array.Empty<CodeMoveLinkDto>(), Array.Empty<CodeMoveLinkDto>()));
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    InlineBackgroundRunner runner = new InlineBackgroundRunner();
+    CodeLevelViewModel level = LevelWithMoves(openSystem, dialogs, runner);
+    MapBoxViewModel order = level.Boxes.Single(box => box.Name == "Order");
+    MapBoxViewModel cart = level.Boxes.Single(box => box.Name == "Cart");
+    MapBoxViewModel billing = level.Boxes.Single(box => box.Name == "Billing");
+
+    // When
+    Task drop = level.DropCodeItems(new[] { order.Key, cart.Key }, billing.Key);
+    runner.EndDelays();
+    await drop;
+
+    // Then
+    Assert.Equal(new[] { reason }, dialogs.ErrorsShown);
+    Assert.Empty(openSystem.PlanWrites);
+  }
+
+  private static CodeLevelViewModel LevelWithMoves(FakeOpenSystem openSystem, ScriptedDialogService dialogs, InlineBackgroundRunner runner)
+  {
+    MapActivity activity = new MapActivity(runner);
     CodeMoveMenu menu = new CodeMoveMenu(openSystem, dialogs, activity, () => null, (node, name) => { }, () => { });
     return new CodeLevelViewModel(openSystem, ApiScope, dialogs, opened => { }, refs => Task.CompletedTask, () => CodeShowOptions.Default, NoCodeEditor.Open, activity, null, menu);
+  }
+
+  [Fact]
+  public void Move_WhileTheMoveIsChecked_ShowsTheLoadingBarAtOnce()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrder();
+    openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    MapActivity activity = new MapActivity(runner);
+    CodeMoveMenu menu = new CodeMoveMenu(openSystem, new ScriptedDialogService(), activity, () => null, (node, name) => { }, () => { });
+
+    // When
+    _ = menu.Move(Order, Billing);
+
+    // Then
+    Assert.Equal(1, runner.HeldCount);
+    Assert.True(activity.IsBarShown);
+  }
+
+  [Fact]
+  public async Task Move_BeforeMovingOnTheUiThread_ShowsTheLoadingBarFirst()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrder();
+    openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    MapActivity activity = new MapActivity(runner);
+    CodeMoveMenu menu = new CodeMoveMenu(openSystem, new ScriptedDialogService(), activity, () => null, (node, name) => { }, () => { });
+
+    // When
+    Task move = menu.Move(Order, Billing);
+    runner.FinishWork();
+    bool isBarShownBeforeTheMove = activity.IsBarShown;
+    bool isMovedBeforeTheBarIsDrawn = openSystem.PlanWrites.Count > 0;
+    runner.EndDelays();
+    await move;
+
+    // Then
+    Assert.True(isBarShownBeforeTheMove);
+    Assert.False(isMovedBeforeTheBarIsDrawn);
+    Assert.Single(openSystem.PlanWrites);
+    Assert.False(activity.IsBarShown);
   }
 
   private static CodeMoveMenu NewMenu(FakeOpenSystem openSystem, CodeCut? cut)
@@ -315,6 +419,16 @@ public class CodeMoveMenuTests
     CodeBoxDto order = CodeLevelViewModelTests.Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
     CodeBoxDto billing = CodeLevelViewModelTests.Box("N:Billing", "Billing", "«namespace»", CodeNodeKind.Namespace);
     openSystem.ScriptCodeMap(ApiScope, CodeLevelViewModelTests.MapOf(order, billing));
+    return openSystem;
+  }
+
+  private static FakeOpenSystem OpenSystemWithOrderAndCart()
+  {
+    FakeOpenSystem openSystem = CodeLevelViewModelTests.OpenSystemWithApi(hasCode: true);
+    CodeBoxDto order = CodeLevelViewModelTests.Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+    CodeBoxDto cart = CodeLevelViewModelTests.Box("T:Shop.Cart", "Cart", "«class»", CodeNodeKind.Type);
+    CodeBoxDto billing = CodeLevelViewModelTests.Box("N:Billing", "Billing", "«namespace»", CodeNodeKind.Namespace);
+    openSystem.ScriptCodeMap(ApiScope, CodeLevelViewModelTests.MapOf(order, cart, billing));
     return openSystem;
   }
 

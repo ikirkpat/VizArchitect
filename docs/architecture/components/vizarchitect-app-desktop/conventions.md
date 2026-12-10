@@ -123,10 +123,12 @@ files it reads and writes through `VizArchitect.Core`.
   background too; only the question and the move itself run on the UI thread. When the move would
   leave a saved package reference unused, it asks about each one whether to remove it; any Yes
   removes them all, since the move takes one choice. The cut item is screen state, kept by
-  `SystemMapViewModel`. Dragging one code item's box onto another code box does the same move as
-  Paste into that box, and opens the box; the box it would go into is outlined in blue while it's
+  `SystemMapViewModel`. Dragging code items' boxes (one, or every selected one) onto another code
+  box does the same move as Paste into that box for each, and opens the box; if Core refuses any,
+  none moves; the box it would go into is outlined in blue while it's
   dragged over it; with no plan open, or dropped on empty space, a label
-  line or its own parent, the drag only moves the box on screen.
+  line or its own parent, the drag only moves the box on screen. The loading bar shows at once
+  while a move is checked, and before the move itself, which runs on the UI thread.
 - **Plans have their own submenu, under Edit.** Edit → Plan → New Plan…, Open Plan…, Close Plan,
   Edit Plan…, Delete Plan…. The open plan's title shows in the window title and at the top of the change list.
   New Plan… can save the plan to a picked file (Save to…). Open Plan… lists the folder's plans, then

@@ -26,6 +26,10 @@ public class CodeMoveTests
   private static readonly string OrderKey = MapBoxViewModel.KeyOf(Order);
   private static readonly CodeBoxRef Billing = CodeBoxRef.ForNode(Api, CodeKey.Parse("N:Billing"));
   private static readonly string BillingKey = MapBoxViewModel.KeyOf(Billing);
+  private static readonly CodeBoxRef Cart = CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Cart"));
+  private static readonly string CartKey = MapBoxViewModel.KeyOf(Cart);
+
+  private readonly InlineBackgroundRunner runner = new InlineBackgroundRunner();
 
   [AvaloniaFact]
   public void RightClickACodeBoxUnderAPlan_ShowsCut()
@@ -104,7 +108,7 @@ public class CodeMoveTests
     RightClickAt(window, canvas, canvas.LaidOutBoxes[BillingKey].Center);
     MenuItem paste = canvas.BoxMenu!.GetRealizedContainers().OfType<MenuItem>().Single(item => Equals(item.Header, MapText.Paste));
     paste.Command!.Execute(paste.CommandParameter);
-    Dispatcher.UIThread.RunJobs();
+    FinishMoving();
 
     // Then
     PlanWrite write = Assert.Single(openSystem.PlanWrites);
@@ -124,7 +128,7 @@ public class CodeMoveTests
 
     // When
     window.KeyPress(Key.V, RawInputModifiers.Control, PhysicalKey.V, "v");
-    Dispatcher.UIThread.RunJobs();
+    FinishMoving();
 
     // Then
     PlanWrite write = Assert.Single(openSystem.PlanWrites);
@@ -146,7 +150,7 @@ public class CodeMoveTests
 
     // When
     window.KeyPress(Key.V, RawInputModifiers.Control, PhysicalKey.V, "v");
-    Dispatcher.UIThread.RunJobs();
+    FinishMoving();
 
     // Then
     Assert.Equal(new[] { reason }, dialogs.ErrorsShown);
@@ -173,7 +177,7 @@ public class CodeMoveTests
 
     // When
     window.KeyPress(Key.V, RawInputModifiers.Control, PhysicalKey.V, "v");
-    Dispatcher.UIThread.RunJobs();
+    FinishMoving();
 
     // Then
     string question = string.Format(System.Globalization.CultureInfo.CurrentCulture, DialogText.RemoveUnusedReferenceQuestionFormat, "Web", "Orders API");
@@ -216,6 +220,22 @@ public class CodeMoveTests
     PlanWrite write = Assert.Single(openSystem.PlanWrites);
     Assert.Equal(nameof(IOpenSystem.MoveCodeNode), write.Method);
     Assert.Equal(new object?[] { Order, Billing, false }, write.Arguments);
+  }
+
+  [AvaloniaFact]
+  public void DragSeveralSelectedClassesOntoANamespace_UnderAPlan_MovesEachThere()
+  {
+    // Given
+    MapCanvas canvas = ShowApiLevel(out MainWindow window, out MainWindowViewModel viewModel, isPlanOpen: true);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    viewModel.Map.Level.Selection.Replace(new[] { OrderKey, CartKey }, Array.Empty<MapLineViewModel>());
+
+    // When
+    DragFrom(window, canvas, canvas.LaidOutBoxes[OrderKey].Center, canvas.LaidOutBoxes[BillingKey].Center);
+
+    // Then
+    IEnumerable<object?[]> moves = openSystem.PlanWrites.Select(write => write.Arguments.ToArray());
+    Assert.Equal(new[] { new object?[] { Order, Billing, false }, new object?[] { Cart, Billing, false } }, moves);
   }
 
   [AvaloniaFact]
@@ -283,7 +303,7 @@ public class CodeMoveTests
     Dispatcher.UIThread.RunJobs();
   }
 
-  private static void DragFrom(MainWindow window, MapCanvas canvas, Point mapStart, Point mapEnd)
+  private void DragFrom(MainWindow window, MapCanvas canvas, Point mapStart, Point mapEnd)
   {
     Point start = canvas.TranslatePoint(canvas.Viewport.ToScreenPoint(mapStart), window)!.Value;
     Point end = canvas.TranslatePoint(canvas.Viewport.ToScreenPoint(mapEnd), window)!.Value;
@@ -291,8 +311,16 @@ public class CodeMoveTests
     window.MouseMove(start + ((end - start) / 2), RawInputModifiers.LeftMouseButton);
     window.MouseMove(end, RawInputModifiers.LeftMouseButton);
     window.MouseUp(end, MouseButton.Left);
-    Dispatcher.UIThread.RunJobs();
+    FinishMoving();
     window.UpdateLayout();
+  }
+
+  // A move waits a frame for the loading bar to show; the test's runner ends that wait.
+  private void FinishMoving()
+  {
+    Dispatcher.UIThread.RunJobs();
+    runner.EndDelays();
+    Dispatcher.UIThread.RunJobs();
   }
 
   private static void RightClickAt(MainWindow window, MapCanvas canvas, Point mapPoint)
@@ -303,10 +331,10 @@ public class CodeMoveTests
     Dispatcher.UIThread.RunJobs();
   }
 
-  private static MapCanvas ShowApiLevel(out MainWindow window, out MainWindowViewModel viewModel, bool isPlanOpen, ScriptedDialogService? dialogService = null)
+  private MapCanvas ShowApiLevel(out MainWindow window, out MainWindowViewModel viewModel, bool isPlanOpen, ScriptedDialogService? dialogService = null)
   {
     ScriptedDialogService dialogs = dialogService ?? new ScriptedDialogService();
-    viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), runner);
     window = new MainWindow(viewModel);
     window.Show();
     dialogs.AnswerDialog(dialogViewModel =>
@@ -323,8 +351,9 @@ public class CodeMoveTests
     openSystem.AddComponent(OrdersId, "Orders", null);
     openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
     CodeBoxDto order = new CodeBoxDto(Order, "Order", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeBoxDto cart = new CodeBoxDto(Cart, "Cart", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
     CodeBoxDto billing = new CodeBoxDto(Billing, "Billing", "«namespace»", CodeNodeKind.Namespace, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
-    openSystem.AnswerCodeMap(request => new CodeMapDto(new[] { order, billing }, Array.Empty<CodeLineDto>(), new[] { new CodeCrumbDto("Orders API", ApiScope) }));
+    openSystem.AnswerCodeMap(request => new CodeMapDto(new[] { order, cart, billing }, Array.Empty<CodeLineDto>(), new[] { new CodeCrumbDto("Orders API", ApiScope) }));
     if (isPlanOpen)
     {
       openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());

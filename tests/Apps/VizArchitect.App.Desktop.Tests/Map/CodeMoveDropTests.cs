@@ -68,7 +68,7 @@ public class CodeMoveDropTests
   }
 
   [Fact]
-  public void TargetOf_SeveralBoxesDragged_GivesNothing()
+  public void TargetOf_SeveralClassesDroppedOnANamespace_GivesThatNamespace()
   {
     // Given
     MapBoxViewModel order = MapBoxViewModel.ForCode(Box("T:Shop.Order", "Order", CodeNodeKind.Type));
@@ -79,9 +79,31 @@ public class CodeMoveDropTests
     placements.Sync(boxes);
     placements.Move(billing.Key, new Point(600, 0));
     Point releasePoint = placements.All[billing.Key].Center;
+    placements.Move(order.Key, releasePoint);
 
     // When
     string? target = CodeMoveDrop.TargetOf(new[] { order, cart }, releasePoint, placements, boxes);
+
+    // Then
+    Assert.Equal(billing.Key, target);
+  }
+
+  [Fact]
+  public void TargetOf_AClassAndABuildUnitDragged_GivesNothing()
+  {
+    // Given
+    CodeBoxDto apiDto = new CodeBoxDto(CodeBoxRef.ForOwner(Api), "Orders API", "«build unit»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    MapBoxViewModel api = MapBoxViewModel.ForCode(apiDto);
+    MapBoxViewModel order = MapBoxViewModel.ForCode(Box("T:Shop.Order", "Order", CodeNodeKind.Type));
+    MapBoxViewModel billing = MapBoxViewModel.ForCode(Box("N:Billing", "Billing", CodeNodeKind.Namespace));
+    List<MapBoxViewModel> boxes = new List<MapBoxViewModel> { api, order, billing };
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(boxes);
+    placements.Move(billing.Key, new Point(600, 0));
+    Point releasePoint = placements.All[billing.Key].Center;
+
+    // When
+    string? target = CodeMoveDrop.TargetOf(new[] { order, api }, releasePoint, placements, boxes);
 
     // Then
     Assert.Null(target);

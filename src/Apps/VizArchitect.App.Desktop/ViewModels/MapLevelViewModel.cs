@@ -1194,14 +1194,15 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   /// <summary>
-  /// Moves a code item's box dropped onto another code box into that box, under the open plan, as
-  /// Paste would, and opens the box so the item shows inside it. Does nothing on a level that
-  /// doesn't move code on a drop, with no plan open, or in read-only mode; a refusal is shown as
-  /// an error.
+  /// Moves code items' boxes dropped onto another code box into that box, under the open plan, as
+  /// Paste would, and opens the box so they show inside it. An item inside another dropped one
+  /// moves with it, and one already in the box stays. Does nothing on a level that doesn't move
+  /// code on a drop, with no plan open, or in read-only mode; a refusal is shown as an error, and
+  /// then none moves.
   /// </summary>
-  /// <param name="itemKey">The key of the dropped code item's box.</param>
-  /// <param name="targetKey">The key of the box it was dropped on.</param>
-  public async Task DropCodeItem(string itemKey, string targetKey)
+  /// <param name="itemKeys">The keys of the dropped code items' boxes.</param>
+  /// <param name="targetKey">The key of the box they were dropped on.</param>
+  public async Task DropCodeItems(IReadOnlyList<string> itemKeys, string targetKey)
   {
     if (!MovesCodeOnDrop || !CanEdit())
     {
@@ -1209,9 +1210,15 @@ public abstract partial class MapLevelViewModel : ObservableObject
     }
 
     List<MapBoxViewModel> shown = AllBoxes.ToList();
-    MapBoxViewModel? item = shown.FirstOrDefault(box => box.Key == itemKey);
+    List<MapBoxViewModel> items = shown.Where(box => itemKeys.Contains(box.Key) && box.Node?.Key is not null).ToList();
     MapBoxViewModel? target = shown.FirstOrDefault(box => box.Key == targetKey);
-    if (item?.Node?.Key is null || target?.Node is not CodeBoxRef into)
+    if (target?.Node is not CodeBoxRef into)
+    {
+      return;
+    }
+
+    List<CodeBoxRef> nodes = CodeMoveMenu.ItemsToMove(items, target).Select(item => item.Node!.Value).ToList();
+    if (nodes.Count == 0)
     {
       return;
     }
@@ -1222,7 +1229,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
       collapsed.Remove(into);
     }
 
-    await MoveCodeItem(item.Node.Value, into);
+    await MoveCodeItems(nodes, into);
   }
 
   /// <summary>
@@ -1232,10 +1239,10 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public virtual bool MovesCodeOnDrop => false;
 
   /// <summary>
-  /// Moves a dropped code item into the box it was dropped on. Does nothing on levels that don't
+  /// Moves dropped code items into the box they were dropped on. Does nothing on levels that don't
   /// move code on a drop.
   /// </summary>
-  protected virtual Task MoveCodeItem(CodeBoxRef node, CodeBoxRef into) => Task.CompletedTask;
+  protected virtual Task MoveCodeItems(IReadOnlyList<CodeBoxRef> nodes, CodeBoxRef into) => Task.CompletedTask;
 
   /// <summary>
   /// Removes the selection. One item goes through the level's own remove, which asks first for a

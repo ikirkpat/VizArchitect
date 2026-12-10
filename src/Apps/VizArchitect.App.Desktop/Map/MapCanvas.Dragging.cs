@@ -7,9 +7,9 @@ namespace VizArchitect.App.Desktop.Map;
 /// The box-moving part of the map. Dragging a box moves it, and dragging one of several selected
 /// boxes moves every shown selected box. A package inside a group's box moves freely, so it can be
 /// dragged out of the group. On release, packages dropped on a group's box join that group, and
-/// packages dropped outside the group they were in leave it; under a plan, one code item dropped
-/// on another code box moves into it (<see cref="CodeMoveDrop"/>), and that box is outlined in blue
-/// while the item is dragged over it; any other drag only moves boxes.
+/// packages dropped outside the group they were in leave it; under a plan, code items dropped on
+/// another code box move into it (<see cref="CodeMoveDrop"/>), and that box is outlined in blue
+/// while they're dragged over it; any other drag only moves boxes.
 /// </summary>
 public sealed partial class MapCanvas
 {
@@ -111,7 +111,7 @@ public sealed partial class MapCanvas
     await Level!.DropPackages(draggedKeys, target.GroupKey);
   }
 
-  // A code item dropped on another code box moves into it, when the level moves code on a drop.
+  // Code items dropped on another code box move into it, when the level moves code on a drop.
   private async Task DropCodeItem(List<MapBoxViewModel> dragged, Point releasePoint)
   {
     if (Level is null || Level.IsReadOnly)
@@ -121,7 +121,7 @@ public sealed partial class MapCanvas
 
     if (CodeMoveDrop.TargetOf(dragged, releasePoint, current.Placements, Level.Boxes) is string targetKey)
     {
-      await Level.DropCodeItem(dragged[0].Key, targetKey);
+      await Level.DropCodeItems(dragged.Select(box => box.Key).ToList(), targetKey);
     }
   }
 

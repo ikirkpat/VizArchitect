@@ -98,8 +98,21 @@ public sealed class MapActivity : ObservableObject
       return;
     }
 
-    IsBarShown = true;
+    ShowBar();
     await runner.Delay(FrameDelay);
+  }
+
+  /// <summary>
+  /// Shows the loading bar at once, without waiting out <see cref="BarDelay"/>, for a map action
+  /// the user waits on from the start, such as moving code. Call it inside <see cref="Run"/>;
+  /// outside a busy stretch it does nothing.
+  /// </summary>
+  public void ShowBar()
+  {
+    if (IsBusy)
+    {
+      IsBarShown = true;
+    }
   }
 
   private void Begin()

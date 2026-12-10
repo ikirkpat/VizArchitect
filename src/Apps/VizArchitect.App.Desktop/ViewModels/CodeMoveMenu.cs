@@ -9,7 +9,7 @@ namespace VizArchitect.App.Desktop.ViewModels;
 
 /// <summary>
 /// The move items of a code level's box menu: Cut picks a code item to move under the open plan,
-/// and Paste moves it into a box. Dropping a code item's box onto another box moves it the same
+/// and Paste moves it into a box. Dropping code items' boxes onto another box moves them the same
 /// way. The cut itself is the map's, shared by every level.
 /// </summary>
 public sealed class CodeMoveMenu
@@ -106,23 +106,37 @@ public sealed class CodeMoveMenu
   }
 
   /// <summary>
-  /// Moves a code item into the target, as Paste and a drop onto a box do: checks the move in the
-  /// background, shows why when Core refuses, asks about each package reference the move leaves
-  /// unused, then moves it on the UI thread. Gives whether it moved.
+  /// Moves a code item into the target, as Paste and a drop onto a box do. Gives whether it moved.
   /// </summary>
-  public async Task<bool> Move(CodeBoxRef node, CodeBoxRef target)
+  public Task<bool> Move(CodeBoxRef node, CodeBoxRef target) => MoveAll(new[] { node }, target);
+
+  /// <summary>
+  /// Moves code items into the target, one after another, as a drop of several boxes does: checks
+  /// every move in the background first, and when Core refuses any, shows why and moves none; then
+  /// asks about each package reference the moves leave unused, and moves them on the UI thread. The
+  /// loading bar shows at once while they're checked, and again, drawn first, while they're moved.
+  /// Gives whether they moved.
+  /// </summary>
+  public async Task<bool> MoveAll(IReadOnlyList<CodeBoxRef> nodes, CodeBoxRef target)
   {
     try
     {
-      CodeMoveCheckDto check = await activity.RunInBackground(() => openSystem.CodeMoveCheckFor(node, target));
-      if (check.RefusedReason is not null)
+      IReadOnlyList<CodeMoveCheckDto> checks = await CheckMoves(nodes, target);
+      if (checks.FirstOrDefault(check => check.RefusedReason is not null) is CodeMoveCheckDto refused)
       {
-        await dialogs.ShowError(check.RefusedReason);
+        await dialogs.ShowError(refused.RefusedReason!);
         return false;
       }
 
-      bool removesUnusedLinks = await AskAboutUnusedLinks(check);
-      openSystem.MoveCodeNode(node, target, removesUnusedLinks);
+      bool removesUnusedLinks = await AskAboutUnusedLinks(checks);
+      await activity.Run(async () =>
+      {
+        await activity.ShowBarBeforeHeavyWork();
+        foreach (CodeBoxRef node in nodes)
+        {
+          openSystem.MoveCodeNode(node, target, removesUnusedLinks);
+        }
+      });
       return true;
     }
     catch (DomainRuleException exception)
@@ -144,6 +158,24 @@ public sealed class CodeMoveMenu
   /// Whether the box is a code item's, which can be moved: not a build unit's or package's.
   /// </summary>
   public static bool CanMove(MapBoxViewModel box) => box.Node?.Key is not null;
+
+  /// <summary>
+  /// The dragged items that move into the target: those not inside another dragged item, which
+  /// they move with, and not in the target already.
+  /// </summary>
+  /// <param name="dragged">The code items' boxes dragged.</param>
+  /// <param name="target">The box they're dropped on.</param>
+  public static IReadOnlyList<MapBoxViewModel> ItemsToMove(IReadOnlyList<MapBoxViewModel> dragged, MapBoxViewModel target)
+  {
+    HashSet<string> insideOthers = dragged
+      .SelectMany(item => item.WithDescendants().Skip(1))
+      .Select(box => box.Key)
+      .ToHashSet();
+    HashSet<string> alreadyIn = target.Children.Select(child => child.Key).ToHashSet();
+    return dragged
+      .Where(item => !insideOthers.Contains(item.Key) && !alreadyIn.Contains(item.Key))
+      .ToList();
+  }
 
   private bool IsAllowedTarget(CodeBoxRef target)
   {
@@ -170,10 +202,22 @@ public sealed class CodeMoveMenu
 
   // One question per link, since each names its two build units. The move removes every unused
   // link or none, so any Yes removes them.
-  private async Task<bool> AskAboutUnusedLinks(CodeMoveCheckDto check)
+  private async Task<IReadOnlyList<CodeMoveCheckDto>> CheckMoves(IReadOnlyList<CodeBoxRef> nodes, CodeBoxRef target)
+  {
+    IReadOnlyList<CodeMoveCheckDto> checks = Array.Empty<CodeMoveCheckDto>();
+    await activity.Run(async () =>
+    {
+      activity.ShowBar();
+      checks = await activity.RunInBackground(() => nodes.Select(node => openSystem.CodeMoveCheckFor(node, target)).ToList());
+    });
+    return checks;
+  }
+
+  // One question per reference left unused, even when several moves leave it unused.
+  private async Task<bool> AskAboutUnusedLinks(IReadOnlyList<CodeMoveCheckDto> checks)
   {
     bool removesUnusedLinks = false;
-    foreach (CodeMoveLinkDto link in check.LinksLeftUnused)
+    foreach (CodeMoveLinkDto link in checks.SelectMany(check => check.LinksLeftUnused).Distinct())
     {
       string question = string.Format(CultureInfo.CurrentCulture, DialogText.RemoveUnusedReferenceQuestionFormat, link.SourceName, link.TargetName);
       bool isConfirmed = await dialogs.Confirm(DialogText.RemoveUnusedReferenceTitle, question, DialogText.RemoveUnusedReferenceConfirm);

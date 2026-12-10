@@ -4,15 +4,15 @@ using VizArchitect.App.Desktop.ViewModels;
 namespace VizArchitect.App.Desktop.Map;
 
 /// <summary>
-/// Works out what a drag of one code item's box means when it's released on another code box: the
-/// item moves into that box, as Paste would move it. A drag of several boxes, of a box that isn't a
-/// code item's, onto empty space, onto a folded box's label line, or onto the box the item is
+/// Works out what a drag of code items' boxes means when it's released on another code box: the
+/// items move into that box, as Paste would move them. A drag that has a box that isn't a code
+/// item's, or that's released on empty space, a folded box's label line, or the box every item is
 /// already in only moves boxes.
 /// </summary>
 public static class CodeMoveDrop
 {
   /// <summary>
-  /// The key of the code box the dragged item moves into, or null when the drag moves nothing.
+  /// The key of the code box the dragged items move into, or null when the drag moves nothing.
   /// </summary>
   /// <param name="dragged">The boxes dragged.</param>
   /// <param name="releasePoint">Where the pointer was released, in map units.</param>
@@ -24,21 +24,19 @@ public static class CodeMoveDrop
     BoxPlacements placements,
     IReadOnlyList<MapBoxViewModel> boxes)
   {
-    if (dragged.Count != 1 || !CodeMoveMenu.CanMove(dragged[0]))
+    if (dragged.Count == 0 || !dragged.All(CodeMoveMenu.CanMove))
     {
       return null;
     }
 
-    MapBoxViewModel item = dragged[0];
-    HashSet<string> itemAndInside = item.WithDescendants().Select(box => box.Key).ToHashSet();
+    HashSet<string> itemsAndInside = dragged.SelectMany(item => item.WithDescendants()).Select(box => box.Key).ToHashSet();
     MapBoxViewModel? target = boxes
       .SelectMany(box => box.WithDescendants())
-      .Where(box => box.Node is not null && !itemAndInside.Contains(box.Key) && !placements.IsLabelLine(box.Key))
+      .Where(box => box.Node is not null && !itemsAndInside.Contains(box.Key) && !placements.IsLabelLine(box.Key))
       .Where(box => placements.All.TryGetValue(box.Key, out Rect spot) && spot.Contains(releasePoint))
       .OrderBy(box => placements.All[box.Key].Width * placements.All[box.Key].Height)
       .FirstOrDefault();
 
-    bool isAlreadyIn = target?.Children.Any(child => child.Key == item.Key) == true;
-    return isAlreadyIn ? null : target?.Key;
+    return target is null || CodeMoveMenu.ItemsToMove(dragged, target).Count == 0 ? null : target.Key;
   }
 }
