@@ -308,6 +308,68 @@ public class OpenSystemApiCodeMoveTests
     Assert.Empty(EntriesOf(openSystem));
   }
 
+  [Fact]
+  public void PlanChanges_AMoveToAnotherOwner_SaysMovedFromTheOldOwner()
+  {
+    // Given
+    OpenSystemApi api = NewApi(OpenSystemOn(Shop()));
+    api.StartPlan(PlanId, "Move code", null, Array.Empty<string>());
+
+    // When
+    api.MoveCodeNode(HelperBox, CodeBoxRef.ForNode(PayRef, PayNamespace));
+
+    // Then
+    PlanItemRef helper = PlanItemRef.ForBox(ItemKind.Type, CodeBoxRef.ForNode(PayRef, Helper));
+    PlanChangeDto change = Flatten(api.PlanChanges).Single(candidate => candidate.Item == helper);
+    Assert.Equal("moved from Web in Web", change.What);
+  }
+
+  [Fact]
+  public void PlanChanges_ALinkChangeThatCameWithAMove_HasFollows()
+  {
+    // Given
+    OpenSystemApi api = NewApi(OpenSystemOn(Shop()));
+    api.StartPlan(PlanId, "Move code", null, Array.Empty<string>());
+
+    // When
+    api.MoveCodeNode(HelperBox, CodeBoxRef.ForOwner(DomainRef));
+
+    // Then
+    PlanChangeDto added = Flatten(api.PlanChanges).Single(candidate => candidate.Follows is not null);
+    Assert.Equal(PlanItemRef.ForBox(ItemKind.Type, CodeBoxRef.ForNode(DomainRef, Helper)), added.Follows);
+    Assert.Equal(new[] { PlanStatus.New }, added.Status.Statuses);
+  }
+
+  [Fact]
+  public void CodeMapFor_TheMovedBoxIsMoved_AndItsFollowedLineRolledUpFromAnotherBuildUnitIsModified()
+  {
+    // Given
+    OpenSystemApi api = NewApi(OpenSystemOn(Shop()));
+    api.StartPlan(PlanId, "Move code", null, Array.Empty<string>());
+    CodeBoxRef domainHelper = CodeBoxRef.ForNode(DomainRef, Helper);
+    api.MoveCodeNode(HelperBox, CodeBoxRef.ForOwner(DomainRef));
+
+    // When
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(DomainRef)), new[] { domainHelper }, false);
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    CodeBoxDto box = FlattenBoxes(map.Boxes).Single(candidate => candidate.Ref == domainHelper);
+    Assert.Contains(PlanStatus.Moved, box.PlanStatus!.Value.Statuses);
+    CodeLineDto line = Assert.Single(map.Lines, candidate => candidate.To == CodeBoxRef.ForNode(DomainRef, Format));
+    Assert.Equal(new[] { PlanStatus.Modified }, line.PlanStatus!.Value.Statuses);
+  }
+
+  private static IEnumerable<PlanChangeDto> Flatten(IEnumerable<PlanChangeDto> changes)
+  {
+    return changes.SelectMany(change => Flatten(change.Children).Prepend(change));
+  }
+
+  private static IEnumerable<CodeBoxDto> FlattenBoxes(IEnumerable<CodeBoxDto> boxes)
+  {
+    return boxes.SelectMany(box => FlattenBoxes(box.Children).Prepend(box));
+  }
+
   private static IReadOnlyList<(Core.Planning.PlanItemRef, Core.Planning.PlanEntryChange, string)> EntriesOf(OpenSystem openSystem)
   {
     IReadOnlyList<Core.Planning.Entries.PlanEntry> entries = openSystem.System.PlanAt(Core.Planning.PlanPlace.InPlansFolderFor(PlanId)).Entries;

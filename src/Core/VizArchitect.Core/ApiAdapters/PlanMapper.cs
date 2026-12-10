@@ -164,7 +164,8 @@ public static class PlanMapper
 
     PlanStatusDto status = new PlanStatusDto(node.Status.Statuses, node.Status.Problem);
     List<PlanChangeDto> children = node.Children.Select(child => ToDto(child, shown)).ToList();
-    return new PlanChangeDto(ToRef(node.Item), node.Name, node.KindLabel, status, node.What, LevelOf(jumpTo, shown), BoxOf(jumpTo), children);
+    Api.PlanItemRef? follows = node.Follows is null ? null : ToRef(node.Follows);
+    return new PlanChangeDto(ToRef(node.Item), node.Name, node.KindLabel, status, node.What, LevelOf(jumpTo, shown), BoxOf(jumpTo), children, follows);
   }
 
   // The level an item is drawn on: a build unit's component, a code item's parent, or none (the

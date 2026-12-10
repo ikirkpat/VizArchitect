@@ -1,6 +1,7 @@
 using VizArchitect.Core.Planning;
 using VizArchitect.Core.Planning.Entries;
 using VizArchitect.Core.Systems;
+using VizArchitect.Core.Tests.Systems;
 using VizArchitect.Domain.Common;
 using static VizArchitect.Core.Tests.Planning.OverlayMergeTests;
 
@@ -10,6 +11,45 @@ public class PlanChangeTreeTests
 {
   private static readonly ItemId LoggingId = ItemId.Parse("logging");
   private static readonly ItemId DataId = ItemId.Parse("data");
+
+  [Fact]
+  public void Build_AFollowedLink_IsListedUnderItsNewSource()
+  {
+    // Given
+    PlanEntry moved = PlanEntry.For(
+      PlanItemRef.ForCode(ItemKind.Type, CodeMoveSystems.WebOwner, CodeMoveSystems.Helper),
+      PlanEntryChange.Changed,
+      Fields((PlanFields.Parent, null), (PlanFields.OwnerBuildUnitId, "domain")));
+    PlannedSystem planned = OverlayMerge.Build(CodeMoveSystems.Shop(), PlanWith(moved));
+    Integration followed = CodeMaps.CodeMapBuilderTests.Calls(CodeMoveSystems.PayOwner, CodeMoveSystems.Send.Value, CodeMoveSystems.DomainOwner, CodeMoveSystems.Format.Value, ItemKind.Member);
+
+    // When
+    IReadOnlyList<PlanChangeNode> tree = planned.ChangeTree();
+
+    // Then
+    IReadOnlyList<PlanItemRef> path = PathTo(tree, PlanItemRef.ForLink(followed));
+    Assert.Contains(PlanItemRef.ForBuildUnit(CodeMoveSystems.BillingId, CodeMoveSystems.PayId), path);
+  }
+
+  // The places from the top of the tree down to the node of this place; empty when it isn't there.
+  private static IReadOnlyList<PlanItemRef> PathTo(IReadOnlyList<PlanChangeNode> nodes, PlanItemRef place)
+  {
+    foreach (PlanChangeNode node in nodes)
+    {
+      if (node.Item == place)
+      {
+        return new[] { node.Item };
+      }
+
+      IReadOnlyList<PlanItemRef> below = PathTo(node.Children, place);
+      if (below.Count > 0)
+      {
+        return below.Prepend(node.Item).ToList();
+      }
+    }
+
+    return Array.Empty<PlanItemRef>();
+  }
 
   [Fact]
   public void Tree_ListsMembershipChangesUnderTheirGroup()

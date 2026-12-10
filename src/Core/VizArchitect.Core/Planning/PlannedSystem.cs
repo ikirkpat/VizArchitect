@@ -64,6 +64,25 @@ public sealed class PlannedSystem
   public IEnumerable<PlanItemRef> ChangedPlaces => entriesByShownPlace.Keys.Concat(problemsByShownPlace.Value.Keys).Distinct();
 
   /// <summary>
+  /// The code links with no entry of their own whose ends a move to another owner took along, at
+  /// their places in the shown system. None when the plan moves nothing to another owner.
+  /// </summary>
+  public IEnumerable<PlanItemRef> FollowedLinkPlaces()
+  {
+    bool movesToAnotherOwner = entriesByShownPlace.Any(pair => pair.Key.IsCodeNode && pair.Key.CodeOwner != pair.Value.Item.CodeOwner);
+    if (!movesToAnotherOwner)
+    {
+      return Array.Empty<PlanItemRef>();
+    }
+
+    return Shown.AllLinks()
+      .Where(link => link.Source.IsCode)
+      .Select(PlanItemRef.ForLink)
+      .Where(place => !entriesByShownPlace.ContainsKey(place) && ActualPlaceOf(place) != place)
+      .ToList();
+  }
+
+  /// <summary>
   /// The plan's change tree, which follows the map: see <see cref="PlanChangeTree"/>.
   /// </summary>
   public IReadOnlyList<PlanChangeNode> ChangeTree() => PlanChangeTree.Build(this, actual);
@@ -144,6 +163,12 @@ public sealed class PlannedSystem
       statuses.Add(PlanStatus.Modified);
     }
 
+    // A code link with no entry of its own whose ends a move took along.
+    if (entry is null && shownPlace.IsLink && ActualPlaceOf(shownPlace) != shownPlace)
+    {
+      statuses.Add(PlanStatus.Moved);
+    }
+
     if (statuses.Count == 0)
     {
       return PlanStatusSet.Unchanged.WithProblem(problem);
@@ -180,6 +205,7 @@ public sealed class PlannedSystem
     {
       PlanFields.Id or PlanFields.Name => PlanStatus.Renamed,
       PlanFields.ComponentId or PlanFields.Parent or PlanFields.Branch or PlanFields.After => PlanStatus.Moved,
+      PlanFields.OwnerComponentId or PlanFields.OwnerBuildUnitId or PlanFields.OwnerPackage => PlanStatus.Moved,
       _ => PlanStatus.Modified,
     };
   }
@@ -188,16 +214,41 @@ public sealed class PlannedSystem
   private HashSet<PlanItemRef> FindPlacesHoldingChanges()
   {
     HashSet<PlanItemRef> holding = new HashSet<PlanItemRef>();
-    foreach (PlanItemRef changedPlace in entriesByShownPlace.Keys)
+    foreach ((PlanItemRef changedPlace, PlanEntry entry) in entriesByShownPlace)
     {
-      PlanItemRef? parent = changedPlace.ParentOf(Shown);
-      while (parent is not null && holding.Add(parent))
+      AddWithParents(holding, changedPlace.ParentOf(Shown));
+
+      // A code item moved to another owner changes the one it left, too.
+      if (changedPlace.IsCodeNode)
       {
-        parent = parent.ParentOf(Shown);
+        PlanItemRef oldOwnerPlace = ShownPlaceOf(OwnerPlaceOf(entry.Item.CodeOwner!));
+        PlanItemRef newOwnerPlace = OwnerPlaceOf(changedPlace.CodeOwner!);
+        if (oldOwnerPlace != newOwnerPlace)
+        {
+          AddWithParents(holding, oldOwnerPlace);
+        }
       }
     }
 
     return holding;
+  }
+
+  private static PlanItemRef OwnerPlaceOf(CodeOwner owner)
+  {
+    if (owner.PackageKey is not null)
+    {
+      return PlanItemRef.ForPackage(owner.PackageKey);
+    }
+
+    return PlanItemRef.ForBuildUnit(owner.ComponentId!, owner.BuildUnitId!);
+  }
+
+  private void AddWithParents(HashSet<PlanItemRef> holding, PlanItemRef? place)
+  {
+    while (place is not null && holding.Add(place))
+    {
+      place = place.ParentOf(Shown);
+    }
   }
 
   // An added entry's item isn't in the shown system, so it's named as its entry names it.

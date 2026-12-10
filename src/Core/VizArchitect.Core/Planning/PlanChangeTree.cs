@@ -11,6 +11,7 @@ namespace VizArchitect.Core.Planning;
 /// namespaces or folders, and types. A member's change shows on its type, a removed box shows
 /// without what's inside it, and a link sits under the box its source is drawn in. A change to a
 /// method's flow shows under the method, under its type, with the method's calls links beside it.
+/// A code link a move took along shows under its new source, though it has no entry of its own.
 /// </summary>
 public static class PlanChangeTree
 {
@@ -32,6 +33,7 @@ public static class PlanChangeTree
   private const string MemberKindLabel = "«member»";
   private const string RenamedFormat = "renamed from {0}";
   private const string MovedFormat = "moved from {0}";
+  private const string InOwnerFormat = "{0} in {1}";
   private const string WhatSeparator = ", ";
 
   /// <summary>The kind label of a flow step's entry, such as «decision».</summary>
@@ -58,7 +60,7 @@ public static class PlanChangeTree
   {
     SoftwareSystem shown = planned.Shown;
     Dictionary<PlanItemRef, PlanItemRef?> parents = new Dictionary<PlanItemRef, PlanItemRef?>();
-    foreach (PlanItemRef changed in planned.ChangedPlaces)
+    foreach (PlanItemRef changed in planned.ChangedPlaces.Concat(planned.FollowedLinkPlaces()))
     {
       PlanItemRef? place = ShownEntryOf(changed, shown);
       while (place is not null && !parents.ContainsKey(place))
@@ -110,7 +112,8 @@ public static class PlanChangeTree
       flaggedFields?.GetValueOrDefault(PlanFields.KindLabel) ?? KindLabelOf(place, shown),
       planned.StatusOf(place),
       WhatOf(place, planned, actual),
-      NodesFor(children[place], children, planned, actual));
+      NodesFor(children[place], children, planned, actual),
+      FollowsOf(place, planned));
   }
 
   // The entry a change shows as: the outermost removed box it's inside, else its type for a
@@ -187,6 +190,30 @@ public static class PlanChangeTree
   }
 
   // What a rename or move was from, from the item's change; null for anything else.
+  // The moved code item a link change came with, at its place in the shown system; null for the rest.
+  private static PlanItemRef? FollowsOf(PlanItemRef place, PlannedSystem planned)
+  {
+    PlanEntry? entry = planned.EntryAt(place);
+    PlanItemRef? follows = entry is null ? null : PlanEditor.FollowsOf(entry);
+    return follows is null ? null : planned.ShownPlaceOf(follows);
+  }
+
+  // Where an item was before the plan moved it: its old parent, and for a move to another build
+  // unit or package, the one it left.
+  private static string MovedFromOf(PlanItemRef actualPlace, SoftwareSystem actual, bool isOwnerMove)
+  {
+    PlanItemRef? actualParent = actualPlace.ParentOf(actual);
+    string parentName = actualParent is null ? string.Empty : PlanItemNames.Of(actualParent, actual);
+    if (!isOwnerMove)
+    {
+      return parentName;
+    }
+
+    string ownerName = CodePaths.OwnerNameOf(actual, actualPlace.CodeOwner!);
+    bool isInsideACodeItem = actualParent?.IsCodeNode == true;
+    return isInsideACodeItem ? string.Format(CultureInfo.InvariantCulture, InOwnerFormat, parentName, ownerName) : ownerName;
+  }
+
   private static string? WhatOf(PlanItemRef place, PlannedSystem planned, SoftwareSystem actual)
   {
     PlanEntry? entry = planned.EntryAt(place);
@@ -202,10 +229,10 @@ public static class PlanChangeTree
       notes.Add(string.Format(CultureInfo.InvariantCulture, RenamedFormat, PlanItemNames.Of(actualPlace, actual)));
     }
 
-    if (entry.Fields.ContainsKey(PlanFields.ComponentId) || entry.Fields.ContainsKey(PlanFields.Parent))
+    bool isOwnerMove = PlanFields.OwnerFields.Any(entry.Fields.ContainsKey);
+    if (entry.Fields.ContainsKey(PlanFields.ComponentId) || entry.Fields.ContainsKey(PlanFields.Parent) || isOwnerMove)
     {
-      PlanItemRef? actualParent = actualPlace.ParentOf(actual);
-      string from = actualParent is null ? string.Empty : PlanItemNames.Of(actualParent, actual);
+      string from = MovedFromOf(actualPlace, actual, isOwnerMove);
       notes.Add(string.Format(CultureInfo.InvariantCulture, MovedFormat, from));
     }
 

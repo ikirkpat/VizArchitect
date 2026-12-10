@@ -10,10 +10,12 @@ namespace VizArchitect.Core.Planning;
 /// <param name="Status">What the plan does to it, and whether that no longer lines up.</param>
 /// <param name="What">A short note on a rename or move, such as "renamed from OrderService"; null when there's nothing to add.</param>
 /// <param name="Children">The entries inside it.</param>
+/// <param name="Follows">For a link change that came with a code item's move, the moved item, at its place in the shown system; otherwise null.</param>
 public sealed record PlanChangeNode(
   PlanItemRef Item,
   string Name,
   string KindLabel,
   PlanStatusSet Status,
   string? What,
-  IReadOnlyList<PlanChangeNode> Children);
+  IReadOnlyList<PlanChangeNode> Children,
+  PlanItemRef? Follows = null);

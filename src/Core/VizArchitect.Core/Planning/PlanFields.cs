@@ -76,6 +76,9 @@ public static class PlanFields
   /// <summary>A code item's new package, by key: the plan moves it to another owner.</summary>
   public const string OwnerPackage = "ownerPackage";
 
+  /// <summary>The fields naming a code item's new build unit or package: any of them moves it there.</summary>
+  public static readonly IReadOnlyList<string> OwnerFields = new[] { OwnerComponentId, OwnerBuildUnitId, OwnerPackage };
+
   /// <summary>The kind of the moved code item a link entry came with.</summary>
   public const string FollowsKind = "followsKind";
 

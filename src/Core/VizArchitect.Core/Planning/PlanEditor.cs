@@ -18,7 +18,6 @@ public static class PlanEditor
   public const string RemovedItemReason = "The plan removes this. Revert the removal to change it.";
 
   private static readonly IReadOnlyDictionary<string, string?> NoFields = new Dictionary<string, string?>();
-  private static readonly string[] OwnerFieldNames = { PlanFields.OwnerComponentId, PlanFields.OwnerBuildUnitId, PlanFields.OwnerPackage };
 
   /// <summary>
   /// The plan's entries after the edit.
@@ -254,7 +253,7 @@ public static class PlanEditor
     }
 
     PlanEntry? entry = entries.FirstOrDefault(candidate => candidate.Item == key);
-    bool isStillMoved = entry is not null && OwnerFieldNames.Any(entry.Fields.ContainsKey);
+    bool isStillMoved = entry is not null && PlanFields.OwnerFields.Any(entry.Fields.ContainsKey);
     if (isStillMoved)
     {
       return entries;
@@ -265,8 +264,11 @@ public static class PlanEditor
 
   private static bool IsTaggedWith(PlanEntry entry, PlanItemRef item) => FollowsOf(entry) == item;
 
-  // The moved item a link entry came with, or null for an entry that didn't come with a move.
-  private static PlanItemRef? FollowsOf(PlanEntry entry)
+  /// <summary>
+  /// The moved code item a link entry came with, as the actual state names it, or null for an
+  /// entry that didn't come with a move.
+  /// </summary>
+  public static PlanItemRef? FollowsOf(PlanEntry entry)
   {
     string? key = entry.Fields.GetValueOrDefault(PlanFields.FollowsKey);
     string? kind = entry.Fields.GetValueOrDefault(PlanFields.FollowsKind);

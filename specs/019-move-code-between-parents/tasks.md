@@ -144,23 +144,24 @@ The write:
 **Goal:** a saved move is checked again on every merge; one that now makes a loop, or whose item or parent is gone, is flagged.
 **Test on its own:** a plan with a saved cross-owner move, plus an actual-state change that makes a loop, shows a flag with the loop reason.
 
-- [ ] T055 [P] [A8] RED (unit, guard test): in `CoreTests/Planning/PlannedSystemTests.cs`, `ASavedMoveThatNowMakesABuildUnitLoop_IsFlaggedWithTheLoop` and `ASavedMoveWhoseNewOwnerIsGone_IsFlagged`. Should pass once written: `MovePlannedCodeNode` asks `CodeMoveVerdictFor` inside every merge (no new code path).
-- [ ] T056 [A8] Re-run `CoreTests/Planning`: if T055 fails, fix it in `CodeNodeEntry` / `MovePlannedCodeNode` (GREEN) and tidy (REFACTOR) before going on.
+- [x] T055 [P] [A8] RED (unit, guard test): in `CoreTests/Planning/PlannedSystemTests.cs`, `ASavedMoveThatNowMakesABuildUnitLoop_IsFlaggedWithTheLoop` and `ASavedMoveWhoseNewOwnerIsGone_IsFlagged`. Should pass once written: `MovePlannedCodeNode` asks `CodeMoveVerdictFor` inside every merge (no new code path).
+- [x] T056 [A8] Re-run `CoreTests/Planning`: if T055 fails, fix it in `CodeNodeEntry` / `MovePlannedCodeNode` (GREEN) and tidy (REFACTOR) before going on.
 
 ## Phase 7: A6 Show the move (request 6)
 
 **Goal:** the moved item and the links that followed it are "moved", the old and new owners (and their components) "modified", added and removed build-unit links "new" / "removed"; the change list lists followed links under their new source and says where the item moved from.
 **Test on its own:** after a cross-owner `MoveCodeNode`, `CodeMapFor`, `PlanChanges` and `Current` give those statuses.
 
-- [ ] T057 [P] [A6] RED (unit): in `CoreTests/Planning/PlannedSystemTests.cs`, `StatusOf_AnItemWithOwnerFields_IsMoved`, `StatusOf_ACodeLinkWhoseShownEndsDiffer_IsMoved`, `StatusOf_TheOldOwnerAndItsComponent_AreModified`. Fails today: the owner fields and followed links aren't read.
-- [ ] T058 [P] [A6] RED (unit, guard test): `StatusOf_ATaggedLinkEntry_IsNewOrRemoved` in `CoreTests/Planning/PlannedSystemTests.cs` (they're plain `LinkEntry`s, D1).
-- [ ] T059 [A6] GREEN: `StatusOf` in `Core/Planning/PlannedSystem.cs`.
-- [ ] T060 [A6] REFACTOR: tidy `StatusOf`; `PlannedSystemTests` stays green.
-- [ ] T061 [P] [A6] RED (unit): `Build_AFollowedLink_IsListedUnderItsNewSource` in `CoreTests/Planning/PlanChangeTreeTests.cs`. Fails today: followed links have no entry and aren't listed.
-- [ ] T062 [A6] GREEN: `Core/Planning/PlanChangeTree.cs`.
-- [ ] T063 [P] [A6] RED (unit): in `CoreTests/ApiAdapters/OpenSystemApiCodeMoveTests.cs`, `PlanChanges_AMoveToAnotherOwner_SaysMovedFromTheOldOwner`, `PlanChanges_ALinkChangeThatCameWithAMove_HasFollows`, `CodeMapFor_TheMovedBoxAndItsFollowedLines_AreMoved`. Fails today: `PlanMapper` names only the old parent and leaves `Follows` null.
-- [ ] T064 [A6] GREEN: `Core/ApiAdapters/PlanMapper.cs` (moved-from text names the old owner when it changed; `PlanChangeDto.Follows` from the `Follows…` fields).
-- [ ] T065 [A6] REFACTOR: tidy `PlanChangeTree` and `PlanMapper`; run `CoreTests`.
+- [x] T057 [P] [A6] RED (unit): in `CoreTests/Planning/PlannedSystemTests.cs`, `StatusOf_AnItemWithOwnerFields_IsMoved`, `StatusOf_ACodeLinkWhoseShownEndsDiffer_IsMoved`, `StatusOf_TheOldOwnerAndItsComponent_AreModified`. Fails today: the owner fields and followed links aren't read.
+- [x] T058 [P] [A6] RED (unit, guard test): `StatusOf_ATaggedLinkEntry_IsNewOrRemoved` in `CoreTests/Planning/PlannedSystemTests.cs` (they're plain `LinkEntry`s, D1).
+- [x] T059 [A6] GREEN: `StatusOf` in `Core/Planning/PlannedSystem.cs`.
+- [x] T060 [A6] REFACTOR: tidy `StatusOf`; `PlannedSystemTests` stays green.
+- [x] T061 [P] [A6] RED (unit): `Build_AFollowedLink_IsListedUnderItsNewSource` in `CoreTests/Planning/PlanChangeTreeTests.cs`. Fails today: followed links have no entry and aren't listed.
+- [x] T062 [A6] GREEN: `Core/Planning/PlanChangeTree.cs`.
+- [x] T063 [P] [A6] RED (unit): in `CoreTests/ApiAdapters/OpenSystemApiCodeMoveTests.cs`, `PlanChanges_AMoveToAnotherOwner_SaysMovedFromTheOldOwner`, `PlanChanges_ALinkChangeThatCameWithAMove_HasFollows`, `CodeMapFor_TheMovedBoxAndItsFollowedLines_AreMoved`. Fails today: `PlanMapper` names only the old parent and leaves `Follows` null.
+  - Note: the third test is `CodeMapFor_TheMovedBoxIsMoved_AndItsFollowedLineRolledUpFromAnotherBuildUnitIsModified`. A followed link drawn between a box in the shown build unit and another build unit's box is rolled up, and the map's existing rule shows a rolled-up line with a change inside as "modified". The link's own "moved" status is covered in `PlannedSystemTests`. The moved-from text reads "moved from {old parent} in {old owner}", or the old owner alone for an item at its top.
+- [x] T064 [A6] GREEN: `Core/ApiAdapters/PlanMapper.cs` (moved-from text names the old owner when it changed; `PlanChangeDto.Follows` from the `Follows…` fields).
+- [x] T065 [A6] REFACTOR: tidy `PlanChangeTree` and `PlanMapper`; run `CoreTests`.
 
 ## Phase 8: A7 Take it back (request 7)
 

@@ -2,6 +2,7 @@ using VizArchitect.Core.Planning;
 using VizArchitect.Core.Planning.Entries;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Systems.Integrations;
+using VizArchitect.Core.Tests.Systems;
 using VizArchitect.Domain.Common;
 using static VizArchitect.Core.Tests.Planning.OverlayMergeTests;
 
@@ -392,6 +393,120 @@ public class PlannedSystemTests
     SoftwareSystem actual = ShopWithPackages("Serilog", "Dapper");
     actual.AddPackageGroup(LoggingId, "Logging", null, new[] { "Serilog", "Dapper" }, null);
     return actual;
+  }
+
+  [Fact]
+  public void ASavedMoveThatNowMakesABuildUnitLoop_IsFlaggedWithTheLoop()
+  {
+    // Given
+    SoftwareSystem actual = CodeMoveSystems.Shop();
+    BuildUnitCode domainCode = actual.Components[0].BuildUnits[1].Code!;
+    Integration placeCallsSend = CodeMaps.CodeMapBuilderTests.Calls(CodeMoveSystems.DomainOwner, CodeMoveSystems.Place.Value, CodeMoveSystems.PayOwner, CodeMoveSystems.Send.Value, ItemKind.Member);
+    actual.SetBuildUnitCode(CodeMoveSystems.OrdersId, CodeMoveSystems.DomainId, new BuildUnitCode(domainCode.LastGeneratedAt, null, domainCode.Nodes, new[] { placeCallsSend }, true));
+    PlanEntry moved = PlanEntry.For(
+      PlanItemRef.ForCode(ItemKind.Type, CodeMoveSystems.WebOwner, CodeMoveSystems.Page),
+      PlanEntryChange.Changed,
+      Fields((PlanFields.Parent, null), (PlanFields.OwnerComponentId, "billing"), (PlanFields.OwnerBuildUnitId, "pay")));
+
+    // When
+    PlannedSystem planned = OverlayMerge.Build(actual, PlanWith(moved));
+
+    // Then
+    PlanFlag flag = Assert.Single(planned.Flags);
+    Assert.Equal("This would make a loop: Pay → Domain → Pay.", flag.Reason);
+  }
+
+  [Fact]
+  public void ASavedMoveWhoseNewOwnerIsGone_IsFlagged()
+  {
+    // Given
+    PlanEntry moved = PlanEntry.For(
+      PlanItemRef.ForCode(ItemKind.Type, CodeMoveSystems.WebOwner, CodeMoveSystems.Helper),
+      PlanEntryChange.Changed,
+      Fields((PlanFields.Parent, null), (PlanFields.OwnerBuildUnitId, "gone")));
+
+    // When
+    PlannedSystem planned = OverlayMerge.Build(CodeMoveSystems.Shop(), PlanWith(moved));
+
+    // Then
+    Assert.Single(planned.Flags);
+    Assert.NotNull(planned.Shown.CodeNodeOf(CodeMoveSystems.WebOwner, CodeMoveSystems.Helper));
+  }
+
+  [Fact]
+  public void StatusOf_AnItemWithOwnerFields_IsMoved()
+  {
+    // Given
+    PlannedSystem planned = OverlayMerge.Build(CodeMoveSystems.Shop(), PlanWith(HelperToDomain()));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(PlanItemRef.ForCode(ItemKind.Type, CodeMoveSystems.DomainOwner, CodeMoveSystems.Helper));
+
+    // Then
+    Assert.True(status.Has(PlanStatus.Moved));
+  }
+
+  [Fact]
+  public void StatusOf_ACodeLinkWhoseShownEndsDiffer_IsMoved()
+  {
+    // Given
+    PlannedSystem planned = OverlayMerge.Build(CodeMoveSystems.Shop(), PlanWith(HelperToDomain()));
+    Integration followed = CodeMaps.CodeMapBuilderTests.Calls(CodeMoveSystems.PayOwner, CodeMoveSystems.Send.Value, CodeMoveSystems.DomainOwner, CodeMoveSystems.Format.Value, ItemKind.Member);
+
+    // When
+    PlanStatusSet status = planned.StatusOf(PlanItemRef.ForLink(followed));
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Moved }, status.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_TheOldOwnerAndItsComponent_AreModified()
+  {
+    // Given
+    PlannedSystem planned = OverlayMerge.Build(CodeMoveSystems.Shop(), PlanWith(HelperToPay()));
+
+    // When
+    PlanStatusSet oldOwner = planned.StatusOf(PlanItemRef.ForBuildUnit(CodeMoveSystems.OrdersId, CodeMoveSystems.WebId));
+    PlanStatusSet oldComponent = planned.StatusOf(PlanItemRef.ForComponent(CodeMoveSystems.OrdersId));
+
+    // Then
+    Assert.True(oldOwner.Has(PlanStatus.Modified));
+    Assert.True(oldComponent.Has(PlanStatus.Modified));
+  }
+
+  [Fact]
+  public void StatusOf_ATaggedLinkEntry_IsNewOrRemoved()
+  {
+    // Given
+    PlanItemRef helper = PlanItemRef.ForCode(ItemKind.Type, CodeMoveSystems.WebOwner, CodeMoveSystems.Helper);
+    Integration needed = CodeMoveSystems.SavedReference(CodeMoveSystems.PayUnit, CodeMoveSystems.DomainUnit) with { IsFromCode = true };
+    Integration unused = CodeMoveSystems.SavedReference(CodeMoveSystems.PayUnit, CodeMoveSystems.WebUnit);
+    IReadOnlyList<PlanEntry> entries = PlanEditor.FollowMoveLinks(new[] { HelperToDomain() }, helper, new[] { needed }, new[] { unused });
+
+    // When
+    PlannedSystem planned = OverlayMerge.Build(CodeMoveSystems.Shop(), PlanWith(entries.ToArray()));
+
+    // Then
+    Assert.Empty(planned.Flags);
+    Assert.Equal(new[] { PlanStatus.New }, planned.StatusOf(PlanItemRef.ForLink(needed)).Statuses);
+    Assert.Equal(new[] { PlanStatus.Removed }, planned.StatusOf(PlanItemRef.ForLink(unused)).Statuses);
+  }
+
+  private static PlanEntry HelperToDomain()
+  {
+    return PlanEntry.For(
+      PlanItemRef.ForCode(ItemKind.Type, CodeMoveSystems.WebOwner, CodeMoveSystems.Helper),
+      PlanEntryChange.Changed,
+      Fields((PlanFields.Parent, null), (PlanFields.OwnerBuildUnitId, "domain")));
+  }
+
+  private static PlanEntry HelperToPay()
+  {
+    return PlanEntry.For(
+      PlanItemRef.ForCode(ItemKind.Type, CodeMoveSystems.WebOwner, CodeMoveSystems.Helper),
+      PlanEntryChange.Changed,
+      Fields((PlanFields.Parent, null), (PlanFields.OwnerComponentId, "billing"), (PlanFields.OwnerBuildUnitId, "pay")));
   }
 
   private static PlannedSystem PlannedShop(params PlanEntry[] entries) => OverlayMerge.Build(Shop(), PlanWith(entries));
