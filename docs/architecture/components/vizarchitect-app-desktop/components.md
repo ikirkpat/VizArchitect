@@ -103,7 +103,9 @@ text is `MapText.Cut` and `MapText.Paste`, and the unused package reference ques
   dragged out (`DragFree`, with `ForgetFreeSpots` after), and on release it asks `PackageDrop` where
   the packages go and calls the level to move them into or out of a group; when it isn't a package
   drop, it asks `CodeMoveDrop` whether one code item was dropped on another code box and calls the
-  level's `DropCodeItem`. It fills a box by its
+  level's `DropCodeItem`. While a code item is dragged on a level whose `MovesCodeOnDrop` is true,
+  the box it would move into gets the drop target look (`BoxLook.DropTarget`, a blue border),
+  cleared on release. It fills a box by its
   `Ownership`: `OwnedBoxFill` (a slightly darker blue, `#9DBCE6`, for the scope looked at),
   `OtherOwnedBoxFill` (light blue, `#B8D0EE`, for other build units and, on a code level, nodes
   at the edge from elsewhere in the same build unit) or `ExternalBoxFill` (gray,

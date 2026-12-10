@@ -19,4 +19,7 @@ public enum BoxLook
 
   /// <summary>The link being drawn can't end at it.</summary>
   NotAllowed,
+
+  /// <summary>The code item being dragged moves into it when it's dropped here.</summary>
+  DropTarget,
 }

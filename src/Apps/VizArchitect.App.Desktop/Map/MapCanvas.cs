@@ -74,6 +74,7 @@ public sealed partial class MapCanvas : Control
 
   private static readonly IBrush BoxBorder = new SolidColorBrush(Color.FromRgb(0x4A, 0x6F, 0x9C));
   private static readonly IBrush SelectedBorder = new SolidColorBrush(Color.FromRgb(0xE0, 0x7A, 0x1F));
+  private static readonly IBrush DropTargetBorder = new SolidColorBrush(Color.FromRgb(0x1E, 0x6F, 0xD9));
   private static readonly IBrush TextColor = new SolidColorBrush(Color.FromRgb(0x1C, 0x2A, 0x3A));
   private static readonly IBrush KindLabelColor = new SolidColorBrush(Color.FromRgb(0x5A, 0x67, 0x78));
 

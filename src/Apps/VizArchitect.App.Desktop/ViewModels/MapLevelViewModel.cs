@@ -1229,7 +1229,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// Whether dropping a code item's box onto another box moves it there now: on a code level, under
   /// a plan. False on other levels.
   /// </summary>
-  protected virtual bool MovesCodeOnDrop => false;
+  public virtual bool MovesCodeOnDrop => false;
 
   /// <summary>
   /// Moves a dropped code item into the box it was dropped on. Does nothing on levels that don't

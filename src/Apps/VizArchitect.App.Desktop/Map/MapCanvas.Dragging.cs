@@ -8,7 +8,8 @@ namespace VizArchitect.App.Desktop.Map;
 /// boxes moves every shown selected box. A package inside a group's box moves freely, so it can be
 /// dragged out of the group. On release, packages dropped on a group's box join that group, and
 /// packages dropped outside the group they were in leave it; under a plan, one code item dropped
-/// on another code box moves into it (<see cref="CodeMoveDrop"/>); any other drag only moves boxes.
+/// on another code box moves into it (<see cref="CodeMoveDrop"/>), and that box is outlined in blue
+/// while the item is dragged over it; any other drag only moves boxes.
 /// </summary>
 public sealed partial class MapCanvas
 {
@@ -16,6 +17,7 @@ public sealed partial class MapCanvas
   private HashSet<string> freeDraggedKeys = new HashSet<string>();
   private Vector appliedDragDistance;
   private bool isPastDragThreshold;
+  private string? dropTargetKey;
 
   // Starts moving the pressed box, or every shown selected box when it's one of them.
   private void StartMovingBoxes(MapBoxViewModel pressedBox)
@@ -64,12 +66,27 @@ public sealed partial class MapCanvas
     appliedDragDistance = mapDistance;
     current.Placements.MoveAll(draggedKeys.Where(key => !freeDraggedKeys.Contains(key)).ToList(), step);
     current.Placements.DragFree(freeDraggedKeys, step);
+    dropTargetKey = CodeDropTargetAt(Viewport.ToMapPoint(pointerPosition));
     InvalidateVisual();
+  }
+
+  // The code box the dragged item would move into if it were dropped at the point, outlined in
+  // blue while it's dragged; null when the level doesn't move code on a drop.
+  private string? CodeDropTargetAt(Point mapPoint)
+  {
+    if (Level is null || Level.IsReadOnly || !Level.MovesCodeOnDrop)
+    {
+      return null;
+    }
+
+    List<MapBoxViewModel> dragged = draggedKeys.Select(BoxWithKey).OfType<MapBoxViewModel>().ToList();
+    return CodeMoveDrop.TargetOf(dragged, mapPoint, current.Placements, Level.Boxes);
   }
 
   // A click selects only the box pressed; a drag of packages may change their group.
   private async void FinishMovingBoxes(Point releasePoint)
   {
+    dropTargetKey = null;
     if (!isPastDragThreshold)
     {
       SelectOnlyClickedBox();

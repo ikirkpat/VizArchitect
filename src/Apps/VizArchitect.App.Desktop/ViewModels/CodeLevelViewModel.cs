@@ -356,7 +356,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
-  protected override bool MovesCodeOnDrop => moveMenu is not null && IsPlanOpen;
+  public override bool MovesCodeOnDrop => moveMenu is not null && IsPlanOpen;
 
   /// <inheritdoc />
   protected override async Task MoveCodeItem(CodeBoxRef node, CodeBoxRef into)

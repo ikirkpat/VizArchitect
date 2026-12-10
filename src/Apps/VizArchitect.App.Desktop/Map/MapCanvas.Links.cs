@@ -122,6 +122,11 @@ public sealed partial class MapCanvas
       return BoxLook.NotAllowed;
     }
 
+    if (dropTargetKey == boxKey)
+    {
+      return BoxLook.DropTarget;
+    }
+
     if (Level is not null && Level.Selection.Contains(boxKey))
     {
       return BoxLook.Selected;
@@ -507,6 +512,11 @@ public sealed partial class MapCanvas
     if (look == BoxLook.Highlighted)
     {
       return HighlightedBorder;
+    }
+
+    if (look == BoxLook.DropTarget)
+    {
+      return DropTargetBorder;
     }
 
     return BoxBorder;
