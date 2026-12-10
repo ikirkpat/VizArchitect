@@ -18,6 +18,9 @@ system the size of MiRead, with a plan open:
 5. **A flow edit under a plan, followed by the method flow**, takes 1 s at most
    (`FlowEditUnderPlan_ThenMethodFlowFor_TakesOneSecondAtMost`: adding a step with
    `AddFlowStep`, then reading the flow again with `MethodFlowFor`).
+6. **Taking in a build unit's code with about 100,000 code links** (as many as MiRead's backend
+   tests) takes 0.2 s at most (`CodeLinkTimingTests`). This runs on every load and refresh. It is
+   built in the test, not read from the sample, because the sample has no build unit that big.
 
 The first three targets come from bug 001 (the map froze on these actions), recorded in
 `specs/bugs/001-map-freezes-on-actions/request.md`; the method flow targets come from request 015

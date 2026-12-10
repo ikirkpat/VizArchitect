@@ -201,18 +201,16 @@ public sealed partial class SoftwareSystem
   {
     CodeOwner owner = CodeOwner.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id);
     Dictionary<CodeKey, CodeNode> nodes = code.Nodes.ToDictionary(node => node.Key);
-    List<Integration> checkedLinks = new List<Integration>();
+    HashSet<Integration> checkedLinks = new HashSet<Integration>();
 
     foreach (Integration link in code.Links)
     {
       RequireCodeLinkStartsHere(link, owner, nodes, buildUnit.Name);
       RequireCodeLinkFits(link);
-      if (checkedLinks.Contains(link))
+      if (!checkedLinks.Add(link))
       {
         throw new DomainRuleException(AlreadyLinkedReason);
       }
-
-      checkedLinks.Add(link);
     }
   }
 
