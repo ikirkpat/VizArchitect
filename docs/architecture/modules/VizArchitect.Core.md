@@ -213,7 +213,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   links between build units with an end in it, going out or coming in, with the rolled-up lines of the same boxes and pattern merged
   into them (`LineTally`, on every such saved line) and a missing-reference mark on a rolled-up line
   between build units that no saved link shares; boxes at the edge for far ends (a member
-  shown as its nearest parent, holding it once expanded), each shown in its context: an edge node
+  or a nested type shown as the outermost type holding it, or a member's file in a language
+  without types, with the far end inside each holding box that's expanded), each shown in its context: an edge node
   of the scope's own build unit inside the namespaces or folders holding it, inside its build
   unit's box, and every build unit from outside the scope inside a box for its component
   (`CodeOwner.ForComponent`, `ComponentKindLabel`). Those context boxes (`CodeMapBox.IsContext`)

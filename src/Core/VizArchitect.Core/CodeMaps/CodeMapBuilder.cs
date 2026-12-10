@@ -1033,35 +1033,60 @@ public sealed class CodeMapBuilder
     return key.Value.Substring(prefixEnd + 1);
   }
 
-  // A member is never shown on its own: at the edge, it's shown as its nearest parent, and inside
-  // that parent once the parent is expanded.
+  // A member or a nested type is never shown on its own at the edge: it's shown as the outermost
+  // node holding it there, and inside each holding box the user has expanded.
   private CodeBoxKey EdgeBoxFor(LinkEnd end)
   {
     CodeOwner owner = end.CodeOwner!;
     CodeNode node = index.NodeOf(owner, end.CodeKey!)!;
-    CodeNode? parent = MemberParentOf(owner, node);
-    if (parent is null)
+    List<CodeNode> chain = EdgeChainOf(owner, node);
+    CodeMapBox top = AddEdgeBox(owner, chain[0]);
+    (CodeMapBox placedTop, CodeBoxKey placed) = PlaceInside(owner, top, chain, 1);
+    int topAt = edgeBoxes.IndexOf(top);
+    edgeBoxes[topAt] = placedTop;
+    return placed;
+  }
+
+  // The nodes from the outermost one shown at the edge down to the node: the types holding it, or
+  // for a member in a language without types, its file.
+  private List<CodeNode> EdgeChainOf(CodeOwner owner, CodeNode node)
+  {
+    List<CodeNode> holders = index.AncestorsOf(owner, node.Key, query.Grouping)
+      .Select(key => index.NodeOf(owner, key)!)
+      .SkipWhile(holder => holder.Kind != CodeNodeKind.Type)
+      .ToList();
+    if (holders.Count == 0 && MemberParentOf(owner, node) is CodeNode parent)
     {
-      return AddEdgeBox(owner, node).Key;
+      holders.Add(parent);
     }
 
-    CodeMapBox parentBox = AddEdgeBox(owner, parent);
-    if (!parentBox.IsExpanded)
+    holders.Add(node);
+    return holders;
+  }
+
+  // The box with the chain's next node placed inside it, when it's expanded, and the box the
+  // chain's last node is shown at: the node's own box, or the closed box holding it.
+  private (CodeMapBox Box, CodeBoxKey Placed) PlaceInside(CodeOwner owner, CodeMapBox box, List<CodeNode> chain, int next)
+  {
+    if (next == chain.Count || !box.IsExpanded)
     {
-      return parentBox.Key;
+      return (box, box.Key);
     }
 
-    CodeBoxKey memberKey = new CodeBoxKey(owner, node.Key);
-    if (parentBox.Children.Any(child => child.Key == memberKey))
+    CodeBoxKey childKey = new CodeBoxKey(owner, chain[next].Key);
+    CodeMapBox? child = box.Children.FirstOrDefault(candidate => candidate.Key == childKey);
+    bool isNew = child is null;
+    if (child is null)
     {
-      return memberKey;
+      child = NodeBox(owner, chain[next], OwnershipOf(owner), false, Array.Empty<CodeMapBox>());
+      child = child with { IsExpanded = child.CanExpand && query.Expanded.Contains(childKey) };
     }
 
-    CodeMapBox memberBox = NodeBox(owner, node, OwnershipOf(owner), false, Array.Empty<CodeMapBox>());
-    List<CodeMapBox> children = parentBox.Children.Append(memberBox).ToList();
-    int parentAt = edgeBoxes.IndexOf(parentBox);
-    edgeBoxes[parentAt] = parentBox with { Children = children };
-    return memberKey;
+    (CodeMapBox placedChild, CodeBoxKey placed) = PlaceInside(owner, child, chain, next + 1);
+    List<CodeMapBox> children = isNew
+      ? box.Children.Append(placedChild).ToList()
+      : box.Children.Select(candidate => candidate.Key == childKey ? placedChild : candidate).ToList();
+    return (box with { Children = children }, placed);
   }
 
   // The node holding a member in this level's grouping: its type, or its file in a language without

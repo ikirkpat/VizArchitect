@@ -333,6 +333,46 @@ public class CodeMapBuilderTests
   }
 
   [Fact]
+  public void Lines_EndOffThisLevel_AtANestedType_ShowItInsideItsParentAtTheEdge_WhenExpanded()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Orders.Order.Save", ItemKind.Member),
+      Calls(Api, "M:Shop.Root.Run", Api, "T:Shop.Orders.Order.Line", ItemKind.Type));
+    CodeBoxKey order = new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Orders.Order"));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"), expanded: new[] { order });
+
+    // Then
+    CodeBoxKey line = new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Orders.Order.Line"));
+    CodeMapBox edge = Assert.Single(AllBoxesOf(map), box => box.Key == order);
+    Assert.True(edge.IsAtEdge);
+    Assert.True(edge.IsExpanded);
+    Assert.Contains(line, edge.Children.Select(child => child.Key));
+    Assert.Contains(map.Lines, mapLine => mapLine.To == line);
+  }
+
+  [Fact]
+  public void Lines_EndOffThisLevel_AtANestedType_GoToItsClosedParentAtTheEdge()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Orders.Order.Save", ItemKind.Member),
+      Calls(Api, "M:Shop.Root.Run", Api, "T:Shop.Orders.Order.Line", ItemKind.Type));
+
+    // When
+    CodeMap map = Build(system, NodeScope(Api, "T:Shop.Root"));
+
+    // Then
+    CodeBoxKey order = new CodeBoxKey(Api, CodeKey.Parse("T:Shop.Orders.Order"));
+    CodeMapBox edge = Assert.Single(AllBoxesOf(map), box => box.IsAtEdge);
+    Assert.Equal(order, edge.Key);
+    Assert.False(edge.IsExpanded);
+    Assert.All(map.Lines, mapLine => Assert.Equal(order, mapLine.To));
+  }
+
+  [Fact]
   public void OtherBuildUnit_ClosedByDefault_LinesEndAtItsBox()
   {
     // Given
