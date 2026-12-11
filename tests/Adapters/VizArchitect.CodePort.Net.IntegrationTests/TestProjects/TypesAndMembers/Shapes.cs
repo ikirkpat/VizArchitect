@@ -21,12 +21,12 @@ namespace Shapes
 
     public static Circle operator +(Circle left, Circle right) => new Circle(left.Radius + right.Radius);
 
-    internal void Hidden()
+    internal void Notify()
     {
       Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    private void AlsoHidden()
+    private void Hidden()
     {
     }
   }
@@ -55,9 +55,18 @@ namespace Shapes
 
   public delegate void Drawn(Shape shape);
 
-  internal class Internal
+  internal class Registry
   {
-    public void NotShown()
+    public void Add()
+    {
+    }
+  }
+
+  class Unmarked
+  {
+    internal int Count;
+
+    void Hidden()
     {
     }
   }

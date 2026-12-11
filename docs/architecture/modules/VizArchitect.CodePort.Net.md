@@ -30,7 +30,7 @@ the installed .NET SDK itself (see task T002 in
 - **Entry and loading** — `CSharpCodeAdapter` (checks the path, loads, reads), `ProjectLoader`
   (opens the project and compiles it with `MSBuildWorkspace`) and `LoadedProject` (the project and
   compilation, or why it couldn't be loaded).
-- **Reading** — `ProjectReader` runs one read: `SymbolReader` (public nodes and both parents),
+- **Reading** — `ProjectReader` runs one read: `SymbolReader` (public and internal nodes and both parents),
   `CallFinder` ("calls" links) and `InheritanceFinder` ("inherits" and "implements" links), which
   place far ends with `TargetResolver` and `PackageLocation`; and `FlowReader` (each shown
   member's flow), with `StatementSteps` (statements and expressions to steps, split over partial
@@ -72,12 +72,15 @@ itself is a problem only when MSBuild never got as far as compiling: the project
 references at all. Diagnostics about other projects don't stop the read. The sample projects
 `WarningsAsErrors` and `ErrorWhileLoading` test both sides.
 
-## Only public code is shown, and calls through hidden code are credited to public callers
+## Only public and internal code is shown, and calls through hidden code are credited to shown callers
 
 `Visibility.IsShown` decides what becomes a node: written in the code (not compiler-made), not a
-property or event accessor, and public along with every type holding it. `CallFinder` follows uses
+property or event accessor, and public or internal along with every type holding it. Internal code
+is shown just as public code is for now, but `Visibility` names the two accessibilities apart, so
+internal code can be treated differently later without hunting for the rule. Private, protected
+and `protected internal` code is hidden. `CallFinder` follows uses
 of hidden members of the same project instead of stopping at them, visiting each once, so what a
-private helper calls is credited to every public member that reaches it, and private members
+private helper calls is credited to every shown member that reaches it, and private members
 calling each other end. Members the compiler made (such as a default constructor) aren't link
 targets, since they have no node.
 

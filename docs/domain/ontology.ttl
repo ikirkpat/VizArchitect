@@ -76,7 +76,7 @@
 
 :Member a owl:Class ;
     rdfs:label "Member" ;
-    rdfs:comment "Something public inside a type, such as a method, property, field, constructor, event, indexer, operator or enum value, which can call and be called and has nothing below it on the map, though a method, property with code or operator can be scoped into to see its method flow." .
+    rdfs:comment "Something public or internal inside a type, such as a method, property, field, constructor, event, indexer, operator or enum value, which can call and be called and has nothing below it on the map, though a method, property with code or operator can be scoped into to see its method flow." .
 
 :Namespace a owl:Class ;
     rdfs:label "Namespace" ;
@@ -84,7 +84,7 @@
 
 :Type a owl:Class ;
     rdfs:label "Type" ;
-    rdfs:comment "A public class, abstract class, struct, interface, record, enum or delegate in a build unit's code or touched in an external package, which holds members and can call, be called, inherit and implement." .
+    rdfs:comment "A public or internal class, abstract class, struct, interface, record, enum or delegate in a build unit's code or touched in an external package, which holds members and can call, be called, inherit and implement." .
 
 # Map/Code/Flow
 :Decision a owl:Class ;

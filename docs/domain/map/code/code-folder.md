@@ -16,7 +16,7 @@ other code folders and code files. Code folders are shown when the user groups t
   the system, with everything inside it. It's modified in a plan whenever the plan changes anything inside it.
 - Every one has the "referrer" source point and the "referenced" target point automatically, used
   only by "references" lines when links roll up.
-- Only folders that hold a file with a public type, directly or through folders inside them, are
+- Only folders that hold a file with a public or internal type, directly or through folders inside them, are
   shown.
 - Code folders are shown only when the system's code is grouped by folder. Switching grouping
   changes only how the code is shown, not what's in the build unit.

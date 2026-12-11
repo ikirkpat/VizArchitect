@@ -1,10 +1,11 @@
 # Type
 
-A type is a public class, abstract class, struct, interface, record, enum or delegate in a
+A type is a public or internal class, abstract class, struct, interface, record, enum or delegate in a
 [Build Unit](../build-unit.md)'s code, or one the system's code touches in an
 [External Package](../external-package.md). Its
 [Language Adapter](../../adapters/language-adapter.md) finds it when the build unit is generated.
-A type holds its public [members](member.md) and any public types declared inside it. It sits in a
+A type holds its public and internal [members](member.md) and any public or internal types
+declared inside it. It sits in a
 [Namespace](namespace.md) or, when the map is grouped by folder, in a [Code File](code-file.md).
 Types are where the code's connections show: a type can call and be called, inherit from another
 type and implement an interface, through "calls", "inherits" and "implements"
@@ -24,7 +25,8 @@ also the name of the "implements" pattern's source point.
   and every link to and from them follow it. In the other grouping it sits at the top of its new
   owner. It's modified in a plan whenever the plan changes anything inside it. A refresh makes
   it match the code.
-- Only public types are shown, and only when every type holding them is public too.
+- Only public and internal types are shown, and only when every type holding them is public or
+  internal too. Internal types are shown just as public ones are, for now.
 - A type split across several files is shown once, under the first of its files.
 - Every type has the "reference", "derived", "type" and "referrer" source points, and the
   "target", "base", "interface" and "referenced" target points, automatically, and they can't be

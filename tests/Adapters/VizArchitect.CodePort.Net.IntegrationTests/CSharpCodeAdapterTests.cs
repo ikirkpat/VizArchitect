@@ -120,7 +120,7 @@ public class CSharpCodeAdapterTests
   }
 
   [Fact]
-  public async Task Read_TypesAndMembers_ReturnsOnlyPublicOnesWithKindLabels()
+  public async Task Read_TypesAndMembers_ReturnsOnlyPublicAndInternalOnesWithKindLabels()
   {
     // Given
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
@@ -147,8 +147,24 @@ public class CSharpCodeAdapterTests
     AssertNode(result, "P:Shapes.Circle.Item(System.Int32)", CodeNodeKind.Member, CSharpKindLabels.Indexer, "this[int]");
     AssertNode(result, "M:Shapes.Circle.op_Addition(Shapes.Circle,Shapes.Circle)", CodeNodeKind.Member, CSharpKindLabels.Operator, "operator +(Circle, Circle)");
     Assert.DoesNotContain(result.Nodes, node => node.Key.Value.Contains("Hidden"));
-    Assert.DoesNotContain(result.Nodes, node => node.Key.Value.Contains("Internal"));
     Assert.DoesNotContain(result.Nodes, node => node.Key.Value.Contains("get_"));
+  }
+
+  [Fact]
+  public async Task Read_InternalTypesAndMembers_AreShownAsPublicOnesAre()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("TypesAndMembers/TypesAndMembers.csproj"), new RecordingProgress<CodeReadProgress>());
+
+    // Then
+    AssertNode(result, "M:Shapes.Circle.Notify", CodeNodeKind.Member, CSharpKindLabels.Method, "Notify()");
+    AssertNode(result, "T:Shapes.Registry", CodeNodeKind.Type, CSharpKindLabels.Class, "Registry");
+    AssertNode(result, "M:Shapes.Registry.Add", CodeNodeKind.Member, CSharpKindLabels.Method, "Add()");
+    AssertNode(result, "T:Shapes.Unmarked", CodeNodeKind.Type, CSharpKindLabels.Class, "Unmarked");
+    AssertNode(result, "F:Shapes.Unmarked.Count", CodeNodeKind.Member, CSharpKindLabels.Field, "Count");
   }
 
   [Fact]

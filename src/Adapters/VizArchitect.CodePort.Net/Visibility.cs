@@ -3,8 +3,9 @@ using Microsoft.CodeAnalysis;
 namespace VizArchitect.CodePort.Net;
 
 /// <summary>
-/// Which symbols the map shows: public ones whose holding types are public too, written in the code
-/// rather than made by the compiler.
+/// Which symbols the map shows: public or internal ones whose holding types are public or internal
+/// too, written in the code rather than made by the compiler. Internal code is shown just as public
+/// code is for now; the two are named apart so internal code can be told apart later.
 /// </summary>
 internal static class Visibility
 {
@@ -21,16 +22,16 @@ internal static class Visibility
       return false;
     }
 
-    return IsPublicAllTheWayOut(symbol);
+    return IsShownAllTheWayOut(symbol);
   }
 
-  // Whether the symbol and every type holding it are public.
-  private static bool IsPublicAllTheWayOut(ISymbol symbol)
+  // Whether the symbol and every type holding it are public or internal.
+  private static bool IsShownAllTheWayOut(ISymbol symbol)
   {
     ISymbol? current = symbol;
     while (current is not null && current is not INamespaceSymbol)
     {
-      if (current.DeclaredAccessibility != Accessibility.Public)
+      if (!IsShownAccessibility(current.DeclaredAccessibility))
       {
         return false;
       }
@@ -39,6 +40,19 @@ internal static class Visibility
     }
 
     return true;
+  }
+
+  private static bool IsShownAccessibility(Accessibility accessibility)
+  {
+    switch (accessibility)
+    {
+      case Accessibility.Public:
+        return true;
+      case Accessibility.Internal:
+        return true;
+      default:
+        return false;
+    }
   }
 
   private static bool IsAccessor(IMethodSymbol method)

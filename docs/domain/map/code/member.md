@@ -1,6 +1,6 @@
 # Member
 
-A member is something public inside a [Type](type.md): a method, property, field (including a
+A member is something public or internal inside a [Type](type.md): a method, property, field (including a
 constant), constructor, event, indexer, operator or enum value. Its
 [Language Adapter](../../adapters/language-adapter.md) finds it when the
 [Build Unit](../build-unit.md) is generated, or keeps it from an
@@ -25,9 +25,11 @@ written, its file and the line where it's declared, so the architect can open it
   modified. A planned method, constructor, indexer or operator is named with its parameter types,
   as it will be once written, so planned overloads can be told apart. A refresh
   makes it match the code.
-- Only public members of public types are shown, and only ones written in the code: property and
+- Only public and internal members of public or internal types are shown (internal ones just as
+  public ones are, for now), and only ones written in the code: property and
   event accessors and members the compiler makes aren't.
-- A call made through a hidden (non-public) member is credited to the public member that calls it.
+- A call made through a hidden (private or protected) member is credited to the shown member that
+  calls it.
 - Every member has the "reference" and "referrer" source points and the "target" and "referenced"
   target points automatically, and
   they can't be removed.

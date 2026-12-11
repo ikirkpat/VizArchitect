@@ -15,7 +15,7 @@ sit next to its project file.
   the system, with everything inside it. It's modified in a plan whenever the plan changes anything inside it.
 - Every one has the "referrer" source point and the "referenced" target point automatically, used
   only by "references" lines when links roll up.
-- Only files that hold a public type are shown.
+- Only files that hold a public or internal type are shown.
 - A type split across several files is shown once, under the first of its files.
 - Code files are shown only when the system's code is grouped by folder.
 - Open in Editor opens the file at the top in the architect's code editor.

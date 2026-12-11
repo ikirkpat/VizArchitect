@@ -14,8 +14,8 @@ own flow.
 
 **Rules:**
 - A member use always names the member it uses ("A member use needs the member it uses.").
-- Only uses of public members are noted as member uses, including members in other build units and
-  external packages. A private or internal helper isn't a member use: its own steps are put in line
+- Only uses of public and internal members are noted as member uses, including members in other
+  build units and external packages. A private or protected helper isn't a member use: its own steps are put in line
   where it's called, as if written there.
 - Uses are kept in the order they're written; for a call, what it's called on comes first, then the
   member it calls, then its arguments. Lambdas passed to a call are placed under it, as

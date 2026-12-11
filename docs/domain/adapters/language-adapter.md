@@ -5,7 +5,7 @@ for each [Build Unit](../map/build-unit.md) when adding or editing it. When the 
 refreshes that build unit, its adapter reads the build unit's code from inside the system's
 [Code Location](../storage/code-location.md) and fills in the levels below it: its
 [namespaces](../map/code/namespace.md) or [code folders](../map/code/code-folder.md) (depending on
-the system's grouping), [code files](../map/code/code-file.md), public [types](../map/code/type.md)
+the system's grouping), [code files](../map/code/code-file.md), public and internal [types](../map/code/type.md)
 and [members](../map/code/member.md), and the "calls", "inherits" and "implements"
 [Integrations](../integration/integration.md) between them. It also notes where each type and
 member is written: its file and the line where it's declared. It also reads the body of each
@@ -31,13 +31,14 @@ the build unit dialogs.
 - The C# adapter loads the project the way a build would, using the .NET SDK installed on the
   machine, which it finds by itself. If the project can't be loaded, the user is told to check the
   .NET SDK is installed and the project has been restored.
-- Only public types and members are read: ones whose holding types are public too and that are
-  written in the code, not made by the compiler.
+- Only public and internal types and members are read: ones whose holding types are public or
+  internal too and that are written in the code, not made by the compiler. For now, internal code
+  is read and shown just as public code is; the C# adapter keeps the two apart so that can change.
 - From outside code (packages and the platform's own libraries), only the types and members the
   build unit's code touches are kept, with their types and namespaces.
 - A build unit whose adapter isn't installed can't be generated.
-- Only uses of public members are noted as member uses. A private or internal helper's steps are
-  noted in line where it's called.
+- Only uses of public and internal members are noted as member uses. A private or protected
+  helper's steps are noted in line where it's called.
 - A use of an external member is noted, but the external member's own code isn't read.
 - `&&` and `||` aren't read as decisions.
 - A call to an interface or overridable method is read as a use of that method; the method flow

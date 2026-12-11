@@ -10,7 +10,7 @@ component's level. Like its component, a build unit added outside a plan describ
 it is now, so it's part of the system's [Actual State](actual-state.md). Its language adapter
 reads its code into the levels below it when the user generates or refreshes it: its
 [namespaces](code/namespace.md) or [code folders](code/code-folder.md) (depending on the system's
-grouping), [code files](code/code-file.md), public [types](code/type.md) and
+grouping), [code files](code/code-file.md), public and internal [types](code/type.md) and
 [members](code/member.md), and the links between them. Only C# is read for now; a build unit in
 another language has nothing below it. The user drills into its box to see them. A build unit can
 also be added automatically, with filled-in details, when another build unit's code uses one that

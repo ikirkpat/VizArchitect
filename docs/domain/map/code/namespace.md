@@ -17,7 +17,7 @@ level (Q10). Shown on the map with the «namespace» label.
   the system (or, for a namespace, into or out of an external package), with everything inside it. It's modified in a plan whenever the plan changes anything inside it.
 - Every one has the "referrer" source point and the "referenced" target point automatically, used
   only by "references" lines when links roll up.
-- Only namespaces that hold a public type, directly or through namespaces inside them, are shown.
+- Only namespaces that hold a public or internal type, directly or through namespaces inside them, are shown.
 - A namespace inside another one is shown inside it, one box per part of its name, unless the
   outer one is open and shows only that one, open, with no line ending at either; then they're
   drawn as one [Folded Box](folded-box.md), one line per part of the name.
