@@ -22,7 +22,7 @@ carry. It references no NuGet packages.
   `ExternalSystemDto`, `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `LinkEndRef`, `SourcePointDto`, `LinkTargetsDto`, `CodeMoveCheckDto`, `CodeMoveLinkDto`, `CodeMoveTargetsDto`,
   `LinkPairDto`, `LinkTargetDto`, `BuildUnitRef`, `LanguageAdapterDto`, `ExternalPackageDto`,
   `CodeOwnerRef`, `CodeMapRequest`, `CodeScopeRef`, `CodeBoxRef`, `CodeMapDto`, `CodeBoxDto`,
-  `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`, `PlanDto`, `PlanRef`, `PlanFileDto`, `PlanChangeDto`, `PlanItemRef`, `PlanStatusDto`, `PlanningHelpDto`, `PlanningKindDto`, `PlanningDetailDto`, `MethodFlowRequest`, `MethodFlowDto`, `FlowNodeDto`, `FlowBranchDto`, `FlowClassBoxDto`, `FlowStepDraft`, `FlowPlace`, `FlowStepRef`, `PackageGroupDto`, `ChangeSummaryDto`, and for plan comments `ThreadDto`, `NoteDto`, `NoteAuthorDto`, `ThreadPlaceDto`, `NoteTargetRef`, `NoteLineRef`, `ThreadViewRef`, `ThreadFilter`), `INoteAuthorFinder` (see below), `EditLockHolder`, `OpenSystemChangedEventArgs`, `SystemFileFormat` (the system file's extension, `.vas`, a constant the desktop's file picker filters by), and `PlanFileFormat` (the plan file's extension, `.vap`, and `FileFor`). `ItemKind` is in
+  `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`, `PlanDto`, `PlanRef`, `PlanFileDto`, `PlanChangeDto`, `PlanItemRef`, `PlanStatusDto`, `PlanningHelpDto`, `PlanningKindDto`, `PlanningDetailDto`, `MethodFlowRequest`, `MethodFlowDto`, `FlowNodeDto`, `FlowBranchDto`, `FlowClassBoxDto`, `FlowStepDraft`, `FlowPlace`, `FlowStepRef`, `PackageGroupDto`, `ChangeSummaryDto`, `GenerationProgressDto`, and for plan comments `ThreadDto`, `NoteDto`, `NoteAuthorDto`, `ThreadPlaceDto`, `NoteTargetRef`, `NoteLineRef`, `ThreadViewRef`, `ThreadFilter`), `INoteAuthorFinder` (see below), `EditLockHolder`, `OpenSystemChangedEventArgs`, `SystemFileFormat` (the system file's extension, `.vas`, a constant the desktop's file picker filters by), and `PlanFileFormat` (the plan file's extension, `.vap`, and `FileFor`). `ItemKind` is in
   `VizArchitect.Domain.Common`. Package groups show up as `SystemDto.PackageGroups`,
   `ExternalPackageDto.GroupId` (the group a package's name is in), `CodeOwnerRef.ForPackageGroup`
   (a group's box) and `PlanItemRef.ForPackageGroup` / `ForPackageMembership`.
@@ -84,7 +84,9 @@ or null, for every code box and owner top; it changes nothing. `CodeMapFor`,
 `Current`, `Plans` and `PlanChanges`, are safe to call from any thread: they show the system as of
 the last write. Writes are safe from any thread too: they run one at a time, and a write that
 returns `Task` runs on a background thread. Front ends should make every write off their UI
-thread.
+thread. `GenerateCode` and `RefreshAllCode` take an `IProgress<GenerationProgressDto>` and report
+every stage start and every member to it on the run's background thread, in order; the caller's
+`IProgress` decides the thread it's handled on.
 
 A read can carry screen-only flags that change what it returns, not what it is:
 `CodeMapRequest.DiffsOnly` and `MethodFlowRequest.DiffsOnly` leave out boxes outside a plan's

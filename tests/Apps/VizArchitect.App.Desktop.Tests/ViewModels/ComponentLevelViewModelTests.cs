@@ -893,7 +893,7 @@ public class ComponentLevelViewModelTests
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
     ItemId apiId = ItemId.Parse("api");
     openSystem.AddBuildUnit(OrdersId, apiId, "Orders API", null, null, null);
-    await openSystem.GenerateCode(new[] { new BuildUnitRef(OrdersId, apiId) });
+    await openSystem.GenerateCode(new[] { new BuildUnitRef(OrdersId, apiId) }, new RecordingProgress<GenerationProgressDto>());
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
 
     // When
@@ -1165,7 +1165,7 @@ public class ComponentLevelViewModelTests
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
     ItemId apiId = ItemId.Parse("api");
     openSystem.AddBuildUnit(OrdersId, apiId, "Orders API", null, null, null);
-    await openSystem.GenerateCode(new[] { new BuildUnitRef(OrdersId, apiId) });
+    await openSystem.GenerateCode(new[] { new BuildUnitRef(OrdersId, apiId) }, new RecordingProgress<GenerationProgressDto>());
     DateTimeOffset generatedAt = openSystem.Current.Components[0].BuildUnits[0].LastGeneratedAt!.Value;
 
     // When
@@ -1185,7 +1185,7 @@ public class ComponentLevelViewModelTests
     BuildUnitRef apiRef = new BuildUnitRef(OrdersId, apiId);
     openSystem.AddBuildUnit(OrdersId, apiId, "Orders API", null, null, null);
     openSystem.FailGenerateWith(apiRef, "Not restored.");
-    await openSystem.GenerateCode(new[] { apiRef });
+    await openSystem.GenerateCode(new[] { apiRef }, new RecordingProgress<GenerationProgressDto>());
 
     // When
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));

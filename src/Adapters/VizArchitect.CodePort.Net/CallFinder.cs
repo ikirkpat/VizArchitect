@@ -23,17 +23,16 @@ internal sealed class CallFinder
   /// <summary>
   /// The "calls" links that start at the shown members of these types.
   /// </summary>
-  public IReadOnlyList<CodeLinkInfo> Find(IEnumerable<INamedTypeSymbol> shownTypes)
+  /// <param name="shownTypes">The project's shown types.</param>
+  /// <param name="progress">Told each member as its calls are found.</param>
+  public IReadOnlyList<CodeLinkInfo> Find(IEnumerable<INamedTypeSymbol> shownTypes, ReadProgress progress)
   {
     List<CodeLinkInfo> links = new List<CodeLinkInfo>();
     foreach (INamedTypeSymbol type in shownTypes)
     {
-      IEnumerable<ISymbol> members = type.GetMembers()
-        .Where(member => member is not INamedTypeSymbol)
-        .Where(Visibility.IsShown);
-
-      foreach (ISymbol member in members)
+      foreach (ISymbol member in SymbolReader.ShownMembersOf(type))
       {
+        progress.Reached(member);
         links.AddRange(LinksFrom(member));
       }
     }

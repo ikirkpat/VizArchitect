@@ -22,13 +22,13 @@ public class SystemFolderRunnerTests
     sessions.PutSystem("/work/shop/shop.vas", FakeOpenSystem.NewSystem("shop", "Shop"));
     SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
     StringWriter output = new StringWriter();
-    CommandCall call = new CommandCall(null, false, output);
+    CommandCall call = new CommandCall(null, false, output, TextWriter.Null);
 
     // When
     int exitCode = await runner.Read(call, openSystem => new ComponentOutput(openSystem.Current.Id.Value, openSystem.Current.Name, null));
 
     // Then
-    CliAnswer answer = new CliAnswer(exitCode, output.ToString());
+    CliAnswer answer = new CliAnswer(exitCode, output.ToString(), "");
     Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
     Assert.Equal("Shop", answer.Result.GetProperty("name").GetString());
   }
@@ -41,13 +41,13 @@ public class SystemFolderRunnerTests
     sessions.FailOpenWith(new SystemFolderException("This folder isn't a system folder: it has no .vas system file."));
     SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
     StringWriter output = new StringWriter();
-    CommandCall call = new CommandCall("/elsewhere/shop.vas", false, output);
+    CommandCall call = new CommandCall("/elsewhere/shop.vas", false, output, TextWriter.Null);
 
     // When
     int exitCode = await runner.Read(call, openSystem => new ComponentOutput("x", "x", null));
 
     // Then
-    CliAnswer answer = new CliAnswer(exitCode, output.ToString());
+    CliAnswer answer = new CliAnswer(exitCode, output.ToString(), "");
     Assert.Equal(AnswerWriter.ErrorExitCode, answer.ExitCode);
     Assert.Equal(ErrorKinds.Folder, answer.ErrorKind);
     Assert.Equal("This folder isn't a system folder: it has no .vas system file.", answer.Error.GetProperty("message").GetString());
@@ -61,13 +61,13 @@ public class SystemFolderRunnerTests
     sessions.FailSystemFileInWith(new SystemFolderException("This folder isn't a system folder: it has no .vas system file."));
     SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
     StringWriter output = new StringWriter();
-    CommandCall call = new CommandCall(null, false, output);
+    CommandCall call = new CommandCall(null, false, output, TextWriter.Null);
 
     // When
     int exitCode = await runner.Read(call, openSystem => new ComponentOutput("x", "x", null));
 
     // Then
-    CliAnswer answer = new CliAnswer(exitCode, output.ToString());
+    CliAnswer answer = new CliAnswer(exitCode, output.ToString(), "");
     Assert.Equal(ErrorKinds.Folder, answer.ErrorKind);
     Assert.Equal("This folder isn't a system folder: it has no .vas system file.", answer.Error.GetProperty("message").GetString());
   }
@@ -80,7 +80,7 @@ public class SystemFolderRunnerTests
     FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
     SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
     StringWriter output = new StringWriter();
-    CommandCall call = new CommandCall(null, false, output);
+    CommandCall call = new CommandCall(null, false, output, TextWriter.Null);
 
     // When
     int exitCode = await runner.Change(
@@ -89,7 +89,7 @@ public class SystemFolderRunnerTests
       system => OutputMapper.ComponentOf(system.Current.Components.Last()));
 
     // Then
-    CliAnswer answer = new CliAnswer(exitCode, output.ToString());
+    CliAnswer answer = new CliAnswer(exitCode, output.ToString(), "");
     Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
     Assert.Equal(new[] { nameof(IOpenSystem.AddComponent), nameof(IOpenSystem.Save) }, openSystem.Calls);
     Assert.Equal(WorkingFolder, openSystem.SavedTo);
@@ -107,7 +107,7 @@ public class SystemFolderRunnerTests
     openSystem.LockBy(EditLockHolder.Desktop, since);
     SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
     StringWriter output = new StringWriter();
-    CommandCall call = new CommandCall(null, false, output);
+    CommandCall call = new CommandCall(null, false, output, TextWriter.Null);
 
     // When
     int exitCode = await runner.Change(
@@ -116,7 +116,7 @@ public class SystemFolderRunnerTests
       system => OutputMapper.SystemOf(system));
 
     // Then
-    CliAnswer answer = new CliAnswer(exitCode, output.ToString());
+    CliAnswer answer = new CliAnswer(exitCode, output.ToString(), "");
     Assert.Equal(AnswerWriter.ErrorExitCode, answer.ExitCode);
     Assert.Equal(ErrorKinds.Locked, answer.ErrorKind);
     JsonElement writtenLock = answer.Error.GetProperty("lock");
@@ -136,7 +136,7 @@ public class SystemFolderRunnerTests
     openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(PlanId), null));
     SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
     StringWriter output = new StringWriter();
-    CommandCall call = new CommandCall(null, false, output, null, new PlanArgument("add-payments"));
+    CommandCall call = new CommandCall(null, false, output, TextWriter.Null, null, new PlanArgument("add-payments"));
     ItemId? openWhenAnswering = null;
 
     // When
@@ -147,7 +147,7 @@ public class SystemFolderRunnerTests
     });
 
     // Then
-    CliAnswer answer = new CliAnswer(exitCode, output.ToString());
+    CliAnswer answer = new CliAnswer(exitCode, output.ToString(), "");
     Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
     Assert.Equal(PlanId, openWhenAnswering);
     Assert.Equal("add-payments", answer.Json.GetProperty("planId").GetString());
@@ -165,7 +165,7 @@ public class SystemFolderRunnerTests
     openSystem.PutPlanFile("/archive/payments.vap", plan);
     SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
     StringWriter output = new StringWriter();
-    CommandCall call = new CommandCall(null, false, output, null, new PlanArgument("/archive/payments.vap"));
+    CommandCall call = new CommandCall(null, false, output, TextWriter.Null, null, new PlanArgument("/archive/payments.vap"));
     PlanRef? openWhenAnswering = null;
 
     // When
@@ -176,7 +176,7 @@ public class SystemFolderRunnerTests
     });
 
     // Then
-    CliAnswer answer = new CliAnswer(exitCode, output.ToString());
+    CliAnswer answer = new CliAnswer(exitCode, output.ToString(), "");
     Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
     Assert.Equal(PlanRef.ForFile("/archive/payments.vap"), openWhenAnswering);
   }
@@ -189,13 +189,13 @@ public class SystemFolderRunnerTests
     sessions.PutPlanFile("/archive/payments.vap", new PlanFileDto("/systems/gone/shop.vas", PlanId, "Add payments", false));
     SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
     StringWriter output = new StringWriter();
-    CommandCall call = new CommandCall(null, false, output, null, new PlanArgument("/archive/payments.vap"));
+    CommandCall call = new CommandCall(null, false, output, TextWriter.Null, null, new PlanArgument("/archive/payments.vap"));
 
     // When
     int exitCode = await runner.Read(call, system => OutputMapper.SystemOf(system));
 
     // Then
-    CliAnswer answer = new CliAnswer(exitCode, output.ToString());
+    CliAnswer answer = new CliAnswer(exitCode, output.ToString(), "");
     Assert.Equal(ErrorKinds.Folder, answer.ErrorKind);
     Assert.Equal(string.Format(CliText.PlanSystemFileMissingFormat, "/systems/gone/shop.vas"), answer.Error.GetProperty("message").GetString());
   }
@@ -211,7 +211,7 @@ public class SystemFolderRunnerTests
     openSystem.StartWithPlans(elsewhere, inPlansFolder);
     SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
     StringWriter output = new StringWriter();
-    CommandCall call = new CommandCall(null, false, output, null, new PlanArgument("add-payments"));
+    CommandCall call = new CommandCall(null, false, output, TextWriter.Null, null, new PlanArgument("add-payments"));
     PlanRef? openWhenAnswering = null;
 
     // When
@@ -235,13 +235,13 @@ public class SystemFolderRunnerTests
     openSystem.StartWithPlans(plan);
     SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
     StringWriter output = new StringWriter();
-    CommandCall call = new CommandCall(null, false, output, null, new PlanArgument("add-payments"));
+    CommandCall call = new CommandCall(null, false, output, TextWriter.Null, null, new PlanArgument("add-payments"));
 
     // When
     int exitCode = await runner.Read(call, system => OutputMapper.SystemOf(system));
 
     // Then
-    CliAnswer answer = new CliAnswer(exitCode, output.ToString());
+    CliAnswer answer = new CliAnswer(exitCode, output.ToString(), "");
     Assert.Equal("/work/shop/plans/add-payments.vap", answer.Json.GetProperty("planFile").GetString());
   }
 
@@ -253,13 +253,13 @@ public class SystemFolderRunnerTests
     FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
     SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
     StringWriter output = new StringWriter();
-    CommandCall call = new CommandCall(null, false, output, null, new PlanArgument("add-payments"));
+    CommandCall call = new CommandCall(null, false, output, TextWriter.Null, null, new PlanArgument("add-payments"));
 
     // When
     int exitCode = await runner.Read(call, system => OutputMapper.SystemOf(system));
 
     // Then
-    CliAnswer answer = new CliAnswer(exitCode, output.ToString());
+    CliAnswer answer = new CliAnswer(exitCode, output.ToString(), "");
     Assert.Equal(ErrorKinds.Rule, answer.ErrorKind);
     Assert.Equal("add-payments", answer.Json.GetProperty("planId").GetString());
     Assert.True(openSystem.IsClosed);
@@ -275,7 +275,7 @@ public class SystemFolderRunnerTests
     openSystem.LockBy(EditLockHolder.Desktop, DateTimeOffset.UnixEpoch);
     SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
     StringWriter output = new StringWriter();
-    CommandCall call = new CommandCall(null, false, output, null, new PlanArgument("add-payments"));
+    CommandCall call = new CommandCall(null, false, output, TextWriter.Null, null, new PlanArgument("add-payments"));
 
     // When
     int exitCode = await runner.Change(
@@ -284,7 +284,7 @@ public class SystemFolderRunnerTests
       system => OutputMapper.SystemOf(system));
 
     // Then
-    CliAnswer answer = new CliAnswer(exitCode, output.ToString());
+    CliAnswer answer = new CliAnswer(exitCode, output.ToString(), "");
     Assert.Equal(ErrorKinds.Locked, answer.ErrorKind);
     Assert.Equal("add-payments", answer.Json.GetProperty("planId").GetString());
   }
@@ -298,7 +298,7 @@ public class SystemFolderRunnerTests
     openSystem.FailNextWith("Another component is named \"Core\".");
     SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
     StringWriter output = new StringWriter();
-    CommandCall call = new CommandCall(null, false, output);
+    CommandCall call = new CommandCall(null, false, output, TextWriter.Null);
 
     // When
     int exitCode = await runner.Change(
@@ -307,7 +307,7 @@ public class SystemFolderRunnerTests
       system => OutputMapper.SystemOf(system));
 
     // Then
-    CliAnswer answer = new CliAnswer(exitCode, output.ToString());
+    CliAnswer answer = new CliAnswer(exitCode, output.ToString(), "");
     Assert.Equal(ErrorKinds.Rule, answer.ErrorKind);
     Assert.Equal("Another component is named \"Core\".", answer.Error.GetProperty("message").GetString());
     Assert.DoesNotContain(nameof(IOpenSystem.Save), openSystem.Calls);
@@ -320,7 +320,7 @@ public class SystemFolderRunnerTests
     FakeSystemSessions sessions = new FakeSystemSessions();
     SampleSystem.PutIn(sessions);
     SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
-    CommandCall call = new CommandCall(null, false, new StringWriter(), "session-7");
+    CommandCall call = new CommandCall(null, false, new StringWriter(), TextWriter.Null, "session-7");
 
     // When
     await runner.Change(
@@ -341,7 +341,7 @@ public class SystemFolderRunnerTests
     openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(PlanId), null));
     SystemFolderRunner runner = new SystemFolderRunner(sessions, WorkingFolder);
     StringWriter output = new StringWriter();
-    CommandCall call = new CommandCall(null, false, output, null, new PlanArgument("add-payments"));
+    CommandCall call = new CommandCall(null, false, output, TextWriter.Null, null, new PlanArgument("add-payments"));
     ItemId? openWhenWriting = null;
 
     // When

@@ -81,10 +81,11 @@ public sealed class CodeCommands
     {
       CommandCall call = options.CallFrom(parseResult);
       string[] buildUnitTexts = parseResult.GetRequiredValue(buildUnitsArgument);
+      ProgressLog progress = new ProgressLog(call.Log);
 
       return runner.Change(
         call,
-        openSystem => openSystem.GenerateCode(BuildUnitsOf(buildUnitTexts)),
+        openSystem => openSystem.GenerateCode(BuildUnitsOf(buildUnitTexts), progress),
         openSystem => Generated(openSystem, BuildUnitsOf(buildUnitTexts)));
     });
 
@@ -104,9 +105,11 @@ public sealed class CodeCommands
     command.SetAction(parseResult =>
     {
       CommandCall call = options.CallFrom(parseResult);
+      ProgressLog progress = new ProgressLog(call.Log);
+
       return runner.Change(
         call,
-        openSystem => openSystem.RefreshAllCode(),
+        openSystem => openSystem.RefreshAllCode(progress),
         openSystem => Generated(openSystem, null));
     });
 

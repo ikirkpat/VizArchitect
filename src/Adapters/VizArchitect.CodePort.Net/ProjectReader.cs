@@ -1,4 +1,5 @@
 using Microsoft.CodeAnalysis;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.CodePort.Net;
 
@@ -8,20 +9,30 @@ namespace VizArchitect.CodePort.Net;
 internal static class ProjectReader
 {
   /// <summary>
-  /// Everything the adapter reports about a loaded project.
+  /// Everything the adapter reports about a loaded project, telling <paramref name="progress"/>
+  /// each stage and member as it goes.
   /// </summary>
-  public static CodeReadResult Read(LoadedProject loaded)
+  public static CodeReadResult Read(LoadedProject loaded, IProgress<CodeReadProgress> progress)
   {
     Compilation compilation = loaded.Compilation!;
     Project project = loaded.Project!;
     IReadOnlyList<INamedTypeSymbol> shownTypes = SymbolReader.ShownTypesOf(compilation).ToList();
     TargetResolver targets = new TargetResolver(compilation, project);
+    int memberTotal = shownTypes.Sum(type => SymbolReader.ShownMembersOf(type).Count());
+    ReadProgress readProgress = new ReadProgress(progress, memberTotal);
 
-    IReadOnlyList<CodeNodeInfo> nodes = SymbolReader.Read(compilation, project.FilePath!);
-    IReadOnlyList<CodeLinkInfo> calls = new CallFinder(compilation, targets).Find(shownTypes);
+    readProgress.StartStage(GenerationStage.ReadingMembers);
+    IReadOnlyList<CodeNodeInfo> nodes = SymbolReader.Read(compilation, project.FilePath!, readProgress);
+
+    readProgress.StartStage(GenerationStage.FindingCalls);
+    IReadOnlyList<CodeLinkInfo> calls = new CallFinder(compilation, targets).Find(shownTypes, readProgress);
+
+    readProgress.StartStageWithoutMembers(GenerationStage.FindingInheritance);
     IReadOnlyList<CodeLinkInfo> inheritance = new InheritanceFinder(compilation, targets).Find(shownTypes);
     List<CodeLinkInfo> links = calls.Concat(inheritance).ToList();
-    IReadOnlyList<CodeFlowInfo> flows = new FlowReader(compilation, targets).FlowsOf(shownTypes);
+
+    readProgress.StartStage(GenerationStage.ReadingMethodFlows);
+    IReadOnlyList<CodeFlowInfo> flows = new FlowReader(compilation, targets).FlowsOf(shownTypes, readProgress);
 
     return new CodeReadResult(
       nodes,

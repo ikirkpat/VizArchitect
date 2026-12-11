@@ -12,15 +12,15 @@ module is in [decision D1 of request 007](../../../specs/007-build-unit-code-map
 
 The project file (`VizArchitect.CodePort.csproj`) references only
 [VizArchitect.Domain.Common](VizArchitect.Domain.Common.md), for `ItemId`, `CodeKey`,
-`CodeNodeKind` and `FlowNodeKind`. It references no NuGet packages.
+`CodeNodeKind`, `FlowNodeKind` and `GenerationStage`. It references no NuGet packages.
 
 ## Project layout
 
 - **The project root** — every type is in the root folder and the `VizArchitect.CodePort`
   namespace: the port `ICodeAdapter.cs`, the read result `CodeReadResult.cs` and the records it
   holds (`CodeNodeInfo.cs`, `CodeLinkInfo.cs`, `CodeTargetInfo.cs`, `CodePackageInfo.cs`, `CodeSpotInfo.cs`,
-  `CodeFlowInfo.cs`, `CodeStepInfo.cs`, `CodeBranchInfo.cs`), and the
-  `CodeLinkKind.cs` enum; and the planning port `ICodePlanningHelp.cs` with the records it gives
+  `CodeFlowInfo.cs`, `CodeStepInfo.cs`, `CodeBranchInfo.cs`), the progress report
+  `CodeReadProgress.cs`, and the `CodeLinkKind.cs` enum; and the planning port `ICodePlanningHelp.cs` with the records it gives
   (`CodePlanningInfo.cs`, `CodeKindHelp.cs`, `CodeDetailField.cs`).
 
 Core depends on this module only through `ICodeAdapter`, and never names an adapter class: it
@@ -34,8 +34,13 @@ else — which build units to read, matching a referenced project to a build uni
 saving — is Core's (`Generating/GenerationRun.cs`). An adapter keeps no state about the system.
 
 ```csharp
-Task<CodeReadResult> Read(string projectFilePath);
+Task<CodeReadResult> Read(string projectFilePath, IProgress<CodeReadProgress> progress);
 ```
+
+While it reads, an adapter reports its progress: each `GenerationStage` (from Domain.Common) as it
+starts it, with how many members it goes through (0 for a stage that doesn't go member by member),
+and each member as it reaches it, named `Type.Member`. It reports on the thread it reads on, in
+order.
 
 `ICodePlanningHelp` describes what can be planned in a language (each `CodeNodeKind`'s labels and
 detail fields), makes the key a planned item will have (`KeyFor`, given the keys of every type the
@@ -81,7 +86,7 @@ helper does is put in line where it's called.
 - The module has no logic and no tests of its own.
 - Core's use of the port is unit tested with the hand-written `FakeCodeAdapter`
   (`tests/Core/VizArchitect.Core.Tests/Fakes/FakeCodeAdapter.cs`), which hands back scripted
-  `CodeReadResult`s per path and can hold a read open.
+  `CodeReadResult`s per path, reports scripted progress per path, and can hold a read open.
 - The C# implementation is integration tested against sample projects in
   `tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests`. See
   [Integration Tests](../test-suites/integration-tests/README.md).

@@ -1,4 +1,5 @@
 using VizArchitect.CodePort;
+using VizArchitect.Core.Api;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Systems;
 using VizArchitect.Domain.Common;
@@ -43,23 +44,28 @@ public sealed class CodeGeneration
   /// Generates (or refreshes) these build units and every never-generated build unit their code
   /// uses, then applies it all as one change. Problems are saved on each build unit, not thrown.
   /// </summary>
+  /// <param name="openSystem">The open system to generate in.</param>
+  /// <param name="requested">The build units asked for.</param>
+  /// <param name="progress">Told each stage started and member reached, with the run's counts.</param>
   /// <exception cref="DomainRuleException">A build unit isn't in the system, or a run is already going.</exception>
-  public async Task Run(OpenSystem openSystem, IReadOnlyList<BuildUnitKey> requested)
+  public async Task Run(OpenSystem openSystem, IReadOnlyList<BuildUnitKey> requested, IProgress<GenerationProgressDto> progress)
   {
     foreach (BuildUnitKey key in requested)
     {
       RequireBuildUnit(openSystem.System, key);
     }
 
-    await RunFor(openSystem, requested, false);
+    await RunFor(openSystem, requested, false, progress);
   }
 
   /// <summary>
   /// Refresh All: generates (or refreshes) every build unit that has a language adapter and a code
   /// path, and everything their code uses, then records when the system was refreshed.
   /// </summary>
+  /// <param name="openSystem">The open system to refresh.</param>
+  /// <param name="progress">Told each stage started and member reached, with the run's counts.</param>
   /// <exception cref="DomainRuleException">A run is already going.</exception>
-  public async Task RunAll(OpenSystem openSystem)
+  public async Task RunAll(OpenSystem openSystem, IProgress<GenerationProgressDto> progress)
   {
     List<BuildUnitKey> readable = openSystem.System.Components
       .SelectMany(component => component.BuildUnits)
@@ -67,17 +73,21 @@ public sealed class CodeGeneration
       .Select(buildUnit => new BuildUnitKey(buildUnit.ComponentId, buildUnit.Id))
       .ToList();
 
-    await RunFor(openSystem, readable, true);
+    await RunFor(openSystem, readable, true, progress);
   }
 
-  private async Task RunFor(OpenSystem openSystem, IReadOnlyList<BuildUnitKey> requested, bool isRefreshAll)
+  private async Task RunFor(
+    OpenSystem openSystem,
+    IReadOnlyList<BuildUnitKey> requested,
+    bool isRefreshAll,
+    IProgress<GenerationProgressDto> progress)
   {
     // Reading the code is slow and changes nothing, so only marking the run and applying what it
     // read hold the open system's write gate; other writes and the heartbeat go on in between.
     openSystem.Writes.Run(openSystem.BeginGenerating);
     try
     {
-      GenerationRun run = new GenerationRun(openSystem, adapters, now());
+      GenerationRun run = new GenerationRun(openSystem, adapters, now(), progress);
       await run.ReadAll(requested).ConfigureAwait(false);
       openSystem.Writes.Run(() => run.Apply(isRefreshAll));
     }

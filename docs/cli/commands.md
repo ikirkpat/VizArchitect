@@ -556,6 +556,9 @@ build unit their code uses that was never read.
 - **Takes:** one or more `build-unit:<component>/<id>`, `--session`.
 - **Prints:** `{ buildUnits: [...] }`, the build units named. A build unit whose code couldn't be
   read has a `codeProblem`; that's not a failure.
+- **Logs:** while it reads, one progress line per stage of each build unit and per member to
+  standard error, such as `[3/13] MiRead.Core · Reading method flows · 120/996 Service.Place`.
+  Standard output still holds only the answer.
 - **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
 
 ```console
@@ -571,6 +574,7 @@ Reads every build unit that has a language adapter and a code path.
 
 - **Takes:** `--session`.
 - **Prints:** `{ buildUnits: [...] }`, every build unit.
+- **Logs:** progress lines to standard error, as `code generate` does.
 - **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
 
 ### `code grouping <grouping>`

@@ -836,6 +836,50 @@ public class SystemMapViewModelTests
   }
 
   [Fact]
+  public async Task GenerateCode_GivesTheRunTheLoadingScreensProgress()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+
+    // When
+    await map.GenerateCode(new[] { ApiRef });
+
+    // Then
+    Assert.Same(map.GenerationProgress, openSystem.LastGenerateProgress);
+  }
+
+  [Fact]
+  public async Task RefreshAllCode_GivesTheRunTheLoadingScreensProgress()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+
+    // When
+    await map.RefreshAllCodeCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Same(map.GenerationProgress, openSystem.LastGenerateProgress);
+  }
+
+  [Fact]
+  public async Task GenerateCode_WhenDone_ClearsTheProgress()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    openSystem.GenerateReports = new[] { new GenerationProgressDto("Orders API", 1, 1, GenerationStage.ReadingMembers, "Service.Place", 1, 4) };
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+
+    // When
+    await map.GenerateCode(new[] { ApiRef });
+
+    // Then
+    Assert.Equal("", map.GenerationProgress.BuildUnitText);
+    Assert.Equal("", map.GenerationProgress.MemberText);
+  }
+
+  [Fact]
   public async Task GenerateCode_RequestedBuildUnitHasProblem_ShowsIt()
   {
     // Given

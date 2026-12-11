@@ -12,6 +12,8 @@ public sealed class FakeCodeAdapter : ICodeAdapter
   public const string UnscriptedProblem = "Nothing is scripted for this path.";
 
   private readonly Dictionary<string, CodeReadResult> results = new Dictionary<string, CodeReadResult>();
+  private readonly Dictionary<string, IReadOnlyList<CodeReadProgress>> progressByPath =
+    new Dictionary<string, IReadOnlyList<CodeReadProgress>>();
   private readonly List<string> readPaths = new List<string>();
 
   public ItemId Id { get; set; } = ItemId.Parse("csharp");
@@ -29,9 +31,23 @@ public sealed class FakeCodeAdapter : ICodeAdapter
     results[fullPath] = result;
   }
 
-  public async Task<CodeReadResult> Read(string projectFilePath)
+  /// <summary>Scripts the reports a read of this path makes, in order, before it answers.</summary>
+  public void ScriptProgress(string fullPath, params CodeReadProgress[] reports)
+  {
+    progressByPath[fullPath] = reports;
+  }
+
+  public async Task<CodeReadResult> Read(string projectFilePath, IProgress<CodeReadProgress> progress)
   {
     readPaths.Add(projectFilePath);
+    if (progressByPath.TryGetValue(projectFilePath, out IReadOnlyList<CodeReadProgress>? reports))
+    {
+      foreach (CodeReadProgress report in reports)
+      {
+        progress.Report(report);
+      }
+    }
+
     if (Gate is not null)
     {
       await Gate.Task;

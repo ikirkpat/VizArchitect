@@ -47,6 +47,52 @@ public class CodeCommandsTests
   }
 
   [Fact]
+  public async Task Generate_WritesEachReportToTheLog_AndOnlyTheAnswerToOutput()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+
+    openSystem.GenerateReports = new[]
+    {
+      new GenerationProgressDto("Data", 1, 1, GenerationStage.LoadingProject, null, 0, 0),
+      new GenerationProgressDto("Data", 1, 1, GenerationStage.ReadingMembers, null, 0, 4),
+      new GenerationProgressDto("Data", 1, 1, GenerationStage.ReadingMembers, "Store.Save", 1, 4),
+    };
+
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("code", "generate", "build-unit:core/data");
+
+    // Then
+    string[] expected =
+    {
+      "[1/1] Data · Loading project…",
+      "[1/1] Data · Reading members (4)",
+      "[1/1] Data · Reading members · 1/4 Store.Save",
+    };
+    Assert.Equal(expected, answer.Log.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
+    Assert.True(answer.Json.GetProperty("ok").GetBoolean());
+  }
+
+  [Fact]
+  public async Task RefreshAll_WritesEachReportToTheLog()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    openSystem.GenerateReports = new[] { new GenerationProgressDto("Data", 1, 2, GenerationStage.LoadingProject, null, 0, 0) };
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("code", "refresh-all");
+
+    // Then
+    Assert.Equal("[1/2] Data · Loading project…" + Environment.NewLine, answer.Log);
+  }
+
+  [Fact]
   public async Task Grouping_SetsItAndSaves()
   {
     // Given

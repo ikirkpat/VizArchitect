@@ -1187,7 +1187,7 @@ public class CodeLevelViewModelTests
     openSystem.AddBuildUnit(OrdersId, ApiId, "Orders API", null, null, null);
     if (hasCode)
     {
-      openSystem.GenerateCode(new[] { new BuildUnitRef(OrdersId, ApiId) }).GetAwaiter().GetResult();
+      openSystem.GenerateCode(new[] { new BuildUnitRef(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>()).GetAwaiter().GetResult();
     }
 
     return openSystem;

@@ -38,6 +38,8 @@ The interface for the VizArchitect.App.Cli is designed with the following approa
 
 The app's only interface is its command line, made for an AI agent (or a person) to drive the
 product from outside. Each run is one command; it prints one answer to standard output and exits.
+A command may also write a log to standard error while it runs (`code generate` and
+`code refresh-all` write their progress there); standard output still holds only the one answer.
 
 - **Commands are `<group> <verb>`.** Each item group is a command (`system`, `component`,
   `build-unit`, `external-system`, `link`, `code`, `package`, `package-group`, `code-location`, `map`,
@@ -165,6 +167,9 @@ The VizArchitect.App.Cli architecture is organized with the following approach:
 
 ### Output
 
+- **Logs go through `CommandCall.Log`** (standard error, also System.CommandLine's `Error`).
+  `ProgressLog` writes one line per report to it straight away, under a lock, so lines stay in
+  order; its words come from `CliText`.
 - **Output records, never DTOs.** What's printed is a `sealed record` in `Output/` with positional
   parameters documented by `<param>` tags, built by a static `OutputMapper` method from a DTO.
   IDs are plain strings and enums are their camelCase names. `OkAnswer` and `FailAnswer` carry an

@@ -23,7 +23,9 @@ depend on another project.
   package group, a package's membership in one, and `FlowStep`, a step of a method flow that a
   plan changes), `FlowNodeKind` (the language-neutral kind of a method flow node: member use,
   decision, loop, try block, exit, inner function, and the drawn-only method at the top and arrow
-  back),
+  back), `GenerationStage` (the stages of reading a build unit: loading the project, reading
+  members, finding calls, finding inheritance and reading method flows; shared by the port and
+  Core.Api for generation progress),
   `IntegrationIcon` (which icon an integration point shows: package, arrow, call, inherits or
   implements; the app draws it), `PatternOrigin` (whether a pattern's links are explicit, made by
   hand or found in code, or roll-up only), `FoundPlace` (where an item View → Find turned up is

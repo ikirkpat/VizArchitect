@@ -92,6 +92,7 @@ public partial class SystemMapViewModel : ObservableObject
     };
     LineLabelsMenu = labelActions.Concat(LabelToggles).ToList();
 
+    GenerationProgress = new GenerationProgressViewModel(SynchronizationContext.Current);
     Palette = new PaletteViewModel(openSystem);
     Palette.Reload(level);
     Details = new PlanItemDetailsViewModel(openSystem, Activity);
@@ -114,6 +115,11 @@ public partial class SystemMapViewModel : ObservableObject
   /// Runs the map's slow work and says when the map is busy, for every level.
   /// </summary>
   public MapActivity Activity { get; }
+
+  /// <summary>
+  /// What the loading screen shows while code generates.
+  /// </summary>
+  public GenerationProgressViewModel GenerationProgress { get; }
 
   /// <summary>
   /// The kinds of item the level shown can hold, offered while a plan is open.
@@ -268,7 +274,7 @@ public partial class SystemMapViewModel : ObservableObject
   /// </summary>
   public async Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits)
   {
-    bool isDone = await RunGeneration(() => OpenSystem.GenerateCode(buildUnits));
+    bool isDone = await RunGeneration(() => OpenSystem.GenerateCode(buildUnits, GenerationProgress));
     if (!isDone)
     {
       return;
@@ -282,7 +288,7 @@ public partial class SystemMapViewModel : ObservableObject
   [RelayCommand(CanExecute = nameof(CanEdit))]
   private async Task RefreshAllCode()
   {
-    bool isDone = await RunGeneration(OpenSystem.RefreshAllCode);
+    bool isDone = await RunGeneration(() => OpenSystem.RefreshAllCode(GenerationProgress));
     if (!isDone)
     {
       return;
@@ -296,9 +302,11 @@ public partial class SystemMapViewModel : ObservableObject
     await ShowCodeProblems(all);
   }
 
-  // Runs a generation with the map busy. Returns whether it finished; a rule it broke is shown.
+  // Runs a generation with the map busy and its progress on the loading screen. Returns whether it
+  // finished; a rule it broke is shown.
   private async Task<bool> RunGeneration(Func<Task> generate)
   {
+    GenerationProgress.Clear();
     IsGenerating = true;
     try
     {
@@ -313,6 +321,7 @@ public partial class SystemMapViewModel : ObservableObject
     finally
     {
       IsGenerating = false;
+      GenerationProgress.Clear();
     }
   }
 

@@ -303,6 +303,12 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   /// </summary>
   public TaskCompletionSource? GenerateGate { get; set; }
 
+  /// <summary>The progress the last <see cref="GenerateCode"/> or <see cref="RefreshAllCode"/> was given.</summary>
+  public IProgress<GenerationProgressDto>? LastGenerateProgress { get; private set; }
+
+  /// <summary>What <see cref="GenerateCode"/> and <see cref="RefreshAllCode"/> report, in order, before finishing.</summary>
+  public IReadOnlyList<GenerationProgressDto> GenerateReports { get; set; } = Array.Empty<GenerationProgressDto>();
+
   /// <summary>
   /// The name of every method called on the open system, in order.
   /// </summary>
@@ -722,10 +728,11 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   /// Generates every build unit as of now (or gives it its scripted reason), and sets the last
   /// refreshed time. Raises <see cref="Changed"/> once.
   /// </summary>
-  public Task RefreshAllCode()
+  public Task RefreshAllCode(IProgress<GenerationProgressDto> progress)
   {
     Edit(nameof(RefreshAllCode));
     RefreshAllCount++;
+    ReportTo(progress);
     List<BuildUnitRef> all = Current.Components
       .SelectMany(component => component.BuildUnits)
       .Select(buildUnit => new BuildUnitRef(buildUnit.ComponentId, buildUnit.Id))
@@ -769,10 +776,11 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   /// Generates every requested build unit as of now, or gives it the reason scripted with
   /// <see cref="FailGenerateWith"/>. Raises <see cref="Changed"/> once.
   /// </summary>
-  public async Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits)
+  public async Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits, IProgress<GenerationProgressDto> progress)
   {
     Edit(nameof(GenerateCode));
     generateCodeRequests.Add(buildUnits);
+    ReportTo(progress);
     IsGenerating = true;
     try
     {
@@ -792,6 +800,15 @@ public sealed partial class FakeOpenSystem : IOpenSystem
     }
 
     MarkChanged(null);
+  }
+
+  private void ReportTo(IProgress<GenerationProgressDto> progress)
+  {
+    LastGenerateProgress = progress;
+    foreach (GenerationProgressDto report in GenerateReports)
+    {
+      progress.Report(report);
+    }
   }
 
   /// <inheritdoc />

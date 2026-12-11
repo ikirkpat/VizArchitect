@@ -1,4 +1,5 @@
 using VizArchitect.CodePort;
+using VizArchitect.Core.Api;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Systems;
@@ -15,6 +16,7 @@ internal sealed class GenerationRun
   private readonly OpenSystem openSystem;
   private readonly IReadOnlyList<ICodeAdapter> adapters;
   private readonly DateTimeOffset generatedAt;
+  private readonly IProgress<GenerationProgressDto> progress;
   private readonly Queue<WorkItem> queue = new Queue<WorkItem>();
   private readonly HashSet<BuildUnitKey> visited = new HashSet<BuildUnitKey>();
   private readonly List<PlannedBuildUnit> planned = new List<PlannedBuildUnit>();
@@ -22,11 +24,16 @@ internal sealed class GenerationRun
   private readonly HashSet<BuildUnitKey> chained = new HashSet<BuildUnitKey>();
   private readonly RunPackages packages = new RunPackages();
 
-  public GenerationRun(OpenSystem openSystem, IReadOnlyList<ICodeAdapter> adapters, DateTimeOffset generatedAt)
+  public GenerationRun(
+    OpenSystem openSystem,
+    IReadOnlyList<ICodeAdapter> adapters,
+    DateTimeOffset generatedAt,
+    IProgress<GenerationProgressDto> progress)
   {
     this.openSystem = openSystem;
     this.adapters = adapters;
     this.generatedAt = generatedAt;
+    this.progress = progress;
   }
 
   private SoftwareSystem System => openSystem.System;
@@ -72,13 +79,22 @@ internal sealed class GenerationRun
 
     ICodeAdapter adapter = adapters.Single(candidate => candidate.Id == item.LanguageAdapterId);
     string fullPath = FullPathOf(item.CodePath!);
-    CodeReadResult result = await adapter.Read(fullPath);
+    BuildUnitProgress buildUnitProgress = ProgressFor(item);
+    CodeReadResult result = await adapter.Read(fullPath, buildUnitProgress);
     if (result.Problem is not null)
     {
       return ReadOutcome.Failed(item.Key.ComponentId, item.Key.Id, result.Problem);
     }
 
     return Mapped(item, result);
+  }
+
+  // The build unit being read is counted as reached; the total is the run's right then, which
+  // rises when reading it adds build units to the queue.
+  private BuildUnitProgress ProgressFor(WorkItem item)
+  {
+    int number = outcomes.Count + 1;
+    return new BuildUnitProgress(progress, item.Name, number, () => outcomes.Count + 1 + queue.Count);
   }
 
   private string? ProblemBeforeReading(WorkItem item)
@@ -179,7 +195,7 @@ internal sealed class GenerationRun
 
     BuildUnitKey key = new BuildUnitKey(componentId, name.Id);
     chained.Add(key);
-    Enqueue(new WorkItem(key, codePath, buildUnit.LanguageAdapterId));
+    Enqueue(new WorkItem(key, name.Name, codePath, buildUnit.LanguageAdapterId));
     return key;
   }
 
@@ -219,8 +235,8 @@ internal sealed class GenerationRun
   private static WorkItem WorkItemOf(BuildUnit buildUnit)
   {
     BuildUnitKey key = new BuildUnitKey(buildUnit.ComponentId, buildUnit.Id);
-    return new WorkItem(key, buildUnit.CodePath, buildUnit.LanguageAdapterId);
+    return new WorkItem(key, buildUnit.Name, buildUnit.CodePath, buildUnit.LanguageAdapterId);
   }
 
-  private sealed record WorkItem(BuildUnitKey Key, CodePath? CodePath, ItemId? LanguageAdapterId);
+  private sealed record WorkItem(BuildUnitKey Key, string Name, CodePath? CodePath, ItemId? LanguageAdapterId);
 }

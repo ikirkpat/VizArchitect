@@ -58,6 +58,40 @@ public class GenerateCodeTests
     Assert.Contains("It isn't restored.", error);
   }
 
+  [AvaloniaFact]
+  public async Task GenerateCode_WhileRunning_OverlayShowsTheBuildUnitStageAndMember()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    await StartSystemInOrdersWithItsApi(window, viewModel, dialogs);
+    FakeOpenSystem openSystem = sessions.Created[0];
+    openSystem.GenerateGate = new TaskCompletionSource();
+    openSystem.GenerateReports = new[] { new GenerationProgressDto("Orders API", 1, 2, GenerationStage.ReadingMethodFlows, "Service.Place", 3, 8) };
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+
+    // When
+    Task run = viewModel.Map!.GenerateCode(new[] { new BuildUnitRef(OrdersId, ApiId) });
+    Dispatcher.UIThread.RunJobs();
+    string buildUnitShown = mapView.FindControl<TextBlock>(SystemMapView.ProgressBuildUnitTextName)!.Text!;
+    string stageShown = mapView.FindControl<TextBlock>(SystemMapView.ProgressStageTextName)!.Text!;
+    TextBlock member = mapView.FindControl<TextBlock>(SystemMapView.ProgressMemberTextName)!;
+    string memberShown = member.Text!;
+    bool isMemberShown = member.IsVisible;
+    openSystem.GenerateGate.SetResult();
+    Dispatcher.UIThread.RunJobs();
+    await run;
+
+    // Then
+    Assert.Equal("Orders API · build unit 1 of 2", buildUnitShown);
+    Assert.Equal("Reading method flows · member 3 of 8", stageShown);
+    Assert.Equal("Service.Place", memberShown);
+    Assert.True(isMemberShown);
+  }
+
   private static async Task StartSystemInOrdersWithItsApi(
     MainWindow window,
     MainWindowViewModel viewModel,

@@ -163,10 +163,32 @@
     <Border x:Name="BusyOverlay"
             IsVisible="{Binding IsGenerating}"
             Background="#80FFFFFF">
-      <TextBlock Text="{x:Static text:MapText.GeneratingCode}"
-                 HorizontalAlignment="Center"
-                 VerticalAlignment="Center"
-                 FontSize="18" />
+      <StackPanel HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Spacing="4">
+        <TextBlock Text="{x:Static text:MapText.GeneratingCode}"
+                   HorizontalAlignment="Center"
+                   Margin="0,0,0,8"
+                   FontSize="18" />
+        <TextBlock x:Name="ProgressBuildUnitText"
+                   Text="{Binding GenerationProgress.BuildUnitText}"
+                   HorizontalAlignment="Center"
+                   Foreground="White"
+                   FontSize="14" />
+        <TextBlock x:Name="ProgressStageText"
+                   Text="{Binding GenerationProgress.StageText}"
+                   HorizontalAlignment="Center"
+                   Foreground="White"
+                   FontSize="14" />
+        <TextBlock x:Name="ProgressMemberText"
+                   Text="{Binding GenerationProgress.MemberText}"
+                   IsVisible="{Binding GenerationProgress.HasMember}"
+                   HorizontalAlignment="Center"
+                   Foreground="White"
+                   MaxWidth="600"
+                   TextTrimming="CharacterEllipsis"
+                   FontSize="14" />
+      </StackPanel>
     </Border>
   </Panel>
 </UserControl>

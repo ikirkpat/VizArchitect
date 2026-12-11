@@ -127,11 +127,12 @@ public sealed class CliOptions
     string? systemFilePath = parseResult.GetValue(System);
     bool isText = parseResult.GetValue(Text);
     TextWriter output = parseResult.InvocationConfiguration.Output;
+    TextWriter log = parseResult.InvocationConfiguration.Error;
     string? sessionOption = parseResult.GetValue(Session);
     string? sessionId = SessionToken.From(sessionOption, environment);
     string? planOption = parseResult.GetValue(Plan);
     bool isNoPlan = parseResult.GetValue(NoPlan);
     PlanArgument? plan = PlanChoice.From(planOption, isNoPlan, environment);
-    return new CommandCall(systemFilePath, isText, output, sessionId, plan);
+    return new CommandCall(systemFilePath, isText, output, log, sessionId, plan);
   }
 }

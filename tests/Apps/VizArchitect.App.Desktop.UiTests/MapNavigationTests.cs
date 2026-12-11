@@ -306,7 +306,7 @@ public class MapNavigationTests
     Dispatcher.UIThread.RunJobs();
     MapLevelViewModel apiLevel = viewModel.Map.Level;
     isOrderGone = true;
-    openSystem.RefreshAllCode();
+    openSystem.RefreshAllCode(new RecordingProgress<GenerationProgressDto>());
     Dispatcher.UIThread.RunJobs();
 
     // When

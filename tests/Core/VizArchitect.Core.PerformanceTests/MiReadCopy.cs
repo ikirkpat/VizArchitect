@@ -136,6 +136,17 @@ public sealed class MiReadCopy : IAsyncDisposable
   /// </summary>
   public static async Task<MiReadCopy> OpenRefreshed()
   {
+    MiReadCopy copy = await OpenWithSource();
+    await copy.System.RefreshAllCode(new RecordingProgress<GenerationProgressDto>());
+    return copy;
+  }
+
+  /// <summary>
+  /// Like <see cref="Open"/>, with this machine's code location set to the MiRead source named by
+  /// the <c>MIREAD_SOURCE</c> environment variable, so its code can be read.
+  /// </summary>
+  public static async Task<MiReadCopy> OpenWithSource()
+  {
     string? source = Environment.GetEnvironmentVariable(SourceVariable);
     if (string.IsNullOrEmpty(source) || !Directory.Exists(source))
     {
@@ -144,7 +155,6 @@ public sealed class MiReadCopy : IAsyncDisposable
 
     MiReadCopy copy = await Open();
     await copy.System.SetMachineCodeLocation(source);
-    await copy.System.RefreshAllCode();
     return copy;
   }
 

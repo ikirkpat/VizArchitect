@@ -1,4 +1,5 @@
 using VizArchitect.CodePort;
+using VizArchitect.Core.Api;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Generating;
@@ -34,7 +35,7 @@ public class CodeGenerationTests
     CodeGeneration generation = NewGeneration(adapter);
 
     // When
-    await generation.Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await generation.Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     Assert.Equal(new[] { ApiPath }, adapter.ReadPaths);
@@ -56,7 +57,7 @@ public class CodeGenerationTests
     OpenSystem openSystem = OpenSystemWithApi();
 
     // When
-    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     CodeNode node = Assert.Single(BuildUnitOf(openSystem, ApiId).Code!.Nodes);
@@ -75,7 +76,7 @@ public class CodeGenerationTests
     OpenSystem openSystem = OpenSystemWithApi();
 
     // When
-    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     CodeNode node = Assert.Single(BuildUnitOf(openSystem, ApiId).Code!.Nodes);
@@ -90,7 +91,7 @@ public class CodeGenerationTests
     OpenSystem openSystem = OpenSystemWithApi(languageAdapterId: null);
 
     // When
-    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     Assert.Equal(CodeGeneration.NoAdapterProblem, BuildUnitOf(openSystem, ApiId).Code!.CodeProblem);
@@ -105,7 +106,7 @@ public class CodeGenerationTests
     OpenSystem openSystem = OpenSystemWithApi(codePath: null);
 
     // When
-    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     Assert.Equal(CodeGeneration.NoCodePathProblem, BuildUnitOf(openSystem, ApiId).Code!.CodeProblem);
@@ -119,7 +120,7 @@ public class CodeGenerationTests
     OpenSystem openSystem = OpenSystemWithApi(codeLocation: null);
 
     // When
-    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     Assert.Equal(CodeGeneration.NoCodeLocationProblem, BuildUnitOf(openSystem, ApiId).Code!.CodeProblem);
@@ -136,7 +137,7 @@ public class CodeGenerationTests
     adapter.Script(ApiPath, CodeReadResult.WithProblem("It isn't restored."));
 
     // When
-    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     BuildUnitCode code = BuildUnitOf(openSystem, ApiId).Code!;
@@ -153,7 +154,7 @@ public class CodeGenerationTests
 
     // When / Then
     await Assert.ThrowsAsync<DomainRuleException>(
-      () => NewGeneration(new FakeCodeAdapter()).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ItemId.Parse("nope")) }));
+      () => NewGeneration(new FakeCodeAdapter()).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ItemId.Parse("nope")) }, new RecordingProgress<GenerationProgressDto>()));
   }
 
   [Fact]
@@ -167,11 +168,63 @@ public class CodeGenerationTests
     adapter.Script(CorePath, Result(new[] { Type("T:Core.Store") }));
 
     // When
-    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     Assert.Equal(new[] { ApiPath, CorePath }, adapter.ReadPaths);
     Assert.NotNull(BuildUnitOf(openSystem, ItemId.Parse("core")).Code!.LastGeneratedAt);
+  }
+
+  [Fact]
+  public async Task Run_ReportsEachAdapterReportWithTheBuildUnitAndRunCounts()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    adapter.Script(ApiPath, Result(new[] { Type("T:Orders.Service") }));
+
+    adapter.ScriptProgress(
+      ApiPath,
+      CodeReadProgress.StageStarted(GenerationStage.ReadingMembers, 1),
+      CodeReadProgress.MemberReached(GenerationStage.ReadingMembers, "Service.Place", 1, 1));
+
+    OpenSystem openSystem = OpenSystemWithApi();
+    RecordingProgress<GenerationProgressDto> progress = new RecordingProgress<GenerationProgressDto>();
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, progress);
+
+    // Then
+    GenerationProgressDto[] expected =
+    {
+      new GenerationProgressDto("Orders API", 1, 1, GenerationStage.ReadingMembers, null, 0, 1),
+      new GenerationProgressDto("Orders API", 1, 1, GenerationStage.ReadingMembers, "Service.Place", 1, 1),
+    };
+    Assert.Equal(expected, progress.Reports);
+  }
+
+  [Fact]
+  public async Task Run_ChainedBuildUnit_RaisesTheRunTotal()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, "core", "src/Orders.Core/Orders.Core.csproj");
+    adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
+    adapter.Script(CorePath, Result(new[] { Type("T:Core.Store") }));
+    adapter.ScriptProgress(ApiPath, CodeReadProgress.StageStarted(GenerationStage.LoadingProject, 0));
+    adapter.ScriptProgress(CorePath, CodeReadProgress.StageStarted(GenerationStage.LoadingProject, 0));
+    RecordingProgress<GenerationProgressDto> progress = new RecordingProgress<GenerationProgressDto>();
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, progress);
+
+    // Then
+    GenerationProgressDto[] expected =
+    {
+      new GenerationProgressDto("Orders API", 1, 1, GenerationStage.LoadingProject, null, 0, 0),
+      new GenerationProgressDto("core", 2, 2, GenerationStage.LoadingProject, null, 0, 0),
+    };
+    Assert.Equal(expected, progress.Reports);
   }
 
   [Fact]
@@ -185,7 +238,7 @@ public class CodeGenerationTests
     adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
 
     // When
-    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     Assert.Equal(new[] { ApiPath }, adapter.ReadPaths);
@@ -203,7 +256,7 @@ public class CodeGenerationTests
     adapter.Script(CorePath, Result(Array.Empty<CodeNodeInfo>()));
 
     // When
-    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     Assert.Single(openSystem.System.Components[0].BuildUnits);
@@ -221,7 +274,7 @@ public class CodeGenerationTests
     adapter.Script(CorePath, Result(new[] { Type("T:Core.Store") }));
 
     // When
-    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     BuildUnit added = BuildUnitOf(openSystem, ItemId.Parse("orders-core"));
@@ -246,7 +299,7 @@ public class CodeGenerationTests
       projectReferences: new[] { outsidePath }));
 
     // When
-    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     Assert.Single(openSystem.System.Components[0].BuildUnits);
@@ -267,7 +320,7 @@ public class CodeGenerationTests
     adapter.Script(CorePath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { ApiPath }));
 
     // When
-    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     Assert.Equal(new[] { ApiPath, CorePath }, adapter.ReadPaths);
@@ -285,11 +338,32 @@ public class CodeGenerationTests
     adapter.Script(dataPath, Result(new[] { Type("T:Data.Table") }));
 
     // When
-    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     Assert.Equal("Not restored.", BuildUnitOf(openSystem, ItemId.Parse("orders-core")).Code!.CodeProblem);
     Assert.Single(BuildUnitOf(openSystem, ItemId.Parse("orders-data")).Code!.Nodes);
+  }
+
+  [Fact]
+  public async Task Run_ChainedBuildUnitFails_ProgressMovesOnToTheNext()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    string dataPath = FullPath("src/Orders.Data/Orders.Data.csproj");
+    adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath, dataPath }));
+    adapter.Script(CorePath, CodeReadResult.WithProblem("Not restored."));
+    adapter.Script(dataPath, Result(new[] { Type("T:Data.Table") }));
+    adapter.ScriptProgress(dataPath, CodeReadProgress.StageStarted(GenerationStage.LoadingProject, 0));
+    RecordingProgress<GenerationProgressDto> progress = new RecordingProgress<GenerationProgressDto>();
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, progress);
+
+    // Then
+    GenerationProgressDto expected = new GenerationProgressDto("Orders.Data", 3, 3, GenerationStage.LoadingProject, null, 0, 0);
+    Assert.Equal(expected, Assert.Single(progress.Reports));
   }
 
   [Fact]
@@ -312,7 +386,7 @@ public class CodeGenerationTests
     adapter.Script(CorePath, Result(Array.Empty<CodeNodeInfo>()));
 
     // When
-    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     IReadOnlyList<Integration> links = BuildUnitOf(openSystem, ApiId).Code!.Links;
@@ -344,7 +418,7 @@ public class CodeGenerationTests
       new[] { new CodeFlowInfo(save, new[] { useLoad, decision }) }));
 
     // When
-    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     CodeOwner api = CodeOwner.ForBuildUnit(OrdersId, ApiId);
@@ -374,7 +448,7 @@ public class CodeGenerationTests
       Array.Empty<CodeFlowInfo>()));
 
     // When
-    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     Assert.True(BuildUnitOf(openSystem, ApiId).Code!.HasFlows);
@@ -392,7 +466,7 @@ public class CodeGenerationTests
     adapter.Script(ApiPath, Result(new[] { Type("T:Orders.Dog"), Type("T:Orders.Animal"), Type("T:Orders.IPet") }, links: new[] { inherits, implements }));
 
     // When
-    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     IReadOnlyList<Integration> links = BuildUnitOf(openSystem, ApiId).Code!.Links;
@@ -412,7 +486,7 @@ public class CodeGenerationTests
     adapter.Script(CorePath, Result(Array.Empty<CodeNodeInfo>()));
 
     // When
-    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     Integration reference = Assert.Single(openSystem.System.Integrations);
@@ -435,7 +509,7 @@ public class CodeGenerationTests
     adapter.Script(dataPath, Result(Array.Empty<CodeNodeInfo>()));
 
     // When
-    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     Assert.Equal(
@@ -453,7 +527,7 @@ public class CodeGenerationTests
     OpenSystem openSystem = OpenSystemWithApi();
 
     // When
-    Task run = NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    Task run = NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
     bool isGeneratingDuring = openSystem.IsGenerating;
     adapter.Gate.SetResult();
     await run;
@@ -472,11 +546,11 @@ public class CodeGenerationTests
     adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>()));
     OpenSystem openSystem = OpenSystemWithApi();
     CodeGeneration generation = NewGeneration(adapter);
-    Task first = generation.Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    Task first = generation.Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // When
     DomainRuleException exception = await Assert.ThrowsAsync<DomainRuleException>(
-      () => generation.Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }));
+      () => generation.Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>()));
     adapter.Gate.SetResult();
     await first;
 
@@ -497,7 +571,7 @@ public class CodeGenerationTests
     adapter.Script(CorePath, Result(Array.Empty<CodeNodeInfo>()));
 
     // When
-    await NewGeneration(adapter).RunAll(openSystem);
+    await NewGeneration(adapter).RunAll(openSystem, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     Assert.Equal(new[] { ApiPath, CorePath }, adapter.ReadPaths);
@@ -514,7 +588,7 @@ public class CodeGenerationTests
     OpenSystem openSystem = OpenSystemWithApi();
 
     // When
-    await NewGeneration(adapter).RunAll(openSystem);
+    await NewGeneration(adapter).RunAll(openSystem, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     Assert.Equal(Now, openSystem.System.LastRefreshedAt);
@@ -531,7 +605,7 @@ public class CodeGenerationTests
     OpenSystem openSystem = OpenSystemWithApi();
 
     // When
-    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) });
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     Assert.Null(openSystem.System.LastRefreshedAt);
@@ -558,7 +632,7 @@ public class CodeGenerationTests
     OpenSystem openSystem = new OpenSystem(withApi.System, folderPath, ports, Editor.Desktop(), machine);
 
     // When / Then
-    await Assert.ThrowsAsync<EditLockedException>(() => NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }));
+    await Assert.ThrowsAsync<EditLockedException>(() => NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>()));
     Assert.Empty(adapter.ReadPaths);
     Assert.False(openSystem.IsGenerating);
   }

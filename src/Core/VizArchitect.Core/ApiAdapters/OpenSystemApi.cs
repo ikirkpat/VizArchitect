@@ -437,14 +437,17 @@ public sealed partial class OpenSystemApi : IOpenSystem
   }
 
   /// <inheritdoc />
-  public Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits)
+  public Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits, IProgress<GenerationProgressDto> progress)
   {
     List<BuildUnitKey> keys = buildUnits.Select(SystemMapper.ToDomain).ToList();
-    return GenerateInBackground(() => generation.Run(openSystem, keys));
+    return GenerateInBackground(() => generation.Run(openSystem, keys, progress));
   }
 
   /// <inheritdoc />
-  public Task RefreshAllCode() => GenerateInBackground(() => generation.RunAll(openSystem));
+  public Task RefreshAllCode(IProgress<GenerationProgressDto> progress)
+  {
+    return GenerateInBackground(() => generation.RunAll(openSystem, progress));
+  }
 
   // Runs a generation run on a background thread, counted as going from the moment it's asked.
   private async Task GenerateInBackground(Func<Task> run)

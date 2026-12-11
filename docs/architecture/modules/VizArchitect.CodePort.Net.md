@@ -39,9 +39,11 @@ the installed .NET SDK itself (see task T002 in
   functions named after their declaring member), `FlowStepKeys` (step keys from their place in the
   member, such as `2.0.1`) and `FlowLabels` (the words branches and exits are labeled with).
   `UsedMembers` (which member a piece of code uses) and `MemberCode` (a member's body) are shared
-  by `CallFinder` and the flows, so both count the same uses.
+  by `CallFinder` and the flows, so both count the same uses. `SymbolReader.ShownMembersOf` (a
+  type's shown members) is shared by `SymbolReader`, `CallFinder` and `FlowReader`, and
+  `ReadProgress` reports a read's stages and members through the `IProgress` passed to `Read`.
 - **Small helpers** — `CodeKeys` (node keys), `Visibility` (which symbols show), `NodeNames`
-  (names shown), `NodeCollector` (nodes by key, first one wins) and `CSharpKindLabels` (the «…»
+  (names shown, and `ProgressNameOf`, a member's `Type.Member` name for progress), `NodeCollector` (nodes by key, first one wins) and `CSharpKindLabels` (the «…»
   labels).
 - **Planning** — `CSharpPlanningHelp` with the helpers for code that isn't written yet:
   `PlannedParameter` (one typed parameter line), `PlannedTypes` (a typed type in its
@@ -129,6 +131,16 @@ package. A package is worked out from the referenced assembly's file path by `Pa
 platform library named after the assembly. Each package keeps only the nodes touched (the member, its
 types and its namespaces).
 
+## Progress follows the stages
+
+`CSharpCodeAdapter.Read` reports Loading project before it checks the path and loads.
+`ProjectReader` counts the shown members up front (every shown member of every shown type), then
+reports Reading members, Finding calls, Finding inheritance (its start only, since it goes type by
+type) and Reading method flows, each with that member total, and `SymbolReader`, `CallFinder` and
+`FlowReader` report each shown member as they reach it, numbered within the stage. Reading method
+flows reaches every shown member, with code or not, so every member-by-member stage has the same
+total.
+
 ## Registration
 
 `ServiceCollectionExtensions.AddCSharpCodeAdapter` registers `CSharpCodeAdapter` as an
@@ -140,7 +152,7 @@ adapter's ID. The desktop app calls it in `App.CreateMainWindow` before
 
 - Integration tests in `tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests`, part of the
   [Integration Tests](../test-suites/integration-tests/README.md) suite: `CSharpCodeAdapterTests`
-  reads real sample projects, `AddCSharpCodeAdapterTests` checks the registration, and
+  reads real sample projects (and checks the progress a read of the `Calls` sample reports), `AddCSharpCodeAdapterTests` checks the registration, and
   `CSharpPlanningHelpTests` checks planned keys and names against `PlannedOverloads`, a sample of
   overloads, operators and generics. `CSharpFlowTests` reads the `Flows` sample: each step kind,
   helpers in line, inner functions and step keys.

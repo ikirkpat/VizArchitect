@@ -63,10 +63,11 @@ public sealed class CommandTree
   public RootCommand Root { get; }
 
   /// <summary>
-  /// Runs one command line, printing its answer to <paramref name="output"/>.
+  /// Runs one command line, printing its answer to <paramref name="output"/> and any log, such as
+  /// code generation's progress, to <paramref name="log"/>.
   /// </summary>
   /// <returns>The exit code: see <see cref="AnswerWriter"/>.</returns>
-  public async Task<int> Run(IReadOnlyList<string> args, TextWriter output)
+  public async Task<int> Run(IReadOnlyList<string> args, TextWriter output, TextWriter log)
   {
     ParseResult parseResult = Root.Parse(args);
     IEnumerable<string> messages = parseResult.Errors.Select(error => error.Message);
@@ -84,7 +85,7 @@ public sealed class CommandTree
     InvocationConfiguration configuration = new InvocationConfiguration
     {
       Output = output,
-      Error = output,
+      Error = log,
     };
 
     return await parseResult.InvokeAsync(configuration);

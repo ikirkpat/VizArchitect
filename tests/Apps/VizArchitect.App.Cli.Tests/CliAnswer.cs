@@ -8,19 +8,23 @@ namespace VizArchitect.App.Cli.Tests;
 public sealed class CliAnswer
 {
   /// <summary>
-  /// Keeps a command's exit code and output.
+  /// Keeps a command's exit code, output and log.
   /// </summary>
-  public CliAnswer(int exitCode, string output)
+  public CliAnswer(int exitCode, string output, string log)
   {
     ExitCode = exitCode;
     Output = output;
+    Log = log;
   }
 
   /// <summary>The command's exit code.</summary>
   public int ExitCode { get; }
 
-  /// <summary>Everything the command printed.</summary>
+  /// <summary>Everything the command printed to standard output.</summary>
   public string Output { get; }
+
+  /// <summary>Everything the command logged to standard error.</summary>
+  public string Log { get; }
 
   /// <summary>The printed answer, read as JSON.</summary>
   public JsonElement Json

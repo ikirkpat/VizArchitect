@@ -19,6 +19,11 @@ internal static class NodeNames
     typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameOnly,
     genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters);
 
+  private static readonly SymbolDisplayFormat ProgressMemberFormat = new SymbolDisplayFormat(
+    typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameOnly,
+    genericsOptions: SymbolDisplayGenericsOptions.None,
+    memberOptions: SymbolDisplayMemberOptions.None);
+
   /// <summary>The name shown for a type or member.</summary>
   public static string Of(ISymbol symbol)
   {
@@ -33,5 +38,16 @@ internal static class NodeNames
     }
 
     return symbol.Name;
+  }
+
+  /// <summary>
+  /// The name progress shows for a member: its type's name and its own, with no namespace or
+  /// parameters, such as <c>Service.Place</c>.
+  /// </summary>
+  public static string ProgressNameOf(ISymbol member)
+  {
+    string typeName = member.ContainingType.ToDisplayString(TypeFormat);
+    string memberName = member.ToDisplayString(ProgressMemberFormat);
+    return $"{typeName}.{memberName}";
   }
 }

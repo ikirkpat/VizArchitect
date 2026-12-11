@@ -242,6 +242,27 @@ public static class MapText
   /// <summary>Shown over the map while code is being generated.</summary>
   public const string GeneratingCode = "Generating code…";
 
+  /// <summary>The build unit being read while code generates: {0} its name, {1} its number in the run, {2} the run's total.</summary>
+  public const string GenerationBuildUnitFormat = "{0} · build unit {1} of {2}";
+
+  /// <summary>The stage while code generates, with the member reached: {0} the stage, {1} the member's number, {2} the stage's total.</summary>
+  public const string GenerationMemberCountFormat = "{0} · member {1} of {2}";
+
+  /// <summary>The stage while a build unit's project is loaded and compiled.</summary>
+  public const string LoadingProjectStage = "Loading project…";
+
+  /// <summary>The stage while a build unit's types and members are read.</summary>
+  public const string ReadingMembersStage = "Reading members";
+
+  /// <summary>The stage while the calls between members are found.</summary>
+  public const string FindingCallsStage = "Finding calls";
+
+  /// <summary>The stage while inheritance and implementations are found.</summary>
+  public const string FindingInheritanceStage = "Finding inheritance";
+
+  /// <summary>The stage while each member's method flow is read.</summary>
+  public const string ReadingMethodFlowsStage = "Reading method flows";
+
   /// <summary>Removes the selected build unit: a build unit menu item.</summary>
   public const string RemoveBuildUnit = "Remove";
 

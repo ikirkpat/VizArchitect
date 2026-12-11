@@ -195,7 +195,10 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   ones with `BuildUnitNaming`, and applies the whole run as one `GenerateCodeChange`. `ReadMapping`
   turns an adapter's result into Core's nodes and links, and `RunPackages` merges a run's packages.
   It uses every `ICodeAdapter` (from `VizArchitect.CodePort`) registered in DI and never a specific
-  one. `CodeLocationPaths.Inside(codeLocation, fullPath)` turns a full path into one inside the code
+  one. `GenerationRun` hands each adapter read a `BuildUnitProgress`, which adds the build unit's
+  name, its number and the run's total right then (read, plus the one being read, plus queued; it
+  rises when a build unit is added), and passes every report straight on to the caller's
+  `IProgress<GenerationProgressDto>`. `CodeLocationPaths.Inside(codeLocation, fullPath)` turns a full path into one inside the code
   location, shared by `GenerationRun` and `ReadMapping`.
 - **`CodeMaps/`** — working out what one code level of the map shows (and, for the System level,
   `CodeScope.ForSystem`: a box per component and every code link between two components' build

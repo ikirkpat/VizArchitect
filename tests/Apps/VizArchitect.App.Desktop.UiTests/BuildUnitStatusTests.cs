@@ -39,7 +39,7 @@ public class BuildUnitStatusTests
       openSystem =>
       {
         openSystem.FailGenerateWith(api, "Not restored.");
-        openSystem.GenerateCode(new[] { api }).GetAwaiter().GetResult();
+        openSystem.GenerateCode(new[] { api }, new RecordingProgress<GenerationProgressDto>()).GetAwaiter().GetResult();
       },
       out MainWindow window);
 

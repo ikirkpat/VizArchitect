@@ -309,8 +309,13 @@ public interface IOpenSystem
   /// <exception cref="DomainRuleException">
   /// There's no such build unit, or code is already being generated.
   /// </exception>
+  /// <param name="buildUnits">The build units to generate.</param>
+  /// <param name="progress">
+  /// Told what the run is doing each time it starts a stage or reaches a member, on the run's
+  /// background thread, in order. Its own implementation decides where it's handled.
+  /// </param>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
-  Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits);
+  Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits, IProgress<GenerationProgressDto> progress);
 
   /// <summary>
   /// Refresh All: generates (or refreshes) every build unit that has a language adapter and a code
@@ -319,8 +324,9 @@ public interface IOpenSystem
   /// raised once, when it's done.
   /// </summary>
   /// <exception cref="DomainRuleException">Code is already being generated.</exception>
+  /// <param name="progress">Told what the run is doing, as for <see cref="GenerateCode"/>.</param>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
-  Task RefreshAllCode();
+  Task RefreshAllCode(IProgress<GenerationProgressDto> progress);
 
   /// <summary>
   /// Removes a build unit from its component.

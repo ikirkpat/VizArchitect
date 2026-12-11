@@ -8,7 +8,7 @@ Detail behind each box in the [Component Diagram](component-diagram.md).
 
 `Program.Main` builds the DI container with `Startup.Services()`, asks it for `ISystemSessions`,
 and runs one command line through a new `CommandTree` over the current folder, the process's
-environment variables and the `docs` folder beside the executable (`AppContext.BaseDirectory`), printing to standard output and returning the exit code. `Startup` is the
+environment variables and the `docs` folder beside the executable (`AppContext.BaseDirectory`), printing to standard output, logging to standard error, and returning the exit code. `Startup` is the
 only place the app touches Core and the C# adapter directly: `AddCSharpCodeAdapter` and
 `AddVizArchitectCore`, with the settings file both apps share
 (`VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath()`), `FrontEnd.CommandLine`, so
@@ -120,7 +120,7 @@ written `line:<pattern-id>:<from>-><to>`), `PlaceOf` turns targets (and `--insid
 `SessionToken` picks `--session` or `VIZARCHITECT_SESSION`; `OptionalText` reads optional text
 (blank means none, left out of an edit keeps what's there); `PlanArgument` is a plan as typed, an
 ID or a `.vap` path (`IsFile`, `Id`, `FullPath`); `CommandCall` is how a command was
-called (folder, text, output, session, plan).
+called (folder, text, output, log, session, plan).
 
 ### `GitNoteAuthorFinder`
 
@@ -155,6 +155,13 @@ the saved links it left unused, and whether they were removed (`--remove-unused-
 `ThreadListOutput` (`ThreadListOf`) of `ThreadSummaryOutput`s (where a thread is and who's talking,
 no note text) for `comment list`, and `SingleThreadOutput` (`ThreadOf`) holding a `ThreadOutput`
 with its `NoteOutput`s (each with an `AuthorOutput`) for `comment show`; the writes print `{}`.
+
+### `ProgressLog`
+
+Code generation's `IProgress<GenerationProgressDto>` for `code generate` and `code refresh-all`:
+writes each report as one line to the command's log (standard error), such as
+`[3/13] MiRead.Core · Reading method flows · 120/996 Service.Place`, a stage start as
+`[3/13] MiRead.Core · Reading members (996)`, and a stage with no members without a count.
 
 ### `AnswerWriter`
 

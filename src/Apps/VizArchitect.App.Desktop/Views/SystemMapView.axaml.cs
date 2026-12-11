@@ -72,6 +72,15 @@ public partial class SystemMapView : UserControl
   /// <summary>The name of the overlay shown over the map while code is generating.</summary>
   public const string BusyOverlayName = "BusyOverlay";
 
+  /// <summary>The name of the busy overlay's line naming the build unit being read.</summary>
+  public const string ProgressBuildUnitTextName = "ProgressBuildUnitText";
+
+  /// <summary>The name of the busy overlay's line naming the stage.</summary>
+  public const string ProgressStageTextName = "ProgressStageText";
+
+  /// <summary>The name of the busy overlay's line naming the member reached.</summary>
+  public const string ProgressMemberTextName = "ProgressMemberText";
+
   /// <summary>
   /// Creates the view. Its data context is a <c>SystemMapViewModel</c>.
   /// </summary>

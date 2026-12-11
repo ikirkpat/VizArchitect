@@ -136,9 +136,15 @@ List the integration patterns, and the source points on each kind of item.
 .TP
 .BI "code generate " build-units
 Read (generate or refresh) build units' code, and any build unit it uses that was never read.
+While it reads, it writes a progress line to standard error for each stage of each build unit and
+each member, such as
+.IR "[3/13] MiRead.Core \(pc Reading method flows \(pc 120/996 Service.Place" .
 .TP
 .B code refresh-all
-Read every build unit that has a language adapter and a code path.
+Read every build unit that has a language adapter and a code path, writing progress to standard
+error as
+.B code generate
+does.
 .TP
 .BI "code grouping " grouping
 Set how code is grouped on the map: by namespace or by folder.

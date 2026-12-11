@@ -1,7 +1,9 @@
 # Answers and failures
 
 Every `vizarchitect` command prints one answer: a JSON object on standard output. This page
-explains its shape, every result, every kind of failure, and the exit codes.
+explains its shape, every result, every kind of failure, and the exit codes. Some commands also
+write a log to standard error while they run (`code generate` and `code refresh-all` write their
+progress there); it's never part of the answer.
 
 `describe` gives the same facts for one command at a time: its `result` shape, its
 `resultFields` (each field's meaning) and its `failures`.

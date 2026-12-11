@@ -51,7 +51,17 @@ $ vizarchitect code refresh-all
 ```
 
 Reading code is a change: it takes the edit lock, so use your session's token if you have one.
-It can take a while for a big project.
+It can take a while for a big project. While it runs, it writes a progress line to standard
+error for each stage of each build unit and each member it reads:
+
+```console
+[1/2] Orders API · Loading project…
+[1/2] Orders API · Reading members (42)
+[1/2] Orders API · Reading members · 1/42 OrderService.Place
+```
+
+The answer on standard output is the same as ever. To keep the log out of the way, send standard
+error elsewhere, such as `2>/dev/null`.
 
 ## 4. Check for problems
 

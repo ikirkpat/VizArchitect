@@ -36,8 +36,11 @@ public sealed class CSharpCodeAdapter : ICodeAdapter
   public string Name => "C#";
 
   /// <inheritdoc />
-  public async Task<CodeReadResult> Read(string projectFilePath)
+  public async Task<CodeReadResult> Read(string projectFilePath, IProgress<CodeReadProgress> progress)
   {
+    CodeReadProgress loading = CodeReadProgress.StageStarted(GenerationStage.LoadingProject, 0);
+    progress.Report(loading);
+
     string? problem = ProblemWithPath(projectFilePath);
     if (problem is not null)
     {
@@ -52,7 +55,7 @@ public sealed class CSharpCodeAdapter : ICodeAdapter
       return CodeReadResult.WithProblem(cannotLoad);
     }
 
-    return ProjectReader.Read(loaded);
+    return ProjectReader.Read(loaded, progress);
   }
 
   private static string? ProblemWithPath(string projectFilePath)

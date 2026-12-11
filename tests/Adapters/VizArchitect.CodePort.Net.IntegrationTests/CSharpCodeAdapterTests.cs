@@ -21,7 +21,7 @@ public class CSharpCodeAdapterTests
     string missing = samples.PathOf("Missing/Missing.csproj");
 
     // When
-    CodeReadResult result = await adapter.Read(missing);
+    CodeReadResult result = await adapter.Read(missing, new RecordingProgress<CodeReadProgress>());
 
     // Then
     Assert.Equal(string.Format(CSharpCodeAdapter.NotFoundFormat, missing), result.Problem);
@@ -36,7 +36,7 @@ public class CSharpCodeAdapterTests
     string sourceFile = samples.PathOf("TypesAndMembers/Shapes.cs");
 
     // When
-    CodeReadResult result = await adapter.Read(sourceFile);
+    CodeReadResult result = await adapter.Read(sourceFile, new RecordingProgress<CodeReadProgress>());
 
     // Then
     Assert.Equal(string.Format(CSharpCodeAdapter.NotAProjectFormat, "Shapes.cs"), result.Problem);
@@ -50,10 +50,73 @@ public class CSharpCodeAdapterTests
     string fSharpProject = samples.PathOf("NotCSharp/NotCSharp.fsproj");
 
     // When
-    CodeReadResult result = await adapter.Read(fSharpProject);
+    CodeReadResult result = await adapter.Read(fSharpProject, new RecordingProgress<CodeReadProgress>());
 
     // Then
     Assert.Equal(string.Format(CSharpCodeAdapter.NotCSharpFormat, "NotCSharp.fsproj"), result.Problem);
+  }
+
+  [Fact]
+  public async Task Read_Calls_ReportsEachStageInOrder()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+    RecordingProgress<CodeReadProgress> progress = new RecordingProgress<CodeReadProgress>();
+
+    // When
+    await adapter.Read(samples.PathOf("Calls/Calls.csproj"), progress);
+
+    // Then
+    List<GenerationStage> started = progress.Reports
+      .Where(report => report.MemberName is null)
+      .Select(report => report.Stage)
+      .ToList();
+    GenerationStage[] expected =
+    {
+      GenerationStage.LoadingProject,
+      GenerationStage.ReadingMembers,
+      GenerationStage.FindingCalls,
+      GenerationStage.FindingInheritance,
+      GenerationStage.ReadingMethodFlows,
+    };
+    Assert.Equal(expected, started);
+    Assert.Equal(CodeReadProgress.StageStarted(GenerationStage.LoadingProject, 0), progress.Reports[0]);
+  }
+
+  [Fact]
+  public async Task Read_Calls_ReportsEachMemberAsTypeAndName()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+    RecordingProgress<CodeReadProgress> progress = new RecordingProgress<CodeReadProgress>();
+
+    // When
+    await adapter.Read(samples.PathOf("Calls/Calls.csproj"), progress);
+
+    // Then
+    List<CodeReadProgress> readingMembers = progress.Reports
+      .Where(report => report.Stage == GenerationStage.ReadingMembers)
+      .ToList();
+    string[] expectedNames = { "Store.Count", "Store.Store", "Store.Name", "Store.Save", "Service.Run", "Service.Countdown" };
+    Assert.Equal(CodeReadProgress.StageStarted(GenerationStage.ReadingMembers, 6), readingMembers[0]);
+    Assert.Equal(expectedNames, readingMembers.Skip(1).Select(report => report.MemberName));
+    Assert.Equal(new[] { 1, 2, 3, 4, 5, 6 }, readingMembers.Skip(1).Select(report => report.MemberNumber));
+    Assert.All(readingMembers, report => Assert.Equal(6, report.MemberTotal));
+  }
+
+  [Fact]
+  public async Task Read_Calls_FindingInheritanceReportsNoMembers()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+    RecordingProgress<CodeReadProgress> progress = new RecordingProgress<CodeReadProgress>();
+
+    // When
+    await adapter.Read(samples.PathOf("Calls/Calls.csproj"), progress);
+
+    // Then
+    CodeReadProgress inheritance = Assert.Single(progress.Reports, report => report.Stage == GenerationStage.FindingInheritance);
+    Assert.Equal(CodeReadProgress.StageStarted(GenerationStage.FindingInheritance, 0), inheritance);
   }
 
   [Fact]
@@ -63,7 +126,7 @@ public class CSharpCodeAdapterTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("TypesAndMembers/TypesAndMembers.csproj"));
+    CodeReadResult result = await adapter.Read(samples.PathOf("TypesAndMembers/TypesAndMembers.csproj"), new RecordingProgress<CodeReadProgress>());
 
     // Then
     Assert.Null(result.Problem);
@@ -95,7 +158,7 @@ public class CSharpCodeAdapterTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Groupings/Groupings.csproj"));
+    CodeReadResult result = await adapter.Read(samples.PathOf("Groupings/Groupings.csproj"), new RecordingProgress<CodeReadProgress>());
 
     // Then
     CodeNodeInfo shop = NodeOf(result, "N:Shop");
@@ -137,7 +200,7 @@ public class CSharpCodeAdapterTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("PartialTypes/PartialTypes.csproj"));
+    CodeReadResult result = await adapter.Read(samples.PathOf("PartialTypes/PartialTypes.csproj"), new RecordingProgress<CodeReadProgress>());
 
     // Then
     CodeNodeInfo customer = Assert.Single(result.Nodes, node => node.Key.Value == "T:People.Customer");
@@ -154,7 +217,7 @@ public class CSharpCodeAdapterTests
     string shapesFile = samples.PathOf("TypesAndMembers/Shapes.cs");
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("TypesAndMembers/TypesAndMembers.csproj"));
+    CodeReadResult result = await adapter.Read(samples.PathOf("TypesAndMembers/TypesAndMembers.csproj"), new RecordingProgress<CodeReadProgress>());
 
     // Then
     Assert.Equal(new CodeSpotInfo(shapesFile, 5), NodeOf(result, "T:Shapes.Circle").Spot);
@@ -171,7 +234,7 @@ public class CSharpCodeAdapterTests
     string ordersFile = samples.PathOf("PartialTypes/Customer.Orders.cs");
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("PartialTypes/PartialTypes.csproj"));
+    CodeReadResult result = await adapter.Read(samples.PathOf("PartialTypes/PartialTypes.csproj"), new RecordingProgress<CodeReadProgress>());
 
     // Then
     Assert.Equal(new CodeSpotInfo(namesFile, 3), NodeOf(result, "T:People.Customer").Spot);
@@ -186,7 +249,7 @@ public class CSharpCodeAdapterTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Groupings/Groupings.csproj"));
+    CodeReadResult result = await adapter.Read(samples.PathOf("Groupings/Groupings.csproj"), new RecordingProgress<CodeReadProgress>());
 
     // Then
     Assert.Null(NodeOf(result, "N:Shop.Orders").Spot);
@@ -214,7 +277,7 @@ public class CSharpCodeAdapterTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("WarningsAsErrors/WarningsAsErrors.csproj"));
+    CodeReadResult result = await adapter.Read(samples.PathOf("WarningsAsErrors/WarningsAsErrors.csproj"), new RecordingProgress<CodeReadProgress>());
 
     // Then
     Assert.True(result.Problem is null, result.Problem);
@@ -228,7 +291,7 @@ public class CSharpCodeAdapterTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("ErrorWhileLoading/ErrorWhileLoading.csproj"));
+    CodeReadResult result = await adapter.Read(samples.PathOf("ErrorWhileLoading/ErrorWhileLoading.csproj"), new RecordingProgress<CodeReadProgress>());
 
     // Then
     Assert.StartsWith("ErrorWhileLoading.csproj couldn't be loaded", result.Problem);
@@ -241,7 +304,7 @@ public class CSharpCodeAdapterTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Calls/Calls.csproj"));
+    CodeReadResult result = await adapter.Read(samples.PathOf("Calls/Calls.csproj"), new RecordingProgress<CodeReadProgress>());
 
     // Then
     IReadOnlyList<string> targets = CallTargetsFrom(result, "M:Calls.Service.Run");
@@ -262,7 +325,7 @@ public class CSharpCodeAdapterTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Calls/Calls.csproj"));
+    CodeReadResult result = await adapter.Read(samples.PathOf("Calls/Calls.csproj"), new RecordingProgress<CodeReadProgress>());
 
     // Then
     Assert.Single(CallTargetsFrom(result, "M:Calls.Service.Run"), target => target == "M:Calls.Store.Save");
@@ -275,7 +338,7 @@ public class CSharpCodeAdapterTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Calls/Calls.csproj"));
+    CodeReadResult result = await adapter.Read(samples.PathOf("Calls/Calls.csproj"), new RecordingProgress<CodeReadProgress>());
 
     // Then
     Assert.Equal(
@@ -290,7 +353,7 @@ public class CSharpCodeAdapterTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("CallsThroughPrivate/CallsThroughPrivate.csproj"));
+    CodeReadResult result = await adapter.Read(samples.PathOf("CallsThroughPrivate/CallsThroughPrivate.csproj"), new RecordingProgress<CodeReadProgress>());
 
     // Then
     Assert.Equal(new[] { "M:Hidden.Target.Done" }, CallTargetsFrom(result, "M:Hidden.Worker.Start"));
@@ -305,7 +368,7 @@ public class CSharpCodeAdapterTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("CallsThroughPrivate/CallsThroughPrivate.csproj"));
+    CodeReadResult result = await adapter.Read(samples.PathOf("CallsThroughPrivate/CallsThroughPrivate.csproj"), new RecordingProgress<CodeReadProgress>());
 
     // Then
     Assert.Equal(new[] { "M:Hidden.Target.Done" }, CallTargetsFrom(result, "M:Hidden.Worker.Loop"));
@@ -318,7 +381,7 @@ public class CSharpCodeAdapterTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Inheritance/Inheritance.csproj"));
+    CodeReadResult result = await adapter.Read(samples.PathOf("Inheritance/Inheritance.csproj"), new RecordingProgress<CodeReadProgress>());
 
     // Then
     Assert.Equal(new[] { "T:Animals.Animal" }, TargetsFrom(result, CodeLinkKind.Inherits, "T:Animals.Dog"));
@@ -335,7 +398,7 @@ public class CSharpCodeAdapterTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Inheritance/Inheritance.csproj"));
+    CodeReadResult result = await adapter.Read(samples.PathOf("Inheritance/Inheritance.csproj"), new RecordingProgress<CodeReadProgress>());
 
     // Then
     Assert.Equal(
@@ -353,7 +416,7 @@ public class CSharpCodeAdapterTests
     string libPath = samples.PathOf("ProjectReferences/Lib/Lib.csproj");
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("ProjectReferences/App/App.csproj"));
+    CodeReadResult result = await adapter.Read(samples.PathOf("ProjectReferences/App/App.csproj"), new RecordingProgress<CodeReadProgress>());
 
     // Then
     Assert.Equal(new[] { libPath }, result.ProjectReferences);
@@ -370,7 +433,7 @@ public class CSharpCodeAdapterTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("PackageReferences/PackageReferences.csproj"));
+    CodeReadResult result = await adapter.Read(samples.PathOf("PackageReferences/PackageReferences.csproj"), new RecordingProgress<CodeReadProgress>());
 
     // Then
     CodePackageInfo json = Assert.Single(result.Packages, package => package.Key == "newtonsoft.json@13.0.3");

@@ -11,20 +11,25 @@ namespace VizArchitect.CodePort.Net;
 internal sealed class SymbolReader
 {
   private readonly string projectFolder;
+  private readonly ReadProgress progress;
   private readonly NodeCollector nodes = new NodeCollector();
 
-  private SymbolReader(string projectFolder)
+  private SymbolReader(string projectFolder, ReadProgress progress)
   {
     this.projectFolder = projectFolder;
+    this.progress = progress;
   }
 
   /// <summary>
   /// Every public node of the compilation's own code.
   /// </summary>
-  public static IReadOnlyList<CodeNodeInfo> Read(Compilation compilation, string projectFilePath)
+  /// <param name="compilation">The project's compilation.</param>
+  /// <param name="projectFilePath">The project file's full path.</param>
+  /// <param name="progress">Told each member as it's read.</param>
+  public static IReadOnlyList<CodeNodeInfo> Read(Compilation compilation, string projectFilePath, ReadProgress progress)
   {
     string projectFolder = Path.GetDirectoryName(projectFilePath)!;
-    SymbolReader reader = new SymbolReader(projectFolder);
+    SymbolReader reader = new SymbolReader(projectFolder, progress);
     foreach (INamedTypeSymbol type in ShownTypesOf(compilation))
     {
       reader.AddType(type);
@@ -40,6 +45,16 @@ internal sealed class SymbolReader
   {
     return TypesIn(compilation.Assembly.GlobalNamespace)
       .Where(type => type.Locations.Any(location => location.IsInSource))
+      .Where(Visibility.IsShown);
+  }
+
+  /// <summary>
+  /// A type's shown members, in the order they're written, without its nested types.
+  /// </summary>
+  public static IEnumerable<ISymbol> ShownMembersOf(INamedTypeSymbol type)
+  {
+    return type.GetMembers()
+      .Where(member => member is not INamedTypeSymbol)
       .Where(Visibility.IsShown);
   }
 
@@ -124,12 +139,9 @@ internal sealed class SymbolReader
 
   private void AddMembers(INamedTypeSymbol type, CodeKey typeKey)
   {
-    IEnumerable<ISymbol> members = type.GetMembers()
-      .Where(member => member is not INamedTypeSymbol)
-      .Where(Visibility.IsShown);
-
-    foreach (ISymbol member in members)
+    foreach (ISymbol member in ShownMembersOf(type))
     {
+      progress.Reached(member);
       CodeSpotInfo? spot = SpotOf(member);
       nodes.Add(MemberNode(member, typeKey, spot));
     }

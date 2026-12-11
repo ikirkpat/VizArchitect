@@ -27,7 +27,7 @@ public class CSharpFlowTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject));
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
 
     // Then
     CodeFlowInfo flow = FlowOf(result, "M:Flows.Orders.Place(System.String)");
@@ -43,7 +43,7 @@ public class CSharpFlowTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject));
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
 
     // Then
     CodeStepInfo decision = Assert.Single(FlowOf(result, "M:Flows.Orders.Grade(System.Int32)").Steps);
@@ -60,7 +60,7 @@ public class CSharpFlowTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject));
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
 
     // Then
     CodeStepInfo choose = OnlyDecisionOf(result, "M:Flows.Orders.Choose(System.Int32)");
@@ -92,7 +92,7 @@ public class CSharpFlowTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject));
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
 
     // Then
     CodeStepInfo use = Assert.Single(FlowOf(result, "M:Flows.Orders.Both(System.Boolean)").Steps);
@@ -107,7 +107,7 @@ public class CSharpFlowTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject));
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
 
     // Then
     IReadOnlyList<CodeStepInfo> loops = FlowOf(result, "M:Flows.Orders.Repeat(System.Collections.Generic.List{System.String})").Steps;
@@ -126,7 +126,7 @@ public class CSharpFlowTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject));
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
 
     // Then
     CodeStepInfo tryBlock = Assert.Single(FlowOf(result, "M:Flows.Orders.Guard").Steps);
@@ -146,7 +146,7 @@ public class CSharpFlowTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject));
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
 
     // Then
     IReadOnlyList<CodeStepInfo> steps = FlowOf(result, "M:Flows.Orders.Leave(System.Collections.Generic.List{System.String})").Steps;
@@ -162,7 +162,7 @@ public class CSharpFlowTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject));
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
 
     // Then
     IReadOnlyList<CodeStepInfo> steps = FlowOf(result, "M:Flows.Orders.Run").Steps;
@@ -179,7 +179,7 @@ public class CSharpFlowTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject));
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
 
     // Then
     CodeStepInfo decision = Assert.Single(FlowOf(result, "M:Flows.Orders.Run").Steps, step => step.Kind == FlowNodeKind.Decision);
@@ -194,7 +194,7 @@ public class CSharpFlowTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject));
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
 
     // Then
     IReadOnlyList<CodeStepInfo> steps = FlowOf(result, "M:Flows.Orders.Shape(System.Collections.Generic.List{System.String})").Steps;
@@ -222,7 +222,7 @@ public class CSharpFlowTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject));
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
 
     // Then
     IReadOnlyList<CodeStepInfo> total = FlowOf(result, "P:Flows.Stock.Total").Steps;
@@ -240,7 +240,7 @@ public class CSharpFlowTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject));
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
 
     // Then
     Assert.NotNull(result.Flows);
@@ -255,7 +255,7 @@ public class CSharpFlowTests
     CSharpCodeAdapter adapter = new CSharpCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject));
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
 
     // Then
     CodeStepInfo where = FlowOf(result, "M:Flows.Orders.Shape(System.Collections.Generic.List{System.String})").Steps[0];
@@ -271,8 +271,8 @@ public class CSharpFlowTests
     string project = samples.PathOf(FlowsProject);
 
     // When
-    CodeReadResult first = await adapter.Read(project);
-    CodeReadResult second = await adapter.Read(project);
+    CodeReadResult first = await adapter.Read(project, new RecordingProgress<CodeReadProgress>());
+    CodeReadResult second = await adapter.Read(project, new RecordingProgress<CodeReadProgress>());
 
     // Then
     IEnumerable<string> firstKeys = first.Flows!.SelectMany(flow => AllStepsOf(flow.Steps)).Select(step => step.Key);

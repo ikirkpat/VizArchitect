@@ -733,7 +733,7 @@ public class OpenSystemApiTests
     api.Changed += (sender, args) => changedCount++;
 
     // When
-    await api.GenerateCode(new[] { new BuildUnitRef(OrdersId, apiId) });
+    await api.GenerateCode(new[] { new BuildUnitRef(OrdersId, apiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     Assert.Equal(1, changedCount);
@@ -751,7 +751,7 @@ public class OpenSystemApiTests
     api.AddComponent(OrdersId, "Orders", null);
 
     // When / Then
-    await Assert.ThrowsAsync<DomainRuleException>(() => api.GenerateCode(new[] { new BuildUnitRef(OrdersId, ItemId.Parse("nope")) }));
+    await Assert.ThrowsAsync<DomainRuleException>(() => api.GenerateCode(new[] { new BuildUnitRef(OrdersId, ItemId.Parse("nope")) }, new RecordingProgress<GenerationProgressDto>()));
   }
 
   [Fact]
@@ -767,7 +767,7 @@ public class OpenSystemApiTests
     api.AddBuildUnit(OrdersId, apiId, "Orders API", null, CodePath.Parse("Api.csproj"), adapter.Id);
 
     // When
-    Task run = api.GenerateCode(new[] { new BuildUnitRef(OrdersId, apiId) });
+    Task run = api.GenerateCode(new[] { new BuildUnitRef(OrdersId, apiId) }, new RecordingProgress<GenerationProgressDto>());
     bool isGeneratingDuring = api.IsGenerating;
     adapter.Gate.SetResult();
     await run;
@@ -1222,7 +1222,7 @@ public class OpenSystemApiTests
     api.Changed += (sender, args) => changedCount++;
 
     // When
-    await api.RefreshAllCode();
+    await api.RefreshAllCode(new RecordingProgress<GenerationProgressDto>());
 
     // Then
     Assert.Equal(1, changedCount);

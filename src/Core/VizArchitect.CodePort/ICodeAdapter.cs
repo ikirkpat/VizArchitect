@@ -19,5 +19,9 @@ public interface ICodeAdapter
   /// <see cref="CodeReadResult.Problem"/> says why instead, written for the user.
   /// </summary>
   /// <param name="projectFilePath">The full path of the project file to read.</param>
-  Task<CodeReadResult> Read(string projectFilePath);
+  /// <param name="progress">
+  /// Told each stage as it starts and each member as it's reached, on the thread the read runs on,
+  /// in order.
+  /// </param>
+  Task<CodeReadResult> Read(string projectFilePath, IProgress<CodeReadProgress> progress);
 }

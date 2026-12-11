@@ -409,7 +409,7 @@ public class OpenSystemApiPlanTests
     api.StartPlan(PlanId, "Add payments", null, Links);
 
     // When
-    await api.GenerateCode(new[] { new BuildUnitRef(Orders, ApiId) });
+    await api.GenerateCode(new[] { new BuildUnitRef(Orders, ApiId) }, new RecordingProgress<GenerationProgressDto>());
 
     // Then
     Assert.NotNull(openSystem.System.BuildUnitWithId(Orders, ApiId).Code);

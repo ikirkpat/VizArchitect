@@ -430,7 +430,8 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   `MethodFlowFor`, `LinkTargetsFor`, `CodeMoveTargetsFor` or `CodeMoveCheckFor` through `MapActivity.RunInBackground` (which uses `IBackgroundRunner`,
   `Task.Run` in the app), and applies the result back on the UI thread, only if no newer reload
   started meanwhile. Commands check `IsBusy` in their `CanExecute`. Code generation keeps its own
-  busy overlay (`IsGenerating`).
+  busy overlay (`IsGenerating`), which shows `GenerationProgressViewModel`: it keeps only the
+  latest progress report from Core and posts at most one update at a time to the UI thread.
 - **Every write runs in the background, through `MapActivity`.** Do as much work as possible off
   the UI thread, so the UI never blocks. A write to the open system is built on the UI thread from
   what the screen shows (copy the field values first), then run with

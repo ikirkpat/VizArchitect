@@ -578,14 +578,14 @@ public static class CliText
 
   /// <summary>Describes <c>code generate</c>.</summary>
   public const string CodeGenerateCommand =
-    "Generate (or refresh) build units' code, and every build unit it uses that was never generated, and save.";
+    "Generate (or refresh) build units' code, and every build unit it uses that was never generated, and save. Writes progress lines to standard error while it reads.";
 
   /// <summary>Describes <c>code generate</c>'s argument.</summary>
   public const string BuildUnitsArgument = "The build units to generate, each written build-unit:<component>/<id>.";
 
   /// <summary>Describes <c>code refresh-all</c>.</summary>
   public const string CodeRefreshAllCommand =
-    "Generate (or refresh) every build unit with a language adapter and a code path, and save.";
+    "Generate (or refresh) every build unit with a language adapter and a code path, and save. Writes progress lines to standard error while it reads.";
 
   /// <summary>Describes <c>code grouping</c>.</summary>
   public const string CodeGroupingCommand = "Set how code is grouped on the map, and save.";
@@ -1345,4 +1345,28 @@ public static class CliText
 
   /// <summary>Describes a listed thread's <c>lastReplyBy</c> field.</summary>
   public const string ThreadLastReplyByField = "Who wrote the last reply; left out with none.";
+
+  /// <summary>A progress log line for a stage with no member total: {0} the build unit's number, {1} the run's total, {2} its name, {3} the stage.</summary>
+  public const string ProgressStageLineFormat = "[{0}/{1}] {2} · {3}";
+
+  /// <summary>A progress log line for a stage that goes member by member, as it starts: as <see cref="ProgressStageLineFormat"/>, then {4} the stage's member total.</summary>
+  public const string ProgressStageTotalLineFormat = "[{0}/{1}] {2} · {3} ({4})";
+
+  /// <summary>A progress log line for a member reached: as <see cref="ProgressStageLineFormat"/>, then {4} its number, {5} the stage's total, {6} its name.</summary>
+  public const string ProgressMemberLineFormat = "[{0}/{1}] {2} · {3} · {4}/{5} {6}";
+
+  /// <summary>The stage while a build unit's project is loaded and compiled.</summary>
+  public const string LoadingProjectStage = "Loading project…";
+
+  /// <summary>The stage while a build unit's types and members are read.</summary>
+  public const string ReadingMembersStage = "Reading members";
+
+  /// <summary>The stage while the calls between members are found.</summary>
+  public const string FindingCallsStage = "Finding calls";
+
+  /// <summary>The stage while inheritance and implementations are found.</summary>
+  public const string FindingInheritanceStage = "Finding inheritance";
+
+  /// <summary>The stage while each member's method flow is read.</summary>
+  public const string ReadingMethodFlowsStage = "Reading method flows";
 }

@@ -16,17 +16,16 @@ internal sealed class FlowReader
   }
 
   /// <summary>The flows of the shown members of these types that have code.</summary>
-  public IReadOnlyList<CodeFlowInfo> FlowsOf(IEnumerable<INamedTypeSymbol> shownTypes)
+  /// <param name="shownTypes">The project's shown types.</param>
+  /// <param name="progress">Told each shown member as it's reached, with code or not.</param>
+  public IReadOnlyList<CodeFlowInfo> FlowsOf(IEnumerable<INamedTypeSymbol> shownTypes, ReadProgress progress)
   {
     List<CodeFlowInfo> flows = new List<CodeFlowInfo>();
     foreach (INamedTypeSymbol type in shownTypes)
     {
-      IEnumerable<ISymbol> members = type.GetMembers()
-        .Where(member => member is not INamedTypeSymbol)
-        .Where(Visibility.IsShown);
-
-      foreach (ISymbol member in members)
+      foreach (ISymbol member in SymbolReader.ShownMembersOf(type))
       {
+        progress.Reached(member);
         SyntaxNode? body = BodyOf(member);
         if (body is not null)
         {

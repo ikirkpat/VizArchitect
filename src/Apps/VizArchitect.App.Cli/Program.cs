@@ -31,6 +31,6 @@ public static class Program
       Environment.GetEnvironmentVariable,
       docsFolder);
 
-    return await tree.Run(args, Console.Out);
+    return await tree.Run(args, Console.Out, Console.Error);
   }
 }

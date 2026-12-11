@@ -5,7 +5,8 @@ namespace VizArchitect.App.Cli.Tests;
 
 /// <summary>
 /// Runs the command-line app's command tree over a <see cref="FakeSystemSessions"/>, a working
-/// folder and a scripted environment, and captures what it printed and its exit code.
+/// folder and a scripted environment, and captures what it printed, what it logged and its exit
+/// code.
 /// </summary>
 public sealed class CliRun
 {
@@ -51,11 +52,12 @@ public sealed class CliRun
   public async Task<CliAnswer> Run(params string[] args)
   {
     StringWriter output = new StringWriter();
+    StringWriter log = new StringWriter();
     CommandTree tree = new CommandTree(Sessions, WorkingFolder, ReadEnvironment, DocsFolder);
 
-    int exitCode = await tree.Run(args, output);
+    int exitCode = await tree.Run(args, output, log);
 
-    return new CliAnswer(exitCode, output.ToString());
+    return new CliAnswer(exitCode, output.ToString(), log.ToString());
   }
 
   private string? ReadEnvironment(string name) => environment.GetValueOrDefault(name);
