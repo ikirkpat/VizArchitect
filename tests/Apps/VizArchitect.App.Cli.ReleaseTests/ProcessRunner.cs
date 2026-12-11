@@ -6,8 +6,13 @@ namespace VizArchitect.App.Cli.ReleaseTests;
 /// What a finished program printed and how it ended.
 /// </summary>
 /// <param name="ExitCode">The program's exit code.</param>
-/// <param name="Output">Everything it wrote to standard output and standard error, in that order.</param>
-public sealed record ProcessResult(int ExitCode, string Output);
+/// <param name="StandardOutput">Everything it wrote to standard output.</param>
+/// <param name="StandardError">Everything it wrote to standard error.</param>
+public sealed record ProcessResult(int ExitCode, string StandardOutput, string StandardError)
+{
+  /// <summary>Everything it wrote to standard output and standard error, in that order.</summary>
+  public string Output => StandardOutput + StandardError;
+}
 
 /// <summary>
 /// Runs a program to the end and collects what it printed, for tests that drive a real build or a
@@ -33,7 +38,8 @@ public static class ProcessRunner
     Task<string> standardError = process.StandardError.ReadToEndAsync();
     await process.WaitForExitAsync();
 
-    string output = await standardOutput + await standardError;
-    return new ProcessResult(process.ExitCode, output);
+    string output = await standardOutput;
+    string error = await standardError;
+    return new ProcessResult(process.ExitCode, output, error);
   }
 }

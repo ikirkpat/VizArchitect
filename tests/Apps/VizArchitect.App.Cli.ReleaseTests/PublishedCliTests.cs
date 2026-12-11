@@ -46,9 +46,10 @@ public class PublishedCliTests
 
       // Then
       Assert.True(generate.ExitCode == 0, generate.Output);
-      JsonElement buildUnit = FirstBuildUnit(generate.Output);
+      JsonElement buildUnit = FirstBuildUnit(generate.StandardOutput);
       Assert.False(buildUnit.TryGetProperty("codeProblem", out JsonElement problem), problem.ToString());
       Assert.True(buildUnit.TryGetProperty("lastGeneratedAt", out _), generate.Output);
+      Assert.Contains("[1/1] Hello · Loading project…", generate.StandardError);
     }
     finally
     {
