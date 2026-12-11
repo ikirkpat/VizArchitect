@@ -45,7 +45,8 @@ public sealed partial class MapCanvas
 
   /// <summary>
   /// The source point icons shown beside the hovered box, in map units. None while linking, and
-  /// none on a folded box's line: no line ever ends at one, and code links can't be drawn by hand.
+  /// none on a code box's line in a folded box, since code links can't be drawn by hand. An item's
+  /// line, such as a build unit's, shows its icons as its box would.
   /// </summary>
   public IReadOnlyList<ShownIcon> ShownIcons
   {
@@ -56,7 +57,7 @@ public sealed partial class MapCanvas
         return Array.Empty<ShownIcon>();
       }
 
-      if (current.Placements.IsLabelLine(hoveredBox.Key))
+      if (current.Placements.IsLabelLine(hoveredBox.Key) && hoveredBox.Id is null)
       {
         return Array.Empty<ShownIcon>();
       }

@@ -72,7 +72,7 @@
 
 :FoldedBox a owl:Class ;
     rdfs:label "Folded Box" ;
-    rdfs:comment "One box drawn on a code level in place of a run of open boxes that each show only the next, listing each level on its own indented line and showing the last level's contents." .
+    rdfs:comment "One box drawn on a code level or a component's level in place of a run of open boxes that each show only the next, listing each level on its own indented line and showing the last level's contents." .
 
 :Member a owl:Class ;
     rdfs:label "Member" ;

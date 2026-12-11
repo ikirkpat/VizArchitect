@@ -21,6 +21,7 @@ public class FoldTests
   private static readonly CodeOwnerRef Api = CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("api"));
   private static readonly CodeBoxRef ApiBox = CodeBoxRef.ForOwner(Api);
   private static readonly CodeScopeRef ApiScope = CodeScopeRef.ForBox(ApiBox);
+  private const string ApiKey = "api";
   private static readonly CodeBoxRef Core = CodeBoxRef.ForNode(Api, CodeKey.Parse("N:Core"));
   private static readonly CodeBoxRef MiRead = CodeBoxRef.ForNode(Api, CodeKey.Parse("N:Core.MiRead"));
   private static readonly CodeBoxRef Storage = CodeBoxRef.ForNode(Api, CodeKey.Parse("N:Core.MiRead.Storage"));
@@ -50,23 +51,50 @@ public class FoldTests
   }
 
   [AvaloniaFact]
-  public void ComponentLevel_OpenBoxWithOneOpenChild_DoesNotFold()
+  public void ComponentLevel_OpenBuildUnitWithOneOpenChild_FoldsWithItsCode()
   {
     // Given
-    MainWindowViewModel viewModel = NewSystemWithApi(out MainWindow window, out FakeOpenSystem openSystem);
-    openSystem.AnswerCodeMap(request => ComponentMap(request));
+    MapCanvas canvas = ShowComponentLevel(out _);
 
     // When
-    viewModel.Map!.OpenComponent(OrdersId);
-    Dispatcher.UIThread.RunJobs();
-    window.UpdateLayout();
+    IReadOnlyDictionary<string, Rect> spots = canvas.LaidOutBoxes;
 
     // Then
-    MapCanvas canvas = CanvasOf(window);
-    Rect core = canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(Core)];
-    Rect miRead = canvas.LaidOutBoxes[MapBoxViewModel.KeyOf(MiRead)];
-    Assert.True(core.Contains(miRead));
-    Assert.True(core.Height > NestedBoxLayout.LabelLineHeight);
+    Rect storage = spots[MapBoxViewModel.KeyOf(Storage)];
+    Rect apiLine = canvas.LabelLineSpotOf(ApiKey)!.Value;
+    Rect coreLine = canvas.LabelLineSpotOf(MapBoxViewModel.KeyOf(Core))!.Value;
+    Assert.Equal(storage.TopLeft, apiLine.TopLeft);
+    Assert.Equal(apiLine.Bottom, coreLine.Top);
+  }
+
+  [AvaloniaFact]
+  public void ComponentLevel_FoldedBuildUnit_ShowsItsStatusOnItsTallerLine()
+  {
+    // Given
+    MapCanvas canvas = ShowComponentLevel(out _);
+
+    // When
+    Rect apiLine = canvas.LabelLineSpotOf(ApiKey)!.Value;
+    Rect status = canvas.LabelLineStatusSpotOf(ApiKey)!.Value;
+
+    // Then
+    Assert.Equal(NestedBoxLayout.LabelLineHeight + NestedBoxLayout.StatusLineHeight, apiLine.Height);
+    Assert.True(apiLine.Contains(status));
+    Assert.True(status.Top >= apiLine.Top + NestedBoxLayout.LabelLineHeight);
+  }
+
+  [AvaloniaFact]
+  public void ComponentLevel_HoverOverAFoldedBuildUnitsLine_ShowsItsIcons()
+  {
+    // Given
+    MapCanvas canvas = ShowComponentLevel(out MainWindow window);
+    Rect apiLine = canvas.LabelLineSpotOf(ApiKey)!.Value;
+
+    // When
+    MoveTo(window, canvas, apiLine.Center);
+
+    // Then
+    Assert.NotEmpty(canvas.ShownIcons);
   }
 
   [AvaloniaFact]
@@ -545,6 +573,17 @@ public class FoldTests
     viewModel = NewSystemWithApi(out window, out FakeOpenSystem openSystem);
     openSystem.AnswerCodeMap(mapFor);
     viewModel.Map!.OpenCode(ApiScope);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    return CanvasOf(window);
+  }
+
+  // The Orders component's level, with its API build unit open, holding the Core chain.
+  private static MapCanvas ShowComponentLevel(out MainWindow window)
+  {
+    MainWindowViewModel viewModel = NewSystemWithApi(out window, out FakeOpenSystem openSystem);
+    openSystem.AnswerCodeMap(request => ComponentMap(request));
+    viewModel.Map!.OpenComponent(OrdersId);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();
     return CanvasOf(window);

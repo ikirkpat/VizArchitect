@@ -121,7 +121,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
   /// <summary>
   /// Whether the map folds a run of expanded boxes that each show only the next into one box.
-  /// Only code levels do.
+  /// Only levels that show code do: code levels and component levels.
   /// </summary>
   public virtual bool FoldsBoxes => false;
 

@@ -72,7 +72,25 @@ public partial class MapCanvas
     }
 
     int index = chain.IndexOf(boxKey);
-    return NestedBoxLayout.LabelLineIn(whole, index);
+    return NestedBoxLayout.LabelLineIn(whole, chain, index);
+  }
+
+  /// <summary>
+  /// Where a level's status is drawn on its line in a folded box's header, under its name, in map
+  /// units, or null when the box isn't a level of a folded box or has no status.
+  /// </summary>
+  public Rect? LabelLineStatusSpotOf(string boxKey)
+  {
+    MapBoxViewModel? box = BoxWithKey(boxKey);
+    Rect? line = LabelLineSpotOf(boxKey);
+    if (box?.StatusText is null || line is null)
+    {
+      return null;
+    }
+
+    FormattedText status = StatusText(box.StatusText);
+    Point origin = LabelLineStatusOrigin(box, line.Value);
+    return new Rect(origin, new Size(status.WidthIncludingTrailingWhitespace, status.Height));
   }
 
   /// <summary>
@@ -148,6 +166,7 @@ public partial class MapCanvas
     }
 
     context.DrawText(texts.Name, texts.NameOrigin);
+    DrawLabelLineStatus(context, box, line);
     DrawToggle(context, box);
     foreach (ShownBadge badge in BadgesOf(box))
     {
@@ -183,32 +202,57 @@ public partial class MapCanvas
     return LookOf(box.Key, box);
   }
 
-  // A line's text: its kind label in small type, then its name, on one line, centered in it.
+  // A level's status, such as when a build unit's code was last generated, under its name.
+  private static void DrawLabelLineStatus(DrawingContext context, MapBoxViewModel box, Rect line)
+  {
+    if (box.StatusText is null)
+    {
+      return;
+    }
+
+    FormattedText status = StatusText(box.StatusText);
+    context.DrawText(status, LabelLineStatusOrigin(box, line));
+  }
+
+  // A line's status starts under its name's text, in the room below its name row.
+  private static Point LabelLineStatusOrigin(MapBoxViewModel box, Rect line)
+  {
+    LabelLineText texts = LabelLineTexts(box, line);
+    double nameRowBottom = line.Top + NestedBoxLayout.LabelLineHeight;
+    return new Point(texts.Origin.X, nameRowBottom);
+  }
+
+  // A line's text: its kind label in small type, then its name, on one row, centered in the row.
+  // The row is the line's top; a level with a status has it in the room below.
   private static LabelLineText LabelLineTexts(MapBoxViewModel box, Rect line)
   {
     FormattedText name = LineText(box.Name, FontSize, TextColor);
     FormattedText? kindLabel = box.KindLabel is null ? null : LineText(box.KindLabel, KindLabelFontSize, KindLabelColor);
     Point origin = new Point(line.Left + BoxCornerRadius, line.Top);
+    double rowCenter = NameRowOf(line).Center.Y;
 
     double nameLeft = origin.X;
     Point kindLabelOrigin = origin;
     if (kindLabel is not null)
     {
-      kindLabelOrigin = new Point(origin.X, line.Center.Y - (kindLabel.Height / 2));
+      kindLabelOrigin = new Point(origin.X, rowCenter - (kindLabel.Height / 2));
       nameLeft = origin.X + kindLabel.WidthIncludingTrailingWhitespace + LabelLineKindGap;
     }
 
-    Point nameOrigin = new Point(nameLeft, line.Center.Y - (name.Height / 2));
+    Point nameOrigin = new Point(nameLeft, rowCenter - (name.Height / 2));
     double end = nameOrigin.X + name.WidthIncludingTrailingWhitespace;
     return new LabelLineText(origin, kindLabel, kindLabelOrigin, name, nameOrigin, end);
   }
 
-  // Where a level's toggle goes on its line: at its right end, centered in it.
+  // Where a level's toggle goes on its line: at the right end of its name row, centered in it.
   private static Rect ToggleOnLine(Rect line)
   {
-    double top = line.Center.Y - (ToggleSize / 2);
+    double top = NameRowOf(line).Center.Y - (ToggleSize / 2);
     return new Rect(line.Right - ToggleInset - ToggleSize, top, ToggleSize, ToggleSize);
   }
+
+  // The top of a level's line, where its kind label, name, toggle and badges go.
+  private static Rect NameRowOf(Rect line) => new Rect(line.Left, line.Top, line.Width, NestedBoxLayout.LabelLineHeight);
 
   // One line's text, and where each part of it is drawn.
   private sealed record LabelLineText(

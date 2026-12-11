@@ -5,7 +5,7 @@ flowchart LR
   Architect([Architect]) --> Desktop
   subgraph Desktop[VizArchitect.App.Desktop CHANGED]
     subgraph VM[View models]
-      Level[MapLevelViewModel: FoldsBoxes NEW; CodeLevelViewModel: true]
+      Level[MapLevelViewModel: FoldsBoxes NEW; CodeLevelViewModel and ComponentLevelViewModel: true]
       Boxes[Boxes, Lines, Selection, menus: unchanged, by key]
     end
     subgraph Map[Map control and Map/ math]
@@ -32,7 +32,7 @@ change. Nothing is saved.
   boxes hidden by Hide or Diffs Only, so the count follows the request (1.1). "Drawn" is
   `Level.Lines`, already without lines taken off by Hide All Connections. A chain is a run of such
   folds: Core → MiRead → Storage. The canvas runs the rule only when `Level.FoldsBoxes` (true on
-  code levels).
+  code levels and component levels).
 - **When it's worked out again.** Every time the canvas lays the level out: when the boxes change
   (expand, collapse, hide, show, Diffs Only, View toggles, grouping, plan and code reloads, as today)
   and, new, when the lines change. A drop that adds a plan item comes back as a reload, so it's

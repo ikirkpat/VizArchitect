@@ -31,11 +31,23 @@
 > also, right now, there's no padding between nested nodes and their groups header box. Add
 > padding there like what's around the sides and bottom.
 
+**Feedback folded in (2026-12-11):**
+
+> Make the component level fold code inside open build units. [...] I want build units to be
+> included in the fold. Keep all the details in it, just include it in the fold. Yeah that means
+> the header's line for the build unit will be taller than the namespaces. That's fine.
+
+A component's level folds too: an open build unit whose only shown child is an open namespace or
+folder folds with it, and so on down. The build unit's label line keeps all its details: its name,
+its badges, its toggle, its link icons on hover, and its status ("Generated …" or "Never
+generated") under its name, so its line is taller than the code levels' lines. As everywhere, a
+build unit a drawn line ends at stays apart. This replaces "a component's level never folds" below.
+
 **Absolute terms (clarified 2026-12-07):**
 
-- "If an expanded group is **only** rendered with 1 node": this applies on **code levels only**:
-  open boxes on a build unit's code level (OQ2). The world view, the System level, a component's
-  level and the method flow never fold.
+- "If an expanded group is **only** rendered with 1 node": this applies on **levels that show
+  code**: open boxes on a build unit's code level (OQ2), and on a component's level (feedback of
+  2026-12-11). The world view, the System level and the method flow never fold.
 - "rendered with **1 node**": counts only what's **shown right now**. Children left off by Hide,
   Diffs Only or a View toggle don't count, so hiding or showing a child can start or undo a fold.
 - An open box folds only into an **open** only child. If the only child is closed, or has nothing
@@ -50,7 +62,7 @@ of a chain keeps only that level apart (OQ4); only palette drops target a label 
 **Scope:** how open boxes on a code level are drawn when each shows only one open box, and how the
 user works with each level of such a folded box (clicking it, palette drops onto it, its menu); plus a
 gap between every open box's header and the boxes inside it. Only the desktop app's map changes.
-Not in scope: folding on the world view, System and component levels, or the method flow; the
+Not in scope: folding on the world view and System level, or the method flow; the
 command-line app's reads; anything saved.
 
 **Words used here:**
@@ -96,7 +108,8 @@ command-line app's reads; anything saved.
       types, and the boxes of another owned build unit or an external package shown on that level,
       with the code inside them (OQ2). For example, an external package whose only shown child is
       an open namespace folds with it. Package groups don't fold. Nothing folds on the world view,
-      the System level, a component's level, or the method flow. **C**
+      the System level, or the method flow. A component's level folds the same way, its own build
+      units included (feedback of 2026-12-11). **C**
    5. **Is the fold saved anywhere?**
       No. It's only how the map is drawn, worked out each time the level is drawn, like box
       positions today. Nothing changes in the system or the plan. **C**
@@ -195,7 +208,7 @@ selection box, Hide, Diffs Only, the View toggles, the gap inside an open box.
 - Relationships: a Folded Box stands for a chain of open Namespaces, Code Folders, Code Files,
   Types, Build Units and External Packages on a Build Unit's code level, and holds the last
   level's shown children.
-- Policies: a box folds **only if** it's open, on a code level, not a Package Group, and its only
+- Policies: a box folds **only if** it's open, on a code level or a component's level, not a Package Group, and its only
   shown child is an open box; **only** shown children count; a box that a line ends at **never**
   joins the level above or takes in the level below, but the levels above and below it still can;
   nothing is saved.

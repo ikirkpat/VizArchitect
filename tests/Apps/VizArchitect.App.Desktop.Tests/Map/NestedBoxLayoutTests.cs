@@ -198,6 +198,26 @@ public class NestedBoxLayoutTests
   }
 
   [Fact]
+  public void Layout_FoldedChainWithABuildUnit_GivesTheBuildUnitATallerLineForItsStatus()
+  {
+    // Given
+    MapBoxViewModel shop = Expanded("N:Shop", Leaf("T:Order"), Leaf("T:Cart"));
+    MapBoxViewModel api = BuildUnitShowing(shop);
+    NestedBoxLayout layout = new NestedBoxLayout();
+    layout.UseFolds(new HashSet<string> { api.Key });
+
+    // When
+    IReadOnlyDictionary<string, Rect> spots = layout.Layout(new[] { api });
+
+    // Then
+    Rect apiLine = spots[api.Key];
+    double apiLineHeight = NestedBoxLayout.LabelLineHeight + NestedBoxLayout.StatusLineHeight;
+    Assert.Equal(apiLineHeight, apiLine.Height);
+    Assert.Equal(apiLineHeight + NestedBoxLayout.LabelLineHeight, layout.HeaderHeightOf(shop));
+    Assert.Equal(apiLine.Bottom, NestedBoxLayout.LabelLineIn(spots[shop.Key], layout.FoldedChainOf(shop.Key)!, 1).Top);
+  }
+
+  [Fact]
   public void HeaderHeightOf_FoldedChainLastLevel_HasOneLabelLinePerLevel()
   {
     // Given
@@ -257,6 +277,16 @@ public class NestedBoxLayoutTests
     CodeBoxDto[] childDtos = children.Select(DtoOf).ToArray();
     CodeBoxDto box = new CodeBoxDto(CodeBoxRef.ForNode(Api, CodeKey.Parse(key)), key, "«x»", CodeNodeKind.Type, CodeOwnership.Viewed, true, true, false, childDtos, null, null, false, baseTypes);
     return MapBoxViewModel.ForCode(box);
+  }
+
+  // An open build unit's box, as a component's level draws it: with its status, holding a box.
+  private static MapBoxViewModel BuildUnitShowing(MapBoxViewModel child)
+  {
+    BoxStatus status = new BoxStatus("Never generated", null, false);
+    MapBoxViewModel buildUnit = new MapBoxViewModel(ItemId.Parse("api"), "Orders API", status: status);
+    CodeBoxDto childCode = DtoOf(child);
+    CodeBoxDto code = new CodeBoxDto(CodeBoxRef.ForOwner(Api), "Orders API", "«build unit»", null, CodeOwnership.Viewed, true, true, false, new[] { childCode }, null, null, false);
+    return buildUnit.WithCode(code);
   }
 
   private static CodeBoxDto DtoOf(MapBoxViewModel box)

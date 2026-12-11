@@ -32,6 +32,12 @@ public sealed class NestedBoxLayout
   /// <summary>The room for one level's line in a folded box's header: its kind label and name.</summary>
   public const double LabelLineHeight = 22;
 
+  /// <summary>
+  /// The extra room on a level's line in a folded box's header for its status, under its name,
+  /// such as when a build unit's code was last generated.
+  /// </summary>
+  public const double StatusLineHeight = 16;
+
   /// <summary>How much further right each level's line in a folded box's header starts.</summary>
   public const double LabelIndent = 16;
 
@@ -93,12 +99,27 @@ public sealed class NestedBoxLayout
   /// each indented one step more than the one above, to the box's right edge.
   /// </summary>
   /// <param name="box">The whole folded box.</param>
+  /// <param name="chain">The levels the folded box stands for.</param>
   /// <param name="index">The level's place in its chain, from the top level at 0.</param>
-  public static Rect LabelLineIn(Rect box, int index)
+  public static Rect LabelLineIn(Rect box, FoldedChain chain, int index)
   {
     double indent = index * LabelIndent;
-    double top = box.Top + (index * LabelLineHeight);
-    return new Rect(box.Left + indent, top, box.Width - indent, LabelLineHeight);
+    double top = box.Top + chain.LineOffsetOf(index);
+    return new Rect(box.Left + indent, top, box.Width - indent, chain.LineHeights[index]);
+  }
+
+  /// <summary>
+  /// How tall a level's line is in a folded box's header: room for its kind label and name, and
+  /// for its status under them when it has one.
+  /// </summary>
+  public static double LabelLineHeightOf(MapBoxViewModel level)
+  {
+    if (level.StatusText is null)
+    {
+      return LabelLineHeight;
+    }
+
+    return LabelLineHeight + StatusLineHeight;
   }
 
   /// <summary>
@@ -166,7 +187,7 @@ public sealed class NestedBoxLayout
       return HeaderHeight + baseTypesHeight;
     }
 
-    return (chain.Keys.Count * LabelLineHeight) + baseTypesHeight;
+    return chain.LinesHeight + baseTypesHeight;
   }
 
   /// <summary>
@@ -229,15 +250,18 @@ public sealed class NestedBoxLayout
     }
 
     List<string> keys = new List<string>();
+    List<double> lineHeights = new List<double>();
     MapBoxViewModel level = box;
     while (foldedKeys.Contains(level.Key) && level.Children.Count == 1)
     {
       keys.Add(level.Key);
+      lineHeights.Add(LabelLineHeightOf(level));
       level = level.Children[0];
     }
 
     keys.Add(level.Key);
-    FoldedChain chain = new FoldedChain(keys);
+    lineHeights.Add(LabelLineHeightOf(level));
+    FoldedChain chain = new FoldedChain(keys, lineHeights);
     foreach (string key in keys)
     {
       chains[key] = chain;
@@ -257,7 +281,7 @@ public sealed class NestedBoxLayout
 
     for (int index = 0; index < chain.Keys.Count - 1; index++)
     {
-      spots[chain.Keys[index]] = LabelLineIn(whole, index);
+      spots[chain.Keys[index]] = LabelLineIn(whole, chain, index);
     }
   }
 

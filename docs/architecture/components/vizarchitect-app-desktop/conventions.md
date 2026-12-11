@@ -93,11 +93,12 @@ files it reads and writes through `VizArchitect.Core`.
   each step: World › system › component › build unit › namespace › type. A box with contents can
   also be expanded in place (Expand in its menu, its +/− toggle, or Ctrl+E), showing its contents
   inside it; several can be, and inside each other. Expanded boxes are screen state.
-  On a code level, an expanded box whose only shown box is itself expanded, with something shown
-  inside, folds into it: the two (and any more down the run) are drawn as one box whose header
+  On a code level or a component's level, an expanded box whose only shown box is itself
+  expanded, with something shown inside, folds into it: the two (and any more down the run) are drawn as one box whose header
   lists each level on its own line, indented one step per level, with the last level's contents
   inside. Hidden boxes don't count. A box a drawn line starts or ends at never folds, and package
-  groups don't. Each label line takes clicks, right-clicks, double-clicks, toggles, palette drops,
+  groups don't. A build unit's label line is taller: its status sits under its name, and it shows
+  its link icons on hover; code boxes' lines show none. Each label line takes clicks, right-clicks, double-clicks, toggles, palette drops,
   Find and the selection box as its level's own box; dragging one moves the whole box. Folds are
   worked out again each time the level is laid out, and never saved.
 - **Boxes can be hidden to narrow the focus.** Hide in any box's menu, or Ctrl+H (Cmd+H), takes
@@ -400,8 +401,9 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   `NestedBoxLayout` places an expanded box's children inside it, keeping each child's spot inside
   its box and laying out new children with `GroupLayout`. `BoxFolding` works out which expanded
   boxes fold into their only child, from the level's shown boxes and lines, each time the canvas
-  lays out a level whose `MapLevelViewModel.FoldsBoxes` is true (code levels); `NestedBoxLayout`
-  lays out each run (`FoldedChain`) as one box, giving the last level the whole box and each level
+  lays out a level whose `MapLevelViewModel.FoldsBoxes` is true (code and component levels); `NestedBoxLayout`
+  lays out each run (`FoldedChain`, with each level's line height: taller for a level with a
+  status) as one box, giving the last level the whole box and each level
   above it its label line as its spot, so hit-testing finds a level by its line. View models don't
   know about folds. `FlowTreeLayout` lays out a method flow
   as a tree by its nodes' paths, with room for each class frame.
