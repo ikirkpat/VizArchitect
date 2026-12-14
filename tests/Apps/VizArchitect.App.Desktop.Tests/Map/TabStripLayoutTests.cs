@@ -30,7 +30,8 @@ public class TabStripLayoutTests
 
     // Then
     Assert.All(tabs, tab => Assert.Equal(100, tab.Width));
-    Assert.Equal(400, TabStripLayout.PlusRect(4, width).X);
+    Rect plus = TabStripLayout.PlusRect(4, width);
+    Assert.Equal(400, plus.X);
   }
 
   [Fact]
@@ -70,7 +71,8 @@ public class TabStripLayoutTests
 
     // Then
     Assert.True(tab.Contains(close));
-    Assert.Equal(tab.Right - TabStripLayout.Padding, close.Right);
+    double expectedRight = tab.Right - TabStripLayout.Padding;
+    Assert.Equal(expectedRight, close.Right);
     Assert.Equal(tab.Center.Y, close.Center.Y);
   }
 
@@ -79,9 +81,10 @@ public class TabStripLayoutTests
   {
     // Given
     IReadOnlyList<Rect> tabs = TabStripLayout.TabRects(3, 1000);
+    Point insideSecondTab = new Point(TabStripLayout.MaxTabWidth + 5, 10);
 
     // When
-    int? index = TabStripLayout.TabAt(tabs, new Point(TabStripLayout.MaxTabWidth + 5, 10));
+    int? index = TabStripLayout.TabAt(tabs, insideSecondTab);
 
     // Then
     Assert.Equal(1, index);

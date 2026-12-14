@@ -18,7 +18,9 @@ public class TabSlideTests
 
     // Then
     Assert.True(isMoving);
-    Assert.Equal(100 * TabSlide<string>.StepShare, slide.LeftOf("orders", 100), 3);
+    double expectedLeft = 100 * TabSlide<string>.StepShare;
+    double left = slide.LeftOf("orders", 100);
+    Assert.Equal(expectedLeft, left, 3);
   }
 
   [Fact]
