@@ -56,6 +56,7 @@ internal static class MapWindowDriver
 
     window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!.Command!.Execute(null);
     Dispatcher.UIThread.RunJobs();
+
     foreach (ItemId componentId in new[] { OrdersId, BillingId })
     {
       AddComponent(viewModel, dialogs, componentId.Value);
