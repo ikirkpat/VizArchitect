@@ -1755,9 +1755,11 @@ public abstract partial class MapLevelViewModel : ObservableObject
     Refill(connectionsShownTo, state.ConnectionsShownTo);
     Refill(connectionsShownFrom, state.ConnectionsShownFrom);
     Refill(connectionsShownBetween, state.ConnectionsShownBetween);
+
     NotifyHiddenBoxesChanged();
     ShowConnectionsToCommand.NotifyCanExecuteChanged();
     ShowConnectionsFromCommand.NotifyCanExecuteChanged();
+
     ReloadWhenShown();
   }
 
