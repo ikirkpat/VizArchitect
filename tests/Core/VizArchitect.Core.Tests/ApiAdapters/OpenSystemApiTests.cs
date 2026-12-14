@@ -1184,7 +1184,10 @@ public class OpenSystemApiTests
   {
     // Given
     OpenSystemApi api = ApiWithOrderInShopFile(out CodeOwnerRef owner, out CodeNode file);
-    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(owner)), Array.Empty<CodeBoxRef>(), false, Grouping: CodeGrouping.Folder);
+    CodeBoxRef ownerBox = CodeBoxRef.ForOwner(owner);
+    CodeScopeRef scope = CodeScopeRef.ForBox(ownerBox);
+    CodeBoxRef[] noOpenBoxes = Array.Empty<CodeBoxRef>();
+    CodeMapRequest request = new CodeMapRequest(scope, noOpenBoxes, false, Grouping: CodeGrouping.Folder);
 
     // When
     CodeMapDto map = api.CodeMapFor(request);
@@ -1200,7 +1203,8 @@ public class OpenSystemApiTests
   {
     // Given
     MethodFlow saveFlow = new MethodFlow(new[] { FlowStep.ForExit("0", "return", 10) });
-    CodeNode save = new CodeNode(CodeKey.Parse("M:Shop.Order.Save"), CodeNodeKind.Member, "«method»", "Save()", OrderTypeKey, OrderTypeKey, flow: saveFlow);
+    CodeKey saveKey = CodeKey.Parse("M:Shop.Order.Save");
+    CodeNode save = new CodeNode(saveKey, CodeNodeKind.Member, "«method»", "Save()", OrderTypeKey, OrderTypeKey, flow: saveFlow);
     OpenSystemApi api = ApiWithOrderInShopFile(out CodeOwnerRef owner, out _, save);
     CodeBoxRef member = CodeBoxRef.ForNode(owner, save.Key);
     MethodFlowRequest request = new MethodFlowRequest(member, Array.Empty<string>(), Array.Empty<string>(), true, false, Grouping: CodeGrouping.Folder);
@@ -1209,7 +1213,8 @@ public class OpenSystemApiTests
     MethodFlowDto flow = api.MethodFlowFor(request);
 
     // Then
-    Assert.Equal(new[] { "Orders API", "Order.cs", "Order", "Save()" }, flow.Path.Select(crumb => crumb.Name));
+    IEnumerable<string> crumbNames = flow.Path.Select(crumb => crumb.Name);
+    Assert.Equal(new[] { "Orders API", "Order.cs", "Order", "Save()" }, crumbNames);
   }
 
   // The Orders API holds type Shop.Order, in namespace Shop and file Order.cs, plus any members

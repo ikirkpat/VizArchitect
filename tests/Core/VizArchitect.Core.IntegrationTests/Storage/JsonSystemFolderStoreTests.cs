@@ -1224,9 +1224,12 @@ public class JsonSystemFolderStoreTests
     SoftwareSystem system = new SoftwareSystem(ShopId, "Shop", null);
     JsonSystemFolderStore store = new JsonSystemFolderStore();
     await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
-    JsonObject file = JsonNode.Parse(File.ReadAllText(temp.PathOf("shop.vas")))!.AsObject();
+    string systemFilePath = temp.PathOf("shop.vas");
+    string json = File.ReadAllText(systemFilePath);
+    JsonObject file = JsonNode.Parse(json)!.AsObject();
     file["codeGrouping"] = "folder";
-    File.WriteAllText(temp.PathOf("shop.vas"), file.ToJsonString());
+    string groupedJson = file.ToJsonString();
+    File.WriteAllText(systemFilePath, groupedJson);
 
     // When
     SoftwareSystem loaded = await store.Load(temp.Path);

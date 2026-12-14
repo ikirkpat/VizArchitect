@@ -229,10 +229,10 @@ public class OverlayMergeTests
   public void HasNodeNamedLike_MatchesFolderParent()
   {
     // Given
-    PlanEntry added = PlanEntry.For(
-      PlanItemRef.ForCode(ItemKind.Type, Api, CodeKey.Parse("T:Planned.Order")),
-      PlanEntryChange.Added,
-      Fields((PlanFields.Name, "Order"), (PlanFields.KindLabel, "«class»"), (PlanFields.Parent, "file:Orders/Order.cs")));
+    CodeKey orderKey = CodeKey.Parse("T:Planned.Order");
+    PlanItemRef order = PlanItemRef.ForCode(ItemKind.Type, Api, orderKey);
+    IReadOnlyDictionary<string, string?> fields = Fields((PlanFields.Name, "Order"), (PlanFields.KindLabel, "«class»"), (PlanFields.Parent, "file:Orders/Order.cs"));
+    PlanEntry added = PlanEntry.For(order, PlanEntryChange.Added, fields);
 
     SoftwareSystem actual = CodeMaps.CodeMapBuilderTests.SystemWithApiCode();
     Plan plan = PlanWith(added);

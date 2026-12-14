@@ -15,7 +15,8 @@ public class CodeNodeEntryTests
   {
     // Given
     SoftwareSystem system = CodeMapBuilderTests.SystemWithApiCode();
-    PlanItemRef order = PlanItemRef.ForCode(ItemKind.Type, Api, CodeKey.Parse("T:Shop.Orders.Order"));
+    CodeKey orderKey = CodeKey.Parse("T:Shop.Orders.Order");
+    PlanItemRef order = PlanItemRef.ForCode(ItemKind.Type, Api, orderKey);
     PlanEntry entry = PlanEntry.For(order, PlanEntryChange.Changed, new Dictionary<string, string?>());
 
     // When

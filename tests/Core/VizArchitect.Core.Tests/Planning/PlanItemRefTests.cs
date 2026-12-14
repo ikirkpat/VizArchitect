@@ -37,7 +37,9 @@ public class PlanItemRefTests
     PlanItemRef? parent = order.ParentOf(system);
 
     // Then
-    Assert.Equal(PlanItemRef.ForCode(ItemKind.Namespace, Api, CodeKey.Parse("N:Shop.Orders")), parent);
+    CodeKey namespaceKey = CodeKey.Parse("N:Shop.Orders");
+    PlanItemRef expected = PlanItemRef.ForCode(ItemKind.Namespace, Api, namespaceKey);
+    Assert.Equal(expected, parent);
   }
 
   [Fact]
