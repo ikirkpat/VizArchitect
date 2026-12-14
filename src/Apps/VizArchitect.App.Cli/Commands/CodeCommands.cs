@@ -8,8 +8,7 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.App.Cli.Commands;
 
 /// <summary>
-/// The <c>code</c> commands: reading build units' code, how it's grouped, and planning new code in
-/// a plan.
+/// The <c>code</c> commands: reading build units' code and planning new code in a plan.
 /// </summary>
 public sealed class CodeCommands
 {

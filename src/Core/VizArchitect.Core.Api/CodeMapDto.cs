@@ -6,7 +6,7 @@ namespace VizArchitect.Core.Api;
 /// </summary>
 /// <param name="Boxes">The top boxes; expanded ones hold theirs.</param>
 /// <param name="Lines">The lines between shown boxes, rolled up with counts.</param>
-/// <param name="Path">The way down to the level, in the system's grouping: build unit or package, then each node.</param>
+/// <param name="Path">The way down to the level, in the request's grouping: build unit or package, then each node.</param>
 public sealed record CodeMapDto(
   IReadOnlyList<CodeBoxDto> Boxes,
   IReadOnlyList<CodeLineDto> Lines,

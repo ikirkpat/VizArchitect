@@ -8,7 +8,7 @@ namespace VizArchitect.Core.Finding;
 /// Finds the system's components, build units and their code by part of a name, best match first:
 /// the more of a name the search covers, the better. Among equal matches, the level's own boxes
 /// come first, then the items inside them, then, when asked, everything else. Code follows the
-/// system's grouping. External packages aren't searched. Read only.
+/// grouping asked for. External packages aren't searched. Read only.
 /// </summary>
 public static class ItemFinder
 {

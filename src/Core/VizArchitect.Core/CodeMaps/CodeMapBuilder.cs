@@ -7,7 +7,7 @@ namespace VizArchitect.Core.CodeMaps;
 
 /// <summary>
 /// Works out what one code level of the map shows. Below a build unit, package or node: the
-/// scope's children in the system's grouping, boxes at the edge for far ends elsewhere in the same
+/// scope's children in the request's grouping, boxes at the edge for far ends elsewhere in the same
 /// build unit (a member shown as its nearest parent, never on its own), and the other build units and packages the level's links reach: closed, or holding
 /// only the nodes those links touch when expanded, each of those closed until it's expanded too. On a component's level: its build units, the packages their code
 /// uses, and build units of other components at the edge. Links are rolled up to the nearest shown

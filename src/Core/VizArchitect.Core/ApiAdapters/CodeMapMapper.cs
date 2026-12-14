@@ -14,9 +14,9 @@ namespace VizArchitect.Core.ApiAdapters;
 public static class CodeMapMapper
 {
   /// <summary>
-  /// What a request asks for, in Core's terms, with the system's grouping.
+  /// What a request asks for, in Core's terms.
   /// </summary>
-  public static CodeMapQuery ToQuery(CodeMapRequest request, CodeGrouping grouping)
+  public static CodeMapQuery ToQuery(CodeMapRequest request)
   {
     CodeScope scope = ToDomain(request.Scope);
     List<CodeBoxKey> expanded = request.Expanded.Select(ToDomain).ToList();
@@ -27,7 +27,7 @@ public static class CodeMapMapper
       scope,
       expanded,
       request.ShowsPlatformLibraries,
-      grouping,
+      request.Grouping,
       request.ShowsExternalPackages,
       request.ShowsOtherBuildUnits,
       collapsed);

@@ -123,7 +123,7 @@ public sealed partial class OpenSystemApi : IOpenSystem
   {
     ReadSnapshot read = snapshot;
     RequirePlanForDiffsOnly(read, request.DiffsOnly);
-    CodeMapQuery query = CodeMapMapper.ToQuery(request, request.Grouping);
+    CodeMapQuery query = CodeMapMapper.ToQuery(request);
     CodeMap map = CodeMapBuilder.Build(read.Shown, read.Index, query, read.MarkedNew, read.Planned);
     Planning.DiffFocusResult<CodeBoxKey>? focus = null;
     if (read.Planned is not null)
