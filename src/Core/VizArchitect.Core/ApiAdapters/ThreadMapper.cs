@@ -71,7 +71,8 @@ public static class ThreadMapper
     ThreadDto dto = ThreadOf(thread, appAuthor);
     List<NamedTargetDto> targets = thread.Place.Targets.Select(target => NamedTargetOf(target, shown)).ToList();
     string? insideName = thread.Place.Inside is null ? null : PlanItemNames.Of(thread.Place.Inside, shown);
-    ThreadViewRef showsIn = ViewOf(ThreadShownPlace.For(thread.Place, shown, grouping), grouping);
+    Planning.PlanItemRef? shownPlace = ThreadShownPlace.For(thread.Place, shown, grouping);
+    ThreadViewRef showsIn = ViewOf(shownPlace, grouping);
     return new ListedThreadDto(dto, targets, insideName, showsIn);
   }
 

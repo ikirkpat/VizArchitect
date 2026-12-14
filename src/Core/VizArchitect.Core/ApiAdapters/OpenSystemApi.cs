@@ -657,7 +657,8 @@ public sealed partial class OpenSystemApi : IOpenSystem
     openSystem.Writes.Run(() =>
     {
       (CodeOwner owner, CodeNode current) = ShownCodeNode(node);
-      CodeKey? parent = current.ParentIn(naturalGroupings.For(ShownSystem, owner));
+      CodeGrouping ownerGrouping = naturalGroupings.For(ShownSystem, owner);
+      CodeKey? parent = current.ParentIn(ownerGrouping);
       ItemId? adapterId = AdapterIdOf(owner);
       string shownName = planningHelp.NameFor(adapterId, current.Kind, kindLabel, name, details);
       CodeKey key = current.Key;

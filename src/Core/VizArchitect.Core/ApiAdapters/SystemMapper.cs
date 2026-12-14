@@ -44,6 +44,7 @@ public static class SystemMapper
     List<PackageGroupDto> packageGroups = system.PackageGroups.Select(group => ToDto(group, planned)).ToList();
     PlanStatusDto? status = PlanMapper.StatusOf(planned, Planning.PlanItemRef.ForSystem(system.Id));
     bool isOutsideDiffs = focus?.IsOutside(system.Id) == true;
+    CodeGrouping startingGrouping = StartingGrouping.Of(system, naturalGroupings);
 
     return new SystemDto(
       system.Id,
@@ -56,7 +57,7 @@ public static class SystemMapper
       externalSystems,
       externalPackages,
       packageGroups,
-      StartingGrouping.Of(system, naturalGroupings),
+      startingGrouping,
       status,
       isOutsideDiffs);
   }

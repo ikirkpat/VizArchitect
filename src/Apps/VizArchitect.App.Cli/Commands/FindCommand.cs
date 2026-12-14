@@ -3,6 +3,7 @@ using VizArchitect.App.Cli.Output;
 using VizArchitect.App.Cli.Running;
 using VizArchitect.App.Cli.Text;
 using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Cli.Commands;
 
@@ -64,7 +65,8 @@ public sealed class FindCommand
         scope = ScopeText.ParseScope(scopeText);
       }
 
-      FindRequest request = new FindRequest(text, scope, searchesEntireSystem, options.GroupingOf(parseResult, openSystem));
+      CodeGrouping grouping = options.GroupingOf(parseResult, openSystem);
+      FindRequest request = new FindRequest(text, scope, searchesEntireSystem, grouping);
       List<FoundItemOutput> items = openSystem.Find(request).Select(OutputMapper.FoundItemOf).ToList();
       return new FoundItemsOutput(items);
     });
