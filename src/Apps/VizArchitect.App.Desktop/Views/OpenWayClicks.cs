@@ -51,7 +51,8 @@ public static class OpenWayClicks
       return;
     }
 
-    MouseButton button = ButtonOf(args.GetCurrentPoint(element).Properties);
+    PointerPointProperties properties = args.GetCurrentPoint(element).Properties;
+    MouseButton button = ButtonOf(properties);
     OpenWay? way = OpenGesture.WayOf(button, args.KeyModifiers, args.ClickCount, true);
     if (way is not OpenWay elsewhere || elsewhere == OpenWay.InPlace)
     {

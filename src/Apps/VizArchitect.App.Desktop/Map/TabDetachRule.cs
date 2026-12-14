@@ -23,8 +23,14 @@ public static class TabDetachRule
   public static bool IsDetached(PixelPoint pointer, PixelRect bar, double renderScaling)
   {
     double threshold = DetachMillimetres / MillimetresPerInch * DevicePixelsPerInch * renderScaling;
-    double outsideX = Math.Max(0, Math.Max(bar.X - pointer.X, pointer.X - bar.Right));
-    double outsideY = Math.Max(0, Math.Max(bar.Y - pointer.Y, pointer.Y - bar.Bottom));
-    return Math.Sqrt((outsideX * outsideX) + (outsideY * outsideY)) > threshold;
+
+    double beyondX = Math.Max(bar.X - pointer.X, pointer.X - bar.Right);
+    double outsideX = Math.Max(0, beyondX);
+    double beyondY = Math.Max(bar.Y - pointer.Y, pointer.Y - bar.Bottom);
+    double outsideY = Math.Max(0, beyondY);
+
+    double distanceSquared = (outsideX * outsideX) + (outsideY * outsideY);
+    double distance = Math.Sqrt(distanceSquared);
+    return distance > threshold;
   }
 }

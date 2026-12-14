@@ -367,14 +367,16 @@ public sealed class MapTabBar : Control
       return;
     }
 
-    lastScreenPoint = this.PointToScreen(args.GetPosition(this));
+    Point releasePoint = args.GetPosition(this);
+    lastScreenPoint = this.PointToScreen(releasePoint);
     if (isDetached)
     {
       DragCoordinator?.Drop(lastScreenPoint);
     }
     else if (isReordering)
     {
-      int dropIndex = TabDropSpot.IndexAt(TabRects(), dragX);
+      IReadOnlyList<Rect> tabRects = TabRects();
+      int dropIndex = TabDropSpot.IndexAt(tabRects, dragX);
       StartSliding();
       Tabs?.Move(tab, dropIndex);
     }
@@ -541,7 +543,8 @@ public sealed class MapTabBar : Control
 
   private static void DrawTab(DrawingContext context, MapTabViewModel tab, Rect bounds, bool isActive)
   {
-    context.FillRectangle(isActive ? ActiveTabBrush : TabBrush, bounds);
+    IBrush fill = isActive ? ActiveTabBrush : TabBrush;
+    context.FillRectangle(fill, bounds);
     context.DrawLine(DividerPen, bounds.TopRight, bounds.BottomRight);
 
     Rect close = TabStripLayout.CloseRect(bounds);
