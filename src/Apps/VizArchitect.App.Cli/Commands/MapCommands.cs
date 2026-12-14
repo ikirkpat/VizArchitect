@@ -3,6 +3,7 @@ using VizArchitect.App.Cli.Output;
 using VizArchitect.App.Cli.Running;
 using VizArchitect.App.Cli.Text;
 using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Cli.Commands;
 
@@ -75,11 +76,18 @@ public sealed class MapCommands
     {
       CodeScopeRef scope = ScopeText.ParseScope(scopeText);
       List<CodeBoxRef> expanded = openTexts.Select(ScopeText.ParseBox).ToList();
-      CodeMapRequest request = new CodeMapRequest(scope, expanded, showsPlatformLibraries, showsPackages, !hidesOtherBuildUnits)
-      {
-        DiffsOnly = isDiffsOnly,
-        Grouping = options.GroupingOf(parseResult, openSystem),
-      };
+      bool showsOtherBuildUnits = !hidesOtherBuildUnits;
+      CodeGrouping grouping = options.GroupingOf(parseResult, openSystem);
+
+      CodeMapRequest request = new CodeMapRequest(
+        scope,
+        expanded,
+        showsPlatformLibraries,
+        showsPackages,
+        showsOtherBuildUnits,
+        null,
+        isDiffsOnly,
+        grouping);
 
       CodeMapDto map = openSystem.CodeMapFor(request);
       return OutputMapper.CodeMapOf(scope, map, isDiffsOnly);

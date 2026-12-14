@@ -70,11 +70,16 @@ public sealed class FlowCommands
       return runner.Read(call, openSystem =>
       {
         CodeBoxRef member = ScopeText.ParseBox(memberText);
-        MethodFlowRequest request = new MethodFlowRequest(member, Array.Empty<string>(), Array.Empty<string>(), false, showsPlatformLibraries)
-        {
-          DiffsOnly = isDiffsOnly,
-          Grouping = options.GroupingOf(parseResult, openSystem),
-        };
+        CodeGrouping grouping = options.GroupingOf(parseResult, openSystem);
+
+        MethodFlowRequest request = new MethodFlowRequest(
+          member,
+          Array.Empty<string>(),
+          Array.Empty<string>(),
+          false,
+          showsPlatformLibraries,
+          isDiffsOnly,
+          grouping);
 
         MethodFlowDto flow = openSystem.MethodFlowFor(request);
         return OutputMapper.FlowOf(member, flow, isDiffsOnly);
