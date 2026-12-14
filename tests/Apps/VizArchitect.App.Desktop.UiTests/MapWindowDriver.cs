@@ -19,6 +19,12 @@ namespace VizArchitect.App.Desktop.UiTests;
 /// </summary>
 internal static class MapWindowDriver
 {
+  /// <summary>The id of the "orders" component the shop window starts with.</summary>
+  public static readonly ItemId OrdersId = ItemId.Parse("orders");
+
+  /// <summary>The id of the "billing" component the shop window starts with.</summary>
+  public static readonly ItemId BillingId = ItemId.Parse("billing");
+
   /// <summary>Shows a window on a new system "Shop" with the components "orders" and "billing".</summary>
   public static MainWindow ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel)
   {
@@ -50,9 +56,9 @@ internal static class MapWindowDriver
 
     window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!.Command!.Execute(null);
     Dispatcher.UIThread.RunJobs();
-    foreach (string componentId in new[] { "orders", "billing" })
+    foreach (ItemId componentId in new[] { OrdersId, BillingId })
     {
-      AddComponent(viewModel, dialogs, componentId);
+      AddComponent(viewModel, dialogs, componentId.Value);
     }
 
     window.UpdateLayout();

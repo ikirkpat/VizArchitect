@@ -8,13 +8,11 @@ using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
-using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.UiTests;
 
 public class TabTests
 {
-  private static readonly ItemId OrdersId = ItemId.Parse("orders");
 
   [AvaloniaFact]
   public void CtrlDoubleClickOnBox_OpensFrontTabNamedAfterIt()
@@ -22,18 +20,18 @@ public class TabTests
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
     MapCanvas canvas = MapWindowDriver.CanvasOf(window);
-    viewModel.Map!.Level.Select("billing");
+    viewModel.Map!.Level.Select(MapWindowDriver.BillingId.Value);
 
     // When
-    MapWindowDriver.DoubleClickBox(window, canvas, "orders", MapWindowDriver.CommandKey());
+    MapWindowDriver.DoubleClickBox(window, canvas, MapWindowDriver.OrdersId.Value, MapWindowDriver.CommandKey());
 
     // Then
     MapTabsViewModel tabs = viewModel.Map.Tabs;
-    Assert.Equal(new[] { "Shop", "orders" }, tabs.Tabs.Select(tab => tab.Name));
+    Assert.Equal(new[] { "Shop", MapWindowDriver.OrdersId.Value }, tabs.Tabs.Select(tab => tab.Name));
     Assert.Same(tabs.Tabs[1], tabs.Active);
     Assert.IsType<ComponentLevelViewModel>(canvas.Level);
     string? firstTabSelection = tabs.Tabs[0].Current?.SelectedKey;
-    Assert.Equal("billing", firstTabSelection);
+    Assert.Equal(MapWindowDriver.BillingId.Value, firstTabSelection);
     Assert.Equal(2, window.FindControl<MapTabBar>(MainWindow.TabBarName)!.TabCount);
   }
 
@@ -45,14 +43,14 @@ public class TabTests
     MapCanvas canvas = MapWindowDriver.CanvasOf(window);
 
     // When
-    Point center = MapWindowDriver.BoxCenter(window, canvas, "orders");
+    Point center = MapWindowDriver.BoxCenter(window, canvas, MapWindowDriver.OrdersId.Value);
     window.MouseDown(center, MouseButton.Middle);
     window.MouseUp(center, MouseButton.Middle);
     Dispatcher.UIThread.RunJobs();
 
     // Then
     MapTabsViewModel tabs = viewModel.Map!.Tabs;
-    Assert.Equal(new[] { "Shop", "orders" }, tabs.Tabs.Select(tab => tab.Name));
+    Assert.Equal(new[] { "Shop", MapWindowDriver.OrdersId.Value }, tabs.Tabs.Select(tab => tab.Name));
     Assert.Same(tabs.Tabs[0], tabs.Active);
     Assert.IsType<SystemLevelViewModel>(canvas.Level);
   }
@@ -62,7 +60,7 @@ public class TabTests
   {
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
-    viewModel.Map!.Level.Select("orders");
+    viewModel.Map!.Level.Select(MapWindowDriver.OrdersId.Value);
 
     // When
     window.KeyPress(Key.T, MapWindowDriver.CommandKey(), PhysicalKey.T, "t");
@@ -97,7 +95,7 @@ public class TabTests
   {
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
-    viewModel.Map!.Level.Select("orders");
+    viewModel.Map!.Level.Select(MapWindowDriver.OrdersId.Value);
     MapTabBar bar = window.FindControl<MapTabBar>(MainWindow.TabBarName)!;
 
     // When
@@ -114,7 +112,7 @@ public class TabTests
   {
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
-    MapPlace ordersPlace = MapPlace.ForComponent(OrdersId);
+    MapPlace ordersPlace = MapPlace.ForComponent(MapWindowDriver.OrdersId);
     viewModel.Map!.Navigator.Open(ordersPlace, OpenWay.NewTabBehind);
     MapTabBar bar = window.FindControl<MapTabBar>(MainWindow.TabBarName)!;
     window.UpdateLayout();
@@ -134,12 +132,12 @@ public class TabTests
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
     MapCanvas canvas = MapWindowDriver.CanvasOf(window);
-    MapPlace ordersPlace = MapPlace.ForComponent(OrdersId);
+    MapPlace ordersPlace = MapPlace.ForComponent(MapWindowDriver.OrdersId);
     viewModel.Map!.Navigator.Open(ordersPlace, OpenWay.NewTabBehind);
     window.UpdateLayout();
 
     // When
-    MapWindowDriver.DoubleClickBox(window, canvas, "orders", MapWindowDriver.CommandKey());
+    MapWindowDriver.DoubleClickBox(window, canvas, MapWindowDriver.OrdersId.Value, MapWindowDriver.CommandKey());
 
     // Then
     MapTabsViewModel tabs = viewModel.Map.Tabs;
@@ -251,7 +249,7 @@ public class TabTests
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
     MapTabViewModel first = viewModel.Map!.Tabs.Active;
     viewModel.Map.Navigator.Open(MapPlace.World, OpenWay.NewTabBehind);
-    MapPlace ordersPlace = MapPlace.ForComponent(OrdersId);
+    MapPlace ordersPlace = MapPlace.ForComponent(MapWindowDriver.OrdersId);
     viewModel.Map.Navigator.Open(ordersPlace, OpenWay.NewTabBehind);
     List<MapTabViewModel> before = viewModel.Map.Tabs.Tabs.ToList();
     MapTabBar bar = window.FindControl<MapTabBar>(MainWindow.TabBarName)!;

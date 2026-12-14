@@ -43,7 +43,7 @@ public class PlanCommentsListTests
     Assert.Equal(2, tabs.Tabs.Count);
     Assert.Same(tabs.Tabs[1], tabs.Active);
     Assert.IsType<SystemLevelViewModel>(viewModel.Map.Level);
-    Assert.True(viewModel.Map.Level.Selection.Contains("orders"));
+    Assert.True(viewModel.Map.Level.Selection.Contains(OrdersId.Value));
   }
 
   private static readonly ItemId ShopId = ItemId.Parse("shop");

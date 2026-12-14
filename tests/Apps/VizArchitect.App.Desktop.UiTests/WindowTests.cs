@@ -19,7 +19,7 @@ namespace VizArchitect.App.Desktop.UiTests;
 public class WindowTests
 {
   private const string SystemFolder = "/systems/shop";
-  private static readonly ItemId OrdersId = ItemId.Parse("orders");
+  private const string ShippingKey = "shipping";
   private static readonly ItemId PlanId = ItemId.Parse("add-payments");
   private static readonly PlanRef PlanFile = FakePlans.InPlansFolder(PlanId);
 
@@ -31,7 +31,7 @@ public class WindowTests
     MapCanvas canvas = MapWindowDriver.CanvasOf(window);
 
     // When
-    MapWindowDriver.DoubleClickBox(window, canvas, OrdersId.Value, MapWindowDriver.CommandKey() | RawInputModifiers.Shift);
+    MapWindowDriver.DoubleClickBox(window, canvas, MapWindowDriver.OrdersId.Value, MapWindowDriver.CommandKey() | RawInputModifiers.Shift);
 
     // Then
     MainWindow opened = Assert.Single(window.OpenedWindows);
@@ -39,7 +39,7 @@ public class WindowTests
     MainWindowViewModel openedViewModel = (MainWindowViewModel)opened.DataContext!;
     Assert.False(openedViewModel.IsPrimary);
     ComponentLevelViewModel openedLevel = Assert.IsType<ComponentLevelViewModel>(openedViewModel.Map!.Level);
-    Assert.Equal(OrdersId, openedLevel.ComponentId);
+    Assert.Equal(MapWindowDriver.OrdersId, openedLevel.ComponentId);
     Assert.False(opened.FindControl<MenuItem>(MainWindow.FileMenuName)!.IsVisible);
     Assert.False(opened.FindControl<MenuItem>(MainWindow.EditMenuName)!.IsVisible);
     Assert.True(window.FindControl<MenuItem>(MainWindow.FileMenuName)!.IsVisible);
@@ -52,7 +52,7 @@ public class WindowTests
   {
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
-    viewModel.Map!.OpenComponent(OrdersId);
+    viewModel.Map!.OpenComponent(MapWindowDriver.OrdersId);
     Dispatcher.UIThread.RunJobs();
 
     // When
@@ -63,7 +63,7 @@ public class WindowTests
     MainWindow opened = Assert.Single(window.OpenedWindows);
     MainWindowViewModel openedViewModel = (MainWindowViewModel)opened.DataContext!;
     ComponentLevelViewModel openedLevel = Assert.IsType<ComponentLevelViewModel>(openedViewModel.Map!.Level);
-    Assert.Equal(OrdersId, openedLevel.ComponentId);
+    Assert.Equal(MapWindowDriver.OrdersId, openedLevel.ComponentId);
     Assert.Equal(2, viewModel.Session.Windows.Count);
   }
 
@@ -109,7 +109,7 @@ public class WindowTests
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs, out _);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
-    FoundItemDto foundBilling = MapWindowDriver.FoundComponent("billing");
+    FoundItemDto foundBilling = MapWindowDriver.FoundComponent(MapWindowDriver.BillingId.Value);
     openSystem.ScriptFind(foundBilling);
     dialogs.AnswerDialog(dialogViewModel =>
     {
@@ -127,7 +127,7 @@ public class WindowTests
     MainWindow opened = Assert.Single(window.OpenedWindows);
     MapLevelViewModel level = ((MainWindowViewModel)opened.DataContext!).Map!.Level;
     Assert.IsType<SystemLevelViewModel>(level);
-    Assert.Equal("billing", level.Selection.SingleBox?.Key);
+    Assert.Equal(MapWindowDriver.BillingId.Value, level.Selection.SingleBox?.Key);
     Assert.Single(viewModel.Map.Tabs.Tabs);
   }
 
@@ -140,7 +140,7 @@ public class WindowTests
     Dispatcher.UIThread.RunJobs();
     MainWindow opened = Assert.Single(window.OpenedWindows);
 
-    MapBoxViewModel orders = viewModel.Map!.Level.Boxes.Single(box => box.Key == OrdersId.Value);
+    MapBoxViewModel orders = viewModel.Map!.Level.Boxes.Single(box => box.Key == MapWindowDriver.OrdersId.Value);
 
     // When
     viewModel.Map.Level.Selection.Replace(orders);
@@ -149,8 +149,8 @@ public class WindowTests
     opened.UpdateLayout();
 
     // Then
-    Assert.DoesNotContain(OrdersId.Value, MapWindowDriver.CanvasOf(window).LaidOutBoxes.Keys);
-    Assert.Contains(OrdersId.Value, MapWindowDriver.CanvasOf(opened).LaidOutBoxes.Keys);
+    Assert.DoesNotContain(MapWindowDriver.OrdersId.Value, MapWindowDriver.CanvasOf(window).LaidOutBoxes.Keys);
+    Assert.Contains(MapWindowDriver.OrdersId.Value, MapWindowDriver.CanvasOf(opened).LaidOutBoxes.Keys);
   }
 
   [AvaloniaFact]
@@ -159,7 +159,7 @@ public class WindowTests
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
     viewModel.GroupByFolderCommand.Execute(null);
-    MapBoxViewModel orders = viewModel.Map!.Level.Boxes.Single(box => box.Key == OrdersId.Value);
+    MapBoxViewModel orders = viewModel.Map!.Level.Boxes.Single(box => box.Key == MapWindowDriver.OrdersId.Value);
     viewModel.Map.Level.Selection.Replace(orders);
     viewModel.Map.Level.HideCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
@@ -173,7 +173,7 @@ public class WindowTests
     opened.UpdateLayout();
     MainWindowViewModel openedViewModel = (MainWindowViewModel)opened.DataContext!;
     Assert.True(openedViewModel.IsGroupedByFolder);
-    Assert.Equal(new[] { "billing" }, MapWindowDriver.CanvasOf(opened).LaidOutBoxes.Keys);
+    Assert.Equal(new[] { MapWindowDriver.BillingId.Value }, MapWindowDriver.CanvasOf(opened).LaidOutBoxes.Keys);
   }
 
   [AvaloniaFact]
@@ -182,14 +182,14 @@ public class WindowTests
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
     MapCanvas canvas = MapWindowDriver.CanvasOf(window);
-    Rect orders = canvas.LaidOutBoxes[OrdersId.Value];
+    Rect orders = canvas.LaidOutBoxes[MapWindowDriver.OrdersId.Value];
     Point ordersOnScreen = canvas.Viewport.ToScreenPoint(orders.Center);
     Point grab = canvas.TranslatePoint(ordersOnScreen, window)!.Value;
     window.MouseDown(grab, MouseButton.Left);
     window.MouseMove(grab + new Vector(150, 120), RawInputModifiers.LeftMouseButton);
     window.MouseUp(grab + new Vector(150, 120), MouseButton.Left);
     Dispatcher.UIThread.RunJobs();
-    Rect movedOrders = canvas.LaidOutBoxes[OrdersId.Value];
+    Rect movedOrders = canvas.LaidOutBoxes[MapWindowDriver.OrdersId.Value];
 
     // When
     viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
@@ -199,7 +199,7 @@ public class WindowTests
     MainWindow opened = Assert.Single(window.OpenedWindows);
     opened.UpdateLayout();
     Assert.NotEqual(orders, movedOrders);
-    Assert.Equal(movedOrders, MapWindowDriver.CanvasOf(opened).LaidOutBoxes[OrdersId.Value]);
+    Assert.Equal(movedOrders, MapWindowDriver.CanvasOf(opened).LaidOutBoxes[MapWindowDriver.OrdersId.Value]);
   }
 
   [AvaloniaFact]
@@ -321,7 +321,7 @@ public class WindowTests
     bool wasSaved = !window.Title!.StartsWith(WindowText.UnsavedMark, StringComparison.Ordinal);
 
     // When
-    MapWindowDriver.AddComponent(secondary, dialogs, "shipping");
+    MapWindowDriver.AddComponent(secondary, dialogs, ShippingKey);
 
     // Then
     Assert.True(wasSaved);
@@ -339,11 +339,11 @@ public class WindowTests
     MainWindow opened = Assert.Single(window.OpenedWindows);
 
     // When
-    MapWindowDriver.AddComponent(viewModel, dialogs, "shipping");
+    MapWindowDriver.AddComponent(viewModel, dialogs, ShippingKey);
     opened.UpdateLayout();
 
     // Then
-    Assert.Contains("shipping", MapWindowDriver.CanvasOf(opened).LaidOutBoxes.Keys);
+    Assert.Contains(ShippingKey, MapWindowDriver.CanvasOf(opened).LaidOutBoxes.Keys);
   }
 
   [AvaloniaFact]
