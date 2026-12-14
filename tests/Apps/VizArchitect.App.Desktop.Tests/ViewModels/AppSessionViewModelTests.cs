@@ -1032,7 +1032,7 @@ public class AppSessionViewModelTests
     AppSessionViewModel viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), toasts: toasts);
     await CreateSystem(viewModel, dialogs);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Primary.Map!.OpenSystem;
-    ChangeSummaryDto summary = new ChangeSummaryDto(ChangeAction.Added, ItemKind.Component, new[] { "Orders" }, 1, null, null, null, 0);
+    ChangeSummaryDto summary = OrdersAddedSummary();
 
     // When
     openSystem.RaiseChanged(summary);
@@ -1065,12 +1065,12 @@ public class AppSessionViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     ScriptedToastService primaryToasts = new ScriptedToastService();
     ScriptedToastService secondaryToasts = new ScriptedToastService();
-    AppSessionViewModel viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), toasts: primaryToasts, toastsForWindow: window => secondaryToasts);
+    AppSessionViewModel viewModel = NewViewModel(dialogs, primaryToasts, secondaryToasts);
     await CreateSystem(viewModel, dialogs);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Primary.Map!.OpenSystem;
     viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
     MainWindowViewModel secondary = viewModel.Windows[^1];
-    ChangeSummaryDto summary = new ChangeSummaryDto(ChangeAction.Added, ItemKind.Component, new[] { "Orders" }, 1, null, null, null, 0);
+    ChangeSummaryDto summary = OrdersAddedSummary();
 
     // When
     await secondary.Map!.Activity.WriteInBackground(() => openSystem.RaiseChanged(summary));
@@ -1087,7 +1087,7 @@ public class AppSessionViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     ScriptedToastService primaryToasts = new ScriptedToastService();
     ScriptedToastService secondaryToasts = new ScriptedToastService();
-    AppSessionViewModel viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), toasts: primaryToasts, toastsForWindow: window => secondaryToasts);
+    AppSessionViewModel viewModel = NewViewModel(dialogs, primaryToasts, secondaryToasts);
     await CreateSystem(viewModel, dialogs);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Primary.Map!.OpenSystem;
     viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
@@ -1112,6 +1112,19 @@ public class AppSessionViewModelTests
   internal static AppSessionViewModel NewViewModel(ScriptedDialogService dialogs, FakeSystemSessions sessions)
   {
     return new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+  }
+
+  // A session that shows the primary window's toasts in one service and every other window's in another.
+  private static AppSessionViewModel NewViewModel(ScriptedDialogService dialogs, ScriptedToastService primaryToasts, ScriptedToastService secondaryToasts)
+  {
+    return new AppSessionViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), toasts: primaryToasts, toastsForWindow: window => secondaryToasts);
+  }
+
+  private static ChangeSummaryDto OrdersAddedSummary()
+  {
+    string[] names = new[] { "Orders" };
+
+    return new ChangeSummaryDto(ChangeAction.Added, ItemKind.Component, names, 1, null, null, null, 0);
   }
 
   [Fact]
