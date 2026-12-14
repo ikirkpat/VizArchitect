@@ -481,13 +481,13 @@ public partial class AppSessionViewModel : ObservableObject
     }
   }
 
-
   // Edit → Refresh All Code.
   [RelayCommand(CanExecute = nameof(CanEditOpenSystem))]
   private async Task RefreshAllCode()
   {
     await Map!.RefreshAllCodeCommand.ExecuteAsync(null);
   }
+
   [RelayCommand(CanExecute = nameof(CanEditOpenSystem))]
   private async Task NewPlan()
   {

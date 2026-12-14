@@ -188,7 +188,6 @@ public partial class MainWindowViewModel : ObservableObject
     Map!.Level.RequestResetLayout();
   }
 
-
   // View → Group Code by Folder switches this window's grouping: screen state only, never saved, so
   // it works while read only.
   [RelayCommand(CanExecute = nameof(HasOpenSystem))]
