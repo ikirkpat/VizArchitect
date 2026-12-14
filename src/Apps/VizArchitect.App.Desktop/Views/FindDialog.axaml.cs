@@ -119,7 +119,15 @@ public partial class FindDialog : Window
     Pick(picked, OpenWay.NewWindow);
   }
 
-  private static FoundItemViewModel? ResultOf(object? source) => (source as StyledElement)?.DataContext as FoundItemViewModel;
+  private static FoundItemViewModel? ResultOf(object? source)
+  {
+    if (source is not StyledElement element)
+    {
+      return null;
+    }
+
+    return element.DataContext as FoundItemViewModel;
+  }
 
   private void Pick(FoundItemViewModel? result, OpenWay way)
   {

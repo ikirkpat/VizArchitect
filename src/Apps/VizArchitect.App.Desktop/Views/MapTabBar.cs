@@ -474,7 +474,12 @@ public sealed class MapTabBar : Control
     Dictionary<MapTabViewModel, double> spots = new Dictionary<MapTabViewModel, double>();
     for (int index = 0; index < order.Count; index++)
     {
-      int slot = gapIndex is int gap && index >= gap ? index + 1 : index;
+      int slot = index;
+      if (gapIndex is not null && index >= gapIndex.Value)
+      {
+        slot = index + 1;
+      }
+
       spots[order[index]] = slots[slot].Left;
     }
 
@@ -520,10 +525,12 @@ public sealed class MapTabBar : Control
 
   private static void Run(ICommand? command, object? parameter)
   {
-    if (command?.CanExecute(parameter) == true)
+    if (command is null || !command.CanExecute(parameter))
     {
-      command.Execute(parameter);
+      return;
     }
+
+    command.Execute(parameter);
   }
 
   private static void DrawTab(DrawingContext context, MapTabViewModel tab, Rect bounds, bool isActive)
