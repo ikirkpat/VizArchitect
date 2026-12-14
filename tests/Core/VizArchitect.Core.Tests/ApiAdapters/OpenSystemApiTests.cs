@@ -16,6 +16,7 @@ public class OpenSystemApiTests
 {
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
   private static readonly IReadOnlyList<ICodeAdapter> Adapters = new ICodeAdapter[] { new FakeCodeAdapter() };
+  private static readonly CodeKey OrderTypeKey = CodeKey.Parse("T:Shop.Order");
 
   [Fact]
   public void Current_IsTheSystemAsItIsNow()
@@ -1182,17 +1183,7 @@ public class OpenSystemApiTests
   public void CodeMapFor_WithFolderGrouping_ShowsFolders()
   {
     // Given
-    OpenSystem openSystem = NewOpenSystem(null, null);
-    SoftwareSystem system = openSystem.System;
-    ItemId apiId = ItemId.Parse("api");
-    system.AddComponent(OrdersId, "Orders", null);
-    system.AddBuildUnit(OrdersId, apiId, "Orders API", null, null);
-    CodeNode space = new CodeNode(CodeKey.Parse("N:Shop"), CodeNodeKind.Namespace, "«namespace»", "Shop", null, null);
-    CodeNode file = new CodeNode(CodeKey.Parse("file:Order.cs"), CodeNodeKind.File, "«file»", "Order.cs", null, null);
-    CodeNode type = new CodeNode(CodeKey.Parse("T:Shop.Order"), CodeNodeKind.Type, "«class»", "Order", space.Key, file.Key);
-    system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { space, file, type }, Array.Empty<Integration>()));
-    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
-    CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(OrdersId, apiId);
+    OpenSystemApi api = ApiWithOrderInShopFile(out CodeOwnerRef owner, out CodeNode file);
     CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(owner)), Array.Empty<CodeBoxRef>(), false, Grouping: CodeGrouping.Folder);
 
     // When
@@ -1207,19 +1198,10 @@ public class OpenSystemApiTests
   public void MethodFlowFor_WithFolderGrouping_CrumbsGoThroughFolders()
   {
     // Given
-    OpenSystem openSystem = NewOpenSystem(null, null);
-    SoftwareSystem system = openSystem.System;
-    ItemId apiId = ItemId.Parse("api");
-    system.AddComponent(OrdersId, "Orders", null);
-    system.AddBuildUnit(OrdersId, apiId, "Orders API", null, null);
-    CodeNode space = new CodeNode(CodeKey.Parse("N:Shop"), CodeNodeKind.Namespace, "«namespace»", "Shop", null, null);
-    CodeNode file = new CodeNode(CodeKey.Parse("file:Order.cs"), CodeNodeKind.File, "«file»", "Order.cs", null, null);
-    CodeNode type = new CodeNode(CodeKey.Parse("T:Shop.Order"), CodeNodeKind.Type, "«class»", "Order", space.Key, file.Key);
     MethodFlow saveFlow = new MethodFlow(new[] { FlowStep.ForExit("0", "return", 10) });
-    CodeNode save = new CodeNode(CodeKey.Parse("M:Shop.Order.Save"), CodeNodeKind.Member, "«method»", "Save()", type.Key, type.Key, flow: saveFlow);
-    system.SetBuildUnitCode(OrdersId, apiId, new BuildUnitCode(DateTimeOffset.Now, null, new[] { space, file, type, save }, Array.Empty<Integration>(), true));
-    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
-    CodeBoxRef member = CodeBoxRef.ForNode(CodeOwnerRef.ForBuildUnit(OrdersId, apiId), save.Key);
+    CodeNode save = new CodeNode(CodeKey.Parse("M:Shop.Order.Save"), CodeNodeKind.Member, "«method»", "Save()", OrderTypeKey, OrderTypeKey, flow: saveFlow);
+    OpenSystemApi api = ApiWithOrderInShopFile(out CodeOwnerRef owner, out _, save);
+    CodeBoxRef member = CodeBoxRef.ForNode(owner, save.Key);
     MethodFlowRequest request = new MethodFlowRequest(member, Array.Empty<string>(), Array.Empty<string>(), true, false, Grouping: CodeGrouping.Folder);
 
     // When
@@ -1227,6 +1209,28 @@ public class OpenSystemApiTests
 
     // Then
     Assert.Equal(new[] { "Orders API", "Order.cs", "Order", "Save()" }, flow.Path.Select(crumb => crumb.Name));
+  }
+
+  // The Orders API holds type Shop.Order, in namespace Shop and file Order.cs, plus any members
+  // given, which read as having flows.
+  private static OpenSystemApi ApiWithOrderInShopFile(out CodeOwnerRef owner, out CodeNode file, params CodeNode[] members)
+  {
+    OpenSystem openSystem = NewOpenSystem(null, null);
+    SoftwareSystem system = openSystem.System;
+    ItemId apiId = ItemId.Parse("api");
+    system.AddComponent(OrdersId, "Orders", null);
+    system.AddBuildUnit(OrdersId, apiId, "Orders API", null, null);
+
+    CodeNode space = new CodeNode(CodeKey.Parse("N:Shop"), CodeNodeKind.Namespace, "«namespace»", "Shop", null, null);
+    file = new CodeNode(CodeKey.Parse("file:Order.cs"), CodeNodeKind.File, "«file»", "Order.cs", null, null);
+    CodeNode type = new CodeNode(OrderTypeKey, CodeNodeKind.Type, "«class»", "Order", space.Key, file.Key);
+    CodeNode[] nodes = new[] { space, file, type }.Concat(members).ToArray();
+    bool hasFlows = members.Length > 0;
+    BuildUnitCode code = new BuildUnitCode(DateTimeOffset.Now, null, nodes, Array.Empty<Integration>(), hasFlows);
+    system.SetBuildUnitCode(OrdersId, apiId, code);
+
+    owner = CodeOwnerRef.ForBuildUnit(OrdersId, apiId);
+    return new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
   }
 
   [Fact]
