@@ -339,6 +339,7 @@ File → Save and the reply is still in the file.
 - [x] T142 Run `dotnet test VizArchitect.sln`; only the T001 failures may fail.
 - [x] T143 By hand, in the real apps (`/run`): with git set and unset, add a comment in the desktop and from the CLI and check the authors ("agent (…)" from the CLI); with the desktop holding unsaved work, reply from the CLI and see it appear; check a note's Markdown (heading, list, code) draws in the thread panel.
   - *Changed:* done by hand for the CLI only (built CLI on a new system folder with git set): `comment add`, `list`, `show`, `reply`, `edit`, `remove` all worked; the author showed as an agent with the git email; a `plan edit` save kept the threads; removing the comment removed its thread; an unknown thread was a rule failure. **Not done:** the desktop checks (git unset, a CLI reply appearing in the desktop while it has unsaved work, Markdown heading/list/code drawn in the thread panel). The agent can't drive the desktop GUI; the headless UI tests cover these paths, but they still need a person to look.
+  - *Done (2026-12-14):* the developer checked the desktop side by hand, and the comments work.
 
 ## Dependencies
 
