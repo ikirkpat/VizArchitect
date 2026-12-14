@@ -28,7 +28,7 @@ public class TabTests
 
     // Then
     MapTabsViewModel tabs = viewModel.Map.Tabs;
-    Assert.Equal(new[] { "Shop", MapWindowDriver.OrdersId.Value }, tabs.Tabs.Select(tab => tab.Name));
+    Assert.Equal(new[] { MapWindowDriver.ShopName, MapWindowDriver.OrdersId.Value }, tabs.Tabs.Select(tab => tab.Name));
     Assert.Same(tabs.Tabs[1], tabs.Active);
     Assert.IsType<ComponentLevelViewModel>(canvas.Level);
     string? firstTabSelection = tabs.Tabs[0].Current?.SelectedKey;
@@ -52,7 +52,7 @@ public class TabTests
 
     // Then
     MapTabsViewModel tabs = viewModel.Map!.Tabs;
-    Assert.Equal(new[] { "Shop", MapWindowDriver.OrdersId.Value }, tabs.Tabs.Select(tab => tab.Name));
+    Assert.Equal(new[] { MapWindowDriver.ShopName, MapWindowDriver.OrdersId.Value }, tabs.Tabs.Select(tab => tab.Name));
     Assert.Same(tabs.Tabs[0], tabs.Active);
     Assert.IsType<SystemLevelViewModel>(canvas.Level);
   }
@@ -90,7 +90,7 @@ public class TabTests
 
     // Then
     MapTabsViewModel tabs = viewModel.Map.Tabs;
-    Assert.Equal(new[] { "Shop", "Shop" }, tabs.Tabs.Select(tab => tab.Name));
+    Assert.Equal(new[] { MapWindowDriver.ShopName, MapWindowDriver.ShopName }, tabs.Tabs.Select(tab => tab.Name));
     Assert.Same(tabs.Tabs[1], tabs.Active);
   }
 
@@ -108,7 +108,7 @@ public class TabTests
 
     // Then
     MapTabsViewModel tabs = viewModel.Map.Tabs;
-    Assert.Equal(new[] { "Shop", "Shop" }, tabs.Tabs.Select(tab => tab.Name));
+    Assert.Equal(new[] { MapWindowDriver.ShopName, MapWindowDriver.ShopName }, tabs.Tabs.Select(tab => tab.Name));
     Assert.IsType<SystemLevelViewModel>(viewModel.Map.Level);
   }
 

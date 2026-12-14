@@ -25,6 +25,9 @@ internal static class MapWindowDriver
   /// <summary>The id of the "billing" component the shop window starts with.</summary>
   public static readonly ItemId BillingId = ItemId.Parse("billing");
 
+  /// <summary>The name of the system the shop window starts on.</summary>
+  public const string ShopName = "Shop";
+
   /// <summary>Shows a window on a new system "Shop" with the components "orders" and "billing".</summary>
   public static MainWindow ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel)
   {
@@ -50,7 +53,7 @@ internal static class MapWindowDriver
     {
       NewSystemDialogViewModel dialog = (NewSystemDialogViewModel)dialogViewModel;
       dialog.IdText = "shop";
-      dialog.Name = "Shop";
+      dialog.Name = ShopName;
       return dialog.Confirm();
     });
 
