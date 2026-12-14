@@ -208,7 +208,7 @@ public partial class MainWindow : Window
     SetShortcut(RefreshAllCodeMenuItem, new KeyGesture(Key.R, commandModifiers), viewModel.Session.RefreshAllCodeCommand);
     SetShortcut(FitToViewMenuItem, new KeyGesture(Key.D0, commandModifiers), viewModel.FitToViewCommand);
     SetShortcut(ResetLayoutMenuItem, new KeyGesture(Key.L, commandModifiers), viewModel.ResetLayoutCommand);
-    AddNewWindowMenuItem.InputGesture = new KeyGesture(Key.N, commandModifiers | KeyModifiers.Shift);
+    AddNewWindowMenuItem.InputGesture = NewWindowGesture();
   }
 
   // Tab shortcuts have no menu item, as in a web browser: Ctrl+T opens a new tab.
@@ -218,8 +218,15 @@ public partial class MainWindow : Window
     AddKeyBinding(new KeyGesture(Key.T, commandModifiers), viewModel.NewTabCommand);
     AddKeyBinding(new KeyGesture(Key.W, commandModifiers), viewModel.CloseTabCommand);
     AddKeyBinding(new KeyGesture(Key.F4, KeyModifiers.Control), viewModel.CloseTabCommand);
-    AddKeyBinding(new KeyGesture(Key.N, commandModifiers | KeyModifiers.Shift), viewModel.NewWindowCommand);
+    AddKeyBinding(NewWindowGesture(), viewModel.NewWindowCommand);
     AddKeyBinding(new KeyGesture(Key.W, commandModifiers | KeyModifiers.Shift), viewModel.CloseWindowCommand);
+  }
+
+  // Ctrl+Shift+N, the menu's Add New Window shortcut and the key that opens a new window.
+  private static KeyGesture NewWindowGesture()
+  {
+    KeyModifiers commandModifiers = PlatformKeys.CommandModifiers();
+    return new KeyGesture(Key.N, commandModifiers | KeyModifiers.Shift);
   }
 
   private void SetShortcut(MenuItem menuItem, KeyGesture gesture, ICommand command)
