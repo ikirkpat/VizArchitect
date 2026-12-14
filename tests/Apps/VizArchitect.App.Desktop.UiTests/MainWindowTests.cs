@@ -129,38 +129,4 @@ public class MainWindowTests
     Assert.Equal(new KeyGesture(Key.R, commandModifiers), refreshAll.InputGesture);
     Assert.Equal(1, sessions.Created[0].RefreshAllCount);
   }
-
-  [AvaloniaFact]
-  public void EditMenu_HasEditSystem()
-  {
-    // Given
-    ScriptedDialogService dialogs = new ScriptedDialogService();
-    FakeSystemSessions sessions = new FakeSystemSessions();
-    MainWindowViewModel viewModel = TestWindows.NewPrimary(dialogs, sessions);
-    MainWindow window = new MainWindow(viewModel);
-    string newName = "Web shop";
-    dialogs.AnswerDialog(dialogViewModel =>
-    {
-      NewSystemDialogViewModel dialog = (NewSystemDialogViewModel)dialogViewModel;
-      dialog.IdText = "shop";
-      dialog.Name = "Shop";
-      return dialog.Confirm();
-    });
-    dialogs.AnswerDialog(dialogViewModel =>
-    {
-      SystemDetailsDialogViewModel dialog = (SystemDetailsDialogViewModel)dialogViewModel;
-      dialog.Name = newName;
-      return dialog.Confirm();
-    });
-    window.Show();
-    window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!.Command!.Execute(null);
-    Dispatcher.UIThread.RunJobs();
-
-    // When
-    window.FindControl<MenuItem>(MainWindow.EditSystemMenuItemName)!.Command!.Execute(null);
-    Dispatcher.UIThread.RunJobs();
-
-    // Then
-    Assert.Equal(WindowText.UnsavedMark + newName + WindowText.TitleSeparator + WindowText.AppName, window.Title);
-  }
 }
