@@ -32,7 +32,8 @@ public class TabTests
     Assert.IsType<ComponentLevelViewModel>(canvas.Level);
     string? firstTabSelection = tabs.Tabs[0].Current?.SelectedKey;
     Assert.Equal(MapWindowDriver.BillingId.Value, firstTabSelection);
-    Assert.Equal(2, window.FindControl<MapTabBar>(MainWindow.TabBarName)!.TabCount);
+    MapTabBar tabBar = window.FindControl<MapTabBar>(MainWindow.TabBarName)!;
+    Assert.Equal(2, tabBar.TabCount);
   }
 
   [AvaloniaFact]
@@ -99,7 +100,8 @@ public class TabTests
     MapTabBar bar = window.FindControl<MapTabBar>(MainWindow.TabBarName)!;
 
     // When
-    ClickOn(window, bar, bar.PlusBounds.Center);
+    Point plusCenter = bar.PlusBounds.Center;
+    ClickOn(window, bar, plusCenter);
 
     // Then
     MapTabsViewModel tabs = viewModel.Map.Tabs;
@@ -209,7 +211,8 @@ public class TabTests
     window.UpdateLayout();
 
     // When
-    ClickOn(window, bar, bar.CloseBounds(1).Center);
+    Point closeCenter = bar.CloseBounds(1).Center;
+    ClickOn(window, bar, closeCenter);
 
     // Then
     Assert.Same(first, Assert.Single(viewModel.Map.Tabs.Tabs));
@@ -258,10 +261,11 @@ public class TabTests
     Rect lastTab = bar.TabBounds(2);
     Point nearLastTabEnd = new Point(lastTab.Right - 4, lastTab.Center.Y);
     Point end = bar.TranslatePoint(nearLastTabEnd, window)!.Value;
+    Point pastDragStart = start + new Vector(20, 0);
 
     // When
     window.MouseDown(start, MouseButton.Left);
-    window.MouseMove(start + new Vector(20, 0), RawInputModifiers.LeftMouseButton);
+    window.MouseMove(pastDragStart, RawInputModifiers.LeftMouseButton);
     window.MouseMove(end, RawInputModifiers.LeftMouseButton);
     window.MouseUp(end, MouseButton.Left);
     Dispatcher.UIThread.RunJobs();
@@ -307,10 +311,11 @@ public class TabTests
     window.UpdateLayout();
     Point start = TabCenter(window, bar, 1);
     Point offBar = start + new Vector(0, 120);
+    Point pastDragStart = start + new Vector(0, 10);
 
     // When
     window.MouseDown(start, MouseButton.Left);
-    window.MouseMove(start + new Vector(0, 10), RawInputModifiers.LeftMouseButton);
+    window.MouseMove(pastDragStart, RawInputModifiers.LeftMouseButton);
     window.MouseMove(offBar, RawInputModifiers.LeftMouseButton);
     window.MouseUp(offBar, MouseButton.Left);
     Dispatcher.UIThread.RunJobs();
@@ -335,11 +340,13 @@ public class TabTests
     Rect firstTab = bar.TabBounds(0);
     Point barStart = new Point(4, firstTab.Center.Y);
     Point backOnBar = bar.TranslatePoint(barStart, window)!.Value;
+    Point pastDragStart = start + new Vector(0, 10);
+    Point offBar = start + new Vector(0, 120);
 
     // When
     window.MouseDown(start, MouseButton.Left);
-    window.MouseMove(start + new Vector(0, 10), RawInputModifiers.LeftMouseButton);
-    window.MouseMove(start + new Vector(0, 120), RawInputModifiers.LeftMouseButton);
+    window.MouseMove(pastDragStart, RawInputModifiers.LeftMouseButton);
+    window.MouseMove(offBar, RawInputModifiers.LeftMouseButton);
     window.MouseMove(backOnBar, RawInputModifiers.LeftMouseButton);
     window.MouseUp(backOnBar, MouseButton.Left);
     Dispatcher.UIThread.RunJobs();
@@ -361,10 +368,11 @@ public class TabTests
     window.UpdateLayout();
     Point start = TabCenter(window, bar, 0);
     Point offBar = start + new Vector(0, 120);
+    Point pastDragStart = start + new Vector(0, 10);
 
     // When
     window.MouseDown(start, MouseButton.Left);
-    window.MouseMove(start + new Vector(0, 10), RawInputModifiers.LeftMouseButton);
+    window.MouseMove(pastDragStart, RawInputModifiers.LeftMouseButton);
     window.MouseMove(offBar, RawInputModifiers.LeftMouseButton);
     window.MouseUp(offBar, MouseButton.Left);
     Dispatcher.UIThread.RunJobs();

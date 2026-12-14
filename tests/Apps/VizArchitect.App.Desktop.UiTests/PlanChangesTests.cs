@@ -44,7 +44,8 @@ public class PlanChangesTests
     Assert.False(isTreeVisibleWhileHidden);
     Assert.True(isStripVisibleWhileHidden);
     Assert.Equal(shownWidth, panel.Bounds.Width);
-    Assert.True(panel.FindControl<TreeView>(PlanChangesPanel.ChangeTreeName)!.IsEffectivelyVisible);
+    TreeView changeTree = panel.FindControl<TreeView>(PlanChangesPanel.ChangeTreeName)!;
+    Assert.True(changeTree.IsEffectivelyVisible);
     Assert.False(strip.IsEffectivelyVisible);
     Assert.Equal(MapText.HidePlanChanges, ToolTip.GetTip(hide));
     Assert.Equal(MapText.ShowPlanChanges, ToolTip.GetTip(strip));
@@ -70,9 +71,11 @@ public class PlanChangesTests
     Button apiEntry = JumpButtonNamed(panel, "Orders API");
     Point center = MapWindowDriver.CenterOf(apiEntry, window);
 
+    RawInputModifiers newWindowKeys = RawInputModifiers.Control | RawInputModifiers.Shift;
+
     // When
-    window.MouseDown(center, MouseButton.Left, RawInputModifiers.Control | RawInputModifiers.Shift);
-    window.MouseUp(center, MouseButton.Left, RawInputModifiers.Control | RawInputModifiers.Shift);
+    window.MouseDown(center, MouseButton.Left, newWindowKeys);
+    window.MouseUp(center, MouseButton.Left, newWindowKeys);
     Settle(window, () => { });
 
     // Then

@@ -367,7 +367,8 @@ public class MapNavigationTests
 
     // Then
     Assert.Equal(2, placesInSecondTab);
-    Assert.Empty(((MenuFlyout)back.Flyout!).Items);
+    MenuFlyout backPlaces = (MenuFlyout)back.Flyout!;
+    Assert.Empty(backPlaces.Items);
     Assert.False(back.IsEffectivelyEnabled);
   }
 
@@ -394,7 +395,8 @@ public class MapNavigationTests
     // Then
     Assert.Equal(2, viewModel.Map.Tabs.Tabs.Count);
     Assert.NotSame(origin, viewModel.Map.Tabs.Active);
-    Assert.IsType<SystemLevelViewModel>(CanvasOf(window).Level);
+    MapLevelViewModel? shownLevel = CanvasOf(window).Level;
+    Assert.IsType<SystemLevelViewModel>(shownLevel);
     Assert.IsType<ComponentLevelViewModel>(origin.Current?.Level);
   }
 

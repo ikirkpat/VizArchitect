@@ -31,7 +31,8 @@ public class WindowTests
     MapCanvas canvas = MapWindowDriver.CanvasOf(window);
 
     // When
-    MapWindowDriver.DoubleClickBox(window, canvas, MapWindowDriver.OrdersId.Value, MapWindowDriver.CommandKey() | RawInputModifiers.Shift);
+    RawInputModifiers newWindowKeys = MapWindowDriver.CommandKey() | RawInputModifiers.Shift;
+    MapWindowDriver.DoubleClickBox(window, canvas, MapWindowDriver.OrdersId.Value, newWindowKeys);
 
     // Then
     MainWindow opened = Assert.Single(window.OpenedWindows);
@@ -56,7 +57,8 @@ public class WindowTests
     Dispatcher.UIThread.RunJobs();
 
     // When
-    window.KeyPress(Key.N, MapWindowDriver.CommandKey() | RawInputModifiers.Shift, PhysicalKey.N, "N");
+    RawInputModifiers newWindowKeys = MapWindowDriver.CommandKey() | RawInputModifiers.Shift;
+    window.KeyPress(Key.N, newWindowKeys, PhysicalKey.N, "N");
     Dispatcher.UIThread.RunJobs();
 
     // Then
@@ -149,8 +151,10 @@ public class WindowTests
     opened.UpdateLayout();
 
     // Then
-    Assert.DoesNotContain(MapWindowDriver.OrdersId.Value, MapWindowDriver.CanvasOf(window).LaidOutBoxes.Keys);
-    Assert.Contains(MapWindowDriver.OrdersId.Value, MapWindowDriver.CanvasOf(opened).LaidOutBoxes.Keys);
+    IEnumerable<string> sourceKeys = MapWindowDriver.CanvasOf(window).LaidOutBoxes.Keys;
+    IEnumerable<string> openedKeys = MapWindowDriver.CanvasOf(opened).LaidOutBoxes.Keys;
+    Assert.DoesNotContain(MapWindowDriver.OrdersId.Value, sourceKeys);
+    Assert.Contains(MapWindowDriver.OrdersId.Value, openedKeys);
   }
 
   [AvaloniaFact]
@@ -173,7 +177,8 @@ public class WindowTests
     opened.UpdateLayout();
     MainWindowViewModel openedViewModel = (MainWindowViewModel)opened.DataContext!;
     Assert.True(openedViewModel.IsGroupedByFolder);
-    Assert.Equal(new[] { MapWindowDriver.BillingId.Value }, MapWindowDriver.CanvasOf(opened).LaidOutBoxes.Keys);
+    IEnumerable<string> openedKeys = MapWindowDriver.CanvasOf(opened).LaidOutBoxes.Keys;
+    Assert.Equal(new[] { MapWindowDriver.BillingId.Value }, openedKeys);
   }
 
   [AvaloniaFact]
@@ -186,8 +191,9 @@ public class WindowTests
     Point ordersOnScreen = canvas.Viewport.ToScreenPoint(orders.Center);
     Point grab = canvas.TranslatePoint(ordersOnScreen, window)!.Value;
     window.MouseDown(grab, MouseButton.Left);
-    window.MouseMove(grab + new Vector(150, 120), RawInputModifiers.LeftMouseButton);
-    window.MouseUp(grab + new Vector(150, 120), MouseButton.Left);
+    Point drop = grab + new Vector(150, 120);
+    window.MouseMove(drop, RawInputModifiers.LeftMouseButton);
+    window.MouseUp(drop, MouseButton.Left);
     Dispatcher.UIThread.RunJobs();
     Rect movedOrders = canvas.LaidOutBoxes[MapWindowDriver.OrdersId.Value];
 
@@ -199,7 +205,8 @@ public class WindowTests
     MainWindow opened = Assert.Single(window.OpenedWindows);
     opened.UpdateLayout();
     Assert.NotEqual(orders, movedOrders);
-    Assert.Equal(movedOrders, MapWindowDriver.CanvasOf(opened).LaidOutBoxes[MapWindowDriver.OrdersId.Value]);
+    Rect openedOrders = MapWindowDriver.CanvasOf(opened).LaidOutBoxes[MapWindowDriver.OrdersId.Value];
+    Assert.Equal(movedOrders, openedOrders);
   }
 
   [AvaloniaFact]
@@ -236,7 +243,8 @@ public class WindowTests
     MainWindow opened = Assert.Single(window.OpenedWindows);
 
     // When
-    opened.KeyPress(Key.W, MapWindowDriver.CommandKey() | RawInputModifiers.Shift, PhysicalKey.W, "W");
+    RawInputModifiers closeWindowKeys = MapWindowDriver.CommandKey() | RawInputModifiers.Shift;
+    opened.KeyPress(Key.W, closeWindowKeys, PhysicalKey.W, "W");
     Dispatcher.UIThread.RunJobs();
 
     // Then
@@ -343,7 +351,8 @@ public class WindowTests
     opened.UpdateLayout();
 
     // Then
-    Assert.Contains(ShippingKey, MapWindowDriver.CanvasOf(opened).LaidOutBoxes.Keys);
+    IEnumerable<string> openedKeys = MapWindowDriver.CanvasOf(opened).LaidOutBoxes.Keys;
+    Assert.Contains(ShippingKey, openedKeys);
   }
 
   [AvaloniaFact]
