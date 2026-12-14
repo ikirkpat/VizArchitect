@@ -4,7 +4,6 @@ using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.Core.Api;
-using VizArchitect.App.Desktop.Views;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.Tests.ViewModels;
