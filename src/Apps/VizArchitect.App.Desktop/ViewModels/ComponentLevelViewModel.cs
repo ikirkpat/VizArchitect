@@ -332,11 +332,13 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   /// <inheritdoc />
   protected override void OpenBox(MapBoxViewModel? box, OpenWay way)
   {
-    if (ScopeOpenedBy(box) is CodeScopeRef scope)
+    if (ScopeOpenedBy(box) is not CodeScopeRef scope)
     {
-      MapPlace place = MapPlace.ForCode(scope);
-      OpenAt(place, way, () => openCode(scope));
+      return;
     }
+
+    MapPlace place = MapPlace.ForCode(scope);
+    OpenAt(place, way, () => openCode(scope));
   }
 
   /// <inheritdoc />
