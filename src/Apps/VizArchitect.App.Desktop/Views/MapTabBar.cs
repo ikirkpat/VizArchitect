@@ -147,7 +147,12 @@ public sealed class MapTabBar : Control
   /// <summary>
   /// A tab's bounds, in the bar.
   /// </summary>
-  public Rect TabBounds(int index) => TabStripLayout.TabRects(TabCount, Bounds.Width)[index];
+  public Rect TabBounds(int index)
+  {
+    IReadOnlyList<Rect> tabRects = TabRects();
+
+    return tabRects[index];
+  }
 
   /// <summary>
   /// A tab's close button's bounds, in the bar.
@@ -293,7 +298,7 @@ public sealed class MapTabBar : Control
       return;
     }
 
-    IReadOnlyList<Rect> tabRects = TabStripLayout.TabRects(tabs.Tabs.Count, Bounds.Width);
+    IReadOnlyList<Rect> tabRects = TabRects();
     int? hitIndex = TabStripLayout.TabAt(tabRects, point);
     if (hitIndex is null)
     {
