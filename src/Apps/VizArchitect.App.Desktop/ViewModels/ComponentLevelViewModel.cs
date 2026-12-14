@@ -327,9 +327,11 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     await generateCode(new[] { buildUnitRef });
   }
 
-  // A build unit opens to its code level: its top namespaces or folders. A box from elsewhere (a
-  // package, or another component or its build unit) opens to its own level.
   /// <inheritdoc />
+  /// <remarks>
+  /// A build unit opens to its code level: its top namespaces or folders. A box from elsewhere (a
+  /// package, or another component or its build unit) opens to its own level.
+  /// </remarks>
   protected override void OpenBox(MapBoxViewModel? box, OpenWay way)
   {
     if (ScopeOpenedBy(box) is not CodeScopeRef scope)

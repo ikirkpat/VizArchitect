@@ -340,12 +340,11 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
     OnPropertyChanged(nameof(BoxMenuItems));
   }
 
-  // Opens the class box clicked, or the selected one when the box menu's Open is picked. Only the
-  // system's own types have a level to go to; an outside package's type says why not.
   /// <inheritdoc />
   /// <remarks>
   /// Only a class box opens: it goes to its type's level, as the type's box does on the other
-  /// levels. A node has nothing below it to open, since its steps are shown under it.
+  /// levels. Only the system's own types have a level to go to; an outside package's type says
+  /// why not. A node has nothing below it to open, since its steps are shown under it.
   /// </remarks>
   protected override void OpenBox(MapBoxViewModel? box, OpenWay way)
   {
