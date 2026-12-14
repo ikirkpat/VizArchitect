@@ -55,8 +55,8 @@ public class StartingGroupingTests
 
   private static NaturalGroupings GroupingsOfBothLanguages()
   {
-    FakeCodeAdapter folderLanguage = new FakeCodeAdapter { Id = FolderLanguageId, NaturalGrouping = CodeGrouping.Folder };
-    FakeCodeAdapter namespaceLanguage = new FakeCodeAdapter { Id = NamespaceLanguageId, NaturalGrouping = CodeGrouping.Namespace };
+    FakeCodeAdapter folderLanguage = new FakeCodeAdapter(FolderLanguageId, CodeGrouping.Folder);
+    FakeCodeAdapter namespaceLanguage = new FakeCodeAdapter(NamespaceLanguageId, CodeGrouping.Namespace);
     return new NaturalGroupings(new[] { folderLanguage, namespaceLanguage });
   }
 

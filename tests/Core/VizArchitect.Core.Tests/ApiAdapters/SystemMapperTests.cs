@@ -23,7 +23,7 @@ public class SystemMapperTests
   {
     // Given
     ItemId folderLanguageId = ItemId.Parse("folders");
-    FakeCodeAdapter folderLanguage = new FakeCodeAdapter { Id = folderLanguageId, NaturalGrouping = CodeGrouping.Folder };
+    FakeCodeAdapter folderLanguage = new FakeCodeAdapter(folderLanguageId, CodeGrouping.Folder);
     NaturalGroupings groupings = new NaturalGroupings(new[] { folderLanguage });
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     system.AddComponent(OrdersId, "Orders", null);

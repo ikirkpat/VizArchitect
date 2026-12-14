@@ -16,11 +16,18 @@ public sealed class FakeCodeAdapter : ICodeAdapter
     new Dictionary<string, IReadOnlyList<CodeReadProgress>>();
   private readonly List<string> readPaths = new List<string>();
 
-  public ItemId Id { get; set; } = ItemId.Parse("csharp");
+  /// <summary>Makes an adapter with the given id and natural grouping, or the C# defaults.</summary>
+  public FakeCodeAdapter(ItemId? id = null, CodeGrouping naturalGrouping = CodeGrouping.Namespace)
+  {
+    Id = id ?? ItemId.Parse("csharp");
+    NaturalGrouping = naturalGrouping;
+  }
+
+  public ItemId Id { get; set; }
 
   public string Name { get; set; } = "C#";
 
-  public CodeGrouping NaturalGrouping { get; set; } = CodeGrouping.Namespace;
+  public CodeGrouping NaturalGrouping { get; }
 
   /// <summary>Every path read, in order.</summary>
   public IReadOnlyList<string> ReadPaths => readPaths;

@@ -15,7 +15,7 @@ public class NaturalGroupingsTests
   public void For_BuildUnitOfAFolderLanguage_IsFolder()
   {
     // Given
-    FakeCodeAdapter folderLanguage = new FakeCodeAdapter { Id = FolderLanguageId, NaturalGrouping = CodeGrouping.Folder };
+    FakeCodeAdapter folderLanguage = new FakeCodeAdapter(FolderLanguageId, CodeGrouping.Folder);
     NaturalGroupings groupings = new NaturalGroupings(new[] { folderLanguage });
     SoftwareSystem system = SystemWithApi(FolderLanguageId);
 
@@ -30,7 +30,7 @@ public class NaturalGroupingsTests
   public void For_PackageOwner_IsNamespace()
   {
     // Given
-    FakeCodeAdapter folderLanguage = new FakeCodeAdapter { Id = FolderLanguageId, NaturalGrouping = CodeGrouping.Folder };
+    FakeCodeAdapter folderLanguage = new FakeCodeAdapter(FolderLanguageId, CodeGrouping.Folder);
     NaturalGroupings groupings = new NaturalGroupings(new[] { folderLanguage });
     SoftwareSystem system = SystemWithApi(FolderLanguageId);
 
