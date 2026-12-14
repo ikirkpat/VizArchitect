@@ -157,7 +157,7 @@ public class MapTabsViewModelTests
   public void CloseOthers_KeepsOnlyThatTab()
   {
     // Given
-    MapTabsViewModel tabs = ThreeTabs(out MapTabViewModel first, out MapTabViewModel middle, out MapTabViewModel last);
+    MapTabsViewModel tabs = ThreeTabs(out MapTabViewModel first, out MapTabViewModel middle, out _);
     tabs.Activate(first);
 
     // When
