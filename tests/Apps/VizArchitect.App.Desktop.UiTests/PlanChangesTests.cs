@@ -77,7 +77,8 @@ public class PlanChangesTests
 
     // Then
     MainWindow opened = Assert.Single(window.OpenedWindows);
-    ComponentLevelViewModel level = Assert.IsType<ComponentLevelViewModel>(((MainWindowViewModel)opened.DataContext!).Map!.Level);
+    MainWindowViewModel openedViewModel = (MainWindowViewModel)opened.DataContext!;
+    ComponentLevelViewModel level = Assert.IsType<ComponentLevelViewModel>(openedViewModel.Map!.Level);
     Assert.Equal(ApiId.Value, level.Selection.SingleBox?.Key);
     Assert.Single(viewModel.Map!.Tabs.Tabs);
   }

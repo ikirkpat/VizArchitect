@@ -383,7 +383,8 @@ public class MapNavigationTests
     OpenOrdersComponent(window, viewModel);
     MapTabViewModel origin = viewModel.Map!.Tabs.Active;
     SplitButton back = BackButtonOf(window);
-    Point leftPart = back.TranslatePoint(new Point(6, back.Bounds.Height / 2), window)!.Value;
+    Point leftPartOnButton = new Point(6, back.Bounds.Height / 2);
+    Point leftPart = back.TranslatePoint(leftPartOnButton, window)!.Value;
 
     // When
     window.MouseDown(leftPart, MouseButton.Left, RawInputModifiers.Control);

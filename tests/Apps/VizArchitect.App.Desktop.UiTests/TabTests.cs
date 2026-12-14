@@ -114,12 +114,14 @@ public class TabTests
   {
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
-    viewModel.Map!.Navigator.Open(MapPlace.ForComponent(OrdersId), OpenWay.NewTabBehind);
+    MapPlace ordersPlace = MapPlace.ForComponent(OrdersId);
+    viewModel.Map!.Navigator.Open(ordersPlace, OpenWay.NewTabBehind);
     MapTabBar bar = window.FindControl<MapTabBar>(MainWindow.TabBarName)!;
     window.UpdateLayout();
 
     // When
-    ClickOn(window, bar, bar.TabBounds(1).Center);
+    Point secondTab = bar.TabBounds(1).Center;
+    ClickOn(window, bar, secondTab);
 
     // Then
     Assert.Same(viewModel.Map.Tabs.Tabs[1], viewModel.Map.Tabs.Active);
@@ -132,7 +134,8 @@ public class TabTests
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
     MapCanvas canvas = MapWindowDriver.CanvasOf(window);
-    viewModel.Map!.Navigator.Open(MapPlace.ForComponent(OrdersId), OpenWay.NewTabBehind);
+    MapPlace ordersPlace = MapPlace.ForComponent(OrdersId);
+    viewModel.Map!.Navigator.Open(ordersPlace, OpenWay.NewTabBehind);
     window.UpdateLayout();
 
     // When
@@ -186,7 +189,7 @@ public class TabTests
     viewModel.Map.Navigator.Open(MapPlace.World, OpenWay.NewTabBehind);
     MapTabBar bar = window.FindControl<MapTabBar>(MainWindow.TabBarName)!;
     window.UpdateLayout();
-    Point tab = bar.TranslatePoint(bar.TabBounds(1).Center, window)!.Value;
+    Point tab = TabCenter(window, bar, 1);
 
     // When
     window.MouseDown(tab, MouseButton.Middle);
@@ -224,7 +227,7 @@ public class TabTests
     MapTabViewModel world = viewModel.Map.Tabs.Tabs[1];
     MapTabBar bar = window.FindControl<MapTabBar>(MainWindow.TabBarName)!;
     window.UpdateLayout();
-    Point tab = bar.TranslatePoint(bar.TabBounds(1).Center, window)!.Value;
+    Point tab = TabCenter(window, bar, 1);
     window.MouseDown(tab, MouseButton.Right);
     window.MouseUp(tab, MouseButton.Right);
     Dispatcher.UIThread.RunJobs();
@@ -248,12 +251,15 @@ public class TabTests
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
     MapTabViewModel first = viewModel.Map!.Tabs.Active;
     viewModel.Map.Navigator.Open(MapPlace.World, OpenWay.NewTabBehind);
-    viewModel.Map.Navigator.Open(MapPlace.ForComponent(OrdersId), OpenWay.NewTabBehind);
+    MapPlace ordersPlace = MapPlace.ForComponent(OrdersId);
+    viewModel.Map.Navigator.Open(ordersPlace, OpenWay.NewTabBehind);
     List<MapTabViewModel> before = viewModel.Map.Tabs.Tabs.ToList();
     MapTabBar bar = window.FindControl<MapTabBar>(MainWindow.TabBarName)!;
     window.UpdateLayout();
-    Point start = bar.TranslatePoint(bar.TabBounds(0).Center, window)!.Value;
-    Point end = bar.TranslatePoint(new Point(bar.TabBounds(2).Right - 4, bar.TabBounds(2).Center.Y), window)!.Value;
+    Point start = TabCenter(window, bar, 0);
+    Rect lastTab = bar.TabBounds(2);
+    Point nearLastTabEnd = new Point(lastTab.Right - 4, lastTab.Center.Y);
+    Point end = bar.TranslatePoint(nearLastTabEnd, window)!.Value;
 
     // When
     window.MouseDown(start, MouseButton.Left);
@@ -275,7 +281,7 @@ public class TabTests
     viewModel.Map!.Navigator.Open(MapPlace.World, OpenWay.NewTabBehind);
     MapTabBar bar = window.FindControl<MapTabBar>(MainWindow.TabBarName)!;
     window.UpdateLayout();
-    Point tab = bar.TranslatePoint(bar.TabBounds(1).Center, window)!.Value;
+    Point tab = TabCenter(window, bar, 1);
     window.MouseDown(tab, MouseButton.Right);
     window.MouseUp(tab, MouseButton.Right);
     Dispatcher.UIThread.RunJobs();
@@ -288,7 +294,8 @@ public class TabTests
     // Then
     Assert.Single(viewModel.Map.Tabs.Tabs);
     MainWindow opened = Assert.Single(window.OpenedWindows);
-    Assert.IsType<WorldLevelViewModel>(((MainWindowViewModel)opened.DataContext!).Map!.Level);
+    MainWindowViewModel openedViewModel = (MainWindowViewModel)opened.DataContext!;
+    Assert.IsType<WorldLevelViewModel>(openedViewModel.Map!.Level);
   }
 
   [AvaloniaFact]
@@ -300,7 +307,7 @@ public class TabTests
     viewModel.Map.Navigator.Open(MapPlace.World, OpenWay.NewTabBehind);
     MapTabBar bar = window.FindControl<MapTabBar>(MainWindow.TabBarName)!;
     window.UpdateLayout();
-    Point start = bar.TranslatePoint(bar.TabBounds(1).Center, window)!.Value;
+    Point start = TabCenter(window, bar, 1);
     Point offBar = start + new Vector(0, 120);
 
     // When
@@ -314,7 +321,8 @@ public class TabTests
     Assert.Same(kept, Assert.Single(viewModel.Map.Tabs.Tabs));
     MainWindow opened = Assert.Single(window.OpenedWindows);
     Assert.True(opened.IsVisible);
-    Assert.IsType<WorldLevelViewModel>(((MainWindowViewModel)opened.DataContext!).Map!.Level);
+    MainWindowViewModel openedViewModel = (MainWindowViewModel)opened.DataContext!;
+    Assert.IsType<WorldLevelViewModel>(openedViewModel.Map!.Level);
   }
 
   [AvaloniaFact]
@@ -325,8 +333,10 @@ public class TabTests
     viewModel.Map!.Navigator.Open(MapPlace.World, OpenWay.NewTabBehind);
     MapTabBar bar = window.FindControl<MapTabBar>(MainWindow.TabBarName)!;
     window.UpdateLayout();
-    Point start = bar.TranslatePoint(bar.TabBounds(1).Center, window)!.Value;
-    Point backOnBar = bar.TranslatePoint(new Point(4, bar.TabBounds(0).Center.Y), window)!.Value;
+    Point start = TabCenter(window, bar, 1);
+    Rect firstTab = bar.TabBounds(0);
+    Point barStart = new Point(4, firstTab.Center.Y);
+    Point backOnBar = bar.TranslatePoint(barStart, window)!.Value;
 
     // When
     window.MouseDown(start, MouseButton.Left);
@@ -351,7 +361,7 @@ public class TabTests
     MapTabViewModel only = viewModel.Map!.Tabs.Active;
     MapTabBar bar = window.FindControl<MapTabBar>(MainWindow.TabBarName)!;
     window.UpdateLayout();
-    Point start = bar.TranslatePoint(bar.TabBounds(0).Center, window)!.Value;
+    Point start = TabCenter(window, bar, 0);
     Point offBar = start + new Vector(0, 120);
 
     // When
@@ -364,6 +374,12 @@ public class TabTests
     // Then
     Assert.Empty(window.OpenedWindows);
     Assert.Same(only, Assert.Single(viewModel.Map.Tabs.Tabs));
+  }
+
+  private static Point TabCenter(MainWindow window, MapTabBar bar, int index)
+  {
+    Point tabCenter = bar.TabBounds(index).Center;
+    return bar.TranslatePoint(tabCenter, window)!.Value;
   }
 
   private static void ClickOn(MainWindow window, Control control, Point controlPoint)
