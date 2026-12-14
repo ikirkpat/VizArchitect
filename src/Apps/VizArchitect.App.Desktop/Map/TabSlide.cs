@@ -19,7 +19,15 @@ public sealed class TabSlide<TTab>
   /// <summary>
   /// Where a tab's left edge is drawn now; a tab not seen before is drawn at its spot.
   /// </summary>
-  public double LeftOf(TTab tab, double spot) => shownLefts.TryGetValue(tab, out double left) ? left : spot;
+  public double LeftOf(TTab tab, double spot)
+  {
+    if (shownLefts.TryGetValue(tab, out double left))
+    {
+      return left;
+    }
+
+    return spot;
+  }
 
   /// <summary>
   /// Moves each tab a step toward its spot, and forgets tabs no longer on the bar. Returns whether
