@@ -94,8 +94,7 @@ public sealed partial class SoftwareSystem
   /// </summary>
   public void SetExternalPackages(IEnumerable<ExternalPackage> packages)
   {
-    externalPackages.Clear();
-    externalPackages.AddRange(packages);
+    ReplacePackages(packages);
   }
 
   /// <summary>
@@ -129,36 +128,13 @@ public sealed partial class SoftwareSystem
   /// <summary>
   /// The code node with this key in a build unit's code or a package, or null when there's none.
   /// </summary>
-  public CodeNode? CodeNodeOf(CodeOwner owner, CodeKey key)
-  {
-    IReadOnlyList<CodeNode> nodes = CodeNodesOf(owner);
-    return nodes.FirstOrDefault(node => node.Key == key);
-  }
+  public CodeNode? CodeNodeOf(CodeOwner owner, CodeKey key) => ownerCode.Value.NodeOf(owner, key);
 
   /// <summary>
   /// Every code node of a build unit's code or a package; empty when there's no such owner, or it
   /// has no code.
   /// </summary>
-  public IReadOnlyList<CodeNode> CodeNodesOf(CodeOwner owner)
-  {
-    if (owner.PackageKey is not null)
-    {
-      ExternalPackage? package = externalPackages.FirstOrDefault(candidate => candidate.Key == owner.PackageKey);
-      return package?.Nodes ?? Array.Empty<CodeNode>();
-    }
-
-    if (!owner.IsBuildUnit)
-    {
-      return Array.Empty<CodeNode>();
-    }
-
-    BuildUnit? buildUnit = components
-      .Where(component => component.Id == owner.ComponentId)
-      .SelectMany(component => component.BuildUnits)
-      .FirstOrDefault(candidate => candidate.Id == owner.BuildUnitId);
-
-    return buildUnit?.Code?.Nodes ?? Array.Empty<CodeNode>();
-  }
+  public IReadOnlyList<CodeNode> CodeNodesOf(CodeOwner owner) => ownerCode.Value.NodesOf(owner);
 
   /// <summary>
   /// The build unit with this code path, in any component, or null.
@@ -183,6 +159,25 @@ public sealed partial class SoftwareSystem
     }
   }
 
+  private void PutPackage(int index, ExternalPackage package)
+  {
+    externalPackages[index] = package;
+    ownerCode = NewOwnerCode();
+  }
+
+  private void AppendPackage(ExternalPackage package)
+  {
+    externalPackages.Add(package);
+    ownerCode = NewOwnerCode();
+  }
+
+  private void ReplacePackages(IEnumerable<ExternalPackage> packages)
+  {
+    externalPackages.Clear();
+    externalPackages.AddRange(packages);
+    ownerCode = NewOwnerCode();
+  }
+
   private BuildUnit BuildUnitAt(ItemId componentId, ItemId id)
   {
     Component component = components[IndexOfComponent(componentId)];
@@ -195,7 +190,8 @@ public sealed partial class SoftwareSystem
     Component component = components[componentIndex];
     List<BuildUnit> buildUnits = component.BuildUnits.ToList();
     buildUnits[IndexOfBuildUnit(component, buildUnit.Id)] = buildUnit;
-    components[componentIndex] = component.WithBuildUnits(buildUnits);
+    Component changedComponent = component.WithBuildUnits(buildUnits);
+    PutComponent(componentIndex, changedComponent);
   }
 
   private static void RequireCodeLinksAreAllowed(BuildUnit buildUnit, BuildUnitCode code)
@@ -320,14 +316,16 @@ public sealed partial class SoftwareSystem
         .Select(buildUnit => WithCodeLinksRePointed(buildUnit, newOwnerOf))
         .ToList();
 
-      components[componentIndex] = component.WithBuildUnits(buildUnits);
+      Component changedComponent = component.WithBuildUnits(buildUnits);
+      PutComponent(componentIndex, changedComponent);
     }
 
     for (int packageIndex = 0; packageIndex < externalPackages.Count; packageIndex++)
     {
       ExternalPackage package = externalPackages[packageIndex];
       List<Integration> links = package.Links.Select(link => LinkRePointed(link, newOwnerOf)).ToList();
-      externalPackages[packageIndex] = package.WithCode(package.Nodes, links);
+      ExternalPackage changedPackage = package.WithCode(package.Nodes, links);
+      PutPackage(packageIndex, changedPackage);
     }
   }
 

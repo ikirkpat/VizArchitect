@@ -1,3 +1,5 @@
+using VizArchitect.Domain.Common;
+
 namespace VizArchitect.Core.Systems;
 
 /// <summary>
@@ -7,6 +9,10 @@ namespace VizArchitect.Core.Systems;
 /// </summary>
 public sealed class BuildUnitCode
 {
+  // Built on first use, since the nodes never change once given, and many copies are only ever
+  // made to change links. Lazy's default mode makes it safe to read from any thread.
+  private readonly Lazy<IReadOnlyDictionary<CodeKey, CodeNode>> nodesByKey;
+
   /// <summary>
   /// Creates a build unit's generated contents.
   /// </summary>
@@ -27,6 +33,7 @@ public sealed class BuildUnitCode
     Nodes = nodes;
     Links = links;
     HasFlows = hasFlows;
+    nodesByKey = new Lazy<IReadOnlyDictionary<CodeKey, CodeNode>>(() => CodeNodeLookup.FirstByKey(nodes));
   }
 
   /// <summary>Whether its members' method flows were read; false for code read before flows were.</summary>
@@ -40,6 +47,9 @@ public sealed class BuildUnitCode
 
   /// <summary>The public nodes found.</summary>
   public IReadOnlyList<CodeNode> Nodes { get; }
+
+  /// <summary>The node with this key, or null when there's none.</summary>
+  public CodeNode? NodeOf(CodeKey key) => nodesByKey.Value.GetValueOrDefault(key);
 
   /// <summary>The links found that start in these nodes.</summary>
   public IReadOnlyList<Integration> Links { get; }

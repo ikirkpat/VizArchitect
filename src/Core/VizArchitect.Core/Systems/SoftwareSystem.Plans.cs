@@ -155,10 +155,15 @@ public sealed partial class SoftwareSystem
     copy.SharedCodeLocation = SharedCodeLocation;
     copy.LastRefreshedAt = LastRefreshedAt;
     copy.CodeGrouping = CodeGrouping;
-    copy.components.AddRange(components);
+
+    foreach (Component component in components)
+    {
+      copy.AppendComponent(component);
+    }
+
     copy.integrations.AddRange(integrations);
     copy.externalSystems.AddRange(externalSystems);
-    copy.externalPackages.AddRange(externalPackages);
+    copy.ReplacePackages(externalPackages);
     copy.packageGroups.AddRange(packageGroups);
     copy.removedItems.UnionWith(removedItems);
     return copy;

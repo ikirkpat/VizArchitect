@@ -66,7 +66,14 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   code location and line) is held on `CodeNode`; `ExternalPackage` (held in
   `SoftwareSystem.ExternalPackages`, and which, in a plan's shown copy only, can hold code links
   that start in code moved into it, `Links`), `CodeOwner` and `BuildUnitKey` go with it, and the code
-  members are in the partial file `SoftwareSystem.Code.cs`. `LinkEnd` can also name a code node
+  members are in the partial file `SoftwareSystem.Code.cs`. `BuildUnitCode.NodeOf` and `ExternalPackage.NodeOf` find a code node by key
+  through a lookup each builds the first time it's asked (thread-safe; the first node with a key
+  wins, through `CodeNodeLookup.FirstByKey`), since neither changes once built. `SoftwareSystem`
+  keeps an `OwnerCodeLookup` (build unit code by `CodeOwner`, packages by key) for `CodeNodeOf` and
+  `CodeNodesOf`, built on first use. Every write to its components or packages goes through its
+  private `PutComponent`, `AppendComponent`, `RemoveComponentAt`, `PutPackage`, `AppendPackage` or
+  `ReplacePackages`, which drop that lookup, so a new write must use them too; `Copy` and
+  `Snapshot` start without one. `LinkEnd` can also name a code node
   (`ForCode`). `MethodFlow`, `FlowStep` and `FlowBranch` are a member's flow, held on its
   `CodeNode.Flow`, and `BuildUnitCode.HasFlows` says whether its code was read since flows were;
   the flow members are in the partial file `SoftwareSystem.Flows.cs` (`FlowOf`, `FlowStepOf`,

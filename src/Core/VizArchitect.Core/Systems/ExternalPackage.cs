@@ -1,3 +1,5 @@
+using VizArchitect.Domain.Common;
+
 namespace VizArchitect.Core.Systems;
 
 /// <summary>
@@ -6,6 +8,10 @@ namespace VizArchitect.Core.Systems;
 /// </summary>
 public sealed class ExternalPackage
 {
+  // Built on first use, since the nodes never change once given, and many copies are only ever
+  // made to change links. Lazy's default mode makes it safe to read from any thread.
+  private readonly Lazy<IReadOnlyDictionary<CodeKey, CodeNode>> nodesByKey;
+
   /// <summary>
   /// Creates an external package.
   /// </summary>
@@ -35,6 +41,7 @@ public sealed class ExternalPackage
     Nodes = nodes;
     Links = links;
     Key = KeyOf(name, version);
+    nodesByKey = new Lazy<IReadOnlyDictionary<CodeKey, CodeNode>>(() => CodeNodeLookup.FirstByKey(nodes));
   }
 
   /// <summary>Its key: its name and version in lower case, as <c>name@version</c>.</summary>
@@ -51,6 +58,9 @@ public sealed class ExternalPackage
 
   /// <summary>The nodes the system's code touches.</summary>
   public IReadOnlyList<CodeNode> Nodes { get; }
+
+  /// <summary>The node with this key, or null when there's none.</summary>
+  public CodeNode? NodeOf(CodeKey key) => nodesByKey.Value.GetValueOrDefault(key);
 
   /// <summary>
   /// The code links that start at its nodes. Code read from a package has none; a plan's move of

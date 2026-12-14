@@ -154,7 +154,8 @@ public sealed partial class SoftwareSystem
       throw new DomainRuleException(string.Format(PackageTakenReasonFormat, key));
     }
 
-    externalPackages.Add(new ExternalPackage(name.Trim(), version.Trim(), false, Array.Empty<CodeNode>()));
+    ExternalPackage added = new ExternalPackage(name.Trim(), version.Trim(), false, Array.Empty<CodeNode>());
+    AppendPackage(added);
   }
 
   /// <summary>
@@ -174,7 +175,8 @@ public sealed partial class SoftwareSystem
     }
 
     ExternalPackage package = externalPackages[index];
-    externalPackages[index] = new ExternalPackage(name.Trim(), version.Trim(), package.IsPlatform, package.Nodes, package.Links);
+    ExternalPackage changedPackage = new ExternalPackage(name.Trim(), version.Trim(), package.IsPlatform, package.Nodes, package.Links);
+    PutPackage(index, changedPackage);
     CodeOwner before = CodeOwner.ForPackage(currentKey);
     CodeOwner after = CodeOwner.ForPackage(key);
     RePointCodeLinks(owner => owner == before ? after : owner);
@@ -214,7 +216,8 @@ public sealed partial class SoftwareSystem
       int index = IndexOfPackage(owner.PackageKey!);
       ExternalPackage package = externalPackages[index];
       List<Integration> packageLinks = package.Links.Append(link).ToList();
-      externalPackages[index] = package.WithCode(package.Nodes, packageLinks);
+      ExternalPackage changedPackage = package.WithCode(package.Nodes, packageLinks);
+      PutPackage(index, changedPackage);
       return;
     }
 
@@ -263,9 +266,11 @@ public sealed partial class SoftwareSystem
 
     int fromIndex = IndexOfComponent(componentId);
     Component from = components[fromIndex];
-    components[fromIndex] = from.WithBuildUnits(from.BuildUnits.Where(candidate => candidate.Id != id).ToList());
+    Component withoutIt = from.WithBuildUnits(from.BuildUnits.Where(candidate => candidate.Id != id).ToList());
+    PutComponent(fromIndex, withoutIt);
     BuildUnit moved = new BuildUnit(id, buildUnit.Name, buildUnit.Description, buildUnit.CodePath, toComponentId, buildUnit.LanguageAdapterId, buildUnit.Code);
-    components[toIndex] = to.WithBuildUnits(to.BuildUnits.Append(moved).ToList());
+    Component withIt = to.WithBuildUnits(to.BuildUnits.Append(moved).ToList());
+    PutComponent(toIndex, withIt);
 
     LinkEnd before = LinkEnd.ForBuildUnit(componentId, id);
     LinkEnd after = LinkEnd.ForBuildUnit(toComponentId, id);
@@ -333,7 +338,8 @@ public sealed partial class SoftwareSystem
     {
       int index = IndexOfPackage(owner.PackageKey);
       ExternalPackage package = externalPackages[index];
-      externalPackages[index] = package.WithCode(nodes, package.Links);
+      ExternalPackage changedPackage = package.WithCode(nodes, package.Links);
+      PutPackage(index, changedPackage);
       return;
     }
 
@@ -489,7 +495,8 @@ public sealed partial class SoftwareSystem
         .Select(buildUnit => WithCodeEndsRePointed(buildUnit, newEndOf))
         .ToList();
 
-      components[componentIndex] = component.WithBuildUnits(buildUnits);
+      Component changedComponent = component.WithBuildUnits(buildUnits);
+      PutComponent(componentIndex, changedComponent);
     }
 
     for (int packageIndex = 0; packageIndex < externalPackages.Count; packageIndex++)
@@ -498,7 +505,8 @@ public sealed partial class SoftwareSystem
       List<Integration> links = package.Links
         .Select(link => link with { Source = newEndOf(link.Source), Target = newEndOf(link.Target) })
         .ToList();
-      externalPackages[packageIndex] = package.WithCode(package.Nodes, links);
+      ExternalPackage changedPackage = package.WithCode(package.Nodes, links);
+      PutPackage(packageIndex, changedPackage);
     }
   }
 

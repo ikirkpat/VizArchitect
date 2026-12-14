@@ -261,7 +261,8 @@ public sealed partial class SoftwareSystem
     {
       int index = IndexOfPackage(owner.PackageKey);
       ExternalPackage package = externalPackages[index];
-      externalPackages[index] = package.WithCode(package.Nodes, links);
+      ExternalPackage changedPackage = package.WithCode(package.Nodes, links);
+      PutPackage(index, changedPackage);
       return;
     }
 

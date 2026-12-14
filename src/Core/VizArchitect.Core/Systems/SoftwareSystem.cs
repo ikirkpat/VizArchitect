@@ -16,6 +16,11 @@ public sealed partial class SoftwareSystem
   private readonly List<Component> components = new List<Component>();
   private readonly List<Integration> integrations = new List<Integration>();
 
+  // Remembered until the components or packages change: every write to those lists goes through
+  // PutComponent, AppendComponent, RemoveComponentAt, PutPackage, AppendPackage or ReplacePackages,
+  // which drop it. Not readonly, since dropping it means replacing it.
+  private Lazy<OwnerCodeLookup> ownerCode;
+
   /// <summary>
   /// Creates a system with no components whose code has never been read.
   /// </summary>
@@ -27,6 +32,7 @@ public sealed partial class SoftwareSystem
     Id = id;
     Name = name;
     Description = description;
+    ownerCode = NewOwnerCode();
   }
 
   /// <summary>
@@ -205,7 +211,7 @@ public sealed partial class SoftwareSystem
     RequireComponentIsUnique(null, id, name);
 
     Component component = new Component(id, name, description, Id);
-    components.Add(component);
+    AppendComponent(component);
   }
 
   /// <summary>
@@ -221,7 +227,8 @@ public sealed partial class SoftwareSystem
     RequireComponentIsUnique(currentId, id, name);
 
     IReadOnlyList<BuildUnit> buildUnits = BuildUnitsOwnedBy(id, components[index].BuildUnits);
-    components[index] = new Component(id, name, description, Id, buildUnits);
+    Component changedComponent = new Component(id, name, description, Id, buildUnits);
+    PutComponent(index, changedComponent);
     RePointLinks(end => MovedToComponent(end, currentId, id));
     RePointCodeLinks(owner => CodeOwnerMovedToComponent(owner, currentId, id));
     RePointGroupHomes(
@@ -236,7 +243,7 @@ public sealed partial class SoftwareSystem
   public void RemoveComponent(ItemId id)
   {
     int index = IndexOfComponent(id);
-    components.RemoveAt(index);
+    RemoveComponentAt(index);
     DropLinksTouching(end => end.ComponentId == id);
   }
 
@@ -261,7 +268,8 @@ public sealed partial class SoftwareSystem
 
     BuildUnit buildUnit = new BuildUnit(id, name, description, codePath, componentId, languageAdapterId);
     List<BuildUnit> buildUnits = component.BuildUnits.Append(buildUnit).ToList();
-    components[index] = component.WithBuildUnits(buildUnits);
+    Component changedComponent = component.WithBuildUnits(buildUnits);
+    PutComponent(index, changedComponent);
   }
 
   /// <summary>
@@ -288,7 +296,8 @@ public sealed partial class SoftwareSystem
     List<BuildUnit> buildUnits = component.BuildUnits.ToList();
     BuildUnitCode? code = buildUnits[buildUnitIndex].Code;
     buildUnits[buildUnitIndex] = new BuildUnit(id, name, description, codePath, componentId, languageAdapterId, code);
-    components[componentIndex] = component.WithBuildUnits(buildUnits);
+    Component changedComponent = component.WithBuildUnits(buildUnits);
+    PutComponent(componentIndex, changedComponent);
 
     LinkEnd before = LinkEnd.ForBuildUnit(componentId, currentId);
     LinkEnd after = LinkEnd.ForBuildUnit(componentId, id);
@@ -312,7 +321,8 @@ public sealed partial class SoftwareSystem
 
     List<BuildUnit> buildUnits = component.BuildUnits.ToList();
     buildUnits.RemoveAt(buildUnitIndex);
-    components[componentIndex] = component.WithBuildUnits(buildUnits);
+    Component changedComponent = component.WithBuildUnits(buildUnits);
+    PutComponent(componentIndex, changedComponent);
 
     LinkEnd removed = LinkEnd.ForBuildUnit(componentId, id);
     DropLinksTouching(end => end == removed);
@@ -372,13 +382,39 @@ public sealed partial class SoftwareSystem
     {
       Component component = components[index];
 
-      components[index] = new Component(
+      Component changedComponent = new Component(
         component.Id,
         component.Name,
         component.Description,
         systemId,
         component.BuildUnits);
+
+      PutComponent(index, changedComponent);
     }
+  }
+
+  private void PutComponent(int index, Component component)
+  {
+    components[index] = component;
+    ownerCode = NewOwnerCode();
+  }
+
+  private void AppendComponent(Component component)
+  {
+    components.Add(component);
+    ownerCode = NewOwnerCode();
+  }
+
+  private void RemoveComponentAt(int index)
+  {
+    components.RemoveAt(index);
+    ownerCode = NewOwnerCode();
+  }
+
+  // Lazy's default mode builds it once, safely, when a snapshot is read from several threads.
+  private Lazy<OwnerCodeLookup> NewOwnerCode()
+  {
+    return new Lazy<OwnerCodeLookup>(() => OwnerCodeLookup.Of(components, externalPackages));
   }
 
   private int IndexOfComponent(ItemId id)
