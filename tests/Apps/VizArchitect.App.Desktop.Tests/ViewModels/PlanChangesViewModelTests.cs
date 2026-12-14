@@ -22,7 +22,7 @@ public class PlanChangesViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = SystemWithPlanOpen();
-    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, new ScriptedDialogService(), new MapActivity(new InlineBackgroundRunner()), (change, way) => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
+    PlanChangesViewModel changes = NewChanges(openSystem);
     changes.Reload();
     changes.Width = 360;
     changes.IsCollapsed = true;
@@ -48,7 +48,7 @@ public class PlanChangesViewModelTests
     // Given
     FakeOpenSystem openSystem = SystemWithPlanOpen();
     openSystem.PlanChanges = new[] { SystemChange() };
-    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, new ScriptedDialogService(), new MapActivity(new InlineBackgroundRunner()), (change, way) => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
+    PlanChangesViewModel changes = NewChanges(openSystem);
 
     // When
     changes.Reload();
@@ -73,7 +73,7 @@ public class PlanChangesViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = SystemWithPlanOpen();
-    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, new ScriptedDialogService(), new MapActivity(new InlineBackgroundRunner()), (change, way) => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
+    PlanChangesViewModel changes = NewChanges(openSystem);
 
     // When
     changes.Reload();
@@ -87,7 +87,7 @@ public class PlanChangesViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = SystemWithPlanOpen();
-    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, new ScriptedDialogService(), new MapActivity(new InlineBackgroundRunner()), (change, way) => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
+    PlanChangesViewModel changes = NewChanges(openSystem);
     changes.Reload();
 
     // When
@@ -105,7 +105,7 @@ public class PlanChangesViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = SystemWithPlanOpen();
-    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, new ScriptedDialogService(), new MapActivity(new InlineBackgroundRunner()), (change, way) => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
+    PlanChangesViewModel changes = NewChanges(openSystem);
 
     // When
     changes.IsCollapsed = isCollapsed;
@@ -120,7 +120,7 @@ public class PlanChangesViewModelTests
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
     openSystem.PlanChanges = new[] { SystemChange() };
-    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, new ScriptedDialogService(), new MapActivity(new InlineBackgroundRunner()), (change, way) => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
+    PlanChangesViewModel changes = NewChanges(openSystem);
 
     // When
     changes.Reload();
@@ -161,7 +161,7 @@ public class PlanChangesViewModelTests
     PlanChangeDto cart = Code(ItemKind.Type, "T:Shop.Cart", "Cart", "«class»", pay);
     PlanChangeDto cartFile = Code(ItemKind.CodeFile, "file:Cart.cs", "Cart.cs", "«file»", cart);
     openSystem.PlanChanges = new[] { BuildUnitChange(cartFile) };
-    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, new ScriptedDialogService(), new MapActivity(new InlineBackgroundRunner()), (change, way) => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
+    PlanChangesViewModel changes = NewChanges(openSystem);
 
     // When
     changes.Reload();
@@ -182,7 +182,7 @@ public class PlanChangesViewModelTests
     PlanChangeDto main = Code(ItemKind.Member, "M:Shop.Startup.Main", "Main", "«method»");
     PlanChangeDto programFile = Code(ItemKind.CodeFile, "file:Program.cs", "Program.cs", "«file»", main);
     openSystem.PlanChanges = new[] { BuildUnitChange(programFile) };
-    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, new ScriptedDialogService(), new MapActivity(new InlineBackgroundRunner()), (change, way) => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
+    PlanChangesViewModel changes = NewChanges(openSystem);
 
     // When
     changes.Reload();
@@ -199,7 +199,7 @@ public class PlanChangesViewModelTests
     PlanChangeDto cart = Code(ItemKind.Type, "T:Shop.Cart", "Cart", "«class»");
     PlanChangeDto cartFile = Code(ItemKind.CodeFile, "file:Cart.cs", "Cart.cs", "«file»", cart);
     openSystem.PlanChanges = new[] { BuildUnitChange(cartFile) };
-    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, new ScriptedDialogService(), new MapActivity(new InlineBackgroundRunner()), (change, way) => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
+    PlanChangesViewModel changes = NewChanges(openSystem);
     changes.Reload();
     changes.Items[0].Children[0].Children[0].IsExpanded = true;
     changes.Items[0].Children[0].IsExpanded = false;
@@ -220,7 +220,7 @@ public class PlanChangesViewModelTests
     FakeOpenSystem openSystem = SystemWithPlanOpen();
     PlanChangeDto cart = Code(ItemKind.Type, "T:Shop.Cart", "Cart", "«class»");
     openSystem.PlanChanges = new[] { BuildUnitChange(cart) };
-    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, new ScriptedDialogService(), new MapActivity(new InlineBackgroundRunner()), (change, way) => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
+    PlanChangesViewModel changes = NewChanges(openSystem);
     changes.Reload();
     changes.Items[0].Children[0].IsExpanded = true;
     ItemId otherPlanId = ItemId.Parse("add-refunds");
@@ -283,13 +283,28 @@ public class PlanChangesViewModelTests
     // Given
     FakeOpenSystem openSystem = SystemWithPlanOpen();
     openSystem.ListedThreads = new[] { PlanCommentsViewModelTests.Listed("t-1") };
-    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, new ScriptedDialogService(), new MapActivity(new InlineBackgroundRunner()), (change, way) => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
+    PlanChangesViewModel changes = NewChanges(openSystem);
 
     // When
     changes.Reload();
 
     // Then
     Assert.Single(changes.Comments.Rows);
+  }
+
+  /// <summary>Makes a change list over the given system that answers no dialogs.</summary>
+  internal static PlanChangesViewModel NewChanges(FakeOpenSystem openSystem)
+  {
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    return NewChanges(openSystem, dialogs);
+  }
+
+  /// <summary>Makes a change list over the given system that asks the given dialogs.</summary>
+  internal static PlanChangesViewModel NewChanges(FakeOpenSystem openSystem, ScriptedDialogService dialogs)
+  {
+    MapActivity activity = new MapActivity(new InlineBackgroundRunner());
+    PlanCommentsViewModel comments = PlanCommentsViewModelTests.CommentsOf(openSystem);
+    return new PlanChangesViewModel(openSystem, dialogs, activity, (change, way) => { }, comments);
   }
 
   private static FakeOpenSystem SystemWithPlanOpen()
