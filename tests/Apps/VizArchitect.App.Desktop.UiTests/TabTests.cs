@@ -14,6 +14,8 @@ namespace VizArchitect.App.Desktop.UiTests;
 
 public class TabTests
 {
+  private static readonly ItemId OrdersId = ItemId.Parse("orders");
+
   [AvaloniaFact]
   public void CtrlDoubleClickOnBox_OpensFrontTabNamedAfterIt()
   {
@@ -112,7 +114,7 @@ public class TabTests
   {
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
-    viewModel.Map!.Navigator.Open(MapPlace.ForComponent(Domain.Common.ItemId.Parse("orders")), OpenWay.NewTabBehind);
+    viewModel.Map!.Navigator.Open(MapPlace.ForComponent(OrdersId), OpenWay.NewTabBehind);
     MapTabBar bar = window.FindControl<MapTabBar>(MainWindow.TabBarName)!;
     window.UpdateLayout();
 
@@ -130,7 +132,7 @@ public class TabTests
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
     MapCanvas canvas = MapWindowDriver.CanvasOf(window);
-    viewModel.Map!.Navigator.Open(MapPlace.ForComponent(Domain.Common.ItemId.Parse("orders")), OpenWay.NewTabBehind);
+    viewModel.Map!.Navigator.Open(MapPlace.ForComponent(OrdersId), OpenWay.NewTabBehind);
     window.UpdateLayout();
 
     // When
@@ -246,7 +248,7 @@ public class TabTests
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
     MapTabViewModel first = viewModel.Map!.Tabs.Active;
     viewModel.Map.Navigator.Open(MapPlace.World, OpenWay.NewTabBehind);
-    viewModel.Map.Navigator.Open(MapPlace.ForComponent(ItemId.Parse("orders")), OpenWay.NewTabBehind);
+    viewModel.Map.Navigator.Open(MapPlace.ForComponent(OrdersId), OpenWay.NewTabBehind);
     List<MapTabViewModel> before = viewModel.Map.Tabs.Tabs.ToList();
     MapTabBar bar = window.FindControl<MapTabBar>(MainWindow.TabBarName)!;
     window.UpdateLayout();
