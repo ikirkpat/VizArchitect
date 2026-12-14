@@ -227,7 +227,8 @@ public partial class SystemMapViewModel : ObservableObject
   /// </summary>
   public void OpenCode(CodeScopeRef scope)
   {
-    Level = LevelFor(MapPlace.ForCode(scope));
+    MapPlace place = MapPlace.ForCode(scope);
+    Level = LevelFor(place);
   }
 
   /// <summary>
@@ -904,7 +905,8 @@ public partial class SystemMapViewModel : ObservableObject
     }
 
     CodeBoxRef box = scope.Box ?? OwnerBoxOf(scope);
-    return MapPlace.ForCode(CodeScopeRef.ForBox(box));
+    CodeScopeRef boxScope = CodeScopeRef.ForBox(box);
+    return MapPlace.ForCode(boxScope);
   }
 
   // The box of a build unit or package group, which a plan names by ID rather than by box.
@@ -1373,14 +1375,18 @@ public partial class SystemMapViewModel : ObservableObject
   private void AddBreadcrumbs()
   {
     bool isWorldLevel = Level == worldLevel;
-    Breadcrumbs.Add(Crumb(MapText.World, GoToWorldCommand, isWorldLevel, MapPlace.World));
+    BreadcrumbViewModel worldCrumb = Crumb(MapText.World, GoToWorldCommand, isWorldLevel, MapPlace.World);
+    Breadcrumbs.Add(worldCrumb);
     if (isWorldLevel)
     {
       return;
     }
 
     bool isSystemLevel = Level == systemLevel;
-    Breadcrumbs.Add(Crumb(OpenSystem.Current.Name, GoToSystemLevelCommand, isSystemLevel, MapPlace.SystemLevel));
+    string systemName = OpenSystem.Current.Name;
+    BreadcrumbViewModel systemCrumb = Crumb(systemName, GoToSystemLevelCommand, isSystemLevel, MapPlace.SystemLevel);
+    Breadcrumbs.Add(systemCrumb);
+
     if (Level is ComponentLevelViewModel componentLevel)
     {
       AddComponentCrumb(componentLevel.ComponentId, true);
@@ -1403,7 +1409,8 @@ public partial class SystemMapViewModel : ObservableObject
     string componentName = ComponentNameOf(componentId);
     ICommand openComponent = new RelayCommand(() => OpenComponent(componentId));
     MapPlace place = MapPlace.ForComponent(componentId);
-    Breadcrumbs.Add(Crumb(componentName, openComponent, isCurrent, place));
+    BreadcrumbViewModel componentCrumb = Crumb(componentName, openComponent, isCurrent, place);
+    Breadcrumbs.Add(componentCrumb);
   }
 
   // A code level's crumbs: its build unit's component, if it has one, then the path Core gave.
@@ -1435,14 +1442,16 @@ public partial class SystemMapViewModel : ObservableObject
       ICommand openScope = new RelayCommand(() => OpenCode(scope));
       string name = path[index].Name;
       MapPlace place = MapPlace.ForCode(scope);
-      Breadcrumbs.Add(Crumb(name, openScope, false, place));
+      BreadcrumbViewModel scopeCrumb = Crumb(name, openScope, false, place);
+      Breadcrumbs.Add(scopeCrumb);
     }
 
     if (path.Count > 0)
     {
       string name = path[^1].Name;
       MapPlace place = PlaceOf(Level);
-      Breadcrumbs.Add(Crumb(name, openLevel, true, place));
+      BreadcrumbViewModel levelCrumb = Crumb(name, openLevel, true, place);
+      Breadcrumbs.Add(levelCrumb);
     }
   }
 
