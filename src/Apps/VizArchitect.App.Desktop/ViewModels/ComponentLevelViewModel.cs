@@ -134,8 +134,6 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   public override int Depth => 2;
 
   /// <inheritdoc />
-
-  /// <inheritdoc />
   protected override IAsyncRelayCommand RemoveOneCommand => RemoveSelectedItemCommand;
 
   /// <inheritdoc />

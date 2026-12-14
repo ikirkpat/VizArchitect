@@ -83,8 +83,6 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   public override int Depth => 0;
 
   /// <inheritdoc />
-
-  /// <inheritdoc />
   protected override IAsyncRelayCommand RemoveOneCommand => RemoveSelectedItemCommand;
 
   /// <inheritdoc />

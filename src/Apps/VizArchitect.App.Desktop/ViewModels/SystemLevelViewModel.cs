@@ -63,8 +63,6 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   public override int Depth => 1;
 
   /// <inheritdoc />
-
-  /// <inheritdoc />
   protected override IAsyncRelayCommand RemoveOneCommand => RemoveComponentCommand;
 
   /// <inheritdoc />
