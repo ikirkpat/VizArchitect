@@ -102,6 +102,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
     {
       PlanItemRef scope = ScopeItem();
       CodeGrouping grouping = showOptions().Grouping;
+
       return new ThreadViewRef(scope, grouping);
     }
   }

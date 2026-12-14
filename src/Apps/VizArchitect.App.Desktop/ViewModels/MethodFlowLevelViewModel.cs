@@ -91,6 +91,7 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
     {
       PlanItemRef member = PlanItemRef.ForBox(ItemKind.Member, Member);
       CodeGrouping grouping = showOptions().Grouping;
+
       return new ThreadViewRef(member, grouping);
     }
   }
@@ -157,6 +158,7 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   {
     Refill(collapsed, state.FlowCollapsed);
     Refill(opened, state.FlowOpened);
+
     base.ApplyViewState(state);
   }
 
