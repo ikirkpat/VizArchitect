@@ -292,8 +292,6 @@ public partial class MainWindowViewModel : ObservableObject
 
   private bool HasOpenSystem() => Map is not null;
 
-  private bool CanEditOpenSystem() => Map is not null && !Map.IsGenerating && !Session.IsReadOnly;
-
   partial void OnMapChanged(SystemMapViewModel? oldValue, SystemMapViewModel? newValue)
   {
     if (oldValue is not null)
