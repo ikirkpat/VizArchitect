@@ -376,15 +376,18 @@ public partial class SystemMapViewModel : ObservableObject
     ShowsOtherBuildUnits = state.ShowsOtherBuildUnits;
     IsDiffsOnly = state.IsDiffsOnly;
     LayoutOrientation = state.LayoutOrientation;
+
     foreach (LabelToggleViewModel toggle in LabelToggles)
     {
       toggle.IsShown = !state.HiddenLabelPatterns.Contains(toggle.Name);
     }
 
     OnLabelToggled();
+
     PlanChanges.Width = state.PlanChangesWidth;
     PlanChanges.IsCollapsed = state.IsPlanChangesCollapsed;
     PlanChanges.IsHidden = state.IsPlanChangesHidden;
+
     foreach ((MapPlace place, LevelViewState levelState) in state.Levels)
     {
       HiddenLevelFor(place).ApplyViewState(levelState);
