@@ -65,7 +65,7 @@ public partial class FindDialog : Window
     if (args.Key == Key.Enter)
     {
       // Ctrl+Enter opens in a new tab and Ctrl+Shift+Enter in a new window, as a click does.
-      OpenWay way = OpenGesture.WayOf(MouseButton.Left, args.KeyModifiers, 1, true) ?? OpenWay.InPlace;
+      OpenWay way = OpenGesture.WayOf(MouseButton.Left, args.KeyModifiers, OpenGesture.SingleClickCount, true) ?? OpenWay.InPlace;
       Pick(viewModel.SelectedResult, way);
       args.Handled = true;
     }
@@ -88,7 +88,7 @@ public partial class FindDialog : Window
   // selection.
   private void OnResultDoubleTapped(object? sender, TappedEventArgs args)
   {
-    OpenWay way = OpenGesture.WayOf(MouseButton.Left, args.KeyModifiers, 2, false) ?? OpenWay.InPlace;
+    OpenWay way = OpenGesture.WayOf(MouseButton.Left, args.KeyModifiers, OpenGesture.DoubleClickCount, false) ?? OpenWay.InPlace;
     FoundItemViewModel? picked = ResultOf(args.Source) ?? viewModel.SelectedResult;
     Pick(picked, way);
   }

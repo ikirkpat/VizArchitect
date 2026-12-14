@@ -11,6 +11,12 @@ namespace VizArchitect.App.Desktop.Map;
 /// </summary>
 public static class OpenGesture
 {
+  /// <summary>The click count of a single click.</summary>
+  public const int SingleClickCount = 1;
+
+  /// <summary>The click count of a double-click.</summary>
+  public const int DoubleClickCount = 2;
+
   /// <summary>
   /// The way a click opens, or null when it opens nothing.
   /// </summary>
@@ -25,7 +31,12 @@ public static class OpenGesture
       return OpenWay.NewTabBehind;
     }
 
-    int opensAt = opensOnSingleClick ? 1 : 2;
+    int opensAt = DoubleClickCount;
+    if (opensOnSingleClick)
+    {
+      opensAt = SingleClickCount;
+    }
+
     if (button != MouseButton.Left || clickCount < opensAt)
     {
       return null;

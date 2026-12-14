@@ -70,7 +70,6 @@ public sealed partial class MapCanvas : Control
   private const double DragThreshold = LinkGesture.DragThreshold;
   private const double TextSideRoom = (2 * ToggleInset) + ToggleSize;
   private const double TextVerticalRoom = 12;
-  private const int DoubleClickCount = 2;
 
   private static readonly IBrush BoxBorder = new SolidColorBrush(Color.FromRgb(0x4A, 0x6F, 0x9C));
   private static readonly IBrush SelectedBorder = new SolidColorBrush(Color.FromRgb(0xE0, 0x7A, 0x1F));
@@ -396,7 +395,7 @@ public sealed partial class MapCanvas : Control
     // The command key with the opening double-click opens in a new tab (with Shift, a new
     // window). Its first click toggled the box and its second toggled it back, so the selection
     // is as it was before the double-click.
-    bool isDoubleClick = args.ClickCount == DoubleClickCount;
+    bool isDoubleClick = args.ClickCount == OpenGesture.DoubleClickCount;
     if (pressedBox is not null && isDoubleClick && OpenGesture.WayOf(MouseButton.Left, args.KeyModifiers, args.ClickCount, false) is OpenWay way)
     {
       OpenBox(pressedBox, way);
