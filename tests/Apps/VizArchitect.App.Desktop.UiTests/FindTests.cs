@@ -31,7 +31,7 @@ public class FindTests
     Dispatcher.UIThread.RunJobs();
     ListBox results = dialog.FindControl<ListBox>(FindDialog.ResultListName)!;
     Control billing = results.ContainerFromIndex(1)!;
-    Point center = billing.TranslatePoint(new Point(billing.Bounds.Width / 2, billing.Bounds.Height / 2), dialog)!.Value;
+    Point center = MapWindowDriver.CenterOf(billing, dialog);
 
     // When
     dialog.MouseDown(center, MouseButton.Left, RawInputModifiers.Control);

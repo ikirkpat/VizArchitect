@@ -52,7 +52,7 @@ public class PlanChangesTests
 
   private static void ClickCenter(MainWindow window, Control control)
   {
-    Point center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+    Point center = MapWindowDriver.CenterOf(control, window);
     window.MouseDown(center, MouseButton.Left);
     window.MouseUp(center, MouseButton.Left);
     Settle(window, () => { });
@@ -68,7 +68,7 @@ public class PlanChangesTests
     SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
     PlanChangesPanel panel = mapView.FindControl<PlanChangesPanel>(SystemMapView.PlanChangesName)!;
     Button apiEntry = JumpButtonNamed(panel, "Orders API");
-    Point center = apiEntry.TranslatePoint(new Point(apiEntry.Bounds.Width / 2, apiEntry.Bounds.Height / 2), window)!.Value;
+    Point center = MapWindowDriver.CenterOf(apiEntry, window);
 
     // When
     window.MouseDown(center, MouseButton.Left, RawInputModifiers.Control | RawInputModifiers.Shift);
@@ -92,7 +92,7 @@ public class PlanChangesTests
     SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
     PlanChangesPanel panel = mapView.FindControl<PlanChangesPanel>(SystemMapView.PlanChangesName)!;
     Button apiEntry = JumpButtonNamed(panel, "Orders API");
-    Point center = apiEntry.TranslatePoint(new Point(apiEntry.Bounds.Width / 2, apiEntry.Bounds.Height / 2), window)!.Value;
+    Point center = MapWindowDriver.CenterOf(apiEntry, window);
 
     // When
     window.MouseDown(center, MouseButton.Left, RawInputModifiers.Control);

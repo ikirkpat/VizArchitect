@@ -31,7 +31,7 @@ public class PlanCommentsListTests
     Settle(window, () => openSystem.RaiseNotesChanged(first.Thread));
     Settle(window, () => viewModel.Map!.OpenComponent(OrdersId));
     Button row = Assert.Single(RowButtons(CommentsListOf(window)));
-    Point center = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
+    Point center = MapWindowDriver.CenterOf(row, window);
 
     // When
     window.MouseDown(center, MouseButton.Left, RawInputModifiers.Control);

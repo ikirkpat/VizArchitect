@@ -12,8 +12,8 @@ using VizArchitect.App.Fakes;
 namespace VizArchitect.App.Desktop.UiTests;
 
 /// <summary>
-/// Shows a main window with a small system on it, and drives the map with the mouse and keys, for
-/// the tab and window tests.
+/// Shows a main window with a small system on it, and finds the spots to drive it with the mouse
+/// and keys.
 /// </summary>
 internal static class MapWindowDriver
 {
@@ -71,6 +71,13 @@ internal static class MapWindowDriver
   {
     KeyModifiers commandModifiers = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
     return commandModifiers == KeyModifiers.Meta ? RawInputModifiers.Meta : RawInputModifiers.Control;
+  }
+
+  /// <summary>The center of this control, in the coordinates of <paramref name="relativeTo"/>.</summary>
+  public static Point CenterOf(Control control, Visual relativeTo)
+  {
+    Point controlCenter = new Point(control.Bounds.Width / 2, control.Bounds.Height / 2);
+    return control.TranslatePoint(controlCenter, relativeTo)!.Value;
   }
 
   /// <summary>The center of the box with this key, in window coordinates.</summary>
