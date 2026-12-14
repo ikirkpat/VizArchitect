@@ -237,13 +237,14 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   private async Task<CodeMapDto> ComponentCodeMap()
   {
     CodeShowOptions options = showOptions();
+    List<CodeBoxRef> collapsedCopy = Collapsed.ToList();
 
     CodeMapRequest request = new CodeMapRequest(
       CodeScopeRef.ForComponent(ComponentId),
       Expanded.ToList(),
       options.ShowsPlatformLibraries,
       options.ShowsExternalPackages,
-      Collapsed: Collapsed.ToList(),
+      Collapsed: collapsedCopy,
       Grouping: options.Grouping);
 
     try

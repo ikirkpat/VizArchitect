@@ -1728,17 +1728,27 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// </summary>
   public virtual LevelViewState ViewStateCopy()
   {
+    List<HiddenBoxViewModel> hiddenCopy = hidden.ToList();
+    List<string> shownByHandCopy = shownByHand.ToList();
+    List<CodeBoxRef> expandedCopy = expanded.ToList();
+    List<CodeBoxRef> collapsedCopy = collapsed.ToList();
+    List<string> connectionsShownToCopy = connectionsShownTo.ToList();
+    List<string> connectionsShownFromCopy = connectionsShownFrom.ToList();
+    List<(string Source, string Target)> connectionsShownBetweenCopy = connectionsShownBetween.ToList();
+    IReadOnlyList<string> noFlowCollapsed = Array.Empty<string>();
+    IReadOnlyList<string> noFlowOpened = Array.Empty<string>();
+
     return new LevelViewState(
-      hidden.ToList(),
-      shownByHand.ToList(),
-      expanded.ToList(),
-      collapsed.ToList(),
+      hiddenCopy,
+      shownByHandCopy,
+      expandedCopy,
+      collapsedCopy,
       areConnectionsHidden,
-      connectionsShownTo.ToList(),
-      connectionsShownFrom.ToList(),
-      connectionsShownBetween.ToList(),
-      Array.Empty<string>(),
-      Array.Empty<string>());
+      connectionsShownToCopy,
+      connectionsShownFromCopy,
+      connectionsShownBetweenCopy,
+      noFlowCollapsed,
+      noFlowOpened);
   }
 
   /// <summary>

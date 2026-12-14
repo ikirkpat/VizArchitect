@@ -279,13 +279,15 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   private CodeMapRequest RequestFor()
   {
     CodeShowOptions options = showOptions();
+    List<CodeBoxRef> collapsedCopy = Collapsed.ToList();
+
     return new CodeMapRequest(
       Scope,
       Expanded.ToList(),
       options.ShowsPlatformLibraries,
       options.ShowsExternalPackages,
       options.ShowsOtherBuildUnits,
-      Collapsed.ToList(),
+      collapsedCopy,
       Grouping: options.Grouping);
   }
 
