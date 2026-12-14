@@ -302,10 +302,12 @@ public partial class SystemMapViewModel : ObservableObject
         OpenComponent(place.ComponentId!);
         return;
       case MapPlaceKind.Code:
-        OpenCode(place.Scope!.Value);
+        CodeScopeRef scope = place.Scope!.Value;
+        OpenCode(scope);
         return;
       case MapPlaceKind.Flow:
-        OpenFlowLevel(place.Member!.Value);
+        CodeBoxRef member = place.Member!.Value;
+        OpenFlowLevel(member);
         return;
       default:
         GoToSystemLevel();
@@ -370,7 +372,7 @@ public partial class SystemMapViewModel : ObservableObject
   {
     source.LeaveShownPlace();
     MapTabViewModel first = Tabs.Active;
-    NavigationHistory history = source.History.CopyFor(level => HiddenLevelFor(source.PlaceOf(level)));
+    NavigationHistory history = source.History.CopyFor(level => LevelHereFor(source, level));
     MapLevelViewModel opened = HiddenLevelFor(place);
     MapTabViewModel tab = Tabs.OpenTab(opened, history, false);
     tab.PendingArrival = arrival;
@@ -448,7 +450,7 @@ public partial class SystemMapViewModel : ObservableObject
       source.LeaveShownPlace();
     }
 
-    NavigationHistory history = tab.History.CopyFor(level => HiddenLevelFor(source.PlaceOf(level)));
+    NavigationHistory history = tab.History.CopyFor(level => LevelHereFor(source, level));
     MapTabViewModel moved = new MapTabViewModel(history);
     Tabs.Insert(moved, dropIndex);
     NameTabs();
@@ -464,6 +466,14 @@ public partial class SystemMapViewModel : ObservableObject
     }
 
     return made;
+  }
+
+  // This map's hidden level for the place another map's level shows.
+  private MapLevelViewModel LevelHereFor(SystemMapViewModel source, MapLevelViewModel sourceLevel)
+  {
+    MapPlace place = source.PlaceOf(sourceLevel);
+
+    return HiddenLevelFor(place);
   }
 
   // A level's open in a new tab or a new window.
@@ -483,9 +493,11 @@ public partial class SystemMapViewModel : ObservableObject
       case MapPlaceKind.Component:
         return ComponentLevelFor(place.ComponentId!);
       case MapPlaceKind.Code:
-        return CodeLevelFor(place.Scope!.Value);
+        CodeScopeRef scope = place.Scope!.Value;
+        return CodeLevelFor(scope);
       case MapPlaceKind.Flow:
-        return FlowLevelFor(place.Member!.Value);
+        CodeBoxRef member = place.Member!.Value;
+        return FlowLevelFor(member);
       default:
         return systemLevel;
     }
@@ -1365,7 +1377,8 @@ public partial class SystemMapViewModel : ObservableObject
         CodeOwnerRef? owner = codeLevel.Scope.Box?.Owner;
         return PathNameOf(owner, codeLevel.Path);
       case MethodFlowLevelViewModel flowLevel:
-        return PathNameOf(flowLevel.Member.Owner, flowLevel.Path);
+        CodeOwnerRef flowOwner = flowLevel.Member.Owner;
+        return PathNameOf(flowOwner, flowLevel.Path);
       default:
         return OpenSystem.Current.Name;
     }
