@@ -811,7 +811,7 @@ public class SystemMapViewModelTests
     Assert.Single(map.Level.Comments.Threads);
   }
 
-  private static SystemMapViewModel MapWithOrdersAndBilling(out ItemId ordersId, out ItemId billingId)
+  internal static SystemMapViewModel MapWithOrdersAndBilling(out ItemId ordersId, out ItemId billingId)
   {
     return MapWithOrdersAndBilling(out ordersId, out billingId, out _);
   }

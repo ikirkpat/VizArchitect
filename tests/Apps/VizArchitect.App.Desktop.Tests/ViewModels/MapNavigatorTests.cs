@@ -1,6 +1,4 @@
-using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
-using VizArchitect.App.Fakes;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.Tests.ViewModels;
@@ -14,7 +12,7 @@ public class MapNavigatorTests
   public void Open_InPlace_VisitsInActiveTab()
   {
     // Given
-    SystemMapViewModel map = MapWithOrdersAndBilling();
+    SystemMapViewModel map = SystemMapViewModelTests.MapWithOrdersAndBilling(out _, out _);
     MapTabViewModel tab = map.Tabs.Active;
 
     // When
@@ -30,7 +28,7 @@ public class MapNavigatorTests
   public void Open_NewTab_NotOpen_AddsTab()
   {
     // Given
-    SystemMapViewModel map = MapWithOrdersAndBilling();
+    SystemMapViewModel map = SystemMapViewModelTests.MapWithOrdersAndBilling(out _, out _);
     MapTabViewModel origin = map.Tabs.Active;
     MapLevelViewModel systemLevel = map.Level;
 
@@ -48,7 +46,7 @@ public class MapNavigatorTests
   public void Open_NewTabBehind_KeepsShowingTheOrigin()
   {
     // Given
-    SystemMapViewModel map = MapWithOrdersAndBilling();
+    SystemMapViewModel map = SystemMapViewModelTests.MapWithOrdersAndBilling(out _, out _);
     MapTabViewModel origin = map.Tabs.Active;
     MapLevelViewModel systemLevel = map.Level;
 
@@ -65,7 +63,7 @@ public class MapNavigatorTests
   public void Open_NewTab_PlaceOpenInThisWindow_SwitchesToIt()
   {
     // Given
-    SystemMapViewModel map = MapWithOrdersAndBilling();
+    SystemMapViewModel map = SystemMapViewModelTests.MapWithOrdersAndBilling(out _, out _);
     map.Navigator.Open(MapPlace.ForComponent(OrdersId), OpenWay.NewTabBehind);
     MapTabViewModel ordersTab = map.Tabs.Tabs[1];
 
@@ -82,7 +80,7 @@ public class MapNavigatorTests
   public void Open_NewTab_SamePlaceAsOrigin_KeepsOriginView()
   {
     // Given
-    SystemMapViewModel map = MapWithOrdersAndBilling();
+    SystemMapViewModel map = SystemMapViewModelTests.MapWithOrdersAndBilling(out _, out _);
     MapViewSpot spot = new MapViewSpot(2, 30, 40);
     map.Level.NoteView(spot);
 
@@ -99,7 +97,7 @@ public class MapNavigatorTests
   public void OpenSelectedOrCurrent_OneBoxSelected_OpensIt()
   {
     // Given
-    SystemMapViewModel map = MapWithOrdersAndBilling();
+    SystemMapViewModel map = SystemMapViewModelTests.MapWithOrdersAndBilling(out _, out _);
     map.Level.Select(OrdersId.Value);
 
     // When
@@ -115,7 +113,7 @@ public class MapNavigatorTests
   public void OpenSelectedOrCurrent_SeveralSelected_OpensCurrentPlace()
   {
     // Given
-    SystemMapViewModel map = MapWithOrdersAndBilling();
+    SystemMapViewModel map = SystemMapViewModelTests.MapWithOrdersAndBilling(out _, out _);
     MapLevelViewModel systemLevel = map.Level;
     systemLevel.Selection.Replace(new[] { OrdersId.Value, BillingId.Value }, Array.Empty<MapLineViewModel>());
 
@@ -131,7 +129,7 @@ public class MapNavigatorTests
   public void OpenCurrent_NeverSwitchesToExistingTab()
   {
     // Given
-    SystemMapViewModel map = MapWithOrdersAndBilling();
+    SystemMapViewModel map = SystemMapViewModelTests.MapWithOrdersAndBilling(out _, out _);
     map.Navigator.OpenCurrent(OpenWay.NewTabInFront);
 
     // When
@@ -146,7 +144,7 @@ public class MapNavigatorTests
   public void Open_NewTabBehind_RunsArrivalWhenTheTabShows()
   {
     // Given
-    SystemMapViewModel map = MapWithOrdersAndBilling();
+    SystemMapViewModel map = SystemMapViewModelTests.MapWithOrdersAndBilling(out _, out _);
     List<MapLevelViewModel> arrivedAt = new List<MapLevelViewModel>();
     map.Navigator.Open(MapPlace.ForComponent(OrdersId), OpenWay.NewTabBehind, arrivedAt.Add);
     bool arrivedBeforeShown = arrivedAt.Count > 0;
@@ -163,7 +161,7 @@ public class MapNavigatorTests
   public void Open_NewWindow_PlaceOpenInThisWindow_StillOpensWindow()
   {
     // Given
-    SystemMapViewModel map = MapWithOrdersAndBilling();
+    SystemMapViewModel map = SystemMapViewModelTests.MapWithOrdersAndBilling(out _, out _);
     map.Navigator.Open(MapPlace.ForComponent(OrdersId), OpenWay.NewTabBehind);
     List<MapPlace> openedInWindows = new List<MapPlace>();
     map.Navigator.OpenNewWindow = (place, arrival) => openedInWindows.Add(place);
@@ -181,7 +179,7 @@ public class MapNavigatorTests
   public void OpenSelectedOrCurrent_NewWindow_SeveralSelected_OpensCurrentPlace()
   {
     // Given
-    SystemMapViewModel map = MapWithOrdersAndBilling();
+    SystemMapViewModel map = SystemMapViewModelTests.MapWithOrdersAndBilling(out _, out _);
     map.Level.Selection.Replace(new[] { OrdersId.Value, BillingId.Value }, Array.Empty<MapLineViewModel>());
     List<MapPlace> openedInWindows = new List<MapPlace>();
     map.Navigator.OpenNewWindow = (place, arrival) => openedInWindows.Add(place);
@@ -192,13 +190,5 @@ public class MapNavigatorTests
     // Then
     Assert.Equal(MapPlace.SystemLevel, Assert.Single(openedInWindows));
     Assert.Single(map.Tabs.Tabs);
-  }
-
-  private static SystemMapViewModel MapWithOrdersAndBilling()
-  {
-    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
-    openSystem.AddComponent(OrdersId, "Orders", null);
-    openSystem.AddComponent(BillingId, "Billing", null);
-    return new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
   }
 }
