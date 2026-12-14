@@ -66,8 +66,11 @@ public class StartingGroupingTests
     system.AddComponent(OrdersId, "Orders", null);
     for (int index = 0; index < languageAdapterIds.Length; index++)
     {
-      ItemId buildUnitId = ItemId.Parse("unit-" + index);
-      system.AddBuildUnit(OrdersId, buildUnitId, "Unit " + index, null, null, languageAdapterIds[index]);
+      string buildUnitKey = "unit-" + index;
+      ItemId buildUnitId = ItemId.Parse(buildUnitKey);
+      string buildUnitName = "Unit " + index;
+      ItemId languageAdapterId = languageAdapterIds[index];
+      system.AddBuildUnit(OrdersId, buildUnitId, buildUnitName, null, null, languageAdapterId);
     }
 
     return system;

@@ -20,7 +20,8 @@ public class FindCommandTests
     await run.Run("find", "order", "--grouping", "folder");
 
     // Then
-    Assert.Equal(CodeGrouping.Folder, Assert.Single(openSystem.FindRequests).Grouping);
+    FindRequest request = Assert.Single(openSystem.FindRequests);
+    Assert.Equal(CodeGrouping.Folder, request.Grouping);
   }
 
   [Fact]

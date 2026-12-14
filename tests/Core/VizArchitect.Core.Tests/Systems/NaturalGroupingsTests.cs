@@ -18,9 +18,10 @@ public class NaturalGroupingsTests
     FakeCodeAdapter folderLanguage = new FakeCodeAdapter(FolderLanguageId, CodeGrouping.Folder);
     NaturalGroupings groupings = new NaturalGroupings(new[] { folderLanguage });
     SoftwareSystem system = SystemWithApi(FolderLanguageId);
+    CodeOwner api = CodeOwner.ForBuildUnit(OrdersId, ApiId);
 
     // When
-    CodeGrouping grouping = groupings.For(system, CodeOwner.ForBuildUnit(OrdersId, ApiId));
+    CodeGrouping grouping = groupings.For(system, api);
 
     // Then
     Assert.Equal(CodeGrouping.Folder, grouping);
@@ -33,9 +34,10 @@ public class NaturalGroupingsTests
     FakeCodeAdapter folderLanguage = new FakeCodeAdapter(FolderLanguageId, CodeGrouping.Folder);
     NaturalGroupings groupings = new NaturalGroupings(new[] { folderLanguage });
     SoftwareSystem system = SystemWithApi(FolderLanguageId);
+    CodeOwner package = CodeOwner.ForPackage("Newtonsoft.Json");
 
     // When
-    CodeGrouping grouping = groupings.For(system, CodeOwner.ForPackage("Newtonsoft.Json"));
+    CodeGrouping grouping = groupings.For(system, package);
 
     // Then
     Assert.Equal(CodeGrouping.Namespace, grouping);
@@ -47,9 +49,10 @@ public class NaturalGroupingsTests
     // Given
     NaturalGroupings groupings = new NaturalGroupings(Array.Empty<FakeCodeAdapter>());
     SoftwareSystem system = SystemWithApi(FolderLanguageId);
+    CodeOwner api = CodeOwner.ForBuildUnit(OrdersId, ApiId);
 
     // When
-    CodeGrouping grouping = groupings.For(system, CodeOwner.ForBuildUnit(OrdersId, ApiId));
+    CodeGrouping grouping = groupings.For(system, api);
 
     // Then
     Assert.Equal(CodeGrouping.Namespace, grouping);

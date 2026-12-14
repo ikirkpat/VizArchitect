@@ -29,7 +29,8 @@ public class FlowCommandsTests
     await run.Run("flow", "show", PlaceText, "--grouping", "folder");
 
     // Then
-    Assert.Equal(CodeGrouping.Folder, Assert.Single(openSystem.MethodFlowRequests).Grouping);
+    MethodFlowRequest request = Assert.Single(openSystem.MethodFlowRequests);
+    Assert.Equal(CodeGrouping.Folder, request.Grouping);
   }
 
   [Fact]

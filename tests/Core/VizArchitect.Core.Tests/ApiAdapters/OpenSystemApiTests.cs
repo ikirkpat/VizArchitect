@@ -1191,7 +1191,8 @@ public class OpenSystemApiTests
 
     // Then
     Assert.False(api.HasUnsavedChanges);
-    Assert.Equal(file.Key, Assert.Single(map.Boxes).Ref.Key);
+    CodeBoxDto box = Assert.Single(map.Boxes);
+    Assert.Equal(file.Key, box.Ref.Key);
   }
 
   [Fact]

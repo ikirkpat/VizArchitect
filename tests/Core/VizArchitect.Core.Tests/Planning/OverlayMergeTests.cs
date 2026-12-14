@@ -234,8 +234,11 @@ public class OverlayMergeTests
       PlanEntryChange.Added,
       Fields((PlanFields.Name, "Order"), (PlanFields.KindLabel, "«class»"), (PlanFields.Parent, "file:Orders/Order.cs")));
 
+    SoftwareSystem actual = CodeMaps.CodeMapBuilderTests.SystemWithApiCode();
+    Plan plan = PlanWith(added);
+
     // When
-    PlannedSystem planned = OverlayMerge.Build(CodeMaps.CodeMapBuilderTests.SystemWithApiCode(), PlanWith(added));
+    PlannedSystem planned = OverlayMerge.Build(actual, plan);
 
     // Then
     PlanFlag flag = Assert.Single(planned.Flags);

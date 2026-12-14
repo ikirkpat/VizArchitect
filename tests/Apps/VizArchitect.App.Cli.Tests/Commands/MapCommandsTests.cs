@@ -65,7 +65,8 @@ public class MapCommandsTests
     await run.Run("map", "show", "--scope", "build-unit:core/api", "--grouping", "folder");
 
     // Then
-    Assert.Equal(CodeGrouping.Folder, Assert.Single(openSystem.CodeMapRequests).Grouping);
+    CodeMapRequest request = Assert.Single(openSystem.CodeMapRequests);
+    Assert.Equal(CodeGrouping.Folder, request.Grouping);
   }
 
   [Fact]
@@ -81,7 +82,8 @@ public class MapCommandsTests
     await run.Run("map", "show", "--scope", "build-unit:core/api");
 
     // Then
-    Assert.Equal(CodeGrouping.Folder, Assert.Single(openSystem.CodeMapRequests).Grouping);
+    CodeMapRequest request = Assert.Single(openSystem.CodeMapRequests);
+    Assert.Equal(CodeGrouping.Folder, request.Grouping);
   }
 
   [Fact]
