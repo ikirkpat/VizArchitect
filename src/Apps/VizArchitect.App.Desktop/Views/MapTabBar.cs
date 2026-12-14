@@ -406,7 +406,15 @@ public sealed class MapTabBar : Control
   // Past the detach distance, the tab comes off the bar, unless it's the primary window's last.
   private bool TryDetach(MapTabsViewModel tabs)
   {
-    if (DragCoordinator is null || !tabs.CanTakeOut(pressedTab!) || !TabDetachRule.IsDetached(lastScreenPoint, ScreenBounds(), Scaling))
+    if (DragCoordinator is null)
+    {
+      return false;
+    }
+
+    PixelRect barBounds = ScreenBounds();
+    bool canTakeOut = tabs.CanTakeOut(pressedTab!);
+    bool isFarEnough = TabDetachRule.IsDetached(lastScreenPoint, barBounds, Scaling);
+    if (!canTakeOut || !isFarEnough)
     {
       return false;
     }

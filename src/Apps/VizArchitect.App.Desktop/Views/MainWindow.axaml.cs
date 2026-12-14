@@ -195,17 +195,16 @@ public partial class MainWindow : Window
   private void SetMenuShortcuts(MainWindowViewModel viewModel)
   {
     KeyModifiers commandModifiers = PlatformKeys.CommandModifiers();
-    SetShortcut(NewSystemMenuItem, new KeyGesture(Key.N, commandModifiers), viewModel.Session.NewSystemCommand);
-    SetShortcut(OpenSystemMenuItem, new KeyGesture(Key.O, commandModifiers), viewModel.Session.OpenSystemCommand);
-    SetShortcut(SaveMenuItem, new KeyGesture(Key.S, commandModifiers), viewModel.Session.SaveCommand);
-    SetShortcut(SavePlanAsMenuItem, new KeyGesture(Key.S, commandModifiers | KeyModifiers.Alt), viewModel.Session.SavePlanAsCommand);
+    KeyModifiers commandAlt = commandModifiers | KeyModifiers.Alt;
+    KeyModifiers commandShift = commandModifiers | KeyModifiers.Shift;
+    AppSessionViewModel session = viewModel.Session;
 
-    SetShortcut(
-      EditSystemCodeLocationMenuItem,
-      new KeyGesture(Key.L, commandModifiers | KeyModifiers.Shift),
-      viewModel.Session.EditSystemCodeLocationCommand);
-
-    SetShortcut(RefreshAllCodeMenuItem, new KeyGesture(Key.R, commandModifiers), viewModel.Session.RefreshAllCodeCommand);
+    SetShortcut(NewSystemMenuItem, new KeyGesture(Key.N, commandModifiers), session.NewSystemCommand);
+    SetShortcut(OpenSystemMenuItem, new KeyGesture(Key.O, commandModifiers), session.OpenSystemCommand);
+    SetShortcut(SaveMenuItem, new KeyGesture(Key.S, commandModifiers), session.SaveCommand);
+    SetShortcut(SavePlanAsMenuItem, new KeyGesture(Key.S, commandAlt), session.SavePlanAsCommand);
+    SetShortcut(EditSystemCodeLocationMenuItem, new KeyGesture(Key.L, commandShift), session.EditSystemCodeLocationCommand);
+    SetShortcut(RefreshAllCodeMenuItem, new KeyGesture(Key.R, commandModifiers), session.RefreshAllCodeCommand);
     SetShortcut(FitToViewMenuItem, new KeyGesture(Key.D0, commandModifiers), viewModel.FitToViewCommand);
     SetShortcut(ResetLayoutMenuItem, new KeyGesture(Key.L, commandModifiers), viewModel.ResetLayoutCommand);
     AddNewWindowMenuItem.InputGesture = NewWindowGesture();
@@ -215,11 +214,14 @@ public partial class MainWindow : Window
   private void SetTabShortcuts(MainWindowViewModel viewModel)
   {
     KeyModifiers commandModifiers = PlatformKeys.CommandModifiers();
+    KeyModifiers commandShift = commandModifiers | KeyModifiers.Shift;
+    KeyGesture newWindow = NewWindowGesture();
+
     AddKeyBinding(new KeyGesture(Key.T, commandModifiers), viewModel.NewTabCommand);
     AddKeyBinding(new KeyGesture(Key.W, commandModifiers), viewModel.CloseTabCommand);
     AddKeyBinding(new KeyGesture(Key.F4, KeyModifiers.Control), viewModel.CloseTabCommand);
-    AddKeyBinding(NewWindowGesture(), viewModel.NewWindowCommand);
-    AddKeyBinding(new KeyGesture(Key.W, commandModifiers | KeyModifiers.Shift), viewModel.CloseWindowCommand);
+    AddKeyBinding(newWindow, viewModel.NewWindowCommand);
+    AddKeyBinding(new KeyGesture(Key.W, commandShift), viewModel.CloseWindowCommand);
   }
 
   // Ctrl+Shift+N, the menu's Add New Window shortcut and the key that opens a new window.
@@ -260,7 +262,14 @@ public partial class MainWindow : Window
     SystemMapViewModel openedMap = args.Window.Map!;
 
     MapCanvas fromCanvas = from.Canvas;
-    Func<MapLevelViewModel, MapLevelViewModel?> sameLevelIn = level => openedMap.LevelFor(sourceMap.PlaceOf(level));
+
+    Func<MapLevelViewModel, MapLevelViewModel?> sameLevelIn = level =>
+    {
+      MapPlace place = sourceMap.PlaceOf(level);
+
+      return openedMap.LevelFor(place);
+    };
+
     window.Canvas.CopyLayoutFrom(fromCanvas, sameLevelIn);
 
     openedWindows.Add(window);
