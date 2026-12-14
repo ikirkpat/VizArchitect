@@ -22,7 +22,9 @@ public class FindTests
   {
     // Given
     MainWindow window = ShowSystemLevel(out _, out _, out FakeOpenSystem openSystem);
-    openSystem.ScriptFind(Item("orders"), Item("billing"));
+    FoundItemDto foundOrders = MapWindowDriver.FoundComponent("orders");
+    FoundItemDto foundBilling = MapWindowDriver.FoundComponent("billing");
+    openSystem.ScriptFind(foundOrders, foundBilling);
     FindDialogViewModel dialogViewModel = new FindDialogViewModel(openSystem, null, CodeGrouping.Namespace);
     FindDialog dialog = new FindDialog(dialogViewModel);
     Task<bool> showing = dialog.ShowDialog<bool>(window);
@@ -50,7 +52,8 @@ public class FindTests
   {
     // Given
     MainWindow window = ShowSystemLevel(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs, out FakeOpenSystem openSystem);
-    openSystem.ScriptFind(new FoundItemDto("billing", "«component»", Array.Empty<string>(), FoundPlace.CurrentLevel, null, BillingId, null));
+    FoundItemDto foundBilling = MapWindowDriver.FoundComponent(BillingId.Value);
+    openSystem.ScriptFind(foundBilling);
     dialogs.AnswerDialog(dialogViewModel =>
     {
       FindDialogViewModel find = (FindDialogViewModel)dialogViewModel;
@@ -77,7 +80,8 @@ public class FindTests
   {
     // Given
     MainWindow window = ShowSystemLevel(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs, out FakeOpenSystem openSystem);
-    openSystem.ScriptFind(new FoundItemDto("billing", "«component»", Array.Empty<string>(), FoundPlace.CurrentLevel, null, BillingId, null));
+    FoundItemDto foundBilling = MapWindowDriver.FoundComponent(BillingId.Value);
+    openSystem.ScriptFind(foundBilling);
     dialogs.AnswerDialog(dialogViewModel =>
     {
       FindDialogViewModel find = (FindDialogViewModel)dialogViewModel;
@@ -107,7 +111,9 @@ public class FindTests
   {
     // Given
     MainWindow window = ShowSystemLevel(out _, out _, out FakeOpenSystem openSystem);
-    openSystem.ScriptFind(Item("orders"), Item("billing"));
+    FoundItemDto foundOrders = MapWindowDriver.FoundComponent("orders");
+    FoundItemDto foundBilling = MapWindowDriver.FoundComponent("billing");
+    openSystem.ScriptFind(foundOrders, foundBilling);
     FindDialogViewModel dialogViewModel = new FindDialogViewModel(openSystem, null, CodeGrouping.Namespace);
     FindDialog dialog = new FindDialog(dialogViewModel);
     Task<bool> showing = dialog.ShowDialog<bool>(window);
@@ -135,7 +141,9 @@ public class FindTests
   {
     // Given
     MainWindow window = ShowSystemLevel(out _, out _, out FakeOpenSystem openSystem);
-    openSystem.ScriptFind(Item("orders"), Item("billing"));
+    FoundItemDto foundOrders = MapWindowDriver.FoundComponent("orders");
+    FoundItemDto foundBilling = MapWindowDriver.FoundComponent("billing");
+    openSystem.ScriptFind(foundOrders, foundBilling);
     FindDialogViewModel dialogViewModel = new FindDialogViewModel(openSystem, null, CodeGrouping.Namespace);
     FindDialog dialog = new FindDialog(dialogViewModel);
     Task<bool> showing = dialog.ShowDialog<bool>(window);
@@ -155,11 +163,6 @@ public class FindTests
     // Then
     Assert.True(await showing);
     Assert.Equal("billing", dialogViewModel.Picked?.Name);
-  }
-
-  private static FoundItemDto Item(string componentId)
-  {
-    return new FoundItemDto(componentId, "«component»", Array.Empty<string>(), FoundPlace.CurrentLevel, null, ItemId.Parse(componentId), null);
   }
 
   private static MapCanvas CanvasOf(MainWindow window)

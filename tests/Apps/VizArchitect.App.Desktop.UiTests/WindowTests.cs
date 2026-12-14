@@ -109,7 +109,8 @@ public class WindowTests
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs, out _);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
-    openSystem.ScriptFind(new FoundItemDto("billing", "«component»", Array.Empty<string>(), FoundPlace.CurrentLevel, null, ItemId.Parse("billing"), null));
+    FoundItemDto foundBilling = MapWindowDriver.FoundComponent("billing");
+    openSystem.ScriptFind(foundBilling);
     dialogs.AnswerDialog(dialogViewModel =>
     {
       FindDialogViewModel find = (FindDialogViewModel)dialogViewModel;

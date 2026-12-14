@@ -8,6 +8,8 @@ using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
 using VizArchitect.App.Fakes;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.UiTests;
 
@@ -64,6 +66,13 @@ internal static class MapWindowDriver
 
     window.UpdateLayout();
     return window;
+  }
+
+  /// <summary>A find result for the component with this id, on the level being shown.</summary>
+  public static FoundItemDto FoundComponent(string componentId)
+  {
+    ItemId id = ItemId.Parse(componentId);
+    return new FoundItemDto(componentId, "«component»", Array.Empty<string>(), FoundPlace.CurrentLevel, null, id, null);
   }
 
   /// <summary>The platform's command key: Cmd on macOS, Ctrl elsewhere.</summary>
