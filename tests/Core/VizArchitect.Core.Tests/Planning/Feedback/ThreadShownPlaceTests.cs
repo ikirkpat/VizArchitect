@@ -38,7 +38,8 @@ public class ThreadShownPlaceTests
   {
     // Given
     SoftwareSystem system = CodeMapBuilderTests.SystemWithApiCode();
-    ThreadPlace place = ThreadPlace.OnItems(new[] { NoteTarget.ForItem(Order) });
+    NoteTarget orderTarget = NoteTarget.ForItem(Order);
+    ThreadPlace place = ThreadPlace.OnItems(new[] { orderTarget });
     CodeKey orderFileKey = CodeKey.Parse("file:Orders/Order.cs");
     PlanItemRef orderFile = PlanItemRef.ForCode(ItemKind.CodeFile, Api, orderFileKey);
 

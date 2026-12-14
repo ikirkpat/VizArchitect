@@ -1202,7 +1202,8 @@ public class OpenSystemApiTests
   public void MethodFlowFor_WithFolderGrouping_CrumbsGoThroughFolders()
   {
     // Given
-    MethodFlow saveFlow = new MethodFlow(new[] { FlowStep.ForExit("0", "return", 10) });
+    FlowStep exit = FlowStep.ForExit("0", "return", 10);
+    MethodFlow saveFlow = new MethodFlow(new[] { exit });
     CodeKey saveKey = CodeKey.Parse("M:Shop.Order.Save");
     CodeNode save = new CodeNode(saveKey, CodeNodeKind.Member, "«method»", "Save()", OrderTypeKey, OrderTypeKey, flow: saveFlow);
     OpenSystemApi api = ApiWithOrderInShopFile(out CodeOwnerRef owner, out _, save);
@@ -1227,8 +1228,10 @@ public class OpenSystemApiTests
     system.AddComponent(OrdersId, "Orders", null);
     system.AddBuildUnit(OrdersId, apiId, "Orders API", null, null);
 
-    CodeNode space = new CodeNode(CodeKey.Parse("N:Shop"), CodeNodeKind.Namespace, "«namespace»", "Shop", null, null);
-    file = new CodeNode(CodeKey.Parse("file:Order.cs"), CodeNodeKind.File, "«file»", "Order.cs", null, null);
+    CodeKey spaceKey = CodeKey.Parse("N:Shop");
+    CodeKey fileKey = CodeKey.Parse("file:Order.cs");
+    CodeNode space = new CodeNode(spaceKey, CodeNodeKind.Namespace, "«namespace»", "Shop", null, null);
+    file = new CodeNode(fileKey, CodeNodeKind.File, "«file»", "Order.cs", null, null);
     CodeNode type = new CodeNode(OrderTypeKey, CodeNodeKind.Type, "«class»", "Order", space.Key, file.Key);
     CodeNode[] nodes = new[] { space, file, type }.Concat(members).ToArray();
     bool hasFlows = members.Length > 0;

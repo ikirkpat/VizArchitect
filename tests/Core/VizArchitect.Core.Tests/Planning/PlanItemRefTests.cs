@@ -31,7 +31,8 @@ public class PlanItemRefTests
   {
     // Given
     SoftwareSystem system = CodeMapBuilderTests.SystemWithApiCode();
-    PlanItemRef order = PlanItemRef.ForCode(ItemKind.Type, Api, CodeKey.Parse("T:Shop.Orders.Order"));
+    CodeKey orderKey = CodeKey.Parse("T:Shop.Orders.Order");
+    PlanItemRef order = PlanItemRef.ForCode(ItemKind.Type, Api, orderKey);
 
     // When
     PlanItemRef? parent = order.ParentOf(system);
