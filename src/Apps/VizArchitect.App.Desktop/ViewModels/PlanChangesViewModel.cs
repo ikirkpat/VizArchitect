@@ -23,13 +23,16 @@ public partial class PlanChangesViewModel : ObservableObject
   [ObservableProperty]
   private bool isShown;
 
+  /// <summary>How wide the change list starts in a window.</summary>
+  public const double DefaultWidth = 280;
+
   /// <summary>
   /// The change list's width in this window, as its right edge was last dragged: screen state,
   /// never saved.
   /// </summary>
   [ObservableProperty]
   [NotifyPropertyChangedFor(nameof(ShownWidth))]
-  private double width = 280;
+  private double width = DefaultWidth;
 
   /// <summary>
   /// Whether the change list is hidden to a thin strip at the map's edge in this window, while the

@@ -270,7 +270,7 @@ public class SystemMapViewModelTests
     copy.ApplyViewState(viewState);
 
     // Then
-    Assert.Equal(280, startingWidth);
+    Assert.Equal(PlanChangesViewModel.DefaultWidth, startingWidth);
     Assert.Equal(420, copy.PlanChanges.Width);
     Assert.True(copy.PlanChanges.IsCollapsed);
     Assert.True(copy.PlanChanges.IsHidden);
