@@ -887,7 +887,17 @@ public partial class AppSessionViewModel : ObservableObject
   // A window's toasts, or the primary's if it has closed.
   private IToastService? ToastsOf(MainWindowViewModel? window)
   {
-    return window is not null && windowToasts.TryGetValue(window, out IToastService? windowToast) ? windowToast : toasts;
+    if (window is null)
+    {
+      return toasts;
+    }
+
+    if (windowToasts.TryGetValue(window, out IToastService? windowToast))
+    {
+      return windowToast;
+    }
+
+    return toasts;
   }
 
   // Another app saved the system and it was read again: say so in the window the architect works
