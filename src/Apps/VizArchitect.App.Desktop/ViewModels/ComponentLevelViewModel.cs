@@ -334,7 +334,8 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   {
     if (ScopeOpenedBy(box) is CodeScopeRef scope)
     {
-      OpenAt(MapPlace.ForCode(scope), way, () => openCode(scope));
+      MapPlace place = MapPlace.ForCode(scope);
+      OpenAt(place, way, () => openCode(scope));
     }
   }
 

@@ -143,7 +143,8 @@ public partial class SystemLevelViewModel : MapLevelViewModel
       return;
     }
 
-    OpenAt(MapPlace.ForComponent(componentId), way, () => openComponent(componentId));
+    MapPlace place = MapPlace.ForComponent(componentId);
+    OpenAt(place, way, () => openComponent(componentId));
   }
 
   /// <inheritdoc />

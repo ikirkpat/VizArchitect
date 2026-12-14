@@ -85,7 +85,15 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
 
   /// <inheritdoc />
   /// <remarks>The member whose flow is shown.</remarks>
-  protected override ThreadViewRef ThreadView => new ThreadViewRef(PlanItemRef.ForBox(ItemKind.Member, Member), showOptions().Grouping);
+  protected override ThreadViewRef ThreadView
+  {
+    get
+    {
+      PlanItemRef member = PlanItemRef.ForBox(ItemKind.Member, Member);
+      CodeGrouping grouping = showOptions().Grouping;
+      return new ThreadViewRef(member, grouping);
+    }
+  }
 
   /// <inheritdoc />
   /// <remarks>Expand or Collapse on a node with steps under it, then Open in Editor, then Remove Step under a plan.</remarks>
@@ -264,7 +272,19 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   {
     int number = NextReloadNumber();
     CodeShowOptions options = showOptions();
-    MethodFlowRequest request = new MethodFlowRequest(Member, collapsed.ToList(), opened.ToList(), false, options.ShowsPlatformLibraries, Grouping: options.Grouping);
+    List<string> collapsedKeys = collapsed.ToList();
+    List<string> openedKeys = opened.ToList();
+    bool showsPlatformLibraries = options.ShowsPlatformLibraries;
+    CodeGrouping grouping = options.Grouping;
+
+    MethodFlowRequest request = new MethodFlowRequest(
+      Member,
+      collapsedKeys,
+      openedKeys,
+      false,
+      showsPlatformLibraries,
+      Grouping: grouping);
+
     DrawnFlow drawn;
     try
     {
@@ -342,7 +362,8 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
     }
 
     CodeScopeRef scope = CodeScopeRef.ForBox(type);
-    OpenAt(MapPlace.ForCode(scope), way, () => openCode(scope));
+    MapPlace place = MapPlace.ForCode(scope);
+    OpenAt(place, way, () => openCode(scope));
   }
 
   /// <inheritdoc />

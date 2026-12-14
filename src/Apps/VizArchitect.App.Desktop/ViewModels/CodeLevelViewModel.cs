@@ -96,7 +96,15 @@ public partial class CodeLevelViewModel : MapLevelViewModel
 
   /// <inheritdoc />
   /// <remarks>The box looked into. A code node's kind isn't known here; Core names it by its kind in the code.</remarks>
-  protected override ThreadViewRef ThreadView => new ThreadViewRef(ScopeItem(), showOptions().Grouping);
+  protected override ThreadViewRef ThreadView
+  {
+    get
+    {
+      PlanItemRef scope = ScopeItem();
+      CodeGrouping grouping = showOptions().Grouping;
+      return new ThreadViewRef(scope, grouping);
+    }
+  }
 
   /// <inheritdoc />
   /// <remarks>Group Packages when every selected box is a whole external package.</remarks>
@@ -307,7 +315,8 @@ public partial class CodeLevelViewModel : MapLevelViewModel
     if (opened.CanExpand)
     {
       CodeScopeRef scope = CodeScopeRef.ForBox(node);
-      OpenAt(MapPlace.ForCode(scope), way, () => openCode(scope));
+      MapPlace place = MapPlace.ForCode(scope);
+      OpenAt(place, way, () => openCode(scope));
       return;
     }
 
@@ -321,7 +330,11 @@ public partial class CodeLevelViewModel : MapLevelViewModel
     return opened?.CanExpand == true || opened?.HasFlow == true || opened?.Shape == BoxShape.Member;
   }
 
-  private void OpenFlow(CodeBoxRef member, OpenWay way) => OpenAt(MapPlace.ForFlow(member), way, () => openFlow(member));
+  private void OpenFlow(CodeBoxRef member, OpenWay way)
+  {
+    MapPlace place = MapPlace.ForFlow(member);
+    OpenAt(place, way, () => openFlow(member));
+  }
 
   // Core knows why a member has no flow to show; should it build one after all, it opens.
   private void ShowWhyNoFlow(CodeBoxRef member, OpenWay way)
