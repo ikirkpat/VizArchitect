@@ -357,9 +357,9 @@ public class SystemMapViewModelTests
   public void JumpTo_FoundItemInNewTab_SelectsItThere()
   {
     // Given
-    SystemMapViewModel map = MapWithOrdersAndBilling(out ItemId ordersId, out _);
+    SystemMapViewModel map = MapWithOrdersAndBilling(out ItemId ordersId, out ItemId billingId);
     map.OpenComponent(ordersId);
-    FoundItemDto found = new FoundItemDto("Billing", "component", Array.Empty<string>(), FoundPlace.ElsewhereInSystem, null, ItemId.Parse("billing"), null);
+    FoundItemDto found = new FoundItemDto("Billing", "component", Array.Empty<string>(), FoundPlace.ElsewhereInSystem, null, billingId, null);
 
     // When
     map.JumpTo(found, OpenWay.NewTabInFront);
@@ -367,7 +367,7 @@ public class SystemMapViewModelTests
     // Then
     Assert.Equal(2, map.Tabs.Tabs.Count);
     Assert.IsType<SystemLevelViewModel>(map.Level);
-    Assert.Equal("billing", map.Level.Selection.SingleBox?.Key);
+    Assert.Equal(billingId.Value, map.Level.Selection.SingleBox?.Key);
   }
 
   [Fact]
