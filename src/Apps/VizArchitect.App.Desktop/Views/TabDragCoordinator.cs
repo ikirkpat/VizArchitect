@@ -115,13 +115,16 @@ public sealed class TabDragCoordinator
     }
 
     MapTabBar? target = BarAt(pointer);
+
     gapBar?.HideDropGap();
+
     if (target is not null)
     {
       int index = target.DropIndexAt(pointer);
       MainWindow targetWindow = windows.First(window => window.TabStrip == target);
       MainWindowViewModel fromWindow = (MainWindowViewModel)dragged.DataContext!;
       MainWindowViewModel toWindow = (MainWindowViewModel)targetWindow.DataContext!;
+
       session.JoinTab(draggedTab, fromWindow, toWindow, index);
       targetWindow.Activate();
     }

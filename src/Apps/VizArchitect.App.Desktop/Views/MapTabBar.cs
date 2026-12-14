@@ -543,17 +543,21 @@ public sealed class MapTabBar : Control
   {
     context.FillRectangle(isActive ? ActiveTabBrush : TabBrush, bounds);
     context.DrawLine(DividerPen, bounds.TopRight, bounds.BottomRight);
+
     Rect close = TabStripLayout.CloseRect(bounds);
     double textRoom = close.Left - bounds.Left - (TabStripLayout.Padding * 2);
     double textWidth = Math.Max(0, textRoom);
+
     FormattedText name = TextOf(tab.Name);
     name.MaxTextWidth = textWidth;
     name.MaxLineCount = 1;
     name.Trimming = TextTrimming.CharacterEllipsis;
+
     double x = bounds.Left + TabStripLayout.Padding;
     double y = bounds.Center.Y - (name.Height / 2);
     Point textTopLeft = new Point(x, y);
     context.DrawText(name, textTopLeft);
+
     DrawCentered(context, MapText.CloseTabGlyph, close);
   }
 
