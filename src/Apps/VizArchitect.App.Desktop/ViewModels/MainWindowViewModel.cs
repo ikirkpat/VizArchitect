@@ -1,9 +1,7 @@
-using System.Globalization;
 using VizArchitect.App.Desktop.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Dialogs;
-using VizArchitect.App.Desktop.Launching;
 using VizArchitect.Core.Api;
 using VizArchitect.Domain.Common;
 
