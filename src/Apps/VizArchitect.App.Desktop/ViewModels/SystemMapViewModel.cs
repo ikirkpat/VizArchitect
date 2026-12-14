@@ -709,21 +709,6 @@ public partial class SystemMapViewModel : ObservableObject
   [RelayCommand(CanExecute = nameof(CanGoForward))]
   private void GoForwardIn(OpenWay way) => OpenFromHistory(history => history.Forward(), way);
 
-  /// <summary>
-  /// Goes back to a place in the Back list the way given: in place, or in a new tab whose history
-  /// is this tab's, moved back to that place.
-  /// </summary>
-  public void GoBackTo(HistoryPlace place, OpenWay way)
-  {
-    if (way == OpenWay.InPlace)
-    {
-      GoBackTo(place);
-      return;
-    }
-
-    OpenFromHistory(history => history.BackTo(place), way);
-  }
-
   private bool CanGoForward() => History.CanGoForward && !Activity.IsBusy;
 
   /// <summary>
@@ -988,14 +973,6 @@ public partial class SystemMapViewModel : ObservableObject
     string key = item.Box is CodeBoxRef box ? MapBoxViewModel.KeyOf(box) : item.ItemId!.Value;
     GoTo(item.Level, key, way);
   }
-
-  /// <summary>
-  /// Shows a level, then selects the box with <paramref name="boxKey"/> on it and centers the view
-  /// on it.
-  /// </summary>
-  /// <param name="level">A component's or a box's level, or null for the system's level.</param>
-  /// <param name="boxKey">The box's key on that level.</param>
-  public void GoTo(CodeScopeRef? level, string boxKey) => GoTo(level, boxKey, OpenWay.InPlace);
 
   /// <summary>
   /// Shows a level the way given, then selects the box with <paramref name="boxKey"/> on it and
