@@ -634,8 +634,6 @@ public partial class AppSessionViewModel : ObservableObject
 
   private bool CanEditOpenPlan() => CanEditOpenSystem() && CurrentPlan() is not null;
 
-  private bool HasOpenSystem() => Map is not null;
-
   private bool CanSave() => Map?.OpenSystem.HasUnsavedChanges == true && !Map.IsGenerating;
 
   private bool CanEditOpenSystem() => Map is not null && !Map.IsGenerating && !IsReadOnly;
