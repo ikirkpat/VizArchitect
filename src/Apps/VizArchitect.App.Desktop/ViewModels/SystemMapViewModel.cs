@@ -296,10 +296,9 @@ public partial class SystemMapViewModel : ObservableObject
     tab.PendingArrival = arrival;
     string tabName = NameOf(opened);
     tab.NameCurrent(tabName);
-    if (!isInFront && opened != Level)
+    if (!isInFront)
     {
-      // A level made for a tab behind waits, like any hidden level, until its tab shows.
-      opened.IsShown = false;
+      HiddenLevelFor(place);
     }
 
     if (isInFront)
