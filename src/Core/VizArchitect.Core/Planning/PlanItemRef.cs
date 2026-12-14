@@ -11,6 +11,12 @@ namespace VizArchitect.Core.Planning;
 /// </summary>
 public sealed record PlanItemRef
 {
+  /// <summary>
+  /// How a plan records a code node's parent: by namespace, C#'s own grouping. C# is the only
+  /// language today, and no language adapter reaches the plan rules in the domain.
+  /// </summary>
+  public const CodeGrouping RecordedGrouping = CodeGrouping.Namespace;
+
   private PlanItemRef(
     ItemKind kind,
     ItemId? componentId,
@@ -168,7 +174,7 @@ public sealed record PlanItemRef
   /// namespace, C#'s own grouping), or null for the system itself. A link is held by its source.
   /// </summary>
   /// <param name="system">The system the item is in.</param>
-  public PlanItemRef? ParentOf(SoftwareSystem system) => ParentOf(system, CodeGrouping.Namespace);
+  public PlanItemRef? ParentOf(SoftwareSystem system) => ParentOf(system, RecordedGrouping);
 
   /// <summary>
   /// The item holding this one in the system, as a map grouped this way shows it, or null for the
@@ -216,8 +222,8 @@ public sealed record PlanItemRef
   /// </summary>
   /// <param name="other">The item that might hold it.</param>
   /// <param name="system">The system both are in.</param>
-  /// <param name="grouping">How build units' code is grouped; by namespace if not given.</param>
-  public bool IsInside(PlanItemRef other, SoftwareSystem system, CodeGrouping grouping = CodeGrouping.Namespace)
+  /// <param name="grouping">How build units' code is grouped; as the plan records it if not given.</param>
+  public bool IsInside(PlanItemRef other, SoftwareSystem system, CodeGrouping grouping = RecordedGrouping)
   {
     PlanItemRef? parent = ParentOf(system, grouping);
     while (parent is not null)

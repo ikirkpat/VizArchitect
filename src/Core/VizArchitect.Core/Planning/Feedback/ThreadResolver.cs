@@ -216,7 +216,7 @@ public sealed class ThreadResolver
       return false;
     }
 
-    return index.AncestorsOf(end.CodeOwner!, end.CodeKey!, CodeGrouping.Namespace).Contains(box.CodeKey!);
+    return index.AncestorsOf(end.CodeOwner!, end.CodeKey!, PlanItemRef.RecordedGrouping).Contains(box.CodeKey!);
   }
 
   private bool IsInsidePackageGroup(PlanItemRef end, ItemId groupId)

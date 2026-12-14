@@ -41,7 +41,7 @@ public sealed record CodeNodeEntry(PlanItemRef Item, PlanEntryChange Change, IRe
       [PlanFields.Name] = node.Name,
       [PlanFields.Description] = node.Description,
       [PlanFields.KindLabel] = node.KindLabel,
-      [PlanFields.Parent] = node.ParentIn(CodeGrouping.Namespace)?.Value,
+      [PlanFields.Parent] = node.ParentIn(PlanItemRef.RecordedGrouping)?.Value,
     };
 
     foreach (KeyValuePair<string, string?> field in OwnerFieldsOf(place.CodeOwner!))

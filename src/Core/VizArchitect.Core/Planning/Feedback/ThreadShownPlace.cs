@@ -17,7 +17,7 @@ public static class ThreadShownPlace
   /// <param name="place">Where the comment was made, with only the targets found now.</param>
   /// <param name="system">The system as the plan shows it.</param>
   /// <param name="grouping">How build units' code is grouped in the views.</param>
-  public static PlanItemRef? For(ThreadPlace place, SoftwareSystem system, CodeGrouping grouping = CodeGrouping.Namespace)
+  public static PlanItemRef? For(ThreadPlace place, SoftwareSystem system, CodeGrouping grouping = PlanItemRef.RecordedGrouping)
   {
     if (place.IsInsideWorld)
     {
