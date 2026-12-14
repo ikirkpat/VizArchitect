@@ -1456,16 +1456,21 @@ public partial class SystemMapViewModel : ObservableObject
 
     if (args.PropertyName == nameof(MethodFlowLevelViewModel.Path))
     {
-      EndArrival(flowLevel);
-      if (Level == flowLevel)
-      {
-        RebuildBreadcrumbs();
-      }
-      else
-      {
-        NameTabs();
-      }
+      FollowPathChange(flowLevel);
     }
+  }
+
+  // A level's path changed: it has arrived, and the breadcrumbs or tab names follow its new place.
+  private void FollowPathChange(MapLevelViewModel changed)
+  {
+    EndArrival(changed);
+    if (Level == changed)
+    {
+      RebuildBreadcrumbs();
+      return;
+    }
+
+    NameTabs();
   }
 
   // A level that loaded fine has arrived.
@@ -1498,15 +1503,7 @@ public partial class SystemMapViewModel : ObservableObject
 
     if (args.PropertyName == nameof(CodeLevelViewModel.Path))
     {
-      EndArrival(codeLevel);
-      if (Level == codeLevel)
-      {
-        RebuildBreadcrumbs();
-      }
-      else
-      {
-        NameTabs();
-      }
+      FollowPathChange(codeLevel);
     }
   }
 
