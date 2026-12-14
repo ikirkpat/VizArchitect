@@ -146,7 +146,10 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   /// <inheritdoc />
   public override LevelViewState ViewStateCopy()
   {
-    return base.ViewStateCopy() with { FlowCollapsed = collapsed.ToList(), FlowOpened = opened.ToList() };
+    List<string> collapsedCopy = collapsed.ToList();
+    List<string> openedCopy = opened.ToList();
+
+    return base.ViewStateCopy() with { FlowCollapsed = collapsedCopy, FlowOpened = openedCopy };
   }
 
   /// <inheritdoc />

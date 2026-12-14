@@ -238,6 +238,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   {
     CodeShowOptions options = showOptions();
     List<CodeBoxRef> collapsedCopy = Collapsed.ToList();
+    CodeGrouping grouping = options.Grouping;
 
     CodeMapRequest request = new CodeMapRequest(
       CodeScopeRef.ForComponent(ComponentId),
@@ -245,7 +246,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
       options.ShowsPlatformLibraries,
       options.ShowsExternalPackages,
       Collapsed: collapsedCopy,
-      Grouping: options.Grouping);
+      Grouping: grouping);
 
     try
     {
@@ -353,7 +354,8 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     if (box?.Id is ItemId buildUnitId)
     {
       CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(ComponentId, buildUnitId);
-      return CodeScopeRef.ForBox(CodeBoxRef.ForOwner(owner));
+      CodeBoxRef ownerBox = CodeBoxRef.ForOwner(owner);
+      return CodeScopeRef.ForBox(ownerBox);
     }
 
     if (box?.Node is CodeBoxRef node && box.CanExpand)
@@ -365,7 +367,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   }
 
   [RelayCommand(CanExecute = nameof(CanActOnSelectedBox))]
-  private void OpenSelectedBuildUnit() => OpenBox(Selection.SingleBox, OpenWay.InPlace);
+  private void OpenSelectedBuildUnit() => OpenSelected(OpenWay.InPlace);
 
   [RelayCommand(CanExecute = nameof(CanEditSelectedBuildUnit))]
   private async Task EditBuildUnit()

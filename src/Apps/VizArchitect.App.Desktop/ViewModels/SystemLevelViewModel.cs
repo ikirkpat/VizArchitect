@@ -151,7 +151,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   protected override bool CanOpenBox(MapBoxViewModel? box) => box is not null;
 
   [RelayCommand(CanExecute = nameof(CanActOnSelectedBox))]
-  private void OpenSelectedComponent() => OpenBox(Selection.SingleBox, OpenWay.InPlace);
+  private void OpenSelectedComponent() => OpenSelected(OpenWay.InPlace);
 
   [RelayCommand(CanExecute = nameof(CanEditSelectedComponent))]
   private async Task EditComponent()

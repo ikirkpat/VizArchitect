@@ -366,9 +366,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     get
     {
-      openBox ??= new RelayCommand<BoxOpenRequest?>(
-        request => OpenBox(request?.Box, request?.Way ?? OpenWay.InPlace),
-        request => CanOpenBox(request?.Box));
+      openBox ??= new RelayCommand<BoxOpenRequest?>(OpenRequested, CanOpenRequested);
 
       return openBox;
     }
@@ -382,9 +380,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     get
     {
-      openSelectedInNewTab ??= new RelayCommand(
-        () => OpenBox(Selection.SingleBox, OpenWay.NewTabInFront),
-        () => CanOpenBox(Selection.SingleBox));
+      openSelectedInNewTab ??= new RelayCommand(() => OpenSelected(OpenWay.NewTabInFront), CanOpenSelected);
 
       return openSelectedInNewTab;
     }
@@ -402,9 +398,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     get
     {
-      splitSelectedToNewWindow ??= new RelayCommand(
-        () => OpenBox(Selection.SingleBox, OpenWay.NewWindow),
-        () => CanOpenBox(Selection.SingleBox));
+      splitSelectedToNewWindow ??= new RelayCommand(() => OpenSelected(OpenWay.NewWindow), CanOpenSelected);
 
       return splitSelectedToNewWindow;
     }
@@ -432,6 +426,36 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// allows it.
   /// </summary>
   protected abstract bool CanOpenBox(MapBoxViewModel? box);
+
+  /// <summary>
+  /// Opens the one selected box's item, the way given.
+  /// </summary>
+  protected void OpenSelected(OpenWay way)
+  {
+    MapBoxViewModel? selected = Selection.SingleBox;
+    OpenBox(selected, way);
+  }
+
+  private bool CanOpenSelected()
+  {
+    MapBoxViewModel? selected = Selection.SingleBox;
+
+    return CanOpenBox(selected);
+  }
+
+  private void OpenRequested(BoxOpenRequest? request)
+  {
+    MapBoxViewModel? box = request?.Box;
+    OpenWay way = request?.Way ?? OpenWay.InPlace;
+    OpenBox(box, way);
+  }
+
+  private bool CanOpenRequested(BoxOpenRequest? request)
+  {
+    MapBoxViewModel? box = request?.Box;
+
+    return CanOpenBox(box);
+  }
 
   /// <summary>
   /// Opens a place the way given: in place through the level's own open, otherwise through

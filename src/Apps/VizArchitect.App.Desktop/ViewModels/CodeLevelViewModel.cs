@@ -280,6 +280,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   {
     CodeShowOptions options = showOptions();
     List<CodeBoxRef> collapsedCopy = Collapsed.ToList();
+    CodeGrouping grouping = options.Grouping;
 
     return new CodeMapRequest(
       Scope,
@@ -288,7 +289,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
       options.ShowsExternalPackages,
       options.ShowsOtherBuildUnits,
       collapsedCopy,
-      Grouping: options.Grouping);
+      Grouping: grouping);
   }
 
   [RelayCommand(CanExecute = nameof(CanOpenCodeBox))]
