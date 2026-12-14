@@ -1009,6 +1009,7 @@ public class AppSessionViewModelTests
     Assert.Equal(2, viewModel.Primary.Map.Tabs.Tabs.Count);
   }
 
+  /// <summary>Creates and opens a new unsaved system named Shop through File → New.</summary>
   internal static async Task CreateSystem(AppSessionViewModel viewModel, ScriptedDialogService dialogs)
   {
     dialogs.AnswerDialog(dialogViewModel =>
@@ -1101,11 +1102,13 @@ public class AppSessionViewModelTests
     Assert.Empty(primaryToasts.Shown);
   }
 
+  /// <summary>Makes a session with no system open that asks the given dialogs.</summary>
   internal static AppSessionViewModel NewViewModel(ScriptedDialogService dialogs)
   {
     return NewViewModel(dialogs, new FakeSystemSessions());
   }
 
+  /// <summary>Makes a session with no system open that asks the given dialogs and opens systems through the given sessions.</summary>
   internal static AppSessionViewModel NewViewModel(ScriptedDialogService dialogs, FakeSystemSessions sessions)
   {
     return new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());

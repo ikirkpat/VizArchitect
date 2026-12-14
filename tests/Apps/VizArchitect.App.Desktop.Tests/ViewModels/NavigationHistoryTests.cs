@@ -312,6 +312,7 @@ public class NavigationHistoryTests
     Assert.Equal(new[] { otherFirst }, copy.BackPlaces.Select(place => place.Level));
   }
 
+  /// <summary>Makes a system level over a system with an API build unit that has code.</summary>
   internal static MapLevelViewModel NewLevel()
   {
     FakeOpenSystem openSystem = CodeLevelViewModelTests.OpenSystemWithApi(hasCode: true);

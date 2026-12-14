@@ -814,6 +814,7 @@ public class SystemMapViewModelTests
     Assert.Single(map.Level.Comments.Threads);
   }
 
+  /// <summary>Makes a map of a new system with Orders and Billing components.</summary>
   internal static SystemMapViewModel MapWithOrdersAndBilling(out ItemId ordersId, out ItemId billingId)
   {
     return MapWithOrdersAndBilling(out ordersId, out billingId, out _);
