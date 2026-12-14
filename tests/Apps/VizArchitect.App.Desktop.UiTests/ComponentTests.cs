@@ -21,7 +21,7 @@ public class ComponentTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeSystemSessions sessions = new FakeSystemSessions();
-    MainWindowViewModel viewModel = new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
+    MainWindowViewModel viewModel = TestWindows.NewPrimary(dialogs, sessions);
     MainWindow window = new MainWindow(viewModel);
     string name = "Orders";
     dialogs.AnswerDialog(dialogViewModel =>

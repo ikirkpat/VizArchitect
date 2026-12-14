@@ -206,7 +206,7 @@ public class ExpandTests
   private static MapCanvas ShowApiLevel(out MainWindow window, out MainWindowViewModel viewModel)
   {
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
+    viewModel = TestWindows.NewPrimary(dialogs);
     window = new MainWindow(viewModel);
     window.Show();
     dialogs.AnswerDialog(dialogViewModel =>

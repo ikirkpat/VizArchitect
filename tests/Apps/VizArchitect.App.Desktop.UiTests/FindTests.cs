@@ -171,7 +171,7 @@ public class FindTests
   private static MainWindow ShowSystemLevel(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs, out FakeOpenSystem openSystem)
   {
     dialogs = new ScriptedDialogService();
-    viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
+    viewModel = TestWindows.NewPrimary(dialogs);
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     dialogs.AnswerDialog(dialogViewModel =>

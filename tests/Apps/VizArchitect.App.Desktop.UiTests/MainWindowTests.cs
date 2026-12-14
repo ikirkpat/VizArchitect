@@ -19,7 +19,7 @@ public class MainWindowTests
   {
     // Given
     FakeSystemSessions sessions = new FakeSystemSessions();
-    MainWindowViewModel viewModel = new AppSessionViewModel(sessions, new ScriptedDialogService(), new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
+    MainWindowViewModel viewModel = TestWindows.NewPrimary(new ScriptedDialogService(), sessions);
     MainWindow window = new MainWindow(viewModel);
 
     // When
@@ -43,7 +43,7 @@ public class MainWindowTests
   {
     // Given
     FakeSystemSessions sessions = new FakeSystemSessions();
-    MainWindowViewModel viewModel = new AppSessionViewModel(sessions, new ScriptedDialogService(), new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
+    MainWindowViewModel viewModel = TestWindows.NewPrimary(new ScriptedDialogService(), sessions);
     MainWindow window = new MainWindow(viewModel);
 
     // When
@@ -64,7 +64,7 @@ public class MainWindowTests
   {
     // Given
     FakeSystemSessions sessions = new FakeSystemSessions();
-    MainWindowViewModel viewModel = new AppSessionViewModel(sessions, new ScriptedDialogService(), new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
+    MainWindowViewModel viewModel = TestWindows.NewPrimary(new ScriptedDialogService(), sessions);
     MainWindow window = new MainWindow(viewModel);
 
     // When
@@ -84,7 +84,7 @@ public class MainWindowTests
   public void ViewMenu_ShowsFitToViewAndResetLayoutShortcuts()
   {
     // Given
-    MainWindowViewModel viewModel = new AppSessionViewModel(new FakeSystemSessions(), new ScriptedDialogService(), new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
+    MainWindowViewModel viewModel = TestWindows.NewPrimary(new ScriptedDialogService());
     MainWindow window = new MainWindow(viewModel);
 
     // When
@@ -104,7 +104,7 @@ public class MainWindowTests
     // Given
     FakeSystemSessions sessions = new FakeSystemSessions();
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    MainWindowViewModel viewModel = new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
+    MainWindowViewModel viewModel = TestWindows.NewPrimary(dialogs, sessions);
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     dialogs.AnswerDialog(dialogViewModel =>
@@ -136,7 +136,7 @@ public class MainWindowTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeSystemSessions sessions = new FakeSystemSessions();
-    MainWindowViewModel viewModel = new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
+    MainWindowViewModel viewModel = TestWindows.NewPrimary(dialogs, sessions);
     MainWindow window = new MainWindow(viewModel);
     string newName = "Web shop";
     dialogs.AnswerDialog(dialogViewModel =>

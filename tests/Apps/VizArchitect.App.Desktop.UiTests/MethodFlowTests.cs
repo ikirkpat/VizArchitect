@@ -389,7 +389,7 @@ public class MethodFlowTests
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
   {
     FakeSystemSessions sessions = new FakeSystemSessions();
-    return new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
+    return TestWindows.NewPrimary(dialogs, sessions);
   }
 
   private static void StartSystemWithOrdersAndItsApi(MainWindow window, MainWindowViewModel viewModel, ScriptedDialogService dialogs)

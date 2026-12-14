@@ -34,7 +34,7 @@ internal static class MapWindowDriver
   {
     dialogs = new ScriptedDialogService();
     sessions = new FakeSystemSessions();
-    viewModel = new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
+    viewModel = TestWindows.NewPrimary(dialogs, sessions);
     MainWindow window = new MainWindow(viewModel);
     window.Show();
 

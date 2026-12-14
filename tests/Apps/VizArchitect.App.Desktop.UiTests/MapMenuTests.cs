@@ -26,7 +26,7 @@ public class MapMenuTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeSystemSessions sessions = new FakeSystemSessions();
-    MainWindowViewModel viewModel = new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
+    MainWindowViewModel viewModel = TestWindows.NewPrimary(dialogs, sessions);
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     StartSystem(window, dialogs);
@@ -64,7 +64,7 @@ public class MapMenuTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeSystemSessions sessions = new FakeSystemSessions();
-    MainWindowViewModel viewModel = new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
+    MainWindowViewModel viewModel = TestWindows.NewPrimary(dialogs, sessions);
     MainWindow window = new MainWindow(viewModel);
     window.Show();
 
@@ -92,7 +92,7 @@ public class MapMenuTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    MainWindowViewModel viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
+    MainWindowViewModel viewModel = TestWindows.NewPrimary(dialogs);
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     StartSystem(window, dialogs);
@@ -128,7 +128,7 @@ public class MapMenuTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    MainWindowViewModel viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
+    MainWindowViewModel viewModel = TestWindows.NewPrimary(dialogs);
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     StartSystem(window, dialogs);
@@ -148,7 +148,7 @@ public class MapMenuTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    MainWindowViewModel viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
+    MainWindowViewModel viewModel = TestWindows.NewPrimary(dialogs);
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     StartSystem(window, dialogs);

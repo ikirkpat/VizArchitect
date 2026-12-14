@@ -255,7 +255,7 @@ public class PlanTests
   {
     FakeSystemSessions sessions = new FakeSystemSessions();
     sessions.PutSystem(SystemFile, openSystem);
-    MainWindowViewModel viewModel = new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
+    MainWindowViewModel viewModel = TestWindows.NewPrimary(dialogs, sessions);
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     dialogs.AnswerSystemFileToOpen(SystemFile);
@@ -268,7 +268,7 @@ public class PlanTests
   public void PlanSubmenu_IsUnderFile()
   {
     // Given
-    MainWindowViewModel viewModel = new AppSessionViewModel(new FakeSystemSessions(), new ScriptedDialogService(), new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
+    MainWindowViewModel viewModel = TestWindows.NewPrimary(new ScriptedDialogService());
 
     // When
     MainWindow window = new MainWindow(viewModel);

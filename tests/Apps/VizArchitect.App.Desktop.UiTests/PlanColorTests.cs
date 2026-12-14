@@ -131,7 +131,7 @@ public class PlanColorTests
     sessions.PutSystem(folderPath, new FakeOpenSystem(saved, folderPath, false));
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerSystemFileToOpen(folderPath);
-    return new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
+    return TestWindows.NewPrimary(dialogs, sessions);
   }
 
   private static IntegrationDto ShopCallsPayments()
