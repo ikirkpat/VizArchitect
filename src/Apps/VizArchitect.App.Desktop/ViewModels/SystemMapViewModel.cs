@@ -292,15 +292,25 @@ public partial class SystemMapViewModel : ObservableObject
 
     LeaveShownPlace();
     NavigationHistory history = Tabs.Active.CopyHistory();
-    MapTabViewModel tab = Tabs.OpenTab(opened, history, false);
-    tab.PendingArrival = arrival;
-    string tabName = NameOf(opened);
-    tab.NameCurrent(tabName);
+    OpenTabOn(opened, history, isInFront, arrival);
     if (!isInFront)
     {
       HiddenLevelFor(place);
     }
+  }
 
+  // Opens a tab on a level right after the one shown, starting from the history given and named
+  // after the level. It shows at once only when in front.
+  private void OpenTabOn(
+    MapLevelViewModel level,
+    NavigationHistory history,
+    bool isInFront,
+    Action<MapLevelViewModel>? arrival)
+  {
+    MapTabViewModel tab = Tabs.OpenTab(level, history, false);
+    tab.PendingArrival = arrival;
+    string tabName = NameOf(level);
+    tab.NameCurrent(tabName);
     if (isInFront)
     {
       ShowTab(tab);
@@ -727,13 +737,7 @@ public partial class SystemMapViewModel : ObservableObject
     }
 
     bool isInFront = way == OpenWay.NewTabInFront;
-    MapTabViewModel tab = Tabs.OpenTab(place.Level, copy, false);
-    string tabName = NameOf(place.Level);
-    tab.NameCurrent(tabName);
-    if (isInFront)
-    {
-      ShowTab(tab);
-    }
+    OpenTabOn(place.Level, copy, isInFront, null);
   }
 
   // Keeps how the architect left the current place, then moves and shows where the move lands.
@@ -1303,19 +1307,13 @@ public partial class SystemMapViewModel : ObservableObject
 
   private void OpenCrumbIn(MapPlace place, OpenWay way)
   {
-    switch (way)
+    if (way == OpenWay.InPlace)
     {
-      case OpenWay.InPlace:
-        Show(place);
-        return;
-      case OpenWay.NewWindow:
-        Navigator.OpenNewWindow?.Invoke(place, null);
-        return;
-      default:
-        bool isInFront = way == OpenWay.NewTabInFront;
-        OpenTab(place, isInFront, null);
-        return;
+      Show(place);
+      return;
     }
+
+    Navigator.OpenInNewTabOrWindow(place, way, null);
   }
 
   // Names each tab after the place it shows, as that place's last breadcrumb reads.

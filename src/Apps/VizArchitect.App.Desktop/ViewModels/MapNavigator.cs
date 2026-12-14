@@ -52,6 +52,29 @@ public sealed class MapNavigator
       return;
     }
 
+    OpenInNewTabOrWindow(place, way, arrival);
+  }
+
+  /// <summary>
+  /// Opens a place in a new tab, in front or behind, or in a new window, never switching to a tab
+  /// already showing it. In place opens nothing.
+  /// </summary>
+  /// <param name="place">The place to open.</param>
+  /// <param name="way">Where it opens.</param>
+  /// <param name="arrival">What to do on the place once it shows, such as select a box.</param>
+  public void OpenInNewTabOrWindow(MapPlace place, OpenWay way, Action<MapLevelViewModel>? arrival)
+  {
+    if (way == OpenWay.NewWindow)
+    {
+      OpenNewWindow?.Invoke(place, arrival);
+      return;
+    }
+
+    if (way == OpenWay.InPlace)
+    {
+      return;
+    }
+
     bool isInFront = way == OpenWay.NewTabInFront;
     map.OpenTab(place, isInFront, arrival);
   }
@@ -83,18 +106,6 @@ public sealed class MapNavigator
   public void OpenCurrent(OpenWay way)
   {
     MapPlace place = map.PlaceOf(map.Level);
-    if (way == OpenWay.NewWindow)
-    {
-      OpenNewWindow?.Invoke(place, null);
-      return;
-    }
-
-    if (way == OpenWay.InPlace)
-    {
-      return;
-    }
-
-    bool isInFront = way == OpenWay.NewTabInFront;
-    map.OpenTab(place, isInFront, null);
+    OpenInNewTabOrWindow(place, way, null);
   }
 }
