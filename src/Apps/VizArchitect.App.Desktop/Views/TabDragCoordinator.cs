@@ -120,7 +120,9 @@ public sealed class TabDragCoordinator
     {
       int index = target.DropIndexAt(pointer);
       MainWindow targetWindow = windows.First(window => window.TabStrip == target);
-      session.JoinTab(draggedTab, (MainWindowViewModel)dragged.DataContext!, (MainWindowViewModel)targetWindow.DataContext!, index);
+      MainWindowViewModel fromWindow = (MainWindowViewModel)dragged.DataContext!;
+      MainWindowViewModel toWindow = (MainWindowViewModel)targetWindow.DataContext!;
+      session.JoinTab(draggedTab, fromWindow, toWindow, index);
       targetWindow.Activate();
     }
 

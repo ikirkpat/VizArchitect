@@ -726,7 +726,8 @@ public sealed partial class MapCanvas : Control
     {
       if (sameLevelIn(entry.Key) is MapLevelViewModel same)
       {
-        StateOf(same).Placements.CopyFrom(entry.Value.Placements);
+        BoxPlacements sourcePlacements = entry.Value.Placements;
+        StateOf(same).Placements.CopyFrom(sourcePlacements);
       }
     }
 

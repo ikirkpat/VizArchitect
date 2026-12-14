@@ -89,7 +89,8 @@ public partial class FindDialog : Window
   private void OnResultDoubleTapped(object? sender, TappedEventArgs args)
   {
     OpenWay way = OpenGesture.WayOf(MouseButton.Left, args.KeyModifiers, 2, false) ?? OpenWay.InPlace;
-    Pick(ResultOf(args.Source) ?? viewModel.SelectedResult, way);
+    FoundItemViewModel? picked = ResultOf(args.Source) ?? viewModel.SelectedResult;
+    Pick(picked, way);
   }
 
   // A middle-click picks the item under the pointer for a tab behind.
@@ -107,13 +108,15 @@ public partial class FindDialog : Window
   // A result's menu: Open in New Tab.
   private void OnOpenInNewTabClick(object? sender, RoutedEventArgs args)
   {
-    Pick(ResultOf(sender), OpenWay.NewTabInFront);
+    FoundItemViewModel? picked = ResultOf(sender);
+    Pick(picked, OpenWay.NewTabInFront);
   }
 
   // A result's menu: Split to New Window.
   private void OnSplitToNewWindowClick(object? sender, RoutedEventArgs args)
   {
-    Pick(ResultOf(sender), OpenWay.NewWindow);
+    FoundItemViewModel? picked = ResultOf(sender);
+    Pick(picked, OpenWay.NewWindow);
   }
 
   private static FoundItemViewModel? ResultOf(object? source) => (source as StyledElement)?.DataContext as FoundItemViewModel;

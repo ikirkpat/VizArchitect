@@ -251,7 +251,9 @@ public partial class MainWindow : Window
     MainWindow from = openedWindows.Prepend(this).First(candidate => candidate.viewModel == args.From);
     SystemMapViewModel sourceMap = args.From.Map!;
     SystemMapViewModel openedMap = args.Window.Map!;
-    window.Canvas.CopyLayoutFrom(from.Canvas, level => openedMap.LevelFor(sourceMap.PlaceOf(level)));
+    MapCanvas fromCanvas = from.Canvas;
+    Func<MapLevelViewModel, MapLevelViewModel?> sameLevelIn = level => openedMap.LevelFor(sourceMap.PlaceOf(level));
+    window.Canvas.CopyLayoutFrom(fromCanvas, sameLevelIn);
     openedWindows.Add(window);
     dragCoordinator!.Register(window);
     window.Show();

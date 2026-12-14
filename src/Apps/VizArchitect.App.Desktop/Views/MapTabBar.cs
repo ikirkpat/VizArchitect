@@ -159,13 +159,21 @@ public sealed class MapTabBar : Control
   /// </summary>
   public PixelRect ScreenBounds()
   {
-    return new PixelRect(this.PointToScreen(default), this.PointToScreen(new Point(Bounds.Width, Bounds.Height)));
+    PixelPoint topLeft = this.PointToScreen(default);
+    Point bottomRightInBar = new Point(Bounds.Width, Bounds.Height);
+    PixelPoint bottomRight = this.PointToScreen(bottomRightInBar);
+    return new PixelRect(topLeft, bottomRight);
   }
 
   /// <summary>
   /// Where a tab dropped at a screen point goes on this bar: 0 is before the first tab.
   /// </summary>
-  public int DropIndexAt(PixelPoint screenPoint) => TabDropSpot.IndexAt(TabRects(), this.PointToClient(screenPoint).X);
+  public int DropIndexAt(PixelPoint screenPoint)
+  {
+    IReadOnlyList<Rect> tabRects = TabRects();
+    double x = this.PointToClient(screenPoint).X;
+    return TabDropSpot.IndexAt(tabRects, x);
+  }
 
   /// <summary>
   /// Opens a gap where a tab dragged from another window would go, the tabs after it sliding aside.
@@ -243,13 +251,20 @@ public sealed class MapTabBar : Control
     {
       double left = slideTimer.IsEnabled ? slide.LeftOf(tab, spots[tab]) : spots[tab];
       drawnLefts[tab] = left;
-      DrawTab(context, tab, new Rect(left, slots[0].Y, slots[0].Width, slots[0].Height), tab == tabs.Active);
+      Rect tabBounds = slots[0].WithX(left);
+      bool isActive = tab == tabs.Active;
+      DrawTab(context, tab, tabBounds, isActive);
     }
 
     if (isReordering && pressedTab is not null)
     {
-      double left = Math.Clamp(dragX - grabX, 0, Math.Max(0, Bounds.Width - slots[0].Width));
-      DrawTab(context, pressedTab, new Rect(left, slots[0].Y, slots[0].Width, slots[0].Height), pressedTab == tabs.Active);
+      double room = Bounds.Width - slots[0].Width;
+      double maxLeft = Math.Max(0, room);
+      double draggedLeft = dragX - grabX;
+      double left = Math.Clamp(draggedLeft, 0, maxLeft);
+      Rect tabBounds = slots[0].WithX(left);
+      bool isActive = pressedTab == tabs.Active;
+      DrawTab(context, pressedTab, tabBounds, isActive);
     }
 
     Rect plus = TabStripLayout.PlusRect(slots.Count, Bounds.Width);
@@ -392,7 +407,8 @@ public sealed class MapTabBar : Control
 
     StartSliding();
     isReordering = false;
-    isDetached = DragCoordinator.Detach(this, pressedTab!, lastScreenPoint, GrabInWindow());
+    PixelPoint grab = GrabInWindow();
+    isDetached = DragCoordinator.Detach(this, pressedTab!, lastScreenPoint, grab);
     InvalidateVisual();
     return isDetached;
   }
@@ -411,15 +427,27 @@ public sealed class MapTabBar : Control
   // keeps it under the pointer. A carried tab is its window's first.
   private PixelPoint GrabInWindow()
   {
-    Point origin = this.TranslatePoint(default, TopLevel.GetTopLevel(this)!) ?? default;
-    return new PixelPoint((int)((origin.X + grabX) * Scaling), (int)((origin.Y + pressPoint.Y) * Scaling));
+    TopLevel window = TopLevel.GetTopLevel(this)!;
+    Point origin = this.TranslatePoint(default, window) ?? default;
+    int x = (int)((origin.X + grabX) * Scaling);
+    int y = (int)((origin.Y + pressPoint.Y) * Scaling);
+    return new PixelPoint(x, y);
   }
 
   // Each tab's bounds as the bar would draw them with nothing dragged.
   private IReadOnlyList<Rect> TabRects() => TabStripLayout.TabRects(TabCount, Bounds.Width);
 
   // The spots tabs are drawn in: one more than there are tabs while a gap is open.
-  private IReadOnlyList<Rect> SlotRects() => TabStripLayout.TabRects(TabCount + (gapIndex is null ? 0 : 1), Bounds.Width);
+  private IReadOnlyList<Rect> SlotRects()
+  {
+    int slotCount = TabCount;
+    if (gapIndex is not null)
+    {
+      slotCount = TabCount + 1;
+    }
+
+    return TabStripLayout.TabRects(slotCount, Bounds.Width);
+  }
 
   // Each tab's left edge once tabs stop sliding: in the order the bar would have after the drop
   // while a tab is dragged along it, after the gap while one from another window is over it.
@@ -429,9 +457,17 @@ public sealed class MapTabBar : Control
     if (isReordering && pressedTab is not null)
     {
       int from = order.IndexOf(pressedTab);
-      int dropIndex = TabDropSpot.IndexAt(TabRects(), dragX);
+      IReadOnlyList<Rect> tabRects = TabRects();
+      int dropIndex = TabDropSpot.IndexAt(tabRects, dragX);
       order.Remove(pressedTab);
-      order.Insert(Math.Clamp(dropIndex > from ? dropIndex - 1 : dropIndex, 0, order.Count), pressedTab);
+      int insertAt = dropIndex;
+      if (dropIndex > from)
+      {
+        insertAt = dropIndex - 1;
+      }
+
+      int clampedIndex = Math.Clamp(insertAt, 0, order.Count);
+      order.Insert(clampedIndex, pressedTab);
     }
 
     IReadOnlyList<Rect> slots = SlotRects();
@@ -495,20 +531,25 @@ public sealed class MapTabBar : Control
     context.FillRectangle(isActive ? ActiveTabBrush : TabBrush, bounds);
     context.DrawLine(DividerPen, bounds.TopRight, bounds.BottomRight);
     Rect close = TabStripLayout.CloseRect(bounds);
-    double textWidth = Math.Max(0, close.Left - bounds.Left - (TabStripLayout.Padding * 2));
+    double textRoom = close.Left - bounds.Left - (TabStripLayout.Padding * 2);
+    double textWidth = Math.Max(0, textRoom);
     FormattedText name = TextOf(tab.Name);
     name.MaxTextWidth = textWidth;
     name.MaxLineCount = 1;
     name.Trimming = TextTrimming.CharacterEllipsis;
+    double x = bounds.Left + TabStripLayout.Padding;
     double y = bounds.Center.Y - (name.Height / 2);
-    context.DrawText(name, new Point(bounds.Left + TabStripLayout.Padding, y));
+    Point textTopLeft = new Point(x, y);
+    context.DrawText(name, textTopLeft);
     DrawCentered(context, MapText.CloseTabGlyph, close);
   }
 
   private static void DrawCentered(DrawingContext context, string glyph, Rect bounds)
   {
     FormattedText text = TextOf(glyph);
-    Point topLeft = new Point(bounds.Center.X - (text.Width / 2), bounds.Center.Y - (text.Height / 2));
+    double left = bounds.Center.X - (text.Width / 2);
+    double top = bounds.Center.Y - (text.Height / 2);
+    Point topLeft = new Point(left, top);
     context.DrawText(text, topLeft);
   }
 
