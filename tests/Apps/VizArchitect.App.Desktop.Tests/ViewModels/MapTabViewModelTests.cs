@@ -36,7 +36,8 @@ public class MapTabViewModelTests
     SystemMapViewModel map = MapOfShop();
 
     // When
-    map.Navigator.Open(MapPlace.ForComponent(OrdersId), OpenWay.NewTabBehind);
+    MapPlace ordersPlace = MapPlace.ForComponent(OrdersId);
+    map.Navigator.Open(ordersPlace, OpenWay.NewTabBehind);
 
     // Then
     Assert.Equal("Orders", map.Tabs.Tabs[1].Name);
@@ -63,7 +64,8 @@ public class MapTabViewModelTests
     SystemMapViewModel map = MapOfShop();
 
     // When
-    map.Navigator.Open(MapPlace.ForFlow(Save), OpenWay.NewTabBehind);
+    MapPlace savePlace = MapPlace.ForFlow(Save);
+    map.Navigator.Open(savePlace, OpenWay.NewTabBehind);
 
     // Then
     Assert.Equal("Save()", map.Tabs.Tabs[1].Name);
@@ -75,7 +77,8 @@ public class MapTabViewModelTests
     openSystem.AddComponent(OrdersId, "Orders", null);
     openSystem.AddBuildUnit(OrdersId, ApiId, "Orders API", null, null, null);
 
-    CodeScopeRef apiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(Api));
+    CodeBoxRef apiBox = CodeBoxRef.ForOwner(Api);
+    CodeScopeRef apiScope = CodeScopeRef.ForBox(apiBox);
     CodeCrumbDto[] typePath =
     {
       new CodeCrumbDto("Orders API", apiScope),

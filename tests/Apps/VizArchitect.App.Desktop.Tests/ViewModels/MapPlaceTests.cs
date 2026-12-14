@@ -8,7 +8,9 @@ public class MapPlaceTests
 {
   private static readonly ItemId ComponentId = ItemId.Parse("api");
   private static readonly CodeOwnerRef BuildUnit = CodeOwnerRef.ForBuildUnit(ComponentId, ItemId.Parse("web"));
-  private static readonly MapPlace BuildUnitTop = MapPlace.ForCode(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(BuildUnit)));
+  private static readonly CodeBoxRef BuildUnitBox = CodeBoxRef.ForOwner(BuildUnit);
+  private static readonly CodeScopeRef BuildUnitScope = CodeScopeRef.ForBox(BuildUnitBox);
+  private static readonly MapPlace BuildUnitTop = MapPlace.ForCode(BuildUnitScope);
 
   [Fact]
   public void Above_AFlow_IsTheTopOfItsBuildUnit()

@@ -929,7 +929,8 @@ public class AppSessionViewModelTests
     Assert.Same(kept, Assert.Single(source.Tabs.Tabs));
     SystemMapViewModel map = opened!.Map!;
     MapTabViewModel tab = Assert.Single(map.Tabs.Tabs);
-    Assert.Equal(ordersId, Assert.IsType<ComponentLevelViewModel>(map.Level).ComponentId);
+    ComponentLevelViewModel shown = Assert.IsType<ComponentLevelViewModel>(map.Level);
+    Assert.Equal(ordersId, shown.ComponentId);
     Assert.Equal("Orders", tab.Name);
     Assert.Equal(CodeGrouping.Folder, map.Grouping);
     map.GoBackCommand.Execute(null);
@@ -980,7 +981,8 @@ public class AppSessionViewModelTests
     Assert.Equal(2, target.Tabs.Tabs.Count);
     Assert.Same(targetsTab, target.Tabs.Tabs[0]);
     Assert.Same(target.Tabs.Tabs[1], target.Tabs.Active);
-    Assert.Equal(ordersId, Assert.IsType<ComponentLevelViewModel>(target.Level).ComponentId);
+    ComponentLevelViewModel shown = Assert.IsType<ComponentLevelViewModel>(target.Level);
+    Assert.Equal(ordersId, shown.ComponentId);
     Assert.Equal(CodeGrouping.Namespace, target.Grouping);
   }
 

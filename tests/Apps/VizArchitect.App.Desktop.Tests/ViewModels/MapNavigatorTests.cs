@@ -150,8 +150,10 @@ public class MapNavigatorTests
     map.Navigator.Open(OrdersPlace, OpenWay.NewTabBehind, arrivedAt.Add);
     bool hasArrivedBeforeShown = arrivedAt.Count > 0;
 
+    MapTabViewModel secondTab = map.Tabs.Tabs[1];
+
     // When
-    map.ShowTab(map.Tabs.Tabs[1]);
+    map.ShowTab(secondTab);
 
     // Then
     Assert.False(hasArrivedBeforeShown);

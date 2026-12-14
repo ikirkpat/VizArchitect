@@ -307,8 +307,10 @@ public class CodeLevelViewModelTests
     CodeBoxDto cart = Box("T:Shop.Cart", "Cart", "«class»", CodeNodeKind.Type);
     openSystem.ScriptCodeMap(ApiScope, MapOf(order, cart));
     CodeLevelViewModel source = NewLevel(openSystem, ApiScope);
-    source.ExpandCommand.Execute(source.Boxes.Single(box => box.Name == "Order"));
-    source.Selection.Replace(source.Boxes.Single(box => box.Name == "Cart"));
+    MapBoxViewModel orderBox = source.Boxes.Single(box => box.Name == "Order");
+    MapBoxViewModel cartBox = source.Boxes.Single(box => box.Name == "Cart");
+    source.ExpandCommand.Execute(orderBox);
+    source.Selection.Replace(cartBox);
     source.HideCommand.Execute(null);
     CodeLevelViewModel copy = NewLevel(openSystem, ApiScope);
     LevelViewState viewState = source.ViewStateCopy();

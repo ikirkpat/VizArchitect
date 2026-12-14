@@ -282,10 +282,13 @@ public class SystemLevelViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystem();
-    openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
-    openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId billingId = ItemId.Parse("billing");
+    openSystem.AddComponent(ordersId, "Orders", null);
+    openSystem.AddComponent(billingId, "Billing", null);
     SystemLevelViewModel source = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing, new MapActivity(new InlineBackgroundRunner()));
-    source.Selection.Replace(source.Boxes.Single(box => box.Key == "orders"));
+    MapBoxViewModel ordersBox = source.Boxes.Single(box => box.Key == ordersId.Value);
+    source.Selection.Replace(ordersBox);
     source.HideCommand.Execute(null);
     SystemLevelViewModel copy = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing, new MapActivity(new InlineBackgroundRunner()));
     LevelViewState viewState = source.ViewStateCopy();
@@ -294,7 +297,8 @@ public class SystemLevelViewModelTests
     copy.ApplyViewState(viewState);
 
     // Then
-    Assert.Equal("Billing", Assert.Single(copy.Boxes).Name);
+    MapBoxViewModel left = Assert.Single(copy.Boxes);
+    Assert.Equal("Billing", left.Name);
     source.ShowAllHiddenCommand.Execute(null);
     Assert.Single(copy.Boxes);
   }

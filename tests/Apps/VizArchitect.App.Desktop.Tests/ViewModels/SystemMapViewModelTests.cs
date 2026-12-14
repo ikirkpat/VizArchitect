@@ -235,7 +235,8 @@ public class SystemMapViewModelTests
     source.Grouping = CodeGrouping.Folder;
     source.ToggleDiffsOnly();
     source.HideAllLabelsCommand.Execute(null);
-    source.Level.Selection.Replace(source.Level.Boxes.Single(box => box.Key == ordersId.Value));
+    MapBoxViewModel ordersBox = source.Level.Boxes.Single(box => box.Key == ordersId.Value);
+    source.Level.Selection.Replace(ordersBox);
     source.Level.HideCommand.Execute(null);
     SystemMapViewModel copy = new SystemMapViewModel(source.OpenSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     MapViewState viewState = source.ViewStateCopy();
@@ -287,7 +288,8 @@ public class SystemMapViewModelTests
 
     // When
     source.Grouping = CodeGrouping.Folder;
-    source.Level.Selection.Replace(source.Level.Boxes.Single(box => box.Key == ordersId.Value));
+    MapBoxViewModel ordersBox = source.Level.Boxes.Single(box => box.Key == ordersId.Value);
+    source.Level.Selection.Replace(ordersBox);
     source.Level.HideCommand.Execute(null);
 
     // Then

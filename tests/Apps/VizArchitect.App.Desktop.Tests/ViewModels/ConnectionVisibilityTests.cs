@@ -62,7 +62,8 @@ public class ConnectionVisibilityTests
     // Given
     ComponentLevelViewModel source = LevelWithWebToDomainToData(out FakeOpenSystem openSystem);
     source.HideAllConnectionsCommand.Execute(null);
-    source.Selection.Replace(source.Boxes.Single(box => box.Key == "domain"));
+    MapBoxViewModel domainBox = source.Boxes.Single(box => box.Key == "domain");
+    source.Selection.Replace(domainBox);
     source.ShowConnectionsToCommand.Execute(null);
     ComponentLevelViewModel copy = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), buildUnits => Task.CompletedTask, scope => { }, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
     LevelViewState viewState = source.ViewStateCopy();
