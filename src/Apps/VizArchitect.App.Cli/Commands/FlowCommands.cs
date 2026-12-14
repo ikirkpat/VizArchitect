@@ -59,6 +59,7 @@ public sealed class FlowCommands
     command.Add(memberArgument);
     command.Add(platformLibrariesOption);
     command.Add(diffsOnlyOption);
+    command.Add(options.Grouping);
     command.SetAction(parseResult =>
     {
       CommandCall call = options.CallFrom(parseResult);
@@ -72,6 +73,7 @@ public sealed class FlowCommands
         MethodFlowRequest request = new MethodFlowRequest(member, Array.Empty<string>(), Array.Empty<string>(), false, showsPlatformLibraries)
         {
           DiffsOnly = isDiffsOnly,
+          Grouping = options.GroupingOf(parseResult, openSystem),
         };
 
         MethodFlowDto flow = openSystem.MethodFlowFor(request);

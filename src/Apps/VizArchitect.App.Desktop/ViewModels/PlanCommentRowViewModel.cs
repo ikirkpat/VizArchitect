@@ -14,14 +14,14 @@ public sealed partial class PlanCommentRowViewModel : ObservableObject
 {
   private const int ShownTargetCount = 3;
 
-  private readonly Action<ListedThreadDto> show;
+  private readonly Action<ListedThreadDto, OpenWay> show;
 
   /// <summary>
   /// Shows one listed thread.
   /// </summary>
   /// <param name="listed">The thread, as Core listed it.</param>
-  /// <param name="show">Goes to the thread on the map and opens it.</param>
-  public PlanCommentRowViewModel(ListedThreadDto listed, Action<ListedThreadDto> show)
+  /// <param name="show">Goes to the thread on the map, the way given, and opens it.</param>
+  public PlanCommentRowViewModel(ListedThreadDto listed, Action<ListedThreadDto, OpenWay> show)
   {
     Listed = listed;
     this.show = show;
@@ -51,7 +51,13 @@ public sealed partial class PlanCommentRowViewModel : ObservableObject
   [RelayCommand]
   private void Show()
   {
-    show(Listed);
+    show(Listed, OpenWay.InPlace);
+  }
+
+  [RelayCommand]
+  private void ShowIn(OpenWay way)
+  {
+    show(Listed, way);
   }
 
   private static string WhereOf(ListedThreadDto listed)

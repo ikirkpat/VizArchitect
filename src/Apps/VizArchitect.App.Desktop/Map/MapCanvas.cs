@@ -362,6 +362,17 @@ public sealed partial class MapCanvas : Control
     }
 
     PointerPointProperties buttons = args.GetCurrentPoint(this).Properties;
+    if (buttons.IsMiddleButtonPressed)
+    {
+      // A middle-click opens the box in a tab behind and leaves the selection as it was.
+      if (pressedBox is not null)
+      {
+        OpenBox(pressedBox, OpenWay.NewTabBehind);
+      }
+
+      return;
+    }
+
     if (buttons.IsRightButtonPressed)
     {
       Level?.SelectForMenu(pressedBox);
@@ -382,9 +393,13 @@ public sealed partial class MapCanvas : Control
       return;
     }
 
-    if (args.ClickCount == DoubleClickCount && pressedBox is not null)
+    // The command key with the opening double-click opens in a new tab (with Shift, a new
+    // window). Its first click toggled the box and its second toggled it back, so the selection
+    // is as it was before the double-click.
+    bool isDoubleClick = args.ClickCount == DoubleClickCount;
+    if (pressedBox is not null && isDoubleClick && OpenGesture.WayOf(MouseButton.Left, args.KeyModifiers, args.ClickCount, false) is OpenWay way)
     {
-      OpenBox(pressedBox);
+      OpenBox(pressedBox, way);
       return;
     }
 
@@ -586,14 +601,15 @@ public sealed partial class MapCanvas : Control
     DropPaletteItem(item, args.GetPosition(this));
   }
 
-  private void OpenBox(MapBoxViewModel box)
+  private void OpenBox(MapBoxViewModel box, OpenWay way)
   {
-    if (BoxOpenCommand is null || !BoxOpenCommand.CanExecute(box))
+    BoxOpenRequest request = new BoxOpenRequest(box, way);
+    if (BoxOpenCommand is null || !BoxOpenCommand.CanExecute(request))
     {
       return;
     }
 
-    BoxOpenCommand.Execute(box);
+    BoxOpenCommand.Execute(request);
   }
 
   // While a map action runs, the map only pans and zooms: a left press anywhere starts a pan.
@@ -696,6 +712,26 @@ public sealed partial class MapCanvas : Control
     }
 
     return to.Depth > from.Depth;
+  }
+
+  /// <summary>
+  /// Takes where another window's canvas put each level's boxes, for a window just opened from it.
+  /// The two are separate from then on.
+  /// </summary>
+  /// <param name="source">The canvas of the window it was opened from.</param>
+  /// <param name="sameLevelIn">This window's level for the same place as one of the source's, or null for none.</param>
+  public void CopyLayoutFrom(MapCanvas source, Func<MapLevelViewModel, MapLevelViewModel?> sameLevelIn)
+  {
+    foreach (KeyValuePair<MapLevelViewModel, LevelScreenState> entry in source.levelStates)
+    {
+      if (sameLevelIn(entry.Key) is MapLevelViewModel same)
+      {
+        StateOf(same).Placements.CopyFrom(entry.Value.Placements);
+      }
+    }
+
+    current = StateOf(Level);
+    MarkPlacementsStale();
   }
 
   private LevelScreenState StateOf(MapLevelViewModel? level)

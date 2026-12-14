@@ -8,17 +8,22 @@ through every layer it touches. See [Components](components.md) for detail behin
 ```mermaid
 flowchart TB
     subgraph STARTUP["Startup  (Program.cs, App.axaml.cs)"]
-        Composition["Composition root\nApp.CreateMainWindow builds\nstore, settings, sessions, dialogs, toasts"]
+        Composition["Composition root\nApp.CreateMainWindow builds\nstore, settings, sessions, dialogs, toasts,\nthe app session and the primary window"]
     end
 
     subgraph VIEWS["Views  (Views/, Map/)"]
         Windows["Windows & dialogs\nMainWindow, SystemMapView,\nItemDetailsDialog, CodeLocationDialog, RenameDialog,\nBuildUnitDialog, CodePathDialog, CodePathField,\nMessageDialog, UnsavedChangesDialog"]
         Text["UI text\nWindowText, MapText, DialogText, ToastText"]
-        Canvas["Map drawing\nMapCanvas, LevelScreenState, MapViewport,\nBoxPlacements, GroupLayout, PackageDrop,\nCommentMarkerLayout, CommentLayer"]
+        Canvas["Map drawing\nMapCanvas, LevelScreenState, MapViewport,\nBoxPlacements, GroupLayout, PackageDrop,\nCommentMarkerLayout, CommentLayer, OpenGesture"]
+        TabBar["MapTabBar\none per window: draws its tabs, reorders them,\nTabStripLayout, TabDropSpot, TabSlide"]
+        TabDrag["TabDragCoordinator\none for the app, made by the primary window:\ncarries a tab between windows, TabDetachRule"]
     end
 
     subgraph VMS["View Models  (ViewModels/)"]
-        MainVm["Main window & map (GenerateCode, CodeMapFor)\nMainWindowViewModel, SystemMapViewModel,\nMapLevelViewModel (System / Component),\nMapBoxViewModel, UnsavedWorkGuard,\nPackageGroupMenu, ToastWording"]
+        Session["App session\nAppSessionViewModel: open system, File and Edit,\ntitle, windows; SharedCodeCut"]
+        TabsVm["Tabs\nMapTabsViewModel, MapTabViewModel,\nNavigationHistory, MapPlace"]
+        Navigator["MapNavigator\nopens a place the OpenWay asks:\nin place, new tab, new window"]
+        MainVm["Each window & its map (GenerateCode, CodeMapFor)\nMainWindowViewModel, SystemMapViewModel,\nMapLevelViewModel (System / Component),\nMapBoxViewModel, UnsavedWorkGuard,\nPackageGroupMenu, ToastWording"]
         Selection["MapSelection\none per level: selected boxes and lines"]
         CommentVms["Comments\nCommentMenu, CommentThreadsViewModel, ThreadMatch,\nCommentThreadViewModel, NoteViewModel,\nCommentDialogViewModel"]
         PlanVms["Plan panels\nPlanChangesViewModel, PaletteViewModel,\nPlanItemDetailsViewModel,\nPlanCommentsViewModel, PlanCommentRowViewModel"]
@@ -75,8 +80,18 @@ flowchart TB
     CodeEditor[["Architect's code editor\n(separate process)"]]
     Git[["git\n(optional; author's email)"]]
 
-    Composition -->|"creates"| MainVm
-    Composition -->|"creates"| Windows
+    Composition -->|"creates"| Session
+    Session -->|"one per window (1..*)"| MainVm
+    MainVm -->|"each window's map holds"| TabsVm
+    MainVm -->|"each window's map holds"| Navigator
+    Navigator -->|"opens tabs in"| TabsVm
+    Navigator -.->|"new window via"| Session
+    Composition -->|"creates the primary"| Windows
+    Windows -->|"one per window"| TabBar
+    TabBar -->|"binds to"| TabsVm
+    TabBar -->|"drag off the bar"| TabDrag
+    TabDrag -->|"SplitToNewWindow, JoinTab"| Session
+    Windows -->|"primary creates"| TabDrag
     Composition -->|"creates"| DialogImpl
     Composition -->|"AddVizArchitectCore"| Adapters
     Composition -->|"AddCSharpCodeAdapter"| CSharp
@@ -95,11 +110,13 @@ flowchart TB
     DialogPort -.->|"implemented by"| DialogImpl
     MainVm -->|"holds one per level"| Selection
     Canvas -->|"click, CTRL+click, CTRL+drag"| Selection
-    MainVm -->|"confirms each change via"| ToastPort
     ToastPort -.->|"implemented by"| ToastImpl
-    Composition -->|"creates"| ToastImpl
+    Composition -->|"creates the primary's"| ToastImpl
+    Session -->|"a dialog and toast service per window"| DialogImpl
     DialogImpl -->|"opens"| Windows
-    MainVm -->|"CreateNew, Open, Save, edits"| ApiPorts
+    Session -->|"CreateNew, Open, Save"| ApiPorts
+    Session -->|"confirms each change via"| ToastPort
+    MainVm -->|"edits, map reads"| ApiPorts
     DialogVms -->|"CreateNew, edits"| ApiPorts
     MainVm -.->|"listens to IOpenSystem.Changed"| ApiPorts
     MainVm -->|"code editor pick via IMachineSettings"| ApiPorts
@@ -140,6 +157,7 @@ flowchart TB
 - `Launching/` is the only place the app starts another program: the code editor, which it never talks to after starting it, and `git`, which `GitNoteAuthorFinder` asks for the user's email (Core calls it through `INoteAuthorFinder`, the one port the app implements for Core). Core's `CodeSpotFinder` and the code editor settings file (`code-editor.json`) sit behind `IOpenSystem.CodeMapFor` and `IMachineSettings` and are left out of the Core box to keep the diagram readable.
 - Nothing in the app writes files itself. Every read and write of the system folder and the settings file goes through `VizArchitect.Core.Api` to `VizArchitect.Core`.
 - The system folder isn't written until File → Save, except a plan file's comment threads, which Core writes right away, without the edit lock. The machine settings file is written as soon as the user sets this machine's code location.
+- Every window is a `MainWindow` with its own `MainWindowViewModel`, `SystemMapViewModel`, tabs, dialog service and toast service; only the primary shows File and Edit.
 - `GroupLayout` only places the boxes; `MapCanvas` draws them itself. Box positions are not saved.
 
 ## Request Flow Example — Add a component from the right-click menu, then File → Save
@@ -158,7 +176,7 @@ sequenceDiagram
     participant Api as OpenSystemApi
     participant Open as OpenSystem
     participant Sys as SoftwareSystem
-    participant MainVm as MainWindowViewModel
+    participant MainVm as AppSessionViewModel
     participant Canvas as MapCanvas
     participant Store as JsonSystemFolderStore
     participant Disk as System folder
@@ -213,7 +231,7 @@ Real files behind each hop:
 - Open system and save: `src/Core/VizArchitect.Core/Editing/OpenSystem.cs`
 - Domain rules: `src/Core/VizArchitect.Core/Systems/SoftwareSystem.cs`
 - Map drawing: `src/Apps/VizArchitect.App.Desktop/Map/MapCanvas.cs`, `src/Apps/VizArchitect.App.Desktop/Map/MapViewport.cs`, `src/Apps/VizArchitect.App.Desktop/Map/BoxPlacements.cs`, `src/Apps/VizArchitect.App.Desktop/Map/GroupLayout.cs`
-- Main window, title and Save: `src/Apps/VizArchitect.App.Desktop/ViewModels/MainWindowViewModel.cs`
+- App session, title and Save: `src/Apps/VizArchitect.App.Desktop/ViewModels/AppSessionViewModel.cs`
 - Folder store and safe writes: `src/Core/VizArchitect.Core/Storage/JsonSystemFolderStore.cs`, `src/Core/VizArchitect.Core/Storage/SafeFileWriter.cs`
 
 This example doesn't touch the machine settings file. Setting this machine's code location

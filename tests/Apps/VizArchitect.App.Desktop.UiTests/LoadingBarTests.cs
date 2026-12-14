@@ -153,7 +153,7 @@ public class LoadingBarTests
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs, HeldBackgroundRunner runner)
   {
     FakeSystemSessions sessions = new FakeSystemSessions();
-    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), runner);
+    return new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), runner).Primary;
   }
 
   private static void StartSystemWithOrders(MainWindow window, MainWindowViewModel viewModel, ScriptedDialogService dialogs)

@@ -1,3 +1,5 @@
+using VizArchitect.Domain.Common;
+
 namespace VizArchitect.Core.Api;
 
 /// <summary>
@@ -11,10 +13,15 @@ namespace VizArchitect.Core.Api;
 /// <param name="DiffsOnly">
 /// Whether to leave out the nodes outside the open plan's diffs. Needs an open plan.
 /// </param>
+/// <param name="Grouping">
+/// How build units' code is grouped in the flow's breadcrumbs: the window's choice, or the system's starting
+/// grouping. Packages are always grouped by namespace.
+/// </param>
 public sealed record MethodFlowRequest(
   CodeBoxRef Member,
   IReadOnlyCollection<string> Collapsed,
   IReadOnlyCollection<string> Opened,
   bool OpensUsedMembers,
   bool ShowsPlatformLibraries,
-  bool DiffsOnly = false);
+  bool DiffsOnly = false,
+  CodeGrouping Grouping = CodeGrouping.Namespace);

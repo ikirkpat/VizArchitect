@@ -116,7 +116,6 @@ public static class ResultFields
     new ResultField("id", CliText.IdField),
     new ResultField("name", CliText.NameField),
     new ResultField("description", CliText.DescriptionField),
-    new ResultField("codeGrouping", CliText.CodeGroupingField),
     new ResultField("lastRefreshedAt", CliText.LastRefreshedAtField),
     new ResultField("codeLocation", CliText.SystemCodeLocationField),
   };
@@ -320,12 +319,6 @@ public static class ResultFields
     .Concat(With(new ResultField("unusedLinks", CliText.MovedUnusedLinksField), Under("unusedLinks", LinkItem)))
     .Append(new ResultField("removedUnusedLinks", CliText.MovedRemovedUnusedLinksField))
     .ToList();
-
-  /// <summary><c>code grouping</c>'s result.</summary>
-  public static readonly IReadOnlyList<ResultField> CodeGrouping = new[]
-  {
-    new ResultField("codeGrouping", CliText.CodeGroupingField),
-  };
 
   /// <summary><c>lock</c>'s result.</summary>
   public static readonly IReadOnlyList<ResultField> Session = new[]

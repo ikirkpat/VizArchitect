@@ -44,6 +44,7 @@ public sealed class FindCommand
     command.Add(textArgument);
     command.Add(scopeOption);
     command.Add(everywhereOption);
+    command.Add(options.Grouping);
     command.SetAction(parseResult => Find(parseResult));
     return command;
   }
@@ -63,7 +64,7 @@ public sealed class FindCommand
         scope = ScopeText.ParseScope(scopeText);
       }
 
-      FindRequest request = new FindRequest(text, scope, searchesEntireSystem);
+      FindRequest request = new FindRequest(text, scope, searchesEntireSystem, options.GroupingOf(parseResult, openSystem));
       List<FoundItemOutput> items = openSystem.Find(request).Select(OutputMapper.FoundItemOf).ToList();
       return new FoundItemsOutput(items);
     });

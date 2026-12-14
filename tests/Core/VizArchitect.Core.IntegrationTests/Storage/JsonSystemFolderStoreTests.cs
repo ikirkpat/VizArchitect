@@ -1201,22 +1201,38 @@ public class JsonSystemFolderStoreTests
   }
 
   [Fact]
-  public async Task Save_ThenLoad_KeepsCodeGrouping()
+  public async Task Save_DoesNotWriteCodeGrouping()
   {
     // Given
     using TempFolder temp = new TempFolder();
     SoftwareSystem system = new SoftwareSystem(ShopId, "Shop", null);
-    system.SetCodeGrouping(CodeGrouping.Folder);
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
     await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+
+    // Then
+    using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("shop.vas")));
+    Assert.False(json.RootElement.TryGetProperty("codeGrouping", out _));
+  }
+
+  [Fact]
+  public async Task Load_FileWithCodeGrouping_OpensAndIgnoresIt()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = new SoftwareSystem(ShopId, "Shop", null);
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    JsonObject file = JsonNode.Parse(File.ReadAllText(temp.PathOf("shop.vas")))!.AsObject();
+    file["codeGrouping"] = "folder";
+    File.WriteAllText(temp.PathOf("shop.vas"), file.ToJsonString());
+
+    // When
     SoftwareSystem loaded = await store.Load(temp.Path);
 
     // Then
-    Assert.Equal(CodeGrouping.Folder, loaded.CodeGrouping);
-    using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("shop.vas")));
-    Assert.Equal("folder", json.RootElement.GetProperty("codeGrouping").GetString());
+    Assert.Equal("Shop", loaded.Name);
   }
 
   [Fact]

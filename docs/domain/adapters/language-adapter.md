@@ -4,8 +4,8 @@ A language adapter is the part of the product that reads one language's code. Th
 for each [Build Unit](../map/build-unit.md) when adding or editing it. When the user generates or
 refreshes that build unit, its adapter reads the build unit's code from inside the system's
 [Code Location](../storage/code-location.md) and fills in the levels below it: its
-[namespaces](../map/code/namespace.md) or [code folders](../map/code/code-folder.md) (depending on
-the system's grouping), [code files](../map/code/code-file.md), public and internal [types](../map/code/type.md)
+[namespaces](../map/code/namespace.md) and [code folders](../map/code/code-folder.md) (each map window
+shows one grouping or the other), [code files](../map/code/code-file.md), public and internal [types](../map/code/type.md)
 and [members](../map/code/member.md), and the "calls", "inherits" and "implements"
 [Integrations](../integration/integration.md) between them. It also notes where each type and
 member is written: its file and the line where it's declared. It also reads the body of each
@@ -43,6 +43,9 @@ the build unit dialogs.
 - `&&` and `||` aren't read as decisions.
 - A call to an interface or overridable method is read as a use of that method; the method flow
   shows it as a decision over every implementation the system knows of.
+- Each language has a natural grouping, by namespace for C#. A map window starts grouped that way
+  when every build unit's language agrees, and by namespace otherwise. The command-line app shows
+  code that way unless a command asks for the other.
 
 **Watch out:** the product notes expect an adapter to also give planning help in its language
 (Q9), to try the other installed adapters on a dependency it can't read (Q47), and to be written by

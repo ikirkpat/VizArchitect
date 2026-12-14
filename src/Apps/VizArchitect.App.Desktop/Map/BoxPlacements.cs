@@ -328,6 +328,22 @@ public sealed class BoxPlacements
   public bool CanMove(string key) => allSpots.ContainsKey(key);
 
   /// <summary>
+  /// Takes where another window's same level put each box, so the next <see cref="Sync"/> places
+  /// them there. The two are separate from then on.
+  /// </summary>
+  public void CopyFrom(BoxPlacements other)
+  {
+    orientation = other.orientation;
+    isFlow = other.isFlow;
+    spots = new Dictionary<string, Rect>(other.spots);
+    allSpots = new Dictionary<string, Rect>(other.allSpots);
+    goneSpots = new Dictionary<string, Rect>(other.goneSpots);
+    freeSpots = new Dictionary<string, Rect>();
+    rightClickSpot = null;
+    nestedLayout.CopyFrom(other.nestedLayout);
+  }
+
+  /// <summary>
   /// Forgets every spot, and any right-click spot, so the next <see cref="Sync"/> lays out every
   /// box again.
   /// </summary>

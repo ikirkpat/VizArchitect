@@ -86,7 +86,7 @@ Which failures each command can give:
 | `map show` | `usage`, `folder`, `disk`, `rule` (`--diffs-only` with no plan open: "Diffs only needs an open plan.") |
 | `flow show` | `usage`, `folder`, `disk`, `rule` (no flow for the member, its code needs refreshing, or `--diffs-only` with no plan open: "Diffs only needs an open plan.") |
 | `package-group show` | `usage`, `folder`, `disk`, `rule` (no group with that ID) |
-| Changes: `system edit`, `plan start`, every `add`, `edit`, `move`, `remove` and `revert`, `package-group join` and `leave`, `code generate`, `code refresh-all`, `code grouping`, `code-location set` | `usage`, `folder`, `disk`, `rule`, `locked` |
+| Changes: `system edit`, `plan start`, every `add`, `edit`, `move`, `remove` and `revert`, `package-group join` and `leave`, `code generate`, `code refresh-all`, `code-location set` | `usage`, `folder`, `disk`, `rule`, `locked` |
 | `system create` | `usage`, `disk`, `rule` |
 | `lock` | `usage`, `folder`, `disk`, `locked` |
 | Comments: every `comment` command | `usage`, `folder`, `disk`, `rule` (no plan open, a blank message, a thread, note, box or line named that isn't in the plan, or a note that isn't yours). Never `locked`: comments take no edit lock. |
@@ -129,7 +129,7 @@ see a flow step change.
 `system show`, `system create`, `system edit`.
 
 ```text
-{ id, name, description?, codeGrouping, lastRefreshedAt?, codeLocation? }
+{ id, name, description?, lastRefreshedAt?, codeLocation? }
 ```
 
 | Field | Meaning |
@@ -137,7 +137,6 @@ see a flow step change.
 | `id` | Its ID. |
 | `name` | Its name. |
 | `description` | Its description, if any. |
-| `codeGrouping` | How code is grouped on the map: `namespace` or `folder`. |
 | `lastRefreshedAt` | When Refresh All last ran, if ever. |
 | `codeLocation` | Where its code is on this machine (the code location in use), if set. |
 
@@ -375,18 +374,6 @@ The `rule` failures the `package-group` commands give:
 | `machine` | The code location kept on this machine only, if set. |
 | `shared` | The code location shared with the system, relative to its folder, if set. |
 | `picked` | Which one this machine picked: `machine` or `shared`, if either. |
-
-### Code grouping
-
-`code grouping`.
-
-```text
-{ codeGrouping }
-```
-
-| Field | Meaning |
-|---|---|
-| `codeGrouping` | How code is grouped on the map now: `namespace` or `folder`. |
 
 ### Threads
 

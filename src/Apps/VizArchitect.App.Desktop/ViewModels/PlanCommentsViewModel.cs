@@ -1,3 +1,4 @@
+using VizArchitect.Domain.Common;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using VizArchitect.App.Desktop.Text;
@@ -13,8 +14,9 @@ namespace VizArchitect.App.Desktop.ViewModels;
 public sealed partial class PlanCommentsViewModel : ObservableObject
 {
   private readonly IOpenSystem openSystem;
+  private readonly Func<CodeGrouping> grouping;
   private readonly MapActivity activity;
-  private readonly Action<ListedThreadDto> show;
+  private readonly Action<ListedThreadDto, OpenWay> show;
   private int readNumber;
 
   [ObservableProperty]
@@ -32,10 +34,12 @@ public sealed partial class PlanCommentsViewModel : ObservableObject
   /// </summary>
   /// <param name="openSystem">Reads the open plan's threads.</param>
   /// <param name="activity">Runs the read in the background.</param>
-  /// <param name="show">Goes to a row's thread on the map and opens it.</param>
-  public PlanCommentsViewModel(IOpenSystem openSystem, MapActivity activity, Action<ListedThreadDto> show)
+  /// <param name="show">Goes to a row's thread on the map, the way given, and opens it.</param>
+  /// <param name="grouping">How the window groups build units' code, for the view each thread shows in.</param>
+  public PlanCommentsViewModel(IOpenSystem openSystem, MapActivity activity, Action<ListedThreadDto, OpenWay> show, Func<CodeGrouping> grouping)
   {
     this.openSystem = openSystem;
+    this.grouping = grouping;
     this.activity = activity;
     this.show = show;
   }
@@ -65,7 +69,8 @@ public sealed partial class PlanCommentsViewModel : ObservableObject
     IReadOnlyList<ListedThreadDto> threads = Array.Empty<ListedThreadDto>();
     if (openSystem.OpenPlanId is not null)
     {
-      threads = await activity.RunAside(openSystem.ThreadList);
+      CodeGrouping shownGrouping = grouping();
+      threads = await activity.RunAside(() => openSystem.ThreadList(shownGrouping));
     }
 
     if (number != readNumber)

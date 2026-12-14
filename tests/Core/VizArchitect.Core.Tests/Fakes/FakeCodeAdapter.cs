@@ -20,6 +20,8 @@ public sealed class FakeCodeAdapter : ICodeAdapter
 
   public string Name { get; set; } = "C#";
 
+  public CodeGrouping NaturalGrouping { get; set; } = CodeGrouping.Namespace;
+
   /// <summary>Every path read, in order.</summary>
   public IReadOnlyList<string> ReadPaths => readPaths;
 

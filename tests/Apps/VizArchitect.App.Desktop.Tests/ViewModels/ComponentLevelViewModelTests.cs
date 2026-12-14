@@ -152,7 +152,7 @@ public class ComponentLevelViewModelTests
 
     // Then
     List<string> headers = level.BoxMenuItems.Select(item => item.Header).ToList();
-    Assert.Equal(new[] { MapText.Open, MapText.EditBuildUnit, MapText.RenameBuildUnit, MapText.EditCode, MapText.GenerateCode, MapText.Expand, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveBuildUnit }, headers);
+    Assert.Equal(new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.EditBuildUnit, MapText.RenameBuildUnit, MapText.EditCode, MapText.GenerateCode, MapText.Expand, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveBuildUnit }, headers);
   }
 
   [Fact]
@@ -762,7 +762,7 @@ public class ComponentLevelViewModelTests
     Assert.False(level.GenerateCodeCommand.CanExecute(null));
     Assert.False(level.RemoveSelectedCommand.CanExecute(null));
     Assert.Empty(level.SourcePointsOf(box));
-    Assert.True(level.OpenBoxCommand.CanExecute(box));
+    Assert.True(level.OpenBoxCommand.CanExecute(new BoxOpenRequest(box, OpenWay.InPlace)));
     Assert.Equal(couldExpand, level.ExpandCommand.CanExecute(null));
     Assert.True(level.HideCommand.CanExecute(null));
   }
@@ -946,8 +946,8 @@ public class ComponentLevelViewModelTests
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, opened.Add, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
 
     // When
-    bool canOpen = level.OpenBoxCommand.CanExecute(level.Boxes[0]);
-    level.OpenBoxCommand.Execute(level.Boxes[0]);
+    bool canOpen = level.OpenBoxCommand.CanExecute(new BoxOpenRequest(level.Boxes[0], OpenWay.InPlace));
+    level.OpenBoxCommand.Execute(new BoxOpenRequest(level.Boxes[0], OpenWay.InPlace));
 
     // Then
     Assert.True(canOpen);
@@ -969,12 +969,33 @@ public class ComponentLevelViewModelTests
     MapBoxViewModel box = Assert.Single(level.Boxes);
 
     // When
-    bool canOpen = level.OpenBoxCommand.CanExecute(box);
-    level.OpenBoxCommand.Execute(box);
+    bool canOpen = level.OpenBoxCommand.CanExecute(new BoxOpenRequest(box, OpenWay.InPlace));
+    level.OpenBoxCommand.Execute(new BoxOpenRequest(box, OpenWay.InPlace));
 
     // Then
     Assert.True(canOpen);
     Assert.Equal(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(shared)), Assert.Single(opened));
+  }
+
+  [Fact]
+  public void OpenBox_NewTabInFront_AsksNavigatorWithPlace()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ItemId apiId = ItemId.Parse("api");
+    openSystem.AddBuildUnit(OrdersId, apiId, "Orders API", null, null, null);
+    List<CodeScopeRef> openedInPlace = new List<CodeScopeRef>();
+    List<(MapPlace Place, OpenWay Way)> openedElsewhere = new List<(MapPlace Place, OpenWay Way)>();
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, openedInPlace.Add, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
+    level.OpenElsewhere = (place, way) => openedElsewhere.Add((place, way));
+
+    // When
+    level.OpenBoxCommand.Execute(new BoxOpenRequest(level.Boxes[0], OpenWay.NewTabBehind));
+
+    // Then
+    CodeScopeRef expected = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, apiId)));
+    Assert.Equal((MapPlace.ForCode(expected), OpenWay.NewTabBehind), Assert.Single(openedElsewhere));
+    Assert.Empty(openedInPlace);
   }
 
   [Fact]
@@ -992,7 +1013,7 @@ public class ComponentLevelViewModelTests
 
     // Then
     IEnumerable<string> enabled = level.BoxMenuItems.Where(item => item.Command.CanExecute(null)).Select(item => item.Header);
-    Assert.Equal(new[] { MapText.Open, MapText.Expand, MapText.Hide }, enabled);
+    Assert.Equal(new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.Expand, MapText.Hide }, enabled);
   }
 
   [Fact]

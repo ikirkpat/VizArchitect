@@ -1,6 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.ViewModels;
 
 namespace VizArchitect.App.Desktop.Views;
@@ -40,6 +42,7 @@ public partial class FindDialog : Window
     DataContext = viewModel;
     Opened += (sender, args) => SearchBox.Focus();
     AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+    ResultList.AddHandler(PointerPressedEvent, OnResultPressed, RoutingStrategies.Tunnel);
   }
 
   // The arrow keys and Enter work on the list wherever the focus is, so typing never has to stop.
@@ -61,7 +64,9 @@ public partial class FindDialog : Window
 
     if (args.Key == Key.Enter)
     {
-      PickSelected();
+      // Ctrl+Enter opens in a new tab and Ctrl+Shift+Enter in a new window, as a click does.
+      OpenWay way = OpenGesture.WayOf(MouseButton.Left, args.KeyModifiers, 1, true) ?? OpenWay.InPlace;
+      Pick(viewModel.SelectedResult, way);
       args.Handled = true;
     }
   }
@@ -79,17 +84,48 @@ public partial class FindDialog : Window
     ResultList.ScrollIntoView(wanted);
   }
 
-  private void OnResultDoubleTapped(object? sender, TappedEventArgs args) => PickSelected();
-
-  private void PickSelected()
+  // The item double-clicked, rather than the one selected: the command key's clicks toggle the
+  // selection.
+  private void OnResultDoubleTapped(object? sender, TappedEventArgs args)
   {
-    FoundItemViewModel? selected = viewModel.SelectedResult;
-    if (selected is null)
+    OpenWay way = OpenGesture.WayOf(MouseButton.Left, args.KeyModifiers, 2, false) ?? OpenWay.InPlace;
+    Pick(ResultOf(args.Source) ?? viewModel.SelectedResult, way);
+  }
+
+  // A middle-click picks the item under the pointer for a tab behind.
+  private void OnResultPressed(object? sender, PointerPressedEventArgs args)
+  {
+    if (!args.GetCurrentPoint(ResultList).Properties.IsMiddleButtonPressed || ResultOf(args.Source) is not FoundItemViewModel result)
     {
       return;
     }
 
-    viewModel.Pick(selected);
+    Pick(result, OpenWay.NewTabBehind);
+    args.Handled = true;
+  }
+
+  // A result's menu: Open in New Tab.
+  private void OnOpenInNewTabClick(object? sender, RoutedEventArgs args)
+  {
+    Pick(ResultOf(sender), OpenWay.NewTabInFront);
+  }
+
+  // A result's menu: Split to New Window.
+  private void OnSplitToNewWindowClick(object? sender, RoutedEventArgs args)
+  {
+    Pick(ResultOf(sender), OpenWay.NewWindow);
+  }
+
+  private static FoundItemViewModel? ResultOf(object? source) => (source as StyledElement)?.DataContext as FoundItemViewModel;
+
+  private void Pick(FoundItemViewModel? result, OpenWay way)
+  {
+    if (result is null)
+    {
+      return;
+    }
+
+    viewModel.Pick(result, way);
     Close(true);
   }
 

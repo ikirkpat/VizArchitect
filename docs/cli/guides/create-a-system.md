@@ -9,7 +9,7 @@ file named after its ID: here, `~/systems/shop/shop.vas`.
 
 ```console
 $ vizarchitect system create ~/systems/shop --id shop --name Shop --description "The online shop"
-{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "The online shop", "codeGrouping": "namespace" } }
+{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "The online shop" } }
 ```
 
 If the folder already holds a system, you get a `rule` failure and nothing changes:

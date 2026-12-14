@@ -16,9 +16,7 @@ public sealed class CodeCommands
   private const string GroupName = "code";
   private const string GenerateName = "generate";
   private const string RefreshAllName = "refresh-all";
-  private const string GroupingName = "grouping";
   private const string BuildUnitsArgumentName = "build-units";
-  private const string GroupingArgumentName = "grouping";
   private const string KindsName = "kinds";
   private const string OwnerArgumentName = "owner";
   private const string NodeArgumentName = "node";
@@ -45,7 +43,6 @@ public sealed class CodeCommands
     Command group = new Command(GroupName, CliText.CodeGroup);
     group.Add(BuildGenerate());
     group.Add(BuildRefreshAll());
-    group.Add(BuildGrouping());
     group.Add(BuildKinds());
     group.Add(BuildAdd());
     group.Add(BuildEdit());
@@ -111,38 +108,6 @@ public sealed class CodeCommands
         call,
         openSystem => openSystem.RefreshAllCode(progress),
         openSystem => Generated(openSystem, null));
-    });
-
-    return command;
-  }
-
-  private Command BuildGrouping()
-  {
-    Argument<CodeGrouping> groupingArgument = new Argument<CodeGrouping>(GroupingArgumentName) { Description = CliText.GroupingArgument };
-
-    CliCommand command = new CliCommand(
-
-      GroupingName,
-
-      CliText.CodeGroupingCommand,
-
-      CliText.CodeGroupingResult,
-
-      ResultFields.CodeGrouping,
-
-      CommandFailures.Change);
-
-    command.Add(groupingArgument);
-    command.Add(options.Session);
-    command.SetAction(parseResult =>
-    {
-      CommandCall call = options.CallFrom(parseResult);
-      CodeGrouping grouping = parseResult.GetRequiredValue(groupingArgument);
-
-      return runner.Change(
-        call,
-        openSystem => openSystem.SetCodeGrouping(grouping),
-        openSystem => new CodeGroupingOutput(OutputMapper.NameOf(openSystem.Current.CodeGrouping)));
     });
 
     return command;

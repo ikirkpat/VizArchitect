@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:text="using:VizArchitect.App.Desktop.Text"
              xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
+             xmlns:views="using:VizArchitect.App.Desktop.Views"
              x:Class="VizArchitect.App.Desktop.Views.PlanCommentsList"
              x:DataType="vm:PlanCommentsViewModel">
   <DockPanel>
@@ -35,7 +36,18 @@
                       Margin="0,0,0,4"
                       HorizontalAlignment="Stretch"
                       HorizontalContentAlignment="Left"
-                      Command="{Binding ShowCommand}">
+                      Command="{Binding ShowCommand}"
+                      views:OpenWayClicks.Command="{Binding ShowInCommand}">
+                <Button.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="{x:Static text:MapText.OpenInNewTab}"
+                              Command="{Binding ShowInCommand}"
+                              CommandParameter="{x:Static vm:OpenWay.NewTabInFront}" />
+                    <MenuItem Header="{x:Static text:MapText.SplitToNewWindow}"
+                              Command="{Binding ShowInCommand}"
+                              CommandParameter="{x:Static vm:OpenWay.NewWindow}" />
+                  </ContextMenu>
+                </Button.ContextMenu>
                 <StackPanel Spacing="2">
                   <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Where}" />
                   <StackPanel Orientation="Horizontal" Spacing="6">

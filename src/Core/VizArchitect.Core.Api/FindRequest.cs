@@ -1,3 +1,5 @@
+using VizArchitect.Domain.Common;
+
 namespace VizArchitect.Core.Api;
 
 /// <summary>
@@ -6,4 +8,8 @@ namespace VizArchitect.Core.Api;
 /// <param name="Search">Part of the names wanted; a blank search finds nothing.</param>
 /// <param name="Scope">The level being looked at: a component's or a code level, or null for the system's level.</param>
 /// <param name="SearchesEntireSystem">Whether items outside the level are found too.</param>
-public sealed record FindRequest(string Search, CodeScopeRef? Scope, bool SearchesEntireSystem);
+/// <param name="Grouping">
+/// How build units' code is grouped for where each item found is placed: the window's choice, or the system's starting
+/// grouping. Packages are always grouped by namespace.
+/// </param>
+public sealed record FindRequest(string Search, CodeScopeRef? Scope, bool SearchesEntireSystem, CodeGrouping Grouping = CodeGrouping.Namespace);

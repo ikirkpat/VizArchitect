@@ -81,12 +81,18 @@ public sealed class MapActivity : ObservableObject
   }
 
   /// <summary>
+  /// Raised as a write to the open system starts, so its change's toast shows in this map's window.
+  /// </summary>
+  public event EventHandler? WriteStarted;
+
+  /// <summary>
   /// Runs a write to the open system off the UI thread, with the map busy until it ends, however it
   /// ends. A rule's refusal comes back as the task's exception, on the calling thread. Screens hear
   /// of the change on the UI thread, through the open system's change event.
   /// </summary>
   public async Task WriteInBackground(Action write)
   {
+    WriteStarted?.Invoke(this, EventArgs.Empty);
     Begin();
     try
     {
@@ -108,6 +114,7 @@ public sealed class MapActivity : ObservableObject
   /// </summary>
   public async Task WriteInBackground(Func<Task> write)
   {
+    WriteStarted?.Invoke(this, EventArgs.Empty);
     Begin();
     try
     {

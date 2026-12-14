@@ -93,7 +93,7 @@ public class CodeCommandsTests
   }
 
   [Fact]
-  public async Task Grouping_SetsItAndSaves()
+  public async Task CodeGrouping_IsUnknownCommand()
   {
     // Given
     FakeSystemSessions sessions = new FakeSystemSessions();
@@ -104,9 +104,7 @@ public class CodeCommandsTests
     CliAnswer answer = await run.Run("code", "grouping", "folder");
 
     // Then
-    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
-    Assert.Equal(new[] { nameof(IOpenSystem.SetCodeGrouping), nameof(IOpenSystem.Save) }, openSystem.Calls);
-    Assert.Equal(CodeGrouping.Folder, openSystem.Current.CodeGrouping);
-    Assert.Equal("folder", answer.Result.GetProperty("codeGrouping").GetString());
+    Assert.Equal(AnswerWriter.UsageExitCode, answer.ExitCode);
+    Assert.Empty(openSystem.Calls);
   }
 }

@@ -39,10 +39,28 @@ public class WorldLevelViewModelTests
     MapBoxViewModel systemBox = level.Boxes[0];
 
     // When
-    level.OpenBoxCommand.Execute(systemBox);
+    level.OpenBoxCommand.Execute(new BoxOpenRequest(systemBox, OpenWay.InPlace));
 
     // Then
     Assert.Equal(1, shownCount);
+  }
+
+  [Fact]
+  public void OpenBox_NewWindow_AsksNavigatorWithPlace()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
+    int shownCount = 0;
+    List<(MapPlace Place, OpenWay Way)> openedElsewhere = new List<(MapPlace Place, OpenWay Way)>();
+    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, new ScriptedDialogService(), () => shownCount++, new MapActivity(new InlineBackgroundRunner()));
+    level.OpenElsewhere = (place, way) => openedElsewhere.Add((place, way));
+
+    // When
+    level.OpenBoxCommand.Execute(new BoxOpenRequest(level.Boxes[0], OpenWay.NewWindow));
+
+    // Then
+    Assert.Equal((MapPlace.SystemLevel, OpenWay.NewWindow), Assert.Single(openedElsewhere));
+    Assert.Equal(0, shownCount);
   }
 
   [Fact]
@@ -54,7 +72,7 @@ public class WorldLevelViewModelTests
     MapBoxViewModel paymentsBox = level.Boxes[1];
 
     // When
-    bool canOpen = level.OpenBoxCommand.CanExecute(paymentsBox);
+    bool canOpen = level.OpenBoxCommand.CanExecute(new BoxOpenRequest(paymentsBox, OpenWay.InPlace));
 
     // Then
     Assert.False(canOpen);
@@ -71,7 +89,7 @@ public class WorldLevelViewModelTests
     level.Selection.Replace(level.Boxes[0]);
 
     // Then
-    Assert.Equal(new[] { MapText.Open, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom }, level.BoxMenuItems.Select(item => item.Header));
+    Assert.Equal(new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom }, level.BoxMenuItems.Select(item => item.Header));
     Assert.True(level.BoxMenuItems[0].Command.CanExecute(null));
   }
 
@@ -508,7 +526,7 @@ public class WorldLevelViewModelTests
     Assert.False(level.RenameExternalSystemCommand.CanExecute(null));
     Assert.False(level.RemoveSelectedCommand.CanExecute(null));
     Assert.Empty(level.SourcePointsOf(shop));
-    Assert.True(level.OpenBoxCommand.CanExecute(shop));
+    Assert.True(level.OpenBoxCommand.CanExecute(new BoxOpenRequest(shop, OpenWay.InPlace)));
     Assert.True(level.HideCommand.CanExecute(null));
   }
 

@@ -9,6 +9,21 @@ namespace VizArchitect.App.Cli.Tests.Commands;
 public class FindCommandTests
 {
   [Fact]
+  public async Task Find_WithGroupingFolder_PlacesInFolders()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    await run.Run("find", "order", "--grouping", "folder");
+
+    // Then
+    Assert.Equal(CodeGrouping.Folder, Assert.Single(openSystem.FindRequests).Grouping);
+  }
+
+  [Fact]
   public async Task Find_PassesScopeAndEverywhere_AndPrintsItemsBestFirst()
   {
     // Given

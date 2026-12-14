@@ -119,7 +119,8 @@ public static class OverlayMerge
   // Checked before the rules, so the planner reads good news rather than "already in use": an
   // added code node, package or code link generation has read, or a build unit on a taken code path.
   // A code node counts when its key matches, or when its owner has one of the same kind and name
-  // under the same parent, since a planned key can't always guess the one the language will make.
+  // under the same parent (by namespace or by folder), since a planned key can't always guess the
+  // one the language will make.
   private static bool IsAlreadyInCode(PlanEntry entry, SoftwareSystem actual)
   {
     if (entry.Change != PlanEntryChange.Added)
@@ -162,7 +163,7 @@ public static class OverlayMerge
 
     return actual.CodeNodesOf(item.CodeOwner!).Any(node => node.Kind == kind
       && node.Name == name
-      && node.ParentIn(actual.CodeGrouping) == parent);
+      && (node.ParentIn(CodeGrouping.Namespace) == parent || node.ParentIn(CodeGrouping.Folder) == parent));
   }
 
   private static IEnumerable<Integration> CodeLinksOf(SoftwareSystem actual)

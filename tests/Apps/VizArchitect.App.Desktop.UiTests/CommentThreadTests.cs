@@ -179,7 +179,7 @@ public class CommentThreadTests
     sessions.PutSystem(folderPath, openSystem);
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerSystemFileToOpen(folderPath);
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    MainWindowViewModel viewModel = new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     IAsyncRelayCommand openCommand = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenSystemMenuItemName)!.Command!;

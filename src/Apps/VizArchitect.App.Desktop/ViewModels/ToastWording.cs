@@ -70,7 +70,6 @@ public static class ToastWording
       ChangeAction.PlanEdited => ToastText.PlanEditedFormat,
       ChangeAction.PlanDeleted => ToastText.PlanDeletedFormat,
       ChangeAction.CodeLocationSet => ToastText.CodeLocationSetFormat,
-      ChangeAction.GroupingSet => ToastText.GroupingSetFormat,
       _ => ToastText.SavedFormat,
     };
   }

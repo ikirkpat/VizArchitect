@@ -1,3 +1,6 @@
+using VizArchitect.App.Desktop.Text;
+using Avalonia.Input;
+using Avalonia.Headless;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -17,6 +20,33 @@ namespace VizArchitect.App.Desktop.UiTests;
 
 public class PlanCommentsListTests
 {
+  [AvaloniaFact]
+  public async Task CtrlClickRow_OpensThreadInNewTab()
+  {
+    // Given
+    (MainWindowViewModel viewModel, FakeOpenSystem openSystem) = NewShop();
+    ListedThreadDto first = ListedOn("t-1", "Orders", OrdersId);
+    openSystem.ListedThreads = new[] { first };
+    MainWindow window = await OpenShop(viewModel);
+    Settle(window, () => openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId)));
+    Settle(window, () => openSystem.RaiseNotesChanged(first.Thread));
+    Settle(window, () => viewModel.Map!.OpenComponent(OrdersId));
+    Button row = Assert.Single(RowButtons(CommentsListOf(window)));
+    Point center = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
+
+    // When
+    window.MouseDown(center, MouseButton.Left, RawInputModifiers.Control);
+    window.MouseUp(center, MouseButton.Left, RawInputModifiers.Control);
+    Settle(window, () => { });
+
+    // Then
+    MapTabsViewModel tabs = viewModel.Map!.Tabs;
+    Assert.Equal(2, tabs.Tabs.Count);
+    Assert.Same(tabs.Tabs[1], tabs.Active);
+    Assert.IsType<SystemLevelViewModel>(viewModel.Map.Level);
+    Assert.True(viewModel.Map.Level.Selection.Contains("orders"));
+  }
+
   private static readonly ItemId ShopId = ItemId.Parse("shop");
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
   private static readonly ItemId BillingId = ItemId.Parse("billing");
@@ -227,7 +257,7 @@ public class PlanCommentsListTests
     sessions.PutSystem(folderPath, openSystem);
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerSystemFileToOpen(folderPath);
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    MainWindowViewModel viewModel = new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
     return (viewModel, openSystem);
   }
 

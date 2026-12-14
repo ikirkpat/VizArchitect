@@ -1,3 +1,5 @@
+using VizArchitect.Domain.Common;
+
 namespace VizArchitect.Core.Api;
 
 /// <summary>
@@ -19,6 +21,10 @@ namespace VizArchitect.Core.Api;
 /// Whether to leave out the boxes outside the open plan's diffs, and every line to them. Needs an
 /// open plan.
 /// </param>
+/// <param name="Grouping">
+/// How build units' code is grouped on the level: the window's choice, or the system's starting
+/// grouping. Packages are always grouped by namespace.
+/// </param>
 public sealed record CodeMapRequest(
   CodeScopeRef Scope,
   IReadOnlyCollection<CodeBoxRef> Expanded,
@@ -26,4 +32,5 @@ public sealed record CodeMapRequest(
   bool ShowsExternalPackages = true,
   bool ShowsOtherBuildUnits = true,
   IReadOnlyCollection<CodeBoxRef>? Collapsed = null,
-  bool DiffsOnly = false);
+  bool DiffsOnly = false,
+  CodeGrouping Grouping = CodeGrouping.Namespace);

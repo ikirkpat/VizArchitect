@@ -47,6 +47,15 @@ public static class WindowText
   /// <summary>The Plan menu.</summary>
   public const string Plan = "_Plan";
 
+  /// <summary>View → Add New Window: opens the place shown in a new window.</summary>
+  public const string AddNewWindow = "Add New _Window";
+
+  /// <summary>A tab's menu: Close Tab closes that tab.</summary>
+  public const string CloseTab = "Close Tab";
+
+  /// <summary>A tab's menu: Close Other Tabs closes every tab but that one.</summary>
+  public const string CloseOtherTabs = "Close Other Tabs";
+
   /// <summary>Plan → New Plan…: starts a plan and opens it.</summary>
   public const string NewPlan = "_New Plan…";
 
@@ -70,6 +79,9 @@ public static class WindowText
 
   /// <summary>View → Reset Layout: lays every box on the level shown out again, then fits them in view.</summary>
   public const string ResetLayout = "_Reset Layout";
+
+  /// <summary>Edit → Edit System…: edits the system's ID, name and description.</summary>
+  public const string EditSystem = "Edit _System…";
 
   /// <summary>Edit menu: generates or refreshes every build unit that has a language adapter and a code path.</summary>
   public const string RefreshAllCode = "_Refresh All Code";

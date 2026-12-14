@@ -56,6 +56,7 @@ public sealed class MapCommands
     command.Add(platformLibrariesOption);
     command.Add(noOtherBuildUnitsOption);
     command.Add(diffsOnlyOption);
+    command.Add(options.Grouping);
     command.SetAction(parseResult => Show(parseResult));
     return command;
   }
@@ -77,6 +78,7 @@ public sealed class MapCommands
       CodeMapRequest request = new CodeMapRequest(scope, expanded, showsPlatformLibraries, showsPackages, !hidesOtherBuildUnits)
       {
         DiffsOnly = isDiffsOnly,
+        Grouping = options.GroupingOf(parseResult, openSystem),
       };
 
       CodeMapDto map = openSystem.CodeMapFor(request);

@@ -17,6 +17,59 @@ namespace VizArchitect.App.Desktop.UiTests;
 
 public class FindTests
 {
+  [AvaloniaFact]
+  public async Task CtrlDoubleClickResult_OpensNewTabAndSelects()
+  {
+    // Given
+    MainWindow window = ShowSystemLevel(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs, out FakeOpenSystem openSystem);
+    openSystem.ScriptFind(Item("orders"), Item("billing"));
+    FindDialogViewModel dialogViewModel = new FindDialogViewModel(openSystem, null, CodeGrouping.Namespace);
+    FindDialog dialog = new FindDialog(dialogViewModel);
+    Task<bool> showing = dialog.ShowDialog<bool>(window);
+    Dispatcher.UIThread.RunJobs();
+    dialogViewModel.SearchText = "r";
+    Dispatcher.UIThread.RunJobs();
+    ListBox results = dialog.FindControl<ListBox>(FindDialog.ResultListName)!;
+    Control billing = results.ContainerFromIndex(1)!;
+    Point center = billing.TranslatePoint(new Point(billing.Bounds.Width / 2, billing.Bounds.Height / 2), dialog)!.Value;
+
+    // When
+    dialog.MouseDown(center, MouseButton.Left, RawInputModifiers.Control);
+    dialog.MouseUp(center, MouseButton.Left, RawInputModifiers.Control);
+    dialog.MouseDown(center, MouseButton.Left, RawInputModifiers.Control);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.True(await showing);
+    Assert.Equal("billing", dialogViewModel.Picked?.Name);
+    Assert.Equal(OpenWay.NewTabInFront, dialogViewModel.PickedWay);
+  }
+
+  [AvaloniaFact]
+  public void PickInNewTab_OpensNewTabAndSelectsThere()
+  {
+    // Given
+    MainWindow window = ShowSystemLevel(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs, out FakeOpenSystem openSystem);
+    openSystem.ScriptFind(new FoundItemDto("billing", "«component»", Array.Empty<string>(), FoundPlace.CurrentLevel, null, BillingId, null));
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      FindDialogViewModel find = (FindDialogViewModel)dialogViewModel;
+      find.SearchText = "bill";
+      find.Pick(find.Results[0], OpenWay.NewTabInFront);
+      return true;
+    });
+    viewModel.Map!.Show(MapPlace.World);
+
+    // When
+    window.KeyPress(Key.F, RawInputModifiers.Control, PhysicalKey.F, "f");
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(2, viewModel.Map!.Tabs.Tabs.Count);
+    Assert.Same(viewModel.Map.Tabs.Tabs[1], viewModel.Map.Tabs.Active);
+    Assert.Equal("billing", viewModel.Map.Level.Selection.SingleBox?.Key);
+  }
+
   private static readonly ItemId BillingId = ItemId.Parse("billing");
 
   [AvaloniaFact]
@@ -55,7 +108,7 @@ public class FindTests
     // Given
     MainWindow window = ShowSystemLevel(out _, out _, out FakeOpenSystem openSystem);
     openSystem.ScriptFind(Item("orders"), Item("billing"));
-    FindDialogViewModel dialogViewModel = new FindDialogViewModel(openSystem, null);
+    FindDialogViewModel dialogViewModel = new FindDialogViewModel(openSystem, null, CodeGrouping.Namespace);
     FindDialog dialog = new FindDialog(dialogViewModel);
     Task<bool> showing = dialog.ShowDialog<bool>(window);
     Dispatcher.UIThread.RunJobs();
@@ -83,7 +136,7 @@ public class FindTests
     // Given
     MainWindow window = ShowSystemLevel(out _, out _, out FakeOpenSystem openSystem);
     openSystem.ScriptFind(Item("orders"), Item("billing"));
-    FindDialogViewModel dialogViewModel = new FindDialogViewModel(openSystem, null);
+    FindDialogViewModel dialogViewModel = new FindDialogViewModel(openSystem, null, CodeGrouping.Namespace);
     FindDialog dialog = new FindDialog(dialogViewModel);
     Task<bool> showing = dialog.ShowDialog<bool>(window);
     Dispatcher.UIThread.RunJobs();
@@ -118,7 +171,7 @@ public class FindTests
   private static MainWindow ShowSystemLevel(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs, out FakeOpenSystem openSystem)
   {
     dialogs = new ScriptedDialogService();
-    viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     dialogs.AnswerDialog(dialogViewModel =>

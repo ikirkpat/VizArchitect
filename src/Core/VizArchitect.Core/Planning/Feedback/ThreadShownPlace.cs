@@ -16,7 +16,8 @@ public static class ThreadShownPlace
   /// </summary>
   /// <param name="place">Where the comment was made, with only the targets found now.</param>
   /// <param name="system">The system as the plan shows it.</param>
-  public static PlanItemRef? For(ThreadPlace place, SoftwareSystem system)
+  /// <param name="grouping">How build units' code is grouped in the views.</param>
+  public static PlanItemRef? For(ThreadPlace place, SoftwareSystem system, CodeGrouping grouping = CodeGrouping.Namespace)
   {
     if (place.IsInsideWorld)
     {
@@ -36,31 +37,31 @@ public static class ThreadShownPlace
 
     if (first.Line is NoteLine line)
     {
-      return SharedParentOf(line, system);
+      return SharedParentOf(line, system, grouping);
     }
 
-    return ViewHolding(first.Item!, system);
+    return ViewHolding(first.Item!, system, grouping);
   }
 
   // The view a node is drawn in: the world for the system and external systems, its parent for
   // the rest.
-  private static PlanItemRef? ViewHolding(PlanItemRef item, SoftwareSystem system)
+  private static PlanItemRef? ViewHolding(PlanItemRef item, SoftwareSystem system, CodeGrouping grouping)
   {
     if (item.Kind is ItemKind.System or ItemKind.ExternalSystem)
     {
       return null;
     }
 
-    return item.ParentOf(system);
+    return item.ParentOf(system, grouping);
   }
 
   // The nearest view holding both ends of a line, or null for the world view.
-  private static PlanItemRef? SharedParentOf(NoteLine line, SoftwareSystem system)
+  private static PlanItemRef? SharedParentOf(NoteLine line, SoftwareSystem system, CodeGrouping grouping)
   {
-    PlanItemRef? candidate = ViewHolding(line.From, system);
-    while (candidate is not null && !line.To.IsInside(candidate, system))
+    PlanItemRef? candidate = ViewHolding(line.From, system, grouping);
+    while (candidate is not null && !line.To.IsInside(candidate, system, grouping))
     {
-      candidate = candidate.ParentOf(system);
+      candidate = candidate.ParentOf(system, grouping);
     }
 
     return candidate;

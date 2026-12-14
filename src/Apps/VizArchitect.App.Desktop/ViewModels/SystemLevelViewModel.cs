@@ -33,6 +33,8 @@ public partial class SystemLevelViewModel : MapLevelViewModel
     LevelBoxMenuItems = new[]
     {
       new MapMenuItemViewModel(MapText.Open, OpenSelectedComponentCommand),
+      OpenInNewTabMenuItem(),
+      SplitToNewWindowMenuItem(),
       new MapMenuItemViewModel(MapText.EditComponent, EditComponentCommand),
       new MapMenuItemViewModel(MapText.RenameComponent, RenameComponentCommand),
       HideMenuItem(),
@@ -61,7 +63,6 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   public override int Depth => 1;
 
   /// <inheritdoc />
-  public override IRelayCommand<MapBoxViewModel?> OpenBoxCommand => OpenComponentCommand;
 
   /// <inheritdoc />
   protected override IAsyncRelayCommand RemoveOneCommand => RemoveComponentCommand;
@@ -121,6 +122,7 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   protected override void OnSelectionChanged()
   {
     OpenSelectedComponentCommand.NotifyCanExecuteChanged();
+    NotifyCanOpenBoxChanged();
     EditComponentCommand.NotifyCanExecuteChanged();
     RenameComponentCommand.NotifyCanExecuteChanged();
     RemoveComponentCommand.NotifyCanExecuteChanged();
@@ -135,19 +137,22 @@ public partial class SystemLevelViewModel : MapLevelViewModel
     await Dialogs.ShowDialog(dialog);
   }
 
-  [RelayCommand]
-  private void OpenComponent(MapBoxViewModel? box)
+  /// <inheritdoc />
+  protected override void OpenBox(MapBoxViewModel? box, OpenWay way)
   {
-    if (box is null)
+    if (box?.Id is not ItemId componentId)
     {
       return;
     }
 
-    openComponent(box.Id!);
+    OpenAt(MapPlace.ForComponent(componentId), way, () => openComponent(componentId));
   }
 
+  /// <inheritdoc />
+  protected override bool CanOpenBox(MapBoxViewModel? box) => box is not null;
+
   [RelayCommand(CanExecute = nameof(CanActOnSelectedBox))]
-  private void OpenSelectedComponent() => OpenComponent(Selection.SingleBox);
+  private void OpenSelectedComponent() => OpenBox(Selection.SingleBox, OpenWay.InPlace);
 
   [RelayCommand(CanExecute = nameof(CanEditSelectedComponent))]
   private async Task EditComponent()

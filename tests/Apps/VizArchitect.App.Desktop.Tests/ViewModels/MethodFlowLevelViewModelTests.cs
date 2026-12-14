@@ -88,10 +88,29 @@ public class MethodFlowLevelViewModelTests
     MapBoxViewModel frame = level.Boxes.Single(box => box.Shape == BoxShape.ClassBox);
 
     // When
-    level.OpenBoxCommand.Execute(frame);
+    level.OpenBoxCommand.Execute(new BoxOpenRequest(frame, OpenWay.InPlace));
 
     // Then
     Assert.Equal(new[] { CodeScopeRef.ForBox(Store) }, openedScopes);
+  }
+
+  [Fact]
+  public void OpenBox_NewTabInFront_AsksNavigatorWithPlace()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithFlow(FlowWithClassBoxFor(Store));
+    List<CodeScopeRef> openedInPlace = new List<CodeScopeRef>();
+    List<(MapPlace Place, OpenWay Way)> openedElsewhere = new List<(MapPlace Place, OpenWay Way)>();
+    MethodFlowLevelViewModel level = NewLevel(openSystem, openCode: openedInPlace.Add);
+    level.OpenElsewhere = (place, way) => openedElsewhere.Add((place, way));
+    MapBoxViewModel frame = level.Boxes.Single(box => box.Shape == BoxShape.ClassBox);
+
+    // When
+    level.OpenBoxCommand.Execute(new BoxOpenRequest(frame, OpenWay.NewTabInFront));
+
+    // Then
+    Assert.Equal((MapPlace.ForCode(CodeScopeRef.ForBox(Store)), OpenWay.NewTabInFront), Assert.Single(openedElsewhere));
+    Assert.Empty(openedInPlace);
   }
 
   [Fact]
@@ -106,7 +125,7 @@ public class MethodFlowLevelViewModelTests
     MapBoxViewModel frame = level.Boxes.Single(box => box.Shape == BoxShape.ClassBox);
 
     // When
-    level.OpenBoxCommand.Execute(frame);
+    level.OpenBoxCommand.Execute(new BoxOpenRequest(frame, OpenWay.InPlace));
 
     // Then
     Assert.Empty(openedScopes);
@@ -122,7 +141,7 @@ public class MethodFlowLevelViewModelTests
     MapBoxViewModel saveNode = BoxAt(level, "0.0.0");
 
     // When
-    bool canOpen = level.OpenBoxCommand.CanExecute(saveNode);
+    bool canOpen = level.OpenBoxCommand.CanExecute(new BoxOpenRequest(saveNode, OpenWay.InPlace));
 
     // Then
     Assert.False(canOpen);
@@ -236,6 +255,40 @@ public class MethodFlowLevelViewModelTests
     // Then
     Assert.Equal(2, openSystem.MethodFlowRequests.Count);
     Assert.Equal(new[] { "0.0.0" }, openSystem.MethodFlowRequests[^1].Collapsed);
+  }
+
+  [Fact]
+  public void ViewStateCopy_ThenApply_KeepsCollapsedPaths()
+  {
+    // Given
+    FlowNodeDto save = Node("0.0.0", FlowNodeKind.MemberUse, "Save()", Save, Branch(null, Node("0.0.0.0.0", FlowNodeKind.Exit, "return", null)));
+    FlowNodeDto root = Node("0", FlowNodeKind.Method, "Place()", Place, Branch(null, save));
+    FakeOpenSystem openSystem = OpenSystemWithFlow(new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), Array.Empty<CodeCrumbDto>()));
+    MethodFlowLevelViewModel source = NewLevel(openSystem);
+    source.Toggle(BoxAt(source, "0.0.0"));
+    MethodFlowLevelViewModel copy = NewLevel(openSystem);
+
+    // When
+    copy.ApplyViewState(source.ViewStateCopy());
+
+    // Then
+    Assert.Equal(new[] { "0.0.0" }, openSystem.MethodFlowRequests[^1].Collapsed);
+  }
+
+  [Fact]
+  public void ViewStateCopy_ThenApply_KeepsOpenedUsedMembers()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemAnsweringSaveFlow();
+    MethodFlowLevelViewModel source = NewLevel(openSystem);
+    source.Toggle(BoxAt(source, "0.0.0"));
+    MethodFlowLevelViewModel copy = NewLevel(openSystem);
+
+    // When
+    copy.ApplyViewState(source.ViewStateCopy());
+
+    // Then
+    Assert.Equal(new[] { "0.0.0" }, openSystem.MethodFlowRequests[^1].Opened);
   }
 
   [Fact]

@@ -69,7 +69,7 @@ public sealed partial class FakeOpenSystem
 
   /// <inheritdoc />
   /// <remarks>Gives <see cref="ListedThreads"/> while a plan is open, and counts the read.</remarks>
-  public IReadOnlyList<ListedThreadDto> ThreadList()
+  public IReadOnlyList<ListedThreadDto> ThreadList(CodeGrouping grouping)
   {
     ThreadListReads++;
     if (OpenPlanId is null)

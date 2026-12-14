@@ -19,6 +19,31 @@ namespace VizArchitect.App.Desktop.UiTests;
 
 public class BreadcrumbTests
 {
+  [AvaloniaFact]
+  public void BreadcrumbMenu_OpenInNewTab()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithOrdersAndItsApi(window, viewModel, dialogs);
+    viewModel.Map!.OpenComponent(OrdersId);
+    Dispatcher.UIThread.RunJobs();
+    Button systemCrumb = BreadcrumbButtons(window)[1];
+    systemCrumb.ContextMenu!.Open(systemCrumb);
+    Dispatcher.UIThread.RunJobs();
+    MenuItem openInNewTab = systemCrumb.ContextMenu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, MapText.OpenInNewTab));
+
+    // When
+    openInNewTab.Command!.Execute(openInNewTab.CommandParameter);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(2, viewModel.Map.Tabs.Tabs.Count);
+    Assert.IsType<SystemLevelViewModel>(CanvasOf(window).Level);
+  }
+
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
 
   [AvaloniaFact]
@@ -138,7 +163,7 @@ public class BreadcrumbTests
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
   {
     FakeSystemSessions sessions = new FakeSystemSessions();
-    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    return new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
   }
 
   private static void StartSystem(MainWindow window, ScriptedDialogService dialogs, string systemId)

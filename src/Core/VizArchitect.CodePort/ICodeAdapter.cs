@@ -15,6 +15,12 @@ public interface ICodeAdapter
   string Name { get; }
 
   /// <summary>
+  /// How the language groups its own code: by namespace for C#. A map of the language's build units
+  /// starts grouped this way, and plan entries record their code's parent in it.
+  /// </summary>
+  CodeGrouping NaturalGrouping { get; }
+
+  /// <summary>
   /// Reads the project at this full path. Never throws for code that can't be read: the result's
   /// <see cref="CodeReadResult.Problem"/> says why instead, written for the user.
   /// </summary>

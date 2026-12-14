@@ -28,7 +28,7 @@ public class ThreadListTimingTests
 
     // When
     Stopwatch stopwatch = Stopwatch.StartNew();
-    IReadOnlyList<ListedThreadDto> threads = miRead.System.ThreadList();
+    IReadOnlyList<ListedThreadDto> threads = miRead.System.ThreadList(CodeGrouping.Namespace);
     stopwatch.Stop();
 
     // Then

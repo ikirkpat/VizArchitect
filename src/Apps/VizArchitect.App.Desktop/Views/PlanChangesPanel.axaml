@@ -6,12 +6,21 @@
              x:Class="VizArchitect.App.Desktop.Views.PlanChangesPanel"
              x:DataType="vm:PlanChangesViewModel"
              IsVisible="{Binding IsShown}"
-             Width="280"
-             MinWidth="160"
-             MaxWidth="800">
+             Width="{Binding ShownWidth}">
   <DockPanel>
+    <Button x:Name="ShowStrip"
+            DockPanel.Dock="Left"
+            IsVisible="{Binding IsHidden}"
+            Width="{x:Static vm:PlanChangesViewModel.HiddenStripWidth}"
+            Padding="0"
+            HorizontalContentAlignment="Center"
+            VerticalAlignment="Stretch"
+            Content="{x:Static text:MapText.ShowPlanChangesGlyph}"
+            ToolTip.Tip="{x:Static text:MapText.ShowPlanChanges}"
+            Command="{Binding ShowCommand}" />
     <Border x:Name="ResizeGrip"
             DockPanel.Dock="Right"
+            IsVisible="{Binding IsListShown}"
             Width="6"
             Background="Transparent"
             Cursor="SizeWestEast"
@@ -19,6 +28,7 @@
             PointerMoved="OnGripMoved"
             PointerReleased="OnGripReleased" />
     <Border Margin="8,0,0,4"
+            IsVisible="{Binding IsListShown}"
             Padding="8"
             BorderBrush="Gray"
             BorderThickness="1"
@@ -27,6 +37,12 @@
         <StackPanel DockPanel.Dock="Top" Spacing="4">
           <TextBlock Text="{x:Static text:MapText.PlanChangesHeading}" Foreground="Gray" FontSize="11" />
           <DockPanel>
+            <Button x:Name="HideButton"
+                    DockPanel.Dock="Right"
+                    Margin="4,0,0,0"
+                    Content="{x:Static text:MapText.HidePlanChangesGlyph}"
+                    ToolTip.Tip="{x:Static text:MapText.HidePlanChanges}"
+                    Command="{Binding HideCommand}" />
             <ToggleButton x:Name="CollapseButton"
                           DockPanel.Dock="Right"
                           Content="{Binding CollapseButtonText}"
@@ -71,9 +87,16 @@
                       BorderThickness="0"
                       Padding="0"
                       HorizontalContentAlignment="Left"
-                      Command="{Binding JumpCommand}">
+                      Command="{Binding JumpCommand}"
+                      views:OpenWayClicks.Command="{Binding JumpInCommand}">
                 <Button.ContextMenu>
                   <ContextMenu>
+                    <MenuItem Header="{x:Static text:MapText.OpenInNewTab}"
+                              Command="{Binding JumpInCommand}"
+                              CommandParameter="{x:Static vm:OpenWay.NewTabInFront}" />
+                    <MenuItem Header="{x:Static text:MapText.SplitToNewWindow}"
+                              Command="{Binding JumpInCommand}"
+                              CommandParameter="{x:Static vm:OpenWay.NewWindow}" />
                     <MenuItem x:Name="RevertChangeMenuItem"
                               Header="{x:Static text:MapText.RevertChange}"
                               Command="{Binding RevertCommand}" />

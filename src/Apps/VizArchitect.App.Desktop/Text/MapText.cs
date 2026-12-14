@@ -11,9 +11,6 @@ public static class MapText
   /// <summary>The status once the code has been read: {0} is when, in local time.</summary>
   public const string LastRefreshedFormat = "Last refreshed {0:g}";
 
-  /// <summary>Edits the system's ID, name and description.</summary>
-  public const string EditSystemDetails = "Edit system";
-
   /// <summary>The status when no code location is set.</summary>
   public const string NoCodeLocation = "No code location set";
 
@@ -100,6 +97,18 @@ public static class MapText
 
   /// <summary>Shows the level below the selected item: a box menu item.</summary>
   public const string Open = "Open";
+
+  /// <summary>The tab bar's new tab button.</summary>
+  public const string NewTabGlyph = "+";
+
+  /// <summary>A tab's close button on the tab bar.</summary>
+  public const string CloseTabGlyph = "×";
+
+  /// <summary>Opens the level below the selected item in a new tab in front: a box menu item.</summary>
+  public const string OpenInNewTab = "Open in New Tab";
+
+  /// <summary>A menu item that opens its item in a new window, or moves a tab to one.</summary>
+  public const string SplitToNewWindow = "Split to New Window";
 
   /// <summary>The details panel's label for a flow step's condition or keyword.</summary>
   public const string DetailsStepText = "Condition or keyword";
@@ -230,9 +239,6 @@ public static class MapText
   /// <summary>Changes where the selected build unit's code is: a build unit menu item.</summary>
   public const string EditCode = "Edit Code";
 
-  /// <summary>The button above the map that generates or refreshes every build unit's code.</summary>
-  public const string RefreshAllCode = "Refresh all code";
-
   /// <summary>A build unit's box menu entry that reads its code for the first time.</summary>
   public const string GenerateCode = "Generate Code";
 
@@ -324,6 +330,18 @@ public static class MapText
 
   /// <summary>A side panel section's toggle while the section is open: clicking it hides the section's contents.</summary>
   public const string SectionCollapse = "Collapse";
+
+  /// <summary>The change list's hide button's tooltip: hides it to a strip at the map's edge.</summary>
+  public const string HidePlanChanges = "Hide the change list";
+
+  /// <summary>The change list's hide button: an arrow pointing at the map's edge.</summary>
+  public const string HidePlanChangesGlyph = "‹";
+
+  /// <summary>The tooltip of the strip the change list is hidden to: clicking it brings it back.</summary>
+  public const string ShowPlanChanges = "Show the change list";
+
+  /// <summary>The strip the change list is hidden to: an arrow pointing back into the map.</summary>
+  public const string ShowPlanChangesGlyph = "›";
 
   /// <summary>A side panel section's toggle while the section is collapsed: clicking it shows the contents again.</summary>
   public const string SectionExpand = "Expand";

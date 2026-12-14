@@ -40,6 +40,29 @@ public sealed class NavigationHistory
   }
 
   /// <summary>
+  /// A new history with the same places, the same one current, for a tab opened from this one.
+  /// </summary>
+  public NavigationHistory Copy() => CopyFor(level => level);
+
+  /// <summary>
+  /// A new history with the same places, the same one current, each shown by the level
+  /// <paramref name="levelIn"/> gives for it, for a tab moved to a window with its own levels.
+  /// </summary>
+  /// <param name="levelIn">The level of the other window that shows the same place.</param>
+  public NavigationHistory CopyFor(Func<MapLevelViewModel, MapLevelViewModel> levelIn)
+  {
+    NavigationHistory copy = new NavigationHistory();
+    foreach (HistoryPlace place in places)
+    {
+      MapLevelViewModel level = levelIn(place.Level);
+      copy.places.Add(place with { Level = level });
+    }
+
+    copy.currentIndex = currentIndex;
+    return copy;
+  }
+
+  /// <summary>
   /// Notes that the architect went to a level. The places after the current one are forgotten, as
   /// in a web browser. Going to the level already current adds nothing.
   /// </summary>

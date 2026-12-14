@@ -54,7 +54,7 @@ public class ThreadMapperTests
     NoteThread thread = ThreadResolverTests.ThreadOn(NoteTarget.ForItem(Order));
 
     // When
-    ListedThreadDto listed = ThreadMapper.ListedOf(thread, PlanThreadsTests.Ian, shown);
+    ListedThreadDto listed = ThreadMapper.ListedOf(thread, PlanThreadsTests.Ian, shown, CodeGrouping.Namespace);
 
     // Then
     NamedTargetDto target = Assert.Single(listed.Targets);
@@ -71,7 +71,7 @@ public class ThreadMapperTests
     NoteThread thread = ThreadResolverTests.ThreadOn(NoteTarget.ForLine(new NoteLine(Order, Root, null)));
 
     // When
-    ListedThreadDto listed = ThreadMapper.ListedOf(thread, PlanThreadsTests.Ian, shown);
+    ListedThreadDto listed = ThreadMapper.ListedOf(thread, PlanThreadsTests.Ian, shown, CodeGrouping.Namespace);
 
     // Then
     NamedTargetDto target = Assert.Single(listed.Targets);
@@ -87,7 +87,7 @@ public class ThreadMapperTests
     NoteThread thread = ThreadResolverTests.ThreadAt(ThreadPlace.InsideOf(ApiBuildUnit));
 
     // When
-    ListedThreadDto listed = ThreadMapper.ListedOf(thread, PlanThreadsTests.Ian, shown);
+    ListedThreadDto listed = ThreadMapper.ListedOf(thread, PlanThreadsTests.Ian, shown, CodeGrouping.Namespace);
 
     // Then
     Assert.Equal("Orders API", listed.InsideName);
@@ -103,7 +103,7 @@ public class ThreadMapperTests
     NoteThread thread = ThreadResolverTests.ThreadAt(ThreadPlace.InsideWorld());
 
     // When
-    ListedThreadDto listed = ThreadMapper.ListedOf(thread, PlanThreadsTests.Ian, shown);
+    ListedThreadDto listed = ThreadMapper.ListedOf(thread, PlanThreadsTests.Ian, shown, CodeGrouping.Namespace);
 
     // Then
     Assert.Null(listed.InsideName);

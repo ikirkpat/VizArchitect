@@ -259,7 +259,7 @@ public class OpenSystemApiNotesTests
     OpenSystemApi api = ApiOn(new FakePlanNoteStore(), isPlanOpen: false);
 
     // When
-    IReadOnlyList<ListedThreadDto> threads = api.ThreadList();
+    IReadOnlyList<ListedThreadDto> threads = api.ThreadList(CodeGrouping.Namespace);
 
     // Then
     Assert.Empty(threads);
@@ -279,7 +279,7 @@ public class OpenSystemApiNotesTests
     OpenSystemApi api = ApiOn(noteStore);
 
     // When
-    IReadOnlyList<ListedThreadDto> threads = api.ThreadList();
+    IReadOnlyList<ListedThreadDto> threads = api.ThreadList(CodeGrouping.Namespace);
 
     // Then
     Assert.Equal(new[] { "t-00000001", "t-00000003" }, threads.Select(listed => listed.Thread.Id));
@@ -295,7 +295,7 @@ public class OpenSystemApiNotesTests
     OpenSystemApi api = ApiOn(noteStore);
 
     // When
-    IReadOnlyList<ListedThreadDto> threads = api.ThreadList();
+    IReadOnlyList<ListedThreadDto> threads = api.ThreadList(CodeGrouping.Namespace);
 
     // Then
     ListedThreadDto listed = Assert.Single(threads);

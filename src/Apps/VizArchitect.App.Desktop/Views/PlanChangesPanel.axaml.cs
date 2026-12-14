@@ -2,13 +2,17 @@ using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using VizArchitect.App.Desktop.ViewModels;
 
 namespace VizArchitect.App.Desktop.Views;
 
 /// <summary>
 /// The change list, docked left of the map while a plan is open: the plan's title, its change
-/// tree, and its comments list under the tree. Clicking an entry goes to its item on the map. Dragging its right edge resizes it,
-/// between its MinWidth and MaxWidth; the width is screen state, never saved.
+/// tree, and its comments list under the tree. Clicking an entry goes to its item on the map.
+/// Dragging its right edge resizes it, between <see cref="NarrowestWidth"/> and
+/// <see cref="WidestWidth"/>; its hide button hides it to a strip at the map's edge, and clicking
+/// the strip brings it back. The width and whether it's hidden are kept in the view model, as
+/// screen state, never saved.
 /// </summary>
 public partial class PlanChangesPanel : UserControl
 {
@@ -29,6 +33,18 @@ public partial class PlanChangesPanel : UserControl
 
   /// <summary>The name of the strip along the right edge that is dragged to resize the panel.</summary>
   public const string ResizeGripName = "ResizeGrip";
+
+  /// <summary>The name of the button that hides the panel to a strip at the map's edge.</summary>
+  public const string HideButtonName = "HideButton";
+
+  /// <summary>The name of the strip the panel is hidden to; clicking it brings the panel back.</summary>
+  public const string ShowStripName = "ShowStrip";
+
+  /// <summary>The narrowest the panel can be dragged.</summary>
+  public const double NarrowestWidth = 160;
+
+  /// <summary>The widest the panel can be dragged.</summary>
+  public const double WidestWidth = 800;
 
   private Point? dragStart;
   private double widthAtDragStart;
@@ -64,7 +80,10 @@ public partial class PlanChangesPanel : UserControl
 
     Point position = args.GetPosition(TopLevel.GetTopLevel(this));
     double draggedBy = position.X - dragStart.Value.X;
-    Width = Math.Clamp(widthAtDragStart + draggedBy, MinWidth, MaxWidth);
+    if (DataContext is PlanChangesViewModel changes)
+    {
+      changes.Width = Math.Clamp(widthAtDragStart + draggedBy, NarrowestWidth, WidestWidth);
+    }
   }
 
   private void OnGripReleased(object? sender, PointerReleasedEventArgs args)

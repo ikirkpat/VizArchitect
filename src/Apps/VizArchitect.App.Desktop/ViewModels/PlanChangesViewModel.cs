@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.Core.Api;
@@ -15,12 +16,52 @@ public partial class PlanChangesViewModel : ObservableObject
   private readonly IOpenSystem openSystem;
   private readonly IDialogService dialogs;
   private readonly MapActivity activity;
-  private readonly Action<PlanChangeDto> jump;
+  private readonly Action<PlanChangeDto, OpenWay> jump;
   private readonly PlanChangeExpansion expansion = new PlanChangeExpansion();
   private PlanRef? listedPlan;
 
   [ObservableProperty]
   private bool isShown;
+
+  /// <summary>
+  /// The change list's width in this window, as its right edge was last dragged: screen state,
+  /// never saved.
+  /// </summary>
+  [ObservableProperty]
+  [NotifyPropertyChangedFor(nameof(ShownWidth))]
+  private double width = 280;
+
+  /// <summary>
+  /// Whether the change list is hidden to a thin strip at the map's edge in this window, while the
+  /// plan stays open. Screen state, never saved.
+  /// </summary>
+  [ObservableProperty]
+  [NotifyPropertyChangedFor(nameof(ShownWidth))]
+  [NotifyPropertyChangedFor(nameof(IsListShown))]
+  [NotifyCanExecuteChangedFor(nameof(HideCommand))]
+  [NotifyCanExecuteChangedFor(nameof(ShowCommand))]
+  private bool isHidden;
+
+  /// <summary>How wide the strip left at the map's edge is while the change list is hidden.</summary>
+  public const double HiddenStripWidth = 18;
+
+  /// <summary>
+  /// How wide the change list takes up: its width, or the strip's while it's hidden.
+  /// </summary>
+  public double ShownWidth => IsHidden ? HiddenStripWidth : Width;
+
+  /// <summary>
+  /// Whether the change list itself shows, rather than the strip it's hidden to.
+  /// </summary>
+  public bool IsListShown => !IsHidden;
+
+  // The change list's hide button: hides it to a strip at the map's edge.
+  [RelayCommand(CanExecute = nameof(IsListShown))]
+  private void Hide() => IsHidden = true;
+
+  // The strip: brings the change list back as it was.
+  [RelayCommand(CanExecute = nameof(IsHidden))]
+  private void Show() => IsHidden = false;
 
   [ObservableProperty]
   private string header = string.Empty;
@@ -36,9 +77,9 @@ public partial class PlanChangesViewModel : ObservableObject
   /// <param name="openSystem">The system whose open plan is listed.</param>
   /// <param name="dialogs">Asks before a revert that drops more than one change.</param>
   /// <param name="activity">The map's activity, which runs a revert in the background.</param>
-  /// <param name="jump">Shows an entry's level with its box selected.</param>
+  /// <param name="jump">Shows an entry's level with its box selected, the way given.</param>
   /// <param name="comments">The plan's comments list, shown under the tree.</param>
-  public PlanChangesViewModel(IOpenSystem openSystem, IDialogService dialogs, MapActivity activity, Action<PlanChangeDto> jump, PlanCommentsViewModel comments)
+  public PlanChangesViewModel(IOpenSystem openSystem, IDialogService dialogs, MapActivity activity, Action<PlanChangeDto, OpenWay> jump, PlanCommentsViewModel comments)
   {
     this.openSystem = openSystem;
     this.dialogs = dialogs;

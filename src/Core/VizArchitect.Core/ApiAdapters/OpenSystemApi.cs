@@ -51,6 +51,7 @@ public sealed partial class OpenSystemApi : IOpenSystem
 
   private readonly OpenSystem openSystem;
   private readonly IReadOnlyList<ICodeAdapter> codeAdapters;
+  private readonly NaturalGroupings naturalGroupings;
   private readonly IDiskProbe disk;
   private readonly CodeGeneration generation;
   private readonly Planning.PlanningHelpFinder planningHelp;
@@ -74,6 +75,7 @@ public sealed partial class OpenSystemApi : IOpenSystem
     this.openSystem = openSystem;
     this.planningHelp = planningHelp ?? new Planning.PlanningHelpFinder(Array.Empty<ICodePlanningHelp>());
     this.codeAdapters = codeAdapters;
+    naturalGroupings = new NaturalGroupings(codeAdapters);
     this.disk = disk;
     ownerContext = SynchronizationContext.Current;
     generation = new CodeGeneration(codeAdapters, () => DateTimeOffset.Now);
@@ -98,7 +100,7 @@ public sealed partial class OpenSystemApi : IOpenSystem
     get
     {
       ReadSnapshot read = snapshot;
-      return SystemMapper.ToDto(read.Shown, read.MarkedNew, read.Planned);
+      return SystemMapper.ToDto(read.Shown, read.MarkedNew, naturalGroupings, read.Planned);
     }
   }
 
@@ -121,7 +123,7 @@ public sealed partial class OpenSystemApi : IOpenSystem
   {
     ReadSnapshot read = snapshot;
     RequirePlanForDiffsOnly(read, request.DiffsOnly);
-    CodeMapQuery query = CodeMapMapper.ToQuery(request, read.Shown.CodeGrouping);
+    CodeMapQuery query = CodeMapMapper.ToQuery(request, request.Grouping);
     CodeMap map = CodeMapBuilder.Build(read.Shown, read.Index, query, read.MarkedNew, read.Planned);
     Planning.DiffFocusResult<CodeBoxKey>? focus = null;
     if (read.Planned is not null)
@@ -140,7 +142,7 @@ public sealed partial class OpenSystemApi : IOpenSystem
     RequirePlanForDiffsOnly(read, request.DiffsOnly);
     MethodFlowQuery query = FlowMapper.ToQuery(request);
     MethodFlowTree tree = MethodFlowBuilder.Build(read.Shown, read.Index, query);
-    IReadOnlyList<CodeCrumb> path = CodePaths.To(read.Shown, read.Index, query.Member, read.Shown.CodeGrouping);
+    IReadOnlyList<CodeCrumb> path = CodePaths.To(read.Shown, read.Index, query.Member, request.Grouping);
     Planning.DiffFocusResult<string>? focus = null;
     if (read.Planned is Planning.PlannedSystem planned)
     {
@@ -168,7 +170,7 @@ public sealed partial class OpenSystemApi : IOpenSystem
       scope = CodeMapMapper.ToDomain(scopeRef);
     }
 
-    IReadOnlyList<FoundItem> found = ItemFinder.Find(read.Shown, read.Index, request.Search, scope, request.SearchesEntireSystem);
+    IReadOnlyList<FoundItem> found = ItemFinder.Find(read.Shown, read.Index, request.Search, scope, request.SearchesEntireSystem, request.Grouping);
     return found.Select(item => CodeMapMapper.ToDto(item, read.Planned)).ToList();
   }
 
@@ -236,9 +238,6 @@ public sealed partial class OpenSystemApi : IOpenSystem
       ApplyEdit(new EditSystemDetailsChange(id, name, description), Planning.PlanEditKind.Edit, item, DetailsFields(id, name, description));
     });
   }
-
-  /// <inheritdoc />
-  public void SetCodeGrouping(CodeGrouping grouping) => openSystem.Writes.Run(() => openSystem.Apply(new SetCodeGroupingChange(grouping)));
 
   /// <inheritdoc />
   public void AddExternalSystem(ItemId id, string name, string? description)
@@ -658,7 +657,7 @@ public sealed partial class OpenSystemApi : IOpenSystem
     openSystem.Writes.Run(() =>
     {
       (CodeOwner owner, CodeNode current) = ShownCodeNode(node);
-      CodeKey? parent = current.ParentIn(ShownSystem.CodeGrouping);
+      CodeKey? parent = current.ParentIn(naturalGroupings.For(ShownSystem, owner));
       ItemId? adapterId = AdapterIdOf(owner);
       string shownName = planningHelp.NameFor(adapterId, current.Kind, kindLabel, name, details);
       CodeKey key = current.Key;
@@ -780,7 +779,7 @@ public sealed partial class OpenSystemApi : IOpenSystem
   }
 
   /// <inheritdoc />
-  public IReadOnlyList<ListedThreadDto> ThreadList()
+  public IReadOnlyList<ListedThreadDto> ThreadList(CodeGrouping grouping)
   {
     if (PlannedSnapshot() is not ReadSnapshot read)
     {
@@ -788,7 +787,7 @@ public sealed partial class OpenSystemApi : IOpenSystem
     }
 
     NoteAuthor appAuthor = openSystem.Notes.Author;
-    return read.ResolvedThreads.Select(thread => ThreadMapper.ListedOf(thread, appAuthor, read.Shown)).ToList();
+    return read.ResolvedThreads.Select(thread => ThreadMapper.ListedOf(thread, appAuthor, read.Shown, grouping)).ToList();
   }
 
   /// <inheritdoc />

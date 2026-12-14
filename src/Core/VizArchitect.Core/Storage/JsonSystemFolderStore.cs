@@ -259,7 +259,6 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
         integrations,
         externalSystems,
         externalPackages,
-        systemDocument.CodeGrouping,
         plans,
         packageGroups);
     }
@@ -1181,8 +1180,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
       system.Description,
       system.SharedCodeLocation,
       system.LastRefreshedAt,
-      outgoing,
-      system.CodeGrouping);
+      outgoing);
 
     return JsonSerializer.Serialize(document, JsonOptions);
   }

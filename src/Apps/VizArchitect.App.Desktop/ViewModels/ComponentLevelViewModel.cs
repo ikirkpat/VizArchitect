@@ -82,6 +82,8 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
       List<MapMenuItemViewModel> items = new List<MapMenuItemViewModel>
       {
         new MapMenuItemViewModel(MapText.Open, OpenSelectedBuildUnitCommand),
+        OpenInNewTabMenuItem(),
+        SplitToNewWindowMenuItem(),
         new MapMenuItemViewModel(MapText.EditBuildUnit, EditBuildUnitCommand),
         new MapMenuItemViewModel(MapText.RenameBuildUnit, RenameBuildUnitCommand),
         new MapMenuItemViewModel(MapText.EditCode, EditCodeCommand),
@@ -132,7 +134,6 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   public override int Depth => 2;
 
   /// <inheritdoc />
-  public override IRelayCommand<MapBoxViewModel?> OpenBoxCommand => OpenBuildUnitCommand;
 
   /// <inheritdoc />
   protected override IAsyncRelayCommand RemoveOneCommand => RemoveSelectedItemCommand;
@@ -244,7 +245,8 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
       Expanded.ToList(),
       options.ShowsPlatformLibraries,
       options.ShowsExternalPackages,
-      Collapsed: Collapsed.ToList());
+      Collapsed: Collapsed.ToList(),
+      Grouping: options.Grouping);
 
     try
     {
@@ -282,6 +284,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   protected override void OnSelectionChanged()
   {
     OpenSelectedBuildUnitCommand.NotifyCanExecuteChanged();
+    NotifyCanOpenBoxChanged();
     EditBuildUnitCommand.NotifyCanExecuteChanged();
     RenameBuildUnitCommand.NotifyCanExecuteChanged();
     EditCodeCommand.NotifyCanExecuteChanged();
@@ -328,24 +331,37 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
 
   // A build unit opens to its code level: its top namespaces or folders. A box from elsewhere (a
   // package, or another component or its build unit) opens to its own level.
-  [RelayCommand]
-  private void OpenBuildUnit(MapBoxViewModel? box)
+  /// <inheritdoc />
+  protected override void OpenBox(MapBoxViewModel? box, OpenWay way)
+  {
+    if (ScopeOpenedBy(box) is CodeScopeRef scope)
+    {
+      OpenAt(MapPlace.ForCode(scope), way, () => openCode(scope));
+    }
+  }
+
+  /// <inheritdoc />
+  protected override bool CanOpenBox(MapBoxViewModel? box) => box is not null;
+
+  // The code level a box opens: its build unit's, or the inside of a node that has one.
+  private CodeScopeRef? ScopeOpenedBy(MapBoxViewModel? box)
   {
     if (box?.Id is ItemId buildUnitId)
     {
       CodeOwnerRef owner = CodeOwnerRef.ForBuildUnit(ComponentId, buildUnitId);
-      openCode(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(owner)));
-      return;
+      return CodeScopeRef.ForBox(CodeBoxRef.ForOwner(owner));
     }
 
     if (box?.Node is CodeBoxRef node && box.CanExpand)
     {
-      openCode(CodeScopeRef.ForBox(node));
+      return CodeScopeRef.ForBox(node);
     }
+
+    return null;
   }
 
   [RelayCommand(CanExecute = nameof(CanActOnSelectedBox))]
-  private void OpenSelectedBuildUnit() => OpenBuildUnit(Selection.SingleBox);
+  private void OpenSelectedBuildUnit() => OpenBox(Selection.SingleBox, OpenWay.InPlace);
 
   [RelayCommand(CanExecute = nameof(CanEditSelectedBuildUnit))]
   private async Task EditBuildUnit()

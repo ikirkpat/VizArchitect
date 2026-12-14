@@ -18,7 +18,7 @@ public class PlanCommentRowViewModelTests
     ListedThreadDto listed = ListedOn(Node("Invoice"), Node("Orders"));
 
     // When
-    PlanCommentRowViewModel row = new PlanCommentRowViewModel(listed, thread => { });
+    PlanCommentRowViewModel row = new PlanCommentRowViewModel(listed, (thread, way) => { });
 
     // Then
     Assert.Equal("Invoice, Orders", row.Where);
@@ -31,7 +31,7 @@ public class PlanCommentRowViewModelTests
     ListedThreadDto listed = ListedOn(Node("A"), Node("B"), Node("C"), Node("D"), Node("E"));
 
     // When
-    PlanCommentRowViewModel row = new PlanCommentRowViewModel(listed, thread => { });
+    PlanCommentRowViewModel row = new PlanCommentRowViewModel(listed, (thread, way) => { });
 
     // Then
     Assert.Equal("A, B, C +2 more", row.Where);
@@ -45,7 +45,7 @@ public class PlanCommentRowViewModelTests
     ListedThreadDto listed = ListedOn(new NamedTargetDto(line, "Orders", "Billing"));
 
     // When
-    PlanCommentRowViewModel row = new PlanCommentRowViewModel(listed, thread => { });
+    PlanCommentRowViewModel row = new PlanCommentRowViewModel(listed, (thread, way) => { });
 
     // Then
     Assert.Equal("Orders → Billing", row.Where);
@@ -59,7 +59,7 @@ public class PlanCommentRowViewModelTests
     ListedThreadDto listed = new ListedThreadDto(thread, Array.Empty<NamedTargetDto>(), "Billing", new ThreadViewRef(Billing));
 
     // When
-    PlanCommentRowViewModel row = new PlanCommentRowViewModel(listed, shown => { });
+    PlanCommentRowViewModel row = new PlanCommentRowViewModel(listed, (thread, way) => { });
 
     // Then
     Assert.Equal("Inside Billing", row.Where);
@@ -73,7 +73,7 @@ public class PlanCommentRowViewModelTests
     ListedThreadDto listed = new ListedThreadDto(thread, Array.Empty<NamedTargetDto>(), null, new ThreadViewRef(null));
 
     // When
-    PlanCommentRowViewModel row = new PlanCommentRowViewModel(listed, shown => { });
+    PlanCommentRowViewModel row = new PlanCommentRowViewModel(listed, (thread, way) => { });
 
     // Then
     Assert.Equal("World view", row.Where);
@@ -86,7 +86,7 @@ public class PlanCommentRowViewModelTests
     ListedThreadDto byAgent = ListedOn(Agent, Node("Invoice"));
 
     // When
-    PlanCommentRowViewModel row = new PlanCommentRowViewModel(byAgent, thread => { });
+    PlanCommentRowViewModel row = new PlanCommentRowViewModel(byAgent, (thread, way) => { });
 
     // Then
     Assert.Equal("agent (agent@example.com)", row.AuthorText);
@@ -102,7 +102,7 @@ public class PlanCommentRowViewModelTests
     ListedThreadDto listed = WithReplies(ListedOn(Node("Invoice")), Enumerable.Repeat(Dana, replyCount).ToArray());
 
     // When
-    PlanCommentRowViewModel row = new PlanCommentRowViewModel(listed, thread => { });
+    PlanCommentRowViewModel row = new PlanCommentRowViewModel(listed, (thread, way) => { });
 
     // Then
     Assert.Equal(expected, row.ReplyCountText);
@@ -115,7 +115,7 @@ public class PlanCommentRowViewModelTests
     ListedThreadDto listed = ListedOn(Node("Invoice"));
 
     // When
-    PlanCommentRowViewModel row = new PlanCommentRowViewModel(listed, thread => { });
+    PlanCommentRowViewModel row = new PlanCommentRowViewModel(listed, (thread, way) => { });
 
     // Then
     Assert.Null(row.LastReplierText);
@@ -129,7 +129,7 @@ public class PlanCommentRowViewModelTests
     ListedThreadDto listed = WithReplies(ListedOn(Node("Invoice")), Dana, Agent);
 
     // When
-    PlanCommentRowViewModel row = new PlanCommentRowViewModel(listed, thread => { });
+    PlanCommentRowViewModel row = new PlanCommentRowViewModel(listed, (thread, way) => { });
 
     // Then
     Assert.Equal("last: agent (agent@example.com)", row.LastReplierText);
@@ -142,7 +142,7 @@ public class PlanCommentRowViewModelTests
     // Given
     ListedThreadDto listed = ListedOn(Node("Invoice"));
     List<ListedThreadDto> shown = new List<ListedThreadDto>();
-    PlanCommentRowViewModel row = new PlanCommentRowViewModel(listed, shown.Add);
+    PlanCommentRowViewModel row = new PlanCommentRowViewModel(listed, (thread, way) => shown.Add(thread));
 
     // When
     row.ShowCommand.Execute(null);

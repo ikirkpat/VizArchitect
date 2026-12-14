@@ -20,7 +20,7 @@ public class PlanChangeItemViewModelTests
     FakeOpenSystem openSystem = SystemWithPlanOpen();
     ScriptedDialogService dialogs = new ScriptedDialogService();
     openSystem.PlanChanges = new[] { Orders() };
-    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, dialogs, new MapActivity(new InlineBackgroundRunner()), change => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
+    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, dialogs, new MapActivity(new InlineBackgroundRunner()), (change, way) => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
     changes.Reload();
 
     // When
@@ -41,7 +41,7 @@ public class PlanChangeItemViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerConfirm(true);
     openSystem.PlanChanges = new[] { Orders(BuildUnit("api"), BuildUnit("web")) };
-    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, dialogs, new MapActivity(new InlineBackgroundRunner()), change => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
+    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, dialogs, new MapActivity(new InlineBackgroundRunner()), (change, way) => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
     changes.Reload();
 
     // When
@@ -61,7 +61,7 @@ public class PlanChangeItemViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerConfirm(false);
     openSystem.PlanChanges = new[] { Orders(BuildUnit("api"), BuildUnit("web")) };
-    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, dialogs, new MapActivity(new InlineBackgroundRunner()), change => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
+    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, dialogs, new MapActivity(new InlineBackgroundRunner()), (change, way) => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
     changes.Reload();
 
     // When
@@ -79,11 +79,26 @@ public class PlanChangeItemViewModelTests
     PlanChangeDto change = Orders() with { Status = flagged };
 
     // When
-    PlanChangeItemViewModel item = new PlanChangeItemViewModel(change, entry => { }, entry => Task.CompletedTask, () => true, new PlanChangeExpansion());
+    PlanChangeItemViewModel item = new PlanChangeItemViewModel(change, (entry, way) => { }, entry => Task.CompletedTask, () => true, new PlanChangeExpansion());
 
     // Then
     Assert.True(item.HasProblem);
     Assert.Equal("This already exists in the code.", item.Problem);
+  }
+
+  [Fact]
+  public void Jump_WithNewTabInFront_OpensInNewTab()
+  {
+    // Given
+    PlanChangeDto change = Orders();
+    List<(PlanChangeDto Change, OpenWay Way)> jumped = new List<(PlanChangeDto Change, OpenWay Way)>();
+    PlanChangeItemViewModel item = new PlanChangeItemViewModel(change, (entry, way) => jumped.Add((entry, way)), entry => Task.CompletedTask, () => true, new PlanChangeExpansion());
+
+    // When
+    item.JumpInCommand.Execute(OpenWay.NewTabInFront);
+
+    // Then
+    Assert.Equal((change, OpenWay.NewTabInFront), Assert.Single(jumped));
   }
 
   [Fact]
@@ -97,7 +112,7 @@ public class PlanChangeItemViewModelTests
     PlanChangeDto nlog = new PlanChangeDto(membership, "NLog", "«external package»", IsNew, null, null, null, Array.Empty<PlanChangeDto>());
     PlanChangeDto logging = new PlanChangeDto(PlanItemRef.ForPackageGroup(ItemId.Parse("logging")), "Logging", "«package group»", IsNew, null, null, null, new[] { nlog });
     openSystem.PlanChanges = new[] { logging };
-    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, dialogs, new MapActivity(new InlineBackgroundRunner()), change => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
+    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, dialogs, new MapActivity(new InlineBackgroundRunner()), (change, way) => { }, PlanCommentsViewModelTests.CommentsOf(openSystem));
     changes.Reload();
 
     // When

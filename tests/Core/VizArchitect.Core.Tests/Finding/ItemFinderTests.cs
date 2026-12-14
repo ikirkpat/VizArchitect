@@ -177,14 +177,13 @@ public class ItemFinderTests
   }
 
   [Fact]
-  public void Find_FollowsTheSystemsGrouping()
+  public void Find_WithFolderGrouping_PlacesResultsInFolders()
   {
     // Given
     SoftwareSystem system = SystemWithApiCode();
-    system.SetCodeGrouping(CodeGrouping.Folder);
 
     // When
-    IReadOnlyList<FoundItem> found = Find(system, "order", null, false);
+    IReadOnlyList<FoundItem> found = Find(system, "order", null, false, CodeGrouping.Folder);
 
     // Then
     FoundItem order = found.Single(item => item.Name == "Order");
@@ -208,9 +207,14 @@ public class ItemFinderTests
     Assert.Equal(CodeNodeKind.Type, order.Kind);
   }
 
-  private static IReadOnlyList<FoundItem> Find(SoftwareSystem system, string search, CodeScope? scope, bool searchesEntireSystem)
+  private static IReadOnlyList<FoundItem> Find(
+    SoftwareSystem system,
+    string search,
+    CodeScope? scope,
+    bool searchesEntireSystem,
+    CodeGrouping grouping = CodeGrouping.Namespace)
   {
     CodeIndex index = new CodeIndex(system);
-    return ItemFinder.Find(system, index, search, scope, searchesEntireSystem);
+    return ItemFinder.Find(system, index, search, scope, searchesEntireSystem, grouping);
   }
 }

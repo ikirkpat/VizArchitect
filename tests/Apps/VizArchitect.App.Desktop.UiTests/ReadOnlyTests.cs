@@ -39,8 +39,7 @@ public class ReadOnlyTests
     Assert.False(CanRun(window, MainWindow.EditSystemCodeLocationMenuItemName));
     Assert.False(CanRun(window, MainWindow.RefreshAllCodeMenuItemName));
     Assert.True(CanRun(window, MainWindow.FindMenuItemName));
-    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
-    Assert.False(mapView.FindControl<Button>(SystemMapView.EditSystemDetailsButtonName)!.IsEffectivelyEnabled);
+    Assert.False(CanRun(window, MainWindow.EditSystemMenuItemName));
   }
 
   [AvaloniaFact]
@@ -139,7 +138,7 @@ public class ReadOnlyTests
     FakeSystemSessions sessions = new FakeSystemSessions();
     sessions.PutSystem(openSystem.FolderPath!, openSystem);
     dialogs.AnswerSystemFileToOpen(openSystem.FolderPath);
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    MainWindowViewModel viewModel = new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
     MainWindow window = new MainWindow(viewModel);
     window.Show();
 

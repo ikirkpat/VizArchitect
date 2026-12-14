@@ -41,7 +41,7 @@ public class BuildUnitMenuTests
     // Then
     Assert.True(canvas.BoxMenu.IsOpen);
     Assert.Equal("api", canvas.Level!.Selection.SingleBox?.Key);
-    Assert.Equal(new object?[] { MapText.Open, MapText.EditBuildUnit, MapText.RenameBuildUnit, MapText.EditCode, MapText.GenerateCode, MapText.Expand, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveBuildUnit }, headers);
+    Assert.Equal(new object?[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.EditBuildUnit, MapText.RenameBuildUnit, MapText.EditCode, MapText.GenerateCode, MapText.Expand, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveBuildUnit }, headers);
   }
 
   [AvaloniaFact]
@@ -192,7 +192,7 @@ public class BuildUnitMenuTests
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
   {
     FakeSystemSessions sessions = new FakeSystemSessions();
-    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    return new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
   }
 
   private static async Task StartSystemInOrdersWithItsApi(

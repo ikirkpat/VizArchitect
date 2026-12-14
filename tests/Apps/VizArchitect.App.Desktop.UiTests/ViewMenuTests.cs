@@ -130,7 +130,7 @@ public class ViewMenuTests
   private static MainWindow ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs)
   {
     dialogs = new ScriptedDialogService();
-    viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     return window;
@@ -185,7 +185,7 @@ public class ViewMenuTests
     CodeBoxRef ordersFolder = CodeBoxRef.ForNode(api, CodeKey.Parse("folder:Orders"));
     openSystem.AnswerCodeMap(request =>
     {
-      bool isByFolder = openSystem.Current.CodeGrouping == CodeGrouping.Folder;
+      bool isByFolder = request.Grouping == CodeGrouping.Folder;
       CodeBoxRef top = isByFolder ? ordersFolder : shop;
       CodeNodeKind kind = isByFolder ? CodeNodeKind.Folder : CodeNodeKind.Namespace;
       CodeBoxDto box = new CodeBoxDto(top, "Orders", "«x»", kind, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
@@ -204,6 +204,26 @@ public class ViewMenuTests
     Assert.Equal(WindowText.GroupCodeByFolder, groupByFolder.Header);
     Assert.True(groupByFolder.IsChecked);
     Assert.Equal(new[] { MapBoxViewModel.KeyOf(ordersFolder) }, canvas.LaidOutBoxes.Keys);
+  }
+
+  [AvaloniaFact]
+  public async Task GroupCodeByFolder_ShowsFoldersWithoutStar()
+  {
+    // Given
+    MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
+    StartSystemInOrders(window, viewModel, dialogs, Array.Empty<IntegrationDto>(), "api");
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    await openSystem.Save("/systems/shop");
+    Dispatcher.UIThread.RunJobs();
+    MenuItem groupByFolder = window.FindControl<MenuItem>(MainWindow.GroupCodeByFolderMenuItemName)!;
+
+    // When
+    groupByFolder.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.True(groupByFolder.IsChecked);
+    Assert.False(window.Title!.StartsWith(WindowText.UnsavedMark, StringComparison.Ordinal));
   }
 
   [AvaloniaFact]

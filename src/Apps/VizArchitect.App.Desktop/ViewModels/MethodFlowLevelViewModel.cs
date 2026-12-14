@@ -25,7 +25,6 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
 
   private readonly Func<CodeShowOptions> showOptions;
   private readonly Action<CodeScopeRef> openCode;
-  private readonly RelayCommand<MapBoxViewModel?> openClassBox;
   private readonly HashSet<string> collapsed = new HashSet<string>(StringComparer.Ordinal);
   private readonly HashSet<string> opened = new HashSet<string>(StringComparer.Ordinal);
   private readonly AsyncRelayCommand removeSelectedStep;
@@ -55,7 +54,6 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
     Member = member;
     this.showOptions = showOptions;
     this.openCode = openCode;
-    openClassBox = new RelayCommand<MapBoxViewModel?>(OpenClassBox, CanOpenClassBox);
     removeSelectedStep = new AsyncRelayCommand(RemoveSelectedStep, CanRemoveSelectedStep);
 
     RequestReload();
@@ -87,7 +85,7 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
 
   /// <inheritdoc />
   /// <remarks>The member whose flow is shown.</remarks>
-  protected override ThreadViewRef ThreadView => new ThreadViewRef(PlanItemRef.ForBox(ItemKind.Member, Member));
+  protected override ThreadViewRef ThreadView => new ThreadViewRef(PlanItemRef.ForBox(ItemKind.Member, Member), showOptions().Grouping);
 
   /// <inheritdoc />
   /// <remarks>Expand or Collapse on a node with steps under it, then Open in Editor, then Remove Step under a plan.</remarks>
@@ -118,13 +116,6 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   public override int Depth => DepthOfComponentLevel + Math.Max(Path.Count, 1);
 
   /// <inheritdoc />
-  /// <remarks>
-  /// Only a class box opens: it goes to its type's level, as the type's box does on the other
-  /// levels. A node has nothing below it to open, since its steps are shown under it.
-  /// </remarks>
-  public override IRelayCommand<MapBoxViewModel?> OpenBoxCommand => openClassBox;
-
-  /// <inheritdoc />
   /// <remarks>Removes the selected step from its member's flow, under a plan.</remarks>
   protected override IAsyncRelayCommand RemoveOneCommand => removeSelectedStep;
 
@@ -142,6 +133,20 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   public override bool IsHighlighted(MapBoxViewModel box)
   {
     return HighlightedCopyKey is not null && box.CopyKey == HighlightedCopyKey;
+  }
+
+  /// <inheritdoc />
+  public override LevelViewState ViewStateCopy()
+  {
+    return base.ViewStateCopy() with { FlowCollapsed = collapsed.ToList(), FlowOpened = opened.ToList() };
+  }
+
+  /// <inheritdoc />
+  public override void ApplyViewState(LevelViewState state)
+  {
+    Refill(collapsed, state.FlowCollapsed);
+    Refill(opened, state.FlowOpened);
+    base.ApplyViewState(state);
   }
 
   /// <summary>
@@ -258,7 +263,8 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   protected override async Task ReloadAsync(IReadOnlyList<ItemIdChange> idChanges)
   {
     int number = NextReloadNumber();
-    MethodFlowRequest request = new MethodFlowRequest(Member, collapsed.ToList(), opened.ToList(), false, showOptions().ShowsPlatformLibraries);
+    CodeShowOptions options = showOptions();
+    MethodFlowRequest request = new MethodFlowRequest(Member, collapsed.ToList(), opened.ToList(), false, options.ShowsPlatformLibraries, Grouping: options.Grouping);
     DrawnFlow drawn;
     try
     {
@@ -309,14 +315,19 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   /// <inheritdoc />
   protected override void OnSelectionChanged()
   {
-    openClassBox.NotifyCanExecuteChanged();
+    NotifyCanOpenBoxChanged();
     removeSelectedStep.NotifyCanExecuteChanged();
     OnPropertyChanged(nameof(BoxMenuItems));
   }
 
   // Opens the class box clicked, or the selected one when the box menu's Open is picked. Only the
   // system's own types have a level to go to; an outside package's type says why not.
-  private void OpenClassBox(MapBoxViewModel? box)
+  /// <inheritdoc />
+  /// <remarks>
+  /// Only a class box opens: it goes to its type's level, as the type's box does on the other
+  /// levels. A node has nothing below it to open, since its steps are shown under it.
+  /// </remarks>
+  protected override void OpenBox(MapBoxViewModel? box, OpenWay way)
   {
     MapBoxViewModel? opened = box ?? Selection.SingleBox;
     if (opened?.Shape != BoxShape.ClassBox || opened.Node is not CodeBoxRef type)
@@ -330,10 +341,12 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
       return;
     }
 
-    openCode(CodeScopeRef.ForBox(type));
+    CodeScopeRef scope = CodeScopeRef.ForBox(type);
+    OpenAt(MapPlace.ForCode(scope), way, () => openCode(scope));
   }
 
-  private bool CanOpenClassBox(MapBoxViewModel? box)
+  /// <inheritdoc />
+  protected override bool CanOpenBox(MapBoxViewModel? box)
   {
     MapBoxViewModel? opened = box ?? Selection.SingleBox;
     return opened?.Shape == BoxShape.ClassBox;

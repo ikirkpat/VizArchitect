@@ -203,7 +203,7 @@ public class PackageGroupTests
 
   private static MapCanvas ShowApiLevel(ScriptedDialogService dialogs, out MainWindow window, out MainWindowViewModel viewModel, out FakeOpenSystem openSystem, CodeMapDto? map = null, ScriptedToastService? toasts = null, bool startGrouped = false)
   {
-    viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), toasts: toasts);
+    viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), toasts: toasts).Primary;
     window = new MainWindow(viewModel);
     window.Show();
     dialogs.AnswerDialog(dialogViewModel =>

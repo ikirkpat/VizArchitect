@@ -48,7 +48,7 @@ public class PlanCommentsViewModelTests
     // Given
     FakeOpenSystem openSystem = SystemWithPlanOpen();
     openSystem.ListedThreads = new[] { Listed("t-1"), Listed("t-2") };
-    PlanCommentsViewModel comments = new PlanCommentsViewModel(openSystem, InlineActivity(), thread => { });
+    PlanCommentsViewModel comments = new PlanCommentsViewModel(openSystem, InlineActivity(), (thread, way) => { }, () => CodeGrouping.Namespace);
 
     // When
     await comments.Reload();
@@ -64,7 +64,7 @@ public class PlanCommentsViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
-    PlanCommentsViewModel comments = new PlanCommentsViewModel(openSystem, InlineActivity(), thread => { });
+    PlanCommentsViewModel comments = new PlanCommentsViewModel(openSystem, InlineActivity(), (thread, way) => { }, () => CodeGrouping.Namespace);
 
     // When
     await comments.Reload();
@@ -79,7 +79,7 @@ public class PlanCommentsViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = SystemWithPlanOpen();
-    PlanCommentsViewModel comments = new PlanCommentsViewModel(openSystem, InlineActivity(), thread => { });
+    PlanCommentsViewModel comments = new PlanCommentsViewModel(openSystem, InlineActivity(), (thread, way) => { }, () => CodeGrouping.Namespace);
 
     // When
     await comments.Reload();
@@ -95,7 +95,7 @@ public class PlanCommentsViewModelTests
     // Given
     FakeOpenSystem openSystem = SystemWithPlanOpen();
     HeldBackgroundRunner runner = new HeldBackgroundRunner();
-    PlanCommentsViewModel comments = new PlanCommentsViewModel(openSystem, new MapActivity(runner), thread => { });
+    PlanCommentsViewModel comments = new PlanCommentsViewModel(openSystem, new MapActivity(runner), (thread, way) => { }, () => CodeGrouping.Namespace);
     Task olderRead = comments.Reload();
     Task newerRead = comments.Reload();
 
@@ -119,7 +119,7 @@ public class PlanCommentsViewModelTests
     ListedThreadDto listed = Listed("t-1");
     openSystem.ListedThreads = new[] { listed };
     List<ListedThreadDto> shown = new List<ListedThreadDto>();
-    PlanCommentsViewModel comments = new PlanCommentsViewModel(openSystem, InlineActivity(), shown.Add);
+    PlanCommentsViewModel comments = new PlanCommentsViewModel(openSystem, InlineActivity(), (thread, way) => shown.Add(thread), () => CodeGrouping.Namespace);
     await comments.Reload();
 
     // When
@@ -127,6 +127,24 @@ public class PlanCommentsViewModelTests
 
     // Then
     Assert.Equal(new[] { listed }, shown);
+  }
+
+  [Fact]
+  public async Task ShowThread_InNewTab_OpensThreadThere()
+  {
+    // Given
+    FakeOpenSystem openSystem = SystemWithPlanOpen();
+    ListedThreadDto listed = Listed("t-1");
+    openSystem.ListedThreads = new[] { listed };
+    List<(ListedThreadDto Thread, OpenWay Way)> shown = new List<(ListedThreadDto Thread, OpenWay Way)>();
+    PlanCommentsViewModel comments = new PlanCommentsViewModel(openSystem, InlineActivity(), (thread, way) => shown.Add((thread, way)), () => CodeGrouping.Namespace);
+    await comments.Reload();
+
+    // When
+    comments.Rows[0].ShowInCommand.Execute(OpenWay.NewTabBehind);
+
+    // Then
+    Assert.Equal((listed, OpenWay.NewTabBehind), Assert.Single(shown));
   }
 
   internal static ListedThreadDto Listed(string threadId)
@@ -140,7 +158,7 @@ public class PlanCommentsViewModelTests
     return new ListedThreadDto(thread, new[] { named }, null, showsIn);
   }
 
-  internal static PlanCommentsViewModel CommentsOf(IOpenSystem openSystem) => new PlanCommentsViewModel(openSystem, InlineActivity(), thread => { });
+  internal static PlanCommentsViewModel CommentsOf(IOpenSystem openSystem) => new PlanCommentsViewModel(openSystem, InlineActivity(), (thread, way) => { }, () => CodeGrouping.Namespace);
 
   private static MapActivity InlineActivity() => new MapActivity(new InlineBackgroundRunner());
 

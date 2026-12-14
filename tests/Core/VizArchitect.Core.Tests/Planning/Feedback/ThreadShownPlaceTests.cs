@@ -34,6 +34,21 @@ public class ThreadShownPlaceTests
   }
 
   [Fact]
+  public void For_ATypeTarget_InAFolderView_IsItsFile()
+  {
+    // Given
+    SoftwareSystem system = CodeMapBuilderTests.SystemWithApiCode();
+    ThreadPlace place = ThreadPlace.OnItems(new[] { NoteTarget.ForItem(Order) });
+    PlanItemRef orderFile = PlanItemRef.ForCode(ItemKind.CodeFile, Api, CodeKey.Parse("file:Orders/Order.cs"));
+
+    // When
+    PlanItemRef? shownIn = ThreadShownPlace.For(place, system, CodeGrouping.Folder);
+
+    // Then
+    Assert.Equal(orderFile, shownIn);
+  }
+
+  [Fact]
   public void For_AComponentTarget_IsTheSystem()
   {
     // Given

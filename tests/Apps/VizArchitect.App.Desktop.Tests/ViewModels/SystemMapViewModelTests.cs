@@ -162,6 +162,212 @@ public class SystemMapViewModelTests
   }
 
   [Fact]
+  public void GoBack_WithNewTab_OpensBackPlaceInNewTab()
+  {
+    // Given
+    SystemMapViewModel map = MapWithOrdersAndBilling(out ItemId ordersId, out _);
+    MapLevelViewModel systemLevel = map.Level;
+    map.OpenComponent(ordersId);
+    MapLevelViewModel ordersLevel = map.Level;
+    MapTabViewModel origin = map.Tabs.Active;
+
+    // When
+    map.GoBackInCommand.Execute(OpenWay.NewTabInFront);
+
+    // Then
+    Assert.Equal(new[] { origin, map.Tabs.Active }, map.Tabs.Tabs);
+    Assert.Same(systemLevel, map.Level);
+    Assert.Same(ordersLevel, origin.Current?.Level);
+    Assert.True(map.Tabs.Active.History.CanGoForward);
+  }
+
+  [Fact]
+  public void GoBack_UsesActiveTabsHistoryOnly()
+  {
+    // Given
+    SystemMapViewModel map = MapWithOrdersAndBilling(out ItemId ordersId, out ItemId billingId);
+    MapTabViewModel first = map.Tabs.Active;
+    map.OpenComponent(ordersId);
+    map.Navigator.Open(MapPlace.World, OpenWay.NewTabInFront);
+    map.Show(MapPlace.ForComponent(billingId));
+    map.ShowTab(first);
+
+    // When
+    map.GoBackCommand.Execute(null);
+
+    // Then
+    Assert.IsType<SystemLevelViewModel>(map.Level);
+    Assert.DoesNotContain(map.BackPlaces, place => place.Name == "Billing");
+    Assert.False(map.GoBackCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public void ComponentRemoved_InactiveTabOnIt_MovesToSystemLevelAndRenames()
+  {
+    // Given
+    SystemMapViewModel map = MapWithOrdersAndBilling(out ItemId ordersId, out _);
+    MapTabViewModel first = map.Tabs.Active;
+    map.OpenComponent(ordersId);
+    map.Navigator.Open(MapPlace.World, OpenWay.NewTabInFront);
+
+    // When
+    ((FakeOpenSystem)map.OpenSystem).RemoveComponent(ordersId);
+
+    // Then
+    Assert.IsType<SystemLevelViewModel>(first.Current?.Level);
+    Assert.Equal("Shop", first.Name);
+    Assert.IsType<WorldLevelViewModel>(map.Level);
+    map.ShowTab(first);
+    Assert.IsType<SystemLevelViewModel>(map.Level);
+    Assert.False(map.GoBackCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public void ApplyViewState_CopiesViewChoicesGroupingAndLevels()
+  {
+    // Given
+    SystemMapViewModel source = MapWithOrdersAndBilling(out ItemId ordersId, out _);
+    source.ShowsPlatformLibraries = true;
+    source.ShowsExternalPackages = false;
+    source.ShowsOtherBuildUnits = false;
+    source.LayoutOrientation = LayoutOrientation.LeftToRight;
+    source.Grouping = CodeGrouping.Folder;
+    source.ToggleDiffsOnly();
+    source.HideAllLabelsCommand.Execute(null);
+    source.Level.Selection.Replace(source.Level.Boxes.Single(box => box.Key == ordersId.Value));
+    source.Level.HideCommand.Execute(null);
+    SystemMapViewModel copy = new SystemMapViewModel(source.OpenSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+
+    // When
+    copy.ApplyViewState(source.ViewStateCopy());
+
+    // Then
+    Assert.True(copy.ShowsPlatformLibraries);
+    Assert.False(copy.ShowsExternalPackages);
+    Assert.False(copy.ShowsOtherBuildUnits);
+    Assert.Equal(LayoutOrientation.LeftToRight, copy.LayoutOrientation);
+    Assert.Equal(CodeGrouping.Folder, copy.Grouping);
+    Assert.True(copy.IsDiffsOnly);
+    Assert.Equal(source.HiddenLabelPatterns, copy.HiddenLabelPatterns);
+    Assert.Equal(new[] { "Orders" }, copy.Level.HiddenBoxes.Select(box => box.Name));
+  }
+
+  [Fact]
+  public void ApplyViewState_CopiesChangeListWidthCollapsedAndHidden()
+  {
+    // Given
+    SystemMapViewModel source = MapWithOrdersAndBilling(out _, out _);
+    source.PlanChanges.Width = 420;
+    source.PlanChanges.IsCollapsed = true;
+    source.PlanChanges.HideCommand.Execute(null);
+    SystemMapViewModel copy = new SystemMapViewModel(source.OpenSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    double startingWidth = copy.PlanChanges.Width;
+
+    // When
+    copy.ApplyViewState(source.ViewStateCopy());
+
+    // Then
+    Assert.Equal(280, startingWidth);
+    Assert.Equal(420, copy.PlanChanges.Width);
+    Assert.True(copy.PlanChanges.IsCollapsed);
+    Assert.True(copy.PlanChanges.IsHidden);
+  }
+
+  [Fact]
+  public void AfterCopy_ChangingOneWindowLeavesTheOther()
+  {
+    // Given
+    SystemMapViewModel source = MapWithOrdersAndBilling(out ItemId ordersId, out ItemId billingId);
+    SystemMapViewModel copy = new SystemMapViewModel(source.OpenSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    copy.ApplyViewState(source.ViewStateCopy());
+
+    // When
+    source.Grouping = CodeGrouping.Folder;
+    source.Level.Selection.Replace(source.Level.Boxes.Single(box => box.Key == ordersId.Value));
+    source.Level.HideCommand.Execute(null);
+
+    // Then
+    Assert.Equal(CodeGrouping.Namespace, copy.Grouping);
+    Assert.Empty(copy.Level.HiddenBoxes);
+    Assert.Equal(2, copy.Level.Boxes.Count);
+  }
+
+  [Fact]
+  public void ShowTab_RestoresThatTabsSelectionAndView()
+  {
+    // Given
+    SystemMapViewModel map = MapWithOrdersAndBilling(out ItemId ordersId, out _);
+    MapTabViewModel first = map.Tabs.Active;
+    MapViewSpot spot = new MapViewSpot(1.5, 20, 30);
+    map.Level.Select(ordersId.Value);
+    map.Level.NoteView(spot);
+    map.Navigator.Open(MapPlace.World, OpenWay.NewTabInFront);
+    map.Level.Selection.Clear();
+
+    // When
+    map.ShowTab(first);
+
+    // Then
+    Assert.IsType<SystemLevelViewModel>(map.Level);
+    Assert.Equal(ordersId.Value, map.Level.Selection.SingleBox?.Key);
+    Assert.Equal(spot, map.Level.PendingView);
+  }
+
+  [Fact]
+  public void ShowTab_SamePlaceInTwoTabs_EachKeepsItsOwnView()
+  {
+    // Given
+    SystemMapViewModel map = MapWithOrdersAndBilling(out _, out _);
+    MapTabViewModel first = map.Tabs.Active;
+    MapViewSpot firstSpot = new MapViewSpot(1, 0, 0);
+    MapViewSpot secondSpot = new MapViewSpot(2, 50, 60);
+    map.Level.NoteView(firstSpot);
+    map.Navigator.OpenCurrent(OpenWay.NewTabInFront);
+    map.Level.NoteView(secondSpot);
+
+    // When
+    map.ShowTab(first);
+
+    // Then
+    Assert.Equal(firstSpot, map.Level.PendingView);
+    Assert.Equal(secondSpot, map.Tabs.Tabs[1].Current?.View);
+  }
+
+  [Fact]
+  public void Breadcrumb_OpenInNewTab_OpensThatLevel()
+  {
+    // Given
+    SystemMapViewModel map = MapWithOrdersAndBilling(out ItemId ordersId, out _);
+    map.OpenComponent(ordersId);
+    MapTabViewModel origin = map.Tabs.Active;
+
+    // When
+    map.Breadcrumbs[1].OpenInCommand.Execute(OpenWay.NewTabInFront);
+
+    // Then
+    Assert.Equal(2, map.Tabs.Tabs.Count);
+    Assert.NotSame(origin, map.Tabs.Active);
+    Assert.IsType<SystemLevelViewModel>(map.Level);
+  }
+
+  [Fact]
+  public void JumpTo_FoundItemInNewTab_SelectsItThere()
+  {
+    // Given
+    SystemMapViewModel map = MapWithOrdersAndBilling(out ItemId ordersId, out _);
+    map.OpenComponent(ordersId);
+    FoundItemDto found = new FoundItemDto("Billing", "component", Array.Empty<string>(), FoundPlace.ElsewhereInSystem, null, ItemId.Parse("billing"), null);
+
+    // When
+    map.JumpTo(found, OpenWay.NewTabInFront);
+
+    // Then
+    Assert.Equal(2, map.Tabs.Tabs.Count);
+    Assert.IsType<SystemLevelViewModel>(map.Level);
+    Assert.Equal("billing", map.Level.Selection.SingleBox?.Key);
+  }
+
+  [Fact]
   public void GoForward_AfterGoBack_ShowsTheComponentAgain()
   {
     // Given
@@ -1286,6 +1492,35 @@ public class SystemMapViewModelTests
   }
 
   [Fact]
+  public void NewMap_StartsAtStartingGrouping()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    openSystem.StartWithGrouping(CodeGrouping.Folder);
+
+    // When
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+
+    // Then
+    Assert.Equal(CodeGrouping.Folder, map.Grouping);
+  }
+
+  [Fact]
+  public void CodeLevel_SendsWindowGroupingInRequest()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.Grouping = CodeGrouping.Folder;
+
+    // When
+    map.OpenCode(ApiScope());
+
+    // Then
+    Assert.Equal(CodeGrouping.Folder, openSystem.CodeMapRequests[^1].Grouping);
+  }
+
+  [Fact]
   public void GroupingChange_LevelOnANamespace_GoesToItsBuildUnit()
   {
     // Given
@@ -1296,7 +1531,7 @@ public class SystemMapViewModelTests
     map.OpenCode(namespaceScope);
 
     // When
-    openSystem.SetCodeGrouping(CodeGrouping.Folder);
+    map.Grouping = CodeGrouping.Folder;
 
     // Then
     Assert.Equal(ApiScope(), Assert.IsType<CodeLevelViewModel>(map.Level).Scope);
@@ -1435,7 +1670,7 @@ public class SystemMapViewModelTests
     CodeScopeRef namespaceScope = CodeScopeRef.ForBox(CodeBoxRef.ForNode(api, CodeKey.Parse("N:Shop")));
     SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     map.OpenCode(namespaceScope);
-    openSystem.SetCodeGrouping(CodeGrouping.Folder);
+    map.Grouping = CodeGrouping.Folder;
     int requestsAfterClose = openSystem.CodeMapRequests.Count;
 
     // When

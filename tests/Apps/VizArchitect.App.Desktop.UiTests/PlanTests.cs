@@ -255,12 +255,27 @@ public class PlanTests
   {
     FakeSystemSessions sessions = new FakeSystemSessions();
     sessions.PutSystem(SystemFile, openSystem);
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    MainWindowViewModel viewModel = new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     dialogs.AnswerSystemFileToOpen(SystemFile);
     window.FindControl<MenuItem>(MainWindow.OpenSystemMenuItemName)!.Command!.Execute(null);
     Dispatcher.UIThread.RunJobs();
     return window;
+  }
+
+  [AvaloniaFact]
+  public void PlanSubmenu_IsUnderFile()
+  {
+    // Given
+    MainWindowViewModel viewModel = new AppSessionViewModel(new FakeSystemSessions(), new ScriptedDialogService(), new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
+
+    // When
+    MainWindow window = new MainWindow(viewModel);
+
+    // Then
+    MenuItem fileMenu = window.FindControl<MenuItem>(MainWindow.FileMenuName)!;
+    MenuItem planMenu = window.FindControl<MenuItem>(MainWindow.PlanMenuName)!;
+    Assert.Same(fileMenu, planMenu.Parent);
   }
 }

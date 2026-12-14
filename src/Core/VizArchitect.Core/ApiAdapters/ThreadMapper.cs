@@ -2,6 +2,7 @@ using VizArchitect.Core.Api;
 using VizArchitect.Core.Planning;
 using VizArchitect.Core.Planning.Feedback;
 using VizArchitect.Core.Systems;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.ApiAdapters;
 
@@ -64,12 +65,13 @@ public static class ThreadMapper
   /// <param name="thread">The thread, with only the targets found now.</param>
   /// <param name="appAuthor">This app's author, to mark its own notes.</param>
   /// <param name="shown">The system as the plan shows it.</param>
-  public static ListedThreadDto ListedOf(NoteThread thread, NoteAuthor appAuthor, SoftwareSystem shown)
+  /// <param name="grouping">How build units' code is grouped, for the view it shows in.</param>
+  public static ListedThreadDto ListedOf(NoteThread thread, NoteAuthor appAuthor, SoftwareSystem shown, CodeGrouping grouping)
   {
     ThreadDto dto = ThreadOf(thread, appAuthor);
     List<NamedTargetDto> targets = thread.Place.Targets.Select(target => NamedTargetOf(target, shown)).ToList();
     string? insideName = thread.Place.Inside is null ? null : PlanItemNames.Of(thread.Place.Inside, shown);
-    ThreadViewRef showsIn = ViewOf(ThreadShownPlace.For(thread.Place, shown));
+    ThreadViewRef showsIn = ViewOf(ThreadShownPlace.For(thread.Place, shown, grouping), grouping);
     return new ListedThreadDto(dto, targets, insideName, showsIn);
   }
 
@@ -136,15 +138,15 @@ public static class ThreadMapper
     return new NamedTargetDto(targetRef, name, null);
   }
 
-  private static ThreadViewRef ViewOf(Planning.PlanItemRef? scope)
+  private static ThreadViewRef ViewOf(Planning.PlanItemRef? scope, CodeGrouping grouping)
   {
     if (scope is null)
     {
-      return new ThreadViewRef(null);
+      return new ThreadViewRef(null, grouping);
     }
 
     Api.PlanItemRef scopeRef = PlanMapper.ToRef(scope);
-    return new ThreadViewRef(scopeRef);
+    return new ThreadViewRef(scopeRef, grouping);
   }
 
   private static NoteDto NoteOf(Note note, NoteAuthor appAuthor)

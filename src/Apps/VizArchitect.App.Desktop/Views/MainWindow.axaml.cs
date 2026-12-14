@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Notifications;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.ViewModels;
 
 namespace VizArchitect.App.Desktop.Views;
@@ -28,8 +29,14 @@ public partial class MainWindow : Window
   /// <summary>The name of the File → Exit menu item.</summary>
   public const string ExitMenuItemName = "ExitMenuItem";
 
+  /// <summary>The name of the File menu.</summary>
+  public const string FileMenuName = "FileMenu";
+
   /// <summary>The name of the Edit menu.</summary>
   public const string EditMenuName = "EditMenu";
+
+  /// <summary>The name of the Edit → Edit System… menu item.</summary>
+  public const string EditSystemMenuItemName = "EditSystemMenuItem";
 
   /// <summary>The name of the Edit → Edit System Code Location menu item.</summary>
   public const string EditSystemCodeLocationMenuItemName = "EditSystemCodeLocationMenuItem";
@@ -49,11 +56,17 @@ public partial class MainWindow : Window
   /// <summary>The name of the map of the open system.</summary>
   public const string MapViewName = "MapView";
 
+  /// <summary>The name of the tab bar under the menus.</summary>
+  public const string TabBarName = "TabBar";
+
   /// <summary>The name of the Edit menu's Refresh All Code item.</summary>
   public const string RefreshAllCodeMenuItemName = "RefreshAllCodeMenuItem";
 
   /// <summary>The name of the View menu.</summary>
   public const string ViewMenuName = "ViewMenu";
+
+  /// <summary>The name of View → Add New Window.</summary>
+  public const string AddNewWindowMenuItemName = "AddNewWindowMenuItem";
 
   /// <summary>The name of the View menu's Show External Packages item.</summary>
   public const string ShowExternalPackagesMenuItemName = "ShowExternalPackagesMenuItem";
@@ -129,11 +142,23 @@ public partial class MainWindow : Window
 
   private readonly MainWindowViewModel viewModel;
   private bool isCloseConfirmed;
+  private readonly List<MainWindow> openedWindows = new List<MainWindow>();
+  private readonly TabDragCoordinator? dragCoordinator;
 
   /// <summary>
   /// The area in the window's corner where toasts that confirm a change stack.
   /// </summary>
   public WindowNotificationManager Toasts => ToastArea;
+
+  /// <summary>
+  /// The window's tab bar.
+  /// </summary>
+  public MapTabBar TabStrip => TabBar;
+
+  /// <summary>
+  /// The windows opened after this one, for the primary window, which opens them all.
+  /// </summary>
+  public IReadOnlyList<MainWindow> OpenedWindows => openedWindows;
 
   /// <summary>
   /// Creates the window for its view model.
@@ -145,8 +170,20 @@ public partial class MainWindow : Window
     this.viewModel = viewModel;
     DataContext = viewModel;
     SetMenuShortcuts(viewModel);
-    viewModel.CloseRequested += OnCloseRequested;
-    viewModel.BringToFrontRequested += OnBringToFrontRequested;
+    SetTabShortcuts(viewModel);
+    viewModel.Session.CloseRequested += OnCloseRequested;
+    if (viewModel.IsPrimary)
+    {
+      viewModel.Session.BringToFrontRequested += OnBringToFrontRequested;
+      viewModel.Session.WindowOpened += OnWindowOpened;
+      dragCoordinator = new TabDragCoordinator(viewModel.Session);
+      dragCoordinator.Register(this);
+    }
+
+    viewModel.Session.WindowClosed += OnWindowClosed;
+    Closed += OnClosed;
+    Activated += (sender, args) => viewModel.NoteActivated();
+
     Opened += OnOpened;
     Closing += OnClosing;
     AddHandler(PointerPressedEvent, OnPointerPressedAnywhere, RoutingStrategies.Tunnel);
@@ -158,25 +195,41 @@ public partial class MainWindow : Window
   private void SetMenuShortcuts(MainWindowViewModel viewModel)
   {
     KeyModifiers commandModifiers = PlatformKeys.CommandModifiers();
-    SetShortcut(NewSystemMenuItem, new KeyGesture(Key.N, commandModifiers), viewModel.NewSystemCommand);
-    SetShortcut(OpenSystemMenuItem, new KeyGesture(Key.O, commandModifiers), viewModel.OpenSystemCommand);
-    SetShortcut(SaveMenuItem, new KeyGesture(Key.S, commandModifiers), viewModel.SaveCommand);
-    SetShortcut(SavePlanAsMenuItem, new KeyGesture(Key.S, commandModifiers | KeyModifiers.Alt), viewModel.SavePlanAsCommand);
+    SetShortcut(NewSystemMenuItem, new KeyGesture(Key.N, commandModifiers), viewModel.Session.NewSystemCommand);
+    SetShortcut(OpenSystemMenuItem, new KeyGesture(Key.O, commandModifiers), viewModel.Session.OpenSystemCommand);
+    SetShortcut(SaveMenuItem, new KeyGesture(Key.S, commandModifiers), viewModel.Session.SaveCommand);
+    SetShortcut(SavePlanAsMenuItem, new KeyGesture(Key.S, commandModifiers | KeyModifiers.Alt), viewModel.Session.SavePlanAsCommand);
 
     SetShortcut(
       EditSystemCodeLocationMenuItem,
       new KeyGesture(Key.L, commandModifiers | KeyModifiers.Shift),
-      viewModel.EditSystemCodeLocationCommand);
+      viewModel.Session.EditSystemCodeLocationCommand);
 
-    SetShortcut(RefreshAllCodeMenuItem, new KeyGesture(Key.R, commandModifiers), viewModel.RefreshAllCodeCommand);
+    SetShortcut(RefreshAllCodeMenuItem, new KeyGesture(Key.R, commandModifiers), viewModel.Session.RefreshAllCodeCommand);
     SetShortcut(FitToViewMenuItem, new KeyGesture(Key.D0, commandModifiers), viewModel.FitToViewCommand);
     SetShortcut(ResetLayoutMenuItem, new KeyGesture(Key.L, commandModifiers), viewModel.ResetLayoutCommand);
+    AddNewWindowMenuItem.InputGesture = new KeyGesture(Key.N, commandModifiers | KeyModifiers.Shift);
+  }
+
+  // Tab shortcuts have no menu item, as in a web browser: Ctrl+T opens a new tab.
+  private void SetTabShortcuts(MainWindowViewModel viewModel)
+  {
+    KeyModifiers commandModifiers = PlatformKeys.CommandModifiers();
+    AddKeyBinding(new KeyGesture(Key.T, commandModifiers), viewModel.NewTabCommand);
+    AddKeyBinding(new KeyGesture(Key.W, commandModifiers), viewModel.CloseTabCommand);
+    AddKeyBinding(new KeyGesture(Key.F4, KeyModifiers.Control), viewModel.CloseTabCommand);
+    AddKeyBinding(new KeyGesture(Key.N, commandModifiers | KeyModifiers.Shift), viewModel.NewWindowCommand);
+    AddKeyBinding(new KeyGesture(Key.W, commandModifiers | KeyModifiers.Shift), viewModel.CloseWindowCommand);
   }
 
   private void SetShortcut(MenuItem menuItem, KeyGesture gesture, ICommand command)
   {
     menuItem.InputGesture = gesture;
+    AddKeyBinding(gesture, command);
+  }
 
+  private void AddKeyBinding(KeyGesture gesture, ICommand command)
+  {
     KeyBinding binding = new KeyBinding();
     binding.Gesture = gesture;
     binding.Command = command;
@@ -187,8 +240,47 @@ public partial class MainWindow : Window
   // has the window as its owner.
   private async void OnOpened(object? sender, EventArgs args)
   {
-    await viewModel.OpenStartupFile();
+    await viewModel.Session.OpenStartupFile();
   }
+
+  // A window opened from any window: the primary shows it, its boxes where the window it was
+  // opened from put them.
+  private void OnWindowOpened(object? sender, WindowOpenedEventArgs args)
+  {
+    MainWindow window = new MainWindow(args.Window);
+    MainWindow from = openedWindows.Prepend(this).First(candidate => candidate.viewModel == args.From);
+    SystemMapViewModel sourceMap = args.From.Map!;
+    SystemMapViewModel openedMap = args.Window.Map!;
+    window.Canvas.CopyLayoutFrom(from.Canvas, level => openedMap.LevelFor(sourceMap.PlaceOf(level)));
+    openedWindows.Add(window);
+    dragCoordinator!.Register(window);
+    window.Show();
+  }
+
+  // A window other than the primary closed, from its key, its last tab or its X: the primary
+  // forgets it, and the window itself closes if it isn't closing already.
+  private void OnWindowClosed(object? sender, MainWindowViewModel closed)
+  {
+    openedWindows.RemoveAll(window => window.viewModel == closed);
+    dragCoordinator?.Unregister(closed);
+    if (closed == viewModel && !isCloseConfirmed)
+    {
+      isCloseConfirmed = true;
+      Close();
+    }
+  }
+
+  // A closed window stops following the session.
+  private void OnClosed(object? sender, EventArgs args)
+  {
+    viewModel.Session.CloseRequested -= OnCloseRequested;
+    viewModel.Session.BringToFrontRequested -= OnBringToFrontRequested;
+    viewModel.Session.WindowOpened -= OnWindowOpened;
+    viewModel.Session.WindowClosed -= OnWindowClosed;
+  }
+
+  // The map's canvas, inside the map view.
+  private MapCanvas Canvas => MapView.FindControl<MapCanvas>(SystemMapView.CanvasName)!;
 
   private void OnCloseRequested(object? sender, EventArgs args)
   {
@@ -208,9 +300,6 @@ public partial class MainWindow : Window
     Activate();
   }
 
-  // Closing can't wait for the user's answer, so it's cancelled, and the window closes again
-  // once the unsaved-work question says it may. Then the open system is closed, letting go of its
-  // edit lock.
   // The mouse's back and forward buttons move through the map's history from anywhere in the
   // window, as in a web browser. Tunneling sees them before the map takes the press.
   private void OnPointerPressedAnywhere(object? sender, PointerPressedEventArgs args)
@@ -235,22 +324,24 @@ public partial class MainWindow : Window
     args.Handled = true;
   }
 
+  // A window other than the primary closes on its own, never asking. The primary's X is the app's
+  // exit: closing can't wait for the unsaved-work answer, so it's cancelled, and once the answer
+  // says it may, the session closes every window and the system, letting go of its edit lock.
   private async void OnClosing(object? sender, WindowClosingEventArgs args)
   {
     if (isCloseConfirmed)
     {
-      viewModel.CloseOpenSystem();
+      return;
+    }
+
+    if (!viewModel.IsPrimary)
+    {
+      isCloseConfirmed = true;
+      viewModel.Session.CloseWindow(viewModel);
       return;
     }
 
     args.Cancel = true;
-    bool canClose = await viewModel.ConfirmClose();
-    if (!canClose)
-    {
-      return;
-    }
-
-    isCloseConfirmed = true;
-    Close();
+    await viewModel.Session.ConfirmExit();
   }
 }

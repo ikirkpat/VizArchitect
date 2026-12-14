@@ -226,6 +226,23 @@ public class OverlayMergeTests
   }
 
   [Fact]
+  public void HasNodeNamedLike_MatchesFolderParent()
+  {
+    // Given
+    PlanEntry added = PlanEntry.For(
+      PlanItemRef.ForCode(ItemKind.Type, Api, CodeKey.Parse("T:Planned.Order")),
+      PlanEntryChange.Added,
+      Fields((PlanFields.Name, "Order"), (PlanFields.KindLabel, "«class»"), (PlanFields.Parent, "file:Orders/Order.cs")));
+
+    // When
+    PlannedSystem planned = OverlayMerge.Build(CodeMaps.CodeMapBuilderTests.SystemWithApiCode(), PlanWith(added));
+
+    // Then
+    PlanFlag flag = Assert.Single(planned.Flags);
+    Assert.Equal(OverlayMerge.AlreadyInCodeReason, flag.Reason);
+  }
+
+  [Fact]
   public void Build_AnAddedMemberTheCodeHasUnderAnotherKey_IsFlaggedAlreadyInCode()
   {
     // Given

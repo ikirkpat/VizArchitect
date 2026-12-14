@@ -122,7 +122,8 @@ written in (with the folder chain added); a nested type has its holding type as 
 has its type as both. A type split over several files goes under the first of them by path order.
 `SymbolReader.AddNamespaceChain` and `MemberNode` are shared with `TargetResolver` for package
 nodes. `SymbolReader` also gives each type and member its `Spot`: the type's first file by path
-order and the line of its name there, and a member's own file and line.
+order and the line of its name there, and a member's own file and line. Its natural grouping
+(`CSharpCodeAdapter.NaturalGrouping`) is by namespace.
 
 ## Far ends are placed by assembly
 

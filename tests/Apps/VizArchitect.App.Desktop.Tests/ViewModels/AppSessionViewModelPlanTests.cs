@@ -8,7 +8,7 @@ using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.Tests.ViewModels;
 
-public class MainWindowViewModelPlanTests
+public class AppSessionViewModelPlanTests
 {
   private const string FolderPath = "/systems/shop";
   private static readonly ItemId PlanId = ItemId.Parse("add-payments");
@@ -21,7 +21,7 @@ public class MainWindowViewModelPlanTests
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, false);
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
     PlanDialogViewModel? shown = null;
     dialogs.AnswerDialog(dialogViewModel =>
     {
@@ -49,7 +49,7 @@ public class MainWindowViewModelPlanTests
     openSystem.StartWithPlans(Payments);
 
     // When
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
 
     // Then
     Assert.False(viewModel.EditPlanCommand.CanExecute(null));
@@ -65,7 +65,7 @@ public class MainWindowViewModelPlanTests
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, false);
     openSystem.StartWithPlans(Payments);
     openSystem.OpenPlanId = PlanId;
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
     dialogs.AnswerConfirm(true);
 
     // When
@@ -85,7 +85,7 @@ public class MainWindowViewModelPlanTests
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, false);
     openSystem.StartWithPlans(Payments);
     openSystem.OpenPlanId = PlanId;
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
     dialogs.AnswerConfirm(false);
 
     // When
@@ -104,7 +104,7 @@ public class MainWindowViewModelPlanTests
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
     openSystem.StartWithPlans(Payments);
     openSystem.OpenPlanId = PlanId;
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
     dialogs.AnswerConfirm(true);
 
     // When
@@ -122,7 +122,7 @@ public class MainWindowViewModelPlanTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, true);
     openSystem.StartWithPlans(Payments);
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
     OpenPlanDialogViewModel? shown = null;
     dialogs.AnswerDialog(dialogViewModel =>
     {
@@ -150,7 +150,7 @@ public class MainWindowViewModelPlanTests
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, true);
     openSystem.StartWithPlans(Payments);
     openSystem.PutPlanFile("/archive/refunds.vap", Payments with { Id = ItemId.Parse("refunds"), Title = "Refunds" });
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
     dialogs.AnswerPlanFileToOpen("/archive/refunds.vap");
     dialogs.AnswerDialog(dialogViewModel =>
     {
@@ -176,7 +176,7 @@ public class MainWindowViewModelPlanTests
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, false);
 
     // When
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
 
     // Then
     Assert.Empty(openSystem.Plans);
@@ -192,7 +192,7 @@ public class MainWindowViewModelPlanTests
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, true);
     openSystem.StartWithPlans(Payments);
     openSystem.PutPlanFile("/archive/refunds.vap", Payments with { Id = ItemId.Parse("refunds"), Title = "Refunds" });
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs, runningApp);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs, runningApp);
     dialogs.AnswerUnsaved(UnsavedChoice.Save);
     int frontRequests = 0;
     viewModel.BringToFrontRequested += (sender, args) => frontRequests++;
@@ -215,7 +215,7 @@ public class MainWindowViewModelPlanTests
     ScriptedRunningApp runningApp = new ScriptedRunningApp();
     FakeSystemSessions sessions = new FakeSystemSessions();
     sessions.PutPlanFile("/archive/refunds.vap", new PlanFileDto(FolderPath + "/shop.vas", ItemId.Parse("refunds"), "Refunds", true));
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), null, null, runningApp);
+    AppSessionViewModel viewModel = new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), null, null, runningApp);
     PlanSystemDialogViewModel? asked = null;
     dialogs.AnswerDialog(dialogViewModel =>
     {
@@ -229,7 +229,7 @@ public class MainWindowViewModelPlanTests
 
     // Then
     Assert.Equal("Refunds", asked?.PlanTitle);
-    Assert.Null(viewModel.Map);
+    Assert.Null(viewModel.Primary.Map);
   }
 
   [Fact]
@@ -243,7 +243,7 @@ public class MainWindowViewModelPlanTests
     FakeSystemSessions sessions = new FakeSystemSessions();
     sessions.PutSystem(FolderPath + "/shop.vas", openSystem);
     sessions.HoldOpens();
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), null, null, runningApp);
+    AppSessionViewModel viewModel = new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), null, null, runningApp);
     dialogs.AnswerSystemFileToOpen(FolderPath + "/shop.vas");
     Task opening = viewModel.OpenSystemCommand.ExecuteAsync(null);
 
@@ -268,7 +268,7 @@ public class MainWindowViewModelPlanTests
     openSystem.StartWithPlans(Payments);
     openSystem.OpenPlanId = PlanId;
     HeldBackgroundRunner runner = new HeldBackgroundRunner();
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs, runner: runner);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs, runner: runner);
 
     // When
     Task closing = viewModel.ClosePlanCommand.ExecuteAsync(null);
@@ -289,7 +289,7 @@ public class MainWindowViewModelPlanTests
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, true);
     openSystem.StartWithPlans(Payments);
     openSystem.OpenPlanId = PlanId;
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
     dialogs.AnswerUnsaved(UnsavedChoice.Discard);
 
     // When
@@ -309,7 +309,7 @@ public class MainWindowViewModelPlanTests
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, true);
     openSystem.StartWithPlans(Payments);
     openSystem.OpenPlanId = PlanId;
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
     dialogs.AnswerUnsaved(UnsavedChoice.Cancel);
 
     // When
@@ -328,7 +328,7 @@ public class MainWindowViewModelPlanTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, true);
     openSystem.StartWithPlans(Payments);
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
     dialogs.AnswerDialog(dialogViewModel =>
     {
       OpenPlanDialogViewModel dialog = (OpenPlanDialogViewModel)dialogViewModel;
@@ -352,7 +352,7 @@ public class MainWindowViewModelPlanTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, false);
     openSystem.StartWithPlans(Payments);
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
     List<string?> changed = new List<string?>();
     viewModel.PropertyChanged += (sender, args) => changed.Add(args.PropertyName);
 
@@ -360,8 +360,8 @@ public class MainWindowViewModelPlanTests
     openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId));
 
     // Then
-    Assert.Contains(nameof(MainWindowViewModel.Title), changed);
-    Assert.Contains(nameof(MainWindowViewModel.IsPlanOpen), changed);
+    Assert.Contains(nameof(AppSessionViewModel.Title), changed);
+    Assert.Contains(nameof(AppSessionViewModel.IsPlanOpen), changed);
     Assert.Contains("Add payments", viewModel.Title);
   }
 
@@ -374,7 +374,7 @@ public class MainWindowViewModelPlanTests
     openSystem.StartWithPlans(Payments);
     openSystem.OpenPlanId = PlanId;
     openSystem.PlanChanges = new[] { SystemChange() };
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
 
     // When
     openSystem.LockBy(EditLockHolder.CliSession, StartedAt);
@@ -385,7 +385,7 @@ public class MainWindowViewModelPlanTests
     Assert.False(viewModel.DeletePlanCommand.CanExecute(null));
     Assert.True(viewModel.OpenPlanCommand.CanExecute(null));
     Assert.True(viewModel.ClosePlanCommand.CanExecute(null));
-    SystemMapViewModel map = viewModel.Map!;
+    SystemMapViewModel map = viewModel.Primary.Map!;
     Assert.False(map.Palette.IsShown);
     Assert.False(map.Details.ApplyCommand.CanExecute(null));
     Assert.False(Assert.Single(map.PlanChanges.Items).RevertCommand.CanExecute(null));
@@ -399,16 +399,16 @@ public class MainWindowViewModelPlanTests
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, false);
     openSystem.StartWithPlans(Payments);
     openSystem.OpenPlanId = PlanId;
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs);
-    bool isOnAtFirst = viewModel.IsDiffsOnly;
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    bool isOnAtFirst = viewModel.Primary.IsDiffsOnly;
 
     // When
-    viewModel.ToggleDiffsOnlyCommand.Execute(null);
+    viewModel.Primary.ToggleDiffsOnlyCommand.Execute(null);
 
     // Then
     Assert.False(isOnAtFirst);
-    Assert.True(viewModel.IsDiffsOnly);
-    Assert.True(viewModel.Map!.IsDiffsOnly);
+    Assert.True(viewModel.Primary.IsDiffsOnly);
+    Assert.True(viewModel.Primary.Map!.IsDiffsOnly);
   }
 
   [Fact]
@@ -420,7 +420,7 @@ public class MainWindowViewModelPlanTests
     PlanDto saved = Payments with { FilePath = "/systems/shop/plans/add-payments.vap" };
     openSystem.StartWithPlans(saved);
     openSystem.OpenPlanId = PlanId;
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
     dialogs.AnswerPlanFileToSave("/archive/payments.vap");
 
     // When
@@ -439,7 +439,7 @@ public class MainWindowViewModelPlanTests
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, true);
     openSystem.StartWithPlans(Payments);
     openSystem.OpenPlanId = PlanId;
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
     dialogs.AnswerPlanFileToSave(null);
 
     // When
@@ -458,7 +458,7 @@ public class MainWindowViewModelPlanTests
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
     openSystem.StartWithPlans(Payments);
     openSystem.OpenPlanId = PlanId;
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
     dialogs.AnswerFolderToSave("/systems/new");
     dialogs.AnswerPlanFileToSave("/archive/payments.vap");
 
@@ -479,7 +479,7 @@ public class MainWindowViewModelPlanTests
     openSystem.StartWithPlans(Payments);
 
     // When
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
 
     // Then
     Assert.False(viewModel.SavePlanAsCommand.CanExecute(null));
@@ -493,7 +493,7 @@ public class MainWindowViewModelPlanTests
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, true);
     openSystem.StartWithPlans(Payments);
     openSystem.OpenPlanId = PlanId;
-    MainWindowViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
     dialogs.AnswerPlanFileToSave("/systems/shop/plans/other.vap");
     openSystem.FailSaveWith(new DomainRuleException("There's already a plan with the ID \"add-payments\" in the plans folder."));
 
@@ -519,13 +519,13 @@ public class MainWindowViewModelPlanTests
       Array.Empty<PlanChangeDto>());
   }
 
-  internal static async Task<MainWindowViewModel> OpenedOn(FakeOpenSystem openSystem, ScriptedDialogService dialogs, ScriptedRunningApp? runningApp = null, HeldBackgroundRunner? runner = null)
+  internal static async Task<AppSessionViewModel> OpenedOn(FakeOpenSystem openSystem, ScriptedDialogService dialogs, ScriptedRunningApp? runningApp = null, HeldBackgroundRunner? runner = null)
   {
     FakeSystemSessions sessions = new FakeSystemSessions();
     string systemFile = FolderPath + "/shop.vas";
     sessions.PutSystem(systemFile, openSystem);
     IBackgroundRunner backgroundRunner = runner ?? (IBackgroundRunner)new InlineBackgroundRunner();
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), backgroundRunner, null, null, runningApp);
+    AppSessionViewModel viewModel = new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), backgroundRunner, null, null, runningApp);
     dialogs.AnswerSystemFileToOpen(systemFile);
     Task opening = viewModel.OpenSystemCommand.ExecuteAsync(null);
     while (runner is not null && !opening.IsCompleted)

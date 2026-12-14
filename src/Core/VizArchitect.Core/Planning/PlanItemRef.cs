@@ -164,11 +164,19 @@ public sealed record PlanItemRef
   }
 
   /// <summary>
-  /// The item holding this one in the system, as the map shows it (code nodes in the system's
-  /// grouping), or null for the system itself. A link is held by its source.
+  /// The item holding this one in the system, with code nodes held as the plan records them (by
+  /// namespace, C#'s own grouping), or null for the system itself. A link is held by its source.
   /// </summary>
   /// <param name="system">The system the item is in.</param>
-  public PlanItemRef? ParentOf(SoftwareSystem system)
+  public PlanItemRef? ParentOf(SoftwareSystem system) => ParentOf(system, CodeGrouping.Namespace);
+
+  /// <summary>
+  /// The item holding this one in the system, as a map grouped this way shows it, or null for the
+  /// system itself. A link is held by its source.
+  /// </summary>
+  /// <param name="system">The system the item is in.</param>
+  /// <param name="grouping">How build units' code is grouped.</param>
+  public PlanItemRef? ParentOf(SoftwareSystem system, CodeGrouping grouping)
   {
     if (Link is not null)
     {
@@ -182,7 +190,7 @@ public sealed record PlanItemRef
 
     if (CodeKey is not null)
     {
-      return CodeParentOf(system);
+      return CodeParentOf(system, grouping);
     }
 
     if (Kind == ItemKind.System)
@@ -208,9 +216,10 @@ public sealed record PlanItemRef
   /// </summary>
   /// <param name="other">The item that might hold it.</param>
   /// <param name="system">The system both are in.</param>
-  public bool IsInside(PlanItemRef other, SoftwareSystem system)
+  /// <param name="grouping">How build units' code is grouped; by namespace if not given.</param>
+  public bool IsInside(PlanItemRef other, SoftwareSystem system, CodeGrouping grouping = CodeGrouping.Namespace)
   {
-    PlanItemRef? parent = ParentOf(system);
+    PlanItemRef? parent = ParentOf(system, grouping);
     while (parent is not null)
     {
       if (parent == other)
@@ -218,7 +227,7 @@ public sealed record PlanItemRef
         return true;
       }
 
-      parent = parent.ParentOf(system);
+      parent = parent.ParentOf(system, grouping);
     }
 
     return false;
@@ -360,10 +369,10 @@ public sealed record PlanItemRef
 
   private static bool IsAtOrUnder(PlanItemRef item, PlanItemRef parent) => item == parent || item.IsUnder(parent);
 
-  private PlanItemRef CodeParentOf(SoftwareSystem system)
+  private PlanItemRef CodeParentOf(SoftwareSystem system, CodeGrouping grouping)
   {
     CodeNode? node = system.CodeNodeOf(CodeOwner!, CodeKey!);
-    CodeKey? parentKey = node?.ParentIn(system.CodeGrouping);
+    CodeKey? parentKey = node?.ParentIn(grouping);
     if (parentKey is not null)
     {
       CodeNode parentNode = system.CodeNodeOf(CodeOwner!, parentKey)!;

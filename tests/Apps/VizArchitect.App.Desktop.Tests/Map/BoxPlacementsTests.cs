@@ -159,6 +159,47 @@ public class BoxPlacementsTests
   }
 
   [Fact]
+  public void CopyFrom_KeepsEachBoxPosition()
+  {
+    // Given
+    BoxPlacements source = new BoxPlacements();
+    source.Sync(Boxes("orders", "billing"));
+    source.Move("orders", new Point(500, 300));
+    BoxPlacements copy = new BoxPlacements();
+
+    // When
+    copy.CopyFrom(source);
+    copy.Sync(Boxes("orders", "billing"));
+    source.Move("billing", new Point(900, 900));
+
+    // Then
+    Assert.Equal(new Point(500, 300), copy.All["orders"].TopLeft);
+    Assert.NotEqual(new Point(900, 900), copy.All["billing"].TopLeft);
+  }
+
+  [Fact]
+  public void CopyFrom_KeepsABoxMovedInsideAnExpandedBox()
+  {
+    // Given
+    MapBoxViewModel order = NestedBoxLayoutTests.Expanded("T:Order", NestedBoxLayoutTests.Leaf("M:Order.Save"), NestedBoxLayoutTests.Leaf("M:Order.Load"));
+    string saveKey = order.Children[0].Key;
+    BoxPlacements source = new BoxPlacements();
+    source.Sync(new[] { order });
+    Rect orderSpot = source.All[order.Key];
+    source.Move(saveKey, new Point(orderSpot.Right + 200, orderSpot.Bottom + 100));
+    MapBoxViewModel sameOrder = NestedBoxLayoutTests.Expanded("T:Order", NestedBoxLayoutTests.Leaf("M:Order.Save"), NestedBoxLayoutTests.Leaf("M:Order.Load"));
+    BoxPlacements copy = new BoxPlacements();
+
+    // When
+    copy.CopyFrom(source);
+    copy.Sync(new[] { sameOrder });
+
+    // Then
+    Assert.Equal(source.All[saveKey], copy.All[saveKey]);
+    Assert.Equal(source.All[order.Key], copy.All[order.Key]);
+  }
+
+  [Fact]
   public void Sync_ForgetsBoxesThatAreGone()
   {
     // Given

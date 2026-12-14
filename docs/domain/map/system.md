@@ -39,8 +39,6 @@ namespace).
   is open, a box the plan changes is drawn green (new), red (removed) or yellow (modified, renamed
   or moved) instead, darker in scope and lighter outside it. The open system's box is modified
   whenever the plan changes anything inside it.
-- A system remembers whether its build units' code is grouped by namespace (the default) or by
-  folder; the choice is saved with it.
 
 **Watch out:** the domain says "System" but the code says `SoftwareSystem`, only to avoid a clash
 with .NET's `System` namespace; they're the same thing. Don't confuse the open system with an
@@ -88,6 +86,8 @@ another system it talks to, with nothing below it. The product notes call these 
   state: those in its plans folder, and its recent plans on each machine
 - **has** [Recent Plans](../planning/recent-plans.md) — per machine
 - **is changed by** [Plan Change](../planning/plan-change.md) — its details
+- **is shown in** [Map Window](../workspace/map-window.md) — every window of the desktop app, while open
+- **is shown in** [Map Tab](../workspace/map-tab.md) — one node of it, or the world view, per tab
 
 **Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 017](../../../specs/017-plans-outside-system-folder/request.md), [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),

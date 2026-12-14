@@ -52,10 +52,30 @@ public class CodeLevelViewModelTests
     CodeLevelViewModel level = NewLevel(openSystem, ApiScope, opened.Add);
 
     // When
-    level.OpenBoxCommand.Execute(level.Boxes[0]);
+    level.OpenBoxCommand.Execute(new BoxOpenRequest(level.Boxes[0], OpenWay.InPlace));
 
     // Then
     Assert.Equal(CodeScopeRef.ForBox(CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Order"))), Assert.Single(opened));
+  }
+
+  [Fact]
+  public void OpenBox_NewTabInFront_AsksNavigatorWithPlace()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type)));
+    List<CodeScopeRef> openedInPlace = new List<CodeScopeRef>();
+    List<(MapPlace Place, OpenWay Way)> openedElsewhere = new List<(MapPlace Place, OpenWay Way)>();
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope, openedInPlace.Add);
+    level.OpenElsewhere = (place, way) => openedElsewhere.Add((place, way));
+
+    // When
+    level.OpenBoxCommand.Execute(new BoxOpenRequest(level.Boxes[0], OpenWay.NewTabInFront));
+
+    // Then
+    MapPlace expected = MapPlace.ForCode(CodeScopeRef.ForBox(CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Order"))));
+    Assert.Equal((expected, OpenWay.NewTabInFront), Assert.Single(openedElsewhere));
+    Assert.Empty(openedInPlace);
   }
 
   [Fact]
@@ -78,7 +98,7 @@ public class CodeLevelViewModelTests
       openedFlows.Add);
 
     // When
-    level.OpenBoxCommand.Execute(level.Boxes[0]);
+    level.OpenBoxCommand.Execute(new BoxOpenRequest(level.Boxes[0], OpenWay.InPlace));
 
     // Then
     Assert.Equal(save.Ref, Assert.Single(openedFlows));
@@ -104,7 +124,7 @@ public class CodeLevelViewModelTests
       openedFlows.Add);
 
     // When
-    level.OpenBoxCommand.Execute(level.Boxes[0]);
+    level.OpenBoxCommand.Execute(new BoxOpenRequest(level.Boxes[0], OpenWay.InPlace));
 
     // Then
     Assert.Equal(new[] { FakeOpenSystem.NoScriptedFlowReason }, dialogs.ErrorsShown);
@@ -124,7 +144,7 @@ public class CodeLevelViewModelTests
 
     // Then
     Assert.Empty(level.MapMenuItems);
-    Assert.Equal(new[] { MapText.Open, MapText.Expand, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom }, level.BoxMenuItems.Select(item => item.Header));
+    Assert.Equal(new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.Expand, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom }, level.BoxMenuItems.Select(item => item.Header));
     Assert.False(level.RemoveSelectedCommand.CanExecute(null));
   }
 
@@ -272,6 +292,28 @@ public class CodeLevelViewModelTests
     Assert.Equal(2, openSystem.CodeMapRequests.Count);
     Assert.Equal(new[] { order.Ref }, openSystem.CodeMapRequests[1].Expanded);
     Assert.Equal(MapText.Expand, Assert.Single(level.BoxMenuItems, item => item.Command == level.ExpandCommand).Header);
+  }
+
+  [Fact]
+  public void ViewStateCopy_ThenApply_KeepsHiddenExpandedAndCollapsed()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+    CodeBoxDto cart = Box("T:Shop.Cart", "Cart", "«class»", CodeNodeKind.Type);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(order, cart));
+    CodeLevelViewModel source = NewLevel(openSystem, ApiScope);
+    source.ExpandCommand.Execute(source.Boxes.Single(box => box.Name == "Order"));
+    source.Selection.Replace(source.Boxes.Single(box => box.Name == "Cart"));
+    source.HideCommand.Execute(null);
+    CodeLevelViewModel copy = NewLevel(openSystem, ApiScope);
+
+    // When
+    copy.ApplyViewState(source.ViewStateCopy());
+
+    // Then
+    Assert.Equal(new[] { "Cart" }, copy.HiddenBoxes.Select(box => box.Name));
+    Assert.Equal(new[] { order.Ref }, openSystem.CodeMapRequests[^1].Expanded);
   }
 
   [Fact]
@@ -603,7 +645,7 @@ public class CodeLevelViewModelTests
     Assert.True(level.IsReadOnly);
     Assert.False(canRefresh);
     Assert.Empty(level.SourcePointsOf(level.Boxes[0]));
-    Assert.True(level.OpenBoxCommand.CanExecute(level.Boxes[0]));
+    Assert.True(level.OpenBoxCommand.CanExecute(new BoxOpenRequest(level.Boxes[0], OpenWay.InPlace)));
     Assert.True(level.HideCommand.CanExecute(null));
   }
 
@@ -809,7 +851,7 @@ public class CodeLevelViewModelTests
 
     // Then
     Assert.Equal(
-      new[] { MapText.Open, MapText.Expand, MapText.OpenInEditor, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom },
+      new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.Expand, MapText.OpenInEditor, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom },
       items.Select(item => item.Header));
     MapMenuItemViewModel openInEditor = items.Single(item => item.Header == MapText.OpenInEditor);
     Assert.Equal(MapText.OpenInEditorShortcutKey, openInEditor.ShortcutKey);

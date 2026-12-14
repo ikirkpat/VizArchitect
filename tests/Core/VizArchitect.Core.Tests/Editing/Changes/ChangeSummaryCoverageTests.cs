@@ -70,7 +70,6 @@ public class ChangeSummaryCoverageTests
       },
       system => new EditSystemDetailsChange(ShopId, "Big shop", null),
       system => new SetSharedCodeLocationChange("../code"),
-      system => new SetCodeGroupingChange(CodeGrouping.Folder),
       system => new CreateSystemChange(),
       system => new AddPackageGroupChange(ItemId.Parse("logging"), "Logging", null, new[] { "Serilog" }, null),
       system => new MovePackagesToGroupChange(new[] { "Serilog" }, null, null),

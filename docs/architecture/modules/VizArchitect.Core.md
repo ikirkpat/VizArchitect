@@ -66,7 +66,10 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   code location and line) is held on `CodeNode`; `ExternalPackage` (held in
   `SoftwareSystem.ExternalPackages`, and which, in a plan's shown copy only, can hold code links
   that start in code moved into it, `Links`), `CodeOwner` and `BuildUnitKey` go with it, and the code
-  members are in the partial file `SoftwareSystem.Code.cs`. `BuildUnitCode.NodeOf` and `ExternalPackage.NodeOf` find a code node by key
+  members are in the partial file `SoftwareSystem.Code.cs`. `NaturalGroupings` gives how each
+  build unit's language groups its code (by namespace when the language isn't known), and
+  `StartingGrouping` the grouping a system's map starts in (the languages' own when they all
+  agree, by namespace otherwise). `BuildUnitCode.NodeOf` and `ExternalPackage.NodeOf` find a code node by key
   through a lookup each builds the first time it's asked (thread-safe; the first node with a key
   wins, through `CodeNodeLookup.FirstByKey`), since neither changes once built. `SoftwareSystem`
   keeps an `OwnerCodeLookup` (build unit code by `CodeOwner`, packages by key) for `CodeNodeOf` and
@@ -191,7 +194,7 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `RemoveBuildUnitChange`, `AddExternalSystemChange`, `EditExternalSystemChange`,
   `RemoveExternalSystemChange`, `AddIntegrationChange`, `RemoveIntegrationChange`,
   `EditSystemDetailsChange`, `SetSharedCodeLocationChange`, `GenerateCodeChange`,
-  `SetCodeGroupingChange`, `CreateSystemChange`, and for plans `StartPlanChange`, `EditPlanChange`,
+  `CreateSystemChange`, and for plans `StartPlanChange`, `EditPlanChange`,
   `DeletePlanChange`, `SetPlanEntryChange`, `RevertPlanItemChange`, each writing
   `ItemRef.ForPlan(id)`, and for package groups `AddPackageGroupChange`, `EditPackageGroupChange`,
   `RemovePackageGroupChange`, `MovePackagesToGroupChange`, plus `RemoveItemsChange`), with `GenerateCodeChange`'s inputs
@@ -214,7 +217,7 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   choices (other build units and the links to and from them are left out below a build unit when
   hidden; the component level always shows them) into boxes and
   lines: children in
-  the system's grouping, other build units and packages closed (or holding only their touched
+  the request's grouping, other build units and packages closed (or holding only their touched
   nodes once expanded, each closed until it's expanded too), links between
   their own two nodes as one line per pattern with a count, links with an end inside a closed box
   rolled up to the nearest shown boxes, under the pattern `IntegrationCatalog.RollUpFor` picks for
@@ -259,7 +262,7 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `FlowUses` counts a flow's uses of a member, for plans. Read only; it changes nothing and never
   reads the disk.
 - **`Finding/`** — View → Find. `ItemFinder.Find` walks the system's components, build units and
-  their code (in the system's grouping, through `CodeIndex`; external packages aren't searched)
+  their code (in the request's grouping, through `CodeIndex`; external packages aren't searched)
   for names that have the search text in them, ignoring case, and gives at most
   `ItemFinder.MaxResults` `FoundItem`s, best match first (`MatchPercentOf`: how much of the name
   the search covers), then by place: each with its name, kind label, the names holding it from
@@ -405,7 +408,15 @@ away, never through `Apply`, never as unsaved work and never under the edit lock
 
 While a plan is open, `OpenSystemApi` wraps today's edits in a `SetPlanEntryChange`, whose `ApplyTo`
 folds the edit into the plan and refuses it (with the flag's reason) if the merged plan would flag
-it. Generating, Refresh All, the grouping and the code location always change the actual state.
+it. Generating, Refresh All and the code location always change the actual state. The grouping
+doesn't change the system at all: each read is given one.
+
+Plan rules never use the caller's grouping, so a plan file comes out the same from any window or
+app. The parent an edited code item's planned key is made from is in its language's natural
+grouping (`Systems/NaturalGroupings`, from each adapter's `ICodeAdapter.NaturalGrouping`); a code
+entry's recorded parent (`CodeNodeEntry`) and the change list's parents (`PlanItemRef.ParentOf`)
+are by namespace, which is C#'s natural grouping. The "already in the actual state" check
+(`OverlayMerge`) accepts either parent.
 
 ## Only the edit lock's holder writes
 
@@ -432,7 +443,7 @@ Following [Code Style](../../conventions/code-style.md), every method that chang
 `SoftwareSystem` edit methods, the `Set…` methods on
 `ICodeLocationSettings` and `ICodeEditorSettings`, and `CodeGeneration.Run` / `RunAll` (behind `GenerateCode`,
 `RefreshAllCode`), and `PlanNotes`' writes (`Start`, `Reply`, `Edit`, `Remove`, which raise
-`NotesChanged`, not `Changed`); `SetCodeGrouping` is an ordinary change. A run's problems are saved on each
+`NotesChanged`, not `Changed`). A run's problems are saved on each
 build unit (`CodeProblem`) for screens to read, not returned. `OpenSystem.MarkedNew` and
 `IsGenerating` are session state that's never saved. `OpenSystem` raises `Changed` after any of them so screens re-read what
 they show. Only reads (`Load`, `Get`, `CheckFolder`, `CodePathFor`), the factories that make an

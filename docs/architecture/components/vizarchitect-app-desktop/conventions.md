@@ -41,16 +41,39 @@ files it reads and writes through `VizArchitect.Core`.
 
 ### The screen
 
-- **One main window, one menu bar.** The main window holds the File menu (New system, Open system,
+- **One or more windows; the primary one has File and Edit.** Every window is a `MainWindow`. The
+  primary (the first) holds the File menu (New system, Open system,
   Save, Save As… (Cmd+Alt+S, only while a plan is open: writes all unsaved work, with the open plan
-  to a picked `.vap`; the old file stays), Exit), the Edit menu (Edit System Code Location, Refresh All Code, the Plan submenu, Code Editor… (pick the
+  to a picked `.vap`; the old file stays), the Plan submenu, Exit), the Edit menu (Edit System, Edit System Code Location, Refresh All Code, Code Editor… (pick the
   editor Open in Editor uses on this machine; works with no system open and while read-only)), the View menu (Fit to
-  View, Reset Layout, the checkable Group Code by Folder (it and every other check item, Line
+  View, Reset Layout, the checkable Group Code by Folder (screen state, kept per window, never saved; starts at the
+  system's starting grouping; it and every other check item, Line
   Labels' too, keep the menu open when clicked, so several can be changed in a row), Show External Packages, Show Platform
   Libraries and Show Other Build Units (on a build unit's code levels only), Diffs Only (shown only while a plan is open; hides, on every level, every box that isn't changed by the plan, joined to a changed box by a line the plan adds, removes or changes, or holding one (in a method flow, every step that isn't changed or holding a changed step); follows plan edits right away; turning it off undoes only its own hiding; turned off when the plan closes, kept when another opens; screen state, never saved), the Line Labels submenu (Hide All and Show All, then a checkable entry per integration pattern), the Layout submenu (Top to Bottom, the default: groups of boxes go down the map, each in rows, with the boxes looked at at the top; or Left to Right: groups go across the map, each in columns, with the boxes looked at on the left; switching asks first, since every level is laid out again; screen state, never saved), Hide All Connections (Ctrl+': takes every line off the level shown, kept per level while the system is open and never saved) and Show All Connections, Find… (Ctrl+F: finds any component, build unit or code by part of its name, best match first (how much of the name the search covers), and among equal matches this level's items first, then the ones inside it, then, with Search Entire System checked, the rest; picking one opens its level, selects it and centers the view on it), and Show
-  Hidden… and Show All Hidden) and, once
-  a system is open, the map of that system. There is no second main window
-  and no tabs: one system is open at a time.
+  Hidden…, Show All Hidden, and Add New Window (Ctrl+Shift+N)) and, once
+  a system is open, the map of that system. Secondary windows have only the View menu, but every
+  File and Edit shortcut works in them. One system is open at a time, shown in every window.
+- **Tabs.** Under the menus, each window has a tab bar like a web browser's (`MapTabBar`): each tab
+  shows one level and is named after it (World, the node's name, a flow's member). Opening:
+  middle-click (a tab behind), Ctrl plus the opening click, Open in New Tab, or Ctrl+T on one
+  selected box (a tab in front, right after the active one); Ctrl+T or + with nothing (or several)
+  selected opens the current place again. A node already open in a tab of the window switches to
+  that tab (not for breadcrumbs or Back and Forward). Ctrl+Shift plus the opening click, Split to
+  New Window or Ctrl+Shift+N opens a new window instead. Closing: ×, middle-click, Ctrl+W, Ctrl+F4,
+  Close Tab, Close Other Tabs; the next tab to the right becomes active. Dragging a tab along the
+  bar reorders it, the other tabs sliding aside; dragging it about 5 mm off the bar detaches it into
+  a new window that follows the pointer; dropping it on another window's bar joins that window. The
+  primary window keeps at least one tab. Tabs and windows are never saved.
+- **Each window has its own view; each tab its own history.** View choices, hidden, expanded and
+  collapsed boxes, hidden connections, box positions and the plan changes panel belong to the
+  window (`SystemMapViewModel`, its level objects and its canvas). A new window copies them from the
+  window it came from (`MapViewState`, and `MapCanvas.CopyLayoutFrom` for box positions). History,
+  selection, zoom and pan belong to the tab (`MapTabViewModel` and its `NavigationHistory`). A tab
+  moved to another window takes that window's view.
+- **Closing.** A secondary window's close (its X, Ctrl+Shift+W, or closing its last tab) closes
+  only it, never asking. The primary's close asks about unsaved work, then closes every window and
+  exits (`ShutdownMode.OnMainWindowClose`). Opening another system, or a new one, first closes
+  every secondary window; the primary then shows the new map in one tab.
 - **The map is driven by the mouse and keyboard.** Drag empty space to pan, scroll to zoom around
   the pointer, drag a box to move it (a box inside an expanded box moves within that box, which
   grows to fit it; it keeps its spot inside the box when the box moves, or is collapsed and
@@ -124,14 +147,14 @@ files it reads and writes through `VizArchitect.Core`.
   when it's cut (and again after each change), and Paste's check of the links and the move itself
   run in the background too; only the question runs on the UI thread. When the move would
   leave a saved package reference unused, it asks about each one whether to remove it; any Yes
-  removes them all, since the move takes one choice. The cut item is screen state, kept by
-  `SystemMapViewModel`. Dragging code items' boxes (one, or every selected one) onto another code
+  removes them all, since the move takes one choice. The cut item is screen state shared by every window
+  (`SharedCodeCut`, made by the app session once per system shown). Dragging code items' boxes (one, or every selected one) onto another code
   box does the same move as Paste into that box for each, and opens the box; if Core refuses any,
   none moves; the box it would go into is outlined in blue while it's
   dragged over it; with no plan open, or dropped on empty space, a label
   line or its own parent, the drag only moves the box on screen. The loading bar shows at once
   while a move is checked, and again while it's made.
-- **Plans have their own submenu, under Edit.** Edit → Plan → New Plan…, Open Plan…, Close Plan,
+- **Plans have their own submenu, under File.** File → Plan → New Plan…, Open Plan…, Close Plan,
   Edit Plan…, Delete Plan…. The open plan's title shows in the window title and at the top of the change list.
   New Plan… can save the plan to a picked file (Save to…). Open Plan… lists the folder's plans, then
   this machine's recent plans with their paths, and Browse… opens any `.vap` against the open
@@ -151,7 +174,9 @@ files it reads and writes through `VizArchitect.Core`.
   thread shows on (Core's `ListedThreadDto.ShowsIn`), brings back hidden target boxes, selects the
   targets drawn there, centers on them and opens that thread alone at its marker. The change list
   and details panel collapse. Dragging the change list's right
-  edge resizes it (screen state, never saved). All three are hidden with no plan
+  edge resizes it (screen state, never saved). The panel with the change list and comments list
+  hides to a thin strip at the map's edge (its hide button), and clicking the strip brings it back;
+  hidden and width are kept per window. All three are hidden with no plan
   open. On a method flow, the palette offers member use, decision, loop, try block and exit;
   dropping one on a node puts it after that node (on the member at the top, first in its flow; on
   a branch's line, first in that branch). A member use opens a draft in the details panel to pick
@@ -229,8 +254,8 @@ files it reads and writes through `VizArchitect.Core`.
   sides and bottom. In a folded box, each label line keeps its own level's color, plan look and
   marks; the outline takes the last level's. Selection and the linking looks change only the border. The lines going to and from the selected box (or a box inside it) are drawn in the selection color, a little thicker, on top of the others. The colors
   are drawn by the app and never saved.
-- **Actions on the open system itself are buttons above the map (Edit system, Refresh all code)
-  or Edit menu items (Edit System Code Location, Refresh All Code).**
+- **Actions on the open system itself are Edit menu items** (Edit System, Edit System Code
+  Location, Refresh All Code).
 - **A level holds one `MapSelection`** of boxes and lines; nothing else stores what's selected.
   Click replaces it, CTRL+click toggles an item, CTRL+drag from empty space replaces it with every
   shown box fully inside the rectangle (never lines), and CTRL+SHIFT+drag adds them. Items stay
@@ -245,19 +270,22 @@ files it reads and writes through `VizArchitect.Core`.
 - **Dragging moves every shown selected box.** Dropping only external packages onto a package
   group's box moves them into it (and opens it); dropping them outside their group takes them out.
   The drop target is worked out in `Map/PackageDrop`, unit tested.
-- **Every change is confirmed with a toast.** `MainWindowViewModel` words each `Changed` summary
+- **Every change is confirmed with a toast**, in the window whose map made the change.
+  `MainWindowViewModel` words each `Changed` summary
   with `ToastWording` (texts in `ToastText`) and shows it through `IToastService`, the toast port
-  beside `IDialogService`; `AvaloniaToastService` stacks them and lets them fade. `FolderChanged`
-  shows one reload toast. View models never word or show toasts themselves. Errors still go to the
+  beside `IDialogService`; `AvaloniaToastService` stacks them and lets them fade. Each window has
+  its own `AvaloniaToastService`. `FolderChanged` shows one reload toast, in the active window. View models never word or show toasts themselves. Errors still go to the
   error box.
 - **Menu items have shortcuts** using the platform's command key (Ctrl on Windows and Linux,
-  Cmd on macOS): New system (N), Open system (O), Save (S), Edit System Code Location (Shift+L), Refresh All Code (R), Fit to View (0), Reset Layout (L). Expand / Collapse is Ctrl+E (Cmd+E), Hide is Ctrl+H (Cmd+H) and Open in Editor is Ctrl+G
+  Cmd on macOS): New system (N), Open system (O), Save (S), Edit System Code Location (Shift+L), Refresh All Code (R), Fit to View (0), Reset Layout (L), New Tab (T), Close Tab (W, or Ctrl+F4), Add New Window
+  (Shift+N), Close Window (Shift+W). Expand / Collapse is Ctrl+E (Cmd+E), Hide is Ctrl+H (Cmd+H) and Open in Editor is Ctrl+G
   (Cmd+G) on the map, shown in the box menu. Cut is Ctrl+X (Cmd+X), Paste is Ctrl+V (Cmd+V) and
   clearing the cut is Esc; they're bound on the map canvas itself, so they work only while the map
   has focus and text boxes keep their own. The menu shows them, and each runs
   through a window key binding bound to its menu item's command, so it's greyed out when the
-  item is.
-- **Anything that needs input opens a modal dialog owned by the main window.** OK applies the
+  item is. A window without the File and Edit menus binds the same shortcuts to the session's
+  commands.
+- **Anything that needs input opens a modal dialog owned by the window it was opened from.** OK applies the
   change; if it breaks a domain rule, the dialog stays open and shows the reason under the fields,
   so the user can fix what they typed. Cancel changes nothing. Exception: the planning details
   panel takes input without a modal dialog, docked beside the map (decision D6 of
@@ -270,16 +298,15 @@ files it reads and writes through `VizArchitect.Core`.
   model.
 - **Only one app edits a system at a time.** While another app (the command-line app, or another
   desktop) holds the system's edit lock, the app is read only: every command that would change
-  the system is off (Edit System Code Location, Refresh All Code, Group Code by Folder, the
-  buttons above the map, every Add / Edit / Rename / Remove / Generate menu item, linking and
+  the system is off (Edit System, Edit System Code Location, Refresh All Code, every Add / Edit / Rename / Remove / Generate menu item, linking and
   Delete, the palette, Apply, Revert Change, and New, Edit and Delete Plan), and Open Plan, Close
   Plan, opening, expanding, hiding, Find, Open in Editor, Comment (and the comment threads) and the View menu stay on. A banner above the map
   names the app holding the lock and since when; for a command-line session it offers Take Over,
   which asks first. With nothing unsaved, the app reloads what other apps save, keeping the
   user's place.
 - **Unsaved work is shown, not hidden.** The first unsaved change takes the edit lock, and Save
-  or Discard lets go. The title starts with `* ` while there's unsaved work,
-  and Save is enabled only then. Leaving the open system (new, open, exit or closing the window)
+  or Discard lets go. Every window's title starts with `* ` while there's unsaved work,
+  and Save is enabled only then. Leaving the open system (new, open, exit or closing the primary window)
   first asks Save / Discard / Cancel.
 - **Errors the user can act on are shown in a message box**, with the message Core wrote for the
   user. A save that fails keeps the unsaved work.
@@ -372,7 +399,9 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   `services.AddVizArchitectCore(options => ...)`, builds the provider, gets `ISystemSessions`,
   then builds the app's own objects with `new` and constructor arguments. Add Core collaborators in
   `AddVizArchitectCore`; add app collaborators here with `new`, never with a static instance or a
-  service locator.
+  service locator. It builds `AppSessionViewModel` (passing it factories for each later window's own
+  `AvaloniaDialogService` and `AvaloniaToastService`) and the primary `MainWindow`. The primary
+  `MainWindow` shows a `MainWindow` for each `WindowOpened`, and owns the `TabDragCoordinator`.
 
 ### Views
 
@@ -407,6 +436,13 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   above it its label line as its spot, so hit-testing finds a level by its line. View models don't
   know about folds. `FlowTreeLayout` lays out a method flow
   as a tree by its nodes' paths, with room for each class frame.
+- **Tabs are custom-drawn too.** `MapTabBar` draws a window's tab bar and turns pointer input into
+  activating, closing, reordering and dragging tabs off. `TabDragCoordinator`, one for the app,
+  carries a tab dragged off one bar to a new window or onto another window's bar. The math lives in
+  `Map/`: `TabStripLayout` (where tabs, close buttons and + go), `TabDropSpot` (where a dragged tab
+  lands), `TabDetachRule` (when a drag comes off the bar) and `TabSlide` (eases tabs sliding aside,
+  stepped by a 16 ms `DispatcherTimer`); see decision D3 of
+  [request 024](../../../../specs/024-multiple-windows-tabs/architecture/decisions/tab-drag/question.md).
 
 ### View models
 
@@ -468,8 +504,8 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   and reloads when it's shown again. Levels don't work out which boxes Diffs Only hides; Core marks
   them (`IsOutsideDiffs`), and a level hides the marked ones while `IsDiffsOnly` (set on every level
   by `SystemMapViewModel`), apart from its `shownByHand` set. `SystemMapViewModel` calls `Close()` on a level it drops,
-  which stops it listening. `SystemMapViewModel` holds what's on every level (status
-  bar, system buttons, breadcrumbs) and the current `Level`, and keeps the world level, the System
+  which stops it listening. `SystemMapViewModel`, one per window, holds what's on every level (status
+  bar, breadcrumbs), the window's tabs (`MapTabsViewModel`) and the current `Level` (the active tab's), and keeps the world level, the System
   level, and one level object per component visited until the system closes. A new level is a new class.
   `CodeLevelViewModel`, one per code scope visited, shows a `CodeMapDto` from
   `IOpenSystem.CodeMapFor` and keeps its expanded boxes. `MethodFlowLevelViewModel`, one per
@@ -479,9 +515,17 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   that can't show sets `GoneReason`, and the map decides what to say. It also does the flow's plan edits: `DropAt` for palette drops,
   `MoveStep`, Remove Step, and Revert Change through `PlanItemOf`. Levels don't work out
   roll-ups, which nodes show, copies, class boxes or arrows back; Core does. `NavigationHistory`,
-  one per `SystemMapViewModel`, holds the places visited: a level, its name, the selected box's key
-  and its view (`MapViewSpot`). The map control notes each level's view on
+  one per tab (`MapTabViewModel`), holds the places visited (`HistoryPlace`): the window's level
+  object, its name, the selected box's key and its view (`MapViewSpot`). A tab moved to another
+  window gets a copy of its history pointing at that window's own level objects
+  (`SystemMapViewModel.TakeIn`). A level is named apart from its level object by a `MapPlace`;
+  `SystemMapViewModel.LevelFor(place)` finds or makes the window's level object for a place. The map control notes each level's view on
   `MapLevelViewModel.NoteView` and restores a saved one on `MapViewRequest.RestoreView`.
+- **Open with a way.** Every spot that opens a place (a box, a breadcrumb, a Find result, a change
+  list entry, a comment row) hands the place and an `OpenWay` (in place, new tab behind, new tab in
+  front, new window) to the window's `MapNavigator`. The canvas works out the way from the click
+  with `Map/OpenGesture`, and lists use `Views/OpenWayClicks`; see decision D2 of
+  [request 024](../../../../specs/024-multiple-windows-tabs/architecture/decisions/open-way/question.md).
 - **Shared fields are their own view model.** A field with behavior used by several dialogs (the
   code path with its Browse buttons, `CodePathFieldViewModel`) is a small view model the dialogs
   hold, shown by a matching user control in `Views/` (`CodePathField`).

@@ -45,6 +45,10 @@ into the Api assembly. Instead, use DTOs in the shape of structs or POCOs."
 - Small values are `readonly record struct`s (`FolderCheckDto.cs`, `ItemIdChange.cs`).
 - Every DTO a front end shows carries `PlanStatus` (`PlanStatusDto?`, null with no plan open),
   worked out by Core.
+- Reads that show code carry the caller's `CodeGrouping` (`CodeMapRequest.Grouping`,
+  `MethodFlowRequest.Grouping`, `FindRequest.Grouping`, `ThreadViewRef.Grouping`, and
+  `ThreadList(grouping)`); the system holds no grouping. `SystemDto.StartingGrouping` is where a
+  caller starts.
 
 ```csharp
 public sealed record BuildUnitDto(
@@ -62,8 +66,7 @@ public sealed record BuildUnitDto(
 ([decision D1](../../../specs/004-core-api-boundary/architecture/decisions/api-shape/question.md)).
 Following [Code Style](../../conventions/code-style.md), every write returns `void` or `Task`.
 Screens re-read `Current` when `Changed` is raised, instead of using a value the write returns.
-`GenerateCode` and `RefreshAllCode` are writes that return `Task`, and `SetCodeGrouping` returns
-`void`. Only reads return values: `Current`, `CodeLocations`, `CodePathFor`, `SourcePointsOn`,
+`GenerateCode` and `RefreshAllCode` are writes that return `Task`. Only reads return values: `Current`, `CodeLocations`, `CodePathFor`, `SourcePointsOn`,
 `LinkTargetsFor`, `LanguageAdapters`, `IntegrationPatterns`, `IsGenerating`, `CodeMapFor`, `EditLock`, `CanEdit`, `CheckFolder`, the two
 factories on `ISystemSessions` (`CreateNew`, and `Open`, which takes the system file's path and an
 optional editor ID: a session's token, or null for the desktop or a one-off command),

@@ -21,7 +21,7 @@ public class SystemCommandsTests
     Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
     Assert.Equal("shop", answer.Result.GetProperty("id").GetString());
     Assert.Equal("Shop", answer.Result.GetProperty("name").GetString());
-    Assert.Equal("namespace", answer.Result.GetProperty("codeGrouping").GetString());
+    Assert.False(answer.Result.TryGetProperty("codeGrouping", out _));
   }
 
   [Fact]

@@ -5,7 +5,8 @@ namespace VizArchitect.Core.Planning.Entries;
 
 /// <summary>
 /// A code item a plan adds, removes or changes: its key, label, name, description, parent and
-/// detail fields. Its parent is the item holding it in the system's grouping. Owner fields move it,
+/// detail fields. Its parent is the item holding it by namespace, C#'s own grouping, whatever a
+/// window shows. Owner fields move it,
 /// with everything inside it, to another build unit or package.
 /// </summary>
 public sealed record CodeNodeEntry(PlanItemRef Item, PlanEntryChange Change, IReadOnlyDictionary<string, string?> Fields)
@@ -40,7 +41,7 @@ public sealed record CodeNodeEntry(PlanItemRef Item, PlanEntryChange Change, IRe
       [PlanFields.Name] = node.Name,
       [PlanFields.Description] = node.Description,
       [PlanFields.KindLabel] = node.KindLabel,
-      [PlanFields.Parent] = node.ParentIn(system.CodeGrouping)?.Value,
+      [PlanFields.Parent] = node.ParentIn(CodeGrouping.Namespace)?.Value,
     };
 
     foreach (KeyValuePair<string, string?> field in OwnerFieldsOf(place.CodeOwner!))

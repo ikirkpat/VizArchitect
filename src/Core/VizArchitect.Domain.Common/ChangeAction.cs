@@ -59,9 +59,6 @@ public enum ChangeAction
   /// <summary>An item's code location was set.</summary>
   CodeLocationSet,
 
-  /// <summary>How an item's code is grouped on the map was set.</summary>
-  GroupingSet,
-
   /// <summary>The open system was saved.</summary>
   Saved,
 }

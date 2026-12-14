@@ -214,7 +214,7 @@ public class SystemLevelViewModelTests
     MapBoxViewModel ordersBox = map.Level.Boxes[0];
 
     // When
-    map.Level.OpenBoxCommand.Execute(ordersBox);
+    map.Level.OpenBoxCommand.Execute(new BoxOpenRequest(ordersBox, OpenWay.InPlace));
 
     // Then
     ComponentLevelViewModel shown = Assert.IsType<ComponentLevelViewModel>(map.Level);
@@ -222,7 +222,27 @@ public class SystemLevelViewModelTests
   }
 
   [Fact]
-  public void BoxMenuItems_AreOpenEditRenameRemove()
+  public void OpenBox_NewTabInFront_AsksNavigatorWithPlace()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystem();
+    ItemId ordersId = ItemId.Parse("orders");
+    openSystem.AddComponent(ordersId, "Orders", null);
+    List<ItemId> openedInPlace = new List<ItemId>();
+    List<(MapPlace Place, OpenWay Way)> openedElsewhere = new List<(MapPlace Place, OpenWay Way)>();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), openedInPlace.Add, new MapActivity(new InlineBackgroundRunner()));
+    level.OpenElsewhere = (place, way) => openedElsewhere.Add((place, way));
+
+    // When
+    level.OpenBoxCommand.Execute(new BoxOpenRequest(level.Boxes[0], OpenWay.NewTabInFront));
+
+    // Then
+    Assert.Equal((MapPlace.ForComponent(ordersId), OpenWay.NewTabInFront), Assert.Single(openedElsewhere));
+    Assert.Empty(openedInPlace);
+  }
+
+  [Fact]
+  public void BoxMenuItems_AreOpenOpenInNewTabEditRenameRemove()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystem();
@@ -232,7 +252,7 @@ public class SystemLevelViewModelTests
     List<string> headers = map.Level.BoxMenuItems.Select(item => item.Header).ToList();
 
     // Then
-    Assert.Equal(new[] { MapText.Open, MapText.EditComponent, MapText.RenameComponent, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveComponent }, headers);
+    Assert.Equal(new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.EditComponent, MapText.RenameComponent, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveComponent }, headers);
   }
 
   [Fact]
@@ -253,6 +273,27 @@ public class SystemLevelViewModelTests
     Assert.Equal("Billing", Assert.Single(level.Boxes).Name);
     Assert.False(openSystem.HasUnsavedChanges);
     Assert.True(level.ShowAllHiddenCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public void ViewStateCopy_ThenApply_KeepsHiddenBoxes()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystem();
+    openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
+    openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
+    SystemLevelViewModel source = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing, new MapActivity(new InlineBackgroundRunner()));
+    source.Selection.Replace(source.Boxes.Single(box => box.Key == "orders"));
+    source.HideCommand.Execute(null);
+    SystemLevelViewModel copy = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing, new MapActivity(new InlineBackgroundRunner()));
+
+    // When
+    copy.ApplyViewState(source.ViewStateCopy());
+
+    // Then
+    Assert.Equal("Billing", Assert.Single(copy.Boxes).Name);
+    source.ShowAllHiddenCommand.Execute(null);
+    Assert.Single(copy.Boxes);
   }
 
   [Fact]
@@ -384,7 +425,7 @@ public class SystemLevelViewModelTests
     Assert.False(level.EditComponentCommand.CanExecute(null));
     Assert.False(level.RenameComponentCommand.CanExecute(null));
     Assert.False(level.RemoveComponentCommand.CanExecute(null));
-    Assert.True(level.OpenBoxCommand.CanExecute(level.Boxes[0]));
+    Assert.True(level.OpenBoxCommand.CanExecute(new BoxOpenRequest(level.Boxes[0], OpenWay.InPlace)));
     Assert.True(level.HideCommand.CanExecute(null));
   }
 

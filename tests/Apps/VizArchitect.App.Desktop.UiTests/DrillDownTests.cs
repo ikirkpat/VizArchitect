@@ -67,7 +67,7 @@ public class DrillDownTests
     Dispatcher.UIThread.RunJobs();
 
     // Then
-    Assert.Equal(new object?[] { MapText.Open, MapText.EditComponent, MapText.RenameComponent, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveComponent }, headers);
+    Assert.Equal(new object?[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.EditComponent, MapText.RenameComponent, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveComponent }, headers);
     ComponentLevelViewModel level = Assert.IsType<ComponentLevelViewModel>(canvas.Level);
     Assert.Equal(OrdersId, level.ComponentId);
   }
@@ -195,7 +195,7 @@ public class DrillDownTests
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
   {
     FakeSystemSessions sessions = new FakeSystemSessions();
-    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    return new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
   }
 
   private static void StartSystemWithOrdersAndItsApi(

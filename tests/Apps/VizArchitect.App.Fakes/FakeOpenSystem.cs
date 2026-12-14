@@ -748,12 +748,12 @@ public sealed partial class FakeOpenSystem : IOpenSystem
     return Task.CompletedTask;
   }
 
-  /// <inheritdoc />
-  public void SetCodeGrouping(CodeGrouping grouping)
+  /// <summary>
+  /// Makes the system start grouped this way, as Core works out from its languages.
+  /// </summary>
+  public void StartWithGrouping(CodeGrouping grouping)
   {
-    Edit(nameof(SetCodeGrouping));
-    Current = Current with { CodeGrouping = grouping };
-    MarkChanged(null);
+    Current = Current with { StartingGrouping = grouping };
   }
 
   /// <summary>

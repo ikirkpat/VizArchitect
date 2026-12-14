@@ -129,7 +129,7 @@ public class BuildUnitTests
 
     // When
     await ((IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.EditSystemCodeLocationMenuItemName)!.Command!).ExecuteAsync(null);
-    await ButtonCommand(mapView, SystemMapView.EditSystemDetailsButtonName).ExecuteAsync(null);
+    await ((IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.EditSystemMenuItemName)!.Command!).ExecuteAsync(null);
     await ((ComponentLevelViewModel)viewModel.Map!.Level).AddBuildUnitCommand.ExecuteAsync(null);
     Dispatcher.UIThread.RunJobs();
 
@@ -165,7 +165,7 @@ public class BuildUnitTests
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
   {
     FakeSystemSessions sessions = new FakeSystemSessions();
-    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    return new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
   }
 
   private static async Task StartSystemInOrders(

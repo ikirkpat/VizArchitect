@@ -113,12 +113,6 @@ public interface IOpenSystem
   /// </summary>
   IReadOnlyList<FoundItemDto> Find(FindRequest request);
 
-  /// <summary>
-  /// Sets how build units' code is grouped on the map: by namespace or by folder. It's unsaved work,
-  /// saved with the system.
-  /// </summary>
-  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
-  void SetCodeGrouping(CodeGrouping grouping);
 
   /// <summary>
   /// Turns a path the user typed or picked into a code path inside <see cref="CodeLocation"/>.
@@ -679,7 +673,8 @@ public interface IOpenSystem
   /// threads with none found are out of date and left out. Empty with no plan open. Safe from any
   /// thread.
   /// </summary>
-  IReadOnlyList<ListedThreadDto> ThreadList();
+  /// <param name="grouping">How build units' code is grouped, for the view each thread shows in.</param>
+  IReadOnlyList<ListedThreadDto> ThreadList(CodeGrouping grouping);
 
   /// <summary>
   /// One thread of the open plan, comment first, with only the nodes and lines found in the plan

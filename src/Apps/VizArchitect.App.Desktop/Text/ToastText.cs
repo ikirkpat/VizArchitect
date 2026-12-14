@@ -61,9 +61,6 @@ public static class ToastText
   /// <summary>The shared code location was set.</summary>
   public const string CodeLocationSetFormat = "Code location of {0} set";
 
-  /// <summary>How code is grouped on the map was changed.</summary>
-  public const string GroupingSetFormat = "Code grouping of {0} changed";
-
   /// <summary>The system was saved.</summary>
   public const string SavedFormat = "{0} saved";
 

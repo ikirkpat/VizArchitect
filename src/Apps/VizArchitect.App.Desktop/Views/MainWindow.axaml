@@ -8,65 +8,72 @@
         Width="1200"
         Height="800"
         Icon="/Assets/vizarchitect.png"
-        Title="{Binding Title}">
+        Title="{Binding Session.Title}">
   <Window.KeyBindings>
     <KeyBinding Gesture="Ctrl+F" Command="{Binding FindCommand}" />
     <KeyBinding Gesture="Alt+Left" Command="{Binding Map.GoBackCommand}" />
     <KeyBinding Gesture="Alt+Right" Command="{Binding Map.GoForwardCommand}" />
   </Window.KeyBindings>
   <Panel>
-    <DockPanel IsEnabled="{Binding !IsOpening}">
+    <DockPanel IsEnabled="{Binding !Session.IsOpening}">
       <Menu DockPanel.Dock="Top">
-        <MenuItem Header="{x:Static text:WindowText.File}">
+        <MenuItem x:Name="FileMenu"
+                  Header="{x:Static text:WindowText.File}"
+                  IsVisible="{Binding IsPrimary}">
           <MenuItem x:Name="NewSystemMenuItem"
                     Header="{x:Static text:WindowText.NewSystem}"
-                    Command="{Binding NewSystemCommand}" />
+                    Command="{Binding Session.NewSystemCommand}" />
           <MenuItem x:Name="OpenSystemMenuItem"
                     Header="{x:Static text:WindowText.OpenSystem}"
-                    Command="{Binding OpenSystemCommand}" />
+                    Command="{Binding Session.OpenSystemCommand}" />
           <MenuItem x:Name="SaveMenuItem"
                     Header="{x:Static text:WindowText.Save}"
-                    Command="{Binding SaveCommand}" />
+                    Command="{Binding Session.SaveCommand}" />
           <MenuItem x:Name="SavePlanAsMenuItem"
                     Header="{x:Static text:WindowText.SavePlanAs}"
-                    IsVisible="{Binding IsPlanOpen}"
-                    Command="{Binding SavePlanAsCommand}" />
-          <Separator />
-          <MenuItem x:Name="ExitMenuItem"
-                    Header="{x:Static text:WindowText.Exit}"
-                    Command="{Binding ExitCommand}" />
-        </MenuItem>
-        <MenuItem x:Name="EditMenu" Header="{x:Static text:WindowText.Edit}">
-          <MenuItem x:Name="EditSystemCodeLocationMenuItem"
-                    Header="{x:Static text:WindowText.EditSystemCodeLocation}"
-                    Command="{Binding EditSystemCodeLocationCommand}" />
-          <MenuItem x:Name="RefreshAllCodeMenuItem"
-                    Header="{x:Static text:WindowText.RefreshAllCode}"
-                    Command="{Binding RefreshAllCodeCommand}" />
+                    IsVisible="{Binding Session.IsPlanOpen}"
+                    Command="{Binding Session.SavePlanAsCommand}" />
           <Separator />
           <MenuItem x:Name="PlanMenu" Header="{x:Static text:WindowText.Plan}">
             <MenuItem x:Name="NewPlanMenuItem"
                       Header="{x:Static text:WindowText.NewPlan}"
-                      Command="{Binding NewPlanCommand}" />
+                      Command="{Binding Session.NewPlanCommand}" />
             <MenuItem x:Name="OpenPlanMenuItem"
                       Header="{x:Static text:WindowText.OpenPlan}"
-                      Command="{Binding OpenPlanCommand}" />
+                      Command="{Binding Session.OpenPlanCommand}" />
             <MenuItem x:Name="ClosePlanMenuItem"
                       Header="{x:Static text:WindowText.ClosePlan}"
-                      Command="{Binding ClosePlanCommand}" />
+                      Command="{Binding Session.ClosePlanCommand}" />
             <Separator />
             <MenuItem x:Name="EditPlanMenuItem"
                       Header="{x:Static text:WindowText.EditPlan}"
-                      Command="{Binding EditPlanCommand}" />
+                      Command="{Binding Session.EditPlanCommand}" />
             <Separator />
             <MenuItem x:Name="DeletePlanMenuItem"
                       Header="{x:Static text:WindowText.DeletePlan}"
-                      Command="{Binding DeletePlanCommand}" />
+                      Command="{Binding Session.DeletePlanCommand}" />
           </MenuItem>
+          <Separator />
+          <MenuItem x:Name="ExitMenuItem"
+                    Header="{x:Static text:WindowText.Exit}"
+                    Command="{Binding Session.ExitCommand}" />
+        </MenuItem>
+        <MenuItem x:Name="EditMenu"
+                  Header="{x:Static text:WindowText.Edit}"
+                  IsVisible="{Binding IsPrimary}">
+          <MenuItem x:Name="EditSystemMenuItem"
+                    Header="{x:Static text:WindowText.EditSystem}"
+                    Command="{Binding Map.EditSystemDetailsCommand}" />
+          <MenuItem x:Name="EditSystemCodeLocationMenuItem"
+                    Header="{x:Static text:WindowText.EditSystemCodeLocation}"
+                    Command="{Binding Session.EditSystemCodeLocationCommand}" />
+          <MenuItem x:Name="RefreshAllCodeMenuItem"
+                    Header="{x:Static text:WindowText.RefreshAllCode}"
+                    Command="{Binding Session.RefreshAllCodeCommand}" />
           <Separator />
           <MenuItem x:Name="CodeEditorMenuItem"
                     Header="{x:Static text:WindowText.CodeEditor}"
-                    Command="{Binding PickCodeEditorCommand}" />
+                    Command="{Binding Session.PickCodeEditorCommand}" />
         </MenuItem>
         <MenuItem x:Name="ViewMenu" Header="{x:Static text:WindowText.View}">
           <MenuItem x:Name="FitToViewMenuItem"
@@ -117,7 +124,7 @@
                     ToggleType="CheckBox"
                     StaysOpenOnClick="True"
                     IsChecked="{Binding IsDiffsOnly, Mode=OneWay}"
-                    IsVisible="{Binding IsPlanOpen}"
+                    IsVisible="{Binding Session.IsPlanOpen}"
                     Command="{Binding ToggleDiffsOnlyCommand}" />
           <MenuItem x:Name="LineLabelsMenuItem"
                     Classes="labelToggles"
@@ -156,6 +163,10 @@
                     Header="{x:Static text:WindowText.ShowAllConnections}"
                     IsEnabled="{Binding Map, Converter={x:Static ObjectConverters.IsNotNull}}"
                     Command="{Binding Map.Level.ShowAllConnectionsCommand}" />
+          <Separator />
+          <MenuItem x:Name="AddNewWindowMenuItem"
+                    Header="{x:Static text:WindowText.AddNewWindow}"
+                    Command="{Binding AddNewWindowCommand}" />
         </MenuItem>
       </Menu>
       <Border x:Name="LockBanner"
@@ -166,28 +177,38 @@
               BorderBrush="#E07A1F"
               BorderThickness="1"
               CornerRadius="4"
-              IsVisible="{Binding IsReadOnly}">
+              IsVisible="{Binding Session.IsReadOnly}">
         <DockPanel>
           <Button x:Name="TakeOverButton"
                   DockPanel.Dock="Right"
                   Content="{x:Static text:WindowText.TakeOver}"
-                  IsVisible="{Binding IsTakeOverShown}"
-                  Command="{Binding TakeOverCommand}" />
+                  IsVisible="{Binding Session.IsTakeOverShown}"
+                  Command="{Binding Session.TakeOverCommand}" />
           <TextBlock x:Name="LockBannerText"
                      Foreground="Black"
-                     Text="{Binding LockBannerText}"
+                     Text="{Binding Session.LockBannerText}"
                      TextWrapping="Wrap"
                      VerticalAlignment="Center" />
         </DockPanel>
       </Border>
       <Panel IsVisible="{Binding Map, Converter={x:Static ObjectConverters.IsNotNull}}">
-        <views:SystemMapView x:Name="MapView" DataContext="{Binding Map}" />
+        <DockPanel>
+          <views:MapTabBar x:Name="TabBar"
+                           DockPanel.Dock="Top"
+                           Tabs="{Binding Map.Tabs}"
+                           ActivateCommand="{Binding ShowTabCommand}"
+                           NewTabCommand="{Binding AddTabCommand}"
+                           CloseTabCommand="{Binding CloseTabCommand}"
+                           CloseOtherTabsCommand="{Binding CloseOtherTabsCommand}"
+                           SplitTabCommand="{Binding SplitTabCommand}" />
+          <views:SystemMapView x:Name="MapView" DataContext="{Binding Map}" />
+        </DockPanel>
       </Panel>
     </DockPanel>
     <Border x:Name="OpeningOverlay"
-            IsVisible="{Binding IsOpening}"
+            IsVisible="{Binding Session.IsOpening}"
             Background="#80FFFFFF">
-      <TextBlock Text="{Binding OpeningText}"
+      <TextBlock Text="{Binding Session.OpeningText}"
                  HorizontalAlignment="Center"
                  VerticalAlignment="Center"
                  FontSize="18" />

@@ -14,6 +14,19 @@ public class CSharpCodeAdapterTests
   }
 
   [Fact]
+  public void NaturalGrouping_IsByNamespace()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeGrouping grouping = adapter.NaturalGrouping;
+
+    // Then
+    Assert.Equal(CodeGrouping.Namespace, grouping);
+  }
+
+  [Fact]
   public async Task Read_MissingFile_ReturnsNotFoundProblem()
   {
     // Given

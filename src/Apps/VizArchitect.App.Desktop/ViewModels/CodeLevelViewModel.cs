@@ -96,7 +96,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
 
   /// <inheritdoc />
   /// <remarks>The box looked into. A code node's kind isn't known here; Core names it by its kind in the code.</remarks>
-  protected override ThreadViewRef ThreadView => new ThreadViewRef(ScopeItem());
+  protected override ThreadViewRef ThreadView => new ThreadViewRef(ScopeItem(), showOptions().Grouping);
 
   /// <inheritdoc />
   /// <remarks>Group Packages when every selected box is a whole external package.</remarks>
@@ -110,6 +110,8 @@ public partial class CodeLevelViewModel : MapLevelViewModel
       List<MapMenuItemViewModel> items = new List<MapMenuItemViewModel>
       {
         new MapMenuItemViewModel(MapText.Open, OpenCodeBoxCommand),
+        OpenInNewTabMenuItem(),
+        SplitToNewWindowMenuItem(),
         ExpandOrCollapseMenuItem(),
       };
 
@@ -150,9 +152,6 @@ public partial class CodeLevelViewModel : MapLevelViewModel
 
   /// <inheritdoc />
   public override int Depth => DepthOfComponentLevel + Math.Max(Path.Count, 1);
-
-  /// <inheritdoc />
-  public override IRelayCommand<MapBoxViewModel?> OpenBoxCommand => OpenCodeBoxCommand;
 
   /// <inheritdoc />
   /// <remarks>Only a plan removes code items and packages.</remarks>
@@ -259,6 +258,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   protected override void OnSelectionChanged()
   {
     OpenCodeBoxCommand.NotifyCanExecuteChanged();
+    NotifyCanOpenBoxChanged();
     RemoveCodeItemCommand.NotifyCanExecuteChanged();
     CutCommand.NotifyCanExecuteChanged();
     PasteCommand.NotifyCanExecuteChanged();
@@ -277,14 +277,20 @@ public partial class CodeLevelViewModel : MapLevelViewModel
       options.ShowsPlatformLibraries,
       options.ShowsExternalPackages,
       options.ShowsOtherBuildUnits,
-      Collapsed.ToList());
+      Collapsed.ToList(),
+      Grouping: options.Grouping);
   }
 
   // Opens the box clicked, or the selected one when the box menu's Open is picked: a box with
   // contents shows them, and a member with a method flow shows its flow. A member without one
   // says why, such as its build unit needing a refresh, instead of doing nothing.
   [RelayCommand(CanExecute = nameof(CanOpenCodeBox))]
-  private void OpenCodeBox(MapBoxViewModel? box)
+  private void OpenCodeBox(MapBoxViewModel? box) => OpenBox(box, OpenWay.InPlace);
+
+  private bool CanOpenCodeBox(MapBoxViewModel? box) => CanOpenBox(box);
+
+  /// <inheritdoc />
+  protected override void OpenBox(MapBoxViewModel? box, OpenWay way)
   {
     MapBoxViewModel? opened = box ?? Selection.SingleBox;
     if (opened?.Node is not CodeBoxRef node)
@@ -294,27 +300,31 @@ public partial class CodeLevelViewModel : MapLevelViewModel
 
     if (opened.HasFlow)
     {
-      openFlow(node);
+      OpenFlow(node, way);
       return;
     }
 
     if (opened.CanExpand)
     {
-      openCode(CodeScopeRef.ForBox(node));
+      CodeScopeRef scope = CodeScopeRef.ForBox(node);
+      OpenAt(MapPlace.ForCode(scope), way, () => openCode(scope));
       return;
     }
 
-    ShowWhyNoFlow(node);
+    ShowWhyNoFlow(node, way);
   }
 
-  private bool CanOpenCodeBox(MapBoxViewModel? box)
+  /// <inheritdoc />
+  protected override bool CanOpenBox(MapBoxViewModel? box)
   {
     MapBoxViewModel? opened = box ?? Selection.SingleBox;
     return opened?.CanExpand == true || opened?.HasFlow == true || opened?.Shape == BoxShape.Member;
   }
 
+  private void OpenFlow(CodeBoxRef member, OpenWay way) => OpenAt(MapPlace.ForFlow(member), way, () => openFlow(member));
+
   // Core knows why a member has no flow to show; should it build one after all, it opens.
-  private void ShowWhyNoFlow(CodeBoxRef member)
+  private void ShowWhyNoFlow(CodeBoxRef member, OpenWay way)
   {
     try
     {
@@ -326,7 +336,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
       return;
     }
 
-    openFlow(member);
+    OpenFlow(member, way);
   }
 
   [RelayCommand]

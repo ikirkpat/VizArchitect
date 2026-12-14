@@ -78,8 +78,8 @@ $ vizarchitect build-unit list
 $ vizarchitect map show --scope build-unit:orders/api
 ```
 
-`code grouping folder` shows code by folder and file instead of by namespace; `code grouping
-namespace` switches back. See [look-around-the-map.md](look-around-the-map.md).
+`--grouping folder` shows code by folder and file instead of by namespace; with no `--grouping`,
+code is grouped the language's own way (by namespace for C#). See [look-around-the-map.md](look-around-the-map.md).
 
 ## 6. Find a box's code
 

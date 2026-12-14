@@ -18,7 +18,10 @@ namespace VizArchitect.Core.Api;
 /// <param name="ExternalSystems">The systems it talks to, in the order they were added.</param>
 /// <param name="ExternalPackages">The packages its code uses, one per name and version.</param>
 /// <param name="PackageGroups">The named groups of its external packages, in the order they were added.</param>
-/// <param name="CodeGrouping">How build units' code is grouped on the map.</param>
+/// <param name="StartingGrouping">
+/// How a map of the system groups its build units' code when it first opens: its languages' own
+/// way when they all agree, and by namespace otherwise.
+/// </param>
 /// <param name="PlanStatus">What the open plan does to it; null with no plan open.</param>
 /// <param name="IsOutsideDiffs">With a plan open, whether Diffs Only would hide its box on the world level.</param>
 public sealed record SystemDto(
@@ -32,6 +35,6 @@ public sealed record SystemDto(
   IReadOnlyList<ExternalSystemDto> ExternalSystems,
   IReadOnlyList<ExternalPackageDto> ExternalPackages,
   IReadOnlyList<PackageGroupDto> PackageGroups,
-  CodeGrouping CodeGrouping,
+  CodeGrouping StartingGrouping,
   PlanStatusDto? PlanStatus = null,
   bool IsOutsideDiffs = false);

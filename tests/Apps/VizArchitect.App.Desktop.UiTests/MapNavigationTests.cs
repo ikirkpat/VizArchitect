@@ -345,6 +345,58 @@ public class MapNavigationTests
     Assert.IsType<ComponentLevelViewModel>(canvas.Level);
   }
 
+  [AvaloniaFact]
+  public void BackList_ShowsOnlyActiveTabsPlaces()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponents(window, viewModel, dialogs, "orders");
+    MapTabViewModel first = viewModel.Map!.Tabs.Active;
+    viewModel.Map.Navigator.Open(MapPlace.World, OpenWay.NewTabInFront);
+    Dispatcher.UIThread.RunJobs();
+    OpenOrdersComponent(window, viewModel);
+    SplitButton back = BackButtonOf(window);
+    int placesInSecondTab = ((MenuFlyout)back.Flyout!).Items.Count;
+
+    // When
+    viewModel.Map.ShowTab(first);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(2, placesInSecondTab);
+    Assert.Empty(((MenuFlyout)back.Flyout!).Items);
+    Assert.False(back.IsEffectivelyEnabled);
+  }
+
+  [AvaloniaFact]
+  public void CtrlClickBack_OpensBackPlaceInNewTab()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponents(window, viewModel, dialogs, "orders");
+    OpenOrdersComponent(window, viewModel);
+    MapTabViewModel origin = viewModel.Map!.Tabs.Active;
+    SplitButton back = BackButtonOf(window);
+    Point leftPart = back.TranslatePoint(new Point(6, back.Bounds.Height / 2), window)!.Value;
+
+    // When
+    window.MouseDown(leftPart, MouseButton.Left, RawInputModifiers.Control);
+    window.MouseUp(leftPart, MouseButton.Left, RawInputModifiers.Control);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(2, viewModel.Map.Tabs.Tabs.Count);
+    Assert.NotSame(origin, viewModel.Map.Tabs.Active);
+    Assert.IsType<SystemLevelViewModel>(CanvasOf(window).Level);
+    Assert.IsType<ComponentLevelViewModel>(origin.Current?.Level);
+  }
+
   private static void WheelAt(MainWindow window, MapCanvas canvas, Point canvasPoint, double steps)
   {
     Point windowPoint = canvas.TranslatePoint(canvasPoint, window)!.Value;
@@ -400,7 +452,7 @@ public class MapNavigationTests
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
   {
     FakeSystemSessions sessions = new FakeSystemSessions();
-    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    return new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
   }
 
   private static void StartSystemWithComponents(
@@ -438,26 +490,5 @@ public class MapNavigationTests
     });
     ((SystemLevelViewModel)viewModel.Map!.Level).AddComponentCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
-  }
-
-  [AvaloniaFact]
-  public void RefreshAllCodeButton_Runs()
-  {
-    // Given
-    ScriptedDialogService dialogs = new ScriptedDialogService();
-    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
-    MainWindow window = new MainWindow(viewModel);
-    window.Show();
-    StartSystemWithComponents(window, viewModel, dialogs, "orders");
-    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
-    Button refreshAll = mapView.FindControl<Button>(SystemMapView.RefreshAllCodeButtonName)!;
-
-    // When
-    refreshAll.Command!.Execute(null);
-    Dispatcher.UIThread.RunJobs();
-
-    // Then
-    Assert.Equal(VizArchitect.App.Desktop.Text.MapText.RefreshAllCode, refreshAll.Content);
-    Assert.Equal(1, ((FakeOpenSystem)viewModel.Map!.OpenSystem).RefreshAllCount);
   }
 }

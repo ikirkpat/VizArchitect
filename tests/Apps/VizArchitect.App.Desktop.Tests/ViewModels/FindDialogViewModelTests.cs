@@ -15,7 +15,7 @@ public class FindDialogViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
-    FindDialogViewModel dialog = new FindDialogViewModel(openSystem, OrdersLevel);
+    FindDialogViewModel dialog = new FindDialogViewModel(openSystem, OrdersLevel, CodeGrouping.Namespace);
     bool searchesSystemAtFirst = dialog.SearchesEntireSystem;
 
     // When
@@ -37,7 +37,7 @@ public class FindDialogViewModelTests
     FoundItemDto api = BuildUnit("Orders API");
     FoundItemDto store = Store();
     openSystem.ScriptFind(api, store);
-    FindDialogViewModel dialog = new FindDialogViewModel(openSystem, OrdersLevel);
+    FindDialogViewModel dialog = new FindDialogViewModel(openSystem, OrdersLevel, CodeGrouping.Namespace);
 
     // When
     dialog.SearchText = "o";
@@ -56,7 +56,7 @@ public class FindDialogViewModelTests
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
     openSystem.ScriptFind(BuildUnit("Orders API"), Store());
-    FindDialogViewModel dialog = new FindDialogViewModel(openSystem, OrdersLevel);
+    FindDialogViewModel dialog = new FindDialogViewModel(openSystem, OrdersLevel, CodeGrouping.Namespace);
 
     // When
     dialog.SearchText = "o";
@@ -70,7 +70,7 @@ public class FindDialogViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
-    FindDialogViewModel dialog = new FindDialogViewModel(openSystem, OrdersLevel);
+    FindDialogViewModel dialog = new FindDialogViewModel(openSystem, OrdersLevel, CodeGrouping.Namespace);
     dialog.SearchText = "store";
 
     // When
@@ -87,7 +87,7 @@ public class FindDialogViewModelTests
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
     openSystem.ScriptFind(BuildUnit("Orders API"), Store());
-    FindDialogViewModel dialog = new FindDialogViewModel(openSystem, OrdersLevel);
+    FindDialogViewModel dialog = new FindDialogViewModel(openSystem, OrdersLevel, CodeGrouping.Namespace);
     dialog.SearchText = "o";
 
     // When
@@ -95,6 +95,39 @@ public class FindDialogViewModelTests
 
     // Then
     Assert.Equal("Store", dialog.Picked?.Name);
+  }
+
+  [Fact]
+  public void Search_UsesWindowGroupingAndActiveLevelScope()
+  {
+    // Given
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    FindDialogViewModel dialog = new FindDialogViewModel(openSystem, OrdersLevel, CodeGrouping.Folder);
+
+    // When
+    dialog.SearchText = "store";
+
+    // Then
+    FindRequest request = openSystem.FindRequests[^1];
+    Assert.Equal(CodeGrouping.Folder, request.Grouping);
+    Assert.Equal(OrdersLevel, request.Scope);
+  }
+
+  [Fact]
+  public void Pick_WithWay_KeepsWay()
+  {
+    // Given
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    openSystem.ScriptFind(BuildUnit("Orders API"), Store());
+    FindDialogViewModel dialog = new FindDialogViewModel(openSystem, OrdersLevel, CodeGrouping.Namespace);
+    dialog.SearchText = "o";
+
+    // When
+    dialog.Pick(dialog.Results[0], OpenWay.NewWindow);
+
+    // Then
+    Assert.Equal("Orders API", dialog.Picked?.Name);
+    Assert.Equal(OpenWay.NewWindow, dialog.PickedWay);
   }
 
   private static FoundItemDto BuildUnit(string name)

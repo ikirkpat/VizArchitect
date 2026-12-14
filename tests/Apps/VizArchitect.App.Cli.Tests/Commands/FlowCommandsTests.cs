@@ -17,6 +17,22 @@ public class FlowCommandsTests
   private static readonly CodeBoxRef Save = CodeBoxRef.ForNode(Api, CodeKey.Parse("M:Shop.Store.Save"));
 
   [Fact]
+  public async Task FlowShow_WithGroupingFolder_CrumbsGoThroughFolders()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    openSystem.ScriptMethodFlow(Place, PlaceFlow());
+    CliRun run = new CliRun(sessions);
+
+    // When
+    await run.Run("flow", "show", PlaceText, "--grouping", "folder");
+
+    // Then
+    Assert.Equal(CodeGrouping.Folder, Assert.Single(openSystem.MethodFlowRequests).Grouping);
+  }
+
+  [Fact]
   public async Task Show_Member_PrintsTheTreeAsJson()
   {
     // Given

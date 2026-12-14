@@ -23,6 +23,9 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private LinkingViewModel? linking;
 
   private readonly List<CodeBoxRef> expanded = new List<CodeBoxRef>();
+  private RelayCommand<BoxOpenRequest?>? openBox;
+  private RelayCommand? openSelectedInNewTab;
+  private RelayCommand? splitSelectedToNewWindow;
   private readonly List<CodeBoxRef> collapsed = new List<CodeBoxRef>();
   private readonly List<HiddenBoxViewModel> hidden = new List<HiddenBoxViewModel>();
   private readonly HashSet<string> shownByHand = new HashSet<string>();
@@ -356,10 +359,83 @@ public abstract partial class MapLevelViewModel : ObservableObject
   public abstract int Depth { get; }
 
   /// <summary>
-  /// Opens a box's item to show the level below it, if it has one. Run by a double-click and the
-  /// box menu's Open.
+  /// Opens a box's item to show the level below it, if it has one, the way the request says. Run
+  /// by a double-click (with or without the command key), a middle-click and the box menu's opens.
   /// </summary>
-  public abstract IRelayCommand<MapBoxViewModel?> OpenBoxCommand { get; }
+  public IRelayCommand<BoxOpenRequest?> OpenBoxCommand => openBox ??= new RelayCommand<BoxOpenRequest?>(
+    request => OpenBox(request?.Box, request?.Way ?? OpenWay.InPlace),
+    request => CanOpenBox(request?.Box));
+
+  /// <summary>
+  /// Opens the one selected box's item in a new tab in front, as the box menu's Open in New Tab
+  /// does.
+  /// </summary>
+  public IRelayCommand OpenSelectedInNewTabCommand => openSelectedInNewTab ??= new RelayCommand(
+    () => OpenBox(Selection.SingleBox, OpenWay.NewTabInFront),
+    () => CanOpenBox(Selection.SingleBox));
+
+  /// <summary>
+  /// The box menu's Open in New Tab, which goes right after its Open.
+  /// </summary>
+  protected MapMenuItemViewModel OpenInNewTabMenuItem() => new MapMenuItemViewModel(MapText.OpenInNewTab, OpenSelectedInNewTabCommand);
+
+  /// <summary>
+  /// Opens the one selected box's item in a new window, from the box menu.
+  /// </summary>
+  public IRelayCommand SplitSelectedToNewWindowCommand => splitSelectedToNewWindow ??= new RelayCommand(
+    () => OpenBox(Selection.SingleBox, OpenWay.NewWindow),
+    () => CanOpenBox(Selection.SingleBox));
+
+  /// <summary>
+  /// The box menu's Split to New Window, which goes right after its Open in New Tab.
+  /// </summary>
+  protected MapMenuItemViewModel SplitToNewWindowMenuItem() => new MapMenuItemViewModel(MapText.SplitToNewWindow, SplitSelectedToNewWindowCommand);
+
+  /// <summary>
+  /// Opens a place in a new tab or a new window. Set by the map; null for a level on its own,
+  /// which opens every place in place.
+  /// </summary>
+  public Action<MapPlace, OpenWay>? OpenElsewhere { get; set; }
+
+  /// <summary>
+  /// Opens a box's item, the way given. A null box opens the one selected box, where the level
+  /// allows it.
+  /// </summary>
+  protected abstract void OpenBox(MapBoxViewModel? box, OpenWay way);
+
+  /// <summary>
+  /// Whether a box's item opens. A null box asks about the one selected box, where the level
+  /// allows it.
+  /// </summary>
+  protected abstract bool CanOpenBox(MapBoxViewModel? box);
+
+  /// <summary>
+  /// Opens a place the way given: in place through the level's own open, otherwise through
+  /// <see cref="OpenElsewhere"/>.
+  /// </summary>
+  /// <param name="place">The place the box opens.</param>
+  /// <param name="way">Where it opens.</param>
+  /// <param name="openInPlace">The level's own open, in the tab shown.</param>
+  protected void OpenAt(MapPlace place, OpenWay way, Action openInPlace)
+  {
+    if (way == OpenWay.InPlace || OpenElsewhere is null)
+    {
+      openInPlace();
+      return;
+    }
+
+    OpenElsewhere(place, way);
+  }
+
+  /// <summary>
+  /// Tells the box opens to check again whether they can run.
+  /// </summary>
+  protected void NotifyCanOpenBoxChanged()
+  {
+    OpenBoxCommand.NotifyCanExecuteChanged();
+    OpenSelectedInNewTabCommand.NotifyCanExecuteChanged();
+    SplitSelectedToNewWindowCommand.NotifyCanExecuteChanged();
+  }
 
   /// <summary>
   /// The level's own remove for one selected item, which asks first when it removes a box.
@@ -1622,6 +1698,56 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   private bool HasHiddenBoxes() => hidden.Count > 0 || hiddenByDiffsOnly.Count > 0;
+
+  /// <summary>
+  /// A copy of how this level looks to the architect, for the same level of a new window.
+  /// </summary>
+  public virtual LevelViewState ViewStateCopy()
+  {
+    return new LevelViewState(
+      hidden.ToList(),
+      shownByHand.ToList(),
+      expanded.ToList(),
+      collapsed.ToList(),
+      areConnectionsHidden,
+      connectionsShownTo.ToList(),
+      connectionsShownFrom.ToList(),
+      connectionsShownBetween.ToList(),
+      Array.Empty<string>(),
+      Array.Empty<string>());
+  }
+
+  /// <summary>
+  /// Makes this level look as another window's same level did, then rebuilds it when it's shown.
+  /// From then on, each changes on its own.
+  /// </summary>
+  public virtual void ApplyViewState(LevelViewState state)
+  {
+    Refill(hidden, state.Hidden);
+    Refill(shownByHand, state.ShownByHand);
+    Refill(expanded, state.Expanded);
+    Refill(collapsed, state.Collapsed);
+    areConnectionsHidden = state.AreConnectionsHidden;
+    Refill(connectionsShownTo, state.ConnectionsShownTo);
+    Refill(connectionsShownFrom, state.ConnectionsShownFrom);
+    Refill(connectionsShownBetween, state.ConnectionsShownBetween);
+    NotifyHiddenBoxesChanged();
+    ShowConnectionsToCommand.NotifyCanExecuteChanged();
+    ShowConnectionsFromCommand.NotifyCanExecuteChanged();
+    ReloadWhenShown();
+  }
+
+  /// <summary>
+  /// Empties a set of a level's view state and fills it with another's.
+  /// </summary>
+  protected static void Refill<T>(ICollection<T> kept, IEnumerable<T> copied)
+  {
+    kept.Clear();
+    foreach (T item in copied)
+    {
+      kept.Add(item);
+    }
+  }
 
   // View → Hide All Connections (Ctrl+'): takes every line off this level, until View → Show All
   // Connections, except the ones a box's Show Connections actions bring back. Kept while the

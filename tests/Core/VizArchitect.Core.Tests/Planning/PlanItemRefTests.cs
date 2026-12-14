@@ -27,6 +27,20 @@ public class PlanItemRefTests
   }
 
   [Fact]
+  public void CodeParentOf_UsesNaturalGrouping()
+  {
+    // Given
+    SoftwareSystem system = CodeMapBuilderTests.SystemWithApiCode();
+    PlanItemRef order = PlanItemRef.ForCode(ItemKind.Type, Api, CodeKey.Parse("T:Shop.Orders.Order"));
+
+    // When
+    PlanItemRef? parent = order.ParentOf(system);
+
+    // Then
+    Assert.Equal(PlanItemRef.ForCode(ItemKind.Namespace, Api, CodeKey.Parse("N:Shop.Orders")), parent);
+  }
+
+  [Fact]
   public void ParentOf_AMember_IsItsType()
   {
     // Given

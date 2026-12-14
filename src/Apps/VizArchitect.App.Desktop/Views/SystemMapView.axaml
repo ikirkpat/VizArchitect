@@ -33,14 +33,6 @@
           <TextBlock x:Name="CodeLocationText" Text="{Binding CodeLocationText}" />
         </StackPanel>
       </Border>
-      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="8,4">
-        <Button x:Name="EditSystemDetailsButton"
-                Content="{x:Static text:MapText.EditSystemDetails}"
-                Command="{Binding EditSystemDetailsCommand}" />
-        <Button x:Name="RefreshAllCodeButton"
-                Content="{x:Static text:MapText.RefreshAllCode}"
-                Command="{Binding RefreshAllCodeCommand}" />
-      </StackPanel>
       <views:PalettePanel x:Name="Palette"
                           DockPanel.Dock="Top"
                           DataContext="{Binding Palette}" />
@@ -49,7 +41,8 @@
           <SplitButton x:Name="BackButton"
                        Content="{x:Static text:MapText.BackArrow}"
                        ToolTip.Tip="{x:Static text:MapText.Back}"
-                       Command="{Binding GoBackCommand}">
+                       Command="{Binding GoBackCommand}"
+                       views:OpenWayClicks.Command="{Binding GoBackInCommand}">
             <SplitButton.Flyout>
               <MenuFlyout ItemsSource="{Binding BackPlaces}">
                 <MenuFlyout.ItemContainerTheme>
@@ -67,7 +60,8 @@
           <Button x:Name="ForwardButton"
                   Content="{x:Static text:MapText.ForwardArrow}"
                   ToolTip.Tip="{x:Static text:MapText.Forward}"
-                  Command="{Binding GoForwardCommand}" />
+                  Command="{Binding GoForwardCommand}"
+                  views:OpenWayClicks.Command="{Binding GoForwardInCommand}" />
         </StackPanel>
         <ItemsControl x:Name="Breadcrumbs"
                       VerticalAlignment="Center"
@@ -82,8 +76,20 @@
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <Button Content="{Binding Text}"
                         Command="{Binding Command}"
+                        views:OpenWayClicks.Command="{Binding OpenInCommand}"
                         IsEnabled="{Binding !IsCurrent}"
-                        Classes="breadcrumb" />
+                        Classes="breadcrumb">
+                  <Button.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem Header="{x:Static text:MapText.OpenInNewTab}"
+                                Command="{Binding OpenInCommand}"
+                                CommandParameter="{x:Static vm:OpenWay.NewTabInFront}" />
+                      <MenuItem Header="{x:Static text:MapText.SplitToNewWindow}"
+                                Command="{Binding OpenInCommand}"
+                                CommandParameter="{x:Static vm:OpenWay.NewWindow}" />
+                    </ContextMenu>
+                  </Button.ContextMenu>
+                </Button>
                 <TextBlock Text="{x:Static text:MapText.BreadcrumbSeparator}"
                            VerticalAlignment="Center"
                            IsVisible="{Binding !IsCurrent}" />

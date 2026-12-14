@@ -36,6 +36,9 @@ public sealed class CSharpCodeAdapter : ICodeAdapter
   public string Name => "C#";
 
   /// <inheritdoc />
+  public CodeGrouping NaturalGrouping => CodeGrouping.Namespace;
+
+  /// <inheritdoc />
   public async Task<CodeReadResult> Read(string projectFilePath, IProgress<CodeReadProgress> progress)
   {
     CodeReadProgress loading = CodeReadProgress.StageStarted(GenerationStage.LoadingProject, 0);

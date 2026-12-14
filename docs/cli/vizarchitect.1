@@ -146,9 +146,6 @@ error as
 .B code generate
 does.
 .TP
-.BI "code grouping " grouping
-Set how code is grouped on the map: by namespace or by folder.
-.TP
 .B code-location show
 Show both code locations, which one is picked, and the one in use.
 .TP
@@ -363,6 +360,14 @@ shows, under a plan, only the steps the plan changes or flags and the steps hold
 .BR hasLeftOutNeighbors .
 With no plan open it fails with
 .BR rule .
+.BI \-\-grouping " namespace|folder"
+sets how build units' code is grouped; with no
+.BR \-\-grouping ,
+it's grouped the languages' own way (by namespace for C#).
+.B find
+and
+.B flow show
+take it too.
 .TP
 .BI "find " text
 Find components, build units and code by part of their name, best match first.

@@ -18,12 +18,10 @@ public static class OutputMapper
   public static SystemOutput SystemOf(IOpenSystem openSystem)
   {
     SystemDto system = openSystem.Current;
-    string codeGrouping = NameOf(system.CodeGrouping);
     return new SystemOutput(
       system.Id.Value,
       system.Name,
       system.Description,
-      codeGrouping,
       system.LastRefreshedAt,
       openSystem.CodeLocation,
       PlanStatusText.Of(system.PlanStatus),

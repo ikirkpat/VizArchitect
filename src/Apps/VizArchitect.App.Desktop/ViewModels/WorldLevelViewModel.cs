@@ -37,6 +37,8 @@ public partial class WorldLevelViewModel : MapLevelViewModel
     openSystemMenuItems = new[]
     {
       new MapMenuItemViewModel(MapText.Open, OpenSelectedSystemCommand),
+      OpenInNewTabMenuItem(),
+      SplitToNewWindowMenuItem(),
       HideMenuItem(),
       ShowConnectionsToMenuItem(),
       ShowConnectionsFromMenuItem(),
@@ -81,7 +83,6 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   public override int Depth => 0;
 
   /// <inheritdoc />
-  public override IRelayCommand<MapBoxViewModel?> OpenBoxCommand => OpenSystemBoxCommand;
 
   /// <inheritdoc />
   protected override IAsyncRelayCommand RemoveOneCommand => RemoveSelectedItemCommand;
@@ -169,6 +170,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   protected override void OnSelectionChanged()
   {
     OpenSelectedSystemCommand.NotifyCanExecuteChanged();
+    NotifyCanOpenBoxChanged();
     EditExternalSystemCommand.NotifyCanExecuteChanged();
     RenameExternalSystemCommand.NotifyCanExecuteChanged();
     RemoveExternalSystemCommand.NotifyCanExecuteChanged();
@@ -203,8 +205,11 @@ public partial class WorldLevelViewModel : MapLevelViewModel
     await Dialogs.ShowDialog(dialog);
   }
 
-  [RelayCommand(CanExecute = nameof(CanOpenSystemBox))]
-  private void OpenSystemBox(MapBoxViewModel? box) => showSystemLevel();
+  /// <inheritdoc />
+  protected override void OpenBox(MapBoxViewModel? box, OpenWay way) => OpenAt(MapPlace.SystemLevel, way, showSystemLevel);
+
+  /// <inheritdoc />
+  protected override bool CanOpenBox(MapBoxViewModel? box) => CanOpenSystemBox(box);
 
   [RelayCommand(CanExecute = nameof(IsOpenSystemSelected))]
   private void OpenSelectedSystem() => showSystemLevel();

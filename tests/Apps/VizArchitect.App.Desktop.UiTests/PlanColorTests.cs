@@ -79,7 +79,7 @@ public class PlanColorTests
     openSystem.ScriptFind(
       new FoundItemDto("Orders", "«component»", Array.Empty<string>(), FoundPlace.CurrentLevel, null, ItemId.Parse(OrdersKey), null, StatusOf(PlanStatus.New)),
       new FoundItemDto("Billing", "«component»", Array.Empty<string>(), FoundPlace.CurrentLevel, null, ItemId.Parse(BillingKey), null, StatusOf(PlanStatus.Unchanged)));
-    FindDialogViewModel dialogViewModel = new FindDialogViewModel(openSystem, null);
+    FindDialogViewModel dialogViewModel = new FindDialogViewModel(openSystem, null, CodeGrouping.Namespace);
     FindDialog dialog = new FindDialog(dialogViewModel);
     _ = dialog.ShowDialog<bool>(window);
     Dispatcher.UIThread.RunJobs();
@@ -131,7 +131,7 @@ public class PlanColorTests
     sessions.PutSystem(folderPath, new FakeOpenSystem(saved, folderPath, false));
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerSystemFileToOpen(folderPath);
-    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    return new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
   }
 
   private static IntegrationDto ShopCallsPayments()

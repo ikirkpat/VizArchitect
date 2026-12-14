@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using VizArchitect.App.Desktop.Dialogs;
@@ -28,6 +29,8 @@ public partial class App : Application
   {
     if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
     {
+      // The primary window's closing is the app's exit; the others close on their own.
+      desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
       desktop.MainWindow = CreateMainWindow(desktop);
     }
 
@@ -60,7 +63,7 @@ public partial class App : Application
     PipeRunningApp runningApp = PipeRunningApp.ForThisUser(SynchronizationContext.Current);
     desktop.Exit += (sender, args) => runningApp.Dispose();
 
-    MainWindowViewModel viewModel = new MainWindowViewModel(
+    AppSessionViewModel session = new AppSessionViewModel(
       sessions,
       dialogs,
       machineSettings,
@@ -68,10 +71,18 @@ public partial class App : Application
       new TaskBackgroundRunner(),
       startupFile,
       toasts,
-      runningApp);
+      runningApp,
+      window => new AvaloniaDialogService(() => WindowOf(desktop, window)),
+      window => new AvaloniaToastService(() => ((MainWindow)WindowOf(desktop, window)).Toasts));
 
     runningApp.Listen();
-    return new MainWindow(viewModel);
+    return new MainWindow(session.Primary);
+  }
+
+  // The window open for a window's view model: the one its dialogs are owned by.
+  private static Window WindowOf(IClassicDesktopStyleApplicationLifetime desktop, MainWindowViewModel viewModel)
+  {
+    return desktop.Windows.FirstOrDefault(window => window.DataContext == viewModel) ?? desktop.MainWindow!;
   }
 
   // The first argument is the system or plan file to open, as an operating system's "open with"

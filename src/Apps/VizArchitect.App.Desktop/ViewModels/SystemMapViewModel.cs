@@ -27,7 +27,6 @@ public partial class SystemMapViewModel : ObservableObject
     new Dictionary<CodeScopeRef, CodeLevelViewModel>();
   private readonly Dictionary<CodeBoxRef, MethodFlowLevelViewModel> flowLevels =
     new Dictionary<CodeBoxRef, MethodFlowLevelViewModel>();
-  private readonly NavigationHistory history = new NavigationHistory();
   private readonly CodeMoveMenu moveMenu;
 
   [ObservableProperty]
@@ -48,12 +47,18 @@ public partial class SystemMapViewModel : ObservableObject
   [ObservableProperty]
   private bool isDiffsOnly;
 
+  /// <summary>
+  /// How build units' code is grouped on this window's map: by namespace or by folder. It starts
+  /// at the system's starting grouping and is never saved.
+  /// </summary>
+  [ObservableProperty]
+  private CodeGrouping grouping;
+
   [ObservableProperty]
   private LayoutOrientation layoutOrientation = LayoutOrientation.TopToBottom;
 
   private IReadOnlyCollection<string> hiddenLabelPatterns = Array.Empty<string>();
 
-  private CodeGrouping shownGrouping;
   private bool isMovingThroughHistory;
   private PendingArrival? pendingArrival;
 
@@ -66,22 +71,30 @@ public partial class SystemMapViewModel : ObservableObject
   /// <param name="dialogs">Shows dialogs and messages.</param>
   /// <param name="openInEditor">Opens a box's code in the code editor, or shows why it can't be opened.</param>
   /// <param name="backgroundRunner">Runs the map's slow work off the UI thread.</param>
-  public SystemMapViewModel(IOpenSystem openSystem, IDialogService dialogs, Func<CodeSpotDto, Task> openInEditor, IBackgroundRunner backgroundRunner)
+  /// <param name="codeCut">The code item cut, shared by every window of the system; null for a map of its own, which makes its own.</param>
+  public SystemMapViewModel(IOpenSystem openSystem, IDialogService dialogs, Func<CodeSpotDto, Task> openInEditor, IBackgroundRunner backgroundRunner, SharedCodeCut? codeCut = null)
   {
     OpenSystem = openSystem;
+    ownsCodeCut = codeCut is null;
+    this.codeCut = codeCut ?? new SharedCodeCut(openSystem);
+    this.codeCut.PropertyChanged += OnCodeCutChanged;
+    markedCutNode = this.codeCut.Cut?.Node;
     this.dialogs = dialogs;
     this.openInEditor = openInEditor;
     Activity = new MapActivity(backgroundRunner);
     Activity.PropertyChanged += OnActivityPropertyChanged;
-    moveMenu = new CodeMoveMenu(openSystem, dialogs, Activity, () => Cut, CutCode, () => Cut = null);
+    moveMenu = new CodeMoveMenu(openSystem, dialogs, Activity, () => Cut, CutCode, ClearCutEverywhere);
+    Navigator = new MapNavigator(this);
 
     worldLevel = new WorldLevelViewModel(openSystem, dialogs, GoToSystemLevel, Activity);
     worldLevel.IsShown = false;
     worldLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
+    worldLevel.OpenElsewhere = OpenElsewhere;
     systemLevel = new SystemLevelViewModel(openSystem, dialogs, OpenComponent, Activity);
     systemLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
+    systemLevel.OpenElsewhere = OpenElsewhere;
     level = systemLevel;
-    shownGrouping = openSystem.Current.CodeGrouping;
+    grouping = openSystem.Current.StartingGrouping;
     LabelToggles = openSystem.IntegrationPatterns
       .Select(pattern => new LabelToggleViewModel(pattern.Name, OnLabelToggled))
       .ToList();
@@ -93,14 +106,18 @@ public partial class SystemMapViewModel : ObservableObject
     LineLabelsMenu = labelActions.Concat(LabelToggles).ToList();
 
     GenerationProgress = new GenerationProgressViewModel(SynchronizationContext.Current);
-    Palette = new PaletteViewModel(openSystem);
+    Palette = new PaletteViewModel(openSystem, () => Grouping);
     Palette.Reload(level);
     Details = new PlanItemDetailsViewModel(openSystem, Activity);
-    PlanCommentsViewModel comments = new PlanCommentsViewModel(openSystem, Activity, ShowThread);
+    PlanCommentsViewModel comments = new PlanCommentsViewModel(openSystem, Activity, ShowThread, () => Grouping);
     PlanChanges = new PlanChangesViewModel(openSystem, dialogs, Activity, JumpTo, comments);
     PlanChanges.Reload();
     level.PropertyChanged += OnShownLevelPropertyChanged;
-    history.Visit(level);
+    NavigationHistory firstHistory = new NavigationHistory();
+    firstHistory.Visit(level);
+    Tabs = new MapTabsViewModel(new MapTabViewModel(firstHistory));
+    Tabs.PropertyChanging += OnTabsPropertyChanging;
+    Tabs.PropertyChanged += OnTabsPropertyChanged;
     RebuildBreadcrumbs();
     openSystem.Changed += OnOpenSystemChanged;
     openSystem.NotesChanged += OnNotesChanged;
@@ -110,6 +127,20 @@ public partial class SystemMapViewModel : ObservableObject
   /// The system shown.
   /// </summary>
   public IOpenSystem OpenSystem { get; }
+
+  /// <summary>
+  /// The window's tabs on this map. The map shows the active tab's place, and Back and Forward move
+  /// through its history.
+  /// </summary>
+  public MapTabsViewModel Tabs { get; }
+
+  /// <summary>
+  /// Opens places in this map's tabs: in place, in a new tab, or in the tab already showing them.
+  /// </summary>
+  public MapNavigator Navigator { get; }
+
+  // Where the tab shown has been.
+  private NavigationHistory History => Tabs.Active.History;
 
   /// <summary>
   /// Runs the map's slow work and says when the map is busy, for every level.
@@ -167,10 +198,16 @@ public partial class SystemMapViewModel : ObservableObject
   /// Shows a thread clicked in the comments list: goes to the level where its marker draws, then
   /// opens it alone there and selects what it's on.
   /// </summary>
-  public void ShowThread(ListedThreadDto listed)
+  public void ShowThread(ListedThreadDto listed) => ShowThread(listed, OpenWay.InPlace);
+
+  /// <summary>
+  /// Shows a thread clicked in the comments list the way given: goes to the level where its
+  /// marker draws, then opens it alone there and selects what it's on. In a tab opened behind, that
+  /// waits until the tab shows.
+  /// </summary>
+  public void ShowThread(ListedThreadDto listed, OpenWay way)
   {
-    OpenView(listed.ShowsIn);
-    Level.Reveal(listed);
+    Navigator.Open(PlaceOfView(listed.ShowsIn), way, shown => shown.Reveal(listed));
   }
 
   /// <summary>
@@ -179,16 +216,7 @@ public partial class SystemMapViewModel : ObservableObject
   /// </summary>
   public void OpenComponent(ItemId componentId)
   {
-    if (!componentLevels.TryGetValue(componentId, out ComponentLevelViewModel? componentLevel))
-    {
-      componentLevel = new ComponentLevelViewModel(OpenSystem, componentId, dialogs, GenerateCode, OpenCode, ShowOptions, openInEditor, Activity);
-      componentLevel.IsDiffsOnly = IsDiffsOnly;
-      componentLevel.CutNode = CutNode;
-      componentLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
-      componentLevels[componentId] = componentLevel;
-    }
-
-    Level = componentLevel;
+    Level = ComponentLevelFor(componentId);
   }
 
   /// <summary>
@@ -198,23 +226,7 @@ public partial class SystemMapViewModel : ObservableObject
   /// </summary>
   public void OpenCode(CodeScopeRef scope)
   {
-    if (scope.Box?.Owner.ComponentId is ItemId componentId)
-    {
-      OpenComponent(componentId);
-      return;
-    }
-
-    if (!codeLevels.TryGetValue(scope, out CodeLevelViewModel? codeLevel))
-    {
-      codeLevel = new CodeLevelViewModel(OpenSystem, scope, dialogs, OpenCode, GenerateCode, ShowOptions, openInEditor, Activity, OpenFlowLevel, moveMenu);
-      codeLevel.PropertyChanged += OnCodeLevelPropertyChanged;
-      codeLevel.IsDiffsOnly = IsDiffsOnly;
-      codeLevel.CutNode = CutNode;
-      codeLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
-      codeLevels[scope] = codeLevel;
-    }
-
-    Level = codeLevel;
+    Level = LevelFor(MapPlace.ForCode(scope));
   }
 
   /// <summary>
@@ -223,10 +235,266 @@ public partial class SystemMapViewModel : ObservableObject
   /// </summary>
   public void OpenFlowLevel(CodeBoxRef member)
   {
+    bool isNew = !flowLevels.ContainsKey(member);
+    MethodFlowLevelViewModel flowLevel = FlowLevelFor(member);
+    Level = flowLevel;
+
+    // A new level starts reading at once; a read that already failed says why now.
+    if (isNew && flowLevel.GoneReason is string reason)
+    {
+      _ = dialogs.ShowError(reason);
+    }
+  }
+
+  /// <summary>
+  /// Shows a place in the tab shown, as opening it from the map does.
+  /// </summary>
+  public void Show(MapPlace place)
+  {
+    switch (place.Kind)
+    {
+      case MapPlaceKind.World:
+        GoToWorld();
+        return;
+      case MapPlaceKind.Component:
+        OpenComponent(place.ComponentId!);
+        return;
+      case MapPlaceKind.Code:
+        OpenCode(place.Scope!.Value);
+        return;
+      case MapPlaceKind.Flow:
+        OpenFlowLevel(place.Member!.Value);
+        return;
+      default:
+        GoToSystemLevel();
+        return;
+    }
+  }
+
+  /// <summary>
+  /// Opens a place in a new tab right after the one shown. The new tab starts from a copy of the
+  /// shown tab's history, so Back in it comes back here; on the place shown here it starts as
+  /// this place was left. A member whose flow can't show opens no tab, and says why.
+  /// </summary>
+  /// <param name="place">The place the new tab shows.</param>
+  /// <param name="isInFront">Whether the new tab shows at once, or waits behind until clicked.</param>
+  /// <param name="arrival">What to do on the place once the new tab shows, such as select a box.</param>
+  public void OpenTab(MapPlace place, bool isInFront, Action<MapLevelViewModel>? arrival)
+  {
+    bool isNewFlow = place.Member is CodeBoxRef member && !flowLevels.ContainsKey(member);
+    MapLevelViewModel opened = LevelFor(place);
+    if (isNewFlow && opened is MethodFlowLevelViewModel { GoneReason: string reason })
+    {
+      _ = dialogs.ShowError(reason);
+      return;
+    }
+
+    History.Leave(Level.Selection.SingleBox?.Key, Level.View);
+    MapTabViewModel tab = Tabs.OpenTab(opened, Tabs.Active.CopyHistory(), false);
+    tab.PendingArrival = arrival;
+    tab.NameCurrent(NameOf(opened));
+    if (!isInFront && opened != Level)
+    {
+      // A level made for a tab behind waits, like any hidden level, until its tab shows.
+      opened.IsShown = false;
+    }
+
+    if (isInFront)
+    {
+      ShowTab(tab);
+    }
+  }
+
+  /// <summary>
+  /// Starts this map, made for a new window, on a place opened from another window's map: one tab
+  /// whose history is a copy of the other map's tab shown, each place on this map's own level for
+  /// it.
+  /// </summary>
+  /// <param name="source">The map of the window it was opened from.</param>
+  /// <param name="place">The place the tab shows.</param>
+  /// <param name="arrival">What to do on the place once it shows, such as select a box.</param>
+  public void StartFrom(SystemMapViewModel source, MapPlace place, Action<MapLevelViewModel>? arrival)
+  {
+    source.History.Leave(source.Level.Selection.SingleBox?.Key, source.Level.View);
+    MapTabViewModel first = Tabs.Active;
+    NavigationHistory history = source.History.CopyFor(level => HiddenLevelFor(source.PlaceOf(level)));
+    MapLevelViewModel opened = HiddenLevelFor(place);
+    MapTabViewModel tab = Tabs.OpenTab(opened, history, false);
+    tab.PendingArrival = arrival;
+    ShowTab(tab);
+    Tabs.Close(first);
+    NameTabs();
+  }
+
+  /// <summary>
+  /// A copy of this window's View choices and how each level it kept looks, for a new window.
+  /// </summary>
+  public MapViewState ViewStateCopy()
+  {
+    List<(MapPlace Place, LevelViewState State)> levels = KeptLevels()
+      .Select(keptLevel => (PlaceOf(keptLevel), keptLevel.ViewStateCopy()))
+      .ToList();
+    return new MapViewState(
+      ShowsPlatformLibraries,
+      ShowsExternalPackages,
+      ShowsOtherBuildUnits,
+      IsDiffsOnly,
+      LayoutOrientation,
+      HiddenLabelPatterns.ToList(),
+      Grouping,
+      levels,
+      PlanChanges.Width,
+      PlanChanges.IsCollapsed,
+      PlanChanges.IsHidden);
+  }
+
+  /// <summary>
+  /// Makes this window's map look as another window's did: its View choices, then each level it
+  /// kept, made here if need be. From then on, each changes on its own.
+  /// </summary>
+  public void ApplyViewState(MapViewState state)
+  {
+    Grouping = state.Grouping;
+    ShowsPlatformLibraries = state.ShowsPlatformLibraries;
+    ShowsExternalPackages = state.ShowsExternalPackages;
+    ShowsOtherBuildUnits = state.ShowsOtherBuildUnits;
+    IsDiffsOnly = state.IsDiffsOnly;
+    LayoutOrientation = state.LayoutOrientation;
+    foreach (LabelToggleViewModel toggle in LabelToggles)
+    {
+      toggle.IsShown = !state.HiddenLabelPatterns.Contains(toggle.Name);
+    }
+
+    OnLabelToggled();
+    PlanChanges.Width = state.PlanChangesWidth;
+    PlanChanges.IsCollapsed = state.IsPlanChangesCollapsed;
+    PlanChanges.IsHidden = state.IsPlanChangesHidden;
+    foreach ((MapPlace place, LevelViewState levelState) in state.Levels)
+    {
+      HiddenLevelFor(place).ApplyViewState(levelState);
+    }
+  }
+
+  /// <summary>
+  /// Takes in a tab dragged from another window's map, at a drop spot, and shows it: a tab with a
+  /// copy of its history, each place on this map's own level for it.
+  /// </summary>
+  /// <param name="source">The map of the window it's dragged from.</param>
+  /// <param name="tab">The tab dragged.</param>
+  /// <param name="dropIndex">Where on this bar: 0 is before the first tab.</param>
+  public void TakeIn(SystemMapViewModel source, MapTabViewModel tab, int dropIndex)
+  {
+    if (tab == source.Tabs.Active)
+    {
+      source.History.Leave(source.Level.Selection.SingleBox?.Key, source.Level.View);
+    }
+
+    NavigationHistory history = tab.History.CopyFor(level => HiddenLevelFor(source.PlaceOf(level)));
+    MapTabViewModel moved = new MapTabViewModel(history);
+    Tabs.Insert(moved, dropIndex);
+    NameTabs();
+  }
+
+  // A level, made if need be, that waits like any hidden level until its tab shows.
+  private MapLevelViewModel HiddenLevelFor(MapPlace place)
+  {
+    MapLevelViewModel made = LevelFor(place);
+    if (made != Level)
+    {
+      made.IsShown = false;
+    }
+
+    return made;
+  }
+
+  // A level's open in a new tab or a new window.
+  private void OpenElsewhere(MapPlace place, OpenWay way) => Navigator.Open(place, way);
+
+  /// <summary>
+  /// The level this map shows a place on, made the first time it's asked for and kept from then
+  /// on. It doesn't change the level shown. A code scope of a component's box is that component's
+  /// level.
+  /// </summary>
+  public MapLevelViewModel LevelFor(MapPlace place)
+  {
+    switch (place.Kind)
+    {
+      case MapPlaceKind.World:
+        return worldLevel;
+      case MapPlaceKind.Component:
+        return ComponentLevelFor(place.ComponentId!);
+      case MapPlaceKind.Code:
+        return CodeLevelFor(place.Scope!.Value);
+      case MapPlaceKind.Flow:
+        return FlowLevelFor(place.Member!.Value);
+      default:
+        return systemLevel;
+    }
+  }
+
+  /// <summary>
+  /// The place a level of this map shows.
+  /// </summary>
+  public MapPlace PlaceOf(MapLevelViewModel level)
+  {
+    switch (level)
+    {
+      case WorldLevelViewModel:
+        return MapPlace.World;
+      case ComponentLevelViewModel componentLevel:
+        return MapPlace.ForComponent(componentLevel.ComponentId);
+      case CodeLevelViewModel codeLevel:
+        return MapPlace.ForCode(codeLevel.Scope);
+      case MethodFlowLevelViewModel flowLevel:
+        return MapPlace.ForFlow(flowLevel.Member);
+      default:
+        return MapPlace.SystemLevel;
+    }
+  }
+
+  private ComponentLevelViewModel ComponentLevelFor(ItemId componentId)
+  {
+    if (componentLevels.TryGetValue(componentId, out ComponentLevelViewModel? componentLevel))
+    {
+      return componentLevel;
+    }
+
+    componentLevel = new ComponentLevelViewModel(OpenSystem, componentId, dialogs, GenerateCode, OpenCode, ShowOptions, openInEditor, Activity);
+    componentLevel.IsDiffsOnly = IsDiffsOnly;
+    componentLevel.CutNode = CutNode;
+    componentLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
+    componentLevel.OpenElsewhere = OpenElsewhere;
+    componentLevels[componentId] = componentLevel;
+    return componentLevel;
+  }
+
+  private MapLevelViewModel CodeLevelFor(CodeScopeRef scope)
+  {
+    if (scope.Box?.Owner.ComponentId is ItemId componentId)
+    {
+      return ComponentLevelFor(componentId);
+    }
+
+    if (codeLevels.TryGetValue(scope, out CodeLevelViewModel? codeLevel))
+    {
+      return codeLevel;
+    }
+
+    codeLevel = new CodeLevelViewModel(OpenSystem, scope, dialogs, OpenCode, GenerateCode, ShowOptions, openInEditor, Activity, OpenFlowLevel, moveMenu);
+    codeLevel.PropertyChanged += OnCodeLevelPropertyChanged;
+    codeLevel.IsDiffsOnly = IsDiffsOnly;
+    codeLevel.CutNode = CutNode;
+    codeLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
+    codeLevel.OpenElsewhere = OpenElsewhere;
+    codeLevels[scope] = codeLevel;
+    return codeLevel;
+  }
+
+  private MethodFlowLevelViewModel FlowLevelFor(CodeBoxRef member)
+  {
     if (flowLevels.TryGetValue(member, out MethodFlowLevelViewModel? flowLevel))
     {
-      Level = flowLevel;
-      return;
+      return flowLevel;
     }
 
     flowLevel = new MethodFlowLevelViewModel(OpenSystem, member, dialogs, ShowOptions, openInEditor, Activity, OpenCode);
@@ -234,14 +502,9 @@ public partial class SystemMapViewModel : ObservableObject
     flowLevel.IsDiffsOnly = IsDiffsOnly;
     flowLevel.CutNode = CutNode;
     flowLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
+    flowLevel.OpenElsewhere = OpenElsewhere;
     flowLevels[member] = flowLevel;
-    Level = flowLevel;
-
-    // A new level starts reading at once; a read that already failed says why now.
-    if (flowLevel.GoneReason is string reason)
-    {
-      _ = dialogs.ShowError(reason);
-    }
+    return flowLevel;
   }
 
   /// <summary>
@@ -250,6 +513,7 @@ public partial class SystemMapViewModel : ObservableObject
   /// </summary>
   public void Close()
   {
+    LetGoOfCodeCut();
     OpenSystem.Changed -= OnOpenSystemChanged;
     OpenSystem.NotesChanged -= OnNotesChanged;
     foreach (MapLevelViewModel keptLevel in KeptLevels())
@@ -370,22 +634,43 @@ public partial class SystemMapViewModel : ObservableObject
   /// visit.
   /// </summary>
   [RelayCommand(CanExecute = nameof(CanGoBack))]
-  private void GoBack() => MoveThroughHistory(history.Back);
+  private void GoBack() => MoveThroughHistory(History.Back);
 
-  private bool CanGoBack() => history.CanGoBack && !Activity.IsBusy;
+  [RelayCommand(CanExecute = nameof(CanGoBack))]
+  private void GoBackIn(OpenWay way) => OpenFromHistory(history => history.Back(), way);
+
+  private bool CanGoBack() => History.CanGoBack && !Activity.IsBusy;
 
   /// <summary>
   /// Goes forward again to the place the architect went back from.
   /// </summary>
   [RelayCommand(CanExecute = nameof(CanGoForward))]
-  private void GoForward() => MoveThroughHistory(history.Forward);
+  private void GoForward() => MoveThroughHistory(History.Forward);
 
-  private bool CanGoForward() => history.CanGoForward && !Activity.IsBusy;
+  [RelayCommand(CanExecute = nameof(CanGoForward))]
+  private void GoForwardIn(OpenWay way) => OpenFromHistory(history => history.Forward(), way);
+
+  /// <summary>
+  /// Goes back to a place in the Back list the way given: in place, or in a new tab whose history
+  /// is this tab's, moved back to that place.
+  /// </summary>
+  public void GoBackTo(HistoryPlace place, OpenWay way)
+  {
+    if (way == OpenWay.InPlace)
+    {
+      GoBackTo(place);
+      return;
+    }
+
+    OpenFromHistory(history => history.BackTo(place), way);
+  }
+
+  private bool CanGoForward() => History.CanGoForward && !Activity.IsBusy;
 
   /// <summary>
   /// The places before the current one, newest first, for the list beside Back.
   /// </summary>
-  public IReadOnlyList<HistoryPlace> BackPlaces => history.BackPlaces;
+  public IReadOnlyList<HistoryPlace> BackPlaces => History.BackPlaces;
 
   /// <summary>
   /// Goes back to a place picked from the list beside Back, as Back does.
@@ -398,18 +683,50 @@ public partial class SystemMapViewModel : ObservableObject
       return;
     }
 
-    MoveThroughHistory(() => history.BackTo(place));
+    MoveThroughHistory(() => History.BackTo(place));
   }
 
   private bool CanGoBackTo(HistoryPlace? place) => !Activity.IsBusy;
+
+  // Opens where a Back or Forward move lands in a new tab, which starts from a copy of this tab's
+  // history moved there, as a web browser does; this tab stays where it is. It never switches to
+  // a tab already showing the place. A new window gets just the place, as the map opens it.
+  private void OpenFromHistory(Func<NavigationHistory, HistoryPlace?> move, OpenWay way)
+  {
+    History.Leave(Level.Selection.SingleBox?.Key, Level.View);
+    NavigationHistory copy = Tabs.Active.CopyHistory();
+    if (move(copy) is not HistoryPlace place || place.Level.IsClosed)
+    {
+      return;
+    }
+
+    if (way == OpenWay.NewWindow)
+    {
+      Navigator.OpenNewWindow?.Invoke(PlaceOf(place.Level), null);
+      return;
+    }
+
+    if (way == OpenWay.InPlace)
+    {
+      return;
+    }
+
+    bool isInFront = way == OpenWay.NewTabInFront;
+    MapTabViewModel tab = Tabs.OpenTab(place.Level, copy, false);
+    tab.NameCurrent(NameOf(place.Level));
+    if (isInFront)
+    {
+      ShowTab(tab);
+    }
+  }
 
   // Keeps how the architect left the current place, then moves and shows where the move lands.
   // A place whose level is already closed is refused before it shows. Any other shows, and stays
   // pending until its level loads or reports it's gone (D7).
   private void MoveThroughHistory(Func<HistoryPlace?> move)
   {
-    history.Leave(Level.Selection.SingleBox?.Key, Level.View);
-    HistoryPlace from = history.Current!;
+    History.Leave(Level.Selection.SingleBox?.Key, Level.View);
+    HistoryPlace from = History.Current!;
     if (move() is not HistoryPlace place)
     {
       return;
@@ -436,7 +753,7 @@ public partial class SystemMapViewModel : ObservableObject
 
     pendingArrival = null;
     CloseLevelQuietly(arrival.Place.Level);
-    history.ReturnTo(arrival.From);
+    History.ReturnTo(arrival.From);
     ShowPlace(arrival.From);
     ForgetGonePlace(arrival.Place, arrival.From);
     return true;
@@ -446,8 +763,8 @@ public partial class SystemMapViewModel : ObservableObject
   // Forward move past it (OQ38).
   private void ForgetGonePlace(HistoryPlace gone, HistoryPlace from)
   {
-    history.ReturnTo(from);
-    history.Drop(gone);
+    History.ReturnTo(from);
+    History.Drop(gone);
     NotifyHistoryChanged();
     _ = dialogs.ShowError(MapText.PlaceGone);
   }
@@ -498,6 +815,47 @@ public partial class SystemMapViewModel : ObservableObject
     Level.Select(selectedKey);
   }
 
+  /// <summary>
+  /// Shows a tab: the place shown now is left with what's selected and the view, then the tab's
+  /// place shows as it was left there, and Back and Forward move through the tab's history.
+  /// </summary>
+  public void ShowTab(MapTabViewModel tab)
+  {
+    Tabs.Activate(tab);
+  }
+
+  // The tab shown is about to change, whether clicked or because the one shown closed: the place
+  // shown now is left with what's selected and the view.
+  private void OnTabsPropertyChanging(object? sender, PropertyChangingEventArgs args)
+  {
+    if (args.PropertyName != nameof(MapTabsViewModel.Active))
+    {
+      return;
+    }
+
+    History.Leave(Level.Selection.SingleBox?.Key, Level.View);
+    pendingArrival = null;
+  }
+
+  // Another tab shows: its place as it was left there, then anything waiting to happen there.
+  private void OnTabsPropertyChanged(object? sender, PropertyChangedEventArgs args)
+  {
+    if (args.PropertyName != nameof(MapTabsViewModel.Active))
+    {
+      return;
+    }
+
+    MapTabViewModel tab = Tabs.Active;
+    ShowPlace(tab.Current);
+    RebuildBreadcrumbs();
+    NotifyHistoryChanged();
+    if (tab.PendingArrival is Action<MapLevelViewModel> arrival)
+    {
+      tab.PendingArrival = null;
+      arrival(Level);
+    }
+  }
+
   private void NotifyHistoryChanged()
   {
     GoBackCommand.NotifyCanExecuteChanged();
@@ -506,32 +864,27 @@ public partial class SystemMapViewModel : ObservableObject
     OnPropertyChanged(nameof(BackPlaces));
   }
 
-  // Goes to the level that shows this view: the world, the system, a component, a member's flow,
-  // or the code level of a build unit, package, package group or code node.
-  private void OpenView(ThreadViewRef view)
+  // The place that shows this view: the world, the system, a component, a member's flow, or the
+  // code level of a build unit, package, package group or code node.
+  private static MapPlace PlaceOfView(ThreadViewRef view)
   {
     if (view.Scope is not PlanItemRef scope)
     {
-      GoToWorld();
-      return;
+      return MapPlace.World;
     }
 
     switch (scope.Kind)
     {
       case ItemKind.System:
-        GoToSystemLevel();
-        return;
+        return MapPlace.SystemLevel;
       case ItemKind.Component:
-        OpenComponent(scope.Id!);
-        return;
+        return MapPlace.ForComponent(scope.Id!);
       case ItemKind.Member when scope.Box is CodeBoxRef member:
-        OpenFlowLevel(member);
-        return;
+        return MapPlace.ForFlow(member);
     }
 
     CodeBoxRef box = scope.Box ?? OwnerBoxOf(scope);
-    CodeScopeRef codeScope = CodeScopeRef.ForBox(box);
-    OpenCode(codeScope);
+    return MapPlace.ForCode(CodeScopeRef.ForBox(box));
   }
 
   // The box of a build unit or package group, which a plan names by ID rather than by box.
@@ -559,10 +912,16 @@ public partial class SystemMapViewModel : ObservableObject
   /// Shows the level an item View → Find turned up is a box on, then selects it and centers the
   /// view on it.
   /// </summary>
-  public void JumpTo(FoundItemDto item)
+  public void JumpTo(FoundItemDto item) => JumpTo(item, OpenWay.InPlace);
+
+  /// <summary>
+  /// Shows the level an item View → Find turned up is a box on, the way given, then selects it and
+  /// centers the view on it.
+  /// </summary>
+  public void JumpTo(FoundItemDto item, OpenWay way)
   {
     string key = item.Box is CodeBoxRef box ? MapBoxViewModel.KeyOf(box) : item.ItemId!.Value;
-    GoTo(item.Level, key);
+    GoTo(item.Level, key, way);
   }
 
   /// <summary>
@@ -571,31 +930,43 @@ public partial class SystemMapViewModel : ObservableObject
   /// </summary>
   /// <param name="level">A component's or a box's level, or null for the system's level.</param>
   /// <param name="boxKey">The box's key on that level.</param>
-  public void GoTo(CodeScopeRef? level, string boxKey)
+  public void GoTo(CodeScopeRef? level, string boxKey) => GoTo(level, boxKey, OpenWay.InPlace);
+
+  /// <summary>
+  /// Shows a level the way given, then selects the box with <paramref name="boxKey"/> on it and
+  /// centers the view on it. In a tab opened behind, that waits until the tab shows.
+  /// </summary>
+  /// <param name="level">A component's or a box's level, or null for the system's level.</param>
+  /// <param name="boxKey">The box's key on that level.</param>
+  /// <param name="way">Where the level opens.</param>
+  public void GoTo(CodeScopeRef? level, string boxKey, OpenWay way)
+  {
+    Navigator.Open(PlaceOfLevel(level), way, shown => shown.SelectAndCenter(boxKey));
+  }
+
+  // A component's or a box's level, or the system's level for none.
+  private static MapPlace PlaceOfLevel(CodeScopeRef? level)
   {
     if (level is not CodeScopeRef scope)
     {
-      GoToSystemLevel();
-    }
-    else if (scope.ComponentId is ItemId componentId)
-    {
-      OpenComponent(componentId);
-    }
-    else
-    {
-      OpenCode(scope);
+      return MapPlace.SystemLevel;
     }
 
-    Level.SelectAndCenter(boxKey);
+    if (scope.ComponentId is ItemId componentId)
+    {
+      return MapPlace.ForComponent(componentId);
+    }
+
+    return MapPlace.ForCode(scope);
   }
 
   // Goes to a change list entry's item; a link's entry goes to its source, and the system and
   // external systems are on the world level.
-  private void JumpTo(PlanChangeDto change)
+  private void JumpTo(PlanChangeDto change, OpenWay way)
   {
     if (change.Box is CodeBoxRef box)
     {
-      GoTo(change.Level, MapBoxViewModel.KeyOf(box));
+      GoTo(change.Level, MapBoxViewModel.KeyOf(box), way);
       return;
     }
 
@@ -604,12 +975,11 @@ public partial class SystemMapViewModel : ObservableObject
       : (change.Item.Kind, change.Item.Id!);
     if (kind is ItemKind.System or ItemKind.ExternalSystem)
     {
-      GoToWorld();
-      Level.SelectAndCenter(id.Value);
+      Navigator.Open(MapPlace.World, way, shown => shown.SelectAndCenter(id.Value));
       return;
     }
 
-    GoTo(change.Level, id.Value);
+    GoTo(change.Level, id.Value, way);
   }
 
   [RelayCommand(CanExecute = nameof(CanEdit))]
@@ -668,7 +1038,7 @@ public partial class SystemMapViewModel : ObservableObject
 
     if (!isMovingThroughHistory)
     {
-      history.Leave(oldValue.Selection.SingleBox?.Key, oldValue.View);
+      History.Leave(oldValue.Selection.SingleBox?.Key, oldValue.View);
     }
 
     oldValue.PropertyChanged -= OnShownLevelPropertyChanged;
@@ -680,7 +1050,7 @@ public partial class SystemMapViewModel : ObservableObject
     if (!isMovingThroughHistory)
     {
       pendingArrival = null;
-      history.Visit(value);
+      History.Visit(value);
       NotifyHistoryChanged();
     }
 
@@ -751,7 +1121,7 @@ public partial class SystemMapViewModel : ObservableObject
 
   private bool CanEdit() => !IsReadOnly && !Activity.IsBusy;
 
-  private CodeShowOptions ShowOptions() => new CodeShowOptions(ShowsPlatformLibraries, ShowsExternalPackages, ShowsOtherBuildUnits);
+  private CodeShowOptions ShowOptions() => new CodeShowOptions(ShowsPlatformLibraries, ShowsExternalPackages, ShowsOtherBuildUnits, Grouping);
 
   // View → Line Labels → Hide All: every pattern's labels hidden.
   [RelayCommand]
@@ -810,17 +1180,10 @@ public partial class SystemMapViewModel : ObservableObject
     await dialogs.ShowError(string.Join(Environment.NewLine, message));
   }
 
-  // A new grouping changes what's inside a build unit, so levels below a build unit are closed and
-  // the level shown goes up to its build unit.
-  private void FollowGroupingChange()
+  // A new grouping changes what's inside a build unit, so levels below a build unit are closed, the
+  // level shown goes up to its build unit, and the levels kept and the comments list read again.
+  partial void OnGroupingChanged(CodeGrouping value)
   {
-    CodeGrouping grouping = OpenSystem.Current.CodeGrouping;
-    if (grouping == shownGrouping)
-    {
-      return;
-    }
-
-    shownGrouping = grouping;
     List<CodeLevelViewModel> nodeLevels = codeLevels.Values.Where(codeLevel => codeLevel.Scope.Box?.Key is not null).ToList();
     foreach (CodeLevelViewModel nodeLevel in nodeLevels)
     {
@@ -831,6 +1194,10 @@ public partial class SystemMapViewModel : ObservableObject
     {
       OpenCode(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(box.Owner)));
     }
+
+    RefreshCodeShowingLevels();
+    Palette.Reload(Level);
+    _ = PlanChanges.Comments.Reload();
   }
 
   // A component keeps its level, and so its boxes' spots, when its ID changes.
@@ -865,25 +1232,139 @@ public partial class SystemMapViewModel : ObservableObject
     }
   }
 
+  // Every other tab of the window on a place that's gone moves to the nearest place above that's
+  // still there, keeping the rest of its history. The tab shown has already moved.
+  private void MoveTabsOffGonePlaces()
+  {
+    foreach (MapTabViewModel tab in Tabs.Tabs.Where(tab => tab != Tabs.Active))
+    {
+      if (tab.Current is not HistoryPlace current || !current.Level.IsClosed)
+      {
+        continue;
+      }
+
+      MapPlace? above = PlaceOf(current.Level).Above();
+      while (above is MapPlace place && IsGone(place))
+      {
+        above = place.Above();
+      }
+
+      MapLevelViewModel aboveLevel = LevelFor(above ?? MapPlace.SystemLevel);
+      if (aboveLevel != Level)
+      {
+        // A level made for a tab behind waits, like any hidden level, until its tab shows.
+        aboveLevel.IsShown = false;
+      }
+
+      tab.History.Drop(current);
+      tab.History.Visit(aboveLevel);
+      tab.NameCurrent(NameOf(aboveLevel));
+    }
+  }
+
+  // Whether a place's component is gone. Code and flow places find out for themselves as they
+  // show.
+  private bool IsGone(MapPlace place)
+  {
+    return place.ComponentId is ItemId componentId
+      && OpenSystem.Current.Components.All(component => component.Id != componentId);
+  }
+
   // The breadcrumbs for the level shown. The last one names the current place in the history.
   private void RebuildBreadcrumbs()
   {
     Breadcrumbs.Clear();
     AddBreadcrumbs();
-    history.NameCurrent(Breadcrumbs[^1].Text);
+    NameTabs();
+  }
+
+  // A breadcrumb that also opens its place in a new tab or window, never switching to a tab
+  // already showing it.
+  private BreadcrumbViewModel Crumb(string text, ICommand open, bool isCurrent, MapPlace place)
+  {
+    ICommand openIn = new RelayCommand<OpenWay>(way => OpenCrumbIn(place, way));
+    return new BreadcrumbViewModel(text, open, isCurrent, openIn);
+  }
+
+  private void OpenCrumbIn(MapPlace place, OpenWay way)
+  {
+    switch (way)
+    {
+      case OpenWay.InPlace:
+        Show(place);
+        return;
+      case OpenWay.NewWindow:
+        Navigator.OpenNewWindow?.Invoke(place, null);
+        return;
+      default:
+        OpenTab(place, way == OpenWay.NewTabInFront, null);
+        return;
+    }
+  }
+
+  // Names each tab after the place it shows, as that place's last breadcrumb reads.
+  private void NameTabs()
+  {
+    foreach (MapTabViewModel tab in Tabs.Tabs)
+    {
+      if (tab.Current?.Level is MapLevelViewModel shown)
+      {
+        tab.NameCurrent(NameOf(shown));
+      }
+    }
+  }
+
+  // A level's last breadcrumb: the world, the system, a component, or the last step of a code
+  // level's or flow's path, falling back to its component or the system before the path loads.
+  private string NameOf(MapLevelViewModel shown)
+  {
+    switch (shown)
+    {
+      case WorldLevelViewModel:
+        return MapText.World;
+      case ComponentLevelViewModel componentLevel:
+        return ComponentNameOf(componentLevel.ComponentId);
+      case CodeLevelViewModel codeLevel:
+        return PathNameOf(codeLevel.Scope.Box?.Owner, codeLevel.Path);
+      case MethodFlowLevelViewModel flowLevel:
+        return PathNameOf(flowLevel.Member.Owner, flowLevel.Path);
+      default:
+        return OpenSystem.Current.Name;
+    }
+  }
+
+  private string PathNameOf(CodeOwnerRef? owner, IReadOnlyList<CodeCrumbDto> path)
+  {
+    if (path.Count > 0)
+    {
+      return path[^1].Name;
+    }
+
+    if (owner?.BuildUnit is BuildUnitRef buildUnit)
+    {
+      return ComponentNameOf(buildUnit.ComponentId);
+    }
+
+    return OpenSystem.Current.Name;
+  }
+
+  private string ComponentNameOf(ItemId componentId)
+  {
+    ComponentDto? component = OpenSystem.Current.Components.FirstOrDefault(candidate => candidate.Id == componentId);
+    return component?.Name ?? componentId.Value;
   }
 
   private void AddBreadcrumbs()
   {
     bool isWorldLevel = Level == worldLevel;
-    Breadcrumbs.Add(new BreadcrumbViewModel(MapText.World, GoToWorldCommand, isWorldLevel));
+    Breadcrumbs.Add(Crumb(MapText.World, GoToWorldCommand, isWorldLevel, MapPlace.World));
     if (isWorldLevel)
     {
       return;
     }
 
     bool isSystemLevel = Level == systemLevel;
-    Breadcrumbs.Add(new BreadcrumbViewModel(OpenSystem.Current.Name, GoToSystemLevelCommand, isSystemLevel));
+    Breadcrumbs.Add(Crumb(OpenSystem.Current.Name, GoToSystemLevelCommand, isSystemLevel, MapPlace.SystemLevel));
     if (Level is ComponentLevelViewModel componentLevel)
     {
       AddComponentCrumb(componentLevel.ComponentId, true);
@@ -903,10 +1384,9 @@ public partial class SystemMapViewModel : ObservableObject
 
   private void AddComponentCrumb(ItemId componentId, bool isCurrent)
   {
-    ComponentDto? component = OpenSystem.Current.Components.FirstOrDefault(candidate => candidate.Id == componentId);
-    string componentName = component?.Name ?? componentId.Value;
+    string componentName = ComponentNameOf(componentId);
     ICommand openComponent = new RelayCommand(() => OpenComponent(componentId));
-    Breadcrumbs.Add(new BreadcrumbViewModel(componentName, openComponent, isCurrent));
+    Breadcrumbs.Add(Crumb(componentName, openComponent, isCurrent, MapPlace.ForComponent(componentId)));
   }
 
   // A code level's crumbs: its build unit's component, if it has one, then the path Core gave.
@@ -936,12 +1416,12 @@ public partial class SystemMapViewModel : ObservableObject
     {
       CodeScopeRef scope = path[index].Scope;
       ICommand openScope = new RelayCommand(() => OpenCode(scope));
-      Breadcrumbs.Add(new BreadcrumbViewModel(path[index].Name, openScope, false));
+      Breadcrumbs.Add(Crumb(path[index].Name, openScope, false, MapPlace.ForCode(scope)));
     }
 
     if (path.Count > 0)
     {
-      Breadcrumbs.Add(new BreadcrumbViewModel(path[^1].Name, openLevel, true));
+      Breadcrumbs.Add(Crumb(path[^1].Name, openLevel, true, PlaceOf(Level)));
     }
   }
 
@@ -975,6 +1455,10 @@ public partial class SystemMapViewModel : ObservableObject
       if (Level == flowLevel)
       {
         RebuildBreadcrumbs();
+      }
+      else
+      {
+        NameTabs();
       }
     }
   }
@@ -1013,6 +1497,10 @@ public partial class SystemMapViewModel : ObservableObject
       if (Level == codeLevel)
       {
         RebuildBreadcrumbs();
+      }
+      else
+      {
+        NameTabs();
       }
     }
   }
@@ -1102,10 +1590,9 @@ public partial class SystemMapViewModel : ObservableObject
       TurnOffDiffsOnly();
     }
 
-    FollowCutChange();
-    FollowGroupingChange();
     FollowComponentIdChange(args.IdChange);
     DropLevelsOfRemovedComponents();
+    MoveTabsOffGonePlaces();
     RebuildBreadcrumbs();
     Palette.Reload(Level);
     PlanChanges.Reload();

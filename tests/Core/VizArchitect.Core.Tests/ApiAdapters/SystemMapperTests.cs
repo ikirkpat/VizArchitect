@@ -5,6 +5,7 @@ using VizArchitect.Core.Planning;
 using VizArchitect.Core.Planning.Entries;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Systems.Integrations;
+using VizArchitect.Core.Tests.Fakes;
 using VizArchitect.Domain.Common;
 using static VizArchitect.Core.Tests.Planning.OverlayMergeTests;
 
@@ -13,8 +14,27 @@ namespace VizArchitect.Core.Tests.ApiAdapters;
 public class SystemMapperTests
 {
   private static readonly IReadOnlyCollection<BuildUnitKey> NoMarks = Array.Empty<BuildUnitKey>();
+  private static readonly NaturalGroupings NoLanguages = new NaturalGroupings(Array.Empty<FakeCodeAdapter>());
   private static readonly ItemId BillingId = ItemId.Parse("billing");
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
+
+  [Fact]
+  public void ToDto_GivesStartingGrouping()
+  {
+    // Given
+    ItemId folderLanguageId = ItemId.Parse("folders");
+    FakeCodeAdapter folderLanguage = new FakeCodeAdapter { Id = folderLanguageId, NaturalGrouping = CodeGrouping.Folder };
+    NaturalGroupings groupings = new NaturalGroupings(new[] { folderLanguage });
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddComponent(OrdersId, "Orders", null);
+    system.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Api", null, null, folderLanguageId);
+
+    // When
+    SystemDto dto = SystemMapper.ToDto(system, NoMarks, groupings);
+
+    // Then
+    Assert.Equal(CodeGrouping.Folder, dto.StartingGrouping);
+  }
 
   [Fact]
   public void ToDto_UnderAPlan_FillsPlanStatusOnEveryItem()
@@ -26,7 +46,7 @@ public class SystemMapperTests
       PlanEntry.For(Core.Planning.PlanItemRef.ForExternalSystem(ItemId.Parse("bank")), PlanEntryChange.Added, Fields((PlanFields.Name, "Bank")))));
 
     // When
-    SystemDto dto = SystemMapper.ToDto(planned.Shown, NoMarks, planned);
+    SystemDto dto = SystemMapper.ToDto(planned.Shown, NoMarks, NoLanguages, planned);
 
     // Then
     Assert.Equal(new[] { PlanStatus.Modified }, dto.PlanStatus?.Statuses);
@@ -50,7 +70,7 @@ public class SystemMapperTests
       PlanEntry.For(Core.Planning.PlanItemRef.ForExternalSystem(ItemId.Parse("bank")), PlanEntryChange.Added, Fields((PlanFields.Name, "Bank")))));
 
     // When
-    SystemDto dto = SystemMapper.ToDto(planned.Shown, NoMarks, planned);
+    SystemDto dto = SystemMapper.ToDto(planned.Shown, NoMarks, NoLanguages, planned);
 
     // Then
     ExternalSystemDto bank = dto.ExternalSystems.Single(external => external.Name == "Bank");
@@ -67,7 +87,7 @@ public class SystemMapperTests
       PlanEntry.For(Core.Planning.PlanItemRef.ForComponent(BillingId), PlanEntryChange.Changed, Fields((PlanFields.Name, "Orders")))));
 
     // When
-    SystemDto dto = SystemMapper.ToDto(planned.Shown, NoMarks, planned);
+    SystemDto dto = SystemMapper.ToDto(planned.Shown, NoMarks, NoLanguages, planned);
 
     // Then
     string reason = Assert.Single(planned.Flags).Reason;
@@ -83,7 +103,7 @@ public class SystemMapperTests
     SoftwareSystem system = ShopWithALink();
 
     // When
-    SystemDto dto = SystemMapper.ToDto(system, NoMarks);
+    SystemDto dto = SystemMapper.ToDto(system, NoMarks, NoLanguages);
 
     // Then
     Assert.Null(dto.PlanStatus);
@@ -113,7 +133,7 @@ public class SystemMapperTests
       new[] { orders });
 
     // When
-    SystemDto dto = SystemMapper.ToDto(system, NoMarks);
+    SystemDto dto = SystemMapper.ToDto(system, NoMarks, NoLanguages);
 
     // Then
     Assert.Equal(systemId, dto.Id);
@@ -152,7 +172,7 @@ public class SystemMapperTests
       new[] { payments });
 
     // When
-    SystemDto dto = SystemMapper.ToDto(system, NoMarks);
+    SystemDto dto = SystemMapper.ToDto(system, NoMarks, NoLanguages);
 
     // Then
     ExternalSystemDto external = Assert.Single(dto.ExternalSystems);
@@ -181,7 +201,7 @@ public class SystemMapperTests
     SoftwareSystem system = SoftwareSystem.Restore(systemId, "Shop", null, null, null, new[] { orders }, new[] { link });
 
     // When
-    SystemDto dto = SystemMapper.ToDto(system, NoMarks);
+    SystemDto dto = SystemMapper.ToDto(system, NoMarks, NoLanguages);
 
     // Then
     IntegrationDto integration = Assert.Single(dto.Integrations);
@@ -305,7 +325,7 @@ public class SystemMapperTests
     SoftwareSystem system = SoftwareSystem.Restore(systemId, "Shop", null, null, null, new[] { orders });
 
     // When
-    SystemDto dto = SystemMapper.ToDto(system, NoMarks);
+    SystemDto dto = SystemMapper.ToDto(system, NoMarks, NoLanguages);
 
     // Then
     Assert.Equal(csharp, dto.Components[0].BuildUnits[0].LanguageAdapterId);
@@ -328,7 +348,7 @@ public class SystemMapperTests
     BuildUnitKey[] marks = { new BuildUnitKey(ordersId, coreId) };
 
     // When
-    SystemDto dto = SystemMapper.ToDto(system, marks);
+    SystemDto dto = SystemMapper.ToDto(system, marks, NoLanguages);
 
     // Then
     BuildUnitDto api = dto.Components[0].BuildUnits[0];
@@ -350,7 +370,7 @@ public class SystemMapperTests
     system.SetExternalPackages(new[] { new ExternalPackage("System.Console", "10.0.0", true, Array.Empty<CodeNode>()) });
 
     // When
-    SystemDto dto = SystemMapper.ToDto(system, NoMarks);
+    SystemDto dto = SystemMapper.ToDto(system, NoMarks, NoLanguages);
 
     // Then
     ExternalPackageDto package = Assert.Single(dto.ExternalPackages);
@@ -371,24 +391,10 @@ public class SystemMapperTests
     system.ReplaceCodeSourceReferences(api, new[] { core });
 
     // When
-    SystemDto dto = SystemMapper.ToDto(system, NoMarks);
+    SystemDto dto = SystemMapper.ToDto(system, NoMarks, NoLanguages);
 
     // Then
     Assert.True(Assert.Single(dto.Integrations).IsFromCode);
-  }
-
-  [Fact]
-  public void ToDto_MapsCodeGrouping()
-  {
-    // Given
-    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
-    system.SetCodeGrouping(CodeGrouping.Folder);
-
-    // When
-    SystemDto dto = SystemMapper.ToDto(system, NoMarks);
-
-    // Then
-    Assert.Equal(CodeGrouping.Folder, dto.CodeGrouping);
   }
 
   private static SoftwareSystem ShopWithALink()
@@ -415,7 +421,7 @@ public class SystemMapperTests
     system.AddPackageGroup(loggingId, "Logging", "Log writers", new[] { "Serilog" }, null);
 
     // When
-    SystemDto dto = SystemMapper.ToDto(system, NoMarks);
+    SystemDto dto = SystemMapper.ToDto(system, NoMarks, NoLanguages);
 
     // Then
     PackageGroupDto group = Assert.Single(dto.PackageGroups);

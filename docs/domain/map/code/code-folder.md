@@ -18,8 +18,9 @@ other code folders and code files. Code folders are shown when the user groups t
   only by "references" lines when links roll up.
 - Only folders that hold a file with a public or internal type, directly or through folders inside them, are
   shown.
-- Code folders are shown only when the system's code is grouped by folder. Switching grouping
-  changes only how the code is shown, not what's in the build unit.
+- Code folders are shown only in a map window grouped by folder (View → Group Code by Folder, a
+  toggle each window keeps for itself and never saves). Switching grouping changes only how the
+  code is shown, not what's in the build unit.
 
 **Watch out:** "folder" means two things. A code folder is a folder of the user's code; the
 [System Folder](../../storage/system-folder.md) is VizArchitect's own folder that holds a system.

@@ -173,6 +173,10 @@ public static class CliText
   /// <summary>Describes <c>map show --platform-libraries</c>.</summary>
   public const string PlatformLibrariesOption = "Show platform libraries among the packages.";
 
+  /// <summary>Describes <c>--grouping</c>.</summary>
+  public const string GroupingOption =
+    "How build units' code is grouped: namespace or folder. Defaults to the languages' own grouping (namespace for C#).";
+
   /// <summary>Describes <c>map show --no-other-build-units</c>.</summary>
   public const string NoOtherBuildUnitsOption = "Below a build unit, leave out other build units and their links.";
 
@@ -587,15 +591,6 @@ public static class CliText
   public const string CodeRefreshAllCommand =
     "Generate (or refresh) every build unit with a language adapter and a code path, and save. Writes progress lines to standard error while it reads.";
 
-  /// <summary>Describes <c>code grouping</c>.</summary>
-  public const string CodeGroupingCommand = "Set how code is grouped on the map, and save.";
-
-  /// <summary>Describes <c>code grouping</c>'s argument.</summary>
-  public const string GroupingArgument = "namespace or folder.";
-
-  /// <summary>The shape of <c>code grouping</c>'s result.</summary>
-  public const string CodeGroupingResult = "{ codeGrouping }";
-
   /// <summary>Describes <c>code-location set</c>.</summary>
   public const string CodeLocationSetCommand =
     "Set the code location: kept on this machine only (--machine, written right away, no lock), or shared with the system (--shared, saved).";
@@ -824,10 +819,6 @@ public static class CliText
   /// <summary>What the <c>planProblem</c> answer field means.</summary>
   public const string PlanProblemAnswerField =
     "On an item whose change in the plan no longer lines up with the actual state: why. Left out otherwise.";
-
-  /// <summary>What this result field means.</summary>
-  public const string CodeGroupingField =
-    "How code is grouped on the map: namespace or folder.";
 
   /// <summary>What this result field means.</summary>
   public const string LastRefreshedAtField =

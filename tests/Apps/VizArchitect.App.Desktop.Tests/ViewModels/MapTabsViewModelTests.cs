@@ -1,0 +1,294 @@
+using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Desktop.ViewModels;
+using VizArchitect.App.Fakes;
+
+namespace VizArchitect.App.Desktop.Tests.ViewModels;
+
+public class MapTabsViewModelTests
+{
+  [Fact]
+  public void OpenTab_InFront_GoesRightAfterActiveAndActivates()
+  {
+    // Given
+    MapTabViewModel first = TabAt(NewLevel());
+    MapTabViewModel last = TabAt(NewLevel());
+    MapTabsViewModel tabs = new MapTabsViewModel(first);
+    tabs.Tabs.Add(last);
+
+    // When
+    MapTabViewModel opened = tabs.OpenTab(NewLevel(), first.CopyHistory(), true);
+
+    // Then
+    Assert.Equal(new[] { first, opened, last }, tabs.Tabs);
+    Assert.Same(opened, tabs.Active);
+  }
+
+  [Fact]
+  public void OpenTab_Behind_GoesRightAfterActiveAndKeepsActive()
+  {
+    // Given
+    MapTabViewModel first = TabAt(NewLevel());
+    MapTabsViewModel tabs = new MapTabsViewModel(first);
+
+    // When
+    MapTabViewModel opened = tabs.OpenTab(NewLevel(), first.CopyHistory(), false);
+
+    // Then
+    Assert.Equal(new[] { first, opened }, tabs.Tabs);
+    Assert.Same(first, tabs.Active);
+  }
+
+  [Fact]
+  public void OpenTab_CopiesHistory()
+  {
+    // Given
+    MapLevelViewModel origin = NewLevel();
+    MapLevelViewModel opened = NewLevel();
+    MapTabViewModel first = TabAt(origin);
+    MapTabsViewModel tabs = new MapTabsViewModel(first);
+
+    // When
+    MapTabViewModel tab = tabs.OpenTab(opened, first.CopyHistory(), true);
+
+    // Then
+    Assert.Same(opened, tab.Current?.Level);
+    Assert.Equal(new[] { origin }, tab.History.BackPlaces.Select(place => place.Level));
+    Assert.Same(origin, first.Current?.Level);
+    Assert.False(first.History.CanGoForward);
+  }
+
+  [Fact]
+  public void FindOpen_ReturnsTabOnSamePlace()
+  {
+    // Given
+    MapLevelViewModel shown = NewLevel();
+    MapTabViewModel first = TabAt(NewLevel());
+    MapTabsViewModel tabs = new MapTabsViewModel(first);
+    MapTabViewModel opened = tabs.OpenTab(shown, first.CopyHistory(), false);
+
+    // When
+    MapTabViewModel? found = tabs.FindOpen(shown);
+
+    // Then
+    Assert.Same(opened, found);
+  }
+
+  [Fact]
+  public void FindOpen_PlaceOnlyInHistory_IsNull()
+  {
+    // Given
+    MapLevelViewModel left = NewLevel();
+    MapTabViewModel first = TabAt(left);
+    first.History.Visit(NewLevel());
+    MapTabsViewModel tabs = new MapTabsViewModel(first);
+
+    // When
+    MapTabViewModel? found = tabs.FindOpen(left);
+
+    // Then
+    Assert.Null(found);
+  }
+
+  [Fact]
+  public void Activate_ShowsTheTab()
+  {
+    // Given
+    MapTabViewModel first = TabAt(NewLevel());
+    MapTabsViewModel tabs = new MapTabsViewModel(first);
+    MapTabViewModel opened = tabs.OpenTab(NewLevel(), first.CopyHistory(), false);
+
+    // When
+    tabs.Activate(opened);
+
+    // Then
+    Assert.Same(opened, tabs.Active);
+  }
+
+  [Fact]
+  public void Close_Active_ActivatesRightNeighbour()
+  {
+    // Given
+    MapTabsViewModel tabs = ThreeTabs(out MapTabViewModel first, out MapTabViewModel middle, out MapTabViewModel last);
+    tabs.Activate(middle);
+
+    // When
+    tabs.Close(middle);
+
+    // Then
+    Assert.Equal(new[] { first, last }, tabs.Tabs);
+    Assert.Same(last, tabs.Active);
+  }
+
+  [Fact]
+  public void Close_LastInRow_ActivatesLeftNeighbour()
+  {
+    // Given
+    MapTabsViewModel tabs = ThreeTabs(out MapTabViewModel first, out MapTabViewModel middle, out MapTabViewModel last);
+    tabs.Activate(last);
+
+    // When
+    tabs.Close(last);
+
+    // Then
+    Assert.Equal(new[] { first, middle }, tabs.Tabs);
+    Assert.Same(middle, tabs.Active);
+  }
+
+  [Fact]
+  public void Close_NotActive_KeepsActive()
+  {
+    // Given
+    MapTabsViewModel tabs = ThreeTabs(out MapTabViewModel first, out MapTabViewModel middle, out MapTabViewModel last);
+    tabs.Activate(first);
+
+    // When
+    tabs.Close(last);
+
+    // Then
+    Assert.Equal(new[] { first, middle }, tabs.Tabs);
+    Assert.Same(first, tabs.Active);
+  }
+
+  [Fact]
+  public void CloseOthers_KeepsOnlyThatTab()
+  {
+    // Given
+    MapTabsViewModel tabs = ThreeTabs(out MapTabViewModel first, out MapTabViewModel middle, out MapTabViewModel last);
+    tabs.Activate(first);
+
+    // When
+    tabs.CloseOthers(middle);
+
+    // Then
+    Assert.Same(middle, Assert.Single(tabs.Tabs));
+    Assert.Same(middle, tabs.Active);
+  }
+
+  [Fact]
+  public void Close_LastTab_RaisesEmptied()
+  {
+    // Given
+    MapTabViewModel only = TabAt(NewLevel());
+    MapTabsViewModel tabs = new MapTabsViewModel(only);
+    int emptiedCount = 0;
+    tabs.Emptied += (sender, args) => emptiedCount++;
+
+    // When
+    tabs.Close(only);
+
+    // Then
+    Assert.Equal(1, emptiedCount);
+  }
+
+  [Fact]
+  public void Move_ReordersTab()
+  {
+    // Given
+    MapTabsViewModel tabs = ThreeTabs(out MapTabViewModel first, out MapTabViewModel middle, out MapTabViewModel last);
+
+    // When
+    tabs.Move(first, 3);
+
+    // Then
+    Assert.Equal(new[] { middle, last, first }, tabs.Tabs);
+  }
+
+  [Fact]
+  public void Move_ToItsOwnSpot_ChangesNothing()
+  {
+    // Given
+    MapTabsViewModel tabs = ThreeTabs(out MapTabViewModel first, out MapTabViewModel middle, out MapTabViewModel last);
+
+    // When
+    tabs.Move(middle, 2);
+
+    // Then
+    Assert.Equal(new[] { first, middle, last }, tabs.Tabs);
+  }
+
+  [Fact]
+  public void TakeOut_LastTabOfPrimary_IsRefused()
+  {
+    // Given
+    MapTabViewModel only = TabAt(NewLevel());
+    MapTabsViewModel tabs = new MapTabsViewModel(only) { KeepsLastTab = true };
+
+    // When
+    bool isTakenOut = tabs.TakeOut(only);
+
+    // Then
+    Assert.False(isTakenOut);
+    Assert.False(tabs.CanTakeOut(only));
+    Assert.Same(only, Assert.Single(tabs.Tabs));
+  }
+
+  [Fact]
+  public void CanTakeOut_LastTabOfSecondary_IsTrue()
+  {
+    // Given
+    MapTabViewModel only = TabAt(NewLevel());
+    MapTabsViewModel tabs = new MapTabsViewModel(only);
+
+    // When
+    bool canTakeOut = tabs.CanTakeOut(only);
+
+    // Then
+    Assert.True(canTakeOut);
+  }
+
+  [Fact]
+  public void TakeOut_Active_ShowsItsNeighbour()
+  {
+    // Given
+    MapTabsViewModel tabs = ThreeTabs(out MapTabViewModel first, out MapTabViewModel middle, out MapTabViewModel last);
+    tabs.Activate(middle);
+
+    // When
+    bool isTakenOut = tabs.TakeOut(middle);
+
+    // Then
+    Assert.True(isTakenOut);
+    Assert.Equal(new[] { first, last }, tabs.Tabs);
+    Assert.Same(last, tabs.Active);
+  }
+
+  [Fact]
+  public void Insert_AtIndex_KeepsTabsHistory()
+  {
+    // Given
+    MapTabsViewModel tabs = ThreeTabs(out MapTabViewModel first, out MapTabViewModel middle, out MapTabViewModel last);
+    MapTabViewModel incoming = TabAt(NewLevel());
+    HistoryPlace? incomingPlace = incoming.Current;
+
+    // When
+    tabs.Insert(incoming, 1);
+
+    // Then
+    Assert.Equal(new[] { first, incoming, middle, last }, tabs.Tabs);
+    Assert.Same(incoming, tabs.Active);
+    Assert.Same(incomingPlace, incoming.Current);
+  }
+
+  private static MapTabsViewModel ThreeTabs(out MapTabViewModel first, out MapTabViewModel middle, out MapTabViewModel last)
+  {
+    first = TabAt(NewLevel());
+    MapTabsViewModel tabs = new MapTabsViewModel(first);
+    middle = tabs.OpenTab(NewLevel(), first.CopyHistory(), false);
+    last = tabs.OpenTab(NewLevel(), first.CopyHistory(), false);
+    tabs.Tabs.Move(tabs.Tabs.IndexOf(last), 2);
+    return tabs;
+  }
+
+  private static MapTabViewModel TabAt(MapLevelViewModel level)
+  {
+    NavigationHistory history = new NavigationHistory();
+    history.Visit(level);
+    return new MapTabViewModel(history);
+  }
+
+  private static MapLevelViewModel NewLevel()
+  {
+    FakeOpenSystem openSystem = CodeLevelViewModelTests.OpenSystemWithApi(hasCode: true);
+    return new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+  }
+}

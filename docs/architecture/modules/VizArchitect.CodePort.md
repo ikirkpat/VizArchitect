@@ -32,6 +32,8 @@ receives every registered `ICodeAdapter` from dependency injection (see `SystemS
 `ICodeAdapter.Read(projectFilePath)` reads one project and hands back what it found. Everything
 else — which build units to read, matching a referenced project to a build unit, adding build units,
 saving — is Core's (`Generating/GenerationRun.cs`). An adapter keeps no state about the system.
+`ICodeAdapter.NaturalGrouping` (a `CodeGrouping`) says how the language's code is normally
+organized; Core decides what to do with it.
 
 ```csharp
 Task<CodeReadResult> Read(string projectFilePath, IProgress<CodeReadProgress> progress);

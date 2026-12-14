@@ -32,8 +32,8 @@ as a plan would leave it (`PlannedSystem`).
 - A plan can be opened against a system other than the one its plan file points to; its changes
   are checked against that system's actual state, and the next save points it to that system.
 - While a plan is open, changes go into the plan, not the actual state; with no plan open, they go
-  into the actual state. Generating code, Refresh All, the code grouping and the code location
-  always change the actual state.
+  into the actual state. Generating code, Refresh All and the code location always change the
+  actual state.
 - Opening a plan changes nothing on disk. Starting, editing, reverting changes in and deleting a
   plan need the system's [Edit Lock](../storage/edit-lock.md), like any change; reading one never
   does. Adding, editing and deleting notes never need it.
@@ -44,6 +44,8 @@ as a plan would leave it (`PlannedSystem`).
   unsaved work first. Deleting a plan deletes only the open one, after asking, straight away, with
   its unsaved changes; it deletes the plan's file wherever it's kept, and never touches the actual
   state or other plans.
+- In the desktop app, one plan at a time is open for the whole system: every map window shows it,
+  and opening or closing a plan switches every window.
 - In the command-line app, a command runs under a plan only when it's named, by ID or by its
   file's path (`--plan` or `VIZARCHITECT_PLAN`), and every answer given under a plan names it as
   `planId`. Plans are listed, shown, started, edited, removed, copied and emptied with the `plan`
@@ -96,6 +98,7 @@ not a fixed link: the same plan file can be opened against another system. A "pl
   [Integration](../integration/integration.md)s it adds
 - **is changed under** [Edit Lock](../storage/edit-lock.md) — like any change
 - **has many** [Thread](feedback/thread.md) — the feedback left on it
+- **is shown in** [Map Window](../workspace/map-window.md) — every window, while it's the open plan
 
 **Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md),
 [Request 017](../../../specs/017-plans-outside-system-folder/request.md),

@@ -300,7 +300,7 @@ public class KeyboardTests
     FakeMachineSettings settings = new FakeMachineSettings();
     settings.Editor = new CodeEditorDto("vscode", null);
     ScriptedCodeEditorLauncher launcher = new ScriptedCodeEditorLauncher();
-    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, settings, launcher, new InlineBackgroundRunner());
+    MainWindowViewModel viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, settings, launcher, new InlineBackgroundRunner()).Primary;
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     dialogs.AnswerDialog(dialogViewModel =>
@@ -402,13 +402,13 @@ public class KeyboardTests
 
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs, FakeSystemSessions sessions)
   {
-    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    return new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
   }
 
   private static MainWindowViewModel NewMainWindowViewModel(ScriptedDialogService dialogs)
   {
     FakeSystemSessions sessions = new FakeSystemSessions();
-    return new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    return new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
   }
 
   private static void StartSystemWithComponent(

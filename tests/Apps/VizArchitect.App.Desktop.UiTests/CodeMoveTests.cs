@@ -360,7 +360,7 @@ public class CodeMoveTests
   private MapCanvas ShowApiLevel(out MainWindow window, out MainWindowViewModel viewModel, bool isPlanOpen, ScriptedDialogService? dialogService = null)
   {
     ScriptedDialogService dialogs = dialogService ?? new ScriptedDialogService();
-    viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), runner);
+    viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), runner).Primary;
     window = new MainWindow(viewModel);
     window.Show();
     dialogs.AnswerDialog(dialogViewModel =>

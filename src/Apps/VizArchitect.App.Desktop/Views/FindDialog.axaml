@@ -36,7 +36,13 @@
              DoubleTapped="OnResultDoubleTapped">
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="vm:FoundItemViewModel">
-          <StackPanel>
+          <StackPanel Background="Transparent">
+            <StackPanel.ContextMenu>
+              <ContextMenu>
+                <MenuItem Header="{x:Static text:MapText.OpenInNewTab}" Click="OnOpenInNewTabClick" />
+                <MenuItem Header="{x:Static text:MapText.SplitToNewWindow}" Click="OnSplitToNewWindowClick" />
+              </ContextMenu>
+            </StackPanel.ContextMenu>
             <StackPanel Orientation="Horizontal" Spacing="6">
               <Border x:Name="PlanSwatch"
                       Width="10"

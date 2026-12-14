@@ -38,14 +38,14 @@ reads its arguments, makes a `CommandCall` with `CliOptions.CallFrom`, and hands
 | `ComponentCommands`, `ExternalSystemCommands` | `list`, `add`, `edit`, `remove`, `revert` |
 | `BuildUnitCommands` | `build-unit list`, `add`, `edit`, `remove`, `move`, `revert` |
 | `LinkCommands` | `link list`, `targets`, `add`, `remove`, `revert` |
-| `CodeCommands` | `code generate`, `refresh-all`, `grouping`, `kinds`, `add`, `edit`, `move`, `remove`, `revert` |
+| `CodeCommands` | `code generate`, `refresh-all`, `kinds`, `add`, `edit`, `move`, `remove`, `revert` |
 | `PackageCommands` | `package add`, `edit`, `remove`, `revert` |
-| `FlowCommands` | `flow show` (`--platform-libraries`, `--diffs-only`), `add` (`--kind`, `--uses`, `--step-text`, `--name`, `--parent`, `--branch`, `--after`), `edit` (`--uses`, `--step-text`, `--name`), `move` (`--parent`, `--branch`, `--after`), `remove`, `revert`: a member box, then (but for `show` and `add`) a step key |
+| `FlowCommands` | `flow show` (`--platform-libraries`, `--diffs-only`, `--grouping`), `add` (`--kind`, `--uses`, `--step-text`, `--name`, `--parent`, `--branch`, `--after`), `edit` (`--uses`, `--step-text`, `--name`), `move` (`--parent`, `--branch`, `--after`), `remove`, `revert`: a member box, then (but for `show` and `add`) a step key |
 | `PackageGroupCommands` | `package-group list`, `show`, `add`, `edit`, `remove`, `revert`, `join`, `leave`: lists, shows, makes, changes and ungroups package groups, and moves packages in and out of them |
 | `CommentCommands` | `comment list` (`--on`, `--waiting`), `show <thread>`, `add <targets...>` (`--message`, `--inside`), `reply <thread>` (`--message`), `edit <thread> <note>` (`--message`), `remove <thread> <note>`: reads and writes a plan's comment threads. All need a plan; the writes run through `SystemFolderRunner.ChangeNotes` and take no edit lock, no session and no save |
 | `CodeLocationCommands` | `code-location show`, `set`, `pick` |
-| `MapCommands` | `map show` (with `--diffs-only`) |
-| `FindCommand` | `find` |
+| `MapCommands` | `map show` (with `--diffs-only` and `--grouping`) |
+| `FindCommand` | `find` (with `--grouping`) |
 | `PatternCommands` | `patterns list` |
 | `LockCommands` | `lock`, `unlock` |
 | `ManCommand` | `man` (`--install`, `--json`) |
@@ -66,7 +66,7 @@ by path, such as `components.id`), and `CommandFailures` the failure lists sever
 can't fail as `locked`).
 `CommandNames.Move` and `OptionNames.Kind` and `Parent` are shared by the `code` and `flow`
 groups; `OptionNames` also holds the flow's `Uses`, `StepText` (`--step-text`, since `--text` is
-the global readable-output switch), `Branch` and `After`. `OptionNames.DiffsOnly` (`--diffs-only`) is used by `map show` and `flow show`; `map show` declares `CommandFailures.ReadRefusable`, since Core refuses a diffs-only read with no plan. `CliOptions` also holds the recursive
+the global readable-output switch), `Branch` and `After`. `OptionNames.DiffsOnly` (`--diffs-only`) is used by `map show` and `flow show`; `map show` declares `CommandFailures.ReadRefusable`, since Core refuses a diffs-only read with no plan. `CliOptions.Grouping` (`--grouping namespace|folder`) is added by `map show`, `flow show` and `find`; `GroupingOf` reads it, or the system's `StartingGrouping` when it isn't given. `CliOptions` also holds the recursive
 `--plan` and `--no-plan`, resolved by `PlanChoice` (`--plan`, else `VIZARCHITECT_PLAN`, unless
 `--no-plan`). `--plan` takes an ID or a `.vap` path, read into a `PlanArgument` (`Running/`) and
 kept as `CommandCall.Plan`. `PlanOptions` holds the options of `plan start` (`--title`,

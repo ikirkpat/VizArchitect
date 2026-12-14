@@ -14,6 +14,7 @@ namespace VizArchitect.App.Desktop.ViewModels;
 public partial class PaletteViewModel : ObservableObject
 {
   private readonly IOpenSystem openSystem;
+  private readonly Func<CodeGrouping> grouping;
 
   [ObservableProperty]
   private bool isShown;
@@ -21,9 +22,12 @@ public partial class PaletteViewModel : ObservableObject
   /// <summary>
   /// Creates the palette for an open system.
   /// </summary>
-  public PaletteViewModel(IOpenSystem openSystem)
+  /// <param name="openSystem">The system planned.</param>
+  /// <param name="grouping">How the window groups build units' code, so only that grouping is offered.</param>
+  public PaletteViewModel(IOpenSystem openSystem, Func<CodeGrouping> grouping)
   {
     this.openSystem = openSystem;
+    this.grouping = grouping;
   }
 
   /// <summary>
@@ -87,7 +91,7 @@ public partial class PaletteViewModel : ObservableObject
   private IEnumerable<PaletteItemViewModel> CodeItemsFor(CodeOwnerRef owner)
   {
     PlanningHelpDto help = openSystem.PlanningHelpFor(owner);
-    CodeNodeKind unusedGrouping = openSystem.Current.CodeGrouping == CodeGrouping.Folder ? CodeNodeKind.Namespace : CodeNodeKind.Folder;
+    CodeNodeKind unusedGrouping = grouping() == CodeGrouping.Folder ? CodeNodeKind.Namespace : CodeNodeKind.Folder;
     bool isPackage = owner.PackageKey is not null;
 
     return help.Kinds

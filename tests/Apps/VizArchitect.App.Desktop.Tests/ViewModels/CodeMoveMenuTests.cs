@@ -373,6 +373,83 @@ public class CodeMoveMenuTests
     Assert.Empty(openSystem.PlanWrites);
   }
 
+  [Fact]
+  public async Task CutInOneWindow_MarksIsCutInOtherWindowsLevels()
+  {
+    // Given
+    (SystemMapViewModel first, SystemMapViewModel second) = await TwoWindowsUnderAPlan();
+    MapLevelViewModel secondsApiLevel = second.LevelFor(MapPlace.ForCode(ApiScope));
+
+    // When
+    first.CutCode(Order, "Order");
+
+    // Then
+    Assert.Equal(Order, second.Cut?.Node);
+    Assert.Equal(Order, secondsApiLevel.CutNode);
+    Assert.Equal(Order, first.LevelFor(MapPlace.ForCode(ApiScope)).CutNode);
+  }
+
+  [Fact]
+  public async Task PasteInOtherWindow_CanPasteTheCutItem()
+  {
+    // Given
+    (SystemMapViewModel first, SystemMapViewModel second) = await TwoWindowsUnderAPlan();
+    bool couldPasteBefore = second.PasteCutCommand.CanExecute(null);
+
+    // When
+    first.CutCode(Order, "Order");
+
+    // Then
+    Assert.False(couldPasteBefore);
+    Assert.True(second.PasteCutCommand.CanExecute(null));
+    Assert.True(second.ClearCutCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public async Task EscInAnyWindow_ClearsCutEverywhere()
+  {
+    // Given
+    (SystemMapViewModel first, SystemMapViewModel second) = await TwoWindowsUnderAPlan();
+    MapLevelViewModel firstsApiLevel = first.LevelFor(MapPlace.ForCode(ApiScope));
+    first.CutCode(Order, "Order");
+
+    // When
+    second.ClearCutCommand.Execute(null);
+
+    // Then
+    Assert.Null(first.Cut);
+    Assert.Null(firstsApiLevel.CutNode);
+    Assert.False(first.PasteCutCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public async Task ClosePlan_ClearsTheCutInEveryWindow()
+  {
+    // Given
+    (SystemMapViewModel first, SystemMapViewModel second) = await TwoWindowsUnderAPlan();
+    first.CutCode(Order, "Order");
+
+    // When
+    ((FakeOpenSystem)first.OpenSystem).ClosePlan();
+
+    // Then
+    Assert.Null(first.Cut);
+    Assert.Null(second.Cut);
+  }
+
+  private static async Task<(SystemMapViewModel First, SystemMapViewModel Second)> TwoWindowsUnderAPlan()
+  {
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    AppSessionViewModel session = AppSessionViewModelTests.NewViewModel(dialogs);
+    await AppSessionViewModelTests.CreateSystem(session, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)session.Primary.Map!.OpenSystem;
+    openSystem.AddComponent(OrdersId, "Orders", null);
+    openSystem.AddBuildUnit(OrdersId, ApiId, "Orders API", null, null, null);
+    openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
+    MainWindowViewModel second = session.OpenWindow(session.Primary, MapPlace.SystemLevel);
+    return (session.Primary.Map, second.Map!);
+  }
+
   private static CodeLevelViewModel LevelWithMoves(FakeOpenSystem openSystem, ScriptedDialogService dialogs, InlineBackgroundRunner runner, CodeCut? cut = null)
   {
     MapActivity activity = new MapActivity(runner);

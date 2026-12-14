@@ -21,11 +21,12 @@ public static class SystemMapper
   /// </summary>
   /// <param name="system">The system.</param>
   /// <param name="markedNew">The build units marked "new" this session.</param>
+  /// <param name="naturalGroupings">How each language groups its code, for the starting grouping.</param>
   /// <param name="planned">
   /// The open plan's view of the system, whose statuses each item carries, and from which the
   /// system and its external systems are marked when Diffs Only would hide them; null with no plan open.
   /// </param>
-  public static SystemDto ToDto(SoftwareSystem system, IReadOnlyCollection<BuildUnitKey> markedNew, PlannedSystem? planned = null)
+  public static SystemDto ToDto(SoftwareSystem system, IReadOnlyCollection<BuildUnitKey> markedNew, NaturalGroupings naturalGroupings, PlannedSystem? planned = null)
   {
     List<ComponentDto> components = system.Components
       .Select(component => ToDto(component, markedNew, planned))
@@ -55,7 +56,7 @@ public static class SystemMapper
       externalSystems,
       externalPackages,
       packageGroups,
-      system.CodeGrouping,
+      StartingGrouping.Of(system, naturalGroupings),
       status,
       isOutsideDiffs);
   }

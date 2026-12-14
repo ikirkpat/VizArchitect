@@ -17,7 +17,7 @@ sit next to its project file.
   only by "references" lines when links roll up.
 - Only files that hold a public or internal type are shown.
 - A type split across several files is shown once, under the first of its files.
-- Code files are shown only when the system's code is grouped by folder.
+- Code files are shown only in a map window grouped by folder.
 - Open in Editor opens the file at the top in the architect's code editor.
 
 **In code:**

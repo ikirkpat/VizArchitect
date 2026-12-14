@@ -10,37 +10,18 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.App.Desktop.ViewModels;
 
 /// <summary>
-/// The main window: its title, the File and Edit menus' commands, and the map of the open system.
+/// One window of the app: its map of the open system and its View menu's commands. The File and
+/// Edit menus, the title and the read-only banner belong to the <see cref="Session"/> every window
+/// shares, and only the primary window shows File and Edit.
 /// </summary>
 public partial class MainWindowViewModel : ObservableObject
 {
-  private readonly ISystemSessions sessions;
   private readonly IDialogService dialogs;
-  private readonly IToastService? toasts;
-  private readonly IBackgroundRunner backgroundRunner;
-  private readonly CodeEditorPicker codeEditorPicker;
-  private readonly CodeEditorOpener codeEditorOpener;
-  private readonly UnsavedWorkGuard unsavedWorkGuard;
-  private readonly string? startupFile;
-  private string? waitingHandOver;
-
-  /// <summary>Whether a system is being opened, which shows the opening overlay.</summary>
-  [ObservableProperty]
-  private bool isOpening;
-
-  /// <summary>What the opening overlay says: "Opening {system name}…".</summary>
-  [ObservableProperty]
-  private string openingText = string.Empty;
 
   [ObservableProperty]
-  [NotifyPropertyChangedFor(nameof(Title))]
-  [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
-  [NotifyCanExecuteChangedFor(nameof(SavePlanAsCommand))]
   [NotifyCanExecuteChangedFor(nameof(FitToViewCommand))]
   [NotifyCanExecuteChangedFor(nameof(ResetLayoutCommand))]
-  [NotifyCanExecuteChangedFor(nameof(EditSystemCodeLocationCommand))]
   [NotifyCanExecuteChangedFor(nameof(GroupByFolderCommand))]
-  [NotifyCanExecuteChangedFor(nameof(RefreshAllCodeCommand))]
   [NotifyCanExecuteChangedFor(nameof(ShowPlatformLibrariesCommand))]
   [NotifyPropertyChangedFor(nameof(IsShowingPlatformLibraries))]
   [NotifyCanExecuteChangedFor(nameof(ShowExternalPackagesCommand))]
@@ -53,146 +34,50 @@ public partial class MainWindowViewModel : ObservableObject
   [NotifyPropertyChangedFor(nameof(IsLayingOutLeftToRight))]
   [NotifyPropertyChangedFor(nameof(IsShowingOtherBuildUnits))]
   [NotifyPropertyChangedFor(nameof(IsGroupedByFolder))]
-  [NotifyPropertyChangedFor(nameof(IsReadOnly))]
-  [NotifyPropertyChangedFor(nameof(LockBannerText))]
-  [NotifyPropertyChangedFor(nameof(IsTakeOverShown))]
-  [NotifyCanExecuteChangedFor(nameof(TakeOverCommand))]
-  [NotifyCanExecuteChangedFor(nameof(NewPlanCommand))]
-  [NotifyCanExecuteChangedFor(nameof(EditPlanCommand))]
-  [NotifyCanExecuteChangedFor(nameof(DeletePlanCommand))]
-  [NotifyCanExecuteChangedFor(nameof(OpenPlanCommand))]
-  [NotifyCanExecuteChangedFor(nameof(ClosePlanCommand))]
-  [NotifyPropertyChangedFor(nameof(IsPlanOpen))]
   [NotifyPropertyChangedFor(nameof(IsDiffsOnly))]
   [NotifyCanExecuteChangedFor(nameof(ToggleDiffsOnlyCommand))]
+  [NotifyCanExecuteChangedFor(nameof(ShowTabCommand))]
+  [NotifyCanExecuteChangedFor(nameof(NewTabCommand))]
+  [NotifyCanExecuteChangedFor(nameof(AddTabCommand))]
+  [NotifyCanExecuteChangedFor(nameof(CloseTabCommand))]
+  [NotifyCanExecuteChangedFor(nameof(CloseOtherTabsCommand))]
+  [NotifyCanExecuteChangedFor(nameof(SplitTabCommand))]
+  [NotifyCanExecuteChangedFor(nameof(NewWindowCommand))]
+  [NotifyCanExecuteChangedFor(nameof(AddNewWindowCommand))]
   private SystemMapViewModel? map;
 
   /// <summary>
-  /// Creates the main window's view model with no system open.
+  /// Creates a window's view model.
   /// </summary>
-  /// <param name="sessions">Starts and opens systems.</param>
-  /// <param name="dialogs">Shows dialogs, pickers and messages.</param>
-  /// <param name="machineSettings">This machine's settings, such as the code editor picked.</param>
-  /// <param name="codeEditorLauncher">Starts the code editor for Open in Editor.</param>
-  /// <param name="backgroundRunner">Runs the map's slow work off the UI thread.</param>
-  /// <param name="startupFile">
-  /// The system or plan file the app was started with, opened by <see cref="OpenStartupFile"/>,
-  /// or null to start with no system open.
+  /// <param name="session">What every window shares: the open system, File and Edit.</param>
+  /// <param name="dialogsFor">
+  /// Makes the service that shows dialogs and messages owned by this window, given the window.
   /// </param>
-  /// <param name="toasts">Confirms each change with a toast; null shows none.</param>
-  /// <param name="runningApp">Hands over plan files from later launches; null takes none.</param>
-  public MainWindowViewModel(
-    ISystemSessions sessions,
-    IDialogService dialogs,
-    IMachineSettings machineSettings,
-    ICodeEditorLauncher codeEditorLauncher,
-    IBackgroundRunner backgroundRunner,
-    string? startupFile = null,
-    IToastService? toasts = null,
-    IRunningApp? runningApp = null)
+  /// <param name="isPrimary">Whether this is the window the app opened with.</param>
+  public MainWindowViewModel(AppSessionViewModel session, Func<MainWindowViewModel, IDialogService> dialogsFor, bool isPrimary)
   {
-    this.toasts = toasts;
-    this.backgroundRunner = backgroundRunner;
-    this.sessions = sessions;
-    this.dialogs = dialogs;
-    this.startupFile = startupFile;
-    codeEditorPicker = new CodeEditorPicker(machineSettings, dialogs);
-    codeEditorOpener = new CodeEditorOpener(machineSettings, codeEditorLauncher, codeEditorPicker, dialogs);
-    unsavedWorkGuard = new UnsavedWorkGuard(dialogs, SaveOpenSystem);
-    if (runningApp is not null)
-    {
-      runningApp.FileHandedOver += OnFileHandedOver;
-    }
+    Session = session;
+    dialogs = dialogsFor(this);
+    IsPrimary = isPrimary;
   }
 
   /// <summary>
-  /// Raised when the window should close. Unsaved work has already been dealt with.
+  /// What every window shares: the open system, the File and Edit commands, the title and the
+  /// read-only banner.
   /// </summary>
-  public event EventHandler? CloseRequested;
+  public AppSessionViewModel Session { get; }
 
   /// <summary>
-  /// Raised when a later launch hands over a plan file, so the window comes to the front.
+  /// Whether this is the window the app opened with: the only one with the File and Edit menus,
+  /// and the one whose closing exits the app.
   /// </summary>
-  public event EventHandler? BringToFrontRequested;
-
-  /// <summary>
-  /// The opening of the plan file a later launch last handed over; done once it's open, or once
-  /// it's waiting for the system being opened or the code being generated.
-  /// </summary>
-  public Task HandedOverWork { get; private set; } = Task.CompletedTask;
-
-  /// <summary>
-  /// The window title: the open system's name, then the open plan's title if a plan is open,
-  /// marked while there's unsaved work.
-  /// </summary>
-  public string Title
-  {
-    get
-    {
-      if (Map is null)
-      {
-        return WindowText.AppName;
-      }
-
-      IOpenSystem openSystem = Map.OpenSystem;
-      string unsavedMark = openSystem.HasUnsavedChanges ? WindowText.UnsavedMark : string.Empty;
-      string planPart = string.Empty;
-      PlanDto? plan = CurrentPlan();
-      if (plan is not null)
-      {
-        planPart = WindowText.TitleSeparator + plan.Title;
-      }
-
-      return unsavedMark + openSystem.Current.Name + planPart + WindowText.TitleSeparator + WindowText.AppName;
-    }
-  }
-
-  /// <summary>
-  /// Whether a plan is open, so the map shows the system as planned.
-  /// </summary>
-  public bool IsPlanOpen => CurrentPlan() is not null;
-
-  /// <summary>
-  /// Whether the open system can only be looked at: another app holds its edit lock, so every
-  /// command that would change it is off.
-  /// </summary>
-  public bool IsReadOnly => Map?.IsReadOnly == true;
-
-  /// <summary>
-  /// The banner across the top while read only: which app holds the edit lock, and since when.
-  /// Null while the system can be edited.
-  /// </summary>
-  public string? LockBannerText
-  {
-    get
-    {
-      EditLockDto? editLock = Map?.OpenSystem.EditLock;
-      if (!IsReadOnly || editLock is null)
-      {
-        return null;
-      }
-
-      string holderName = WindowText.CommandLineAppName;
-      if (editLock.Holder == EditLockHolder.Desktop)
-      {
-        holderName = WindowText.DesktopAppName;
-      }
-
-      DateTimeOffset since = editLock.Since.ToLocalTime();
-      return string.Format(CultureInfo.CurrentCulture, WindowText.ReadOnlyBannerFormat, holderName, since);
-    }
-  }
-
-  /// <summary>
-  /// Whether the banner offers Take Over: the edit lock is held by a command-line session.
-  /// </summary>
-  public bool IsTakeOverShown => IsReadOnly && Map?.OpenSystem.EditLock?.CanTakeOver == true;
+  public bool IsPrimary { get; }
 
   /// <summary>
   /// Whether build units' code is grouped by folder rather than by namespace: View → Group Code by
   /// Folder is checked.
   /// </summary>
-  public bool IsGroupedByFolder => Map?.OpenSystem.Current.CodeGrouping == CodeGrouping.Folder;
+  public bool IsGroupedByFolder => Map?.Grouping == CodeGrouping.Folder;
 
   /// <summary>
   /// Whether the platform's own libraries are shown: View → Show Platform Libraries is checked.
@@ -221,289 +106,70 @@ public partial class MainWindowViewModel : ObservableObject
   /// <summary>Whether boxes are laid out left to right: View → Layout → Left to Right is checked.</summary>
   public bool IsLayingOutLeftToRight => Map?.LayoutOrientation == LayoutOrientation.LeftToRight;
 
-  /// <summary>
-  /// Whether the window can close now: asks about unsaved work first, if there is any.
-  /// </summary>
-  public Task<bool> ConfirmClose() => unsavedWorkGuard.ConfirmLeave(Map?.OpenSystem);
-
-  /// <summary>
-  /// Closes the open system as the window closes, letting go of its edit lock. Unsaved work has
-  /// already been dealt with.
-  /// </summary>
-  public void CloseOpenSystem() => Map?.OpenSystem.Close();
-
-  // Take Over ends the agent's session after asking, so this app can edit.
-  [RelayCommand(CanExecute = nameof(IsTakeOverShown))]
-  private async Task TakeOver()
-  {
-    bool isConfirmed = await dialogs.Confirm(
-      DialogText.TakeOverTitle,
-      DialogText.TakeOverQuestion,
-      DialogText.TakeOverConfirm);
-
-    if (!isConfirmed)
-    {
-      return;
-    }
-
-    try
-    {
-      IOpenSystem openSystem = Map!.OpenSystem;
-      await Map!.Activity.WriteInBackground(openSystem.TakeOverEditLock);
-    }
-    catch (Exception exception) when (exception is DomainRuleException or IOException or UnauthorizedAccessException)
-    {
-      await dialogs.ShowError(exception.Message);
-    }
-  }
-
-  [RelayCommand(CanExecute = nameof(IsNotGenerating))]
-  private async Task NewSystem()
-  {
-    bool canLeave = await unsavedWorkGuard.ConfirmLeave(Map?.OpenSystem);
-    if (!canLeave)
-    {
-      return;
-    }
-
-    NewSystemDialogViewModel dialog = new NewSystemDialogViewModel(sessions);
-    bool isConfirmed = await dialogs.ShowDialog(dialog);
-    if (!isConfirmed || dialog.CreatedSystem is null)
-    {
-      return;
-    }
-
-    Show(dialog.CreatedSystem);
-  }
-
-  [RelayCommand(CanExecute = nameof(CanEditOpenSystem))]
-  private async Task EditSystemCodeLocation()
-  {
-    await Map!.SetCodeLocationCommand.ExecuteAsync(null);
-  }
-
-  // Edit → Code Editor…: this machine's setting, not the system's, so it works with no system
-  // open and while the system is read only.
-  [RelayCommand]
-  private Task PickCodeEditor() => codeEditorPicker.Pick();
-
-  [RelayCommand(CanExecute = nameof(IsNotGenerating))]
-  private async Task OpenSystem()
-  {
-    bool canLeave = await unsavedWorkGuard.ConfirmLeave(Map?.OpenSystem);
-    if (!canLeave)
-    {
-      return;
-    }
-
-    string? systemFilePath = await dialogs.PickSystemFileToOpen();
-    if (systemFilePath is null)
-    {
-      return;
-    }
-
-    await OpenSystemFile(systemFilePath);
-  }
-
-  /// <summary>
-  /// Opens the file the app was started with, if it was given one: a system file as File → Open
-  /// system would, or a plan file's system with that plan open. A file that can't be opened is
-  /// shown as an error, and no system is open.
-  /// </summary>
-  public async Task OpenStartupFile()
-  {
-    if (startupFile is null)
-    {
-      return;
-    }
-
-    if (IsPlanFile(startupFile))
-    {
-      await OpenPlanFile(startupFile);
-      return;
-    }
-
-    await OpenSystemFile(startupFile);
-  }
-
-  private static bool IsPlanFile(string filePath)
-  {
-    string extension = Path.GetExtension(filePath);
-    return extension.Equals(PlanFileFormat.Extension, StringComparison.OrdinalIgnoreCase);
-  }
-
-  // With no system open, asks which system to open a plan file with (the one it names, or
-  // another), opens that system, then the plan.
-  private async Task OpenPlanFile(string planFilePath)
-  {
-    PlanFileDto planFile;
-    try
-    {
-      planFile = await sessions.PlanFileOf(planFilePath);
-    }
-    catch (Exception exception) when (exception is SystemFolderException or IOException or UnauthorizedAccessException)
-    {
-      await dialogs.ShowError(exception.Message);
-      return;
-    }
-
-    PlanSystemDialogViewModel dialog = new PlanSystemDialogViewModel(planFile, dialogs);
-    bool isConfirmed = await dialogs.ShowDialog(dialog);
-    if (!isConfirmed || dialog.Chosen is null)
-    {
-      return;
-    }
-
-    bool isOpen = await OpenSystemFile(dialog.Chosen);
-    if (!isOpen)
-    {
-      return;
-    }
-
-    await OpenPlanShowingErrors(() => Map!.OpenSystem.OpenPlanFile(planFilePath));
-  }
-
-  // A plan file from a later launch: opened against the open system, after the usual question about
-  // unsaved work, or with no system open, as a plan file opens at startup. While a system is
-  // opening or code is generating, it waits until that's done.
-  private void OnFileHandedOver(object? sender, string planFilePath)
-  {
-    BringToFrontRequested?.Invoke(this, EventArgs.Empty);
-    if (IsOpening || Map?.IsGenerating == true)
-    {
-      waitingHandOver = planFilePath;
-      return;
-    }
-
-    HandedOverWork = OpenHandedOverFile(planFilePath);
-  }
-
-  private async Task OpenHandedOverFile(string planFilePath)
-  {
-    if (Map is null)
-    {
-      await OpenPlanFile(planFilePath);
-      return;
-    }
-
-    bool canSwitch = await ConfirmSwitchPlan();
-    if (!canSwitch)
-    {
-      return;
-    }
-
-    await OpenPlanShowingErrors(() => Map.OpenSystem.OpenPlanFile(planFilePath));
-  }
-
-  // Opens the plan file a later launch handed over while the app was busy.
-  private void OpenWaitingHandOver()
-  {
-    if (waitingHandOver is not string planFilePath || IsOpening || Map?.IsGenerating == true)
-    {
-      return;
-    }
-
-    waitingHandOver = null;
-    HandedOverWork = OpenHandedOverFile(planFilePath);
-  }
-
-  partial void OnIsOpeningChanged(bool value) => OpenWaitingHandOver();
-
-  // Shows "Opening {name}…" while the system is read, with the name read from its file first. A
-  // file that can't be read fails there, before the overlay shows.
-  // Says whether the system is now shown.
-  private async Task<bool> OpenSystemFile(string systemFilePath)
-  {
-    IOpenSystem openSystem;
-    try
-    {
-      string systemName = await sessions.SystemNameIn(systemFilePath);
-      OpeningText = string.Format(WindowText.OpeningSystemFormat, systemName);
-      IsOpening = true;
-      openSystem = await sessions.Open(systemFilePath, null);
-    }
-    catch (Exception exception) when (exception is SystemFolderException or IOException or UnauthorizedAccessException)
-    {
-      IsOpening = false;
-      await dialogs.ShowError(exception.Message);
-      return false;
-    }
-
-    Show(openSystem);
-    IsOpening = false;
-    return true;
-  }
-
-  /// <summary>
-  /// Saves the open system, asking where its folder goes if it has never been saved. Problems are
-  /// shown to the user, and the unsaved work is kept.
-  /// </summary>
-  /// <returns>True if the save finished; false if it failed or the user backed out.</returns>
-  public async Task<bool> SaveOpenSystem()
-  {
-    IOpenSystem openSystem = Map!.OpenSystem;
-    string? folderPath = await FolderToSaveIn(openSystem);
-    if (folderPath is null)
-    {
-      return false;
-    }
-
-    try
-    {
-      await openSystem.Save(folderPath);
-    }
-    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-    {
-      await dialogs.ShowError(WindowText.SaveFailedPrefix + exception.Message);
-      return false;
-    }
-
-    return true;
-  }
-
-  [RelayCommand(CanExecute = nameof(CanSave))]
-  private async Task Save()
-  {
-    await SaveOpenSystem();
-  }
-
-  // File → Save As… (Command+Alt+S): saves everything, with the open plan written to a file the
-  // user picks. The plan's old file stays as it was last saved.
-  [RelayCommand(CanExecute = nameof(CanEditOpenPlan))]
-  private async Task SavePlanAs()
-  {
-    IOpenSystem openSystem = Map!.OpenSystem;
-    PlanDto plan = CurrentPlan()!;
-    string? folderPath = await FolderToSaveIn(openSystem);
-    if (folderPath is null)
-    {
-      return;
-    }
-
-    string suggestedName = Path.GetFileName(plan.FilePath) ?? plan.Ref.PlansFolderFileName!;
-    string? startFolder = Path.GetDirectoryName(plan.FilePath);
-    string? planFilePath = await dialogs.PickPlanFileToSave(suggestedName, startFolder);
-    if (planFilePath is null)
-    {
-      return;
-    }
-
-    try
-    {
-      await openSystem.SavePlanAs(planFilePath, folderPath);
-    }
-    catch (DomainRuleException exception)
-    {
-      await dialogs.ShowError(exception.Message);
-    }
-    catch (Exception exception) when (exception is SystemFolderException or IOException or UnauthorizedAccessException)
-    {
-      await dialogs.ShowError(WindowText.SaveFailedPrefix + exception.Message);
-    }
-  }
-
   [RelayCommand(CanExecute = nameof(HasOpenSystem))]
   private void FitToView() => Map!.Level.RequestFitToView();
+
+  // A tab clicked on the tab bar.
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private void ShowTab(MapTabViewModel? tab)
+  {
+    if (tab is not null)
+    {
+      Map!.ShowTab(tab);
+    }
+  }
+
+  // Ctrl+T: the one selected box in a new tab, or else the place shown.
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private void NewTab() => Map!.Navigator.OpenSelectedOrCurrent(OpenWay.NewTabInFront);
+
+  // The tab bar's +: the place shown, in a new tab.
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private void AddTab() => Map!.Navigator.OpenCurrent(OpenWay.NewTabInFront);
+
+  // A tab's ×, a middle-click on it, its menu's Close Tab, or Ctrl+W and Ctrl+F4 for the tab shown.
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private void CloseTab(MapTabViewModel? tab) => Map!.Tabs.Close(tab ?? Map.Tabs.Active);
+
+  // A tab's menu: Close Other Tabs.
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private void CloseOtherTabs(MapTabViewModel? tab) => Map!.Tabs.CloseOthers(tab ?? Map.Tabs.Active);
+
+  // Ctrl+Shift+N: the one selected box's place, or the place shown, in a new window.
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private void NewWindow() => Map!.Navigator.OpenSelectedOrCurrent(OpenWay.NewWindow);
+
+  // View → Add New Window: the place shown, in a new window.
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private void AddNewWindow() => Map!.Navigator.OpenCurrent(OpenWay.NewWindow);
+
+  // A tab's menu: Split to New Window moves the tab, with its history, to a new window of its own.
+  // The primary window's last tab stays.
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private void SplitTab(MapTabViewModel? tab) => Session.SplitToNewWindow(tab ?? Map!.Tabs.Active, this);
+
+  // Ctrl+Shift+W, or the last tab closed: closes this window only. The primary window's closing
+  // is the app's exit, which asks about unsaved work first.
+  [RelayCommand]
+  private async Task CloseWindow()
+  {
+    if (IsPrimary)
+    {
+      await Session.ExitCommand.ExecuteAsync(null);
+      return;
+    }
+
+    Session.CloseWindow(this);
+  }
+
+  private void OnTabsEmptied(object? sender, EventArgs args) => CloseWindowCommand.Execute(null);
+
+  private void OnWriteStarted(object? sender, EventArgs args) => Session.NoteWriteStarted(this);
+
+  /// <summary>
+  /// Notes that the architect works in this window now, so a reload's toast shows here.
+  /// </summary>
+  public void NoteActivated() => Session.NoteActivated(this);
 
   // Resetting moves back every box the user placed by hand, so it asks first.
   [RelayCommand(CanExecute = nameof(HasOpenSystem))]
@@ -522,20 +188,14 @@ public partial class MainWindowViewModel : ObservableObject
     Map!.Level.RequestResetLayout();
   }
 
-  // Edit → Refresh All Code.
-  [RelayCommand(CanExecute = nameof(CanEditOpenSystem))]
-  private async Task RefreshAllCode()
-  {
-    await Map!.RefreshAllCodeCommand.ExecuteAsync(null);
-  }
 
-  // View → Group Code by Folder switches the grouping, as unsaved work saved with the system.
-  [RelayCommand(CanExecute = nameof(CanEditOpenSystem))]
-  private async Task GroupByFolder()
+  // View → Group Code by Folder switches this window's grouping: screen state only, never saved, so
+  // it works while read only.
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private void GroupByFolder()
   {
-    CodeGrouping grouping = IsGroupedByFolder ? CodeGrouping.Namespace : CodeGrouping.Folder;
-    IOpenSystem openSystem = Map!.OpenSystem;
-    await Map!.Activity.WriteInBackground(() => openSystem.SetCodeGrouping(grouping));
+    Map!.Grouping = IsGroupedByFolder ? CodeGrouping.Namespace : CodeGrouping.Folder;
+    OnPropertyChanged(nameof(IsGroupedByFolder));
   }
 
   // View → Show Platform Libraries: screen state only, never saved.
@@ -558,14 +218,14 @@ public partial class MainWindowViewModel : ObservableObject
   [RelayCommand(CanExecute = nameof(HasOpenSystem))]
   private async Task Find()
   {
-    FindDialogViewModel dialog = new FindDialogViewModel(Map!.OpenSystem, Map.Level.FindScope);
+    FindDialogViewModel dialog = new FindDialogViewModel(Map!.OpenSystem, Map.Level.FindScope, Map.Grouping);
     bool isPicked = await dialogs.ShowDialog(dialog);
     if (!isPicked || dialog.Picked is null)
     {
       return;
     }
 
-    Map.JumpTo(dialog.Picked);
+    Map.JumpTo(dialog.Picked, dialog.PickedWay);
   }
 
   // View → Layout → Top to Bottom: screen state only, never saved.
@@ -617,220 +277,42 @@ public partial class MainWindowViewModel : ObservableObject
   [RelayCommand(CanExecute = nameof(HasOpenSystem))]
   private void ToggleDiffsOnly() => Map!.ToggleDiffsOnly();
 
-  [RelayCommand(CanExecute = nameof(CanEditOpenSystem))]
-  private async Task NewPlan()
+  /// <summary>
+  /// Shows a system just opened on a new map of this window's own, closing the map shown before.
+  /// </summary>
+  /// <param name="openSystem">The system the session opened.</param>
+  /// <param name="openInEditor">Opens a box's code in the code editor.</param>
+  /// <param name="backgroundRunner">Runs the map's slow work off the UI thread.</param>
+  /// <param name="codeCut">The code item cut, shared by every window of the system.</param>
+  public void ShowSystem(IOpenSystem openSystem, Func<CodeSpotDto, Task> openInEditor, IBackgroundRunner backgroundRunner, SharedCodeCut codeCut)
   {
-    bool canSwitch = await ConfirmSwitchPlan();
-    if (!canSwitch)
-    {
-      return;
-    }
-
-    PlanDialogViewModel dialog = PlanDialogViewModel.ForNew(Map!.OpenSystem, dialogs);
-    dialog.Activity = Map!.Activity;
-    await dialogs.ShowDialog(dialog);
+    Map?.Close();
+    Map = new SystemMapViewModel(openSystem, dialogs, openInEditor, backgroundRunner, codeCut);
   }
-
-  [RelayCommand(CanExecute = nameof(CanEditOpenPlan))]
-  private async Task EditPlan()
-  {
-    PlanDto plan = CurrentPlan()!;
-    PlanDialogViewModel dialog = PlanDialogViewModel.ForEdit(Map!.OpenSystem, plan);
-    dialog.Activity = Map!.Activity;
-    await dialogs.ShowDialog(dialog);
-  }
-
-  // Deleting reaches the folder straight away: the plan's unsaved changes go with it, so there's
-  // nothing to ask about first. A system never saved keeps it as unsaved work.
-  [RelayCommand(CanExecute = nameof(CanEditOpenPlan))]
-  private async Task DeletePlan()
-  {
-    IOpenSystem openSystem = Map!.OpenSystem;
-    PlanDto plan = CurrentPlan()!;
-    string question = string.Format(DialogText.DeletePlanQuestionFormat, plan.Title);
-    bool isConfirmed = await dialogs.Confirm(DialogText.DeletePlanTitle, question, DialogText.DeletePlanConfirm);
-    if (!isConfirmed)
-    {
-      return;
-    }
-
-    try
-    {
-      await Map!.Activity.WriteInBackground(() => openSystem.DeletePlan(plan.Ref));
-    }
-    catch (DomainRuleException exception)
-    {
-      await dialogs.ShowError(exception.Message);
-      return;
-    }
-
-    if (openSystem.FolderPath is not null)
-    {
-      await SaveOpenSystem();
-    }
-  }
-
-  // Opening or closing a plan only changes what's shown, so it works while read only.
-  [RelayCommand(CanExecute = nameof(CanOpenAPlan))]
-  private async Task OpenPlan()
-  {
-    IOpenSystem openSystem = Map!.OpenSystem;
-    OpenPlanDialogViewModel dialog = new OpenPlanDialogViewModel(openSystem.Plans, dialogs, openSystem.FolderPath);
-    bool isConfirmed = await dialogs.ShowDialog(dialog);
-    if (!isConfirmed || (dialog.Picked is null && dialog.PickedFile is null))
-    {
-      return;
-    }
-
-    bool canSwitch = await ConfirmSwitchPlan();
-    if (!canSwitch)
-    {
-      return;
-    }
-
-    await OpenPlanShowingErrors(() => OpenPickedPlan(openSystem, Map!.Activity, dialog));
-  }
-
-  // Opens a plan, from the list or a file, against the open system. A plan Core refuses, or a file
-  // that can't be read, is shown as an error, and what was open stays open.
-  private async Task OpenPlanShowingErrors(Func<Task> open)
-  {
-    try
-    {
-      await open();
-    }
-    catch (Exception exception) when (exception is DomainRuleException or SystemFolderException or IOException or UnauthorizedAccessException)
-    {
-      await dialogs.ShowError(exception.Message);
-    }
-  }
-
-  // A plan file picked with Browse… opens against the open system, wherever it is. A plan from
-  // the list opens in the background.
-  private static Task OpenPickedPlan(IOpenSystem openSystem, MapActivity activity, OpenPlanDialogViewModel dialog)
-  {
-    if (dialog.PickedFile is not null)
-    {
-      return openSystem.OpenPlanFile(dialog.PickedFile);
-    }
-
-    PlanRef plan = dialog.Picked!.Ref;
-    return activity.WriteInBackground(() => openSystem.OpenPlan(plan));
-  }
-
-  [RelayCommand(CanExecute = nameof(CanClosePlan))]
-  private async Task ClosePlan()
-  {
-    bool canSwitch = await ConfirmSwitchPlan();
-    if (!canSwitch)
-    {
-      return;
-    }
-
-    IOpenSystem openSystem = Map!.OpenSystem;
-    await Map!.Activity.WriteInBackground(openSystem.ClosePlan);
-  }
-
-  // Unsaved work belongs to the plan, or actual state, it was made in: it's saved or dropped
-  // before switching. A folder that can't be read again for Discard is shown, and nothing switches.
-  private async Task<bool> ConfirmSwitchPlan()
-  {
-    try
-    {
-      return await unsavedWorkGuard.ConfirmSwitchPlan(Map!.OpenSystem, Map!.Activity);
-    }
-    catch (Exception exception) when (exception is SystemFolderException or IOException or UnauthorizedAccessException)
-    {
-      await dialogs.ShowError(exception.Message);
-      return false;
-    }
-  }
-
-  private PlanDto? CurrentPlan()
-  {
-    IOpenSystem? openSystem = Map?.OpenSystem;
-    if (openSystem?.OpenPlanRef is null)
-    {
-      return null;
-    }
-
-    return openSystem.Plans.FirstOrDefault(plan => plan.Ref == openSystem.OpenPlanRef);
-  }
-
-  private bool CanOpenAPlan() => Map is not null && !Map.IsGenerating;
-
-  private bool CanClosePlan() => Map is not null && !Map.IsGenerating && CurrentPlan() is not null;
-
-  private bool CanEditOpenPlan() => CanEditOpenSystem() && CurrentPlan() is not null;
 
   private bool HasOpenSystem() => Map is not null;
 
-  private bool CanSave() => Map?.OpenSystem.HasUnsavedChanges == true && !Map.IsGenerating;
+  private bool CanEditOpenSystem() => Map is not null && !Map.IsGenerating && !Session.IsReadOnly;
 
-  private bool CanEditOpenSystem() => Map is not null && !Map.IsGenerating && !IsReadOnly;
-
-  // While code is generating the system can't change under the run, or be left.
-  private bool IsNotGenerating() => Map?.IsGenerating != true;
-
-  // The system's folder, or for a system never saved, a usable folder the user picks. Null if
-  // the user backed out.
-  private async Task<string?> FolderToSaveIn(IOpenSystem openSystem)
+  partial void OnMapChanged(SystemMapViewModel? oldValue, SystemMapViewModel? newValue)
   {
-    if (openSystem.FolderPath is not null)
+    if (oldValue is not null)
     {
-      return openSystem.FolderPath;
+      oldValue.PropertyChanged -= OnMapPropertyChanged;
+      oldValue.OpenSystem.Changed -= OnOpenSystemChanged;
+      oldValue.Tabs.Emptied -= OnTabsEmptied;
+      oldValue.Activity.WriteStarted -= OnWriteStarted;
     }
 
-    return await PickUsableFolder();
-  }
-
-  private async Task<string?> PickUsableFolder()
-  {
-    while (true)
+    if (newValue is not null)
     {
-      string? folderPath = await dialogs.PickFolderToSave();
-      if (folderPath is null)
-      {
-        return null;
-      }
-
-      FolderCheckDto check = sessions.CheckFolder(folderPath);
-      if (check.IsUsable)
-      {
-        return folderPath;
-      }
-
-      await dialogs.ShowError(check.Reason!);
+      newValue.PropertyChanged += OnMapPropertyChanged;
+      newValue.OpenSystem.Changed += OnOpenSystemChanged;
+      newValue.Tabs.Emptied += OnTabsEmptied;
+      newValue.Tabs.KeepsLastTab = IsPrimary;
+      newValue.Activity.WriteStarted += OnWriteStarted;
+      newValue.Navigator.OpenNewWindow = (place, arrival) => Session.OpenWindow(this, place, arrival);
     }
-  }
-
-  [RelayCommand]
-  private async Task Exit()
-  {
-    bool canClose = await ConfirmClose();
-    if (!canClose)
-    {
-      return;
-    }
-
-    CloseRequested?.Invoke(this, EventArgs.Empty);
-  }
-
-  private void Show(IOpenSystem openSystem)
-  {
-    if (Map is not null)
-    {
-      Map.OpenSystem.Changed -= OnOpenSystemChanged;
-      Map.OpenSystem.FolderChanged -= OnFolderChanged;
-      Map.PropertyChanged -= OnMapPropertyChanged;
-      Map.Close();
-      Map.OpenSystem.Close();
-    }
-
-    openSystem.Changed += OnOpenSystemChanged;
-    openSystem.FolderChanged += OnFolderChanged;
-    Map = new SystemMapViewModel(openSystem, dialogs, codeEditorOpener.Open, backgroundRunner);
-    Map.PropertyChanged += OnMapPropertyChanged;
   }
 
   private void OnMapPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
@@ -842,53 +324,15 @@ public partial class MainWindowViewModel : ObservableObject
       return;
     }
 
-    if (args.PropertyName != nameof(SystemMapViewModel.IsGenerating))
+    if (args.PropertyName == nameof(SystemMapViewModel.IsGenerating))
     {
-      return;
+      GroupByFolderCommand.NotifyCanExecuteChanged();
     }
-
-    OpenWaitingHandOver();
-    SaveCommand.NotifyCanExecuteChanged();
-    SavePlanAsCommand.NotifyCanExecuteChanged();
-    EditSystemCodeLocationCommand.NotifyCanExecuteChanged();
-    GroupByFolderCommand.NotifyCanExecuteChanged();
-    RefreshAllCodeCommand.NotifyCanExecuteChanged();
-    NewPlanCommand.NotifyCanExecuteChanged();
-    EditPlanCommand.NotifyCanExecuteChanged();
-    DeletePlanCommand.NotifyCanExecuteChanged();
-    OpenPlanCommand.NotifyCanExecuteChanged();
-    ClosePlanCommand.NotifyCanExecuteChanged();
-    NewSystemCommand.NotifyCanExecuteChanged();
-    OpenSystemCommand.NotifyCanExecuteChanged();
   }
-
-  // Another app saved the system and it was read again: say so, since the map just changed by
-  // itself.
-  private void OnFolderChanged(object? sender, EventArgs args) => toasts?.Show(ToastWording.ReloadedText);
 
   private void OnOpenSystemChanged(object? sender, OpenSystemChangedEventArgs args)
   {
-    if (args.Summary is ChangeSummaryDto summary)
-    {
-      toasts?.Show(ToastWording.TextOf(summary));
-    }
-
-    OnPropertyChanged(nameof(Title));
-    OnPropertyChanged(nameof(IsPlanOpen));
     OnPropertyChanged(nameof(IsGroupedByFolder));
-    OnPropertyChanged(nameof(IsReadOnly));
-    OnPropertyChanged(nameof(LockBannerText));
-    OnPropertyChanged(nameof(IsTakeOverShown));
-    SaveCommand.NotifyCanExecuteChanged();
-    SavePlanAsCommand.NotifyCanExecuteChanged();
-    EditSystemCodeLocationCommand.NotifyCanExecuteChanged();
     GroupByFolderCommand.NotifyCanExecuteChanged();
-    RefreshAllCodeCommand.NotifyCanExecuteChanged();
-    TakeOverCommand.NotifyCanExecuteChanged();
-    NewPlanCommand.NotifyCanExecuteChanged();
-    EditPlanCommand.NotifyCanExecuteChanged();
-    DeletePlanCommand.NotifyCanExecuteChanged();
-    OpenPlanCommand.NotifyCanExecuteChanged();
-    ClosePlanCommand.NotifyCanExecuteChanged();
   }
 }

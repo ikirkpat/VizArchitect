@@ -19,6 +19,94 @@ namespace VizArchitect.App.Desktop.UiTests;
 
 public class PlanChangesTests
 {
+  [AvaloniaFact]
+  public async Task HideButton_ShowsEdgeStrip_ClickStripBringsPanelBack()
+  {
+    // Given
+    (MainWindowViewModel viewModel, FakeOpenSystem openSystem) = NewShopWithApi();
+    MainWindow window = await OpenShop(viewModel);
+    Settle(window, () => openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId)));
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    PlanChangesPanel panel = mapView.FindControl<PlanChangesPanel>(SystemMapView.PlanChangesName)!;
+    double shownWidth = panel.Bounds.Width;
+    Button hide = panel.FindControl<Button>(PlanChangesPanel.HideButtonName)!;
+    Button strip = panel.FindControl<Button>(PlanChangesPanel.ShowStripName)!;
+
+    // When
+    ClickCenter(window, hide);
+    double hiddenWidth = panel.Bounds.Width;
+    bool isTreeVisibleWhileHidden = panel.FindControl<TreeView>(PlanChangesPanel.ChangeTreeName)!.IsEffectivelyVisible;
+    bool isStripVisibleWhileHidden = strip.IsEffectivelyVisible;
+    ClickCenter(window, strip);
+
+    // Then
+    Assert.Equal(PlanChangesViewModel.HiddenStripWidth, hiddenWidth);
+    Assert.False(isTreeVisibleWhileHidden);
+    Assert.True(isStripVisibleWhileHidden);
+    Assert.Equal(shownWidth, panel.Bounds.Width);
+    Assert.True(panel.FindControl<TreeView>(PlanChangesPanel.ChangeTreeName)!.IsEffectivelyVisible);
+    Assert.False(strip.IsEffectivelyVisible);
+    Assert.Equal(MapText.HidePlanChanges, ToolTip.GetTip(hide));
+    Assert.Equal(MapText.ShowPlanChanges, ToolTip.GetTip(strip));
+  }
+
+  private static void ClickCenter(MainWindow window, Control control)
+  {
+    Point center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+    window.MouseDown(center, MouseButton.Left);
+    window.MouseUp(center, MouseButton.Left);
+    Settle(window, () => { });
+  }
+
+  [AvaloniaFact]
+  public async Task CtrlShiftClickChange_OpensNewWindow()
+  {
+    // Given
+    (MainWindowViewModel viewModel, FakeOpenSystem openSystem) = NewShopWithApi();
+    MainWindow window = await OpenShop(viewModel);
+    Settle(window, () => openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId)));
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    PlanChangesPanel panel = mapView.FindControl<PlanChangesPanel>(SystemMapView.PlanChangesName)!;
+    Button apiEntry = JumpButtonNamed(panel, "Orders API");
+    Point center = apiEntry.TranslatePoint(new Point(apiEntry.Bounds.Width / 2, apiEntry.Bounds.Height / 2), window)!.Value;
+
+    // When
+    window.MouseDown(center, MouseButton.Left, RawInputModifiers.Control | RawInputModifiers.Shift);
+    window.MouseUp(center, MouseButton.Left, RawInputModifiers.Control | RawInputModifiers.Shift);
+    Settle(window, () => { });
+
+    // Then
+    MainWindow opened = Assert.Single(window.OpenedWindows);
+    ComponentLevelViewModel level = Assert.IsType<ComponentLevelViewModel>(((MainWindowViewModel)opened.DataContext!).Map!.Level);
+    Assert.Equal(ApiId.Value, level.Selection.SingleBox?.Key);
+    Assert.Single(viewModel.Map!.Tabs.Tabs);
+  }
+
+  [AvaloniaFact]
+  public async Task CtrlClickChange_OpensNewTab()
+  {
+    // Given
+    (MainWindowViewModel viewModel, FakeOpenSystem openSystem) = NewShopWithApi();
+    MainWindow window = await OpenShop(viewModel);
+    Settle(window, () => openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId)));
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    PlanChangesPanel panel = mapView.FindControl<PlanChangesPanel>(SystemMapView.PlanChangesName)!;
+    Button apiEntry = JumpButtonNamed(panel, "Orders API");
+    Point center = apiEntry.TranslatePoint(new Point(apiEntry.Bounds.Width / 2, apiEntry.Bounds.Height / 2), window)!.Value;
+
+    // When
+    window.MouseDown(center, MouseButton.Left, RawInputModifiers.Control);
+    window.MouseUp(center, MouseButton.Left, RawInputModifiers.Control);
+    Settle(window, () => { });
+
+    // Then
+    MapTabsViewModel tabs = viewModel.Map!.Tabs;
+    Assert.Equal(2, tabs.Tabs.Count);
+    Assert.Same(tabs.Tabs[1], tabs.Active);
+    ComponentLevelViewModel level = Assert.IsType<ComponentLevelViewModel>(viewModel.Map.Level);
+    Assert.Equal(ApiId.Value, level.Selection.SingleBox?.Key);
+  }
+
   private static readonly ItemId ShopId = ItemId.Parse("shop");
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
   private static readonly ItemId ApiId = ItemId.Parse("api");
@@ -158,7 +246,7 @@ public class PlanChangesTests
     sessions.PutSystem(folderPath, openSystem);
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerSystemFileToOpen(folderPath);
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    MainWindowViewModel viewModel = new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
     return (viewModel, openSystem);
   }
 
@@ -179,7 +267,7 @@ public class PlanChangesTests
     sessions.PutSystem(folderPath, openSystem);
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerSystemFileToOpen(folderPath);
-    MainWindowViewModel viewModel = new MainWindowViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    MainWindowViewModel viewModel = new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
     return (viewModel, openSystem);
   }
 

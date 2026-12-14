@@ -21,7 +21,7 @@ public class ToastTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     MainWindow? window = null;
     AvaloniaToastService toasts = new AvaloniaToastService(() => window!.Toasts);
-    MainWindowViewModel viewModel = new MainWindowViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), toasts: toasts);
+    MainWindowViewModel viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), toasts: toasts).Primary;
     window = new MainWindow(viewModel);
     window.Show();
     StartSystem(window, dialogs);

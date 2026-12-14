@@ -1,47 +1,30 @@
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VizArchitect.Core.Api;
-using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
 /// <summary>
-/// The map's cut code item, shared by every level: which box is marked cut, and where Core says it
-/// may go, worked out in the background.
+/// The map's view of the cut code item, which every window of the system shares: which box its
+/// levels mark cut, and pasting it here.
 /// </summary>
 public partial class SystemMapViewModel
 {
-  private CodeCut? cut;
+  private readonly SharedCodeCut codeCut;
+  private readonly bool ownsCodeCut;
+  private CodeBoxRef? markedCutNode;
 
   /// <summary>
-  /// The code item cut for a move, until it's pasted, another is cut, Esc is pressed or the plan
-  /// closes; null when nothing is cut. Screen state, never saved.
+  /// The code item cut for a move, in this window or another, until it's pasted, another is cut,
+  /// Esc is pressed or the plan closes; null when nothing is cut. Screen state, never saved.
   /// </summary>
-  public CodeCut? Cut
-  {
-    get => cut;
-    private set
-    {
-      CodeBoxRef? previousNode = cut?.Node;
-      cut = value;
-      OnPropertyChanged();
-      ClearCutCommand.NotifyCanExecuteChanged();
-      PasteCutCommand.NotifyCanExecuteChanged();
-      if (previousNode != value?.Node)
-      {
-        MarkCutOnLevels();
-      }
-    }
-  }
+  public CodeCut? Cut => codeCut.Cut;
 
   /// <summary>
-  /// Makes a code item the cut item, in place of any other, and starts working out where it may go.
+  /// Makes a code item the cut item, in place of any other, in every window, and starts working out
+  /// where it may go.
   /// </summary>
-  public void CutCode(CodeBoxRef node, string name)
-  {
-    CodeCut started = new CodeCut(node, name, null);
-    Cut = started;
-    _ = FillCutTargets(started);
-  }
+  public void CutCode(CodeBoxRef node, string name) => codeCut.Start(node, name, Activity);
 
   // The level's view of what's cut, for a level made after the cut.
   private CodeBoxRef? CutNode => Cut?.Node;
@@ -67,55 +50,27 @@ public partial class SystemMapViewModel
     }
   }
 
-  // Esc: nothing is cut any more. Only while something is cut, so Esc otherwise still reaches the
-  // map, which uses it to stop linking.
+  // Esc: nothing is cut any more, in any window. Only while something is cut, so Esc otherwise
+  // still reaches the map, which uses it to stop linking.
   [RelayCommand(CanExecute = nameof(IsSomethingCut))]
-  private void ClearCut() => Cut = null;
+  private void ClearCut() => ClearCutEverywhere();
+
+  // A paste, or Esc: nothing is cut in any window.
+  private void ClearCutEverywhere() => codeCut.Clear();
 
   private bool IsSomethingCut() => Cut is not null;
 
-  // The plan closing ends the cut; any other change makes where it may go stale, so it's worked
-  // out again.
-  private void FollowCutChange()
+  // The cut changed, in this window or another: the commands follow it, and the levels mark the
+  // box cut now.
+  private void OnCodeCutChanged(object? sender, PropertyChangedEventArgs args)
   {
-    if (Cut is null)
+    OnPropertyChanged(nameof(Cut));
+    ClearCutCommand.NotifyCanExecuteChanged();
+    PasteCutCommand.NotifyCanExecuteChanged();
+    if (markedCutNode != CutNode)
     {
-      return;
-    }
-
-    if (OpenSystem.OpenPlanId is null)
-    {
-      Cut = null;
-      return;
-    }
-
-    CodeCut stale = Cut with { Targets = null };
-    Cut = stale;
-    _ = FillCutTargets(stale);
-  }
-
-  // Asks Core where the item may go, off the UI thread, and keeps the answer only if the item is
-  // still cut and nothing changed meanwhile. An item Core can't move any more stops being cut.
-  private async Task FillCutTargets(CodeCut started)
-  {
-    CodeMoveTargetsDto targets;
-    try
-    {
-      targets = await Activity.RunInBackground(() => OpenSystem.CodeMoveTargetsFor(started.Node));
-    }
-    catch (DomainRuleException)
-    {
-      if (ReferenceEquals(Cut, started))
-      {
-        Cut = null;
-      }
-
-      return;
-    }
-
-    if (ReferenceEquals(Cut, started))
-    {
-      Cut = started with { Targets = targets };
+      markedCutNode = CutNode;
+      MarkCutOnLevels();
     }
   }
 
@@ -124,6 +79,16 @@ public partial class SystemMapViewModel
     foreach (MapLevelViewModel keptLevel in KeptLevels())
     {
       keptLevel.CutNode = CutNode;
+    }
+  }
+
+  // Stops following the shared cut, and closes it if it's this map's own.
+  private void LetGoOfCodeCut()
+  {
+    codeCut.PropertyChanged -= OnCodeCutChanged;
+    if (ownsCodeCut)
+    {
+      codeCut.Close();
     }
   }
 }

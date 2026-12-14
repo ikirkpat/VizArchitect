@@ -28,7 +28,7 @@ public class PaletteViewModelTests
     // Given
     FakeOpenSystem openSystem = SystemWithPlanOpen();
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
-    PaletteViewModel palette = new PaletteViewModel(openSystem);
+    PaletteViewModel palette = new PaletteViewModel(openSystem, () => CodeGrouping.Namespace);
 
     // When
     palette.Reload(level);
@@ -48,7 +48,7 @@ public class PaletteViewModelTests
     OpenAPlan(openSystem);
     openSystem.PlanningHelp = CSharpHelp;
     CodeLevelViewModel level = CodeLevelViewModelTests.NewLevel(openSystem, ApiScope);
-    PaletteViewModel palette = new PaletteViewModel(openSystem);
+    PaletteViewModel palette = new PaletteViewModel(openSystem, () => CodeGrouping.Namespace);
 
     // When
     palette.Reload(level);
@@ -67,7 +67,7 @@ public class PaletteViewModelTests
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
     SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
-    PaletteViewModel palette = new PaletteViewModel(openSystem);
+    PaletteViewModel palette = new PaletteViewModel(openSystem, () => CodeGrouping.Namespace);
 
     // When
     palette.Reload(level);
@@ -92,7 +92,7 @@ public class PaletteViewModelTests
       NoCodeEditor.Open,
       new MapActivity(new InlineBackgroundRunner()),
       scope => { });
-    PaletteViewModel palette = new PaletteViewModel(openSystem);
+    PaletteViewModel palette = new PaletteViewModel(openSystem, () => CodeGrouping.Namespace);
 
     // When
     palette.Reload(level);

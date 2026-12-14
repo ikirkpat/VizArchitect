@@ -25,12 +25,14 @@ public static class ItemFinder
   /// <param name="search">Part of the names wanted.</param>
   /// <param name="scope">The level being looked at: null for the system's own level.</param>
   /// <param name="searchesEntireSystem">Whether items outside the level are found too.</param>
+  /// <param name="grouping">How build units' code is grouped, for where each item is placed.</param>
   public static IReadOnlyList<FoundItem> Find(
     SoftwareSystem system,
     CodeIndex index,
     string search,
     CodeScope? scope,
-    bool searchesEntireSystem)
+    bool searchesEntireSystem,
+    CodeGrouping grouping)
   {
     string text = search.Trim();
     if (text.Length == 0)
@@ -38,7 +40,7 @@ public static class ItemFinder
       return Array.Empty<FoundItem>();
     }
 
-    Search run = new Search(system, index, text, scope);
+    Search run = new Search(system, index, text, scope, grouping);
     return run.Items()
       .Where(item => searchesEntireSystem || item.Place != FoundPlace.ElsewhereInSystem)
       .OrderByDescending(item => MatchPercentOf(text, item.Name))
@@ -69,14 +71,16 @@ public static class ItemFinder
     private readonly CodeIndex index;
     private readonly string text;
     private readonly CodeScope? scope;
+    private readonly CodeGrouping grouping;
     private readonly List<FoundItem> found = new List<FoundItem>();
 
-    public Search(SoftwareSystem system, CodeIndex index, string text, CodeScope? scope)
+    public Search(SoftwareSystem system, CodeIndex index, string text, CodeScope? scope, CodeGrouping grouping)
     {
       this.system = system;
       this.index = index;
       this.text = text;
       this.scope = scope;
+      this.grouping = grouping;
     }
 
     public List<FoundItem> Items()
@@ -121,7 +125,7 @@ public static class ItemFinder
     // Every node inside a node (or at the top of a build unit, for a null key), at any depth.
     private void AddNodesUnder(CodeOwner owner, CodeKey? parentKey, List<CodeKey> ancestors, List<string> context)
     {
-      foreach (CodeNode node in index.ChildrenOf(owner, parentKey, system.CodeGrouping))
+      foreach (CodeNode node in index.ChildrenOf(owner, parentKey, grouping))
       {
         if (IsMatch(node.Name))
         {

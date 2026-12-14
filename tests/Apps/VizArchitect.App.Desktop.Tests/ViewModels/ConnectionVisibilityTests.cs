@@ -57,6 +57,24 @@ public class ConnectionVisibilityTests
   }
 
   [Fact]
+  public void ViewStateCopy_ThenApply_KeepsHiddenConnections()
+  {
+    // Given
+    ComponentLevelViewModel source = LevelWithWebToDomainToData(out FakeOpenSystem openSystem);
+    source.HideAllConnectionsCommand.Execute(null);
+    source.Selection.Replace(source.Boxes.Single(box => box.Key == "domain"));
+    source.ShowConnectionsToCommand.Execute(null);
+    ComponentLevelViewModel copy = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), buildUnits => Task.CompletedTask, scope => { }, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
+
+    // When
+    copy.ApplyViewState(source.ViewStateCopy());
+
+    // Then
+    MapLineViewModel line = Assert.Single(copy.Lines);
+    Assert.Equal(("web", "domain"), (line.SourceKey, line.TargetKey));
+  }
+
+  [Fact]
   public void ShowAllConnections_BringsEveryLineBack()
   {
     // Given

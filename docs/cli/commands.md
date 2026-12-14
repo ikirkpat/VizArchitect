@@ -74,13 +74,13 @@ $ vizarchitect man --install
 Shows the system's details.
 
 - **Takes:** nothing.
-- **Prints:** `{ id, name, description?, codeGrouping, lastRefreshedAt?, codeLocation? }`. For the
+- **Prints:** `{ id, name, description?, lastRefreshedAt?, codeLocation? }`. For the
   system's plans and a plan's changes, use `plan list` and `plan show`.
 - **Fails with:** `usage`, `folder`, `disk`.
 
 ```console
 $ vizarchitect system show
-{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "The online shop", "codeGrouping": "namespace" } }
+{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "The online shop" } }
 ```
 
 ### `system create <folder>`
@@ -96,7 +96,7 @@ file is named after its ID (`--id shop` writes `shop.vas`). Takes no edit lock.
 
 ```console
 $ vizarchitect system create ~/systems/shop --id shop --name Shop --description "The online shop"
-{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "The online shop", "codeGrouping": "namespace" } }
+{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "The online shop" } }
 ```
 
 ### `system edit`
@@ -112,7 +112,7 @@ commands.
 
 ```console
 $ vizarchitect system edit --description "Sells things online"
-{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "Sells things online", "codeGrouping": "namespace", "codeLocation": "/home/me/src/shop" } }
+{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "Sells things online", "codeLocation": "/home/me/src/shop" } }
 ```
 
 ## Plans
@@ -577,19 +577,6 @@ Reads every build unit that has a language adapter and a code path.
 - **Logs:** progress lines to standard error, as `code generate` does.
 - **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
 
-### `code grouping <grouping>`
-
-Sets how code is grouped on the map: `namespace` or `folder`.
-
-- **Takes:** `<grouping>`, `--session`.
-- **Prints:** `{ codeGrouping }`
-- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
-
-```console
-$ vizarchitect code grouping folder
-{ "ok": true, "result": { "codeGrouping": "folder" } }
-```
-
 ### `code kinds <owner>`
 
 Lists the kinds of code item a build unit or package can plan, from its language adapter, with the
@@ -846,7 +833,8 @@ freshly opened map level does.
   `--platform-libraries` (show platform libraries among the packages), `--no-other-build-units`
   (below a build unit, leave out other build units and their links), `--diffs-only` (under a
   plan, show only what the plan changes or flags, the boxes a line the plan changes joins to
-  those, one step out, and the boxes holding them; needs `--plan`).
+  those, one step out, and the boxes holding them; needs `--plan`), `--grouping namespace|folder`
+  (how build units' code is grouped; default: the languages' own grouping, namespace for C#).
 - **Prints:** `{ scope, path, boxes, lines }`. Boxes with code to open (a build unit whose code
   path is a file, a code file, a type or a member) carry `code`: its `file` and `path`, the `line`
   of a type or member, or the `problem` that stops it opening. With `--diffs-only`, each box
@@ -871,7 +859,8 @@ Finds components, build units and code by part of their name, best match first, 
 does in the desktop app.
 
 - **Takes:** `<text>`, `--scope <scope>` (the level looked from; default `system`),
-  `--everywhere` (also look in the rest of the system).
+  `--everywhere` (also look in the rest of the system), `--grouping namespace|folder` (how build
+  units' code is grouped, for where each item is placed; default as for `map show`).
 - **Prints:** `{ items: [{ name, kind, context, place, level? }] }`
 - **Fails with:** `usage`, `folder`, `disk`.
 
@@ -901,7 +890,8 @@ member's `uses`; only what's walked into is read.
 
 - **Takes:** `<member>`, `--platform-libraries` (also show members of platform libraries),
   `--diffs-only` (under a plan, show only the steps the plan changes or flags and the steps
-  holding them; needs `--plan`).
+  holding them; needs `--plan`), `--grouping namespace|folder` (how the `path` goes through the
+  build unit's code; default as for `map show`).
 - **Prints:** `{ member, path, root, classBoxes }`. `root` is the node for the member, and every
   node below it has the same shape: `{ path, copyKey, kind, name, text?, uses?, classBox?,
   branches: [{ label?, nodes }], loopsBackTo?, isCollapsed, code?, step?, hasLeftOutNeighbors? }`.

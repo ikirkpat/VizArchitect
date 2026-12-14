@@ -29,11 +29,11 @@ Each domain concept has its own `.md` file, named after the concept and written 
   - [Package Group](map/package-group.md) — a named set of external packages an architect or agent puts together by hand, drawn as one gray box (closed at first) that lines into its packages roll up to, so the map can treat them as one unit.
   - [System](map/system.md) — a user-defined system, set up by hand to plan changes against, shown as a box in the world view and drilled into to see its components.
   - Code
-    - [Code File](map/code/code-file.md) — one file of a build unit's code, holding the types written in it, shown when the map is grouped by folder.
-    - [Code Folder](map/code/code-folder.md) — a folder of a build unit's code on disk, which can hold other folders and files, shown when the map is grouped by folder.
+    - [Code File](map/code/code-file.md) — one file of a build unit's code, holding the types written in it, shown when a map window is grouped by folder.
+    - [Code Folder](map/code/code-folder.md) — a folder of a build unit's code on disk, which can hold other folders and files, shown when a map window is grouped by folder.
     - [Folded Box](map/code/folded-box.md) — one box drawn on a code level in place of a run of open boxes that each show only the next, listing each level on its own indented line and showing the last level's contents, each line still acting as its level's own box.
     - [Member](map/code/member.md) — something public or internal inside a type, such as a method, property, field, constructor, event, indexer, operator or enum value, which can call and be called and has nothing below it on the map, though a method, property with code or operator can be scoped into to see its method flow.
-    - [Namespace](map/code/namespace.md) — a logical group of types that a build unit's code declares, which can hold other namespaces, shown when the map is grouped by namespace.
+    - [Namespace](map/code/namespace.md) — a logical group of types that a build unit's code declares, which can hold other namespaces, shown when a map window is grouped by namespace.
     - [Type](map/code/type.md) — a public or internal class, abstract class, struct, interface, record, enum or delegate in a build unit's code or touched in an external package, which holds members and can call, be called, inherit and implement.
     - Flow
       - [Decision](map/code/flow/decision.md) — one whole `if … else if … else` chain, `switch`, `?:`, `?.` or `??` in a method's code, or a call to an interface or overridable method, with a branch per condition or implementation.
@@ -60,6 +60,9 @@ Each domain concept has its own `.md` file, named after the concept and written 
   - [System Folder](storage/system-folder.md) — the folder that holds one system's system file, details, actual state and the plans saved in it, worked on by the desktop and command-line apps, one at a time, and that people share to give someone the system.
 - Tools
   - [Code Editor](tools/code-editor.md) — the app on the architect's machine where they read and change code, picked once per machine (or the computer's default app until they do), which the product opens a build unit's, code file's, type's or member's file in, at the line where it's written.
+- Workspace
+  - [Map Tab](workspace/map-tab.md) — one view of the open system inside a map window, scoped into a single node or the world view and named after it, with its own back/forward history, selection, pan and zoom; never saved.
+  - [Map Window](workspace/map-window.md) — a desktop app window onto the open system holding an ordered row of map tabs and its own View choices, per-box view actions and plan changes panel; the primary window has File and Edit and its closing exits the app, a secondary one is split off from another.
 
 ## Ontology Graph
 

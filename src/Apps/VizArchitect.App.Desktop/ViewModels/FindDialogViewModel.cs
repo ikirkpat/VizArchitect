@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
@@ -12,6 +13,7 @@ namespace VizArchitect.App.Desktop.ViewModels;
 public partial class FindDialogViewModel : ObservableObject
 {
   private readonly IOpenSystem openSystem;
+  private readonly CodeGrouping grouping;
   private readonly CodeScopeRef? scope;
 
   [ObservableProperty]
@@ -28,10 +30,12 @@ public partial class FindDialogViewModel : ObservableObject
   /// </summary>
   /// <param name="openSystem">The system searched.</param>
   /// <param name="scope">The level shown: a component's or a code level, or null for the system's.</param>
-  public FindDialogViewModel(IOpenSystem openSystem, CodeScopeRef? scope)
+  /// <param name="grouping">How the window groups build units' code, for where each item found is placed.</param>
+  public FindDialogViewModel(IOpenSystem openSystem, CodeScopeRef? scope, CodeGrouping grouping)
   {
     this.openSystem = openSystem;
     this.scope = scope;
+    this.grouping = grouping;
   }
 
   /// <summary>The items found, in the order Core gives them.</summary>
@@ -40,12 +44,16 @@ public partial class FindDialogViewModel : ObservableObject
   /// <summary>The item the user picked, or null if they haven't.</summary>
   public FoundItemDto? Picked { get; private set; }
 
+  /// <summary>Where the picked item's level opens: in place unless picked with a new-tab click.</summary>
+  public OpenWay PickedWay { get; private set; } = OpenWay.InPlace;
+
   /// <summary>
-  /// Keeps an item as the one to jump to. The dialog closes after.
+  /// Keeps an item as the one to jump to, and where its level opens. The dialog closes after.
   /// </summary>
-  public void Pick(FoundItemViewModel result)
+  public void Pick(FoundItemViewModel result, OpenWay way = OpenWay.InPlace)
   {
     Picked = result.Item;
+    PickedWay = way;
   }
 
   partial void OnSearchTextChanged(string value) => RefreshResults();
@@ -55,7 +63,7 @@ public partial class FindDialogViewModel : ObservableObject
   // Searches again and selects the first item, so Enter picks it straight away.
   private void RefreshResults()
   {
-    FindRequest request = new FindRequest(SearchText, scope, SearchesEntireSystem);
+    FindRequest request = new FindRequest(SearchText, scope, SearchesEntireSystem, grouping);
     IReadOnlyList<FoundItemDto> found = openSystem.Find(request);
 
     Results.Clear();

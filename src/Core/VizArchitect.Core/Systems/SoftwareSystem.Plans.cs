@@ -154,7 +154,6 @@ public sealed partial class SoftwareSystem
     SoftwareSystem copy = new SoftwareSystem(Id, Name, Description);
     copy.SharedCodeLocation = SharedCodeLocation;
     copy.LastRefreshedAt = LastRefreshedAt;
-    copy.CodeGrouping = CodeGrouping;
 
     foreach (Component component in components)
     {

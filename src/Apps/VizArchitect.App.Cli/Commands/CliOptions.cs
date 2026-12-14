@@ -1,6 +1,8 @@
 using System.CommandLine;
 using VizArchitect.App.Cli.Running;
 using VizArchitect.App.Cli.Text;
+using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Cli.Commands;
 
@@ -24,6 +26,9 @@ public sealed class CliOptions
 
   /// <summary>The name of the <see cref="NoPlan"/> option.</summary>
   public const string NoPlanName = "--no-plan";
+
+  /// <summary>The name of the <see cref="Grouping"/> option.</summary>
+  public const string GroupingName = "--grouping";
 
   private readonly Func<string, string?> environment;
 
@@ -63,6 +68,11 @@ public sealed class CliOptions
       Description = CliText.NoPlanOption,
       Recursive = true,
     };
+
+    Grouping = new Option<CodeGrouping?>(GroupingName)
+    {
+      Description = CliText.GroupingOption,
+    };
   }
 
   /// <summary>The system file a command works on; every command takes it.</summary>
@@ -79,6 +89,18 @@ public sealed class CliOptions
 
   /// <summary>Whether to run on the actual state, ignoring <c>VIZARCHITECT_PLAN</c>; every command takes it.</summary>
   public Option<bool> NoPlan { get; }
+
+  /// <summary>How build units' code is grouped; every command that shows code takes it.</summary>
+  public Option<CodeGrouping?> Grouping { get; }
+
+  /// <summary>
+  /// How a command shows build units' code: by <c>--grouping</c> if given, otherwise by the
+  /// system's starting grouping, its languages' own.
+  /// </summary>
+  public CodeGrouping GroupingOf(ParseResult parseResult, IOpenSystem openSystem)
+  {
+    return parseResult.GetValue(Grouping) ?? openSystem.Current.StartingGrouping;
+  }
 
   /// <summary>
   /// Adds the options every command takes to the root command.

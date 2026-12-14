@@ -255,6 +255,63 @@ public class NavigationHistoryTests
     Assert.False(history.CanGoForward);
   }
 
+  [Fact]
+  public void Copy_KeepsThePlacesAndWhichIsCurrent()
+  {
+    // Given
+    MapLevelViewModel first = NewLevel();
+    MapLevelViewModel second = NewLevel();
+    NavigationHistory history = new NavigationHistory();
+    history.Visit(first);
+    history.Visit(second);
+    history.Back();
+
+    // When
+    NavigationHistory copy = history.Copy();
+
+    // Then
+    Assert.Same(first, copy.Current?.Level);
+    Assert.True(copy.CanGoForward);
+  }
+
+  [Fact]
+  public void Copy_ThenVisit_LeavesTheOriginalAlone()
+  {
+    // Given
+    MapLevelViewModel first = NewLevel();
+    MapLevelViewModel second = NewLevel();
+    NavigationHistory history = new NavigationHistory();
+    history.Visit(first);
+    NavigationHistory copy = history.Copy();
+
+    // When
+    copy.Visit(second);
+
+    // Then
+    Assert.Same(first, history.Current?.Level);
+    Assert.False(history.CanGoBack);
+  }
+
+  [Fact]
+  public void CopyFor_ShowsEachPlaceWithTheOtherWindowsLevel()
+  {
+    // Given
+    MapLevelViewModel first = NewLevel();
+    MapLevelViewModel second = NewLevel();
+    MapLevelViewModel otherFirst = NewLevel();
+    MapLevelViewModel otherSecond = NewLevel();
+    NavigationHistory history = new NavigationHistory();
+    history.Visit(first);
+    history.Visit(second);
+
+    // When
+    NavigationHistory copy = history.CopyFor(level => level == first ? otherFirst : otherSecond);
+
+    // Then
+    Assert.Same(otherSecond, copy.Current?.Level);
+    Assert.Equal(new[] { otherFirst }, copy.BackPlaces.Select(place => place.Level));
+  }
+
   private static MapLevelViewModel NewLevel()
   {
     FakeOpenSystem openSystem = CodeLevelViewModelTests.OpenSystemWithApi(hasCode: true);

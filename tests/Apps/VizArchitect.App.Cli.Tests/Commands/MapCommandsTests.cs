@@ -54,6 +54,37 @@ public class MapCommandsTests
   }
 
   [Fact]
+  public async Task MapShow_WithGroupingFolder_ShowsFolders()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    await run.Run("map", "show", "--scope", "build-unit:core/api", "--grouping", "folder");
+
+    // Then
+    Assert.Equal(CodeGrouping.Folder, Assert.Single(openSystem.CodeMapRequests).Grouping);
+  }
+
+  [Fact]
+  public async Task MapShow_WithoutGrouping_UsesStartingGrouping()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    openSystem.StartWithGrouping(CodeGrouping.Folder);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    await run.Run("map", "show", "--scope", "build-unit:core/api");
+
+    // Then
+    Assert.Equal(CodeGrouping.Folder, Assert.Single(openSystem.CodeMapRequests).Grouping);
+  }
+
+  [Fact]
   public async Task MapShow_DiffsOnlyUnderAPlan_PrintsOnlyKeptBoxesWithHasLeftOutNeighbours()
   {
     // Given

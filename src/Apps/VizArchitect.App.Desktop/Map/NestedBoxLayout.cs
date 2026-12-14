@@ -165,6 +165,26 @@ public sealed class NestedBoxLayout
   }
 
   /// <summary>
+  /// Takes where another layout put the boxes inside expanded boxes, and its orientation.
+  /// </summary>
+  public void CopyFrom(NestedBoxLayout other)
+  {
+    Orientation = other.Orientation;
+    Refill(childOffsets, other.childOffsets);
+    Refill(contentOrigins, other.contentOrigins);
+    measured.Clear();
+  }
+
+  private static void Refill(Dictionary<string, Point> kept, Dictionary<string, Point> copied)
+  {
+    kept.Clear();
+    foreach (KeyValuePair<string, Point> entry in copied)
+    {
+      kept[entry.Key] = entry.Value;
+    }
+  }
+
+  /// <summary>
   /// Forgets every child's spot, so children are laid out again.
   /// </summary>
   public void ForgetChildSpots()

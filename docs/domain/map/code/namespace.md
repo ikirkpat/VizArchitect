@@ -3,7 +3,7 @@
 A namespace is a logical group of types that a [Build Unit](../build-unit.md)'s code declares, such
 as `Orders.Domain`. Its [Language Adapter](../../adapters/language-adapter.md) finds it when the
 build unit is generated, and it can hold other namespaces and [types](type.md). Namespaces are
-shown when the map is grouped by namespace, the default, as boxes the user drills into or expands
+shown when a map window is grouped by namespace, the natural grouping for C#, as boxes the user drills into or expands
 to see what's inside. An [External Package](../external-package.md) also has namespaces: the ones
 holding the types the system's code touches.
 
@@ -21,8 +21,9 @@ level (Q10). Shown on the map with the «namespace» label.
 - A namespace inside another one is shown inside it, one box per part of its name, unless the
   outer one is open and shows only that one, open, with no line ending at either; then they're
   drawn as one [Folded Box](folded-box.md), one line per part of the name.
-- Namespaces are shown only when the system's code is grouped by namespace. Switching grouping
-  changes only how the code is shown, not what's in the build unit.
+- Namespaces are shown only in a map window grouped by namespace. Each window has its own
+  grouping, which is never saved. Switching grouping changes only how the code is shown, not
+  what's in the build unit.
 
 **Watch out:** a namespace and a [Code Folder](code-folder.md) are two ways of grouping the same
 types. They often match, but don't have to: a type's namespace is what the code says, its folder
