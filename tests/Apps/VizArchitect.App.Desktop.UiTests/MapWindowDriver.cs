@@ -69,7 +69,7 @@ internal static class MapWindowDriver
   /// <summary>The platform's command key: Cmd on macOS, Ctrl elsewhere.</summary>
   public static RawInputModifiers CommandKey()
   {
-    KeyModifiers commandModifiers = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
+    KeyModifiers commandModifiers = PlatformKeys.CommandModifiers();
     return commandModifiers == KeyModifiers.Meta ? RawInputModifiers.Meta : RawInputModifiers.Control;
   }
 
