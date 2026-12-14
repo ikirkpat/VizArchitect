@@ -1258,12 +1258,8 @@ public partial class SystemMapViewModel : ObservableObject
         above = place.Above();
       }
 
-      MapLevelViewModel aboveLevel = LevelFor(above ?? MapPlace.SystemLevel);
-      if (aboveLevel != Level)
-      {
-        // A level made for a tab behind waits, like any hidden level, until its tab shows.
-        aboveLevel.IsShown = false;
-      }
+      MapPlace abovePlace = above ?? MapPlace.SystemLevel;
+      MapLevelViewModel aboveLevel = HiddenLevelFor(abovePlace);
 
       tab.History.Drop(current);
       tab.History.Visit(aboveLevel);
