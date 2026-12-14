@@ -290,7 +290,6 @@ public partial class MainWindow : Window
     viewModel.Session.WindowClosed -= OnWindowClosed;
   }
 
-  // The map's canvas, inside the map view.
   private MapCanvas Canvas => MapView.FindControl<MapCanvas>(SystemMapView.CanvasName)!;
 
   private void OnCloseRequested(object? sender, EventArgs args)

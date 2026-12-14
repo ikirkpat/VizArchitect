@@ -105,14 +105,12 @@ public partial class FindDialog : Window
     args.Handled = true;
   }
 
-  // A result's menu: Open in New Tab.
   private void OnOpenInNewTabClick(object? sender, RoutedEventArgs args)
   {
     FoundItemViewModel? picked = ResultOf(sender);
     Pick(picked, OpenWay.NewTabInFront);
   }
 
-  // A result's menu: Split to New Window.
   private void OnSplitToNewWindowClick(object? sender, RoutedEventArgs args)
   {
     FoundItemViewModel? picked = ResultOf(sender);
