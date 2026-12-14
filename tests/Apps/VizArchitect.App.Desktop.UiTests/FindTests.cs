@@ -21,7 +21,7 @@ public class FindTests
   public async Task CtrlDoubleClickResult_OpensNewTabAndSelects()
   {
     // Given
-    MainWindow window = ShowSystemLevel(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs, out FakeOpenSystem openSystem);
+    MainWindow window = ShowSystemLevel(out _, out _, out FakeOpenSystem openSystem);
     openSystem.ScriptFind(Item("orders"), Item("billing"));
     FindDialogViewModel dialogViewModel = new FindDialogViewModel(openSystem, null, CodeGrouping.Namespace);
     FindDialog dialog = new FindDialog(dialogViewModel);

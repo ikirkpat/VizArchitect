@@ -99,7 +99,7 @@ public class WindowTests
   public void SplitToNewWindow_FromFind()
   {
     // Given
-    MainWindow window = ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs, out FakeSystemSessions sessions);
+    MainWindow window = ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs, out _);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
     openSystem.ScriptFind(new FoundItemDto("billing", "«component»", Array.Empty<string>(), FoundPlace.CurrentLevel, null, ItemId.Parse("billing"), null));
     dialogs.AnswerDialog(dialogViewModel =>
