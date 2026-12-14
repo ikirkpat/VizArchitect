@@ -9,15 +9,14 @@ public class NaturalGroupingsTests
   private static readonly ItemId ShopId = ItemId.Parse("shop");
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
   private static readonly ItemId ApiId = ItemId.Parse("api");
-  private static readonly ItemId FolderLanguageId = ItemId.Parse("folders");
 
   [Fact]
   public void For_BuildUnitOfAFolderLanguage_IsFolder()
   {
     // Given
-    FakeCodeAdapter folderLanguage = new FakeCodeAdapter(FolderLanguageId, CodeGrouping.Folder);
+    FakeCodeAdapter folderLanguage = FakeCodeAdapter.FolderLanguage();
     NaturalGroupings groupings = new NaturalGroupings(new[] { folderLanguage });
-    SoftwareSystem system = SystemWithApi(FolderLanguageId);
+    SoftwareSystem system = SystemWithApi(FakeCodeAdapter.FolderLanguageId);
     CodeOwner api = CodeOwner.ForBuildUnit(OrdersId, ApiId);
 
     // When
@@ -31,9 +30,9 @@ public class NaturalGroupingsTests
   public void For_PackageOwner_IsNamespace()
   {
     // Given
-    FakeCodeAdapter folderLanguage = new FakeCodeAdapter(FolderLanguageId, CodeGrouping.Folder);
+    FakeCodeAdapter folderLanguage = FakeCodeAdapter.FolderLanguage();
     NaturalGroupings groupings = new NaturalGroupings(new[] { folderLanguage });
-    SoftwareSystem system = SystemWithApi(FolderLanguageId);
+    SoftwareSystem system = SystemWithApi(FakeCodeAdapter.FolderLanguageId);
     CodeOwner package = CodeOwner.ForPackage("Newtonsoft.Json");
 
     // When
@@ -48,7 +47,7 @@ public class NaturalGroupingsTests
   {
     // Given
     NaturalGroupings groupings = new NaturalGroupings(Array.Empty<FakeCodeAdapter>());
-    SoftwareSystem system = SystemWithApi(FolderLanguageId);
+    SoftwareSystem system = SystemWithApi(FakeCodeAdapter.FolderLanguageId);
     CodeOwner api = CodeOwner.ForBuildUnit(OrdersId, ApiId);
 
     // When
@@ -58,7 +57,8 @@ public class NaturalGroupingsTests
     Assert.Equal(CodeGrouping.Namespace, grouping);
   }
 
-  private static SoftwareSystem SystemWithApi(ItemId? languageAdapterId)
+  /// <summary>Makes a shop with one Orders component whose Api build unit is in the given language.</summary>
+  internal static SoftwareSystem SystemWithApi(ItemId? languageAdapterId)
   {
     SoftwareSystem system = new SoftwareSystem(ShopId, "Shop", null);
     system.AddComponent(OrdersId, "Orders", null);

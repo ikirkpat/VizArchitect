@@ -11,6 +11,9 @@ public sealed class FakeCodeAdapter : ICodeAdapter
 {
   public const string UnscriptedProblem = "Nothing is scripted for this path.";
 
+  /// <summary>The id of the fake language that groups its code by folder.</summary>
+  public static readonly ItemId FolderLanguageId = ItemId.Parse("folders");
+
   private readonly Dictionary<string, CodeReadResult> results = new Dictionary<string, CodeReadResult>();
   private readonly Dictionary<string, IReadOnlyList<CodeReadProgress>> progressByPath =
     new Dictionary<string, IReadOnlyList<CodeReadProgress>>();
@@ -21,6 +24,12 @@ public sealed class FakeCodeAdapter : ICodeAdapter
   {
     Id = id ?? ItemId.Parse("csharp");
     NaturalGrouping = naturalGrouping;
+  }
+
+  /// <summary>Makes the fake language that groups its code by folder.</summary>
+  public static FakeCodeAdapter FolderLanguage()
+  {
+    return new FakeCodeAdapter(FolderLanguageId, CodeGrouping.Folder);
   }
 
   public ItemId Id { get; set; }

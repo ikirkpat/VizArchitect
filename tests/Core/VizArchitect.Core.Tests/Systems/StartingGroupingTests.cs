@@ -8,7 +8,6 @@ public class StartingGroupingTests
 {
   private static readonly ItemId ShopId = ItemId.Parse("shop");
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
-  private static readonly ItemId FolderLanguageId = ItemId.Parse("folders");
   private static readonly ItemId NamespaceLanguageId = ItemId.Parse("csharp");
 
   [Fact]
@@ -16,7 +15,7 @@ public class StartingGroupingTests
   {
     // Given
     NaturalGroupings groupings = GroupingsOfBothLanguages();
-    SoftwareSystem system = SystemWithBuildUnitsIn(FolderLanguageId, FolderLanguageId);
+    SoftwareSystem system = SystemWithBuildUnitsIn(FakeCodeAdapter.FolderLanguageId, FakeCodeAdapter.FolderLanguageId);
 
     // When
     CodeGrouping grouping = StartingGrouping.Of(system, groupings);
@@ -30,7 +29,7 @@ public class StartingGroupingTests
   {
     // Given
     NaturalGroupings groupings = GroupingsOfBothLanguages();
-    SoftwareSystem system = SystemWithBuildUnitsIn(FolderLanguageId, NamespaceLanguageId);
+    SoftwareSystem system = SystemWithBuildUnitsIn(FakeCodeAdapter.FolderLanguageId, NamespaceLanguageId);
 
     // When
     CodeGrouping grouping = StartingGrouping.Of(system, groupings);
@@ -55,7 +54,7 @@ public class StartingGroupingTests
 
   private static NaturalGroupings GroupingsOfBothLanguages()
   {
-    FakeCodeAdapter folderLanguage = new FakeCodeAdapter(FolderLanguageId, CodeGrouping.Folder);
+    FakeCodeAdapter folderLanguage = FakeCodeAdapter.FolderLanguage();
     FakeCodeAdapter namespaceLanguage = new FakeCodeAdapter(NamespaceLanguageId, CodeGrouping.Namespace);
     return new NaturalGroupings(new[] { folderLanguage, namespaceLanguage });
   }

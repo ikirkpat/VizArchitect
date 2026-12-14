@@ -6,6 +6,7 @@ using VizArchitect.Core.Planning.Entries;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Core.Tests.Systems;
 using VizArchitect.Domain.Common;
 using static VizArchitect.Core.Tests.Planning.OverlayMergeTests;
 
@@ -22,12 +23,9 @@ public class SystemMapperTests
   public void ToDto_GivesStartingGrouping()
   {
     // Given
-    ItemId folderLanguageId = ItemId.Parse("folders");
-    FakeCodeAdapter folderLanguage = new FakeCodeAdapter(folderLanguageId, CodeGrouping.Folder);
+    FakeCodeAdapter folderLanguage = FakeCodeAdapter.FolderLanguage();
     NaturalGroupings groupings = new NaturalGroupings(new[] { folderLanguage });
-    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
-    system.AddComponent(OrdersId, "Orders", null);
-    system.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Api", null, null, folderLanguageId);
+    SoftwareSystem system = NaturalGroupingsTests.SystemWithApi(FakeCodeAdapter.FolderLanguageId);
 
     // When
     SystemDto dto = SystemMapper.ToDto(system, NoMarks, groupings);
