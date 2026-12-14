@@ -4,6 +4,8 @@ namespace VizArchitect.App.Desktop.Tests.Map;
 
 public class TabSlideTests
 {
+  private const int MaxSteps = 100;
+
   [Fact]
   public void Advance_MovesPartWayTowardTheSpot()
   {
@@ -29,13 +31,13 @@ public class TabSlideTests
 
     // When
     int steps = 0;
-    while (slide.Advance(spots) && steps < 100)
+    while (slide.Advance(spots) && steps < MaxSteps)
     {
       steps++;
     }
 
     // Then
-    Assert.True(steps < 100);
+    Assert.True(steps < MaxSteps);
     Assert.Equal(100, slide.LeftOf("orders", 100));
   }
 

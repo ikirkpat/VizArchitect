@@ -10,8 +10,11 @@ public class TabDetachRuleTests
   [Fact]
   public void IsDetached_UnderFiveMillimetres_IsFalse()
   {
+    // Given
+    PixelPoint pointer = new PixelPoint(300, Bar.Bottom + 15);
+
     // When
-    bool isDetached = TabDetachRule.IsDetached(new PixelPoint(300, 32 + 15), Bar, 1);
+    bool isDetached = TabDetachRule.IsDetached(pointer, Bar, 1);
 
     // Then
     Assert.False(isDetached);
@@ -20,8 +23,11 @@ public class TabDetachRuleTests
   [Fact]
   public void IsDetached_PastFiveMillimetres_IsTrue()
   {
+    // Given
+    PixelPoint pointer = new PixelPoint(300, Bar.Bottom + 25);
+
     // When
-    bool isDetached = TabDetachRule.IsDetached(new PixelPoint(300, 32 + 25), Bar, 1);
+    bool isDetached = TabDetachRule.IsDetached(pointer, Bar, 1);
 
     // Then
     Assert.True(isDetached);
@@ -30,9 +36,12 @@ public class TabDetachRuleTests
   [Fact]
   public void IsDetached_ScalesWithRenderScaling()
   {
+    // Given
+    PixelPoint pointer = new PixelPoint(300, Bar.Bottom + 25);
+
     // When
-    bool isDetachedAtOne = TabDetachRule.IsDetached(new PixelPoint(300, 32 + 25), Bar, 1);
-    bool isDetachedAtTwo = TabDetachRule.IsDetached(new PixelPoint(300, 32 + 25), Bar, 2);
+    bool isDetachedAtOne = TabDetachRule.IsDetached(pointer, Bar, 1);
+    bool isDetachedAtTwo = TabDetachRule.IsDetached(pointer, Bar, 2);
 
     // Then
     Assert.True(isDetachedAtOne);
