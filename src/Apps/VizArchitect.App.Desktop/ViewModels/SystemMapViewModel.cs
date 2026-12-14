@@ -289,7 +289,7 @@ public partial class SystemMapViewModel : ObservableObject
       return;
     }
 
-    History.Leave(Level.Selection.SingleBox?.Key, Level.View);
+    LeaveShownPlace();
     MapTabViewModel tab = Tabs.OpenTab(opened, Tabs.Active.CopyHistory(), false);
     tab.PendingArrival = arrival;
     tab.NameCurrent(NameOf(opened));
@@ -315,7 +315,7 @@ public partial class SystemMapViewModel : ObservableObject
   /// <param name="arrival">What to do on the place once it shows, such as select a box.</param>
   public void StartFrom(SystemMapViewModel source, MapPlace place, Action<MapLevelViewModel>? arrival)
   {
-    source.History.Leave(source.Level.Selection.SingleBox?.Key, source.Level.View);
+    source.LeaveShownPlace();
     MapTabViewModel first = Tabs.Active;
     NavigationHistory history = source.History.CopyFor(level => HiddenLevelFor(source.PlaceOf(level)));
     MapLevelViewModel opened = HiddenLevelFor(place);
@@ -386,7 +386,7 @@ public partial class SystemMapViewModel : ObservableObject
   {
     if (tab == source.Tabs.Active)
     {
-      source.History.Leave(source.Level.Selection.SingleBox?.Key, source.Level.View);
+      source.LeaveShownPlace();
     }
 
     NavigationHistory history = tab.History.CopyFor(level => HiddenLevelFor(source.PlaceOf(level)));
@@ -688,12 +688,21 @@ public partial class SystemMapViewModel : ObservableObject
 
   private bool CanGoBackTo(HistoryPlace? place) => !Activity.IsBusy;
 
+  // Keeps how the architect left the place shown: what's selected and the view.
+  private void LeaveShownPlace() => LeaveLevel(History, Level);
+
+  private static void LeaveLevel(NavigationHistory history, MapLevelViewModel left)
+  {
+    string? selectedKey = left.Selection.SingleBox?.Key;
+    history.Leave(selectedKey, left.View);
+  }
+
   // Opens where a Back or Forward move lands in a new tab, which starts from a copy of this tab's
   // history moved there, as a web browser does; this tab stays where it is. It never switches to
   // a tab already showing the place. A new window gets just the place, as the map opens it.
   private void OpenFromHistory(Func<NavigationHistory, HistoryPlace?> move, OpenWay way)
   {
-    History.Leave(Level.Selection.SingleBox?.Key, Level.View);
+    LeaveShownPlace();
     NavigationHistory copy = Tabs.Active.CopyHistory();
     if (move(copy) is not HistoryPlace place || place.Level.IsClosed)
     {
@@ -725,7 +734,7 @@ public partial class SystemMapViewModel : ObservableObject
   // pending until its level loads or reports it's gone (D7).
   private void MoveThroughHistory(Func<HistoryPlace?> move)
   {
-    History.Leave(Level.Selection.SingleBox?.Key, Level.View);
+    LeaveShownPlace();
     HistoryPlace from = History.Current!;
     if (move() is not HistoryPlace place)
     {
@@ -833,7 +842,7 @@ public partial class SystemMapViewModel : ObservableObject
       return;
     }
 
-    History.Leave(Level.Selection.SingleBox?.Key, Level.View);
+    LeaveShownPlace();
     pendingArrival = null;
   }
 
@@ -1038,7 +1047,7 @@ public partial class SystemMapViewModel : ObservableObject
 
     if (!isMovingThroughHistory)
     {
-      History.Leave(oldValue.Selection.SingleBox?.Key, oldValue.View);
+      LeaveLevel(History, oldValue);
     }
 
     oldValue.PropertyChanged -= OnShownLevelPropertyChanged;
