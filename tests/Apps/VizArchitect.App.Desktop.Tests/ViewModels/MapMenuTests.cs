@@ -11,6 +11,8 @@ public class MapMenuTests
 {
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
   private static readonly ItemId ApiId = ItemId.Parse("api");
+  private static readonly CodeOwnerRef Api = CodeOwnerRef.ForBuildUnit(OrdersId, ApiId);
+  private static readonly CodeScopeRef ApiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(Api));
 
   [Theory]
   [InlineData(MapPlaceKind.World, "shop")]
@@ -69,7 +71,6 @@ public class MapMenuTests
 
   private static MapPlace PlaceOf(MapPlaceKind kind)
   {
-    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(OrdersId, ApiId);
     switch (kind)
     {
       case MapPlaceKind.World:
@@ -77,7 +78,7 @@ public class MapMenuTests
       case MapPlaceKind.Component:
         return MapPlace.ForComponent(OrdersId);
       case MapPlaceKind.Code:
-        return MapPlace.ForCode(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(api)));
+        return MapPlace.ForCode(ApiScope);
       default:
         return MapPlace.SystemLevel;
     }
@@ -86,12 +87,9 @@ public class MapMenuTests
   private static SystemMapViewModel MapOfShop()
   {
     FakeOpenSystem openSystem = CodeLevelViewModelTests.OpenSystemWithApi(hasCode: true);
-    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(OrdersId, ApiId);
-    CodeBoxRef order = CodeBoxRef.ForNode(api, CodeKey.Parse("T:Shop.Order"));
-    CodeBoxDto orderBox = new CodeBoxDto(order, "Order", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
-    CodeScopeRef apiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(api));
-    CodeMapDto apiMap = new CodeMapDto(new[] { orderBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>());
-    openSystem.ScriptCodeMap(apiScope, apiMap);
+    CodeBoxDto orderBox = CodeLevelViewModelTests.Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+    CodeMapDto apiMap = CodeLevelViewModelTests.MapOf(orderBox);
+    openSystem.ScriptCodeMap(ApiScope, apiMap);
     return new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
   }
 }
