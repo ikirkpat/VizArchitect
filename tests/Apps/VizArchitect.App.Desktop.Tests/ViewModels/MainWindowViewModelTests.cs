@@ -195,7 +195,7 @@ public class MainWindowViewModelTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    AppSessionViewModel viewModel = AppSessionViewModelTests.NewViewModel(dialogs, new FakeSystemSessions());
+    AppSessionViewModel viewModel = AppSessionViewModelTests.NewViewModel(dialogs);
     bool canShowBeforeOpen = viewModel.Primary.ShowPlatformLibrariesCommand.CanExecute(null);
     await AppSessionViewModelTests.CreateSystem(viewModel, dialogs);
 
@@ -216,7 +216,7 @@ public class MainWindowViewModelTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    AppSessionViewModel viewModel = AppSessionViewModelTests.NewViewModel(dialogs, new FakeSystemSessions());
+    AppSessionViewModel viewModel = AppSessionViewModelTests.NewViewModel(dialogs);
     await AppSessionViewModelTests.CreateSystem(viewModel, dialogs);
     SystemMapViewModel map = viewModel.Primary.Map!;
     FakeOpenSystem openSystem = (FakeOpenSystem)map.OpenSystem;
@@ -244,7 +244,7 @@ public class MainWindowViewModelTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    AppSessionViewModel viewModel = AppSessionViewModelTests.NewViewModel(dialogs, new FakeSystemSessions());
+    AppSessionViewModel viewModel = AppSessionViewModelTests.NewViewModel(dialogs);
     bool canFindBeforeOpen = viewModel.Primary.FindCommand.CanExecute(null);
     await AppSessionViewModelTests.CreateSystem(viewModel, dialogs);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Primary.Map!.OpenSystem;
@@ -273,7 +273,7 @@ public class MainWindowViewModelTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    AppSessionViewModel viewModel = AppSessionViewModelTests.NewViewModel(dialogs, new FakeSystemSessions());
+    AppSessionViewModel viewModel = AppSessionViewModelTests.NewViewModel(dialogs);
     bool canSwitchBeforeOpen = viewModel.Primary.LayOutLeftToRightCommand.CanExecute(null);
     await AppSessionViewModelTests.CreateSystem(viewModel, dialogs);
     bool isTopToBottomAtFirst = viewModel.Primary.IsLayingOutTopToBottom && !viewModel.Primary.IsLayingOutLeftToRight;
@@ -296,7 +296,7 @@ public class MainWindowViewModelTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    AppSessionViewModel viewModel = AppSessionViewModelTests.NewViewModel(dialogs, new FakeSystemSessions());
+    AppSessionViewModel viewModel = AppSessionViewModelTests.NewViewModel(dialogs);
     await AppSessionViewModelTests.CreateSystem(viewModel, dialogs);
     dialogs.AnswerConfirm(false);
     List<string?> changed = new List<string?>();
@@ -316,7 +316,7 @@ public class MainWindowViewModelTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    AppSessionViewModel viewModel = AppSessionViewModelTests.NewViewModel(dialogs, new FakeSystemSessions());
+    AppSessionViewModel viewModel = AppSessionViewModelTests.NewViewModel(dialogs);
     await AppSessionViewModelTests.CreateSystem(viewModel, dialogs);
 
     // When
@@ -332,7 +332,7 @@ public class MainWindowViewModelTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    AppSessionViewModel viewModel = AppSessionViewModelTests.NewViewModel(dialogs, new FakeSystemSessions());
+    AppSessionViewModel viewModel = AppSessionViewModelTests.NewViewModel(dialogs);
     bool canToggleBeforeOpen = viewModel.Primary.ShowOtherBuildUnitsCommand.CanExecute(null);
     await AppSessionViewModelTests.CreateSystem(viewModel, dialogs);
     bool isShownAtFirst = viewModel.Primary.IsShowingOtherBuildUnits;
@@ -352,7 +352,7 @@ public class MainWindowViewModelTests
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    AppSessionViewModel viewModel = AppSessionViewModelTests.NewViewModel(dialogs, new FakeSystemSessions());
+    AppSessionViewModel viewModel = AppSessionViewModelTests.NewViewModel(dialogs);
     bool canToggleBeforeOpen = viewModel.Primary.ShowExternalPackagesCommand.CanExecute(null);
     await AppSessionViewModelTests.CreateSystem(viewModel, dialogs);
     bool isShownAtFirst = viewModel.Primary.IsShowingExternalPackages;
