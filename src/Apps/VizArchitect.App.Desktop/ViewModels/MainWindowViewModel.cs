@@ -129,11 +129,19 @@ public partial class MainWindowViewModel : ObservableObject
 
   // A tab's ×, a middle-click on it, its menu's Close Tab, or Ctrl+W and Ctrl+F4 for the tab shown.
   [RelayCommand(CanExecute = nameof(HasOpenSystem))]
-  private void CloseTab(MapTabViewModel? tab) => Map!.Tabs.Close(tab ?? Map.Tabs.Active);
+  private void CloseTab(MapTabViewModel? tab)
+  {
+    MapTabViewModel closed = tab ?? Map!.Tabs.Active;
+    Map!.Tabs.Close(closed);
+  }
 
   // A tab's menu: Close Other Tabs.
   [RelayCommand(CanExecute = nameof(HasOpenSystem))]
-  private void CloseOtherTabs(MapTabViewModel? tab) => Map!.Tabs.CloseOthers(tab ?? Map.Tabs.Active);
+  private void CloseOtherTabs(MapTabViewModel? tab)
+  {
+    MapTabViewModel kept = tab ?? Map!.Tabs.Active;
+    Map!.Tabs.CloseOthers(kept);
+  }
 
   // Ctrl+Shift+N: the one selected box's place, or the place shown, in a new window.
   [RelayCommand(CanExecute = nameof(HasOpenSystem))]
@@ -146,7 +154,11 @@ public partial class MainWindowViewModel : ObservableObject
   // A tab's menu: Split to New Window moves the tab, with its history, to a new window of its own.
   // The primary window's last tab stays.
   [RelayCommand(CanExecute = nameof(HasOpenSystem))]
-  private void SplitTab(MapTabViewModel? tab) => Session.SplitToNewWindow(tab ?? Map!.Tabs.Active, this);
+  private void SplitTab(MapTabViewModel? tab)
+  {
+    MapTabViewModel split = tab ?? Map!.Tabs.Active;
+    Session.SplitToNewWindow(split, this);
+  }
 
   // Ctrl+Shift+W, or the last tab closed: closes this window only. The primary window's closing
   // is the app's exit, which asks about unsaved work first.
@@ -217,7 +229,10 @@ public partial class MainWindowViewModel : ObservableObject
   [RelayCommand(CanExecute = nameof(HasOpenSystem))]
   private async Task Find()
   {
-    FindDialogViewModel dialog = new FindDialogViewModel(Map!.OpenSystem, Map.Level.FindScope, Map.Grouping);
+    IOpenSystem openSystem = Map!.OpenSystem;
+    CodeScopeRef? scope = Map.Level.FindScope;
+    CodeGrouping grouping = Map.Grouping;
+    FindDialogViewModel dialog = new FindDialogViewModel(openSystem, scope, grouping);
     bool isPicked = await dialogs.ShowDialog(dialog);
     if (!isPicked || dialog.Picked is null)
     {

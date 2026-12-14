@@ -778,8 +778,12 @@ public partial class AppSessionViewModel : ObservableObject
   {
     SystemMapViewModel source = from.Map!;
     MainWindowViewModel window = new MainWindowViewModel(this, dialogsForWindow, false);
-    window.ShowSystem(source.OpenSystem, codeEditorOpener.Open, backgroundRunner, codeCut!);
-    window.Map!.ApplyViewState(source.ViewStateCopy());
+    IOpenSystem openSystem = source.OpenSystem;
+    window.ShowSystem(openSystem, codeEditorOpener.Open, backgroundRunner, codeCut!);
+
+    MapViewState viewState = source.ViewStateCopy();
+    window.Map!.ApplyViewState(viewState);
+
     return window;
   }
 
@@ -909,7 +913,8 @@ public partial class AppSessionViewModel : ObservableObject
     // The toast shows in the window the change was made in.
     if (args.Summary is ChangeSummaryDto summary)
     {
-      ToastsOf(lastWriter)?.Show(ToastWording.TextOf(summary));
+      string text = ToastWording.TextOf(summary);
+      ToastsOf(lastWriter)?.Show(text);
     }
 
     NotifySystemShown();

@@ -44,14 +44,16 @@ public sealed class MapNavigator
       return;
     }
 
-    if (map.Tabs.FindOpen(map.LevelFor(place)) is MapTabViewModel open)
+    MapLevelViewModel level = map.LevelFor(place);
+    if (map.Tabs.FindOpen(level) is MapTabViewModel open)
     {
       map.ShowTab(open);
       arrival?.Invoke(map.Level);
       return;
     }
 
-    map.OpenTab(place, way == OpenWay.NewTabInFront, arrival);
+    bool isInFront = way == OpenWay.NewTabInFront;
+    map.OpenTab(place, isInFront, arrival);
   }
 
   /// <summary>
@@ -92,6 +94,7 @@ public sealed class MapNavigator
       return;
     }
 
-    map.OpenTab(place, way == OpenWay.NewTabInFront, null);
+    bool isInFront = way == OpenWay.NewTabInFront;
+    map.OpenTab(place, isInFront, null);
   }
 }

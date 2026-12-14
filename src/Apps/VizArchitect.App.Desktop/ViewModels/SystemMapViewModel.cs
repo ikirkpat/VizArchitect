@@ -207,7 +207,8 @@ public partial class SystemMapViewModel : ObservableObject
   /// </summary>
   public void ShowThread(ListedThreadDto listed, OpenWay way)
   {
-    Navigator.Open(PlaceOfView(listed.ShowsIn), way, shown => shown.Reveal(listed));
+    MapPlace place = PlaceOfView(listed.ShowsIn);
+    Navigator.Open(place, way, shown => shown.Reveal(listed));
   }
 
   /// <summary>
@@ -290,9 +291,11 @@ public partial class SystemMapViewModel : ObservableObject
     }
 
     LeaveShownPlace();
-    MapTabViewModel tab = Tabs.OpenTab(opened, Tabs.Active.CopyHistory(), false);
+    NavigationHistory history = Tabs.Active.CopyHistory();
+    MapTabViewModel tab = Tabs.OpenTab(opened, history, false);
     tab.PendingArrival = arrival;
-    tab.NameCurrent(NameOf(opened));
+    string tabName = NameOf(opened);
+    tab.NameCurrent(tabName);
     if (!isInFront && opened != Level)
     {
       // A level made for a tab behind waits, like any hidden level, until its tab shows.
@@ -335,13 +338,15 @@ public partial class SystemMapViewModel : ObservableObject
       .Select(keptLevel => (PlaceOf(keptLevel), keptLevel.ViewStateCopy()))
       .ToList();
 
+    List<string> hiddenLabelPatterns = HiddenLabelPatterns.ToList();
+
     return new MapViewState(
       ShowsPlatformLibraries,
       ShowsExternalPackages,
       ShowsOtherBuildUnits,
       IsDiffsOnly,
       LayoutOrientation,
-      HiddenLabelPatterns.ToList(),
+      hiddenLabelPatterns,
       Grouping,
       levels,
       PlanChanges.Width,
@@ -712,7 +717,8 @@ public partial class SystemMapViewModel : ObservableObject
 
     if (way == OpenWay.NewWindow)
     {
-      Navigator.OpenNewWindow?.Invoke(PlaceOf(place.Level), null);
+      MapPlace newWindowPlace = PlaceOf(place.Level);
+      Navigator.OpenNewWindow?.Invoke(newWindowPlace, null);
       return;
     }
 
@@ -723,7 +729,8 @@ public partial class SystemMapViewModel : ObservableObject
 
     bool isInFront = way == OpenWay.NewTabInFront;
     MapTabViewModel tab = Tabs.OpenTab(place.Level, copy, false);
-    tab.NameCurrent(NameOf(place.Level));
+    string tabName = NameOf(place.Level);
+    tab.NameCurrent(tabName);
     if (isInFront)
     {
       ShowTab(tab);
@@ -951,7 +958,8 @@ public partial class SystemMapViewModel : ObservableObject
   /// <param name="way">Where the level opens.</param>
   public void GoTo(CodeScopeRef? level, string boxKey, OpenWay way)
   {
-    Navigator.Open(PlaceOfLevel(level), way, shown => shown.SelectAndCenter(boxKey));
+    MapPlace place = PlaceOfLevel(level);
+    Navigator.Open(place, way, shown => shown.SelectAndCenter(boxKey));
   }
 
   // A component's or a box's level, or the system's level for none.
@@ -976,7 +984,8 @@ public partial class SystemMapViewModel : ObservableObject
   {
     if (change.Box is CodeBoxRef box)
     {
-      GoTo(change.Level, MapBoxViewModel.KeyOf(box), way);
+      string boxKey = MapBoxViewModel.KeyOf(box);
+      GoTo(change.Level, boxKey, way);
       return;
     }
 
@@ -1264,7 +1273,8 @@ public partial class SystemMapViewModel : ObservableObject
 
       tab.History.Drop(current);
       tab.History.Visit(aboveLevel);
-      tab.NameCurrent(NameOf(aboveLevel));
+      string tabName = NameOf(aboveLevel);
+      tab.NameCurrent(tabName);
     }
   }
 
@@ -1303,7 +1313,8 @@ public partial class SystemMapViewModel : ObservableObject
         Navigator.OpenNewWindow?.Invoke(place, null);
         return;
       default:
-        OpenTab(place, way == OpenWay.NewTabInFront, null);
+        bool isInFront = way == OpenWay.NewTabInFront;
+        OpenTab(place, isInFront, null);
         return;
     }
   }
@@ -1315,7 +1326,8 @@ public partial class SystemMapViewModel : ObservableObject
     {
       if (tab.Current?.Level is MapLevelViewModel shown)
       {
-        tab.NameCurrent(NameOf(shown));
+        string tabName = NameOf(shown);
+        tab.NameCurrent(tabName);
       }
     }
   }
@@ -1331,7 +1343,8 @@ public partial class SystemMapViewModel : ObservableObject
       case ComponentLevelViewModel componentLevel:
         return ComponentNameOf(componentLevel.ComponentId);
       case CodeLevelViewModel codeLevel:
-        return PathNameOf(codeLevel.Scope.Box?.Owner, codeLevel.Path);
+        CodeOwnerRef? owner = codeLevel.Scope.Box?.Owner;
+        return PathNameOf(owner, codeLevel.Path);
       case MethodFlowLevelViewModel flowLevel:
         return PathNameOf(flowLevel.Member.Owner, flowLevel.Path);
       default:
@@ -1392,7 +1405,8 @@ public partial class SystemMapViewModel : ObservableObject
   {
     string componentName = ComponentNameOf(componentId);
     ICommand openComponent = new RelayCommand(() => OpenComponent(componentId));
-    Breadcrumbs.Add(Crumb(componentName, openComponent, isCurrent, MapPlace.ForComponent(componentId)));
+    MapPlace place = MapPlace.ForComponent(componentId);
+    Breadcrumbs.Add(Crumb(componentName, openComponent, isCurrent, place));
   }
 
   // A code level's crumbs: its build unit's component, if it has one, then the path Core gave.
@@ -1422,12 +1436,16 @@ public partial class SystemMapViewModel : ObservableObject
     {
       CodeScopeRef scope = path[index].Scope;
       ICommand openScope = new RelayCommand(() => OpenCode(scope));
-      Breadcrumbs.Add(Crumb(path[index].Name, openScope, false, MapPlace.ForCode(scope)));
+      string name = path[index].Name;
+      MapPlace place = MapPlace.ForCode(scope);
+      Breadcrumbs.Add(Crumb(name, openScope, false, place));
     }
 
     if (path.Count > 0)
     {
-      Breadcrumbs.Add(Crumb(path[^1].Name, openLevel, true, PlaceOf(Level)));
+      string name = path[^1].Name;
+      MapPlace place = PlaceOf(Level);
+      Breadcrumbs.Add(Crumb(name, openLevel, true, place));
     }
   }
 

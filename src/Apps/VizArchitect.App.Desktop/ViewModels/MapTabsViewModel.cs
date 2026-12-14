@@ -116,7 +116,14 @@ public partial class MapTabsViewModel : ObservableObject
       return;
     }
 
-    int to = Math.Clamp(dropIndex > from ? dropIndex - 1 : dropIndex, 0, Tabs.Count - 1);
+    int wanted = dropIndex;
+    if (dropIndex > from)
+    {
+      wanted = dropIndex - 1;
+    }
+
+    int lastIndex = Tabs.Count - 1;
+    int to = Math.Clamp(wanted, 0, lastIndex);
     if (to != from)
     {
       Tabs.Move(from, to);
@@ -149,7 +156,8 @@ public partial class MapTabsViewModel : ObservableObject
   /// </summary>
   public void Insert(MapTabViewModel tab, int dropIndex)
   {
-    Tabs.Insert(Math.Clamp(dropIndex, 0, Tabs.Count), tab);
+    int index = Math.Clamp(dropIndex, 0, Tabs.Count);
+    Tabs.Insert(index, tab);
     Activate(tab);
   }
 
