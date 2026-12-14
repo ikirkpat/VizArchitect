@@ -147,13 +147,13 @@ public class MapNavigatorTests
     SystemMapViewModel map = SystemMapViewModelTests.MapWithOrdersAndBilling(out _, out _);
     List<MapLevelViewModel> arrivedAt = new List<MapLevelViewModel>();
     map.Navigator.Open(MapPlace.ForComponent(OrdersId), OpenWay.NewTabBehind, arrivedAt.Add);
-    bool arrivedBeforeShown = arrivedAt.Count > 0;
+    bool hasArrivedBeforeShown = arrivedAt.Count > 0;
 
     // When
     map.ShowTab(map.Tabs.Tabs[1]);
 
     // Then
-    Assert.False(arrivedBeforeShown);
+    Assert.False(hasArrivedBeforeShown);
     Assert.Same(map.Level, Assert.Single(arrivedAt));
   }
 
