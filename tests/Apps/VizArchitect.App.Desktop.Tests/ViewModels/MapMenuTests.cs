@@ -89,7 +89,9 @@ public class MapMenuTests
     CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(OrdersId, ApiId);
     CodeBoxRef order = CodeBoxRef.ForNode(api, CodeKey.Parse("T:Shop.Order"));
     CodeBoxDto orderBox = new CodeBoxDto(order, "Order", "«class»", CodeNodeKind.Type, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
-    openSystem.ScriptCodeMap(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(api)), new CodeMapDto(new[] { orderBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    CodeScopeRef apiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(api));
+    CodeMapDto apiMap = new CodeMapDto(new[] { orderBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>());
+    openSystem.ScriptCodeMap(apiScope, apiMap);
     return new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
   }
 }

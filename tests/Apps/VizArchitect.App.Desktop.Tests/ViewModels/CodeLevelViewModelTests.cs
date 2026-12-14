@@ -307,9 +307,10 @@ public class CodeLevelViewModelTests
     source.Selection.Replace(source.Boxes.Single(box => box.Name == "Cart"));
     source.HideCommand.Execute(null);
     CodeLevelViewModel copy = NewLevel(openSystem, ApiScope);
+    LevelViewState viewState = source.ViewStateCopy();
 
     // When
-    copy.ApplyViewState(source.ViewStateCopy());
+    copy.ApplyViewState(viewState);
 
     // Then
     Assert.Equal(new[] { "Cart" }, copy.HiddenBoxes.Select(box => box.Name));

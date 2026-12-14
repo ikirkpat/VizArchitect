@@ -181,13 +181,18 @@ public class BoxPlacementsTests
   public void CopyFrom_KeepsABoxMovedInsideAnExpandedBox()
   {
     // Given
-    MapBoxViewModel order = NestedBoxLayoutTests.Expanded("T:Order", NestedBoxLayoutTests.Leaf("M:Order.Save"), NestedBoxLayoutTests.Leaf("M:Order.Load"));
+    MapBoxViewModel save = NestedBoxLayoutTests.Leaf("M:Order.Save");
+    MapBoxViewModel load = NestedBoxLayoutTests.Leaf("M:Order.Load");
+    MapBoxViewModel order = NestedBoxLayoutTests.Expanded("T:Order", save, load);
     string saveKey = order.Children[0].Key;
     BoxPlacements source = new BoxPlacements();
     source.Sync(new[] { order });
     Rect orderSpot = source.All[order.Key];
-    source.Move(saveKey, new Point(orderSpot.Right + 200, orderSpot.Bottom + 100));
-    MapBoxViewModel sameOrder = NestedBoxLayoutTests.Expanded("T:Order", NestedBoxLayoutTests.Leaf("M:Order.Save"), NestedBoxLayoutTests.Leaf("M:Order.Load"));
+    Point belowRightOfOrder = new Point(orderSpot.Right + 200, orderSpot.Bottom + 100);
+    source.Move(saveKey, belowRightOfOrder);
+    MapBoxViewModel sameSave = NestedBoxLayoutTests.Leaf("M:Order.Save");
+    MapBoxViewModel sameLoad = NestedBoxLayoutTests.Leaf("M:Order.Load");
+    MapBoxViewModel sameOrder = NestedBoxLayoutTests.Expanded("T:Order", sameSave, sameLoad);
     BoxPlacements copy = new BoxPlacements();
 
     // When

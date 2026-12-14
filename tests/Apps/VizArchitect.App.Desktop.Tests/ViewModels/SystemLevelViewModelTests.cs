@@ -286,9 +286,10 @@ public class SystemLevelViewModelTests
     source.Selection.Replace(source.Boxes.Single(box => box.Key == "orders"));
     source.HideCommand.Execute(null);
     SystemLevelViewModel copy = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing, new MapActivity(new InlineBackgroundRunner()));
+    LevelViewState viewState = source.ViewStateCopy();
 
     // When
-    copy.ApplyViewState(source.ViewStateCopy());
+    copy.ApplyViewState(viewState);
 
     // Then
     Assert.Equal("Billing", Assert.Single(copy.Boxes).Name);

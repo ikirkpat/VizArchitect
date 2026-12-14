@@ -237,9 +237,10 @@ public class SystemMapViewModelTests
     source.Level.Selection.Replace(source.Level.Boxes.Single(box => box.Key == ordersId.Value));
     source.Level.HideCommand.Execute(null);
     SystemMapViewModel copy = new SystemMapViewModel(source.OpenSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    MapViewState viewState = source.ViewStateCopy();
 
     // When
-    copy.ApplyViewState(source.ViewStateCopy());
+    copy.ApplyViewState(viewState);
 
     // Then
     Assert.True(copy.ShowsPlatformLibraries);
@@ -262,9 +263,10 @@ public class SystemMapViewModelTests
     source.PlanChanges.HideCommand.Execute(null);
     SystemMapViewModel copy = new SystemMapViewModel(source.OpenSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
     double startingWidth = copy.PlanChanges.Width;
+    MapViewState viewState = source.ViewStateCopy();
 
     // When
-    copy.ApplyViewState(source.ViewStateCopy());
+    copy.ApplyViewState(viewState);
 
     // Then
     Assert.Equal(280, startingWidth);
@@ -279,7 +281,8 @@ public class SystemMapViewModelTests
     // Given
     SystemMapViewModel source = MapWithOrdersAndBilling(out ItemId ordersId, out ItemId billingId);
     SystemMapViewModel copy = new SystemMapViewModel(source.OpenSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
-    copy.ApplyViewState(source.ViewStateCopy());
+    MapViewState viewState = source.ViewStateCopy();
+    copy.ApplyViewState(viewState);
 
     // When
     source.Grouping = CodeGrouping.Folder;

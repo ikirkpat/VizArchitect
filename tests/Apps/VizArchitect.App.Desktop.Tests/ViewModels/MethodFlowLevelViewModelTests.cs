@@ -267,9 +267,10 @@ public class MethodFlowLevelViewModelTests
     MethodFlowLevelViewModel source = NewLevel(openSystem);
     source.Toggle(BoxAt(source, "0.0.0"));
     MethodFlowLevelViewModel copy = NewLevel(openSystem);
+    LevelViewState viewState = source.ViewStateCopy();
 
     // When
-    copy.ApplyViewState(source.ViewStateCopy());
+    copy.ApplyViewState(viewState);
 
     // Then
     Assert.Equal(new[] { "0.0.0" }, openSystem.MethodFlowRequests[^1].Collapsed);
@@ -283,9 +284,10 @@ public class MethodFlowLevelViewModelTests
     MethodFlowLevelViewModel source = NewLevel(openSystem);
     source.Toggle(BoxAt(source, "0.0.0"));
     MethodFlowLevelViewModel copy = NewLevel(openSystem);
+    LevelViewState viewState = source.ViewStateCopy();
 
     // When
-    copy.ApplyViewState(source.ViewStateCopy());
+    copy.ApplyViewState(viewState);
 
     // Then
     Assert.Equal(new[] { "0.0.0" }, openSystem.MethodFlowRequests[^1].Opened);

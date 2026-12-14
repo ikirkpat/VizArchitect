@@ -14,9 +14,11 @@ public class MapTabsViewModelTests
     MapTabViewModel last = TabAt(NewLevel());
     MapTabsViewModel tabs = new MapTabsViewModel(first);
     tabs.Tabs.Add(last);
+    MapLevelViewModel level = NewLevel();
+    NavigationHistory history = first.CopyHistory();
 
     // When
-    MapTabViewModel opened = tabs.OpenTab(NewLevel(), first.CopyHistory(), true);
+    MapTabViewModel opened = tabs.OpenTab(level, history, true);
 
     // Then
     Assert.Equal(new[] { first, opened, last }, tabs.Tabs);
@@ -29,9 +31,11 @@ public class MapTabsViewModelTests
     // Given
     MapTabViewModel first = TabAt(NewLevel());
     MapTabsViewModel tabs = new MapTabsViewModel(first);
+    MapLevelViewModel level = NewLevel();
+    NavigationHistory history = first.CopyHistory();
 
     // When
-    MapTabViewModel opened = tabs.OpenTab(NewLevel(), first.CopyHistory(), false);
+    MapTabViewModel opened = tabs.OpenTab(level, history, false);
 
     // Then
     Assert.Equal(new[] { first, opened }, tabs.Tabs);
@@ -95,7 +99,9 @@ public class MapTabsViewModelTests
     // Given
     MapTabViewModel first = TabAt(NewLevel());
     MapTabsViewModel tabs = new MapTabsViewModel(first);
-    MapTabViewModel opened = tabs.OpenTab(NewLevel(), first.CopyHistory(), false);
+    MapLevelViewModel level = NewLevel();
+    NavigationHistory history = first.CopyHistory();
+    MapTabViewModel opened = tabs.OpenTab(level, history, false);
 
     // When
     tabs.Activate(opened);
@@ -271,9 +277,18 @@ public class MapTabsViewModelTests
   {
     first = TabAt(NewLevel());
     MapTabsViewModel tabs = new MapTabsViewModel(first);
-    middle = tabs.OpenTab(NewLevel(), first.CopyHistory(), false);
-    last = tabs.OpenTab(NewLevel(), first.CopyHistory(), false);
-    tabs.Tabs.Move(tabs.Tabs.IndexOf(last), 2);
+
+    MapLevelViewModel middleLevel = NewLevel();
+    NavigationHistory middleHistory = first.CopyHistory();
+    middle = tabs.OpenTab(middleLevel, middleHistory, false);
+
+    MapLevelViewModel lastLevel = NewLevel();
+    NavigationHistory lastHistory = first.CopyHistory();
+    last = tabs.OpenTab(lastLevel, lastHistory, false);
+
+    int lastIndex = tabs.Tabs.IndexOf(last);
+    tabs.Tabs.Move(lastIndex, 2);
+
     return tabs;
   }
 
