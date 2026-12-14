@@ -5,6 +5,7 @@ namespace VizArchitect.App.Desktop.Tests.Map;
 public class TabSlideTests
 {
   private const int MaxSteps = 100;
+  private const double OrdersSpot = 100;
 
   [Fact]
   public void Advance_MovesPartWayTowardTheSpot()
@@ -14,12 +15,12 @@ public class TabSlideTests
     slide.Seed(new Dictionary<string, double> { ["orders"] = 0 });
 
     // When
-    bool isMoving = slide.Advance(new Dictionary<string, double> { ["orders"] = 100 });
+    bool isMoving = slide.Advance(new Dictionary<string, double> { ["orders"] = OrdersSpot });
 
     // Then
     Assert.True(isMoving);
-    double expectedLeft = 100 * TabSlide<string>.StepShare;
-    double left = slide.LeftOf("orders", 100);
+    double expectedLeft = OrdersSpot * TabSlide<string>.StepShare;
+    double left = slide.LeftOf("orders", OrdersSpot);
     Assert.Equal(expectedLeft, left, 3);
   }
 
@@ -29,7 +30,7 @@ public class TabSlideTests
     // Given
     TabSlide<string> slide = new TabSlide<string>();
     slide.Seed(new Dictionary<string, double> { ["orders"] = 0 });
-    Dictionary<string, double> spots = new Dictionary<string, double> { ["orders"] = 100 };
+    Dictionary<string, double> spots = new Dictionary<string, double> { ["orders"] = OrdersSpot };
 
     // When
     int steps = 0;
@@ -40,7 +41,8 @@ public class TabSlideTests
 
     // Then
     Assert.True(steps < MaxSteps);
-    Assert.Equal(100, slide.LeftOf("orders", 100));
+    double left = slide.LeftOf("orders", OrdersSpot);
+    Assert.Equal(OrdersSpot, left);
   }
 
   [Fact]

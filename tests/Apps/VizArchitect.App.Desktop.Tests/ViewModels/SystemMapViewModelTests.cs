@@ -260,7 +260,8 @@ public class SystemMapViewModelTests
   {
     // Given
     SystemMapViewModel source = MapWithOrdersAndBilling(out _, out _);
-    source.PlanChanges.Width = 420;
+    double chosenWidth = 420;
+    source.PlanChanges.Width = chosenWidth;
     source.PlanChanges.IsCollapsed = true;
     source.PlanChanges.HideCommand.Execute(null);
     SystemMapViewModel copy = new SystemMapViewModel(source.OpenSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
@@ -272,7 +273,7 @@ public class SystemMapViewModelTests
 
     // Then
     Assert.Equal(PlanChangesViewModel.DefaultWidth, startingWidth);
-    Assert.Equal(420, copy.PlanChanges.Width);
+    Assert.Equal(chosenWidth, copy.PlanChanges.Width);
     Assert.True(copy.PlanChanges.IsCollapsed);
     Assert.True(copy.PlanChanges.IsHidden);
   }

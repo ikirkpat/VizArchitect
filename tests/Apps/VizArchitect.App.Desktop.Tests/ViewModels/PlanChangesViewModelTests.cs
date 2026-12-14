@@ -24,7 +24,8 @@ public class PlanChangesViewModelTests
     FakeOpenSystem openSystem = SystemWithPlanOpen();
     PlanChangesViewModel changes = NewChanges(openSystem);
     changes.Reload();
-    changes.Width = 360;
+    double chosenWidth = 360;
+    changes.Width = chosenWidth;
     changes.IsCollapsed = true;
 
     // When
@@ -37,7 +38,7 @@ public class PlanChangesViewModelTests
     Assert.True(isHiddenAfterHide);
     Assert.Equal(PlanChangesViewModel.HiddenStripWidth, shownWidthWhileHidden);
     Assert.False(changes.IsHidden);
-    Assert.Equal(360, changes.ShownWidth);
+    Assert.Equal(chosenWidth, changes.ShownWidth);
     Assert.True(changes.IsCollapsed);
     Assert.True(changes.IsShown);
   }
