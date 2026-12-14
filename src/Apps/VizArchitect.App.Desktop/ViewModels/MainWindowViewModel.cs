@@ -311,7 +311,6 @@ public partial class MainWindowViewModel : ObservableObject
     if (oldValue is not null)
     {
       oldValue.PropertyChanged -= OnMapPropertyChanged;
-      oldValue.OpenSystem.Changed -= OnOpenSystemChanged;
       oldValue.Tabs.Emptied -= OnTabsEmptied;
       oldValue.Activity.WriteStarted -= OnWriteStarted;
     }
@@ -319,7 +318,6 @@ public partial class MainWindowViewModel : ObservableObject
     if (newValue is not null)
     {
       newValue.PropertyChanged += OnMapPropertyChanged;
-      newValue.OpenSystem.Changed += OnOpenSystemChanged;
       newValue.Tabs.Emptied += OnTabsEmptied;
       newValue.Tabs.KeepsLastTab = IsPrimary;
       newValue.Activity.WriteStarted += OnWriteStarted;
@@ -333,18 +331,6 @@ public partial class MainWindowViewModel : ObservableObject
     if (args.PropertyName == nameof(SystemMapViewModel.IsDiffsOnly))
     {
       OnPropertyChanged(nameof(IsDiffsOnly));
-      return;
     }
-
-    if (args.PropertyName == nameof(SystemMapViewModel.IsGenerating))
-    {
-      GroupByFolderCommand.NotifyCanExecuteChanged();
-    }
-  }
-
-  private void OnOpenSystemChanged(object? sender, OpenSystemChangedEventArgs args)
-  {
-    OnPropertyChanged(nameof(IsGroupedByFolder));
-    GroupByFolderCommand.NotifyCanExecuteChanged();
   }
 }
