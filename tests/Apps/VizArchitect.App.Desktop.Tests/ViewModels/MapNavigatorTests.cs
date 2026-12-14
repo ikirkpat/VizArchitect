@@ -7,6 +7,7 @@ public class MapNavigatorTests
 {
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
   private static readonly ItemId BillingId = ItemId.Parse("billing");
+  private static readonly MapPlace OrdersPlace = MapPlace.ForComponent(OrdersId);
 
   [Fact]
   public void Open_InPlace_VisitsInActiveTab()
@@ -16,7 +17,7 @@ public class MapNavigatorTests
     MapTabViewModel tab = map.Tabs.Active;
 
     // When
-    map.Navigator.Open(MapPlace.ForComponent(OrdersId), OpenWay.InPlace);
+    map.Navigator.Open(OrdersPlace, OpenWay.InPlace);
 
     // Then
     Assert.Same(tab, Assert.Single(map.Tabs.Tabs));
@@ -33,7 +34,7 @@ public class MapNavigatorTests
     MapLevelViewModel systemLevel = map.Level;
 
     // When
-    map.Navigator.Open(MapPlace.ForComponent(OrdersId), OpenWay.NewTabInFront);
+    map.Navigator.Open(OrdersPlace, OpenWay.NewTabInFront);
 
     // Then
     Assert.Equal(2, map.Tabs.Tabs.Count);
@@ -51,7 +52,7 @@ public class MapNavigatorTests
     MapLevelViewModel systemLevel = map.Level;
 
     // When
-    map.Navigator.Open(MapPlace.ForComponent(OrdersId), OpenWay.NewTabBehind);
+    map.Navigator.Open(OrdersPlace, OpenWay.NewTabBehind);
 
     // Then
     Assert.Equal(2, map.Tabs.Tabs.Count);
@@ -64,11 +65,11 @@ public class MapNavigatorTests
   {
     // Given
     SystemMapViewModel map = SystemMapViewModelTests.MapWithOrdersAndBilling(out _, out _);
-    map.Navigator.Open(MapPlace.ForComponent(OrdersId), OpenWay.NewTabBehind);
+    map.Navigator.Open(OrdersPlace, OpenWay.NewTabBehind);
     MapTabViewModel ordersTab = map.Tabs.Tabs[1];
 
     // When
-    map.Navigator.Open(MapPlace.ForComponent(OrdersId), OpenWay.NewTabInFront);
+    map.Navigator.Open(OrdersPlace, OpenWay.NewTabInFront);
 
     // Then
     Assert.Equal(2, map.Tabs.Tabs.Count);
@@ -146,7 +147,7 @@ public class MapNavigatorTests
     // Given
     SystemMapViewModel map = SystemMapViewModelTests.MapWithOrdersAndBilling(out _, out _);
     List<MapLevelViewModel> arrivedAt = new List<MapLevelViewModel>();
-    map.Navigator.Open(MapPlace.ForComponent(OrdersId), OpenWay.NewTabBehind, arrivedAt.Add);
+    map.Navigator.Open(OrdersPlace, OpenWay.NewTabBehind, arrivedAt.Add);
     bool hasArrivedBeforeShown = arrivedAt.Count > 0;
 
     // When
@@ -162,15 +163,15 @@ public class MapNavigatorTests
   {
     // Given
     SystemMapViewModel map = SystemMapViewModelTests.MapWithOrdersAndBilling(out _, out _);
-    map.Navigator.Open(MapPlace.ForComponent(OrdersId), OpenWay.NewTabBehind);
+    map.Navigator.Open(OrdersPlace, OpenWay.NewTabBehind);
     List<MapPlace> openedInWindows = new List<MapPlace>();
     map.Navigator.OpenNewWindow = (place, arrival) => openedInWindows.Add(place);
 
     // When
-    map.Navigator.Open(MapPlace.ForComponent(OrdersId), OpenWay.NewWindow);
+    map.Navigator.Open(OrdersPlace, OpenWay.NewWindow);
 
     // Then
-    Assert.Equal(MapPlace.ForComponent(OrdersId), Assert.Single(openedInWindows));
+    Assert.Equal(OrdersPlace, Assert.Single(openedInWindows));
     Assert.Equal(2, map.Tabs.Tabs.Count);
     Assert.IsType<SystemLevelViewModel>(map.Level);
   }

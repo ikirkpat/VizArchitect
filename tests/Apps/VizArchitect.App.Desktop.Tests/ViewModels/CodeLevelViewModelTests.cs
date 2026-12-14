@@ -73,8 +73,12 @@ public class CodeLevelViewModelTests
     level.OpenBoxCommand.Execute(new BoxOpenRequest(level.Boxes[0], OpenWay.NewTabInFront));
 
     // Then
-    MapPlace expected = MapPlace.ForCode(CodeScopeRef.ForBox(CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Order"))));
-    Assert.Equal((expected, OpenWay.NewTabInFront), Assert.Single(openedElsewhere));
+    CodeKey orderKey = CodeKey.Parse("T:Shop.Order");
+    CodeBoxRef order = CodeBoxRef.ForNode(Api, orderKey);
+    CodeScopeRef orderScope = CodeScopeRef.ForBox(order);
+    MapPlace expected = MapPlace.ForCode(orderScope);
+    (MapPlace Place, OpenWay Way) opened = Assert.Single(openedElsewhere);
+    Assert.Equal((expected, OpenWay.NewTabInFront), opened);
     Assert.Empty(openedInPlace);
   }
 

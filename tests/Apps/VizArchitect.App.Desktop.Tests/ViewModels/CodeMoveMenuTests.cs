@@ -15,6 +15,7 @@ public class CodeMoveMenuTests
   private static readonly ItemId ApiId = ItemId.Parse("api");
   private static readonly CodeOwnerRef Api = CodeOwnerRef.ForBuildUnit(OrdersId, ApiId);
   private static readonly CodeScopeRef ApiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(Api));
+  private static readonly MapPlace ApiPlace = MapPlace.ForCode(ApiScope);
   private static readonly CodeBoxRef Order = CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Order"));
   private static readonly CodeBoxRef Billing = CodeBoxRef.ForNode(Api, CodeKey.Parse("N:Billing"));
   private static readonly CodeBoxRef Cart = CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Cart"));
@@ -378,7 +379,7 @@ public class CodeMoveMenuTests
   {
     // Given
     (SystemMapViewModel first, SystemMapViewModel second) = await TwoWindowsUnderAPlan();
-    MapLevelViewModel secondsApiLevel = second.LevelFor(MapPlace.ForCode(ApiScope));
+    MapLevelViewModel secondsApiLevel = second.LevelFor(ApiPlace);
 
     // When
     first.CutCode(Order, "Order");
@@ -386,7 +387,8 @@ public class CodeMoveMenuTests
     // Then
     Assert.Equal(Order, second.Cut?.Node);
     Assert.Equal(Order, secondsApiLevel.CutNode);
-    Assert.Equal(Order, first.LevelFor(MapPlace.ForCode(ApiScope)).CutNode);
+    MapLevelViewModel firstsApiLevel = first.LevelFor(ApiPlace);
+    Assert.Equal(Order, firstsApiLevel.CutNode);
   }
 
   [Fact]
@@ -410,7 +412,7 @@ public class CodeMoveMenuTests
   {
     // Given
     (SystemMapViewModel first, SystemMapViewModel second) = await TwoWindowsUnderAPlan();
-    MapLevelViewModel firstsApiLevel = first.LevelFor(MapPlace.ForCode(ApiScope));
+    MapLevelViewModel firstsApiLevel = first.LevelFor(ApiPlace);
     first.CutCode(Order, "Order");
 
     // When

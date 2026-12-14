@@ -189,7 +189,8 @@ public class SystemMapViewModelTests
     MapTabViewModel first = map.Tabs.Active;
     map.OpenComponent(ordersId);
     map.Navigator.Open(MapPlace.World, OpenWay.NewTabInFront);
-    map.Show(MapPlace.ForComponent(billingId));
+    MapPlace billingPlace = MapPlace.ForComponent(billingId);
+    map.Show(billingPlace);
     map.ShowTab(first);
 
     // When

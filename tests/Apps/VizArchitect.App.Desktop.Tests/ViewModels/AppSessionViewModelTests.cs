@@ -694,7 +694,8 @@ public class AppSessionViewModelTests
     viewModel.Primary.Map!.OpenSystem.AddComponent(ordersId, "Orders", null);
 
     // When
-    viewModel.OpenWindow(viewModel.Primary, MapPlace.ForComponent(ordersId));
+    MapPlace ordersPlace = MapPlace.ForComponent(ordersId);
+    viewModel.OpenWindow(viewModel.Primary, ordersPlace);
     MainWindowViewModel opened = viewModel.Windows[^1];
 
     // Then
@@ -965,7 +966,8 @@ public class AppSessionViewModelTests
     await CreateSystem(viewModel, dialogs);
     ItemId ordersId = ItemId.Parse("orders");
     viewModel.Primary.Map!.OpenSystem.AddComponent(ordersId, "Orders", null);
-    viewModel.OpenWindow(viewModel.Primary, MapPlace.ForComponent(ordersId));
+    MapPlace ordersPlace = MapPlace.ForComponent(ordersId);
+    viewModel.OpenWindow(viewModel.Primary, ordersPlace);
     MainWindowViewModel secondary = viewModel.Windows[^1];
     secondary.Map!.Grouping = CodeGrouping.Folder;
     MapTabViewModel moved = secondary.Map.Tabs.Active;

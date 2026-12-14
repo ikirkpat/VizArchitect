@@ -109,7 +109,10 @@ public class MethodFlowLevelViewModelTests
     level.OpenBoxCommand.Execute(new BoxOpenRequest(frame, OpenWay.NewTabInFront));
 
     // Then
-    Assert.Equal((MapPlace.ForCode(CodeScopeRef.ForBox(Store)), OpenWay.NewTabInFront), Assert.Single(openedElsewhere));
+    CodeScopeRef storeScope = CodeScopeRef.ForBox(Store);
+    MapPlace expected = MapPlace.ForCode(storeScope);
+    (MapPlace Place, OpenWay Way) opened = Assert.Single(openedElsewhere);
+    Assert.Equal((expected, OpenWay.NewTabInFront), opened);
     Assert.Empty(openedInPlace);
   }
 

@@ -8,51 +8,58 @@ public class MapPlaceTests
 {
   private static readonly ItemId ComponentId = ItemId.Parse("api");
   private static readonly CodeOwnerRef BuildUnit = CodeOwnerRef.ForBuildUnit(ComponentId, ItemId.Parse("web"));
+  private static readonly MapPlace BuildUnitTop = MapPlace.ForCode(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(BuildUnit)));
 
   [Fact]
   public void Above_AFlow_IsTheTopOfItsBuildUnit()
   {
     // Given
-    MapPlace flow = MapPlace.ForFlow(CodeBoxRef.ForNode(BuildUnit, CodeKey.Parse("M:Shop.Cart.Add")));
+    CodeKey addKey = CodeKey.Parse("M:Shop.Cart.Add");
+    CodeBoxRef add = CodeBoxRef.ForNode(BuildUnit, addKey);
+    MapPlace flow = MapPlace.ForFlow(add);
 
     // When
     MapPlace? above = flow.Above();
 
     // Then
-    Assert.Equal(MapPlace.ForCode(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(BuildUnit))), above);
+    Assert.Equal(BuildUnitTop, above);
   }
 
   [Fact]
   public void Above_ACodeNodesLevel_IsTheTopOfItsBuildUnit()
   {
     // Given
-    MapPlace node = MapPlace.ForCode(CodeScopeRef.ForBox(CodeBoxRef.ForNode(BuildUnit, CodeKey.Parse("N:Shop"))));
+    CodeKey shopKey = CodeKey.Parse("N:Shop");
+    CodeBoxRef shop = CodeBoxRef.ForNode(BuildUnit, shopKey);
+    CodeScopeRef shopScope = CodeScopeRef.ForBox(shop);
+    MapPlace node = MapPlace.ForCode(shopScope);
 
     // When
     MapPlace? above = node.Above();
 
     // Then
-    Assert.Equal(MapPlace.ForCode(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(BuildUnit))), above);
+    Assert.Equal(BuildUnitTop, above);
   }
 
   [Fact]
   public void Above_ABuildUnitsTop_IsItsComponent()
   {
-    // Given
-    MapPlace top = MapPlace.ForCode(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(BuildUnit)));
-
     // When
-    MapPlace? above = top.Above();
+    MapPlace? above = BuildUnitTop.Above();
 
     // Then
-    Assert.Equal(MapPlace.ForComponent(ComponentId), above);
+    MapPlace component = MapPlace.ForComponent(ComponentId);
+    Assert.Equal(component, above);
   }
 
   [Fact]
   public void Above_APackagesTop_IsTheSystemLevel()
   {
     // Given
-    MapPlace package = MapPlace.ForCode(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(CodeOwnerRef.ForPackage("Newtonsoft.Json"))));
+    CodeOwnerRef packageOwner = CodeOwnerRef.ForPackage("Newtonsoft.Json");
+    CodeBoxRef packageBox = CodeBoxRef.ForOwner(packageOwner);
+    CodeScopeRef packageScope = CodeScopeRef.ForBox(packageBox);
+    MapPlace package = MapPlace.ForCode(packageScope);
 
     // When
     MapPlace? above = package.Above();

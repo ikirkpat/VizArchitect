@@ -48,7 +48,8 @@ public class MapMenuTests
 
     // Then
     Assert.Equal(2, map.Tabs.Tabs.Count);
-    Assert.Equal(OrdersId, Assert.IsType<ComponentLevelViewModel>(map.Level).ComponentId);
+    ComponentLevelViewModel shown = Assert.IsType<ComponentLevelViewModel>(map.Level);
+    Assert.Equal(OrdersId, shown.ComponentId);
   }
 
   [Fact]
@@ -65,7 +66,8 @@ public class MapMenuTests
     split.Command.Execute(null);
 
     // Then
-    Assert.Equal(MapPlace.ForComponent(OrdersId), Assert.Single(openedInWindows));
+    MapPlace ordersPlace = MapPlace.ForComponent(OrdersId);
+    Assert.Equal(ordersPlace, Assert.Single(openedInWindows));
     Assert.Single(map.Tabs.Tabs);
   }
 

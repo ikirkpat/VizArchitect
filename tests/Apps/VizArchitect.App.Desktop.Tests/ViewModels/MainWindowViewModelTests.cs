@@ -223,7 +223,8 @@ public class MainWindowViewModelTests
     ItemId ordersId = ItemId.Parse("orders");
     openSystem.AddComponent(ordersId, "Orders", null);
     viewModel.Primary.GroupByFolderCommand.Execute(null);
-    map.Navigator.Open(MapPlace.ForComponent(ordersId), OpenWay.NewTabInFront);
+    MapPlace ordersPlace = MapPlace.ForComponent(ordersId);
+    map.Navigator.Open(ordersPlace, OpenWay.NewTabInFront);
     dialogs.AnswerDialog(dialogViewModel =>
     {
       ((FindDialogViewModel)dialogViewModel).SearchText = "ord";
@@ -235,7 +236,8 @@ public class MainWindowViewModelTests
 
     // Then
     FindRequest request = openSystem.FindRequests[^1];
-    Assert.Equal(CodeScopeRef.ForComponent(ordersId), request.Scope);
+    CodeScopeRef ordersScope = CodeScopeRef.ForComponent(ordersId);
+    Assert.Equal(ordersScope, request.Scope);
     Assert.Equal(CodeGrouping.Folder, request.Grouping);
   }
 

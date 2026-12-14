@@ -237,7 +237,9 @@ public class SystemLevelViewModelTests
     level.OpenBoxCommand.Execute(new BoxOpenRequest(level.Boxes[0], OpenWay.NewTabInFront));
 
     // Then
-    Assert.Equal((MapPlace.ForComponent(ordersId), OpenWay.NewTabInFront), Assert.Single(openedElsewhere));
+    MapPlace expected = MapPlace.ForComponent(ordersId);
+    (MapPlace Place, OpenWay Way) opened = Assert.Single(openedElsewhere);
+    Assert.Equal((expected, OpenWay.NewTabInFront), opened);
     Assert.Empty(openedInPlace);
   }
 

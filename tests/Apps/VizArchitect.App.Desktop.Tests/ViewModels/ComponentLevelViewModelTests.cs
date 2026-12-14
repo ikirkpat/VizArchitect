@@ -993,8 +993,12 @@ public class ComponentLevelViewModelTests
     level.OpenBoxCommand.Execute(new BoxOpenRequest(level.Boxes[0], OpenWay.NewTabBehind));
 
     // Then
-    CodeScopeRef expected = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, apiId)));
-    Assert.Equal((MapPlace.ForCode(expected), OpenWay.NewTabBehind), Assert.Single(openedElsewhere));
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(OrdersId, apiId);
+    CodeBoxRef apiBox = CodeBoxRef.ForOwner(api);
+    CodeScopeRef apiScope = CodeScopeRef.ForBox(apiBox);
+    MapPlace expected = MapPlace.ForCode(apiScope);
+    (MapPlace Place, OpenWay Way) opened = Assert.Single(openedElsewhere);
+    Assert.Equal((expected, OpenWay.NewTabBehind), opened);
     Assert.Empty(openedInPlace);
   }
 

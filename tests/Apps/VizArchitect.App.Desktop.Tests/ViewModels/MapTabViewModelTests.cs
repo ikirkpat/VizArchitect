@@ -13,6 +13,7 @@ public class MapTabViewModelTests
   private static readonly ItemId ApiId = ItemId.Parse("api");
   private static readonly CodeOwnerRef Api = CodeOwnerRef.ForBuildUnit(OrdersId, ApiId);
   private static readonly CodeBoxRef Order = CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Order"));
+  private static readonly CodeScopeRef OrderScope = CodeScopeRef.ForBox(Order);
   private static readonly CodeBoxRef Save = CodeBoxRef.ForNode(Api, CodeKey.Parse("M:Shop.Order.Save"));
 
   [Fact]
@@ -48,7 +49,8 @@ public class MapTabViewModelTests
     SystemMapViewModel map = MapOfShop();
 
     // When
-    map.Navigator.Open(MapPlace.ForCode(CodeScopeRef.ForBox(Order)), OpenWay.NewTabBehind);
+    MapPlace orderPlace = MapPlace.ForCode(OrderScope);
+    map.Navigator.Open(orderPlace, OpenWay.NewTabBehind);
 
     // Then
     Assert.Equal("Order", map.Tabs.Tabs[1].Name);
@@ -76,10 +78,10 @@ public class MapTabViewModelTests
     CodeCrumbDto[] typePath =
     {
       new CodeCrumbDto("Orders API", apiScope),
-      new CodeCrumbDto("Order", CodeScopeRef.ForBox(Order)),
+      new CodeCrumbDto("Order", OrderScope),
     };
     CodeCrumbDto[] memberPath = typePath.Append(new CodeCrumbDto("Save()", CodeScopeRef.ForBox(Save))).ToArray();
-    openSystem.ScriptCodeMap(CodeScopeRef.ForBox(Order), new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), typePath));
+    openSystem.ScriptCodeMap(OrderScope, new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), typePath));
     FlowNodeDto root = new FlowNodeDto("0", "member:save", FlowNodeKind.Method, "Save()", null, Save, null, Array.Empty<FlowBranchDto>(), null, false, false, null, null, null);
     openSystem.ScriptMethodFlow(Save, new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), memberPath));
     return new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
