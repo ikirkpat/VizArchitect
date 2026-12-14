@@ -215,7 +215,8 @@ public class MapTabsViewModelTests
   {
     // Given
     MapTabViewModel only = TabAt(NavigationHistoryTests.NewLevel());
-    MapTabsViewModel tabs = new MapTabsViewModel(only) { KeepsLastTab = true };
+    MapTabsViewModel tabs = new MapTabsViewModel(only);
+    tabs.KeepsLastTab = true;
 
     // When
     tabs.TakeOut(only);
