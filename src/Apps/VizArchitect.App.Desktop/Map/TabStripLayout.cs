@@ -33,6 +33,7 @@ public static class TabStripLayout
   public static IReadOnlyList<Rect> TabRects(int count, double width)
   {
     double tabWidth = TabWidth(count, width);
+
     return Enumerable.Range(0, count)
       .Select(index => new Rect(index * tabWidth, 0, tabWidth, Height))
       .ToList();
