@@ -1,6 +1,4 @@
-using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
-using VizArchitect.App.Fakes;
 
 namespace VizArchitect.App.Desktop.Tests.ViewModels;
 
@@ -10,11 +8,11 @@ public class MapTabsViewModelTests
   public void OpenTab_InFront_GoesRightAfterActiveAndActivates()
   {
     // Given
-    MapTabViewModel first = TabAt(NewLevel());
-    MapTabViewModel last = TabAt(NewLevel());
+    MapTabViewModel first = TabAt(NavigationHistoryTests.NewLevel());
+    MapTabViewModel last = TabAt(NavigationHistoryTests.NewLevel());
     MapTabsViewModel tabs = new MapTabsViewModel(first);
     tabs.Tabs.Add(last);
-    MapLevelViewModel level = NewLevel();
+    MapLevelViewModel level = NavigationHistoryTests.NewLevel();
     NavigationHistory history = first.CopyHistory();
 
     // When
@@ -29,9 +27,9 @@ public class MapTabsViewModelTests
   public void OpenTab_Behind_GoesRightAfterActiveAndKeepsActive()
   {
     // Given
-    MapTabViewModel first = TabAt(NewLevel());
+    MapTabViewModel first = TabAt(NavigationHistoryTests.NewLevel());
     MapTabsViewModel tabs = new MapTabsViewModel(first);
-    MapLevelViewModel level = NewLevel();
+    MapLevelViewModel level = NavigationHistoryTests.NewLevel();
     NavigationHistory history = first.CopyHistory();
 
     // When
@@ -46,8 +44,8 @@ public class MapTabsViewModelTests
   public void OpenTab_CopiesHistory()
   {
     // Given
-    MapLevelViewModel origin = NewLevel();
-    MapLevelViewModel opened = NewLevel();
+    MapLevelViewModel origin = NavigationHistoryTests.NewLevel();
+    MapLevelViewModel opened = NavigationHistoryTests.NewLevel();
     MapTabViewModel first = TabAt(origin);
     MapTabsViewModel tabs = new MapTabsViewModel(first);
 
@@ -65,8 +63,8 @@ public class MapTabsViewModelTests
   public void FindOpen_ReturnsTabOnSamePlace()
   {
     // Given
-    MapLevelViewModel shown = NewLevel();
-    MapTabViewModel first = TabAt(NewLevel());
+    MapLevelViewModel shown = NavigationHistoryTests.NewLevel();
+    MapTabViewModel first = TabAt(NavigationHistoryTests.NewLevel());
     MapTabsViewModel tabs = new MapTabsViewModel(first);
     MapTabViewModel opened = tabs.OpenTab(shown, first.CopyHistory(), false);
 
@@ -81,9 +79,9 @@ public class MapTabsViewModelTests
   public void FindOpen_PlaceOnlyInHistory_IsNull()
   {
     // Given
-    MapLevelViewModel left = NewLevel();
+    MapLevelViewModel left = NavigationHistoryTests.NewLevel();
     MapTabViewModel first = TabAt(left);
-    first.History.Visit(NewLevel());
+    first.History.Visit(NavigationHistoryTests.NewLevel());
     MapTabsViewModel tabs = new MapTabsViewModel(first);
 
     // When
@@ -97,9 +95,9 @@ public class MapTabsViewModelTests
   public void Activate_ShowsTheTab()
   {
     // Given
-    MapTabViewModel first = TabAt(NewLevel());
+    MapTabViewModel first = TabAt(NavigationHistoryTests.NewLevel());
     MapTabsViewModel tabs = new MapTabsViewModel(first);
-    MapLevelViewModel level = NewLevel();
+    MapLevelViewModel level = NavigationHistoryTests.NewLevel();
     NavigationHistory history = first.CopyHistory();
     MapTabViewModel opened = tabs.OpenTab(level, history, false);
 
@@ -174,7 +172,7 @@ public class MapTabsViewModelTests
   public void Close_LastTab_RaisesEmptied()
   {
     // Given
-    MapTabViewModel only = TabAt(NewLevel());
+    MapTabViewModel only = TabAt(NavigationHistoryTests.NewLevel());
     MapTabsViewModel tabs = new MapTabsViewModel(only);
     int emptiedCount = 0;
     tabs.Emptied += (sender, args) => emptiedCount++;
@@ -216,7 +214,7 @@ public class MapTabsViewModelTests
   public void TakeOut_LastTabOfPrimary_IsRefused()
   {
     // Given
-    MapTabViewModel only = TabAt(NewLevel());
+    MapTabViewModel only = TabAt(NavigationHistoryTests.NewLevel());
     MapTabsViewModel tabs = new MapTabsViewModel(only) { KeepsLastTab = true };
 
     // When
@@ -231,7 +229,7 @@ public class MapTabsViewModelTests
   public void CanTakeOut_LastTabOfSecondary_IsTrue()
   {
     // Given
-    MapTabViewModel only = TabAt(NewLevel());
+    MapTabViewModel only = TabAt(NavigationHistoryTests.NewLevel());
     MapTabsViewModel tabs = new MapTabsViewModel(only);
 
     // When
@@ -261,7 +259,7 @@ public class MapTabsViewModelTests
   {
     // Given
     MapTabsViewModel tabs = ThreeTabs(out MapTabViewModel first, out MapTabViewModel middle, out MapTabViewModel last);
-    MapTabViewModel incoming = TabAt(NewLevel());
+    MapTabViewModel incoming = TabAt(NavigationHistoryTests.NewLevel());
     HistoryPlace? incomingPlace = incoming.Current;
 
     // When
@@ -275,14 +273,14 @@ public class MapTabsViewModelTests
 
   private static MapTabsViewModel ThreeTabs(out MapTabViewModel first, out MapTabViewModel middle, out MapTabViewModel last)
   {
-    first = TabAt(NewLevel());
+    first = TabAt(NavigationHistoryTests.NewLevel());
     MapTabsViewModel tabs = new MapTabsViewModel(first);
 
-    MapLevelViewModel middleLevel = NewLevel();
+    MapLevelViewModel middleLevel = NavigationHistoryTests.NewLevel();
     NavigationHistory middleHistory = first.CopyHistory();
     middle = tabs.OpenTab(middleLevel, middleHistory, false);
 
-    MapLevelViewModel lastLevel = NewLevel();
+    MapLevelViewModel lastLevel = NavigationHistoryTests.NewLevel();
     NavigationHistory lastHistory = first.CopyHistory();
     last = tabs.OpenTab(lastLevel, lastHistory, false);
 
@@ -297,11 +295,5 @@ public class MapTabsViewModelTests
     NavigationHistory history = new NavigationHistory();
     history.Visit(level);
     return new MapTabViewModel(history);
-  }
-
-  private static MapLevelViewModel NewLevel()
-  {
-    FakeOpenSystem openSystem = CodeLevelViewModelTests.OpenSystemWithApi(hasCode: true);
-    return new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
   }
 }

@@ -312,7 +312,7 @@ public class NavigationHistoryTests
     Assert.Equal(new[] { otherFirst }, copy.BackPlaces.Select(place => place.Level));
   }
 
-  private static MapLevelViewModel NewLevel()
+  internal static MapLevelViewModel NewLevel()
   {
     FakeOpenSystem openSystem = CodeLevelViewModelTests.OpenSystemWithApi(hasCode: true);
     return new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
