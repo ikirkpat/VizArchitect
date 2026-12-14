@@ -21,19 +21,7 @@ public class FindTests
   public async Task CtrlDoubleClickResult_OpensNewTabAndSelects()
   {
     // Given
-    MainWindow window = ShowSystemLevel(out _, out _, out FakeOpenSystem openSystem);
-    FoundItemDto foundOrders = MapWindowDriver.FoundComponent(OrdersId.Value);
-    FoundItemDto foundBilling = MapWindowDriver.FoundComponent(BillingId.Value);
-    openSystem.ScriptFind(foundOrders, foundBilling);
-    FindDialogViewModel dialogViewModel = new FindDialogViewModel(openSystem, null, CodeGrouping.Namespace);
-    FindDialog dialog = new FindDialog(dialogViewModel);
-    Task<bool> showing = dialog.ShowDialog<bool>(window);
-    Dispatcher.UIThread.RunJobs();
-    dialogViewModel.SearchText = "r";
-    Dispatcher.UIThread.RunJobs();
-    ListBox results = dialog.FindControl<ListBox>(FindDialog.ResultListName)!;
-    Control billing = results.ContainerFromIndex(1)!;
-    Point center = MapWindowDriver.CenterOf(billing, dialog);
+    FindDialog dialog = ShowFindWithSecondResult(out FindDialogViewModel dialogViewModel, out Task<bool> showing, out Point center);
 
     // When
     dialog.MouseDown(center, MouseButton.Left, RawInputModifiers.Control);
@@ -143,19 +131,7 @@ public class FindTests
   public async Task FindDialog_DoubleClickAnItem_PicksItAndCloses()
   {
     // Given
-    MainWindow window = ShowSystemLevel(out _, out _, out FakeOpenSystem openSystem);
-    FoundItemDto foundOrders = MapWindowDriver.FoundComponent(OrdersId.Value);
-    FoundItemDto foundBilling = MapWindowDriver.FoundComponent(BillingId.Value);
-    openSystem.ScriptFind(foundOrders, foundBilling);
-    FindDialogViewModel dialogViewModel = new FindDialogViewModel(openSystem, null, CodeGrouping.Namespace);
-    FindDialog dialog = new FindDialog(dialogViewModel);
-    Task<bool> showing = dialog.ShowDialog<bool>(window);
-    Dispatcher.UIThread.RunJobs();
-    dialogViewModel.SearchText = "r";
-    Dispatcher.UIThread.RunJobs();
-    ListBox results = dialog.FindControl<ListBox>(FindDialog.ResultListName)!;
-    Control billing = results.ContainerFromIndex(1)!;
-    Point center = billing.TranslatePoint(new Point(billing.Bounds.Width / 2, billing.Bounds.Height / 2), dialog)!.Value;
+    FindDialog dialog = ShowFindWithSecondResult(out FindDialogViewModel dialogViewModel, out Task<bool> showing, out Point center);
 
     // When: the second press is the double-click, and the dialog closes on it
     dialog.MouseDown(center, MouseButton.Left);
@@ -166,6 +142,30 @@ public class FindTests
     // Then
     Assert.True(await showing);
     Assert.Equal("billing", dialogViewModel.Picked?.Name);
+  }
+
+  // Shows the Find dialog over a system with orders and billing, with "r" typed so both are found,
+  // and hands back the center of the second result, billing, in the dialog.
+  private static FindDialog ShowFindWithSecondResult(out FindDialogViewModel dialogViewModel, out Task<bool> showing, out Point secondResultCenter)
+  {
+    MainWindow window = ShowSystemLevel(out _, out _, out FakeOpenSystem openSystem);
+    FoundItemDto foundOrders = MapWindowDriver.FoundComponent(OrdersId.Value);
+    FoundItemDto foundBilling = MapWindowDriver.FoundComponent(BillingId.Value);
+    openSystem.ScriptFind(foundOrders, foundBilling);
+
+    dialogViewModel = new FindDialogViewModel(openSystem, null, CodeGrouping.Namespace);
+    FindDialog dialog = new FindDialog(dialogViewModel);
+    showing = dialog.ShowDialog<bool>(window);
+    Dispatcher.UIThread.RunJobs();
+
+    dialogViewModel.SearchText = "r";
+    Dispatcher.UIThread.RunJobs();
+
+    ListBox results = dialog.FindControl<ListBox>(FindDialog.ResultListName)!;
+    Control billing = results.ContainerFromIndex(1)!;
+    secondResultCenter = MapWindowDriver.CenterOf(billing, dialog);
+
+    return dialog;
   }
 
   private static MapCanvas CanvasOf(MainWindow window)
