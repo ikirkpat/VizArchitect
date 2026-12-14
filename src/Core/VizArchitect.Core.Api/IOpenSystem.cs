@@ -113,7 +113,6 @@ public interface IOpenSystem
   /// </summary>
   IReadOnlyList<FoundItemDto> Find(FindRequest request);
 
-
   /// <summary>
   /// Turns a path the user typed or picked into a code path inside <see cref="CodeLocation"/>.
   /// </summary>
