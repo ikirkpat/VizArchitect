@@ -1028,7 +1028,7 @@ public class AppSessionViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     ScriptedToastService toasts = new ScriptedToastService();
     AppSessionViewModel viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), toasts: toasts);
-    await StartShop(viewModel, dialogs);
+    await CreateSystem(viewModel, dialogs);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Primary.Map!.OpenSystem;
     ChangeSummaryDto summary = new ChangeSummaryDto(ChangeAction.Added, ItemKind.Component, new[] { "Orders" }, 1, null, null, null, 0);
 
@@ -1046,7 +1046,7 @@ public class AppSessionViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     ScriptedToastService toasts = new ScriptedToastService();
     AppSessionViewModel viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), toasts: toasts);
-    await StartShop(viewModel, dialogs);
+    await CreateSystem(viewModel, dialogs);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Primary.Map!.OpenSystem;
 
     // When
@@ -1064,7 +1064,7 @@ public class AppSessionViewModelTests
     ScriptedToastService primaryToasts = new ScriptedToastService();
     ScriptedToastService secondaryToasts = new ScriptedToastService();
     AppSessionViewModel viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), toasts: primaryToasts, toastsForWindow: window => secondaryToasts);
-    await StartShop(viewModel, dialogs);
+    await CreateSystem(viewModel, dialogs);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Primary.Map!.OpenSystem;
     viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
     MainWindowViewModel secondary = viewModel.Windows[^1];
@@ -1086,7 +1086,7 @@ public class AppSessionViewModelTests
     ScriptedToastService primaryToasts = new ScriptedToastService();
     ScriptedToastService secondaryToasts = new ScriptedToastService();
     AppSessionViewModel viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), toasts: primaryToasts, toastsForWindow: window => secondaryToasts);
-    await StartShop(viewModel, dialogs);
+    await CreateSystem(viewModel, dialogs);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Primary.Map!.OpenSystem;
     viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
     MainWindowViewModel secondary = viewModel.Windows[^1];
@@ -1098,18 +1098,6 @@ public class AppSessionViewModelTests
     // Then
     Assert.Equal(new[] { ToastWording.ReloadedText }, secondaryToasts.Shown);
     Assert.Empty(primaryToasts.Shown);
-  }
-
-  private static async Task StartShop(AppSessionViewModel viewModel, ScriptedDialogService dialogs)
-  {
-    dialogs.AnswerDialog(dialogViewModel =>
-    {
-      NewSystemDialogViewModel dialog = (NewSystemDialogViewModel)dialogViewModel;
-      dialog.IdText = "shop";
-      dialog.Name = "Shop";
-      return dialog.Confirm();
-    });
-    await viewModel.NewSystemCommand.ExecuteAsync(null);
   }
 
   internal static AppSessionViewModel NewViewModel(ScriptedDialogService dialogs)
