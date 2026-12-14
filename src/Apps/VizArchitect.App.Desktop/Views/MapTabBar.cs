@@ -181,12 +181,14 @@ public sealed class MapTabBar : Control
   public void ShowDropGap(PixelPoint screenPoint)
   {
     int index = DropIndexAt(screenPoint);
-    if (gapIndex != index)
+    if (gapIndex == index)
     {
-      StartSliding();
-      gapIndex = index;
-      InvalidateVisual();
+      return;
     }
+
+    StartSliding();
+    gapIndex = index;
+    InvalidateVisual();
   }
 
   /// <summary>
@@ -194,12 +196,14 @@ public sealed class MapTabBar : Control
   /// </summary>
   public void HideDropGap()
   {
-    if (gapIndex is not null)
+    if (gapIndex is null)
     {
-      StartSliding();
-      gapIndex = null;
-      InvalidateVisual();
+      return;
     }
+
+    StartSliding();
+    gapIndex = null;
+    InvalidateVisual();
   }
 
   /// <inheritdoc />
@@ -489,11 +493,13 @@ public sealed class MapTabBar : Control
   // Tabs ease from where they're drawn now to their new spots, after the change about to be made.
   private void StartSliding()
   {
-    if (!slideTimer.IsEnabled)
+    if (slideTimer.IsEnabled)
     {
-      slide.Seed(drawnLefts);
-      slideTimer.Start();
+      return;
     }
+
+    slide.Seed(drawnLefts);
+    slideTimer.Start();
   }
 
   private void OnSlideTick(object? sender, EventArgs args)

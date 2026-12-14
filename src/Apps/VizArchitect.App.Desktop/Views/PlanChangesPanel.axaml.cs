@@ -80,10 +80,12 @@ public partial class PlanChangesPanel : UserControl
 
     Point position = args.GetPosition(TopLevel.GetTopLevel(this));
     double draggedBy = position.X - dragStart.Value.X;
-    if (DataContext is PlanChangesViewModel changes)
+    if (DataContext is not PlanChangesViewModel changes)
     {
-      changes.Width = Math.Clamp(widthAtDragStart + draggedBy, NarrowestWidth, WidestWidth);
+      return;
     }
+
+    changes.Width = Math.Clamp(widthAtDragStart + draggedBy, NarrowestWidth, WidestWidth);
   }
 
   private void OnGripReleased(object? sender, PointerReleasedEventArgs args)
