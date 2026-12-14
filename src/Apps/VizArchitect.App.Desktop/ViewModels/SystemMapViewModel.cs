@@ -334,6 +334,7 @@ public partial class SystemMapViewModel : ObservableObject
     List<(MapPlace Place, LevelViewState State)> levels = KeptLevels()
       .Select(keptLevel => (PlaceOf(keptLevel), keptLevel.ViewStateCopy()))
       .ToList();
+
     return new MapViewState(
       ShowsPlatformLibraries,
       ShowsExternalPackages,
