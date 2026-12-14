@@ -43,7 +43,8 @@ public class FindTests
 
     // Then
     Assert.True(await showing);
-    Assert.Equal("billing", dialogViewModel.Picked?.Name);
+    string? pickedName = dialogViewModel.Picked?.Name;
+    Assert.Equal("billing", pickedName);
     Assert.Equal(OpenWay.NewTabInFront, dialogViewModel.PickedWay);
   }
 
@@ -70,7 +71,8 @@ public class FindTests
     // Then
     Assert.Equal(2, viewModel.Map!.Tabs.Tabs.Count);
     Assert.Same(viewModel.Map.Tabs.Tabs[1], viewModel.Map.Tabs.Active);
-    Assert.Equal("billing", viewModel.Map.Level.Selection.SingleBox?.Key);
+    string? selectedKey = viewModel.Map.Level.Selection.SingleBox?.Key;
+    Assert.Equal("billing", selectedKey);
   }
 
   private static readonly ItemId BillingId = ItemId.Parse("billing");

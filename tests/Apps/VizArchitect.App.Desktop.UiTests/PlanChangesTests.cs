@@ -82,7 +82,8 @@ public class PlanChangesTests
     MainWindow opened = Assert.Single(window.OpenedWindows);
     MainWindowViewModel openedViewModel = (MainWindowViewModel)opened.DataContext!;
     ComponentLevelViewModel level = Assert.IsType<ComponentLevelViewModel>(openedViewModel.Map!.Level);
-    Assert.Equal(ApiId.Value, level.Selection.SingleBox?.Key);
+    string? selectedKey = level.Selection.SingleBox?.Key;
+    Assert.Equal(ApiId.Value, selectedKey);
     Assert.Single(viewModel.Map!.Tabs.Tabs);
   }
 
@@ -108,7 +109,8 @@ public class PlanChangesTests
     Assert.Equal(2, tabs.Tabs.Count);
     Assert.Same(tabs.Tabs[1], tabs.Active);
     ComponentLevelViewModel level = Assert.IsType<ComponentLevelViewModel>(viewModel.Map.Level);
-    Assert.Equal(ApiId.Value, level.Selection.SingleBox?.Key);
+    string? selectedKey = level.Selection.SingleBox?.Key;
+    Assert.Equal(ApiId.Value, selectedKey);
   }
 
   private static readonly ItemId ShopId = ItemId.Parse("shop");

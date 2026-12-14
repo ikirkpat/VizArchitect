@@ -41,7 +41,8 @@ public class BreadcrumbTests
 
     // Then
     Assert.Equal(2, viewModel.Map.Tabs.Tabs.Count);
-    Assert.IsType<SystemLevelViewModel>(CanvasOf(window).Level);
+    MapLevelViewModel? shownLevel = CanvasOf(window).Level;
+    Assert.IsType<SystemLevelViewModel>(shownLevel);
   }
 
   private static readonly ItemId OrdersId = ItemId.Parse("orders");

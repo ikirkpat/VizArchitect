@@ -397,7 +397,8 @@ public class MapNavigationTests
     Assert.NotSame(origin, viewModel.Map.Tabs.Active);
     MapLevelViewModel? shownLevel = CanvasOf(window).Level;
     Assert.IsType<SystemLevelViewModel>(shownLevel);
-    Assert.IsType<ComponentLevelViewModel>(origin.Current?.Level);
+    MapLevelViewModel? originLevel = origin.Current?.Level;
+    Assert.IsType<ComponentLevelViewModel>(originLevel);
   }
 
   private static void WheelAt(MainWindow window, MapCanvas canvas, Point canvasPoint, double steps)

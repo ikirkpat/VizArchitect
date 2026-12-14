@@ -223,7 +223,8 @@ public class ViewMenuTests
 
     // Then
     Assert.True(groupByFolder.IsChecked);
-    Assert.False(window.Title!.StartsWith(WindowText.UnsavedMark, StringComparison.Ordinal));
+    bool isUnsaved = window.Title!.StartsWith(WindowText.UnsavedMark, StringComparison.Ordinal);
+    Assert.False(isUnsaved);
   }
 
   [AvaloniaFact]

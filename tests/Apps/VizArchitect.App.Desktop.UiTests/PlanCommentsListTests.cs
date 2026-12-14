@@ -30,7 +30,9 @@ public class PlanCommentsListTests
     Settle(window, () => openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId)));
     Settle(window, () => openSystem.RaiseNotesChanged(first.Thread));
     Settle(window, () => viewModel.Map!.OpenComponent(OrdersId));
-    Button row = Assert.Single(RowButtons(CommentsListOf(window)));
+    PlanCommentsList commentsList = CommentsListOf(window);
+    List<Button> rows = RowButtons(commentsList);
+    Button row = Assert.Single(rows);
     Point center = MapWindowDriver.CenterOf(row, window);
 
     // When
@@ -43,7 +45,8 @@ public class PlanCommentsListTests
     Assert.Equal(2, tabs.Tabs.Count);
     Assert.Same(tabs.Tabs[1], tabs.Active);
     Assert.IsType<SystemLevelViewModel>(viewModel.Map.Level);
-    Assert.True(viewModel.Map.Level.Selection.Contains(OrdersId.Value));
+    bool isOrdersSelected = viewModel.Map.Level.Selection.Contains(OrdersId.Value);
+    Assert.True(isOrdersSelected);
   }
 
   private static readonly ItemId ShopId = ItemId.Parse("shop");

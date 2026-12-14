@@ -21,9 +21,10 @@ public class TabTests
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
     MapCanvas canvas = MapWindowDriver.CanvasOf(window);
     viewModel.Map!.Level.Select(MapWindowDriver.BillingId.Value);
+    RawInputModifiers commandKey = MapWindowDriver.CommandKey();
 
     // When
-    MapWindowDriver.DoubleClickBox(window, canvas, MapWindowDriver.OrdersId.Value, MapWindowDriver.CommandKey());
+    MapWindowDriver.DoubleClickBox(window, canvas, MapWindowDriver.OrdersId.Value, commandKey);
 
     // Then
     MapTabsViewModel tabs = viewModel.Map.Tabs;
@@ -62,9 +63,10 @@ public class TabTests
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
     viewModel.Map!.Level.Select(MapWindowDriver.OrdersId.Value);
+    RawInputModifiers commandKey = MapWindowDriver.CommandKey();
 
     // When
-    window.KeyPress(Key.T, MapWindowDriver.CommandKey(), PhysicalKey.T, "t");
+    window.KeyPress(Key.T, commandKey, PhysicalKey.T, "t");
     Dispatcher.UIThread.RunJobs();
 
     // Then
@@ -80,9 +82,10 @@ public class TabTests
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
     viewModel.Map!.Level.Selection.Clear();
+    RawInputModifiers commandKey = MapWindowDriver.CommandKey();
 
     // When
-    window.KeyPress(Key.T, MapWindowDriver.CommandKey(), PhysicalKey.T, "t");
+    window.KeyPress(Key.T, commandKey, PhysicalKey.T, "t");
     Dispatcher.UIThread.RunJobs();
 
     // Then
@@ -137,9 +140,10 @@ public class TabTests
     MapPlace ordersPlace = MapPlace.ForComponent(MapWindowDriver.OrdersId);
     viewModel.Map!.Navigator.Open(ordersPlace, OpenWay.NewTabBehind);
     window.UpdateLayout();
+    RawInputModifiers commandKey = MapWindowDriver.CommandKey();
 
     // When
-    MapWindowDriver.DoubleClickBox(window, canvas, MapWindowDriver.OrdersId.Value, MapWindowDriver.CommandKey());
+    MapWindowDriver.DoubleClickBox(window, canvas, MapWindowDriver.OrdersId.Value, commandKey);
 
     // Then
     MapTabsViewModel tabs = viewModel.Map.Tabs;
@@ -154,9 +158,10 @@ public class TabTests
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
     MapTabViewModel first = viewModel.Map!.Tabs.Active;
     viewModel.Map.Navigator.Open(MapPlace.World, OpenWay.NewTabInFront);
+    RawInputModifiers commandKey = MapWindowDriver.CommandKey();
 
     // When
-    window.KeyPress(Key.W, MapWindowDriver.CommandKey(), PhysicalKey.W, "w");
+    window.KeyPress(Key.W, commandKey, PhysicalKey.W, "w");
     Dispatcher.UIThread.RunJobs();
 
     // Then

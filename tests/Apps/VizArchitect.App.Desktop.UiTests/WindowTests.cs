@@ -41,9 +41,12 @@ public class WindowTests
     Assert.False(openedViewModel.IsPrimary);
     ComponentLevelViewModel openedLevel = Assert.IsType<ComponentLevelViewModel>(openedViewModel.Map!.Level);
     Assert.Equal(MapWindowDriver.OrdersId, openedLevel.ComponentId);
-    Assert.False(opened.FindControl<MenuItem>(MainWindow.FileMenuName)!.IsVisible);
-    Assert.False(opened.FindControl<MenuItem>(MainWindow.EditMenuName)!.IsVisible);
-    Assert.True(window.FindControl<MenuItem>(MainWindow.FileMenuName)!.IsVisible);
+    MenuItem openedFileMenu = opened.FindControl<MenuItem>(MainWindow.FileMenuName)!;
+    MenuItem openedEditMenu = opened.FindControl<MenuItem>(MainWindow.EditMenuName)!;
+    MenuItem primaryFileMenu = window.FindControl<MenuItem>(MainWindow.FileMenuName)!;
+    Assert.False(openedFileMenu.IsVisible);
+    Assert.False(openedEditMenu.IsVisible);
+    Assert.True(primaryFileMenu.IsVisible);
     Assert.IsType<SystemLevelViewModel>(viewModel.Map!.Level);
     Assert.Single(viewModel.Map.Tabs.Tabs);
   }
@@ -96,9 +99,10 @@ public class WindowTests
     Dispatcher.UIThread.RunJobs();
     MainWindow opened = Assert.Single(window.OpenedWindows);
     dialogs.AnswerFolderToSave(SystemFolder);
+    RawInputModifiers commandKey = MapWindowDriver.CommandKey();
 
     // When
-    opened.KeyPress(Key.S, MapWindowDriver.CommandKey(), PhysicalKey.S, "s");
+    opened.KeyPress(Key.S, commandKey, PhysicalKey.S, "s");
     Dispatcher.UIThread.RunJobs();
 
     // Then
@@ -120,16 +124,18 @@ public class WindowTests
       find.Pick(find.Results[0], OpenWay.NewWindow);
       return true;
     });
+    RawInputModifiers commandKey = MapWindowDriver.CommandKey();
 
     // When
-    window.KeyPress(Key.F, MapWindowDriver.CommandKey(), PhysicalKey.F, "f");
+    window.KeyPress(Key.F, commandKey, PhysicalKey.F, "f");
     Dispatcher.UIThread.RunJobs();
 
     // Then
     MainWindow opened = Assert.Single(window.OpenedWindows);
     MapLevelViewModel level = ((MainWindowViewModel)opened.DataContext!).Map!.Level;
     Assert.IsType<SystemLevelViewModel>(level);
-    Assert.Equal(MapWindowDriver.BillingId.Value, level.Selection.SingleBox?.Key);
+    string? selectedKey = level.Selection.SingleBox?.Key;
+    Assert.Equal(MapWindowDriver.BillingId.Value, selectedKey);
     Assert.Single(viewModel.Map.Tabs.Tabs);
   }
 
@@ -261,9 +267,10 @@ public class WindowTests
     viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
     Dispatcher.UIThread.RunJobs();
     MainWindow opened = Assert.Single(window.OpenedWindows);
+    RawInputModifiers commandKey = MapWindowDriver.CommandKey();
 
     // When
-    opened.KeyPress(Key.W, MapWindowDriver.CommandKey(), PhysicalKey.W, "w");
+    opened.KeyPress(Key.W, commandKey, PhysicalKey.W, "w");
     Dispatcher.UIThread.RunJobs();
 
     // Then
@@ -373,7 +380,8 @@ public class WindowTests
 
     // Then
     Assert.True(secondary.Map!.PlanChanges.IsShown);
-    Assert.True(opened.FindControl<MenuItem>(MainWindow.DiffsOnlyMenuItemName)!.IsVisible);
+    MenuItem diffsOnly = opened.FindControl<MenuItem>(MainWindow.DiffsOnlyMenuItemName)!;
+    Assert.True(diffsOnly.IsVisible);
   }
 
   [AvaloniaFact]
