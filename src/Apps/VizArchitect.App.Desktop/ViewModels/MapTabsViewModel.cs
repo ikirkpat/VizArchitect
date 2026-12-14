@@ -88,8 +88,7 @@ public partial class MapTabsViewModel : ObservableObject
 
     if (tab == Active)
     {
-      int neighbour = index + 1 < Tabs.Count ? index + 1 : index - 1;
-      Activate(Tabs[neighbour]);
+      ActivateNeighbourOf(index);
     }
 
     Tabs.RemoveAt(index);
@@ -138,8 +137,7 @@ public partial class MapTabsViewModel : ObservableObject
     int index = Tabs.IndexOf(tab);
     if (tab == Active && Tabs.Count > 1)
     {
-      int neighbour = index + 1 < Tabs.Count ? index + 1 : index - 1;
-      Activate(Tabs[neighbour]);
+      ActivateNeighbourOf(index);
     }
 
     Tabs.RemoveAt(index);
@@ -170,5 +168,17 @@ public partial class MapTabsViewModel : ObservableObject
     {
       Tabs.Remove(tab);
     }
+  }
+
+  // Shows the right neighbour of the tab at an index, or its left one at the end of the row.
+  private void ActivateNeighbourOf(int index)
+  {
+    int neighbour = index - 1;
+    if (index + 1 < Tabs.Count)
+    {
+      neighbour = index + 1;
+    }
+
+    Activate(Tabs[neighbour]);
   }
 }
