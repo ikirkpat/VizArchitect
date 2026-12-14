@@ -362,17 +362,33 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// Opens a box's item to show the level below it, if it has one, the way the request says. Run
   /// by a double-click (with or without the command key), a middle-click and the box menu's opens.
   /// </summary>
-  public IRelayCommand<BoxOpenRequest?> OpenBoxCommand => openBox ??= new RelayCommand<BoxOpenRequest?>(
-    request => OpenBox(request?.Box, request?.Way ?? OpenWay.InPlace),
-    request => CanOpenBox(request?.Box));
+  public IRelayCommand<BoxOpenRequest?> OpenBoxCommand
+  {
+    get
+    {
+      openBox ??= new RelayCommand<BoxOpenRequest?>(
+        request => OpenBox(request?.Box, request?.Way ?? OpenWay.InPlace),
+        request => CanOpenBox(request?.Box));
+
+      return openBox;
+    }
+  }
 
   /// <summary>
   /// Opens the one selected box's item in a new tab in front, as the box menu's Open in New Tab
   /// does.
   /// </summary>
-  public IRelayCommand OpenSelectedInNewTabCommand => openSelectedInNewTab ??= new RelayCommand(
-    () => OpenBox(Selection.SingleBox, OpenWay.NewTabInFront),
-    () => CanOpenBox(Selection.SingleBox));
+  public IRelayCommand OpenSelectedInNewTabCommand
+  {
+    get
+    {
+      openSelectedInNewTab ??= new RelayCommand(
+        () => OpenBox(Selection.SingleBox, OpenWay.NewTabInFront),
+        () => CanOpenBox(Selection.SingleBox));
+
+      return openSelectedInNewTab;
+    }
+  }
 
   /// <summary>
   /// The box menu's Open in New Tab, which goes right after its Open.
@@ -382,9 +398,17 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// <summary>
   /// Opens the one selected box's item in a new window, from the box menu.
   /// </summary>
-  public IRelayCommand SplitSelectedToNewWindowCommand => splitSelectedToNewWindow ??= new RelayCommand(
-    () => OpenBox(Selection.SingleBox, OpenWay.NewWindow),
-    () => CanOpenBox(Selection.SingleBox));
+  public IRelayCommand SplitSelectedToNewWindowCommand
+  {
+    get
+    {
+      splitSelectedToNewWindow ??= new RelayCommand(
+        () => OpenBox(Selection.SingleBox, OpenWay.NewWindow),
+        () => CanOpenBox(Selection.SingleBox));
+
+      return splitSelectedToNewWindow;
+    }
+  }
 
   /// <summary>
   /// The box menu's Split to New Window, which goes right after its Open in New Tab.
