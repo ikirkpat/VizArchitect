@@ -941,6 +941,28 @@ public class CodeLevelViewModelTests
   }
 
   [Fact]
+  public void Reload_WhileDiffsOnlyAndPrimarilyNodes_HidesBoxesMarkedOutsidePrimaryDiffs()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    OpenAPlan(openSystem);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+    CodeBoxDto cart = Box("T:Shop.Cart", "Cart", "«class»", CodeNodeKind.Type);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(order, cart));
+    openSystem.OutsidePrimaryDiffs.Add(cart.Ref);
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    level.IsDiffsOnly = true;
+    List<string> namesBefore = level.Boxes.Select(box => box.Name).ToList();
+
+    // When
+    level.IsPrimarilyNodes = true;
+
+    // Then
+    Assert.Equal(new[] { "Cart", "Order" }, namesBefore.Order());
+    Assert.Equal(new[] { "Order" }, level.Boxes.Select(box => box.Name));
+  }
+
+  [Fact]
   public void Changed_WhileDiffsOnly_HidesAndShowsBoxesByTheNewMarks()
   {
     // Given

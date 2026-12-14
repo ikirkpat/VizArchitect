@@ -34,6 +34,8 @@ public partial class MainWindowViewModel : ObservableObject
   [NotifyPropertyChangedFor(nameof(IsGroupedByFolder))]
   [NotifyPropertyChangedFor(nameof(IsDiffsOnly))]
   [NotifyCanExecuteChangedFor(nameof(ToggleDiffsOnlyCommand))]
+  [NotifyPropertyChangedFor(nameof(IsPrimarilyNodes))]
+  [NotifyCanExecuteChangedFor(nameof(TogglePrimarilyNodesCommand))]
   [NotifyCanExecuteChangedFor(nameof(ShowTabCommand))]
   [NotifyCanExecuteChangedFor(nameof(NewTabCommand))]
   [NotifyCanExecuteChangedFor(nameof(AddTabCommand))]
@@ -94,9 +96,16 @@ public partial class MainWindowViewModel : ObservableObject
   public bool IsShowingOtherBuildUnits => Map?.ShowsOtherBuildUnits == true;
 
   /// <summary>
-  /// Whether every level hides the boxes outside the open plan's diffs: View → Diffs Only is checked.
+  /// Whether every level hides the boxes outside the open plan's diffs: View → Diffs → Show Only
+  /// Diffs is checked.
   /// </summary>
   public bool IsDiffsOnly => Map?.IsDiffsOnly == true;
+
+  /// <summary>
+  /// Whether Show Only Diffs also hides the unchanged targets of changed lines: View → Diffs →
+  /// Primarily Nodes is checked.
+  /// </summary>
+  public bool IsPrimarilyNodes => Map?.IsPrimarilyNodes == true;
 
   /// <summary>Whether boxes are laid out top to bottom: View → Layout → Top to Bottom is checked.</summary>
   public bool IsLayingOutTopToBottom => Map?.LayoutOrientation == LayoutOrientation.TopToBottom;
@@ -287,9 +296,14 @@ public partial class MainWindowViewModel : ObservableObject
     OnPropertyChanged(nameof(IsShowingOtherBuildUnits));
   }
 
-  // View → Diffs Only: screen state only, never saved. The item shows only while a plan is open.
+  // View → Diffs → Show Only Diffs: screen state only, never saved. The Diffs submenu shows only
+  // while a plan is open.
   [RelayCommand(CanExecute = nameof(HasOpenSystem))]
   private void ToggleDiffsOnly() => Map!.ToggleDiffsOnly();
+
+  // View → Diffs → Primarily Nodes: screen state only, never saved.
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private void TogglePrimarilyNodes() => Map!.TogglePrimarilyNodes();
 
   /// <summary>
   /// Shows a system just opened on a new map of this window's own, closing the map shown before.
@@ -331,6 +345,11 @@ public partial class MainWindowViewModel : ObservableObject
     if (args.PropertyName == nameof(SystemMapViewModel.IsDiffsOnly))
     {
       OnPropertyChanged(nameof(IsDiffsOnly));
+    }
+
+    if (args.PropertyName == nameof(SystemMapViewModel.IsPrimarilyNodes))
+    {
+      OnPropertyChanged(nameof(IsPrimarilyNodes));
     }
   }
 }

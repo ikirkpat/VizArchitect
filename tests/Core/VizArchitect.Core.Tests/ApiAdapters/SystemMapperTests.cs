@@ -59,6 +59,32 @@ public class SystemMapperTests
   }
 
   [Fact]
+  public void ToDto_UnderAPlan_MarksTheTargetOfAPlannedLinkOutsidePrimaryDiffs()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddExternalSystem(ItemId.Parse("bank"), "Bank", null);
+    Integration callsBank = new Integration(
+      LinkEnd.ForSystem(ItemId.Parse("shop")),
+      IntegrationCatalog.SystemDependencyId,
+      LinkEnd.ForExternalSystem(ItemId.Parse("bank")),
+      IntegrationCatalog.SystemDependencyTargetId,
+      IntegrationCatalog.CallsOutToId);
+
+    PlanEntry addLink = PlanEntry.For(Core.Planning.PlanItemRef.ForLink(callsBank), PlanEntryChange.Added, Fields());
+    PlannedSystem planned = OverlayMerge.Build(system, PlanWith(addLink));
+
+    // When
+    SystemDto dto = SystemMapper.ToDto(planned.Shown, NoMarks, NoLanguages, planned);
+
+    // Then
+    ExternalSystemDto bank = Assert.Single(dto.ExternalSystems);
+    Assert.False(bank.IsOutsideDiffs);
+    Assert.True(bank.IsOutsidePrimaryDiffs);
+    Assert.False(dto.IsOutsidePrimaryDiffs);
+  }
+
+  [Fact]
   public void ToDto_UnderAPlan_MarksExternalSystemsOutsideTheDiffs()
   {
     // Given

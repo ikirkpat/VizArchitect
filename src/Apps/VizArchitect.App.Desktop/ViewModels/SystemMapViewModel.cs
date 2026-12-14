@@ -47,6 +47,9 @@ public partial class SystemMapViewModel : ObservableObject
   [ObservableProperty]
   private bool isDiffsOnly;
 
+  [ObservableProperty]
+  private bool isPrimarilyNodes;
+
   /// <summary>
   /// How build units' code is grouped on this window's map: by namespace or by folder. It starts
   /// at the system's starting grouping and is never saved.
@@ -397,6 +400,7 @@ public partial class SystemMapViewModel : ObservableObject
       ShowsExternalPackages,
       ShowsOtherBuildUnits,
       IsDiffsOnly,
+      IsPrimarilyNodes,
       LayoutOrientation,
       hiddenLabelPatterns,
       Grouping,
@@ -417,6 +421,7 @@ public partial class SystemMapViewModel : ObservableObject
     ShowsExternalPackages = state.ShowsExternalPackages;
     ShowsOtherBuildUnits = state.ShowsOtherBuildUnits;
     IsDiffsOnly = state.IsDiffsOnly;
+    IsPrimarilyNodes = state.IsPrimarilyNodes;
     LayoutOrientation = state.LayoutOrientation;
 
     foreach (LabelToggleViewModel toggle in LabelToggles)
@@ -532,6 +537,7 @@ public partial class SystemMapViewModel : ObservableObject
 
     componentLevel = new ComponentLevelViewModel(OpenSystem, componentId, dialogs, GenerateCode, OpenCode, ShowOptions, openInEditor, Activity);
     componentLevel.IsDiffsOnly = IsDiffsOnly;
+    componentLevel.IsPrimarilyNodes = IsPrimarilyNodes;
     componentLevel.CutNode = CutNode;
     componentLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
     componentLevel.OpenElsewhere = OpenElsewhere;
@@ -554,6 +560,7 @@ public partial class SystemMapViewModel : ObservableObject
     codeLevel = new CodeLevelViewModel(OpenSystem, scope, dialogs, OpenCode, GenerateCode, ShowOptions, openInEditor, Activity, OpenFlowLevel, moveMenu);
     codeLevel.PropertyChanged += OnCodeLevelPropertyChanged;
     codeLevel.IsDiffsOnly = IsDiffsOnly;
+    codeLevel.IsPrimarilyNodes = IsPrimarilyNodes;
     codeLevel.CutNode = CutNode;
     codeLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
     codeLevel.OpenElsewhere = OpenElsewhere;
@@ -571,6 +578,7 @@ public partial class SystemMapViewModel : ObservableObject
     flowLevel = new MethodFlowLevelViewModel(OpenSystem, member, dialogs, ShowOptions, openInEditor, Activity, OpenCode);
     flowLevel.PropertyChanged += OnFlowLevelPropertyChanged;
     flowLevel.IsDiffsOnly = IsDiffsOnly;
+    flowLevel.IsPrimarilyNodes = IsPrimarilyNodes;
     flowLevel.CutNode = CutNode;
     flowLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
     flowLevel.OpenElsewhere = OpenElsewhere;
@@ -594,9 +602,16 @@ public partial class SystemMapViewModel : ObservableObject
   }
 
   /// <summary>
-  /// View → Diffs Only: turns it on, or off, on every level kept. Screen state, never saved.
+  /// View → Diffs → Show Only Diffs: turns it on, or off, on every level kept. Screen state, never
+  /// saved.
   /// </summary>
   public void ToggleDiffsOnly() => IsDiffsOnly = !IsDiffsOnly;
+
+  /// <summary>
+  /// View → Diffs → Primarily Nodes: turns it on, or off, on every level kept. It stays as it is
+  /// when the plan closes. Screen state, never saved.
+  /// </summary>
+  public void TogglePrimarilyNodes() => IsPrimarilyNodes = !IsPrimarilyNodes;
 
   /// <summary>
   /// Turns Diffs Only off on every level kept, such as when the plan closes.
@@ -1164,6 +1179,15 @@ public partial class SystemMapViewModel : ObservableObject
     foreach (MapLevelViewModel keptLevel in KeptLevels())
     {
       keptLevel.IsDiffsOnly = value;
+    }
+  }
+
+  // Primarily Nodes is set on every level kept; a level made later takes it when it's made.
+  partial void OnIsPrimarilyNodesChanged(bool value)
+  {
+    foreach (MapLevelViewModel keptLevel in KeptLevels())
+    {
+      keptLevel.IsPrimarilyNodes = value;
     }
   }
 

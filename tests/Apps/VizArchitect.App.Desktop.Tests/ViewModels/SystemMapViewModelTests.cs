@@ -256,6 +256,23 @@ public class SystemMapViewModelTests
   }
 
   [Fact]
+  public void ApplyViewState_CopiesPrimarilyNodes()
+  {
+    // Given
+    SystemMapViewModel source = MapWithOrdersAndBilling(out _, out _);
+    source.TogglePrimarilyNodes();
+    SystemMapViewModel copy = new SystemMapViewModel(source.OpenSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    MapViewState viewState = source.ViewStateCopy();
+
+    // When
+    copy.ApplyViewState(viewState);
+
+    // Then
+    Assert.True(copy.IsPrimarilyNodes);
+    Assert.True(copy.Level.IsPrimarilyNodes);
+  }
+
+  [Fact]
   public void ApplyViewState_CopiesChangeListWidthCollapsedAndHidden()
   {
     // Given
@@ -1746,6 +1763,47 @@ public class SystemMapViewModelTests
     Assert.True(systemLevel.IsDiffsOnly);
     Assert.True(componentLevel.IsDiffsOnly);
     Assert.True(codeLevel.IsDiffsOnly);
+  }
+
+  [Fact]
+  public void TogglePrimarilyNodes_SetsItOnEveryKeptLevelAndNewOnes()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    MapLevelViewModel systemLevel = map.Level;
+    map.OpenComponent(ApiRef.ComponentId);
+    MapLevelViewModel componentLevel = map.Level;
+    bool isOnAtFirst = map.IsPrimarilyNodes;
+
+    // When
+    map.TogglePrimarilyNodes();
+    map.OpenCode(ApiScope());
+    MapLevelViewModel codeLevel = map.Level;
+
+    // Then
+    Assert.False(isOnAtFirst);
+    Assert.True(map.IsPrimarilyNodes);
+    Assert.True(systemLevel.IsPrimarilyNodes);
+    Assert.True(componentLevel.IsPrimarilyNodes);
+    Assert.True(codeLevel.IsPrimarilyNodes);
+  }
+
+  [Fact]
+  public void ClosePlan_WhilePrimarilyNodes_KeepsItOn()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    OpenPlans(openSystem, "add-payments");
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.TogglePrimarilyNodes();
+
+    // When
+    openSystem.ClosePlan();
+
+    // Then
+    Assert.True(map.IsPrimarilyNodes);
+    Assert.True(map.Level.IsPrimarilyNodes);
   }
 
   [Fact]

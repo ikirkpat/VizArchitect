@@ -437,6 +437,33 @@ public class SystemLevelViewModelTests
   }
 
   [Fact]
+  public void Reload_UnderAPlan_TakesIsOutsidePrimaryDiffsFromTheCodeMapBox()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystem();
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId billingId = ItemId.Parse("billing");
+    openSystem.AddComponent(ordersId, "Orders", null);
+    openSystem.AddComponent(billingId, "Billing", null);
+    CodeBoxRef orders = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(ordersId));
+    CodeBoxRef billing = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(billingId));
+    CodeBoxDto ordersBox = new CodeBoxDto(orders, "Orders", "«component»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeBoxDto billingBox = new CodeBoxDto(billing, "Billing", "«component»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForSystem(), new CodeMapDto(new[] { ordersBox, billingBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    ItemId planId = ItemId.Parse("tidy");
+    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
+    openSystem.OutsidePrimaryDiffs.Add(billing);
+
+    // When
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing, new MapActivity(new InlineBackgroundRunner()));
+
+    // Then
+    Assert.True(level.Boxes.Single(box => box.Id == billingId).IsOutsidePrimaryDiffs);
+    Assert.False(level.Boxes.Single(box => box.Id == ordersId).IsOutsidePrimaryDiffs);
+  }
+
+  [Fact]
   public void Reload_UnderAPlan_TakesIsOutsideDiffsFromTheCodeMapBox()
   {
     // Given

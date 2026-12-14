@@ -1161,6 +1161,48 @@ public class OpenSystemApiPlanTests
   }
 
   [Fact]
+  public void CodeMapFor_UnderAPlan_MarksAnUnchangedTargetOutsidePrimaryDiffs()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithAChainOfBuildUnits();
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    IntegrationRef apiUsesDomain = SystemMapper.ToRef(PackageReference(ApiId, ItemId.Parse("domain")));
+    api.RemoveIntegration(apiUsesDomain);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForComponent(Orders), Array.Empty<CodeBoxRef>(), false);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    CodeBoxDto domain = map.Boxes.Single(box => box.Name == "Domain");
+    CodeBoxDto ordersApi = map.Boxes.Single(box => box.Name == "Orders API");
+    Assert.False(domain.IsOutsideDiffs);
+    Assert.True(domain.IsOutsidePrimaryDiffs);
+    Assert.False(ordersApi.IsOutsidePrimaryDiffs);
+  }
+
+  [Fact]
+  public void MethodFlowFor_UnderAPlan_MarksPrimaryDiffsLikeDiffs()
+  {
+    // Given
+    OpenSystemApi api = NewApi(OpenSystemOn(ShopWhereSaveUsesLoad()));
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.AddFlowStep(new FlowStepDraft(RunBox, FlowNodeKind.Exit, null, "return", null, new FlowPlace(null, 0, "1")));
+    MethodFlowRequest request = new MethodFlowRequest(RunBox, Array.Empty<string>(), Array.Empty<string>(), true, false);
+
+    // When
+    MethodFlowDto flow = api.MethodFlowFor(request);
+
+    // Then
+    List<FlowNodeDto> steps = flow.Root.Branches.SelectMany(branch => branch.Nodes).ToList();
+    FlowNodeDto saveUse = steps.Single(node => node.Box == SaveBox);
+    FlowNodeDto plannedExit = steps.Single(node => node.PlanStatus?.Statuses.Contains(PlanStatus.New) == true);
+    Assert.True(saveUse.IsOutsidePrimaryDiffs);
+    Assert.False(plannedExit.IsOutsidePrimaryDiffs);
+  }
+
+  [Fact]
   public void CodeMapFor_DiffsOnlyWithNoPlanOpen_IsRefused()
   {
     // Given

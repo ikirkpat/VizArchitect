@@ -23,6 +23,7 @@ namespace VizArchitect.Core.Api;
 /// <param name="StepKind">For a step, the kind a plan edits it as, which can differ from <paramref name="Kind"/>: a member use drawn as a decision over implementations or as an arrow back; null for nodes that aren't steps.</param>
 /// <param name="IsOutsideDiffs">With a plan open, whether Diffs Only would hide it.</param>
 /// <param name="HasLeftOutNeighbors">In a diffs-only read, whether a line joins it to a node that was left out.</param>
+/// <param name="IsOutsidePrimaryDiffs">With a plan open, whether Diffs Only would hide it with Primarily Nodes on.</param>
 public sealed record FlowNodeDto(
   string Path,
   string CopyKey,
@@ -40,4 +41,5 @@ public sealed record FlowNodeDto(
   FlowStepRef? Step,
   FlowNodeKind? StepKind = null,
   bool IsOutsideDiffs = false,
-  bool HasLeftOutNeighbors = false);
+  bool HasLeftOutNeighbors = false,
+  bool IsOutsidePrimaryDiffs = false);

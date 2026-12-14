@@ -24,6 +24,7 @@ namespace VizArchitect.Core.Api;
 /// </param>
 /// <param name="PlanStatus">What the open plan does to it; null with no plan open.</param>
 /// <param name="IsOutsideDiffs">With a plan open, whether Diffs Only would hide its box on the world level.</param>
+/// <param name="IsOutsidePrimaryDiffs">With a plan open, whether Diffs Only would hide its box on the world level with Primarily Nodes on.</param>
 public sealed record SystemDto(
   ItemId Id,
   string Name,
@@ -37,4 +38,5 @@ public sealed record SystemDto(
   IReadOnlyList<PackageGroupDto> PackageGroups,
   CodeGrouping StartingGrouping,
   PlanStatusDto? PlanStatus = null,
-  bool IsOutsideDiffs = false);
+  bool IsOutsideDiffs = false,
+  bool IsOutsidePrimaryDiffs = false);

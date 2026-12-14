@@ -5,7 +5,7 @@ namespace VizArchitect.App.Fakes;
 
 /// <summary>
 /// The Diffs Only marks of the fake: a test names the boxes, flow nodes and systems Core would mark
-/// outside the open plan's diffs, and the map reads and <see cref="Current"/> carry those marks while
+/// outside the open plan's diffs (and outside them with Primarily Nodes on), and the map reads and <see cref="Current"/> carry those marks while
 /// a plan is open.
 /// </summary>
 public sealed partial class FakeOpenSystem
@@ -21,6 +21,15 @@ public sealed partial class FakeOpenSystem
 
   /// <summary>The system and external systems, by ID, Core would mark outside the open plan's diffs.</summary>
   public HashSet<ItemId> OutsideDiffsSystems { get; } = new HashSet<ItemId>();
+
+  /// <summary>The code boxes Core would mark outside the open plan's diffs with Primarily Nodes on.</summary>
+  public HashSet<CodeBoxRef> OutsidePrimaryDiffs { get; } = new HashSet<CodeBoxRef>();
+
+  /// <summary>The method flow nodes, by path, Core would mark outside the open plan's diffs with Primarily Nodes on.</summary>
+  public HashSet<string> OutsidePrimaryDiffsFlowPaths { get; } = new HashSet<string>();
+
+  /// <summary>The system and external systems, by ID, Core would mark outside the open plan's diffs with Primarily Nodes on.</summary>
+  public HashSet<ItemId> OutsidePrimaryDiffsSystems { get; } = new HashSet<ItemId>();
 
   // Refuses a diffs-only read with no plan open, as Core does.
   private void RequirePlanForDiffsOnly(bool isDiffsOnly)
@@ -72,7 +81,17 @@ public sealed partial class FakeOpenSystem
 
       List<CodeBoxDto> children = MarkedBoxes(box.Children, isDiffsOnly, neighbourRefs);
       bool hasLeftOutNeighbors = isDiffsOnly && neighbourRefs.Contains(box.Ref);
-      marked.Add(box with { Children = children, IsOutsideDiffs = isOutside, HasLeftOutNeighbors = hasLeftOutNeighbors });
+      bool isOutsidePrimary = OutsidePrimaryDiffs.Contains(box.Ref);
+
+      CodeBoxDto markedBox = box with
+      {
+        Children = children,
+        IsOutsideDiffs = isOutside,
+        HasLeftOutNeighbors = hasLeftOutNeighbors,
+        IsOutsidePrimaryDiffs = isOutsidePrimary,
+      };
+
+      marked.Add(markedBox);
     }
 
     return marked;
@@ -112,7 +131,15 @@ public sealed partial class FakeOpenSystem
     }
 
     bool isOutside = OutsideDiffsFlowPaths.Contains(node.Path);
-    return node with { Branches = branches, IsOutsideDiffs = isOutside, HasLeftOutNeighbors = hasLeftOutNeighbors };
+    bool isOutsidePrimary = OutsidePrimaryDiffsFlowPaths.Contains(node.Path);
+
+    return node with
+    {
+      Branches = branches,
+      IsOutsideDiffs = isOutside,
+      HasLeftOutNeighbors = hasLeftOutNeighbors,
+      IsOutsidePrimaryDiffs = isOutsidePrimary,
+    };
   }
 
   // The system with its own and its external systems' marks.
@@ -120,9 +147,17 @@ public sealed partial class FakeOpenSystem
   {
     bool isPlanOpen = OpenPlanId is not null;
     List<ExternalSystemDto> externalSystems = system.ExternalSystems
-      .Select(external => external with { IsOutsideDiffs = isPlanOpen && OutsideDiffsSystems.Contains(external.Id) })
+      .Select(external => WithDiffMarks(external, isPlanOpen))
       .ToList();
     bool isSystemOutside = isPlanOpen && OutsideDiffsSystems.Contains(system.Id);
-    return system with { ExternalSystems = externalSystems, IsOutsideDiffs = isSystemOutside };
+    bool isSystemOutsidePrimary = isPlanOpen && OutsidePrimaryDiffsSystems.Contains(system.Id);
+    return system with { ExternalSystems = externalSystems, IsOutsideDiffs = isSystemOutside, IsOutsidePrimaryDiffs = isSystemOutsidePrimary };
+  }
+
+  private ExternalSystemDto WithDiffMarks(ExternalSystemDto external, bool isPlanOpen)
+  {
+    bool isOutside = isPlanOpen && OutsideDiffsSystems.Contains(external.Id);
+    bool isOutsidePrimary = isPlanOpen && OutsidePrimaryDiffsSystems.Contains(external.Id);
+    return external with { IsOutsideDiffs = isOutside, IsOutsidePrimaryDiffs = isOutsidePrimary };
   }
 }

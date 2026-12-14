@@ -179,6 +179,55 @@ public class DiffFocusTests
   }
 
   [Fact]
+  public void ForCodeMap_UnchangedTargetOfAChangedLine_IsOutsidePrimary()
+  {
+    // Given
+    CodeMapBox changed = Box("Changed", Modified);
+    CodeMapBox target = Box("Target", PlanStatusSet.Unchanged);
+    CodeMap map = Map(new[] { changed, target }, new[] { ChangedLine(changed, target) });
+
+    // When
+    DiffFocusResult<CodeBoxKey> focus = DiffFocus.ForCodeMap(map);
+
+    // Then
+    Assert.False(focus.IsOutside(target.Key));
+    Assert.True(focus.IsOutsidePrimary(target.Key));
+    Assert.False(focus.IsOutsidePrimary(changed.Key));
+  }
+
+  [Fact]
+  public void ForCodeMap_UnchangedSourceOfAChangedLineIntoADiff_StaysInsidePrimary()
+  {
+    // Given
+    CodeMapBox changed = Box("Changed", Modified);
+    CodeMapBox source = Box("Source", PlanStatusSet.Unchanged);
+    CodeMap map = Map(new[] { changed, source }, new[] { ChangedLine(source, changed) });
+
+    // When
+    DiffFocusResult<CodeBoxKey> focus = DiffFocus.ForCodeMap(map);
+
+    // Then
+    Assert.False(focus.IsOutsidePrimary(source.Key));
+  }
+
+  [Fact]
+  public void ForCodeMap_ExpandedBoxHoldingOnlyAnUnchangedTarget_IsOutsidePrimary()
+  {
+    // Given
+    CodeMapBox changed = Box("Changed", Modified);
+    CodeMapBox target = Box("Target", PlanStatusSet.Unchanged);
+    CodeMapBox holder = Box("Holder", PlanStatusSet.Unchanged, target);
+    CodeMap map = Map(new[] { changed, holder }, new[] { ChangedLine(changed, target) });
+
+    // When
+    DiffFocusResult<CodeBoxKey> focus = DiffFocus.ForCodeMap(map);
+
+    // Then
+    Assert.False(focus.IsOutside(holder.Key));
+    Assert.True(focus.IsOutsidePrimary(holder.Key));
+  }
+
+  [Fact]
   public void ForCodeMap_KeptBoxJoinedToAnOutsideBox_HasLeftOutNeighbours()
   {
     // Given
@@ -277,6 +326,22 @@ public class DiffFocusTests
     // Then
     Assert.False(focus.IsOutside(BankId));
     Assert.True(focus.IsOutside(MailId));
+  }
+
+  [Fact]
+  public void ForWorld_ExternalSystemAPlannedLinkFromTheSystemEndsAt_IsOutsidePrimary()
+  {
+    // Given
+    Integration callsBank = CallsOutTo(LinkEnd.ForSystem(ShopId), LinkEnd.ForExternalSystem(BankId));
+    PlanEntry addLink = PlanEntry.For(Core.Planning.PlanItemRef.ForLink(callsBank), PlanEntryChange.Added, Fields());
+    PlannedSystem planned = OverlayMerge.Build(ShopWithBankAndMail(), PlanWith(addLink));
+
+    // When
+    DiffFocusResult<ItemId> focus = DiffFocus.ForWorld(planned.Shown, planned);
+
+    // Then
+    Assert.True(focus.IsOutsidePrimary(BankId));
+    Assert.False(focus.IsOutsidePrimary(ShopId));
   }
 
   [Fact]

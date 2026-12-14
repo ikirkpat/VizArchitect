@@ -33,6 +33,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private List<MapLineViewModel> allLines = new List<MapLineViewModel>();
   private HashSet<string> offScreenKeys = new HashSet<string>();
   private bool isDiffsOnly;
+  private bool isPrimarilyNodes;
   private CodeBoxRef? cutNode;
   private bool isEveryBoxHiddenByDiffsOnly;
   private readonly HashSet<string> connectionsShownTo = new HashSet<string>();
@@ -755,6 +756,29 @@ public abstract partial class MapLevelViewModel : ObservableObject
       }
 
       ReloadWhenShown();
+    }
+  }
+
+  /// <summary>
+  /// Whether View → Diffs → Primarily Nodes is on: while <see cref="IsDiffsOnly"/>, the level
+  /// hides the boxes Core marks outside the primary diffs
+  /// (<see cref="MapBoxViewModel.IsOutsidePrimaryDiffs"/>) instead, which also leaves out the
+  /// unchanged targets of changed lines. Screen state, never saved.
+  /// </summary>
+  public bool IsPrimarilyNodes
+  {
+    get => isPrimarilyNodes;
+    set
+    {
+      if (!SetProperty(ref isPrimarilyNodes, value))
+      {
+        return;
+      }
+
+      if (IsDiffsOnly)
+      {
+        ReloadWhenShown();
+      }
     }
   }
 
@@ -1628,7 +1652,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   // The keys of the boxes Diffs Only hides now, however deep: the ones marked outside the plan's
-  // diffs that weren't brought back by hand. None while it's off.
+  // diffs (the primary diffs, with Primarily Nodes on) that weren't brought back by hand. None
+  // while it's off.
   private HashSet<string> DiffsOnlyHiddenKeysOf(List<MapBoxViewModel> boxes)
   {
     if (!IsDiffsOnly)
@@ -1638,9 +1663,19 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
     return boxes
       .SelectMany(box => box.WithDescendants())
-      .Where(box => box.IsOutsideDiffs && !shownByHand.Contains(box.Key))
+      .Where(box => IsHiddenByDiffsOnly(box) && !shownByHand.Contains(box.Key))
       .Select(box => box.Key)
       .ToHashSet();
+  }
+
+  private bool IsHiddenByDiffsOnly(MapBoxViewModel box)
+  {
+    if (IsPrimarilyNodes)
+    {
+      return box.IsOutsidePrimaryDiffs;
+    }
+
+    return box.IsOutsideDiffs;
   }
 
   // The boxes Diffs Only hides, as Show Hidden lists them, in map order: none already hidden with Hide.

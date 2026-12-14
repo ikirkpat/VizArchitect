@@ -392,6 +392,25 @@ public class AppSessionViewModelPlanTests
   }
 
   [Fact]
+  public async Task TogglePrimarilyNodes_FlipsIsPrimarilyNodes()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, false);
+    openSystem.StartWithPlans(Payments);
+    openSystem.OpenPlanId = PlanId;
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    bool isOnAtFirst = viewModel.Primary.IsPrimarilyNodes;
+
+    // When
+    viewModel.Primary.TogglePrimarilyNodesCommand.Execute(null);
+
+    // Then
+    Assert.False(isOnAtFirst);
+    Assert.True(viewModel.Primary.IsPrimarilyNodes);
+  }
+
+  [Fact]
   public async Task ToggleDiffsOnly_FlipsIsDiffsOnly()
   {
     // Given

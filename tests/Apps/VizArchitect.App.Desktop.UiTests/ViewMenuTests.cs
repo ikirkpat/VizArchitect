@@ -331,7 +331,7 @@ public class ViewMenuTests
   }
 
   [AvaloniaFact]
-  public void DiffsOnly_UnderAPlan_HidesUnchangedBoxesAndTurningItOffBringsThemBack()
+  public void ShowOnlyDiffs_UnderAPlan_HidesUnchangedBoxesAndTurningItOffBringsThemBack()
   {
     // Given
     MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
@@ -347,7 +347,7 @@ public class ViewMenuTests
     openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
     openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
     Dispatcher.UIThread.RunJobs();
-    MenuItem diffsOnly = window.FindControl<MenuItem>(MainWindow.DiffsOnlyMenuItemName)!;
+    MenuItem diffsOnly = window.FindControl<MenuItem>(MainWindow.ShowOnlyDiffsMenuItemName)!;
     MapCanvas canvas = CanvasOf(window);
 
     // When
@@ -359,8 +359,7 @@ public class ViewMenuTests
     Dispatcher.UIThread.RunJobs();
 
     // Then
-    Assert.Equal(WindowText.DiffsOnly, diffsOnly.Header);
-    Assert.True(diffsOnly.IsVisible);
+    Assert.Equal(WindowText.ShowOnlyDiffs, diffsOnly.Header);
     Assert.True(isCheckedWhileOn);
     Assert.Equal(new[] { "api" }, keysWhileOn);
     Assert.False(diffsOnly.IsChecked);
@@ -368,14 +367,15 @@ public class ViewMenuTests
   }
 
   [AvaloniaFact]
-  public void DiffsOnly_IsHiddenWithNoPlanOpenAndClosingThePlanTurnsItOff()
+  public void DiffsSubmenu_IsHiddenWithNoPlanOpenAndClosingThePlanTurnsShowOnlyDiffsOff()
   {
     // Given
     MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
     StartSystemInOrders(window, viewModel, dialogs, Array.Empty<IntegrationDto>(), "api");
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
-    MenuItem diffsOnly = window.FindControl<MenuItem>(MainWindow.DiffsOnlyMenuItemName)!;
-    bool isVisibleWithNoPlan = diffsOnly.IsVisible;
+    MenuItem diffs = window.FindControl<MenuItem>(MainWindow.DiffsMenuItemName)!;
+    MenuItem diffsOnly = window.FindControl<MenuItem>(MainWindow.ShowOnlyDiffsMenuItemName)!;
+    bool isVisibleWithNoPlan = diffs.IsVisible;
     ItemId planId = ItemId.Parse("add-payments");
     openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
     openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
@@ -383,17 +383,57 @@ public class ViewMenuTests
     diffsOnly.Command!.Execute(null);
     Dispatcher.UIThread.RunJobs();
     bool isCheckedUnderThePlan = diffsOnly.IsChecked;
+    bool isVisibleUnderThePlan = diffs.IsVisible;
 
     // When
     openSystem.ClosePlan();
     Dispatcher.UIThread.RunJobs();
 
     // Then
+    Assert.Equal(WindowText.Diffs, diffs.Header);
     Assert.False(isVisibleWithNoPlan);
+    Assert.True(isVisibleUnderThePlan);
     Assert.True(isCheckedUnderThePlan);
-    Assert.False(diffsOnly.IsVisible);
+    Assert.False(diffs.IsVisible);
     Assert.False(diffsOnly.IsChecked);
     Assert.False(viewModel.IsDiffsOnly);
+  }
+
+  [AvaloniaFact]
+  public void PrimarilyNodes_WhileShowingOnlyDiffs_HidesUnchangedTargetsRightAway()
+  {
+    // Given
+    MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
+    StartSystemInOrders(window, viewModel, dialogs, Array.Empty<IntegrationDto>(), "api", "core");
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeBoxRef api = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("api")));
+    CodeBoxRef core = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("core")));
+    CodeBoxDto apiBox = new CodeBoxDto(api, "api", "«build unit»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeBoxDto coreBox = new CodeBoxDto(core, "core", "«build unit»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(new[] { apiBox, coreBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    openSystem.OutsidePrimaryDiffs.Add(core);
+    ItemId planId = ItemId.Parse("add-payments");
+    openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
+    Dispatcher.UIThread.RunJobs();
+    MenuItem showOnlyDiffs = window.FindControl<MenuItem>(MainWindow.ShowOnlyDiffsMenuItemName)!;
+    MenuItem primarilyNodes = window.FindControl<MenuItem>(MainWindow.PrimarilyNodesMenuItemName)!;
+    MapCanvas canvas = CanvasOf(window);
+    showOnlyDiffs.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    List<string> keysBefore = canvas.LaidOutBoxes.Keys.Order().ToList();
+    bool isCheckedAtFirst = primarilyNodes.IsChecked;
+
+    // When
+    primarilyNodes.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(WindowText.PrimarilyNodes, primarilyNodes.Header);
+    Assert.Equal(new[] { "api", "core" }, keysBefore);
+    Assert.False(isCheckedAtFirst);
+    Assert.True(primarilyNodes.IsChecked);
+    Assert.Equal(new[] { "api" }, canvas.LaidOutBoxes.Keys);
   }
 
   [AvaloniaFact]

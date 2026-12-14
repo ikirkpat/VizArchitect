@@ -531,6 +531,26 @@ public class WorldLevelViewModelTests
   }
 
   [Fact]
+  public void Reload_UnderAPlan_CarriesIsOutsidePrimaryDiffs()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
+    ItemId planId = ItemId.Parse("tidy");
+    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
+    openSystem.OutsidePrimaryDiffsSystems.Add(EmailId);
+    openSystem.OutsidePrimaryDiffsSystems.Add(openSystem.Current.Id);
+
+    // When
+    WorldLevelViewModel level = NewLevel(openSystem);
+
+    // Then
+    Assert.True(level.Boxes.Single(box => box.Id == EmailId).IsOutsidePrimaryDiffs);
+    Assert.False(level.Boxes.Single(box => box.Id == PaymentsId).IsOutsidePrimaryDiffs);
+    Assert.True(level.Boxes.Single(box => box.Id == openSystem.Current.Id).IsOutsidePrimaryDiffs);
+  }
+
+  [Fact]
   public void Reload_UnderAPlan_CarriesIsOutsideDiffs()
   {
     // Given

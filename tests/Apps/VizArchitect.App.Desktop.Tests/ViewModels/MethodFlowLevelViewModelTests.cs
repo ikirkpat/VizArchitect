@@ -587,6 +587,21 @@ public class MethodFlowLevelViewModelTests
   }
 
   [Fact]
+  public void Reload_UnderAPlan_CarriesIsOutsidePrimaryDiffs()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithFlowUnderPlan(EditableFlow());
+    openSystem.OutsidePrimaryDiffsFlowPaths.Add("0.2");
+
+    // When
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+
+    // Then
+    Assert.True(BoxAt(level, "0.2").IsOutsidePrimaryDiffs);
+    Assert.False(BoxAt(level, "0.0").IsOutsidePrimaryDiffs);
+  }
+
+  [Fact]
   public void Reload_UnderAPlan_CarriesIsOutsideDiffs()
   {
     // Given

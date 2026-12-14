@@ -82,6 +82,7 @@ public static class FlowMapper
     FlowStepRef? step = node.Step is null ? null : new FlowStepRef(CodeMapMapper.ToRef(node.Step.Member), node.Step.Key);
     PlanStatusDto? status = marks.Planned is null ? null : PlanMapper.StatusOf(marks.Planned, PlanItemOf(node));
     bool isOutsideDiffs = marks.Focus?.IsOutside(node.Path) == true;
+    bool isOutsidePrimaryDiffs = marks.Focus?.IsOutsidePrimary(node.Path) == true;
     bool hasLeftOutNeighbors = marks.LeavesOut && marks.Focus!.HasLeftOutNeighbors(node.Path);
 
     return new FlowNodeDto(
@@ -101,7 +102,8 @@ public static class FlowMapper
       step,
       node.StepKind,
       isOutsideDiffs,
-      hasLeftOutNeighbors);
+      hasLeftOutNeighbors,
+      isOutsidePrimaryDiffs);
   }
 
   // A branch's nodes, without the ones Diffs Only leaves out.

@@ -140,10 +140,15 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   {
     SystemDto system = OpenSystem.Current;
     string? systemPreviousKey = PreviousKeyOf(idChanges, ItemKind.System, null, system.Id);
-    List<MapBoxViewModel> boxes = new List<MapBoxViewModel>
-    {
-      new MapBoxViewModel(system.Id, system.Name, systemPreviousKey, planStatus: system.PlanStatus, isOutsideDiffs: system.IsOutsideDiffs),
-    };
+    MapBoxViewModel systemBox = new MapBoxViewModel(
+      system.Id,
+      system.Name,
+      systemPreviousKey,
+      planStatus: system.PlanStatus,
+      isOutsideDiffs: system.IsOutsideDiffs,
+      isOutsidePrimaryDiffs: system.IsOutsidePrimaryDiffs);
+
+    List<MapBoxViewModel> boxes = new List<MapBoxViewModel> { systemBox };
 
     foreach (ExternalSystemDto externalSystem in system.ExternalSystems)
     {
@@ -154,7 +159,8 @@ public partial class WorldLevelViewModel : MapLevelViewModel
         previousKey,
         BoxOwnership.External,
         planStatus: externalSystem.PlanStatus,
-        isOutsideDiffs: externalSystem.IsOutsideDiffs);
+        isOutsideDiffs: externalSystem.IsOutsideDiffs,
+        isOutsidePrimaryDiffs: externalSystem.IsOutsidePrimaryDiffs);
 
       boxes.Add(box);
     }

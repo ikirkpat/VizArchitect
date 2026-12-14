@@ -360,8 +360,8 @@ public class WindowTests
 
     // Then
     Assert.True(secondary.Map!.PlanChanges.IsShown);
-    MenuItem diffsOnly = opened.FindControl<MenuItem>(MainWindow.DiffsOnlyMenuItemName)!;
-    Assert.True(diffsOnly.IsVisible);
+    MenuItem diffs = opened.FindControl<MenuItem>(MainWindow.DiffsMenuItemName)!;
+    Assert.True(diffs.IsVisible);
   }
 
   [AvaloniaFact]

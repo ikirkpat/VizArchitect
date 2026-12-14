@@ -119,13 +119,22 @@
                     StaysOpenOnClick="True"
                     IsChecked="{Binding IsShowingOtherBuildUnits, Mode=OneWay}"
                     Command="{Binding ShowOtherBuildUnitsCommand}" />
-          <MenuItem x:Name="DiffsOnlyMenuItem"
-                    Header="{x:Static text:WindowText.DiffsOnly}"
-                    ToggleType="CheckBox"
-                    StaysOpenOnClick="True"
-                    IsChecked="{Binding IsDiffsOnly, Mode=OneWay}"
-                    IsVisible="{Binding Session.IsPlanOpen}"
-                    Command="{Binding ToggleDiffsOnlyCommand}" />
+          <MenuItem x:Name="DiffsMenuItem"
+                    Header="{x:Static text:WindowText.Diffs}"
+                    IsVisible="{Binding Session.IsPlanOpen}">
+            <MenuItem x:Name="ShowOnlyDiffsMenuItem"
+                      Header="{x:Static text:WindowText.ShowOnlyDiffs}"
+                      ToggleType="CheckBox"
+                      StaysOpenOnClick="True"
+                      IsChecked="{Binding IsDiffsOnly, Mode=OneWay}"
+                      Command="{Binding ToggleDiffsOnlyCommand}" />
+            <MenuItem x:Name="PrimarilyNodesMenuItem"
+                      Header="{x:Static text:WindowText.PrimarilyNodes}"
+                      ToggleType="CheckBox"
+                      StaysOpenOnClick="True"
+                      IsChecked="{Binding IsPrimarilyNodes, Mode=OneWay}"
+                      Command="{Binding TogglePrimarilyNodesCommand}" />
+          </MenuItem>
           <MenuItem x:Name="LineLabelsMenuItem"
                     Classes="labelToggles"
                     Header="{x:Static text:WindowText.LineLabels}"

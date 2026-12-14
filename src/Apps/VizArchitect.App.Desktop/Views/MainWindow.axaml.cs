@@ -110,8 +110,14 @@ public partial class MainWindow : Window
   /// <summary>The name of the View menu's Show Other Build Units item.</summary>
   public const string ShowOtherBuildUnitsMenuItemName = "ShowOtherBuildUnitsMenuItem";
 
-  /// <summary>The name of the View menu's Diffs Only item.</summary>
-  public const string DiffsOnlyMenuItemName = "DiffsOnlyMenuItem";
+  /// <summary>The name of the View menu's Diffs submenu.</summary>
+  public const string DiffsMenuItemName = "DiffsMenuItem";
+
+  /// <summary>The name of View → Diffs → Show Only Diffs.</summary>
+  public const string ShowOnlyDiffsMenuItemName = "ShowOnlyDiffsMenuItem";
+
+  /// <summary>The name of View → Diffs → Primarily Nodes.</summary>
+  public const string PrimarilyNodesMenuItemName = "PrimarilyNodesMenuItem";
 
   /// <summary>The name of the View menu's Line Labels submenu.</summary>
   public const string LineLabelsMenuItemName = "LineLabelsMenuItem";

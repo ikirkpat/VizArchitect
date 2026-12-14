@@ -27,6 +27,7 @@ public sealed class MapBoxViewModel
   /// <param name="status">For a build unit, what its box says about its code; otherwise null.</param>
   /// <param name="planStatus">The item's statuses under the open plan; null with no plan open.</param>
   /// <param name="isOutsideDiffs">Whether Diffs Only hides the item under the open plan.</param>
+  /// <param name="isOutsidePrimaryDiffs">Whether Diffs Only hides the item under the open plan with Primarily Nodes on.</param>
   public MapBoxViewModel(
     ItemId id,
     string name,
@@ -34,10 +35,12 @@ public sealed class MapBoxViewModel
     BoxOwnership ownership = BoxOwnership.Owned,
     BoxStatus? status = null,
     PlanStatusDto? planStatus = null,
-    bool isOutsideDiffs = false)
+    bool isOutsideDiffs = false,
+    bool isOutsidePrimaryDiffs = false)
   {
     PlanStatus = planStatus;
     IsOutsideDiffs = isOutsideDiffs;
+    IsOutsidePrimaryDiffs = isOutsidePrimaryDiffs;
     Id = id;
     Key = id.Value;
     Name = name;
@@ -80,6 +83,7 @@ public sealed class MapBoxViewModel
     Spot = box.Spot;
     HasFlow = box.HasFlow;
     IsOutsideDiffs = box.IsOutsideDiffs;
+    IsOutsidePrimaryDiffs = box.IsOutsidePrimaryDiffs;
   }
 
   // A box on a method flow level: a node of the flow, or a class box around some of them. One
@@ -99,6 +103,7 @@ public sealed class MapBoxViewModel
     FlowNodeDto? flowNode = null)
   {
     IsOutsideDiffs = flowNode?.IsOutsideDiffs == true;
+    IsOutsidePrimaryDiffs = flowNode?.IsOutsidePrimaryDiffs == true;
     CanExpand = canCollapse;
     IsFlowCollapsed = isCollapsed;
     FlowNode = flowNode;
@@ -144,6 +149,7 @@ public sealed class MapBoxViewModel
     ClassBoxId = source.ClassBoxId;
     IsFlowCollapsed = source.IsFlowCollapsed;
     IsOutsideDiffs = source.IsOutsideDiffs;
+    IsOutsidePrimaryDiffs = source.IsOutsidePrimaryDiffs;
   }
 
   /// <summary>
@@ -222,6 +228,13 @@ public sealed class MapBoxViewModel
   /// the plan, joined by a line to a box that is, or holding one. Always false with no plan open.
   /// </summary>
   public bool IsOutsideDiffs { get; }
+
+  /// <summary>
+  /// Whether Diffs Only hides the box with Primarily Nodes on, as Core marks it: as
+  /// <see cref="IsOutsideDiffs"/>, but also when it's only the unchanged target of a changed line,
+  /// or holds only such boxes. Always false with no plan open.
+  /// </summary>
+  public bool IsOutsidePrimaryDiffs { get; }
 
   /// <summary>
   /// The item's statuses under the open plan; null with no plan open.

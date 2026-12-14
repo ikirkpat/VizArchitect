@@ -98,11 +98,20 @@ public static class WindowText
   /// </summary>
   public const string ShowOtherBuildUnits = "Show _Other Build Units";
 
+  /// <summary>View menu: a submenu of ways to look at only what the open plan changes. Shown only while a plan is open.</summary>
+  public const string Diffs = "_Diffs";
+
   /// <summary>
-  /// View menu: hides, on every level, the boxes the open plan doesn't change, join by a line to a
-  /// change, or hold one. Shown only while a plan is open.
+  /// View → Diffs: hides, on every level, the boxes the open plan doesn't change, join by a line to a
+  /// change, or hold one.
   /// </summary>
-  public const string DiffsOnly = "_Diffs Only";
+  public const string ShowOnlyDiffs = "Show _Only Diffs";
+
+  /// <summary>
+  /// View → Diffs: Show Only Diffs also hides the unchanged boxes a changed line from a change ends
+  /// at, with that line.
+  /// </summary>
+  public const string PrimarilyNodes = "_Primarily Nodes";
 
   /// <summary>View menu: a submenu with one entry per pattern, each showing or hiding its lines' labels.</summary>
   public const string LineLabels = "_Line Labels";

@@ -9,7 +9,8 @@ namespace VizArchitect.Core.Planning;
 /// Works out which boxes Diffs Only keeps on one level of the map under the open plan: the diff
 /// boxes (any plan status but unchanged, or a flagged change), every box a line the plan changes
 /// joins to a diff box (either way, one step out), and every box holding one of those. A line the
-/// plan leaves unchanged keeps nothing.
+/// plan leaves unchanged keeps nothing. With Primarily Nodes, the primary set keeps the unchanged
+/// source of a changed line into a diff box, but not the unchanged target of one from it.
 /// </summary>
 public static class DiffFocus
 {
@@ -95,7 +96,8 @@ public static class DiffFocus
   }
 
   // The shared rule over any level: diffs, the boxes a changed line joins to them, and what holds
-  // them. Every line drawn counts toward which kept boxes have left-out neighbours.
+  // them; and the primary set, which keeps only a changed line's unchanged source, not its
+  // unchanged target. Every line drawn counts toward which kept boxes have left-out neighbours.
   private static DiffFocusResult<TKey> Focus<TKey>(
     IReadOnlyList<TKey> keys,
     HashSet<TKey> diffs,
@@ -105,6 +107,7 @@ public static class DiffFocus
     where TKey : notnull
   {
     HashSet<TKey> kept = new HashSet<TKey>(diffs);
+    HashSet<TKey> keptPrimary = new HashSet<TKey>(diffs);
     foreach ((TKey from, TKey to) in changedLines)
     {
       if (diffs.Contains(from))
@@ -115,13 +118,16 @@ public static class DiffFocus
       if (diffs.Contains(to))
       {
         kept.Add(from);
+        keptPrimary.Add(from);
       }
     }
 
     AddHolders(kept, holders);
+    AddHolders(keptPrimary, holders);
     HashSet<TKey> outside = keys.Where(key => !kept.Contains(key)).ToHashSet();
+    HashSet<TKey> outsidePrimary = keys.Where(key => !keptPrimary.Contains(key)).ToHashSet();
     HashSet<TKey> withLeftOutNeighbors = KeptWithOutsideNeighbors(kept, outside, lines);
-    return new DiffFocusResult<TKey>(outside, withLeftOutNeighbors);
+    return new DiffFocusResult<TKey>(outside, outsidePrimary, withLeftOutNeighbors);
   }
 
   private static void AddHolders<TKey>(HashSet<TKey> kept, IReadOnlyDictionary<TKey, TKey> holders)

@@ -76,23 +76,40 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   protected override Task ReloadAsync(IReadOnlyList<ItemIdChange> idChanges)
   {
     CodeMapDto codeMap = SystemCodeMap();
-    HashSet<string> outsideDiffs = codeMap.Boxes
-      .Where(box => box.IsOutsideDiffs && box.Ref.Owner.ComponentId is not null)
-      .Select(box => KeyOfComponentBox(box.Ref))
-      .ToHashSet();
+    HashSet<string> outsideDiffs = ComponentKeysWhere(codeMap, box => box.IsOutsideDiffs);
+    HashSet<string> outsidePrimaryDiffs = ComponentKeysWhere(codeMap, box => box.IsOutsidePrimaryDiffs);
 
     List<MapBoxViewModel> boxes = new List<MapBoxViewModel>();
     foreach (ComponentDto component in OpenSystem.Current.Components)
     {
       string? previousKey = PreviousKeyOf(idChanges, ItemKind.Component, null, component.Id);
       bool isOutsideDiffs = outsideDiffs.Contains(component.Id.Value);
-      boxes.Add(new MapBoxViewModel(component.Id, component.Name, previousKey, planStatus: component.PlanStatus, isOutsideDiffs: isOutsideDiffs));
+      bool isOutsidePrimaryDiffs = outsidePrimaryDiffs.Contains(component.Id.Value);
+
+      MapBoxViewModel box = new MapBoxViewModel(
+        component.Id,
+        component.Name,
+        previousKey,
+        planStatus: component.PlanStatus,
+        isOutsideDiffs: isOutsideDiffs,
+        isOutsidePrimaryDiffs: isOutsidePrimaryDiffs);
+
+      boxes.Add(box);
     }
 
     ReplaceBoxes(boxes);
     ReplaceLines(codeMap.Lines.Select(line => LineFor(line, KeyOfComponentBox)));
     return Task.CompletedTask;
   }
+  // The keys of the component boxes on the system's code map that a Diffs Only mark is set on.
+  private static HashSet<string> ComponentKeysWhere(CodeMapDto codeMap, Func<CodeBoxDto, bool> isMarked)
+  {
+    return codeMap.Boxes
+      .Where(box => isMarked(box) && box.Ref.Owner.ComponentId is not null)
+      .Select(box => KeyOfComponentBox(box.Ref))
+      .ToHashSet();
+  }
+
 
   /// <inheritdoc />
   /// <remarks>Show Breakdown on a "references code in" line.</remarks>

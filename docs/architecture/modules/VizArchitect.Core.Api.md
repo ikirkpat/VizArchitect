@@ -94,7 +94,8 @@ every stage start and every member to it on the run's background thread, in orde
 A read can carry screen-only flags that change what it returns, not what it is:
 `CodeMapRequest.DiffsOnly` and `MethodFlowRequest.DiffsOnly` leave out boxes outside a plan's
 diffs. Every box returned under a plan says whether Diffs Only would hide it (`IsOutsideDiffs`,
-also on `SystemDto` and `ExternalSystemDto` for the world level); a diffs-only read says which kept
+also on `SystemDto` and `ExternalSystemDto` for the world level) and whether it would hide it with
+Primarily Nodes on (`IsOutsidePrimaryDiffs`, on the same DTOs); a diffs-only read says which kept
 boxes had neighbors left out (`HasLeftOutNeighbors`).
 
 A plan is a mode of `IOpenSystem`: `OpenPlan` / `ClosePlan` set `OpenPlanRef` (and `OpenPlanId`), and while it's set,

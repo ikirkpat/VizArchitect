@@ -126,6 +126,7 @@ public static class CodeMapMapper
     bool isMarkedNew = box.Status?.IsMarkedNew == true;
     BaseTypesDto? baseTypes = ToDto(box.BaseTypes);
     bool isOutsideDiffs = focus?.IsOutside(box.Key) == true;
+    bool isOutsidePrimaryDiffs = focus?.IsOutsidePrimary(box.Key) == true;
     bool hasLeftOutNeighbors = isDiffsOnly && focus?.HasLeftOutNeighbors(box.Key) == true;
 
     return new CodeBoxDto(
@@ -146,7 +147,8 @@ public static class CodeMapMapper
       PlanStatus: PlanMapper.ToDto(box.PlanStatus),
       HasFlow: box.HasFlow,
       IsOutsideDiffs: isOutsideDiffs,
-      HasLeftOutNeighbors: hasLeftOutNeighbors);
+      HasLeftOutNeighbors: hasLeftOutNeighbors,
+      IsOutsidePrimaryDiffs: isOutsidePrimaryDiffs);
   }
 
   private static BaseTypesDto? ToDto(CodeBaseTypes? baseTypes)

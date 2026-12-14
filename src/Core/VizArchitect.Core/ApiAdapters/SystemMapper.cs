@@ -44,6 +44,7 @@ public static class SystemMapper
     List<PackageGroupDto> packageGroups = system.PackageGroups.Select(group => ToDto(group, planned)).ToList();
     PlanStatusDto? status = PlanMapper.StatusOf(planned, Planning.PlanItemRef.ForSystem(system.Id));
     bool isOutsideDiffs = focus?.IsOutside(system.Id) == true;
+    bool isOutsidePrimaryDiffs = focus?.IsOutsidePrimary(system.Id) == true;
     CodeGrouping startingGrouping = StartingGrouping.Of(system, naturalGroupings);
 
     return new SystemDto(
@@ -59,7 +60,8 @@ public static class SystemMapper
       packageGroups,
       startingGrouping,
       status,
-      isOutsideDiffs);
+      isOutsideDiffs,
+      isOutsidePrimaryDiffs);
   }
 
   /// <summary>
@@ -368,7 +370,15 @@ public static class SystemMapper
   {
     PlanStatusDto? status = PlanMapper.StatusOf(planned, Planning.PlanItemRef.ForExternalSystem(externalSystem.Id));
     bool isOutsideDiffs = focus?.IsOutside(externalSystem.Id) == true;
-    return new ExternalSystemDto(externalSystem.Id, externalSystem.Name, externalSystem.Description, status, isOutsideDiffs);
+    bool isOutsidePrimaryDiffs = focus?.IsOutsidePrimary(externalSystem.Id) == true;
+
+    return new ExternalSystemDto(
+      externalSystem.Id,
+      externalSystem.Name,
+      externalSystem.Description,
+      status,
+      isOutsideDiffs,
+      isOutsidePrimaryDiffs);
   }
 
   private static ItemIdChange? BuildUnitIdChangeOf(EditBuildUnitChange edit)

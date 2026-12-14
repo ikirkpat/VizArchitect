@@ -436,6 +436,43 @@ public class MapLevelViewModelTests
   }
 
   [Fact]
+  public void ShowConnectedNodes_WhilePrimarilyNodes_BringsBackTheUnchangedTarget()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithLines(planIsOpen: true, ("orders", "billing"));
+    openSystem.OutsidePrimaryDiffs.Add(ComponentBox("billing"));
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.IsDiffsOnly = true;
+    level.IsPrimarilyNodes = true;
+    List<string> keysBefore = level.Boxes.Select(box => box.Key).ToList();
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == "orders"));
+
+    // When
+    level.ShowConnectedNodesCommand.Execute(null);
+
+    // Then
+    Assert.Equal(new[] { "orders" }, keysBefore);
+    Assert.Equal(new[] { "billing", "orders" }, level.Boxes.Select(box => box.Key).Order());
+    Assert.Single(level.Lines);
+  }
+
+  [Fact]
+  public void HiddenBoxes_WhilePrimarilyNodes_ListsTheUnchangedTarget()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithLines(planIsOpen: true, ("orders", "billing"));
+    openSystem.OutsidePrimaryDiffs.Add(ComponentBox("billing"));
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.IsDiffsOnly = true;
+
+    // When
+    level.IsPrimarilyNodes = true;
+
+    // Then
+    Assert.Equal(new[] { "billing" }, level.HiddenBoxes.Select(box => box.Key));
+  }
+
+  [Fact]
   public void ShowConnectedNodes_WhileConnectionsHidden_ShowsOnlyTheLinesToTheBroughtBackBoxes()
   {
     // Given
