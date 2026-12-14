@@ -75,52 +75,92 @@ public partial class SystemMapViewModel : ObservableObject
   public SystemMapViewModel(IOpenSystem openSystem, IDialogService dialogs, Func<CodeSpotDto, Task> openInEditor, IBackgroundRunner backgroundRunner, SharedCodeCut? codeCut = null)
   {
     OpenSystem = openSystem;
+    this.dialogs = dialogs;
+    this.openInEditor = openInEditor;
+
     ownsCodeCut = codeCut is null;
     this.codeCut = codeCut ?? new SharedCodeCut(openSystem);
     this.codeCut.PropertyChanged += OnCodeCutChanged;
     markedCutNode = this.codeCut.Cut?.Node;
-    this.dialogs = dialogs;
-    this.openInEditor = openInEditor;
+
     Activity = new MapActivity(backgroundRunner);
     Activity.PropertyChanged += OnActivityPropertyChanged;
     moveMenu = new CodeMoveMenu(openSystem, dialogs, Activity, () => Cut, CutCode, ClearCutEverywhere);
     Navigator = new MapNavigator(this);
 
-    worldLevel = new WorldLevelViewModel(openSystem, dialogs, GoToSystemLevel, Activity);
-    worldLevel.IsShown = false;
-    worldLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
-    worldLevel.OpenElsewhere = OpenElsewhere;
-    systemLevel = new SystemLevelViewModel(openSystem, dialogs, OpenComponent, Activity);
-    systemLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
-    systemLevel.OpenElsewhere = OpenElsewhere;
+    worldLevel = MakeWorldLevel();
+    systemLevel = MakeSystemLevel();
     level = systemLevel;
     grouping = openSystem.Current.StartingGrouping;
+
     LabelToggles = openSystem.IntegrationPatterns
       .Select(pattern => new LabelToggleViewModel(pattern.Name, OnLabelToggled))
       .ToList();
-    ILineLabelsEntry[] labelActions =
-    {
-      new LineLabelsActionViewModel(WindowText.HideAllLineLabels, HideAllLabelsCommand),
-      new LineLabelsActionViewModel(WindowText.ShowAllLineLabels, ShowAllLabelsCommand),
-    };
-    LineLabelsMenu = labelActions.Concat(LabelToggles).ToList();
+
+    LineLabelsMenu = BuildLineLabelsMenu();
 
     GenerationProgress = new GenerationProgressViewModel(SynchronizationContext.Current);
     Palette = new PaletteViewModel(openSystem, () => Grouping);
     Palette.Reload(level);
     Details = new PlanItemDetailsViewModel(openSystem, Activity);
-    PlanCommentsViewModel comments = new PlanCommentsViewModel(openSystem, Activity, ShowThread, () => Grouping);
-    PlanChanges = new PlanChangesViewModel(openSystem, dialogs, Activity, JumpTo, comments);
-    PlanChanges.Reload();
+    PlanChanges = StartPlanChanges();
+
     level.PropertyChanged += OnShownLevelPropertyChanged;
-    NavigationHistory firstHistory = new NavigationHistory();
-    firstHistory.Visit(level);
-    Tabs = new MapTabsViewModel(new MapTabViewModel(firstHistory));
-    Tabs.PropertyChanging += OnTabsPropertyChanging;
-    Tabs.PropertyChanged += OnTabsPropertyChanged;
+    Tabs = StartTabs();
     RebuildBreadcrumbs();
     openSystem.Changed += OnOpenSystemChanged;
     openSystem.NotesChanged += OnNotesChanged;
+  }
+
+  // The world level, hidden until the architect goes to it.
+  private WorldLevelViewModel MakeWorldLevel()
+  {
+    WorldLevelViewModel made = new WorldLevelViewModel(OpenSystem, dialogs, GoToSystemLevel, Activity);
+    made.IsShown = false;
+    made.TurnOffDiffsOnly = TurnOffDiffsOnly;
+    made.OpenElsewhere = OpenElsewhere;
+    return made;
+  }
+
+  // The system level, which the map starts on.
+  private SystemLevelViewModel MakeSystemLevel()
+  {
+    SystemLevelViewModel made = new SystemLevelViewModel(OpenSystem, dialogs, OpenComponent, Activity);
+    made.TurnOffDiffsOnly = TurnOffDiffsOnly;
+    made.OpenElsewhere = OpenElsewhere;
+    return made;
+  }
+
+  // The line labels menu: hide all and show all, then a toggle per kind of label.
+  private IReadOnlyList<ILineLabelsEntry> BuildLineLabelsMenu()
+  {
+    ILineLabelsEntry[] labelActions =
+    {
+      new LineLabelsActionViewModel(WindowText.HideAllLineLabels, HideAllLabelsCommand),
+      new LineLabelsActionViewModel(WindowText.ShowAllLineLabels, ShowAllLabelsCommand),
+    };
+    return labelActions.Concat(LabelToggles).ToList();
+  }
+
+  // The plan's change list panel, with its comments, loaded.
+  private PlanChangesViewModel StartPlanChanges()
+  {
+    PlanCommentsViewModel comments = new PlanCommentsViewModel(OpenSystem, Activity, ShowThread, () => Grouping);
+    PlanChangesViewModel planChanges = new PlanChangesViewModel(OpenSystem, dialogs, Activity, JumpTo, comments);
+    planChanges.Reload();
+    return planChanges;
+  }
+
+  // The window's first tab, its history starting on the level shown, with its events hooked up.
+  private MapTabsViewModel StartTabs()
+  {
+    NavigationHistory firstHistory = new NavigationHistory();
+    firstHistory.Visit(level);
+    MapTabViewModel firstTab = new MapTabViewModel(firstHistory);
+    MapTabsViewModel tabs = new MapTabsViewModel(firstTab);
+    tabs.PropertyChanging += OnTabsPropertyChanging;
+    tabs.PropertyChanged += OnTabsPropertyChanged;
+    return tabs;
   }
 
   /// <summary>
