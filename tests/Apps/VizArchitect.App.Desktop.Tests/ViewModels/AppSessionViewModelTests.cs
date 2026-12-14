@@ -695,7 +695,8 @@ public class AppSessionViewModelTests
     viewModel.Primary.Map!.OpenSystem.AddComponent(ordersId, "Orders", null);
 
     // When
-    MainWindowViewModel opened = viewModel.OpenWindow(viewModel.Primary, MapPlace.ForComponent(ordersId));
+    viewModel.OpenWindow(viewModel.Primary, MapPlace.ForComponent(ordersId));
+    MainWindowViewModel opened = viewModel.Windows[^1];
 
     // Then
     Assert.Equal(new[] { viewModel.Primary, opened }, viewModel.Windows);
@@ -721,7 +722,8 @@ public class AppSessionViewModelTests
     source.OpenComponent(ordersId);
 
     // When
-    MainWindowViewModel opened = viewModel.OpenWindow(viewModel.Primary, MapPlace.World);
+    viewModel.OpenWindow(viewModel.Primary, MapPlace.World);
+    MainWindowViewModel opened = viewModel.Windows[^1];
 
     // Then
     SystemMapViewModel map = opened.Map!;
@@ -744,7 +746,8 @@ public class AppSessionViewModelTests
     viewModel.WindowOpened += (sender, args) => opened.Add(args.Window);
 
     // When
-    MainWindowViewModel window = viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
+    viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
+    MainWindowViewModel window = viewModel.Windows[^1];
 
     // Then
     Assert.Same(window, Assert.Single(opened));
@@ -758,7 +761,8 @@ public class AppSessionViewModelTests
     AppSessionViewModel viewModel = NewViewModel(dialogs);
     await CreateSystem(viewModel, dialogs);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Primary.Map!.OpenSystem;
-    MainWindowViewModel secondary = viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
+    viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
+    MainWindowViewModel secondary = viewModel.Windows[^1];
     List<MainWindowViewModel> closed = new List<MainWindowViewModel>();
     viewModel.WindowClosed += (sender, window) => closed.Add(window);
 
@@ -826,7 +830,8 @@ public class AppSessionViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     AppSessionViewModel viewModel = NewViewModel(dialogs);
     await CreateSystem(viewModel, dialogs);
-    MainWindowViewModel secondary = viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
+    viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
+    MainWindowViewModel secondary = viewModel.Windows[^1];
 
     // When
     secondary.CloseWindowCommand.Execute(null);
@@ -843,7 +848,8 @@ public class AppSessionViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     AppSessionViewModel viewModel = NewViewModel(dialogs);
     await CreateSystem(viewModel, dialogs);
-    MainWindowViewModel secondary = viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
+    viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
+    MainWindowViewModel secondary = viewModel.Windows[^1];
 
     // When
     secondary.CloseTabCommand.Execute(null);
@@ -863,7 +869,8 @@ public class AppSessionViewModelTests
     SystemMapViewModel firstMap = viewModel.Primary.Map!;
     firstMap.Grouping = CodeGrouping.Folder;
     firstMap.Navigator.Open(MapPlace.World, OpenWay.NewTabInFront);
-    MainWindowViewModel secondary = viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
+    viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
+    MainWindowViewModel secondary = viewModel.Windows[^1];
     List<MainWindowViewModel> closed = new List<MainWindowViewModel>();
     viewModel.WindowClosed += (sender, window) => closed.Add(window);
     dialogs.AnswerUnsaved(UnsavedChoice.Discard);
@@ -959,7 +966,8 @@ public class AppSessionViewModelTests
     await CreateSystem(viewModel, dialogs);
     ItemId ordersId = ItemId.Parse("orders");
     viewModel.Primary.Map!.OpenSystem.AddComponent(ordersId, "Orders", null);
-    MainWindowViewModel secondary = viewModel.OpenWindow(viewModel.Primary, MapPlace.ForComponent(ordersId));
+    viewModel.OpenWindow(viewModel.Primary, MapPlace.ForComponent(ordersId));
+    MainWindowViewModel secondary = viewModel.Windows[^1];
     secondary.Map!.Grouping = CodeGrouping.Folder;
     MapTabViewModel moved = secondary.Map.Tabs.Active;
     SystemMapViewModel target = viewModel.Primary.Map;
@@ -984,7 +992,8 @@ public class AppSessionViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     AppSessionViewModel viewModel = NewViewModel(dialogs);
     await CreateSystem(viewModel, dialogs);
-    MainWindowViewModel secondary = viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
+    viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
+    MainWindowViewModel secondary = viewModel.Windows[^1];
     secondary.Map!.Navigator.Open(MapPlace.World, OpenWay.NewTabInFront);
     MapTabViewModel moved = secondary.Map.Tabs.Active;
 
@@ -1057,7 +1066,8 @@ public class AppSessionViewModelTests
     AppSessionViewModel viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), toasts: primaryToasts, toastsForWindow: window => secondaryToasts);
     await StartShop(viewModel, dialogs);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Primary.Map!.OpenSystem;
-    MainWindowViewModel secondary = viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
+    viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
+    MainWindowViewModel secondary = viewModel.Windows[^1];
     ChangeSummaryDto summary = new ChangeSummaryDto(ChangeAction.Added, ItemKind.Component, new[] { "Orders" }, 1, null, null, null, 0);
 
     // When
@@ -1078,7 +1088,8 @@ public class AppSessionViewModelTests
     AppSessionViewModel viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), toasts: primaryToasts, toastsForWindow: window => secondaryToasts);
     await StartShop(viewModel, dialogs);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Primary.Map!.OpenSystem;
-    MainWindowViewModel secondary = viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
+    viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
+    MainWindowViewModel secondary = viewModel.Windows[^1];
     secondary.NoteActivated();
 
     // When

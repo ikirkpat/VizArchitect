@@ -301,7 +301,8 @@ public class WindowTests
     dialogs.AnswerFolderToSave("/systems/shop");
     viewModel.Session.SaveCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
-    MainWindowViewModel secondary = viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
+    viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
+    MainWindowViewModel secondary = viewModel.Session.Windows[^1];
     Dispatcher.UIThread.RunJobs();
     MainWindow opened = Assert.Single(window.OpenedWindows);
     bool wasSaved = !window.Title!.StartsWith(WindowText.UnsavedMark, StringComparison.Ordinal);
@@ -338,7 +339,8 @@ public class WindowTests
     // Given
     MainWindow window = ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
-    MainWindowViewModel secondary = viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
+    viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
+    MainWindowViewModel secondary = viewModel.Session.Windows[^1];
     Dispatcher.UIThread.RunJobs();
     MainWindow opened = Assert.Single(window.OpenedWindows);
     ItemId planId = ItemId.Parse("add-payments");
@@ -363,7 +365,8 @@ public class WindowTests
     openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
     openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
     Dispatcher.UIThread.RunJobs();
-    MainWindowViewModel secondary = viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
+    viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
+    MainWindowViewModel secondary = viewModel.Session.Windows[^1];
     Dispatcher.UIThread.RunJobs();
     viewModel.Map.ToggleDiffsOnly();
     secondary.Map!.ToggleDiffsOnly();

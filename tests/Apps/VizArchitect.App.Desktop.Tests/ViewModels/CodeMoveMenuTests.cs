@@ -446,7 +446,8 @@ public class CodeMoveMenuTests
     openSystem.AddComponent(OrdersId, "Orders", null);
     openSystem.AddBuildUnit(OrdersId, ApiId, "Orders API", null, null, null);
     openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
-    MainWindowViewModel second = session.OpenWindow(session.Primary, MapPlace.SystemLevel);
+    session.OpenWindow(session.Primary, MapPlace.SystemLevel);
+    MainWindowViewModel second = session.Windows[^1];
     return (session.Primary.Map, second.Map!);
   }
 

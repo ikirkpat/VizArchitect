@@ -134,11 +134,11 @@ public partial class MapTabsViewModel : ObservableObject
   /// Takes a tab out, with its history, to go to another window. Taking out the tab shown shows
   /// its neighbour. Refused, changing nothing, for the primary window's last tab.
   /// </summary>
-  public bool TakeOut(MapTabViewModel tab)
+  public void TakeOut(MapTabViewModel tab)
   {
     if (!CanTakeOut(tab))
     {
-      return false;
+      return;
     }
 
     int index = Tabs.IndexOf(tab);
@@ -148,7 +148,6 @@ public partial class MapTabsViewModel : ObservableObject
     }
 
     Tabs.RemoveAt(index);
-    return true;
   }
 
   /// <summary>

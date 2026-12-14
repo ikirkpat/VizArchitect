@@ -214,10 +214,9 @@ public class MapTabsViewModelTests
     MapTabsViewModel tabs = new MapTabsViewModel(only) { KeepsLastTab = true };
 
     // When
-    bool isTakenOut = tabs.TakeOut(only);
+    tabs.TakeOut(only);
 
     // Then
-    Assert.False(isTakenOut);
     Assert.False(tabs.CanTakeOut(only));
     Assert.Same(only, Assert.Single(tabs.Tabs));
   }
@@ -244,10 +243,9 @@ public class MapTabsViewModelTests
     tabs.Activate(middle);
 
     // When
-    bool isTakenOut = tabs.TakeOut(middle);
+    tabs.TakeOut(middle);
 
     // Then
-    Assert.True(isTakenOut);
     Assert.Equal(new[] { first, last }, tabs.Tabs);
     Assert.Same(last, tabs.Active);
   }

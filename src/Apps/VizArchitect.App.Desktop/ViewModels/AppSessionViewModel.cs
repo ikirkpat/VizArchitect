@@ -721,11 +721,11 @@ public partial class AppSessionViewModel : ObservableObject
   /// <param name="from">The window it's opened from.</param>
   /// <param name="place">The place its tab shows.</param>
   /// <param name="arrival">What to do on the place once it shows, such as select a box.</param>
-  public MainWindowViewModel OpenWindow(MainWindowViewModel from, MapPlace place, Action<MapLevelViewModel>? arrival = null)
+  public void OpenWindow(MainWindowViewModel from, MapPlace place, Action<MapLevelViewModel>? arrival = null)
   {
     MainWindowViewModel window = NewWindowFrom(from);
     window.Map!.StartFrom(from.Map!, place, arrival);
-    return Opened(window, from);
+    Opened(window, from);
   }
 
   /// <summary>
@@ -749,7 +749,8 @@ public partial class AppSessionViewModel : ObservableObject
     map.TakeIn(source, tab, 0);
     map.Tabs.Close(starting);
     TakeOut(tab, from);
-    return Opened(window, from);
+    Opened(window, from);
+    return window;
   }
 
   /// <summary>
@@ -787,12 +788,11 @@ public partial class AppSessionViewModel : ObservableObject
     return window;
   }
 
-  private MainWindowViewModel Opened(MainWindowViewModel window, MainWindowViewModel from)
+  private void Opened(MainWindowViewModel window, MainWindowViewModel from)
   {
     windows.Add(window);
     windowToasts[window] = toastsForWindow(window);
     WindowOpened?.Invoke(this, new WindowOpenedEventArgs(window, from));
-    return window;
   }
 
   // A tab gone to another window leaves its own; a window other than the primary left with none
