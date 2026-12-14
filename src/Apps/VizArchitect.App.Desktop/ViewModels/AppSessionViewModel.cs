@@ -681,20 +681,18 @@ public partial class AppSessionViewModel : ObservableObject
 
   /// <summary>
   /// Exits the app, as File → Exit or closing the primary window does: asks about unsaved work
-  /// first, then closes every window and the system. Returns false, closing nothing, when the
-  /// architect cancels.
+  /// first, then closes every window and the system. Closes nothing when the architect cancels.
   /// </summary>
-  public async Task<bool> ConfirmExit()
+  public async Task ConfirmExit()
   {
     bool canClose = await ConfirmClose();
     if (!canClose)
     {
-      return false;
+      return;
     }
 
     CloseRequested?.Invoke(this, EventArgs.Empty);
     CloseOpenSystem();
-    return true;
   }
 
   /// <summary>

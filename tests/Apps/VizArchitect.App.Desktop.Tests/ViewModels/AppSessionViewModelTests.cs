@@ -791,10 +791,9 @@ public class AppSessionViewModelTests
     viewModel.CloseRequested += (sender, args) => closeRequests++;
 
     // When
-    bool canExit = await viewModel.ConfirmExit();
+    await viewModel.ConfirmExit();
 
     // Then
-    Assert.False(canExit);
     Assert.Equal(0, closeRequests);
     Assert.Equal(2, viewModel.Windows.Count);
     Assert.False(openSystem.IsClosed);
@@ -814,10 +813,9 @@ public class AppSessionViewModelTests
     viewModel.CloseRequested += (sender, args) => closeRequests++;
 
     // When
-    bool canExit = await viewModel.ConfirmExit();
+    await viewModel.ConfirmExit();
 
     // Then
-    Assert.True(canExit);
     Assert.Equal(1, dialogs.UnsavedQuestionsAsked);
     Assert.Equal(1, closeRequests);
     Assert.True(openSystem.IsClosed);
