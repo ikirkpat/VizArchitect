@@ -294,10 +294,13 @@ public sealed class MapTabBar : Control
     }
 
     IReadOnlyList<Rect> tabRects = TabStripLayout.TabRects(tabs.Tabs.Count, Bounds.Width);
-    if (TabStripLayout.TabAt(tabRects, point) is not int index)
+    int? hitIndex = TabStripLayout.TabAt(tabRects, point);
+    if (hitIndex is null)
     {
       return;
     }
+
+    int index = hitIndex.Value;
 
     MapTabViewModel tab = tabs.Tabs[index];
     bool isOnClose = TabStripLayout.CloseRect(tabRects[index]).Contains(point);

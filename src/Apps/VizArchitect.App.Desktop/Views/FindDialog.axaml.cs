@@ -96,7 +96,9 @@ public partial class FindDialog : Window
   // A middle-click picks the item under the pointer for a tab behind.
   private void OnResultPressed(object? sender, PointerPressedEventArgs args)
   {
-    if (!args.GetCurrentPoint(ResultList).Properties.IsMiddleButtonPressed || ResultOf(args.Source) is not FoundItemViewModel result)
+    bool isMiddleClick = args.GetCurrentPoint(ResultList).Properties.IsMiddleButtonPressed;
+    FoundItemViewModel? result = ResultOf(args.Source);
+    if (!isMiddleClick || result is null)
     {
       return;
     }

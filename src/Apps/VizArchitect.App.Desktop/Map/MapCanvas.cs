@@ -724,11 +724,14 @@ public sealed partial class MapCanvas : Control
   {
     foreach (KeyValuePair<MapLevelViewModel, LevelScreenState> entry in source.levelStates)
     {
-      if (sameLevelIn(entry.Key) is MapLevelViewModel same)
+      MapLevelViewModel? same = sameLevelIn(entry.Key);
+      if (same is null)
       {
-        BoxPlacements sourcePlacements = entry.Value.Placements;
-        StateOf(same).Placements.CopyFrom(sourcePlacements);
+        continue;
       }
+
+      BoxPlacements sourcePlacements = entry.Value.Placements;
+      StateOf(same).Placements.CopyFrom(sourcePlacements);
     }
 
     current = StateOf(Level);

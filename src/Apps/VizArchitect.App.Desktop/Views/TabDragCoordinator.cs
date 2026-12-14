@@ -61,15 +61,20 @@ public sealed class TabDragCoordinator
 
     // A split window holds its own copy of the tab, which is the one carried from then on.
     SystemMapViewModel map = sourceViewModel.Map!;
-    if (!sourceViewModel.IsPrimary && map.Tabs.Tabs.Count == 1)
+    bool isOnlyTab = !sourceViewModel.IsPrimary && map.Tabs.Tabs.Count == 1;
+    if (isOnlyTab)
     {
       dragged = source;
       draggedTab = tab;
     }
-    else if (session.SplitToNewWindow(tab, sourceViewModel) is MainWindowViewModel opened)
+    else
     {
-      dragged = windows.FirstOrDefault(window => window.DataContext == opened);
-      draggedTab = opened.Map!.Tabs.Active;
+      MainWindowViewModel? opened = session.SplitToNewWindow(tab, sourceViewModel);
+      if (opened is not null)
+      {
+        dragged = windows.FirstOrDefault(window => window.DataContext == opened);
+        draggedTab = opened.Map!.Tabs.Active;
+      }
     }
 
     if (dragged is null)
