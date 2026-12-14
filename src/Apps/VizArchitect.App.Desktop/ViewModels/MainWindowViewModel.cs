@@ -111,10 +111,12 @@ public partial class MainWindowViewModel : ObservableObject
   [RelayCommand(CanExecute = nameof(HasOpenSystem))]
   private void ShowTab(MapTabViewModel? tab)
   {
-    if (tab is not null)
+    if (tab is null)
     {
-      Map!.ShowTab(tab);
+      return;
     }
+
+    Map!.ShowTab(tab);
   }
 
   // Ctrl+T: the one selected box in a new tab, or else the place shown.
