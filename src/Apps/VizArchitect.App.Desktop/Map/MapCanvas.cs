@@ -396,9 +396,10 @@ public sealed partial class MapCanvas : Control
     // window). Its first click toggled the box and its second toggled it back, so the selection
     // is as it was before the double-click.
     bool isDoubleClick = args.ClickCount == OpenGesture.DoubleClickCount;
-    if (pressedBox is not null && isDoubleClick && OpenGesture.WayOf(MouseButton.Left, args.KeyModifiers, args.ClickCount, false) is OpenWay way)
+    OpenWay? way = OpenGesture.WayOf(MouseButton.Left, args.KeyModifiers, args.ClickCount, false);
+    if (pressedBox is not null && isDoubleClick && way is not null)
     {
-      OpenBox(pressedBox, way);
+      OpenBox(pressedBox, way.Value);
       return;
     }
 
