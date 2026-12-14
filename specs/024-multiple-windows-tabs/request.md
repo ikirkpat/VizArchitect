@@ -53,6 +53,8 @@
 - The new-window shortcut is **Ctrl+Shift+N**, not Ctrl+N. Ctrl+N stays **New System**.
 - **Ctrl+W** closes the current tab.
 - **Ctrl+Shift+W** closes the current window.
+- **Tabs show no unsaved mark.** Only the system-wide mark in every window's title shows unsaved
+  work (agreed while designing).
 - Closing a secondary window, by any means (the window's own X button included), closes only that
   window. The system stays open in the other windows, and the app keeps running. Closing the
   primary window closes every window with it.
@@ -156,8 +158,8 @@
       The name of the node it's scoped into, name only (no kind or path). A method flow's tab is
       its member's name. The world view's tab is "World", like the first breadcrumb. **(C)**
    8. **How will a tab show that it has unsaved changes?**
-      With the same mark the window title uses, whenever its node or anything inside its node has
-      unsaved changes. The World tab shows it whenever the system has any unsaved work. **(C)**
+      It won't. Tabs show only their name. Unsaved work is shown by the system-wide mark in every
+      window's title (13). **(C)**
 
 2. **How will an architect open a node in a new window?**
    With Ctrl+Shift plus the opening click, the "Split to New Window" context menu item, or
@@ -287,6 +289,13 @@
     2. **How will opening or closing a plan affect the windows?**
        All windows switch together. One plan is open for the whole system, and every window shows
        it (or the actual state when none is open). **(B)**
+    3. **Which window confirms a change with a toast?**
+       The window the change was made in. The "reloaded" toast, for another app's save, shows in
+       the active window. Today there's only one window to show them in. **(B)**
+    4. **How will Cut and Paste work across windows?**
+       There's one cut item for the whole app, like a clipboard. It's drawn faded in every window,
+       and Paste moves it from any window. Cutting another item, Esc in any window, or closing the
+       plan clears it everywhere. Today the one window keeps it. **(B)**
 
 15. **How will an architect hide the plan changes panel?**
     It collapses to a thin strip along the map's edge. Clicking the strip brings the panel back.
@@ -363,10 +372,9 @@
   - Policies: open tabs in other windows are ignored. A new window is never primary. With nothing,
     or several things, selected, it opens on the current scope.
   - Events: when the window opens on the same scope, it starts with the same pan and zoom.
-- **Name and mark tabs** (1.7, 1.8)
+- **Name tabs** (1.7, 1.8)
   - Policies: a tab is named after its node, name only. The world view's tab is "World". A tab
-    shows the unsaved mark if its node or anything inside it has unsaved changes. The World tab
-    shows it if the system has any.
+    never shows an unsaved mark; only window titles do.
 - **Close tabs and windows** (6, 7)
   - Relationships: closing removes a *map tab* from its *map window*. Closing the primary *map
     window* closes the app.
@@ -401,7 +409,10 @@
   - Relationships: every *map window* shows the same open *system* and the same open *plan*.
   - Policies: only the primary window has the File and Edit menus. Every other way to change or
     save works in every window.
-  - Events: when a plan is opened or closed, every window switches with it.
+  - Policies: a change's toast shows in the window it was made in; the "reloaded" toast shows in
+    the active window. One cut item is shared by every window.
+  - Events: when a plan is opened or closed, every window switches with it. When an item is cut,
+    or the cut is cleared, every window shows it.
 - **Hide the plan changes panel** (15)
   - Policies: an architect may collapse it to an edge strip while a plan is open, per window.
   - Events: when the strip is clicked, the panel comes back.
@@ -550,6 +561,20 @@
 17. (7.2) Only the primary window has the File and Edit menus. If the **primary window is closed**
     (X button or Ctrl+Shift+W) while other windows are still open, what happens?
     - **Answer:** All windows close with it.
+18. (14.1) Every change is confirmed with a **toast**, and another app's save shows a "reloaded"
+    toast. With several windows open, which window shows them: the window the change was made in
+    (and the reload toast in the active window), only the active window, or every window?
+    - **Answer:** The window the change was made in. The "reloaded" toast shows in the active
+      window.
+19. (14) **Cut** marks a code item to move, and **Paste** moves it into the selected box. Can an
+    item cut in one window be pasted in another window, or does each window keep its own cut item?
+    - **Answer:** It works across windows. There's one cut item for the whole app, like a
+      clipboard: it shows faded in every window and can be pasted in any of them.
+20. (1.8) Should a **tab show the unsaved mark** when its own node has unsaved changes, as the
+    request's UI design says? (Raised by `/mich-architect`: Core knows only whether the system
+    has unsaved work, not where.)
+    - **Answer:** No. Don't show unsaved changes per tab. Only the system-wide mark in the window
+      titles shows unsaved work.
 
 ## Completion checks
 
@@ -563,6 +588,10 @@
 
 **Fixed while checking:**
 
+- C1: open question 20 (no per-tab unsaved mark) was answered while designing and folded into
+  1.8 and the "Name tabs" behavior.
+- C1: open questions 18 (toasts) and 19 (cut and paste), raised by `/mich-architect`, were
+  answered and folded into 14.3, 14.4 and the "Change and save from any window" behavior.
 - C1: Ctrl+Shift+W (close window) and "a secondary window's X closes only that window" were folded
   into 7 as 7.1 and 7.2. Open question 17 (what closing the primary window does to the others)
   was raised and answered.
