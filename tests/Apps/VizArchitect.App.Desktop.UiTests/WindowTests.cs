@@ -321,7 +321,7 @@ public class WindowTests
     bool wasSaved = !window.Title!.StartsWith(WindowText.UnsavedMark, StringComparison.Ordinal);
 
     // When
-    AddComponent(secondary, dialogs, "shipping");
+    MapWindowDriver.AddComponent(secondary, dialogs, "shipping");
 
     // Then
     Assert.True(wasSaved);
@@ -339,7 +339,7 @@ public class WindowTests
     MainWindow opened = Assert.Single(window.OpenedWindows);
 
     // When
-    AddComponent(viewModel, dialogs, "shipping");
+    MapWindowDriver.AddComponent(viewModel, dialogs, "shipping");
     opened.UpdateLayout();
 
     // Then
@@ -424,18 +424,5 @@ public class WindowTests
   {
     PlanDto plan = new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, PlanFile, null);
     openSystem.StartWithPlans(plan);
-  }
-
-  private static void AddComponent(MainWindowViewModel window, ScriptedDialogService dialogs, string componentId)
-  {
-    dialogs.AnswerDialog(dialogViewModel =>
-    {
-      ComponentDialogViewModel dialog = (ComponentDialogViewModel)dialogViewModel;
-      dialog.IdText = componentId;
-      dialog.Name = componentId;
-      return dialog.Confirm();
-    });
-    ((SystemLevelViewModel)window.Map!.Level).AddComponentCommand.Execute(null);
-    Dispatcher.UIThread.RunJobs();
   }
 }

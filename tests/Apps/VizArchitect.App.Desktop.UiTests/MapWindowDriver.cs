@@ -52,20 +52,26 @@ internal static class MapWindowDriver
     Dispatcher.UIThread.RunJobs();
     foreach (string componentId in new[] { "orders", "billing" })
     {
-      dialogs.AnswerDialog(dialogViewModel =>
-      {
-        ComponentDialogViewModel dialog = (ComponentDialogViewModel)dialogViewModel;
-        dialog.IdText = componentId;
-        dialog.Name = componentId;
-        return dialog.Confirm();
-      });
-
-      ((SystemLevelViewModel)viewModel.Map!.Level).AddComponentCommand.Execute(null);
-      Dispatcher.UIThread.RunJobs();
+      AddComponent(viewModel, dialogs, componentId);
     }
 
     window.UpdateLayout();
     return window;
+  }
+
+  /// <summary>Adds a component with this id (also its name) on the system level shown in this window.</summary>
+  public static void AddComponent(MainWindowViewModel viewModel, ScriptedDialogService dialogs, string componentId)
+  {
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      ComponentDialogViewModel dialog = (ComponentDialogViewModel)dialogViewModel;
+      dialog.IdText = componentId;
+      dialog.Name = componentId;
+      return dialog.Confirm();
+    });
+
+    ((SystemLevelViewModel)viewModel.Map!.Level).AddComponentCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
   }
 
   /// <summary>A find result for the component with this id, on the level being shown.</summary>

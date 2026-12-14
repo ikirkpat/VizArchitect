@@ -104,7 +104,7 @@ public class MapNavigationTests
     double zoomedTo = canvas.Viewport.Zoom;
 
     // When
-    AddComponent(viewModel, dialogs, "billing");
+    MapWindowDriver.AddComponent(viewModel, dialogs, "billing");
     double zoomAfterTheMapChanged = canvas.Viewport.Zoom;
     dialogs.AnswerUnsaved(UnsavedChoice.Discard);
     StartSystemWithComponents(window, viewModel, dialogs);
@@ -165,7 +165,7 @@ public class MapNavigationTests
     DragFrom(window, canvas, canvas.Viewport.ToScreenPoint(boundsBefore.Center), drag);
     Rect boundsAfterDrag = canvas.LaidOutBoxes[box.Key];
     int pendingChangesAfterDrag = ((FakeOpenSystem)viewModel.Map!.OpenSystem).Calls.Count;
-    AddComponent(viewModel, dialogs, "billing");
+    MapWindowDriver.AddComponent(viewModel, dialogs, "billing");
     window.UpdateLayout();
 
     // Then
@@ -474,22 +474,9 @@ public class MapNavigationTests
 
     foreach (string componentId in componentIds)
     {
-      AddComponent(viewModel, dialogs, componentId);
+      MapWindowDriver.AddComponent(viewModel, dialogs, componentId);
     }
 
     window.UpdateLayout();
-  }
-
-  private static void AddComponent(MainWindowViewModel viewModel, ScriptedDialogService dialogs, string componentId)
-  {
-    dialogs.AnswerDialog(dialogViewModel =>
-    {
-      ComponentDialogViewModel dialog = (ComponentDialogViewModel)dialogViewModel;
-      dialog.IdText = componentId;
-      dialog.Name = componentId;
-      return dialog.Confirm();
-    });
-    ((SystemLevelViewModel)viewModel.Map!.Level).AddComponentCommand.Execute(null);
-    Dispatcher.UIThread.RunJobs();
   }
 }
