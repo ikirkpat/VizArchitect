@@ -50,11 +50,6 @@ public sealed class MapTabBar : Control
 
   private const double FontSize = 12;
 
-  private static readonly IBrush BarBrush = new SolidColorBrush(Color.FromRgb(0xDE, 0xE1, 0xE6));
-  private static readonly IBrush TabBrush = new SolidColorBrush(Color.FromRgb(0xEC, 0xEE, 0xF1));
-  private static readonly IBrush ActiveTabBrush = Brushes.White;
-  private static readonly IBrush TextBrush = new SolidColorBrush(Color.FromRgb(0x20, 0x21, 0x24));
-  private static readonly IPen DividerPen = new Pen(new SolidColorBrush(Color.FromRgb(0xC4, 0xC7, 0xCC)), 1);
 
   // How far, in device-independent pixels, a pressed tab moves before it's being dragged.
   private const double DragStartDistance = 4;
@@ -81,6 +76,7 @@ public sealed class MapTabBar : Control
   {
     slideTimer = new DispatcherTimer { Interval = SlideTick };
     slideTimer.Tick += OnSlideTick;
+    ActualThemeVariantChanged += OnThemeChanged;
   }
 
   /// <summary>
@@ -134,6 +130,11 @@ public sealed class MapTabBar : Control
     get => GetValue(SplitTabCommandProperty);
     set => SetValue(SplitTabCommandProperty, value);
   }
+
+  /// <summary>
+  /// The colours the bar is drawn in: the set for the window's theme.
+  /// </summary>
+  public TabBarPalette Palette => TabBarPalette.For(ActualThemeVariant);
 
   /// <summary>The menu last opened on a tab with a right-click, or null if none has been.</summary>
   public ContextMenu? TabMenu { get; private set; }
@@ -247,7 +248,9 @@ public sealed class MapTabBar : Control
   public override void Render(DrawingContext context)
   {
     base.Render(context);
-    context.FillRectangle(BarBrush, new Rect(Bounds.Size));
+    TabBarPalette palette = Palette;
+    Rect barBounds = new Rect(Bounds.Size);
+    context.FillRectangle(palette.BarBrush, barBounds);
     if (Tabs is not MapTabsViewModel tabs)
     {
       return;
@@ -262,7 +265,7 @@ public sealed class MapTabBar : Control
       drawnLefts[tab] = left;
       Rect tabBounds = slots[0].WithX(left);
       bool isActive = tab == tabs.Active;
-      DrawTab(context, tab, tabBounds, isActive);
+      DrawTab(context, palette, tab, tabBounds, isActive);
     }
 
     if (isReordering && pressedTab is not null)
@@ -273,11 +276,12 @@ public sealed class MapTabBar : Control
       double left = Math.Clamp(draggedLeft, 0, maxLeft);
       Rect tabBounds = slots[0].WithX(left);
       bool isActive = pressedTab == tabs.Active;
-      DrawTab(context, pressedTab, tabBounds, isActive);
+      DrawTab(context, palette, pressedTab, tabBounds, isActive);
     }
 
     Rect plus = TabStripLayout.PlusRect(slots.Count, Bounds.Width);
-    DrawCentered(context, MapText.NewTabGlyph, plus);
+    context.FillRectangle(palette.TabBrush, plus);
+    DrawCentered(context, palette, MapText.NewTabGlyph, plus);
   }
 
   /// <inheritdoc />
@@ -557,17 +561,22 @@ public sealed class MapTabBar : Control
     command.Execute(parameter);
   }
 
-  private static void DrawTab(DrawingContext context, MapTabViewModel tab, Rect bounds, bool isActive)
+  private static void DrawTab(DrawingContext context, TabBarPalette palette, MapTabViewModel tab, Rect bounds, bool isActive)
   {
-    IBrush fill = isActive ? ActiveTabBrush : TabBrush;
+    IBrush fill = palette.TabBrush;
+    if (isActive)
+    {
+      fill = palette.ShownTabBrush;
+    }
+
     context.FillRectangle(fill, bounds);
-    context.DrawLine(DividerPen, bounds.TopRight, bounds.BottomRight);
+    context.DrawLine(palette.DividerPen, bounds.TopRight, bounds.BottomRight);
 
     Rect close = TabStripLayout.CloseRect(bounds);
     double textRoom = close.Left - bounds.Left - (TabStripLayout.Padding * 2);
     double textWidth = Math.Max(0, textRoom);
 
-    FormattedText name = TextOf(tab.Name);
+    FormattedText name = TextOf(tab.Name, palette);
     name.MaxTextWidth = textWidth;
     name.MaxLineCount = 1;
     name.Trimming = TextTrimming.CharacterEllipsis;
@@ -577,22 +586,25 @@ public sealed class MapTabBar : Control
     Point textTopLeft = new Point(x, y);
     context.DrawText(name, textTopLeft);
 
-    DrawCentered(context, MapText.CloseTabGlyph, close);
+    DrawCentered(context, palette, MapText.CloseTabGlyph, close);
   }
 
-  private static void DrawCentered(DrawingContext context, string glyph, Rect bounds)
+  private static void DrawCentered(DrawingContext context, TabBarPalette palette, string glyph, Rect bounds)
   {
-    FormattedText text = TextOf(glyph);
+    FormattedText text = TextOf(glyph, palette);
     double left = bounds.Center.X - (text.Width / 2);
     double top = bounds.Center.Y - (text.Height / 2);
     Point topLeft = new Point(left, top);
     context.DrawText(text, topLeft);
   }
 
-  private static FormattedText TextOf(string text)
+  private static FormattedText TextOf(string text, TabBarPalette palette)
   {
-    return new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Typeface.Default, FontSize, TextBrush);
+    return new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Typeface.Default, FontSize, palette.TextBrush);
   }
+
+  // The window's theme changed: the bar is drawn again in the new theme's colours.
+  private void OnThemeChanged(object? sender, EventArgs args) => InvalidateVisual();
 
   private void OnTabsChanged(object? sender, NotifyCollectionChangedEventArgs args)
   {

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Text;
@@ -13,6 +14,21 @@ namespace VizArchitect.App.Desktop.UiTests;
 
 public class TabTests
 {
+
+  [AvaloniaFact]
+  public void TabBar_UsesTheDarkTheme()
+  {
+    // Given
+    MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out _);
+    MapTabBar bar = window.FindControl<MapTabBar>(MainWindow.TabBarName)!;
+
+    // When
+    window.UpdateLayout();
+
+    // Then
+    Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
+    Assert.Same(TabBarPalette.Dark, bar.Palette);
+  }
 
   [AvaloniaFact]
   public void CtrlDoubleClickOnBox_OpensFrontTabNamedAfterIt()
