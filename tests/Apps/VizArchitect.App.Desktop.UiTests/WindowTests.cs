@@ -434,11 +434,10 @@ public class WindowTests
   {
     dialogs = new ScriptedDialogService();
     sessions = new FakeSystemSessions();
-    ScriptedDialogService answers = dialogs;
     viewModel = new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner()).Primary;
     MainWindow window = new MainWindow(viewModel);
     window.Show();
-    answers.AnswerDialog(dialogViewModel =>
+    dialogs.AnswerDialog(dialogViewModel =>
     {
       NewSystemDialogViewModel dialog = (NewSystemDialogViewModel)dialogViewModel;
       dialog.IdText = "shop";
@@ -449,7 +448,7 @@ public class WindowTests
     Dispatcher.UIThread.RunJobs();
     foreach (string componentId in new[] { "orders", "billing" })
     {
-      answers.AnswerDialog(dialogViewModel =>
+      dialogs.AnswerDialog(dialogViewModel =>
       {
         ComponentDialogViewModel dialog = (ComponentDialogViewModel)dialogViewModel;
         dialog.IdText = componentId;
