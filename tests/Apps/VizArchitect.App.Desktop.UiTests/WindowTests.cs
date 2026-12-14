@@ -95,9 +95,7 @@ public class WindowTests
   {
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs, out FakeSystemSessions sessions);
-    viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
-    Dispatcher.UIThread.RunJobs();
-    MainWindow opened = Assert.Single(window.OpenedWindows);
+    MainWindow opened = OpenSecondaryOnSystemLevel(window, viewModel);
     dialogs.AnswerFolderToSave(SystemFolder);
     RawInputModifiers commandKey = MapWindowDriver.CommandKey();
 
@@ -144,9 +142,7 @@ public class WindowTests
   {
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
-    viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
-    Dispatcher.UIThread.RunJobs();
-    MainWindow opened = Assert.Single(window.OpenedWindows);
+    MainWindow opened = OpenSecondaryOnSystemLevel(window, viewModel);
 
     MapBoxViewModel orders = viewModel.Map!.Level.Boxes.Single(box => box.Key == MapWindowDriver.OrdersId.Value);
 
@@ -221,9 +217,7 @@ public class WindowTests
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs, out _);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
-    viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
-    Dispatcher.UIThread.RunJobs();
-    MainWindow opened = Assert.Single(window.OpenedWindows);
+    MainWindow opened = OpenSecondaryOnSystemLevel(window, viewModel);
 
     // When
     opened.Close();
@@ -244,9 +238,7 @@ public class WindowTests
   {
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs, out _);
-    viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
-    Dispatcher.UIThread.RunJobs();
-    MainWindow opened = Assert.Single(window.OpenedWindows);
+    MainWindow opened = OpenSecondaryOnSystemLevel(window, viewModel);
 
     // When
     RawInputModifiers closeWindowKeys = MapWindowDriver.CommandKey() | RawInputModifiers.Shift;
@@ -264,9 +256,7 @@ public class WindowTests
   {
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs, out _);
-    viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
-    Dispatcher.UIThread.RunJobs();
-    MainWindow opened = Assert.Single(window.OpenedWindows);
+    MainWindow opened = OpenSecondaryOnSystemLevel(window, viewModel);
     RawInputModifiers commandKey = MapWindowDriver.CommandKey();
 
     // When
@@ -285,9 +275,7 @@ public class WindowTests
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs, out _);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
-    viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
-    Dispatcher.UIThread.RunJobs();
-    MainWindow opened = Assert.Single(window.OpenedWindows);
+    MainWindow opened = OpenSecondaryOnSystemLevel(window, viewModel);
     dialogs.AnswerUnsaved(UnsavedChoice.Discard);
 
     // When
@@ -306,9 +294,7 @@ public class WindowTests
   {
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs, out _);
-    viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
-    Dispatcher.UIThread.RunJobs();
-    MainWindow opened = Assert.Single(window.OpenedWindows);
+    MainWindow opened = OpenSecondaryOnSystemLevel(window, viewModel);
     dialogs.AnswerUnsaved(UnsavedChoice.Cancel);
 
     // When
@@ -329,10 +315,8 @@ public class WindowTests
     dialogs.AnswerFolderToSave(SystemFolder);
     viewModel.Session.SaveCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
-    viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
+    MainWindow opened = OpenSecondaryOnSystemLevel(window, viewModel);
     MainWindowViewModel secondary = viewModel.Session.Windows[^1];
-    Dispatcher.UIThread.RunJobs();
-    MainWindow opened = Assert.Single(window.OpenedWindows);
     bool wasSaved = !window.Title!.StartsWith(WindowText.UnsavedMark, StringComparison.Ordinal);
 
     // When
@@ -349,9 +333,7 @@ public class WindowTests
   {
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs, out _);
-    viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
-    Dispatcher.UIThread.RunJobs();
-    MainWindow opened = Assert.Single(window.OpenedWindows);
+    MainWindow opened = OpenSecondaryOnSystemLevel(window, viewModel);
 
     // When
     MapWindowDriver.AddComponent(viewModel, dialogs, ShippingKey);
@@ -368,10 +350,8 @@ public class WindowTests
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
-    viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
+    MainWindow opened = OpenSecondaryOnSystemLevel(window, viewModel);
     MainWindowViewModel secondary = viewModel.Session.Windows[^1];
-    Dispatcher.UIThread.RunJobs();
-    MainWindow opened = Assert.Single(window.OpenedWindows);
     StartWithAddPaymentsPlan(openSystem);
 
     // When
@@ -413,9 +393,7 @@ public class WindowTests
   {
     // Given
     MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs, out _);
-    viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
-    Dispatcher.UIThread.RunJobs();
-    MainWindow opened = Assert.Single(window.OpenedWindows);
+    MainWindow opened = OpenSecondaryOnSystemLevel(window, viewModel);
     dialogs.AnswerUnsaved(UnsavedChoice.Discard);
     dialogs.AnswerDialog(dialogViewModel =>
     {
@@ -435,6 +413,15 @@ public class WindowTests
     Assert.Empty(window.OpenedWindows);
     Assert.Single(viewModel.Map!.Tabs.Tabs);
     Assert.Equal(1, dialogs.UnsavedQuestionsAsked);
+  }
+
+  // Opens a secondary window on the system level from the primary, and hands back its window.
+  private static MainWindow OpenSecondaryOnSystemLevel(MainWindow window, MainWindowViewModel viewModel)
+  {
+    viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
+    Dispatcher.UIThread.RunJobs();
+
+    return Assert.Single(window.OpenedWindows);
   }
 
   private static void StartWithAddPaymentsPlan(FakeOpenSystem openSystem)

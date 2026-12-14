@@ -233,10 +233,7 @@ public class TabTests
     MapTabViewModel world = viewModel.Map.Tabs.Tabs[1];
     MapTabBar bar = window.FindControl<MapTabBar>(MainWindow.TabBarName)!;
     window.UpdateLayout();
-    Point tab = TabCenter(window, bar, 1);
-    window.MouseDown(tab, MouseButton.Right);
-    window.MouseUp(tab, MouseButton.Right);
-    Dispatcher.UIThread.RunJobs();
+    OpenTabMenu(window, bar, 1);
     List<MenuItem> items = bar.TabMenu!.Items.OfType<MenuItem>().ToList();
     MenuItem closeOthers = items.Single(item => Equals(item.Header, WindowText.CloseOtherTabs));
 
@@ -288,10 +285,7 @@ public class TabTests
     viewModel.Map!.Navigator.Open(MapPlace.World, OpenWay.NewTabBehind);
     MapTabBar bar = window.FindControl<MapTabBar>(MainWindow.TabBarName)!;
     window.UpdateLayout();
-    Point tab = TabCenter(window, bar, 1);
-    window.MouseDown(tab, MouseButton.Right);
-    window.MouseUp(tab, MouseButton.Right);
-    Dispatcher.UIThread.RunJobs();
+    OpenTabMenu(window, bar, 1);
     MenuItem split = bar.TabMenu!.Items.OfType<MenuItem>().Single(item => Equals(item.Header, MapText.SplitToNewWindow));
 
     // When
@@ -391,6 +385,15 @@ public class TabTests
   {
     Point tabCenter = bar.TabBounds(index).Center;
     return bar.TranslatePoint(tabCenter, window)!.Value;
+  }
+
+  // Right-clicks a tab, which opens the tab menu on it.
+  private static void OpenTabMenu(MainWindow window, MapTabBar bar, int index)
+  {
+    Point tab = TabCenter(window, bar, index);
+    window.MouseDown(tab, MouseButton.Right);
+    window.MouseUp(tab, MouseButton.Right);
+    Dispatcher.UIThread.RunJobs();
   }
 
   private static void ClickOn(MainWindow window, Control control, Point controlPoint)
