@@ -32,7 +32,8 @@ public class TabTests
     Assert.Equal(new[] { "Shop", "orders" }, tabs.Tabs.Select(tab => tab.Name));
     Assert.Same(tabs.Tabs[1], tabs.Active);
     Assert.IsType<ComponentLevelViewModel>(canvas.Level);
-    Assert.Equal(new[] { "billing" }, tabs.Tabs[0].Current?.SelectedKey is string key ? new[] { key } : Array.Empty<string>());
+    string? firstTabSelection = tabs.Tabs[0].Current?.SelectedKey;
+    Assert.Equal("billing", firstTabSelection);
     Assert.Equal(2, window.FindControl<MapTabBar>(MainWindow.TabBarName)!.TabCount);
   }
 
