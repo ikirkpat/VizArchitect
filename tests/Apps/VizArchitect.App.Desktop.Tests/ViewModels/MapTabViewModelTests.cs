@@ -74,6 +74,7 @@ public class MapTabViewModelTests
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
     openSystem.AddComponent(OrdersId, "Orders", null);
     openSystem.AddBuildUnit(OrdersId, ApiId, "Orders API", null, null, null);
+
     CodeScopeRef apiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(Api));
     CodeCrumbDto[] typePath =
     {
@@ -82,8 +83,10 @@ public class MapTabViewModelTests
     };
     CodeCrumbDto[] memberPath = typePath.Append(new CodeCrumbDto("Save()", CodeScopeRef.ForBox(Save))).ToArray();
     openSystem.ScriptCodeMap(OrderScope, new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), typePath));
+
     FlowNodeDto root = new FlowNodeDto("0", "member:save", FlowNodeKind.Method, "Save()", null, Save, null, Array.Empty<FlowBranchDto>(), null, false, false, null, null, null);
     openSystem.ScriptMethodFlow(Save, new MethodFlowDto(root, Array.Empty<FlowClassBoxDto>(), memberPath));
+
     return new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
   }
 }
