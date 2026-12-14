@@ -41,11 +41,17 @@ public sealed class NaturalGroupings
   /// </summary>
   public CodeGrouping Of(BuildUnit buildUnit)
   {
-    if (buildUnit.LanguageAdapterId is ItemId adapterId && groupingByAdapterId.TryGetValue(adapterId, out CodeGrouping grouping))
+    if (buildUnit.LanguageAdapterId is not ItemId adapterId)
     {
-      return grouping;
+      return CodeGrouping.Namespace;
     }
 
-    return CodeGrouping.Namespace;
+    bool isKnownLanguage = groupingByAdapterId.TryGetValue(adapterId, out CodeGrouping grouping);
+    if (!isKnownLanguage)
+    {
+      return CodeGrouping.Namespace;
+    }
+
+    return grouping;
   }
 }
