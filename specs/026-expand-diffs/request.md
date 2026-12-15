@@ -36,7 +36,7 @@ Added later:
 |---|---|
 | "expand **all** diff nodes" / "expand **all** nodes that have children" | Only diff nodes. Expand Diffs opens every box on the level that is a diff node and has something inside it. An unchanged box (such as an untouched class next to a changed one) stays as it is. Because a box holding a change is itself modified, the whole path down to every change opens. |
 | "**only** expands what's not hidden" | Every kind of hiding counts, with no exceptions: Hide on a box, Show Only Diffs, Primarily Nodes, Show Removed off, and the View toggles (Show External Packages, Show Platform Libraries, Show Other Build Units). A box that isn't on the map right now is left alone, and so is everything inside it. Expand Diffs never brings a hidden box back. |
-| "**all** code-based nodes including build units" | Build units, namespaces, code folders, code files, types and members. Not external packages, and not method flow nodes. *(Q9)* |
+| "**all** code-based nodes including build units" | Build units, namespaces, code folders, code files, types and members of the system's own code. Not external packages or anything inside them, and not method flow nodes. *(Q9, Q15)* |
 | "hide **everything** except the items selected" | Every shown box on the current view, except the selected boxes, the boxes that hold them, and the boxes inside them. Selected external packages don't count as kept. *(Q12, Q13)* |
 | "expand **only** diffs that can trace a connection to or from this node" | The diff boxes Expand Diffs would open, limited to those inside the starting box or reached from it by following connections, either way, through any number of other boxes. *(Q5, Q6)* |
 
@@ -123,7 +123,8 @@ Words used below (same as requests 016 and 025):
    type and a member). **(C)**
    1. **On which boxes will it be?**
       On build units and code boxes: namespaces, code folders, code files, types and members.
-      External packages and method flow nodes don't get it. *(Q9)* **(C)**
+      External packages and method flow nodes don't get it, and neither does any box inside an
+      external package (its namespaces, types and members). *(Q9, Q15)* **(C)**
       1. **What if the selection mixes in something that doesn't get it?**
          The item still shows, as long as at least one selected box gets it. It acts on those
          boxes and ignores the rest of the selection (external packages, lines). *(Q13)* **(C)**
@@ -143,6 +144,10 @@ Words used below (same as requests 016 and 025):
          The whole chain. Starting from what's in the starting box, the app follows connections in
          either direction, to or from, through any number of other boxes, changed or not. If A
          calls B and B calls C, starting from A reaches both B and C. *(Q5)* **(C)**
+         A connection reaches the item at its other end. Reaching a whole build unit through a
+         link between build units (a saved link, or a source reference) goes on only through that
+         build unit's own links to other build units; its code counts as reached only when a link
+         between code items (calls, inherits, implements) reaches it. *(Q16)* **(C)**
       2. **Do changes inside the starting box count?**
          Yes. The starting box's own changed contents open too, the same as Expand Diffs would open
          them, plus everything reached through connections. *(Q6)* **(C)**
@@ -337,6 +342,14 @@ docs don't cover. Plans, plan statuses, boxes and map windows keep their meaning
 - **Q14** (7.1): Is Hide Everything Else only there while a plan is open, like Expand Diffs From
   Here, or always, like Hide?
   - **Answer:** Always.
+
+- **Q15** (4.1): Do the namespaces, types and members inside an external package get Expand Diffs
+  From Here and Hide Everything Else?
+  - **Answer:** No. Nothing from an external package gets them.
+- **Q16** (5.1.1): When the chain reaches a whole build unit through a link between build units,
+  does it go on through all of that build unit's code, or only through its own links to other
+  build units?
+  - **Answer:** Only its links to other build units.
 
 ## Completion checks
 
