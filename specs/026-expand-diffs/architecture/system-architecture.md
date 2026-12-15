@@ -17,7 +17,7 @@ flowchart LR
   subgraph Core[VizArchitect.Core CHANGED]
     Api2[OpenSystemApi.CodeMapFor CHANGED]
     Opening[Planning/DiffOpening NEW: open, rebuild, repeat]
-    Trace[CodeMaps/ConnectionTrace NEW]
+    Trace[CodeMaps/ConnectionTrace NEW: branches, cut after the last diff]
     Index[CodeMaps/CodeIndex + links by node CHANGED]
     Builder[CodeMapBuilder unchanged]
   end
@@ -49,11 +49,18 @@ No new services, projects, data stores or test projects. Nothing is saved.
   each box shows what it would if opened by hand, and boxes the toggles leave off are never seen.
   Members can't open; method flows aren't touched (2.1.1). Nothing is closed: the open list only
   grows (2.3).
-- **The trace (5.1, Q5, Q6, Q11, Q16).** `ConnectionTrace` starts from each starting box's item and
-  every node inside it (a build unit: itself and all its code). It follows code links (calls,
-  inherits, implements) node to node in both directions, and links between build units (saved
-  links and source references) build unit to build unit. Reaching a node doesn't reach the box
-  around it, and reaching a build unit doesn't reach its code. Hidden and closed boxes don't
+- **The trace (5.1, Q5, Q6, Q11, Q16–Q20).** `ConnectionTrace` starts from each starting box's item
+  and every node inside it (a build unit: itself and all its code). These always count, changed or
+  not. From them it follows **branches**: one walk down (a link's source to its target: what it
+  calls, inherits from, implements, or a build unit's link to another) and one walk up (target to
+  source). A branch never turns around. Code links go node to node; links between build units
+  (saved links and source references) go build unit to build unit. An item a branch reaches counts
+  only when the same walk, going on from it the same way, reaches a diff item (it may be that item
+  itself), so each branch is cut after its last diff and a branch with no diff counts for nothing.
+  `DiffOpening` tells the trace which items are diffs with a function (`isDiff`, from
+  `PlannedSystem.StatusOf` and `DiffFocus.IsDiff`), the way `CodeMapBuilder` hands `LineTally` a
+  link status function. A starting box that isn't a diff works the same way (5.1.4). Reaching a
+  node doesn't reach the box around it, and reaching a build unit doesn't reach its code. Hidden and closed boxes don't
   matter to it; the desktop's "shown only" rule applies afterwards. A box "holds something reached"
   when it is a reached item, holds a reached node, or (a component's or package group's box) holds a
   reached build unit or package.
@@ -103,3 +110,11 @@ items, Q15; how far a build-unit link reaches, Q16) were asked and recorded in `
 Added the focus-on-a-call-stack flow (C1). Moved the desktop's walk of the opened map into the
 background read, over a copy of the hiding state (C5). Added the Core module doc's test classes and the
 Core.Api doc's failure and fakes notes to the doc changes (C4).
+
+**Revised after the request's non-diff tweak (Q17–Q20, added after implementation).** Only the
+trace changes: `ConnectionTrace.From` takes `isDiff` and follows one-way branches cut after their
+last diff, instead of the whole chain both ways; `DiffOpening` builds `isDiff`. No endpoint, DTO,
+desktop or decision change. Checked again: the From Here flows and the Core class diagram show the
+new trace (C1, C2); the doc changes now also replace the trace text already in the Core module doc
+and the desktop conventions (C4); passing a status function follows `LineTally`'s precedent, so
+it's not a decision (C5, C6).

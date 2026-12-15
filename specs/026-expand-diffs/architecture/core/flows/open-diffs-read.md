@@ -15,7 +15,7 @@ flowchart TB
     Focus[DiffFocus.ForCodeMap]
   end
   subgraph CodeMaps
-    Trace[ConnectionTrace.From NEW: starting boxes' items, then links both ways]
+    Trace[ConnectionTrace.From CHANGED: starting boxes' items, then branches down and up, each cut after its last diff]
     Index[CodeIndex.LinksAt NEW, AncestorsOf]
     Build[CodeMapBuilder.Build with the query]
   end
@@ -25,6 +25,7 @@ flowchart TB
   Plan -- yes --> Open
   Open -- starting boxes --> Trace --> Index
   Trace --> Shown
+  Trace -- isDiff --> Status[PlannedSystem.StatusOf + DiffFocus.IsDiff]
   Open --> Build --> Round
   Round -- yes: add to Expanded --> Build
   Round -- no --> Focus --> Map --> Spots --> Caller
@@ -32,3 +33,5 @@ flowchart TB
 
 - With no starting boxes (View → Expand Diffs) the trace is skipped and every diff box counts.
 - A read without `OpenDiffs` is today's read.
+- A starting box that isn't a diff traces the same way: its branches find the diff items connected
+  to it, and go on to the last diff on each (5.1.4).

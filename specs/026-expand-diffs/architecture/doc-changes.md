@@ -84,3 +84,28 @@ No new services, modules or test suites. `services.md`, `service-level-diagram.m
 - **Testing (lines 730 and 748).** Add `ConnectionTraceTests` beside the `CodeMapBuilder` tests in
   `CodeMaps/`, `DiffOpeningTests` beside `DiffFocusTests`, and `OpenDiffs` cases to
   `OpenSystemApiTests`.
+
+## After the non-diff tweak (Q17–Q20)
+
+The text above is already in the docs. These replace the parts of it that describe the trace.
+
+### `modules/VizArchitect.Core.md`
+
+- **CodeMaps (lines 252–255).** Replace "`ConnectionTrace` finds the items reached from starting
+  boxes (each box's item and the nodes inside it), following code links node to node and links
+  between build units (`SoftwareSystem.AllLinks`) build unit to build unit, both ways, any number
+  of steps;" with: "`ConnectionTrace` finds the items reached from starting boxes: each box's item
+  and the nodes inside it, then the items on branches from them, following code links node to node
+  and links between build units (`SoftwareSystem.AllLinks`) build unit to build unit, one way per
+  branch (down, source to target, or up), any number of steps, each branch cut after its last diff
+  item (an `isDiff` function the caller gives);".
+- **Planning (lines 188–189).** After "holds something `ConnectionTrace` reached" add "(telling it
+  which items are diffs from `PlannedSystem.StatusOf`)".
+
+### `components/vizarchitect-app-desktop/conventions.md`
+
+- **Right-click menus (lines 221–222).** Replace "boxes holding anything reached from it through
+  links, either way, any number of steps, through hidden boxes;" with "boxes holding anything on a
+  branch from it: links followed one way, down or up, any number of steps, through hidden and
+  unchanged boxes, up to the last diff on the branch; a box that isn't a diff finds the diffs
+  connected to it the same way;".

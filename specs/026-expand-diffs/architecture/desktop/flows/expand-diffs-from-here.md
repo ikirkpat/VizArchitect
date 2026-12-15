@@ -19,7 +19,7 @@ flowchart TB
     Fit[FitToView]
   end
   subgraph CoreApi[Core.Api]
-    Read[CodeMapFor: trace from starting boxes, open diff boxes holding reached items]
+    Read[CodeMapFor: trace branches from starting boxes, cut after the last diff; open diff boxes holding reached items]
   end
   Right --> Items --> Menu --> Cmd --> Start --> Req --> Read --> Keep --> Add --> Done --> Fit --> Canvas
 ```

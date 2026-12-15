@@ -12,11 +12,13 @@ classDiagram
     <<NEW, Planning>>
     +Open(shown, index, query, planned, starting) DiffOpeningResult
     -ClosedDiffBoxes(map, reached)
+    -IsDiffItem(item) NEW  isDiff for the trace
   }
   class DiffOpeningResult { <<NEW>> +Map +Opened }
   class ConnectionTrace {
     <<NEW, CodeMaps>>
-    +From(shown, index, starting, grouping) ReachedItems
+    +From(shown, index, starting, grouping, isDiff) ReachedItems CHANGED
+    -Branch(starts, step, isDiff) NEW  one way, cut after the last diff
   }
   class ReachedItems { <<NEW>> +Holds(CodeMapBox) }
   class CodeIndex { +LinksAt(CodeBoxKey) NEW  code links with this node at either end }
@@ -34,6 +36,8 @@ classDiagram
   DiffOpening --> CodeMapBuilder
   DiffOpening --> ConnectionTrace
   DiffOpening --> DiffFocus
+  DiffOpening --> PlannedSystem
+  DiffOpening --> CodeIndex
   DiffOpening --> DiffOpeningResult
   ConnectionTrace --> CodeIndex
   ConnectionTrace --> SoftwareSystem
@@ -48,11 +52,20 @@ classDiagram
   Each round opens one more layer, so it ends after as many rounds as the deepest diff. It returns
   the last map and every box it opened. `OpenSystemApi` then runs `DiffFocus` and the mapper on
   that map as today, so marks and lines match the opened boxes.
-- **`ConnectionTrace.From`** starts from each starting box's item and the nodes inside it (in the
-  request's grouping; a build unit's box starts from the build unit and all its nodes). It walks
-  breadth first: from a node, every code link at it (`CodeIndex.LinksAt`, either end) reaches the
-  node at the other end; from a build unit, every link between build units in `AllLinks()` (saved
-  links and source references) reaches the other build unit. Read only; it doesn't read the disk.
+- **`ConnectionTrace.From`** [CHANGED after Q17–Q20] starts from each starting box's item and the
+  nodes inside it (in the request's grouping; a build unit's box starts from the build unit and all
+  its nodes). These always count. Then it runs `Branch` twice, down and up:
+  1. **Walk:** breadth first from the starts, one way only. Down, a node reaches the target node of
+     each code link it is the source of (`CodeIndex.LinksAt`, then the link's ends), and a build
+     unit the target of each link between build units it is the source of (`AllLinks()`). Up is
+     the same from target to source. This is everything on a branch.
+  2. **Cut:** of what the walk reached, keep the diff items (`isDiff`), then walk back the other
+     way, only through items the walk reached, keeping each one met. What's kept is every item
+     with a diff at or past it on its branch.
+  The reached items are the starts plus both kept sets. Read only; it doesn't read the disk.
+- **`DiffOpening.IsDiffItem(item)`** [NEW]: `DiffFocus.IsDiff(planned.StatusOf(ref))`, where the
+  ref is `PlanItemRef.ForCode` (the node's kind from `CodeIndex.NodeOf`) for a node, and
+  `PlanItemRef.ForBuildUnit` for a build unit. Passed to the trace as `isDiff`.
 - **`ReachedItems.Holds(box)`**: a node box holds it when the box's node is reached or is an
   ancestor of a reached node (`CodeIndex.AncestorsOf`, in the grouping); a build unit's or
   package's box when it's reached or owns a reached node; a component's context box or a package

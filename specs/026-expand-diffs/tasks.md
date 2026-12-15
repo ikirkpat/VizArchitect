@@ -252,6 +252,58 @@ unchanged).
     timings; 5 stop at setup because `MIREAD_SOURCE` (MiRead's source folder) isn't set here,
     before any timing, and don't touch this work.
 
+## Phase 9: A2 revised: Expand Diffs From Here follows branches (request 5.1.1, 5.1.4, Q17–Q20)
+
+Added after Phases 1–8 were built, when the request changed (commit `4e31e62`). See the
+"Revised after the request's non-diff tweak" note in
+[system-architecture.md](architecture/system-architecture.md).
+
+**Goal:** the trace follows branches, one way each (down: a link's source to its target; up:
+target to source), through any number of items, changed or not, and keeps a branch only up to its
+last diff item. The starting box and everything inside it still count. A starting box that isn't a
+diff finds the diffs connected to it the same way. Only Core changes: no endpoint, DTO or desktop
+change.
+**Tested on its own:** `ConnectionTraceTests`, `DiffOpeningTests` (the new and the existing
+starting-box cases), `OpenSystemApiPlanTests.CodeMapFor_WithOpenDiffsFromAStartingBox_*` and T061
+in Release. Needs Phase 4.
+
+Suites (from their When to use): **unit** (logic in `ConnectionTrace` and `DiffOpening`),
+**performance** (the trace now walks twice per direction; T061 already times this exact read, so
+it's re-run as a guard rather than a new test). No **headless UI** test: the UI tests answer
+`CodeMapFor` from `FakeOpenSystem`, so they can't see the trace, and no menu or what the desktop
+draws changes. No integration or release test: nothing reads the disk or adds a dependency.
+
+Paths as in the header. Diff items in `ConnectionTraceTests` are given as a set; in
+`DiffOpeningTests` and `OpenSystemApiPlanTests` they come from the plan (`Describes(...)`).
+
+### Core: the trace follows branches
+
+- [ ] T106 [A2] RED (unit): In `CoreTests/CodeMaps/ConnectionTraceTests.cs`, change the `Trace` helper to `Trace(SoftwareSystem system, IReadOnlyCollection<CodeBoxKey> diffs, params CodeBoxKey[] starting)`, calling `ConnectionTrace.From(system, index, starting, CodeGrouping.Namespace, diffs.Contains)`. Update the seven existing tests so each still describes something true under Q17–Q20 by naming the diffs its branches end at: rename `From_AMember_ReachesWhatItCalls_AndWhatCallsIt` to `From_AMember_ReachesTheDiffsItCalls_AndTheDiffsThatCallIt` (diffs: `Core.Store.Write`, `Shop.Root.Run`); rename `From_AMember_FollowsTheWholeChain` to `From_AMember_FollowsABranchThroughUnchangedItemsToADiff` (Run calls Save calls Write; diff: Write only; assert Save and Write are reached); `From_AType_StartsFromItsMembersToo` and `From_ABuildUnit_StartsFromItAndAllItsCode` (diff: Write); `From_ABuildUnit_ReachesTheBuildUnitsItsSavedLinksAndSourceReferencesJoin` (diffs: the Core and Web build units' boxes); `ReachingABuildUnitThroughABuildUnitLink_DoesNotReachItsCode` (diffs: the Core box, Write, `Json.Convert.Write`, so the "not reached" asserts aren't explained by the cut); `ReachingAMember_DoesNotReachTheTypeAroundIt_OrGoOnFromIt` (diffs: Write, `T:Core.Store`, Read, Save). Fails today: `From` has no `isDiff` parameter, so the tests don't compile.
+- [ ] T107 [P] [A2] RED (unit): `ConnectionTraceTests.From_AMember_StopsABranchAtItsLastDiff`: Run calls Save, Save calls Write; diff: Save. Assert Save is reached and Write isn't (Q17). Fails today: the whole chain is reached, Write included.
+- [ ] T108 [P] [A2] RED (unit): `ConnectionTraceTests.From_AMember_DropsABranchWithNoDiff`: Run calls Save, Save calls Write; no diffs. Assert Run is reached (the starting item always counts) and Save and Write aren't (Q17). Fails today: Save and Write are reached.
+- [ ] T109 [P] [A2] RED (unit): `ConnectionTraceTests.From_AMember_NeverTurnsAround`: Run calls Save, and `Core.Store.Write` calls Save; diffs: Save, Write. From Run, assert Save is reached and Write isn't (Q20). Fails today: the trace goes both ways from Save and reaches Write.
+- [ ] T110 [P] [A2] RED (unit): `ConnectionTraceTests.From_AnUnchangedMember_GoesUpThroughItsCallersToTheLastDiff`: Run calls Save, Save calls Write, and `Core.Store.Read` calls Run; diff: Run. From Write (unchanged), assert Save and Run are reached and Read isn't (5.1.4, Q18). Fails today: Read is reached.
+- [ ] T111 [P] [A2] RED (unit): `ConnectionTraceTests.From_ABuildUnit_FollowsBuildUnitLinksOneWay_ToTheLastDiff`: a saved link Web → Api and a source reference Api → Core; diff: the Web build unit's box. From the Api box, assert Web is reached and Core isn't (Q17, Q19). Fails today: Core is reached.
+- [ ] T112 [P] [A2] RED (unit), guard test: `ConnectionTraceTests.From_AType_FollowsInheritsDown_AndImplementsUp`: `Inherits(Api, "T:Shop.Orders.Order", Api, "T:Shop.Root")`, and Core code with `Implements(Core, "T:Core.Store", Api, "T:Shop.Orders.Order")`; diffs: `T:Shop.Root`, `T:Core.Store`. From Order, assert both are reached (Q19). Passes under today's rules; it fails now only because `From` has no `isDiff` parameter.
+- [ ] T113 [P] [A2] RED (unit), guard test: `ConnectionTraceTests.From_AMember_InALoop_Ends`: Run calls Save, Save calls Run; diff: Save. Assert the call returns and Save is reached. Passes under today's rules; fails now only because `From` has no `isDiff` parameter.
+
+### Core: opening from starting boxes, along branches
+
+- [ ] T114 [A2] RED (unit): `CoreTests/Planning/DiffOpeningTests.cs` `Open_WithAStartingMember_DoesNotOpenAChangedBoxPastTheLastDiff`: `SystemWithApiCode` with Run calls Save and Save calls Total; plan `Describes(SaveMember)` and `Describes(LineType)`; query on `ShopNamespace`; start from `RunMember`. Assert `Opened` contains `OrderType` and not `LineType` (Total is past the last diff, Save). Fails today: Total is reached, so Line, a closed diff box holding it, opens.
+- [ ] T115 [A2] RED (unit): `DiffOpeningTests.Open_WithAStartingMember_DoesNotOpenAChangedBoxReachedOnlyByTurningAround`: Run calls Save and Total calls Save; plan `Describes(SaveMember)` and `Describes(TotalMember)`; start from `RunMember`. Assert `Opened` contains `OrderType` and not `LineType` (Q20). Fails today: the trace turns at Save and reaches Total.
+- [ ] T116 [A2] RED (unit): `DiffOpeningTests.Open_WithAnUnchangedStartingMember_OpensTheDiffsOnItsBranchesOnly`: Run calls Save and Save calls Total; plan `Describes(RunMember)` and `Describes(LineType)`; start from `SaveMember` (unchanged). Assert `Opened` contains `RootType` (up to Run) and not `LineType` (the down branch, Save to Total, has no diff item) (5.1.4). Fails today: Total is reached, so Line opens.
+- [ ] T117 [A2] GREEN: In `Core/CodeMaps/ConnectionTrace.cs`, give `From` a last parameter `Func<CodeBoxKey, bool> isDiff`. Keep the start items (each starting box's item and the nodes inside it) always reached. Then, for down and for up: (1) **walk** breadth first from the start items one way only: a node's next items are the far nodes of `index.LinksAt(item)` links where the item is the link's source node (down) or its target node (up); a build unit's are the build units its links between build units reach from source to target (down) or target to source (up), from two lookups built from `shown.AllLinks()`; (2) **cut**: from the walked items that `isDiff`, walk back the other way through walked items only; every item met is kept. Reached = start items, plus what each direction kept. Doc comments say "branch" and cite the cut.
+- [ ] T118 [A2] GREEN: In `Core/Planning/DiffOpening.cs`, add `private static bool IsDiffItem(CodeIndex index, PlannedSystem planned, CodeBoxKey item)`: for a node, `PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(node.Kind), item.Owner, item.Key)` with the node from `index.NodeOf` (not a diff when not found); for a build unit, `PlanItemRef.ForBuildUnit(owner.ComponentId!, owner.BuildUnitId!)`; then `DiffFocus.IsDiff(planned.StatusOf(ref))`. Pass `item => IsDiffItem(index, planned, item)` to `ConnectionTrace.From` in `ToOpen` (which then takes `planned`). Lands with T117: `From`'s new parameter breaks the build until this is in.
+- [ ] T119 [A2] REFACTOR: `ConnectionTrace`: one short method per step (start items, walk, cut, next items down / up for a node and for a build unit); `ConnectionTrace` and `ReachedItems` doc comments match the new rules; no leftover "both ways" wording. Re-run `ConnectionTraceTests`, `ReachedItemsTests`, `DiffOpeningTests`.
+- [ ] T120 [A2] RED (unit), guard test: re-run `OpenSystemApiPlanTests.CodeMapFor_WithOpenDiffsFromAStartingBox_OpensOnlyTheReachedDiffs` and the other `OpenSystemApi*Tests`. They should pass unchanged (starting from `Line.Total`, Order still opens because it holds the starting box). If one fails, fix the test's setup only when it relied on the old whole-chain rule, and say so under this task.
+- [ ] T121 [A2] Performance guard: re-run T061 (`MapActionTimingTests.CodeMapFor_OpeningDiffsFromABuildUnitOfTheCoreComponent_TakesASecondAtMost`) and T016 in Release. If over `MapActionTarget`, keep each walk to one visit per item and remember `isDiff` per item in `DiffOpening`, then run it again.
+
+### Polish for the revision
+
+- [ ] T122 [P] Apply the `modules/VizArchitect.Core.md` replacements under "After the non-diff tweak" in [doc-changes.md](architecture/doc-changes.md) to `docs/architecture/modules/VizArchitect.Core.md`.
+- [ ] T123 [P] Apply the `components/vizarchitect-app-desktop/conventions.md` replacement under "After the non-diff tweak" in doc-changes.md to `docs/architecture/components/vizarchitect-app-desktop/conventions.md`.
+- [ ] T124 Run `dotnet test VizArchitect.sln` and the performance suite in Release; all pass (apart from the known failures recorded under T105, if they still fail on a clean tree).
+
 ## Dependencies
 
 ```mermaid
@@ -266,9 +318,12 @@ flowchart LR
   A2 --> P
   A3 --> P
   A4 --> P
+  A2 --> A2R[A2 revised: branches]
+  A2R --> P2[Revision polish]
 ```
 
 - A2 builds on A1's open-diffs read and `OpenDiffs` command.
+- A2 revised (Phase 9) changes only A2's Core trace. T117 and T118 land together.
 - A3 needs only `MapBoxViewModel.IsSystemCode` (T067–T069). Do those first and A3 can run beside A1
   and A2.
 
@@ -281,6 +336,8 @@ flowchart LR
   together; the desktop `IsSystemCode` block (T067–T069) can run beside all Core work.
 - **A3:** `EverythingElseTests` (T082–T085) beside A2's Core work.
 - **Polish:** T101–T104, four different docs.
+- **A2 revised:** T107–T113 (separate tests in one file) can be written together, and beside
+  T114–T116; T122 and T123 are different docs.
 
 ## Implementation strategy
 
@@ -291,6 +348,9 @@ flowchart LR
 3. **Then A2:** the trace, the biggest piece, on top of A1's read.
 4. **Then A4:** one guard test that the two work together.
 5. **Polish:** docs and the full runs.
+6. **A2 revised (Phase 9):** the trace tests first (T106–T113), then the opening tests
+   (T114–T116), then T117 and T118 together. That's the smallest useful increment: From Here
+   follows branches end to end. Then the guards, the docs and the full run.
 
 ## Summary
 
@@ -303,7 +363,9 @@ flowchart LR
 | A4 Focus on a call stack | 2 (T099–T100) |
 | A5 Command-line app | 0 |
 | Polish | 5 (T101–T105) |
-| **Total** | **105** |
+| A2 revised: branches | 16 (T106–T121) |
+| Revision polish | 3 (T122–T124) |
+| **Total** | **124** |
 
 Every suite has a When to use section; none is missing or `TBD`.
 
@@ -322,3 +384,22 @@ Checked again after building, against the task list as it now stands.
 - [x] C5 every change has a RED task in each test suite whose When to use calls for one, and every
   RED task names its suite (unit, headless UI and performance; no integration test was needed, as
   nothing new reads or writes the disk).
+
+Checked again for Phase 9 (the request's non-diff tweak, Q17–Q20):
+
+- [x] C1 every action with a flow chart has a phase. The changed From Here flows are Phase 9.
+- [x] C2 every class, table, endpoint and chosen decision option in the design has a task:
+  `ConnectionTrace.From` with `isDiff` and its walk and cut (T117, T119), `DiffOpening.IsDiffItem`
+  (T118), the doc replacements (T122, T123). No endpoint or decision changed.
+- [x] C3 every task traces back to the design, a decision or an answered open question (Q17–Q20,
+  5.1.1, 5.1.4, and the revised design).
+- [x] C4 every change to behavior is covered test-first: T106–T116 before T117–T118, T119 after
+  them. T112, T113 and T120 are marked guard tests.
+- [x] C5 every change has a RED task in each test suite whose When to use calls for one, and
+  every RED task names its suite: unit for the trace and the opening. The performance suite's
+  existing T061 covers this exact read, re-run as a guard (T121). No headless UI test: those tests
+  answer from `FakeOpenSystem`, which can't see the trace, and nothing the desktop shows changes.
+
+Fixed while checking: the guard tests T112 and T113 fail at first only because the new parameter
+doesn't exist, so they say so (C4). Dropped a planned headless UI test, since it could only test
+the fake (C5).
