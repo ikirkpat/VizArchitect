@@ -1,6 +1,6 @@
 # Flow: turn Show Only Diffs on or off (request 2, 2.1, 2.2)
 
-Today's Diffs Only flow, with the new menu and the mark picked by Primarily Nodes.
+Today's Diffs Only flow, with the new menu and the answer picked by Primarily Nodes and Show Removed.
 
 ```mermaid
 flowchart TB
@@ -13,17 +13,13 @@ flowchart TB
     MW[MainWindowViewModel.ToggleDiffsOnly]
     SM[SystemMapViewModel: flip IsDiffsOnly, set on every kept level]
     LV[shown level reloads; others marked out of date]
-    Pick{IsPrimarilyNodes?}
-    P[hide IsOutsidePrimaryDiffs − shownByHand NEW]
-    O[hide IsOutsideDiffs − shownByHand]
+    P[hide DiffMarks.IsOutside IsPrimarilyNodes, IsShowingRemoved − shownByHand CHANGED]
     RL[ReplaceLines: draw lines with both ends on screen]
   end
   subgraph CoreApi[Core.Api]
-    Read[CodeMapFor / MethodFlowFor / Current, both marks set]
+    Read[CodeMapFor / MethodFlowFor / Current, DiffMarks set]
   end
-  Menu --> MW --> SM --> LV --> Read --> Pick
-  Pick -- yes --> P --> RL
-  Pick -- no --> O --> RL
+  Menu --> MW --> SM --> LV --> Read --> P --> RL
   RL --> Canvas
 ```
 

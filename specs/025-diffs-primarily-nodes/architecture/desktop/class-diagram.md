@@ -5,53 +5,77 @@ classDiagram
   class MainWindowViewModel {
     +IsDiffsOnly
     +ToggleDiffsOnlyCommand
-    +IsPrimarilyNodes NEW
-    +TogglePrimarilyNodesCommand NEW
+    +IsPrimarilyNodes
+    +TogglePrimarilyNodesCommand
+    +IsShowingRemoved NEW
+    +ToggleShowRemovedCommand NEW
   }
   class SystemMapViewModel {
     +IsDiffsOnly
-    +IsPrimarilyNodes NEW
-    +TogglePrimarilyNodes() NEW
+    +IsPrimarilyNodes
+    +IsShowingRemoved NEW  starts true
+    +TogglePrimarilyNodes()
+    +ToggleShowRemoved() NEW
     +ViewStateCopy() CHANGED
     +ApplyViewState() CHANGED
-    -OnIsPrimarilyNodesChanged() NEW  sets every kept level
+    -OnIsShowingRemovedChanged() NEW  sets every kept level
   }
-  class MapViewState { +IsDiffsOnly +IsPrimarilyNodes NEW }
+  class MapViewState { +IsDiffsOnly +IsPrimarilyNodes +IsShowingRemoved NEW }
+  class LevelViewState { +ShownByHand +ShownRemovedByHand NEW }
   class MapLevelViewModel {
     <<abstract>>
     +IsDiffsOnly
-    +IsPrimarilyNodes NEW  set by SystemMapViewModel; reloads when shown
+    +IsPrimarilyNodes
+    +IsShowingRemoved NEW  set by SystemMapViewModel; on: clears shownRemovedByHand
+    +TurnOnShowRemoved NEW  set by the map, for Show All Hidden
     -shownByHand
-    -DiffsOnlyHiddenKeysOf() CHANGED  picks the mark in force
+    -shownRemovedByHand NEW
+    -hiddenByView CHANGED  was hiddenByDiffsOnly; Show Only Diffs and Show Removed
+    -IsHiddenByDiffsOnly() CHANGED  DiffMarks.IsOutside(IsPrimarilyNodes, IsShowingRemoved)
+    -RemovedHiddenKeysOf() NEW
+    +ReplaceLines() CHANGED  drops wholly removed lines while Show Removed is off
+    +Show() CHANGED
+    -ShowConnectedNodes() CHANGED
+    -ShowAllHidden() CHANGED  also turns Show Removed on
   }
-  class MapBoxViewModel { +IsOutsideDiffs +IsOutsidePrimaryDiffs NEW }
-  class WorldLevelViewModel { CHANGED passes the second mark from SystemDto / ExternalSystemDto }
-  class SystemLevelViewModel { CHANGED passes the second mark from CodeMapFor boxes }
-  class ComponentLevelViewModel { CHANGED passes the second mark }
-  class CodeLevelViewModel { CHANGED passes the second mark }
-  class MethodFlowLevelViewModel { CHANGED passes the second mark }
+  class MapBoxViewModel { +DiffMarks CHANGED +IsRemoved NEW  from PlanStatus }
+  class MapLineViewModel { +PlanStatus +IsWhollyRemoved NEW }
+  class WorldLevelViewModel { CHANGED passes DiffMarks from SystemDto / ExternalSystemDto }
+  class SystemLevelViewModel { CHANGED passes DiffMarks from CodeMapFor boxes }
+  class ComponentLevelViewModel { CHANGED passes DiffMarks }
+  class CodeLevelViewModel { CHANGED passes DiffMarks }
+  class MethodFlowLevelViewModel { CHANGED passes DiffMarks }
   class IOpenSystem { <<interface>> }
 
   MainWindowViewModel --> SystemMapViewModel
   SystemMapViewModel --> MapViewState
   SystemMapViewModel --> MapLevelViewModel
+  MapLevelViewModel --> LevelViewState
   MapLevelViewModel <|-- WorldLevelViewModel
   MapLevelViewModel <|-- SystemLevelViewModel
   MapLevelViewModel <|-- ComponentLevelViewModel
   MapLevelViewModel <|-- CodeLevelViewModel
   MapLevelViewModel <|-- MethodFlowLevelViewModel
   MapLevelViewModel --> MapBoxViewModel
+  MapLevelViewModel --> MapLineViewModel
   MapLevelViewModel --> IOpenSystem
 ```
 
-- **Views:** in `MainWindow.axaml`, `DiffsOnlyMenuItem` is replaced by `DiffsMenuItem`, a submenu
-  like `LayoutMenuItem`, with `IsVisible="{Binding Session.IsPlanOpen}"`. It holds
-  `ShowOnlyDiffsMenuItem` (today's check item: `IsChecked="{Binding IsDiffsOnly}"`,
-  `ToggleDiffsOnlyCommand`) and `PrimarilyNodesMenuItem` (`ToggleType="CheckBox"`,
-  `StaysOpenOnClick`, `IsChecked="{Binding IsPrimarilyNodes, Mode=OneWay}"`,
-  `TogglePrimarilyNodesCommand`).
-- **Text:** `WindowText.DiffsOnly` ("_Diffs Only") is replaced by `WindowText.Diffs` ("_Diffs"),
-  `WindowText.ShowOnlyDiffs` ("Show _Only Diffs") and `WindowText.PrimarilyNodes`
-  ("_Primarily Nodes").
-- **Plans:** closing the plan turns `IsDiffsOnly` off, as today. `IsPrimarilyNodes` is left as it
-  is.
+- **Hiding, in order.** Hidden keys are the union of Hide's list, the Show Only Diffs keys
+  (`DiffMarks.IsOutside(...)` while `IsDiffsOnly`, minus `shownByHand`) and the Show Removed keys
+  (`IsRemoved` while `!IsShowingRemoved`, minus `shownRemovedByHand`). A box hidden by both comes
+  back only when it's in both sets, and `Show` / `ShowConnectedNodes` add it to each set that
+  applies.
+- **Lines.** `ReplaceLines` keeps today's rule (both ends on screen), and while Show Removed is off
+  also drops a line with `IsWhollyRemoved`, unless one of its ends is in `shownRemovedByHand`.
+  `LineFor(CodeLineDto)` copies the flag; `LineFor(IntegrationDto)` sets it from `PlanStatus`
+  having Removed (one link). Flow joins are never removed, so a method flow drops only the steps.
+- **Empty hint.** "Nothing in this plan changes here." shows when `IsDiffsOnly` is on and every box
+  is hidden by Show Only Diffs or Show Removed. Otherwise the level's own hint (request 5.8).
+- **Views:** in `MainWindow.axaml`, `DiffsMenuItem` gains `ShowRemovedMenuItem`
+  (`ToggleType="CheckBox"`, `StaysOpenOnClick`, `IsChecked="{Binding IsShowingRemoved, Mode=OneWay}"`,
+  `ToggleShowRemovedCommand`), after Primarily Nodes.
+- **Text:** `WindowText.ShowRemoved` ("Show _Removed").
+- **Plans:** closing the plan turns `IsDiffsOnly` off, as today. `IsPrimarilyNodes` and
+  `IsShowingRemoved` are left as they are. With no plan open, no box or line is removed, so Show
+  Removed hides nothing.

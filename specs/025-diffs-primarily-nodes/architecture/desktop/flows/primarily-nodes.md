@@ -9,10 +9,10 @@ flowchart TB
     On{IsDiffsOnly?}
     Idle[nothing on screen changes]
     LV[shown level reloads]
-    Pick[hide IsOutsidePrimaryDiffs if on, else IsOutsideDiffs]
+    Pick[hide DiffMarks.IsOutside IsPrimarilyNodes, IsShowingRemoved]
   end
   subgraph CoreApi[Core.Api]
-    Read[CodeMapFor / MethodFlowFor / Current, both marks set]
+    Read[CodeMapFor / MethodFlowFor / Current, DiffMarks set]
   end
   Menu --> MW --> SM --> On
   On -- no --> Idle

@@ -17,5 +17,6 @@ flowchart TB
   Open --> SM
 ```
 
-- Closing the plan hides the whole submenu and turns Show Only Diffs off. Primarily Nodes keeps its
-  value for the next plan (request Q6).
+- The submenu holds Show Only Diffs, Primarily Nodes and Show Removed.
+- Closing the plan hides the whole submenu and turns Show Only Diffs off. Primarily Nodes and Show
+  Removed keep their values for the next plan (request Q6, Q12).
