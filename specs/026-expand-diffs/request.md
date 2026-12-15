@@ -37,6 +37,12 @@ Added later:
 > directly or indirectly (either connected to or from it). Then for each diff-node connected to it,
 > apply the "Expand Diffs From Here" action to those nodes.
 
+Added later (feedback on the first build):
+
+> Expand Diffs From Here should bring back hidden boxes on the call stack. Example: select a test
+> method, Hide Everything Else, then Expand Diffs From Here on it: the changed method it references,
+> in boxes Hide Everything Else hid, should show up.
+
 ## Clarified terms
 
 | Term in the request | What it means |
@@ -45,6 +51,7 @@ Added later:
 | "**only** expands what's not hidden" | Every kind of hiding counts, with no exceptions: Hide on a box, Show Only Diffs, Primarily Nodes, Show Removed off, and the View toggles (Show External Packages, Show Platform Libraries, Show Other Build Units). A box that isn't on the map right now is left alone, and so is everything inside it. Expand Diffs never brings a hidden box back. |
 | "**all** code-based nodes including build units" | Build units, namespaces, code folders, code files, types and members of the system's own code. Not external packages or anything inside them, and not method flow nodes. *(Q9, Q15)* |
 | "hide **everything** except the items selected" | Every shown box on the current view, except the selected boxes, the boxes that hold them, and the boxes inside them. Selected external packages don't count as kept. *(Q12, Q13)* |
+| "Do not hide other stuff. This action has an **addative** effect only" | Expand Diffs From Here only adds to the map: it opens boxes and brings back the hidden boxes on the call stack (every item on a kept branch and the boxes holding it), and never closes or hides anything. It undoes Hide, Hide Everything Else, Show Only Diffs and Show Removed off for those boxes, not Primarily Nodes or the View toggles. *(Q7, Q21–Q23)* |
 | "expand **only** diffs that can trace a connection to or from this node" | The diff boxes Expand Diffs would open, limited to those inside the starting box or holding an item on a branch from it. *(Q5, Q6, Q17)* |
 | "search that node's **call stack** recursively" (a **branch**) | From the starting box, follow connections one way only, down (what it calls, inherits from, implements) or up (what does that to it), through any number of items, changed or not, never turning around. Every connection counts, including links between build units. A branch is kept only up to its last diff item; one with no diff item is dropped. *(Q17–Q20)* |
 
@@ -176,13 +183,30 @@ Words used below (same as requests 016 and 025):
          Expand Diffs From Here would open from each diff item it finds, along the same branches.
          A branch with no diff item on it opens nothing. *(Q17, Q18, Q20)* **(C)**
       3. **Do hidden boxes break the chain?**
-         No. The chain is followed on through hidden boxes to shown boxes beyond them (A calls
-         hidden B, B calls shown C: C's box opens). Hidden boxes themselves stay hidden and never
-         open. *(Q7, Q11)* **(C)**
+         No. The chain is followed on through hidden boxes, the same as through shown ones
+         (A calls hidden B, B calls C: C counts). *(Q11)* **(C)**
+      5. **What happens to hidden boxes on the call stack?**
+         They come back. A hidden box that holds an item on a kept branch is brought back, the same
+         way Show Hidden… brings a box back, and opens like any other diff box it would open. In
+         the example, selecting a test method, Hide Everything Else, then Expand Diffs From Here on
+         it brings back the changed method it references and the boxes that hold it. *(Q21)* **(C)**
+         1. **Which boxes come back?**
+            Every item on a kept branch, from the starting box to its last diff item, changed or
+            not, and the boxes that hold each of them. Their siblings and anything off the call
+            stack stay hidden. *(Q22)* **(C)**
+         2. **Which kinds of hiding does it undo?**
+            Hiding of single boxes: Hide (and Hide Everything Else), Show Only Diffs and Show
+            Removed off. A box left off by Primarily Nodes or the View toggles (Show External
+            Packages, Show Platform Libraries, Show Other Build Units) stays off, and the branch is
+            still followed through it. *(Q23)* **(C)**
+         3. **Do the boxes inside a brought-back box come back too?**
+            Only the ones on the call stack. A brought-back box then opens like any shown diff box
+            Expand Diffs From Here would open, showing what's inside it that isn't hidden. *(Q22)*
+            **(C)**
    2. **What does "additive only" mean for it?**
-      The same as Expand Diffs: it only opens boxes. It never closes a box, hides one, or brings a
-      hidden one back, and boxes already open stay open. The View menu Expand Diffs stays as
-      written. *(Q7)* **(C)**
+      It only adds to the map: it opens boxes and brings back hidden boxes on the call stack (5.1.5).
+      It never closes a box or hides one, and boxes already open stay open. The View menu Expand
+      Diffs stays as written: it never brings a hidden box back. *(Q7, Q21)* **(C)**
    3. **Will the map move?**
       Yes. After opening the boxes, the map fits the whole level on screen, the same as Expand
       Diffs and Fit to View. *(Q8)* **(C)**
@@ -219,13 +243,13 @@ Words used below (same as requests 016 and 025):
 
 9. **How will the user bring the hidden boxes back?**
    As today: Show Hidden… and Show All Hidden in the View menu, Show Connected Nodes on a box. A
-   hidden box comes back as it was. **(A)**
+   hidden box comes back as it was. **(A)** Expand Diffs From Here also brings back the hidden
+   boxes on the call stack from the boxes it starts from (5.1.5). *(Q21)* **(C)**
 
 10. **How will the user focus on a call stack?**
-    By using the two together: select the boxes on the call stack, pick Hide Everything Else, then
-    Expand Diffs From Here. Only shown boxes open (5.1), so with everything else hidden, only the
-    changed boxes among the selected boxes and what's inside them open; the chain of connections is
-    still followed through the hidden boxes (Q11), so connected boxes inside the selection open too.
+    By using the two together: select a box on the call stack (or several), pick Hide Everything
+    Else, then Expand Diffs From Here. Everything off the call stack stays hidden; the hidden boxes
+    on it come back and open (5.1.5), so the map shows the call stack and nothing else. *(Q21)*
     **(C)**
 
 ### Command-line app
@@ -286,9 +310,13 @@ Words used below (same as requests 016 and 025):
 - Relationships: the user opens boxes *on* the current view, starting *from* one box. Which boxes
   open depends *on* their plan status and *on* the connections between their contents and the
   starting box.
-- Business policies: a box opens **only if** Expand Diffs would open it **and** it is the starting
-  box, is inside it, or holds something reached from it by following connections, to or from,
-  through any number of boxes, shown or hidden. Hidden boxes never open or come back. Open boxes are never closed and nothing is hidden.
+- Business policies: an item is reached **only if** it's on a branch from the starting box, one way
+  (down or up), up to the branch's last diff item; a branch with no diff item reaches nothing.
+  A hidden box comes back **if** it is or holds a reached item **and** it was hidden by Hide, Hide
+  Everything Else, Show Only Diffs or Show Removed off; **not** if Primarily Nodes or a View toggle
+  left it off. A box opens **only if** it's a diff node with something shown inside, **and** it is
+  the starting box, is inside it, or holds a reached item. Open boxes are never closed and nothing
+  is hidden.
 - Business events: **when** the user clicks Expand Diffs From Here, the boxes open once, and
   **then** the map fits the whole level on screen.
 
@@ -303,7 +331,8 @@ Words used below (same as requests 016 and 025):
 - Business policies: every shown box is hidden **unless** it's a selected box that gets the item,
   holds one, or is inside one. Hidden boxes are kept by the map window per level, like Hide.
 - Business events: **when** the user clicks Hide Everything Else, the boxes are hidden once.
-  **After** that, they come back only through Show Hidden…, Show All Hidden or Show Connected Nodes.
+  **After** that, they come back only through Show Hidden…, Show All Hidden, Show Connected Nodes,
+  or Expand Diffs From Here for the ones on a call stack.
 
 ## Domain changes
 
@@ -342,6 +371,8 @@ docs don't cover. Plans, plan statuses, boxes and map windows keep their meaning
   in another way, such as bringing back hidden connected boxes?
   - **Answer:** No difference. Both only open boxes and skip hidden ones. Expand Diffs stays as
     written.
+  - **Later:** for Expand Diffs From Here, replaced by Q21: it brings back hidden boxes on the
+    call stack. Expand Diffs stays as written.
 - **Q8** (5.3): After Expand Diffs From Here, does the map fit the whole level on screen, or stay
   where it is?
   - **Answer:** Fit the whole level.
@@ -354,6 +385,7 @@ docs don't cover. Plans, plan statuses, boxes and map windows keep their meaning
 - **Q11** (5.1.3): When the chain of connections passes through a hidden box (A calls hidden B, B
   calls shown C), does the trace keep going to C, or stop at B?
   - **Answer:** Keep going to C. B stays hidden.
+  - **Later:** "B stays hidden" is replaced by Q21 and Q22: B is on the call stack, so it comes back.
 
 - **Q12** (8.1): Besides the selected boxes, what does Hide Everything Else keep shown? The boxes
   that hold them (a member's type, file, namespace and build unit), and the boxes inside them?
@@ -396,6 +428,22 @@ docs don't cover. Plans, plan statuses, boxes and map windows keep their meaning
 - **Q20** (5.1.1): Does a branch keep one direction, like a call stack (A calls B and C also calls
   B: going down from A, does C count)?
   - **Answer:** One direction per branch. C doesn't count.
+- **Q21** (5.1.5, 5.2, 10): Feedback on the first build. With a test method selected, Hide
+  Everything Else, then Expand Diffs From Here showed nothing, because hidden boxes were never
+  brought back (the earlier answers to Q7 and Q11). Should Expand Diffs From Here bring back hidden
+  boxes on the call stack?
+  - **Answer:** Yes. The earlier reading (never brings a hidden box back) misread the request.
+    This replaces the "hidden boxes stay hidden" part of the answers to Q7 and Q11.
+- **Q22** (5.1.5): Which hidden boxes come back: only the boxes holding a **diff** item on a kept
+  branch (and the boxes around it), or every item on a kept branch, unchanged middle steps
+  included (A calls unchanged hidden B, B calls changed C: does B come back too)?
+  - **Answer:** The whole branch. Every item on a kept branch comes back, from the starting box to
+    its last diff, unchanged middle steps included: B and C both come back.
+- **Q23** (5.1.5): Which kinds of hiding does it undo? Hide (and Hide Everything Else) for sure.
+  What about boxes left off by Show Only Diffs, Show Removed off, Primarily Nodes, or the View
+  toggles (Show External Packages, Show Platform Libraries, Show Other Build Units)?
+  - **Answer:** Box hiding only: Hide (and Hide Everything Else), Show Only Diffs and Show Removed
+    off. Primarily Nodes and the View toggles stay as they are, so boxes they leave off stay off.
 
 ## Completion checks
 
@@ -415,3 +463,6 @@ After adding Hide Everything Else: added the selection of several boxes, Show Hi
 Hidden and Show Connected Nodes to the Domain model (C2).
 After the non-diff tweak: added "branch" to Clarified terms; it's a way of tracing on the map, not
 a domain concept, so the Domain model and Domain changes don't change (C2, C3).
+After the feedback that From Here brings back hidden boxes (Q21–Q23): reworked 5.1.3, 5.1.5, 5.2,
+9 and 10 and the action policies. Bringing a box back is already in the Domain model (Show Hidden…
+and Show Connected Nodes), so the Domain model and Domain changes don't change (C2, C3).
