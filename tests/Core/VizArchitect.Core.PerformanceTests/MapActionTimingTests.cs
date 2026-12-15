@@ -147,7 +147,7 @@ public class MapActionTimingTests
     stopwatch.Stop();
 
     // Then
-    Assert.Contains(map.Boxes, box => box.IsOutsideDiffs);
+    Assert.Contains(map.Boxes, box => box.DiffMarks.Outside);
     Assert.True(stopwatch.Elapsed <= MapActionTarget, $"Took {stopwatch.ElapsedMilliseconds} ms; the target is {MapActionTarget.TotalMilliseconds} ms.");
   }
 

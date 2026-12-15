@@ -837,7 +837,7 @@ public class ComponentLevelViewModelTests
   }
 
   [Fact]
-  public void Reload_UnderAPlan_TakesIsOutsideDiffsFromTheCodeMapBox()
+  public void Reload_UnderAPlan_CarriesDiffMarks()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
@@ -854,13 +854,15 @@ public class ComponentLevelViewModelTests
     openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
     openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
     openSystem.OutsideDiffs.Add(web);
+    openSystem.OutsidePrimaryDiffsLessRemoved.Add(web);
 
     // When
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
 
     // Then
-    Assert.True(level.Boxes.Single(box => box.Id == webId).IsOutsideDiffs);
-    Assert.False(level.Boxes.Single(box => box.Id == apiId).IsOutsideDiffs);
+    DiffMarksDto expected = new DiffMarksDto(true, false, false, true);
+    Assert.Equal(expected, level.Boxes.Single(box => box.Id == webId).DiffMarks);
+    Assert.Equal(default, level.Boxes.Single(box => box.Id == apiId).DiffMarks);
   }
 
   private static FakeOpenSystem NewOpenSystemWithOrders()

@@ -26,8 +26,7 @@ public sealed class MapBoxViewModel
   /// <param name="ownership">Who owns the item; the open system unless it's an external system.</param>
   /// <param name="status">For a build unit, what its box says about its code; otherwise null.</param>
   /// <param name="planStatus">The item's statuses under the open plan; null with no plan open.</param>
-  /// <param name="isOutsideDiffs">Whether Diffs Only hides the item under the open plan.</param>
-  /// <param name="isOutsidePrimaryDiffs">Whether Diffs Only hides the item under the open plan with Primarily Nodes on.</param>
+  /// <param name="diffMarks">Whether Show Only Diffs hides the item under the open plan, for each Primarily Nodes and Show Removed setting.</param>
   public MapBoxViewModel(
     ItemId id,
     string name,
@@ -35,12 +34,10 @@ public sealed class MapBoxViewModel
     BoxOwnership ownership = BoxOwnership.Owned,
     BoxStatus? status = null,
     PlanStatusDto? planStatus = null,
-    bool isOutsideDiffs = false,
-    bool isOutsidePrimaryDiffs = false)
+    DiffMarksDto diffMarks = default)
   {
     PlanStatus = planStatus;
-    IsOutsideDiffs = isOutsideDiffs;
-    IsOutsidePrimaryDiffs = isOutsidePrimaryDiffs;
+    DiffMarks = diffMarks;
     Id = id;
     Key = id.Value;
     Name = name;
@@ -82,8 +79,7 @@ public sealed class MapBoxViewModel
     LayoutGroupKey = KeyOf(CodeBoxRef.ForOwner(box.Ref.Owner));
     Spot = box.Spot;
     HasFlow = box.HasFlow;
-    IsOutsideDiffs = box.IsOutsideDiffs;
-    IsOutsidePrimaryDiffs = box.IsOutsidePrimaryDiffs;
+    DiffMarks = box.DiffMarks;
   }
 
   // A box on a method flow level: a node of the flow, or a class box around some of them. One
@@ -102,8 +98,7 @@ public sealed class MapBoxViewModel
     PlanStatusDto? planStatus,
     FlowNodeDto? flowNode = null)
   {
-    IsOutsideDiffs = flowNode?.IsOutsideDiffs == true;
-    IsOutsidePrimaryDiffs = flowNode?.IsOutsidePrimaryDiffs == true;
+    DiffMarks = flowNode?.DiffMarks ?? default;
     CanExpand = canCollapse;
     IsFlowCollapsed = isCollapsed;
     FlowNode = flowNode;
@@ -148,8 +143,7 @@ public sealed class MapBoxViewModel
     FlowPath = source.FlowPath;
     ClassBoxId = source.ClassBoxId;
     IsFlowCollapsed = source.IsFlowCollapsed;
-    IsOutsideDiffs = source.IsOutsideDiffs;
-    IsOutsidePrimaryDiffs = source.IsOutsidePrimaryDiffs;
+    DiffMarks = source.DiffMarks;
   }
 
   /// <summary>
@@ -224,22 +218,21 @@ public sealed class MapBoxViewModel
   }
 
   /// <summary>
-  /// Whether Diffs Only hides the box under the open plan, as Core marks it: it isn't changed by
-  /// the plan, joined by a line to a box that is, or holding one. Always false with no plan open.
+  /// Whether Show Only Diffs hides the box under the open plan, as Core marks it, for each
+  /// Primarily Nodes and Show Removed setting. Every answer is false with no plan open.
   /// </summary>
-  public bool IsOutsideDiffs { get; }
-
-  /// <summary>
-  /// Whether Diffs Only hides the box with Primarily Nodes on, as Core marks it: as
-  /// <see cref="IsOutsideDiffs"/>, but also when it's only the unchanged target of a changed line,
-  /// or holds only such boxes. Always false with no plan open.
-  /// </summary>
-  public bool IsOutsidePrimaryDiffs { get; }
+  public DiffMarksDto DiffMarks { get; }
 
   /// <summary>
   /// The item's statuses under the open plan; null with no plan open.
   /// </summary>
   public PlanStatusDto? PlanStatus { get; }
+
+  /// <summary>
+  /// Whether the open plan removes the item, or an item holding it. Show Removed hides it while
+  /// it's off. Always false with no plan open.
+  /// </summary>
+  public bool IsRemoved => PlanStatus?.Statuses.Contains(Domain.Common.PlanStatus.Removed) == true;
 
   /// <summary>
   /// How the map colors it under the open plan.

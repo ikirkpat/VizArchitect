@@ -531,7 +531,34 @@ public class WorldLevelViewModelTests
   }
 
   [Fact]
-  public void Reload_UnderAPlan_CarriesIsOutsidePrimaryDiffs()
+  public void Reload_WhileShowRemovedOff_HidesARemovedExternalSystemAndARemovedLink()
+  {
+    // Given
+    PlanStatusDto removed = new PlanStatusDto(new[] { PlanStatus.Removed }, null);
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    openSystem.StartWithExternalSystems(
+      new ExternalSystemDto(PaymentsId, "Payments", null),
+      new ExternalSystemDto(EmailId, "Email", null, removed));
+    IntegrationDto link = CallsOutToLink(LinkEndRef.ForSystem(ShopId), LinkEndRef.ForExternalSystem(PaymentsId)) with { PlanStatus = removed };
+    openSystem.StartWithIntegrations(link);
+    ItemId planId = ItemId.Parse("tidy");
+    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
+    WorldLevelViewModel level = NewLevel(openSystem);
+    int linesBefore = level.Lines.Count;
+
+    // When
+    level.IsShowingRemoved = false;
+
+    // Then
+    Assert.Equal(1, linesBefore);
+    Assert.Empty(level.Lines);
+    Assert.DoesNotContain(level.Boxes, box => box.Id == EmailId);
+    Assert.Contains(level.Boxes, box => box.Id == PaymentsId);
+  }
+
+  [Fact]
+  public void Reload_UnderAPlan_CarriesDiffMarks()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
@@ -539,35 +566,18 @@ public class WorldLevelViewModelTests
     openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
     openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
     openSystem.OutsidePrimaryDiffsSystems.Add(EmailId);
-    openSystem.OutsidePrimaryDiffsSystems.Add(openSystem.Current.Id);
+    openSystem.OutsideDiffsLessRemovedSystems.Add(EmailId);
+    openSystem.OutsidePrimaryDiffsLessRemovedSystems.Add(openSystem.Current.Id);
 
     // When
     WorldLevelViewModel level = NewLevel(openSystem);
 
     // Then
-    Assert.True(level.Boxes.Single(box => box.Id == EmailId).IsOutsidePrimaryDiffs);
-    Assert.False(level.Boxes.Single(box => box.Id == PaymentsId).IsOutsidePrimaryDiffs);
-    Assert.True(level.Boxes.Single(box => box.Id == openSystem.Current.Id).IsOutsidePrimaryDiffs);
-  }
-
-  [Fact]
-  public void Reload_UnderAPlan_CarriesIsOutsideDiffs()
-  {
-    // Given
-    FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
-    ItemId planId = ItemId.Parse("tidy");
-    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
-    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
-    openSystem.OutsideDiffsSystems.Add(EmailId);
-    openSystem.OutsideDiffsSystems.Add(openSystem.Current.Id);
-
-    // When
-    WorldLevelViewModel level = NewLevel(openSystem);
-
-    // Then
-    Assert.True(level.Boxes.Single(box => box.Id == EmailId).IsOutsideDiffs);
-    Assert.False(level.Boxes.Single(box => box.Id == PaymentsId).IsOutsideDiffs);
-    Assert.True(level.Boxes.Single(box => box.Id == openSystem.Current.Id).IsOutsideDiffs);
+    DiffMarksDto emailMarks = new DiffMarksDto(false, true, true, false);
+    DiffMarksDto systemMarks = new DiffMarksDto(false, false, false, true);
+    Assert.Equal(emailMarks, level.Boxes.Single(box => box.Id == EmailId).DiffMarks);
+    Assert.Equal(default, level.Boxes.Single(box => box.Id == PaymentsId).DiffMarks);
+    Assert.Equal(systemMarks, level.Boxes.Single(box => box.Id == openSystem.Current.Id).DiffMarks);
   }
 
   [Fact]

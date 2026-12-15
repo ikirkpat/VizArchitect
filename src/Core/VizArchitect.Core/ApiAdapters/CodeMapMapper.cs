@@ -125,8 +125,7 @@ public static class CodeMapMapper
     List<CodeBoxDto> children = ShownBoxes(box.Children, focus, isDiffsOnly).Select(child => ToDto(child, focus, isDiffsOnly)).ToList();
     bool isMarkedNew = box.Status?.IsMarkedNew == true;
     BaseTypesDto? baseTypes = ToDto(box.BaseTypes);
-    bool isOutsideDiffs = focus?.IsOutside(box.Key) == true;
-    bool isOutsidePrimaryDiffs = focus?.IsOutsidePrimary(box.Key) == true;
+    DiffMarksDto diffMarks = focus?.MarksOf(box.Key) ?? default;
     bool hasLeftOutNeighbors = isDiffsOnly && focus?.HasLeftOutNeighbors(box.Key) == true;
 
     return new CodeBoxDto(
@@ -146,9 +145,8 @@ public static class CodeMapMapper
       box.Distance,
       PlanStatus: PlanMapper.ToDto(box.PlanStatus),
       HasFlow: box.HasFlow,
-      IsOutsideDiffs: isOutsideDiffs,
-      HasLeftOutNeighbors: hasLeftOutNeighbors,
-      IsOutsidePrimaryDiffs: isOutsidePrimaryDiffs);
+      DiffMarks: diffMarks,
+      HasLeftOutNeighbors: hasLeftOutNeighbors);
   }
 
   private static BaseTypesDto? ToDto(CodeBaseTypes? baseTypes)
@@ -172,11 +170,11 @@ public static class CodeMapMapper
     PlanStatusDto? status = PlanMapper.ToDto(line.PlanStatus);
     if (line.PatternId is null)
     {
-      return new CodeLineDto(from, to, null, line.Count, mismatch, ArrowHeadStyle.Open, breakdown, line.IsRollUp, link, line.IsMissingReference, linkPoints, status);
+      return new CodeLineDto(from, to, null, line.Count, mismatch, ArrowHeadStyle.Open, breakdown, line.IsRollUp, link, line.IsMissingReference, linkPoints, status, line.IsWhollyRemoved);
     }
 
     IntegrationPattern pattern = IntegrationCatalog.BuiltIn.Pattern(line.PatternId);
-    return new CodeLineDto(from, to, pattern.Name, line.Count, mismatch, pattern.ArrowHead, breakdown, line.IsRollUp, link, line.IsMissingReference, linkPoints, status);
+    return new CodeLineDto(from, to, pattern.Name, line.Count, mismatch, pattern.ArrowHead, breakdown, line.IsRollUp, link, line.IsMissingReference, linkPoints, status, line.IsWhollyRemoved);
   }
 
   private static LinkPointNamesDto PointNamesOf(Integration link)

@@ -134,6 +134,12 @@
                       StaysOpenOnClick="True"
                       IsChecked="{Binding IsPrimarilyNodes, Mode=OneWay}"
                       Command="{Binding TogglePrimarilyNodesCommand}" />
+            <MenuItem x:Name="ShowRemovedMenuItem"
+                      Header="{x:Static text:WindowText.ShowRemoved}"
+                      ToggleType="CheckBox"
+                      StaysOpenOnClick="True"
+                      IsChecked="{Binding IsShowingRemoved, Mode=OneWay}"
+                      Command="{Binding ToggleShowRemovedCommand}" />
           </MenuItem>
           <MenuItem x:Name="LineLabelsMenuItem"
                     Classes="labelToggles"

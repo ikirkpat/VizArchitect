@@ -36,6 +36,8 @@ public partial class MainWindowViewModel : ObservableObject
   [NotifyCanExecuteChangedFor(nameof(ToggleDiffsOnlyCommand))]
   [NotifyPropertyChangedFor(nameof(IsPrimarilyNodes))]
   [NotifyCanExecuteChangedFor(nameof(TogglePrimarilyNodesCommand))]
+  [NotifyPropertyChangedFor(nameof(IsShowingRemoved))]
+  [NotifyCanExecuteChangedFor(nameof(ToggleShowRemovedCommand))]
   [NotifyCanExecuteChangedFor(nameof(ShowTabCommand))]
   [NotifyCanExecuteChangedFor(nameof(NewTabCommand))]
   [NotifyCanExecuteChangedFor(nameof(AddTabCommand))]
@@ -106,6 +108,12 @@ public partial class MainWindowViewModel : ObservableObject
   /// Primarily Nodes is checked.
   /// </summary>
   public bool IsPrimarilyNodes => Map?.IsPrimarilyNodes == true;
+
+  /// <summary>
+  /// Whether the map shows what the open plan removes: View → Diffs → Show Removed is checked. On
+  /// with no map, as a new map starts.
+  /// </summary>
+  public bool IsShowingRemoved => Map is null || Map.IsShowingRemoved;
 
   /// <summary>Whether boxes are laid out top to bottom: View → Layout → Top to Bottom is checked.</summary>
   public bool IsLayingOutTopToBottom => Map?.LayoutOrientation == LayoutOrientation.TopToBottom;
@@ -305,6 +313,10 @@ public partial class MainWindowViewModel : ObservableObject
   [RelayCommand(CanExecute = nameof(HasOpenSystem))]
   private void TogglePrimarilyNodes() => Map!.TogglePrimarilyNodes();
 
+  // View → Diffs → Show Removed: screen state only, never saved.
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private void ToggleShowRemoved() => Map!.ToggleShowRemoved();
+
   /// <summary>
   /// Shows a system just opened on a new map of this window's own, closing the map shown before.
   /// </summary>
@@ -350,6 +362,11 @@ public partial class MainWindowViewModel : ObservableObject
     if (args.PropertyName == nameof(SystemMapViewModel.IsPrimarilyNodes))
     {
       OnPropertyChanged(nameof(IsPrimarilyNodes));
+    }
+
+    if (args.PropertyName == nameof(SystemMapViewModel.IsShowingRemoved))
+    {
+      OnPropertyChanged(nameof(IsShowingRemoved));
     }
   }
 }

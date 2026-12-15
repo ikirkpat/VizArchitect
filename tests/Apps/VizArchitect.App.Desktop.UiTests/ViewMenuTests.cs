@@ -375,6 +375,8 @@ public class ViewMenuTests
     FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
     MenuItem diffs = window.FindControl<MenuItem>(MainWindow.DiffsMenuItemName)!;
     MenuItem diffsOnly = window.FindControl<MenuItem>(MainWindow.ShowOnlyDiffsMenuItemName)!;
+    MenuItem primarilyNodes = window.FindControl<MenuItem>(MainWindow.PrimarilyNodesMenuItemName)!;
+    MenuItem showRemoved = window.FindControl<MenuItem>(MainWindow.ShowRemovedMenuItemName)!;
     bool isVisibleWithNoPlan = diffs.IsVisible;
     ItemId planId = ItemId.Parse("add-payments");
     openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
@@ -391,6 +393,7 @@ public class ViewMenuTests
 
     // Then
     Assert.Equal(WindowText.Diffs, diffs.Header);
+    Assert.Equal(new object[] { diffsOnly, primarilyNodes, showRemoved }, diffs.Items.Cast<object>());
     Assert.False(isVisibleWithNoPlan);
     Assert.True(isVisibleUnderThePlan);
     Assert.True(isCheckedUnderThePlan);
@@ -434,6 +437,40 @@ public class ViewMenuTests
     Assert.False(isCheckedAtFirst);
     Assert.True(primarilyNodes.IsChecked);
     Assert.Equal(new[] { "api" }, canvas.LaidOutBoxes.Keys);
+  }
+
+  [AvaloniaFact]
+  public void ShowRemoved_UnderAPlan_IsCheckedAtFirstAndTurningItOffHidesRemovedBoxesRightAway()
+  {
+    // Given
+    MainWindow window = ShowWindow(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs);
+    StartSystemInOrders(window, viewModel, dialogs, Array.Empty<IntegrationDto>(), "api");
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    PlanStatusDto removed = new PlanStatusDto(new[] { PlanStatus.Removed }, null);
+    openSystem.StartWithExternalSystems(
+      new ExternalSystemDto(ItemId.Parse("payments"), "Payments", null),
+      new ExternalSystemDto(ItemId.Parse("email"), "Email", null, removed));
+    ItemId planId = ItemId.Parse("add-payments");
+    openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
+    viewModel.Map.Navigator.Open(MapPlace.World, OpenWay.InPlace);
+    Dispatcher.UIThread.RunJobs();
+    MenuItem showRemoved = window.FindControl<MenuItem>(MainWindow.ShowRemovedMenuItemName)!;
+    MapCanvas canvas = CanvasOf(window);
+    List<string> keysBefore = canvas.LaidOutBoxes.Keys.Order().ToList();
+    bool isCheckedAtFirst = showRemoved.IsChecked;
+
+    // When
+    showRemoved.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(WindowText.ShowRemoved, showRemoved.Header);
+    Assert.Contains("email", keysBefore);
+    Assert.True(isCheckedAtFirst);
+    Assert.False(showRemoved.IsChecked);
+    Assert.DoesNotContain("email", canvas.LaidOutBoxes.Keys);
+    Assert.Contains("payments", canvas.LaidOutBoxes.Keys);
   }
 
   [AvaloniaFact]

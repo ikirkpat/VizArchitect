@@ -30,6 +30,10 @@ namespace VizArchitect.Core.CodeMaps;
 /// <param name="PlanStatus">
 /// Its statuses under the open plan, combined from the links it's made of; null with no plan open.
 /// </param>
+/// <param name="IsWhollyRemoved">
+/// Whether the open plan removes every link it stands for, and its saved link if it has one.
+/// <paramref name="PlanStatus"/> says removed as soon as every changed link is removed.
+/// </param>
 public sealed record CodeMapLine(
   CodeBoxKey From,
   CodeBoxKey To,
@@ -40,4 +44,5 @@ public sealed record CodeMapLine(
   IReadOnlyList<CodePatternCount> Breakdown,
   Integration? SavedLink = null,
   bool IsMissingReference = false,
-  PlanStatusSet? PlanStatus = null);
+  PlanStatusSet? PlanStatus = null,
+  bool IsWhollyRemoved = false);

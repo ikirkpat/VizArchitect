@@ -11,6 +11,7 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// <param name="ShowsOtherBuildUnits">View → Show Other Build Units.</param>
 /// <param name="IsDiffsOnly">View → Diffs → Show Only Diffs.</param>
 /// <param name="IsPrimarilyNodes">View → Diffs → Primarily Nodes.</param>
+/// <param name="IsShowingRemoved">View → Diffs → Show Removed.</param>
 /// <param name="LayoutOrientation">View → Layout.</param>
 /// <param name="HiddenLabelPatterns">The integration patterns whose line labels are hidden.</param>
 /// <param name="Grouping">View → Group Code by Folder.</param>
@@ -24,6 +25,7 @@ public sealed record MapViewState(
   bool ShowsOtherBuildUnits,
   bool IsDiffsOnly,
   bool IsPrimarilyNodes,
+  bool IsShowingRemoved,
   LayoutOrientation LayoutOrientation,
   IReadOnlyCollection<string> HiddenLabelPatterns,
   CodeGrouping Grouping,

@@ -587,33 +587,42 @@ public class MethodFlowLevelViewModelTests
   }
 
   [Fact]
-  public void Reload_UnderAPlan_CarriesIsOutsidePrimaryDiffs()
+  public void Reload_WhileShowRemovedOff_HidesARemovedStep()
+  {
+    // Given
+    PlanStatusDto removed = new PlanStatusDto(new[] { PlanStatus.Removed }, null);
+    MethodFlowDto flow = EditableFlow();
+    FlowNodeDto root = flow.Root;
+    FlowBranchDto branch = root.Branches[0];
+    List<FlowNodeDto> steps = branch.Nodes.Select(node => WithStatusAt(node, "0.2", removed)).ToList();
+
+    MethodFlowDto withRemovedExit = flow with { Root = root with { Branches = new[] { branch with { Nodes = steps } } } };
+    FakeOpenSystem openSystem = OpenSystemWithFlowUnderPlan(withRemovedExit);
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+
+    // When
+    level.IsShowingRemoved = false;
+
+    // Then
+    Assert.DoesNotContain(level.Boxes.SelectMany(box => box.WithDescendants()), box => box.FlowPath == "0.2");
+    Assert.Contains(level.Boxes.SelectMany(box => box.WithDescendants()), box => box.FlowPath == "0.0");
+  }
+
+  [Fact]
+  public void Reload_UnderAPlan_CarriesDiffMarks()
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithFlowUnderPlan(EditableFlow());
     openSystem.OutsidePrimaryDiffsFlowPaths.Add("0.2");
+    openSystem.OutsideDiffsLessRemovedFlowPaths.Add("0.2");
 
     // When
     MethodFlowLevelViewModel level = NewLevel(openSystem);
 
     // Then
-    Assert.True(BoxAt(level, "0.2").IsOutsidePrimaryDiffs);
-    Assert.False(BoxAt(level, "0.0").IsOutsidePrimaryDiffs);
-  }
-
-  [Fact]
-  public void Reload_UnderAPlan_CarriesIsOutsideDiffs()
-  {
-    // Given
-    FakeOpenSystem openSystem = OpenSystemWithFlowUnderPlan(EditableFlow());
-    openSystem.OutsideDiffsFlowPaths.Add("0.2");
-
-    // When
-    MethodFlowLevelViewModel level = NewLevel(openSystem);
-
-    // Then
-    Assert.True(BoxAt(level, "0.2").IsOutsideDiffs);
-    Assert.False(BoxAt(level, "0.0").IsOutsideDiffs);
+    DiffMarksDto expected = new DiffMarksDto(false, true, true, false);
+    Assert.Equal(expected, BoxAt(level, "0.2").DiffMarks);
+    Assert.Equal(default, BoxAt(level, "0.0").DiffMarks);
   }
 
   [Fact]
@@ -671,6 +680,16 @@ public class MethodFlowLevelViewModelTests
     openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
     openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
     return openSystem;
+  }
+
+  private static FlowNodeDto WithStatusAt(FlowNodeDto node, string path, PlanStatusDto status)
+  {
+    if (node.Path != path)
+    {
+      return node;
+    }
+
+    return node with { PlanStatus = status };
   }
 
   private static MapBoxViewModel BoxAt(MethodFlowLevelViewModel level, string path) => level.Boxes.Single(box => box.FlowPath == path);

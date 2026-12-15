@@ -113,6 +113,12 @@ public static class WindowText
   /// </summary>
   public const string PrimarilyNodes = "_Primarily Nodes";
 
+  /// <summary>
+  /// View → Diffs: shows the boxes and lines the open plan removes; off, hides them, with or
+  /// without Show Only Diffs.
+  /// </summary>
+  public const string ShowRemoved = "Show _Removed";
+
   /// <summary>View menu: a submenu with one entry per pattern, each showing or hiding its lines' labels.</summary>
   public const string LineLabels = "_Line Labels";
 

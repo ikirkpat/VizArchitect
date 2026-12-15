@@ -175,10 +175,13 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   stay under Diffs Only: diff boxes (any plan status but unchanged, flagged included), boxes a
   line the plan changes joins to one in either direction (a rolled-up line counts when any link
   it stands for changed), and boxes holding those (an expanded box's
-  children; a flow node's ancestors). It also works out the primary kept set for Primarily Nodes:
-  the same, except that a changed line from a diff box doesn't keep its unchanged target. It's a pure function over a built `CodeMap`,
-  `MethodFlowTree` or the world, giving a `DiffFocusResult` (the keys outside, the keys outside the
-  primary set, and of the kept ones, those with an outside neighbor). `OpenSystemApi` runs it on every map read while a plan is open
+  children; a flow node's ancestors). It also works out the primary kept set for Primarily Nodes
+  (the same, except that a changed line from a diff box doesn't keep its unchanged target), and
+  both sets again without removed items for Show Removed (a removed box isn't a diff, and a line
+  wholly removed or touching a removed box isn't a changed line). It's a pure function over a built `CodeMap`,
+  `MethodFlowTree` or the world, giving a `DiffFocusResult` (the keys outside each of the four kept
+  sets, and of today's kept ones, those with an outside neighbor; `MarksOf` gives a key's
+  `DiffMarksDto`). `OpenSystemApi` runs it on every map read while a plan is open
   (`SystemMapper` for the world); the mappers set the marks, and a `DiffsOnly` request leaves the
   outside boxes and their lines out, refused with no plan open. Depends on `Systems/` and
   `VizArchitect.CodePort`.
@@ -225,7 +228,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   the two boxes' kinds, one line per pair and pattern with a count and a nested breakdown (a plain
   line, with no pattern, only when no pattern in the chain fits); on a component's level, the saved
   links between build units with an end in it, going out or coming in, with the rolled-up lines of the same boxes and pattern merged
-  into them (`LineTally`, on every such saved line) and a missing-reference mark on a rolled-up line
+  into them (`LineTally`, on every such saved line; it marks a line `IsWhollyRemoved` when every
+  link it stands for, and its saved link, is removed, which leaves its plan status as it is) and a missing-reference mark on a rolled-up line
   between build units that no saved link shares; boxes at the edge for far ends (a member
   or a nested type shown as the outermost type holding it, or a member's file in a language
   without types, with the far end inside each holding box that's expanded), each shown in its context: an edge node

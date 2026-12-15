@@ -156,6 +156,43 @@ public class HideTests
     Assert.Empty(level.HiddenBoxes);
   }
 
+  [AvaloniaFact]
+  public void ShowAllHidden_WhileShowRemovedOff_BringsBackRemovedBoxesAndChecksShowRemoved()
+  {
+    // Given
+    MainWindow window = ShowSystemLevel(out MainWindowViewModel viewModel);
+    OpenAPlanRemovingEmailOnTheWorldLevel(viewModel);
+    MapCanvas canvas = CanvasOf(window);
+    MenuItem showRemoved = window.FindControl<MenuItem>(MainWindow.ShowRemovedMenuItemName)!;
+    showRemoved.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    bool isEmailHidden = !canvas.LaidOutBoxes.ContainsKey("email");
+
+    // When
+    window.FindControl<MenuItem>(MainWindow.ShowAllHiddenMenuItemName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.True(isEmailHidden);
+    Assert.True(canvas.LaidOutBoxes.ContainsKey("email"));
+    Assert.True(showRemoved.IsChecked);
+  }
+
+  // Opens a plan that removes the Email external system, and shows the world level.
+  private static void OpenAPlanRemovingEmailOnTheWorldLevel(MainWindowViewModel viewModel)
+  {
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    PlanStatusDto removed = new PlanStatusDto(new[] { PlanStatus.Removed }, null);
+    openSystem.StartWithExternalSystems(
+      new ExternalSystemDto(ItemId.Parse("payments"), "Payments", null),
+      new ExternalSystemDto(ItemId.Parse("email"), "Email", null, removed));
+    ItemId planId = ItemId.Parse("add-payments");
+    openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
+    viewModel.Map.Navigator.Open(MapPlace.World, OpenWay.InPlace);
+    Dispatcher.UIThread.RunJobs();
+  }
+
   // Opens a plan under which Core gives the System level's boxes with billing marked outside the
   // plan's diffs.
   private static void OpenAPlanWithBillingOutsideTheDiffs(MainWindowViewModel viewModel)

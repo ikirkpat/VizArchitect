@@ -1,3 +1,4 @@
+using VizArchitect.Core.Api;
 using VizArchitect.Core.CodeMaps;
 using VizArchitect.Core.Flows;
 using VizArchitect.Core.Planning;
@@ -12,6 +13,7 @@ namespace VizArchitect.Core.Tests.Planning;
 public class DiffFocusTests
 {
   private static readonly PlanStatusSet Modified = new PlanStatusSet(new[] { PlanStatus.Modified }, null);
+  private static readonly PlanStatusSet Removed = new PlanStatusSet(new[] { PlanStatus.Removed }, null);
   private static readonly ItemId ShopId = ItemId.Parse("shop");
   private static readonly ItemId BankId = ItemId.Parse("bank");
   private static readonly ItemId MailId = ItemId.Parse("mail");
@@ -228,6 +230,104 @@ public class DiffFocusTests
   }
 
   [Fact]
+  public void ForCodeMap_UnchangedBoxJoinedToADiffOnlyByAWhollyRemovedLine_IsOutsideLessRemoved()
+  {
+    // Given
+    CodeMapBox changed = Box("Changed", Modified);
+    CodeMapBox target = Box("Target", PlanStatusSet.Unchanged);
+    CodeMap map = Map(new[] { changed, target }, new[] { WhollyRemovedLine(changed, target) });
+
+    // When
+    DiffFocusResult<CodeBoxKey> focus = DiffFocus.ForCodeMap(map);
+
+    // Then
+    Assert.False(focus.IsOutside(target.Key));
+    Assert.True(focus.IsOutsideLessRemoved(target.Key));
+    Assert.False(focus.IsOutsideLessRemoved(changed.Key));
+  }
+
+  [Fact]
+  public void ForCodeMap_RemovedSourceOfAChangedLineIntoADiff_IsOutsideLessRemoved()
+  {
+    // Given
+    CodeMapBox changed = Box("Changed", Modified);
+    CodeMapBox removed = Box("Removed", Removed);
+    CodeMap map = Map(new[] { changed, removed }, new[] { ChangedLine(removed, changed) });
+
+    // When
+    DiffFocusResult<CodeBoxKey> focus = DiffFocus.ForCodeMap(map);
+
+    // Then
+    Assert.False(focus.IsOutside(removed.Key));
+    Assert.True(focus.IsOutsideLessRemoved(removed.Key));
+  }
+
+  [Fact]
+  public void ForCodeMap_BoxChangedOnlyByHoldingARemovedItem_StaysInsideLessRemoved()
+  {
+    // Given
+    CodeMapBox removed = Box("Removed", Removed);
+    CodeMapBox holder = Box("Holder", Modified, removed);
+    CodeMap map = Map(new[] { holder }, Array.Empty<CodeMapLine>());
+
+    // When
+    DiffFocusResult<CodeBoxKey> focus = DiffFocus.ForCodeMap(map);
+
+    // Then
+    Assert.True(focus.IsOutsideLessRemoved(removed.Key));
+    Assert.False(focus.IsOutsideLessRemoved(holder.Key));
+  }
+
+  [Fact]
+  public void ForCodeMap_LineWithARemovedAndAnAddedLink_StillKeepsItsUnchangedNeighborLessRemoved()
+  {
+    // Given
+    PlanStatusSet removedAndNew = new PlanStatusSet(new[] { PlanStatus.Removed, PlanStatus.New }, null);
+    CodeMapBox changed = Box("Changed", Modified);
+    CodeMapBox target = Box("Target", PlanStatusSet.Unchanged);
+    CodeMapLine line = Line(changed, target, isRollUp: true) with { PlanStatus = removedAndNew };
+    CodeMap map = Map(new[] { changed, target }, new[] { line });
+
+    // When
+    DiffFocusResult<CodeBoxKey> focus = DiffFocus.ForCodeMap(map);
+
+    // Then
+    Assert.False(focus.IsOutsideLessRemoved(target.Key));
+  }
+
+  [Fact]
+  public void ForCodeMap_UnchangedSourceJoinedIntoADiffOnlyByARemovedLine_IsOutsidePrimaryLessRemoved()
+  {
+    // Given
+    CodeMapBox changed = Box("Changed", Modified);
+    CodeMapBox source = Box("Source", PlanStatusSet.Unchanged);
+    CodeMap map = Map(new[] { changed, source }, new[] { WhollyRemovedLine(source, changed) });
+
+    // When
+    DiffFocusResult<CodeBoxKey> focus = DiffFocus.ForCodeMap(map);
+
+    // Then
+    Assert.False(focus.IsOutsidePrimary(source.Key));
+    Assert.True(focus.IsOutsidePrimaryLessRemoved(source.Key));
+  }
+
+  [Fact]
+  public void MarksOf_GivesEveryAnswerForTheBox()
+  {
+    // Given
+    CodeMapBox changed = Box("Changed", Modified);
+    CodeMapBox target = Box("Target", PlanStatusSet.Unchanged);
+    CodeMap map = Map(new[] { changed, target }, new[] { ChangedLine(changed, target) });
+
+    // When
+    DiffFocusResult<CodeBoxKey> focus = DiffFocus.ForCodeMap(map);
+
+    // Then
+    DiffMarksDto expected = new DiffMarksDto(false, true, false, true);
+    Assert.Equal(expected, focus.MarksOf(target.Key));
+  }
+
+  [Fact]
   public void ForCodeMap_KeptBoxJoinedToAnOutsideBox_HasLeftOutNeighbours()
   {
     // Given
@@ -297,6 +397,25 @@ public class DiffFocusTests
   }
 
   [Fact]
+  public void ForFlow_RemovedStep_IsOutsideLessRemovedAndPrimaryAnswersMatchThePlainOnes()
+  {
+    // Given
+    FlowTreeNode removed = Step("0");
+    FlowTreeNode kept = Step("1");
+    FlowTreeNode root = Step("root", removed, kept);
+    MethodFlowTree tree = new MethodFlowTree(root, Array.Empty<FlowClassBox>());
+
+    // When
+    DiffFocusResult<string> focus = DiffFocus.ForFlow(tree, node => RemovedWhenPathIs(node, "0"));
+
+    // Then
+    Assert.False(focus.IsOutside(removed.Path));
+    Assert.True(focus.IsOutsideLessRemoved(removed.Path));
+    Assert.Equal(focus.Outside.Order(), focus.OutsidePrimary.Order());
+    Assert.Equal(focus.OutsideLessRemoved.Order(), focus.OutsidePrimaryLessRemoved.Order());
+  }
+
+  [Fact]
   public void ForWorld_ExternalSystemAnUnchangedLinkJoinsToAChangedSystem_IsOutside()
   {
     // Given
@@ -342,6 +461,26 @@ public class DiffFocusTests
     // Then
     Assert.True(focus.IsOutsidePrimary(BankId));
     Assert.False(focus.IsOutsidePrimary(ShopId));
+  }
+
+  [Fact]
+  public void ForWorld_ExternalSystemJoinedOnlyByARemovedLink_IsOutsideLessRemoved()
+  {
+    // Given
+    SoftwareSystem system = ShopWithBankAndMail();
+    Integration callsBank = CallsOutTo(LinkEnd.ForSystem(ShopId), LinkEnd.ForExternalSystem(BankId));
+    system.AddIntegration(callsBank);
+    PlanEntry describeShop = PlanEntry.For(Core.Planning.PlanItemRef.ForSystem(ShopId), PlanEntryChange.Changed, Fields((PlanFields.Description, "Sells things")));
+    PlanEntry removeLink = PlanEntry.For(Core.Planning.PlanItemRef.ForLink(callsBank), PlanEntryChange.Removed, Fields());
+    PlannedSystem planned = OverlayMerge.Build(system, PlanWith(describeShop, removeLink));
+
+    // When
+    DiffFocusResult<ItemId> focus = DiffFocus.ForWorld(planned.Shown, planned);
+
+    // Then
+    Assert.False(focus.IsOutside(BankId));
+    Assert.True(focus.IsOutsideLessRemoved(BankId));
+    Assert.False(focus.IsOutsideLessRemoved(ShopId));
   }
 
   [Fact]
@@ -396,6 +535,16 @@ public class DiffFocusTests
     return PlanStatusSet.Unchanged;
   }
 
+  private static PlanStatusSet RemovedWhenPathIs(FlowTreeNode node, string removedPath)
+  {
+    if (node.Path == removedPath)
+    {
+      return Removed;
+    }
+
+    return PlanStatusSet.Unchanged;
+  }
+
   private static CodeMapBox Box(string name, PlanStatusSet status, params CodeMapBox[] children)
   {
     CodeBoxKey key = new CodeBoxKey(Owner, CodeKey.Parse("T:" + name));
@@ -411,6 +560,11 @@ public class DiffFocusTests
   private static CodeMapLine ChangedLine(CodeMapBox from, CodeMapBox to)
   {
     return Line(from, to) with { PlanStatus = Modified };
+  }
+
+  private static CodeMapLine WhollyRemovedLine(CodeMapBox from, CodeMapBox to)
+  {
+    return Line(from, to) with { PlanStatus = Removed, IsWhollyRemoved = true };
   }
 
   private static CodeMap Map(IReadOnlyList<CodeMapBox> boxes, IReadOnlyList<CodeMapLine> lines)

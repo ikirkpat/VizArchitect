@@ -9,7 +9,8 @@ namespace VizArchitect.Core.CodeMaps;
 /// Counts links into lines: one line per pair of shown boxes, pattern, and whether the links were
 /// rolled up, in the order first seen. Each line also counts its links per pattern, in the order
 /// first seen. Saved links between build units get a line each, and rolled-up links of the same
-/// boxes, direction and pattern join it, on every such saved line.
+/// boxes, direction and pattern join it, on every such saved line. Under a plan, each line says
+/// whether every link it stands for is removed.
 /// </summary>
 internal sealed class LineTally
 {
@@ -90,17 +91,37 @@ internal sealed class LineTally
     List<SavedLine> sharing = savedLines.Where(saved => RolledUpKeyOf(saved) == key).ToList();
     if (sharing.Count == 0)
     {
-      return new[] { line with { IsMissingReference = IsMissingReference(key), PlanStatus = counts.Status() } };
+      CodeMapLine codeLine = line with
+      {
+        IsMissingReference = IsMissingReference(key),
+        PlanStatus = counts.Status(),
+        IsWhollyRemoved = counts.IsWhollyRemoved(),
+      };
+
+      return new[] { codeLine };
     }
 
-    return sharing.Select(saved => line with { SavedLink = saved.Link, PlanStatus = counts.Status(StatusOf(saved.Link)) });
+    return sharing.Select(saved => LineSharing(line, counts, saved));
+  }
+
+  private CodeMapLine LineSharing(CodeMapLine line, LineCounts counts, SavedLine saved)
+  {
+    PlanStatusSet? savedStatus = StatusOf(saved.Link);
+    return line with
+    {
+      SavedLink = saved.Link,
+      PlanStatus = counts.Status(savedStatus),
+      IsWhollyRemoved = counts.IsWhollyRemoved(savedStatus),
+    };
   }
 
   private CodeMapLine SavedOnlyLine(SavedLine saved)
   {
     int count = 1;
     CodeMapLine line = new CodeMapLine(saved.From, saved.To, saved.Link.PatternId, false, count, null, Array.Empty<CodePatternCount>(), saved.Link);
-    return line with { PlanStatus = StatusOf(saved.Link) };
+    PlanStatusSet? status = StatusOf(saved.Link);
+    bool isWhollyRemoved = status is not null && status.Has(PlanStatus.Removed);
+    return line with { PlanStatus = status, IsWhollyRemoved = isWhollyRemoved };
   }
 
   private PlanStatusSet? StatusOf(Integration link) => statusOfLink?.Invoke(link);
@@ -177,6 +198,19 @@ internal sealed class LineTally
 
       List<PlanStatusSet> all = parts.ToList();
       return all.Count == 0 ? null : PlanStatusSet.Combine(all);
+    }
+
+    // Whether every link's statuses, and any saved link's, have Removed; false with no plan open.
+    public bool IsWhollyRemoved(PlanStatusSet? savedLinkStatus = null)
+    {
+      if (statuses.Count == 0)
+      {
+        return false;
+      }
+
+      bool isEveryLinkRemoved = statuses.All(status => status.Has(PlanStatus.Removed));
+      bool isSavedLinkKept = savedLinkStatus is not null && !savedLinkStatus.Has(PlanStatus.Removed);
+      return isEveryLinkRemoved && !isSavedLinkKept;
     }
 
     // The links' own patterns under a step, or none when the step is their own pattern.

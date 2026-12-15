@@ -348,6 +348,37 @@ public class MapLevelViewModelTests
   }
 
   [Fact]
+  public void ShownEmptyHint_WhenShowRemovedHidesEveryBoxWithoutShowOnlyDiffs_IsTheLevelsOwnHint()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithEveryComponentRemoved();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+
+    // When
+    level.IsShowingRemoved = false;
+
+    // Then
+    Assert.True(level.IsEmpty);
+    Assert.Equal(level.EmptyHint, level.ShownEmptyHint);
+  }
+
+  [Fact]
+  public void ShownEmptyHint_WhileDiffsOnlyAndEveryBoxHiddenByDiffsOrShowRemoved_IsTheDiffsOnlyHint()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithEveryComponentRemoved();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.IsDiffsOnly = true;
+
+    // When
+    level.IsShowingRemoved = false;
+
+    // Then
+    Assert.True(level.IsEmpty);
+    Assert.Equal(MapText.DiffsOnlyEmptyHint, level.ShownEmptyHint);
+  }
+
+  [Fact]
   public void ShownEmptyHint_LevelWithNoBoxes_IsTheLevelsOwnHint()
   {
     // Given
@@ -395,6 +426,108 @@ public class MapLevelViewModelTests
     Assert.False(level.IsDiffsOnly);
     Assert.Equal(new[] { BillingId.Value, OrdersId.Value }, level.Boxes.Select(box => box.Key).Order());
     Assert.Empty(level.HiddenBoxes);
+  }
+
+  [Fact]
+  public void HiddenBoxes_WhileShowRemovedOff_ListsTheRemovedBox()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithBillingRemoved();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+
+    // When
+    level.IsShowingRemoved = false;
+
+    // Then
+    HiddenBoxViewModel billing = Assert.Single(level.HiddenBoxes);
+    Assert.Equal(BillingId.Value, billing.Key);
+  }
+
+  [Fact]
+  public void Show_RemovedBoxPickedFromShowHidden_StaysShownWhileShowRemovedOffWithItsLines()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithBillingRemoved();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.IsShowingRemoved = false;
+
+    // When
+    level.Show(level.HiddenBoxes.ToList());
+
+    // Then
+    Assert.Equal(new[] { BillingId.Value, OrdersId.Value }, level.Boxes.Select(box => box.Key).Order());
+    MapLineViewModel line = Assert.Single(level.Lines);
+    Assert.True(line.IsWhollyRemoved);
+  }
+
+  [Fact]
+  public void ShowConnectedNodes_WhileShowRemovedOff_BringsBackTheRemovedNeighborAndItsWhollyRemovedLine()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithBillingRemoved();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.IsShowingRemoved = false;
+    level.Selection.Replace(level.Boxes.Single(box => box.Key == OrdersId.Value));
+
+    // When
+    level.ShowConnectedNodesCommand.Execute(null);
+
+    // Then
+    Assert.Contains(level.Boxes, box => box.Key == BillingId.Value);
+    Assert.Single(level.Lines);
+  }
+
+  [Fact]
+  public void Show_BoxHiddenByShowOnlyDiffsAndShowRemoved_ComesBack()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithBillingRemoved();
+    openSystem.OutsideDiffsLessRemoved.Add(CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(BillingId)));
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.IsDiffsOnly = true;
+    level.IsShowingRemoved = false;
+
+    // When
+    level.Show(level.HiddenBoxes.ToList());
+
+    // Then
+    Assert.Contains(level.Boxes, box => box.Key == BillingId.Value);
+  }
+
+  [Fact]
+  public void IsShowingRemoved_TurnedOn_ForgetsRemovedBoxesBroughtBack()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithBillingRemoved();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.IsShowingRemoved = false;
+    level.Show(level.HiddenBoxes.ToList());
+    bool wasBroughtBack = level.Boxes.Any(box => box.Key == BillingId.Value);
+
+    // When
+    level.IsShowingRemoved = true;
+    level.IsShowingRemoved = false;
+
+    // Then
+    Assert.True(wasBroughtBack);
+    Assert.DoesNotContain(level.Boxes, box => box.Key == BillingId.Value);
+  }
+
+  [Fact]
+  public void IsDiffsOnly_TurnedOff_KeepsRemovedBoxesBroughtBack()
+  {
+    // Given
+    FakeOpenSystem openSystem = ShopWithBillingRemoved();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
+    level.IsDiffsOnly = true;
+    level.IsShowingRemoved = false;
+    level.Show(level.HiddenBoxes.ToList());
+
+    // When
+    level.IsDiffsOnly = false;
+
+    // Then
+    Assert.Contains(level.Boxes, box => box.Key == BillingId.Value);
   }
 
   [Fact]
@@ -736,6 +869,41 @@ public class MapLevelViewModelTests
     CodeLineDto line = new CodeLineDto(orders, billing, "references code in", 1, null, IsRollUp: true);
     openSystem.ScriptCodeMap(CodeScopeRef.ForSystem(), new CodeMapDto(new[] { ordersBox, billingBox }, new[] { line }, Array.Empty<CodeCrumbDto>()));
     openSystem.OutsideDiffs.Add(billing);
+    return openSystem;
+  }
+
+  // The shop under a plan that renames Orders and removes Billing, whose System level Core gives
+  // with a wholly removed line Orders → Billing.
+  internal static FakeOpenSystem ShopWithBillingRemoved()
+  {
+    PlanStatusDto renamed = new PlanStatusDto(new[] { PlanStatus.Renamed }, null);
+    PlanStatusDto removed = new PlanStatusDto(new[] { PlanStatus.Removed }, null);
+    ComponentDto orders = new ComponentDto(OrdersId, "Orders", null, Array.Empty<BuildUnitDto>(), renamed);
+    ComponentDto billing = new ComponentDto(BillingId, "Billing", null, Array.Empty<BuildUnitDto>(), removed);
+    SystemDto shop = FakeOpenSystem.NewSystem().Current with { Components = new[] { orders, billing } };
+    FakeOpenSystem openSystem = new FakeOpenSystem(shop, FolderPath, false);
+    CodeBoxRef ordersRef = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(OrdersId));
+    CodeBoxRef billingRef = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(BillingId));
+    CodeBoxDto ordersBox = new CodeBoxDto(ordersRef, "Orders", "«component»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeBoxDto billingBox = new CodeBoxDto(billingRef, "Billing", "«component»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeLineDto line = new CodeLineDto(ordersRef, billingRef, "references code in", 1, null, IsRollUp: true, PlanStatus: removed);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForSystem(), new CodeMapDto(new[] { ordersBox, billingBox }, new[] { line }, Array.Empty<CodeCrumbDto>()));
+    openSystem.WhollyRemovedLines.Add((ordersRef, billingRef));
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(PlanId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId));
+    return openSystem;
+  }
+
+  // The shop under a plan that removes both Orders and Billing.
+  internal static FakeOpenSystem ShopWithEveryComponentRemoved()
+  {
+    PlanStatusDto removed = new PlanStatusDto(new[] { PlanStatus.Removed }, null);
+    ComponentDto orders = new ComponentDto(OrdersId, "Orders", null, Array.Empty<BuildUnitDto>(), removed);
+    ComponentDto billing = new ComponentDto(BillingId, "Billing", null, Array.Empty<BuildUnitDto>(), removed);
+    SystemDto shop = FakeOpenSystem.NewSystem().Current with { Components = new[] { orders, billing } };
+    FakeOpenSystem openSystem = new FakeOpenSystem(shop, FolderPath, false);
+    openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(PlanId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId));
     return openSystem;
   }
 

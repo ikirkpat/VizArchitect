@@ -22,6 +22,10 @@ namespace VizArchitect.Core.Api;
 /// code uses a build unit nothing says it references.
 /// </param>
 /// <param name="PlanStatus">What the open plan does to it; null with no plan open.</param>
+/// <param name="IsWhollyRemoved">
+/// Whether the open plan removes every link it stands for. <paramref name="PlanStatus"/> says removed
+/// as soon as every changed link is removed, even with unchanged links in it.
+/// </param>
 public sealed record CodeLineDto(
   CodeBoxRef From,
   CodeBoxRef To,
@@ -34,4 +38,5 @@ public sealed record CodeLineDto(
   IntegrationRef? Link = null,
   bool IsMissingReference = false,
   LinkPointNamesDto? LinkPoints = null,
-  PlanStatusDto? PlanStatus = null);
+  PlanStatusDto? PlanStatus = null,
+  bool IsWhollyRemoved = false);

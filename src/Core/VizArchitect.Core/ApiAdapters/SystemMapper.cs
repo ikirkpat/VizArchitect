@@ -43,8 +43,7 @@ public static class SystemMapper
     List<ExternalPackageDto> externalPackages = system.ExternalPackages.Select(package => ToDto(package, system, planned)).ToList();
     List<PackageGroupDto> packageGroups = system.PackageGroups.Select(group => ToDto(group, planned)).ToList();
     PlanStatusDto? status = PlanMapper.StatusOf(planned, Planning.PlanItemRef.ForSystem(system.Id));
-    bool isOutsideDiffs = focus?.IsOutside(system.Id) == true;
-    bool isOutsidePrimaryDiffs = focus?.IsOutsidePrimary(system.Id) == true;
+    DiffMarksDto diffMarks = focus?.MarksOf(system.Id) ?? default;
     CodeGrouping startingGrouping = StartingGrouping.Of(system, naturalGroupings);
 
     return new SystemDto(
@@ -60,8 +59,7 @@ public static class SystemMapper
       packageGroups,
       startingGrouping,
       status,
-      isOutsideDiffs,
-      isOutsidePrimaryDiffs);
+      diffMarks);
   }
 
   /// <summary>
@@ -369,16 +367,14 @@ public static class SystemMapper
   private static ExternalSystemDto ToDto(ExternalSystem externalSystem, PlannedSystem? planned, DiffFocusResult<ItemId>? focus)
   {
     PlanStatusDto? status = PlanMapper.StatusOf(planned, Planning.PlanItemRef.ForExternalSystem(externalSystem.Id));
-    bool isOutsideDiffs = focus?.IsOutside(externalSystem.Id) == true;
-    bool isOutsidePrimaryDiffs = focus?.IsOutsidePrimary(externalSystem.Id) == true;
+    DiffMarksDto diffMarks = focus?.MarksOf(externalSystem.Id) ?? default;
 
     return new ExternalSystemDto(
       externalSystem.Id,
       externalSystem.Name,
       externalSystem.Description,
       status,
-      isOutsideDiffs,
-      isOutsidePrimaryDiffs);
+      diffMarks);
   }
 
   private static ItemIdChange? BuildUnitIdChangeOf(EditBuildUnitChange edit)

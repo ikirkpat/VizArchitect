@@ -2,6 +2,7 @@ using VizArchitect.Core.CodeMaps;
 using VizArchitect.Core.Planning;
 using VizArchitect.Core.Planning.Entries;
 using VizArchitect.Core.Systems;
+using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
 using static VizArchitect.Core.Tests.CodeMaps.CodeMapBuilderTests;
 
@@ -51,6 +52,61 @@ public class CodeMapBuilderPlanTests
   }
 
   [Fact]
+  public void Build_RolledUpLineWhoseEveryLinkIsRemoved_IsWhollyRemoved()
+  {
+    // Given
+    PlanEntry removed = PlanEntry.For(PlanItemRef.ForBuildUnit(OrdersId, ApiId), PlanEntryChange.Removed, Fields());
+    PlannedSystem planned = OverlayMerge.Build(ApiCallingCore(), PlanWith(removed));
+
+    // When
+    CodeMap map = BuildUnder(planned);
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.True(line.IsWhollyRemoved);
+  }
+
+  [Fact]
+  public void Build_RolledUpLineWithARemovedAndAnUnchangedLink_IsNotWhollyRemovedButStaysMarkedRemoved()
+  {
+    // Given
+    Integration runCallsWrite = Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member);
+    Integration saveCallsWrite = Calls(Api, "M:Shop.Orders.Order.Save", Core, "M:Core.Store.Write", ItemKind.Member);
+    SoftwareSystem system = SystemWithApiCode(runCallsWrite, saveCallsWrite);
+    GiveCoreCode(system);
+    PlanEntry removed = PlanEntry.For(PlanItemRef.ForLink(runCallsWrite), PlanEntryChange.Removed, Fields());
+    PlannedSystem planned = OverlayMerge.Build(system, PlanWith(removed));
+
+    // When
+    CodeMap map = BuildUnder(planned);
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.False(line.IsWhollyRemoved);
+    Assert.True(line.PlanStatus?.Has(PlanStatus.Removed));
+  }
+
+  [Fact]
+  public void Build_LineSharingASavedLinkThePlanKeeps_IsNotWhollyRemoved()
+  {
+    // Given
+    Integration runCallsWrite = Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member);
+    SoftwareSystem system = SystemWithApiCode(runCallsWrite);
+    GiveCoreCode(system);
+    system.AddIntegration(SourceReference(ApiId, CoreId));
+    PlanEntry removed = PlanEntry.For(PlanItemRef.ForLink(runCallsWrite), PlanEntryChange.Removed, Fields());
+    PlannedSystem planned = OverlayMerge.Build(system, PlanWith(removed));
+
+    // When
+    CodeMap map = BuildUnder(planned);
+
+    // Then
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.NotNull(line.SavedLink);
+    Assert.False(line.IsWhollyRemoved);
+  }
+
+  [Fact]
   public void Build_WithNoPlan_LeavesStatusesOut()
   {
     // Given
@@ -78,6 +134,13 @@ public class CodeMapBuilderPlanTests
     CodeNode tick = Node("M:Kernel.Clock.Tick", CodeNodeKind.Member, "«method»", "Tick()", "T:Kernel.Clock", "T:Kernel.Clock");
     system.SetBuildUnitCode(OrdersId, CoreId, new BuildUnitCode(GeneratedAt, null, new[] { clock, tick }, Array.Empty<Integration>()));
     return system;
+  }
+
+  private static Integration SourceReference(ItemId sourceId, ItemId targetId)
+  {
+    LinkEnd source = LinkEnd.ForBuildUnit(OrdersId, sourceId);
+    LinkEnd target = LinkEnd.ForBuildUnit(OrdersId, targetId);
+    return new Integration(source, IntegrationCatalog.SourceReferenceId, target, IntegrationCatalog.SourceCodeId, IntegrationCatalog.PackageReferenceId);
   }
 
   private static Plan PlanWith(params PlanEntry[] entries) => Planning.OverlayMergeTests.PlanWith(entries);

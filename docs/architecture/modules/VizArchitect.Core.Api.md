@@ -22,7 +22,7 @@ carry. It references no NuGet packages.
   `ExternalSystemDto`, `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `LinkEndRef`, `SourcePointDto`, `LinkTargetsDto`, `CodeMoveCheckDto`, `CodeMoveLinkDto`, `CodeMoveTargetsDto`,
   `LinkPairDto`, `LinkTargetDto`, `BuildUnitRef`, `LanguageAdapterDto`, `ExternalPackageDto`,
   `CodeOwnerRef`, `CodeMapRequest`, `CodeScopeRef`, `CodeBoxRef`, `CodeMapDto`, `CodeBoxDto`,
-  `CodeLineDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`, `PlanDto`, `PlanRef`, `PlanFileDto`, `PlanChangeDto`, `PlanItemRef`, `PlanStatusDto`, `PlanningHelpDto`, `PlanningKindDto`, `PlanningDetailDto`, `MethodFlowRequest`, `MethodFlowDto`, `FlowNodeDto`, `FlowBranchDto`, `FlowClassBoxDto`, `FlowStepDraft`, `FlowPlace`, `FlowStepRef`, `PackageGroupDto`, `ChangeSummaryDto`, `GenerationProgressDto`, and for plan comments `ThreadDto`, `NoteDto`, `NoteAuthorDto`, `ThreadPlaceDto`, `NoteTargetRef`, `NoteLineRef`, `ThreadViewRef`, `ThreadFilter`), `INoteAuthorFinder` (see below), `EditLockHolder`, `OpenSystemChangedEventArgs`, `SystemFileFormat` (the system file's extension, `.vas`, a constant the desktop's file picker filters by), and `PlanFileFormat` (the plan file's extension, `.vap`, and `FileFor`). `ItemKind` is in
+  `CodeLineDto`, `DiffMarksDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`, `PlanDto`, `PlanRef`, `PlanFileDto`, `PlanChangeDto`, `PlanItemRef`, `PlanStatusDto`, `PlanningHelpDto`, `PlanningKindDto`, `PlanningDetailDto`, `MethodFlowRequest`, `MethodFlowDto`, `FlowNodeDto`, `FlowBranchDto`, `FlowClassBoxDto`, `FlowStepDraft`, `FlowPlace`, `FlowStepRef`, `PackageGroupDto`, `ChangeSummaryDto`, `GenerationProgressDto`, and for plan comments `ThreadDto`, `NoteDto`, `NoteAuthorDto`, `ThreadPlaceDto`, `NoteTargetRef`, `NoteLineRef`, `ThreadViewRef`, `ThreadFilter`), `INoteAuthorFinder` (see below), `EditLockHolder`, `OpenSystemChangedEventArgs`, `SystemFileFormat` (the system file's extension, `.vas`, a constant the desktop's file picker filters by), and `PlanFileFormat` (the plan file's extension, `.vap`, and `FileFor`). `ItemKind` is in
   `VizArchitect.Domain.Common`. Package groups show up as `SystemDto.PackageGroups`,
   `ExternalPackageDto.GroupId` (the group a package's name is in), `CodeOwnerRef.ForPackageGroup`
   (a group's box) and `PlanItemRef.ForPackageGroup` / `ForPackageMembership`.
@@ -93,9 +93,10 @@ every stage start and every member to it on the run's background thread, in orde
 
 A read can carry screen-only flags that change what it returns, not what it is:
 `CodeMapRequest.DiffsOnly` and `MethodFlowRequest.DiffsOnly` leave out boxes outside a plan's
-diffs. Every box returned under a plan says whether Diffs Only would hide it (`IsOutsideDiffs`,
-also on `SystemDto` and `ExternalSystemDto` for the world level) and whether it would hide it with
-Primarily Nodes on (`IsOutsidePrimaryDiffs`, on the same DTOs); a diffs-only read says which kept
+diffs. Every box returned under a plan says whether Diffs Only would hide it (`DiffMarks`, a
+`DiffMarksDto` with four answers, one per Primarily Nodes and Show Removed setting, picked with
+`IsOutside`; also on `SystemDto` and `ExternalSystemDto` for the world level).
+`CodeLineDto.IsWhollyRemoved` says every link a line stands for is removed. A diffs-only read says which kept
 boxes had neighbors left out (`HasLeftOutNeighbors`).
 
 A plan is a mode of `IOpenSystem`: `OpenPlan` / `ClosePlan` set `OpenPlanRef` (and `OpenPlanId`), and while it's set,
@@ -187,6 +188,9 @@ the threads.
   (`FailGenerateWith`). Its scripted boxes can carry a `Spot`. It answers scripted
   `MethodFlowDto`s per member (`ScriptMethodFlow`, or `AnswerMethodFlow`), keeps the
   `MethodFlowRequests` it was asked, and records flow writes in `PlanWrites` like other plan writes.
+  Under a plan, its boxes' `DiffMarks` are built from `OutsideDiffs…`, `OutsidePrimaryDiffs…`,
+  `OutsideDiffsLessRemoved…` and `OutsidePrimaryDiffsLessRemoved…` (code boxes, flow paths,
+  systems), and its lines' `IsWhollyRemoved` from `WhollyRemovedLines`.
   It answers `CodeMoveCheckFor` from `ScriptMoveCheck` (keeping the checks asked in `MoveChecks`)
   and `CodeMoveTargetsFor` from `ScriptMoveTargets`.
   `FakeOpenSystem` keeps threads in memory, records note writes (`NoteWrites`), and

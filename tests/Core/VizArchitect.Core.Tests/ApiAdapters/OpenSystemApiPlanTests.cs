@@ -1118,8 +1118,8 @@ public class OpenSystemApiPlanTests
     CodeMapDto map = api.CodeMapFor(request);
 
     // Then
-    Assert.True(map.Boxes.Single(box => box.Name == "Orders").IsOutsideDiffs);
-    Assert.False(map.Boxes.Single(box => box.Name == "Payments").IsOutsideDiffs);
+    Assert.True(map.Boxes.Single(box => box.Name == "Orders").DiffMarks.Outside);
+    Assert.False(map.Boxes.Single(box => box.Name == "Payments").DiffMarks.Outside);
   }
 
   [Fact]
@@ -1135,7 +1135,7 @@ public class OpenSystemApiPlanTests
     CodeMapDto map = api.CodeMapFor(request);
 
     // Then
-    Assert.False(map.Boxes.Single(box => box.Name == "Orders").IsOutsideDiffs);
+    Assert.False(map.Boxes.Single(box => box.Name == "Orders").DiffMarks.Outside);
   }
 
   [Fact]
@@ -1177,9 +1177,90 @@ public class OpenSystemApiPlanTests
     // Then
     CodeBoxDto domain = map.Boxes.Single(box => box.Name == "Domain");
     CodeBoxDto ordersApi = map.Boxes.Single(box => box.Name == "Orders API");
-    Assert.False(domain.IsOutsideDiffs);
-    Assert.True(domain.IsOutsidePrimaryDiffs);
-    Assert.False(ordersApi.IsOutsidePrimaryDiffs);
+    Assert.False(domain.DiffMarks.Outside);
+    Assert.True(domain.DiffMarks.OutsidePrimary);
+    Assert.False(ordersApi.DiffMarks.OutsidePrimary);
+  }
+
+  [Fact]
+  public void CodeMapFor_UnderAPlan_MarksAnUnchangedBoxJoinedOnlyByARemovedLineOutsideLessRemoved()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithAChainOfBuildUnits();
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    IntegrationRef apiUsesDomain = SystemMapper.ToRef(PackageReference(ApiId, ItemId.Parse("domain")));
+    api.RemoveIntegration(apiUsesDomain);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForComponent(Orders), Array.Empty<CodeBoxRef>(), false);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    CodeBoxDto domain = map.Boxes.Single(box => box.Name == "Domain");
+    CodeBoxDto ordersApi = map.Boxes.Single(box => box.Name == "Orders API");
+    Assert.False(domain.DiffMarks.Outside);
+    Assert.True(domain.DiffMarks.OutsideLessRemoved);
+    Assert.False(ordersApi.DiffMarks.OutsideLessRemoved);
+  }
+
+  [Fact]
+  public void CodeMapFor_UnderAPlan_SetsIsWhollyRemovedOnALineWhoseEveryLinkIsRemoved()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithAChainOfBuildUnits();
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    IntegrationRef apiUsesDomain = SystemMapper.ToRef(PackageReference(ApiId, ItemId.Parse("domain")));
+    api.RemoveIntegration(apiUsesDomain);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForComponent(Orders), Array.Empty<CodeBoxRef>(), false);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    CodeLineDto removed = map.Lines.Single(line => line.From.Owner.BuildUnit?.Id == ApiId);
+    CodeLineDto kept = map.Lines.Single(line => line.From.Owner.BuildUnit?.Id != ApiId);
+    Assert.True(removed.IsWhollyRemoved);
+    Assert.False(kept.IsWhollyRemoved);
+  }
+
+  [Fact]
+  public void CodeMapFor_DiffsOnlyRequest_StillLeavesOutOnlyTodaysOutsideBoxes()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithAChainOfBuildUnits();
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    IntegrationRef apiUsesDomain = SystemMapper.ToRef(PackageReference(ApiId, ItemId.Parse("domain")));
+    api.RemoveIntegration(apiUsesDomain);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForComponent(Orders), Array.Empty<CodeBoxRef>(), false, DiffsOnly: true);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    CodeBoxDto domain = map.Boxes.Single(box => box.Name == "Domain");
+    Assert.True(domain.DiffMarks.OutsideLessRemoved);
+  }
+
+  [Fact]
+  public void MethodFlowFor_UnderAPlan_MarksARemovedStepOutsideLessRemoved()
+  {
+    // Given
+    OpenSystemApi api = NewApi(OpenSystemOn(ShopWhereSaveUsesLoad()));
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.RemoveFlowStep(new FlowStepRef(RunBox, "1"));
+    MethodFlowRequest request = new MethodFlowRequest(RunBox, Array.Empty<string>(), Array.Empty<string>(), true, false);
+
+    // When
+    MethodFlowDto flow = api.MethodFlowFor(request);
+
+    // Then
+    List<FlowNodeDto> steps = flow.Root.Branches.SelectMany(branch => branch.Nodes).ToList();
+    FlowNodeDto removedExit = steps.Single(node => node.PlanStatus?.Statuses.Contains(PlanStatus.Removed) == true);
+    Assert.False(removedExit.DiffMarks.Outside);
+    Assert.True(removedExit.DiffMarks.OutsideLessRemoved);
   }
 
   [Fact]
@@ -1198,8 +1279,8 @@ public class OpenSystemApiPlanTests
     List<FlowNodeDto> steps = flow.Root.Branches.SelectMany(branch => branch.Nodes).ToList();
     FlowNodeDto saveUse = steps.Single(node => node.Box == SaveBox);
     FlowNodeDto plannedExit = steps.Single(node => node.PlanStatus?.Statuses.Contains(PlanStatus.New) == true);
-    Assert.True(saveUse.IsOutsidePrimaryDiffs);
-    Assert.False(plannedExit.IsOutsidePrimaryDiffs);
+    Assert.True(saveUse.DiffMarks.OutsidePrimary);
+    Assert.False(plannedExit.DiffMarks.OutsidePrimary);
   }
 
   [Fact]
@@ -1234,8 +1315,8 @@ public class OpenSystemApiPlanTests
     // Then
     FlowNodeDto saveUse = flow.Root.Branches.SelectMany(branch => branch.Nodes).Single(node => node.Box == SaveBox);
     FlowNodeDto plannedExit = flow.Root.Branches.SelectMany(branch => branch.Nodes).Single(node => node.PlanStatus?.Statuses.Contains(PlanStatus.New) == true);
-    Assert.True(saveUse.IsOutsideDiffs);
-    Assert.False(plannedExit.IsOutsideDiffs);
+    Assert.True(saveUse.DiffMarks.Outside);
+    Assert.False(plannedExit.DiffMarks.Outside);
     FlowNodeDto keptStep = Assert.Single(onlyDiffs.Root.Branches.SelectMany(branch => branch.Nodes));
     Assert.Equal(plannedExit.Path, keptStep.Path);
     Assert.True(onlyDiffs.Root.HasLeftOutNeighbors);

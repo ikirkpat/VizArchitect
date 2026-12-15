@@ -28,6 +28,7 @@ public sealed class MapLineViewModel
   /// <param name="linkPoints">The names of the points its saved link joins, when it has one.</param>
   /// <param name="planStatus">Its statuses under the open plan; null with no plan open.</param>
   /// <param name="isArrowBack">Whether it's a method flow's arrow back to a member already further up its path.</param>
+  /// <param name="isWhollyRemoved">Whether the open plan removes every link it stands for.</param>
   public MapLineViewModel(
     IntegrationRef? link,
     string sourceKey,
@@ -41,10 +42,12 @@ public sealed class MapLineViewModel
     bool isMissingReference = false,
     LinkPointNamesDto? linkPoints = null,
     PlanStatusDto? planStatus = null,
-    bool isArrowBack = false)
+    bool isArrowBack = false,
+    bool isWhollyRemoved = false)
   {
     PlanStatus = planStatus;
     IsArrowBack = isArrowBack;
+    IsWhollyRemoved = isWhollyRemoved;
     Link = link;
     SourceKey = sourceKey;
     TargetKey = targetKey;
@@ -60,6 +63,12 @@ public sealed class MapLineViewModel
 
   /// <summary>Its statuses under the open plan; null with no plan open.</summary>
   public PlanStatusDto? PlanStatus { get; }
+
+  /// <summary>
+  /// Whether the open plan removes every link it stands for, so Show Removed hides it while it's
+  /// off. A line still carrying a link the plan keeps is marked removed but not wholly removed.
+  /// </summary>
+  public bool IsWhollyRemoved { get; }
 
   /// <summary>Whether it's a method flow's arrow back to a member already further up its path.</summary>
   public bool IsArrowBack { get; }

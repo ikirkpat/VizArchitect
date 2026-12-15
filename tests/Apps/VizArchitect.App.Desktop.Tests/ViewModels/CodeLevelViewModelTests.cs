@@ -18,6 +18,7 @@ public class CodeLevelViewModelTests
   private static readonly CodeScopeRef ApiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(Api));
   private static readonly Func<IReadOnlyList<BuildUnitRef>, Task> NoGeneration = refs => Task.CompletedTask;
   private static readonly CodeCrumbDto[] ApiPath = { new CodeCrumbDto("Orders API", ApiScope) };
+  private static readonly PlanStatusDto RemovedStatus = new PlanStatusDto(new[] { PlanStatus.Removed }, null);
 
   [Fact]
   public void Reload_BoxesFromCodeMap_WithKindLabelAndShape()
@@ -922,7 +923,7 @@ public class CodeLevelViewModelTests
   }
 
   [Fact]
-  public void Reload_UnderAPlan_CarriesIsOutsideDiffsOntoTheBoxes()
+  public void Reload_UnderAPlan_CarriesDiffMarks()
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
@@ -931,13 +932,15 @@ public class CodeLevelViewModelTests
     CodeBoxDto cart = Box("T:Shop.Cart", "Cart", "«class»", CodeNodeKind.Type);
     openSystem.ScriptCodeMap(ApiScope, MapOf(order, cart));
     openSystem.OutsideDiffs.Add(cart.Ref);
+    openSystem.OutsideDiffsLessRemoved.Add(cart.Ref);
 
     // When
     CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
 
     // Then
-    Assert.False(level.Boxes.Single(box => box.Name == "Order").IsOutsideDiffs);
-    Assert.True(level.Boxes.Single(box => box.Name == "Cart").IsOutsideDiffs);
+    DiffMarksDto expected = new DiffMarksDto(true, false, true, false);
+    Assert.Equal(default, level.Boxes.Single(box => box.Name == "Order").DiffMarks);
+    Assert.Equal(expected, level.Boxes.Single(box => box.Name == "Cart").DiffMarks);
   }
 
   [Fact]
@@ -960,6 +963,133 @@ public class CodeLevelViewModelTests
     // Then
     Assert.Equal(new[] { "Cart", "Order" }, namesBefore.Order());
     Assert.Equal(new[] { "Order" }, level.Boxes.Select(box => box.Name));
+  }
+
+  [Fact]
+  public void Reload_WhileShowRemovedOff_HidesRemovedBoxesWithoutShowOnlyDiffs()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    OpenAPlan(openSystem);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+    CodeBoxDto cart = Box("T:Shop.Cart", "Cart", "«class»", CodeNodeKind.Type) with { PlanStatus = RemovedStatus };
+    openSystem.ScriptCodeMap(ApiScope, MapOf(order, cart));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // When
+    level.IsShowingRemoved = false;
+
+    // Then
+    Assert.False(level.IsDiffsOnly);
+    Assert.Equal(new[] { "Order" }, level.Boxes.Select(box => box.Name));
+  }
+
+  [Fact]
+  public void Reload_WhileShowRemovedOff_DropsWhollyRemovedLines()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    OpenAPlan(openSystem);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+    CodeBoxDto cart = Box("T:Shop.Cart", "Cart", "«class»", CodeNodeKind.Type);
+    CodeLineDto calls = new CodeLineDto(order.Ref, cart.Ref, "calls", 1, null, PlanStatus: RemovedStatus);
+    openSystem.ScriptCodeMap(ApiScope, MapWithLines(new[] { order, cart }, calls));
+    openSystem.WhollyRemovedLines.Add((order.Ref, cart.Ref));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    int linesBefore = level.Lines.Count;
+
+    // When
+    level.IsShowingRemoved = false;
+
+    // Then
+    Assert.Equal(1, linesBefore);
+    Assert.Empty(level.Lines);
+    Assert.Equal(2, level.Boxes.Count);
+  }
+
+  [Fact]
+  public void Reload_WhileShowRemovedOff_KeepsARemovedLineThatIsNotWhollyRemoved()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    OpenAPlan(openSystem);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+    CodeBoxDto cart = Box("T:Shop.Cart", "Cart", "«class»", CodeNodeKind.Type);
+    CodeLineDto calls = new CodeLineDto(order.Ref, cart.Ref, "calls", 2, null, IsRollUp: true, PlanStatus: RemovedStatus);
+    openSystem.ScriptCodeMap(ApiScope, MapWithLines(new[] { order, cart }, calls));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // When
+    level.IsShowingRemoved = false;
+
+    // Then
+    MapLineViewModel line = Assert.Single(level.Lines);
+    Assert.False(line.IsWhollyRemoved);
+  }
+
+  [Fact]
+  public void Reload_WhileDiffsOnlyAndShowRemovedOff_HidesBoxesMarkedOutsideLessRemoved()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    OpenAPlan(openSystem);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+    CodeBoxDto cart = Box("T:Shop.Cart", "Cart", "«class»", CodeNodeKind.Type);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(order, cart));
+    openSystem.OutsideDiffsLessRemoved.Add(cart.Ref);
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    level.IsDiffsOnly = true;
+    List<string> namesBefore = level.Boxes.Select(box => box.Name).ToList();
+
+    // When
+    level.IsShowingRemoved = false;
+
+    // Then
+    Assert.Equal(new[] { "Cart", "Order" }, namesBefore.Order());
+    Assert.Equal(new[] { "Order" }, level.Boxes.Select(box => box.Name));
+  }
+
+  [Fact]
+  public void Reload_WhileDiffsOnlyPrimarilyNodesAndShowRemovedOff_HidesBoxesMarkedOutsidePrimaryLessRemoved()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    OpenAPlan(openSystem);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+    CodeBoxDto cart = Box("T:Shop.Cart", "Cart", "«class»", CodeNodeKind.Type);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(order, cart));
+    openSystem.OutsidePrimaryDiffsLessRemoved.Add(cart.Ref);
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    level.IsDiffsOnly = true;
+    level.IsPrimarilyNodes = true;
+    List<string> namesBefore = level.Boxes.Select(box => box.Name).ToList();
+
+    // When
+    level.IsShowingRemoved = false;
+
+    // Then
+    Assert.Equal(new[] { "Cart", "Order" }, namesBefore.Order());
+    Assert.Equal(new[] { "Order" }, level.Boxes.Select(box => box.Name));
+  }
+
+  [Fact]
+  public void Reload_WithNoPlanOpenAndShowRemovedOff_HidesNothing()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+    CodeBoxDto cart = Box("T:Shop.Cart", "Cart", "«class»", CodeNodeKind.Type);
+    CodeLineDto calls = new CodeLineDto(order.Ref, cart.Ref, "calls", 1, null);
+    openSystem.ScriptCodeMap(ApiScope, MapWithLines(new[] { order, cart }, calls));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // When
+    level.IsShowingRemoved = false;
+
+    // Then
+    Assert.Equal(2, level.Boxes.Count);
+    Assert.Single(level.Lines);
+    Assert.All(level.Boxes, box => Assert.False(box.IsRemoved));
   }
 
   [Fact]
@@ -1269,6 +1399,11 @@ public class CodeLevelViewModelTests
     Action<CodeScopeRef> open = openCode ?? (opened => { });
     MapActivity activity = new MapActivity(runner ?? new InlineBackgroundRunner());
     return new CodeLevelViewModel(openSystem, scope, new ScriptedDialogService(), open, NoGeneration, () => CodeShowOptions.Default, NoCodeEditor.Open, activity);
+  }
+
+  private static CodeMapDto MapWithLines(IReadOnlyList<CodeBoxDto> boxes, params CodeLineDto[] lines)
+  {
+    return new CodeMapDto(boxes, lines, new[] { new CodeCrumbDto("Orders API", ApiScope) });
   }
 
   internal static CodeMapDto MapOf(params CodeBoxDto[] boxes)

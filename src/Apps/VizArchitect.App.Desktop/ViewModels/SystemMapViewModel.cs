@@ -50,6 +50,9 @@ public partial class SystemMapViewModel : ObservableObject
   [ObservableProperty]
   private bool isPrimarilyNodes;
 
+  [ObservableProperty]
+  private bool isShowingRemoved = true;
+
   /// <summary>
   /// How build units' code is grouped on this window's map: by namespace or by folder. It starts
   /// at the system's starting grouping and is never saved.
@@ -121,6 +124,7 @@ public partial class SystemMapViewModel : ObservableObject
     WorldLevelViewModel made = new WorldLevelViewModel(OpenSystem, dialogs, GoToSystemLevel, Activity);
     made.IsShown = false;
     made.TurnOffDiffsOnly = TurnOffDiffsOnly;
+    made.TurnOnShowRemoved = TurnOnShowRemoved;
     made.OpenElsewhere = OpenElsewhere;
     return made;
   }
@@ -130,6 +134,7 @@ public partial class SystemMapViewModel : ObservableObject
   {
     SystemLevelViewModel made = new SystemLevelViewModel(OpenSystem, dialogs, OpenComponent, Activity);
     made.TurnOffDiffsOnly = TurnOffDiffsOnly;
+    made.TurnOnShowRemoved = TurnOnShowRemoved;
     made.OpenElsewhere = OpenElsewhere;
     return made;
   }
@@ -401,6 +406,7 @@ public partial class SystemMapViewModel : ObservableObject
       ShowsOtherBuildUnits,
       IsDiffsOnly,
       IsPrimarilyNodes,
+      IsShowingRemoved,
       LayoutOrientation,
       hiddenLabelPatterns,
       Grouping,
@@ -422,6 +428,7 @@ public partial class SystemMapViewModel : ObservableObject
     ShowsOtherBuildUnits = state.ShowsOtherBuildUnits;
     IsDiffsOnly = state.IsDiffsOnly;
     IsPrimarilyNodes = state.IsPrimarilyNodes;
+    IsShowingRemoved = state.IsShowingRemoved;
     LayoutOrientation = state.LayoutOrientation;
 
     foreach (LabelToggleViewModel toggle in LabelToggles)
@@ -538,8 +545,10 @@ public partial class SystemMapViewModel : ObservableObject
     componentLevel = new ComponentLevelViewModel(OpenSystem, componentId, dialogs, GenerateCode, OpenCode, ShowOptions, openInEditor, Activity);
     componentLevel.IsDiffsOnly = IsDiffsOnly;
     componentLevel.IsPrimarilyNodes = IsPrimarilyNodes;
+    componentLevel.IsShowingRemoved = IsShowingRemoved;
     componentLevel.CutNode = CutNode;
     componentLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
+    componentLevel.TurnOnShowRemoved = TurnOnShowRemoved;
     componentLevel.OpenElsewhere = OpenElsewhere;
     componentLevels[componentId] = componentLevel;
     return componentLevel;
@@ -561,8 +570,10 @@ public partial class SystemMapViewModel : ObservableObject
     codeLevel.PropertyChanged += OnCodeLevelPropertyChanged;
     codeLevel.IsDiffsOnly = IsDiffsOnly;
     codeLevel.IsPrimarilyNodes = IsPrimarilyNodes;
+    codeLevel.IsShowingRemoved = IsShowingRemoved;
     codeLevel.CutNode = CutNode;
     codeLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
+    codeLevel.TurnOnShowRemoved = TurnOnShowRemoved;
     codeLevel.OpenElsewhere = OpenElsewhere;
     codeLevels[scope] = codeLevel;
     return codeLevel;
@@ -579,8 +590,10 @@ public partial class SystemMapViewModel : ObservableObject
     flowLevel.PropertyChanged += OnFlowLevelPropertyChanged;
     flowLevel.IsDiffsOnly = IsDiffsOnly;
     flowLevel.IsPrimarilyNodes = IsPrimarilyNodes;
+    flowLevel.IsShowingRemoved = IsShowingRemoved;
     flowLevel.CutNode = CutNode;
     flowLevel.TurnOffDiffsOnly = TurnOffDiffsOnly;
+    flowLevel.TurnOnShowRemoved = TurnOnShowRemoved;
     flowLevel.OpenElsewhere = OpenElsewhere;
     flowLevels[member] = flowLevel;
     return flowLevel;
@@ -614,9 +627,20 @@ public partial class SystemMapViewModel : ObservableObject
   public void TogglePrimarilyNodes() => IsPrimarilyNodes = !IsPrimarilyNodes;
 
   /// <summary>
+  /// View → Diffs → Show Removed: turns it on, or off, on every level kept. It starts on and stays
+  /// as it is when the plan closes. Screen state, never saved.
+  /// </summary>
+  public void ToggleShowRemoved() => IsShowingRemoved = !IsShowingRemoved;
+
+  /// <summary>
   /// Turns Diffs Only off on every level kept, such as when the plan closes.
   /// </summary>
   public void TurnOffDiffsOnly() => IsDiffsOnly = false;
+
+  /// <summary>
+  /// Turns Show Removed back on for every level kept, as Show All Hidden does while it's off.
+  /// </summary>
+  public void TurnOnShowRemoved() => IsShowingRemoved = true;
 
   /// <summary>
   /// Generates (or refreshes) these build units' code, showing the map as busy until it's done.
@@ -1188,6 +1212,15 @@ public partial class SystemMapViewModel : ObservableObject
     foreach (MapLevelViewModel keptLevel in KeptLevels())
     {
       keptLevel.IsPrimarilyNodes = value;
+    }
+  }
+
+  // Show Removed is set on every level kept; a level made later takes it when it's made.
+  partial void OnIsShowingRemovedChanged(bool value)
+  {
+    foreach (MapLevelViewModel keptLevel in KeptLevels())
+    {
+      keptLevel.IsShowingRemoved = value;
     }
   }
 

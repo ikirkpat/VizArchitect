@@ -9,6 +9,7 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// </summary>
 /// <param name="Hidden">The boxes hidden by hand.</param>
 /// <param name="ShownByHand">The boxes Diffs Only would hide that were shown by hand.</param>
+/// <param name="ShownRemovedByHand">The boxes Show Removed would hide that were shown by hand.</param>
 /// <param name="Expanded">The code boxes showing what's inside them.</param>
 /// <param name="Collapsed">The code boxes not showing what's inside them.</param>
 /// <param name="AreConnectionsHidden">Whether View → Hide All Connections is on.</param>
@@ -20,6 +21,7 @@ namespace VizArchitect.App.Desktop.ViewModels;
 public sealed record LevelViewState(
   IReadOnlyList<HiddenBoxViewModel> Hidden,
   IReadOnlyList<string> ShownByHand,
+  IReadOnlyList<string> ShownRemovedByHand,
   IReadOnlyList<CodeBoxRef> Expanded,
   IReadOnlyList<CodeBoxRef> Collapsed,
   bool AreConnectionsHidden,

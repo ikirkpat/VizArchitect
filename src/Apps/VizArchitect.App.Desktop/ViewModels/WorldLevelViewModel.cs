@@ -145,8 +145,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
       system.Name,
       systemPreviousKey,
       planStatus: system.PlanStatus,
-      isOutsideDiffs: system.IsOutsideDiffs,
-      isOutsidePrimaryDiffs: system.IsOutsidePrimaryDiffs);
+      diffMarks: system.DiffMarks);
 
     List<MapBoxViewModel> boxes = new List<MapBoxViewModel> { systemBox };
 
@@ -159,8 +158,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
         previousKey,
         BoxOwnership.External,
         planStatus: externalSystem.PlanStatus,
-        isOutsideDiffs: externalSystem.IsOutsideDiffs,
-        isOutsidePrimaryDiffs: externalSystem.IsOutsidePrimaryDiffs);
+        diffMarks: externalSystem.DiffMarks);
 
       boxes.Add(box);
     }

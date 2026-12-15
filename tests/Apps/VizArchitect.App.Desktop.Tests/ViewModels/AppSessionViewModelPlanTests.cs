@@ -411,6 +411,25 @@ public class AppSessionViewModelPlanTests
   }
 
   [Fact]
+  public async Task ToggleShowRemoved_FlipsIsShowingRemoved()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, false);
+    openSystem.StartWithPlans(Payments);
+    openSystem.OpenPlanId = PlanId;
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    bool isOnAtFirst = viewModel.Primary.IsShowingRemoved;
+
+    // When
+    viewModel.Primary.ToggleShowRemovedCommand.Execute(null);
+
+    // Then
+    Assert.True(isOnAtFirst);
+    Assert.False(viewModel.Primary.IsShowingRemoved);
+  }
+
+  [Fact]
   public async Task ToggleDiffsOnly_FlipsIsDiffsOnly()
   {
     // Given

@@ -79,9 +79,9 @@ public class SystemMapperTests
 
     // Then
     ExternalSystemDto bank = Assert.Single(dto.ExternalSystems);
-    Assert.False(bank.IsOutsideDiffs);
-    Assert.True(bank.IsOutsidePrimaryDiffs);
-    Assert.False(dto.IsOutsidePrimaryDiffs);
+    Assert.False(bank.DiffMarks.Outside);
+    Assert.True(bank.DiffMarks.OutsidePrimary);
+    Assert.False(dto.DiffMarks.OutsidePrimary);
   }
 
   [Fact]
@@ -99,8 +99,36 @@ public class SystemMapperTests
     // Then
     ExternalSystemDto bank = dto.ExternalSystems.Single(external => external.Name == "Bank");
     ExternalSystemDto mail = dto.ExternalSystems.Single(external => external.Name == "Mail");
-    Assert.False(bank.IsOutsideDiffs);
-    Assert.True(mail.IsOutsideDiffs);
+    Assert.False(bank.DiffMarks.Outside);
+    Assert.True(mail.DiffMarks.Outside);
+  }
+
+  [Fact]
+  public void ToDto_UnderAPlan_MarksAnExternalSystemJoinedOnlyByARemovedLinkOutsideLessRemoved()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddExternalSystem(ItemId.Parse("bank"), "Bank", null);
+    Integration callsBank = new Integration(
+      LinkEnd.ForSystem(ItemId.Parse("shop")),
+      IntegrationCatalog.SystemDependencyId,
+      LinkEnd.ForExternalSystem(ItemId.Parse("bank")),
+      IntegrationCatalog.SystemDependencyTargetId,
+      IntegrationCatalog.CallsOutToId);
+
+    system.AddIntegration(callsBank);
+    PlanEntry describeShop = PlanEntry.For(Core.Planning.PlanItemRef.ForSystem(ItemId.Parse("shop")), PlanEntryChange.Changed, Fields((PlanFields.Description, "Sells things")));
+    PlanEntry removeLink = PlanEntry.For(Core.Planning.PlanItemRef.ForLink(callsBank), PlanEntryChange.Removed, Fields());
+    PlannedSystem planned = OverlayMerge.Build(system, PlanWith(describeShop, removeLink));
+
+    // When
+    SystemDto dto = SystemMapper.ToDto(planned.Shown, NoMarks, NoLanguages, planned);
+
+    // Then
+    ExternalSystemDto bank = Assert.Single(dto.ExternalSystems);
+    Assert.False(bank.DiffMarks.Outside);
+    Assert.True(bank.DiffMarks.OutsideLessRemoved);
+    Assert.False(dto.DiffMarks.OutsideLessRemoved);
   }
 
   [Fact]

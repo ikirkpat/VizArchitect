@@ -29,13 +29,17 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private readonly List<CodeBoxRef> collapsed = new List<CodeBoxRef>();
   private readonly List<HiddenBoxViewModel> hidden = new List<HiddenBoxViewModel>();
   private readonly HashSet<string> shownByHand = new HashSet<string>();
-  private List<HiddenBoxViewModel> hiddenByDiffsOnly = new List<HiddenBoxViewModel>();
+  private readonly HashSet<string> shownRemovedByHand = new HashSet<string>();
+  private HashSet<string> diffsOnlyHiddenKeys = new HashSet<string>();
+  private HashSet<string> removedHiddenKeys = new HashSet<string>();
+  private List<HiddenBoxViewModel> hiddenByView = new List<HiddenBoxViewModel>();
   private List<MapLineViewModel> allLines = new List<MapLineViewModel>();
   private HashSet<string> offScreenKeys = new HashSet<string>();
   private bool isDiffsOnly;
   private bool isPrimarilyNodes;
+  private bool isShowingRemoved = true;
   private CodeBoxRef? cutNode;
-  private bool isEveryBoxHiddenByDiffsOnly;
+  private bool isEveryBoxHiddenByView;
   private readonly HashSet<string> connectionsShownTo = new HashSet<string>();
   private readonly HashSet<string> connectionsShownFrom = new HashSet<string>();
   private readonly HashSet<(string Source, string Target)> connectionsShownBetween = new HashSet<(string Source, string Target)>();
@@ -152,7 +156,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// The boxes hidden on this level: the ones hidden with Hide, in the order they were hidden, then
   /// the ones Diffs Only hides, in map order. Screen state: kept while the system is open, never saved.
   /// </summary>
-  public IReadOnlyList<HiddenBoxViewModel> HiddenBoxes => hidden.Concat(hiddenByDiffsOnly).ToList();
+  public IReadOnlyList<HiddenBoxViewModel> HiddenBoxes => hidden.Concat(hiddenByView).ToList();
 
   /// <summary>
   /// The warning shown above the map while a mismatched line is selected: which build unit its far
@@ -339,9 +343,10 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
   /// <summary>
   /// What's shown on the level while it has no boxes: that nothing in the plan changes here when
-  /// Diffs Only hid every box; otherwise the level's own <see cref="EmptyHint"/>.
+  /// Show Only Diffs is on and it and Show Removed hid every box; otherwise the level's own
+  /// <see cref="EmptyHint"/>.
   /// </summary>
-  public string ShownEmptyHint => isEveryBoxHiddenByDiffsOnly ? MapText.DiffsOnlyEmptyHint : EmptyHint;
+  public string ShownEmptyHint => isEveryBoxHiddenByView ? MapText.DiffsOnlyEmptyHint : EmptyHint;
 
   /// <inheritdoc />
   /// <remarks>A change to <see cref="EmptyHint"/> changes <see cref="ShownEmptyHint"/> too.</remarks>
@@ -735,8 +740,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   /// <summary>
-  /// Whether View → Diffs Only is on: the level also hides every box Core marks outside the open
-  /// plan's diffs (<see cref="MapBoxViewModel.IsOutsideDiffs"/>), apart from the ones brought back
+  /// Whether View → Diffs → Show Only Diffs is on: the level also hides every box Core marks outside
+  /// the open plan's diffs (<see cref="MapBoxViewModel.DiffMarks"/>), apart from the ones brought back
   /// by hand. Turning it off shows those boxes again and forgets which were brought back; boxes
   /// hidden with Hide stay hidden. Screen state, never saved.
   /// </summary>
@@ -761,8 +766,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
   /// <summary>
   /// Whether View → Diffs → Primarily Nodes is on: while <see cref="IsDiffsOnly"/>, the level
-  /// hides the boxes Core marks outside the primary diffs
-  /// (<see cref="MapBoxViewModel.IsOutsidePrimaryDiffs"/>) instead, which also leaves out the
+  /// hides the boxes Core marks outside the primary diffs (<see cref="DiffMarksDto.OutsidePrimary"/>
+  /// in <see cref="MapBoxViewModel.DiffMarks"/>) instead, which also leaves out the
   /// unchanged targets of changed lines. Screen state, never saved.
   /// </summary>
   public bool IsPrimarilyNodes
@@ -779,6 +784,30 @@ public abstract partial class MapLevelViewModel : ObservableObject
       {
         ReloadWhenShown();
       }
+    }
+  }
+
+  /// <summary>
+  /// Whether View → Diffs → Show Removed is on. Set on every level by the map; it starts on.
+  /// Turning it on or off reloads the level, whether or not <see cref="IsDiffsOnly"/> is on.
+  /// Turning it on forgets the removed boxes brought back by hand. Screen state, never saved.
+  /// </summary>
+  public bool IsShowingRemoved
+  {
+    get => isShowingRemoved;
+    set
+    {
+      if (!SetProperty(ref isShowingRemoved, value))
+      {
+        return;
+      }
+
+      if (value)
+      {
+        shownRemovedByHand.Clear();
+      }
+
+      ReloadWhenShown();
     }
   }
 
@@ -803,6 +832,12 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// null for a level on its own, which turns it off only on itself.
   /// </summary>
   public Action? TurnOffDiffsOnly { get; set; }
+
+  /// <summary>
+  /// Turns Show Removed back on for every level, as Show All Hidden does while it's off. Set by the map;
+  /// null for a level on its own, which turns it on only on itself.
+  /// </summary>
+  public Action? TurnOnShowRemoved { get; set; }
 
   /// <summary>
   /// Whether the level is on screen. A hidden level doesn't rebuild when the system changes; it
@@ -856,13 +891,14 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
   /// <summary>
   /// Shows hidden boxes again, with their lines, right away. A box Diffs Only hid stays shown while
-  /// it's on. Boxes not hidden are ignored.
+  /// it's on, and a box Show Removed hid stays shown, with its wholly removed lines, while it's off.
+  /// Boxes not hidden are ignored.
   /// </summary>
   public void Show(IEnumerable<HiddenBoxViewModel> boxes)
   {
     List<HiddenBoxViewModel> shown = boxes.ToList();
     int removedCount = hidden.RemoveAll(shown.Contains);
-    List<string> broughtBack = hiddenByDiffsOnly
+    List<string> broughtBack = hiddenByView
       .Where(shown.Contains)
       .Select(box => box.Key)
       .ToList();
@@ -872,7 +908,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
       return;
     }
 
-    shownByHand.UnionWith(broughtBack);
+    BringBackHiddenByView(broughtBack);
     OnHiddenChanged();
   }
 
@@ -1040,7 +1076,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
     IntegrationRef link = integration.Link;
     string sourceKey = link.Source.Id!.Value;
     string targetKey = link.Target.Id!.Value;
-    return new MapLineViewModel(link, sourceKey, targetKey, integration.PatternName, planStatus: integration.PlanStatus);
+    bool isRemoved = integration.PlanStatus?.Statuses.Contains(PlanStatus.Removed) == true;
+    return new MapLineViewModel(link, sourceKey, targetKey, integration.PatternName, planStatus: integration.PlanStatus, isWhollyRemoved: isRemoved);
   }
 
   /// <summary>
@@ -1068,7 +1105,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
       line.Breakdown,
       line.IsMissingReference,
       line.LinkPoints,
-      line.PlanStatus);
+      line.PlanStatus,
+      isWhollyRemoved: line.IsWhollyRemoved);
   }
 
   /// <summary>
@@ -1235,14 +1273,17 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// <summary>
   /// Replaces the boxes with new ones. The selection keeps its keys, so a box with the same key is
   /// still selected. Hidden boxes, and the boxes inside them, are left out: the ones hidden with
-  /// Hide and, while <see cref="IsDiffsOnly"/>, the ones marked outside the plan's diffs that
-  /// weren't brought back by hand.
+  /// Hide; while <see cref="IsDiffsOnly"/>, the ones marked outside the plan's diffs that weren't
+  /// brought back by hand; and, while <see cref="IsShowingRemoved"/> is off, the ones the plan
+  /// removes.
   /// </summary>
   protected void ReplaceBoxes(IEnumerable<MapBoxViewModel> boxes)
   {
     List<MapBoxViewModel> allBoxes = boxes.ToList();
-    HashSet<string> diffsOnlyHiddenKeys = DiffsOnlyHiddenKeysOf(allBoxes);
-    HashSet<string> hiddenKeys = HiddenKeysNow(diffsOnlyHiddenKeys);
+    diffsOnlyHiddenKeys = DiffsOnlyHiddenKeysOf(allBoxes);
+    removedHiddenKeys = RemovedHiddenKeysOf(allBoxes);
+    HashSet<string> viewHiddenKeys = diffsOnlyHiddenKeys.Union(removedHiddenKeys).ToHashSet();
+    HashSet<string> hiddenKeys = HiddenKeysNow(viewHiddenKeys);
     offScreenKeys = OffScreenKeysOf(allBoxes, hiddenKeys);
 
     Boxes.Clear();
@@ -1252,8 +1293,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
     }
 
     MarkCutBox();
-    isEveryBoxHiddenByDiffsOnly = Boxes.Count == 0 && allBoxes.Any(box => diffsOnlyHiddenKeys.Contains(box.Key));
-    hiddenByDiffsOnly = HiddenByDiffsOnlyOf(allBoxes, diffsOnlyHiddenKeys);
+    isEveryBoxHiddenByView = IsDiffsOnly && Boxes.Count == 0 && allBoxes.Any(box => viewHiddenKeys.Contains(box.Key));
+    hiddenByView = HiddenByViewOf(allBoxes, viewHiddenKeys);
     Comments.Rematch();
     NotifyHiddenBoxesChanged();
     OnPropertyChanged(nameof(IsEmpty));
@@ -1264,14 +1305,15 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// <summary>
   /// Replaces the lines with new ones. The selection keeps the lines it holds, so the line for the
   /// same link is still selected. Lines to or from a box left out by the last
-  /// <see cref="ReplaceBoxes"/> are left out too.
+  /// <see cref="ReplaceBoxes"/> are left out too, and, while <see cref="IsShowingRemoved"/> is off,
+  /// wholly removed lines, unless an end is a removed box brought back by hand.
   /// </summary>
   protected void ReplaceLines(IEnumerable<MapLineViewModel> lines)
   {
     allLines = lines.ToList();
     ConnectionsShown shown = ShownConnections();
     Lines.Clear();
-    foreach (MapLineViewModel line in allLines.Where(IsOnScreen).Where(shown.Includes))
+    foreach (MapLineViewModel line in allLines.Where(IsOnScreen).Where(IsNotHiddenByShowRemoved).Where(shown.Includes))
     {
       Lines.Add(line);
     }
@@ -1624,15 +1666,17 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   // The box menu's Show Connected Nodes: brings back the hidden boxes joined to the selected box
-  // (or a box inside it) by a line, one step out, whether Hide or Diffs Only hid them. A box Diffs
-  // Only hid stays shown while it's on. While connections are hidden, the lines to them come back too.
+  // (or a box inside it) by a line, one step out, whether Hide, Diffs Only or Show Removed hid them.
+  // A box Diffs Only hid stays shown while it's on, and one Show Removed hid while it's off. While
+  // connections are hidden, the lines to them come back too.
   [RelayCommand(CanExecute = nameof(CanShowConnectedNodes))]
   private void ShowConnectedNodes()
   {
     List<(MapLineViewModel Line, string HiddenKey)> neighborLines = HiddenNeighborLinesOf(Selection.SingleBox!);
     HashSet<string> neighborKeys = neighborLines.Select(found => found.HiddenKey).ToHashSet();
     hidden.RemoveAll(box => neighborKeys.Contains(box.Key));
-    shownByHand.UnionWith(hiddenByDiffsOnly.Select(box => box.Key).Where(neighborKeys.Contains));
+    List<string> broughtBack = hiddenByView.Select(box => box.Key).Where(neighborKeys.Contains).ToList();
+    BringBackHiddenByView(broughtBack);
     if (areConnectionsHidden)
     {
       connectionsShownBetween.UnionWith(neighborLines.Select(found => (found.Line.SourceKey, found.Line.TargetKey)));
@@ -1644,10 +1688,10 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private bool CanShowConnectedNodes() => Selection.SingleBox is MapBoxViewModel box && !IsBusy && HiddenNeighborLinesOf(box).Count > 0;
 
   // The keys of every box hidden now: the ones hidden with Hide, and the ones Diffs Only hides.
-  private HashSet<string> HiddenKeysNow(HashSet<string> diffsOnlyHiddenKeys)
+  private HashSet<string> HiddenKeysNow(HashSet<string> viewHiddenKeys)
   {
     HashSet<string> keys = hidden.Select(box => box.Key).ToHashSet();
-    keys.UnionWith(diffsOnlyHiddenKeys);
+    keys.UnionWith(viewHiddenKeys);
     return keys;
   }
 
@@ -1668,23 +1712,49 @@ public abstract partial class MapLevelViewModel : ObservableObject
       .ToHashSet();
   }
 
-  private bool IsHiddenByDiffsOnly(MapBoxViewModel box)
+  private bool IsHiddenByDiffsOnly(MapBoxViewModel box) => box.DiffMarks.IsOutside(IsPrimarilyNodes, IsShowingRemoved);
+
+  // The keys of the boxes Show Removed hides now, however deep: the ones the plan removes that
+  // weren't brought back by hand. None while it's on.
+  private HashSet<string> RemovedHiddenKeysOf(List<MapBoxViewModel> boxes)
   {
-    if (IsPrimarilyNodes)
+    if (IsShowingRemoved)
     {
-      return box.IsOutsidePrimaryDiffs;
+      return new HashSet<string>();
     }
 
-    return box.IsOutsideDiffs;
+    return boxes
+      .SelectMany(box => box.WithDescendants())
+      .Where(box => box.IsRemoved && !shownRemovedByHand.Contains(box.Key))
+      .Select(box => box.Key)
+      .ToHashSet();
+  }
+
+  private bool IsNotHiddenByShowRemoved(MapLineViewModel line)
+  {
+    if (IsShowingRemoved || !line.IsWhollyRemoved)
+    {
+      return true;
+    }
+
+    return shownRemovedByHand.Contains(line.SourceKey) || shownRemovedByHand.Contains(line.TargetKey);
+  }
+
+  // Keeps boxes Diffs Only or Show Removed hid shown: each goes into the set of every one of the
+  // two that hides it now.
+  private void BringBackHiddenByView(IReadOnlyList<string> keys)
+  {
+    shownByHand.UnionWith(keys.Where(diffsOnlyHiddenKeys.Contains));
+    shownRemovedByHand.UnionWith(keys.Where(removedHiddenKeys.Contains));
   }
 
   // The boxes Diffs Only hides, as Show Hidden lists them, in map order: none already hidden with Hide.
-  private List<HiddenBoxViewModel> HiddenByDiffsOnlyOf(List<MapBoxViewModel> boxes, HashSet<string> diffsOnlyHiddenKeys)
+  private List<HiddenBoxViewModel> HiddenByViewOf(List<MapBoxViewModel> boxes, HashSet<string> viewHiddenKeys)
   {
     HashSet<string> hiddenByHandKeys = hidden.Select(box => box.Key).ToHashSet();
     return boxes
       .SelectMany(box => box.WithDescendants())
-      .Where(box => diffsOnlyHiddenKeys.Contains(box.Key) && !hiddenByHandKeys.Contains(box.Key))
+      .Where(box => viewHiddenKeys.Contains(box.Key) && !hiddenByHandKeys.Contains(box.Key))
       .Select(HiddenBoxViewModel.Of)
       .ToList();
   }
@@ -1715,6 +1785,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private void Hide()
   {
     shownByHand.Remove(Selection.SingleBox!.Key);
+    shownRemovedByHand.Remove(Selection.SingleBox!.Key);
     hidden.Add(HiddenBoxViewModel.Of(Selection.SingleBox!));
     OnHiddenChanged();
   }
@@ -1754,19 +1825,36 @@ public abstract partial class MapLevelViewModel : ObservableObject
     await Dialogs.ShowDialog(dialog);
   }
 
-  // View → Show All Hidden: shows every hidden box and, while Diffs Only is on, turns it off on
-  // every level.
+  // View → Show All Hidden: shows every hidden box; while Diffs Only is on, turns it off on every
+  // level, and while Show Removed is off, turns it back on for every level.
   [RelayCommand(CanExecute = nameof(HasHiddenBoxes))]
   private void ShowAllHidden()
   {
     hidden.Clear();
     shownByHand.Clear();
+    shownRemovedByHand.Clear();
     if (IsDiffsOnly)
     {
       TurnOffDiffsOnlyEverywhere();
     }
 
+    if (!IsShowingRemoved)
+    {
+      TurnOnShowRemovedEverywhere();
+    }
+
     OnHiddenChanged();
+  }
+
+  private void TurnOnShowRemovedEverywhere()
+  {
+    if (TurnOnShowRemoved is null)
+    {
+      IsShowingRemoved = true;
+      return;
+    }
+
+    TurnOnShowRemoved();
   }
 
   private void TurnOffDiffsOnlyEverywhere()
@@ -1780,7 +1868,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
     TurnOffDiffsOnly();
   }
 
-  private bool HasHiddenBoxes() => hidden.Count > 0 || hiddenByDiffsOnly.Count > 0;
+  private bool HasHiddenBoxes() => hidden.Count > 0 || hiddenByView.Count > 0;
 
   /// <summary>
   /// A copy of how this level looks to the architect, for the same level of a new window.
@@ -1789,6 +1877,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     List<HiddenBoxViewModel> hiddenCopy = hidden.ToList();
     List<string> shownByHandCopy = shownByHand.ToList();
+    List<string> shownRemovedByHandCopy = shownRemovedByHand.ToList();
     List<CodeBoxRef> expandedCopy = expanded.ToList();
     List<CodeBoxRef> collapsedCopy = collapsed.ToList();
     List<string> connectionsShownToCopy = connectionsShownTo.ToList();
@@ -1800,6 +1889,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
     return new LevelViewState(
       hiddenCopy,
       shownByHandCopy,
+      shownRemovedByHandCopy,
       expandedCopy,
       collapsedCopy,
       areConnectionsHidden,
@@ -1818,6 +1908,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     Refill(hidden, state.Hidden);
     Refill(shownByHand, state.ShownByHand);
+    Refill(shownRemovedByHand, state.ShownRemovedByHand);
     Refill(expanded, state.Expanded);
     Refill(collapsed, state.Collapsed);
     areConnectionsHidden = state.AreConnectionsHidden;

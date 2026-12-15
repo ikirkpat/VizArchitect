@@ -24,9 +24,8 @@ namespace VizArchitect.Core.Api;
 /// <param name="Details">A planned code item's detail fields, by name; null otherwise.</param>
 /// <param name="PlanStatus">What the open plan does to it; null with no plan open.</param>
 /// <param name="HasFlow">Whether it can be scoped into to see its method flow.</param>
-/// <param name="IsOutsideDiffs">With a plan open, whether Diffs Only would hide it.</param>
+/// <param name="DiffMarks">With a plan open, whether Show Only Diffs would hide it, for each Primarily Nodes and Show Removed setting.</param>
 /// <param name="HasLeftOutNeighbors">In a diffs-only read, whether a line joins it to a box that was left out.</param>
-/// <param name="IsOutsidePrimaryDiffs">With a plan open, whether Diffs Only would hide it with Primarily Nodes on.</param>
 public sealed record CodeBoxDto(
   CodeBoxRef Ref,
   string Name,
@@ -47,6 +46,5 @@ public sealed record CodeBoxDto(
   IReadOnlyDictionary<string, string>? Details = null,
   PlanStatusDto? PlanStatus = null,
   bool HasFlow = false,
-  bool IsOutsideDiffs = false,
-  bool HasLeftOutNeighbors = false,
-  bool IsOutsidePrimaryDiffs = false);
+  DiffMarksDto DiffMarks = default,
+  bool HasLeftOutNeighbors = false);

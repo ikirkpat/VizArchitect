@@ -273,6 +273,41 @@ public class SystemMapViewModelTests
   }
 
   [Fact]
+  public void ApplyViewState_CopiesShowRemoved()
+  {
+    // Given
+    SystemMapViewModel source = MapWithOrdersAndBilling(out _, out _);
+    source.ToggleShowRemoved();
+    SystemMapViewModel copy = new SystemMapViewModel(source.OpenSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    MapViewState viewState = source.ViewStateCopy();
+
+    // When
+    copy.ApplyViewState(viewState);
+
+    // Then
+    Assert.False(copy.IsShowingRemoved);
+    Assert.False(copy.Level.IsShowingRemoved);
+  }
+
+  [Fact]
+  public void ApplyViewState_KeepsRemovedBoxesBroughtBackByHand()
+  {
+    // Given
+    FakeOpenSystem openSystem = MapLevelViewModelTests.ShopWithBillingRemoved();
+    SystemMapViewModel source = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    source.ToggleShowRemoved();
+    source.Level.Show(source.Level.HiddenBoxes.ToList());
+    SystemMapViewModel copy = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    MapViewState viewState = source.ViewStateCopy();
+
+    // When
+    copy.ApplyViewState(viewState);
+
+    // Then
+    Assert.Equal(2, copy.Level.Boxes.Count);
+  }
+
+  [Fact]
   public void ApplyViewState_CopiesChangeListWidthCollapsedAndHidden()
   {
     // Given
@@ -1790,6 +1825,78 @@ public class SystemMapViewModelTests
   }
 
   [Fact]
+  public void IsShowingRemoved_StartsOn()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+
+    // When
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+
+    // Then
+    Assert.True(map.IsShowingRemoved);
+    Assert.True(map.Level.IsShowingRemoved);
+  }
+
+  [Fact]
+  public void ToggleShowRemoved_SetsItOnEveryKeptLevelAndNewOnes()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    MapLevelViewModel systemLevel = map.Level;
+    map.OpenComponent(ApiRef.ComponentId);
+    MapLevelViewModel componentLevel = map.Level;
+
+    // When
+    map.ToggleShowRemoved();
+    map.OpenCode(ApiScope());
+    MapLevelViewModel codeLevel = map.Level;
+
+    // Then
+    Assert.False(map.IsShowingRemoved);
+    Assert.False(systemLevel.IsShowingRemoved);
+    Assert.False(componentLevel.IsShowingRemoved);
+    Assert.False(codeLevel.IsShowingRemoved);
+  }
+
+  [Fact]
+  public void ToggleShowRemoved_ReloadsTheShownLevelRightAway()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.OpenCode(ApiScope());
+    int readsBefore = openSystem.CodeMapRequests.Count(request => request.Scope == ApiScope());
+
+    // When
+    map.ToggleShowRemoved();
+
+    // Then
+    int readsAfter = openSystem.CodeMapRequests.Count(request => request.Scope == ApiScope());
+    Assert.False(map.IsDiffsOnly);
+    Assert.Equal(readsBefore + 1, readsAfter);
+  }
+
+  [Fact]
+  public void ShowAllHidden_WhileShowRemovedOff_TurnsShowRemovedOnEverywhere()
+  {
+    // Given
+    FakeOpenSystem openSystem = MapLevelViewModelTests.ShopWithBillingRemoved();
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    MapLevelViewModel worldLevel = map.LevelFor(MapPlace.World);
+    map.ToggleShowRemoved();
+
+    // When
+    map.Level.ShowAllHiddenCommand.Execute(null);
+
+    // Then
+    Assert.True(map.IsShowingRemoved);
+    Assert.True(worldLevel.IsShowingRemoved);
+    Assert.Equal(2, map.Level.Boxes.Count);
+  }
+
+  [Fact]
   public void ClosePlan_WhilePrimarilyNodes_KeepsItOn()
   {
     // Given
@@ -1804,6 +1911,23 @@ public class SystemMapViewModelTests
     // Then
     Assert.True(map.IsPrimarilyNodes);
     Assert.True(map.Level.IsPrimarilyNodes);
+  }
+
+  [Fact]
+  public void ClosePlan_WhileShowRemovedOff_KeepsItOff()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    OpenPlans(openSystem, "add-payments");
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.ToggleShowRemoved();
+
+    // When
+    openSystem.ClosePlan();
+
+    // Then
+    Assert.False(map.IsShowingRemoved);
+    Assert.False(map.Level.IsShowingRemoved);
   }
 
   [Fact]
