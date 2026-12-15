@@ -30,6 +30,13 @@ Added later:
 > As part of this, make the "Expand Diffs From Here" context menu item also be called in the same
 > type of multi-selection context.
 
+Added later:
+
+> I want to tweak the behavior for non-diff nodes. If I chose the "Expand Diffs From Here" on a
+> non-diff node, then search that nodes call stack recursively for diff-nodes connected to it
+> directly or indirectly (either connected to or from it). Then for each diff-node connected to it,
+> apply the "Expand Diffs From Here" action to those nodes.
+
 ## Clarified terms
 
 | Term in the request | What it means |
@@ -38,7 +45,8 @@ Added later:
 | "**only** expands what's not hidden" | Every kind of hiding counts, with no exceptions: Hide on a box, Show Only Diffs, Primarily Nodes, Show Removed off, and the View toggles (Show External Packages, Show Platform Libraries, Show Other Build Units). A box that isn't on the map right now is left alone, and so is everything inside it. Expand Diffs never brings a hidden box back. |
 | "**all** code-based nodes including build units" | Build units, namespaces, code folders, code files, types and members of the system's own code. Not external packages or anything inside them, and not method flow nodes. *(Q9, Q15)* |
 | "hide **everything** except the items selected" | Every shown box on the current view, except the selected boxes, the boxes that hold them, and the boxes inside them. Selected external packages don't count as kept. *(Q12, Q13)* |
-| "expand **only** diffs that can trace a connection to or from this node" | The diff boxes Expand Diffs would open, limited to those inside the starting box or reached from it by following connections, either way, through any number of other boxes. *(Q5, Q6)* |
+| "expand **only** diffs that can trace a connection to or from this node" | The diff boxes Expand Diffs would open, limited to those inside the starting box or holding an item on a branch from it. *(Q5, Q6, Q17)* |
+| "search that node's **call stack** recursively" (a **branch**) | From the starting box, follow connections one way only, down (what it calls, inherits from, implements) or up (what does that to it), through any number of items, changed or not, never turning around. Every connection counts, including links between build units. A branch is kept only up to its last diff item; one with no diff item is dropped. *(Q17–Q20)* |
 
 Words used below (same as requests 016 and 025):
 
@@ -141,9 +149,19 @@ Words used below (same as requests 016 and 025):
       shown inside, down to the member level), but only those that are the starting box, are inside
       it, or hold something reached from it through connections. *(clarified "only")* **(C)**
       1. **How far does a connection reach?**
-         The whole chain. Starting from what's in the starting box, the app follows connections in
-         either direction, to or from, through any number of other boxes, changed or not. If A
-         calls B and B calls C, starting from A reaches both B and C. *(Q5)* **(C)**
+         Along branches, like a call stack. Starting from what's in the starting box, a branch
+         follows connections one way only: down (what it calls, inherits from or implements, then
+         what those do, and so on) or up (what calls, inherits from or implements it, then what does
+         that to those, and so on). A branch never turns around: if A calls B and C also calls B,
+         going down from A reaches B but not C. A branch goes through any number of boxes, changed
+         or not. If A calls B and B calls C, going down from A reaches both B and C. Every kind of
+         connection counts: calls, inherits and implements between code items, and links between
+         build units, each with its own direction. *(Q5, Q19, Q20)* **(C)**
+         A branch is kept only up to its last diff item: unchanged items can be in the middle of a
+         branch but not at its end, so the unchanged items past the last diff on a branch don't
+         count, and a branch with no diff item on it doesn't count at all. The starting box is the
+         one exception: it counts even though it's unchanged. What a kept branch reaches is every
+         item on it, from the starting box to its last diff item, changed or not. *(Q17, Q18)* **(C)**
          A connection reaches the item at its other end. Reaching a whole build unit through a
          link between build units (a saved link, or a source reference) goes on only through that
          build unit's own links to other build units; its code counts as reached only when a link
@@ -151,6 +169,12 @@ Words used below (same as requests 016 and 025):
       2. **Do changes inside the starting box count?**
          Yes. The starting box's own changed contents open too, the same as Expand Diffs would open
          them, plus everything reached through connections. *(Q6)* **(C)**
+      4. **What if the starting box isn't a diff?**
+         It works the same way. The branches from it, up and down, through unchanged items, find
+         the diff items connected to it directly or through other items. Each branch goes on past
+         a diff item to the diff items beyond it, and stops at its last diff item. So it opens what
+         Expand Diffs From Here would open from each diff item it finds, along the same branches.
+         A branch with no diff item on it opens nothing. *(Q17, Q18, Q20)* **(C)**
       3. **Do hidden boxes break the chain?**
          No. The chain is followed on through hidden boxes to shown boxes beyond them (A calls
          hidden B, B calls shown C: C's box opens). Hidden boxes themselves stay hidden and never
@@ -351,6 +375,28 @@ docs don't cover. Plans, plan statuses, boxes and map windows keep their meaning
   build units?
   - **Answer:** Only its links to other build units.
 
+- **Q17** (5.1.4): When Expand Diffs From Here starts from a diff item, how far does it follow
+  connections? Today it follows the whole chain through any box, changed or not (Q5), so starting
+  from the diff items a non-diff box reaches opens the same boxes as starting from the non-diff box
+  itself. Should it instead follow connections only through diff items (a chain of changed items),
+  only one step out, or stay as it is?
+  - **Answer:** Follow only paths that contain diffs and end when there are no more diffs. The
+    ends of a branch must be diffs; non-diffs can be in the middle, just not at the end. The
+    exception is the node the action was run on. Show all branches that contain diffs, stopping at
+    the last diff in the branch.
+- **Q18** (5.1.4): When searching from a non-diff starting box for the diff items connected to it,
+  does the search stop at the first diff item on each path, or go on past diff items to find the
+  ones beyond them too?
+  - **Answer:** Go on past them (answered with Q17): a branch stops at its last diff item.
+- **Q19** (5.1.4): The tweak says "call stack". Does the search follow only calls, or every
+  connection between code items (calls, inherits, implements) and between build units, as the
+  chain does today?
+  - **Answer:** Every connection: calls, inherits and implements between code items, and links
+    between build units.
+- **Q20** (5.1.1): Does a branch keep one direction, like a call stack (A calls B and C also calls
+  B: going down from A, does C count)?
+  - **Answer:** One direction per branch. C doesn't count.
+
 ## Completion checks
 
 - [x] C1 every breakdown question has an answer, or an open question that asks for it.
@@ -367,3 +413,5 @@ After adding Expand Diffs From Here: added Integration and the box right-click m
 model (C2).
 After adding Hide Everything Else: added the selection of several boxes, Show Hidden…, Show All
 Hidden and Show Connected Nodes to the Domain model (C2).
+After the non-diff tweak: added "branch" to Clarified terms; it's a way of tracing on the map, not
+a domain concept, so the Domain model and Domain changes don't change (C2, C3).
