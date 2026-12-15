@@ -16,8 +16,16 @@ public class ConnectionTraceTests
   private static readonly CodeOwner Core = CodeOwner.ForBuildUnit(OrdersId, CoreId);
   private static readonly CodeOwner Json = CodeOwner.ForPackage("json@1.0.0");
 
+  private static readonly CodeBoxKey Run = new CodeBoxKey(Api, CodeKey.Parse("M:Shop.Root.Run"));
+  private static readonly CodeBoxKey Save = new CodeBoxKey(Api, CodeKey.Parse("M:Shop.Orders.Order.Save"));
+  private static readonly CodeBoxKey Write = new CodeBoxKey(Core, CodeKey.Parse("M:Core.Store.Write"));
+  private static readonly CodeBoxKey Read = new CodeBoxKey(Core, CodeKey.Parse("M:Core.Store.Read"));
+  private static readonly CodeBoxKey ApiBox = new CodeBoxKey(Api, null);
+  private static readonly CodeBoxKey CoreBox = new CodeBoxKey(Core, null);
+  private static readonly CodeBoxKey WebBox = new CodeBoxKey(CodeOwner.ForBuildUnit(OrdersId, WebId), null);
+
   [Fact]
-  public void From_AMember_ReachesWhatItCalls_AndWhatCallsIt()
+  public void From_AMember_ReachesTheDiffsItCalls_AndTheDiffsThatCallIt()
   {
     // Given
     SoftwareSystem system = SystemWithApiCode(
@@ -26,15 +34,15 @@ public class ConnectionTraceTests
     GiveCoreCode(system);
 
     // When
-    ReachedItems reached = Trace(system, NodeKey(Api, "M:Shop.Orders.Order.Save"));
+    ReachedItems reached = Trace(system, new[] { Write, Run }, Save);
 
     // Then
-    Assert.True(reached.Contains(NodeKey(Core, "M:Core.Store.Write")));
-    Assert.True(reached.Contains(NodeKey(Api, "M:Shop.Root.Run")));
+    Assert.True(reached.Contains(Write));
+    Assert.True(reached.Contains(Run));
   }
 
   [Fact]
-  public void From_AMember_FollowsTheWholeChain()
+  public void From_AMember_FollowsABranchThroughUnchangedItemsToADiff()
   {
     // Given
     SoftwareSystem system = SystemWithApiCode(
@@ -43,10 +51,79 @@ public class ConnectionTraceTests
     GiveCoreCode(system);
 
     // When
-    ReachedItems reached = Trace(system, NodeKey(Api, "M:Shop.Root.Run"));
+    ReachedItems reached = Trace(system, new[] { Write }, Run);
 
     // Then
-    Assert.True(reached.Contains(NodeKey(Core, "M:Core.Store.Write")));
+    Assert.True(reached.Contains(Save));
+    Assert.True(reached.Contains(Write));
+  }
+
+  [Fact]
+  public void From_AMember_StopsABranchAtItsLastDiff()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Orders.Order.Save", ItemKind.Member),
+      Calls(Api, "M:Shop.Orders.Order.Save", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system);
+
+    // When
+    ReachedItems reached = Trace(system, new[] { Save }, Run);
+
+    // Then
+    Assert.True(reached.Contains(Save));
+    Assert.False(reached.Contains(Write));
+  }
+
+  [Fact]
+  public void From_AMember_DropsABranchWithNoDiff()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Orders.Order.Save", ItemKind.Member),
+      Calls(Api, "M:Shop.Orders.Order.Save", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system);
+
+    // When
+    ReachedItems reached = Trace(system, Array.Empty<CodeBoxKey>(), Run);
+
+    // Then
+    Assert.True(reached.Contains(Run));
+    Assert.False(reached.Contains(Save));
+    Assert.False(reached.Contains(Write));
+  }
+
+  [Fact]
+  public void From_AMember_NeverTurnsAround()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Orders.Order.Save", ItemKind.Member));
+    GiveCoreCode(system, Calls(Core, "M:Core.Store.Write", Api, "M:Shop.Orders.Order.Save", ItemKind.Member));
+
+    // When
+    ReachedItems reached = Trace(system, new[] { Save, Write }, Run);
+
+    // Then
+    Assert.True(reached.Contains(Save));
+    Assert.False(reached.Contains(Write));
+  }
+
+  [Fact]
+  public void From_AnUnchangedMember_GoesUpThroughItsCallersToTheLastDiff()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Orders.Order.Save", ItemKind.Member),
+      Calls(Api, "M:Shop.Orders.Order.Save", Core, "M:Core.Store.Write", ItemKind.Member));
+    GiveCoreCode(system, Calls(Core, "M:Core.Store.Read", Api, "M:Shop.Root.Run", ItemKind.Member));
+
+    // When
+    ReachedItems reached = Trace(system, new[] { Run }, Write);
+
+    // Then
+    Assert.True(reached.Contains(Save));
+    Assert.True(reached.Contains(Run));
+    Assert.False(reached.Contains(Read));
   }
 
   [Fact]
@@ -57,10 +134,42 @@ public class ConnectionTraceTests
     GiveCoreCode(system);
 
     // When
-    ReachedItems reached = Trace(system, NodeKey(Api, "T:Shop.Orders.Order"));
+    ReachedItems reached = Trace(system, new[] { Write }, NodeKey(Api, "T:Shop.Orders.Order"));
 
     // Then
-    Assert.True(reached.Contains(NodeKey(Core, "M:Core.Store.Write")));
+    Assert.True(reached.Contains(Write));
+  }
+
+  [Fact]
+  public void From_AType_FollowsInheritsDown_AndImplementsUp()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Inherits(Api, "T:Shop.Orders.Order", Api, "T:Shop.Root"));
+    GiveCoreCode(system, Implements(Core, "T:Core.Store", Api, "T:Shop.Orders.Order"));
+    CodeBoxKey root = NodeKey(Api, "T:Shop.Root");
+    CodeBoxKey store = NodeKey(Core, "T:Core.Store");
+
+    // When
+    ReachedItems reached = Trace(system, new[] { root, store }, NodeKey(Api, "T:Shop.Orders.Order"));
+
+    // Then
+    Assert.True(reached.Contains(root));
+    Assert.True(reached.Contains(store));
+  }
+
+  [Fact]
+  public void From_AMember_InALoop_Ends()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Orders.Order.Save", ItemKind.Member),
+      Calls(Api, "M:Shop.Orders.Order.Save", Api, "M:Shop.Root.Run", ItemKind.Member));
+
+    // When
+    ReachedItems reached = Trace(system, new[] { Save }, Run);
+
+    // Then
+    Assert.True(reached.Contains(Save));
   }
 
   [Fact]
@@ -69,14 +178,13 @@ public class ConnectionTraceTests
     // Given
     SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member));
     GiveCoreCode(system);
-    CodeBoxKey apiBox = new CodeBoxKey(Api, null);
 
     // When
-    ReachedItems reached = Trace(system, apiBox);
+    ReachedItems reached = Trace(system, new[] { Write }, ApiBox);
 
     // Then
-    Assert.True(reached.Contains(apiBox));
-    Assert.True(reached.Contains(NodeKey(Core, "M:Core.Store.Write")));
+    Assert.True(reached.Contains(ApiBox));
+    Assert.True(reached.Contains(Write));
   }
 
   [Fact]
@@ -89,11 +197,28 @@ public class ConnectionTraceTests
     system.AddIntegration(SavedPackageLink(WebId, ApiId));
 
     // When
-    ReachedItems reached = Trace(system, new CodeBoxKey(Api, null));
+    ReachedItems reached = Trace(system, new[] { CoreBox, WebBox }, ApiBox);
 
     // Then
-    Assert.True(reached.Contains(new CodeBoxKey(Core, null)));
-    Assert.True(reached.Contains(new CodeBoxKey(CodeOwner.ForBuildUnit(OrdersId, WebId), null)));
+    Assert.True(reached.Contains(CoreBox));
+    Assert.True(reached.Contains(WebBox));
+  }
+
+  [Fact]
+  public void From_ABuildUnit_FollowsBuildUnitLinksOneWay_ToTheLastDiff()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode();
+    system.AddIntegration(SourceReference(ApiId, CoreId));
+    system.AddBuildUnit(OrdersId, WebId, "Orders Web", null, null);
+    system.AddIntegration(SavedPackageLink(WebId, ApiId));
+
+    // When
+    ReachedItems reached = Trace(system, new[] { WebBox }, ApiBox);
+
+    // Then
+    Assert.True(reached.Contains(WebBox));
+    Assert.False(reached.Contains(CoreBox));
   }
 
   [Fact]
@@ -104,14 +229,15 @@ public class ConnectionTraceTests
     system.AddIntegration(SourceReference(ApiId, CoreId));
     GiveCoreCode(system, Calls(Core, "M:Core.Store.Write", Json, "M:Json.Convert.Write", ItemKind.Member));
     GiveJsonPackage(system);
+    CodeBoxKey jsonWrite = NodeKey(Json, "M:Json.Convert.Write");
 
     // When
-    ReachedItems reached = Trace(system, new CodeBoxKey(Api, null));
+    ReachedItems reached = Trace(system, new[] { CoreBox, Write, jsonWrite }, ApiBox);
 
     // Then
-    Assert.True(reached.Contains(new CodeBoxKey(Core, null)));
-    Assert.False(reached.Contains(NodeKey(Core, "M:Core.Store.Write")));
-    Assert.False(reached.Contains(NodeKey(Json, "M:Json.Convert.Write")));
+    Assert.True(reached.Contains(CoreBox));
+    Assert.False(reached.Contains(Write));
+    Assert.False(reached.Contains(jsonWrite));
   }
 
   [Fact]
@@ -122,20 +248,21 @@ public class ConnectionTraceTests
       Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Write", ItemKind.Member),
       Calls(Api, "M:Shop.Orders.Order.Save", Core, "M:Core.Store.Read", ItemKind.Member));
     GiveCoreCode(system);
+    CodeBoxKey store = NodeKey(Core, "T:Core.Store");
 
     // When
-    ReachedItems reached = Trace(system, NodeKey(Api, "M:Shop.Root.Run"));
+    ReachedItems reached = Trace(system, new[] { Write, store, Read, Save }, Run);
 
     // Then
-    Assert.False(reached.Contains(NodeKey(Core, "T:Core.Store")));
-    Assert.False(reached.Contains(NodeKey(Core, "M:Core.Store.Read")));
-    Assert.False(reached.Contains(NodeKey(Api, "M:Shop.Orders.Order.Save")));
+    Assert.False(reached.Contains(store));
+    Assert.False(reached.Contains(Read));
+    Assert.False(reached.Contains(Save));
   }
 
-  private static ReachedItems Trace(SoftwareSystem system, params CodeBoxKey[] starting)
+  private static ReachedItems Trace(SoftwareSystem system, IReadOnlyCollection<CodeBoxKey> diffs, params CodeBoxKey[] starting)
   {
     CodeIndex index = new CodeIndex(system);
-    return ConnectionTrace.From(system, index, starting, CodeGrouping.Namespace);
+    return ConnectionTrace.From(system, index, starting, CodeGrouping.Namespace, diffs.Contains);
   }
 
   private static CodeBoxKey NodeKey(CodeOwner owner, string key) => new CodeBoxKey(owner, CodeKey.Parse(key));

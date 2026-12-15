@@ -1,5 +1,6 @@
 using VizArchitect.Core.CodeMaps;
 using VizArchitect.Core.Systems;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Planning;
 
@@ -32,7 +33,7 @@ public static class DiffOpening
     PlannedSystem planned,
     IReadOnlyCollection<CodeBoxKey> starting)
   {
-    Func<CodeMapBox, bool> isToOpen = ToOpen(shown, index, query, starting);
+    Func<CodeMapBox, bool> isToOpen = ToOpen(shown, index, query, planned, starting);
     List<CodeBoxKey> opened = new List<CodeBoxKey>();
     CodeMapQuery current = query;
     CodeMap map = CodeMapBuilder.Build(shown, index, current, markedNew, planned);
@@ -54,6 +55,7 @@ public static class DiffOpening
     SoftwareSystem shown,
     CodeIndex index,
     CodeMapQuery query,
+    PlannedSystem planned,
     IReadOnlyCollection<CodeBoxKey> starting)
   {
     if (starting.Count == 0)
@@ -61,8 +63,33 @@ public static class DiffOpening
       return IsClosedDiff;
     }
 
-    ReachedItems reached = ConnectionTrace.From(shown, index, starting, query.Grouping);
+    Func<CodeBoxKey, bool> isDiff = item => IsDiffItem(index, planned, item);
+    ReachedItems reached = ConnectionTrace.From(shown, index, starting, query.Grouping, isDiff);
     return box => IsClosedDiff(box) && reached.Holds(box);
+  }
+
+  // Whether a node or build unit the trace meets is a diff item under the plan. A node the index
+  // doesn't have isn't one.
+  private static bool IsDiffItem(CodeIndex index, PlannedSystem planned, CodeBoxKey item)
+  {
+    CodeOwner owner = item.Owner;
+    if (item.Key is null)
+    {
+      PlanItemRef buildUnit = PlanItemRef.ForBuildUnit(owner.ComponentId!, owner.BuildUnitId!);
+      PlanStatusSet buildUnitStatus = planned.StatusOf(buildUnit);
+      return DiffFocus.IsDiff(buildUnitStatus);
+    }
+
+    CodeNode? node = index.NodeOf(owner, item.Key);
+    if (node is null)
+    {
+      return false;
+    }
+
+    ItemKind kind = SoftwareSystem.ItemKindOf(node.Kind);
+    PlanItemRef code = PlanItemRef.ForCode(kind, owner, item.Key);
+    PlanStatusSet codeStatus = planned.StatusOf(code);
+    return DiffFocus.IsDiff(codeStatus);
   }
 
   // Every box to open, at any depth, outermost first.

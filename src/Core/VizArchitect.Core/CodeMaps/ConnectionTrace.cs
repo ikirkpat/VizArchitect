@@ -5,50 +5,97 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.Core.CodeMaps;
 
 /// <summary>
-/// Finds the items reached from some starting boxes by following links, for Expand Diffs From
-/// Here. Code links (calls, inherits, implements) go node to node, both ways; links between build
-/// units (saved links and source references) go build unit to build unit, both ways. Reaching a
-/// node doesn't reach the box around it, and reaching a build unit doesn't reach its code.
+/// Finds the items reached from some starting boxes by following branches of links, for Expand
+/// Diffs From Here. A branch goes one way only, like a call stack: down (a link's source to its
+/// target: what an item calls, inherits from or implements) or up (target to source), through any
+/// number of items, and never turns around. Code links go node to node; links between build units
+/// (saved links and source references) go build unit to build unit. A branch is kept only up to
+/// its last diff item, so an item counts only when a diff item is at or past it on its branch.
+/// Reaching a node doesn't reach the box around it, and reaching a build unit doesn't reach its code.
 /// </summary>
 public static class ConnectionTrace
 {
+  private enum Way
+  {
+    Down,
+    Up,
+  }
+
   /// <summary>
   /// The items reached from the starting boxes: each box's own item and every node inside it in
-  /// the grouping (a build unit's box: the build unit and all its code), then whatever their
-  /// links reach, breadth first, as far as the links go.
+  /// the grouping (a build unit's box: the build unit and all its code), which always count, then
+  /// every item on a branch from them, down or up, up to the branch's last diff item.
   /// </summary>
+  /// <param name="shown">The system shown, whose links between build units are followed.</param>
+  /// <param name="index">The shown system's code, indexed, whose code links are followed.</param>
+  /// <param name="starting">The boxes to start from.</param>
+  /// <param name="grouping">The grouping that decides which nodes are inside a starting box.</param>
+  /// <param name="isDiff">Whether a node or build unit is a diff item.</param>
   public static ReachedItems From(
     SoftwareSystem shown,
     CodeIndex index,
     IReadOnlyCollection<CodeBoxKey> starting,
-    CodeGrouping grouping)
+    CodeGrouping grouping,
+    Func<CodeBoxKey, bool> isDiff)
   {
-    ILookup<CodeBoxKey, CodeBoxKey> buildUnitLinks = BuildUnitLinksOf(shown);
-    HashSet<CodeBoxKey> reached = new HashSet<CodeBoxKey>();
-    Queue<CodeBoxKey> toVisit = new Queue<CodeBoxKey>();
-    foreach (CodeBoxKey item in starting.SelectMany(box => StartItemsOf(index, box, grouping)))
-    {
-      Visit(item, reached, toVisit);
-    }
+    BuildUnitLinks buildUnitLinks = BuildUnitLinksOf(shown);
+    List<CodeBoxKey> startItems = starting.SelectMany(box => StartItemsOf(index, box, grouping)).ToList();
 
-    while (toVisit.Count > 0)
-    {
-      CodeBoxKey item = toVisit.Dequeue();
-      foreach (CodeBoxKey next in NextItemsOf(index, buildUnitLinks, item))
-      {
-        Visit(next, reached, toVisit);
-      }
-    }
+    HashSet<CodeBoxKey> reached = new HashSet<CodeBoxKey>(startItems);
+    reached.UnionWith(BranchItems(index, buildUnitLinks, startItems, Way.Down, isDiff));
+    reached.UnionWith(BranchItems(index, buildUnitLinks, startItems, Way.Up, isDiff));
 
     return new ReachedItems(shown, index, grouping, reached);
   }
 
-  private static void Visit(CodeBoxKey item, HashSet<CodeBoxKey> reached, Queue<CodeBoxKey> toVisit)
+  // The items on branches from the start items going one way, each branch cut after its last diff
+  // item: walk that way, then walk back from the diff items found, only through walked items.
+  private static HashSet<CodeBoxKey> BranchItems(
+    CodeIndex index,
+    BuildUnitLinks buildUnitLinks,
+    IReadOnlyCollection<CodeBoxKey> startItems,
+    Way way,
+    Func<CodeBoxKey, bool> isDiff)
   {
-    if (reached.Add(item))
+    Way back = Opposite(way);
+    HashSet<CodeBoxKey> walked = Walk(startItems, item => NextItemsOf(index, buildUnitLinks, item, way), _ => true);
+    List<CodeBoxKey> diffs = walked.Where(isDiff).ToList();
+
+    return Walk(diffs, item => NextItemsOf(index, buildUnitLinks, item, back), walked.Contains);
+  }
+
+  // Every item reached from the first ones by taking steps, breadth first, each item once,
+  // stepping only onto items that are allowed.
+  private static HashSet<CodeBoxKey> Walk(
+    IEnumerable<CodeBoxKey> first,
+    Func<CodeBoxKey, IEnumerable<CodeBoxKey>> stepsFrom,
+    Func<CodeBoxKey, bool> isAllowed)
+  {
+    HashSet<CodeBoxKey> visited = new HashSet<CodeBoxKey>(first);
+    Queue<CodeBoxKey> toVisit = new Queue<CodeBoxKey>(visited);
+    while (toVisit.Count > 0)
     {
-      toVisit.Enqueue(item);
+      CodeBoxKey item = toVisit.Dequeue();
+      foreach (CodeBoxKey next in stepsFrom(item))
+      {
+        if (isAllowed(next) && visited.Add(next))
+        {
+          toVisit.Enqueue(next);
+        }
+      }
     }
+
+    return visited;
+  }
+
+  private static Way Opposite(Way way)
+  {
+    if (way == Way.Down)
+    {
+      return Way.Up;
+    }
+
+    return Way.Down;
   }
 
   // A box's own item and every node inside it in the grouping. Only a build unit's or a node's
@@ -77,26 +124,51 @@ public static class ConnectionTrace
     }
   }
 
-  // A node reaches the far node of each code link at it; a build unit the far build unit of each
-  // link between build units.
+  // One step one way: a node to the far node of each code link with it at the near end; a build
+  // unit to the far build unit of each link between build units with it at the near end.
   private static IEnumerable<CodeBoxKey> NextItemsOf(
     CodeIndex index,
-    ILookup<CodeBoxKey, CodeBoxKey> buildUnitLinks,
-    CodeBoxKey item)
+    BuildUnitLinks buildUnitLinks,
+    CodeBoxKey item,
+    Way way)
   {
-    if (item.Key is null)
+    if (item.Key is not null)
     {
-      return buildUnitLinks[item];
+      return NextNodesOf(index, item, way);
     }
 
-    return index.LinksAt(item).Select(link => FarNodeOf(link, item)).OfType<CodeBoxKey>();
+    if (way == Way.Down)
+    {
+      return buildUnitLinks.Down[item];
+    }
+
+    return buildUnitLinks.Up[item];
   }
 
-  private static CodeBoxKey? FarNodeOf(Integration link, CodeBoxKey near)
+  private static IEnumerable<CodeBoxKey> NextNodesOf(CodeIndex index, CodeBoxKey node, Way way)
   {
-    CodeBoxKey? source = NodeAt(link.Source);
-    CodeBoxKey? target = NodeAt(link.Target);
-    return source == near ? target : source;
+    Way back = Opposite(way);
+    foreach (Integration link in index.LinksAt(node))
+    {
+      LinkEnd near = NearEndOf(link, way);
+      LinkEnd far = NearEndOf(link, back);
+      CodeBoxKey? farNode = NodeAt(far);
+      if (NodeAt(near) == node && farNode is not null)
+      {
+        yield return farNode;
+      }
+    }
+  }
+
+  // The end a step starts from: going down, the link's source; going up, its target.
+  private static LinkEnd NearEndOf(Integration link, Way way)
+  {
+    if (way == Way.Down)
+    {
+      return link.Source;
+    }
+
+    return link.Target;
   }
 
   private static CodeBoxKey? NodeAt(LinkEnd end)
@@ -109,17 +181,18 @@ public static class ConnectionTrace
     return new CodeBoxKey(end.CodeOwner, end.CodeKey);
   }
 
-  // Each build unit's box, with the build units' boxes its links between build units join, both ways.
-  private static ILookup<CodeBoxKey, CodeBoxKey> BuildUnitLinksOf(SoftwareSystem shown)
+  // Each build unit's box, with the build units' boxes its links between build units reach going
+  // down (source to target) and going up (target to source).
+  private static BuildUnitLinks BuildUnitLinksOf(SoftwareSystem shown)
   {
-    return shown.AllLinks()
+    List<(CodeBoxKey Source, CodeBoxKey Target)> links = shown.AllLinks()
       .Where(link => IsBuildUnit(link.Source) && IsBuildUnit(link.Target))
-      .SelectMany(link => new[]
-      {
-        (From: BuildUnitBoxOf(link.Source), To: BuildUnitBoxOf(link.Target)),
-        (From: BuildUnitBoxOf(link.Target), To: BuildUnitBoxOf(link.Source)),
-      })
-      .ToLookup(pair => pair.From, pair => pair.To);
+      .Select(link => (Source: BuildUnitBoxOf(link.Source), Target: BuildUnitBoxOf(link.Target)))
+      .ToList();
+
+    ILookup<CodeBoxKey, CodeBoxKey> down = links.ToLookup(link => link.Source, link => link.Target);
+    ILookup<CodeBoxKey, CodeBoxKey> up = links.ToLookup(link => link.Target, link => link.Source);
+    return new BuildUnitLinks(down, up);
   }
 
   private static bool IsBuildUnit(LinkEnd end) => end.Kind == ItemKind.BuildUnit && !end.IsCode;
@@ -129,4 +202,6 @@ public static class ConnectionTrace
     CodeOwner owner = CodeOwner.ForBuildUnit(end.ComponentId!, end.Id!);
     return new CodeBoxKey(owner, null);
   }
+
+  private sealed record BuildUnitLinks(ILookup<CodeBoxKey, CodeBoxKey> Down, ILookup<CodeBoxKey, CodeBoxKey> Up);
 }

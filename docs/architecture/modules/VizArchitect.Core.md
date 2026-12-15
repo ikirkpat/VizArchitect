@@ -186,7 +186,7 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   outside boxes and their lines out, refused with no plan open. `DiffOpening` opens the diff
   boxes for an `OpenDiffs` read: it builds the map, opens every closed box that has contents and a
   diff status (`DiffFocus.IsDiff`) and, with starting boxes, holds something `ConnectionTrace`
-  reached, and builds again until none is left, giving the last map and the boxes it opened
+  reached (telling it which items are diffs from `PlannedSystem.StatusOf`), and builds again until none is left, giving the last map and the boxes it opened
   (`DiffOpeningResult`). Depends on `Systems/` and `VizArchitect.CodePort`.
 - **`Planning/Feedback/`** — plan comments. `PlanThreads` (immutable; its rules throw
   `DomainRuleException`: blank text, no such thread or note, not your note; `Start` makes the thread
@@ -250,9 +250,11 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   and each node's ancestors, for it; each `ReadSnapshot` keeps one. `CodeMapBuilder` remembers
   each line end's deepest shown box for one build. Read only; it changes nothing, and never reads the disk.
   `CodeIndex.LinksAt` gives the code links at a node, either end. `ConnectionTrace` finds the items
-  reached from starting boxes (each box's item and the nodes inside it), following code links node
-  to node and links between build units (`SoftwareSystem.AllLinks`) build unit to build unit, both
-  ways, any number of steps; `ReachedItems.Holds` says whether a map box is or holds one. Read only.
+  reached from starting boxes: each box's item and the nodes inside it, then the items on branches
+  from them, following code links node to node and links between build units
+  (`SoftwareSystem.AllLinks`) build unit to build unit, one way per branch (down, source to target,
+  or up), any number of steps, each branch cut after its last diff item (an `isDiff` function the
+  caller gives); `ReachedItems.Holds` says whether a map box is or holds one. Read only.
 - **`CodeSpots/`** — `CodeSpotFinder` fills each box of a worked-out code map with its spot (`WithSpots`),
   or a problem (`NoCodeLocationProblem`, `CodeNotFoundProblemFormat`, which names the missing path,
   `RefreshNeededProblem`), or none when the box has nothing to open. It takes the `CodeIndex`

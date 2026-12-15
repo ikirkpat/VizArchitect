@@ -156,6 +156,60 @@ public class DiffOpeningTests
     Assert.DoesNotContain(RootType, result.Opened);
   }
 
+  [Fact]
+  public void Open_WithAStartingMember_DoesNotOpenAChangedBoxPastTheLastDiff()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Orders.Order.Save", ItemKind.Member),
+      Calls(Api, "M:Shop.Orders.Order.Save", Api, "M:Shop.Orders.Order.Line.Total", ItemKind.Member));
+    PlannedSystem planned = OverlayMerge.Build(system, PlanWith(Describes(SaveMember), DescribesType(LineType)));
+    CodeMapQuery query = Query(CodeScope.ForBox(ShopNamespace));
+
+    // When
+    DiffOpeningResult result = Open(planned, query, RunMember);
+
+    // Then
+    Assert.Contains(OrderType, result.Opened);
+    Assert.DoesNotContain(LineType, result.Opened);
+  }
+
+  [Fact]
+  public void Open_WithAStartingMember_DoesNotOpenAChangedBoxReachedOnlyByTurningAround()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Orders.Order.Save", ItemKind.Member),
+      Calls(Api, "M:Shop.Orders.Order.Line.Total", Api, "M:Shop.Orders.Order.Save", ItemKind.Member));
+    PlannedSystem planned = OverlayMerge.Build(system, PlanWith(Describes(SaveMember), Describes(TotalMember)));
+    CodeMapQuery query = Query(CodeScope.ForBox(ShopNamespace));
+
+    // When
+    DiffOpeningResult result = Open(planned, query, RunMember);
+
+    // Then
+    Assert.Contains(OrderType, result.Opened);
+    Assert.DoesNotContain(LineType, result.Opened);
+  }
+
+  [Fact]
+  public void Open_WithAnUnchangedStartingMember_OpensTheDiffsOnItsBranchesOnly()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Orders.Order.Save", ItemKind.Member),
+      Calls(Api, "M:Shop.Orders.Order.Save", Api, "M:Shop.Orders.Order.Line.Total", ItemKind.Member));
+    PlannedSystem planned = OverlayMerge.Build(system, PlanWith(Describes(RunMember), DescribesType(LineType)));
+    CodeMapQuery query = Query(CodeScope.ForBox(ShopNamespace));
+
+    // When
+    DiffOpeningResult result = Open(planned, query, SaveMember);
+
+    // Then
+    Assert.Contains(RootType, result.Opened);
+    Assert.DoesNotContain(LineType, result.Opened);
+  }
+
   private static DiffOpeningResult Open(PlannedSystem planned, CodeMapQuery query, params CodeBoxKey[] starting)
   {
     CodeIndex index = new CodeIndex(planned.Shown);
@@ -177,6 +231,13 @@ public class DiffOpeningTests
   private static PlanEntry Describes(CodeBoxKey member)
   {
     PlanItemRef item = PlanItemRef.ForCode(ItemKind.Member, member.Owner, member.Key!);
+    IReadOnlyDictionary<string, string?> fields = OverlayMergeTests.Fields((PlanFields.Description, "Changed by the plan"));
+    return PlanEntry.For(item, PlanEntryChange.Changed, fields);
+  }
+
+  private static PlanEntry DescribesType(CodeBoxKey type)
+  {
+    PlanItemRef item = PlanItemRef.ForCode(ItemKind.Type, type.Owner, type.Key!);
     IReadOnlyDictionary<string, string?> fields = OverlayMergeTests.Fields((PlanFields.Description, "Changed by the plan"));
     return PlanEntry.For(item, PlanEntryChange.Changed, fields);
   }

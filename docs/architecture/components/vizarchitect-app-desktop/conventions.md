@@ -218,8 +218,10 @@ files it reads and writes through `VizArchitect.Core`.
   boxes: Open, Expand / Collapse; build units and the system's own code boxes (not packages,
   package groups, anything inside a package, component boxes or a method flow's boxes) also have
   Expand Diffs From Here right after Expand / Collapse (only while a plan is open: opens the diff
-  boxes Expand Diffs would, limited to the box, what's inside it and boxes holding anything reached
-  from it through links, either way, any number of steps, through hidden boxes; then fits the
+  boxes Expand Diffs would, limited to the box, what's inside it and boxes holding anything on a
+  branch from it: links followed one way, down or up, any number of steps, through hidden and
+  unchanged boxes, up to the last diff on the branch; a box that isn't a diff finds the diffs
+  connected to it the same way; then fits the
   level) and Hide Everything Else right after Hide (and Show Connected Nodes) (hides every shown
   box but the selected ones, the boxes holding them and the boxes inside them); Open in Editor (Ctrl+G / Cmd+G) on build units whose code path is
   a file, code files, types and members of owned build units, shown before Hide; not on
