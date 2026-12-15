@@ -1182,11 +1182,15 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
   private bool CanExpandDiffsFromHere() => CanExpandDiffs() && HasSystemCodeSelected();
 
+  // The box a selected box of the system's own code starts Expand Diffs From Here from: the
+  // build unit or code node it stands for.
+  private CodeBoxRef StartingRefOf(MapBoxViewModel box) => BoxRefOf(box)!.Value;
+
   /// <summary>
-  /// The box a selected box of the system's own code starts Expand Diffs From Here from: the
-  /// build unit or code node it stands for.
+  /// The build unit or code node a box stands for, as Core names it, or null for a box that
+  /// stands for neither. Core names the boxes on the call stack this way.
   /// </summary>
-  protected virtual CodeBoxRef StartingRefOf(MapBoxViewModel box) => box.Node!.Value;
+  protected virtual CodeBoxRef? BoxRefOf(MapBoxViewModel box) => box.Node;
 
   /// <summary>
   /// Expand Diffs From Here, while a plan is open on a level that opens boxes in place and a
@@ -1239,23 +1243,30 @@ public abstract partial class MapLevelViewModel : ObservableObject
     await ApplyKeptDiffs(read);
   }
 
-  // Off the UI thread: reads the opened map, builds its boxes, and works out which opened boxes
-  // the level keeps.
+  // Off the UI thread: reads the opened map, builds its boxes, works out which hidden boxes on
+  // the call stack come back, then which opened boxes the level keeps once they're back.
   private KeptDiffs ReadKeptDiffs(CodeMapRequest request, LevelHiding hiding)
   {
     CodeMapDto map = OpenSystem.CodeMapFor(request);
     IReadOnlyList<MapBoxViewModel> boxes = BoxesOf(map, Array.Empty<ItemIdChange>());
+    IReadOnlyList<CodeBoxRef> callStack = map.CallStack ?? Array.Empty<CodeBoxRef>();
+    BroughtBackBoxes broughtBack = HiddenCallStack.BroughtBack(boxes, callStack, BoxRefOf, hiding);
+    LevelHiding hidingAfter = hiding.With(broughtBack);
+
     IReadOnlyList<CodeBoxRef> opened = map.OpenedDiffs ?? Array.Empty<CodeBoxRef>();
-    IReadOnlyList<CodeBoxRef> kept = DiffOpenings.KeptOf(boxes, opened, hiding.IsHidden);
+    IReadOnlyList<CodeBoxRef> kept = DiffOpenings.KeptOf(boxes, opened, hidingAfter.IsHidden);
     bool isEveryOneKept = kept.Count == opened.Count;
 
-    return new KeptDiffs(map, boxes, kept, isEveryOneKept);
+    return new KeptDiffs(map, boxes, broughtBack, kept, isEveryOneKept);
   }
 
-  // Adds the kept boxes to the open ones, then shows the map read when it opened nothing more;
-  // otherwise reads the level again without the dropped ones.
+  // Brings back the hidden boxes on the call stack and adds the kept boxes to the open ones,
+  // then shows the map read when it opened nothing more; otherwise reads the level again without
+  // the dropped ones.
   private async Task ApplyKeptDiffs(KeptDiffs read)
   {
+    ApplyBroughtBack(read.BroughtBack);
+
     foreach (CodeBoxRef box in read.Kept.Where(box => !expanded.Contains(box)))
     {
       expanded.Add(box);
@@ -1271,10 +1282,34 @@ public abstract partial class MapLevelViewModel : ObservableObject
     await ReloadAsync(Array.Empty<ItemIdChange>());
   }
 
-  // An opened map, its boxes, and which of the boxes Core opened the level keeps.
+  // Changes the hiding sets to bring back the hidden boxes on the call stack: out of Hide's list
+  // (with the boxes off the call stack inside them hidden in their place) and into the sets
+  // brought back by hand. The map shown next applies them.
+  private void ApplyBroughtBack(BroughtBackBoxes broughtBack)
+  {
+    if (broughtBack.IsEmpty)
+    {
+      return;
+    }
+
+    hidden.RemoveAll(box => broughtBack.UnhiddenKeys.Contains(box.Key));
+    shownByHand.UnionWith(broughtBack.DiffsOnlyKeys);
+    shownRemovedByHand.UnionWith(broughtBack.RemovedKeys);
+
+    foreach (MapBoxViewModel box in broughtBack.NewlyHidden)
+    {
+      AddToHidden(box);
+    }
+
+    NotifyHiddenBoxesChanged();
+  }
+
+  // An opened map, its boxes, how the hiding changes to bring back the hidden boxes on the call
+  // stack, and which of the boxes Core opened the level keeps.
   private sealed record KeptDiffs(
     CodeMapDto Map,
     IReadOnlyList<MapBoxViewModel> Boxes,
+    BroughtBackBoxes BroughtBack,
     IReadOnlyList<CodeBoxRef> Kept,
     bool IsEveryOneKept);
 

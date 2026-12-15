@@ -9,7 +9,8 @@ namespace VizArchitect.Core.Planning;
 /// closed box, at any depth, that has contents and a diff plan status (<see cref="DiffFocus.IsDiff"/>).
 /// Opening a box shows what's inside it, which may hold more diff boxes, so it builds the level
 /// again and repeats until none is left. With starting boxes, it only opens the diff boxes that
-/// hold something <see cref="ConnectionTrace"/> reaches from them. It never closes a box. Read only.
+/// hold something <see cref="ConnectionTrace"/> reaches from them, and names the boxes on the
+/// level that are or hold a reached item: the call stack. It never closes a box. Read only.
 /// </summary>
 public static class DiffOpening
 {
@@ -33,25 +34,26 @@ public static class DiffOpening
     PlannedSystem planned,
     IReadOnlyCollection<CodeBoxKey> starting)
   {
-    Func<CodeMapBox, bool> isToOpen = ToOpen(shown, index, query, planned, starting);
+    ReachedItems? reached = ReachedFrom(shown, index, query, planned, starting);
+    Func<CodeMapBox, bool> isToOpen = ToOpen(reached);
     List<CodeBoxKey> opened = new List<CodeBoxKey>();
     CodeMapQuery current = query;
     CodeMap map = CodeMapBuilder.Build(shown, index, current, markedNew, planned);
-    List<CodeBoxKey> closed = BoxesToOpen(map, isToOpen);
+    List<CodeBoxKey> closed = BoxesWhere(map, isToOpen);
     while (closed.Count > 0)
     {
       opened.AddRange(closed);
       current = WithOpened(current, closed);
       map = CodeMapBuilder.Build(shown, index, current, markedNew, planned);
-      closed = BoxesToOpen(map, isToOpen);
+      closed = BoxesWhere(map, isToOpen);
     }
 
-    return new DiffOpeningResult(map, opened);
+    List<CodeBoxKey> callStack = CallStackOf(map, reached);
+    return new DiffOpeningResult(map, opened, callStack);
   }
 
-  // Which boxes to open: every closed diff box, or with starting boxes, only those holding
-  // something reached from them, traced once.
-  private static Func<CodeMapBox, bool> ToOpen(
+  // The items reached from the starting boxes, traced once; null with no starting boxes.
+  private static ReachedItems? ReachedFrom(
     SoftwareSystem shown,
     CodeIndex index,
     CodeMapQuery query,
@@ -60,12 +62,34 @@ public static class DiffOpening
   {
     if (starting.Count == 0)
     {
-      return IsClosedDiff;
+      return null;
     }
 
     Func<CodeBoxKey, bool> isDiff = item => IsDiffItem(index, planned, item);
-    ReachedItems reached = ConnectionTrace.From(shown, index, starting, query.Grouping, isDiff);
+    return ConnectionTrace.From(shown, index, starting, query.Grouping, isDiff);
+  }
+
+  // Which boxes to open: every closed diff box, or with starting boxes, only those holding
+  // something reached from them.
+  private static Func<CodeMapBox, bool> ToOpen(ReachedItems? reached)
+  {
+    if (reached is null)
+    {
+      return IsClosedDiff;
+    }
+
     return box => IsClosedDiff(box) && reached.Holds(box);
+  }
+
+  // The boxes on the map that are or hold a reached item; none with no starting boxes.
+  private static List<CodeBoxKey> CallStackOf(CodeMap map, ReachedItems? reached)
+  {
+    if (reached is null)
+    {
+      return new List<CodeBoxKey>();
+    }
+
+    return BoxesWhere(map, reached.Holds);
   }
 
   // Whether a node or build unit the trace meets is a diff item under the plan. A node the index
@@ -92,15 +116,15 @@ public static class DiffOpening
     return DiffFocus.IsDiff(codeStatus);
   }
 
-  // Every box to open, at any depth, outermost first.
-  private static List<CodeBoxKey> BoxesToOpen(CodeMap map, Func<CodeMapBox, bool> isToOpen)
+  // Every box that matches, at any depth, outermost first.
+  private static List<CodeBoxKey> BoxesWhere(CodeMap map, Func<CodeMapBox, bool> isMatch)
   {
     List<CodeBoxKey> found = new List<CodeBoxKey>();
     Queue<CodeMapBox> waiting = new Queue<CodeMapBox>(map.Boxes);
     while (waiting.Count > 0)
     {
       CodeMapBox box = waiting.Dequeue();
-      if (isToOpen(box))
+      if (isMatch(box))
       {
         found.Add(box.Key);
       }

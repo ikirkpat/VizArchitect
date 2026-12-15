@@ -186,8 +186,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   outside boxes and their lines out, refused with no plan open. `DiffOpening` opens the diff
   boxes for an `OpenDiffs` read: it builds the map, opens every closed box that has contents and a
   diff status (`DiffFocus.IsDiff`) and, with starting boxes, holds something `ConnectionTrace`
-  reached (telling it which items are diffs from `PlannedSystem.StatusOf`), and builds again until none is left, giving the last map and the boxes it opened
-  (`DiffOpeningResult`). Depends on `Systems/` and `VizArchitect.CodePort`.
+  reached (telling it which items are diffs from `PlannedSystem.StatusOf`), and builds again until none is left, giving the last map, the boxes it opened,
+  and the boxes on it that hold a reached item (`DiffOpeningResult.CallStack`). Depends on `Systems/` and `VizArchitect.CodePort`.
 - **`Planning/Feedback/`** — plan comments. `PlanThreads` (immutable; its rules throw
   `DomainRuleException`: blank text, no such thread or note, not your note; `Start` makes the thread
   and note IDs), `NoteThread`, `Note`, `NoteAuthor`, `ThreadPlace`, `NoteTarget`, `NoteLine`;

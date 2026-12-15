@@ -134,7 +134,7 @@ public sealed partial class OpenSystemApi : IOpenSystem
       focus = Planning.DiffFocus.ForCodeMap(opened.Map);
     }
 
-    CodeMapDto mapDto = CodeMapMapper.ToDto(opened.Map, focus, request.DiffsOnly, opened.Opened);
+    CodeMapDto mapDto = CodeMapMapper.ToDto(opened.Map, focus, request.DiffsOnly, opened.Opened, opened.CallStack);
     return read.Spots.WithSpots(mapDto);
   }
 
@@ -913,16 +913,17 @@ public sealed partial class OpenSystemApi : IOpenSystem
     if (request.OpenDiffs is null || read.Planned is not Planning.PlannedSystem planned)
     {
       CodeMap map = CodeMapBuilder.Build(read.Shown, read.Index, query, read.MarkedNew, read.Planned);
-      return new OpenedMap(map, null);
+      return new OpenedMap(map, null, null);
     }
 
     List<CodeBoxKey> starting = request.OpenDiffs.StartingBoxes.Select(CodeMapMapper.ToDomain).ToList();
     Planning.DiffOpeningResult result = Planning.DiffOpening.Open(read.Shown, read.Index, query, read.MarkedNew, planned, starting);
-    return new OpenedMap(result.Map, result.Opened);
+    return new OpenedMap(result.Map, result.Opened, result.CallStack);
   }
 
-  // A built level, and the boxes an opening of diffs opened in it; null when none was asked.
-  private sealed record OpenedMap(CodeMap Map, IReadOnlyList<CodeBoxKey>? Opened);
+  // A built level, and the boxes an opening of diffs opened in it and found on the call stack;
+  // null when none was asked.
+  private sealed record OpenedMap(CodeMap Map, IReadOnlyList<CodeBoxKey>? Opened, IReadOnlyList<CodeBoxKey>? CallStack);
 
   // Notes belong to a plan, so they need one open; gives the snapshot to read them from.
   // The open plan's thread with this ID, while it's still current: one whose nodes and lines are

@@ -141,12 +141,12 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   protected override bool OpensDiffs => true;
 
   /// <inheritdoc />
-  /// <remarks>An own build unit's box, with or without code yet, starts from its build unit.</remarks>
-  protected override CodeBoxRef StartingRefOf(MapBoxViewModel box)
+  /// <remarks>An own build unit's box, with or without code yet, stands for its build unit.</remarks>
+  protected override CodeBoxRef? BoxRefOf(MapBoxViewModel box)
   {
     if (box.Id is not ItemId id)
     {
-      return base.StartingRefOf(box);
+      return base.BoxRefOf(box);
     }
 
     return CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(ComponentId, id));

@@ -221,7 +221,9 @@ files it reads and writes through `VizArchitect.Core`.
   boxes Expand Diffs would, limited to the box, what's inside it and boxes holding anything on a
   branch from it: links followed one way, down or up, any number of steps, through hidden and
   unchanged boxes, up to the last diff on the branch; a box that isn't a diff finds the diffs
-  connected to it the same way; then fits the
+  connected to it the same way; hidden boxes on those branches come back first (out of Hide's
+  list, with their other contents hidden in their place, and out of Show Only Diffs and Show
+  Removed; not out of Primarily Nodes or the View toggles); then fits the
   level) and Hide Everything Else right after Hide (and Show Connected Nodes) (hides every shown
   box but the selected ones, the boxes holding them and the boxes inside them); Open in Editor (Ctrl+G / Cmd+G) on build units whose code path is
   a file, code files, types and members of owned build units, shown before Hide; not on
@@ -523,7 +525,9 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   `!IsShowingRemoved`, it also hides boxes whose plan status is removed and lines Core marks
   `IsWhollyRemoved`, apart from its `shownRemovedByHand` set. Levels don't work out which boxes
   Expand Diffs opens either: they ask `CodeMapFor` with `OpenDiffs`, Core opens the diff boxes
-  (tracing links for Expand Diffs From Here) and names them in `OpenedDiffs`, and the level keeps
+  (tracing links for Expand Diffs From Here) and names them in `OpenedDiffs`, names the boxes on
+  the call stack in `CallStack`, which the level brings back first (`HiddenCallStack`), and the
+  level keeps
   those its hiding rules show with something shown inside, adding them to its expanded boxes
   (decision D1 of
   [request 026](../../../../specs/026-expand-diffs/architecture/decisions/opening-diffs/question.md)).

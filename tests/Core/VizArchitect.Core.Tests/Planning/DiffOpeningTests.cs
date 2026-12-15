@@ -210,6 +210,57 @@ public class DiffOpeningTests
     Assert.DoesNotContain(LineType, result.Opened);
   }
 
+  [Fact]
+  public void Open_WithAStartingMember_NamesTheBoxesHoldingAReachedItem_AsTheCallStack()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Orders.Order.Save", ItemKind.Member));
+    PlannedSystem planned = OverlayMerge.Build(system, PlanWith(Describes(SaveMember)));
+    CodeMapQuery query = Query(CodeScope.ForBox(ShopNamespace));
+
+    // When
+    DiffOpeningResult result = Open(planned, query, RunMember);
+
+    // Then
+    Assert.Contains(RootType, result.CallStack);
+    Assert.Contains(OrdersNamespace, result.CallStack);
+    Assert.Contains(OrderType, result.CallStack);
+    Assert.Contains(SaveMember, result.CallStack);
+    Assert.DoesNotContain(LineType, result.CallStack);
+  }
+
+  [Fact]
+  public void Open_WithNoStartingBoxes_HasAnEmptyCallStack()
+  {
+    // Given
+    PlannedSystem planned = OverlayMerge.Build(SystemWithApiCode(), PlanWith(Describes(SaveMember)));
+    CodeMapQuery query = Query(CodeScope.ForBox(ShopNamespace));
+
+    // When
+    DiffOpeningResult result = Open(planned, query);
+
+    // Then
+    Assert.Empty(result.CallStack);
+  }
+
+  [Fact]
+  public void Open_WithAStartingMember_PutsTheClosedHolderOfAnUnchangedMiddleStepOnTheCallStack()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode(
+      Calls(Api, "M:Shop.Orders.Order.Line.Total", Api, "M:Shop.Root.Run", ItemKind.Member),
+      Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Orders.Order.Save", ItemKind.Member));
+    PlannedSystem planned = OverlayMerge.Build(system, PlanWith(Describes(SaveMember)));
+    CodeMapQuery query = Query(CodeScope.ForBox(ShopNamespace));
+
+    // When
+    DiffOpeningResult result = Open(planned, query, TotalMember);
+
+    // Then
+    Assert.Contains(RootType, result.CallStack);
+    Assert.DoesNotContain(RunMember, result.CallStack);
+  }
+
   private static DiffOpeningResult Open(PlannedSystem planned, CodeMapQuery query, params CodeBoxKey[] starting)
   {
     CodeIndex index = new CodeIndex(planned.Shown);

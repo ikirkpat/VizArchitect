@@ -104,6 +104,34 @@ public class ExpandDiffsTests
   }
 
   [AvaloniaFact]
+  public void HideEverythingElse_OnAMember_ThenExpandDiffsFromHere_BringsBackTheChangedBoxesOnItsCallStack()
+  {
+    // Given
+    MainWindow window = ShowWindowWithAPlan(out MainWindowViewModel viewModel);
+    ShowApiLevel(window, viewModel);
+    MapCanvas canvas = CanvasOf(window);
+    MapLevelViewModel level = viewModel.Map!.Level;
+    level.ExpandCommand.Execute(level.Boxes.Single(box => box.Node == Shop));
+    Dispatcher.UIThread.RunJobs();
+    level.ExpandCommand.Execute(level.AllBoxes.Single(box => box.Node == Root));
+    Dispatcher.UIThread.RunJobs();
+    level.Selection.Replace(new[] { MapBoxViewModel.KeyOf(Run) }, Array.Empty<MapLineViewModel>());
+    level.HideEverythingElseCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // When
+    level.ExpandDiffsFromHereCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+
+    // Then
+    Assert.True(canvas.LaidOutBoxes.ContainsKey(MapBoxViewModel.KeyOf(Order)));
+    Assert.True(canvas.LaidOutBoxes.ContainsKey(MapBoxViewModel.KeyOf(Save)));
+    Assert.False(canvas.LaidOutBoxes.ContainsKey(MapBoxViewModel.KeyOf(Invoice)));
+    Assert.Contains(level.HiddenBoxes, box => box.Key == MapBoxViewModel.KeyOf(Invoice));
+  }
+
+  [AvaloniaFact]
   public void ExpandDiffsMenuItem_OnTheSystemLevel_IsGreyedOut()
   {
     // Given
@@ -184,7 +212,24 @@ public class ExpandDiffsTests
     CodeBoxDto root = Holder(Root, "Root", "«class»", CodeNodeKind.Type, null, IsOpen(request, opened, Root), run);
     CodeBoxDto shop = Holder(Shop, "Shop", "«namespace»", CodeNodeKind.Namespace, Modified, IsOpen(request, opened, Shop), order, invoice, root);
     CodeBoxRef[]? openedDiffs = request.OpenDiffs is null ? null : opened.ToArray();
-    return new CodeMapDto(new[] { shop }, Array.Empty<CodeLineDto>(), new[] { new CodeCrumbDto("Orders API", ApiScope) }, openedDiffs);
+    IReadOnlyList<CodeBoxRef>? callStack = CallStackFor(request.OpenDiffs);
+    return new CodeMapDto(new[] { shop }, Array.Empty<CodeLineDto>(), new[] { new CodeCrumbDto("Orders API", ApiScope) }, openedDiffs, callStack);
+  }
+
+  // From Run, the call stack runs through Root and Shop to Save in Order; Invoice is off it.
+  private static IReadOnlyList<CodeBoxRef>? CallStackFor(DiffOpeningRequest? openDiffs)
+  {
+    if (openDiffs is null)
+    {
+      return null;
+    }
+
+    if (openDiffs.StartingBoxes.Contains(Run))
+    {
+      return new[] { Shop, Root, Run, Order, Save };
+    }
+
+    return Array.Empty<CodeBoxRef>();
   }
 
   private static IReadOnlyList<CodeBoxRef> OpenedFor(DiffOpeningRequest? openDiffs)

@@ -19,6 +19,7 @@ public class CodeLevelViewModelTests
   private static readonly Func<IReadOnlyList<BuildUnitRef>, Task> NoGeneration = refs => Task.CompletedTask;
   private static readonly CodeCrumbDto[] ApiPath = { new CodeCrumbDto("Orders API", ApiScope) };
   private static readonly PlanStatusDto RemovedStatus = new PlanStatusDto(new[] { PlanStatus.Removed }, null);
+  private static readonly PlanStatusDto ModifiedStatus = new PlanStatusDto(new[] { PlanStatus.Modified }, null);
 
   [Fact]
   public void Reload_BoxesFromCodeMap_WithKindLabelAndShape()
@@ -1733,6 +1734,99 @@ public class CodeLevelViewModelTests
   private static CodeBoxDto PackageBox(CodeBoxRef package, string name)
   {
     return new CodeBoxDto(package, name, "«package»", null, CodeOwnership.External, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+  }
+
+  [Fact]
+  public void ExpandDiffsFromHere_BringsBackAHiddenBoxOnTheCallStack_AndKeepsItOpen()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemAnsweringOrderOpenedOnTheCallStack();
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    level.Selection.Replace(BoxOf(level, OrderRef));
+    level.HideCommand.Execute(null);
+    level.Selection.Replace(BoxOf(level, RootRef));
+
+    // When
+    level.ExpandDiffsFromHereCommand.Execute(null);
+    level.Refresh();
+
+    // Then
+    Assert.DoesNotContain(level.HiddenBoxes, box => box.Key == MapBoxViewModel.KeyOf(OrderRef));
+    Assert.True(BoxOf(level, OrderRef).IsExpanded);
+    Assert.Contains(OrderRef, openSystem.CodeMapRequests[^1].Expanded);
+  }
+
+  [Fact]
+  public void ExpandDiffsFromHere_HidesTheChildrenOffTheCallStack_OfABroughtBackBox()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemAnsweringOrderOpenedOnTheCallStack();
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    level.Selection.Replace(BoxOf(level, OrderRef));
+    level.HideCommand.Execute(null);
+    level.Selection.Replace(BoxOf(level, RootRef));
+
+    // When
+    level.ExpandDiffsFromHereCommand.Execute(null);
+
+    // Then
+    Assert.Contains(level.HiddenBoxes, box => box.Key == MapBoxViewModel.KeyOf(LoadRef));
+    Assert.Equal(new[] { "Save()" }, BoxOf(level, OrderRef).Children.Select(box => box.Name));
+  }
+
+  [Fact]
+  public void ExpandDiffs_FromTheViewMenu_BringsNothingBack()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemAnsweringOrderOpenedOnTheCallStack();
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    level.Selection.Replace(BoxOf(level, OrderRef));
+    level.HideCommand.Execute(null);
+
+    // When
+    level.ExpandDiffsCommand.Execute(null);
+
+    // Then
+    Assert.Contains(level.HiddenBoxes, box => box.Key == MapBoxViewModel.KeyOf(OrderRef));
+  }
+
+  private static readonly CodeBoxRef LoadRef = CodeBoxRef.ForNode(Api, CodeKey.Parse("M:Shop.Order.Load"));
+
+  // Under a plan, the Api level shows the Order and Root types. Asked to open diffs, Core opens
+  // Order, which holds Save() and Load(); from starting boxes it names Root, Order and Save() on
+  // the call stack, and with none it names nothing.
+  private static FakeOpenSystem OpenSystemAnsweringOrderOpenedOnTheCallStack()
+  {
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    OpenAPlan(openSystem);
+    CodeBoxDto save = Box("M:Shop.Order.Save", "Save()", "«method»", CodeNodeKind.Member) with { PlanStatus = ModifiedStatus };
+    CodeBoxDto load = Box("M:Shop.Order.Load", "Load()", "«method»", CodeNodeKind.Member);
+    openSystem.AnswerCodeMap(request =>
+    {
+      bool isOrderOpen = request.OpenDiffs is not null || request.Expanded.Contains(OrderRef);
+      CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type) with { PlanStatus = ModifiedStatus };
+      CodeBoxDto root = Box("T:Shop.Root", "Root", "«class»", CodeNodeKind.Type);
+      order = isOrderOpen ? order with { IsExpanded = true, Children = new[] { save, load } } : order;
+      CodeBoxRef[]? opened = request.OpenDiffs is null ? null : new[] { OrderRef };
+      CodeBoxRef[]? callStack = CallStackFor(request.OpenDiffs);
+      return MapOf(order, root) with { OpenedDiffs = opened, CallStack = callStack };
+    });
+    return openSystem;
+  }
+
+  private static CodeBoxRef[]? CallStackFor(DiffOpeningRequest? openDiffs)
+  {
+    if (openDiffs is null)
+    {
+      return null;
+    }
+
+    if (openDiffs.StartingBoxes.Count == 0)
+    {
+      return Array.Empty<CodeBoxRef>();
+    }
+
+    return new[] { RootRef, OrderRef, SaveRef };
   }
 
   private static MapBoxViewModel BoxOf(CodeLevelViewModel level, CodeBoxRef node) => level.Boxes.Single(box => box.Node == node);

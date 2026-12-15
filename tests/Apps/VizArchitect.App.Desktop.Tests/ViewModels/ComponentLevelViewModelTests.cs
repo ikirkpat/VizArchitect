@@ -1464,6 +1464,30 @@ public class ComponentLevelViewModelTests
   }
 
   [Fact]
+  public void ExpandDiffsFromHere_BringsBackAHiddenBuildUnitOnTheCallStack()
+  {
+    // Given
+    FakeOpenSystem openSystem = OrdersWithTwoBuildUnitsUnderAPlan();
+    CodeBoxRef[] callStack = { ApiRef, WebRef };
+    openSystem.AnswerCodeMap(request =>
+    {
+      CodeBoxRef[]? onCallStack = request.OpenDiffs is null ? null : callStack;
+      return new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>(), null, onCallStack);
+    });
+    ComponentLevelViewModel level = NewLevel(openSystem);
+    level.Selection.Replace(level.Boxes.Single(box => box.Id == ItemId.Parse("api")));
+    level.HideCommand.Execute(null);
+    level.Selection.Replace(level.Boxes.Single(box => box.Id == ItemId.Parse("web")));
+
+    // When
+    level.ExpandDiffsFromHereCommand.Execute(null);
+
+    // Then
+    Assert.Empty(level.HiddenBoxes);
+    Assert.Contains(level.Boxes, box => box.Id == ItemId.Parse("api"));
+  }
+
+  [Fact]
   public void BoxMenu_OnABuildUnitUnderAPlan_HasExpandDiffsFromHere()
   {
     // Given
@@ -1527,6 +1551,7 @@ public class ComponentLevelViewModelTests
   }
 
   private static readonly CodeBoxRef ApiRef = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("api")));
+  private static readonly CodeBoxRef WebRef = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("web")));
 
   // Under a plan, the Orders component holds the Orders API build unit, closed unless it's
   // expanded. Asked to open diffs, Core opens it, showing its Shop namespace.

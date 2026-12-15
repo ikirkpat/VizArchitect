@@ -864,6 +864,61 @@ public class OpenSystemApiPlanTests
   }
 
   [Fact]
+  public void CodeMapFor_WithOpenDiffsFromAStartingBox_AnswersTheCallStack()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.EditCodeNode(ShopBox("M:Shop.Orders.Order.Save"), "«method»", "Save()", "Saves the order", NoDetails);
+    api.EditCodeNode(ShopBox("M:Shop.Root.Run"), "«method»", "Run()", "Runs the shop", NoDetails);
+    DiffOpeningRequest openDiffs = new DiffOpeningRequest(new[] { ShopBox("M:Shop.Orders.Order.Line.Total") });
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(ApiOwner)), Array.Empty<CodeBoxRef>(), false, OpenDiffs: openDiffs);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    Assert.Contains(ShopBox("T:Shop.Orders.Order"), map.CallStack!);
+    Assert.Contains(ShopBox("T:Shop.Orders.Order.Line"), map.CallStack!);
+    Assert.DoesNotContain(ShopBox("T:Shop.Root"), map.CallStack!);
+  }
+
+  [Fact]
+  public void CodeMapFor_WithOpenDiffsAndNoStartingBoxes_AnswersAnEmptyCallStack()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(Planning.FlowPlans.Shop());
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.EditCodeNode(LoadBox, "«method»", "Load()", "Loads the order", NoDetails);
+    DiffOpeningRequest openDiffs = new DiffOpeningRequest(Array.Empty<CodeBoxRef>());
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(ApiOwner)), Array.Empty<CodeBoxRef>(), false, OpenDiffs: openDiffs);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    Assert.Empty(map.CallStack!);
+  }
+
+  [Fact]
+  public void CodeMapFor_WithoutOpenDiffs_AnswersNoCallStack()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(Planning.FlowPlans.Shop());
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(ApiOwner)), Array.Empty<CodeBoxRef>(), false);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    Assert.Null(map.CallStack);
+  }
+
+  [Fact]
   public void CodeMapFor_WithoutOpenDiffs_GivesNoOpenedDiffs()
   {
     // Given

@@ -27,7 +27,8 @@ namespace VizArchitect.Core.Api;
 /// </param>
 /// <param name="OpenDiffs">
 /// When set, also opens the open plan's diff boxes (see <see cref="DiffOpeningRequest"/>), and
-/// the answer names them in <see cref="CodeMapDto.OpenedDiffs"/>. Needs an open plan.
+/// the answer names them in <see cref="CodeMapDto.OpenedDiffs"/>, and the boxes on the call stack
+/// from its starting boxes in <see cref="CodeMapDto.CallStack"/>. Needs an open plan.
 /// </param>
 public sealed record CodeMapRequest(
   CodeScopeRef Scope,

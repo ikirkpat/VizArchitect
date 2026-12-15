@@ -100,7 +100,9 @@ diffs. Every box returned under a plan says whether Diffs Only would hide it (`D
 boxes had neighbors left out (`HasLeftOutNeighbors`). `CodeMapRequest.OpenDiffs` (a
 `DiffOpeningRequest`) opens, at every depth, each closed diff box with contents, or with starting
 boxes only those holding something reached from them through links, and the answer names them
-(`CodeMapDto.OpenedDiffs`); it needs an open plan.
+(`CodeMapDto.OpenedDiffs`) and, with starting boxes, the boxes on the map that are or hold a
+reached item (`CodeMapDto.CallStack`, empty without starting boxes), which the desktop brings
+back when hidden; it needs an open plan.
 
 A plan is a mode of `IOpenSystem`: `OpenPlan` / `ClosePlan` set `OpenPlanRef` (and `OpenPlanId`), and while it's set,
 today's writes change the plan and reads show the system as planned. Plan-only writes (code nodes,
