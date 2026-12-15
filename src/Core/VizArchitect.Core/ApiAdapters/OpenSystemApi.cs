@@ -40,6 +40,9 @@ public sealed partial class OpenSystemApi : IOpenSystem
   /// <summary>Why a diffs-only read with no plan open is refused.</summary>
   public const string DiffsOnlyNeedsAPlanReason = "Diffs only needs an open plan.";
 
+  /// <summary>Why a read that opens diffs with no plan open is refused.</summary>
+  public const string OpeningDiffsNeedsAPlanReason = "Expand Diffs needs an open plan.";
+
   /// <summary>Why a note read or write with no plan open is refused.</summary>
   public const string OpenAPlanForNotesReason = "Open a plan first: comments belong to a plan.";
 
@@ -123,15 +126,15 @@ public sealed partial class OpenSystemApi : IOpenSystem
   {
     ReadSnapshot read = snapshot;
     RequirePlanForDiffsOnly(read, request.DiffsOnly);
-    CodeMapQuery query = CodeMapMapper.ToQuery(request);
-    CodeMap map = CodeMapBuilder.Build(read.Shown, read.Index, query, read.MarkedNew, read.Planned);
+    RequirePlanForOpeningDiffs(read, request.OpenDiffs);
+    OpenedMap opened = BuildMap(read, request);
     Planning.DiffFocusResult<CodeBoxKey>? focus = null;
     if (read.Planned is not null)
     {
-      focus = Planning.DiffFocus.ForCodeMap(map);
+      focus = Planning.DiffFocus.ForCodeMap(opened.Map);
     }
 
-    CodeMapDto mapDto = CodeMapMapper.ToDto(map, focus, request.DiffsOnly);
+    CodeMapDto mapDto = CodeMapMapper.ToDto(opened.Map, focus, request.DiffsOnly, opened.Opened);
     return read.Spots.WithSpots(mapDto);
   }
 
@@ -892,6 +895,34 @@ public sealed partial class OpenSystemApi : IOpenSystem
       throw new DomainRuleException(DiffsOnlyNeedsAPlanReason);
     }
   }
+
+  // Opening diffs opens a plan's changes, so a read asking for it with no plan open is refused.
+  private static void RequirePlanForOpeningDiffs(ReadSnapshot read, DiffOpeningRequest? openDiffs)
+  {
+    if (openDiffs is not null && read.Planned is null)
+    {
+      throw new DomainRuleException(OpeningDiffsNeedsAPlanReason);
+    }
+  }
+
+  // The level a request asks for: built as asked, or, when it asks to open diffs, with the plan's
+  // diff boxes opened and named.
+  private static OpenedMap BuildMap(ReadSnapshot read, CodeMapRequest request)
+  {
+    CodeMapQuery query = CodeMapMapper.ToQuery(request);
+    if (request.OpenDiffs is null || read.Planned is not Planning.PlannedSystem planned)
+    {
+      CodeMap map = CodeMapBuilder.Build(read.Shown, read.Index, query, read.MarkedNew, read.Planned);
+      return new OpenedMap(map, null);
+    }
+
+    List<CodeBoxKey> starting = request.OpenDiffs.StartingBoxes.Select(CodeMapMapper.ToDomain).ToList();
+    Planning.DiffOpeningResult result = Planning.DiffOpening.Open(read.Shown, read.Index, query, read.MarkedNew, planned, starting);
+    return new OpenedMap(result.Map, result.Opened);
+  }
+
+  // A built level, and the boxes an opening of diffs opened in it; null when none was asked.
+  private sealed record OpenedMap(CodeMap Map, IReadOnlyList<CodeBoxKey>? Opened);
 
   // Notes belong to a plan, so they need one open; gives the snapshot to read them from.
   // The open plan's thread with this ID, while it's still current: one whose nodes and lines are

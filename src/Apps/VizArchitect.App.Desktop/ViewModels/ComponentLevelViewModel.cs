@@ -66,8 +66,15 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   protected override ThreadViewRef ThreadView => new ThreadViewRef(PlanItemRef.ForComponent(ComponentId));
 
   /// <inheritdoc />
-  /// <remarks>Group Packages when every selected box is a whole external package.</remarks>
-  public override IReadOnlyList<MapMenuItemViewModel> SelectionMenuItems => groupMenu.GroupPackagesItems(Selection).Concat(RemoveSelectionMenuItems()).ToList();
+  /// <remarks>
+  /// Group Packages when every selected box is a whole external package; Expand Diffs From Here
+  /// (under a plan) and Hide Everything Else when one is the system's own code.
+  /// </remarks>
+  public override IReadOnlyList<MapMenuItemViewModel> SelectionMenuItems => groupMenu.GroupPackagesItems(Selection)
+    .Concat(DiffMenuItems())
+    .Concat(HideEverythingElseMenuItems())
+    .Concat(RemoveSelectionMenuItems())
+    .ToList();
 
   /// <inheritdoc />
   /// <remarks>
@@ -91,9 +98,12 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
         ExpandOrCollapseMenuItem(),
       };
 
+      items.AddRange(DiffMenuItems());
+
       items.AddRange(groupMenu.GroupItems(Selection));
       items.AddRange(OpenInEditorMenuItems());
       items.Add(HideMenuItem());
+      items.AddRange(HideEverythingElseMenuItems());
       items.Add(ShowConnectionsToMenuItem());
       items.Add(ShowConnectionsFromMenuItem());
       items.Add(new MapMenuItemViewModel(MapText.RemoveBuildUnit, RemoveBuildUnitCommand));
@@ -126,6 +136,21 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   /// <inheritdoc />
   /// <remarks>An open build unit folds with the code inside it, as on a code level.</remarks>
   public override bool FoldsBoxes => true;
+
+  /// <inheritdoc />
+  protected override bool OpensDiffs => true;
+
+  /// <inheritdoc />
+  /// <remarks>An own build unit's box, with or without code yet, starts from its build unit.</remarks>
+  protected override CodeBoxRef StartingRefOf(MapBoxViewModel box)
+  {
+    if (box.Id is not ItemId id)
+    {
+      return base.StartingRefOf(box);
+    }
+
+    return CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(ComponentId, id));
+  }
 
   /// <inheritdoc />
   public override string EmptyHint => MapText.EmptyComponentHint;
@@ -212,41 +237,64 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
       return;
     }
 
-    List<MapBoxViewModel> boxes = new List<MapBoxViewModel>();
-    foreach (BuildUnitDto buildUnit in BuildUnits())
-    {
-      string? previousKey = PreviousKeyOf(idChanges, ItemKind.BuildUnit, buildUnit.ComponentId, buildUnit.Id);
-      BoxStatus status = BoxStatus.Of(buildUnit.LastGeneratedAt, buildUnit.CodeProblem, buildUnit.IsMarkedNew);
-      MapBoxViewModel box = new MapBoxViewModel(buildUnit.Id, buildUnit.Name, previousKey, BoxOwnership.Owned, status, buildUnit.PlanStatus);
-      CodeBoxDto? codeBox = codeMap.Boxes.FirstOrDefault(candidate => IsBuildUnit(candidate.Ref, buildUnit.Id));
-      boxes.Add(codeBox is null ? box : box.WithCode(codeBox));
-    }
-
-    IEnumerable<MapBoxViewModel> codeBoxes = codeMap.Boxes
-      .Where(box => !IsOwnBuildUnit(box.Ref))
-      .Select(box => CodeBoxFor(box, idChanges));
-
-    IEnumerable<MapLineViewModel> codeLines = codeMap.Lines.Select(line => LineFor(line, KeyOfCodeBox));
-    ReplaceBoxes(boxes.Concat(codeBoxes));
-    ReplaceLines(codeLines);
+    IReadOnlyList<MapBoxViewModel> boxes = BoxesOf(codeMap, idChanges);
+    ApplyMap(codeMap, boxes);
   }
 
-  // The component's build units, the packages their code uses, and every line (rolled-up code
-  // lines and saved links, merged where they join the same boxes), as Core works them out. Empty if
-  // the component is gone. Worked out off the UI thread.
-  private async Task<CodeMapDto> ComponentCodeMap()
+  /// <inheritdoc />
+  /// <remarks>
+  /// The component's build units, the packages their code uses, and every line (rolled-up code
+  /// lines and saved links, merged where they join the same boxes), as Core works them out.
+  /// </remarks>
+  protected override CodeMapRequest MapRequest()
   {
     CodeShowOptions options = showOptions();
     List<CodeBoxRef> collapsedCopy = Collapsed.ToList();
     CodeGrouping grouping = options.Grouping;
 
-    CodeMapRequest request = new CodeMapRequest(
+    return new CodeMapRequest(
       CodeScopeRef.ForComponent(ComponentId),
       Expanded.ToList(),
       options.ShowsPlatformLibraries,
       options.ShowsExternalPackages,
       Collapsed: collapsedCopy,
       Grouping: grouping);
+  }
+
+  /// <inheritdoc />
+  /// <remarks>A box per build unit of the component, with its code when Core shows any, then the other code boxes.</remarks>
+  protected override IReadOnlyList<MapBoxViewModel> BoxesOf(CodeMapDto map, IReadOnlyList<ItemIdChange> idChanges)
+  {
+    List<MapBoxViewModel> boxes = new List<MapBoxViewModel>();
+    foreach (BuildUnitDto buildUnit in BuildUnits())
+    {
+      string? previousKey = PreviousKeyOf(idChanges, ItemKind.BuildUnit, buildUnit.ComponentId, buildUnit.Id);
+      BoxStatus status = BoxStatus.Of(buildUnit.LastGeneratedAt, buildUnit.CodeProblem, buildUnit.IsMarkedNew);
+      MapBoxViewModel box = new MapBoxViewModel(buildUnit.Id, buildUnit.Name, previousKey, BoxOwnership.Owned, status, buildUnit.PlanStatus);
+      CodeBoxDto? codeBox = map.Boxes.FirstOrDefault(candidate => IsBuildUnit(candidate.Ref, buildUnit.Id));
+      boxes.Add(codeBox is null ? box : box.WithCode(codeBox));
+    }
+
+    IEnumerable<MapBoxViewModel> codeBoxes = map.Boxes
+      .Where(box => !IsOwnBuildUnit(box.Ref))
+      .Select(box => CodeBoxFor(box, idChanges));
+
+    boxes.AddRange(codeBoxes);
+    return boxes;
+  }
+
+  /// <inheritdoc />
+  protected override void ApplyMap(CodeMapDto map, IReadOnlyList<MapBoxViewModel> boxes)
+  {
+    IEnumerable<MapLineViewModel> codeLines = map.Lines.Select(line => LineFor(line, KeyOfCodeBox));
+    ReplaceBoxes(boxes);
+    ReplaceLines(codeLines);
+  }
+
+  // The component's code map, read off the UI thread. Empty if the component is gone.
+  private async Task<CodeMapDto> ComponentCodeMap()
+  {
+    CodeMapRequest request = MapRequest();
 
     try
     {

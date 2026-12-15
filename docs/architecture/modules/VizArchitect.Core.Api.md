@@ -21,7 +21,7 @@ carry. It references no NuGet packages.
   (`SystemDto`, `ComponentDto`, `BuildUnitDto`, `CodeLocationsDto`, `FolderCheckDto`,
   `ExternalSystemDto`, `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `LinkEndRef`, `SourcePointDto`, `LinkTargetsDto`, `CodeMoveCheckDto`, `CodeMoveLinkDto`, `CodeMoveTargetsDto`,
   `LinkPairDto`, `LinkTargetDto`, `BuildUnitRef`, `LanguageAdapterDto`, `ExternalPackageDto`,
-  `CodeOwnerRef`, `CodeMapRequest`, `CodeScopeRef`, `CodeBoxRef`, `CodeMapDto`, `CodeBoxDto`,
+  `CodeOwnerRef`, `CodeMapRequest`, `DiffOpeningRequest`, `CodeScopeRef`, `CodeBoxRef`, `CodeMapDto`, `CodeBoxDto`,
   `CodeLineDto`, `DiffMarksDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`, `PlanDto`, `PlanRef`, `PlanFileDto`, `PlanChangeDto`, `PlanItemRef`, `PlanStatusDto`, `PlanningHelpDto`, `PlanningKindDto`, `PlanningDetailDto`, `MethodFlowRequest`, `MethodFlowDto`, `FlowNodeDto`, `FlowBranchDto`, `FlowClassBoxDto`, `FlowStepDraft`, `FlowPlace`, `FlowStepRef`, `PackageGroupDto`, `ChangeSummaryDto`, `GenerationProgressDto`, and for plan comments `ThreadDto`, `NoteDto`, `NoteAuthorDto`, `ThreadPlaceDto`, `NoteTargetRef`, `NoteLineRef`, `ThreadViewRef`, `ThreadFilter`), `INoteAuthorFinder` (see below), `EditLockHolder`, `OpenSystemChangedEventArgs`, `SystemFileFormat` (the system file's extension, `.vas`, a constant the desktop's file picker filters by), and `PlanFileFormat` (the plan file's extension, `.vap`, and `FileFor`). `ItemKind` is in
   `VizArchitect.Domain.Common`. Package groups show up as `SystemDto.PackageGroups`,
   `ExternalPackageDto.GroupId` (the group a package's name is in), `CodeOwnerRef.ForPackageGroup`
@@ -97,7 +97,10 @@ diffs. Every box returned under a plan says whether Diffs Only would hide it (`D
 `DiffMarksDto` with four answers, one per Primarily Nodes and Show Removed setting, picked with
 `IsOutside`; also on `SystemDto` and `ExternalSystemDto` for the world level).
 `CodeLineDto.IsWhollyRemoved` says every link a line stands for is removed. A diffs-only read says which kept
-boxes had neighbors left out (`HasLeftOutNeighbors`).
+boxes had neighbors left out (`HasLeftOutNeighbors`). `CodeMapRequest.OpenDiffs` (a
+`DiffOpeningRequest`) opens, at every depth, each closed diff box with contents, or with starting
+boxes only those holding something reached from them through links, and the answer names them
+(`CodeMapDto.OpenedDiffs`); it needs an open plan.
 
 A plan is a mode of `IOpenSystem`: `OpenPlan` / `ClosePlan` set `OpenPlanRef` (and `OpenPlanId`), and while it's set,
 today's writes change the plan and reads show the system as planned. Plan-only writes (code nodes,
@@ -149,7 +152,7 @@ A broken rule throws `DomainRuleException`, and a folder that can't be read thro
 the user. Disk problems let `IOException` and `UnauthorizedAccessException` through. Every member
 lists the exceptions it throws in `<exception>` tags (`IOpenSystem.cs`, `ISystemSessions.cs`).
 `CodeMapFor` and `MethodFlowFor` throw `DomainRuleException` for a `DiffsOnly` read with no plan
-open. Starting, editing, saving as or copying a plan into the plans folder throws `DomainRuleException` when a
+open, and `CodeMapFor` for an `OpenDiffs` read. Starting, editing, saving as or copying a plan into the plans folder throws `DomainRuleException` when a
 plan there has the same ID, and `CopyPlan` throws it when a file is already at the target and it
 wasn't asked to overwrite.
 
@@ -183,7 +186,8 @@ the threads.
   `EditLockedException`), and `RaiseFolderChanged(system)` acts out another app's save. They keep a `SystemDto` in memory without
   Core's rules; a test scripts a rule failure with `FakeOpenSystem.FailNextWith(message)`.
   `FakeOpenSystem` also answers scripted `CodeMapDto`s per scope (`ScriptCodeMap`, or
-  `AnswerCodeMap` for answers that depend on the request), records `GenerateCode` calls, and can
+  `AnswerCodeMap` for answers that depend on the request, which is how tests answer an `OpenDiffs`
+  read, with `OpenedDiffs`; `CodeMapRequests` keeps each request), records `GenerateCode` calls, and can
   hold a run open (`GenerateGate`) or give a build unit a "code not found" reason
   (`FailGenerateWith`). Its scripted boxes can carry a `Spot`. It answers scripted
   `MethodFlowDto`s per member (`ScriptMethodFlow`, or `AnswerMethodFlow`), keeps the

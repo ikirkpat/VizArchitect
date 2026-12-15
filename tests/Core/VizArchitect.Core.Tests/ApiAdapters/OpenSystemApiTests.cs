@@ -643,6 +643,22 @@ public class OpenSystemApiTests
     Assert.False(canEdit);
   }
 
+  [Fact]
+  public void CodeMapFor_WithOpenDiffsAndNoPlanOpen_ThrowsDomainRuleException()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(null, null);
+    OpenSystemApi api = new OpenSystemApi(openSystem, Adapters, new FakeDiskProbe());
+    DiffOpeningRequest openDiffs = new DiffOpeningRequest(Array.Empty<CodeBoxRef>());
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForSystem(), Array.Empty<CodeBoxRef>(), false, OpenDiffs: openDiffs);
+
+    // When
+    Action read = () => api.CodeMapFor(request);
+
+    // Then
+    Assert.Throws<DomainRuleException>(read);
+  }
+
   private static OpenSystem NewOpenSystem(string? folderPath, MachineCodeLocation? machine)
   {
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);

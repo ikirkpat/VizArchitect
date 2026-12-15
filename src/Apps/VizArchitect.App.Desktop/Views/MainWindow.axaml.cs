@@ -122,6 +122,9 @@ public partial class MainWindow : Window
   /// <summary>The name of View → Diffs → Show Removed.</summary>
   public const string ShowRemovedMenuItemName = "ShowRemovedMenuItem";
 
+  /// <summary>The name of View → Diffs → Expand Diffs.</summary>
+  public const string ExpandDiffsMenuItemName = "ExpandDiffsMenuItem";
+
   /// <summary>The name of the View menu's Line Labels submenu.</summary>
   public const string LineLabelsMenuItemName = "LineLabelsMenuItem";
 

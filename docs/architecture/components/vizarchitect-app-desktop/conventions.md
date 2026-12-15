@@ -49,7 +49,7 @@ files it reads and writes through `VizArchitect.Core`.
   View, Reset Layout, the checkable Group Code by Folder (screen state, kept per window, never saved; starts at the
   system's starting grouping; it and every other check item, Line
   Labels' too, keep the menu open when clicked, so several can be changed in a row), Show External Packages, Show Platform
-  Libraries and Show Other Build Units (on a build unit's code levels only), the Diffs submenu (shown only while a plan is open): Show Only Diffs (hides, on every level, every box that isn't changed by the plan, joined to a changed box by a line the plan adds, removes or changes, or holding one (in a method flow, every step that isn't changed or holding a changed step); follows plan edits right away; turning it off undoes only its own hiding; turned off when the plan closes, kept when another opens; screen state, never saved), Primarily Nodes (while on, Show Only Diffs also hides an unchanged box that is the target of a changed line from a changed box, with that line; an unchanged source of a changed line into a changed box still shows; starts off, kept across plans, copied to new windows, never saved) and Show Removed (starts on; while off, every level hides every box the plan removes, with everything inside it, and every line whose links are all removed, with or without Show Only Diffs; with Show Only Diffs on, an unchanged box joined to a changed one only by removed lines goes too; kept across plans, copied to new windows, never saved), the Line Labels submenu (Hide All and Show All, then a checkable entry per integration pattern), the Layout submenu (Top to Bottom, the default: groups of boxes go down the map, each in rows, with the boxes looked at at the top; or Left to Right: groups go across the map, each in columns, with the boxes looked at on the left; switching asks first, since every level is laid out again; screen state, never saved), Hide All Connections (Ctrl+': takes every line off the level shown, kept per level while the system is open and never saved) and Show All Connections, Find… (Ctrl+F: finds any component, build unit or code by part of its name, best match first (how much of the name the search covers), and among equal matches this level's items first, then the ones inside it, then, with Search Entire System checked, the rest; picking one opens its level, selects it and centers the view on it), and Show
+  Libraries and Show Other Build Units (on a build unit's code levels only), the Diffs submenu (shown only while a plan is open): Show Only Diffs (hides, on every level, every box that isn't changed by the plan, joined to a changed box by a line the plan adds, removes or changes, or holding one (in a method flow, every step that isn't changed or holding a changed step); follows plan edits right away; turning it off undoes only its own hiding; turned off when the plan closes, kept when another opens; screen state, never saved), Primarily Nodes (while on, Show Only Diffs also hides an unchanged box that is the target of a changed line from a changed box, with that line; an unchanged source of a changed line into a changed box still shows; starts off, kept across plans, copied to new windows, never saved) and Show Removed (starts on; while off, every level hides every box the plan removes, with everything inside it, and every line whose links are all removed, with or without Show Only Diffs; with Show Only Diffs on, an unchanged box joined to a changed one only by removed lines goes too; kept across plans, copied to new windows, never saved) and Expand Diffs (a one-time action, greyed out except on a component's level and a build unit's code levels: opens every shown diff box with at least one shown box inside it, at every depth down to members, as if opened by hand; never closes a box or brings a hidden one back; then fits the level in view), the Line Labels submenu (Hide All and Show All, then a checkable entry per integration pattern), the Layout submenu (Top to Bottom, the default: groups of boxes go down the map, each in rows, with the boxes looked at at the top; or Left to Right: groups go across the map, each in columns, with the boxes looked at on the left; switching asks first, since every level is laid out again; screen state, never saved), Hide All Connections (Ctrl+': takes every line off the level shown, kept per level while the system is open and never saved) and Show All Connections, Find… (Ctrl+F: finds any component, build unit or code by part of its name, best match first (how much of the name the search covers), and among equal matches this level's items first, then the ones inside it, then, with Search Entire System checked, the rest; picking one opens its level, selects it and centers the view on it), and Show
   Hidden…, Show All Hidden, and Add New Window (Ctrl+Shift+N)) and, once
   a system is open, the map of that system. Secondary windows have only the View menu, but every
   File and Edit shortcut works in them. One system is open at a time, shown in every window.
@@ -125,7 +125,9 @@ files it reads and writes through `VizArchitect.Core`.
   Find and the selection box as its level's own box; dragging one moves the whole box. Folds are
   worked out again each time the level is laid out, and never saved.
 - **Boxes can be hidden to narrow the focus.** Hide in any box's menu, or Ctrl+H (Cmd+H), takes
-  the box off its level, with the boxes inside it and every line to any of them. View → Show
+  the box off its level, with the boxes inside it and every line to any of them. Hide Everything
+  Else does the same to every box but the selected ones, the boxes holding them and the boxes
+  inside them; the boxes it hides are in Hide's list like any other. View → Show
   Hidden… opens a dialog with a search box (matching any part of a box's name or kind label) over a
   multi-select list of the level's hidden boxes; picking boxes shows them right away. View → Show
   All Hidden shows every one. A box shown again goes back where it was, and the zoom and pan don't
@@ -213,7 +215,13 @@ files it reads and writes through `VizArchitect.Core`.
   box goes where you right-clicked. Right-clicking an item selects it and opens its menu (open system:
   Open; external system: Edit, Rename, Remove; component: Open, Edit, Rename, Remove; build unit:
   Open, Edit, Rename, Edit Code, Generate Code / Refresh Code, Expand / Collapse, Remove; code
-  boxes: Open, Expand / Collapse; Open in Editor (Ctrl+G / Cmd+G) on build units whose code path is
+  boxes: Open, Expand / Collapse; build units and the system's own code boxes (not packages,
+  package groups, anything inside a package, component boxes or a method flow's boxes) also have
+  Expand Diffs From Here right after Expand / Collapse (only while a plan is open: opens the diff
+  boxes Expand Diffs would, limited to the box, what's inside it and boxes holding anything reached
+  from it through links, either way, any number of steps, through hidden boxes; then fits the
+  level) and Hide Everything Else right after Hide (and Show Connected Nodes) (hides every shown
+  box but the selected ones, the boxes holding them and the boxes inside them); Open in Editor (Ctrl+G / Cmd+G) on build units whose code path is
   a file, code files, types and members of owned build units, shown before Hide; not on
   namespaces, folders, packages or components; every box also has Hide, then Show Connected Nodes (when a connected box is hidden; last on a method flow's nodes, which have no Hide), then Show Connections To This and Show
   Connections From This (enabled while the level's connections are hidden), before Remove where
@@ -270,7 +278,8 @@ files it reads and writes through `VizArchitect.Core`.
   removed.
 - **A menu with no items isn't opened** (`HasMenuItems`); one whose items are all disabled still
   is. With several items selected, the box menu lists only actions that apply to all of them
-  (`SelectionMenuItems`).
+  (`SelectionMenuItems`), except Expand Diffs From Here and Hide Everything Else, which show when
+  at least one shown selected box takes them and act on those.
 - **Dragging moves every shown selected box.** Dropping only external packages onto a package
   group's box moves them into it (and opens it); dropping them outside their group takes them out.
   The drop target is worked out in `Map/PackageDrop`, unit tested.
@@ -510,7 +519,13 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   the boxes `DiffMarks.IsOutside(IsPrimarilyNodes, IsShowingRemoved)` names while `IsDiffsOnly`
   (all three set on every level by `SystemMapViewModel`), apart from its `shownByHand` set. While
   `!IsShowingRemoved`, it also hides boxes whose plan status is removed and lines Core marks
-  `IsWhollyRemoved`, apart from its `shownRemovedByHand` set. `SystemMapViewModel` calls `Close()` on a level it drops,
+  `IsWhollyRemoved`, apart from its `shownRemovedByHand` set. Levels don't work out which boxes
+  Expand Diffs opens either: they ask `CodeMapFor` with `OpenDiffs`, Core opens the diff boxes
+  (tracing links for Expand Diffs From Here) and names them in `OpenedDiffs`, and the level keeps
+  those its hiding rules show with something shown inside, adding them to its expanded boxes
+  (decision D1 of
+  [request 026](../../../../specs/026-expand-diffs/architecture/decisions/opening-diffs/question.md)).
+  `SystemMapViewModel` calls `Close()` on a level it drops,
   which stops it listening. `SystemMapViewModel`, one per window, holds what's on every level (status
   bar, breadcrumbs), the window's tabs (`MapTabsViewModel`) and the current `Level` (the active tab's), and keeps the world level, the System
   level, and one level object per component visited until the system closes. A new level is a new class.

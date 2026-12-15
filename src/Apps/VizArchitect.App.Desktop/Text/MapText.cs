@@ -441,6 +441,18 @@ public static class MapText
   /// </summary>
   public const string ShowConnectedNodes = "Show Connected Nodes";
 
+  /// <summary>
+  /// The box menu's item, under a plan, that opens only the changed boxes linked to the selected
+  /// build units and code boxes, or inside them, then fits the level in view.
+  /// </summary>
+  public const string ExpandDiffsFromHere = "Expand Diffs From Here";
+
+  /// <summary>
+  /// The box menu's item that hides every shown box but the selected build units and code boxes,
+  /// the boxes around them and the boxes inside them.
+  /// </summary>
+  public const string HideEverythingElse = "Hide Everything Else";
+
   /// <summary>What a level says when Diffs Only hid every box on it.</summary>
   public const string DiffsOnlyEmptyHint = "Nothing in this plan changes here.";
 

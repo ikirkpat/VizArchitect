@@ -761,4 +761,17 @@ public class MethodFlowLevelViewModelTests
     string copyKey = box is null ? "step:" + path : "member:" + box.Value.Key!.Value;
     return new FlowNodeDto(path, copyKey, kind, name, null, box, null, branches, null, false, branches.Length > 0, null, null, null);
   }
+
+  [Fact]
+  public void ExpandDiffs_OnAMethodFlow_CannotRun()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithFlowUnderPlan(FlowOfUses(1));
+
+    // When
+    MethodFlowLevelViewModel level = NewLevel(openSystem);
+
+    // Then
+    Assert.False(level.ExpandDiffsCommand.CanExecute(null));
+  }
 }

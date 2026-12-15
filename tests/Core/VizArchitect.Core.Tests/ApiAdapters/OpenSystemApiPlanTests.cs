@@ -823,6 +823,63 @@ public class OpenSystemApiPlanTests
     Assert.True(map.Boxes.Single(box => box.Name.StartsWith("Pay", StringComparison.Ordinal)).HasFlow);
   }
 
+  [Fact]
+  public void CodeMapFor_WithOpenDiffs_OpensTheDiffBoxes_AndNamesThemInOpenedDiffs()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(Planning.FlowPlans.Shop());
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.EditCodeNode(LoadBox, "«method»", "Load()", "Loads the order", NoDetails);
+    CodeBoxRef service = CodeBoxRef.ForNode(ApiOwner, Planning.FlowPlans.ServiceKey);
+    DiffOpeningRequest openDiffs = new DiffOpeningRequest(Array.Empty<CodeBoxRef>());
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(ApiOwner)), Array.Empty<CodeBoxRef>(), false, OpenDiffs: openDiffs);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    Assert.Equal(new[] { service }, map.OpenedDiffs);
+    Assert.True(map.Boxes.Single(box => box.Ref == service).IsExpanded);
+  }
+
+  [Fact]
+  public void CodeMapFor_WithOpenDiffsFromAStartingBox_OpensOnlyTheReachedDiffs()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.EditCodeNode(ShopBox("M:Shop.Orders.Order.Save"), "«method»", "Save()", "Saves the order", NoDetails);
+    api.EditCodeNode(ShopBox("M:Shop.Root.Run"), "«method»", "Run()", "Runs the shop", NoDetails);
+    DiffOpeningRequest openDiffs = new DiffOpeningRequest(new[] { ShopBox("M:Shop.Orders.Order.Line.Total") });
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(ApiOwner)), Array.Empty<CodeBoxRef>(), false, OpenDiffs: openDiffs);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    Assert.Contains(ShopBox("T:Shop.Orders.Order"), map.OpenedDiffs!);
+    Assert.DoesNotContain(ShopBox("T:Shop.Root"), map.OpenedDiffs!);
+  }
+
+  [Fact]
+  public void CodeMapFor_WithoutOpenDiffs_GivesNoOpenedDiffs()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(Planning.FlowPlans.Shop());
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.EditCodeNode(LoadBox, "«method»", "Load()", "Loads the order", NoDetails);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForOwner(ApiOwner)), Array.Empty<CodeBoxRef>(), false);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    Assert.Null(map.OpenedDiffs);
+  }
+
   private static CodeKey PlannedMemberNamed(OpenSystem openSystem, string name)
   {
     return openSystem.PlannedView!.Shown.Components
@@ -1369,4 +1426,7 @@ public class OpenSystemApiPlanTests
     system.SetBuildUnitCode(Planning.FlowPlans.OrdersId, Planning.FlowPlans.ApiId, new BuildUnitCode(generatedAt, null, nodes, links, true));
     return system;
   }
+
+  // A node of the Api build unit in CodeMapBuilderTests' shop.
+  private static CodeBoxRef ShopBox(string key) => CodeBoxRef.ForNode(ApiOwner, CodeKey.Parse(key));
 }

@@ -223,8 +223,10 @@ public static class DiffFocus
 
   private static bool IsRemoved(PlanStatusSet? status) => status is not null && status.Has(PlanStatus.Removed);
 
-  // A box the plan changes, or whose change no longer lines up with the code.
-  private static bool IsDiff(PlanStatusSet? status)
+  /// <summary>
+  /// Whether an item is a diff: the plan changes it, or its change no longer lines up with the code.
+  /// </summary>
+  internal static bool IsDiff(PlanStatusSet? status)
   {
     if (status is null)
     {

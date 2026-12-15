@@ -25,6 +25,10 @@ namespace VizArchitect.Core.Api;
 /// How build units' code is grouped on the level: the window's choice, or the system's starting
 /// grouping. Packages are always grouped by namespace.
 /// </param>
+/// <param name="OpenDiffs">
+/// When set, also opens the open plan's diff boxes (see <see cref="DiffOpeningRequest"/>), and
+/// the answer names them in <see cref="CodeMapDto.OpenedDiffs"/>. Needs an open plan.
+/// </param>
 public sealed record CodeMapRequest(
   CodeScopeRef Scope,
   IReadOnlyCollection<CodeBoxRef> Expanded,
@@ -33,4 +37,5 @@ public sealed record CodeMapRequest(
   bool ShowsOtherBuildUnits = true,
   IReadOnlyCollection<CodeBoxRef>? Collapsed = null,
   bool DiffsOnly = false,
-  CodeGrouping Grouping = CodeGrouping.Namespace);
+  CodeGrouping Grouping = CodeGrouping.Namespace,
+  DiffOpeningRequest? OpenDiffs = null);

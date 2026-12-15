@@ -6,6 +6,8 @@ namespace VizArchitect.App.Desktop.Tests.ViewModels;
 
 public class MapBoxViewModelTests
 {
+  private static readonly CodeOwnerRef SystemCodeOwner = CodeOwnerRef.ForBuildUnit(ItemId.Parse("orders"), ItemId.Parse("api"));
+
   private const string Reason = "There's no component with the ID orders.";
 
   [Fact]
@@ -111,5 +113,102 @@ public class MapBoxViewModelTests
     Assert.Equal(loggingId, box.PackageGroupId);
     Assert.Null(box.PackageName);
     Assert.Equal(BoxOwnership.External, box.Ownership);
+  }
+
+  [Fact]
+  public void IsSystemCode_ForABuildUnitBox_IsTrue()
+  {
+    // Given
+    BoxStatus status = BoxStatus.Of(null, null, false);
+
+    // When
+    MapBoxViewModel box = new MapBoxViewModel(ItemId.Parse("api"), "Orders API", status: status);
+
+    // Then
+    Assert.True(box.IsSystemCode);
+  }
+
+  [Fact]
+  public void IsSystemCode_ForANodeInABuildUnit_IsTrue()
+  {
+    // Given
+    CodeBoxRef order = CodeBoxRef.ForNode(SystemCodeOwner, CodeKey.Parse("T:Shop.Order"));
+
+    // When
+    MapBoxViewModel box = MapBoxViewModel.ForCode(CodeBoxOf(order));
+
+    // Then
+    Assert.True(box.IsSystemCode);
+  }
+
+  [Fact]
+  public void IsSystemCode_ForAPackage_IsFalse()
+  {
+    // Given
+    CodeBoxRef json = CodeBoxRef.ForOwner(CodeOwnerRef.ForPackage("json@1.0.0"));
+
+    // When
+    MapBoxViewModel box = MapBoxViewModel.ForCode(CodeBoxOf(json));
+
+    // Then
+    Assert.False(box.IsSystemCode);
+  }
+
+  [Fact]
+  public void IsSystemCode_ForANodeInAPackage_IsFalse()
+  {
+    // Given
+    CodeBoxRef convert = CodeBoxRef.ForNode(CodeOwnerRef.ForPackage("json@1.0.0"), CodeKey.Parse("T:Json.Convert"));
+
+    // When
+    MapBoxViewModel box = MapBoxViewModel.ForCode(CodeBoxOf(convert));
+
+    // Then
+    Assert.False(box.IsSystemCode);
+  }
+
+  [Fact]
+  public void IsSystemCode_ForAPackageGroup_IsFalse()
+  {
+    // Given
+    CodeBoxRef logging = CodeBoxRef.ForOwner(CodeOwnerRef.ForPackageGroup(ItemId.Parse("logging")));
+
+    // When
+    MapBoxViewModel box = MapBoxViewModel.ForCode(CodeBoxOf(logging));
+
+    // Then
+    Assert.False(box.IsSystemCode);
+  }
+
+  [Fact]
+  public void IsSystemCode_ForAComponentContextBox_IsFalse()
+  {
+    // Given
+    CodeBoxRef orders = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(ItemId.Parse("orders")));
+
+    // When
+    MapBoxViewModel box = MapBoxViewModel.ForCode(CodeBoxOf(orders));
+
+    // Then
+    Assert.False(box.IsSystemCode);
+  }
+
+  [Fact]
+  public void IsSystemCode_ForAFlowNode_IsFalse()
+  {
+    // Given
+    CodeBoxRef save = CodeBoxRef.ForNode(SystemCodeOwner, CodeKey.Parse("M:Shop.Order.Save"));
+    FlowNodeDto node = new FlowNodeDto("0.0.0", "member:save", FlowNodeKind.MemberUse, "Save()", null, save, null, Array.Empty<FlowBranchDto>(), null, false, false, null, null, null);
+
+    // When
+    MapBoxViewModel box = MapBoxViewModel.ForFlowNode(node);
+
+    // Then
+    Assert.False(box.IsSystemCode);
+  }
+
+  private static CodeBoxDto CodeBoxOf(CodeBoxRef box)
+  {
+    return new CodeBoxDto(box, "box", "«box»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
   }
 }

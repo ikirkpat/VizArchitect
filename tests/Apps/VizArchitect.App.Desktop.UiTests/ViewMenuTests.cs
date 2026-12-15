@@ -377,6 +377,7 @@ public class ViewMenuTests
     MenuItem diffsOnly = window.FindControl<MenuItem>(MainWindow.ShowOnlyDiffsMenuItemName)!;
     MenuItem primarilyNodes = window.FindControl<MenuItem>(MainWindow.PrimarilyNodesMenuItemName)!;
     MenuItem showRemoved = window.FindControl<MenuItem>(MainWindow.ShowRemovedMenuItemName)!;
+    MenuItem expandDiffs = window.FindControl<MenuItem>(MainWindow.ExpandDiffsMenuItemName)!;
     bool isVisibleWithNoPlan = diffs.IsVisible;
     ItemId planId = ItemId.Parse("add-payments");
     openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
@@ -393,7 +394,7 @@ public class ViewMenuTests
 
     // Then
     Assert.Equal(WindowText.Diffs, diffs.Header);
-    Assert.Equal(new object[] { diffsOnly, primarilyNodes, showRemoved }, diffs.Items.Cast<object>());
+    Assert.Equal(new object[] { diffsOnly, primarilyNodes, showRemoved, expandDiffs }, diffs.Items.Cast<object>());
     Assert.False(isVisibleWithNoPlan);
     Assert.True(isVisibleUnderThePlan);
     Assert.True(isCheckedUnderThePlan);

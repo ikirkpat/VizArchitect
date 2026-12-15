@@ -119,6 +119,12 @@ public static class WindowText
   /// </summary>
   public const string ShowRemoved = "Show _Removed";
 
+  /// <summary>
+  /// View → Diffs: opens every shown box the open plan changes that has a shown box inside it, at
+  /// every depth down to members, then fits the level in view.
+  /// </summary>
+  public const string ExpandDiffs = "_Expand Diffs";
+
   /// <summary>View menu: a submenu with one entry per pattern, each showing or hiding its lines' labels.</summary>
   public const string LineLabels = "_Line Labels";
 

@@ -1119,6 +1119,166 @@ public abstract partial class MapLevelViewModel : ObservableObject
   protected abstract Task ReloadAsync(IReadOnlyList<ItemIdChange> idChanges);
 
   /// <summary>
+  /// What the level asks Core to show, on levels that show a code map (component and code levels),
+  /// which override it. Built on the UI thread.
+  /// </summary>
+  protected virtual CodeMapRequest MapRequest()
+  {
+    throw new NotSupportedException("This level doesn't show a code map.");
+  }
+
+  /// <summary>
+  /// The level's boxes for a code map Core gave, before any hiding, as a reload builds them. None
+  /// on levels that don't show a code map. Safe to run off the UI thread.
+  /// </summary>
+  /// <param name="map">The code map Core gave for <see cref="MapRequest"/>.</param>
+  /// <param name="idChanges">The ID changes since the last reload, oldest first.</param>
+  protected virtual IReadOnlyList<MapBoxViewModel> BoxesOf(CodeMapDto map, IReadOnlyList<ItemIdChange> idChanges) => Array.Empty<MapBoxViewModel>();
+
+  /// <summary>
+  /// Shows a code map Core gave, with the boxes <see cref="BoxesOf"/> built for it, as a reload
+  /// does. Does nothing on levels that don't show a code map. Run on the UI thread.
+  /// </summary>
+  protected virtual void ApplyMap(CodeMapDto map, IReadOnlyList<MapBoxViewModel> boxes)
+  {
+  }
+
+  /// <summary>
+  /// Whether the level opens boxes in place, so Expand Diffs can open the plan's diff boxes on it:
+  /// component and code levels.
+  /// </summary>
+  protected virtual bool OpensDiffs => false;
+
+  /// <summary>
+  /// Whether a plan is open.
+  /// </summary>
+  protected bool IsPlanOpen => OpenSystem.OpenPlanId is not null;
+
+  /// <summary>
+  /// View → Diffs → Expand Diffs: opens every shown diff box with a shown box inside it, at every
+  /// depth, never closing one, then fits the level in view. Only on levels that open boxes in
+  /// place, while a plan is open.
+  /// </summary>
+  [RelayCommand(CanExecute = nameof(CanExpandDiffs))]
+  private Task ExpandDiffs() => OpenDiffs(Array.Empty<CodeBoxRef>());
+
+  private bool CanExpandDiffs() => OpensDiffs && IsPlanOpen && !IsBusy;
+
+  /// <summary>
+  /// Box menu → Expand Diffs From Here: opens only the diff boxes holding something linked, at any
+  /// distance, to the shown selected build units and code boxes of the system's own code, or
+  /// inside them, then fits the level in view. The rest of the selection is ignored.
+  /// </summary>
+  [RelayCommand(CanExecute = nameof(CanExpandDiffsFromHere))]
+  private Task ExpandDiffsFromHere()
+  {
+    List<CodeBoxRef> starting = Selection.ShownBoxes()
+      .Where(box => box.IsSystemCode)
+      .Select(StartingRefOf)
+      .ToList();
+
+    return OpenDiffs(starting);
+  }
+
+  private bool CanExpandDiffsFromHere() => CanExpandDiffs() && HasSystemCodeSelected();
+
+  /// <summary>
+  /// The box a selected box of the system's own code starts Expand Diffs From Here from: the
+  /// build unit or code node it stands for.
+  /// </summary>
+  protected virtual CodeBoxRef StartingRefOf(MapBoxViewModel box) => box.Node!.Value;
+
+  /// <summary>
+  /// Expand Diffs From Here, while a plan is open on a level that opens boxes in place and a
+  /// shown selected box is the system's own code; otherwise nothing.
+  /// </summary>
+  protected IEnumerable<MapMenuItemViewModel> DiffMenuItems()
+  {
+    if (!OpensDiffs || !IsPlanOpen || !HasSystemCodeSelected())
+    {
+      return Array.Empty<MapMenuItemViewModel>();
+    }
+
+    return new[] { new MapMenuItemViewModel(MapText.ExpandDiffsFromHere, ExpandDiffsFromHereCommand) };
+  }
+
+  // Whether a shown selected box is a build unit or code box of the system's own code.
+  private bool HasSystemCodeSelected() => Selection.ShownBoxes().Any(box => box.IsSystemCode);
+
+  // Asks Core for the level with the plan's diff boxes opened (only those holding something
+  // reached from the starting boxes, when there are any), keeps the ones the level shows with
+  // something shown inside, then fits the level in view.
+  private async Task OpenDiffs(IReadOnlyList<CodeBoxRef> starting)
+  {
+    await Activity.Run(() => ReadAndKeepDiffs(starting));
+    ViewRequested?.Invoke(this, MapViewRequest.FitToView);
+  }
+
+  private async Task ReadAndKeepDiffs(IReadOnlyList<CodeBoxRef> starting)
+  {
+    int number = NextReloadNumber();
+    LevelHiding hiding = HidingNow();
+    DiffOpeningRequest openDiffs = new DiffOpeningRequest(starting);
+    CodeMapRequest request = MapRequest() with { OpenDiffs = openDiffs };
+    KeptDiffs read;
+    try
+    {
+      read = await Activity.RunInBackground(() => ReadKeptDiffs(request, hiding));
+    }
+    catch (DomainRuleException exception)
+    {
+      await Dialogs.ShowError(exception.Message);
+      return;
+    }
+
+    if (!IsLatestReload(number))
+    {
+      return;
+    }
+
+    await ApplyKeptDiffs(read);
+  }
+
+  // Off the UI thread: reads the opened map, builds its boxes, and works out which opened boxes
+  // the level keeps.
+  private KeptDiffs ReadKeptDiffs(CodeMapRequest request, LevelHiding hiding)
+  {
+    CodeMapDto map = OpenSystem.CodeMapFor(request);
+    IReadOnlyList<MapBoxViewModel> boxes = BoxesOf(map, Array.Empty<ItemIdChange>());
+    IReadOnlyList<CodeBoxRef> opened = map.OpenedDiffs ?? Array.Empty<CodeBoxRef>();
+    IReadOnlyList<CodeBoxRef> kept = DiffOpenings.KeptOf(boxes, opened, hiding.IsHidden);
+    bool isEveryOneKept = kept.Count == opened.Count;
+
+    return new KeptDiffs(map, boxes, kept, isEveryOneKept);
+  }
+
+  // Adds the kept boxes to the open ones, then shows the map read when it opened nothing more;
+  // otherwise reads the level again without the dropped ones.
+  private async Task ApplyKeptDiffs(KeptDiffs read)
+  {
+    foreach (CodeBoxRef box in read.Kept.Where(box => !expanded.Contains(box)))
+    {
+      expanded.Add(box);
+      collapsed.Remove(box);
+    }
+
+    if (read.IsEveryOneKept)
+    {
+      ApplyMap(read.Map, read.Boxes);
+      return;
+    }
+
+    await ReloadAsync(Array.Empty<ItemIdChange>());
+  }
+
+  // An opened map, its boxes, and which of the boxes Core opened the level keeps.
+  private sealed record KeptDiffs(
+    CodeMapDto Map,
+    IReadOnlyList<MapBoxViewModel> Boxes,
+    IReadOnlyList<CodeBoxRef> Kept,
+    bool IsEveryOneKept);
+
+  /// <summary>
   /// Starts rebuilding the level, with the map busy until it's done. The ID changes kept while the
   /// level was hidden go with it.
   /// </summary>
@@ -1565,6 +1725,9 @@ public abstract partial class MapLevelViewModel : ObservableObject
     ShowConnectionsToCommand.NotifyCanExecuteChanged();
     ShowConnectionsFromCommand.NotifyCanExecuteChanged();
     ShowBreakdownCommand.NotifyCanExecuteChanged();
+    ExpandDiffsCommand.NotifyCanExecuteChanged();
+    ExpandDiffsFromHereCommand.NotifyCanExecuteChanged();
+    HideEverythingElseCommand.NotifyCanExecuteChanged();
     OnSelectionChanged();
   }
 
@@ -1700,34 +1863,50 @@ public abstract partial class MapLevelViewModel : ObservableObject
   // while it's off.
   private HashSet<string> DiffsOnlyHiddenKeysOf(List<MapBoxViewModel> boxes)
   {
-    if (!IsDiffsOnly)
-    {
-      return new HashSet<string>();
-    }
+    LevelHiding hiding = LiveHiding();
 
     return boxes
       .SelectMany(box => box.WithDescendants())
-      .Where(box => IsHiddenByDiffsOnly(box) && !shownByHand.Contains(box.Key))
+      .Where(hiding.IsHiddenByDiffsOnly)
       .Select(box => box.Key)
       .ToHashSet();
   }
-
-  private bool IsHiddenByDiffsOnly(MapBoxViewModel box) => box.DiffMarks.IsOutside(IsPrimarilyNodes, IsShowingRemoved);
 
   // The keys of the boxes Show Removed hides now, however deep: the ones the plan removes that
   // weren't brought back by hand. None while it's on.
   private HashSet<string> RemovedHiddenKeysOf(List<MapBoxViewModel> boxes)
   {
-    if (IsShowingRemoved)
-    {
-      return new HashSet<string>();
-    }
+    LevelHiding hiding = LiveHiding();
 
     return boxes
       .SelectMany(box => box.WithDescendants())
-      .Where(box => box.IsRemoved && !shownRemovedByHand.Contains(box.Key))
+      .Where(hiding.IsHiddenByShowRemoved)
       .Select(box => box.Key)
       .ToHashSet();
+  }
+
+  // The level's hiding rule over its own sets, for use right away on the UI thread.
+  private LevelHiding LiveHiding()
+  {
+    HashSet<string> hiddenKeys = hidden.Select(box => box.Key).ToHashSet();
+    return new LevelHiding(hiddenKeys, IsDiffsOnly, IsPrimarilyNodes, IsShowingRemoved, shownByHand, shownRemovedByHand);
+  }
+
+  // The level's hiding rule as it is now, over copies of its sets, so it can be read off the UI
+  // thread while the level changes.
+  private LevelHiding HidingNow()
+  {
+    HashSet<string> hiddenKeys = hidden.Select(box => box.Key).ToHashSet();
+    HashSet<string> shownByHandCopy = shownByHand.ToHashSet();
+    HashSet<string> shownRemovedByHandCopy = shownRemovedByHand.ToHashSet();
+
+    return new LevelHiding(
+      hiddenKeys,
+      IsDiffsOnly,
+      IsPrimarilyNodes,
+      IsShowingRemoved,
+      shownByHandCopy,
+      shownRemovedByHandCopy);
   }
 
   private bool IsNotHiddenByShowRemoved(MapLineViewModel line)
@@ -1784,13 +1963,54 @@ public abstract partial class MapLevelViewModel : ObservableObject
   [RelayCommand(CanExecute = nameof(CanHide))]
   private void Hide()
   {
-    shownByHand.Remove(Selection.SingleBox!.Key);
-    shownRemovedByHand.Remove(Selection.SingleBox!.Key);
-    hidden.Add(HiddenBoxViewModel.Of(Selection.SingleBox!));
+    AddToHidden(Selection.SingleBox!);
     OnHiddenChanged();
   }
 
   private bool CanHide() => Selection.SingleBox is not null && !IsBusy;
+
+  // Box menu → Hide Everything Else: hides every shown box but the shown selected build units and
+  // code boxes of the system's own code, the boxes around them and the boxes inside them. Each
+  // goes into Hide's list, so Show Hidden… and Show All Hidden bring it back. The map doesn't move.
+  [RelayCommand(CanExecute = nameof(CanHideEverythingElse))]
+  private void HideEverythingElse()
+  {
+    HashSet<string> keptKeys = Selection.ShownBoxes()
+      .Where(box => box.IsSystemCode)
+      .Select(box => box.Key)
+      .ToHashSet();
+
+    foreach (MapBoxViewModel box in EverythingElse.BoxesToHide(Boxes, keptKeys))
+    {
+      AddToHidden(box);
+    }
+
+    OnHiddenChanged();
+  }
+
+  private bool CanHideEverythingElse() => HasSystemCodeSelected() && !IsBusy;
+
+  /// <summary>
+  /// Hide Everything Else, when a shown selected box is the system's own code; otherwise nothing.
+  /// </summary>
+  protected IEnumerable<MapMenuItemViewModel> HideEverythingElseMenuItems()
+  {
+    if (!HasSystemCodeSelected())
+    {
+      return Array.Empty<MapMenuItemViewModel>();
+    }
+
+    return new[] { new MapMenuItemViewModel(MapText.HideEverythingElse, HideEverythingElseCommand) };
+  }
+
+  // Puts a box into Hide's list, dropping it from the boxes Diffs Only or Show Removed would hide
+  // that were brought back by hand.
+  private void AddToHidden(MapBoxViewModel box)
+  {
+    shownByHand.Remove(box.Key);
+    shownRemovedByHand.Remove(box.Key);
+    hidden.Add(HiddenBoxViewModel.Of(box));
+  }
 
   // Opens the selected box's code in the code editor, or says why it can't. Run by the box menu's
   // Open in Editor and Ctrl+G. It only reads, so it stays on while the system is read only.

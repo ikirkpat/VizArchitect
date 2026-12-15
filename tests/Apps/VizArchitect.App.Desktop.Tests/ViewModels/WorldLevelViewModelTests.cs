@@ -643,4 +643,20 @@ public class WorldLevelViewModelTests
     Assert.Equal(BoxOwnership.Owned, level.Boxes.Single(box => box.Name == "Shop").Ownership);
     Assert.Equal(BoxOwnership.External, level.Boxes.Single(box => box.Name == "Payments").Ownership);
   }
+
+  [Fact]
+  public void ExpandDiffs_OnTheWorldView_CannotRun()
+  {
+    // Given
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    ItemId planId = ItemId.Parse("tidy");
+    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
+
+    // When
+    WorldLevelViewModel level = NewLevel(openSystem);
+
+    // Then
+    Assert.False(level.ExpandDiffsCommand.CanExecute(null));
+  }
 }

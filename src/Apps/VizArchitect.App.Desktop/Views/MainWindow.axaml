@@ -140,6 +140,9 @@
                       StaysOpenOnClick="True"
                       IsChecked="{Binding IsShowingRemoved, Mode=OneWay}"
                       Command="{Binding ToggleShowRemovedCommand}" />
+            <MenuItem x:Name="ExpandDiffsMenuItem"
+                      Header="{x:Static text:WindowText.ExpandDiffs}"
+                      Command="{Binding Map.Level.ExpandDiffsCommand}" />
           </MenuItem>
           <MenuItem x:Name="LineLabelsMenuItem"
                     Classes="labelToggles"

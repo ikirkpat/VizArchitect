@@ -183,8 +183,11 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   sets, and of today's kept ones, those with an outside neighbor; `MarksOf` gives a key's
   `DiffMarksDto`). `OpenSystemApi` runs it on every map read while a plan is open
   (`SystemMapper` for the world); the mappers set the marks, and a `DiffsOnly` request leaves the
-  outside boxes and their lines out, refused with no plan open. Depends on `Systems/` and
-  `VizArchitect.CodePort`.
+  outside boxes and their lines out, refused with no plan open. `DiffOpening` opens the diff
+  boxes for an `OpenDiffs` read: it builds the map, opens every closed box that has contents and a
+  diff status (`DiffFocus.IsDiff`) and, with starting boxes, holds something `ConnectionTrace`
+  reached, and builds again until none is left, giving the last map and the boxes it opened
+  (`DiffOpeningResult`). Depends on `Systems/` and `VizArchitect.CodePort`.
 - **`Planning/Feedback/`** — plan comments. `PlanThreads` (immutable; its rules throw
   `DomainRuleException`: blank text, no such thread or note, not your note; `Start` makes the thread
   and note IDs), `NoteThread`, `Note`, `NoteAuthor`, `ThreadPlace`, `NoteTarget`, `NoteLine`;
@@ -246,6 +249,10 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   home scope. `CodeIndex` indexes nodes, links by the build unit or package at each end,
   and each node's ancestors, for it; each `ReadSnapshot` keeps one. `CodeMapBuilder` remembers
   each line end's deepest shown box for one build. Read only; it changes nothing, and never reads the disk.
+  `CodeIndex.LinksAt` gives the code links at a node, either end. `ConnectionTrace` finds the items
+  reached from starting boxes (each box's item and the nodes inside it), following code links node
+  to node and links between build units (`SoftwareSystem.AllLinks`) build unit to build unit, both
+  ways, any number of steps; `ReachedItems.Holds` says whether a map box is or holds one. Read only.
 - **`CodeSpots/`** — `CodeSpotFinder` fills each box of a worked-out code map with its spot (`WithSpots`),
   or a problem (`NoCodeLocationProblem`, `CodeNotFoundProblemFormat`, which names the missing path,
   `RefreshNeededProblem`), or none when the box has nothing to open. It takes the `CodeIndex`
@@ -723,12 +730,12 @@ on `Systems/SoftwareSystem.cs`). The XML doc comments and user-facing messages a
   `OpenSystemPorts` from fakes. `EditLock` is unit tested in `Editing/`. Only Core's own tests
   use them: the app's tests fake `VizArchitect.Core.Api` instead.
 - `ApiAdapters/` is unit tested in `tests/Core/VizArchitect.Core.Tests/ApiAdapters/`
-  (`OpenSystemApiTests.cs`, `SystemSessionsApiTests.cs`, `SystemMapperTests.cs`,
+  (`OpenSystemApiTests.cs`, with `OpenDiffs` cases there and in `OpenSystemApiPlanTests.cs`, `SystemSessionsApiTests.cs`, `SystemMapperTests.cs`,
   `ServiceCollectionExtensionsTests.cs`), and `AddVizArchitectCore`'s settings file wiring in
   `tests/Core/VizArchitect.Core.IntegrationTests/ApiAdapters/`.
 - `CodeGeneration` is unit tested with `FakeCodeAdapter` (`tests/Core/VizArchitect.Core.Tests/Fakes/`),
   which hands back scripted `CodeReadResult`s per path. `CodeMapBuilder` is unit tested in
-  `CodeMaps/`, and `CodeSpotFinder` in `CodeSpots/`. Code and package files are integration tested in `Storage/`.
+  `CodeMaps/`, with `ConnectionTraceTests` and `ReachedItemsTests` beside it, and `CodeSpotFinder` in `CodeSpots/`. Code and package files are integration tested in `Storage/`.
 - `Flows/` is unit tested in `tests/Core/VizArchitect.Core.Tests/Flows/` (`MethodFlowBuilderTests`,
   `ClassBoxRunsTests`, `FlowUsesTests`), and flows on the system in `Systems/` (`FlowStepTests`,
   `SoftwareSystemFlowTests`). Flow files are integration tested in `Storage/`
@@ -745,7 +752,7 @@ on `Systems/SoftwareSystem.cs`). The XML doc comments and user-facing messages a
   `Settings/`, with `JsonRecentPlansTests`. Plans outside the plans folder are integration tested
   in `JsonSystemFolderStorePlanTests`. See [Integration Tests](../test-suites/integration-tests/README.md).
 - `Planning/` is unit tested in `tests/Core/VizArchitect.Core.Tests/Planning/` (`OverlayMergeTests`,
-  `PlanEditorTests`, `PlannedSystemTests`, `DiffFocusTests`; flow step entries use the `FlowPlans` helpers), plan changes in `Editing/Changes/PlanChangeTests.cs`,
+  `PlanEditorTests`, `PlannedSystemTests`, `DiffFocusTests`, `DiffOpeningTests`; flow step entries use the `FlowPlans` helpers), plan changes in `Editing/Changes/PlanChangeTests.cs`,
   and plan files in `tests/Core/VizArchitect.Core.IntegrationTests/Storage/`.
   `SoftwareSystemPlanTests`, `OpenSystemPlanTests` and `SystemSessionsTests` cover plan places,
   attaching a plan file, Save As, copy and recent plans.

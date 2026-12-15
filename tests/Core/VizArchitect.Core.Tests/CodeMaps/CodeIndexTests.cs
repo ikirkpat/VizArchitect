@@ -34,6 +34,23 @@ public class CodeIndexTests
     Assert.Empty(touchingNeither);
   }
 
+  [Fact]
+  public void LinksAt_AMember_GivesTheCodeLinksAtEitherEnd()
+  {
+    // Given
+    Integration saveCallsPut = Calls(Api, "M:Shop.Orders.Order.Save", Core, "M:Shop.Core.Store.Put");
+    Integration runCallsSave = Calls(Api, "M:Shop.Root.Run", Api, "M:Shop.Orders.Order.Save");
+    Integration runCallsPay = Calls(Api, "M:Shop.Root.Run", Stripe, "M:Stripe.Client.Pay");
+    CodeIndex index = new CodeIndex(SystemWithApiCode(saveCallsPut, runCallsSave, runCallsPay));
+    CodeBoxKey save = new CodeBoxKey(Api, CodeKey.Parse("M:Shop.Orders.Order.Save"));
+
+    // When
+    List<Integration> found = index.LinksAt(save).ToList();
+
+    // Then
+    Assert.Equal(new[] { saveCallsPut, runCallsSave }, found);
+  }
+
   private static Integration Calls(CodeOwner fromOwner, string from, CodeOwner toOwner, string to)
   {
     LinkEnd source = LinkEnd.ForCode(ItemKind.Member, fromOwner, CodeKey.Parse(from));

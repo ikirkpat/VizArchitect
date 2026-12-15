@@ -35,11 +35,16 @@ None. No new projects, packages or settings.
 
 Changes no behavior; every later phase needs it.
 
-- [ ] T001 [P] Add `Api/DiffOpeningRequest.cs` (`sealed record DiffOpeningRequest(IReadOnlyList<CodeBoxRef> StartingBoxes)`, documented: empty means every diff box), `OpenDiffs DiffOpeningRequest? = null` as the last parameter of `Api/CodeMapRequest.cs`, and `OpenedDiffs IReadOnlyList<CodeBoxRef>? = null` as the last parameter of `Api/CodeMapDto.cs`, each with its `<param>` doc (api-contract.md). Core ignores them for now.
-- [ ] T002 [P] Make `IsDiff(PlanStatusSet?)` in `Core/Planning/DiffFocus.cs` `internal static`, so `DiffOpening` shares the one diff rule.
-- [ ] T003 Split the reload of `Desktop/ViewModels/CodeLevelViewModel.cs` and `Desktop/ViewModels/ComponentLevelViewModel.cs` into three `protected virtual` steps declared in `Desktop/ViewModels/MapLevelViewModel.cs`: `MapRequest()` (the level's `CodeMapRequest`; the component level's request moves out of `ComponentCodeMap`), `BoxesOf(CodeMapDto map, IReadOnlyList<ItemIdChange> idChanges)` (the boxes before hiding, as `ReloadAsync` builds them today) and `ApplyMap(CodeMapDto map, IReadOnlyList<MapBoxViewModel> boxes)` (`ReplaceBoxes`, `ReplaceLines`, and on the code level `Path`, `IsScopeGone` and `EmptyHint`). `ReloadAsync` calls the three; the base versions do nothing (other levels don't use them).
-- [ ] T004 In `Desktop/ViewModels/MapLevelViewModel.cs`, extract the per-box hiding rule `ReplaceBoxes` applies into `IsHiddenNow(MapBoxViewModel box)` (in Hide's list; or `IsDiffsOnly` and `DiffMarks.IsOutside(IsPrimarilyNodes, IsShowingRemoved)` and not in `shownByHand`; or `!IsShowingRemoved`, `IsRemoved` and not in `shownRemovedByHand`), and `HidingNow()`, a private immutable copy of Hide's keys, the three settings and both brought-back sets with the same `IsHidden(MapBoxViewModel)` rule, safe to use off the UI thread. `DiffsOnlyHiddenKeysOf` and `RemovedHiddenKeysOf` use the rule's two parts, so it's written once.
-- [ ] T005 Run `dotnet test VizArchitect.sln`; every existing test still passes.
+- [x] T001 [P] Add `Api/DiffOpeningRequest.cs` (`sealed record DiffOpeningRequest(IReadOnlyList<CodeBoxRef> StartingBoxes)`, documented: empty means every diff box), `OpenDiffs DiffOpeningRequest? = null` as the last parameter of `Api/CodeMapRequest.cs`, and `OpenedDiffs IReadOnlyList<CodeBoxRef>? = null` as the last parameter of `Api/CodeMapDto.cs`, each with its `<param>` doc (api-contract.md). Core ignores them for now.
+- [x] T002 [P] Make `IsDiff(PlanStatusSet?)` in `Core/Planning/DiffFocus.cs` `internal static`, so `DiffOpening` shares the one diff rule.
+- [x] T003 Split the reload of `Desktop/ViewModels/CodeLevelViewModel.cs` and `Desktop/ViewModels/ComponentLevelViewModel.cs` into three `protected virtual` steps declared in `Desktop/ViewModels/MapLevelViewModel.cs`: `MapRequest()` (the level's `CodeMapRequest`; the component level's request moves out of `ComponentCodeMap`), `BoxesOf(CodeMapDto map, IReadOnlyList<ItemIdChange> idChanges)` (the boxes before hiding, as `ReloadAsync` builds them today) and `ApplyMap(CodeMapDto map, IReadOnlyList<MapBoxViewModel> boxes)` (`ReplaceBoxes`, `ReplaceLines`, and on the code level `Path`, `IsScopeGone` and `EmptyHint`). `ReloadAsync` calls the three; the base versions do nothing (other levels don't use them).
+  - *Changed while building:* the base `MapRequest()` throws `NotSupportedException` (it has no
+    request to give), as `LinkEndOf` does; only levels with `OpensDiffs` call it.
+- [x] T004 In `Desktop/ViewModels/MapLevelViewModel.cs`, extract the per-box hiding rule `ReplaceBoxes` applies into `IsHiddenNow(MapBoxViewModel box)` (in Hide's list; or `IsDiffsOnly` and `DiffMarks.IsOutside(IsPrimarilyNodes, IsShowingRemoved)` and not in `shownByHand`; or `!IsShowingRemoved`, `IsRemoved` and not in `shownRemovedByHand`), and `HidingNow()`, a private immutable copy of Hide's keys, the three settings and both brought-back sets with the same `IsHidden(MapBoxViewModel)` rule, safe to use off the UI thread. `DiffsOnlyHiddenKeysOf` and `RemovedHiddenKeysOf` use the rule's two parts, so it's written once.
+- [x] T005 Run `dotnet test VizArchitect.sln`; every existing test still passes.
+  - *Note:* `CSharpCodeAdapterTests.Read_PackageCalls_GivesPackageWithTouchedNodesOnly` fails on
+    this machine with or without this change (checked on the untouched code); it isn't part of
+    this request.
 
 ## Phase 3: A1 Expand Diffs (request 1, 2, 3)
 
@@ -50,45 +55,53 @@ level tests and `ExpandDiffsTests` with no starting boxes. Doesn't need A2 or A3
 
 ### Core: the open-diffs read
 
-- [ ] T006 [A1] RED (unit): `CoreTests/Planning/DiffOpeningTests.cs` `Open_AClosedModifiedTypeOnTheLevel_OpensItAndNamesItInOpened`: a code level under a plan whose type has a changed member; `DiffOpening.Open(shown, index, query, planned, starting: [])` returns a map with the type expanded and the type in `Opened`. Fails today: `DiffOpening` doesn't exist.
-- [ ] T007 [A1] RED (unit): `DiffOpeningTests.Open_NestedDiffs_OpensEveryLayerDownToTheMembers`: namespace → type → changed member; the namespace and type open, the member (can't expand) doesn't. Fails today: `DiffOpening` doesn't exist.
-- [ ] T008 [A1] RED (unit): `DiffOpeningTests.Open_AnUnchangedBoxBesideAChangedOne_StaysClosed`. Fails today: `DiffOpening` doesn't exist.
-- [ ] T009 [A1] RED (unit): `DiffOpeningTests.Open_ACollapsedContextBoxThatIsADiff_OpensIt_AndTakesItOutOfCollapsed`: the query's `Expanded` gains it and `Collapsed` loses it. Fails today: `DiffOpening` doesn't exist.
-- [ ] T010 [A1] RED (unit): `DiffOpeningTests.Open_AChangedPackageWithExternalPackagesOff_IsNotOpened`: the View toggles in the query decide what's seen. Fails today: `DiffOpening` doesn't exist.
-- [ ] T011 [A1] GREEN: Add `Core/Planning/DiffOpening.cs` (`public static DiffOpeningResult Open(SoftwareSystem shown, CodeIndex index, CodeMapQuery query, PlannedSystem planned, IReadOnlyCollection<CodeBoxKey> starting)`: build with `CodeMapBuilder.Build`; collect every box at any depth that isn't expanded, `CanExpand` and `DiffFocus.IsDiff(box.PlanStatus)`; if none, stop; else add them to `Expanded`, take them out of `Collapsed`, build again; `starting` ignored for now) and `Core/Planning/DiffOpeningResult.cs` (`sealed record(CodeMap Map, IReadOnlyList<CodeBoxKey> Opened)`, outermost first).
-- [ ] T012 [A1] REFACTOR: `DiffOpening`: keep each method short (a `ClosedDiffBoxes(map)` walk, the round loop), document the public members, then re-run `DiffOpeningTests` and `DiffFocusTests`.
-- [ ] T013 [A1] RED (unit): `CoreTests/ApiAdapters/OpenSystemApiPlanTests.cs` `CodeMapFor_WithOpenDiffs_OpensTheDiffBoxes_AndNamesThemInOpenedDiffs`. Fails today: `OpenDiffs` is ignored and `OpenedDiffs` is null.
-- [ ] T014 [A1] RED (unit): `CoreTests/ApiAdapters/OpenSystemApiTests.cs` `CodeMapFor_WithOpenDiffsAndNoPlanOpen_ThrowsDomainRuleException`. Fails today: no check, so it returns a map.
-- [ ] T015 [A1] RED (unit, **guard test**): `OpenSystemApiPlanTests.CodeMapFor_WithoutOpenDiffs_GivesNoOpenedDiffs`. Passes today; guards that a plain read is unchanged.
-- [ ] T016 [A1] RED (performance): `PerfTests/MapActionTimingTests.cs` `CodeMapFor_OpeningEveryDiffOnTheCoreComponent_TakesASecondAtMost`: MiRead copy, plan changes in several Core build units (Given, untimed), one untimed warm-up read, then a timed `CodeMapFor` with `OpenDiffs` (no starting boxes) on the Core component's level against `MapActionTarget`; assert `OpenedDiffs` isn't empty. Fails today: `OpenedDiffs` is null.
-- [ ] T017 [A1] GREEN: In `Core/ApiAdapters/OpenSystemApi.cs` `CodeMapFor`: refuse `OpenDiffs` with no plan open (`DomainRuleException`, as `RequirePlanForDiffsOnly` does); with `OpenDiffs`, run `DiffOpening.Open` (with no starting boxes yet; A2 passes them) instead of `CodeMapBuilder.Build`, then `DiffFocus` and the mapper on its map as today. In `Core/ApiAdapters/CodeMapMapper.cs` map the request's `OpenDiffs` and give `ToDto` the opened keys for `CodeMapDto.OpenedDiffs` (null when not asked).
-- [ ] T018 [A1] REFACTOR: `OpenSystemApi.CodeMapFor`: keep it short (a private `BuildMap(read, request)`), arguments in locals; re-run `OpenSystemApiTests`, `OpenSystemApiPlanTests`, and T016 in Release. If T016 is over target, make the rounds cheaper here (for example, build only once more per round and stop as soon as a round finds nothing) and run it again.
+- [x] T006 [A1] RED (unit): `CoreTests/Planning/DiffOpeningTests.cs` `Open_AClosedModifiedTypeOnTheLevel_OpensItAndNamesItInOpened`: a code level under a plan whose type has a changed member; `DiffOpening.Open(shown, index, query, planned, starting: [])` returns a map with the type expanded and the type in `Opened`. Fails today: `DiffOpening` doesn't exist.
+- [x] T007 [A1] RED (unit): `DiffOpeningTests.Open_NestedDiffs_OpensEveryLayerDownToTheMembers`: namespace → type → changed member; the namespace and type open, the member (can't expand) doesn't. Fails today: `DiffOpening` doesn't exist.
+- [x] T008 [A1] RED (unit): `DiffOpeningTests.Open_AnUnchangedBoxBesideAChangedOne_StaysClosed`. Fails today: `DiffOpening` doesn't exist.
+- [x] T009 [A1] RED (unit): `DiffOpeningTests.Open_ACollapsedContextBoxThatIsADiff_OpensIt_AndTakesItOutOfCollapsed`: the query's `Expanded` gains it and `Collapsed` loses it. Fails today: `DiffOpening` doesn't exist.
+- [x] T010 [A1] RED (unit): `DiffOpeningTests.Open_AChangedPackageWithExternalPackagesOff_IsNotOpened`: the View toggles in the query decide what's seen. Fails today: `DiffOpening` doesn't exist.
+- [x] T011 [A1] GREEN: Add `Core/Planning/DiffOpening.cs` (`public static DiffOpeningResult Open(SoftwareSystem shown, CodeIndex index, CodeMapQuery query, PlannedSystem planned, IReadOnlyCollection<CodeBoxKey> starting)`: build with `CodeMapBuilder.Build`; collect every box at any depth that isn't expanded, `CanExpand` and `DiffFocus.IsDiff(box.PlanStatus)`; if none, stop; else add them to `Expanded`, take them out of `Collapsed`, build again; `starting` ignored for now) and `Core/Planning/DiffOpeningResult.cs` (`sealed record(CodeMap Map, IReadOnlyList<CodeBoxKey> Opened)`, outermost first).
+  - *Changed while building:* `Open` also takes the build units marked new
+    (`IReadOnlyCollection<BuildUnitKey> markedNew`, after `query`), since `CodeMapBuilder.Build`
+    needs them to give the same map a plain read gives.
+- [x] T012 [A1] REFACTOR: `DiffOpening`: keep each method short (a `ClosedDiffBoxes(map)` walk, the round loop), document the public members, then re-run `DiffOpeningTests` and `DiffFocusTests`.
+- [x] T013 [A1] RED (unit): `CoreTests/ApiAdapters/OpenSystemApiPlanTests.cs` `CodeMapFor_WithOpenDiffs_OpensTheDiffBoxes_AndNamesThemInOpenedDiffs`. Fails today: `OpenDiffs` is ignored and `OpenedDiffs` is null.
+- [x] T014 [A1] RED (unit): `CoreTests/ApiAdapters/OpenSystemApiTests.cs` `CodeMapFor_WithOpenDiffsAndNoPlanOpen_ThrowsDomainRuleException`. Fails today: no check, so it returns a map.
+- [x] T015 [A1] RED (unit, **guard test**): `OpenSystemApiPlanTests.CodeMapFor_WithoutOpenDiffs_GivesNoOpenedDiffs`. Passes today; guards that a plain read is unchanged.
+- [x] T016 [A1] RED (performance): `PerfTests/MapActionTimingTests.cs` `CodeMapFor_OpeningEveryDiffOnTheCoreComponent_TakesASecondAtMost`: MiRead copy, plan changes in several Core build units (Given, untimed), one untimed warm-up read, then a timed `CodeMapFor` with `OpenDiffs` (no starting boxes) on the Core component's level against `MapActionTarget`; assert `OpenedDiffs` isn't empty. Fails today: `OpenedDiffs` is null.
+- [x] T017 [A1] GREEN: In `Core/ApiAdapters/OpenSystemApi.cs` `CodeMapFor`: refuse `OpenDiffs` with no plan open (`DomainRuleException`, as `RequirePlanForDiffsOnly` does); with `OpenDiffs`, run `DiffOpening.Open` (with no starting boxes yet; A2 passes them) instead of `CodeMapBuilder.Build`, then `DiffFocus` and the mapper on its map as today. In `Core/ApiAdapters/CodeMapMapper.cs` map the request's `OpenDiffs` and give `ToDto` the opened keys for `CodeMapDto.OpenedDiffs` (null when not asked).
+- [x] T018 [A1] REFACTOR: `OpenSystemApi.CodeMapFor`: keep it short (a private `BuildMap(read, request)`), arguments in locals; re-run `OpenSystemApiTests`, `OpenSystemApiPlanTests`, and T016 in Release. If T016 is over target, make the rounds cheaper here (for example, build only once more per round and stop as soon as a round finds nothing) and run it again.
 
 ### Desktop: which opened boxes to keep
 
-- [ ] T019 [P] [A1] RED (unit): `DesktopTests/ViewModels/DiffOpeningsTests.cs` `KeptOf_AnOpenedBoxWithAShownChild_IsKept`. Fails today: `DiffOpenings` doesn't exist.
-- [ ] T020 [P] [A1] RED (unit): `DiffOpeningsTests.KeptOf_AnOpenedBoxWhoseChildrenAreAllHidden_IsDropped` (request 2.1.3, Q2). Fails today: `DiffOpenings` doesn't exist.
-- [ ] T021 [P] [A1] RED (unit): `DiffOpeningsTests.KeptOf_AnOpenedBoxThatIsHidden_IsDropped_WithEverythingInsideIt`. Fails today: `DiffOpenings` doesn't exist.
-- [ ] T022 [P] [A1] RED (unit): `DiffOpeningsTests.KeptOf_AnOpenedBoxInsideADroppedBox_IsDropped`. Fails today: `DiffOpenings` doesn't exist.
-- [ ] T023 [P] [A1] RED (unit): `DiffOpeningsTests.KeptOf_AnOpenedBoxInsideABoxThatWasAlreadyOpen_IsKept`. Fails today: `DiffOpenings` doesn't exist.
-- [ ] T024 [A1] GREEN: Add `Desktop/ViewModels/DiffOpenings.cs` (`public static IReadOnlyList<CodeBoxRef> KeptOf(IReadOnlyList<MapBoxViewModel> boxes, IReadOnlyCollection<CodeBoxRef> opened, Func<MapBoxViewModel, bool> isHidden)`: walk from the top; skip a hidden box and its insides; keep an opened box when a box directly inside it isn't hidden, and don't walk into a dropped one; walk into boxes already open).
-- [ ] T025 [A1] REFACTOR: `DiffOpenings`: guard clauses, doc comments; re-run `DiffOpeningsTests`.
+- [x] T019 [P] [A1] RED (unit): `DesktopTests/ViewModels/DiffOpeningsTests.cs` `KeptOf_AnOpenedBoxWithAShownChild_IsKept`. Fails today: `DiffOpenings` doesn't exist.
+- [x] T020 [P] [A1] RED (unit): `DiffOpeningsTests.KeptOf_AnOpenedBoxWhoseChildrenAreAllHidden_IsDropped` (request 2.1.3, Q2). Fails today: `DiffOpenings` doesn't exist.
+- [x] T021 [P] [A1] RED (unit): `DiffOpeningsTests.KeptOf_AnOpenedBoxThatIsHidden_IsDropped_WithEverythingInsideIt`. Fails today: `DiffOpenings` doesn't exist.
+- [x] T022 [P] [A1] RED (unit): `DiffOpeningsTests.KeptOf_AnOpenedBoxInsideADroppedBox_IsDropped`. Fails today: `DiffOpenings` doesn't exist.
+- [x] T023 [P] [A1] RED (unit): `DiffOpeningsTests.KeptOf_AnOpenedBoxInsideABoxThatWasAlreadyOpen_IsKept`. Fails today: `DiffOpenings` doesn't exist.
+- [x] T024 [A1] GREEN: Add `Desktop/ViewModels/DiffOpenings.cs` (`public static IReadOnlyList<CodeBoxRef> KeptOf(IReadOnlyList<MapBoxViewModel> boxes, IReadOnlyCollection<CodeBoxRef> opened, Func<MapBoxViewModel, bool> isHidden)`: walk from the top; skip a hidden box and its insides; keep an opened box when a box directly inside it isn't hidden, and don't walk into a dropped one; walk into boxes already open).
+- [x] T025 [A1] REFACTOR: `DiffOpenings`: guard clauses, doc comments; re-run `DiffOpeningsTests`.
 
 ### Desktop: the command
 
-- [ ] T026 [A1] RED (unit): `DesktopTests/ViewModels/CodeLevelViewModelTests.cs` `ExpandDiffs_UnderAPlan_AddsTheKeptBoxesToTheOpenBoxes`: `FakeOpenSystem.AnswerCodeMap` answers the `OpenDiffs` read with an opened type; after the command, the next request's `Expanded` holds the type. Fails today: `ExpandDiffsCommand` doesn't exist.
-- [ ] T027 [A1] RED (unit): `CodeLevelViewModelTests.ExpandDiffs_WhenAnOpenedBoxIsDropped_ReadsTheMapAgain_WithoutIt`: one opened box's only child is hidden with Hide; the level reads again and that box isn't in `Expanded`. Fails today: no command.
-- [ ] T028 [A1] RED (unit): `CodeLevelViewModelTests.ExpandDiffs_WhenEveryOpenedBoxIsKept_ShowsTheMapItRead_WithoutReadingAgain`: `FakeOpenSystem.CodeMapRequests` holds one `OpenDiffs` request and no later one. Fails today: no command.
-- [ ] T029 [A1] RED (unit): `CodeLevelViewModelTests.ExpandDiffs_AfterOpening_AsksTheMapToFitToView` (`ViewRequested` with `FitToView`). Fails today: no command.
-- [ ] T030 [A1] RED (unit): `CodeLevelViewModelTests.ExpandDiffs_LeavesBoxesThatWereAlreadyOpenOpen` (request 2.3). Fails today: no command.
-- [ ] T031 [A1] RED (unit): `CodeLevelViewModelTests.ExpandDiffs_SendsNoStartingBoxes` (`OpenDiffs.StartingBoxes` is empty). Fails today: no command.
-- [ ] T032 [A1] RED (unit): `CodeLevelViewModelTests.ExpandDiffs_WithNoPlanOpen_CannotRun`. Fails today: no command.
-- [ ] T033 [A1] RED (unit): `DesktopTests/ViewModels/ComponentLevelViewModelTests.cs` `ExpandDiffs_OnAComponentLevel_OpensTheBuildUnitsDiffs`. Fails today: no command.
-- [ ] T034 [P] [A1] RED (unit): `DesktopTests/ViewModels/SystemLevelViewModelTests.cs` `ExpandDiffs_OnTheSystemLevel_CannotRun`, `WorldLevelViewModelTests.cs` `ExpandDiffs_OnTheWorldView_CannotRun`, `MethodFlowLevelViewModelTests.cs` `ExpandDiffs_OnAMethodFlow_CannotRun` (each under a plan). Fail today: no command.
-- [ ] T035 [A1] RED (headless UI): `UiTests/ExpandDiffsTests.cs` `ViewDiffsExpandDiffs_OnACodeLevelUnderAPlan_OpensTheChangedBoxes`: open a plan that changes a member, go to its build unit's code level, click View → Diffs → Expand Diffs; the namespace and type show their contents. Fails today: there's no Expand Diffs menu item.
-- [ ] T036 [A1] RED (headless UI): `ExpandDiffsTests.ExpandDiffsMenuItem_OnTheSystemLevel_IsGreyedOut`. Fails today: no menu item.
-- [ ] T037 [A1] GREEN: In `Desktop/ViewModels/MapLevelViewModel.cs` add `protected virtual bool OpensDiffs => false`, `[RelayCommand(CanExecute = nameof(CanExpandDiffs))] ExpandDiffs()` (`OpensDiffs && IsPlanOpen && !IsBusy`) and `private async Task OpenDiffs(IReadOnlyList<CodeBoxRef> starting)`: in one `Activity.Run`, take `HidingNow()` and `MapRequest() with { OpenDiffs = new DiffOpeningRequest(starting) }`; in one `Activity.RunInBackground` read `CodeMapFor`, `BoxesOf` it and `DiffOpenings.KeptOf(boxes, map.OpenedDiffs, hiding.IsHidden)`; back on the UI thread add the kept boxes to `expanded` and remove them from `collapsed`; `ApplyMap` when none was dropped, else `ReloadAsync`; drop the result if a newer reload started (`IsLatestReload`); then raise `ViewRequested` with `FitToView`. Notify `ExpandDiffsCommand` when busy, plan or selection changes. Override `OpensDiffs => true` in `CodeLevelViewModel.cs` and `ComponentLevelViewModel.cs`. Add `WindowText.ExpandDiffs` ("_Expand Diffs") to `Desktop/Text/WindowText.cs`; add `ExpandDiffsMenuItem` (plain item, `Command="{Binding Map.Level.ExpandDiffsCommand}"`) after `ShowRemovedMenuItem` in `DiffsMenuItem` in `Desktop/Views/MainWindow.axaml`, with `public const string ExpandDiffsMenuItemName` in `MainWindow.axaml.cs`.
-- [ ] T038 [A1] REFACTOR: `MapLevelViewModel.OpenDiffs`: split into short steps (read and keep, apply, fit), arguments in locals, doc comments; re-run the A1 unit and headless UI tests.
+- [x] T026 [A1] RED (unit): `DesktopTests/ViewModels/CodeLevelViewModelTests.cs` `ExpandDiffs_UnderAPlan_AddsTheKeptBoxesToTheOpenBoxes`: `FakeOpenSystem.AnswerCodeMap` answers the `OpenDiffs` read with an opened type; after the command, the next request's `Expanded` holds the type. Fails today: `ExpandDiffsCommand` doesn't exist.
+- [x] T027 [A1] RED (unit): `CodeLevelViewModelTests.ExpandDiffs_WhenAnOpenedBoxIsDropped_ReadsTheMapAgain_WithoutIt`: one opened box's only child is hidden with Hide; the level reads again and that box isn't in `Expanded`. Fails today: no command.
+- [x] T028 [A1] RED (unit): `CodeLevelViewModelTests.ExpandDiffs_WhenEveryOpenedBoxIsKept_ShowsTheMapItRead_WithoutReadingAgain`: `FakeOpenSystem.CodeMapRequests` holds one `OpenDiffs` request and no later one. Fails today: no command.
+- [x] T029 [A1] RED (unit): `CodeLevelViewModelTests.ExpandDiffs_AfterOpening_AsksTheMapToFitToView` (`ViewRequested` with `FitToView`). Fails today: no command.
+- [x] T030 [A1] RED (unit): `CodeLevelViewModelTests.ExpandDiffs_LeavesBoxesThatWereAlreadyOpenOpen` (request 2.3). Fails today: no command.
+- [x] T031 [A1] RED (unit): `CodeLevelViewModelTests.ExpandDiffs_SendsNoStartingBoxes` (`OpenDiffs.StartingBoxes` is empty). Fails today: no command.
+- [x] T032 [A1] RED (unit): `CodeLevelViewModelTests.ExpandDiffs_WithNoPlanOpen_CannotRun`. Fails today: no command.
+- [x] T033 [A1] RED (unit): `DesktopTests/ViewModels/ComponentLevelViewModelTests.cs` `ExpandDiffs_OnAComponentLevel_OpensTheBuildUnitsDiffs`. Fails today: no command.
+- [x] T034 [P] [A1] RED (unit): `DesktopTests/ViewModels/SystemLevelViewModelTests.cs` `ExpandDiffs_OnTheSystemLevel_CannotRun`, `WorldLevelViewModelTests.cs` `ExpandDiffs_OnTheWorldView_CannotRun`, `MethodFlowLevelViewModelTests.cs` `ExpandDiffs_OnAMethodFlow_CannotRun` (each under a plan). Fail today: no command.
+- [x] T035 [A1] RED (headless UI): `UiTests/ExpandDiffsTests.cs` `ViewDiffsExpandDiffs_OnACodeLevelUnderAPlan_OpensTheChangedBoxes`: open a plan that changes a member, go to its build unit's code level, click View → Diffs → Expand Diffs; the namespace and type show their contents. Fails today: there's no Expand Diffs menu item.
+- [x] T036 [A1] RED (headless UI): `ExpandDiffsTests.ExpandDiffsMenuItem_OnTheSystemLevel_IsGreyedOut`. Fails today: no menu item.
+- [x] T037 [A1] GREEN: In `Desktop/ViewModels/MapLevelViewModel.cs` add `protected virtual bool OpensDiffs => false`, `[RelayCommand(CanExecute = nameof(CanExpandDiffs))] ExpandDiffs()` (`OpensDiffs && IsPlanOpen && !IsBusy`) and `private async Task OpenDiffs(IReadOnlyList<CodeBoxRef> starting)`: in one `Activity.Run`, take `HidingNow()` and `MapRequest() with { OpenDiffs = new DiffOpeningRequest(starting) }`; in one `Activity.RunInBackground` read `CodeMapFor`, `BoxesOf` it and `DiffOpenings.KeptOf(boxes, map.OpenedDiffs, hiding.IsHidden)`; back on the UI thread add the kept boxes to `expanded` and remove them from `collapsed`; `ApplyMap` when none was dropped, else `ReloadAsync`; drop the result if a newer reload started (`IsLatestReload`); then raise `ViewRequested` with `FitToView`. Notify `ExpandDiffsCommand` when busy, plan or selection changes. Override `OpensDiffs => true` in `CodeLevelViewModel.cs` and `ComponentLevelViewModel.cs`. Add `WindowText.ExpandDiffs` ("_Expand Diffs") to `Desktop/Text/WindowText.cs`; add `ExpandDiffsMenuItem` (plain item, `Command="{Binding Map.Level.ExpandDiffsCommand}"`) after `ShowRemovedMenuItem` in `DiffsMenuItem` in `Desktop/Views/MainWindow.axaml`, with `public const string ExpandDiffsMenuItemName` in `MainWindow.axaml.cs`.
+  - *Changed while building:* `IsPlanOpen` moved from `CodeLevelViewModel` to a `protected`
+    property of `MapLevelViewModel`, which the command needs. The existing headless UI test
+    `ViewMenuTests.DiffsSubmenu_IsHiddenWithNoPlanOpenAndClosingThePlanTurnsShowOnlyDiffsOff` pins
+    the Diffs submenu's items, so it now lists Expand Diffs too. T036 checks the bound command's
+    `CanExecute`, as the other UI tests do for items in a closed submenu.
+- [x] T038 [A1] REFACTOR: `MapLevelViewModel.OpenDiffs`: split into short steps (read and keep, apply, fit), arguments in locals, doc comments; re-run the A1 unit and headless UI tests.
 
 ## Phase 4: A2 Expand Diffs From Here, one box or several (request 4, 5, 6)
 
@@ -101,58 +114,75 @@ open that are, are inside, or hold something reached from the starting boxes, th
 
 ### Core: tracing
 
-- [ ] T039 [A2] RED (unit): `CoreTests/CodeMaps/CodeIndexTests.cs` `LinksAt_AMember_GivesTheCodeLinksAtEitherEnd`. Fails today: `LinksAt` doesn't exist.
-- [ ] T040 [A2] GREEN: Add `public IEnumerable<Integration> LinksAt(CodeBoxKey node)` to `Core/CodeMaps/CodeIndex.cs`, from a lookup of the code links by each end's node, built in the constructor beside `baseTypeLinks`.
-- [ ] T041 [A2] REFACTOR: `CodeIndex`: share the lookup building with `baseTypeLinks` / `derivedTypeLinks` if it reads clearer; re-run `CodeIndexTests`.
-- [ ] T042 [P] [A2] RED (unit): `CoreTests/CodeMaps/ConnectionTraceTests.cs` `From_AMember_ReachesWhatItCalls_AndWhatCallsIt`. Fails today: `ConnectionTrace` doesn't exist.
-- [ ] T043 [P] [A2] RED (unit): `ConnectionTraceTests.From_AMember_FollowsTheWholeChain` (A calls B, B calls C: C is reached; Q5). Fails today: no class.
-- [ ] T044 [P] [A2] RED (unit): `ConnectionTraceTests.From_AType_StartsFromItsMembersToo` (Q6). Fails today: no class.
-- [ ] T045 [P] [A2] RED (unit): `ConnectionTraceTests.From_ABuildUnit_StartsFromItAndAllItsCode`. Fails today: no class.
-- [ ] T046 [P] [A2] RED (unit): `ConnectionTraceTests.From_ABuildUnit_ReachesTheBuildUnitsItsSavedLinksAndSourceReferencesJoin`. Fails today: no class.
-- [ ] T047 [P] [A2] RED (unit): `ConnectionTraceTests.ReachingABuildUnitThroughABuildUnitLink_DoesNotReachItsCode` (Q16). Fails today: no class.
-- [ ] T048 [P] [A2] RED (unit): `ConnectionTraceTests.ReachingAMember_DoesNotReachTheTypeAroundIt_OrGoOnFromIt`. Fails today: no class.
-- [ ] T049 [A2] GREEN: Add `Core/CodeMaps/ConnectionTrace.cs` (`public static ReachedItems From(SoftwareSystem shown, CodeIndex index, IReadOnlyCollection<CodeBoxKey> starting, CodeGrouping grouping)`: start items are each starting box's item and the nodes inside it in the grouping (a build unit's box: the build unit and all its nodes); breadth first, a node reaches the far node of each `index.LinksAt` link, a build unit the far build unit of each link between build units in `shown.AllLinks()`) and `Core/CodeMaps/ReachedItems.cs` (the reached nodes and build units, with `Contains`).
-- [ ] T050 [A2] REFACTOR: `ConnectionTrace`: one short method per step (start items, next items of a node, next items of a build unit); doc comments; re-run `ConnectionTraceTests`.
-- [ ] T051 [P] [A2] RED (unit): `CoreTests/CodeMaps/ReachedItemsTests.cs` `Holds_ANamespaceBoxHoldingAReachedMember_IsTrue`. Fails today: `Holds` doesn't exist.
-- [ ] T052 [P] [A2] RED (unit): `ReachedItemsTests.Holds_ABuildUnitBoxOwningAReachedNode_IsTrue`. Fails today: no `Holds`.
-- [ ] T053 [P] [A2] RED (unit): `ReachedItemsTests.Holds_AComponentContextBoxHoldingAReachedBuildUnit_IsTrue`. Fails today: no `Holds`.
-- [ ] T054 [P] [A2] RED (unit): `ReachedItemsTests.Holds_APackageGroupBoxHoldingAPackageWithAReachedNode_IsTrue`. Fails today: no `Holds`.
-- [ ] T055 [P] [A2] RED (unit): `ReachedItemsTests.Holds_ATypeWithNothingReachedInIt_IsFalse`. Fails today: no `Holds`.
-- [ ] T056 [A2] GREEN: Add `public bool Holds(CodeMapBox box)` to `Core/CodeMaps/ReachedItems.cs` (a node box: its node is reached or is an ancestor of a reached node, through `CodeIndex.AncestorsOf` in the grouping; a build unit's or package's box: reached or owns a reached node; a component's or package group's box: holds a reached build unit or package, or one owning a reached node). It takes the `CodeIndex` and grouping it needs from `ConnectionTrace.From`.
-- [ ] T057 [A2] REFACTOR: `ReachedItems`: one private method per box kind; re-run `ReachedItemsTests`.
+- [x] T039 [A2] RED (unit): `CoreTests/CodeMaps/CodeIndexTests.cs` `LinksAt_AMember_GivesTheCodeLinksAtEitherEnd`. Fails today: `LinksAt` doesn't exist.
+- [x] T040 [A2] GREEN: Add `public IEnumerable<Integration> LinksAt(CodeBoxKey node)` to `Core/CodeMaps/CodeIndex.cs`, from a lookup of the code links by each end's node, built in the constructor beside `baseTypeLinks`.
+- [x] T041 [A2] REFACTOR: `CodeIndex`: share the lookup building with `baseTypeLinks` / `derivedTypeLinks` if it reads clearer; re-run `CodeIndexTests`.
+- [x] T042 [P] [A2] RED (unit): `CoreTests/CodeMaps/ConnectionTraceTests.cs` `From_AMember_ReachesWhatItCalls_AndWhatCallsIt`. Fails today: `ConnectionTrace` doesn't exist.
+- [x] T043 [P] [A2] RED (unit): `ConnectionTraceTests.From_AMember_FollowsTheWholeChain` (A calls B, B calls C: C is reached; Q5). Fails today: no class.
+- [x] T044 [P] [A2] RED (unit): `ConnectionTraceTests.From_AType_StartsFromItsMembersToo` (Q6). Fails today: no class.
+- [x] T045 [P] [A2] RED (unit): `ConnectionTraceTests.From_ABuildUnit_StartsFromItAndAllItsCode`. Fails today: no class.
+- [x] T046 [P] [A2] RED (unit): `ConnectionTraceTests.From_ABuildUnit_ReachesTheBuildUnitsItsSavedLinksAndSourceReferencesJoin`. Fails today: no class.
+- [x] T047 [P] [A2] RED (unit): `ConnectionTraceTests.ReachingABuildUnitThroughABuildUnitLink_DoesNotReachItsCode` (Q16). Fails today: no class.
+- [x] T048 [P] [A2] RED (unit): `ConnectionTraceTests.ReachingAMember_DoesNotReachTheTypeAroundIt_OrGoOnFromIt`. Fails today: no class.
+- [x] T049 [A2] GREEN: Add `Core/CodeMaps/ConnectionTrace.cs` (`public static ReachedItems From(SoftwareSystem shown, CodeIndex index, IReadOnlyCollection<CodeBoxKey> starting, CodeGrouping grouping)`: start items are each starting box's item and the nodes inside it in the grouping (a build unit's box: the build unit and all its nodes); breadth first, a node reaches the far node of each `index.LinksAt` link, a build unit the far build unit of each link between build units in `shown.AllLinks()`) and `Core/CodeMaps/ReachedItems.cs` (the reached nodes and build units, with `Contains`).
+- [x] T050 [A2] REFACTOR: `ConnectionTrace`: one short method per step (start items, next items of a node, next items of a build unit); doc comments; re-run `ConnectionTraceTests`.
+- [x] T051 [P] [A2] RED (unit): `CoreTests/CodeMaps/ReachedItemsTests.cs` `Holds_ANamespaceBoxHoldingAReachedMember_IsTrue`. Fails today: `Holds` doesn't exist.
+- [x] T052 [P] [A2] RED (unit): `ReachedItemsTests.Holds_ABuildUnitBoxOwningAReachedNode_IsTrue`. Fails today: no `Holds`.
+- [x] T053 [P] [A2] RED (unit): `ReachedItemsTests.Holds_AComponentContextBoxHoldingAReachedBuildUnit_IsTrue`. Fails today: no `Holds`.
+- [x] T054 [P] [A2] RED (unit): `ReachedItemsTests.Holds_APackageGroupBoxHoldingAPackageWithAReachedNode_IsTrue`. Fails today: no `Holds`.
+- [x] T055 [P] [A2] RED (unit): `ReachedItemsTests.Holds_ATypeWithNothingReachedInIt_IsFalse`. Fails today: no `Holds`.
+- [x] T056 [A2] GREEN: Add `public bool Holds(CodeMapBox box)` to `Core/CodeMaps/ReachedItems.cs` (a node box: its node is reached or is an ancestor of a reached node, through `CodeIndex.AncestorsOf` in the grouping; a build unit's or package's box: reached or owns a reached node; a component's or package group's box: holds a reached build unit or package, or one owning a reached node). It takes the `CodeIndex` and grouping it needs from `ConnectionTrace.From`.
+- [x] T057 [A2] REFACTOR: `ReachedItems`: one private method per box kind; re-run `ReachedItemsTests`.
+  - *Changed while building:* `ReachedItems` takes the shown system too (a package group's box
+    holds a package by name, through `SoftwareSystem.GroupOfPackage`). Rather than one method per
+    box kind at check time, its constructor works out every node key and owner that holds a
+    reached item (`AddNodeHolders`, `AddOwnerHolders`), so `Holds` is two set lookups.
 
 ### Core: opening from starting boxes
 
-- [ ] T058 [A2] RED (unit): `DiffOpeningTests.Open_WithAStartingMember_OpensOnlyTheDiffBoxesHoldingSomethingItReaches`: two changed types; only the one holding a member the starting member calls opens. Fails today: `starting` is ignored, so both open.
-- [ ] T059 [A2] RED (unit): `DiffOpeningTests.Open_WithAStartingNamespace_OpensItsOwnChangedContents` (Q6). Fails today: `starting` ignored; passes only by chance if nothing else changed, so the test puts an unreached changed type beside it.
-- [ ] T060 [A2] RED (unit): `DiffOpeningTests.Open_WithAStartingMember_TracesThroughABoxThatStaysClosed` (A calls B in a closed unchanged type, B calls C in a changed type: C's type opens; Q11). Fails today: `starting` ignored, so an unrelated changed type beside it opens too.
-- [ ] T061 [A2] RED (performance): `PerfTests/MapActionTimingTests.cs` `CodeMapFor_OpeningDiffsFromABuildUnitOfTheCoreComponent_TakesASecondAtMost`: as T016, with one Core build unit as the starting box; assert `OpenedDiffs` isn't empty and the time is within `MapActionTarget`. Fails today: `starting` is ignored, so it opens what T016 opens; the assertion checks `OpenedDiffs` holds no box from an unrelated changed build unit set up in Given.
-- [ ] T062 [A2] GREEN: In `Core/Planning/DiffOpening.cs`, when `starting` isn't empty, run `ConnectionTrace.From(shown, index, starting, query.Grouping)` once and only collect boxes `ReachedItems.Holds`.
-- [ ] T063 [A2] REFACTOR: `DiffOpening`: the "holds something reached" filter as its own predicate; re-run `DiffOpeningTests` and T061 in Release (if over target, keep the trace from re-walking items it has seen and cache `Holds` per box key, then run it again).
-- [ ] T064 [A2] RED (unit): `OpenSystemApiPlanTests.CodeMapFor_WithOpenDiffsFromAStartingBox_OpensOnlyTheReachedDiffs`. Fails today: `OpenSystemApi` doesn't pass `OpenDiffs.StartingBoxes` on (T017), so every diff box opens.
-- [ ] T065 [A2] GREEN: In `Core/ApiAdapters/OpenSystemApi.cs` / `CodeMapMapper.cs`, map `OpenDiffs.StartingBoxes` to `CodeBoxKey`s (through the same mapping `Expanded` uses) and pass them to `DiffOpening.Open`.
-- [ ] T066 [A2] REFACTOR: re-run `OpenSystemApiTests`, `OpenSystemApiPlanTests`; tidy the mapping helper.
+- [x] T058 [A2] RED (unit): `DiffOpeningTests.Open_WithAStartingMember_OpensOnlyTheDiffBoxesHoldingSomethingItReaches`: two changed types; only the one holding a member the starting member calls opens. Fails today: `starting` is ignored, so both open.
+- [x] T059 [A2] RED (unit): `DiffOpeningTests.Open_WithAStartingNamespace_OpensItsOwnChangedContents` (Q6). Fails today: `starting` ignored; passes only by chance if nothing else changed, so the test puts an unreached changed type beside it.
+- [x] T060 [A2] RED (unit): `DiffOpeningTests.Open_WithAStartingMember_TracesThroughABoxThatStaysClosed` (A calls B in a closed unchanged type, B calls C in a changed type: C's type opens; Q11). Fails today: `starting` ignored, so an unrelated changed type beside it opens too.
+- [x] T061 [A2] RED (performance): `PerfTests/MapActionTimingTests.cs` `CodeMapFor_OpeningDiffsFromABuildUnitOfTheCoreComponent_TakesASecondAtMost`: as T016, with one Core build unit as the starting box; assert `OpenedDiffs` isn't empty and the time is within `MapActionTarget`. Fails today: `starting` is ignored, so it opens what T016 opens; the assertion checks `OpenedDiffs` holds no box from an unrelated changed build unit set up in Given.
+  - *Changed while building:* the test no longer checks that an "unrelated" build unit stays
+    closed. In the real MiRead code, starting from the SIS adapters build unit reaches the business
+    build unit (`SeasonalReadingPlan`) through code links, and any build-unit start lands in one
+    big linked cluster covering most of the code, so no build unit is unrelated. It keeps the
+    build-unit start (the heavy trace) and checks `OpenedDiffs` isn't empty and the time; which
+    boxes open is proven by `DiffOpeningTests` and T064.
+- [x] T062 [A2] GREEN: In `Core/Planning/DiffOpening.cs`, when `starting` isn't empty, run `ConnectionTrace.From(shown, index, starting, query.Grouping)` once and only collect boxes `ReachedItems.Holds`.
+- [x] T063 [A2] REFACTOR: `DiffOpening`: the "holds something reached" filter as its own predicate; re-run `DiffOpeningTests` and T061 in Release (if over target, keep the trace from re-walking items it has seen and cache `Holds` per box key, then run it again).
+- [x] T064 [A2] RED (unit): `OpenSystemApiPlanTests.CodeMapFor_WithOpenDiffsFromAStartingBox_OpensOnlyTheReachedDiffs`. Fails today: `OpenSystemApi` doesn't pass `OpenDiffs.StartingBoxes` on (T017), so every diff box opens.
+  - *Changed while building:* built on `CodeMapBuilderTests.SystemWithApiCode` (two types), since
+    `FlowPlans` has only one type: plans changes to `Save` and `Run`, starts from `Line.Total`, and
+    checks `Order` opens and `Root` doesn't.
+- [x] T065 [A2] GREEN: In `Core/ApiAdapters/OpenSystemApi.cs` / `CodeMapMapper.cs`, map `OpenDiffs.StartingBoxes` to `CodeBoxKey`s (through the same mapping `Expanded` uses) and pass them to `DiffOpening.Open`.
+- [x] T066 [A2] REFACTOR: re-run `OpenSystemApiTests`, `OpenSystemApiPlanTests`; tidy the mapping helper.
 
 ### Desktop: which boxes take it
 
-- [ ] T067 [P] [A2] RED (unit): `DesktopTests/ViewModels/MapBoxViewModelTests.cs` `IsSystemCode_ForABuildUnitBox_IsTrue`, `IsSystemCode_ForANodeInABuildUnit_IsTrue`, `IsSystemCode_ForAPackage_IsFalse`, `IsSystemCode_ForANodeInAPackage_IsFalse`, `IsSystemCode_ForAPackageGroup_IsFalse`, `IsSystemCode_ForAComponentContextBox_IsFalse`, `IsSystemCode_ForAFlowNode_IsFalse` (Q9, Q15). Fail today: `IsSystemCode` doesn't exist.
-- [ ] T068 [A2] GREEN: Add `public bool IsSystemCode` to `Desktop/ViewModels/MapBoxViewModel.cs`: an own build unit's box (component level, by its ID), or a box whose `Node.Owner.BuildUnit` isn't null.
-- [ ] T069 [A2] REFACTOR: doc comment; re-run `MapBoxViewModelTests`.
+- [x] T067 [P] [A2] RED (unit): `DesktopTests/ViewModels/MapBoxViewModelTests.cs` `IsSystemCode_ForABuildUnitBox_IsTrue`, `IsSystemCode_ForANodeInABuildUnit_IsTrue`, `IsSystemCode_ForAPackage_IsFalse`, `IsSystemCode_ForANodeInAPackage_IsFalse`, `IsSystemCode_ForAPackageGroup_IsFalse`, `IsSystemCode_ForAComponentContextBox_IsFalse`, `IsSystemCode_ForAFlowNode_IsFalse` (Q9, Q15). Fail today: `IsSystemCode` doesn't exist.
+- [x] T068 [A2] GREEN: Add `public bool IsSystemCode` to `Desktop/ViewModels/MapBoxViewModel.cs`: an own build unit's box (component level, by its ID), or a box whose `Node.Owner.BuildUnit` isn't null.
+- [x] T069 [A2] REFACTOR: doc comment; re-run `MapBoxViewModelTests`.
 
 ### Desktop: menu and command
 
-- [ ] T070 [A2] RED (unit): `CodeLevelViewModelTests.BoxMenu_OnATypeUnderAPlan_HasExpandDiffsFromHere_RightAfterExpand`. Fails today: no such item.
-- [ ] T071 [A2] RED (unit): `CodeLevelViewModelTests.BoxMenu_OnATypeWithNoPlanOpen_HasNoExpandDiffsFromHere` (Q10). **Guard test**: passes today; guards that the item stays plan-only once it exists.
-- [ ] T072 [A2] RED (unit): `CodeLevelViewModelTests.BoxMenu_OnAPackage_HasNoExpandDiffsFromHere` (Q9). **Guard test**: passes today; guards the box kinds once the item exists.
-- [ ] T073 [A2] RED (unit): `CodeLevelViewModelTests.SelectionMenu_WithATypeAndAPackageSelected_HasExpandDiffsFromHere` (Q13). Fails today: no such item.
-- [ ] T074 [A2] RED (unit): `CodeLevelViewModelTests.SelectionMenu_WithOnlyPackagesSelected_HasNoExpandDiffsFromHere`. **Guard test**: passes today.
-- [ ] T075 [A2] RED (unit): `CodeLevelViewModelTests.ExpandDiffsFromHere_SendsTheShownSelectedSystemCodeBoxesAsStartingBoxes`: a type, a member, a package and a hidden type selected; `OpenDiffs.StartingBoxes` holds the type and the member only. Fails today: no command.
-- [ ] T076 [A2] RED (unit): `CodeLevelViewModelTests.ExpandDiffsFromHere_AfterOpening_AsksTheMapToFitToView`. Fails today: no command.
-- [ ] T077 [A2] RED (unit): `ComponentLevelViewModelTests.ExpandDiffsFromHere_OnABuildUnitWithNoCodeYet_StartsFromTheBuildUnit` (`CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(...))`). Fails today: no command.
-- [ ] T078 [A2] RED (unit): `ComponentLevelViewModelTests.BoxMenu_OnABuildUnitUnderAPlan_HasExpandDiffsFromHere` and `SelectionMenu_WithTwoBuildUnits_HasExpandDiffsFromHere`. Fail today: no such item.
-- [ ] T079 [A2] RED (headless UI): `UiTests/ExpandDiffsTests.cs` `ExpandDiffsFromHere_OnAMember_OpensOnlyTheChangedBoxesLinkedToIt`: two changed types on a code level, the right-clicked member calls into one; after Expand Diffs From Here only that type shows its contents. Fails today: no such menu item.
-- [ ] T080 [A2] GREEN: Add `MapText.ExpandDiffsFromHere` ("Expand Diffs From Here") to `Desktop/Text/MapText.cs`. In `Desktop/ViewModels/MapLevelViewModel.cs` add `[RelayCommand(CanExecute = nameof(CanExpandDiffsFromHere))] ExpandDiffsFromHere()` (`OpensDiffs`, `IsPlanOpen`, `!IsBusy`, at least one shown selected box `IsSystemCode`) running `OpenDiffs` with `StartingRefOf` of each such box, `protected virtual CodeBoxRef StartingRefOf(MapBoxViewModel box)` (the box's `Node`), and `protected IEnumerable<MapMenuItemViewModel> DiffMenuItems()` (the item while a plan is open and a qualifying box is selected). Override `StartingRefOf` in `ComponentLevelViewModel.cs` for an own build unit (from its ID). In both levels' `LevelBoxMenuItems` add `DiffMenuItems()` right after `ExpandOrCollapseMenuItem()`, and in both `SelectionMenuItems` add them before Remove Selected. Notify the command on selection change.
-- [ ] T081 [A2] REFACTOR: the two levels' menu building: no repeated qualifying check (one `HasSystemCodeSelected()` in the base); re-run the A2 unit and headless UI tests.
+- [x] T070 [A2] RED (unit): `CodeLevelViewModelTests.BoxMenu_OnATypeUnderAPlan_HasExpandDiffsFromHere_RightAfterExpand`. Fails today: no such item.
+- [x] T071 [A2] RED (unit): `CodeLevelViewModelTests.BoxMenu_OnATypeWithNoPlanOpen_HasNoExpandDiffsFromHere` (Q10). **Guard test**: passes today; guards that the item stays plan-only once it exists.
+- [x] T072 [A2] RED (unit): `CodeLevelViewModelTests.BoxMenu_OnAPackage_HasNoExpandDiffsFromHere` (Q9). **Guard test**: passes today; guards the box kinds once the item exists.
+- [x] T073 [A2] RED (unit): `CodeLevelViewModelTests.SelectionMenu_WithATypeAndAPackageSelected_HasExpandDiffsFromHere` (Q13). Fails today: no such item.
+- [x] T074 [A2] RED (unit): `CodeLevelViewModelTests.SelectionMenu_WithOnlyPackagesSelected_HasNoExpandDiffsFromHere`. **Guard test**: passes today.
+- [x] T075 [A2] RED (unit): `CodeLevelViewModelTests.ExpandDiffsFromHere_SendsTheShownSelectedSystemCodeBoxesAsStartingBoxes`: a type, a member, a package and a hidden type selected; `OpenDiffs.StartingBoxes` holds the type and the member only. Fails today: no command.
+- [x] T076 [A2] RED (unit): `CodeLevelViewModelTests.ExpandDiffsFromHere_AfterOpening_AsksTheMapToFitToView`. Fails today: no command.
+- [x] T077 [A2] RED (unit): `ComponentLevelViewModelTests.ExpandDiffsFromHere_OnABuildUnitWithNoCodeYet_StartsFromTheBuildUnit` (`CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(...))`). Fails today: no command.
+- [x] T078 [A2] RED (unit): `ComponentLevelViewModelTests.BoxMenu_OnABuildUnitUnderAPlan_HasExpandDiffsFromHere` and `SelectionMenu_WithTwoBuildUnits_HasExpandDiffsFromHere`. Fail today: no such item.
+- [x] T079 [A2] RED (headless UI): `UiTests/ExpandDiffsTests.cs` `ExpandDiffsFromHere_OnAMember_OpensOnlyTheChangedBoxesLinkedToIt`: two changed types on a code level, the right-clicked member calls into one; after Expand Diffs From Here only that type shows its contents. Fails today: no such menu item.
+- [x] T080 [A2] GREEN: Add `MapText.ExpandDiffsFromHere` ("Expand Diffs From Here") to `Desktop/Text/MapText.cs`. In `Desktop/ViewModels/MapLevelViewModel.cs` add `[RelayCommand(CanExecute = nameof(CanExpandDiffsFromHere))] ExpandDiffsFromHere()` (`OpensDiffs`, `IsPlanOpen`, `!IsBusy`, at least one shown selected box `IsSystemCode`) running `OpenDiffs` with `StartingRefOf` of each such box, `protected virtual CodeBoxRef StartingRefOf(MapBoxViewModel box)` (the box's `Node`), and `protected IEnumerable<MapMenuItemViewModel> DiffMenuItems()` (the item while a plan is open and a qualifying box is selected). Override `StartingRefOf` in `ComponentLevelViewModel.cs` for an own build unit (from its ID). In both levels' `LevelBoxMenuItems` add `DiffMenuItems()` right after `ExpandOrCollapseMenuItem()`, and in both `SelectionMenuItems` add them before Remove Selected. Notify the command on selection change.
+- [x] T081 [A2] REFACTOR: the two levels' menu building: no repeated qualifying check (one `HasSystemCodeSelected()` in the base); re-run the A2 unit and headless UI tests.
+  - *Changed while building:* the guard tests T071, T072 and T074 name `MapText.ExpandDiffsFromHere`,
+    so they couldn't compile before T080; they first ran (and passed) right after it. The own build
+    unit's box qualifies through `MapBoxViewModel.IsSystemCode` itself (its `Status`), so the
+    component level only overrides `StartingRefOf`.
 
 ## Phase 5: A3 Hide Everything Else, one box or several (request 7, 8, 9)
 
@@ -163,23 +193,31 @@ Hidden…, Show All Hidden and Show Connected Nodes bring them back.
 **Tested on its own:** `EverythingElseTests`, the level tests and `HideTests.HideEverythingElse_*`.
 Needs only `IsSystemCode` (T068) from A2.
 
-- [ ] T082 [P] [A3] RED (unit): `DesktopTests/ViewModels/EverythingElseTests.cs` `BoxesToHide_KeepsTheSelectedBox_ItsHolders_AndItsContents`. Fails today: `EverythingElse` doesn't exist.
-- [ ] T083 [P] [A3] RED (unit): `EverythingElseTests.BoxesToHide_HidesTheSiblingsInsideAHolder` (Q12). Fails today: no class.
-- [ ] T084 [P] [A3] RED (unit): `EverythingElseTests.BoxesToHide_GivesOnlyTheTopMostBoxOfAHiddenBranch`. Fails today: no class.
-- [ ] T085 [P] [A3] RED (unit): `EverythingElseTests.BoxesToHide_WithTwoSelectedBoxesInDifferentBranches_KeepsBoth`. Fails today: no class.
-- [ ] T086 [A3] GREEN: Add `Desktop/ViewModels/EverythingElse.cs` (`public static IReadOnlyList<MapBoxViewModel> BoxesToHide(IReadOnlyList<MapBoxViewModel> boxes, IReadOnlySet<string> selectedKeys)`: a box is kept when it's selected, holds a selected box, or is inside one; walk from the top, return each box that isn't kept without walking into it).
-- [ ] T087 [A3] REFACTOR: `EverythingElse`: guard clauses, doc comments; re-run `EverythingElseTests`.
-- [ ] T088 [A3] RED (unit): `CodeLevelViewModelTests.HideEverythingElse_HidesEveryOtherBox_AndListsThemInHiddenBoxes`. Fails today: `HideEverythingElseCommand` doesn't exist.
-- [ ] T089 [A3] RED (unit): `CodeLevelViewModelTests.HideEverythingElse_WithATypeAndAPackageSelected_HidesThePackageToo` (Q13). Fails today: no command.
-- [ ] T090 [A3] RED (unit): `CodeLevelViewModelTests.HideEverythingElse_ABoxBroughtBackFromShowOnlyDiffs_IsHiddenAgain`: a box in `shownByHand` that isn't kept ends up hidden. Fails today: no command.
-- [ ] T091 [A3] RED (unit): `CodeLevelViewModelTests.HideEverythingElse_WithNoPlanOpen_CanRun` (Q14). Fails today: no command.
-- [ ] T092 [A3] RED (unit): `CodeLevelViewModelTests.ShowAllHidden_AfterHideEverythingElse_BringsEveryBoxBack` (request 9). Fails today: no command.
-- [ ] T093 [A3] RED (unit): `CodeLevelViewModelTests.BoxMenu_OnAType_HasHideEverythingElse_AfterHide` and `SelectionMenu_WithSeveralSelected_HasHideEverythingElse`. Fail today: no such item.
-- [ ] T094 [A3] RED (unit): `CodeLevelViewModelTests.BoxMenu_OnAPackage_HasNoHideEverythingElse`. **Guard test**: passes today.
-- [ ] T095 [A3] RED (unit): `ComponentLevelViewModelTests.HideEverythingElse_OnABuildUnit_HidesTheOtherBuildUnitsAndPackages`. Fails today: no command.
-- [ ] T096 [A3] RED (headless UI): `UiTests/HideTests.cs` `HideEverythingElse_FromATypesMenu_LeavesOnlyTheTypeAndTheBoxesHoldingIt`. Fails today: no such menu item.
-- [ ] T097 [A3] GREEN: Add `MapText.HideEverythingElse` ("Hide Everything Else") to `Desktop/Text/MapText.cs`. In `Desktop/ViewModels/MapLevelViewModel.cs` add `[RelayCommand(CanExecute = nameof(CanHideEverythingElse))] HideEverythingElse()` (at least one shown selected box `IsSystemCode`, `!IsBusy`): take those boxes' keys, `EverythingElse.BoxesToHide(Boxes, keys)`, add each to `hidden` (`HiddenBoxViewModel.Of`) and remove it from `shownByHand` and `shownRemovedByHand`, then `OnHiddenChanged()`; and `protected IEnumerable<MapMenuItemViewModel> HideEverythingElseMenuItems()` (the item when a qualifying box is selected). In both levels add it right after `HideMenuItem()` in `LevelBoxMenuItems`, and to `SelectionMenuItems` before Remove Selected. Notify the command on selection change.
-- [ ] T098 [A3] REFACTOR: share the "add to Hide's list" step between `Hide` and `HideEverythingElse`; re-run the A3 unit and headless UI tests and `HideTests`.
+- [x] T082 [P] [A3] RED (unit): `DesktopTests/ViewModels/EverythingElseTests.cs` `BoxesToHide_KeepsTheSelectedBox_ItsHolders_AndItsContents`. Fails today: `EverythingElse` doesn't exist.
+- [x] T083 [P] [A3] RED (unit): `EverythingElseTests.BoxesToHide_HidesTheSiblingsInsideAHolder` (Q12). Fails today: no class.
+- [x] T084 [P] [A3] RED (unit): `EverythingElseTests.BoxesToHide_GivesOnlyTheTopMostBoxOfAHiddenBranch`. Fails today: no class.
+- [x] T085 [P] [A3] RED (unit): `EverythingElseTests.BoxesToHide_WithTwoSelectedBoxesInDifferentBranches_KeepsBoth`. Fails today: no class.
+- [x] T086 [A3] GREEN: Add `Desktop/ViewModels/EverythingElse.cs` (`public static IReadOnlyList<MapBoxViewModel> BoxesToHide(IReadOnlyList<MapBoxViewModel> boxes, IReadOnlySet<string> selectedKeys)`: a box is kept when it's selected, holds a selected box, or is inside one; walk from the top, return each box that isn't kept without walking into it).
+- [x] T087 [A3] REFACTOR: `EverythingElse`: guard clauses, doc comments; re-run `EverythingElseTests`.
+- [x] T088 [A3] RED (unit): `CodeLevelViewModelTests.HideEverythingElse_HidesEveryOtherBox_AndListsThemInHiddenBoxes`. Fails today: `HideEverythingElseCommand` doesn't exist.
+- [x] T089 [A3] RED (unit): `CodeLevelViewModelTests.HideEverythingElse_WithATypeAndAPackageSelected_HidesThePackageToo` (Q13). Fails today: no command.
+- [x] T090 [A3] RED (unit): `CodeLevelViewModelTests.HideEverythingElse_ABoxBroughtBackFromShowOnlyDiffs_IsHiddenAgain`: a box in `shownByHand` that isn't kept ends up hidden. Fails today: no command.
+- [x] T091 [A3] RED (unit): `CodeLevelViewModelTests.HideEverythingElse_WithNoPlanOpen_CanRun` (Q14). Fails today: no command.
+- [x] T092 [A3] RED (unit): `CodeLevelViewModelTests.ShowAllHidden_AfterHideEverythingElse_BringsEveryBoxBack` (request 9). Fails today: no command.
+- [x] T093 [A3] RED (unit): `CodeLevelViewModelTests.BoxMenu_OnAType_HasHideEverythingElse_AfterHide` and `SelectionMenu_WithSeveralSelected_HasHideEverythingElse`. Fail today: no such item.
+- [x] T094 [A3] RED (unit): `CodeLevelViewModelTests.BoxMenu_OnAPackage_HasNoHideEverythingElse`. **Guard test**: passes today.
+- [x] T095 [A3] RED (unit): `ComponentLevelViewModelTests.HideEverythingElse_OnABuildUnit_HidesTheOtherBuildUnitsAndPackages`. Fails today: no command.
+- [x] T096 [A3] RED (headless UI): `UiTests/HideTests.cs` `HideEverythingElse_FromATypesMenu_LeavesOnlyTheTypeAndTheBoxesHoldingIt`. Fails today: no such menu item.
+- [x] T097 [A3] GREEN: Add `MapText.HideEverythingElse` ("Hide Everything Else") to `Desktop/Text/MapText.cs`. In `Desktop/ViewModels/MapLevelViewModel.cs` add `[RelayCommand(CanExecute = nameof(CanHideEverythingElse))] HideEverythingElse()` (at least one shown selected box `IsSystemCode`, `!IsBusy`): take those boxes' keys, `EverythingElse.BoxesToHide(Boxes, keys)`, add each to `hidden` (`HiddenBoxViewModel.Of`) and remove it from `shownByHand` and `shownRemovedByHand`, then `OnHiddenChanged()`; and `protected IEnumerable<MapMenuItemViewModel> HideEverythingElseMenuItems()` (the item when a qualifying box is selected). In both levels add it right after `HideMenuItem()` in `LevelBoxMenuItems`, and to `SelectionMenuItems` before Remove Selected. Notify the command on selection change.
+- [x] T098 [A3] REFACTOR: share the "add to Hide's list" step between `Hide` and `HideEverythingElse`; re-run the A3 unit and headless UI tests and `HideTests`.
+  - *Changed while building:* four older tests pin a box menu's exact items, and a type's or a
+    build unit's menu now has Hide Everything Else after Hide, so their lists gained it:
+    `CodeLevelViewModelTests.MapMenu_IsEmpty_NoAddRenameRemove` and
+    `BoxMenuItems_TypeWithASpot_IncludeOpenInEditorBeforeHideWithShortcutG`,
+    `ComponentLevelViewModelTests.BoxMenu_OnABuildUnitOfAnotherComponent_CanOpenAndExpandButNotEditOrRemove`
+    and the headless `BuildUnitMenuTests.RightClickABuildUnit_ShowsOpenEditRenameEditCodeGenerateExpandHideRemove`.
+    The guard test T094 names `MapText.HideEverythingElse`, so it first ran (and passed) after T097.
+    The shared step is `AddToHidden`, done with T097.
 
 ## Phase 6: A4 Focus on a call stack (request 10)
 
@@ -187,8 +225,8 @@ Needs only `IsSystemCode` (T068) from A2.
 changed boxes among them. No new code.
 **Tested on its own:** one headless UI test. Needs A2 and A3.
 
-- [ ] T099 [A4] RED (headless UI, **guard test**): `UiTests/ExpandDiffsTests.cs` `HideEverythingElse_ThenExpandDiffsFromHere_OpensOnlyTheChangedBoxesInTheSelection`: select a member and the type it calls into, Hide Everything Else, then Expand Diffs From Here; the selected changed type opens, and a changed type it reaches that was hidden stays hidden. Passes once A2 and A3 are done; guards that they work together.
-- [ ] T100 [A4] REFACTOR: none expected; re-run `ExpandDiffsTests`.
+- [x] T099 [A4] RED (headless UI, **guard test**): `UiTests/ExpandDiffsTests.cs` `HideEverythingElse_ThenExpandDiffsFromHere_OpensOnlyTheChangedBoxesInTheSelection`: select a member and the type it calls into, Hide Everything Else, then Expand Diffs From Here; the selected changed type opens, and a changed type it reaches that was hidden stays hidden. Passes once A2 and A3 are done; guards that they work together.
+- [x] T100 [A4] REFACTOR: none expected; re-run `ExpandDiffsTests`.
 
 ## Phase 7: A5 Command-line app (request 11)
 
@@ -197,11 +235,22 @@ unchanged).
 
 ## Phase 8: Polish
 
-- [ ] T101 [P] Apply the `components/vizarchitect-app-desktop/conventions.md` changes in [doc-changes.md](architecture/doc-changes.md) to `docs/architecture/components/vizarchitect-app-desktop/conventions.md`.
-- [ ] T102 [P] Apply the `components.md` changes in doc-changes.md to `docs/architecture/components/vizarchitect-app-desktop/components.md`.
-- [ ] T103 [P] Apply the Core.Api changes in doc-changes.md to `docs/architecture/modules/VizArchitect.Core.Api.md`.
-- [ ] T104 [P] Apply the Core changes in doc-changes.md to `docs/architecture/modules/VizArchitect.Core.md`.
-- [ ] T105 Run `dotnet test VizArchitect.sln` (unit, integration, headless UI, the command-line app's tests) and the performance suite in Release; all pass.
+- [x] T101 [P] Apply the `components/vizarchitect-app-desktop/conventions.md` changes in [doc-changes.md](architecture/doc-changes.md) to `docs/architecture/components/vizarchitect-app-desktop/conventions.md`.
+- [x] T102 [P] Apply the `components.md` changes in doc-changes.md to `docs/architecture/components/vizarchitect-app-desktop/components.md`.
+- [x] T103 [P] Apply the Core.Api changes in doc-changes.md to `docs/architecture/modules/VizArchitect.Core.Api.md`.
+- [x] T104 [P] Apply the Core changes in doc-changes.md to `docs/architecture/modules/VizArchitect.Core.md`.
+  - *Changed while building (T101–T104):* the docs name what was built: `LevelHiding.IsHidden`
+    (not `IsHiddenNow`), `HideEverythingElseMenuItems()` (not `HideEverythingElseMenuItem()`),
+    `StartingRefOf` on the base level, `ReachedItemsTests` beside `ConnectionTraceTests`, and new
+    helper rows for `LevelHiding`, `DiffOpenings` and `EverythingElse`. `IsSystemCode` also covers
+    an own build unit's box with no code (by its `Status`) and never a method flow's boxes.
+- [x] T105 Run `dotnet test VizArchitect.sln` (unit, integration, headless UI, the command-line app's tests) and the performance suite in Release; all pass.
+  - *Result:* the solution's suites pass (CLI 242, Core 1090, Core integration 135, Desktop 991,
+    Desktop integration 2, headless UI 324) except
+    `CSharpCodeAdapterTests.Read_PackageCalls_GivesPackageWithTouchedNodesOnly`, which also fails
+    on the clean tree (see T005). The performance suite: 14 pass, including both Expand Diffs
+    timings; 5 stop at setup because `MIREAD_SOURCE` (MiRead's source folder) isn't set here,
+    before any timing, and don't touch this work.
 
 ## Dependencies
 
@@ -260,18 +309,16 @@ Every suite has a When to use section; none is missing or `TBD`.
 
 ## Completion checks
 
+Checked again after building, against the task list as it now stands.
+
 - [x] C1 every action with a flow chart has a phase.
-- [x] C2 every class, table, endpoint and chosen decision option in the design has a task.
-- [x] C3 every task traces back to the design, a decision or an answered open question.
-- [x] C4 every change to behavior is covered test-first: a RED task (or a marked guard test) before its GREEN task, and a REFACTOR task after it, as step 2 lays out.
-- [x] C5 every change has a RED task in each test suite whose When to use calls for one, and every RED task names its suite.
-
-Fixed while checking:
-
-- C2: added `DiffFocus.IsDiff` sharing (T002), `HidingNow()` (T004), `StartingRefOf` (T077, T080)
-  and the `MainWindow.axaml.cs` name constant (T037), which the first draft left out.
-- C4: marked T071, T072, T074 and T094 as guard tests (they pass before the item exists).
-  Stopped T017 passing starting boxes on, so T064 fails for its stated reason. The headless UI RED tasks (T035, T036, T079, T096) were first placed after their GREEN
-  tasks; moved before them.
-- C5: added performance RED tasks for the open-diffs read (T016) and the trace (T061), since the
-  performance suite's When to use calls for them.
+- [x] C2 every class, table, endpoint and chosen decision option in the design has a task. Classes
+  added while building have one too: `LevelHiding` (T004), `ReachedItems.Holds` (T056).
+- [x] C3 every task traces back to the design, a decision or an answered open question. Tasks
+  changed while building say how and why under the task.
+- [x] C4 every change to behavior is covered test-first: a RED task (or a marked guard test)
+  before its GREEN task, and a REFACTOR task after it. The guard tests T071, T072, T074 and T094
+  name text that didn't exist yet, so they first ran right after their GREEN task, and passed.
+- [x] C5 every change has a RED task in each test suite whose When to use calls for one, and every
+  RED task names its suite (unit, headless UI and performance; no integration test was needed, as
+  nothing new reads or writes the disk).

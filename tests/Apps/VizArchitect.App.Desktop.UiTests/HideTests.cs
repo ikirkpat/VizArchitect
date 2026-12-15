@@ -178,6 +178,58 @@ public class HideTests
     Assert.True(showRemoved.IsChecked);
   }
 
+  [AvaloniaFact]
+  public void HideEverythingElse_FromATypesMenu_LeavesOnlyTheTypeAndTheBoxesHoldingIt()
+  {
+    // Given
+    MainWindow window = ShowSystemLevel(out MainWindowViewModel viewModel);
+    ShowShopCode(window, viewModel);
+    MapCanvas canvas = CanvasOf(window);
+    string orderKey = MapBoxViewModel.KeyOf(ShopNode("T:Shop.Order"));
+    Point orderCenter = canvas.TranslatePoint(canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes[orderKey].Center), window)!.Value;
+
+    // When
+    window.MouseDown(orderCenter, MouseButton.Right);
+    window.MouseUp(orderCenter, MouseButton.Right);
+    Dispatcher.UIThread.RunJobs();
+    MenuItem hideElse = canvas.BoxMenu!.GetRealizedContainers().OfType<MenuItem>().Single(item => Equals(item.Header, MapText.HideEverythingElse));
+    hideElse.Command!.Execute(hideElse.CommandParameter);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+
+    // Then
+    string[] expected = { MapBoxViewModel.KeyOf(ShopNode("N:Shop")), orderKey };
+    Assert.Equal(expected.Order(), canvas.LaidOutBoxes.Keys.Order());
+  }
+
+  private static readonly CodeOwnerRef ApiOwner = CodeOwnerRef.ForBuildUnit(ItemId.Parse("orders"), ItemId.Parse("api"));
+
+  private static CodeBoxRef ShopNode(string key) => CodeBoxRef.ForNode(ApiOwner, CodeKey.Parse(key));
+
+  // Shows the Orders API build unit's level: the open Shop namespace holding the Order and Root
+  // types, beside the Json package.
+  private static void ShowShopCode(MainWindow window, MainWindowViewModel viewModel)
+  {
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    ItemId ordersId = ItemId.Parse("orders");
+    openSystem.AddComponent(ordersId, "Orders", null);
+    openSystem.AddBuildUnit(ordersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    CodeBoxDto order = CodeBox(ShopNode("T:Shop.Order"), "Order", "«class»", CodeNodeKind.Type);
+    CodeBoxDto root = CodeBox(ShopNode("T:Shop.Root"), "Root", "«class»", CodeNodeKind.Type);
+    CodeBoxDto shop = CodeBox(ShopNode("N:Shop"), "Shop", "«namespace»", CodeNodeKind.Namespace) with { IsExpanded = true, Children = new[] { order, root } };
+    CodeBoxDto json = CodeBox(CodeBoxRef.ForOwner(CodeOwnerRef.ForPackage("json@1.0.0")), "Json", "«package»", null);
+    CodeScopeRef apiScope = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(ApiOwner));
+    openSystem.ScriptCodeMap(apiScope, new CodeMapDto(new[] { shop, json }, Array.Empty<CodeLineDto>(), new[] { new CodeCrumbDto("Orders API", apiScope) }));
+    viewModel.Map.OpenCode(apiScope);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+  }
+
+  private static CodeBoxDto CodeBox(CodeBoxRef box, string name, string kindLabel, CodeNodeKind? kind)
+  {
+    return new CodeBoxDto(box, name, kindLabel, kind, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+  }
+
   // Opens a plan that removes the Email external system, and shows the world level.
   private static void OpenAPlanRemovingEmailOnTheWorldLevel(MainWindowViewModel viewModel)
   {

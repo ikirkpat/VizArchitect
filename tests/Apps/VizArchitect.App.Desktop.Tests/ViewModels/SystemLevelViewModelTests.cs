@@ -493,4 +493,20 @@ public class SystemLevelViewModelTests
   {
     return FakeOpenSystem.NewSystem();
   }
+
+  [Fact]
+  public void ExpandDiffs_OnTheSystemLevel_CannotRun()
+  {
+    // Given
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    ItemId planId = ItemId.Parse("tidy");
+    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
+
+    // When
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing, new MapActivity(new InlineBackgroundRunner()));
+
+    // Then
+    Assert.False(level.ExpandDiffsCommand.CanExecute(null));
+  }
 }

@@ -225,6 +225,63 @@ public class MapActionTimingTests
     Assert.True(stopwatch.Elapsed <= MapActionTarget, $"Took {stopwatch.ElapsedMilliseconds} ms; the target is {MapActionTarget.TotalMilliseconds} ms.");
   }
 
+  [Fact(Explicit = true)]
+  public async Task CodeMapFor_OpeningEveryDiffOnTheCoreComponent_TakesASecondAtMost()
+  {
+    // Given
+    await using MiReadCopy miRead = await MiReadCopy.Open();
+    PlanChangesInCoreBuildUnits(miRead.System);
+    DiffOpeningRequest openDiffs = new DiffOpeningRequest(Array.Empty<CodeBoxRef>());
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForComponent(MiReadCopy.CoreComponentId), Array.Empty<CodeBoxRef>(), false, OpenDiffs: openDiffs);
+    miRead.System.CodeMapFor(request);
+
+    // When
+    Stopwatch stopwatch = Stopwatch.StartNew();
+    CodeMapDto map = miRead.System.CodeMapFor(request);
+    stopwatch.Stop();
+
+    // Then
+    Assert.NotEmpty(map.OpenedDiffs!);
+    Assert.True(stopwatch.Elapsed <= MapActionTarget, $"Took {stopwatch.ElapsedMilliseconds} ms; the target is {MapActionTarget.TotalMilliseconds} ms.");
+  }
+
+  [Fact(Explicit = true)]
+  public async Task CodeMapFor_OpeningDiffsFromABuildUnitOfTheCoreComponent_TakesASecondAtMost()
+  {
+    // Given
+    await using MiReadCopy miRead = await MiReadCopy.Open();
+    PlanChangesInCoreBuildUnits(miRead.System);
+    CodeBoxRef sisAdapters = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(MiReadCopy.CoreComponentId, MiReadCopy.SisAdaptersBuildUnitId));
+    DiffOpeningRequest openDiffs = new DiffOpeningRequest(new[] { sisAdapters });
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForComponent(MiReadCopy.CoreComponentId), Array.Empty<CodeBoxRef>(), false, OpenDiffs: openDiffs);
+    miRead.System.CodeMapFor(request);
+
+    // When
+    Stopwatch stopwatch = Stopwatch.StartNew();
+    CodeMapDto map = miRead.System.CodeMapFor(request);
+    stopwatch.Stop();
+
+    // Then
+    Assert.NotEmpty(map.OpenedDiffs!);
+    Assert.True(stopwatch.Elapsed <= MapActionTarget, $"Took {stopwatch.ElapsedMilliseconds} ms; the target is {MapActionTarget.TotalMilliseconds} ms.");
+  }
+
+  // Plans a change to a type in the SIS adapters build unit and to a member in the business one, so
+  // the diff reaches down through several layers of each.
+  private static void PlanChangesInCoreBuildUnits(IOpenSystem system)
+  {
+    Describe(system, MiReadCopy.SisService, "«class»");
+    Describe(system, MiReadCopy.CorrectGoals, "«method»");
+  }
+
+  // Gives a code item a description under the open plan, keeping its name.
+  private static void Describe(IOpenSystem system, CodeBoxRef item, string kindLabel)
+  {
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(item), Array.Empty<CodeBoxRef>(), false);
+    string name = system.CodeMapFor(request).Path[^1].Name;
+    system.EditCodeNode(item, kindLabel, name, "Changed by the plan", new Dictionary<string, string>());
+  }
+
   // Plans new build units in the core component until the system has this many.
   private static void AddBuildUnitsUpTo(IOpenSystem system, int count)
   {

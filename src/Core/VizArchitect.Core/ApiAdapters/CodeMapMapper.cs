@@ -39,7 +39,12 @@ public static class CodeMapMapper
   /// <param name="map">The level.</param>
   /// <param name="focus">Which boxes Diffs Only hides under the open plan; null with no plan open.</param>
   /// <param name="isDiffsOnly">Whether to leave out the boxes <paramref name="focus"/> hides, and every line to them.</param>
-  public static CodeMapDto ToDto(CodeMap map, DiffFocusResult<CodeBoxKey>? focus = null, bool isDiffsOnly = false)
+  /// <param name="openedDiffs">The boxes an opening of diffs opened, outermost first; null when none was asked.</param>
+  public static CodeMapDto ToDto(
+    CodeMap map,
+    DiffFocusResult<CodeBoxKey>? focus = null,
+    bool isDiffsOnly = false,
+    IReadOnlyList<CodeBoxKey>? openedDiffs = null)
   {
     IEnumerable<CodeMapLine> shownLines = map.Lines;
     if (focus is not null && isDiffsOnly)
@@ -50,7 +55,8 @@ public static class CodeMapMapper
     List<CodeBoxDto> boxes = ShownBoxes(map.Boxes, focus, isDiffsOnly).Select(box => ToDto(box, focus, isDiffsOnly)).ToList();
     List<CodeLineDto> lines = shownLines.Select(ToDto).ToList();
     List<CodeCrumbDto> path = map.Path.Select(ToDto).ToList();
-    return new CodeMapDto(boxes, lines, path);
+    List<CodeBoxRef>? opened = openedDiffs?.Select(ToRef).ToList();
+    return new CodeMapDto(boxes, lines, path, opened);
   }
 
   /// <summary>A box an Api ref names, in Core's terms.</summary>

@@ -288,6 +288,18 @@ public sealed class MapBoxViewModel
   public bool IsPackageGroup => PackageGroupId is not null;
 
   /// <summary>
+  /// Whether the box stands for the system's own code: a build unit (on a component's level, an
+  /// own build unit's box is named by its ID and always has a <see cref="Status"/>), or a
+  /// namespace, folder, file, type or member of one. Not packages, package groups, their
+  /// contents, component context boxes, or a method flow's boxes. Expand Diffs From Here and Hide
+  /// Everything Else take only these.
+  /// </summary>
+  public bool IsSystemCode => !IsInFlow && (Status is not null || Node?.Owner.BuildUnit is not null);
+
+  // Whether the box is one of a method flow's nodes or the frame around some of them.
+  private bool IsInFlow => FlowPath is not null || Shape == BoxShape.ClassBox;
+
+  /// <summary>
   /// Where the box's code is on this machine, or why it can't be opened, as Core gave it; null when
   /// the box has no code to open (and on levels above a component's).
   /// </summary>

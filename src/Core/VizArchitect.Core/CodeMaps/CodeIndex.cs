@@ -18,6 +18,7 @@ public sealed class CodeIndex
   private readonly Dictionary<CodeOwner, List<int>> linkPositionsByOwner = new Dictionary<CodeOwner, List<int>>();
   private readonly ILookup<CodeBoxKey, Integration> baseTypeLinks;
   private readonly ILookup<CodeBoxKey, Integration> derivedTypeLinks;
+  private readonly ILookup<CodeBoxKey, Integration> linksByEnd;
   private readonly ConcurrentDictionary<AncestorsKey, IReadOnlyList<CodeKey>> ancestors =
     new ConcurrentDictionary<AncestorsKey, IReadOnlyList<CodeKey>>();
 
@@ -47,6 +48,17 @@ public sealed class CodeIndex
     derivedTypeLinks = typeLinks
       .Where(link => link.Target.IsCode)
       .ToLookup(link => new CodeBoxKey(link.Target.CodeOwner!, link.Target.CodeKey!));
+    linksByEnd = links
+      .SelectMany(link => CodeEndsOf(link).Select(end => (End: end, Link: link)))
+      .ToLookup(pair => pair.End, pair => pair.Link);
+  }
+
+  /// <summary>
+  /// The links found in code with this node at either end, in the order they were found.
+  /// </summary>
+  public IEnumerable<Integration> LinksAt(CodeBoxKey node)
+  {
+    return linksByEnd[node];
   }
 
   /// <summary>
@@ -83,6 +95,27 @@ public sealed class CodeIndex
     }
 
     return positions.Select(position => links[position]);
+  }
+
+  // The nodes at a link's ends, each once: a link from a node to itself counts once.
+  private static IEnumerable<CodeBoxKey> CodeEndsOf(Integration link)
+  {
+    List<CodeBoxKey> ends = new List<CodeBoxKey>();
+    foreach (LinkEnd end in new[] { link.Source, link.Target })
+    {
+      if (end.CodeOwner is null || end.CodeKey is null)
+      {
+        continue;
+      }
+
+      CodeBoxKey key = new CodeBoxKey(end.CodeOwner, end.CodeKey);
+      if (!ends.Contains(key))
+      {
+        ends.Add(key);
+      }
+    }
+
+    return ends;
   }
 
   /// <summary>Whether the build unit or package is in the system.</summary>

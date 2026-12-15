@@ -73,6 +73,9 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   /// <inheritdoc />
   public override bool FoldsBoxes => true;
 
+  /// <inheritdoc />
+  protected override bool OpensDiffs => true;
+
   /// <summary>
   /// The way down to the level, as Core worked it out at the last reload.
   /// </summary>
@@ -108,8 +111,15 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
-  /// <remarks>Group Packages when every selected box is a whole external package.</remarks>
-  public override IReadOnlyList<MapMenuItemViewModel> SelectionMenuItems => groupMenu.GroupPackagesItems(Selection).Concat(RemoveSelectionMenuItems()).ToList();
+  /// <remarks>
+  /// Group Packages when every selected box is a whole external package; Expand Diffs From Here
+  /// (under a plan) and Hide Everything Else when one is the system's own code.
+  /// </remarks>
+  public override IReadOnlyList<MapMenuItemViewModel> SelectionMenuItems => groupMenu.GroupPackagesItems(Selection)
+    .Concat(DiffMenuItems())
+    .Concat(HideEverythingElseMenuItems())
+    .Concat(RemoveSelectionMenuItems())
+    .ToList();
 
   /// <inheritdoc />
   protected override IReadOnlyList<MapMenuItemViewModel> LevelBoxMenuItems
@@ -124,6 +134,8 @@ public partial class CodeLevelViewModel : MapLevelViewModel
         ExpandOrCollapseMenuItem(),
       };
 
+      items.AddRange(DiffMenuItems());
+
       items.AddRange(groupMenu.GroupPackagesItems(Selection));
       items.AddRange(groupMenu.GroupItems(Selection));
 
@@ -135,6 +147,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
       }
 
       items.Add(HideMenuItem());
+      items.AddRange(HideEverythingElseMenuItems());
       items.Add(ShowConnectionsToMenuItem());
       items.Add(ShowConnectionsFromMenuItem());
       return items;
@@ -233,7 +246,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   protected override async Task ReloadAsync(IReadOnlyList<ItemIdChange> idChanges)
   {
     int number = NextReloadNumber();
-    CodeMapRequest request = RequestFor();
+    CodeMapRequest request = MapRequest();
     CodeMapDto map;
     try
     {
@@ -256,11 +269,8 @@ public partial class CodeLevelViewModel : MapLevelViewModel
       return;
     }
 
-    IsScopeGone = false;
-    ReplaceBoxes(map.Boxes.Select(box => CodeBoxFor(box, idChanges)));
-    ReplaceLines(map.Lines.Select(line => LineFor(line, MapBoxViewModel.KeyOf)));
-    Path = map.Path;
-    OnPropertyChanged(nameof(EmptyHint));
+    IReadOnlyList<MapBoxViewModel> boxes = BoxesOf(map, idChanges);
+    ApplyMap(map, boxes);
   }
 
   /// <inheritdoc />
@@ -277,7 +287,8 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   /// <inheritdoc />
   protected override Task GenerateBuildUnit(BuildUnitRef buildUnit) => generateCode(new[] { buildUnit });
 
-  private CodeMapRequest RequestFor()
+  /// <inheritdoc />
+  protected override CodeMapRequest MapRequest()
   {
     CodeShowOptions options = showOptions();
     List<CodeBoxRef> collapsedCopy = Collapsed.ToList();
@@ -291,6 +302,22 @@ public partial class CodeLevelViewModel : MapLevelViewModel
       options.ShowsOtherBuildUnits,
       collapsedCopy,
       Grouping: grouping);
+  }
+
+  /// <inheritdoc />
+  protected override IReadOnlyList<MapBoxViewModel> BoxesOf(CodeMapDto map, IReadOnlyList<ItemIdChange> idChanges)
+  {
+    return map.Boxes.Select(box => CodeBoxFor(box, idChanges)).ToList();
+  }
+
+  /// <inheritdoc />
+  protected override void ApplyMap(CodeMapDto map, IReadOnlyList<MapBoxViewModel> boxes)
+  {
+    IsScopeGone = false;
+    ReplaceBoxes(boxes);
+    ReplaceLines(map.Lines.Select(line => LineFor(line, MapBoxViewModel.KeyOf)));
+    Path = map.Path;
+    OnPropertyChanged(nameof(EmptyHint));
   }
 
   [RelayCommand(CanExecute = nameof(CanOpenCodeBox))]
@@ -359,8 +386,6 @@ public partial class CodeLevelViewModel : MapLevelViewModel
 
   [RelayCommand]
   private Task ShowFromCodeOnly() => Dialogs.ShowError(MapText.FromCodeOnly);
-
-  private bool IsPlanOpen => OpenSystem.OpenPlanId is not null;
 
   // Ctrl+X: cuts the selected code item for a move under the open plan.
   [RelayCommand(CanExecute = nameof(CanCut))]

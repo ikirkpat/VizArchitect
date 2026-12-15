@@ -1019,7 +1019,7 @@ public class ComponentLevelViewModelTests
 
     // Then
     IEnumerable<string> enabled = level.BoxMenuItems.Where(item => item.Command.CanExecute(null)).Select(item => item.Header);
-    Assert.Equal(new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.Expand, MapText.Hide }, enabled);
+    Assert.Equal(new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.Expand, MapText.Hide, MapText.HideEverythingElse }, enabled);
   }
 
   [Fact]
@@ -1430,5 +1430,123 @@ public class ComponentLevelViewModelTests
     // Then
     Assert.False(offeredWithBuildUnit);
     Assert.True(offeredForPackages);
+  }
+
+  [Fact]
+  public void ExpandDiffs_OnAComponentLevel_OpensTheBuildUnitsDiffs()
+  {
+    // Given
+    FakeOpenSystem openSystem = OrdersWithApiAnsweringItsDiffsOpened();
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
+
+    // When
+    level.ExpandDiffsCommand.Execute(null);
+    level.Refresh();
+
+    // Then
+    Assert.Contains(ApiRef, openSystem.CodeMapRequests[^1].Expanded);
+  }
+
+  [Fact]
+  public void ExpandDiffsFromHere_OnABuildUnitWithNoCodeYet_StartsFromTheBuildUnit()
+  {
+    // Given
+    FakeOpenSystem openSystem = OrdersWithTwoBuildUnitsUnderAPlan();
+    ComponentLevelViewModel level = NewLevel(openSystem);
+    level.Selection.Replace(level.Boxes.Single(box => box.Id == ItemId.Parse("api")));
+
+    // When
+    level.ExpandDiffsFromHereCommand.Execute(null);
+
+    // Then
+    DiffOpeningRequest openDiffs = openSystem.CodeMapRequests.Select(request => request.OpenDiffs).OfType<DiffOpeningRequest>().Single();
+    Assert.Equal(new[] { ApiRef }, openDiffs.StartingBoxes);
+  }
+
+  [Fact]
+  public void BoxMenu_OnABuildUnitUnderAPlan_HasExpandDiffsFromHere()
+  {
+    // Given
+    ComponentLevelViewModel level = NewLevel(OrdersWithTwoBuildUnitsUnderAPlan());
+
+    // When
+    level.Selection.Replace(level.Boxes.Single(box => box.Id == ItemId.Parse("api")));
+
+    // Then
+    Assert.Contains(level.BoxMenuItems, item => item.Header == MapText.ExpandDiffsFromHere);
+  }
+
+  [Fact]
+  public void SelectionMenu_WithTwoBuildUnits_HasExpandDiffsFromHere()
+  {
+    // Given
+    ComponentLevelViewModel level = NewLevel(OrdersWithTwoBuildUnitsUnderAPlan());
+
+    // When
+    level.Selection.Replace(new[] { "api", "web" }, Array.Empty<MapLineViewModel>());
+
+    // Then
+    Assert.Contains(level.BoxMenuItems, item => item.Header == MapText.ExpandDiffsFromHere);
+  }
+
+  [Fact]
+  public void HideEverythingElse_OnABuildUnit_HidesTheOtherBuildUnitsAndPackages()
+  {
+    // Given
+    FakeOpenSystem openSystem = OrdersWithTwoBuildUnitsUnderAPlan();
+    CodeBoxRef json = CodeBoxRef.ForOwner(CodeOwnerRef.ForPackage("json@1.0.0"));
+    CodeBoxDto jsonBox = new CodeBoxDto(json, "Json", "«package»", null, CodeOwnership.External, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(new[] { jsonBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    ComponentLevelViewModel level = NewLevel(openSystem);
+    level.Selection.Replace(level.Boxes.Single(box => box.Id == ItemId.Parse("api")));
+
+    // When
+    level.HideEverythingElseCommand.Execute(null);
+
+    // Then
+    Assert.Equal(new[] { "Orders API" }, level.Boxes.Select(box => box.Name));
+  }
+
+  private static ComponentLevelViewModel NewLevel(FakeOpenSystem openSystem)
+  {
+    return new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
+  }
+
+  // Under a plan, the Orders component holds the Orders API and Orders Web build units, with no
+  // code generated yet.
+  private static FakeOpenSystem OrdersWithTwoBuildUnitsUnderAPlan()
+  {
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("web"), "Orders Web", null, null, null);
+    ItemId planId = ItemId.Parse("tidy");
+    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    return openSystem;
+  }
+
+  private static readonly CodeBoxRef ApiRef = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("api")));
+
+  // Under a plan, the Orders component holds the Orders API build unit, closed unless it's
+  // expanded. Asked to open diffs, Core opens it, showing its Shop namespace.
+  private static FakeOpenSystem OrdersWithApiAnsweringItsDiffsOpened()
+  {
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    ItemId planId = ItemId.Parse("tidy");
+    openSystem.StartWithPlans(new PlanDto(planId, "Tidy", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
+    openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
+    CodeBoxRef shopRef = CodeBoxRef.ForNode(ApiRef.Owner, CodeKey.Parse("N:Shop"));
+    CodeBoxDto shop = new CodeBoxDto(shopRef, "Shop", "«namespace»", CodeNodeKind.Namespace, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    openSystem.AnswerCodeMap(request =>
+    {
+      bool isOpen = request.OpenDiffs is not null || request.Expanded.Contains(ApiRef);
+      CodeBoxDto[] children = isOpen ? new[] { shop } : Array.Empty<CodeBoxDto>();
+      CodeBoxDto api = new CodeBoxDto(ApiRef, "Orders API", "«build unit»", null, CodeOwnership.Viewed, true, isOpen, false, children, null, null, false);
+      CodeBoxRef[]? opened = request.OpenDiffs is null ? null : new[] { ApiRef };
+      return new CodeMapDto(new[] { api }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>(), opened);
+    });
+    return openSystem;
   }
 }

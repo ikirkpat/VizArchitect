@@ -149,7 +149,7 @@ public class CodeLevelViewModelTests
 
     // Then
     Assert.Empty(level.MapMenuItems);
-    Assert.Equal(new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.Expand, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom }, level.BoxMenuItems.Select(item => item.Header));
+    Assert.Equal(new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.Expand, MapText.Hide, MapText.HideEverythingElse, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom }, level.BoxMenuItems.Select(item => item.Header));
     Assert.False(level.RemoveSelectedCommand.CanExecute(null));
   }
 
@@ -859,7 +859,7 @@ public class CodeLevelViewModelTests
 
     // Then
     Assert.Equal(
-      new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.Expand, MapText.OpenInEditor, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom },
+      new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.Expand, MapText.OpenInEditor, MapText.Hide, MapText.HideEverythingElse, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom },
       items.Select(item => item.Header));
     MapMenuItemViewModel openInEditor = items.Single(item => item.Header == MapText.OpenInEditor);
     Assert.Equal(MapText.OpenInEditorShortcutKey, openInEditor.ShortcutKey);
@@ -1372,6 +1372,395 @@ public class CodeLevelViewModelTests
 
     level.Selection.Replace(level.Boxes[0]);
     return level;
+  }
+
+  [Fact]
+  public void ExpandDiffs_UnderAPlan_AddsTheKeptBoxesToTheOpenBoxes()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemAnsweringOrderOpened(saveStatus: null);
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // When
+    level.ExpandDiffsCommand.Execute(null);
+    level.Refresh();
+
+    // Then
+    Assert.Contains(OrderRef, openSystem.CodeMapRequests[^1].Expanded);
+  }
+
+  [Fact]
+  public void ExpandDiffs_WhenAnOpenedBoxIsDropped_ReadsTheMapAgain_WithoutIt()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemAnsweringOrderOpened(saveStatus: RemovedStatus);
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    level.IsShowingRemoved = false;
+
+    // When
+    level.ExpandDiffsCommand.Execute(null);
+
+    // Then
+    CodeMapRequest last = openSystem.CodeMapRequests[^1];
+    Assert.Null(last.OpenDiffs);
+    Assert.DoesNotContain(OrderRef, last.Expanded);
+  }
+
+  [Fact]
+  public void ExpandDiffs_WhenEveryOpenedBoxIsKept_ShowsTheMapItRead_WithoutReadingAgain()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemAnsweringOrderOpened(saveStatus: null);
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    int readsBefore = openSystem.CodeMapRequests.Count;
+
+    // When
+    level.ExpandDiffsCommand.Execute(null);
+
+    // Then
+    CodeMapRequest read = Assert.Single(openSystem.CodeMapRequests.Skip(readsBefore));
+    Assert.NotNull(read.OpenDiffs);
+    Assert.True(level.Boxes.Single(box => box.Node == OrderRef).IsExpanded);
+  }
+
+  [Fact]
+  public void ExpandDiffs_AfterOpening_AsksTheMapToFitToView()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemAnsweringOrderOpened(saveStatus: null);
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    List<MapViewRequest> requests = new List<MapViewRequest>();
+    level.ViewRequested += (sender, request) => requests.Add(request);
+
+    // When
+    level.ExpandDiffsCommand.Execute(null);
+
+    // Then
+    Assert.Equal(new[] { MapViewRequest.FitToView }, requests);
+  }
+
+  [Fact]
+  public void ExpandDiffs_LeavesBoxesThatWereAlreadyOpenOpen()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemAnsweringOrderOpened(saveStatus: null);
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    MapBoxViewModel root = level.Boxes.Single(box => box.Node == RootRef);
+    level.ExpandCommand.Execute(root);
+
+    // When
+    level.ExpandDiffsCommand.Execute(null);
+    level.Refresh();
+
+    // Then
+    Assert.Contains(RootRef, openSystem.CodeMapRequests[^1].Expanded);
+  }
+
+  [Fact]
+  public void ExpandDiffs_SendsNoStartingBoxes()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemAnsweringOrderOpened(saveStatus: null);
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // When
+    level.ExpandDiffsCommand.Execute(null);
+
+    // Then
+    DiffOpeningRequest openDiffs = openSystem.CodeMapRequests.Select(request => request.OpenDiffs).OfType<DiffOpeningRequest>().Single();
+    Assert.Empty(openDiffs.StartingBoxes);
+  }
+
+  [Fact]
+  public void ExpandDiffs_WithNoPlanOpen_CannotRun()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type)));
+
+    // When
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // Then
+    Assert.False(level.ExpandDiffsCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public void BoxMenu_OnATypeUnderAPlan_HasExpandDiffsFromHere_RightAfterExpand()
+  {
+    // Given
+    CodeLevelViewModel level = NewLevel(OpenSystemWithTypesAndAPackage(isPlanOpen: true), ApiScope);
+
+    // When
+    level.Selection.Replace(BoxOf(level, RootRef));
+
+    // Then
+    List<string> headers = level.BoxMenuItems.Select(item => item.Header).ToList();
+    Assert.Equal(headers.IndexOf(MapText.Expand) + 1, headers.IndexOf(MapText.ExpandDiffsFromHere));
+  }
+
+  [Fact]
+  public void BoxMenu_OnATypeWithNoPlanOpen_HasNoExpandDiffsFromHere()
+  {
+    // Given
+    CodeLevelViewModel level = NewLevel(OpenSystemWithTypesAndAPackage(isPlanOpen: false), ApiScope);
+
+    // When
+    level.Selection.Replace(BoxOf(level, RootRef));
+
+    // Then
+    Assert.DoesNotContain(level.BoxMenuItems, item => item.Header == MapText.ExpandDiffsFromHere);
+  }
+
+  [Fact]
+  public void BoxMenu_OnAPackage_HasNoExpandDiffsFromHere()
+  {
+    // Given
+    CodeLevelViewModel level = NewLevel(OpenSystemWithTypesAndAPackage(isPlanOpen: true), ApiScope);
+
+    // When
+    level.Selection.Replace(BoxOf(level, JsonRef));
+
+    // Then
+    Assert.DoesNotContain(level.BoxMenuItems, item => item.Header == MapText.ExpandDiffsFromHere);
+  }
+
+  [Fact]
+  public void SelectionMenu_WithATypeAndAPackageSelected_HasExpandDiffsFromHere()
+  {
+    // Given
+    CodeLevelViewModel level = NewLevel(OpenSystemWithTypesAndAPackage(isPlanOpen: true), ApiScope);
+
+    // When
+    level.Selection.Replace(KeysOf(RootRef, JsonRef), Array.Empty<MapLineViewModel>());
+
+    // Then
+    Assert.Contains(level.BoxMenuItems, item => item.Header == MapText.ExpandDiffsFromHere);
+  }
+
+  [Fact]
+  public void SelectionMenu_WithOnlyPackagesSelected_HasNoExpandDiffsFromHere()
+  {
+    // Given
+    CodeLevelViewModel level = NewLevel(OpenSystemWithTypesAndAPackage(isPlanOpen: true), ApiScope);
+
+    // When
+    level.Selection.Replace(KeysOf(JsonRef, StripeRef), Array.Empty<MapLineViewModel>());
+
+    // Then
+    Assert.DoesNotContain(level.BoxMenuItems, item => item.Header == MapText.ExpandDiffsFromHere);
+  }
+
+  [Fact]
+  public void ExpandDiffsFromHere_SendsTheShownSelectedSystemCodeBoxesAsStartingBoxes()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithTypesAndAPackage(isPlanOpen: true);
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    level.Selection.Replace(BoxOf(level, OtherRef));
+    level.HideCommand.Execute(null);
+    level.Selection.Replace(KeysOf(OrderRef, SaveRef, JsonRef, OtherRef), Array.Empty<MapLineViewModel>());
+
+    // When
+    level.ExpandDiffsFromHereCommand.Execute(null);
+
+    // Then
+    DiffOpeningRequest openDiffs = openSystem.CodeMapRequests.Select(request => request.OpenDiffs).OfType<DiffOpeningRequest>().Single();
+    Assert.Equal(new[] { OrderRef, SaveRef }.ToHashSet(), openDiffs.StartingBoxes.ToHashSet());
+  }
+
+  [Fact]
+  public void ExpandDiffsFromHere_AfterOpening_AsksTheMapToFitToView()
+  {
+    // Given
+    CodeLevelViewModel level = NewLevel(OpenSystemWithTypesAndAPackage(isPlanOpen: true), ApiScope);
+    level.Selection.Replace(BoxOf(level, RootRef));
+    List<MapViewRequest> requests = new List<MapViewRequest>();
+    level.ViewRequested += (sender, request) => requests.Add(request);
+
+    // When
+    level.ExpandDiffsFromHereCommand.Execute(null);
+
+    // Then
+    Assert.Equal(new[] { MapViewRequest.FitToView }, requests);
+  }
+
+  [Fact]
+  public void HideEverythingElse_HidesEveryOtherBox_AndListsThemInHiddenBoxes()
+  {
+    // Given
+    CodeLevelViewModel level = NewLevel(OpenSystemWithTypesAndAPackage(isPlanOpen: false), ApiScope);
+    level.Selection.Replace(BoxOf(level, RootRef));
+
+    // When
+    level.HideEverythingElseCommand.Execute(null);
+
+    // Then
+    Assert.Equal(new[] { "Root" }, level.Boxes.Select(box => box.Name));
+    Assert.Equal(new[] { "Json", "Order", "Other", "Stripe" }, level.HiddenBoxes.Select(box => box.Name).Order());
+  }
+
+  [Fact]
+  public void HideEverythingElse_WithATypeAndAPackageSelected_HidesThePackageToo()
+  {
+    // Given
+    CodeLevelViewModel level = NewLevel(OpenSystemWithTypesAndAPackage(isPlanOpen: false), ApiScope);
+    level.Selection.Replace(KeysOf(RootRef, JsonRef), Array.Empty<MapLineViewModel>());
+
+    // When
+    level.HideEverythingElseCommand.Execute(null);
+
+    // Then
+    Assert.Equal(new[] { "Root" }, level.Boxes.Select(box => box.Name));
+  }
+
+  [Fact]
+  public void HideEverythingElse_ABoxBroughtBackFromShowOnlyDiffs_IsHiddenAgain()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    OpenAPlan(openSystem);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+    CodeBoxDto cart = Box("T:Shop.Cart", "Cart", "«class»", CodeNodeKind.Type);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(order, cart));
+    openSystem.OutsideDiffs.Add(cart.Ref);
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+    level.IsDiffsOnly = true;
+    level.Show(level.HiddenBoxes.ToList());
+    level.Selection.Replace(BoxOf(level, order.Ref));
+
+    // When
+    level.HideEverythingElseCommand.Execute(null);
+
+    // Then
+    Assert.Equal(new[] { "Order" }, level.Boxes.Select(box => box.Name));
+    Assert.Contains(level.HiddenBoxes, box => box.Name == "Cart");
+  }
+
+  [Fact]
+  public void HideEverythingElse_WithNoPlanOpen_CanRun()
+  {
+    // Given
+    CodeLevelViewModel level = NewLevel(OpenSystemWithTypesAndAPackage(isPlanOpen: false), ApiScope);
+
+    // When
+    level.Selection.Replace(BoxOf(level, RootRef));
+
+    // Then
+    Assert.True(level.HideEverythingElseCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public void ShowAllHidden_AfterHideEverythingElse_BringsEveryBoxBack()
+  {
+    // Given
+    CodeLevelViewModel level = NewLevel(OpenSystemWithTypesAndAPackage(isPlanOpen: false), ApiScope);
+    level.Selection.Replace(BoxOf(level, RootRef));
+    level.HideEverythingElseCommand.Execute(null);
+
+    // When
+    level.ShowAllHiddenCommand.Execute(null);
+
+    // Then
+    Assert.Equal(new[] { "Json", "Order", "Other", "Root", "Stripe" }, level.Boxes.Select(box => box.Name).Order());
+  }
+
+  [Fact]
+  public void BoxMenu_OnAType_HasHideEverythingElse_AfterHide()
+  {
+    // Given
+    CodeLevelViewModel level = NewLevel(OpenSystemWithTypesAndAPackage(isPlanOpen: false), ApiScope);
+
+    // When
+    level.Selection.Replace(BoxOf(level, RootRef));
+
+    // Then
+    List<string> headers = level.BoxMenuItems.Select(item => item.Header).ToList();
+    Assert.Equal(headers.IndexOf(MapText.Hide) + 1, headers.IndexOf(MapText.HideEverythingElse));
+  }
+
+  [Fact]
+  public void SelectionMenu_WithSeveralSelected_HasHideEverythingElse()
+  {
+    // Given
+    CodeLevelViewModel level = NewLevel(OpenSystemWithTypesAndAPackage(isPlanOpen: false), ApiScope);
+
+    // When
+    level.Selection.Replace(KeysOf(RootRef, OtherRef), Array.Empty<MapLineViewModel>());
+
+    // Then
+    Assert.Contains(level.BoxMenuItems, item => item.Header == MapText.HideEverythingElse);
+  }
+
+  [Fact]
+  public void BoxMenu_OnAPackage_HasNoHideEverythingElse()
+  {
+    // Given
+    CodeLevelViewModel level = NewLevel(OpenSystemWithTypesAndAPackage(isPlanOpen: false), ApiScope);
+
+    // When
+    level.Selection.Replace(BoxOf(level, JsonRef));
+
+    // Then
+    Assert.DoesNotContain(level.BoxMenuItems, item => item.Header == MapText.HideEverythingElse);
+  }
+
+  private static readonly CodeBoxRef SaveRef = CodeBoxRef.ForNode(Api, CodeKey.Parse("M:Shop.Order.Save"));
+  private static readonly CodeBoxRef OtherRef = CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Other"));
+  private static readonly CodeBoxRef JsonRef = CodeBoxRef.ForOwner(CodeOwnerRef.ForPackage("json@1.0.0"));
+  private static readonly CodeBoxRef StripeRef = CodeBoxRef.ForOwner(CodeOwnerRef.ForPackage("stripe@45.0.0"));
+
+  // The Api level shows the Order type open with its Save() member, the Root and Other types,
+  // and the Json and Stripe packages, with or without a plan open.
+  private static FakeOpenSystem OpenSystemWithTypesAndAPackage(bool isPlanOpen)
+  {
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    if (isPlanOpen)
+    {
+      OpenAPlan(openSystem);
+    }
+
+    CodeBoxDto save = Box("M:Shop.Order.Save", "Save()", "«method»", CodeNodeKind.Member);
+    CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type) with { IsExpanded = true, Children = new[] { save } };
+    CodeBoxDto root = Box("T:Shop.Root", "Root", "«class»", CodeNodeKind.Type);
+    CodeBoxDto other = Box("T:Shop.Other", "Other", "«class»", CodeNodeKind.Type);
+    CodeBoxDto json = PackageBox(JsonRef, "Json");
+    CodeBoxDto stripe = PackageBox(StripeRef, "Stripe");
+    openSystem.ScriptCodeMap(ApiScope, MapOf(order, root, other, json, stripe));
+    return openSystem;
+  }
+
+  private static CodeBoxDto PackageBox(CodeBoxRef package, string name)
+  {
+    return new CodeBoxDto(package, name, "«package»", null, CodeOwnership.External, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+  }
+
+  private static MapBoxViewModel BoxOf(CodeLevelViewModel level, CodeBoxRef node) => level.Boxes.Single(box => box.Node == node);
+
+  private static string[] KeysOf(params CodeBoxRef[] nodes) => nodes.Select(MapBoxViewModel.KeyOf).ToArray();
+
+  private static readonly CodeBoxRef OrderRef = CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Order"));
+  private static readonly CodeBoxRef RootRef = CodeBoxRef.ForNode(Api, CodeKey.Parse("T:Shop.Root"));
+
+  // Under a plan, the Api level shows the Order and Root types, each closed unless it's expanded.
+  // Asked to open diffs, Core opens Order, which holds Save() with the given status.
+  private static FakeOpenSystem OpenSystemAnsweringOrderOpened(PlanStatusDto? saveStatus)
+  {
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    OpenAPlan(openSystem);
+    CodeBoxDto save = Box("M:Shop.Order.Save", "Save()", "«method»", CodeNodeKind.Member) with { PlanStatus = saveStatus };
+    openSystem.AnswerCodeMap(request =>
+    {
+      bool isOrderOpen = request.OpenDiffs is not null || request.Expanded.Contains(OrderRef);
+      bool isRootOpen = request.Expanded.Contains(RootRef);
+      CodeBoxDto order = Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type);
+      CodeBoxDto root = Box("T:Shop.Root", "Root", "«class»", CodeNodeKind.Type);
+      order = isOrderOpen ? order with { IsExpanded = true, Children = new[] { save } } : order;
+      root = isRootOpen ? root with { IsExpanded = true } : root;
+      CodeBoxRef[]? opened = request.OpenDiffs is null ? null : new[] { OrderRef };
+      return MapOf(order, root) with { OpenedDiffs = opened };
+    });
+    return openSystem;
   }
 
   private static void OpenAPlan(FakeOpenSystem openSystem)
