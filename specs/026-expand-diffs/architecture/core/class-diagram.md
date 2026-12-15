@@ -7,14 +7,15 @@ classDiagram
   class DiffOpeningRequest { <<NEW>> +StartingBoxes }
   class CodeMapDto { +Boxes +Lines +Path +OpenedDiffs NEW }
   class OpenSystemApi { +CodeMapFor() CHANGED  runs DiffOpening for OpenDiffs }
-  class CodeMapMapper { +ToQuery() +ToDto() CHANGED  maps OpenedDiffs }
+  class CodeMapMapper { +ToQuery() +ToDto() CHANGED  maps OpenedDiffs, CallStack NEW }
   class DiffOpening {
     <<NEW, Planning>>
     +Open(shown, index, query, planned, starting) DiffOpeningResult
     -ClosedDiffBoxes(map, reached)
     -IsDiffItem(item) NEW  isDiff for the trace
+    -CallStackOf(map, reached) NEW  boxes holding a reached item
   }
-  class DiffOpeningResult { <<NEW>> +Map +Opened }
+  class DiffOpeningResult { <<NEW>> +Map +Opened +CallStack NEW }
   class ConnectionTrace {
     <<NEW, CodeMaps>>
     +From(shown, index, starting, grouping, isDiff) ReachedItems CHANGED
@@ -66,6 +67,13 @@ classDiagram
 - **`DiffOpening.IsDiffItem(item)`** [NEW]: `DiffFocus.IsDiff(planned.StatusOf(ref))`, where the
   ref is `PlanItemRef.ForCode` (the node's kind from `CodeIndex.NodeOf`) for a node, and
   `PlanItemRef.ForBuildUnit` for a build unit. Passed to the trace as `isDiff`.
+- **`DiffOpening.CallStackOf(map, reached)`** [NEW after Q21–Q23]: every box of the last map, at
+  any depth, that `ReachedItems.Holds`, outermost first. `Open` returns it as
+  `DiffOpeningResult.CallStack` (empty with no starting boxes), and `OpenSystemApi` passes it to the
+  mapper as `CodeMapDto.CallStack`, next to `OpenedDiffs`. The trace is unchanged: the reached
+  items are already every item on a kept branch, plus the starting boxes' own items and contents
+  (Q6), so the boxes holding them are the call stack the desktop brings back. A box the View
+  toggles leave off isn't on the map, so it never comes back (Q23).
 - **`ReachedItems.Holds(box)`**: a node box holds it when the box's node is reached or is an
   ancestor of a reached node (`CodeIndex.AncestorsOf`, in the grouping); a build unit's or
   package's box when it's reached or owns a reached node; a component's context box or a package

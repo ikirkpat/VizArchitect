@@ -109,3 +109,36 @@ The text above is already in the docs. These replace the parts of it that descri
   branch from it: links followed one way, down or up, any number of steps, through hidden and
   unchanged boxes, up to the last diff on the branch; a box that isn't a diff finds the diffs
   connected to it the same way;".
+
+## After the feedback that From Here brings back hidden boxes (Q21–Q23)
+
+The text above is already in the docs. These add to it.
+
+### `modules/VizArchitect.Core.Api.md`
+
+- **Code maps (lines 100–103).** After "(`CodeMapDto.OpenedDiffs`)" add "and, with starting boxes,
+  the boxes on the map that are or hold a reached item (`CodeMapDto.CallStack`, empty without
+  starting boxes), which the desktop brings back when hidden".
+
+### `modules/VizArchitect.Core.md`
+
+- **Planning (lines 186–190).** Replace "giving the last map and the boxes it opened
+  (`DiffOpeningResult`)" with "giving the last map, the boxes it opened, and the boxes on it that
+  hold a reached item (`DiffOpeningResult.CallStack`)".
+
+### `components/vizarchitect-app-desktop/conventions.md`
+
+- **Right-click menus (lines 220–225).** After "a box that isn't a diff finds the diffs connected
+  to it the same way;" add "hidden boxes on those branches come back first (out of Hide's list,
+  with their other contents hidden in their place, and out of Show Only Diffs and Show Removed;
+  not out of Primarily Nodes or the View toggles);".
+- **Levels and Core (lines 525–528).** After "names them in `OpenedDiffs`," add "names the boxes
+  on the call stack in `CallStack`, which the level brings back first (`HiddenCallStack`),".
+
+### `components/vizarchitect-app-desktop/components.md`
+
+- **`MapLevelViewModel` row (line 298).** After "keep the opened boxes `DiffOpenings.KeptOf` finds
+  shown with something shown inside" add "after bringing back the hidden boxes Core names in
+  `CallStack` (`HiddenCallStack.BroughtBack`, applied to the hiding sets by `ApplyBroughtBack`)".
+- **`ComponentLevelViewModel` row (line 313).** Replace "`StartingRefOf` names an own build unit by
+  its ID." with "`BoxRefOf` names an own build unit by its ID."

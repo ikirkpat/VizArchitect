@@ -20,6 +20,10 @@ CodeMapRequest + OpenDiffs DiffOpeningRequest? = null
                  reached), as if added to Expanded (and taken out of Collapsed)
 CodeMapDto     + OpenedDiffs IReadOnlyList<CodeBoxRef>? = null
                  the boxes OpenDiffs opened, outermost first; null when OpenDiffs wasn't asked
+               + CallStack IReadOnlyList<CodeBoxRef>? = null   [NEW after Q21–Q23]
+                 the boxes on the answered map, at any depth, that are or hold an item reached
+                 from the starting boxes; empty with no starting boxes; null when OpenDiffs
+                 wasn't asked
 errors         + DomainRuleException when OpenDiffs is asked with no plan open
 (other fields, the scope rules and the other errors unchanged)
 ```

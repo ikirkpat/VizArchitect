@@ -6,17 +6,17 @@ flowchart LR
   subgraph Desktop[VizArchitect.App.Desktop CHANGED]
     VMenu[View → Diffs → Expand Diffs NEW]
     BMenu[box menu, one or several selected: Expand Diffs From Here NEW, Hide Everything Else NEW]
-    Level[MapLevelViewModel: asks Core to open diffs, keeps what's shown, fits; hides everything else CHANGED]
-    Keep[DiffOpenings, EverythingElse NEW pure helpers]
+    Level[MapLevelViewModel: asks Core to open diffs, brings back the hidden call stack, keeps what's shown, fits; hides everything else CHANGED]
+    Keep[DiffOpenings, EverythingElse, HiddenCallStack NEW pure helpers]
   end
   subgraph Api[VizArchitect.Core.Api CHANGED]
     Req[CodeMapRequest + OpenDiffs CHANGED]
     Open[DiffOpeningRequest NEW]
-    Dto[CodeMapDto + OpenedDiffs CHANGED]
+    Dto[CodeMapDto + OpenedDiffs, CallStack CHANGED]
   end
   subgraph Core[VizArchitect.Core CHANGED]
     Api2[OpenSystemApi.CodeMapFor CHANGED]
-    Opening[Planning/DiffOpening NEW: open, rebuild, repeat]
+    Opening[Planning/DiffOpening NEW: open, rebuild, repeat; names the call stack]
     Trace[CodeMaps/ConnectionTrace NEW: branches, cut after the last diff]
     Index[CodeMaps/CodeIndex + links by node CHANGED]
     Builder[CodeMapBuilder unchanged]
@@ -45,6 +45,16 @@ No new services, projects, data stores or test projects. Nothing is saved.
   inside it is shown (request 2.1.3). Kept boxes join the level's open list. If it dropped none,
   the map Core sent is applied as is; otherwise the level reloads normally. Then the map fits the
   level (2.6, 5.3).
+- **Bringing back the call stack (5.1.5, Q21–Q23).** With starting boxes, Core also answers
+  `CallStack`: the boxes on the opened map that are or hold a reached item (every item on a kept
+  branch, and the starting boxes' own items and contents, Q6). Before it drops anything, the
+  desktop's `HiddenCallStack` brings those boxes back: out of Hide's list (with each of their
+  children that isn't on the call stack put into Hide's list in their place, so siblings stay
+  hidden), into the Show Only Diffs brought-back set (unless only Primarily Nodes hides it), and
+  into the Show Removed brought-back set. Boxes the View toggles leave off are never on Core's map,
+  so they stay off. Then `KeptOf` runs over the hiding as it will be, so the brought-back diff boxes
+  stay open. This keeps D1's split: Core traces and opens, the desktop owns hiding. A box that
+  comes back but isn't a diff stays closed, as it was.
 - **Same as opening by hand.** Core opens with `CodeMapBuilder` and the request's View toggles, so
   each box shows what it would if opened by hand, and boxes the toggles leave off are never seen.
   Members can't open; method flows aren't touched (2.1.1). Nothing is closed: the open list only
@@ -79,6 +89,12 @@ No new services, projects, data stores or test projects. Nothing is saved.
 - **Read only.** All three only read and change screen state, so they work while another app holds
   the edit lock.
 - **Command-line app.** Unchanged (request 11).
+
+**Revised after the request's feedback that From Here brings back hidden boxes (Q21–Q23, added
+after implementation).** Core adds `CodeMapDto.CallStack` (from `DiffOpening.CallStackOf`); the
+desktop adds `HiddenCallStack`, `BroughtBackBoxes`, two `LevelHiding` members, `BoxRefOf` and
+`ApplyBroughtBack`, and runs `KeptOf` over the hiding after bringing back. D1 stands: the earlier
+"the desktop drops hidden boxes" now applies after the call stack is brought back.
 
 ## Actions and their flows
 
@@ -118,3 +134,11 @@ desktop or decision change. Checked again: the From Here flows and the Core clas
 new trace (C1, C2); the doc changes now also replace the trace text already in the Core module doc
 and the desktop conventions (C4); passing a status function follows `LineTally`'s precedent, so
 it's not a decision (C5, C6).
+
+**Checked again after Q21–Q23.** The From Here, focus and Core read flows show the bring-back
+(C1); the Core and desktop class diagrams show `CallStack`, `HiddenCallStack`, `BroughtBackBoxes`
+and the `LevelHiding` members (C2); `CallStack` is in the API contract and the Core read flow (C3);
+the doc changes add the `CallStack` field, `DiffOpening`'s new output and the desktop's
+bring-back text (C4). Answering a list on `CodeMapDto` follows `OpenedDiffs` and the Core.Api doc's
+screen-only read flags, and the hiding sets stay the level's own, as the desktop conventions ask;
+with D1 standing there's one valid way, so no new decision (C5, C6).

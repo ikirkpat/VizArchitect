@@ -311,6 +311,81 @@ Paths as in the header. Diff items in `ConnectionTraceTests` are given as a set;
     Performance: 14 pass, including both Expand Diffs timings (T016, T061); the same 5 as T105
     stop at setup because `MIREAD_SOURCE` isn't set.
 
+## Phase 10: A2 revised: Expand Diffs From Here brings back the hidden call stack (request 5.1.5, 5.2, 9, 10, Q21–Q23)
+
+Added after Phase 9 was built, when the request changed (feedback on the first build: with a test
+method selected, Hide Everything Else, then Expand Diffs From Here showed nothing). See the
+"Revised after the request's feedback that From Here brings back hidden boxes" note in
+[system-architecture.md](architecture/system-architecture.md).
+
+**Goal:** Core answers `CodeMapDto.CallStack` (the boxes on the opened map that are or hold a
+reached item). Before keeping the opened boxes, the level brings back the hidden ones among them:
+out of Hide's list (their children off the call stack go into Hide's list in their place), out of
+Show Only Diffs (unless only Primarily Nodes hides them) and out of Show Removed. Then `KeptOf` runs
+over the hiding as it will be. View → Expand Diffs still brings nothing back.
+**Tested on its own:** `DiffOpeningTests` and `OpenSystemApiPlanTests` (`CallStack`),
+`LevelHidingTests`, `HiddenCallStackTests`, the From Here cases in `CodeLevelViewModelTests` and
+`ComponentLevelViewModelTests`, and `ExpandDiffsTests` (headless UI). Needs Phase 9.
+
+Suites (from their When to use): **unit** (logic in `DiffOpening`, the mapper, `LevelHiding`,
+`HiddenCallStack` and the level view models), **headless UI** (what the map shows changes: hidden
+boxes come back; the UI tests' fake answers `CallStack`, so they see the desktop's part),
+**performance** (one more pass over the opened map; T061 already times this read, re-run as a
+guard). No integration or release test: nothing reads the disk or adds a dependency.
+
+Paths as in the header.
+
+### Core: naming the call stack
+
+- [ ] T125 [A2] RED (unit): `CoreTests/Planning/DiffOpeningTests.cs` `Open_WithAStartingMember_NamesTheBoxesHoldingAReachedItem_AsTheCallStack`: `SystemWithApiCode` with Run calls Save; plan `Describes(SaveMember)`; query on `ShopNamespace`; start from `RunMember`. Assert `CallStack` contains `RunMember`, `RootType`, `SaveMember` and `OrderType`, and not `LineType`. Fails today: `DiffOpeningResult` has no `CallStack`, so the test doesn't compile.
+- [ ] T126 [P] [A2] RED (unit): `DiffOpeningTests.Open_WithNoStartingBoxes_HasAnEmptyCallStack`: plan `Describes(SaveMember)`, no starting boxes. Assert `CallStack` is empty (View → Expand Diffs brings nothing back). Fails today: no `CallStack`.
+- [ ] T127 [P] [A2] RED (unit): `DiffOpeningTests.Open_WithAStartingMember_PutsTheClosedHolderOfAnUnchangedMiddleStepOnTheCallStack`: Run calls Save, Save calls Total; plan `Describes(TotalMember)` only; start from `RunMember`. Assert `CallStack` contains `OrderType` (closed, holding the unchanged Save) and `LineType`, and not `SaveMember` (not on the map, since Order isn't a diff and stays closed) (Q22). Fails today: no `CallStack`.
+- [ ] T128 [A2] GREEN: In `Core/Planning/DiffOpeningResult.cs` add `IReadOnlyList<CodeBoxKey> CallStack`. In `Core/Planning/DiffOpening.cs`, keep the `ReachedItems` the trace gives (none with no starting boxes) and add `private static List<CodeBoxKey> CallStackOf(CodeMap map, ReachedItems? reached)`: every box of the last map, any depth, outermost first, that `reached.Holds`; empty when `reached` is null. `Open` returns it.
+- [ ] T129 [A2] RED (unit): `CoreTests/ApiAdapters/OpenSystemApiPlanTests.cs` `CodeMapFor_WithOpenDiffsFromAStartingBox_AnswersTheCallStack` (the same setup as `CodeMapFor_WithOpenDiffsFromAStartingBox_OpensOnlyTheReachedDiffs`; assert `CallStack` holds the starting box's ref and the opened Order's ref), plus `CodeMapFor_WithOpenDiffsAndNoStartingBoxes_AnswersAnEmptyCallStack` and `CodeMapFor_WithoutOpenDiffs_AnswersNoCallStack` (null). Fails today: `CodeMapDto` has no `CallStack`.
+- [ ] T130 [A2] GREEN: In `Api/CodeMapDto.cs` add `IReadOnlyList<CodeBoxRef>? CallStack = null` after `OpenedDiffs`, with a param doc. In `Core/ApiAdapters/` (`OpenSystemApi.CodeMapFor` and `CodeMapMapper`), map `DiffOpeningResult.CallStack` the way `Opened` is mapped to `OpenedDiffs`; null when `OpenDiffs` wasn't asked. Update `CodeMapRequest.OpenDiffs`'s doc to name `CallStack` too.
+- [ ] T131 [A2] REFACTOR: `DiffOpening`: the trace runs once and feeds both `ToOpen` and `CallStackOf` (no second trace); doc comments on `DiffOpening`, `DiffOpeningResult` and `CodeMapDto` name the call stack. Re-run `DiffOpeningTests`, `ConnectionTraceTests`, `OpenSystemApi*Tests`.
+
+### Desktop: which hidden boxes come back
+
+- [ ] T132 [A2] RED (unit): new `DesktopTests/ViewModels/LevelHidingTests.cs`: `IsHiddenByDiffsOnlyItself_ForABoxOutsideOnlyWithPrimarilyNodes_IsFalse`; `IsHiddenByDiffsOnlyItself_ForABoxOutsideWithoutPrimarilyNodes_IsTrue`; `IsHiddenByDiffsOnlyItself_ForABoxBroughtBackByHand_IsFalse`; `With_TakesTheUnhiddenKeysOutOfHidesList_AndPutsTheNewlyHiddenIn`; `With_BringsBackTheDiffsOnlyAndRemovedKeys`. Fails today: `IsHiddenByDiffsOnlyItself`, `With` and `BroughtBackBoxes` don't exist.
+- [ ] T133 [A2] GREEN: `Desktop/ViewModels/BroughtBackBoxes.cs` (sealed record: `UnhiddenKeys`, `DiffsOnlyKeys`, `RemovedKeys` as `IReadOnlySet<string>`, `NewlyHidden` as `IReadOnlyList<MapBoxViewModel>`, `IsEmpty`, and a static `None`). In `Desktop/ViewModels/LevelHiding.cs` add `IsHiddenByDiffsOnlyItself(box)` (Show Only Diffs on, not in `shownByHand`, `DiffMarks.IsOutside(false, isShowingRemoved)`) and `With(BroughtBackBoxes)` (a new rule, same settings, hidden keys minus `UnhiddenKeys` plus `NewlyHidden`'s keys, `shownByHand` plus `DiffsOnlyKeys`, `shownRemovedByHand` plus `RemovedKeys`; the given sets aren't changed).
+- [ ] T134 [A2] RED (unit): new `DesktopTests/ViewModels/HiddenCallStackTests.cs`, over hand-built `MapBoxViewModel` trees (namespace > types > members) and a `LevelHiding`, with `refOf = box => box.Node`:
+  - `BroughtBack_AHiddenBoxOnTheCallStack_IsUnhidden_AndItsChildrenOffTheCallStackHidden` (5.1.5.1, 5.1.5.3);
+  - `BroughtBack_GoesDownThroughTheCallStackInsideABroughtBackBox_HidingEachOnesOtherChildren`;
+  - `BroughtBack_AHiddenBoxOffTheCallStack_StaysHidden`;
+  - `BroughtBack_AShownBoxOnTheCallStack_LeavesItsChildrenShown` (additive: nothing already shown is hidden);
+  - `BroughtBack_ABoxShowOnlyDiffsHides_IsBroughtBackFromIt`;
+  - `BroughtBack_ABoxOnlyPrimarilyNodesHides_StaysOff` (Q23);
+  - `BroughtBack_ARemovedBoxShowRemovedHides_IsBroughtBackFromIt`;
+  - `BroughtBack_WithAnEmptyCallStack_IsEmpty`.
+  Fails today: `HiddenCallStack` doesn't exist.
+- [ ] T135 [A2] GREEN: `Desktop/ViewModels/HiddenCallStack.cs`, static, `BroughtBack(IReadOnlyList<MapBoxViewModel> boxes, IReadOnlyCollection<CodeBoxRef> callStack, Func<MapBoxViewModel, CodeBoxRef?> refOf, LevelHiding hiding)` as [desktop/class-diagram.md](architecture/desktop/class-diagram.md) describes: walk from the top only into boxes on the call stack; Hide's list → `UnhiddenKeys`, and inside such a box (at any depth along the call stack) each child off the call stack → `NewlyHidden`; Show Only Diffs (`IsHiddenByDiffsOnly` and `IsHiddenByDiffsOnlyItself`) → `DiffsOnlyKeys`; Show Removed → `RemovedKeys`. Needs `LevelHiding.IsHiddenByHide(box)` or the hidden-keys check exposed; add it as a public member if so.
+- [ ] T136 [A2] REFACTOR: `HiddenCallStack`, `BroughtBackBoxes`, `LevelHiding`: one short method per rule, doc comments cite 5.1.5 and Q23, no logic in parameter lists. Re-run `LevelHidingTests`, `HiddenCallStackTests`, `DiffOpeningsTests`.
+
+### Desktop: the level brings them back
+
+- [ ] T137 [A2] RED (unit): `DesktopTests/ViewModels/CodeLevelViewModelTests.cs` `ExpandDiffsFromHere_BringsBackAHiddenBoxOnTheCallStack_AndKeepsItOpen`: like `OpenSystemAnsweringOrderOpened`, but the answer to an `OpenDiffs` read with starting boxes also gives `CallStack = { RootRef, the Run member's ref, OrderRef, the Save member's ref }`; hide Order with Hide; select Root's Run (or Root) and run `ExpandDiffsFromHereCommand`. Assert Order isn't in `HiddenBoxes`, is in `AllBoxes`, and `Expanded` contains `OrderRef`. Fails today: the level ignores `CallStack`, and `KeptOf` drops Order because it's hidden.
+- [ ] T138 [P] [A2] RED (unit): `CodeLevelViewModelTests.ExpandDiffsFromHere_HidesTheChildrenOffTheCallStack_OfABroughtBackBox`: Order holds Save and an unchanged `Load()`; `CallStack` names Order and Save only; Order hidden. Assert `HiddenBoxes` holds `Load()`'s key and not Order's. Fails today: Order stays hidden.
+- [ ] T139 [P] [A2] RED (unit): `CodeLevelViewModelTests.ExpandDiffs_FromTheViewMenu_BringsNothingBack`, guard test: the answer gives `CallStack` empty; a hidden Order stays in `HiddenBoxes`. Passes today; guards 5.2's "the View menu Expand Diffs never brings a hidden box back".
+- [ ] T140 [P] [A2] RED (unit): `DesktopTests/ViewModels/ComponentLevelViewModelTests.cs` `ExpandDiffsFromHere_BringsBackAHiddenBuildUnitOnTheCallStack`: an own build unit's box (named by its ID, with no code box ref), hidden with Hide; the answer's `CallStack` names it by `CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(...))`. Assert it isn't in `HiddenBoxes` afterwards. Fails today: nothing is brought back.
+- [ ] T141 [A2] GREEN: In `Desktop/ViewModels/MapLevelViewModel.cs`: add `protected virtual CodeBoxRef? BoxRefOf(MapBoxViewModel box)` (`box.Node`), and make `StartingRefOf` use it; override it in `ComponentLevelViewModel` (an own build unit's ref from its ID, as `StartingRefOf` did there, which then goes). In `ReadKeptDiffs`, compute `BroughtBackBoxes broughtBack = HiddenCallStack.BroughtBack(boxes, map.CallStack ?? [], BoxRefOf, hiding)` and run `KeptOf` with `hiding.With(broughtBack).IsHidden`; carry `broughtBack` in `KeptDiffs`. In `ApplyKeptDiffs`, before adding kept boxes, call a new `ApplyBroughtBack(broughtBack)`: remove `UnhiddenKeys` from `hidden`, add `DiffsOnlyKeys` to `shownByHand` and `RemovedKeys` to `shownRemovedByHand`, `AddToHidden` each `NewlyHidden` box, then `NotifyHiddenBoxesChanged()` when not empty. The map read or reload that follows applies the sets.
+- [ ] T142 [A2] REFACTOR: `MapLevelViewModel`'s open-diffs methods stay short (read, bring back, keep, apply); no duplicate hiding logic beside `LevelHiding`. Re-run `CodeLevelViewModelTests`, `ComponentLevelViewModelTests`, `MapLevelViewModel*Tests`.
+
+### Headless UI: the map shows the call stack
+
+- [ ] T143 [A2] RED (headless UI): `UiTests/ExpandDiffsTests.cs` `HideEverythingElse_OnAMember_ThenExpandDiffsFromHere_BringsBackTheChangedBoxesOnItsCallStack` (the reported case): open Shop and Root, select Run only, Hide Everything Else (hides Order and Invoice), then Expand Diffs From Here on Run. Change `MapFor` so a read starting from Run also answers `CallStack = { Shop, Root, Run, Order, Save }`. Assert Order and Save are laid out, and Invoice isn't and is still in `HiddenBoxes`. Fails today: Order stays hidden, so Save isn't laid out.
+- [ ] T144 [A2] RED (headless UI), guard test: re-run the rest of `ExpandDiffsTests` (`HideEverythingElse_ThenExpandDiffsFromHere_OpensOnlyTheChangedBoxesInTheSelection` keeps Invoice hidden, since Invoice is off the call stack). They should pass unchanged after `MapFor` answers `CallStack`; if one fails, fix only the fake's answer and say so under this task.
+- [ ] T145 [A4] RED (headless UI), guard test: the focus flow (request 10) is T143's scenario; no separate test. Re-run T099–T100's tests and confirm they pass.
+
+### Guards and polish for the revision
+
+- [ ] T146 Performance guard: re-run T061 (`MapActionTimingTests.CodeMapFor_OpeningDiffsFromABuildUnitOfTheCoreComponent_TakesASecondAtMost`) and T016 in Release. If over `MapActionTarget`, have `CallStackOf` walk only into boxes `Holds` says yes to, then run it again.
+- [ ] T147 [P] Apply the `modules/VizArchitect.Core.Api.md` change under "After the feedback that From Here brings back hidden boxes" in [doc-changes.md](architecture/doc-changes.md).
+- [ ] T148 [P] Apply the `modules/VizArchitect.Core.md` change under that heading.
+- [ ] T149 [P] Apply the `components/vizarchitect-app-desktop/conventions.md` changes under that heading.
+- [ ] T150 [P] Apply the `components/vizarchitect-app-desktop/components.md` changes under that heading.
+- [ ] T151 Run `dotnet test VizArchitect.sln` and the performance suite in Release; all pass (apart from the known failures recorded under T105 and T124, if they still fail on a clean tree).
+
 ## Dependencies
 
 ```mermaid
@@ -327,10 +402,15 @@ flowchart LR
   A4 --> P
   A2 --> A2R[A2 revised: branches]
   A2R --> P2[Revision polish]
+  A2R --> A2B[A2 revised: bring back the call stack]
+  A2B --> P3[Bring-back polish]
 ```
 
 - A2 builds on A1's open-diffs read and `OpenDiffs` command.
 - A2 revised (Phase 9) changes only A2's Core trace. T117 and T118 land together.
+- A2 bring-back (Phase 10) needs Phase 9's trace. The Core block (T125–T131) and the desktop
+  helpers (T132–T136) are independent; the level tasks (T137–T142) need both, and the UI test
+  (T143) needs T141.
 - A3 needs only `MapBoxViewModel.IsSystemCode` (T067–T069). Do those first and A3 can run beside A1
   and A2.
 
@@ -345,6 +425,8 @@ flowchart LR
 - **Polish:** T101–T104, four different docs.
 - **A2 revised:** T107–T113 (separate tests in one file) can be written together, and beside
   T114–T116; T122 and T123 are different docs.
+- **A2 bring-back:** the Core block (T125–T131) beside `LevelHidingTests` and
+  `HiddenCallStackTests` (T132–T136); T138–T140 together; T147–T150, four different docs.
 
 ## Implementation strategy
 
@@ -358,6 +440,9 @@ flowchart LR
 6. **A2 revised (Phase 9):** the trace tests first (T106–T113), then the opening tests
    (T114–T116), then T117 and T118 together. That's the smallest useful increment: From Here
    follows branches end to end. Then the guards, the docs and the full run.
+7. **A2 bring-back (Phase 10):** Core's `CallStack` first (T125–T131), then the desktop helpers
+   (T132–T136), then the level (T137–T142). That's the smallest useful increment: the reported
+   case works. Then the UI tests, the timing guard, the docs and the full run.
 
 ## Summary
 
@@ -372,7 +457,9 @@ flowchart LR
 | Polish | 5 (T101–T105) |
 | A2 revised: branches | 16 (T106–T121) |
 | Revision polish | 3 (T122–T124) |
-| **Total** | **124** |
+| A2 revised: bring back the call stack | 21 (T125–T145) |
+| Bring-back guards and polish | 6 (T146–T151) |
+| **Total** | **151** |
 
 Every suite has a When to use section; none is missing or `TBD`.
 
@@ -411,3 +498,26 @@ Checked again for Phase 9 (the request's non-diff tweak, Q17–Q20), after build
 Fixed while checking: the guard tests T112 and T113 fail at first only because the new parameter
 doesn't exist, so they say so (C4). Dropped a planned headless UI test, since it could only test
 the fake (C5).
+
+Checked for Phase 10 (the request's feedback that From Here brings back hidden boxes, Q21–Q23):
+
+- [x] C1 every action with a flow chart has a phase. The changed From Here, focus and Core read
+  flows are Phase 10 (the focus flow through T143 and T145).
+- [x] C2 every class, table, endpoint and chosen decision option in the design has a task:
+  `DiffOpeningResult.CallStack` and `DiffOpening.CallStackOf` (T128), `CodeMapDto.CallStack` and
+  its mapping (T130), `BroughtBackBoxes` and the `LevelHiding` members (T133), `HiddenCallStack`
+  (T135), `BoxRefOf`, `ApplyBroughtBack` and the changed `ReadKeptDiffs` / `ApplyKeptDiffs`
+  (T141), the doc changes (T147–T150). D1 stands, unchanged.
+- [x] C3 every task traces back to the design, a decision or an answered open question (Q21–Q23,
+  5.1.5, 5.2, 9, 10, and the revised design).
+- [x] C4 every change to behavior is covered test-first: T125–T127 before T128, T129 before T130,
+  T131 after; T132 before T133; T134 before T135, T136 after; T137, T138 and T140 before T141,
+  T142 after; T143 needs T141 and is a real RED until then. T139, T144 and T145 are marked guard
+  tests.
+- [x] C5 every change has a RED task in each test suite whose When to use calls for one, and
+  every RED task names its suite: unit (Core and desktop logic), headless UI (what the map shows,
+  T143–T145), performance (the existing T061 re-run as a guard, T146).
+
+Fixed while checking: T143 was first a unit test only; what the map shows changes, so it's a
+headless UI test, with the fake answering `CallStack` (C5). Added the View menu guard T139 for 5.2
+(C4).

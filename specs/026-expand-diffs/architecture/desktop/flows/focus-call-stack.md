@@ -9,7 +9,13 @@ flowchart TB
   Hide --> Expand[Expand Diffs From Here on the same boxes: see expand-diffs-from-here.md]
   subgraph Result
     Shown[selected boxes, their holders and contents stay; everything else hidden]
-    Opened[changed boxes among them open; the trace still runs through hidden boxes, but only shown boxes open]
+    Back[hidden boxes on the call stack come back, their off-stack children hidden in their place CHANGED]
+    Opened[changed boxes among them open]
   end
-  Expand --> Shown --> Opened
+  Expand --> Shown --> Back --> Opened
 ```
+
+The map then shows the call stack and nothing else (Q21). Example: a test method, then Hide
+Everything Else, then Expand Diffs From Here brings back the build unit, namespace, file and type
+holding the changed method it references (`EndpointTestSetupHelpers.SetupTestServerAndDB` in the
+reported case), each showing only what's on the call stack, and opens the changed ones.
