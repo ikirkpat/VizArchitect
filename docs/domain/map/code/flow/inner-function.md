@@ -1,7 +1,8 @@
 # Inner Function
 
 An inner function is a lambda, a local function or a query expression written inside a member's
-code. It's shown only in a [Method Flow](method-flow.md), as a member of the [Type](../type.md) it's
+code, or in TypeScript an arrow function or a function expression. A callback passed to an array
+iterating method isn't one; its [Loop](loop.md) holds its steps. It's shown only in a [Method Flow](method-flow.md), as a member of the [Type](../type.md) it's
 written in, named with its declaring [Member](../member.md) as a prefix, such as
 "Place › lambda 1", "Place › Measure" or "Place › query 1". Its own steps are read like a method's
 and fan out from it. The [Language Adapter](../../../adapters/language-adapter.md) finds it in the

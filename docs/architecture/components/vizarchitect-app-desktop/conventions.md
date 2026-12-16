@@ -358,7 +358,8 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
 
 #### Layers:
 1. **Startup** (`Program.cs`, `App.axaml.cs`) — starts Avalonia, makes the dependency injection
-   container for Core (`AddVizArchitectCore`) and the C# adapter (`AddCSharpCodeAdapter`), and
+   container for Core (`AddVizArchitectCore`) and the C# and TypeScript adapters
+   (`AddCSharpCodeAdapter` and `AddTypeScriptCodeAdapter`, before `AddVizArchitectCore`), and
    builds every other real object the app uses.
    It's the only place that chooses an implementation (Core, through `AddVizArchitectCore`; the
    Avalonia dialog service). It depends on every other layer.
@@ -389,8 +390,9 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
 #### Thematic Rules:
 
 - Product logic goes in `VizArchitect.Core`, behind `VizArchitect.Core.Api`. The app uses only
-  Core.Api and Domain.Common; its direct uses of Core and `VizArchitect.CodePort.Net` are
-  `AddVizArchitectCore` and `AddCSharpCodeAdapter` in startup. This
+  Core.Api and Domain.Common; its direct uses of Core, `VizArchitect.CodePort.Net` and
+  `VizArchitect.CodePort.TypeScript` are `AddVizArchitectCore`, `AddCSharpCodeAdapter` and
+  `AddTypeScriptCodeAdapter` in startup. This
   is a convention checked in review: Core's types are public. A view model checks only what a
   screen needs to decide (for example, whether a choice in a dialog makes sense), and leaves domain
   rules to Core, which throws `DomainRuleException`.

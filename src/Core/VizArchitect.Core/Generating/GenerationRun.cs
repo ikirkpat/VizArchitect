@@ -159,9 +159,16 @@ internal sealed class GenerationRun
     return CodeOwner.ForBuildUnit(key.ComponentId, key.Id);
   }
 
+  // The build unit a reported project path is: one with the same code path, or with a code path
+  // its own adapter says is the same project (a TypeScript folder and its package.json), already
+  // in the system or planned this run; otherwise a new one.
   private BuildUnitKey ExistingOrPlanned(CodePath codePath, WorkItem user)
   {
-    BuildUnit? existing = System.BuildUnitWithCodePath(codePath);
+    string reportedProject = ProjectOf(codePath, user.LanguageAdapterId);
+    BuildUnit? existing = System.BuildUnitWithCodePath(codePath)
+      ?? System.Components
+        .SelectMany(component => component.BuildUnits)
+        .FirstOrDefault(buildUnit => IsProject(buildUnit.CodePath, buildUnit.LanguageAdapterId, reportedProject));
     if (existing is not null)
     {
       BuildUnitKey existingKey = new BuildUnitKey(existing.ComponentId, existing.Id);
@@ -174,13 +181,38 @@ internal sealed class GenerationRun
       return existingKey;
     }
 
-    PlannedBuildUnit? alreadyPlanned = planned.FirstOrDefault(candidate => candidate.CodePath == codePath);
+    PlannedBuildUnit? alreadyPlanned = planned.FirstOrDefault(candidate => candidate.CodePath == codePath)
+      ?? planned.FirstOrDefault(candidate => IsProject(candidate.CodePath, candidate.LanguageAdapterId, reportedProject));
     if (alreadyPlanned is not null)
     {
       return new BuildUnitKey(alreadyPlanned.ComponentId, alreadyPlanned.Id);
     }
 
     return Plan(codePath, user);
+  }
+
+  private bool IsProject(CodePath? codePath, ItemId? adapterId, string project)
+  {
+    if (codePath is null)
+    {
+      return false;
+    }
+
+    return ProjectOf(codePath, adapterId) == project;
+  }
+
+  // The project a code path is, as its adapter sees it; the full path itself when it has no adapter
+  // or one this run doesn't know.
+  private string ProjectOf(CodePath codePath, ItemId? adapterId)
+  {
+    string fullPath = FullPathOf(codePath);
+    ICodeAdapter? adapter = adapters.FirstOrDefault(candidate => candidate.Id == adapterId);
+    if (adapter is null)
+    {
+      return fullPath;
+    }
+
+    return adapter.ProjectOf(fullPath);
   }
 
   private BuildUnitKey Plan(CodePath codePath, WorkItem user)

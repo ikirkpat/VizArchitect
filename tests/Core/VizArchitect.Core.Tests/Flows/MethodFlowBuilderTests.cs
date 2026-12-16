@@ -189,6 +189,31 @@ public class MethodFlowBuilderTests
   }
 
   [Fact]
+  public void Build_UseOfAnInterfaceMemberWithImplementsLinks_IsADecisionOverImplementations()
+  {
+    // Given
+    CodeNode module = new CodeNode(CodeKey.Parse("module:src/shapes.ts"), CodeNodeKind.Type, "«module»", "shapes", null, null);
+    CodeNode shape = new CodeNode(CodeKey.Parse("type:src/shapes.ts#Shape"), CodeNodeKind.Type, "«interface»", "Shape", module.Key, module.Key);
+    CodeNode area = Member("member:src/shapes.ts#Shape.area()", "area()", shape);
+    CodeNode square = new CodeNode(CodeKey.Parse("type:src/shapes.ts#Square"), CodeNodeKind.Type, "«class»", "Square", module.Key, module.Key);
+    CodeNode squareArea = Member("member:src/shapes.ts#Square.area()", "area()", square, FlowOf(FlowStep.ForExit("0", "return", 12)));
+    CodeNode circle = new CodeNode(CodeKey.Parse("type:src/shapes.ts#Circle"), CodeNodeKind.Type, "«class»", "Circle", module.Key, module.Key);
+    CodeNode circleArea = Member("member:src/shapes.ts#Circle.area()", "area()", circle, FlowOf(FlowStep.ForExit("0", "return", 18)));
+    CodeNode measure = Member("member:src/shapes.ts#measure(Shape)", "measure(Shape)", module, FlowOf(FlowStep.ForMemberUse("0", UseOf(area), 23)));
+    Integration[] links = { Implements(square, shape), Implements(circle, shape) };
+    SoftwareSystem system = SystemWithApiCode(links, module, shape, area, square, squareArea, circle, circleArea, measure);
+
+    // When
+    MethodFlowTree tree = Build(system, measure);
+
+    // Then
+    FlowTreeNode decision = Assert.Single(Assert.Single(tree.Root.Branches).Nodes);
+    Assert.Equal(FlowNodeKind.Decision, decision.Kind);
+    Assert.Equal(new CodeBoxKey(Api, area.Key), decision.Box);
+    Assert.Equal(new[] { "Circle", "Square" }, decision.Branches.Select(branch => branch.Label).Order(StringComparer.Ordinal));
+  }
+
+  [Fact]
   public void Build_InterfaceUse_IsAMemberUseStepDrawnAsADecision()
   {
     // Given

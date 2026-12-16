@@ -47,5 +47,6 @@ editor (`Launching/`). `App.axaml.cs` wires everything together by hand.
 | `VizArchitect.Core.Api` (separate module) | The interfaces and DTOs the app calls: `ISystemSessions`, `IOpenSystem`, `SystemDto` and the rest. |
 | `VizArchitect.CodePort` (separate module) | The language-neutral port Core reads code through: `ICodeAdapter` and the read result records. |
 | `VizArchitect.CodePort.Net` (separate module) | The C# adapter (Roslyn, MSBuild). The app references it only to call `AddCSharpCodeAdapter`. |
+| `VizArchitect.CodePort.TypeScript` (separate module) | The TypeScript adapter (a Node.js reader with its own bundled TypeScript compiler). The app references it only to call `AddTypeScriptCodeAdapter`. |
 | `VizArchitect.Domain.Common` (separate module) | The value types and errors shared across the boundary: `ItemId`, `CodePath`, `CodeLocationSource`, `DomainRuleException`, `SystemFolderException`. |
 | `VizArchitect.Core` (separate module) | Implements Core.Api: systems, components, build units, domain rules, unsaved changes, and reading and writing the system folder and the machine settings file. The app references it only to call `AddVizArchitectCore`. |

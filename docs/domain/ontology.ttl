@@ -78,6 +78,11 @@
     rdfs:label "Member" ;
     rdfs:comment "Something public or internal inside a type, such as a method, property, field, constructor, event, indexer, operator or enum value, which can call and be called and has nothing below it on the map, though a method, property with code or operator can be scoped into to see its method flow." .
 
+:Module a owl:Class ;
+    rdfs:subClassOf :Type ;
+    rdfs:label "Module" ;
+    rdfs:comment "A TypeScript file that exports anything, shown as a «module» type named after the file, holding its exported functions and constants as members and its exported types inside it." .
+
 :Namespace a owl:Class ;
     rdfs:label "Namespace" ;
     rdfs:comment "A logical group of types that a build unit's code declares, which can hold other namespaces, shown when the map is grouped by namespace." .
@@ -316,6 +321,11 @@
     rdfs:domain :CodeFile ;
     rdfs:range :Type .
 
+:codeFileHoldsModule a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :CodeFile ;
+    rdfs:range :Module .
+
 :codeFolderHasCodeFiles a owl:ObjectProperty ;
     rdfs:label "has many" ;
     rdfs:domain :CodeFolder ;
@@ -500,6 +510,11 @@
     rdfs:label "finds" ;
     rdfs:domain :LanguageAdapter ;
     rdfs:range :MemberUse .
+
+:findsModules a owl:ObjectProperty ;
+    rdfs:label "finds" ;
+    rdfs:domain :LanguageAdapter ;
+    rdfs:range :Module .
 
 :findsNamespaces a owl:ObjectProperty ;
     rdfs:label "finds" ;
@@ -810,6 +825,11 @@
     rdfs:label "has many" ;
     rdfs:domain :MethodFlow ;
     rdfs:range :TryBlock .
+
+:moduleHoldsTypes a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Module ;
+    rdfs:range :Type .
 
 :namespaceHasNamespaces a owl:ObjectProperty ;
     rdfs:label "has many" ;

@@ -14,9 +14,10 @@ works against real files:
 2. **The exact file layout on disk.** A saved system folder has its system file, `<system-id>.vas`, at its root and one
    `components/<component-id>.json` file per component. Other tools and people read these files,
    so their names, places, and contents are checked directly, not only through the store.
-3. **Reading real code.** The C# adapter (`VizArchitect.CodePort.Net`) reads the right public
-   nodes, both parents, calls (including through hidden members), inheritance, project references
-   and touched package nodes from a real project.
+3. **Reading real code.** The C# adapter (`VizArchitect.CodePort.Net`) and the TypeScript adapter
+   (`VizArchitect.CodePort.TypeScript`) read the right public nodes, both parents, calls
+   (including through hidden members), inheritance, project references, touched package nodes
+   and method flows from a real project.
 
 These tests are not for domain rules or view models — those belong in
 [Unit Tests](../unit-tests/README.md). They are not for windows, menus, or dialogs — those belong in
@@ -28,8 +29,8 @@ One test class covers one file-backed class in `VizArchitect.Core` (`JsonSystemF
 `JsonCodeLocationSettings`). Everything is real: the class under test, the JSON it writes, and the
 file system. Nothing is faked — each test gets its own empty temporary folder and works in it. A
 test calls one or two methods on the class (for example, save then load) and then checks the
-result and the files on disk. For the C# adapter, one test is one adapter read of one sample
-project.
+result and the files on disk. For the C# and TypeScript adapters, one test is one adapter read of
+one sample project.
 
 The line with the unit suite: the unit suite tests Core's rules and editing logic with fakes for
 the store and settings (`FakeSystemFolderStore`, `FakeCodeLocationSettings`). This suite tests the

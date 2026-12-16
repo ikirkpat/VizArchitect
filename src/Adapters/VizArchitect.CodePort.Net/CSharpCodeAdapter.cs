@@ -61,6 +61,9 @@ public sealed class CSharpCodeAdapter : ICodeAdapter
     return ProjectReader.Read(loaded, progress);
   }
 
+  /// <summary>A C# project is its <c>.csproj</c>, so the path stands for itself.</summary>
+  public string ProjectOf(string fullPath) => fullPath;
+
   private static string? ProblemWithPath(string projectFilePath)
   {
     string fileName = Path.GetFileName(projectFilePath);

@@ -13,11 +13,12 @@ method, property with code and operator into its
 [Method Flow](../map/code/flow/method-flow.md): its member uses in the order they're written, its
 decisions, loops, try blocks and exits, and its inner functions. It also reports the other projects the
 code refers to and the outside code it uses, which become other build units and
-[External Packages](../map/external-package.md). The C# adapter is the first and, for now, the only
-one; it ships with the app. Adapters only read code; they never change it.
+[External Packages](../map/external-package.md). The C# and TypeScript adapters ship with the
+app. Adapters only read code; they never change it.
 
 **Also known as:** "adapter" for short. `ICodeAdapter` in the code; the C# one is
-`CSharpCodeAdapter`, with the ID `csharp` and the name "C#". "Language adapter (reads the code)" in
+`CSharpCodeAdapter`, with the ID `csharp` and the name "C#"; the TypeScript one is
+`TypeScriptCodeAdapter`, with the ID `typescript` and the name "TypeScript". "Language adapter (reads the code)" in
 the build unit dialogs.
 
 **Rules:**
@@ -31,6 +32,20 @@ the build unit dialogs.
 - The C# adapter loads the project the way a build would, using the .NET SDK installed on the
   machine, which it finds by itself. If the project can't be loaded, the user is told to check the
   .NET SDK is installed and the project has been restored.
+- The TypeScript adapter's code path is a folder, a `package.json` or a TypeScript project file
+  (`tsconfig.json`). It reads them together with the project files they point at inside the build
+  unit's folder, as one build unit. A path that isn't one of these, or a folder holding no
+  TypeScript project, is refused with a reason the user can read.
+- The TypeScript adapter needs Node.js installed and the project's packages installed (such as
+  with `npm install`); if either is missing, the user is told to check them. It reads with its own
+  TypeScript compiler, whatever version the project uses.
+- The TypeScript adapter reads every file the project includes: tests, stories, generated,
+  JavaScript and declaration files too. Each file that exports anything is a
+  [Module](../map/code/module.md). Public means exported from its file, plus class members not
+  marked `private` or `protected`. Rendering a component in JSX is a call.
+- The TypeScript adapter's links to other build units come from project references, workspace
+  packages and imports of files outside the build unit's folder. Its platform libraries are the
+  language's, the browser's and Node's built-ins.
 - Only public and internal types and members are read: ones whose holding types are public or
   internal too and that are written in the code, not made by the compiler. For now, internal code
   is read and shown just as public code is; the C# adapter keeps the two apart so that can change.
@@ -40,17 +55,16 @@ the build unit dialogs.
 - Only uses of public and internal members are noted as member uses. A private or protected
   helper's steps are noted in line where it's called.
 - A use of an external member is noted, but the external member's own code isn't read.
-- `&&` and `||` aren't read as decisions.
+- `&&` and `||` aren't read as decisions, except straight inside TypeScript JSX.
 - A call to an interface or overridable method is read as a use of that method; the method flow
   shows it as a decision over every implementation the system knows of.
-- Each language has a natural grouping, by namespace for C#. A map window starts grouped that way
+- Each language has a natural grouping, by namespace for C# and by folder for TypeScript. A map window starts grouped that way
   when every build unit's language agrees, and by namespace otherwise. The command-line app shows
   code that way unless a command asks for the other.
 
 **Watch out:** the product notes expect an adapter to also give planning help in its language
 (Q9), to try the other installed adapters on a dependency it can't read (Q47), and to be written by
-people outside the team (Q8). None of that is built yet: today an adapter only reads code, and the
-C# adapter is the only one.
+people outside the team (Q8). Planning help is built for both adapters; the other two aren't yet.
 
 **In code:**
 
@@ -60,7 +74,9 @@ C# adapter is the only one.
   `CodeSpotInfo` (`src/Core/VizArchitect.CodePort/CodeSpotInfo.cs`). The C# adapter is `CSharpCodeAdapter`
   (`src/Adapters/VizArchitect.CodePort.Net/CSharpCodeAdapter.cs`), loading projects with
   `ProjectLoader` and reading them with `ProjectReader` and `SymbolReader`
-  (`src/Adapters/VizArchitect.CodePort.Net/`). The build unit's pick is `BuildUnit.LanguageAdapterId`
+  (`src/Adapters/VizArchitect.CodePort.Net/`). The TypeScript adapter is `TypeScriptCodeAdapter`
+  (`src/Adapters/VizArchitect.CodePort.TypeScript/TypeScriptCodeAdapter.cs`), which starts a Node.js
+  reader (`src/Adapters/VizArchitect.CodePort.TypeScript/reader/`). The build unit's pick is `BuildUnit.LanguageAdapterId`
   (`src/Core/VizArchitect.Core/Systems/BuildUnit.cs`); `CodeGeneration` and `GenerationRun`
   (`src/Core/VizArchitect.Core/Generating/`) call the adapters.
 - **Data** — the adapter's ID, as `languageAdapter` in the build unit's
@@ -80,6 +96,7 @@ C# adapter is the only one.
 - **finds** [Namespace](../map/code/namespace.md), [Code Folder](../map/code/code-folder.md),
   [Code File](../map/code/code-file.md), [Type](../map/code/type.md) and
   [Member](../map/code/member.md)
+- **finds** [Module](../map/code/module.md) — TypeScript only
 - **finds** [Integration](../integration/integration.md) — the "calls", "inherits" and
   "implements" links, and "source reference" links between build units
 - **finds** [External Package](../map/external-package.md) — the outside code the build unit uses
@@ -92,7 +109,9 @@ C# adapter is the only one.
 
 **Sources:** [Request 015](../../../specs/015-method-flow-diagram/request.md), [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../product/discovery/general.md), [Design notes](../../product/design-notes.md),
+[Request 023](../../../specs/023-typescript-adapter/request.md),
 `src/Core/VizArchitect.CodePort/`, `src/Adapters/VizArchitect.CodePort.Net/`,
+`src/Adapters/VizArchitect.CodePort.TypeScript/`,
 `src/Core/VizArchitect.Core/Generating/`, `src/Core/VizArchitect.Core/Systems/BuildUnit.cs`,
 `src/Core/VizArchitect.Core/Storage/BuildUnitFileDocument.cs`,
 `src/Apps/VizArchitect.App.Desktop/ViewModels/LanguageAdapterChoice.cs`,

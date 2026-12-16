@@ -17,6 +17,11 @@ Run the C# adapter's tests with `dotnet test tests/Adapters/VizArchitect.CodePor
 They need the .NET SDK, since the adapter loads projects through MSBuild, and a network connection
 or a local package cache for the first restore of the sample projects.
 
+Run the TypeScript adapter's tests with
+`dotnet test tests/Adapters/VizArchitect.CodePort.TypeScript.IntegrationTests`. They need Node.js
+and npm (`node` on the `PATH` runs the reader), and a network connection or an npm cache the
+first time the samples' packages are installed.
+
 Run the desktop app's tests with `dotnet test tests/Apps/VizArchitect.App.Desktop.IntegrationTests`.
 They open real named pipes, each with its own name, so a running VizArchitect app doesn't get in
 the way.

@@ -51,6 +51,38 @@ public class CodeIndexTests
     Assert.Equal(new[] { saveCallsPut, runCallsSave }, found);
   }
 
+  [Fact]
+  public void ChildrenOf_GroupedByNamespace_ShowsNamespaceNodesLabeledFolderAndFileWithTheirModules()
+  {
+    // Given
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId webId = ItemId.Parse("web");
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddComponent(ordersId, "Orders", null);
+    system.AddBuildUnit(ordersId, webId, "Web", null, null);
+    CodeNode[] nodes =
+    {
+      Node("folder:src", CodeNodeKind.Folder, "«folder»", "src", null, null),
+      Node("ns-folder:src", CodeNodeKind.Namespace, "«folder»", "src", null, null),
+      Node("file:src/students.ts", CodeNodeKind.File, "«file»", "students.ts", null, "folder:src"),
+      Node("ns-file:src/students.ts", CodeNodeKind.Namespace, "«file»", "students.ts", "ns-folder:src", null),
+      Node("module:src/students.ts", CodeNodeKind.Type, "«module»", "students", "ns-file:src/students.ts", "file:src/students.ts"),
+    };
+    system.SetBuildUnitCode(ordersId, webId, new BuildUnitCode(DateTimeOffset.UnixEpoch, null, nodes, Array.Empty<Integration>()));
+    CodeOwner web = CodeOwner.ForBuildUnit(ordersId, webId);
+    CodeIndex index = new CodeIndex(system);
+
+    // When
+    CodeNode top = Assert.Single(index.ChildrenOf(web, null, CodeGrouping.Namespace));
+    CodeNode file = Assert.Single(index.ChildrenOf(web, top.Key, CodeGrouping.Namespace));
+    CodeNode module = Assert.Single(index.ChildrenOf(web, file.Key, CodeGrouping.Namespace));
+
+    // Then
+    Assert.Equal(("ns-folder:src", "«folder»"), (top.Key.Value, top.KindLabel));
+    Assert.Equal(("ns-file:src/students.ts", "«file»"), (file.Key.Value, file.KindLabel));
+    Assert.Equal("module:src/students.ts", module.Key.Value);
+  }
+
   private static Integration Calls(CodeOwner fromOwner, string from, CodeOwner toOwner, string to)
   {
     LinkEnd source = LinkEnd.ForCode(ItemKind.Member, fromOwner, CodeKey.Parse(from));

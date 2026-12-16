@@ -342,7 +342,7 @@ public static class CliText
     "Where the build unit's code is: a full path inside the code location, or one relative to it. Empty for none.";
 
   /// <summary>Describes <c>--adapter</c>.</summary>
-  public const string AdapterOption = "The ID of the language adapter that reads its code, such as csharp. Empty for none.";
+  public const string AdapterOption = "The ID of the language adapter that reads its code, such as csharp or typescript. Empty for none.";
 
   /// <summary>Describes <c>external-system add</c>.</summary>
   public const string ExternalSystemAddCommand = "Add a system the system talks to, and save.";

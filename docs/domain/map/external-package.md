@@ -1,8 +1,8 @@
 # External Package
 
 An external package is code a [Build Unit](build-unit.md) uses that the open [System](system.md)
-doesn't own, such as a NuGet package or one of the platform's own libraries (like
-`System.Console`). There's one per package and version. The
+doesn't own, such as a NuGet or Node package or one of the platform's own libraries (like
+`System.Console`, or for TypeScript the language's, the browser's and Node's built-ins). There's one per package and version. The
 [Language Adapter](../adapters/language-adapter.md) finds it while generating a build unit, and
 keeps only the [types](code/type.md) and [members](code/member.md) the system's code touches,
 with their types and [namespaces](code/namespace.md); nothing else in the package is read. It's
@@ -18,6 +18,7 @@ unless the user turns on View → Show Platform Libraries. An architect or agent
 - An external package comes only from the code; it can't be added, changed or removed by hand
   outside a plan. A plan can add, change or remove one, with the types and members of it the code
   will touch.
+- A Node package's version is the one installed.
 - Every one has the "referrer" source point and the "referenced" and "package" target points
   automatically. They're used only when links roll up: "references" lines from code items, and
   "package reference" lines from build units whose code uses it. No saved link ends at one, so a

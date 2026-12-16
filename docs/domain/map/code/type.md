@@ -1,12 +1,15 @@
 # Type
 
 A type is a public or internal class, abstract class, struct, interface, record, enum or delegate in a
-[Build Unit](../build-unit.md)'s code, or one the system's code touches in an
+[Build Unit](../build-unit.md)'s code (in C#; in TypeScript, an exported module, class, abstract
+class, interface, enum, type alias or namespace), or one the system's code touches in an
 [External Package](../external-package.md). Its
 [Language Adapter](../../adapters/language-adapter.md) finds it when the build unit is generated.
 A type holds its public and internal [members](member.md) and any public or internal types
 declared inside it. It sits in a
 [Namespace](namespace.md) or, when the map is grouped by folder, in a [Code File](code-file.md).
+A TypeScript type sits inside its file's [Module](module.md), except the module itself, which sits
+in its code file.
 Types are where the code's connections show: a type can call and be called, inherit from another
 type and implement an interface, through "calls", "inherits" and "implements"
 [Integrations](../../integration/integration.md) found in the code. Each type knows where it's
@@ -14,7 +17,8 @@ written, its file and the line where it's declared, whichever way the map is gro
 architect can open it in their [code editor](../../tools/code-editor.md).
 
 **Also known as:** shown on the map with its kind as a label, such as «class», «abstract class»,
-«static class», «struct», «interface», «record», «record struct», «enum» or «delegate». "Type" is
+«static class», «struct», «interface», «record», «record struct», «enum» or «delegate», and in
+TypeScript «module», «type» (a type alias) and «namespace». "Type" is
 also the name of the "implements" pattern's source point.
 
 **Rules:**
@@ -28,6 +32,8 @@ also the name of the "implements" pattern's source point.
 - Only public and internal types are shown, and only when every type holding them is public or
   internal too. Internal types are shown just as public ones are, for now.
 - A type split across several files is shown once, under the first of its files.
+- In TypeScript, public means exported from its file. An object-shaped type alias holds its
+  properties as members; any other type alias holds none.
 - Every type has the "reference", "derived", "type" and "referrer" source points, and the
   "target", "base", "interface" and "referenced" target points, automatically, and they can't be
   removed.
@@ -39,7 +45,8 @@ also the name of the "implements" pattern's source point.
 - Where a type is written is noted only when its build unit is generated or refreshed.
 
 **Watch out:** "Type" is both this concept and the name of the "type" source point that starts an
-"implements" link. The point is on every type; it isn't a type itself.
+"implements" link. The point is on every type; it isn't a type itself. TypeScript's «namespace» type is a type,
+not the [Namespace](namespace.md) grouping.
 
 **In code:**
 
@@ -74,6 +81,7 @@ also the name of the "implements" pattern's source point.
 - **is part of** [Code File](code-file.md) — the one it's written in (the first, if split); shown
   under it when grouped by folder
 - **has many** [Member](member.md)
+- **is part of** [Module](module.md) — in TypeScript
 - **has many** Type — the types declared inside it
 - **has many** [Source Integration Point](../../integration/source-integration-point.md) —
   reference, derived, type and referrer, automatically

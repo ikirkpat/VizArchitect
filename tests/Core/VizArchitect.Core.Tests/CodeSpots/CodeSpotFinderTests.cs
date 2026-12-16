@@ -105,6 +105,22 @@ public class CodeSpotFinderTests
   }
 
   [Fact]
+  public void WithSpots_CodeFileOfABuildUnitWhoseCodePathIsAFolder_GivesItsPathUnderThatFolder()
+  {
+    // Given
+    CodePath folderPath = CodePath.Parse("src/Orders.Api");
+    FakeDiskProbe disk = DiskWithOrderFile();
+    disk.AddFolder(FullPathOf(folderPath));
+    CodeSpotFinder finder = Finder(SystemWithApiCode(folderPath), disk);
+
+    // When
+    CodeMapDto map = finder.WithSpots(MapOf(NodeBox(Api, "file:Orders/Order.cs", CodeNodeKind.File)));
+
+    // Then
+    Assert.Equal(new CodeSpotDto(FullPathOf(OrderFile), OrderFile, null, null), Assert.Single(map.Boxes).Spot);
+  }
+
+  [Fact]
   public void WithSpots_TypeAndMemberWithNotedPlaces_GiveFullPathPathAndLine()
   {
     // Given

@@ -1,7 +1,7 @@
 # Build Unit
 
 A build unit is a part of a [Component](component.md) that stands for one unit of code the
-language builds, such as a .NET project. The user adds each one by hand on the component's level of
+language builds, such as a .NET project or a TypeScript project. The user adds each one by hand on the component's level of
 the map, which they reach by double-clicking the component (or picking Open in its right-click
 menu), giving it an ID, a name and, if they like, a description and a code path: where its code
 is, inside the system's [Code Location](../storage/code-location.md), and a
@@ -11,8 +11,7 @@ it is now, so it's part of the system's [Actual State](actual-state.md). Its lan
 reads its code into the levels below it when the user generates or refreshes it: its
 [namespaces](code/namespace.md) or [code folders](code/code-folder.md) (depending on the system's
 grouping), [code files](code/code-file.md), public and internal [types](code/type.md) and
-[members](code/member.md), and the links between them. Only C# is read for now; a build unit in
-another language has nothing below it. The user drills into its box to see them. A build unit can
+[members](code/member.md), and the links between them. The user drills into its box to see them. A build unit can
 also be added automatically, with filled-in details, when another build unit's code uses one that
 doesn't exist yet. A build unit has every integration point that's automatic for build
 units, and can be linked to another build unit on its component's level with an
@@ -48,7 +47,8 @@ the build unit" in the request, and the item its right-click menu calls **Edit C
 - Users can drag a build unit's box to rearrange its component's level, but its position isn't
   saved.
 - The user picks a build unit's language adapter; one without an adapter can't be generated.
-- A C# build unit's code path must point to a project file.
+- A C# build unit's code path must point to a project file. A TypeScript build unit's code path
+  must point to a folder, a `package.json` or a TypeScript project file.
 - A build unit's contents come only from its code; they can't be added, changed or removed by hand
   outside a plan.
 - A build unit's code is read only when the user generates or refreshes it: from its menu, with

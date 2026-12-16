@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using VizArchitect.App.Cli.Running;
 using VizArchitect.CodePort.Net;
+using VizArchitect.CodePort.TypeScript;
 using VizArchitect.Core.ApiAdapters;
 using VizArchitect.Core.Editing;
 
@@ -14,12 +15,13 @@ public static class Startup
 {
   /// <summary>
   /// Registers Core, using the code location settings file every app on this machine shares and
-  /// git to find who writes notes, and the C# language adapter.
+  /// git to find who writes notes, and the C# and TypeScript language adapters.
   /// </summary>
   public static ServiceProvider Services()
   {
     ServiceCollection services = new ServiceCollection();
     services.AddCSharpCodeAdapter();
+    services.AddTypeScriptCodeAdapter();
     string settingsFilePath = VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath();
     services.AddVizArchitectCore(options =>
     {

@@ -284,6 +284,69 @@ public class CodeGenerationTests
   }
 
   [Fact]
+  public async Task Run_ReferencedFolder_UsesBuildUnitOnAProjectFileWithTheSameProjectOf()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    openSystem.System.AddComponent(BillingId, "Billing", null);
+    AddBuildUnit(openSystem, BillingId, "shared-ui", "web/ui/package.json");
+    string uiFolder = FullPath("web/ui");
+    string uiPackageFile = FullPath("web/ui/package.json");
+    adapter.ScriptProject(uiPackageFile, uiFolder);
+    adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { uiFolder }));
+    adapter.Script(uiPackageFile, Result(Array.Empty<CodeNodeInfo>()));
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
+
+    // Then
+    Assert.Single(openSystem.System.Components[0].BuildUnits);
+    Integration reference = Assert.Single(openSystem.System.Integrations);
+    Assert.Equal(LinkEnd.ForBuildUnit(BillingId, ItemId.Parse("shared-ui")), reference.Target);
+  }
+
+  [Fact]
+  public async Task Run_ReferencedFolder_MatchesABuildUnitPlannedThisRunWithTheSameProjectOf()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    string uiFolder = FullPath("web/ui");
+    string uiPackageFile = FullPath("web/ui/package.json");
+    adapter.ScriptProject(uiPackageFile, uiFolder);
+    adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { uiFolder, CorePath }));
+    adapter.Script(uiFolder, Result(Array.Empty<CodeNodeInfo>()));
+    adapter.Script(CorePath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { uiPackageFile }));
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
+
+    // Then
+    IEnumerable<string> codePaths = openSystem.System.Components[0].BuildUnits.Select(buildUnit => buildUnit.CodePath!.Value);
+    Assert.Equal(new[] { "src/Orders.Api/Orders.Api.csproj", "src/Orders.Core/Orders.Core.csproj", "web/ui" }, codePaths.Order(StringComparer.Ordinal));
+  }
+
+  [Fact]
+  public async Task Run_ReferencedFolderWithNoMatch_AddsABuildUnitNamedAfterTheFolder()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    string uiFolder = FullPath("web/ui");
+    adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { uiFolder }));
+    adapter.Script(uiFolder, Result(Array.Empty<CodeNodeInfo>()));
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
+
+    // Then
+    BuildUnit added = BuildUnitOf(openSystem, ItemId.Parse("ui"));
+    Assert.Equal("ui", added.Name);
+    Assert.Equal("web/ui", added.CodePath!.Value);
+  }
+
+  [Fact]
   public async Task Run_ReferencedMissing_AddsToUsersComponent()
   {
     // Given

@@ -18,6 +18,6 @@
   <ItemGroup>
     <Compile Remove="TestProjects/**" />
     <None Remove="TestProjects/**" />
-    <None Include="TestProjects/**" Exclude="TestProjects/**/bin/**;TestProjects/**/obj/**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="TestProjects/**" Exclude="TestProjects/**/bin/**;TestProjects/**/obj/**;TestProjects/**/node_modules/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

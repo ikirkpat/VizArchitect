@@ -30,4 +30,12 @@ public interface ICodeAdapter
   /// in order.
   /// </param>
   Task<CodeReadResult> Read(string projectFilePath, IProgress<CodeReadProgress> progress);
+
+  /// <summary>
+  /// The path that stands for the project at this full path, for matching a linked project to a
+  /// build unit: two paths of the same project give the same answer. Only works with the path; it
+  /// never reads the disk.
+  /// </summary>
+  /// <param name="fullPath">The full path of a project, as a build unit's code path or a read's project reference gives it.</param>
+  string ProjectOf(string fullPath);
 }

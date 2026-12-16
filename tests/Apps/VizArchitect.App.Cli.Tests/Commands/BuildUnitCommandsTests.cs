@@ -74,6 +74,25 @@ public class BuildUnitCommandsTests
   }
 
   [Fact]
+  public async Task Add_WithAdapterTypescript_SavesTypescriptAsTheAdapter()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    openSystem.StartWithCodeLocations("/code/shop", null, CodeLocationSource.Machine);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("build-unit", "add", "billing", "web", "--name", "Web", "--code-path", "/code/shop/web", "--adapter", "typescript");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    JsonElement buildUnit = answer.Result.GetProperty("buildUnit");
+    Assert.Equal("web", buildUnit.GetProperty("codePath").GetString());
+    Assert.Equal("typescript", buildUnit.GetProperty("languageAdapter").GetString());
+  }
+
+  [Fact]
   public async Task Edit_AppliesAndSaves()
   {
     // Given

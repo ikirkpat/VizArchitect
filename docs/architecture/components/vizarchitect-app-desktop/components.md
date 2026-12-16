@@ -14,7 +14,9 @@ user (`PipeRunningApp.HandOver`); if that app takes it, this one exits without s
 real pieces are chosen:
 
 - It makes a `ServiceCollection`, calls `services.AddCSharpCodeAdapter()` (from
-  [`VizArchitect.CodePort.Net`](../../modules/VizArchitect.CodePort.Net.md)) and then
+  [`VizArchitect.CodePort.Net`](../../modules/VizArchitect.CodePort.Net.md)) and
+  `services.AddTypeScriptCodeAdapter()` (from
+  [`VizArchitect.CodePort.TypeScript`](../../modules/VizArchitect.CodePort.TypeScript.md)) and then
   `AddVizArchitectCore` (from `VizArchitect.Core`'s `ApiAdapters/`) with the settings file path and
   `NoteAuthorFinder` (a `GitNoteAuthorFinder` over a `ProcessGitConfig`), builds the provider, and takes `ISystemSessions`
   from it. The settings file is `VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath()`

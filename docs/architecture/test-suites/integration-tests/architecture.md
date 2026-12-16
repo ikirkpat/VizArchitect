@@ -44,7 +44,8 @@ JsonCodeLocationSettings settings =
 
 Adapter tests read sample projects kept under `TestProjects/<case>/` in the test project, copied
 to the output folder and restored once per test run by a fixture (`SampleProjectsFixture`) that
-runs `dotnet restore`. The adapter only reads them, so sharing them is safe.
+runs `dotnet restore` (for C#) or `npm ci` in each sample with a `package-lock.json` (for
+TypeScript; a sample without one is never installed, on purpose). The adapter only reads them, so sharing them is safe.
 
 Apart from those sample projects, setup is never shared between tests: no shared folder and no class or collection fixture holding
 files. Each test starts from an empty folder of its own, so tests can't see each other's files and
@@ -93,6 +94,11 @@ Failures are checked with `Assert.Throws<...>` (for example, loading a folder wi
   per adapter (`CSharpCodeAdapterTests`), and one sample project per case (`NestedTypes`,
   `PartialTypes`, `CallsThroughPrivate`, `Inheritance`, `ProjectReferences`, `PackageReferences`,
   `NotCSharp`).
+- TypeScript adapter tests are in `tests/Adapters/VizArchitect.CodePort.TypeScript.IntegrationTests`,
+  split by what they check (`TypeScriptCodeAdapterTests`, `TypeScriptLevelsTests`,
+  `TypeScriptLinksTests`, `TypeScriptFlowTests`, `TypeScriptPlanningHelpTests`), with one sample
+  project per case, each with its own `package.json` (such as `Basic`, `SolutionStyle`,
+  `FileKinds`, `PackagesNotInstalled`, `Packages`, `Workspace`, `Flows`).
 - The desktop app's tests are in `tests/Apps/VizArchitect.App.Desktop.IntegrationTests`, mirroring
   `src/Apps/VizArchitect.App.Desktop`: `Launching/PipeRunningAppTests.cs`, named after
   `PipeRunningApp`. Each test talks over a real named pipe with its own unique name, so tests
@@ -110,7 +116,9 @@ Failures are checked with `Assert.Throws<...>` (for example, loading a folder wi
 
 - **`SampleProjectsFixture`**
   (`tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests/SampleProjectsFixture.cs`) — restores
-  the sample C# projects once per run and gives each one's full path.
+  the sample C# projects once per run and gives each one's full path. The TypeScript adapter's
+  tests have their own (`tests/Adapters/VizArchitect.CodePort.TypeScript.IntegrationTests/SampleProjectsFixture.cs`),
+  which installs each sample's packages with `npm ci`.
 
 There are no fakes or base classes, and no fixtures other than the sample projects one:
 these tests exist to run against real files. If a test seems to need new shared infrastructure,

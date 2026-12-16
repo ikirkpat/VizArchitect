@@ -1,6 +1,8 @@
 # Loop
 
-A loop is a part of a method's code that repeats: a `for`, `foreach`, `while` or `do` loop. It's a
+A loop is a part of a method's code that repeats: a `for`, `foreach`, `while` or `do` loop, or in
+TypeScript a `for … of`, a `for … in`, or a call to an array's iterating method (such as `map` or
+`forEach`) with a callback, which holds the callback's steps. It's a
 step of the [Method Flow](method-flow.md), labeled with its condition (or, for a `foreach`, what it
 goes through), holding the steps inside it on one branch that fans out from it. The
 [Language Adapter](../../../adapters/language-adapter.md) finds a loop in the code; a planner can
@@ -13,7 +15,10 @@ kind `FlowNodeKind.Loop` in the code.
 - A loop has one branch, holding the steps that repeat.
 - A `for` loop's set-up runs once, before the loop; its condition, body and step run each time
   round, so they're inside it. A `for` with no condition is labeled as such.
-- A `foreach` is labeled with its header as written, such as "string sku in skus".
+- A `foreach` is labeled with its header as written, such as "string sku in skus"; so are
+  TypeScript's `for … of` and `for … in`, such as "const item of items".
+- A call to an array iterating method with a callback is labeled with the callback's parameters
+  and the array, such as "item of items", and holds the callback's steps.
 - A loop a plan adds starts with one empty branch.
 
 **In code:**

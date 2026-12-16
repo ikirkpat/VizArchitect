@@ -29,5 +29,6 @@
     <ProjectReference Include="../../Core/VizArchitect.Core/VizArchitect.Core.csproj" />
     <!-- Referenced only for AddCSharpCodeAdapter at startup; Core does all the work with it. -->
     <ProjectReference Include="../../Adapters/VizArchitect.CodePort.Net/VizArchitect.CodePort.Net.csproj" />
+    <ProjectReference Include="../../Adapters/VizArchitect.CodePort.TypeScript/VizArchitect.CodePort.TypeScript.csproj" />
   </ItemGroup>
 </Project>

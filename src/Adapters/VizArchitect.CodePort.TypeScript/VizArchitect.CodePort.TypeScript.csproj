@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ReaderFolder>$(MSBuildProjectDirectory)/reader</ReaderFolder>
+    <ReaderBundle>$(ReaderFolder)/dist/reader.js</ReaderBundle>
+    <DefaultItemExcludes>$(DefaultItemExcludes);reader/node_modules/**;reader/dist/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Core/VizArchitect.CodePort/VizArchitect.CodePort.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ReaderSource Include="reader/src/**/*.ts" />
+    <ReaderSource Include="reader/package-lock.json;reader/tsconfig.json" />
+  </ItemGroup>
+
+  <!-- The Node reader is written in TypeScript and bundled, with the pinned TypeScript compiler, into
+       one reader.js that ships beside the app as typescript-reader/reader.js. The compiler looks for
+       its built-in types (lib.*.d.ts) beside the script it runs from, so they ship beside reader.js.
+       Building it needs Node.js and npm. -->
+  <Target Name="InstallReaderPackages"
+          Inputs="reader/package-lock.json"
+          Outputs="reader/node_modules/.package-lock.json">
+    <Exec Command="npm ci --no-audit --no-fund" WorkingDirectory="$(ReaderFolder)" />
+  </Target>
+
+  <Target Name="BuildReader"
+          DependsOnTargets="InstallReaderPackages"
+          Inputs="@(ReaderSource)"
+          Outputs="$(ReaderBundle)">
+    <Exec Command="npx --no-install tsc --noEmit -p ." WorkingDirectory="$(ReaderFolder)" />
+    <Exec Command="npx --no-install esbuild src/main.ts --bundle --platform=node --target=node18 --outfile=dist/reader.js --log-level=warning" WorkingDirectory="$(ReaderFolder)" />
+  </Target>
+
+  <Target Name="ShipReader" BeforeTargets="AssignTargetPaths" DependsOnTargets="BuildReader">
+    <ItemGroup>
+      <ReaderLibFile Include="$(ReaderFolder)/node_modules/typescript/lib/lib.*.d.ts" />
+      <None Include="$(ReaderBundle)"
+            Link="typescript-reader/reader.js"
+            CopyToOutputDirectory="PreserveNewest"
+            CopyToPublishDirectory="PreserveNewest" />
+      <None Include="@(ReaderLibFile)"
+            Link="typescript-reader/%(Filename)%(Extension)"
+            CopyToOutputDirectory="PreserveNewest"
+            CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

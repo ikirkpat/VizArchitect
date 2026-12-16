@@ -210,9 +210,16 @@ public sealed class CodeSpotFinder
       .FirstOrDefault(buildUnit => buildUnit.Id == buildUnitRef.Id);
   }
 
-  private static List<string> ProjectFolderPartsOf(CodePath projectPath)
+  // The project folder is the code path itself when it's a folder (as a TypeScript build unit's
+  // can be), or the folder holding the project file otherwise.
+  private List<string> ProjectFolderPartsOf(CodePath codePath)
   {
-    List<string> parts = projectPath.Value.Split(Separator).ToList();
+    List<string> parts = codePath.Value.Split(Separator).ToList();
+    if (codeLocation is not null && disk.IsFolder(FullPathOf(codePath)))
+    {
+      return parts;
+    }
+
     parts.RemoveAt(parts.Count - 1);
     return parts;
   }

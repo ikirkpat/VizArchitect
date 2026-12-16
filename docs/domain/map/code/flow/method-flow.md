@@ -1,6 +1,7 @@
 # Method Flow
 
-A method flow is what happens when a method, a property with code behind it, or an operator runs.
+A method flow is what happens when a method, a property with code behind it, an operator, or a
+TypeScript module's exported function or constant holding a function runs.
 The architect sees it by scoping into that [Member](../member.md): the member sits at the top, and
 its steps fan out below it, left to right in the order the code is written. The steps are its
 [Member Uses](member-use.md), [Decisions](decision.md), [Loops](loop.md),
@@ -17,8 +18,8 @@ the domain code, `CodeFlowInfo` from the adapter. The request's sketch calls it 
 diagram".
 
 **Rules:**
-- Only a method, a property with code behind its getter or setter, or an operator has a method
-  flow. Interface, abstract and external methods, constructors, plain properties, fields and events
+- Only a method, a property with code behind its getter or setter, an operator, or a module's
+  exported function or constant holding a function has a method flow. Interface, abstract and external methods, constructors, plain properties, fields and events
   have none. Trying to scope into one says why instead ("This member has no method flow: only
   methods, properties with code and operators have one.").
 - A member's method flow is read only when its build unit is generated or refreshed. A build unit

@@ -7,7 +7,10 @@ namespace VizArchitect.CodePort;
 /// </summary>
 /// <param name="Nodes">The project's public nodes.</param>
 /// <param name="Links">The links found that start in the project's nodes.</param>
-/// <param name="ProjectReferences">The full paths of the project files it references.</param>
+/// <param name="ProjectReferences">
+/// The full paths of the projects it references: a project file, or a project's folder for a
+/// language whose projects are folders.
+/// </param>
 /// <param name="Packages">The packages it uses, each with only the nodes it touches.</param>
 /// <param name="Problem">Why the code couldn't be read, written for the user, or null.</param>
 /// <param name="Flows">The flow of each public member with code, or null when the adapter reads no flows.</param>

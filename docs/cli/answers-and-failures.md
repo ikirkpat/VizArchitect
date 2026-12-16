@@ -94,6 +94,16 @@ Which failures each command can give:
 A build unit whose code can't be read is **not** a failure: `code generate` and
 `code refresh-all` still work, and the build unit's `codeProblem` says why.
 
+For a `typescript` build unit, `codeProblem` is one of these:
+
+| `codeProblem` | Means |
+|---|---|
+| `<path> wasn't found. Check the build unit's code path.` | Nothing is at the code path. |
+| `<path> isn't a TypeScript project. Point the code path at the project's folder, its package.json or its tsconfig.json.` | The code path is a file that isn't a `package.json` or `tsconfig*.json`. |
+| `<path> holds no TypeScript project: it has no tsconfig.json or package.json. Point the code path at the project's folder.` | The code path is a folder with neither file. |
+| `Node.js wasn't found. Install Node.js and make sure the node command is on the PATH, then read the code again.` | The `node` command couldn't be started. |
+| `<project> couldn't be loaded: <reason> Check that Node.js is installed and the project's packages have been installed (such as with npm install).` | The project couldn't be read, such as `These packages in package.json aren't installed: react.` |
+
 ## Text forms
 
 Scopes, boxes and link ends are written as text, the same way going in and coming out. A `key`,
@@ -175,7 +185,7 @@ see a flow step change.
 | `name` | Its name. |
 | `description` | Its description, if any. |
 | `codePath` | Where its code is, relative to the code location, if set. |
-| `languageAdapter` | The ID of the language adapter that reads its code, if set (`csharp`). |
+| `languageAdapter` | The ID of the language adapter that reads its code, if set (`csharp` or `typescript`). |
 | `lastGeneratedAt` | When its code was last read, if ever. |
 | `codeProblem` | Why its code couldn't be read the last time, if it couldn't. |
 

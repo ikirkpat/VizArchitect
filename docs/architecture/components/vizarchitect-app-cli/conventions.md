@@ -110,8 +110,9 @@ The VizArchitect.App.Cli architecture is organized with the following approach:
 
 #### Layers:
 1. **Startup** (`Program.cs`, `Startup.cs`) — builds the DI container for Core and the language
-   adapters, and runs the command tree. The only place the app uses Core and
-   `VizArchitect.CodePort.Net` directly. Depends on every other layer.
+   adapters, and runs the command tree. The only place the app uses Core,
+   `VizArchitect.CodePort.Net` and `VizArchitect.CodePort.TypeScript` directly
+   (`AddCSharpCodeAdapter` and `AddTypeScriptCodeAdapter`, before `AddVizArchitectCore`). Depends on every other layer.
 2. **Commands** (`Commands/`) — the command tree: what each command takes, read from the parse
    result, and which work it hands to the runner. Holds no product logic. Depends on Running,
    Output and Text.

@@ -15,7 +15,8 @@ the code; a planner can add one in a [Plan](../../../planning/plan.md).
 - A decision always has its condition ("A decision needs its condition.").
 - A whole `if … else if … else` chain is one decision, not one per `if`. Its conditions are worked
   out before it, so the member uses in them come before the decision.
-- `&&` and `||` aren't decisions.
+- `&&` and `||` aren't decisions, except inside TypeScript JSX, where `{a && <X />}` and
+  `{a || <X />}` are: the right side shows only when `a` holds (for `&&`) or doesn't (for `||`).
 - A `?.` runs the rest when the value isn't null; a `??` or `??=` runs the rest when it is null.
 - A `switch` section's closing `break` only leaves the switch, so it isn't an [Exit](exit.md).
 - Branches are labeled with their condition, or "else" (or the default) for the last one, and never

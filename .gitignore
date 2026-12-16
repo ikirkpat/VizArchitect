@@ -488,3 +488,6 @@ $RECYCLE.BIN/
 sample_systems/
 # The edit lock an app holds in a system folder while it changes the system.
 .vizarchitect.lock
+
+# The TypeScript adapter's Node reader, bundled on build (node_modules/ is ignored above)
+src/Adapters/VizArchitect.CodePort.TypeScript/reader/dist/

@@ -2,7 +2,8 @@
 
 A code file is one file of a [Build Unit](../build-unit.md)'s code, such as `Order.cs`. Its
 [Language Adapter](../../adapters/language-adapter.md) finds it when the build unit is generated,
-and it holds the [types](type.md) written in it. Code files are shown only when the map is grouped
+and it holds the [types](type.md) written in it. In TypeScript, a file that exports anything
+holds one [Module](module.md), which holds its types. Code files are shown only when the map is grouped
 by folder, inside their [Code Folder](code-folder.md), or at the top of the build unit when they
 sit next to its project file.
 
@@ -15,7 +16,7 @@ sit next to its project file.
   the system, with everything inside it. It's modified in a plan whenever the plan changes anything inside it.
 - Every one has the "referrer" source point and the "referenced" target point automatically, used
   only by "references" lines when links roll up.
-- Only files that hold a public or internal type are shown.
+- Only files that hold a public or internal type are shown, or in TypeScript, any export.
 - A type split across several files is shown once, under the first of its files.
 - Code files are shown only in a map window grouped by folder.
 - Open in Editor opens the file at the top in the architect's code editor.
@@ -40,6 +41,7 @@ sit next to its project file.
 - **belongs to** [Build Unit](../build-unit.md) — in a plan, it can move to another
 - **is part of** [Code Folder](code-folder.md) — or at the top of the build unit
 - **has many** [Type](type.md) — the ones written in it
+- **holds** [Module](module.md) — in TypeScript, when it exports anything
 - **has many** [Member](member.md) — the ones written in it
 - **has many** [Source Integration Point](../../integration/source-integration-point.md) —
   referrer, automatically

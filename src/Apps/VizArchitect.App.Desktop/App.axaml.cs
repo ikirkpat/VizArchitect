@@ -8,6 +8,7 @@ using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
 using Microsoft.Extensions.DependencyInjection;
 using VizArchitect.CodePort.Net;
+using VizArchitect.CodePort.TypeScript;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.ApiAdapters;
 
@@ -43,6 +44,7 @@ public partial class App : Application
     // everything the app owns is built by hand below.
     ServiceCollection services = new ServiceCollection();
     services.AddCSharpCodeAdapter();
+    services.AddTypeScriptCodeAdapter();
     string settingsFilePath = VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath();
     services.AddVizArchitectCore(options =>
     {

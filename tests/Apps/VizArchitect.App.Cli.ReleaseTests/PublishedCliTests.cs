@@ -20,6 +20,9 @@ public class PublishedCliTests
   private const string SampleProjectPath = "Hello/Hello.csproj";
   private const string ComponentId = "app";
   private const string BuildUnitId = "hello";
+  private const string TypeScriptSamplePath = "TypeScriptSample";
+  private const string TypeScriptBuildUnitId = "greeting";
+  private const string TypeScriptFunctionName = "greet";
 
   [Fact(Explicit = true)]
   public async Task PublishedCli_ReadsASampleProject()
@@ -57,6 +60,43 @@ public class PublishedCliTests
     }
   }
 
+  [Fact(Explicit = true)]
+  public async Task PublishedCli_ReadsATypeScriptProject()
+  {
+    // Given
+    Assert.SkipUnless(OperatingSystem.IsLinux(), "build-linux-x64-binaries.sh publishes for Linux only.");
+    string repoRoot = RepoRoot();
+    string cli = Path.Combine(repoRoot, PublishedCliPath);
+    string sampleFolder = Path.Combine(AppContext.BaseDirectory, SampleFolderName);
+    string typeScriptSample = Path.Combine(sampleFolder, TypeScriptSamplePath);
+    await RunOrFail("bash", repoRoot, BuildScript, CliBuildTarget);
+    await RunOrFail("npm", typeScriptSample, "ci", "--ignore-scripts", "--no-audit", "--no-fund");
+    DirectoryInfo systemFolder = Directory.CreateTempSubdirectory();
+
+    try
+    {
+      await RunOrFail(cli, systemFolder.FullName, "system", "create", systemFolder.FullName, "--id", "demo", "--name", "Demo");
+      await RunOrFail(cli, systemFolder.FullName, "code-location", "set", sampleFolder, "--shared");
+      await RunOrFail(cli, systemFolder.FullName, "component", "add", ComponentId, "--name", "App");
+      await RunOrFail(cli, systemFolder.FullName, "build-unit", "add", ComponentId, TypeScriptBuildUnitId, "--name", "Greeting", "--code-path", TypeScriptSamplePath, "--adapter", "typescript");
+      string buildUnitRef = $"build-unit:{ComponentId}/{TypeScriptBuildUnitId}";
+
+      // When
+      ProcessResult generate = await ProcessRunner.Run(cli, systemFolder.FullName, "code", "generate", buildUnitRef);
+      ProcessResult find = await ProcessRunner.Run(cli, systemFolder.FullName, "find", TypeScriptFunctionName, "--everywhere");
+
+      // Then
+      Assert.True(generate.ExitCode == 0, generate.Output);
+      JsonElement buildUnit = FirstBuildUnit(generate.StandardOutput);
+      Assert.False(buildUnit.TryGetProperty("codeProblem", out JsonElement problem), problem.ToString());
+      Assert.Contains(FoundNames(find.StandardOutput), name => name.StartsWith(TypeScriptFunctionName, StringComparison.Ordinal));
+    }
+    finally
+    {
+      systemFolder.Delete(true);
+    }
+  }
+
   // The repo root is the nearest folder above the test's output that holds the solution file.
   private static string RepoRoot()
   {
@@ -75,6 +115,13 @@ public class PublishedCliTests
     ProcessResult result = await ProcessRunner.Run(fileName, workingDirectory, arguments);
     string command = $"{fileName} {string.Join(' ', arguments)}";
     Assert.True(result.ExitCode == 0, $"{command} exited with {result.ExitCode}:\n{result.Output}");
+  }
+
+  private static IReadOnlyList<string> FoundNames(string answer)
+  {
+    using JsonDocument document = JsonDocument.Parse(answer);
+    JsonElement items = document.RootElement.GetProperty("result").GetProperty("items");
+    return items.EnumerateArray().Select(item => item.GetProperty("name").GetString()!).ToList();
   }
 
   private static JsonElement FirstBuildUnit(string answer)

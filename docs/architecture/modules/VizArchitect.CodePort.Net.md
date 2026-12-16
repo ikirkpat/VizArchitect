@@ -161,7 +161,8 @@ total.
 `ServiceCollectionExtensions.AddCSharpCodeAdapter` registers `CSharpCodeAdapter` as an
 `ICodeAdapter` single shared instance, and `CSharpPlanningHelp` as an `ICodePlanningHelp` with the
 adapter's ID. The desktop app calls it in `App.CreateMainWindow` before
-`AddVizArchitectCore`.
+`AddVizArchitectCore`, next to `AddTypeScriptCodeAdapter`.
+`CSharpCodeAdapter.ProjectOf` returns the path unchanged: a C# project is its `.csproj`.
 
 ## Testing
 

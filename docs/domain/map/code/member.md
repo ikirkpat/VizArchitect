@@ -1,7 +1,8 @@
 # Member
 
 A member is something public or internal inside a [Type](type.md): a method, property, field (including a
-constant), constructor, event, indexer, operator or enum value. Its
+constant), constructor, event, indexer, operator or enum value, or a TypeScript
+[Module](module.md)'s or namespace's exported function or constant. Its
 [Language Adapter](../../adapters/language-adapter.md) finds it when the
 [Build Unit](../build-unit.md) is generated, or keeps it from an
 [External Package](../external-package.md) when the system's code touches it. A member can call
@@ -14,9 +15,12 @@ written, its file and the line where it's declared, so the architect can open it
 [code editor](../../tools/code-editor.md).
 
 **Also known as:** shown on the map with its kind as a label, such as «method», «property»,
-«field», «constant», «constructor», «event», «indexer», «operator» or «enum value».
+«field», «constant», «constructor», «event», «indexer», «operator», «enum value» or «function».
 
 **Rules:**
+- In TypeScript, members of classes and interfaces marked `private` or `protected` aren't shown,
+  and a getter and setter of the same name are one property. A module's functions, and its
+  constants holding a function, can be scoped into to see their method flow.
 - A member comes only from the code; it can't be added, changed or removed by hand
   outside a plan. A plan can add, change, rename or remove one, or change its method flow,
   needing only a name, plus any extra details its language has, and move it to another type, in

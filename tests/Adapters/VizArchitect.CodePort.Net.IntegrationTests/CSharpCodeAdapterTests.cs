@@ -27,6 +27,20 @@ public class CSharpCodeAdapterTests
   }
 
   [Fact]
+  public void ProjectOf_ReturnsThePathUnchanged()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+    string projectPath = samples.PathOf("Calls/Calls.csproj");
+
+    // When
+    string project = adapter.ProjectOf(projectPath);
+
+    // Then
+    Assert.Equal(projectPath, project);
+  }
+
+  [Fact]
   public async Task Read_MissingFile_ReturnsNotFoundProblem()
   {
     // Given

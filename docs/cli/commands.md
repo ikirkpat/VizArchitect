@@ -338,7 +338,7 @@ Adds a build unit to a component.
 
 - **Takes:** `<component>`, `<id>`, `--name` **required**, `--description`, `--code-path` (a full
   path inside the code location, or one relative to it), `--adapter` (the language adapter that
-  reads its code: `csharp`), `--session`.
+  reads its code: `csharp` or `typescript`), `--session`.
 - **Prints:** `{ buildUnit: { ... } }`, the same fields as `build-unit list`.
 - **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
 

@@ -9,6 +9,8 @@ truth for one convention area.
 - [Code Style](code-style.md) — language-agnostic conventions that apply anywhere in this repo.
 - [C# Code Style](csharp-code-style.md) — C#-specific code conventions and design
   patterns, built on top of Code Style.
+- [TypeScript Code Style](typescript-code-style.md) — TypeScript-specific code conventions, for
+  the TypeScript adapter's Node reader, built on top of Code Style.
 - [Service Architecture](service-architecture.md) — hard rules on creating/removing services, servers,
   libraries, and projects.
 

@@ -18,6 +18,7 @@ public sealed class FakeCodeAdapter : ICodeAdapter
   private readonly Dictionary<string, IReadOnlyList<CodeReadProgress>> progressByPath =
     new Dictionary<string, IReadOnlyList<CodeReadProgress>>();
   private readonly List<string> readPaths = new List<string>();
+  private readonly Dictionary<string, string> projectsByPath = new Dictionary<string, string>();
 
   /// <summary>Makes an adapter with the given id and natural grouping, or the C# defaults.</summary>
   public FakeCodeAdapter(ItemId? id = null, CodeGrouping naturalGrouping = CodeGrouping.Namespace)
@@ -49,6 +50,12 @@ public sealed class FakeCodeAdapter : ICodeAdapter
     results[fullPath] = result;
   }
 
+  /// <summary>Scripts the project <see cref="ProjectOf"/> gives for this path.</summary>
+  public void ScriptProject(string fullPath, string project)
+  {
+    projectsByPath[fullPath] = project;
+  }
+
   /// <summary>Scripts the reports a read of this path makes, in order, before it answers.</summary>
   public void ScriptProgress(string fullPath, params CodeReadProgress[] reports)
   {
@@ -77,5 +84,16 @@ public sealed class FakeCodeAdapter : ICodeAdapter
     }
 
     return CodeReadResult.WithProblem(UnscriptedProblem);
+  }
+
+  /// <summary>The scripted project for this path, or the path itself.</summary>
+  public string ProjectOf(string fullPath)
+  {
+    if (projectsByPath.TryGetValue(fullPath, out string? project))
+    {
+      return project;
+    }
+
+    return fullPath;
   }
 }

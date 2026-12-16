@@ -97,6 +97,11 @@ The code each build unit's code path points to, inside the system's code locatio
 refreshes a build unit; never written. Read by `CSharpCodeAdapter`
 (`src/Adapters/VizArchitect.CodePort.Net/`) through MSBuild and Roslyn. Its integration tests
 use sample projects in `tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests/TestProjects/`.
+For TypeScript, a folder, `package.json` or `tsconfig.json`, the tsconfig files it points at
+inside the build unit's folder, and every file they include. Read by `TypeScriptCodeAdapter`
+(`src/Adapters/VizArchitect.CodePort.TypeScript/`) through the Node reader; its integration tests
+use sample projects in
+`tests/Adapters/VizArchitect.CodePort.TypeScript.IntegrationTests/TestProjects/`.
 Each code level also checks that its boxes' files exist (and whether a build unit's code path is a
 folder), through `IDiskProbe` (`FileSystemDiskProbe`). Used by VizArchitect.App.Desktop and VizArchitect.App.Cli.
 
@@ -108,6 +113,15 @@ build host process to evaluate a C# project exactly as `dotnet build` does. No n
 it's missing, or the project hasn't been restored, the build unit gets a "code not found" reason
 instead of contents. Used by VizArchitect.App.Desktop and VizArchitect.App.Cli through
 `VizArchitect.CodePort.Net`.
+
+### Node.js
+Node.js on the user's `PATH`, which `NodeReader` starts with the TypeScript reader
+(`typescript-reader/reader.js` beside the app, with the TypeScript 6.x compiler bundled in) to
+read a TypeScript build unit. The project's own `typescript` package is never loaded, so any
+TypeScript version reads. No network calls. If Node.js is missing, or the project's packages
+aren't installed, the build unit gets a "code not found" reason instead of contents. Building
+the app also needs Node.js and npm, to bundle the reader. Used by VizArchitect.App.Desktop and
+VizArchitect.App.Cli through `VizArchitect.CodePort.TypeScript`.
 
 ### The architect's code editor
 The editor the architect picked on this machine (VS Code, Rider, Visual Studio, or another one's

@@ -2,7 +2,7 @@
 
 The map shows what's inside a build unit once its code has been read. To read it, the app needs
 the system's **code location** (the folder the code is in), each build unit's **code path**
-inside it, and a **language adapter** (`csharp` today).
+inside it, and a **language adapter** (`csharp` or `typescript`).
 
 ## 1. Set the code location
 
@@ -32,6 +32,16 @@ The code path is the project file, relative to the code location (or a full path
 $ vizarchitect build-unit edit orders api --code-path Orders.Api/Orders.Api.csproj --adapter csharp
 { "ok": true, "result": { "buildUnit": { "componentId": "orders", "id": "api", "name": "Orders API",
   "codePath": "Orders.Api/Orders.Api.csproj", "languageAdapter": "csharp" } } }
+```
+
+For TypeScript, the code path is the project's folder, its `package.json` or a `tsconfig.json`
+(all three read the same code). Reading it needs Node.js (the `node` command on the `PATH`) and
+the project's packages installed, such as with `npm install`:
+
+```console
+$ vizarchitect build-unit add orders web --name "Orders Web" --code-path web --adapter typescript
+{ "ok": true, "result": { "buildUnit": { "componentId": "orders", "id": "web", "name": "Orders Web",
+  "codePath": "web", "languageAdapter": "typescript" } } }
 ```
 
 ## 3. Read it
@@ -79,7 +89,8 @@ $ vizarchitect map show --scope build-unit:orders/api
 ```
 
 `--grouping folder` shows code by folder and file instead of by namespace; with no `--grouping`,
-code is grouped the language's own way (by namespace for C#). See [look-around-the-map.md](look-around-the-map.md).
+code is grouped the language's own way (by namespace for C#, by folder for TypeScript, where
+grouping by namespace shows the same folders and files). See [look-around-the-map.md](look-around-the-map.md).
 
 ## 6. Find a box's code
 

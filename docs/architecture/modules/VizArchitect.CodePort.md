@@ -7,7 +7,8 @@ style and the rules for adding projects. This doc covers what's specific to `Viz
 (`src/Core/VizArchitect.CodePort`), the language-neutral port Core reads code through: the
 `ICodeAdapter` interface a language adapter implements, and the records a read hands back.
 [VizArchitect.Core](VizArchitect.Core.md) calls it (in `Generating/`), and
-[VizArchitect.CodePort.Net](VizArchitect.CodePort.Net.md) implements it for C#. Why it's a separate
+[VizArchitect.CodePort.Net](VizArchitect.CodePort.Net.md) implements it for C# and
+[VizArchitect.CodePort.TypeScript](VizArchitect.CodePort.TypeScript.md) for TypeScript. Why it's a separate
 module is in [decision D1 of request 007](../../../specs/007-build-unit-code-map/architecture/decisions/new-projects/question.md).
 
 The project file (`VizArchitect.CodePort.csproj`) references only
@@ -35,7 +36,10 @@ receives every registered `ICodeAdapter` from dependency injection (see `SystemS
 else — which build units to read, matching a referenced project to a build unit, adding build units,
 saving — is Core's (`Generating/GenerationRun.cs`). An adapter keeps no state about the system.
 `ICodeAdapter.NaturalGrouping` (a `CodeGrouping`) says how the language's code is normally
-organized; Core decides what to do with it.
+organized; Core decides what to do with it. `ICodeAdapter.ProjectOf(fullPath)` says which path
+stands for a project, so Core can tell that two code paths (such as a folder and the
+`package.json` in it) are the same project. It's a pure function of the path; Core does the
+matching.
 
 ```csharp
 Task<CodeReadResult> Read(string projectFilePath, IProgress<CodeReadProgress> progress);
@@ -74,7 +78,8 @@ type split over several files, the first by path order, the same file its folder
 nodes have none.
 
 A link's far end says where it is (`CodeTargetInfo`): in the project read (neither `ProjectPath`
-nor `PackageKey` set), in another project (`ProjectPath`, a full path), or in a package
+nor `PackageKey` set), in another project (`ProjectPath`, the full path of a project file, or of a folder for a language
+whose projects are folders), or in a package
 (`PackageKey`, `name@version` in lower case). Results hold only public nodes, and a package holds
 only the nodes the project touches.
 
@@ -91,7 +96,8 @@ helper does is put in line where it's called.
 - The module has no logic and no tests of its own.
 - Core's use of the port is unit tested with the hand-written `FakeCodeAdapter`
   (`tests/Core/VizArchitect.Core.Tests/Fakes/FakeCodeAdapter.cs`), which hands back scripted
-  `CodeReadResult`s per path, reports scripted progress per path, and can hold a read open.
-- The C# implementation is integration tested against sample projects in
-  `tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests`. See
+  `CodeReadResult`s per path, reports scripted progress per path, can hold a read open, and gives scripted `ProjectOf` answers.
+- The C# and TypeScript implementations are integration tested against sample projects in
+  `tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests` and
+  `tests/Adapters/VizArchitect.CodePort.TypeScript.IntegrationTests`. See
   [Integration Tests](../test-suites/integration-tests/README.md).

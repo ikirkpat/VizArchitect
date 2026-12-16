@@ -9,7 +9,8 @@ Detail behind each box in the [Component Diagram](component-diagram.md).
 `Program.Main` builds the DI container with `Startup.Services()`, asks it for `ISystemSessions`,
 and runs one command line through a new `CommandTree` over the current folder, the process's
 environment variables and the `docs` folder beside the executable (`AppContext.BaseDirectory`), printing to standard output, logging to standard error, and returning the exit code. `Startup` is the
-only place the app touches Core and the C# adapter directly: `AddCSharpCodeAdapter` and
+only place the app touches Core and the language adapters directly: `AddCSharpCodeAdapter`,
+[`AddTypeScriptCodeAdapter`](../../modules/VizArchitect.CodePort.TypeScript.md) and
 `AddVizArchitectCore`, with the settings file both apps share
 (`VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath()`), `FrontEnd.CommandLine`, so
 Core names the app's locks `cli-command` or `cli-session`, and `NoteAuthorFinder` (a

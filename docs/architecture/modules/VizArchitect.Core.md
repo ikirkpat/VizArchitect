@@ -229,7 +229,10 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
 - **`Generating/`** — reading build units' code through language adapters. `CodeGeneration`
   runs one generation (or a Refresh All): `GenerationRun` reads the requested build units, then
   every build unit their code uses that has never been generated, each at most once, adding missing
-  ones with `BuildUnitNaming`, and applies the whole run as one `GenerateCodeChange`. `ReadMapping`
+  ones with `BuildUnitNaming`, and applies the whole run as one `GenerateCodeChange`. A linked
+  project is matched to an existing or planned build unit by comparing `ProjectOf` of the reported
+  path (by the reading adapter) with `ProjectOf` of each build unit's code path (by its own
+  adapter, or the path itself when it has none). `ReadMapping`
   turns an adapter's result into Core's nodes and links, and `RunPackages` merges a run's packages.
   It uses every `ICodeAdapter` (from `VizArchitect.CodePort`) registered in DI and never a specific
   one. `GenerationRun` hands each adapter read a `BuildUnitProgress`, which adds the build unit's

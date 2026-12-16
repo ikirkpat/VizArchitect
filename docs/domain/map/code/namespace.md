@@ -24,10 +24,12 @@ level (Q10). Shown on the map with the «namespace» label.
 - Namespaces are shown only in a map window grouped by namespace. Each window has its own
   grouping, which is never saved. Switching grouping changes only how the code is shown, not
   what's in the build unit.
+- For a TypeScript build unit, grouping by namespace shows exactly what grouping by folder shows.
 
 **Watch out:** a namespace and a [Code Folder](code-folder.md) are two ways of grouping the same
 types. They often match, but don't have to: a type's namespace is what the code says, its folder
-is where its file sits on disk.
+is where its file sits on disk. A namespace declared in TypeScript code is shown as a «namespace»
+[Type](type.md) inside its [Module](module.md), not as this grouping.
 
 **In code:**
 

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using VizArchitect.CodePort.Net;
+using VizArchitect.CodePort.TypeScript;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.ApiAdapters;
 using VizArchitect.Core.Editing;
@@ -9,8 +10,8 @@ namespace VizArchitect.Core.PerformanceTests;
 
 /// <summary>
 /// A copy of the <c>sample_systems/MiRead</c> system in a new temporary folder, opened through
-/// <see cref="ServiceCollectionExtensions.AddVizArchitectCore"/> with the C# adapter and an empty
-/// plan open. The folder is deleted with everything in it on dispose.
+/// <see cref="ServiceCollectionExtensions.AddVizArchitectCore"/> with the C# and TypeScript adapters
+/// and an empty plan open. The folder is deleted with everything in it on dispose.
 /// </summary>
 public sealed class MiReadCopy : IAsyncDisposable
 {
@@ -19,6 +20,9 @@ public sealed class MiReadCopy : IAsyncDisposable
 
   /// <summary>MiRead's largest component.</summary>
   public static readonly ItemId CoreComponentId = ItemId.Parse("core");
+
+  /// <summary>MiRead's user interface, a React app with no build unit in the sample.</summary>
+  public static readonly ItemId FrontendComponentId = ItemId.Parse("frontend");
 
   /// <summary>The build unit holding <c>SisService</c>.</summary>
   public static readonly ItemId SisAdaptersBuildUnitId = ItemId.Parse("miread-data-sis-adapters-migdl");
@@ -115,6 +119,7 @@ public sealed class MiReadCopy : IAsyncDisposable
 
     ServiceCollection services = new ServiceCollection();
     services.AddCSharpCodeAdapter();
+    services.AddTypeScriptCodeAdapter();
     services.AddVizArchitectCore(options =>
     {
       options.CodeLocationSettingsFilePath = Path.Combine(folderPath, SettingsFileName);

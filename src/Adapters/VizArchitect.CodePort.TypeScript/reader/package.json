@@ -1,0 +1,14 @@
+{
+  "name": "vizarchitect-typescript-reader",
+  "private": true,
+  "description": "Reads a TypeScript project with the TypeScript compiler and writes what it finds as JSON lines, for VizArchitect's TypeScript adapter.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "check": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "esbuild": "0.28.2",
+    "typescript": "6.0.3"
+  }
+}
