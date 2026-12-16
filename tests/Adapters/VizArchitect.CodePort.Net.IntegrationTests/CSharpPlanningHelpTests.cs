@@ -53,6 +53,41 @@ public class CSharpPlanningHelpTests
   }
 
   [Fact]
+  public async Task NameForAndKeyFor_EveryMemberReadWithItsDetails_GiveBackItsNameAndKey()
+  {
+    // Given
+    CSharpPlanningHelp help = new CSharpPlanningHelp();
+    string projectPath = samples.PathOf("PlannedOverloads/PlannedOverloads.csproj");
+    CodeReadResult result = await new CSharpCodeAdapter().Read(projectPath, new RecordingProgress<CodeReadProgress>());
+    List<CodeKey> knownTypes = result.Nodes.Where(node => node.Kind == CodeNodeKind.Type).Select(node => node.Key).ToList();
+    // A planned key can't tell a generic type's own type parameters from type names, so the
+    // members of generic types (keys with a `n arity) are left out.
+    List<CodeNodeInfo> members = result.Nodes
+      .Where(node => node.Kind == CodeNodeKind.Member)
+      .Where(node => !node.NamespaceParent!.Value.Contains('`'))
+      .ToList();
+
+    // When
+    List<string> planned = members
+      .Select(member => PlannedAgain(help, member, knownTypes))
+      .ToList();
+
+    // Then
+    List<string> read = members.Select(member => member.Name + " " + member.Key.Value).ToList();
+    Assert.NotEmpty(read);
+    Assert.Equal(string.Join("\n", read), string.Join("\n", planned));
+  }
+
+  // A member's name and key as the help makes them from its read name and details.
+  private static string PlannedAgain(CSharpPlanningHelp help, CodeNodeInfo member, IReadOnlyCollection<CodeKey> knownTypes)
+  {
+    IReadOnlyDictionary<string, string> details = member.Details ?? new Dictionary<string, string>();
+    string name = help.NameFor(member.Kind, member.KindLabel, member.Name, details);
+    CodeKey key = help.KeyFor(member.NamespaceParent, member.Kind, member.KindLabel, member.Name, details, knownTypes);
+    return name + " " + key.Value;
+  }
+
+  [Fact]
   public async Task KeyFor_APlannedClass_MatchesTheKeyTheAdapterReadsOnceWritten()
   {
     // Given

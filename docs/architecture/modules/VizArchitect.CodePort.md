@@ -21,7 +21,9 @@ The project file (`VizArchitect.CodePort.csproj`) references only
   holds (`CodeNodeInfo.cs`, `CodeLinkInfo.cs`, `CodeTargetInfo.cs`, `CodePackageInfo.cs`, `CodeSpotInfo.cs`,
   `CodeFlowInfo.cs`, `CodeStepInfo.cs`, `CodeBranchInfo.cs`), the progress report
   `CodeReadProgress.cs`, and the `CodeLinkKind.cs` enum; and the planning port `ICodePlanningHelp.cs` with the records it gives
-  (`CodePlanningInfo.cs`, `CodeKindHelp.cs`, `CodeDetailField.cs`).
+  (`CodePlanningInfo.cs`, `CodeKindHelp.cs`, `CodeDetailField.cs`). `CodeNodeInfo.Details` (optional)
+  is a member's details in its language's planning-help fields, read from the code, so a member
+  from the code can be planned from them.
 
 Core depends on this module only through `ICodeAdapter`, and never names an adapter class: it
 receives every registered `ICodeAdapter` from dependency injection (see `SystemSessionsApi` and

@@ -21,7 +21,9 @@ written, its file and the line where it's declared, so the architect can open it
   outside a plan. A plan can add, change, rename or remove one, or change its method flow,
   needing only a name, plus any extra details its language has, and move it to another type, in
   any build unit of the system or external package; its method flow, its links and every member
-  use of it follow it. A member's changes are never listed on their own; its type is listed as
+  use of it follow it. A member from the code has those details too (for C#, its parameters and
+  return type, as the code has them), so editing it under a plan starts from them, and a detail
+  the planner leaves alone stays as in the code. A member's changes are never listed on their own; its type is listed as
   modified. A planned method, constructor, indexer or operator is named with its parameter types,
   as it will be once written, so planned overloads can be told apart. A refresh
   makes it match the code.

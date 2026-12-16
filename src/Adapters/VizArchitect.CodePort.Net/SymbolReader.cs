@@ -90,7 +90,8 @@ internal sealed class SymbolReader
     CodeKey key = CodeKeys.Of(member);
     string label = CSharpKindLabels.Of(member);
     string name = NodeNames.Of(member);
-    return new CodeNodeInfo(key, CodeNodeKind.Member, label, name, typeKey, typeKey, spot);
+    IReadOnlyDictionary<string, string> details = MemberDetails.Of(member);
+    return new CodeNodeInfo(key, CodeNodeKind.Member, label, name, typeKey, typeKey, spot, details);
   }
 
   private static IEnumerable<INamedTypeSymbol> TypesIn(INamespaceSymbol space)

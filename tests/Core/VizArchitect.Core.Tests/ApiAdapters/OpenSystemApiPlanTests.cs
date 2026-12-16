@@ -509,6 +509,47 @@ public class OpenSystemApiPlanTests
   }
 
   [Fact]
+  public void CodeMapFor_MemberThePlanAddsWithDetails_GivesItsBoxTheDescriptionAndDetails()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    openSystem.System.EditBuildUnit(Orders, ApiId, ApiId, "Orders API", null, null, ItemId.Parse("csharp"));
+    OpenSystemApi api = NewApiWithHelp(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    CodeKey order = CodeKey.Parse("T:Shop.Orders.Order");
+    Dictionary<string, string> details = new Dictionary<string, string> { [FakeCodePlanningHelp.ParametersField] = "int amount" };
+    api.AddCodeNode(ApiOwner, order, CodeNodeKind.Member, "method", "Pay", "Takes money", details);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(CodeBoxRef.ForNode(ApiOwner, order)), Array.Empty<CodeBoxRef>(), false);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    CodeBoxDto pay = map.Boxes.Single(box => box.Name == "Pay()");
+    Assert.Equal("Takes money", pay.Description);
+    Assert.Equal("int amount", pay.Details?[FakeCodePlanningHelp.ParametersField]);
+  }
+
+  [Fact]
+  public void EditCodeNode_AMemberFromTheCodeWithOnlyANewDescription_KeepsItsNameAndKey()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    openSystem.System.EditBuildUnit(Orders, ApiId, ApiId, "Orders API", null, null, ItemId.Parse("csharp"));
+    OpenSystemApi api = NewApiWithHelp(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    CodeKey total = CodeKey.Parse("M:Shop.Orders.Order.Line.Total");
+
+    // When
+    api.EditCodeNode(CodeBoxRef.ForNode(ApiOwner, total), "«property»", "Total", "Sums the line", NoDetails);
+
+    // Then
+    CodeNode? node = openSystem.PlannedView!.Shown.CodeNodeOf(CodeOwner.ForBuildUnit(Orders, ApiId), total);
+    Assert.Equal("Total", node?.Name);
+    Assert.Equal("Sums the line", node?.Description);
+  }
+
+  [Fact]
   public void EditCodeNode_AMemberWithItsShownName_KeepsItsKey()
   {
     // Given

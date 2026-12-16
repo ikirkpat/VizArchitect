@@ -45,9 +45,12 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `IDiskProbe` as a constructor parameter (DI passes the registered one). Depends on
   everything else in the module; nothing else depends on it. `OpenSystemApi.ApplyEdit` sends an
   edit to the plan when one is open, and a planned code node takes its key and
-  shown name from the language's planning help (`PlanningHelpFinder.KeyFor`, `NameFor`), and a
+  shown name from the language's planning help (`PlanningHelpFinder.KeyFor`, `NameFor`) (an edit
+  asks for them only when it changes the node's name, kind label or details; otherwise it keeps
+  them), and a
   planned flow step's key is `plan-` and 8 hex characters; `PlanMapper` maps plans and the change tree; `SystemMapper`
-  and `CodeMapMapper` fill `PlanStatus`; `FlowMapper` maps a method flow to its DTOs.
+  and `CodeMapMapper` fill `PlanStatus`, and `CodeMapMapper` gives each code box its node's
+  `Description` and `Details`; `FlowMapper` maps a method flow to its DTOs.
   `ThreadMapper` (public static) maps threads to their DTOs and back, naming a build unit shown as
   a code box as its build unit (through `PlanMapper.ToDomain`); `ReadSnapshot` also keeps the open
   plan's threads (resolved lazily), so the thread reads are safe from any thread;
@@ -272,6 +275,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   (`SoftwareSystem.AllLinks`) build unit to build unit, one way per branch (down, source to target,
   or up), any number of steps, each branch cut after its last diff item (an `isDiff` function the
   caller gives); `ReachedItems.Holds` says whether a map box is or holds one. Read only.
+  Each code node's box carries the node's description and details (`CodeMapBox.Description`,
+  `Details`), so the apps start an edit from them.
 - **`CodeSpots/`** — `CodeSpotFinder` fills each box of a worked-out code map with its spot (`WithSpots`),
   or a problem (`NoCodeLocationProblem`, `CodeNotFoundProblemFormat`, which names the missing path,
   `RefreshNeededProblem`), or none when the box has nothing to open. It takes the `CodeIndex`
@@ -314,7 +319,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `.vizarchitect.lock` record, `EditLockRecord`, `EditLockFileDocument`), `IFolderWatcher`
   (`FileSystemFolderWatcher`), `FolderStamp` and `ISystemFolderStore.StampOf` let apps take turns
   and notice each other's saves. `IDiskProbe` (`FileSystemDiskProbe`) says whether a path is a file
-  or a folder. `CodeNodeFileDocument` holds a type's or member's `file` and `line`. A member's
+  or a folder. `CodeNodeFileDocument` holds a type's or member's `file` and `line`, and a member's
+  `details`. A member's
   method flow is a file of its own, `FlowFileDocument` (its `member` key and `steps`, with
   `FlowStepFileDocument` and `FlowBranchFileDocument`), named by `FlowFileNames.NameOf`;
   `CodeFiles.FlowDocumentsOf` gives a build unit's flow files and `CodeFiles.FlowOf` reads one.
@@ -685,6 +691,10 @@ holding any `.vas` file as already holding a system. Enums are written as camelC
   version, with a `SystemFolderException` asking the user to update the app.
 - A code node's `file` and `line` are optional (written as `null` when absent); nodes saved before
   they existed load without them (format version 5 unchanged).
+- A code node's `details` are optional and left out when empty; nodes saved before they existed
+  load without them (format version 10 unchanged). A build unit gets them at its next refresh;
+  nothing marks or checks a build unit read before then
+  ([decision D2](../../../specs/bugs/005-method-edit-renames-method/architecture/decisions/older-reads/question.md)).
 - An unreadable `code-locations.json` becomes an `IOException` naming the file, which the app shows
   as an error like any other disk problem.
 

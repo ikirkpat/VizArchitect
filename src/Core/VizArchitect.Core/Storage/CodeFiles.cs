@@ -100,8 +100,20 @@ internal static class CodeFiles
     return items;
   }
 
+  private static IReadOnlyDictionary<string, string>? NullIfEmpty(IReadOnlyDictionary<string, string> details)
+  {
+    if (details.Count == 0)
+    {
+      return null;
+    }
+
+    return details;
+  }
+
   private static CodeNodeFileDocument ToDocument(CodeNode node)
   {
+    IReadOnlyDictionary<string, string>? details = NullIfEmpty(node.Details);
+
     return new CodeNodeFileDocument(
       node.Key.Value,
       node.Kind,
@@ -110,7 +122,8 @@ internal static class CodeFiles
       node.NamespaceParent?.Value,
       node.FolderParent?.Value,
       node.Spot?.File.Value,
-      node.Spot?.Line);
+      node.Spot?.Line,
+      details);
   }
 
   private static List<FlowStepFileDocument> StepDocumentsOf(IReadOnlyList<FlowStep> steps)
@@ -162,7 +175,7 @@ internal static class CodeFiles
     CodeKey? namespaceParent = ParseOptionalKey(node.NamespaceParent, filePath);
     CodeKey? folderParent = ParseOptionalKey(node.FolderParent, filePath);
     CodeSpot? spot = SpotOf(node, filePath);
-    return new CodeNode(key, node.Kind, node.KindLabel, node.Name, namespaceParent, folderParent, spot, flow: flow);
+    return new CodeNode(key, node.Kind, node.KindLabel, node.Name, namespaceParent, folderParent, spot, details: node.Details, flow: flow);
   }
 
   private static List<FlowStep> StepsOf(IReadOnlyList<FlowStepFileDocument>? steps, string filePath)

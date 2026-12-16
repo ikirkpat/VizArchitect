@@ -65,6 +65,25 @@ public class CodeGenerationTests
   }
 
   [Fact]
+  public async Task Run_KeepsEachMembersDetails()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    Dictionary<string, string> readDetails = new Dictionary<string, string> { ["parameters"] = "int amount", ["returnType"] = "bool" };
+    CodeKey orderKey = CodeKey.Parse("T:Orders.Order");
+    CodeNodeInfo pay = new CodeNodeInfo(CodeKey.Parse("M:Orders.Order.Pay(System.Int32)"), CodeNodeKind.Member, "«method»", "Pay(int)", orderKey, orderKey, null, readDetails);
+    adapter.Script(ApiPath, Result(new[] { Type("T:Orders.Order"), pay }));
+    OpenSystem openSystem = OpenSystemWithApi();
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
+
+    // Then
+    CodeNode node = BuildUnitOf(openSystem, ApiId).Code!.Nodes.Single(candidate => candidate.Key == pay.Key);
+    Assert.Equal(readDetails, node.Details);
+  }
+
+  [Fact]
   public async Task Run_WhenANodesFileIsOutsideTheCodeLocation_KeepsNoSpot()
   {
     // Given

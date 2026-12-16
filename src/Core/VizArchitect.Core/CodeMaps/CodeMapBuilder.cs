@@ -1249,7 +1249,9 @@ public sealed class CodeMapBuilder
       children,
       null,
       baseTypes,
-      HasFlow: hasFlow);
+      HasFlow: hasFlow,
+      Description: node.Description,
+      Details: node.Details);
   }
 
   // A type's base types are shown whether or not their packages are, so the box always says what

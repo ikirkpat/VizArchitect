@@ -917,6 +917,49 @@ public class JsonSystemFolderStoreTests
   }
 
   [Fact]
+  public async Task SaveThenLoad_KeepsEachMembersDetails()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = ShopWithOrdersApiAndCore();
+    DateTimeOffset generatedAt = new DateTimeOffset(2026, 11, 29, 10, 0, 0, TimeSpan.Zero);
+    CodeKey serviceKey = CodeKey.Parse("T:Orders.Service");
+    Dictionary<string, string> details = new Dictionary<string, string> { ["parameters"] = "int amount\nstring note", ["returnType"] = "bool" };
+    CodeNode service = new CodeNode(serviceKey, CodeNodeKind.Type, "«class»", "Service", null, null);
+    CodeNode pay = new CodeNode(CodeKey.Parse("M:Orders.Service.Pay(System.Int32,System.String)"), CodeNodeKind.Member, "«method»", "Pay(int, string)", serviceKey, serviceKey, details: details);
+    system.SetBuildUnitCode(OrdersId, ApiId, new BuildUnitCode(generatedAt, null, new[] { service, pay }, Array.Empty<Integration>()));
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    BuildUnitCode code = loaded.Components[0].BuildUnits.Single(buildUnit => buildUnit.Id == ApiId).Code!;
+    Assert.Equal(details, code.Nodes.Single(node => node.Key == pay.Key).Details);
+  }
+
+  [Fact]
+  public async Task Save_CodeNodeWithNoDetails_WritesNoDetails()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = ShopWithOrdersApiAndCore();
+    DateTimeOffset generatedAt = new DateTimeOffset(2026, 11, 29, 10, 0, 0, TimeSpan.Zero);
+    CodeNode service = new CodeNode(CodeKey.Parse("T:Orders.Service"), CodeNodeKind.Type, "«class»", "Service", null, null);
+    system.SetBuildUnitCode(OrdersId, ApiId, new BuildUnitCode(generatedAt, null, new[] { service }, Array.Empty<Integration>()));
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
+
+    // Then
+    JsonNode codeFile = JsonNode.Parse(File.ReadAllText(temp.PathOf(Path.Combine("code", "orders.api.json"))))!;
+    JsonObject savedNode = codeFile["nodes"]!.AsArray().Single()!.AsObject();
+    Assert.False(savedNode.ContainsKey("details"));
+  }
+
+  [Fact]
   public async Task Load_CodeFileWrittenWithoutFileAndLine_LoadsNodesWithNoSpot()
   {
     // Given

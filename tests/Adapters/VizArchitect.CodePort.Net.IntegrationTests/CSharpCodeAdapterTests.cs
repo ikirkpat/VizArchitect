@@ -286,6 +286,32 @@ public class CSharpCodeAdapterTests
     Assert.Null(NodeOf(result, "file:Orders/Order.cs").Spot);
   }
 
+  [Fact]
+  public async Task Read_PlannedOverloads_GivesEachMemberItsParametersAndReturnType()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("PlannedOverloads/PlannedOverloads.csproj"), new RecordingProgress<CodeReadProgress>());
+
+    // Then
+    Assert.Null(result.Problem);
+    AssertDetails(result, "M:Shapes.Overloads.Pay(Shapes.Order)", "Order order", null);
+    AssertDetails(result, "M:Shapes.Overloads.TryGet(System.String@)", "out string value", "bool");
+    AssertDetails(result, "M:Shapes.Overloads.Log(System.String[])", "params string[] lines", null);
+    AssertDetails(result, "M:Shapes.Overloads.Pay(System.Collections.Generic.Dictionary{System.String,System.Collections.Generic.List{System.Int32}})", "Dictionary<string, List<int>> amounts", null);
+    AssertDetails(result, "M:Shapes.Overloads.#ctor(System.Int32)", "int seed", null);
+    AssertDetails(result, "P:Shapes.Overloads.Item(System.String)", "string key", "int");
+  }
+
+  private static void AssertDetails(CodeReadResult result, string key, string? parameters, string? returnType)
+  {
+    IReadOnlyDictionary<string, string> details = NodeOf(result, key).Details ?? new Dictionary<string, string>();
+    Assert.Equal(parameters, details.GetValueOrDefault(CSharpPlanningHelp.ParametersField));
+    Assert.Equal(returnType, details.GetValueOrDefault(CSharpPlanningHelp.ReturnTypeField));
+  }
+
   private static CodeNodeInfo NodeOf(CodeReadResult result, string key)
   {
     return Assert.Single(result.Nodes, node => node.Key.Value == key);

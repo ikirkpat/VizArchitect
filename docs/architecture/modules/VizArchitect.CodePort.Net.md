@@ -43,7 +43,9 @@ the installed .NET SDK itself (see task T002 in
   type's shown members) is shared by `SymbolReader`, `CallFinder` and `FlowReader`, and
   `ReadProgress` reports a read's stages and members through the `IProgress` passed to `Read`.
 - **Small helpers** — `CodeKeys` (node keys), `Visibility` (which symbols show), `NodeNames`
-  (names shown, and `ProgressNameOf`, a member's `Type.Member` name for progress), `NodeCollector` (nodes by key, first one wins) and `CSharpKindLabels` (the «…»
+  (names shown, and `ProgressNameOf`, a member's `Type.Member` name for progress), `MemberDetails`
+  (a member's `parameters` lines and `returnType`, in `PlannedParameter`'s form, for
+  `SymbolReader.MemberNode`), `NodeCollector` (nodes by key, first one wins) and `CSharpKindLabels` (the «…»
   labels).
 - **Planning** — `CSharpPlanningHelp` (its member details, `parameters` and `returnType`, are both
   signature fields) with the helpers for code that isn't written yet:
@@ -102,6 +104,13 @@ auto-properties don't.
   the project with `/` and a `folder:` / `file:` prefix (`CodeKeys.OfFolder`, `OfFile`).
 - Names shown come from `NodeNames`: a type's own name, a method's or indexer's name with its
   parameter types (so overloads can be told apart), and other members' plain names.
+- Every member read carries its `parameters` (one `[this|ref|out|in|params ]type name[ = default]`
+  line each, types as `NodeNames` shows them; none when it has no parameters) and `returnType` (its
+  return type or type; none for a constructor, a method returning `void` or an enum value),
+  named by `CSharpPlanningHelp`'s field constants (`MemberDetails`). Each line must parse with
+  `PlannedParameter.Parse`, and a member's details must give back its name and key through
+  `CSharpPlanningHelp.NameFor` and `KeyFor` (`CSharpPlanningHelpTests`), except for members of
+  generic types, whose own type parameters a planned key can't tell from type names.
 - Labels come from `CSharpKindLabels.Of`, as constants such as `«abstract class»`, `«record»`,
   `«enum value»`.
 - `CodeKeys.For(parent, kind, kindLabel, name, parameters, returnType)` makes a planned item's

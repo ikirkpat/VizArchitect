@@ -24,6 +24,8 @@ namespace VizArchitect.Core.CodeMaps;
 /// </param>
 /// <param name="PlanStatus">Its statuses under the open plan; null with no plan open.</param>
 /// <param name="HasFlow">Whether it is one of the system's members with a method flow to scope into.</param>
+/// <param name="Description">For a code node's box, the node's description; otherwise null.</param>
+/// <param name="Details">For a code node's box, the node's details by field name; otherwise null.</param>
 public sealed record CodeMapBox(
   CodeBoxKey Key,
   string Name,
@@ -39,4 +41,6 @@ public sealed record CodeMapBox(
   ScopeDistance Distance = ScopeDistance.InScope,
   bool IsContext = false,
   PlanStatusSet? PlanStatus = null,
-  bool HasFlow = false);
+  bool HasFlow = false,
+  string? Description = null,
+  IReadOnlyDictionary<string, string>? Details = null);

@@ -152,6 +152,8 @@ public static class CodeMapMapper
       isMarkedNew,
       baseTypes,
       box.Distance,
+      Description: box.Description,
+      Details: box.Details,
       PlanStatus: PlanMapper.ToDto(box.PlanStatus),
       HasFlow: box.HasFlow,
       DiffMarks: diffMarks,

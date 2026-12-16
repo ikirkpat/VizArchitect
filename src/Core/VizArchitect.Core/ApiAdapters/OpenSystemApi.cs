@@ -663,9 +663,14 @@ public sealed partial class OpenSystemApi : IOpenSystem
       CodeGrouping ownerGrouping = naturalGroupings.For(ShownSystem, owner);
       CodeKey? parent = current.ParentIn(ownerGrouping);
       ItemId? adapterId = AdapterIdOf(owner);
-      string shownName = planningHelp.NameFor(adapterId, current.Kind, kindLabel, name, details);
+      string shownName = current.Name;
       CodeKey key = current.Key;
-      if (ChangesItsKey(current, kindLabel, shownName, details))
+      if (DiffersFrom(current, kindLabel, name, details))
+      {
+        shownName = planningHelp.NameFor(adapterId, current.Kind, kindLabel, name, details);
+      }
+
+      if (DiffersFrom(current, kindLabel, shownName, details))
       {
         IReadOnlyCollection<CodeKey> knownTypes = ShownSystem.TypeKeys();
         key = planningHelp.KeyFor(adapterId, parent, current.Kind, kindLabel, name, details, knownTypes);
@@ -1036,11 +1041,18 @@ public sealed partial class OpenSystemApi : IOpenSystem
   }
 
   // Only a new name, label or details can give a code item a new key; a new description keeps it.
-  private static bool ChangesItsKey(CodeNode current, string kindLabel, string shownName, IReadOnlyDictionary<string, string> details)
+  // Whether a node with this name, kind label and details would differ from the node. Asked with
+  // the name as typed, an edit that leaves all three alone keeps the node's name; asked with the
+  // name the help makes, it says whether the node needs a new key.
+  private static bool DiffersFrom(CodeNode current, string kindLabel, string name, IReadOnlyDictionary<string, string> details)
   {
-    bool sameDetails = current.Details.Count == details.Count
+    return current.Name != name || current.KindLabel != kindLabel || !HasSameDetails(current, details);
+  }
+
+  private static bool HasSameDetails(CodeNode current, IReadOnlyDictionary<string, string> details)
+  {
+    return current.Details.Count == details.Count
       && details.All(detail => current.Details.TryGetValue(detail.Key, out string? value) && value == detail.Value);
-    return current.Name != shownName || current.KindLabel != kindLabel || !sameDetails;
   }
 
   // A build unit's language adapter, for its planning help; null for a package or no adapter.

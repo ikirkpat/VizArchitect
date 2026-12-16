@@ -9,7 +9,8 @@ namespace VizArchitect.Core.Generating;
 /// Turns what a language adapter read for one build unit into Core's code nodes and code links:
 /// each link gets its pattern and points from its kind, and its far end's owner (this build unit,
 /// the build unit holding another project, or a package). Each node keeps where it's written as a
-/// path inside the code location, and each member with code its method flow.
+/// path inside the code location, each member its details, and each member with code its method
+/// flow.
 /// </summary>
 internal sealed class ReadMapping
 {
@@ -33,7 +34,7 @@ internal sealed class ReadMapping
   /// <summary>A node the adapter found in a package, as Core's code node. It has no spot.</summary>
   public static CodeNode NodeOf(CodeNodeInfo node)
   {
-    return new CodeNode(node.Key, node.Kind, node.KindLabel, node.Name, node.NamespaceParent, node.FolderParent);
+    return new CodeNode(node.Key, node.Kind, node.KindLabel, node.Name, node.NamespaceParent, node.FolderParent, details: node.Details);
   }
 
   /// <summary>
@@ -55,7 +56,7 @@ internal sealed class ReadMapping
   {
     CodeSpot? spot = SpotOf(node.Spot);
     MethodFlow? methodFlow = flow is null ? null : new MethodFlow(StepsOf(flow.Steps));
-    return new CodeNode(node.Key, node.Kind, node.KindLabel, node.Name, node.NamespaceParent, node.FolderParent, spot, flow: methodFlow);
+    return new CodeNode(node.Key, node.Kind, node.KindLabel, node.Name, node.NamespaceParent, node.FolderParent, spot, details: node.Details, flow: methodFlow);
   }
 
   private IReadOnlyList<FlowStep> StepsOf(IReadOnlyList<CodeStepInfo> steps)
