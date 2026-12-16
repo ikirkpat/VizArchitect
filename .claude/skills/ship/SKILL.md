@@ -1,0 +1,92 @@
+---
+name: ship
+description: Ships a VizArchitect release. Builds the release .deb with builders/build-release-linux-x64.sh (tests included), then creates the GitHub release for its tag with the .deb attached and the README's introduction as the notes. Takes the version, such as 1.0.0-beta3. Use only when the user asks to ship or release a version.
+argument-hint: "<version, e.g. 1.0.0-beta3>"
+metadata:
+  author: "MiCH Development"
+user-invocable: true
+disable-model-invocation: true
+---
+
+<!--
+Authoring constraints for this skill:
+- Keep it short and succinct.
+- Reference docs/skills; don't rehash their content.
+- Add only what's asked. Ask before adding anything else.
+-->
+
+# Ship
+
+## User Input
+
+```text
+$ARGUMENTS
+```
+
+Required: the version, in SemVer as the git tags use it, without the `v`: `1.0.0-beta3`,
+`1.0.0`. A leading `v` is dropped. If no version is given, list the current releases
+(`gh release list`) and ask for one. Don't guess it.
+
+Names used below, for version `<version>`:
+
+| Name | Value |
+|---|---|
+| Tag and title | `v<version>` |
+| Package | `bld/vizarchitect-<version>-linux-x64.deb` |
+| Pre-release | yes if `<version>` has a `-` suffix (`-alpha1`, `-beta3`), no otherwise |
+
+## Steps
+
+Stop and report at the first step that fails. Don't work around it.
+
+### 1. Check before building
+
+From the repo root:
+
+- `gh auth status` succeeds.
+- The branch is `main`, the working tree is clean (`git status --porcelain` prints nothing), and
+  `main` matches `origin/main` after `git fetch origin`.
+- The tag isn't taken: `git tag --list v<version>` prints nothing and
+  `gh release view v<version>` fails with "release not found".
+
+### 2. Build the package
+
+Run `./builders/build-release-linux-x64.sh <version>`. It runs the whole test suite and the
+release test, then builds the `.deb`. It takes several minutes, so run it in the background and
+wait for it to finish. Never pass `--no-tests`.
+
+When it's done, check the package file exists.
+
+### 3. Write the release notes
+
+The notes are the README's introduction, as in every release so far: `README.md` from the top
+up to, but not including, the `## Applications` heading, with trailing blank lines removed.
+Write them to a file in the session's scratchpad.
+
+Don't add a change list or anything else unless the user asks.
+
+### 4. Confirm, then create the release
+
+Creating the release publishes it. Show the user, then ask them to confirm:
+
+- the tag and title, `v<version>`, and the commit it will point to (`main`, with its short hash);
+- whether it's a pre-release;
+- the package file and its size;
+- the first lines of the notes.
+
+On a yes, run:
+
+```bash
+gh release create v<version> bld/vizarchitect-<version>-linux-x64.deb \
+  --title v<version> \
+  --notes-file <notes file> \
+  --target main \
+  [--prerelease]
+```
+
+`gh` creates the tag on `main`. Then `git fetch --tags` so the local repo has it.
+
+### 5. Report
+
+Give the release URL, the tag, the commit, whether it's a pre-release, the package name and size,
+and the test results from step 2.
