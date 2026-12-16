@@ -55,7 +55,7 @@ public sealed record ItemRef
   public static ItemRef ForExternalSystem(ItemId externalSystemId) => new ItemRef(null, null, externalSystemId, false, null);
 
   /// <summary>
-  /// The external package with this key (its <c>external-packages/&lt;name&gt;@&lt;version&gt;.json</c>).
+  /// The external package with this key (its <c>external-packages/&lt;name&gt;@&lt;version&gt;.json</c>, with a scoped name's <c>/</c> as <c>+</c>).
   /// </summary>
   public static ItemRef ForExternalPackage(string packageKey) => new ItemRef(null, null, null, false, packageKey);
 

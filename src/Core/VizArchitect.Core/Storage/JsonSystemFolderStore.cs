@@ -95,6 +95,8 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   private const string CodeFolderName = "code";
   private const string FlowsFolderName = "flows";
   private const string ExternalPackagesFolderName = "external-packages";
+  private const char PackageScopeSeparator = '/';
+  private const char PackageScopeFileSeparator = '+';
   private const string PlansFolderName = PlanPlace.PlansFolderName;
   private const string PackageGroupsFolderName = "package-groups";
   private const string BuildUnitFileNameSeparator = ".";
@@ -721,7 +723,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
       ExternalPackageFileDocument document = await ReadDocument<ExternalPackageFileDocument>(filePath);
       ExternalPackage package = CodeFiles.FromDocument(document, filePath);
       string fileName = Path.GetFileName(filePath);
-      string expectedFileName = package.Key + ItemFileExtension;
+      string expectedFileName = PackageFileName(package.Key);
       if (fileName != expectedFileName)
       {
         throw new SystemFolderException($"{fileName} holds the package \"{package.Name}\" {package.Version}, so it should be named {expectedFileName}.");
@@ -972,6 +974,13 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     return ParseId(text, filePath);
   }
 
+  // A package's file is named after its key, with the / of a scoped npm package (@scope/name) as
+  // + so it stays one file: neither npm nor NuGet allows + in a package name.
+  private static string PackageFileName(string packageKey)
+  {
+    return packageKey.Replace(PackageScopeSeparator, PackageScopeFileSeparator) + ItemFileExtension;
+  }
+
   private static string FilePathOf(string folderPath, SoftwareSystem system, ItemRef item)
   {
     if (item.IsPlan)
@@ -987,7 +996,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
     if (item.IsExternalPackage)
     {
-      string packageFileName = item.PackageKey + ItemFileExtension;
+      string packageFileName = PackageFileName(item.PackageKey!);
       return Path.Combine(folderPath, ExternalPackagesFolderName, packageFileName);
     }
 

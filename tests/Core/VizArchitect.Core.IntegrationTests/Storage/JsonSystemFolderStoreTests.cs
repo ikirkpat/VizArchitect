@@ -1108,6 +1108,47 @@ public class JsonSystemFolderStoreTests
   }
 
   [Fact]
+  public async Task Save_ScopedPackage_WritesOneFileWithThePlusForTheSlash_LoadReadsIt()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = ShopWithOrdersApiAndCore();
+    CodeNode module = new CodeNode(CodeKey.Parse("module:@tanstack/react-query"), CodeNodeKind.Type, "«module»", "@tanstack/react-query", null, null);
+    ExternalPackage package = new ExternalPackage("@tanstack/react-query", "5.101.0", false, new[] { module });
+    system.SetExternalPackages(new[] { package });
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForExternalPackage(package.Key)).ToList(), Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    Assert.Equal(new[] { "@tanstack+react-query@5.101.0.json" }, Directory.EnumerateFileSystemEntries(temp.PathOf("external-packages")).Select(Path.GetFileName));
+    ExternalPackage loadedPackage = Assert.Single(loaded.ExternalPackages);
+    Assert.Equal(("@tanstack/react-query", "5.101.0"), (loadedPackage.Name, loadedPackage.Version));
+    Assert.Equal(new[] { module.Key }, loadedPackage.Nodes.Select(node => node.Key));
+  }
+
+  [Fact]
+  public async Task Save_DeletesUnusedScopedPackageFile()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = ShopWithOrdersApiAndCore();
+    ExternalPackage package = new ExternalPackage("@tanstack/react-query", "5.101.0", false, Array.Empty<CodeNode>());
+    system.SetExternalPackages(new[] { package });
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForExternalPackage(package.Key)).ToList(), Array.Empty<ItemRef>());
+    system.SetExternalPackages(Array.Empty<ExternalPackage>());
+
+    // When
+    await store.Save(system, temp.Path, Array.Empty<ItemRef>(), new[] { ItemRef.ForExternalPackage(package.Key) });
+
+    // Then
+    Assert.Empty(Directory.EnumerateFileSystemEntries(temp.PathOf("external-packages")));
+  }
+
+  [Fact]
   public async Task Save_DeletesUnusedPackageFile()
   {
     // Given
