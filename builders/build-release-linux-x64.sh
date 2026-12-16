@@ -5,8 +5,8 @@
 # Run from the repo root.
 #
 # Example usage
-#   ./builders/release-linux-x64.sh 1.0.0-alpha1
-#   ./builders/release-linux-x64.sh --no-tests 1.0.0-alpha1
+#   ./builders/build-release-linux-x64.sh 1.0.0-alpha1
+#   ./builders/build-release-linux-x64.sh --no-tests 1.0.0-alpha1
 #
 # Every argument except --no-tests is passed on to builders/build-linux-x64.sh
 # (see that script for what it takes).
