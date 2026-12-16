@@ -1,7 +1,7 @@
 ---
 name: ship
-description: Ships a VizArchitect release. Builds the release .deb with builders/build-release-linux-x64.sh (tests included), then creates the GitHub release for its tag with the .deb attached and the README's introduction as the notes. Takes the version, such as 1.0.0-beta3. Use only when the user asks to ship or release a version.
-argument-hint: "<version, e.g. 1.0.0-beta3>"
+description: Ships a VizArchitect release. Builds the release .deb with builders/build-release-linux-x64.sh (tests included), then creates the GitHub release for its tag with the .deb attached and the README's introduction as the notes. Takes the version, such as 1.0.0-beta3; without one, it reports the latest pre-release and stable release and asks for it. Use only when the user asks to ship or release a version.
+argument-hint: "[version, e.g. 1.0.0-beta3; omit to see the latest releases]"
 metadata:
   author: "MiCH Development"
 user-invocable: true
@@ -24,8 +24,12 @@ $ARGUMENTS
 ```
 
 Required: the version, in SemVer as the git tags use it, without the `v`: `1.0.0-beta3`,
-`1.0.0`. A leading `v` is dropped. If no version is given, list the current releases
-(`gh release list`) and ask for one. Don't guess it.
+`1.0.0`. A leading `v` is dropped.
+
+**No version given:** find the latest pre-release and the latest stable release on GitHub
+(`gh release list --json tagName,isPrerelease,isDraft,publishedAt`, newest by `publishedAt`; drafts
+don't count). Report each one's tag and date, or "none yet" if there isn't one. Then ask the user
+what the version should be, and stop until they answer. Don't guess or suggest a version.
 
 Names used below, for version `<version>`:
 
