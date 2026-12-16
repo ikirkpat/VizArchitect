@@ -50,6 +50,28 @@ public static class LinkGeometry
   }
 
   /// <summary>
+  /// Line number <paramref name="index"/> of <paramref name="count"/> lines between the same two
+  /// boxes, from <paramref name="from"/> to <paramref name="to"/>, with its label. The pair of boxes
+  /// has one order; a line that <paramref name="runsBack"/> goes from the pair's second box to its
+  /// first. Its sideways move and its label's place are both measured the pair's way, so lines
+  /// running opposite ways are drawn apart, not on top of each other.
+  /// </summary>
+  public static SideBySideLine SideBySide(Rect from, Rect to, int index, int count, bool runsBack)
+  {
+    double sideOffset = SideOffset(index, count);
+    int labelIndex = index;
+    if (runsBack)
+    {
+      sideOffset = -sideOffset;
+      labelIndex = count - 1 - index;
+    }
+
+    LineEnds ends = LineEnds(from, to, sideOffset);
+    Point labelSpot = LabelSpot(ends, labelIndex, count);
+    return new SideBySideLine(ends, labelSpot);
+  }
+
+  /// <summary>
   /// The line from a box to a point, such as the pointer while linking.
   /// </summary>
   public static LineEnds LineEnds(Rect from, Point to)

@@ -56,6 +56,44 @@ public class LinkGeometryTests
   }
 
   [Fact]
+  public void SideBySide_TwoLinesRunningOppositeWays_AreApartWithTheirLabelsApart()
+  {
+    // Given
+    Rect system = new Rect(0, 0, 100, 50);
+    Rect payments = new Rect(300, 0, 100, 50);
+
+    // When
+    SideBySideLine there = LinkGeometry.SideBySide(system, payments, 0, 2, false);
+    SideBySideLine back = LinkGeometry.SideBySide(payments, system, 1, 2, true);
+
+    // Then
+    Assert.Equal(-7, there.Ends.Start.Y - system.Center.Y, 3);
+    Assert.Equal(7, back.Ends.Start.Y - system.Center.Y, 3);
+    Assert.Equal(there.Ends.Start.X, back.Ends.End.X, 3);
+    Assert.Equal(there.Ends.End.X, back.Ends.Start.X, 3);
+    Assert.True(Point.Distance(there.LabelSpot, back.LabelSpot) > LinkGeometry.LineSpacing, $"{there.LabelSpot} and {back.LabelSpot} are too close");
+  }
+
+  [Fact]
+  public void SideBySide_ThreeLinesBothWays_AreEvenlySpaced()
+  {
+    // Given
+    Rect web = new Rect(0, 0, 100, 50);
+    Rect domain = new Rect(300, 0, 100, 50);
+
+    // When
+    SideBySideLine first = LinkGeometry.SideBySide(web, domain, 0, 3, false);
+    SideBySideLine second = LinkGeometry.SideBySide(domain, web, 1, 3, true);
+    SideBySideLine third = LinkGeometry.SideBySide(web, domain, 2, 3, false);
+
+    // Then
+    double[] heights = { first.Ends.Start.Y, second.Ends.Start.Y, third.Ends.Start.Y };
+    Assert.Equal(new double[] { 11, 25, 39 }, heights);
+    double[] labelLefts = { first.LabelSpot.X, second.LabelSpot.X, third.LabelSpot.X };
+    Assert.Equal(new double[] { 150, 200, 250 }, labelLefts);
+  }
+
+  [Fact]
   public void LabelSpot_IsTheMiddleOfTheLine()
   {
     // Given

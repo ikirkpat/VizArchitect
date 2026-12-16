@@ -523,12 +523,22 @@ public sealed partial class MapCanvas
     return BoxBorder;
   }
 
-  // Lines between the same two boxes, either way round, are drawn side by side.
+  // Lines between the same two boxes, either way round, are drawn side by side. The pair's first
+  // box is the one whose key sorts first.
   private static string PairKeyOf(MapLineViewModel line)
   {
-    string[] keys = { line.SourceKey, line.TargetKey };
-    Array.Sort(keys, StringComparer.Ordinal);
-    return string.Join("\n", keys);
+    if (RunsBack(line))
+    {
+      return line.TargetKey + "\n" + line.SourceKey;
+    }
+
+    return line.SourceKey + "\n" + line.TargetKey;
+  }
+
+  // Whether a line goes from its pair's second box to its first.
+  private static bool RunsBack(MapLineViewModel line)
+  {
+    return string.CompareOrdinal(line.SourceKey, line.TargetKey) > 0;
   }
 
   private void AddSideBySide(
@@ -552,10 +562,8 @@ public sealed partial class MapCanvas
         continue;
       }
 
-      double sideOffset = LinkGeometry.SideOffset(index, lines.Count);
-      LineEnds ends = LinkGeometry.LineEnds(from, to, sideOffset);
-      Point labelSpot = LinkGeometry.LabelSpot(ends, index, lines.Count);
-      drawn.Add(new DrawnLine(line, ends, labelSpot, null, isLabelShown));
+      SideBySideLine placed = LinkGeometry.SideBySide(from, to, index, lines.Count, RunsBack(line));
+      drawn.Add(new DrawnLine(line, placed.Ends, placed.LabelSpot, null, isLabelShown));
     }
   }
 

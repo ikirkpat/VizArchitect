@@ -186,8 +186,10 @@ text is `MapText.Cut` and `MapText.Paste`, and the unused package reference ques
   side past it in code order, the node centered on them (in a row below it top to bottom, in a
   column right of it left to right), and a class frame's bounds around its members
   (`FrameAround`). `BoxPlacements.SyncFlow` places a flow's boxes with it.
-- `LinkGeometry.cs` works out icon spots, line ends (side by side for several links between the
-  same boxes), self-loops (`SelfLoop`, for a line from a box back to itself), arrowheads, label
+- `LinkGeometry.cs` works out icon spots, line ends and label spots for several links between the
+  same boxes, side by side whichever way each runs (`SideBySide`, giving a `SideBySideLine`: a
+  line from the pair's second box to its first has its side offset flipped and its label share
+  measured from the first box, so lines each way don't land on each other), self-loops (`SelfLoop`, for a line from a box back to itself), arrowheads, label
   spots and whether a point is near a line. Lines are labeled "pattern (n)" when they stand for
   several links; a plain rolled-up line (no pattern can join its boxes, so an empty label) has no
   label or count and the open arrowhead. A line with `MapLineViewModel.HasWarning` (mismatched, or

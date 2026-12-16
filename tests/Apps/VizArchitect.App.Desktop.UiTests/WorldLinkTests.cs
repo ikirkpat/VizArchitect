@@ -138,6 +138,30 @@ public class WorldLinkTests
     Assert.Empty(dialogs.ConfirmQuestionsAsked);
   }
 
+  [AvaloniaFact]
+  public async Task TwoSystemsLinkedBothWays_DrawTwoLinesThatCanEachBeClicked()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = NewShopWithPayments(ShopCallsPayments(), PaymentsCallsShop());
+    MainWindow window = await OpenOnTheWorldView(openSystem, dialogs);
+    MapCanvas canvas = CanvasOf(window);
+    MapLevelViewModel level = ((MainWindowViewModel)window.DataContext!).Map!.Level;
+    DrawnLine there = canvas.DrawnLines.Single(line => line.Line.SourceKey == ShopKey);
+    DrawnLine back = canvas.DrawnLines.Single(line => line.Line.SourceKey == PaymentsKey);
+
+    // When
+    ClickAt(window, canvas, canvas.Viewport.ToScreenPoint(there.LabelSpot));
+    MapLineViewModel? pickedFirst = level.Selection.SingleLine;
+    ClickAt(window, canvas, canvas.Viewport.ToScreenPoint(back.LabelSpot));
+    MapLineViewModel? pickedSecond = level.Selection.SingleLine;
+
+    // Then
+    Assert.NotEqual(there.Ends.Start, back.Ends.End);
+    Assert.Equal(ShopKey, pickedFirst?.SourceKey);
+    Assert.Equal(PaymentsKey, pickedSecond?.SourceKey);
+  }
+
   private static IntegrationDto ShopCallsPayments()
   {
     LinkEndRef shop = LinkEndRef.ForSystem(ItemId.Parse(ShopKey));
@@ -151,6 +175,27 @@ public class WorldLinkTests
       ItemId.Parse("calls-out-to"));
 
     return new IntegrationDto(link, CallsOutTo, false);
+  }
+
+  private static IntegrationDto PaymentsCallsShop()
+  {
+    LinkEndRef payments = LinkEndRef.ForExternalSystem(ItemId.Parse(PaymentsKey));
+    LinkEndRef shop = LinkEndRef.ForSystem(ItemId.Parse(ShopKey));
+
+    IntegrationRef link = new IntegrationRef(
+      payments,
+      ItemId.Parse("system-dependency"),
+      shop,
+      ItemId.Parse("system-dependency-target"),
+      ItemId.Parse("calls-out-to"));
+
+    return new IntegrationDto(link, CallsOutTo, false);
+  }
+
+  private static void ClickAt(MainWindow window, MapCanvas canvas, Point canvasPoint)
+  {
+    PressAt(window, canvas, canvasPoint);
+    ReleaseAt(window, canvas, canvasPoint);
   }
 
   private static void RightClickAt(MainWindow window, MapCanvas canvas, Point canvasPoint)
