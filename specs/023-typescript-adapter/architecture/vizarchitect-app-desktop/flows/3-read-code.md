@@ -2,7 +2,7 @@
 
 Covers Generate Code, Refresh, Refresh All and confirming a code path (3.1, **A**), and the
 `code generate` / `code refresh-all` commands of the CLI. What the reader finds inside the project
-(levels, links, flows) is left out until D5 is decided.
+is in flows [4 (levels)](4-levels.md), [5 (links)](5-links.md) and [6 (method flows)](6-method-flows.md).
 
 ```mermaid
 flowchart TB
@@ -32,7 +32,7 @@ flowchart TB
   subgraph Node[node process]
     N1[bundled TypeScript 6.x; ignoreDeprecations, diagnostics don't stop the read] --> N2[find tsconfig files: the one given, or the folder's / package's, plus references inside the folder]
     N2 --> N3[create one program: allowJs, all included files]
-    N3 --> N4[read: D5 deferred]
+    N3 --> N4[ProjectReader: members, calls, inheritance, flows]
     N4 --> N5[stdout: progress lines, then result]
   end
   subgraph Disk

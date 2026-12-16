@@ -2,7 +2,9 @@
 
 ## Decision (2026-12-16)
 
-Deferred. The reading rules (request actions 4, 5 and 6) stay out of the main design until this is decided; run `/mich-architect` again to decide it.
+Decided: **Node writes the port's records** ([node-writes-records.md](node-writes-records.md)).
+Asked whether raw facts would read faster: no, a bit slower, since both options make the same
+type-checker calls and raw facts adds a large JSON round trip on top.
 
 ## What this decision is solving
 

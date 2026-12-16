@@ -1,7 +1,7 @@
 # Flow: 5.3 Match a linked project to a build unit (Core side, D7)
 
-How the reader finds linked projects is part of the reading rules (D5, deferred). This is what
-Core does with them, decided by D7.
+How the reader finds linked projects is in [flow 5](5-links.md). This is what Core does with
+them, decided by D7.
 
 ```mermaid
 flowchart LR

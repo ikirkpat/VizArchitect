@@ -1,15 +1,15 @@
 # Architecture doc changes
 
-The changes from the reading rules (D5, deferred) aren't here yet: the new module's layout of its
-reader classes, and its "Flows follow the code as written" and "Keys and names" sections, wait on
-D5.
-
 ## New
 
 - Module **VizArchitect.CodePort.TypeScript** (D1):
   `/mich-docs-init-module-architecture "VizArchitect.CodePort.TypeScript" src/Adapters/VizArchitect.CodePort.TypeScript`
   (run it once the module is built; it also adds the module to `modules/README.md` and
-  `services.md`).
+  `services.md`). Check the doc it writes covers, in the CodePort.Net doc's shape: the .NET bridge
+  and the `reader/` modules; the reader's output lines; problem texts; what's shown (exported,
+  not private / protected); modules, re-exports, default exports and the `ns-` copies (D6); flows
+  as written (JSX, array iterating methods, `&&` / `||` in JSX); keys and names; far ends placed by
+  project folder, package and platform library; progress; and the bundled TypeScript 6.x (D3).
 - No new test suite: the new test project joins the existing Integration Tests suite (below).
 
 ## Changed
