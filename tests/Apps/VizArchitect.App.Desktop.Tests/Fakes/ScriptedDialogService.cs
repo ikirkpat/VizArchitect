@@ -10,6 +10,7 @@ public sealed class ScriptedDialogService : IDialogService
 {
   private readonly Queue<string?> foldersToSave = new Queue<string?>();
   private readonly Queue<string?> systemFilesToOpen = new Queue<string?>();
+  private readonly Queue<string?> systemOrPlanFilesToOpen = new Queue<string?>();
   private readonly Queue<string?> planFilesToSave = new Queue<string?>();
   private readonly List<PlanFilePick> planFilePicks = new List<PlanFilePick>();
   private readonly Queue<string?> planFilesToOpen = new Queue<string?>();
@@ -78,6 +79,12 @@ public sealed class ScriptedDialogService : IDialogService
   public void AnswerSystemFileToOpen(string? systemFilePath) => systemFilesToOpen.Enqueue(systemFilePath);
 
   /// <summary>
+  /// Queues the answer to the next File → Open… question: a system file, a plan file, or any other
+  /// file. Null backs out.
+  /// </summary>
+  public void AnswerSystemOrPlanFileToOpen(string? filePath) => systemOrPlanFilesToOpen.Enqueue(filePath);
+
+  /// <summary>
   /// Queues the answer to the next "where to save the plan file" question. Null backs out.
   /// </summary>
   public void AnswerPlanFileToSave(string? planFilePath) => planFilesToSave.Enqueue(planFilePath);
@@ -136,6 +143,9 @@ public sealed class ScriptedDialogService : IDialogService
 
   /// <inheritdoc />
   public Task<string?> PickSystemFileToOpen() => Task.FromResult(Next(systemFilesToOpen, "system file to open"));
+
+  /// <inheritdoc />
+  public Task<string?> PickSystemOrPlanFileToOpen() => Task.FromResult(Next(systemOrPlanFilesToOpen, "system or plan file to open"));
 
   /// <inheritdoc />
   public Task<string?> PickPlanFileToSave(string suggestedName, string? startFolder)

@@ -511,6 +511,58 @@ public class OpenSystemPlanTests
     return system;
   }
 
+  [Fact]
+  public void IsSystemOf_SystemFileInItsFolder_IsTrue()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(SystemWithPlan(), SavedFolderPath);
+
+    // When
+    bool isSystemOf = openSystem.IsSystemOf("/systems/shop/shop.vas");
+
+    // Then
+    Assert.True(isSystemOf);
+  }
+
+  [Fact]
+  public void IsSystemOf_SystemFileInAnotherFolder_IsFalse()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(SystemWithPlan(), SavedFolderPath);
+
+    // When
+    bool isSystemOf = openSystem.IsSystemOf("/systems/billing/billing.vas");
+
+    // Then
+    Assert.False(isSystemOf);
+  }
+
+  [Fact]
+  public void IsSystemOf_PathWithDotDot_IsTrue()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(SystemWithPlan(), SavedFolderPath);
+
+    // When
+    bool isSystemOf = openSystem.IsSystemOf("/systems/billing/../shop/shop.vas");
+
+    // Then
+    Assert.True(isSystemOf);
+  }
+
+  [Fact]
+  public void IsSystemOf_NeverSaved_IsFalse()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem(SystemWithPlan(), null);
+
+    // When
+    bool isSystemOf = openSystem.IsSystemOf("/systems/shop/shop.vas");
+
+    // Then
+    Assert.False(isSystemOf);
+  }
+
   private static OpenSystem NewOpenSystem(
     SoftwareSystem system,
     string? folderPath,

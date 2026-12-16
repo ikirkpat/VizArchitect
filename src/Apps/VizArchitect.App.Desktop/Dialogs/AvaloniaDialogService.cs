@@ -29,16 +29,31 @@ public sealed class AvaloniaDialogService : IDialogService
   public async Task<string?> PickSystemFileToOpen()
   {
     IStorageProvider storage = getOwner().StorageProvider;
-    string systemFilePattern = "*" + SystemFileFormat.Extension;
-    FilePickerFileType systemFiles = new FilePickerFileType(DialogText.SystemFileTypeName)
-    {
-      Patterns = new[] { systemFilePattern },
-    };
     FilePickerOpenOptions options = new FilePickerOpenOptions
     {
       Title = DialogText.PickSystemFileToOpenTitle,
       AllowMultiple = false,
-      FileTypeFilter = new[] { systemFiles },
+      FileTypeFilter = new[] { SystemFileType() },
+    };
+
+    IReadOnlyList<IStorageFile> files = await storage.OpenFilePickerAsync(options);
+    if (files.Count == 0)
+    {
+      return null;
+    }
+
+    return files[0].TryGetLocalPath();
+  }
+
+  /// <inheritdoc />
+  public async Task<string?> PickSystemOrPlanFileToOpen()
+  {
+    IStorageProvider storage = getOwner().StorageProvider;
+    FilePickerOpenOptions options = new FilePickerOpenOptions
+    {
+      Title = DialogText.PickSystemOrPlanFileToOpenTitle,
+      AllowMultiple = false,
+      FileTypeFilter = new[] { SystemOrPlanFileType(), SystemFileType(), PlanFileType() },
     };
 
     IReadOnlyList<IStorageFile> files = await storage.OpenFilePickerAsync(options);
@@ -258,6 +273,25 @@ public sealed class AvaloniaDialogService : IDialogService
     }
 
     return folders[0].TryGetLocalPath();
+  }
+
+  private static FilePickerFileType SystemFileType()
+  {
+    string systemFilePattern = "*" + SystemFileFormat.Extension;
+    return new FilePickerFileType(DialogText.SystemFileTypeName)
+    {
+      Patterns = new[] { systemFilePattern },
+    };
+  }
+
+  private static FilePickerFileType SystemOrPlanFileType()
+  {
+    string systemFilePattern = "*" + SystemFileFormat.Extension;
+    string planFilePattern = "*" + PlanFileFormat.Extension;
+    return new FilePickerFileType(DialogText.SystemOrPlanFileTypeName)
+    {
+      Patterns = new[] { systemFilePattern, planFilePattern },
+    };
   }
 
   private static FilePickerFileType PlanFileType()

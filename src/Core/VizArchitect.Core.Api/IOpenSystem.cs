@@ -426,6 +426,13 @@ public interface IOpenSystem
   Task OpenPlanFile(string planFilePath);
 
   /// <summary>
+  /// Whether a plan file names this system: its system file is in this system's folder. Always
+  /// false for a system that has never been saved. Reads nothing from disk.
+  /// </summary>
+  /// <param name="planFile">What the plan file says about itself, from <see cref="ISystemSessions.PlanFileOf"/>.</param>
+  bool IsSystemOf(PlanFileDto planFile);
+
+  /// <summary>
   /// Closes the open plan, so the map shows the actual state again. Does nothing with no plan open.
   /// </summary>
   void ClosePlan();

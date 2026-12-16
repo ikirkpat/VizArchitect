@@ -17,6 +17,12 @@ public interface IDialogService
   Task<string?> PickSystemFileToOpen();
 
   /// <summary>
+  /// Asks which file File → Open… opens, showing <c>.vas</c> system files and <c>.vap</c> plan
+  /// files. Returns null if the user backs out.
+  /// </summary>
+  Task<string?> PickSystemOrPlanFileToOpen();
+
+  /// <summary>
   /// Asks where to save a plan file, showing <c>.vap</c> files, suggesting
   /// <paramref name="suggestedName"/> and starting in <paramref name="startFolder"/> if given.
   /// Returns null if the user backs out.

@@ -21,11 +21,11 @@ public class CodeLocationTests
     FakeSystemSessions sessions = new FakeSystemSessions();
     string folderPath = Path.GetFullPath("/systems/shop");
     SystemDto saved = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(), CodeGrouping.Namespace);
-    sessions.PutSystem(folderPath, new FakeOpenSystem(saved, folderPath, false));
+    sessions.PutSystem(folderPath + "/shop.vas", new FakeOpenSystem(saved, folderPath, false));
     MainWindowViewModel viewModel = TestWindows.NewPrimary(dialogs, sessions);
     MainWindow window = new MainWindow(viewModel);
     string codePath = Path.GetFullPath("/code/shop");
-    dialogs.AnswerSystemFileToOpen(folderPath);
+    dialogs.AnswerSystemOrPlanFileToOpen(folderPath + "/shop.vas");
     dialogs.AnswerDialog(dialogViewModel =>
     {
       CodeLocationDialogViewModel dialog = (CodeLocationDialogViewModel)dialogViewModel;
@@ -33,7 +33,7 @@ public class CodeLocationTests
       return dialog.Confirm();
     });
     window.Show();
-    window.FindControl<MenuItem>(MainWindow.OpenSystemMenuItemName)!.Command!.Execute(null);
+    window.FindControl<MenuItem>(MainWindow.OpenMenuItemName)!.Command!.Execute(null);
     Dispatcher.UIThread.RunJobs();
     SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
 

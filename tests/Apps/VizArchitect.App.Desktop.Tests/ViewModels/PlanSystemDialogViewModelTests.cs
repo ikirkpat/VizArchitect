@@ -14,7 +14,7 @@ public class PlanSystemDialogViewModelTests
   {
     // Given
     PlanFileDto planFile = new PlanFileDto("/systems/shop/shop.vas", PlanId, "Add payments", true);
-    PlanSystemDialogViewModel dialog = new PlanSystemDialogViewModel(planFile, new ScriptedDialogService());
+    PlanSystemDialogViewModel dialog = new PlanSystemDialogViewModel(planFile, null, new ScriptedDialogService());
     bool[] offered = { dialog.UsePlansSystemCommand.CanExecute(null), dialog.ChooseAnotherCommand.CanExecute(null) };
 
     // When
@@ -28,13 +28,57 @@ public class PlanSystemDialogViewModelTests
   }
 
   [Fact]
+  public void WithASystemOpen_OffersUseTheOpenSystem()
+  {
+    // Given
+    PlanFileDto planFile = new PlanFileDto("/systems/billing/billing.vas", PlanId, "Add payments", true);
+
+    // When
+    PlanSystemDialogViewModel dialog = new PlanSystemDialogViewModel(planFile, "Shop", new ScriptedDialogService());
+
+    // Then
+    Assert.True(dialog.HasOpenSystem);
+    Assert.Equal("Shop", dialog.OpenSystemName);
+    Assert.True(dialog.UseOpenSystemCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public void UseOpenSystem_ChoosesIt()
+  {
+    // Given
+    PlanFileDto planFile = new PlanFileDto("/systems/billing/billing.vas", PlanId, "Add payments", true);
+    PlanSystemDialogViewModel dialog = new PlanSystemDialogViewModel(planFile, "Shop", new ScriptedDialogService());
+
+    // When
+    dialog.UseOpenSystemCommand.Execute(null);
+
+    // Then
+    Assert.True(dialog.IsOpenSystemChosen);
+    Assert.Null(dialog.Chosen);
+  }
+
+  [Fact]
+  public void WithNoSystemOpen_DoesNotOfferTheOpenSystem()
+  {
+    // Given
+    PlanFileDto planFile = new PlanFileDto("/systems/billing/billing.vas", PlanId, "Add payments", true);
+
+    // When
+    PlanSystemDialogViewModel dialog = new PlanSystemDialogViewModel(planFile, null, new ScriptedDialogService());
+
+    // Then
+    Assert.False(dialog.HasOpenSystem);
+    Assert.False(dialog.UseOpenSystemCommand.CanExecute(null));
+  }
+
+  [Fact]
   public async Task SystemMissing_OffersOnlyChooseAnother()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerSystemFileToOpen("/systems/shop-copy/shop.vas");
     PlanFileDto planFile = new PlanFileDto("/gone/shop.vas", PlanId, "Add payments", false);
-    PlanSystemDialogViewModel dialog = new PlanSystemDialogViewModel(planFile, dialogs);
+    PlanSystemDialogViewModel dialog = new PlanSystemDialogViewModel(planFile, null, dialogs);
     bool[] offered = { dialog.UsePlansSystemCommand.CanExecute(null), dialog.ChooseAnotherCommand.CanExecute(null) };
 
     // When
@@ -52,7 +96,7 @@ public class PlanSystemDialogViewModelTests
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerSystemFileToOpen(null);
     PlanFileDto planFile = new PlanFileDto("/systems/shop/shop.vas", PlanId, "Add payments", true);
-    PlanSystemDialogViewModel dialog = new PlanSystemDialogViewModel(planFile, dialogs);
+    PlanSystemDialogViewModel dialog = new PlanSystemDialogViewModel(planFile, null, dialogs);
 
     // When
     await dialog.ChooseAnotherCommand.ExecuteAsync(null);

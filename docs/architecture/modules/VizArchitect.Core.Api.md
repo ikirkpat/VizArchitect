@@ -105,7 +105,9 @@ reached item (`CodeMapDto.CallStack`, empty without starting boxes), which the d
 back when hidden; it needs an open plan.
 
 A plan is a mode of `IOpenSystem`: `OpenPlan` / `ClosePlan` set `OpenPlanRef` (and `OpenPlanId`), and while it's set,
-today's writes change the plan and reads show the system as planned. Plan-only writes (code nodes,
+today's writes change the plan and reads show the system as planned. `IsSystemOf(PlanFileDto)` says
+whether a plan file names the open system (false for a system never saved), so a front end can open
+the plan without asking. Plan-only writes (code nodes,
 packages, `MoveBuildUnit`, and the flow writes `AddFlowStep`, `EditFlowStep`, `MoveFlowStep` and
 `RemoveFlowStep`) throw `DomainRuleException` with no plan open. `MoveCodeNode` takes the new parent
 as a `CodeBoxRef`, a node or an owner's top in any build unit or external package, and whether to

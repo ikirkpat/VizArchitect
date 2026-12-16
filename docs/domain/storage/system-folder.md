@@ -71,7 +71,7 @@ system's Code Location points; the system folder may sit inside it, but only poi
   (`src/Core/VizArchitect.Core/Storage/SystemFolderException.cs`) reports a folder that can't be
   read.
 - **UI** — picked with "Choose an empty folder for the system" at a first save, and reopened by
-  picking its system file with "Open a system file" from File → Open system (`AvaloniaDialogService`,
+  picking its system file with "Open a system or plan file" from File → Open… (`AvaloniaDialogService`,
   `src/Apps/VizArchitect.App.Desktop/Dialogs/AvaloniaDialogService.cs`, with wording in
   `DialogText`, `src/Apps/VizArchitect.App.Desktop/Views/DialogText.cs`).
 

@@ -30,6 +30,25 @@ public class OpenSystemApiPlanTests
   private static readonly CodeBoxRef LoadBox = CodeBoxRef.ForNode(ApiOwner, Planning.FlowPlans.Load.CodeKey!);
 
   [Fact]
+  public void IsSystemOf_AsksAboutThePlanFilesSystemFile()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    OpenSystemApi api = NewSavedApi(store, system);
+    PlanFileDto ownPlan = new PlanFileDto(SavedFolderPath + "/shop.vas", PlanId, "Add payments", true);
+    PlanFileDto otherPlan = new PlanFileDto("/systems/billing/billing.vas", PlanId, "Add payments", true);
+
+    // When
+    bool isOwnPlansSystem = api.IsSystemOf(ownPlan);
+    bool isOtherPlansSystem = api.IsSystemOf(otherPlan);
+
+    // Then
+    Assert.True(isOwnPlansSystem);
+    Assert.False(isOtherPlansSystem);
+  }
+
+  [Fact]
   public void StartPlan_AddsThePlanAndOpensIt()
   {
     // Given

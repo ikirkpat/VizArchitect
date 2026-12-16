@@ -1,3 +1,4 @@
+using VizArchitect.Core.Api;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.Text;
@@ -253,6 +254,18 @@ public static class DialogText
   /// <summary>The name the system file picker shows for <c>.vas</c> files.</summary>
   public const string SystemFileTypeName = "VizArchitect system";
 
+  /// <summary>The title of File → Open…'s picker, for a system file or a plan file.</summary>
+  public const string PickSystemOrPlanFileToOpenTitle = "Open a system or plan file";
+
+  /// <summary>The name File → Open…'s picker shows for <c>.vas</c> and <c>.vap</c> files together.</summary>
+  public const string SystemOrPlanFileTypeName = "VizArchitect system or plan";
+
+  /// <summary>
+  /// Says File → Open… was given a file that's neither a system file nor a plan file; {0} is the
+  /// file's name.
+  /// </summary>
+  public const string NotSystemOrPlanFileFormat = $"{{0}} isn't a system or plan file: system files end in {SystemFileFormat.Extension} and plan files in {PlanFileFormat.Extension}.";
+
   /// <summary>The title of the dialog that asks which system to open a plan file with.</summary>
   public const string PlanSystemTitle = "Open the plan with which system?";
 
@@ -261,6 +274,12 @@ public static class DialogText
 
   /// <summary>Says the system the plan was made from isn't where the plan says.</summary>
   public const string PlanSystemNotFoundLabel = "This plan was made from a system that's no longer at:";
+
+  /// <summary>Says the path below is the system the plan was made from, which isn't the open one.</summary>
+  public const string PlanSystemOtherLabel = "This plan was made from another system:";
+
+  /// <summary>The button that opens a plan file over the open system; {0} is its name.</summary>
+  public const string UseOpenSystemButtonFormat = "Use {0}";
 
   /// <summary>The button that opens a plan file with the system it names.</summary>
   public const string UsePlansSystemButton = "Open with This System";

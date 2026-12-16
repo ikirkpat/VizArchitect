@@ -304,9 +304,9 @@ public class CommentTests
     openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId));
 
     FakeSystemSessions sessions = new FakeSystemSessions();
-    sessions.PutSystem(folderPath, openSystem);
+    sessions.PutSystem(folderPath + "/shop.vas", openSystem);
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    dialogs.AnswerSystemFileToOpen(folderPath);
+    dialogs.AnswerSystemOrPlanFileToOpen(folderPath + "/shop.vas");
     MainWindowViewModel viewModel = TestWindows.NewPrimary(dialogs, sessions);
     return (viewModel, openSystem, dialogs);
   }
@@ -324,7 +324,7 @@ public class CommentTests
     MainWindow window = new MainWindow(viewModel);
     window.Show();
 
-    IAsyncRelayCommand openSystem = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenSystemMenuItemName)!.Command!;
+    IAsyncRelayCommand openSystem = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenMenuItemName)!.Command!;
     await openSystem.ExecuteAsync(null);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();

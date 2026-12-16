@@ -53,7 +53,7 @@ sequenceDiagram
     participant App as MainWindowViewModel
     participant OS as Operating system file permissions
 
-    User->>App: File → Open system
+    User->>App: File → Open…
     App->>OS: read the picked system folder (through VizArchitect.Core)
     alt the OS allows the read
         OS-->>App: files
@@ -72,7 +72,7 @@ comes from the operating system:
 | Case | What the user sees |
 |---|---|
 | OS refuses a write during File → Save or Edit → Edit System Code Location | An error message box (`IDialogService.ShowError`); for a save, the unsaved work is kept |
-| OS refuses a read during File → Open system | Not handled yet — see [Open Questions](open-questions.md) |
+| OS refuses a read during File → Open… | Not handled yet — see [Open Questions](open-questions.md) |
 
 ## Testing
 

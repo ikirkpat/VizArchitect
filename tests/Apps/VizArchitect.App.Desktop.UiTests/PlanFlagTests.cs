@@ -49,9 +49,9 @@ public class PlanFlagTests
     openSystem.StartWithPlans(new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(PlanId), null));
 
     FakeSystemSessions sessions = new FakeSystemSessions();
-    sessions.PutSystem(folderPath, openSystem);
+    sessions.PutSystem(folderPath + "/shop.vas", openSystem);
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    dialogs.AnswerSystemFileToOpen(folderPath);
+    dialogs.AnswerSystemOrPlanFileToOpen(folderPath + "/shop.vas");
     return TestWindows.NewPrimary(dialogs, sessions);
   }
 
@@ -60,7 +60,7 @@ public class PlanFlagTests
     MainWindow window = new MainWindow(viewModel);
     window.Show();
 
-    IAsyncRelayCommand openSystem = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenSystemMenuItemName)!.Command!;
+    IAsyncRelayCommand openSystem = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenMenuItemName)!.Command!;
     await openSystem.ExecuteAsync(null);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();

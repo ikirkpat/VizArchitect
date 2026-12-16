@@ -136,13 +136,13 @@ public class ReadOnlyTests
   private static async Task<MainWindow> ShowWindowWith(FakeOpenSystem openSystem, ScriptedDialogService dialogs)
   {
     FakeSystemSessions sessions = new FakeSystemSessions();
-    sessions.PutSystem(openSystem.FolderPath!, openSystem);
-    dialogs.AnswerSystemFileToOpen(openSystem.FolderPath);
+    sessions.PutSystem(openSystem.FolderPath + "/shop.vas", openSystem);
+    dialogs.AnswerSystemOrPlanFileToOpen(openSystem.FolderPath + "/shop.vas");
     MainWindowViewModel viewModel = TestWindows.NewPrimary(dialogs, sessions);
     MainWindow window = new MainWindow(viewModel);
     window.Show();
 
-    IAsyncRelayCommand openSystemCommand = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenSystemMenuItemName)!.Command!;
+    IAsyncRelayCommand openSystemCommand = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenMenuItemName)!.Command!;
     await openSystemCommand.ExecuteAsync(null);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();

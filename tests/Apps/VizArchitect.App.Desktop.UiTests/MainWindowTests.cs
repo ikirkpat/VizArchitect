@@ -27,12 +27,12 @@ public class MainWindowTests
 
     // Then
     MenuItem newSystem = window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!;
-    MenuItem openSystem = window.FindControl<MenuItem>(MainWindow.OpenSystemMenuItemName)!;
+    MenuItem openSystem = window.FindControl<MenuItem>(MainWindow.OpenMenuItemName)!;
     MenuItem save = window.FindControl<MenuItem>(MainWindow.SaveMenuItemName)!;
     MenuItem exit = window.FindControl<MenuItem>(MainWindow.ExitMenuItemName)!;
     Assert.Equal(WindowText.AppName, window.Title);
     Assert.Equal(WindowText.NewSystem, newSystem.Header);
-    Assert.Equal(WindowText.OpenSystem, openSystem.Header);
+    Assert.Equal(WindowText.Open, openSystem.Header);
     Assert.Equal(WindowText.Save, save.Header);
     Assert.False(save.IsEffectivelyEnabled);
     Assert.Equal(WindowText.Exit, exit.Header);
@@ -52,11 +52,30 @@ public class MainWindowTests
     // Then
     KeyModifiers commandModifiers = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
     MenuItem newSystem = window.FindControl<MenuItem>(MainWindow.NewSystemMenuItemName)!;
-    MenuItem openSystem = window.FindControl<MenuItem>(MainWindow.OpenSystemMenuItemName)!;
+    MenuItem openSystem = window.FindControl<MenuItem>(MainWindow.OpenMenuItemName)!;
     MenuItem save = window.FindControl<MenuItem>(MainWindow.SaveMenuItemName)!;
     Assert.Equal(new KeyGesture(Key.N, commandModifiers), newSystem.InputGesture);
     Assert.Equal(new KeyGesture(Key.O, commandModifiers), openSystem.InputGesture);
     Assert.Equal(new KeyGesture(Key.S, commandModifiers), save.InputGesture);
+  }
+
+  [AvaloniaFact]
+  public void FileMenu_HasOpenWithCtrlO()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    MainWindowViewModel viewModel = TestWindows.NewPrimary(new ScriptedDialogService(), sessions);
+    MainWindow window = new MainWindow(viewModel);
+
+    // When
+    window.Show();
+
+    // Then
+    KeyModifiers commandModifiers = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
+    MenuItem open = window.FindControl<MenuItem>(MainWindow.OpenMenuItemName)!;
+    Assert.Equal(WindowText.Open, open.Header);
+    Assert.Equal(new KeyGesture(Key.O, commandModifiers), open.InputGesture);
+    Assert.Same(viewModel.Session.OpenFileCommand, open.Command);
   }
 
   [AvaloniaFact]

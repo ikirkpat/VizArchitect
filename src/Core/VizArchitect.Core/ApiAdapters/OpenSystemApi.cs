@@ -592,6 +592,9 @@ public sealed partial class OpenSystemApi : IOpenSystem
   public Task OpenPlanFile(string planFilePath) => InBackground(() => openSystem.OpenPlanFile(planFilePath));
 
   /// <inheritdoc />
+  public bool IsSystemOf(PlanFileDto planFile) => openSystem.IsSystemOf(planFile.SystemFilePath);
+
+  /// <inheritdoc />
   public Task SavePlanAs(string planFilePath, string? folderPath) => InBackground(() => openSystem.SavePlanAs(planFilePath, folderPath));
 
   /// <inheritdoc />

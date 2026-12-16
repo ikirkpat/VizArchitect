@@ -258,8 +258,8 @@ public class PlanTests
     MainWindowViewModel viewModel = TestWindows.NewPrimary(dialogs, sessions);
     MainWindow window = new MainWindow(viewModel);
     window.Show();
-    dialogs.AnswerSystemFileToOpen(SystemFile);
-    window.FindControl<MenuItem>(MainWindow.OpenSystemMenuItemName)!.Command!.Execute(null);
+    dialogs.AnswerSystemOrPlanFileToOpen(SystemFile);
+    window.FindControl<MenuItem>(MainWindow.OpenMenuItemName)!.Command!.Execute(null);
     Dispatcher.UIThread.RunJobs();
     return window;
   }

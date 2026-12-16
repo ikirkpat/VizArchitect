@@ -145,9 +145,9 @@ public class OwnershipColorTests
       CodeGrouping.Namespace);
 
     FakeSystemSessions sessions = new FakeSystemSessions();
-    sessions.PutSystem(folderPath, new FakeOpenSystem(saved, folderPath, false));
+    sessions.PutSystem(folderPath + "/shop.vas", new FakeOpenSystem(saved, folderPath, false));
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    dialogs.AnswerSystemFileToOpen(folderPath);
+    dialogs.AnswerSystemOrPlanFileToOpen(folderPath + "/shop.vas");
     return TestWindows.NewPrimary(dialogs, sessions);
   }
 
@@ -156,7 +156,7 @@ public class OwnershipColorTests
     MainWindow window = new MainWindow(viewModel);
     window.Show();
 
-    IAsyncRelayCommand openSystem = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenSystemMenuItemName)!.Command!;
+    IAsyncRelayCommand openSystem = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenMenuItemName)!.Command!;
     await openSystem.ExecuteAsync(null);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();

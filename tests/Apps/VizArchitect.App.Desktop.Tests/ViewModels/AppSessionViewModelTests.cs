@@ -181,7 +181,7 @@ public class AppSessionViewModelTests
   }
 
   [Fact]
-  public async Task OpenSystem_ShowsTheLoadedSystemWithoutAStar()
+  public async Task OpenFile_ShowsTheLoadedSystemWithoutAStar()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
@@ -189,12 +189,12 @@ public class AppSessionViewModelTests
     string folderPath = "/systems/shop";
     string name = "Shop";
     SystemDto saved = new SystemDto(ItemId.Parse("shop"), name, null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(), CodeGrouping.Namespace);
-    sessions.PutSystem(folderPath, new FakeOpenSystem(saved, folderPath, false));
+    sessions.PutSystem(folderPath + "/shop.vas", new FakeOpenSystem(saved, folderPath, false));
     AppSessionViewModel viewModel = NewViewModel(dialogs, sessions);
-    dialogs.AnswerSystemFileToOpen(folderPath);
+    dialogs.AnswerSystemOrPlanFileToOpen(folderPath + "/shop.vas");
 
     // When
-    await viewModel.OpenSystemCommand.ExecuteAsync(null);
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
 
     // Then
     Assert.Equal(folderPath, viewModel.Primary.Map!.OpenSystem.FolderPath);
@@ -202,7 +202,7 @@ public class AppSessionViewModelTests
   }
 
   [Fact]
-  public async Task OpenSystem_WhenTheFolderIsNotASystem_ShowsTheErrorAndKeepsWhatWasOpen()
+  public async Task OpenFile_WhenTheFolderIsNotASystem_ShowsTheErrorAndKeepsWhatWasOpen()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
@@ -210,10 +210,10 @@ public class AppSessionViewModelTests
     string problem = "This folder isn't a system folder.";
     sessions.FailOpenWith(new SystemFolderException(problem));
     AppSessionViewModel viewModel = NewViewModel(dialogs, sessions);
-    dialogs.AnswerSystemFileToOpen("/somewhere/else");
+    dialogs.AnswerSystemOrPlanFileToOpen("/somewhere/else/else.vas");
 
     // When
-    await viewModel.OpenSystemCommand.ExecuteAsync(null);
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
 
     // Then
     Assert.Equal(new[] { problem }, dialogs.ErrorsShown);
@@ -221,7 +221,7 @@ public class AppSessionViewModelTests
   }
 
   [Fact]
-  public async Task OpenSystem_PickedSystemFile_OpensThatFile()
+  public async Task OpenFile_PickedSystemFile_OpensThatFile()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
@@ -229,36 +229,76 @@ public class AppSessionViewModelTests
     SystemDto saved = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(), CodeGrouping.Namespace);
     sessions.PutSystem("/s/shop.vas", new FakeOpenSystem(saved, "/s", false));
     AppSessionViewModel viewModel = NewViewModel(dialogs, sessions);
-    dialogs.AnswerSystemFileToOpen("/s/shop.vas");
+    dialogs.AnswerSystemOrPlanFileToOpen("/s/shop.vas");
 
     // When
-    await viewModel.OpenSystemCommand.ExecuteAsync(null);
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
 
     // Then
     Assert.Equal("/s", viewModel.Primary.Map!.OpenSystem.FolderPath);
   }
 
   [Fact]
-  public async Task OpenSystem_WhenTheFileIsntASystemFile_ShowsCoresMessage()
+  public async Task OpenFile_PicksFromSystemAndPlanFiles()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeSystemSessions sessions = new FakeSystemSessions();
-    string problem = "notes.txt isn't a system file: system files end in .vas.";
-    sessions.FailOpenWith(new SystemFolderException(problem));
+    SystemDto saved = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(), CodeGrouping.Namespace);
+    sessions.PutSystem("/s/shop.vas", new FakeOpenSystem(saved, "/s", false));
     AppSessionViewModel viewModel = NewViewModel(dialogs, sessions);
-    dialogs.AnswerSystemFileToOpen("/s/notes.txt");
+    dialogs.AnswerSystemOrPlanFileToOpen("/s/shop.vas");
 
     // When
-    await viewModel.OpenSystemCommand.ExecuteAsync(null);
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
 
     // Then
-    Assert.Equal(new[] { problem }, dialogs.ErrorsShown);
+    Assert.Equal("/s", viewModel.Primary.Map!.OpenSystem.FolderPath);
+  }
+
+  [Fact]
+  public async Task OpenFile_OtherKindOfFile_ShowsWhyAndOpensNothing()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    AppSessionViewModel viewModel = NewViewModel(dialogs);
+    dialogs.AnswerSystemOrPlanFileToOpen("/notes/readme.txt");
+
+    // When
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
+
+    // Then
+    string expected = string.Format(DialogText.NotSystemOrPlanFileFormat, "readme.txt");
+    Assert.Equal(new[] { expected }, dialogs.ErrorsShown);
     Assert.Null(viewModel.Primary.Map);
   }
 
   [Fact]
-  public async Task OpenSystem_WhileItOpens_ShowsOpeningWithTheSystemsName()
+  public async Task OpenFile_PlanFileWithNoSystemOpen_AsksWhichSystem()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    sessions.PutPlanFile("/archive/refunds.vap", new PlanFileDto("/s/shop.vas", ItemId.Parse("refunds"), "Refunds", true));
+    AppSessionViewModel viewModel = NewViewModel(dialogs, sessions);
+    dialogs.AnswerSystemOrPlanFileToOpen("/archive/refunds.vap");
+    object? shown = null;
+    dialogs.AnswerDialog(dialog =>
+    {
+      shown = dialog;
+      return false;
+    });
+
+    // When
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.IsType<PlanSystemDialogViewModel>(shown);
+    Assert.Null(viewModel.Primary.Map);
+  }
+
+  [Fact]
+  public async Task OpenFile_WhileItOpens_ShowsOpeningWithTheSystemsName()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
@@ -267,10 +307,10 @@ public class AppSessionViewModelTests
     sessions.PutSystem("/s/shop.vas", new FakeOpenSystem(saved, "/s", false));
     sessions.HoldOpens();
     AppSessionViewModel viewModel = NewViewModel(dialogs, sessions);
-    dialogs.AnswerSystemFileToOpen("/s/shop.vas");
+    dialogs.AnswerSystemOrPlanFileToOpen("/s/shop.vas");
 
     // When
-    Task opening = viewModel.OpenSystemCommand.ExecuteAsync(null);
+    Task opening = viewModel.OpenFileCommand.ExecuteAsync(null);
     bool wasOpening = viewModel.IsOpening;
     string openingText = viewModel.OpeningText;
     sessions.ReleaseOpens();
@@ -284,17 +324,17 @@ public class AppSessionViewModelTests
   }
 
   [Fact]
-  public async Task OpenSystem_WhenItFails_EndsTheOpeningState()
+  public async Task OpenFile_WhenItFails_EndsTheOpeningState()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     FakeSystemSessions sessions = new FakeSystemSessions();
     sessions.FailOpenWith(new SystemFolderException("This folder isn't a system folder: it has no .vas system file."));
     AppSessionViewModel viewModel = NewViewModel(dialogs, sessions);
-    dialogs.AnswerSystemFileToOpen("/s/shop.vas");
+    dialogs.AnswerSystemOrPlanFileToOpen("/s/shop.vas");
 
     // When
-    await viewModel.OpenSystemCommand.ExecuteAsync(null);
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
 
     // Then
     Assert.False(viewModel.IsOpening);
@@ -420,7 +460,7 @@ public class AppSessionViewModelTests
   }
 
   [Fact]
-  public async Task OpenSystem_WhenTheFolderCannotBeRead_ShowsTheErrorAndKeepsWhatWasOpen()
+  public async Task OpenFile_WhenTheFolderCannotBeRead_ShowsTheErrorAndKeepsWhatWasOpen()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
@@ -428,10 +468,10 @@ public class AppSessionViewModelTests
     string problem = "Access to the path is denied.";
     sessions.FailOpenWith(new IOException(problem));
     AppSessionViewModel viewModel = NewViewModel(dialogs, sessions);
-    dialogs.AnswerSystemFileToOpen("/locked/shop");
+    dialogs.AnswerSystemOrPlanFileToOpen("/locked/shop/shop.vas");
 
     // When
-    await viewModel.OpenSystemCommand.ExecuteAsync(null);
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
 
     // Then
     Assert.Contains(problem, Assert.Single(dialogs.ErrorsShown));
@@ -439,15 +479,15 @@ public class AppSessionViewModelTests
   }
 
   [Fact]
-  public async Task OpenSystem_WhenPickingIsCancelled_ChangesNothing()
+  public async Task OpenFile_WhenPickingIsCancelled_ChangesNothing()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     AppSessionViewModel viewModel = NewViewModel(dialogs);
-    dialogs.AnswerSystemFileToOpen(null);
+    dialogs.AnswerSystemOrPlanFileToOpen(null);
 
     // When
-    await viewModel.OpenSystemCommand.ExecuteAsync(null);
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
 
     // Then
     Assert.Null(viewModel.Primary.Map);
@@ -473,21 +513,61 @@ public class AppSessionViewModelTests
   }
 
   [Fact]
-  public async Task OpenSystem_WithUnsavedWork_Cancel_KeepsTheCurrentSystem()
+  public async Task OpenFile_WithUnsavedWork_Cancel_KeepsTheCurrentSystem()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     AppSessionViewModel viewModel = NewViewModel(dialogs);
     await CreateSystem(viewModel, dialogs);
     SystemMapViewModel currentMap = viewModel.Primary.Map!;
+    dialogs.AnswerSystemOrPlanFileToOpen("/systems/other/other.vas");
     dialogs.AnswerUnsaved(UnsavedChoice.Cancel);
 
     // When
-    await viewModel.OpenSystemCommand.ExecuteAsync(null);
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
 
     // Then
     Assert.Same(currentMap, viewModel.Primary.Map);
     Assert.Equal(1, dialogs.UnsavedQuestionsAsked);
+  }
+
+  [Fact]
+  public async Task OpenFile_BackedOutOfPicker_DoesNotAskAboutUnsavedWork()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    AppSessionViewModel viewModel = NewViewModel(dialogs);
+    await CreateSystem(viewModel, dialogs);
+    SystemMapViewModel currentMap = viewModel.Primary.Map!;
+    dialogs.AnswerSystemOrPlanFileToOpen(null);
+
+    // When
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Same(currentMap, viewModel.Primary.Map);
+    Assert.Equal(0, dialogs.UnsavedQuestionsAsked);
+  }
+
+  [Fact]
+  public async Task OpenFile_SystemFileWithUnsavedWork_AsksThenOpensIt()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    SystemDto saved = new SystemDto(ItemId.Parse("other"), "Other", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(), CodeGrouping.Namespace);
+    sessions.PutSystem("/systems/other/other.vas", new FakeOpenSystem(saved, "/systems/other", false));
+    AppSessionViewModel viewModel = NewViewModel(dialogs, sessions);
+    await CreateSystem(viewModel, dialogs);
+    dialogs.AnswerSystemOrPlanFileToOpen("/systems/other/other.vas");
+    dialogs.AnswerUnsaved(UnsavedChoice.Discard);
+
+    // When
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(1, dialogs.UnsavedQuestionsAsked);
+    Assert.Equal("/systems/other", viewModel.Primary.Map!.OpenSystem.FolderPath);
   }
 
   [Fact]
@@ -604,7 +684,7 @@ public class AppSessionViewModelTests
     Assert.True(viewModel.Primary.FindCommand.CanExecute(null));
     Assert.True(viewModel.Primary.FitToViewCommand.CanExecute(null));
     Assert.True(viewModel.Primary.ShowExternalPackagesCommand.CanExecute(null));
-    Assert.True(viewModel.OpenSystemCommand.CanExecute(null));
+    Assert.True(viewModel.OpenFileCommand.CanExecute(null));
   }
 
   [Fact]
@@ -656,11 +736,11 @@ public class AppSessionViewModelTests
     FakeOpenSystem first = opened.OpenSystem;
     FakeSystemSessions sessions = opened.Sessions;
     string otherFolder = "/systems/other";
-    sessions.PutSystem(otherFolder, new FakeOpenSystem(first.Current, otherFolder, false));
-    dialogs.AnswerSystemFileToOpen(otherFolder);
+    sessions.PutSystem(otherFolder + "/other.vas", new FakeOpenSystem(first.Current, otherFolder, false));
+    dialogs.AnswerSystemOrPlanFileToOpen(otherFolder + "/other.vas");
 
     // When
-    await viewModel.OpenSystemCommand.ExecuteAsync(null);
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
 
     // Then
     Assert.True(first.IsClosed);
@@ -673,11 +753,11 @@ public class AppSessionViewModelTests
     FakeSystemSessions sessions = new FakeSystemSessions();
     string folderPath = "/systems/shop";
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, folderPath, false);
-    sessions.PutSystem(folderPath, openSystem);
+    sessions.PutSystem(folderPath + "/shop.vas", openSystem);
     AppSessionViewModel viewModel = NewViewModel(dialogs, sessions);
-    dialogs.AnswerSystemFileToOpen(folderPath);
+    dialogs.AnswerSystemOrPlanFileToOpen(folderPath + "/shop.vas");
 
-    await viewModel.OpenSystemCommand.ExecuteAsync(null);
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
     return new OpenedSystem(viewModel, openSystem, sessions);
   }
 
@@ -1164,7 +1244,7 @@ public class AppSessionViewModelTests
     Task run = viewModel.Primary.Map!.GenerateCode(new[] { new BuildUnitRef(ordersId, apiId) });
     bool canSaveDuring = viewModel.SaveCommand.CanExecute(null);
     bool canEditCodeLocationDuring = viewModel.EditSystemCodeLocationCommand.CanExecute(null);
-    bool canOpenDuring = viewModel.OpenSystemCommand.CanExecute(null);
+    bool canOpenDuring = viewModel.OpenFileCommand.CanExecute(null);
     bool canStartNewDuring = viewModel.NewSystemCommand.CanExecute(null);
     openSystem.GenerateGate.SetResult();
     await run;

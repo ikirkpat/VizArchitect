@@ -176,13 +176,13 @@ public class CommentThreadTests
     openSystem.RaiseNotesChanged(new ThreadDto("t-1", ThreadPlaceDto.OnItems(new[] { orders }), shownComment, replies));
 
     FakeSystemSessions sessions = new FakeSystemSessions();
-    sessions.PutSystem(folderPath, openSystem);
+    sessions.PutSystem(folderPath + "/shop.vas", openSystem);
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    dialogs.AnswerSystemFileToOpen(folderPath);
+    dialogs.AnswerSystemOrPlanFileToOpen(folderPath + "/shop.vas");
     MainWindowViewModel viewModel = TestWindows.NewPrimary(dialogs, sessions);
     MainWindow window = new MainWindow(viewModel);
     window.Show();
-    IAsyncRelayCommand openCommand = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenSystemMenuItemName)!.Command!;
+    IAsyncRelayCommand openCommand = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenMenuItemName)!.Command!;
     await openCommand.ExecuteAsync(null);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();

@@ -170,13 +170,13 @@ public class ExternalSystemTests
   {
     string folderPath = Path.GetFullPath(ShopFolder);
     FakeSystemSessions sessions = new FakeSystemSessions();
-    sessions.PutSystem(folderPath, openSystem);
-    dialogs.AnswerSystemFileToOpen(folderPath);
+    sessions.PutSystem(folderPath + "/shop.vas", openSystem);
+    dialogs.AnswerSystemOrPlanFileToOpen(folderPath + "/shop.vas");
     MainWindowViewModel viewModel = TestWindows.NewPrimary(dialogs, sessions);
     MainWindow window = new MainWindow(viewModel);
     window.Show();
 
-    IAsyncRelayCommand openSystemCommand = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenSystemMenuItemName)!.Command!;
+    IAsyncRelayCommand openSystemCommand = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenMenuItemName)!.Command!;
     await openSystemCommand.ExecuteAsync(null);
     Dispatcher.UIThread.RunJobs();
     viewModel.Map!.GoToWorldCommand.Execute(null);

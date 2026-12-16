@@ -266,17 +266,40 @@ public partial class AppSessionViewModel : ObservableObject
   [RelayCommand]
   private Task PickCodeEditor() => codeEditorPicker.Pick();
 
+  // File → Open…: a system file opens as a system, a plan file as a plan, and any other file is
+  // refused. Unsaved work is asked about once the file is picked, since only then is it known
+  // whether the app leaves the open system or only switches plans.
   [RelayCommand(CanExecute = nameof(IsNotGenerating))]
-  private async Task OpenSystem()
+  private async Task OpenFile()
   {
-    bool canLeave = await unsavedWorkGuard.ConfirmLeave(Map?.OpenSystem);
-    if (!canLeave)
+    string? filePath = await dialogs.PickSystemOrPlanFileToOpen();
+    if (filePath is null)
     {
       return;
     }
 
-    string? systemFilePath = await dialogs.PickSystemFileToOpen();
-    if (systemFilePath is null)
+    if (IsPlanFile(filePath))
+    {
+      await OpenPlanFile(filePath);
+      return;
+    }
+
+    if (IsSystemFile(filePath))
+    {
+      await LeaveForSystemFile(filePath);
+      return;
+    }
+
+    string fileName = Path.GetFileName(filePath);
+    string problem = string.Format(DialogText.NotSystemOrPlanFileFormat, fileName);
+    await dialogs.ShowError(problem);
+  }
+
+  // Asks about unsaved work, then opens the system file in place of the open system.
+  private async Task LeaveForSystemFile(string systemFilePath)
+  {
+    bool canLeave = await unsavedWorkGuard.ConfirmLeave(Map?.OpenSystem);
+    if (!canLeave)
     {
       return;
     }
@@ -285,8 +308,8 @@ public partial class AppSessionViewModel : ObservableObject
   }
 
   /// <summary>
-  /// Opens the file the app was started with, if it was given one: a system file as File → Open
-  /// system would, or a plan file's system with that plan open. A file that can't be opened is
+  /// Opens the file the app was started with, if it was given one: a system file as File → Open…
+  /// would, or a plan file's system with that plan open. A file that can't be opened is
   /// shown as an error, and no system is open.
   /// </summary>
   public async Task OpenStartupFile()
@@ -311,8 +334,16 @@ public partial class AppSessionViewModel : ObservableObject
     return extension.Equals(PlanFileFormat.Extension, StringComparison.OrdinalIgnoreCase);
   }
 
-  // With no system open, asks which system to open a plan file with (the one it names, or
-  // another), opens that system, then the plan.
+  private static bool IsSystemFile(string filePath)
+  {
+    string extension = Path.GetExtension(filePath);
+    return extension.Equals(SystemFileFormat.Extension, StringComparison.OrdinalIgnoreCase);
+  }
+
+  // Opens a plan file from File → Open…, the start-up file or another launch. A plan file that
+  // names the open system opens over it without asking; otherwise the user picks the system: the
+  // open one (if any), the one the plan names, or another. A file that can't be read is shown, and
+  // what was open stays open.
   private async Task OpenPlanFile(string planFilePath)
   {
     PlanFileDto planFile;
@@ -326,14 +357,58 @@ public partial class AppSessionViewModel : ObservableObject
       return;
     }
 
-    PlanSystemDialogViewModel dialog = new PlanSystemDialogViewModel(planFile, dialogs);
+    if (Map is not null && Map.OpenSystem.IsSystemOf(planFile))
+    {
+      await OpenPlanOverOpenSystem(planFilePath);
+      return;
+    }
+
+    string? openSystemName = Map?.OpenSystem.Current.Name;
+    PlanSystemDialogViewModel dialog = new PlanSystemDialogViewModel(planFile, openSystemName, dialogs);
     bool isConfirmed = await dialogs.ShowDialog(dialog);
-    if (!isConfirmed || dialog.Chosen is null)
+    if (!isConfirmed)
     {
       return;
     }
 
-    bool isOpen = await OpenSystemFile(dialog.Chosen);
+    if (dialog.IsOpenSystemChosen)
+    {
+      await OpenPlanOverOpenSystem(planFilePath);
+      return;
+    }
+
+    if (dialog.Chosen is null)
+    {
+      return;
+    }
+
+    await OpenPlanWithSystem(planFilePath, dialog.Chosen);
+  }
+
+  // The plan joins the open system: only the open plan changes, so unsaved work is asked about as
+  // for switching plans.
+  private async Task OpenPlanOverOpenSystem(string planFilePath)
+  {
+    bool canSwitch = await ConfirmSwitchPlan();
+    if (!canSwitch)
+    {
+      return;
+    }
+
+    await OpenPlanShowingErrors(() => Map!.OpenSystem.OpenPlanFile(planFilePath));
+  }
+
+  // The chosen system replaces the open one, after the question about unsaved work, and the plan
+  // opens over it.
+  private async Task OpenPlanWithSystem(string planFilePath, string systemFilePath)
+  {
+    bool canLeave = await unsavedWorkGuard.ConfirmLeave(Map?.OpenSystem);
+    if (!canLeave)
+    {
+      return;
+    }
+
+    bool isOpen = await OpenSystemFile(systemFilePath);
     if (!isOpen)
     {
       return;
@@ -342,9 +417,8 @@ public partial class AppSessionViewModel : ObservableObject
     await OpenPlanShowingErrors(() => Map!.OpenSystem.OpenPlanFile(planFilePath));
   }
 
-  // A plan file from a later launch: opened against the open system, after the usual question about
-  // unsaved work, or with no system open, as a plan file opens at startup. While a system is
-  // opening or code is generating, it waits until that's done.
+  // A plan file from a later launch opens as File → Open… opens one. While a system is opening or
+  // code is generating, it waits until that's done.
   private void OnFileHandedOver(object? sender, string planFilePath)
   {
     BringToFrontRequested?.Invoke(this, EventArgs.Empty);
@@ -354,24 +428,7 @@ public partial class AppSessionViewModel : ObservableObject
       return;
     }
 
-    HandedOverWork = OpenHandedOverFile(planFilePath);
-  }
-
-  private async Task OpenHandedOverFile(string planFilePath)
-  {
-    if (Map is null)
-    {
-      await OpenPlanFile(planFilePath);
-      return;
-    }
-
-    bool canSwitch = await ConfirmSwitchPlan();
-    if (!canSwitch)
-    {
-      return;
-    }
-
-    await OpenPlanShowingErrors(() => Map.OpenSystem.OpenPlanFile(planFilePath));
+    HandedOverWork = OpenPlanFile(planFilePath);
   }
 
   // Opens the plan file a later launch handed over while the app was busy.
@@ -383,7 +440,7 @@ public partial class AppSessionViewModel : ObservableObject
     }
 
     waitingHandOver = null;
-    HandedOverWork = OpenHandedOverFile(planFilePath);
+    HandedOverWork = OpenPlanFile(planFilePath);
   }
 
   partial void OnIsOpeningChanged(bool value) => OpenWaitingHandOver();
@@ -862,7 +919,7 @@ public partial class AppSessionViewModel : ObservableObject
     OpenPlanCommand.NotifyCanExecuteChanged();
     ClosePlanCommand.NotifyCanExecuteChanged();
     NewSystemCommand.NotifyCanExecuteChanged();
-    OpenSystemCommand.NotifyCanExecuteChanged();
+    OpenFileCommand.NotifyCanExecuteChanged();
   }
 
   private void OnMapPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)

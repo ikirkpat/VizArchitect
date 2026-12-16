@@ -23,9 +23,9 @@
           <MenuItem x:Name="NewSystemMenuItem"
                     Header="{x:Static text:WindowText.NewSystem}"
                     Command="{Binding Session.NewSystemCommand}" />
-          <MenuItem x:Name="OpenSystemMenuItem"
-                    Header="{x:Static text:WindowText.OpenSystem}"
-                    Command="{Binding Session.OpenSystemCommand}" />
+          <MenuItem x:Name="OpenMenuItem"
+                    Header="{x:Static text:WindowText.Open}"
+                    Command="{Binding Session.OpenFileCommand}" />
           <MenuItem x:Name="SaveMenuItem"
                     Header="{x:Static text:WindowText.Save}"
                     Command="{Binding Session.SaveCommand}" />

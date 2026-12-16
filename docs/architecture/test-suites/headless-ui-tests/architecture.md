@@ -76,8 +76,8 @@ work finishes off the UI thread, and `RunJobs()` alone can check too early. Awai
 own command instead, then run the UI jobs (from `OpenTests`):
 
 ```csharp
-IAsyncRelayCommand openSystem = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenSystemMenuItemName)!.Command!;
-await openSystem.ExecuteAsync(null);
+IAsyncRelayCommand open = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenMenuItemName)!.Command!;
+await open.ExecuteAsync(null);
 Dispatcher.UIThread.RunJobs();
 ```
 

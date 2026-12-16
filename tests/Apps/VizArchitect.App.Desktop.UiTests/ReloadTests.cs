@@ -25,13 +25,13 @@ public class ReloadTests
     SystemDto saved = FakeOpenSystem.NewSystem().Current with { Components = new[] { orders, shipping } };
     FakeOpenSystem openSystem = new FakeOpenSystem(saved, folderPath, false);
     FakeSystemSessions sessions = new FakeSystemSessions();
-    sessions.PutSystem(folderPath, openSystem);
+    sessions.PutSystem(folderPath + "/shop.vas", openSystem);
     ScriptedDialogService dialogs = new ScriptedDialogService();
-    dialogs.AnswerSystemFileToOpen(folderPath);
+    dialogs.AnswerSystemOrPlanFileToOpen(folderPath + "/shop.vas");
     MainWindowViewModel viewModel = TestWindows.NewPrimary(dialogs, sessions);
     MainWindow window = new MainWindow(viewModel);
     window.Show();
-    IAsyncRelayCommand openSystemCommand = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenSystemMenuItemName)!.Command!;
+    IAsyncRelayCommand openSystemCommand = (IAsyncRelayCommand)window.FindControl<MenuItem>(MainWindow.OpenMenuItemName)!.Command!;
     await openSystemCommand.ExecuteAsync(null);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();

@@ -5,8 +5,8 @@ its details, its changes and its threads. By default it's kept in its
 [System Folder](system-folder.md)'s plans folder, as `plans/<plan-id>.vap`, but a planner can save
 it anywhere, such as next to a ticket's other files. It names the [System File](system-file.md) of the system it was made from, by a path
 relative to itself, but that system is only the default to open it with: the same plan file can be
-opened against another system. People open it from Plan → Open Plan…, by double-clicking it, or
-with the command-line app's `--plan`.
+opened against another system. People open it from File → Open… (Ctrl+O), Plan → Open Plan…, by
+double-clicking it, or with the command-line app's `--plan`.
 
 **Also known as:** `PlanFileDocument` in the data layer, `PlanPlace` for where it's kept,
 `PlanFileDto` / `SavedPlanFile` for what it says about its system; "plan place" for how a command
@@ -20,8 +20,12 @@ names where a plan file goes.
   points to the system it was saved with.
 - The system it names is only a default. In the desktop app, opening a plan file with no system
   open first asks which system to use: the one it names, or another picked with a file picker. If
-  the named system isn't there, only picking a system is offered. With a system open, the plan
-  opens against that system without asking.
+  the named system isn't there, only picking a system is offered. With a system open, opening a
+  plan file from File → Open… or by double-clicking it opens it against that system without
+  asking only if the plan file names that system; otherwise it asks which system to use: the open
+  one, the one it names, or another picked with a file picker. If the named system isn't there,
+  only the open one or picking another is offered. Plan → Open Plan… always opens against the open
+  system.
 - A plan file with no place given goes in the plans folder, named after the plan's ID. A place
   that ends in `.vap` is the exact file; any other place is a folder (made if needed), with the
   file named after the plan's ID.

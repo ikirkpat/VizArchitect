@@ -368,6 +368,28 @@ public sealed class OpenSystem
   }
 
   /// <summary>
+  /// Whether a system file is this system's: it's in this system's folder, which holds only one.
+  /// Always false for a system that has never been saved.
+  /// </summary>
+  /// <param name="systemFilePath">The system file, as a plan file names it.</param>
+  public bool IsSystemOf(string systemFilePath)
+  {
+    if (FolderPath is null)
+    {
+      return false;
+    }
+
+    string fullPath = Path.GetFullPath(systemFilePath);
+    string? systemFolder = Path.GetDirectoryName(fullPath);
+    if (systemFolder is null)
+    {
+      return false;
+    }
+
+    return PathsAreSame(FolderPath, systemFolder);
+  }
+
+  /// <summary>
   /// Closes the open plan, so the app shows the actual state again. Raises <see cref="Changed"/>.
   /// </summary>
   public void ClosePlan()

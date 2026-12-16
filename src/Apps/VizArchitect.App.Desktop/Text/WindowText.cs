@@ -26,8 +26,8 @@ public static class WindowText
   /// <summary>File → New system.</summary>
   public const string NewSystem = "_New system";
 
-  /// <summary>File → Open system.</summary>
-  public const string OpenSystem = "_Open system";
+  /// <summary>File → Open…: opens a system file or a plan file.</summary>
+  public const string Open = "_Open…";
 
   /// <summary>File → Save.</summary>
   public const string Save = "_Save";

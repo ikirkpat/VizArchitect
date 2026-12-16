@@ -42,7 +42,7 @@ files it reads and writes through `VizArchitect.Core`.
 ### The screen
 
 - **One or more windows; the primary one has File and Edit.** Every window is a `MainWindow`. The
-  primary (the first) holds the File menu (New system, Open system,
+  primary (the first) holds the File menu (New system, Open…,
   Save, Save As… (Cmd+Alt+S, only while a plan is open: writes all unsaved work, with the open plan
   to a picked `.vap`; the old file stays), the Plan submenu, Exit), the Edit menu (Edit System, Edit System Code Location, Refresh All Code, Code Editor… (pick the
   editor Open in Editor uses on this machine; works with no system open and while read-only)), the View menu (Fit to
@@ -294,7 +294,7 @@ files it reads and writes through `VizArchitect.Core`.
   its own `AvaloniaToastService`. `FolderChanged` shows one reload toast, in the active window. View models never word or show toasts themselves. Errors still go to the
   error box.
 - **Menu items have shortcuts** using the platform's command key (Ctrl on Windows and Linux,
-  Cmd on macOS): New system (N), Open system (O), Save (S), Edit System Code Location (Shift+L), Refresh All Code (R), Fit to View (0), Reset Layout (L), New Tab (T), Close Tab (W, or Ctrl+F4), Add New Window
+  Cmd on macOS): New system (N), Open… (O), Save (S), Edit System Code Location (Shift+L), Refresh All Code (R), Fit to View (0), Reset Layout (L), New Tab (T), Close Tab (W, or Ctrl+F4), Add New Window
   (Shift+N), Close Window (Shift+W). Expand / Collapse is Ctrl+E (Cmd+E), Hide is Ctrl+H (Cmd+H) and Open in Editor is Ctrl+G
   (Cmd+G) on the map, shown in the box menu. Cut is Ctrl+X (Cmd+X), Paste is Ctrl+V (Cmd+V) and
   clearing the cut is Esc; they're bound on the map canvas itself, so they work only while the map
@@ -590,8 +590,8 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   through `PipeRunningApp.HandOver` (one line in, "ok" back, a 1-second timeout) and exits if it
   was taken. `App.CreateMainWindow` calls `Listen`; if another app already owns the pipe, this one
   doesn't listen. `MainWindowViewModel` hears `FileHandedOver`, raises `BringToFrontRequested`, and
-  opens the file once any open or code generation in progress is done, asking about unsaved work
-  first.
+  opens the file once any open or code generation in progress is done, as File → Open… opens a
+  plan file.
 
 ### Dialog service
 

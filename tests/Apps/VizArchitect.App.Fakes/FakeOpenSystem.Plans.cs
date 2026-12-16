@@ -145,6 +145,21 @@ public sealed partial class FakeOpenSystem
   }
 
   /// <summary>
+  /// True when this system has a folder and the plan file's system file is in it.
+  /// </summary>
+  public bool IsSystemOf(PlanFileDto planFile)
+  {
+    if (FolderPath is null)
+    {
+      return false;
+    }
+
+    string folderPath = Path.GetFullPath(FolderPath);
+    string systemFolder = Path.GetDirectoryName(Path.GetFullPath(planFile.SystemFilePath))!;
+    return folderPath == systemFolder;
+  }
+
+  /// <summary>
   /// Opens the listed plan with that file (for a file in the system folder's <c>plans</c> folder, the
   /// plan with that file name there), or else the plan put there with <see cref="PutPlanFile"/>,
   /// listing it from then on.

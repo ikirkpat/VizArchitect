@@ -11,9 +11,15 @@ namespace VizArchitect.App.Desktop.Tests.ViewModels;
 public class AppSessionViewModelPlanTests
 {
   private const string FolderPath = "/systems/shop";
+  private const string SystemFile = FolderPath + "/shop.vas";
+  private const string OtherSystemFile = "/systems/billing/billing.vas";
+  private const string RefundsFile = "/archive/refunds.vap";
   private static readonly ItemId PlanId = ItemId.Parse("add-payments");
   private static readonly DateTimeOffset StartedAt = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
   private static readonly PlanDto Payments = new PlanDto(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, StartedAt, FakePlans.InPlansFolder(PlanId), null);
+  private static readonly PlanDto Refunds = Payments with { Id = ItemId.Parse("refunds"), Title = "Refunds" };
+  private static readonly PlanFileDto RefundsOfThisSystem = new PlanFileDto(SystemFile, ItemId.Parse("refunds"), "Refunds", true);
+  private static readonly PlanFileDto RefundsOfAnotherSystem = new PlanFileDto(OtherSystemFile, ItemId.Parse("refunds"), "Refunds", true);
 
   [Fact]
   public async Task NewPlan_ShowsThePlanDialog()
@@ -184,15 +190,17 @@ public class AppSessionViewModelPlanTests
   }
 
   [Fact]
-  public async Task FileHandedOver_WithASystemOpen_GuardsThenOpensThePlanFile()
+  public async Task FileHandedOver_PlanFileNamingTheOpenSystem_GuardsThenOpensIt()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
     ScriptedRunningApp runningApp = new ScriptedRunningApp();
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, true);
     openSystem.StartWithPlans(Payments);
-    openSystem.PutPlanFile("/archive/refunds.vap", Payments with { Id = ItemId.Parse("refunds"), Title = "Refunds" });
-    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs, runningApp);
+    openSystem.PutPlanFile(RefundsFile, Refunds);
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    sessions.PutPlanFile(RefundsFile, RefundsOfThisSystem);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs, runningApp, sessions: sessions);
     dialogs.AnswerUnsaved(UnsavedChoice.Save);
     int frontRequests = 0;
     viewModel.BringToFrontRequested += (sender, args) => frontRequests++;
@@ -205,6 +213,211 @@ public class AppSessionViewModelPlanTests
     Assert.Equal(new[] { nameof(IOpenSystem.Save), nameof(IOpenSystem.OpenPlanFile) }, openSystem.Calls);
     Assert.Equal(PlanRef.ForFile("/archive/refunds.vap"), openSystem.OpenPlanRef);
     Assert.Equal(1, frontRequests);
+  }
+
+  [Fact]
+  public async Task FileHandedOver_PlanFileNamingAnotherSystem_AsksWhichSystem()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    ScriptedRunningApp runningApp = new ScriptedRunningApp();
+    FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, false);
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    sessions.PutPlanFile(RefundsFile, RefundsOfAnotherSystem);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs, runningApp, sessions: sessions);
+    PlanSystemDialogViewModel? asked = null;
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      asked = (PlanSystemDialogViewModel)dialogViewModel;
+      return false;
+    });
+
+    // When
+    runningApp.HandOverFromAnotherLaunch(RefundsFile);
+    await viewModel.HandedOverWork;
+
+    // Then
+    Assert.Equal("Refunds", asked?.PlanTitle);
+    Assert.Null(openSystem.OpenPlanRef);
+  }
+
+  [Fact]
+  public async Task OpenFile_PlanFileNamingTheOpenSystem_OpensItWithoutAsking()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, false);
+    openSystem.PutPlanFile(RefundsFile, Refunds);
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    sessions.PutPlanFile(RefundsFile, RefundsOfThisSystem);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs, sessions: sessions);
+    dialogs.AnswerSystemOrPlanFileToOpen(RefundsFile);
+
+    // When
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Same(openSystem, viewModel.Primary.Map!.OpenSystem);
+    Assert.Equal(PlanRef.ForFile(RefundsFile), openSystem.OpenPlanRef);
+  }
+
+  [Fact]
+  public async Task OpenFile_PlanFileNamingTheOpenSystem_GuardsUnsavedWorkAsSwitchingPlans()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, true);
+    openSystem.PutPlanFile(RefundsFile, Refunds);
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    sessions.PutPlanFile(RefundsFile, RefundsOfThisSystem);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs, sessions: sessions);
+    dialogs.AnswerSystemOrPlanFileToOpen(RefundsFile);
+    dialogs.AnswerUnsaved(UnsavedChoice.Save);
+
+    // When
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(new[] { nameof(IOpenSystem.Save), nameof(IOpenSystem.OpenPlanFile) }, openSystem.Calls);
+    Assert.Same(openSystem, viewModel.Primary.Map!.OpenSystem);
+  }
+
+  [Fact]
+  public async Task OpenFile_PlanFileNamingAnotherSystem_AsksOfferingTheOpenSystem()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, false);
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    sessions.PutPlanFile(RefundsFile, RefundsOfAnotherSystem);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs, sessions: sessions);
+    dialogs.AnswerSystemOrPlanFileToOpen(RefundsFile);
+    PlanSystemDialogViewModel? asked = null;
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      asked = (PlanSystemDialogViewModel)dialogViewModel;
+      return false;
+    });
+
+    // When
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.True(asked?.HasOpenSystem);
+    Assert.Equal(openSystem.Current.Name, asked?.OpenSystemName);
+  }
+
+  [Fact]
+  public async Task OpenFile_PlanFileUseTheOpenSystem_OpensItOverTheOpenSystem()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, false);
+    openSystem.PutPlanFile(RefundsFile, Refunds);
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    sessions.PutPlanFile(RefundsFile, RefundsOfAnotherSystem);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs, sessions: sessions);
+    dialogs.AnswerSystemOrPlanFileToOpen(RefundsFile);
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      PlanSystemDialogViewModel dialog = (PlanSystemDialogViewModel)dialogViewModel;
+      dialog.UseOpenSystemCommand.Execute(null);
+      return true;
+    });
+
+    // When
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Same(openSystem, viewModel.Primary.Map!.OpenSystem);
+    Assert.Equal(PlanRef.ForFile(RefundsFile), openSystem.OpenPlanRef);
+  }
+
+  [Fact]
+  public async Task OpenFile_PlanFileAnotherSystemChosen_GuardsLeavesAndOpensBoth()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, true);
+    FakeOpenSystem billing = new FakeOpenSystem(FakeOpenSystem.NewSystem("billing", "Billing").Current, "/systems/billing", false);
+    billing.PutPlanFile(RefundsFile, Refunds);
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    sessions.PutSystem(OtherSystemFile, billing);
+    sessions.PutPlanFile(RefundsFile, RefundsOfAnotherSystem);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs, sessions: sessions);
+    dialogs.AnswerSystemOrPlanFileToOpen(RefundsFile);
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      PlanSystemDialogViewModel dialog = (PlanSystemDialogViewModel)dialogViewModel;
+      dialog.UsePlansSystemCommand.Execute(null);
+      return true;
+    });
+    dialogs.AnswerUnsaved(UnsavedChoice.Discard);
+
+    // When
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(1, dialogs.UnsavedQuestionsAsked);
+    Assert.True(openSystem.IsClosed);
+    Assert.Same(billing, viewModel.Primary.Map!.OpenSystem);
+    Assert.Equal(PlanRef.ForFile(RefundsFile), billing.OpenPlanRef);
+  }
+
+  [Fact]
+  public async Task OpenFile_PlanFileDialogCancelled_KeepsWhatWasOpen()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, false);
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    sessions.PutPlanFile(RefundsFile, RefundsOfAnotherSystem);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs, sessions: sessions);
+    dialogs.AnswerSystemOrPlanFileToOpen(RefundsFile);
+    dialogs.AnswerDialog(dialogViewModel => false);
+
+    // When
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Same(openSystem, viewModel.Primary.Map!.OpenSystem);
+    Assert.Null(openSystem.OpenPlanRef);
+  }
+
+  [Fact]
+  public async Task OpenFile_UnreadablePlanFile_ShowsWhyAndKeepsWhatWasOpen()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, false);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    dialogs.AnswerSystemOrPlanFileToOpen(RefundsFile);
+
+    // When
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(new[] { $"There's no plan file {RefundsFile}." }, dialogs.ErrorsShown);
+    Assert.Same(openSystem, viewModel.Primary.Map!.OpenSystem);
+  }
+
+  [Fact]
+  public async Task OpenFile_PlanRefused_ShowsWhyAndKeepsWhatWasOpen()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, false);
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    sessions.PutPlanFile(RefundsFile, RefundsOfThisSystem);
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs, sessions: sessions);
+    dialogs.AnswerSystemOrPlanFileToOpen(RefundsFile);
+
+    // When
+    await viewModel.OpenFileCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(new[] { $"There's no plan file {RefundsFile}." }, dialogs.ErrorsShown);
+    Assert.Null(openSystem.OpenPlanRef);
   }
 
   [Fact]
@@ -242,10 +455,11 @@ public class AppSessionViewModelPlanTests
     openSystem.PutPlanFile("/archive/refunds.vap", Payments with { Id = ItemId.Parse("refunds"), Title = "Refunds" });
     FakeSystemSessions sessions = new FakeSystemSessions();
     sessions.PutSystem(FolderPath + "/shop.vas", openSystem);
+    sessions.PutPlanFile(RefundsFile, RefundsOfThisSystem);
     sessions.HoldOpens();
     AppSessionViewModel viewModel = new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), null, null, runningApp);
-    dialogs.AnswerSystemFileToOpen(FolderPath + "/shop.vas");
-    Task opening = viewModel.OpenSystemCommand.ExecuteAsync(null);
+    dialogs.AnswerSystemOrPlanFileToOpen(FolderPath + "/shop.vas");
+    Task opening = viewModel.OpenFileCommand.ExecuteAsync(null);
 
     // When
     runningApp.HandOverFromAnotherLaunch("/archive/refunds.vap");
@@ -557,15 +771,15 @@ public class AppSessionViewModelPlanTests
       Array.Empty<PlanChangeDto>());
   }
 
-  internal static async Task<AppSessionViewModel> OpenedOn(FakeOpenSystem openSystem, ScriptedDialogService dialogs, ScriptedRunningApp? runningApp = null, HeldBackgroundRunner? runner = null)
+  internal static async Task<AppSessionViewModel> OpenedOn(FakeOpenSystem openSystem, ScriptedDialogService dialogs, ScriptedRunningApp? runningApp = null, HeldBackgroundRunner? runner = null, FakeSystemSessions? sessions = null)
   {
-    FakeSystemSessions sessions = new FakeSystemSessions();
+    sessions ??= new FakeSystemSessions();
     string systemFile = FolderPath + "/shop.vas";
     sessions.PutSystem(systemFile, openSystem);
     IBackgroundRunner backgroundRunner = runner ?? (IBackgroundRunner)new InlineBackgroundRunner();
     AppSessionViewModel viewModel = new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), backgroundRunner, null, null, runningApp);
-    dialogs.AnswerSystemFileToOpen(systemFile);
-    Task opening = viewModel.OpenSystemCommand.ExecuteAsync(null);
+    dialogs.AnswerSystemOrPlanFileToOpen(systemFile);
+    Task opening = viewModel.OpenFileCommand.ExecuteAsync(null);
     while (runner is not null && !opening.IsCompleted)
     {
       runner.FinishWork();

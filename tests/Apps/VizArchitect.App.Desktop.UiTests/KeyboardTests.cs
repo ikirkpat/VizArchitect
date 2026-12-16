@@ -185,13 +185,13 @@ public class KeyboardTests
     FakeSystemSessions sessions = new FakeSystemSessions();
     string folderPath = "/systems/billing";
     SystemDto billing = new SystemDto(ItemId.Parse("billing"), "Billing", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(), CodeGrouping.Namespace);
-    sessions.PutSystem(folderPath, new FakeOpenSystem(billing, folderPath, false));
+    sessions.PutSystem(folderPath + "/shop.vas", new FakeOpenSystem(billing, folderPath, false));
     MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs, sessions);
     MainWindow window = new MainWindow(viewModel);
     window.Show();
     StartSystemWithComponent(window, viewModel, dialogs, "orders");
     dialogs.AnswerUnsaved(UnsavedChoice.Discard);
-    dialogs.AnswerSystemFileToOpen(folderPath);
+    dialogs.AnswerSystemOrPlanFileToOpen(folderPath + "/shop.vas");
 
     // When
     PressCommandKey(window, Key.O, PhysicalKey.O);

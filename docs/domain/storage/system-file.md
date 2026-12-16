@@ -3,7 +3,7 @@
 A system file is the one file at the top of a [System Folder](system-folder.md) that describes the
 system: its details, its links to other systems and its shared code location. It's what marks a
 folder as a system folder, and it's what people pick to open a system, in the desktop app's
-File → Open system or with the command-line app's `--system`. Its name ends in `.vas`, short for
+File → Open… (Ctrl+O) or with the command-line app's `--system`. Its name ends in `.vas`, short for
 "VizArchitect System", and is the system's ID, such as `orders-api.vas`. The app writes it at the
 system's first save, and renames it whenever the system's ID changes.
 
@@ -13,8 +13,8 @@ system's first save, and renames it whenever the system's ID changes.
 **Rules:**
 - A system folder holds exactly one `.vas` file. A folder with none, or with more than one, can't
   be opened as a system, and the user is told why.
-- Only a `.vas` file can be opened. Picking any other file is refused, with a message saying
-  system files end in `.vas`.
+- File → Open… opens a `.vas` file as a system and a `.vap` file as a plan. Picking any other file
+  is refused, with a message saying system files end in `.vas` and plan files in `.vap`.
 - The app names it after the system's ID. Any `.vas` name still opens, but the next save that
   writes it renames it to match the ID.
 - When the system's ID changes, the file is renamed at the next save (straight away in the
@@ -41,8 +41,10 @@ packages, external systems and the edit lock.
   (`src/Core/VizArchitect.Core/Storage/SystemFileDocument.cs`) by `JsonSystemFolderStore`
   (`src/Core/VizArchitect.Core/Storage/JsonSystemFolderStore.cs`), which also finds it
   (`SystemFileIn`), checks it (`FolderOf`) and deletes any other `.vas` file after writing it.
-- **UI** — "Open a system file" from File → Open system, showing "VizArchitect system" (`*.vas`)
-  files (`AvaloniaDialogService.PickSystemFileToOpen`,
+- **UI** — "Open a system or plan file" from File → Open…, showing "VizArchitect system or plan"
+  (`*.vas`, `*.vap`) files (`AvaloniaDialogService.PickSystemOrPlanFileToOpen`), and "Open a system
+  file" from Choose Another System…, showing "VizArchitect system" (`*.vas`) files
+  (`AvaloniaDialogService.PickSystemFileToOpen`,
   `src/Apps/VizArchitect.App.Desktop/Dialogs/AvaloniaDialogService.cs`, with wording in
   `src/Apps/VizArchitect.App.Desktop/Text/DialogText.cs`).
 - **API** — `ISystemSessions.Open`, `StartEditSession`, `EndEditSession` and `SystemFileIn`, and

@@ -17,8 +17,8 @@ public partial class MainWindow : Window
   /// <summary>The name of the File → New system menu item.</summary>
   public const string NewSystemMenuItemName = "NewSystemMenuItem";
 
-  /// <summary>The name of the File → Open system menu item.</summary>
-  public const string OpenSystemMenuItemName = "OpenSystemMenuItem";
+  /// <summary>The name of the File → Open… menu item.</summary>
+  public const string OpenMenuItemName = "OpenMenuItem";
 
   /// <summary>The name of the File → Save menu item.</summary>
   public const string SaveMenuItemName = "SaveMenuItem";
@@ -212,7 +212,7 @@ public partial class MainWindow : Window
     AppSessionViewModel session = viewModel.Session;
 
     SetShortcut(NewSystemMenuItem, new KeyGesture(Key.N, commandModifiers), session.NewSystemCommand);
-    SetShortcut(OpenSystemMenuItem, new KeyGesture(Key.O, commandModifiers), session.OpenSystemCommand);
+    SetShortcut(OpenMenuItem, new KeyGesture(Key.O, commandModifiers), session.OpenFileCommand);
     SetShortcut(SaveMenuItem, new KeyGesture(Key.S, commandModifiers), session.SaveCommand);
     SetShortcut(SavePlanAsMenuItem, new KeyGesture(Key.S, commandAlt), session.SavePlanAsCommand);
     SetShortcut(EditSystemCodeLocationMenuItem, new KeyGesture(Key.L, commandShift), session.EditSystemCodeLocationCommand);

@@ -14,6 +14,9 @@ public partial class PlanSystemDialog : Window
   /// <summary>The name of the line with the path of the plan's system, for tests.</summary>
   public const string SystemPathTextName = "SystemPathText";
 
+  /// <summary>The Use {open system} button's name, for tests.</summary>
+  public const string UseOpenSystemButtonName = "UseOpenSystemButton";
+
   /// <summary>The Open with This System button's name, for tests.</summary>
   public const string UsePlansSystemButtonName = "UsePlansSystemButton";
 
@@ -44,7 +47,9 @@ public partial class PlanSystemDialog : Window
   // A chosen system is the answer, so the dialog closes.
   private void OnViewModelChanged(object? sender, PropertyChangedEventArgs args)
   {
-    if (args.PropertyName != nameof(PlanSystemDialogViewModel.Chosen) || viewModel.Chosen is null)
+    bool isSystemChosen = args.PropertyName == nameof(PlanSystemDialogViewModel.Chosen) && viewModel.Chosen is not null;
+    bool isOpenSystemChosen = args.PropertyName == nameof(PlanSystemDialogViewModel.IsOpenSystemChosen) && viewModel.IsOpenSystemChosen;
+    if (!isSystemChosen && !isOpenSystemChosen)
     {
       return;
     }
