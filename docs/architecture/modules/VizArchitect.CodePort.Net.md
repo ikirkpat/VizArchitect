@@ -142,7 +142,8 @@ project of the loaded solution (matched by assembly name, reported by its projec
 package. A package is worked out from the referenced assembly's file path by `PackageLocation`:
 `…/<id>/<version>/lib/…` is a NuGet package (its name as written read from the `.nuspec`), and
 `…/packs/<pack>/<version>/ref/…` is a platform reference pack, where each assembly is its own
-platform library named after the assembly. Each package keeps only the nodes touched (the member, its
+platform library named after the assembly. A reference pack restored into the NuGet package folder
+instead (as some SDK installs do) is told apart by its `<version>/data/FrameworkList.xml`. Each package keeps only the nodes touched (the member, its
 types and its namespaces).
 
 ## Progress follows the stages

@@ -5,13 +5,18 @@ namespace VizArchitect.CodePort.Net;
 /// <summary>
 /// Works out which package an assembly came from, from where its file is: a NuGet package
 /// (<c>…/&lt;id&gt;/&lt;version&gt;/lib/…</c>) or one of the platform's own reference packs
-/// (<c>…/packs/&lt;pack&gt;/&lt;version&gt;/ref/…</c>), where each assembly is its own library.
+/// (<c>…/packs/&lt;pack&gt;/&lt;version&gt;/ref/…</c>), where each assembly is its own library. A
+/// reference pack can also be restored into the NuGet package folder, like any package; it's told
+/// apart there by the framework list every reference pack carries
+/// (<c>&lt;version&gt;/data/FrameworkList.xml</c>).
 /// </summary>
 internal static class PackageLocation
 {
   private const string PacksFolderName = "packs";
   private const string NuspecExtension = ".nuspec";
   private const string NuspecIdElementName = "id";
+  private const string FrameworkListFolderName = "data";
+  private const string FrameworkListFileName = "FrameworkList.xml";
 
   private static readonly string[] AssetFolderNames = { "lib", "ref", "runtimes" };
 
@@ -32,14 +37,20 @@ internal static class PackageLocation
 
     string version = folders[assetIndex - 1];
     string packageFolder = string.Join(Path.DirectorySeparatorChar, folders.Take(assetIndex - 1));
-    bool isPlatform = assetIndex >= 3 && folders[assetIndex - 3] == PacksFolderName;
-    if (isPlatform)
+    bool isInPacksFolder = assetIndex >= 3 && folders[assetIndex - 3] == PacksFolderName;
+    if (isInPacksFolder || IsReferencePack(packageFolder, version))
     {
       return new PackageIdentity(assemblyName, version, true);
     }
 
     string name = NameFromNuspec(packageFolder, version) ?? folders[assetIndex - 2];
     return new PackageIdentity(name, version, false);
+  }
+
+  private static bool IsReferencePack(string packageFolder, string version)
+  {
+    string frameworkList = Path.Combine(packageFolder, version, FrameworkListFolderName, FrameworkListFileName);
+    return File.Exists(frameworkList);
   }
 
   // A NuGet package folder is named in lower case; its .nuspec has the name as the author wrote it.
