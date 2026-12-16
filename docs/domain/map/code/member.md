@@ -44,6 +44,10 @@ written, its file and the line where it's declared, so the architect can open it
 - Open in Editor opens the member's file at the line where it's declared. If the build unit hasn't
   been refreshed since members started noting where they're written, it must be refreshed first.
 - Where a member is written is noted only when its build unit is generated or refreshed.
+- A member's signature is its name, kind, parameters and return type. Changing it in a plan marks
+  every link ending at the member, the caller at the start of each, and each use of it in the
+  callers' method flows modified. Removing a member in a plan removes its links and every use of it
+  in other method flows.
 
 **In code:**
 

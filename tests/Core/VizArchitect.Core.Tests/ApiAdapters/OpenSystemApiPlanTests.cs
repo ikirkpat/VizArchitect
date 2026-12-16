@@ -1456,6 +1456,156 @@ public class OpenSystemApiPlanTests
     return new Integration(source, IntegrationCatalog.PackageManagerId, target, IntegrationCatalog.PackageId, IntegrationCatalog.PackageReferenceId);
   }
 
+  private static readonly CodeBoxRef FollowRunBox = CodeBoxRef.ForNode(ApiOwner, Planning.FollowPlans.RunKey);
+  private static readonly CodeBoxRef FollowLoadBox = CodeBoxRef.ForNode(ApiOwner, Planning.FollowPlans.LoadKey);
+  private static readonly CodeBoxRef FollowStoreBox = CodeBoxRef.ForNode(ApiOwner, Planning.FollowPlans.StoreKey);
+  private static readonly CodeBoxRef FollowCheckoutBox = CodeBoxRef.ForNode(ApiOwner, Planning.FollowPlans.CheckoutKey);
+
+  [Fact]
+  public void EditCodeNode_ChangingAMembersParameters_MarksTheLineAndCallerModified()
+  {
+    // Given
+    OpenSystemApi api = NewFollowApiWithHelp();
+    api.StartPlan(PlanId, "Add payments", null, Links);
+
+    // When
+    api.EditCodeNode(FollowLoadBox, "«method»", "Load", null, LoadParameters("int"));
+
+    // Then
+    CodeMapDto map = api.CodeMapFor(FollowShopMap());
+    CodeLineDto fromRun = map.Lines.Single(line => line.From == FollowRunBox && line.To.Owner == ApiOwner);
+    CodeBoxDto run = BoxesIn(map.Boxes).Single(box => box.Ref == FollowRunBox);
+    List<PlanChangeDto> listed = Flattened(api.PlanChanges);
+    Assert.True(fromRun.PlanStatus?.Statuses.Contains(PlanStatus.Modified));
+    Assert.True(run.PlanStatus?.Statuses.Contains(PlanStatus.Modified));
+    Assert.Contains(listed, change => change.Box == FollowStoreBox);
+    Assert.DoesNotContain(listed, change => change.Box == FollowCheckoutBox || change.Box == FollowRunBox);
+  }
+
+  [Fact]
+  public void EditCodeNode_BackToTheCode_DropsTheMarks()
+  {
+    // Given
+    OpenSystem openSystem = FollowShopWithHelp();
+    OpenSystemApi api = NewApiWithHelp(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.EditCodeNode(FollowLoadBox, "«method»", "Load", null, LoadParameters("int"));
+    CodeLineDto markedLine = api.CodeMapFor(FollowShopMap()).Lines.Single(line => line.From == FollowRunBox && line.To.Owner == ApiOwner);
+    CodeBoxRef changedLoad = markedLine.To;
+
+    // When
+    api.EditCodeNode(changedLoad, "«method»", "Load", null, NoDetails);
+
+    // Then
+    CodeMapDto map = api.CodeMapFor(FollowShopMap());
+    CodeLineDto fromRun = map.Lines.Single(line => line.From == FollowRunBox && line.To.Owner == ApiOwner);
+    CodeBoxDto run = BoxesIn(map.Boxes).Single(box => box.Ref == FollowRunBox);
+    Assert.True(markedLine.PlanStatus?.Statuses.Contains(PlanStatus.Modified));
+    Assert.Equal(new[] { PlanStatus.Unchanged }, fromRun.PlanStatus?.Statuses);
+    Assert.Equal(new[] { PlanStatus.Unchanged }, run.PlanStatus?.Statuses);
+    Assert.Empty(openSystem.System.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
+  }
+
+  // The follow shop's Shop namespace, with Checkout and Store open.
+  private static CodeMapRequest FollowShopMap()
+  {
+    CodeBoxRef shopBox = CodeBoxRef.ForNode(ApiOwner, Planning.FollowPlans.ShopKey);
+    return new CodeMapRequest(CodeScopeRef.ForBox(shopBox), new[] { FollowCheckoutBox, FollowStoreBox }, false);
+  }
+
+  private static IReadOnlyDictionary<string, string> LoadParameters(string parameters)
+  {
+    return new Dictionary<string, string> { [FakeCodePlanningHelp.ParametersField] = parameters };
+  }
+
+  // The follow shop, with the fake language help both in the open system's ports and in the API.
+  private static OpenSystem FollowShopWithHelp()
+  {
+    Core.Planning.PlanningHelpFinder help = new Core.Planning.PlanningHelpFinder(new ICodePlanningHelp[] { new FakeCodePlanningHelp() });
+    OpenSystemPorts ports = CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings(), planningHelp: help);
+    return new OpenSystem(Planning.FollowPlans.Shop(), null, ports, Editor.Desktop());
+  }
+
+  private static OpenSystemApi NewFollowApiWithHelp() => NewApiWithHelp(FollowShopWithHelp());
+
+  // Every box at any depth.
+  private static List<CodeBoxDto> BoxesIn(IEnumerable<CodeBoxDto> boxes)
+  {
+    return boxes.SelectMany(box => BoxesIn(box.Children).Prepend(box)).ToList();
+  }
+
+  private static List<PlanChangeDto> Flattened(IEnumerable<PlanChangeDto> changes)
+  {
+    return changes.SelectMany(change => Flattened(change.Children).Prepend(change)).ToList();
+  }
+
+  [Fact]
+  public void CodeMapFor_DiffsOnlyWithAMarkedCaller_KeepsTheCallersBox()
+  {
+    // Given
+    OpenSystemApi api = NewFollowApiWithHelp();
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.EditCodeNode(FollowLoadBox, "«method»", "Load", null, LoadParameters("int"));
+    CodeMapRequest request = FollowShopMap() with { DiffsOnly = true };
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    Assert.Contains(BoxesIn(map.Boxes), box => box.Ref == FollowRunBox);
+  }
+
+  [Fact]
+  public void CodeMapFor_ShowRemovedOffWithALinkIntoARemovedType_LeavesTheLineOut()
+  {
+    // Given
+    OpenSystemApi api = NewApi(OpenSystemOn(Planning.FollowPlans.Shop()));
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.RemoveCodeNode(FollowStoreBox);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(FollowShopMap());
+
+    // Then
+    CodeLineDto runToLoad = map.Lines.Single(line => line.From == FollowRunBox && line.To == FollowLoadBox);
+    Assert.True(runToLoad.IsWhollyRemoved);
+  }
+
+  [Fact]
+  public void CodeMapFor_UnderAPlanRemovingAType_MarksTheLineIntoItRemoved()
+  {
+    // Given
+    OpenSystemApi api = NewApi(OpenSystemOn(Planning.FollowPlans.Shop()));
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.RemoveCodeNode(FollowStoreBox);
+    CodeBoxRef shopBox = CodeBoxRef.ForNode(ApiOwner, Planning.FollowPlans.ShopKey);
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForBox(shopBox), new[] { FollowCheckoutBox, FollowStoreBox }, false);
+
+    // When
+    CodeMapDto map = api.CodeMapFor(request);
+
+    // Then
+    CodeLineDto runToLoad = map.Lines.Single(line => line.From == FollowRunBox && line.To == FollowLoadBox);
+    Assert.Equal(new[] { PlanStatus.Removed }, runToLoad.PlanStatus?.Statuses);
+  }
+
+  [Fact]
+  public void MethodFlowFor_UnderAPlanRemovingAMember_MarksTheStepUsingItRemoved()
+  {
+    // Given
+    OpenSystemApi api = NewApi(OpenSystemOn(Planning.FollowPlans.Shop()));
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.RemoveCodeNode(FollowLoadBox);
+    MethodFlowRequest request = new MethodFlowRequest(FollowRunBox, Array.Empty<string>(), Array.Empty<string>(), true, false);
+
+    // When
+    MethodFlowDto flow = api.MethodFlowFor(request);
+
+    // Then
+    FlowNodeDto usesLoad = flow.Root.Branches.SelectMany(branch => branch.Nodes).Single(node => node.Box == FollowLoadBox);
+    Assert.Equal(new[] { PlanStatus.Removed }, usesLoad.PlanStatus?.Statuses);
+  }
+
   private static readonly CodeBoxRef SaveBox = CodeBoxRef.ForNode(ApiOwner, Planning.FlowPlans.Save.CodeKey!);
 
   // The flow shop, with Save's own flow using Load, so Run's flow reaches two levels down.

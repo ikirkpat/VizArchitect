@@ -1,5 +1,6 @@
 using VizArchitect.Core.Api;
 using VizArchitect.Core.Editing;
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Settings;
 using VizArchitect.Core.Storage;
 
@@ -22,7 +23,8 @@ public static class CorePorts
     IHeartbeat? heartbeat = null,
     IRecentPlans? recentPlans = null,
     IPlanNoteStore? noteStore = null,
-    INoteAuthorFinder? noteAuthorFinder = null)
+    INoteAuthorFinder? noteAuthorFinder = null,
+    PlanningHelpFinder? planningHelp = null)
   {
     IEditLockStore lockStore = editLockStore ?? new FakeEditLockStore();
     IClock usedClock = clock ?? FakeClock.AtTen();
@@ -31,6 +33,16 @@ public static class CorePorts
     IRecentPlans usedRecentPlans = recentPlans ?? new FakeRecentPlans();
     IPlanNoteStore usedNoteStore = noteStore ?? new FakePlanNoteStore();
     INoteAuthorFinder usedNoteAuthorFinder = noteAuthorFinder ?? FakeNoteAuthorFinder.Person();
-    return new OpenSystemPorts(store, settings, lockStore, usedClock, watcher, usedHeartbeat, usedRecentPlans, usedNoteStore, usedNoteAuthorFinder);
+    return new OpenSystemPorts(
+      store,
+      settings,
+      lockStore,
+      usedClock,
+      watcher,
+      usedHeartbeat,
+      usedRecentPlans,
+      usedNoteStore,
+      usedNoteAuthorFinder,
+      PlanningHelp: planningHelp);
   }
 }

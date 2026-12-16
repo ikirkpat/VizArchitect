@@ -2,6 +2,8 @@ using Microsoft.Extensions.DependencyInjection;
 using VizArchitect.CodePort;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.ApiAdapters;
+using VizArchitect.Core.Editing;
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Tests.Fakes;
 
@@ -73,6 +75,26 @@ public class ServiceCollectionExtensionsTests
 
     // Then
     Assert.IsType<FileSystemDiskProbe>(disk);
+  }
+
+  [Fact]
+  public void AddVizArchitectCore_PutsThePlanningHelpFinderInTheOpenSystemPorts()
+  {
+    // Given
+    ServiceCollection services = new ServiceCollection();
+    string settingsPath = Path.Combine(Path.GetTempPath(), "never-written", "code-locations.json");
+    services.AddVizArchitectCore(options =>
+    {
+      options.CodeLocationSettingsFilePath = settingsPath;
+      options.NoteAuthorFinder = FakeNoteAuthorFinder.Person();
+    });
+    using ServiceProvider provider = services.BuildServiceProvider();
+
+    // When
+    OpenSystemPorts ports = provider.GetRequiredService<OpenSystemPorts>();
+
+    // Then
+    Assert.Same(provider.GetRequiredService<PlanningHelpFinder>(), ports.PlanningHelp);
   }
 
   [Fact]

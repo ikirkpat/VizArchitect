@@ -130,7 +130,7 @@ public static class PlanEditor
     // An item the actual state doesn't have keeps every field, and the merge flags it.
     IReadOnlyDictionary<string, string?>? actualFields = PlanEntry.For(key, PlanEntryChange.Changed, NoFields).FieldsIn(actual, key);
     Dictionary<string, string?> differing = fields
-      .Where(field => actualFields is null || !actualFields.TryGetValue(field.Key, out string? value) || value != field.Value)
+      .Where(field => actualFields is null || DiffersFromActual(field.Key, field.Value, actualFields))
       .ToDictionary(field => field.Key, field => field.Value);
     if (differing.Count > 0)
     {
@@ -138,6 +138,18 @@ public static class PlanEditor
     }
 
     return others;
+  }
+
+  // A detail the actual item doesn't have is the same as an empty one, so clearing it is no change.
+  private static bool DiffersFromActual(string field, string? value, IReadOnlyDictionary<string, string?> actualFields)
+  {
+    if (actualFields.TryGetValue(field, out string? actualValue))
+    {
+      return actualValue != value;
+    }
+
+    bool isDetail = field.StartsWith(PlanFields.DetailPrefix, StringComparison.Ordinal);
+    return !isDetail || value is not null;
   }
 
   // An added item's ID is its key, so a new ID re-keys it and every entry inside it, and so does a

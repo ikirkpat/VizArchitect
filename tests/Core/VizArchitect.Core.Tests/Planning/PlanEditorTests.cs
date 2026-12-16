@@ -170,6 +170,23 @@ public class PlanEditorTests
   }
 
   [Fact]
+  public void Fold_EditClearingADetailTheCodeDoesNotHave_DropsTheEntry()
+  {
+    // Given
+    SoftwareSystem actual = FollowPlans.Shop();
+    string parametersField = PlanFields.DetailPrefix + "parameters";
+    PlanEntry changed = PlanEntry.For(FollowPlans.LoadPlace, PlanEntryChange.Changed, Fields((parametersField, "int id")));
+    PlannedSystem planned = OverlayMerge.Build(actual, PlanWith(changed));
+    PlanEdit edit = new PlanEdit(PlanEditKind.Edit, FollowPlans.LoadPlace, Fields((PlanFields.Name, "Load()"), (parametersField, null)));
+
+    // When
+    IReadOnlyList<PlanEntry> entries = PlanEditor.Fold(new[] { changed }, edit, actual, planned);
+
+    // Then
+    Assert.Empty(entries);
+  }
+
+  [Fact]
   public void Fold_EditBackToTheActualValues_DropsTheEntry()
   {
     // Given

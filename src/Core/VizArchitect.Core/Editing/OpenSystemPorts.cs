@@ -1,4 +1,5 @@
 using VizArchitect.Core.Api;
+using VizArchitect.Core.Planning;
 using VizArchitect.Core.Settings;
 using VizArchitect.Core.Storage;
 
@@ -20,6 +21,9 @@ namespace VizArchitect.Core.Editing;
 /// The folder holding this machine's code location settings and recent plans files, watched so a
 /// code location set or a plan noted in another app is used here too; null to not watch it.
 /// </param>
+/// <param name="PlanningHelp">
+/// The languages' planning help, so the open plan knows a member's signature; null for none.
+/// </param>
 public sealed record OpenSystemPorts(
   ISystemFolderStore Store,
   ICodeLocationSettings CodeLocationSettings,
@@ -30,4 +34,5 @@ public sealed record OpenSystemPorts(
   IRecentPlans RecentPlans,
   IPlanNoteStore NoteStore,
   INoteAuthorFinder NoteAuthorFinder,
-  string? SettingsFolderPath = null);
+  string? SettingsFolderPath = null,
+  PlanningHelpFinder? PlanningHelp = null);

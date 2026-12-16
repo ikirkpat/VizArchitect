@@ -1,3 +1,4 @@
+using VizArchitect.CodePort;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Planning;
 using VizArchitect.Core.Planning.Entries;
@@ -190,6 +191,58 @@ public class PlanChangeTests
 
     // Then
     Assert.Empty(system.PlanAt(PlanPlace.InPlansFolderFor(PlanId)).Entries);
+  }
+
+  [Fact]
+  public void RevertPlanItemChange_OfATypesRemoval_BringsBackTheLinksAndStepsIntoIt()
+  {
+    // Given
+    FakeClock clock = FakeClock.AtTen();
+    SoftwareSystem system = FollowPlans.Shop();
+    system.AddPlan(PlanId, "Add payments", null, NoLinks, clock.Now);
+    PlanEntry removesStore = PlanEntry.For(FollowPlans.Store, PlanEntryChange.Removed, NoFields);
+    system.SetPlanEntries(PlanPlace.InPlansFolderFor(PlanId), new[] { removesStore }, clock.Now);
+    PlanItemRef runCallsLoad = PlanItemRef.ForLink(FollowPlans.RunCallsLoad());
+    PlannedSystem before = OverlayMerge.Build(system, system.PlanAt(PlanPlace.InPlansFolderFor(PlanId)));
+    RevertPlanItemChange change = new RevertPlanItemChange(PlanPlace.InPlansFolderFor(PlanId), FollowPlans.Store, clock);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Plan plan = system.PlanAt(PlanPlace.InPlansFolderFor(PlanId));
+    PlannedSystem after = OverlayMerge.Build(system, plan);
+    Assert.Equal(new[] { PlanStatus.Removed }, before.StatusOf(runCallsLoad).Statuses);
+    Assert.Equal(new[] { PlanStatus.Removed }, before.StatusOf(FollowPlans.UsesLoadStep).Statuses);
+    Assert.Empty(plan.Entries);
+    Assert.Equal(new[] { PlanStatus.Unchanged }, after.StatusOf(runCallsLoad).Statuses);
+    Assert.Equal(new[] { PlanStatus.Unchanged }, after.StatusOf(FollowPlans.UsesLoadStep).Statuses);
+  }
+
+  [Fact]
+  public void RevertPlanItemChange_OfAMembersSignatureChange_DropsTheMarks()
+  {
+    // Given
+    FakeClock clock = FakeClock.AtTen();
+    SoftwareSystem system = FollowPlans.Shop();
+    system.AddPlan(PlanId, "Add payments", null, NoLinks, clock.Now);
+    Dictionary<string, string?> parameters = new Dictionary<string, string?> { [PlanFields.DetailPrefix + FakeCodePlanningHelp.ParametersField] = "int id" };
+    PlanEntry reSignsLoad = PlanEntry.For(FollowPlans.LoadPlace, PlanEntryChange.Changed, parameters);
+    system.SetPlanEntries(PlanPlace.InPlansFolderFor(PlanId), new[] { reSignsLoad }, clock.Now);
+    SignatureRule signature = SignatureRule.For(new PlanningHelpFinder(new ICodePlanningHelp[] { new FakeCodePlanningHelp() }));
+    PlanItemRef runCallsLoad = PlanItemRef.ForLink(FollowPlans.RunCallsLoad());
+    PlannedSystem before = OverlayMerge.Build(system, system.PlanAt(PlanPlace.InPlansFolderFor(PlanId)), signature);
+    RevertPlanItemChange change = new RevertPlanItemChange(PlanPlace.InPlansFolderFor(PlanId), FollowPlans.LoadPlace, clock);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    PlannedSystem after = OverlayMerge.Build(system, system.PlanAt(PlanPlace.InPlansFolderFor(PlanId)), signature);
+    Assert.True(before.StatusOf(runCallsLoad).Has(PlanStatus.Modified));
+    Assert.Equal(new[] { PlanStatus.Unchanged }, after.StatusOf(runCallsLoad).Statuses);
+    Assert.Equal(new[] { PlanStatus.Unchanged }, after.StatusOf(FollowPlans.RunPlace).Statuses);
+    Assert.Equal(new[] { PlanStatus.Unchanged }, after.StatusOf(FollowPlans.UsesLoadStep).Statuses);
   }
 
   [Fact]

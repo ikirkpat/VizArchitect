@@ -22,8 +22,8 @@ public sealed class CSharpPlanningHelp : ICodePlanningHelp
 
   private static readonly CodeDetailField[] MemberDetails =
   {
-    new CodeDetailField(ParametersField, ParametersLabel, true),
-    new CodeDetailField(ReturnTypeField, ReturnTypeLabel, false),
+    new CodeDetailField(ParametersField, ParametersLabel, true, IsSignature: true),
+    new CodeDetailField(ReturnTypeField, ReturnTypeLabel, false, IsSignature: true),
   };
 
   private static readonly string[] TypeLabels =

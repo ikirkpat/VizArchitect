@@ -76,6 +76,7 @@ public static class ServiceCollectionExtensions
     IRecentPlans recentPlans = provider.GetRequiredService<IRecentPlans>();
     IPlanNoteStore noteStore = provider.GetRequiredService<IPlanNoteStore>();
     INoteAuthorFinder noteAuthorFinder = provider.GetRequiredService<INoteAuthorFinder>();
+    PlanningHelpFinder planningHelp = provider.GetRequiredService<PlanningHelpFinder>();
 
     return new OpenSystemPorts(
       store,
@@ -87,7 +88,8 @@ public static class ServiceCollectionExtensions
       recentPlans,
       noteStore,
       noteAuthorFinder,
-      settingsFolderPath);
+      settingsFolderPath,
+      planningHelp);
   }
 
   private static SystemSessions SessionsFrom(IServiceProvider provider, FrontEnd frontEnd)

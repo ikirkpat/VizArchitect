@@ -125,7 +125,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   (the desktop, a session or a one-off command), takes the lock on its first change (re-reading
   the folder first if it changed since it was read), lets go on `Save` and
   `Close` (except for a session, which keeps it until it ends), and reloads on outside changes when it has no unsaved work. Its ports come in one
-  `OpenSystemPorts` record. `SystemSessions` also starts and ends edit sessions, and reads a
+  `OpenSystemPorts` record. The ports also carry the `PlanningHelpFinder` (`PlanningHelp`, null for
+  none), which `OpenSystem` turns into the `SignatureRule` it builds `PlannedView` with. `SystemSessions` also starts and ends edit sessions, and reads a
   folder steadily (`LoadSteady`: again if its stamp moved while reading). `OpenSystem` also holds
   `OpenPlanId` (session state, never saved), `OpenPlan`, `OpenPlanFile` (attaches a plan file from
   anywhere), `SavePlanAs` (saves all unsaved work, moving the open plan to a new file through
@@ -159,7 +160,20 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   inside it in `ShownPlaces`. The "package reference" links a move adds or removes are `LinkEntry`s
   tagged with the moved item (`follows…` fields, `FollowMoveLinks`); folding the move back to the
   actual state, or reverting it (`RevertPlanItemChange`), drops them. A code link with no entry
-  whose ends moved is "moved", and the old owner is "modified" as well as the new one. A member a plan adds gets an empty
+  whose ends moved is "moved", and the old owner is "modified" as well as the new one.
+  What follows a removal or a signature change is never saved: `PlannedSystem` works it out
+  (`ChangeFollowers`, built once per planned system) from the entries and the shown system. A link
+  is removed when anything at either end's chain is removed (its source's, as before, or its
+  target's), and a flow step when its used member or anything holding it is; the item's own entry
+  wins, so an added link or step stays new. A member's `Changed` entry is a signature change when
+  `SignatureRule` finds `id`, `name`, `kindLabel`, or a `detail.` field the member's language help
+  marks `IsSignature` (a package's code has none); then every link ending at the member, each such
+  link's source (the caller) and each flow step using the member is "modified", unless it's new or
+  removed. Followers ripple "modified" up like any change, but aren't entries: the change tree
+  doesn't list them, and they go when their cause is reverted or edited back to the code (an edit
+  that clears a detail the actual item doesn't have is no change, so it drops the field)
+  ([decision D1](../../../specs/027-links-follow-changes/architecture/decisions/follow-marks/question.md),
+  [decision D2](../../../specs/027-links-follow-changes/architecture/decisions/signature-fields/question.md)). A member a plan adds gets an empty
   method flow on the plan's shown copy, so steps can be planned in it. `OverlayMerge.Build`
   copies the actual state and applies the entries through `SoftwareSystem`'s methods by `Rank`
   (removals marked, not deleted; then renames and moves; then edits; then additions; parents
@@ -167,11 +181,14 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   can move into a namespace the plan adds). It flags any entry whose item is gone, that a rule
   still refuses, or whose added item the code
   now has (`AlreadyInCodeReason`: the same key, or, for a code node, one of the same kind and shown
-  name under the same parent, since a planned key can't always guess the language's). The result is a `PlannedSystem`: the shown system, `StatusOf`
+  name under the same parent, since a planned key can't always guess the language's). The result is a `PlannedSystem` (given
+  an optional `SignatureRule`, `NamesOnly` by default: only the open plan's view reads statuses, so
+  only `OpenSystem` passes the language help): the shown system, `StatusOf`
   (a `PlanStatusSet`, with ripple-up and the flag's problem; remembered per item, since a planned
   view never changes once built), `Flags`, `EntriesInside` and
   `ChangeTree` (`PlanChangeTree`, which follows the map). `PlanningHelpFinder` picks a build
-  unit's `ICodePlanningHelp` by adapter ID, or plain help. `DiffFocus` works out which boxes
+  unit's `ICodePlanningHelp` by adapter ID, or plain help. `SignatureRule` uses it to tell a member's
+  signature fields from the rest. `DiffFocus` works out which boxes
   stay under Diffs Only: diff boxes (any plan status but unchanged, flagged included), boxes a
   line the plan changes joins to one in either direction (a rolled-up line counts when any link
   it stands for changed), and boxes holding those (an expanded box's
@@ -754,11 +771,12 @@ on `Systems/SoftwareSystem.cs`). The XML doc comments and user-facing messages a
   `Settings/`, with `JsonRecentPlansTests`. Plans outside the plans folder are integration tested
   in `JsonSystemFolderStorePlanTests`. See [Integration Tests](../test-suites/integration-tests/README.md).
 - `Planning/` is unit tested in `tests/Core/VizArchitect.Core.Tests/Planning/` (`OverlayMergeTests`,
-  `PlanEditorTests`, `PlannedSystemTests`, `DiffFocusTests`, `DiffOpeningTests`; flow step entries use the `FlowPlans` helpers), plan changes in `Editing/Changes/PlanChangeTests.cs`,
+  `PlanEditorTests`, `PlannedSystemTests`, `ChangeFollowersTests`, `SignatureRuleTests`, `DiffFocusTests`, `DiffOpeningTests`; flow step entries use the `FlowPlans` helpers), plan changes in `Editing/Changes/PlanChangeTests.cs`,
   and plan files in `tests/Core/VizArchitect.Core.IntegrationTests/Storage/`.
   `SoftwareSystemPlanTests`, `OpenSystemPlanTests` and `SystemSessionsTests` cover plan places,
   attaching a plan file, Save As, copy and recent plans.
-  `FakeCodePlanningHelp` stands in for a language's help.
+  `FakeCodePlanningHelp` stands in for a language's help (its member details can be marked
+  `IsSignature`).
 - `Planning/Feedback/` is unit tested in `tests/Core/VizArchitect.Core.Tests/Planning/Feedback/`
   (`PlanThreadsTests`, `ThreadResolverTests`, `ThreadsOnViewTests`, `ThreadFiltersTests`, `ThreadShownPlaceTests`),
   `PlanNotes` in `Editing/PlanNotesTests` (and `OpenSystemNotesTests`) with `FakePlanNoteStore`

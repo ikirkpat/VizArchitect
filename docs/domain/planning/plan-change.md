@@ -55,6 +55,13 @@ list, "plan status" (`PlanStatus`, `planStatus` in the command-line app) for how
   is listed as modified.
 - In the flow, each added, moved or removed step is shown in its plan status's color.
 - A planned step's place is its parent step, which branch of it, and the step it comes after.
+- A removal takes with it every link into or out of the removed item or anything inside it, and
+  every member use of a removed member in another method flow; they follow the removal and come
+  back when it's reverted.
+- A change to a member's name, kind, parameters or return type marks every link ending at it, each
+  caller at the start of one, and each member use of it in a caller's method flow modified; the
+  marks follow the member's change, aren't listed or reverted on their own, and go when it's
+  reverted or changed back.
 - A member a plan adds gets an empty method flow while that plan is open.
 - Adding or removing a member use that changes whether a method uses a member adds or removes the
   matching planned "calls" link: adding a method's first use of a member adds it; removing its last

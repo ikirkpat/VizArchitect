@@ -24,7 +24,13 @@ public static class OverlayMerge
   /// every member is in place: added and changed ones in rounds, since a step can be placed after
   /// or inside another planned step, then removed ones.
   /// </summary>
-  public static PlannedSystem Build(SoftwareSystem actual, Plan plan)
+  /// <param name="actual">The actual state.</param>
+  /// <param name="plan">The plan laid over it.</param>
+  /// <param name="signature">
+  /// What counts as a member's signature change, whose links, callers and flow steps the planned
+  /// system marks; <see cref="SignatureRule.NamesOnly"/> when not given.
+  /// </param>
+  public static PlannedSystem Build(SoftwareSystem actual, Plan plan, SignatureRule? signature = null)
   {
     SoftwareSystem shown = actual.Copy();
     ShownPlaces places = new ShownPlaces();
@@ -56,7 +62,8 @@ public static class OverlayMerge
       Apply(entry, actual, shown, places, entriesByShownPlace, flags);
     }
 
-    return new PlannedSystem(actual, shown, places, entriesByShownPlace, flags);
+    SignatureRule rule = signature ?? SignatureRule.NamesOnly;
+    return new PlannedSystem(actual, shown, places, entriesByShownPlace, flags, rule);
   }
 
   private static void Apply(

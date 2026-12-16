@@ -16,9 +16,11 @@ public sealed class PlannedSystem
   private readonly ShownPlaces places;
   private readonly IReadOnlyDictionary<PlanItemRef, PlanEntry> entriesByShownPlace;
   private readonly Lazy<HashSet<PlanItemRef>> placesHoldingChanges;
+  private readonly Lazy<ChangeFollowers> followers;
   private readonly Lazy<Dictionary<PlanItemRef, string>> problemsByShownPlace;
   private readonly Dictionary<PlanItemRef, PlanEntry> flaggedAdditions;
   private readonly ConcurrentDictionary<PlanItemRef, PlanStatusSet> statuses = new ConcurrentDictionary<PlanItemRef, PlanStatusSet>();
+  private readonly ConcurrentDictionary<PlanItemRef, bool> removedChains = new ConcurrentDictionary<PlanItemRef, bool>();
 
   /// <summary>
   /// Creates the planned system.
@@ -28,12 +30,14 @@ public sealed class PlannedSystem
   /// <param name="places">Where actual items are in the shown system.</param>
   /// <param name="entriesByShownPlace">Each applied entry, by its item's place in the shown system.</param>
   /// <param name="flags">The entries that couldn't be applied.</param>
+  /// <param name="signature">What counts as a member's signature change.</param>
   public PlannedSystem(
     SoftwareSystem actual,
     SoftwareSystem shown,
     ShownPlaces places,
     IReadOnlyDictionary<PlanItemRef, PlanEntry> entriesByShownPlace,
-    IReadOnlyList<PlanFlag> flags)
+    IReadOnlyList<PlanFlag> flags,
+    SignatureRule signature)
   {
     this.actual = actual;
     Shown = shown;
@@ -41,6 +45,7 @@ public sealed class PlannedSystem
     this.entriesByShownPlace = entriesByShownPlace;
     Flags = flags;
     placesHoldingChanges = new Lazy<HashSet<PlanItemRef>>(FindPlacesHoldingChanges);
+    followers = new Lazy<ChangeFollowers>(() => new ChangeFollowers(this, signature));
     problemsByShownPlace = new Lazy<Dictionary<PlanItemRef, string>>(FindProblems);
     flaggedAdditions = flags
       .Where(flag => flag.Entry.Change == PlanEntryChange.Added)
@@ -62,6 +67,11 @@ public sealed class PlannedSystem
   /// The places in the shown system of every item the plan changes, or whose change is flagged.
   /// </summary>
   public IEnumerable<PlanItemRef> ChangedPlaces => entriesByShownPlace.Keys.Concat(problemsByShownPlace.Value.Keys).Distinct();
+
+  /// <summary>
+  /// Each applied entry, by its item's place in the shown system.
+  /// </summary>
+  internal IReadOnlyDictionary<PlanItemRef, PlanEntry> EntriesByShownPlace => entriesByShownPlace;
 
   /// <summary>
   /// The code links with no entry of their own whose ends a move to another owner took along, at
@@ -129,9 +139,13 @@ public sealed class PlannedSystem
 
   /// <summary>
   /// The item's statuses: <see cref="PlanStatus.New"/> or <see cref="PlanStatus.Removed"/> for an
-  /// added or removed item and everything inside it; <see cref="PlanStatus.Renamed"/>,
+  /// added or removed item and everything inside it; <see cref="PlanStatus.Removed"/> too for a link
+  /// whose source or target is removed, and a flow step whose member or the member it uses is (each
+  /// with what holds it), unless the plan adds that link or step; <see cref="PlanStatus.Renamed"/>,
   /// <see cref="PlanStatus.Moved"/> and <see cref="PlanStatus.Modified"/> for the fields its change
-  /// holds; <see cref="PlanStatus.Modified"/> too for an item holding a change at any depth; else
+  /// holds; <see cref="PlanStatus.Modified"/> too for an item holding a change at any depth, and for
+  /// a link ending at a member whose signature the plan changes, its source and each flow step using
+  /// that member (see <see cref="ChangeFollowers"/>); else
   /// <see cref="PlanStatus.Unchanged"/>. A flagged change's reason is the problem.
   /// </summary>
   /// <param name="shownPlace">The item, at its place in the shown system.</param>
@@ -158,7 +172,8 @@ public sealed class PlannedSystem
       statuses.AddRange(entry.Fields.Keys.Select(StatusOfField));
     }
 
-    if (placesHoldingChanges.Value.Contains(shownPlace))
+    bool isHoldingOrMarked = placesHoldingChanges.Value.Contains(shownPlace) || followers.Value.IsMarked(shownPlace);
+    if (isHoldingOrMarked)
     {
       statuses.Add(PlanStatus.Modified);
     }
@@ -177,7 +192,10 @@ public sealed class PlannedSystem
     return new PlanStatusSet(statuses, problem);
   }
 
-  // New or removed, from the item's own entry or an added or removed item it's inside.
+  // New or removed, from the item's own entry or an added or removed item it's inside (a link is
+  // inside its source, a step inside its member); then removed when a link's target, or the member
+  // a step uses, is removed or inside a removed item. The item's own chain goes first, so a link or
+  // step the plan adds stays new.
   private PlanStatus? WholeStatusOf(PlanItemRef shownPlace)
   {
     PlanItemRef? place = shownPlace;
@@ -196,7 +214,59 @@ public sealed class PlannedSystem
       place = place.ParentOf(Shown);
     }
 
+    if (shownPlace.Link is Integration link && IsRemovedOrInsideRemoved(PlanItemRef.ForEnd(link.Target)))
+    {
+      return PlanStatus.Removed;
+    }
+
+    if (shownPlace.IsFlowStep && UsedMemberOf(shownPlace) is PlanItemRef used && IsRemovedOrInsideRemoved(used))
+    {
+      return PlanStatus.Removed;
+    }
+
     return null;
+  }
+
+  /// <summary>
+  /// The member a flow step uses, at its place in the shown system; null for a step that uses none.
+  /// </summary>
+  /// <param name="stepPlace">The step, at its place in the shown system.</param>
+  internal PlanItemRef? UsedMemberOf(PlanItemRef stepPlace)
+  {
+    FlowStep? step = Shown.FlowStepOf(stepPlace.CodeOwner!, stepPlace.CodeKey!, stepPlace.StepKey!);
+    return step is null ? null : UsedMemberOf(step);
+  }
+
+  /// <summary>
+  /// The member a flow step of the shown system uses, at its place in the shown system; null for a
+  /// step that uses none.
+  /// </summary>
+  /// <param name="step">The step, as the shown system holds it.</param>
+  internal PlanItemRef? UsedMemberOf(FlowStep step)
+  {
+    if (step.Uses is not LinkEnd uses)
+    {
+      return null;
+    }
+
+    return ShownPlaceOf(PlanItemRef.ForEnd(uses));
+  }
+
+  /// <summary>
+  /// Whether the item at a place in the shown system, or anything holding it, is removed. Each
+  /// place's answer is kept, so items sharing holders walk them once.
+  /// </summary>
+  internal bool IsRemovedOrInsideRemoved(PlanItemRef shownPlace) => removedChains.GetOrAdd(shownPlace, FindIsRemovedOrInsideRemoved);
+
+  private bool FindIsRemovedOrInsideRemoved(PlanItemRef shownPlace)
+  {
+    if (Shown.IsRemoved(shownPlace))
+    {
+      return true;
+    }
+
+    PlanItemRef? parent = shownPlace.ParentOf(Shown);
+    return parent is not null && IsRemovedOrInsideRemoved(parent);
   }
 
   private static PlanStatus StatusOfField(string field)
@@ -210,7 +280,8 @@ public sealed class PlannedSystem
     };
   }
 
-  // Every item that holds an applied change at any depth, up to the system.
+  // Every item that holds an applied change, or something that follows one, at any depth, up to
+  // the system.
   private HashSet<PlanItemRef> FindPlacesHoldingChanges()
   {
     HashSet<PlanItemRef> holding = new HashSet<PlanItemRef>();
@@ -228,6 +299,11 @@ public sealed class PlannedSystem
           AddWithParents(holding, oldOwnerPlace);
         }
       }
+    }
+
+    foreach (PlanItemRef followerHolder in followers.Value.HoldingPlaces())
+    {
+      AddWithParents(holding, followerHolder);
     }
 
     return holding;

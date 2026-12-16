@@ -39,6 +39,20 @@ public class CSharpPlanningHelpTests
   }
 
   [Fact]
+  public void Help_MemberParametersAndReturnType_AreSignatureFields()
+  {
+    // Given
+    CSharpPlanningHelp help = new CSharpPlanningHelp();
+
+    // When
+    CodeKindHelp member = help.Help.Kinds.Single(kind => kind.Kind == CodeNodeKind.Member);
+
+    // Then
+    Assert.True(member.Details.Single(detail => detail.Name == CSharpPlanningHelp.ParametersField).IsSignature);
+    Assert.True(member.Details.Single(detail => detail.Name == CSharpPlanningHelp.ReturnTypeField).IsSignature);
+  }
+
+  [Fact]
   public async Task KeyFor_APlannedClass_MatchesTheKeyTheAdapterReadsOnceWritten()
   {
     // Given

@@ -1,7 +1,9 @@
+using VizArchitect.CodePort;
 using VizArchitect.Core.Planning;
 using VizArchitect.Core.Planning.Entries;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Systems.Integrations;
+using VizArchitect.Core.Tests.Fakes;
 using VizArchitect.Core.Tests.Systems;
 using VizArchitect.Domain.Common;
 using static VizArchitect.Core.Tests.Planning.OverlayMergeTests;
@@ -510,6 +512,288 @@ public class PlannedSystemTests
   }
 
   private static PlannedSystem PlannedShop(params PlanEntry[] entries) => OverlayMerge.Build(Shop(), PlanWith(entries));
+
+  [Fact]
+  public void StatusOf_SavedLinkIntoARemovedBuildUnit_IsRemoved()
+  {
+    // Given
+    Integration apiToCore = FollowPlans.PackageReference(FollowPlans.ApiUnit, FollowPlans.CoreUnit);
+    PlanEntry removesCore = PlanEntry.For(FollowPlans.CoreBuildUnit, PlanEntryChange.Removed, Fields());
+    PlannedSystem planned = OverlayMerge.Build(FollowPlans.Shop(), PlanWith(removesCore));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(PlanItemRef.ForLink(apiToCore));
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Removed }, status.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_CallsLinkIntoAMemberOfARemovedType_IsRemoved()
+  {
+    // Given
+    PlanEntry removesStore = PlanEntry.For(FollowPlans.Store, PlanEntryChange.Removed, Fields());
+    PlannedSystem planned = OverlayMerge.Build(FollowPlans.Shop(), PlanWith(removesStore));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(PlanItemRef.ForLink(FollowPlans.RunCallsLoad()));
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Removed }, status.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_CallsLinkIntoARemovedPackage_IsRemoved()
+  {
+    // Given
+    Integration runCallsRead = FollowPlans.Calls(FollowPlans.Run, FollowPlans.Read);
+    PlanEntry removesJson = PlanEntry.For(FollowPlans.JsonPackage, PlanEntryChange.Removed, Fields());
+    PlannedSystem planned = OverlayMerge.Build(FollowPlans.Shop(), PlanWith(removesJson));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(PlanItemRef.ForLink(runCallsRead));
+
+    // Then
+    Assert.Empty(planned.Flags);
+    Assert.Equal(new[] { PlanStatus.Removed }, status.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_LinkThePlanAddsIntoARemovedItem_StaysNew()
+  {
+    // Given
+    Integration webToCore = FollowPlans.PackageReference(FollowPlans.WebUnit, FollowPlans.CoreUnit);
+    PlanEntry addsLink = PlanEntry.For(PlanItemRef.ForLink(webToCore), PlanEntryChange.Added, Fields());
+    PlanEntry removesCore = PlanEntry.For(FollowPlans.CoreBuildUnit, PlanEntryChange.Removed, Fields());
+    PlannedSystem planned = OverlayMerge.Build(FollowPlans.Shop(), PlanWith(addsLink, removesCore));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(PlanItemRef.ForLink(webToCore));
+
+    // Then
+    Assert.Empty(planned.Flags);
+    Assert.Equal(new[] { PlanStatus.New }, status.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_LinkThePlanRemovesIntoARemovedItem_StaysRemoved()
+  {
+    // Given
+    Integration apiToCore = FollowPlans.PackageReference(FollowPlans.ApiUnit, FollowPlans.CoreUnit);
+    PlanEntry removesLink = PlanEntry.For(PlanItemRef.ForLink(apiToCore), PlanEntryChange.Removed, Fields());
+    PlanEntry removesCore = PlanEntry.For(FollowPlans.CoreBuildUnit, PlanEntryChange.Removed, Fields());
+    PlannedSystem planned = OverlayMerge.Build(FollowPlans.Shop(), PlanWith(removesLink, removesCore));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(PlanItemRef.ForLink(apiToCore));
+
+    // Then
+    Assert.Empty(planned.Flags);
+    Assert.Equal(new[] { PlanStatus.Removed }, status.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_MemberUseOfARemovedMember_IsRemoved()
+  {
+    // Given
+    PlanEntry removesLoad = PlanEntry.For(FollowPlans.LoadPlace, PlanEntryChange.Removed, Fields());
+    PlannedSystem planned = OverlayMerge.Build(FollowPlans.Shop(), PlanWith(removesLoad));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(FollowPlans.UsesLoadStep);
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Removed }, status.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_MemberUseOfAMemberInsideARemovedType_IsRemoved()
+  {
+    // Given
+    PlanEntry removesStore = PlanEntry.For(FollowPlans.Store, PlanEntryChange.Removed, Fields());
+    PlannedSystem planned = OverlayMerge.Build(FollowPlans.Shop(), PlanWith(removesStore));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(FollowPlans.UsesLoadStep);
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Removed }, status.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_MemberUseOfAMemberThePlanMovesThenRemoves_IsRemoved()
+  {
+    // Given
+    PlanEntry movesStore = PlanEntry.For(
+      FollowPlans.Store,
+      PlanEntryChange.Changed,
+      Fields((PlanFields.Parent, null), (PlanFields.OwnerPackage, FollowPlans.JsonKey)));
+    PlanItemRef movedLoad = PlanItemRef.ForCode(ItemKind.Member, FollowPlans.Json, FollowPlans.LoadKey);
+    PlanEntry removesLoad = PlanEntry.For(movedLoad, PlanEntryChange.Removed, Fields());
+    PlannedSystem planned = OverlayMerge.Build(FollowPlans.Shop(), PlanWith(movesStore, removesLoad));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(FollowPlans.UsesLoadStep);
+
+    // Then
+    Assert.Empty(planned.Flags);
+    Assert.Equal(new[] { PlanStatus.Removed }, status.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_MemberUseThePlanAddsOfARemovedMember_StaysNew()
+  {
+    // Given
+    PlanItemRef step = PlanItemRef.ForFlowStep(FollowPlans.Api, FollowPlans.RunKey, "p1");
+    IReadOnlyDictionary<string, string?> stepFields = FlowStepEntry.FieldsFor(FlowNodeKind.MemberUse, FollowPlans.Load, null, null, new FlowStepPlace(null, 0, null));
+    PlanEntry addsStep = PlanEntry.For(step, PlanEntryChange.Added, stepFields);
+    PlanEntry removesLoad = PlanEntry.For(FollowPlans.LoadPlace, PlanEntryChange.Removed, Fields());
+    PlannedSystem planned = OverlayMerge.Build(FollowPlans.Shop(), PlanWith(addsStep, removesLoad));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(step);
+
+    // Then
+    Assert.Empty(planned.Flags);
+    Assert.Equal(new[] { PlanStatus.New }, status.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_TypeHoldingTheSourceOfALinkIntoARemovedItem_IsModified()
+  {
+    // Given
+    PlanEntry removesStore = PlanEntry.For(FollowPlans.Store, PlanEntryChange.Removed, Fields());
+    PlannedSystem planned = OverlayMerge.Build(FollowPlans.Shop(), PlanWith(removesStore));
+
+    // When
+    PlanStatusSet run = planned.StatusOf(FollowPlans.RunPlace);
+    PlanStatusSet checkout = planned.StatusOf(FollowPlans.Checkout);
+    PlanStatusSet buildUnit = planned.StatusOf(FollowPlans.ApiBuildUnit);
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Modified }, run.Statuses);
+    Assert.Equal(new[] { PlanStatus.Modified }, checkout.Statuses);
+    Assert.Equal(new[] { PlanStatus.Modified }, buildUnit.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_CallsLinkToAMemberWhoseParametersChange_IsModified()
+  {
+    // Given
+    PlannedSystem planned = PlannedFollowShop(LoadChanged((ParametersField, "int id")));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(PlanItemRef.ForLink(FollowPlans.RunCallsLoad()));
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Modified }, status.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_CallerOfARenamedMember_IsModified()
+  {
+    // Given
+    PlannedSystem planned = PlannedFollowShop(LoadChanged((PlanFields.Id, "M:Shop.Store.Fetch"), (PlanFields.Name, "Fetch()")));
+
+    // When
+    PlanStatusSet run = planned.StatusOf(FollowPlans.RunPlace);
+    PlanStatusSet checkout = planned.StatusOf(FollowPlans.Checkout);
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Modified }, run.Statuses);
+    Assert.Equal(new[] { PlanStatus.Modified }, checkout.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_MemberUseOfAMemberWhoseKindLabelChanges_IsModified()
+  {
+    // Given
+    PlannedSystem planned = PlannedFollowShop(LoadChanged((PlanFields.KindLabel, "«property»")));
+
+    // When
+    PlanStatusSet status = planned.StatusOf(FollowPlans.UsesLoadStep);
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Modified }, status.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_LinksAndCallersOfAMemberWhoseDescriptionChanges_AreUnchanged()
+  {
+    // Given
+    PlannedSystem planned = PlannedFollowShop(LoadChanged((PlanFields.Description, "Loads the store")));
+
+    // When
+    PlanStatusSet link = planned.StatusOf(PlanItemRef.ForLink(FollowPlans.RunCallsLoad()));
+    PlanStatusSet run = planned.StatusOf(FollowPlans.RunPlace);
+    PlanStatusSet step = planned.StatusOf(FollowPlans.UsesLoadStep);
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Unchanged }, link.Statuses);
+    Assert.Equal(new[] { PlanStatus.Unchanged }, run.Statuses);
+    Assert.Equal(new[] { PlanStatus.Unchanged }, step.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_RemovedLinkAndAddedCallerOfAReSignedMember_KeepTheirStatus()
+  {
+    // Given
+    PlanItemRef runCallsLoad = PlanItemRef.ForLink(FollowPlans.RunCallsLoad());
+    CodeKey payKey = CodeKey.Parse("M:Shop.Checkout.Pay");
+    PlanItemRef pay = PlanItemRef.ForCode(ItemKind.Member, FollowPlans.Api, payKey);
+    LinkEnd payEnd = LinkEnd.ForCode(ItemKind.Member, FollowPlans.Api, payKey);
+    PlanItemRef payCallsLoad = PlanItemRef.ForLink(FollowPlans.Calls(payEnd, FollowPlans.Load));
+    PlanItemRef payUsesLoad = PlanItemRef.ForFlowStep(FollowPlans.Api, payKey, "p1");
+    IReadOnlyDictionary<string, string?> stepFields = FlowStepEntry.FieldsFor(FlowNodeKind.MemberUse, FollowPlans.Load, null, null, new FlowStepPlace(null, 0, null));
+    PlannedSystem planned = PlannedFollowShop(
+      LoadChanged((ParametersField, "int id")),
+      PlanEntry.For(runCallsLoad, PlanEntryChange.Removed, Fields()),
+      PlanEntry.For(pay, PlanEntryChange.Added, Fields((PlanFields.Name, "Pay()"), (PlanFields.KindLabel, "«method»"), (PlanFields.Parent, FollowPlans.CheckoutKey.Value))),
+      PlanEntry.For(payCallsLoad, PlanEntryChange.Added, Fields()),
+      PlanEntry.For(payUsesLoad, PlanEntryChange.Added, stepFields));
+
+    // When
+    PlanStatusSet removedLink = planned.StatusOf(runCallsLoad);
+    PlanStatusSet addedCaller = planned.StatusOf(pay);
+    PlanStatusSet addedLink = planned.StatusOf(payCallsLoad);
+    PlanStatusSet addedStep = planned.StatusOf(payUsesLoad);
+
+    // Then
+    Assert.Empty(planned.Flags);
+    Assert.Equal(new[] { PlanStatus.Removed }, removedLink.Statuses);
+    Assert.Equal(new[] { PlanStatus.New }, addedCaller.Statuses);
+    Assert.Equal(new[] { PlanStatus.New }, addedLink.Statuses);
+    Assert.Equal(new[] { PlanStatus.New }, addedStep.Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_CallerWithItsOwnRename_IsRenamedAndModified()
+  {
+    // Given
+    PlanEntry renamesRun = PlanEntry.For(FollowPlans.RunPlace, PlanEntryChange.Changed, Fields((PlanFields.Name, "Start()")));
+    PlannedSystem planned = PlannedFollowShop(LoadChanged((ParametersField, "int id")), renamesRun);
+
+    // When
+    PlanStatusSet run = planned.StatusOf(FollowPlans.RunPlace);
+
+    // Then
+    Assert.True(run.Has(PlanStatus.Renamed));
+    Assert.True(run.Has(PlanStatus.Modified));
+  }
+
+  private const string ParametersField = PlanFields.DetailPrefix + FakeCodePlanningHelp.ParametersField;
+
+  private static PlanEntry LoadChanged(params (string Name, string? Value)[] fields)
+  {
+    return PlanEntry.For(FollowPlans.LoadPlace, PlanEntryChange.Changed, Fields(fields));
+  }
+
+  // The follow shop with a plan, under the signature rule the fake language help gives.
+  private static PlannedSystem PlannedFollowShop(params PlanEntry[] entries)
+  {
+    PlanningHelpFinder help = new PlanningHelpFinder(new ICodePlanningHelp[] { new FakeCodePlanningHelp() });
+    return OverlayMerge.Build(FollowPlans.Shop(), PlanWith(entries), SignatureRule.For(help));
+  }
 
   [Fact]
   public void StatusOf_AnAddedGroup_IsNew()

@@ -1,9 +1,11 @@
+using VizArchitect.CodePort;
 using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Planning;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Tests.Fakes;
+using VizArchitect.Core.Tests.Planning;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Tests.Editing;
@@ -151,6 +153,55 @@ public class OpenSystemPlanTests
     Assert.Empty(before.Shown.Components);
     Assert.Contains(openSystem.PlannedView!.Shown.Components, component => component.Name == "Cache store");
     Assert.Empty(openSystem.System.Components);
+  }
+
+  [Fact]
+  public void PlannedView_WithPlanningHelpInThePorts_MarksCallersOfAParameterChange()
+  {
+    // Given
+    PlanningHelpFinder help = new PlanningHelpFinder(new ICodePlanningHelp[] { new FakeCodePlanningHelp() });
+    OpenSystem openSystem = FollowShopWithPlanOpen(help);
+    string parametersField = PlanFields.DetailPrefix + FakeCodePlanningHelp.ParametersField;
+
+    // When
+    EditLoad(openSystem, parametersField, "int id");
+
+    // Then
+    Assert.True(openSystem.PlannedView!.StatusOf(FollowPlans.RunPlace).Has(PlanStatus.Modified));
+  }
+
+  [Fact]
+  public void PlannedView_WithNoPlanningHelp_MarksCallersOfARenameOnly()
+  {
+    // Given
+    OpenSystem parametersChanged = FollowShopWithPlanOpen(null);
+    OpenSystem renamed = FollowShopWithPlanOpen(null);
+    string parametersField = PlanFields.DetailPrefix + FakeCodePlanningHelp.ParametersField;
+
+    // When
+    EditLoad(parametersChanged, parametersField, "int id");
+    EditLoad(renamed, PlanFields.Name, "Fetch()");
+
+    // Then
+    Assert.False(parametersChanged.PlannedView!.StatusOf(FollowPlans.RunPlace).Has(PlanStatus.Modified));
+    Assert.True(renamed.PlannedView!.StatusOf(FollowPlans.RunPlace).Has(PlanStatus.Modified));
+  }
+
+  // The follow shop, with plan "cache" open and these ports' planning help.
+  private static OpenSystem FollowShopWithPlanOpen(PlanningHelpFinder? help)
+  {
+    SoftwareSystem system = FollowPlans.Shop();
+    system.AddPlan(ItemId.Parse("cache"), "Add a cache", null, Array.Empty<string>(), FakeClock.AtTen().Now);
+    OpenSystemPorts ports = CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings(), planningHelp: help);
+    OpenSystem openSystem = new OpenSystem(system, null, ports, Editor.Desktop());
+    openSystem.OpenPlan(PlanPlace.InPlansFolderFor(ItemId.Parse("cache")));
+    return openSystem;
+  }
+
+  private static void EditLoad(OpenSystem openSystem, string field, string value)
+  {
+    PlanEdit edit = new PlanEdit(PlanEditKind.Edit, FollowPlans.LoadPlace, new Dictionary<string, string?> { [field] = value });
+    openSystem.Apply(new SetPlanEntryChange(PlanPlace.InPlansFolderFor(ItemId.Parse("cache")), edit, openSystem.Clock));
   }
 
   [Fact]

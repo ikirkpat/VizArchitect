@@ -45,7 +45,8 @@ and each member as it reaches it, named `Type.Member`. It reports on the thread 
 order.
 
 `ICodePlanningHelp` describes what can be planned in a language (each `CodeNodeKind`'s labels and
-detail fields), makes the key a planned item will have (`KeyFor`, given the keys of every type the
+detail fields, each detail field saying whether it's part of a member's signature
+(`CodeDetailField.IsSignature`), so a plan's change to it marks the member's callers), makes the key a planned item will have (`KeyFor`, given the keys of every type the
 system already has so a type named in its details can be found), and the name the map will show
 for it (`NameFor`, such as a method's name with its parameter types). It's matched to an `ICodeAdapter` by
 `AdapterId`; a language may have none. It never changes code.

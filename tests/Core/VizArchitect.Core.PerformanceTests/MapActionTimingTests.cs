@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using VizArchitect.CodePort.Net;
 using VizArchitect.Core.Api;
 using VizArchitect.Domain.Common;
 
@@ -122,6 +123,27 @@ public class MapActionTimingTests
     // When
     Stopwatch stopwatch = Stopwatch.StartNew();
     miRead.System.AddComponent(ItemId.Parse("payments"), "Payments", null);
+    CodeMapDto map = miRead.System.CodeMapFor(request);
+    stopwatch.Stop();
+
+    // Then
+    Assert.NotEmpty(map.Boxes);
+    Assert.True(stopwatch.Elapsed <= MapActionTarget, $"Took {stopwatch.ElapsedMilliseconds} ms; the target is {MapActionTarget.TotalMilliseconds} ms.");
+  }
+
+  [Fact(Explicit = true)]
+  public async Task ComponentCodeMap_UnderAPlanRemovingATypeAndReSigningAMember_TakesASecondAtMost()
+  {
+    // Given
+    await using MiReadCopy miRead = await MiReadCopy.Open();
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForComponent(MiReadCopy.CoreComponentId), Array.Empty<CodeBoxRef>(), false);
+    Dictionary<string, string> parameters = new Dictionary<string, string> { [CSharpPlanningHelp.ParametersField] = "int year" };
+    miRead.System.CodeMapFor(request);
+    miRead.System.RemoveCodeNode(MiReadCopy.SisService);
+    miRead.System.EditCodeNode(MiReadCopy.CorrectGoals, CSharpKindLabels.Method, "CorrectGoals", null, parameters);
+
+    // When
+    Stopwatch stopwatch = Stopwatch.StartNew();
     CodeMapDto map = miRead.System.CodeMapFor(request);
     stopwatch.Stop();
 

@@ -39,6 +39,7 @@ public sealed class OpenSystem
   private readonly SynchronizationContext? ownerContext;
   private readonly WriteGate writes = new WriteGate();
   private readonly IDisposable heartbeat;
+  private readonly SignatureRule signature;
   private IDisposable? folderWatch;
   private IDisposable? planFileWatch;
   private string? watchedPlanFile;
@@ -73,6 +74,7 @@ public sealed class OpenSystem
     Clock = ports.Clock;
     editLock = new EditLock(ports.EditLockStore, ports.Clock, editor);
     folderWatcher = ports.FolderWatcher;
+    signature = SignatureRule.For(ports.PlanningHelp);
     this.machineCodeLocation = machineCodeLocation;
     LoadedStamp = loadedStamp;
     ownerContext = SynchronizationContext.Current;
@@ -964,7 +966,7 @@ public sealed class OpenSystem
       OpenPlanPlace = null;
     }
 
-    PlannedView = OpenPlanPlace is null ? null : OverlayMerge.Build(System, System.PlanAt(OpenPlanPlace));
+    PlannedView = OpenPlanPlace is null ? null : OverlayMerge.Build(System, System.PlanAt(OpenPlanPlace), signature);
     UpdateWatches();
     FollowOpenPlanFile();
 

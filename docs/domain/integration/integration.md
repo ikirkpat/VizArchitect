@@ -58,6 +58,12 @@ it's counted on both. No link ever follows "references"; it's only a roll-up.
   follows it to its new place, even in another build unit or package, and is "moved".
 - A move adds the "package reference" links between build units that its code now needs, and
   removes ones no code uses any more if the planner agrees.
+- Under a plan, removing an item removes every link to or from it or anything inside it, of every
+  kind, not only the links out of it; the links follow the removal, so they aren't listed or
+  reverted on their own.
+- Under a plan, changing a member's name, kind, parameters or return type marks every link ending
+  at it modified, except one the plan removes; a new link stays new. The marks follow the member's
+  change and go when it's reverted or changed back.
 
 **Watch out:** the product notes plan "integration points" that other parts connect to (Q27,
 Contradiction A) and say integration points are never found from the code (Q28). Request 005 makes

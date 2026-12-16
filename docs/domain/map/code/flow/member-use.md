@@ -34,6 +34,8 @@ own flow.
   [Integration](../../../integration/integration.md) between them; removing its last use removes
   it.
 - When a plan moves the member a member use uses, the member use follows it to its new place.
+- Under a plan, a member use of a removed member is removed with it, and one of a member whose
+  signature changes is marked modified; both follow the member's change.
 
 **Watch out:** a member use isn't a "calls" [Integration](../../../integration/integration.md). A
 "calls" link says one member uses another, once, however many times, and rolls up to higher levels

@@ -45,7 +45,8 @@ the installed .NET SDK itself (see task T002 in
 - **Small helpers** — `CodeKeys` (node keys), `Visibility` (which symbols show), `NodeNames`
   (names shown, and `ProgressNameOf`, a member's `Type.Member` name for progress), `NodeCollector` (nodes by key, first one wins) and `CSharpKindLabels` (the «…»
   labels).
-- **Planning** — `CSharpPlanningHelp` with the helpers for code that isn't written yet:
+- **Planning** — `CSharpPlanningHelp` (its member details, `parameters` and `returnType`, are both
+  signature fields) with the helpers for code that isn't written yet:
   `PlannedParameter` (one typed parameter line), `PlannedTypes` (a typed type in its
   documentation-comment-ID and shown forms), `KnownTypeNames` and `PlannedTypeScope` (where a typed
   type's short name is looked up), `PlannedOperator` (operator symbols and metadata names)

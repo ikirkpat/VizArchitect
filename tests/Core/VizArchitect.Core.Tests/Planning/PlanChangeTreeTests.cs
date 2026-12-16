@@ -1,6 +1,8 @@
+using VizArchitect.CodePort;
 using VizArchitect.Core.Planning;
 using VizArchitect.Core.Planning.Entries;
 using VizArchitect.Core.Systems;
+using VizArchitect.Core.Tests.Fakes;
 using VizArchitect.Core.Tests.Systems;
 using VizArchitect.Domain.Common;
 using static VizArchitect.Core.Tests.Planning.OverlayMergeTests;
@@ -11,6 +13,46 @@ public class PlanChangeTreeTests
 {
   private static readonly ItemId LoggingId = ItemId.Parse("logging");
   private static readonly ItemId DataId = ItemId.Parse("data");
+
+  [Fact]
+  public void Build_RemovalWithLinksAndStepsIntoIt_ListsOnlyTheRemoval()
+  {
+    // Given
+    PlanEntry removesStore = PlanEntry.For(FollowPlans.Store, PlanEntryChange.Removed, Fields());
+    PlannedSystem planned = OverlayMerge.Build(FollowPlans.Shop(), PlanWith(removesStore));
+
+    // When
+    List<PlanChangeNode> listed = Flattened(planned.ChangeTree());
+
+    // Then
+    Assert.Contains(listed, node => node.Item == FollowPlans.Store);
+    Assert.DoesNotContain(listed, node => node.Item.IsLink || node.Item.IsFlowStep);
+    Assert.DoesNotContain(listed, node => node.Item == FollowPlans.Checkout || node.Item == FollowPlans.RunPlace);
+  }
+
+  [Fact]
+  public void Build_SignatureChange_ListsOnlyTheMember()
+  {
+    // Given
+    string parametersField = PlanFields.DetailPrefix + FakeCodePlanningHelp.ParametersField;
+    PlanEntry reSignsLoad = PlanEntry.For(FollowPlans.LoadPlace, PlanEntryChange.Changed, Fields((parametersField, "int id")));
+    SignatureRule signature = SignatureRule.For(new PlanningHelpFinder(new ICodePlanningHelp[] { new FakeCodePlanningHelp() }));
+    PlannedSystem planned = OverlayMerge.Build(FollowPlans.Shop(), PlanWith(reSignsLoad), signature);
+
+    // When
+    List<PlanChangeNode> listed = Flattened(planned.ChangeTree());
+
+    // Then
+    Assert.True(planned.StatusOf(FollowPlans.RunPlace).Has(PlanStatus.Modified));
+    Assert.Contains(listed, node => node.Item == FollowPlans.Store);
+    Assert.DoesNotContain(listed, node => node.Item.IsLink || node.Item.IsFlowStep);
+    Assert.DoesNotContain(listed, node => node.Item == FollowPlans.Checkout || node.Item == FollowPlans.RunPlace);
+  }
+
+  private static List<PlanChangeNode> Flattened(IEnumerable<PlanChangeNode> nodes)
+  {
+    return nodes.SelectMany(node => Flattened(node.Children).Prepend(node)).ToList();
+  }
 
   [Fact]
   public void Build_AFollowedLink_IsListedUnderItsNewSource()

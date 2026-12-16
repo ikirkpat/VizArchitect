@@ -15,13 +15,23 @@ public sealed class FakeCodePlanningHelp : ICodePlanningHelp
 {
   public const string KeyPrefix = "help:";
 
+  /// <summary>A member detail that's part of its signature.</summary>
+  public const string ParametersField = "parameters";
+
+  /// <summary>A member detail that isn't part of its signature.</summary>
+  public const string AttributesField = "attributes";
+
   public ItemId AdapterId { get; set; } = ItemId.Parse("csharp");
 
   public CodePlanningInfo Help { get; set; } = new CodePlanningInfo(new[]
   {
     new CodeKindHelp(CodeNodeKind.Namespace, new[] { "namespace" }, Array.Empty<CodeDetailField>()),
     new CodeKindHelp(CodeNodeKind.Type, new[] { "class", "interface" }, new[] { new CodeDetailField("modifiers", "Modifiers", false) }),
-    new CodeKindHelp(CodeNodeKind.Member, new[] { "method", "property" }, new[] { new CodeDetailField("parameters", "Parameters", true) }),
+    new CodeKindHelp(CodeNodeKind.Member, new[] { "method", "property" }, new[]
+    {
+      new CodeDetailField(ParametersField, "Parameters", true, IsSignature: true),
+      new CodeDetailField(AttributesField, "Attributes", true),
+    }),
   });
 
   public CodeKey KeyFor(
@@ -55,7 +65,7 @@ public sealed class FakeCodePlanningHelp : ICodePlanningHelp
 
   private static string ParametersOf(IReadOnlyDictionary<string, string> details, IReadOnlyCollection<CodeKey> knownTypes)
   {
-    if (!details.TryGetValue("parameters", out string? text))
+    if (!details.TryGetValue(ParametersField, out string? text))
     {
       return string.Empty;
     }
