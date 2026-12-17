@@ -97,6 +97,32 @@ public class BuildUnitTests
   }
 
   [AvaloniaFact]
+  public async Task EditDialog_WithNoPlan_ShowsComponentPicker()
+  {
+    // Given
+    ScriptedDialogService scriptedDialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(scriptedDialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    await StartSystemInOrders(window, viewModel, scriptedDialogs);
+    IOpenSystem openSystem = viewModel.Map!.OpenSystem;
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    BuildUnitDto buildUnit = Assert.Single(openSystem.Current.Components[0].BuildUnits);
+    AvaloniaDialogService dialogs = new AvaloniaDialogService(() => window);
+    BuildUnitDialogViewModel dialogViewModel = BuildUnitDialogViewModel.ForEdit(openSystem, buildUnit, dialogs);
+
+    // When
+    _ = dialogs.ShowDialog(dialogViewModel);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Window dialog = Assert.Single(window.OwnedWindows);
+    ComboBox componentBox = dialog.GetVisualDescendants().OfType<ComboBox>().Single(box => box.Name == BuildUnitDialog.ComponentBoxName);
+    Assert.True(componentBox.IsVisible);
+    dialog.Close();
+  }
+
+  [AvaloniaFact]
   public async Task InAComponent_EditSystemAndSystemCodeLocationWork()
   {
     // Given
@@ -166,6 +192,94 @@ public class BuildUnitTests
   {
     FakeSystemSessions sessions = new FakeSystemSessions();
     return TestWindows.NewPrimary(dialogs, sessions);
+  }
+
+  [AvaloniaFact]
+  public async Task DragVisitingBuildUnitOntoTheLevel_MovesItIntoTheViewedComponent()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    await StartSystemInOrders(window, viewModel, dialogs);
+    FakeOpenSystem openSystem = ShowVisitingShared(viewModel, window);
+    MapCanvas canvas = CanvasOf(window);
+    Rect sharedSpot = canvas.LaidOutBoxes[VisitingSharedKey];
+    Rect everything = canvas.LaidOutBoxes.Values.Aggregate((all, spot) => all.Union(spot));
+    Point emptySpace = everything.BottomRight + new Vector(200, 200);
+
+    // When
+    DragFrom(window, canvas, sharedSpot.Center, emptySpace);
+
+    // Then
+    BuildUnitMove move = Assert.Single(openSystem.BuildUnitMoves);
+    Assert.Equal(new[] { new BuildUnitRef(BillingId, SharedId) }, move.BuildUnits);
+    Assert.Equal(OrdersId, move.ToComponentId);
+  }
+
+  [AvaloniaFact]
+  public async Task DragOntoARefusingComponent_ShowsNotAllowed()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    await StartSystemInOrders(window, viewModel, dialogs);
+    FakeOpenSystem openSystem = ShowVisitingShared(viewModel, window);
+    openSystem.MoveRefusedReasons = new Dictionary<ItemId, string?> { [PaymentsId] = "Name taken." };
+    MapCanvas canvas = CanvasOf(window);
+    Rect sharedSpot = canvas.LaidOutBoxes[VisitingSharedKey];
+    Rect paymentsSpot = canvas.LaidOutBoxes[PaymentsKey];
+
+    // When
+    DragOverWithoutLettingGo(window, canvas, sharedSpot.Center, paymentsSpot.Center);
+
+    // Then
+    Assert.Equal(BoxLook.NotAllowed, canvas.LookOf(PaymentsKey));
+    Assert.Empty(openSystem.BuildUnitMoves);
+  }
+
+  private static readonly ItemId BillingId = ItemId.Parse("billing");
+  private static readonly ItemId PaymentsId = ItemId.Parse("payments");
+  private static readonly ItemId SharedId = ItemId.Parse("shared");
+  private static readonly string VisitingSharedKey = MapBoxViewModel.KeyOf(CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(BillingId, SharedId)));
+  private static readonly string PaymentsKey = MapBoxViewModel.KeyOf(CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(PaymentsId)));
+
+  // Orders' level shows Billing's box holding its Shared build unit, and Payments' empty box.
+  private static FakeOpenSystem ShowVisitingShared(MainWindowViewModel viewModel, MainWindow window)
+  {
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeOwnerRef shared = CodeOwnerRef.ForBuildUnit(BillingId, SharedId);
+    CodeBoxDto sharedBox = new CodeBoxDto(CodeBoxRef.ForOwner(shared), "Shared", "«build unit»", null, CodeOwnership.OtherOwned, true, false, true, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeBoxDto billingBox = new CodeBoxDto(CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(BillingId)), "Billing", "«component»", null, CodeOwnership.OtherOwned, true, true, true, new[] { sharedBox }, null, null, false);
+    CodeBoxDto paymentsBox = new CodeBoxDto(CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(PaymentsId)), "Payments", "«component»", null, CodeOwnership.OtherOwned, false, false, true, Array.Empty<CodeBoxDto>(), null, null, false);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(new[] { billingBox, paymentsBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    openSystem.AddComponent(BillingId, "Billing", null);
+    openSystem.AddComponent(PaymentsId, "Payments", null);
+    openSystem.AddBuildUnit(BillingId, SharedId, "Shared", null, null, null);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    return openSystem;
+  }
+
+  private static void DragFrom(MainWindow window, MapCanvas canvas, Point mapStart, Point mapEnd)
+  {
+    DragOverWithoutLettingGo(window, canvas, mapStart, mapEnd);
+    Point end = canvas.TranslatePoint(canvas.Viewport.ToScreenPoint(mapEnd), window)!.Value;
+    window.MouseUp(end, MouseButton.Left);
+    Dispatcher.UIThread.RunJobs();
+  }
+
+  private static void DragOverWithoutLettingGo(MainWindow window, MapCanvas canvas, Point mapStart, Point mapEnd)
+  {
+    Point start = canvas.TranslatePoint(canvas.Viewport.ToScreenPoint(mapStart), window)!.Value;
+    Point end = canvas.TranslatePoint(canvas.Viewport.ToScreenPoint(mapEnd), window)!.Value;
+    window.MouseDown(start, MouseButton.Left);
+    window.MouseMove(start + ((end - start) / 2), RawInputModifiers.LeftMouseButton);
+    window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+    Dispatcher.UIThread.RunJobs();
   }
 
   private static async Task StartSystemInOrders(

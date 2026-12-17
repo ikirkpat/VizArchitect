@@ -287,6 +287,7 @@ public sealed partial class MapCanvas : Control
     }
 
     DrawCommentMarkers(context);
+    DrawViewedComponentDropFrame(context);
   }
 
   /// <inheritdoc />

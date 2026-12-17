@@ -1,3 +1,4 @@
+using VizArchitect.Core.Editing;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
@@ -255,6 +256,108 @@ public class BuildUnitChangeTests
 
     // Then
     Assert.Contains(ItemRef.ForBuildUnitCode(Orders, Api), change.FilesToWrite);
+  }
+
+  [Fact]
+  public void MoveBuildUnitsChange_WritesTheNewFilesAndDeletesTheOldOnes()
+  {
+    // Given
+    SoftwareSystem system = SystemWithWebLinkingToDomain();
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId billingId = ItemId.Parse("billing");
+    ItemId domainId = ItemId.Parse("domain");
+    system.AddComponent(billingId, "Billing", null);
+    BuildUnitKey domain = new BuildUnitKey(ordersId, domainId);
+    MoveBuildUnitsChange change = new MoveBuildUnitsChange(new[] { domain }, billingId);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Contains(ItemRef.ForBuildUnit(billingId, domainId), change.FilesToWrite);
+    Assert.Contains(ItemRef.ForBuildUnit(ordersId, ItemId.Parse("web")), change.FilesToWrite);
+    Assert.Equal(new[] { ItemRef.ForBuildUnit(ordersId, domainId) }, change.FilesToDelete);
+  }
+
+  [Fact]
+  public void MoveBuildUnitsChange_MovesTheCodeFileAndRewritesCodeFilesLinkingIn()
+  {
+    // Given
+    SoftwareSystem system = SystemWithGeneratedApiCallingCore();
+    ItemId billingId = ItemId.Parse("billing");
+    system.AddComponent(billingId, "Billing", null);
+    BuildUnitKey api = new BuildUnitKey(Orders, Api);
+    BuildUnitKey core = new BuildUnitKey(Orders, Core);
+    MoveBuildUnitsChange change = new MoveBuildUnitsChange(new[] { core, api }, billingId);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Contains(ItemRef.ForBuildUnitCode(billingId, Api), change.FilesToWrite);
+    Assert.Contains(ItemRef.ForBuildUnitCode(Orders, Api), change.FilesToDelete);
+  }
+
+  [Fact]
+  public void MoveBuildUnitsChange_RewritesCodeFilesOfBuildUnitsLeftBehindThatLinkIn()
+  {
+    // Given
+    SoftwareSystem system = SystemWithGeneratedApiCallingCore();
+    ItemId billingId = ItemId.Parse("billing");
+    system.AddComponent(billingId, "Billing", null);
+    BuildUnitKey core = new BuildUnitKey(Orders, Core);
+    MoveBuildUnitsChange change = new MoveBuildUnitsChange(new[] { core }, billingId);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Contains(ItemRef.ForBuildUnitCode(Orders, Api), change.FilesToWrite);
+  }
+
+  [Fact]
+  public void MoveBuildUnitsChange_WritesTheFilesOfGroupsHomedInsideIt()
+  {
+    // Given
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    ItemId loggingId = ItemId.Parse("logging");
+    ItemId billingId = ItemId.Parse("billing");
+    system.AddComponent(Orders, "Orders", null);
+    system.AddComponent(billingId, "Billing", null);
+    system.AddBuildUnit(Orders, Api, "API", null, null);
+    system.SetExternalPackages(new[] { new ExternalPackage("Serilog", "3.1.0", false, Array.Empty<CodeNode>()) });
+    GroupHome home = GroupHome.ForBox(CodeOwner.ForBuildUnit(Orders, Api), null);
+    system.AddPackageGroup(loggingId, "Logging", null, new[] { "Serilog" }, home);
+    BuildUnitKey api = new BuildUnitKey(Orders, Api);
+    MoveBuildUnitsChange change = new MoveBuildUnitsChange(new[] { api }, billingId);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Contains(ItemRef.ForPackageGroup(loggingId), change.FilesToWrite);
+  }
+
+  [Fact]
+  public void MoveBuildUnitsChange_SummaryIsMovedWithNamesAndTarget()
+  {
+    // Given
+    SoftwareSystem system = SystemWithGeneratedApiCallingCore();
+    ItemId billingId = ItemId.Parse("billing");
+    system.AddComponent(billingId, "Billing", null);
+    BuildUnitKey api = new BuildUnitKey(Orders, Api);
+    BuildUnitKey core = new BuildUnitKey(Orders, Core);
+    MoveBuildUnitsChange change = new MoveBuildUnitsChange(new[] { api, core }, billingId);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    ChangeSummary expected = ChangeSummary.ForMany(ChangeAction.Moved, ItemKind.BuildUnit, new[] { "API", "Core" }, "Billing");
+    Assert.Equal(expected.Action, change.Summary!.Action);
+    Assert.Equal(expected.ItemKind, change.Summary.ItemKind);
+    Assert.Equal(expected.ItemNames, change.Summary.ItemNames);
+    Assert.Equal(expected.TargetName, change.Summary.TargetName);
   }
 
   internal static SoftwareSystem SystemWithGeneratedApiCallingCore()

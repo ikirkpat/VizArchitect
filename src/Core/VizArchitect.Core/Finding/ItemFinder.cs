@@ -26,13 +26,15 @@ public static class ItemFinder
   /// <param name="scope">The level being looked at: null for the system's own level.</param>
   /// <param name="searchesEntireSystem">Whether items outside the level are found too.</param>
   /// <param name="grouping">How build units' code is grouped, for where each item is placed.</param>
+  /// <param name="kinds">Only items of these kinds are found; null finds every kind.</param>
   public static IReadOnlyList<FoundItem> Find(
     SoftwareSystem system,
     CodeIndex index,
     string search,
     CodeScope? scope,
     bool searchesEntireSystem,
-    CodeGrouping grouping)
+    CodeGrouping grouping,
+    IReadOnlyCollection<ItemKind>? kinds = null)
   {
     string text = search.Trim();
     if (text.Length == 0)
@@ -40,7 +42,7 @@ public static class ItemFinder
       return Array.Empty<FoundItem>();
     }
 
-    Search run = new Search(system, index, text, scope, grouping);
+    Search run = new Search(system, index, text, scope, grouping, kinds);
     return run.Items()
       .Where(item => searchesEntireSystem || item.Place != FoundPlace.ElsewhereInSystem)
       .OrderByDescending(item => MatchPercentOf(text, item.Name))
@@ -72,15 +74,23 @@ public static class ItemFinder
     private readonly string text;
     private readonly CodeScope? scope;
     private readonly CodeGrouping grouping;
+    private readonly IReadOnlyCollection<ItemKind>? kinds;
     private readonly List<FoundItem> found = new List<FoundItem>();
 
-    public Search(SoftwareSystem system, CodeIndex index, string text, CodeScope? scope, CodeGrouping grouping)
+    public Search(
+      SoftwareSystem system,
+      CodeIndex index,
+      string text,
+      CodeScope? scope,
+      CodeGrouping grouping,
+      IReadOnlyCollection<ItemKind>? kinds)
     {
       this.system = system;
       this.index = index;
       this.text = text;
       this.scope = scope;
       this.grouping = grouping;
+      this.kinds = kinds;
     }
 
     public List<FoundItem> Items()
@@ -95,10 +105,15 @@ public static class ItemFinder
 
     private void AddComponent(Component component)
     {
-      if (IsMatch(component.Name))
+      if (Wants(ItemKind.Component) && IsMatch(component.Name))
       {
         FoundPlace place = scope is null ? FoundPlace.CurrentLevel : FoundPlace.ElsewhereInSystem;
         found.Add(new FoundItem(component.Name, CodeMapBuilder.ComponentKindLabel, Array.Empty<string>(), place, null, component.Id, null));
+      }
+
+      if (!WantsBelowComponents())
+      {
+        return;
       }
 
       foreach (BuildUnit buildUnit in component.BuildUnits)
@@ -110,7 +125,7 @@ public static class ItemFinder
     private void AddBuildUnit(Component component, BuildUnit buildUnit)
     {
       List<string> context = new List<string> { component.Name };
-      if (IsMatch(buildUnit.Name))
+      if (Wants(ItemKind.BuildUnit) && IsMatch(buildUnit.Name))
       {
         FoundPlace place = PlaceOfBuildUnit(component.Id);
         CodeScope level = CodeScope.ForComponent(component.Id);
@@ -127,7 +142,7 @@ public static class ItemFinder
     {
       foreach (CodeNode node in index.ChildrenOf(owner, parentKey, grouping))
       {
-        if (IsMatch(node.Name))
+        if (Wants(SoftwareSystem.ItemKindOf(node.Kind)) && IsMatch(node.Name))
         {
           FoundPlace place = PlaceOfNode(owner, parentKey, ancestors);
           CodeScope level = CodeScope.ForBox(new CodeBoxKey(owner, parentKey));
@@ -140,6 +155,11 @@ public static class ItemFinder
         AddNodesUnder(owner, node.Key, nodeAncestors, nodeContext);
       }
     }
+
+    private bool Wants(ItemKind kind) => kinds is null || kinds.Contains(kind);
+
+    // A search for components only needn't walk every build unit's code.
+    private bool WantsBelowComponents() => kinds is null || kinds.Any(kind => kind != ItemKind.Component);
 
     private FoundPlace PlaceOfBuildUnit(ItemId componentId)
     {

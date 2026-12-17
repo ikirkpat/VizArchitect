@@ -237,6 +237,11 @@ public sealed class AvaloniaDialogService : IDialogService
       return new FindDialog(findDialog);
     }
 
+    if (dialogViewModel is MoveToComponentDialogViewModel moveToComponentDialog)
+    {
+      return new MoveToComponentDialog(moveToComponentDialog);
+    }
+
     if (dialogViewModel is CodeEditorDialogViewModel codeEditorDialog)
     {
       return new CodeEditorDialog(codeEditorDialog);

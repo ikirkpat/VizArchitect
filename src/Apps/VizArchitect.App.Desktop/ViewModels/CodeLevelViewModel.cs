@@ -118,6 +118,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   public override IReadOnlyList<MapMenuItemViewModel> SelectionMenuItems => groupMenu.GroupPackagesItems(Selection)
     .Concat(DiffMenuItems())
     .Concat(HideEverythingElseMenuItems())
+    .Concat(MoveToComponentMenuItems())
     .Concat(RemoveSelectionMenuItems())
     .ToList();
 
@@ -141,6 +142,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
 
       items.AddRange(OpenInEditorMenuItems());
       items.AddRange(moveMenu?.ItemsFor(Selection.SingleBox, OpenToShowMoved) ?? Array.Empty<MapMenuItemViewModel>());
+      items.AddRange(MoveToComponentMenuItems());
       if (IsPlanOpen)
       {
         items.Add(new MapMenuItemViewModel(MapText.RemoveCodeItem, RemoveSelectedCommand));
@@ -157,6 +159,18 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   /// <inheritdoc />
   /// <remarks>Refresh on a mismatched line, and Show Breakdown on a rolled-up one.</remarks>
   protected override IReadOnlyList<MapMenuItemViewModel> LevelLineMenuItems => RefreshMenuItems().Concat(BreakdownMenuItems()).ToList();
+
+  /// <inheritdoc />
+  /// <remarks>Another build unit's box, shown on this level because of a link.</remarks>
+  protected override BuildUnitRef? BuildUnitOf(MapBoxViewModel box)
+  {
+    if (box.Node is not CodeBoxRef node || node.Key is not null)
+    {
+      return null;
+    }
+
+    return node.Owner.BuildUnit;
+  }
 
   /// <inheritdoc />
   public override string EmptyHint

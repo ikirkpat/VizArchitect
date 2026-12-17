@@ -173,9 +173,45 @@ public class BuildUnitDialogViewModelTests
     // Then
     Assert.True(isComponentShown);
     Assert.True(isClosed);
-    PlanWrite move = Assert.Single(openSystem.PlanWrites);
-    Assert.Equal(nameof(IOpenSystem.MoveBuildUnit), move.Method);
-    Assert.Equal(new object?[] { OrdersId, ItemId.Parse("api"), billingId }, move.Arguments);
+    BuildUnitMove move = Assert.Single(openSystem.BuildUnitMoves);
+    Assert.Equal(new[] { new BuildUnitRef(OrdersId, ItemId.Parse("api")) }, move.BuildUnits);
+    Assert.Equal(billingId, move.ToComponentId);
+  }
+
+  [Fact]
+  public void ForEdit_WithNoPlan_ShowsTheComponentPicker()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders(null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    BuildUnitDto buildUnit = openSystem.Current.Components[0].BuildUnits[0];
+
+    // When
+    BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForEdit(openSystem, buildUnit, new ScriptedDialogService());
+
+    // Then
+    Assert.True(dialog.IsComponentShown);
+  }
+
+  [Fact]
+  public async Task Accept_WithNoPlanAndAnotherComponent_MovesIt()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders(null);
+    ItemId billingId = ItemId.Parse("billing");
+    openSystem.AddComponent(billingId, "Billing", null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    BuildUnitDto buildUnit = openSystem.Current.Components[0].BuildUnits[0];
+    BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForEdit(openSystem, buildUnit, new ScriptedDialogService());
+    dialog.SelectedComponent = dialog.Components.Single(choice => choice.Id == billingId);
+
+    // When
+    bool isClosed = await dialog.Confirm();
+
+    // Then
+    Assert.True(isClosed);
+    BuildUnitMove move = Assert.Single(openSystem.BuildUnitMoves);
+    Assert.Equal(billingId, move.ToComponentId);
   }
 
   private static FakeOpenSystem NewOpenSystemWithOrders(string? codeLocation)

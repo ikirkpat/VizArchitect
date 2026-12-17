@@ -59,6 +59,11 @@ public class ChangeSummaryCoverageTests
       system => new AddBuildUnitChange(OrdersId, ItemId.Parse("api"), "API", null, null),
       system => new EditBuildUnitChange(OrdersId, WebId, WebId, "Website", null, null),
       system => new RemoveBuildUnitChange(OrdersId, WebId),
+      system =>
+      {
+        system.AddComponent(ItemId.Parse("billing"), "Billing", null);
+        return new MoveBuildUnitsChange(new[] { new BuildUnitKey(OrdersId, WebId) }, ItemId.Parse("billing"));
+      },
       system => new AddExternalSystemChange(ItemId.Parse("mail"), "Mail", null),
       system => new EditExternalSystemChange(BankId, BankId, "Big bank", null),
       system => new RemoveExternalSystemChange(BankId),

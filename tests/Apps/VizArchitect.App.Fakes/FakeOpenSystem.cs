@@ -200,7 +200,25 @@ public sealed partial class FakeOpenSystem : IOpenSystem
       return Array.Empty<FoundItemDto>();
     }
 
-    return foundItems;
+    return foundItems.Where(item => IsOfKind(item, request.Kinds)).ToList();
+  }
+
+  // As Core's Kinds filter: a found item with no box and no level is a component, one with a
+  // level but no box a build unit, and anything with a box is code.
+  private static bool IsOfKind(FoundItemDto item, IReadOnlyList<ItemKind>? kinds)
+  {
+    if (kinds is null)
+    {
+      return true;
+    }
+
+    if (item.Box is not null)
+    {
+      return kinds.Any(kind => kind != ItemKind.Component && kind != ItemKind.BuildUnit);
+    }
+
+    ItemKind itemKind = item.Level is null ? ItemKind.Component : ItemKind.BuildUnit;
+    return kinds.Contains(itemKind);
   }
 
   /// <summary>

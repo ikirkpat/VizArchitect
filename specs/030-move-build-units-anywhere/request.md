@@ -222,6 +222,14 @@ plan, and removed from any level it's shown on. (Breakdown 2, 5, 6, 8, 10)
 - **`README.md`**: no change.
 - **`ontology.ttl`**: no change.
 
+**Integration** redefined during implementation (user decision, 2026-12-17): a hand-drawn link
+may join build units in different components, so a moved build unit keeps its links and a saved
+system still opens. Drawing on the map still offers only the build units on the level.
+(Breakdown 2.2)
+
+- **Concept doc** (`integration/integration.md`): the first rule no longer limits hand-made links
+  between build units to one component.
+
 ## Non-functional requirements
 
 - Only the app holding the edit lock can move or remove build units (from the existing Edit Lock

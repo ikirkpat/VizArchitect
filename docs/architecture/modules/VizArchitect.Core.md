@@ -63,7 +63,10 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   are held in `SoftwareSystem.Integrations`) and `LinkTargets` / `LinkVerdict` (what a link being drawn can
   reach). `SoftwareSystem`'s link members are in a partial file, `SoftwareSystem.Integrations.cs`.
   For plans, `CodeNode` has `Description` and `Details`, and `SoftwareSystem` has `Plans`, `Copy`,
-  `MarkRemoved`, `MoveBuildUnit` and the `Planned…` code, package and code-link methods.
+  `MarkRemoved`, the `Planned…` code, package and code-link methods, and the build unit moves:
+  `MovesNeeded` (leaves out build units already in the target), `MoveRefusalFor` (the one rule
+  check) and `MoveBuildUnits`, which moves each with `MoveBuildUnit`, re-pointing its links, code
+  links and package group home levels.
   `BuildUnitCode` is a build unit's generated contents (last generated time, "code not found"
   reason, `CodeNode`s and the code links that start in it); `CodeSpot` (a node's file inside the
   code location and line) is held on `CodeNode`; `ExternalPackage` (held in
@@ -224,7 +227,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `CreateSystemChange`, and for plans `StartPlanChange`, `EditPlanChange`,
   `DeletePlanChange`, `SetPlanEntryChange`, `RevertPlanItemChange`, each writing
   `ItemRef.ForPlan(id)`, and for package groups `AddPackageGroupChange`, `EditPackageGroupChange`,
-  `RemovePackageGroupChange`, `MovePackagesToGroupChange`, plus `RemoveItemsChange`), with `GenerateCodeChange`'s inputs
+  `RemovePackageGroupChange`, `MovePackagesToGroupChange`, plus `RemoveItemsChange`, and
+  `MoveBuildUnitsChange`, which moves build units to another component in the actual state), with `GenerateCodeChange`'s inputs
   (`ReadOutcome`, `PlannedBuildUnit`) and helpers (`PackageMerge`, `CodeFileRefs`).
 - **`Generating/`** — reading build units' code through language adapters. `CodeGeneration`
   runs one generation (or a Refresh All): `GenerationRun` reads the requested build units, then
@@ -301,8 +305,9 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `FlowUses` counts a flow's uses of a member, for plans. Read only; it changes nothing and never
   reads the disk.
 - **`Finding/`** — View → Find. `ItemFinder.Find` walks the system's components, build units and
-  their code (in the request's grouping, through `CodeIndex`; external packages aren't searched)
-  for names that have the search text in them, ignoring case, and gives at most
+  their code (in the request's grouping, through `CodeIndex`; external packages aren't searched),
+  only of the kinds asked for when it's given any (a search for components only doesn't walk
+  build units' code), for names that have the search text in them, ignoring case, and gives at most
   `ItemFinder.MaxResults` `FoundItem`s, best match first (`MatchPercentOf`: how much of the name
   the search covers), then by place: each with its name, kind label, the names holding it from
   its component down, its `FoundPlace` from the level being looked at (on it, inside it, or
@@ -428,7 +433,10 @@ its code files too, and a new ID rewrites the code files of other build units wh
 in it. Reading code is slow, so `CodeGeneration` reads before the change is made and `ApplyTo` only
 applies what was read. `GenerateCodeChange` also prunes package groups a refresh emptied and
 writes or deletes their files, and `EditComponentChange` and `EditBuildUnitChange` with a new ID
-also write the files of package groups whose home they re-pointed. To add a new kind
+also write the files of package groups whose home they re-pointed. `MoveBuildUnitsChange` does
+the same as a build unit ID change for each moved build unit, since its file name carries its
+component's ID: it writes the build unit's file and code file under the new component, deletes the
+old ones, and rewrites the link, code and package group files that point at it. To add a new kind
 of edit, add a class in `Editing/Changes/`; don't add a write path that skips `Apply`.
 
 **Exception:** `RemoveItemsChange` wraps several per-kind removals in one change, so removing a
@@ -545,8 +553,9 @@ Rules in the code today:
   among external systems and can't match the open system's, and the open system's can't match
   theirs.
 - A link joins a source point on one item to a target point on another, through a pattern that
-  pairs the two points: two build units in the same component, or two systems (the open system or
-  external systems). Each point must be allowed on its end's kind. There's at most one link per pair between the same two build units. When the source
+  pairs the two points: two build units, in any components (a hand-made one is drawn on a
+  component's level, and keeps its ends when a build unit moves to another component), or two
+  systems (the open system or external systems). Each point must be allowed on its end's kind. There's at most one link per pair between the same two build units. When the source
   point or the pattern blocks loops, a link that would lead back to its source through that
   pattern's links is refused. Removing a build unit or component removes the links touching it; an
   ID change re-points them. A link names the open system by its ID; an ID change re-points it.

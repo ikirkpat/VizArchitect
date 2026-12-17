@@ -128,6 +128,11 @@ public sealed partial class MapCanvas
       return BoxLook.DropTarget;
     }
 
+    if (IsBuildUnitDropTarget(box))
+    {
+      return BuildUnitDropLook();
+    }
+
     if (Level is not null && Level.Selection.Contains(boxKey))
     {
       return BoxLook.Selected;

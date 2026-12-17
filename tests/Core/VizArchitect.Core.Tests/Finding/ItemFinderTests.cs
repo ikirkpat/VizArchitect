@@ -207,6 +207,22 @@ public class ItemFinderTests
     Assert.Equal(CodeNodeKind.Type, order.Kind);
   }
 
+  [Fact]
+  public void Find_WithKinds_KeepsOnlyThoseKinds()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode();
+    CodeIndex index = new CodeIndex(system);
+    ItemKind[] componentsOnly = new[] { ItemKind.Component };
+
+    // When
+    IReadOnlyList<FoundItem> found = ItemFinder.Find(system, index, "o", null, true, CodeGrouping.Namespace, componentsOnly);
+
+    // Then
+    FoundItem orders = Assert.Single(found);
+    Assert.Equal(OrdersId, orders.ItemId);
+  }
+
   private static IReadOnlyList<FoundItem> Find(
     SoftwareSystem system,
     string search,

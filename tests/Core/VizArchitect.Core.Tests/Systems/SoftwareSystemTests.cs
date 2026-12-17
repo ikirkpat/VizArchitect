@@ -577,4 +577,145 @@ public class SoftwareSystemTests
       Array.Empty<Component>(),
       packageGroups: groups));
   }
+
+  [Fact]
+  public void MovesNeeded_LeavesOutBuildUnitsAlreadyInTheTarget()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders", "billing");
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId billingId = ItemId.Parse("billing");
+    system.AddBuildUnit(ordersId, ItemId.Parse("api"), "Orders API", null, null);
+    system.AddBuildUnit(billingId, ItemId.Parse("worker"), "Worker", null, null);
+    BuildUnitKey api = new BuildUnitKey(ordersId, ItemId.Parse("api"));
+    BuildUnitKey worker = new BuildUnitKey(billingId, ItemId.Parse("worker"));
+
+    // When
+    IReadOnlyList<BuildUnitKey> needed = system.MovesNeeded(new[] { api, worker }, billingId);
+
+    // Then
+    Assert.Equal(new[] { api }, needed);
+  }
+
+  [Fact]
+  public void MoveRefusalFor_NameTakenInTarget_GivesTheReason()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders", "billing");
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId billingId = ItemId.Parse("billing");
+    system.AddBuildUnit(ordersId, ItemId.Parse("api"), "Shared", null, null);
+    system.AddBuildUnit(billingId, ItemId.Parse("worker"), "shared", null, null);
+    BuildUnitKey api = new BuildUnitKey(ordersId, ItemId.Parse("api"));
+
+    // When
+    string? reason = system.MoveRefusalFor(new[] { api }, billingId);
+
+    // Then
+    Assert.Equal("Another build unit in \"billing\" is already named \"shared\".", reason);
+  }
+
+  [Fact]
+  public void MoveRefusalFor_TwoMovedShareAName_GivesTheReason()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders", "sales", "billing");
+    ItemId billingId = ItemId.Parse("billing");
+    system.AddBuildUnit(ItemId.Parse("orders"), ItemId.Parse("api"), "API", null, null);
+    system.AddBuildUnit(ItemId.Parse("sales"), ItemId.Parse("web"), "api", null, null);
+    BuildUnitKey api = new BuildUnitKey(ItemId.Parse("orders"), ItemId.Parse("api"));
+    BuildUnitKey web = new BuildUnitKey(ItemId.Parse("sales"), ItemId.Parse("web"));
+
+    // When
+    string? reason = system.MoveRefusalFor(new[] { api, web }, billingId);
+
+    // Then
+    Assert.Equal("Another build unit in \"billing\" is already named \"API\".", reason);
+  }
+
+  [Fact]
+  public void MoveRefusalFor_NoSuchComponent_GivesTheReason()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders");
+    ItemId ordersId = ItemId.Parse("orders");
+    system.AddBuildUnit(ordersId, ItemId.Parse("api"), "Orders API", null, null);
+    BuildUnitKey api = new BuildUnitKey(ordersId, ItemId.Parse("api"));
+
+    // When
+    string? reason = system.MoveRefusalFor(new[] { api }, ItemId.Parse("missing"));
+
+    // Then
+    Assert.Equal("There's no component with the ID \"missing\".", reason);
+  }
+
+  [Fact]
+  public void MoveRefusalFor_AllowedMove_IsNull()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders", "billing");
+    ItemId ordersId = ItemId.Parse("orders");
+    system.AddBuildUnit(ordersId, ItemId.Parse("api"), "Orders API", null, null);
+    BuildUnitKey api = new BuildUnitKey(ordersId, ItemId.Parse("api"));
+
+    // When
+    string? reason = system.MoveRefusalFor(new[] { api }, ItemId.Parse("billing"));
+
+    // Then
+    Assert.Null(reason);
+  }
+
+  [Fact]
+  public void MoveBuildUnits_OneRefused_MovesNone()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders", "billing");
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId billingId = ItemId.Parse("billing");
+    system.AddBuildUnit(ordersId, ItemId.Parse("api"), "Orders API", null, null);
+    system.AddBuildUnit(ordersId, ItemId.Parse("worker"), "Worker", null, null);
+    system.AddBuildUnit(billingId, ItemId.Parse("worker"), "Billing worker", null, null);
+    BuildUnitKey api = new BuildUnitKey(ordersId, ItemId.Parse("api"));
+    BuildUnitKey worker = new BuildUnitKey(ordersId, ItemId.Parse("worker"));
+
+    // When / Then
+    Assert.Throws<DomainRuleException>(() => system.MoveBuildUnits(new[] { api, worker }, billingId));
+    Assert.Equal(2, system.ComponentWithId(ordersId).BuildUnits.Count);
+    Assert.Single(system.ComponentWithId(billingId).BuildUnits);
+  }
+
+  [Fact]
+  public void MoveBuildUnits_MovesEachWithItsLinks()
+  {
+    // Given
+    SoftwareSystem system = SystemWithComponents("orders", "billing");
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId billingId = ItemId.Parse("billing");
+    ItemId apiId = ItemId.Parse("api");
+    ItemId domainId = ItemId.Parse("domain");
+    system.AddBuildUnit(ordersId, apiId, "Orders API", null, null);
+    system.AddBuildUnit(ordersId, domainId, "Domain", null, null);
+    LinkEnd apiBefore = LinkEnd.ForBuildUnit(ordersId, apiId);
+    LinkEnd domainBefore = LinkEnd.ForBuildUnit(ordersId, domainId);
+    Integration reference = new Integration(
+      apiBefore,
+      IntegrationCatalog.PackageManagerId,
+      domainBefore,
+      IntegrationCatalog.PackageId,
+      IntegrationCatalog.PackageReferenceId);
+
+    system.AddIntegration(reference);
+    BuildUnitKey api = new BuildUnitKey(ordersId, apiId);
+    BuildUnitKey domain = new BuildUnitKey(ordersId, domainId);
+
+    // When
+    system.MoveBuildUnits(new[] { api, domain }, billingId);
+
+    // Then
+    Assert.Empty(system.ComponentWithId(ordersId).BuildUnits);
+    Assert.Equal(2, system.ComponentWithId(billingId).BuildUnits.Count);
+    Integration link = Assert.Single(system.Integrations);
+    Assert.Equal(LinkEnd.ForBuildUnit(billingId, apiId), link.Source);
+    Assert.Equal(LinkEnd.ForBuildUnit(billingId, domainId), link.Target);
+  }
 }

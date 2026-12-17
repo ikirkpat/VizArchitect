@@ -20,9 +20,10 @@ it's counted on both. No link ever follows "references"; it's only a roll-up.
 **Also known as:** "link" for short. "Installs" integration in the first draft of request 005.
 
 **Rules:**
-- Both ends are [Build Units](../map/build-unit.md) (in the same
-  [Component](../map/component.md), unless the link was found in the code), or both are systems in
-  the world view, or both are [types](../map/code/type.md) or [members](../map/code/member.md), in
+- Both ends are [Build Units](../map/build-unit.md) (in any
+  [Component](../map/component.md)s; a hand-made one is drawn on a component's level between the
+  build units shown there, and keeps its ends when one moves to another component), or both are
+  systems in the world view, or both are [types](../map/code/type.md) or [members](../map/code/member.md), in
   any build units of the system or in [external packages](../map/external-package.md). The two ends
   are different items, except that a "calls" link may join a member to itself.
 - The [Integration Pattern](integration-pattern.md) must pair the source point with the target
@@ -113,7 +114,7 @@ these to be found from the code later; how hand-drawn links fit a refresh is sti
 - **may have** [Comment](../planning/feedback/comment.md)s — on the line it's drawn as, rolled up
   or not
 
-**Sources:** [Request 015](../../../specs/015-method-flow-diagram/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
+**Sources:** [Request 030](../../../specs/030-move-build-units-anywhere/request.md), [Request 015](../../../specs/015-method-flow-diagram/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Request 005 design](../../../specs/005-build-unit-installs-integration/architecture/system-architecture.md),

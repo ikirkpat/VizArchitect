@@ -41,7 +41,7 @@ public class BuildUnitMenuTests
     // Then
     Assert.True(canvas.BoxMenu.IsOpen);
     Assert.Equal("api", canvas.Level!.Selection.SingleBox?.Key);
-    Assert.Equal(new object?[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.EditBuildUnit, MapText.RenameBuildUnit, MapText.EditCode, MapText.GenerateCode, MapText.Expand, MapText.Hide, MapText.HideEverythingElse, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveBuildUnit }, headers);
+    Assert.Equal(new object?[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.EditBuildUnit, MapText.RenameBuildUnit, MapText.EditCode, MapText.GenerateCode, MapText.Expand, MapText.Hide, MapText.HideEverythingElse, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.MoveToComponent, MapText.RemoveBuildUnit }, headers);
   }
 
   [AvaloniaFact]
@@ -156,6 +156,106 @@ public class BuildUnitMenuTests
     Assert.Single(dialogs.ConfirmQuestionsAsked);
     Assert.Empty(canvas.Level!.Boxes);
     Assert.True(viewModel.Map!.OpenSystem.HasUnsavedChanges);
+  }
+
+  [AvaloniaFact]
+  public async Task MoveToComponent_PicksAComponent_MovesTheBuildUnit()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    await StartSystemInOrdersWithItsApi(window, viewModel, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    ItemId billingId = ItemId.Parse("billing");
+    openSystem.AddComponent(billingId, "Billing", null);
+    openSystem.ScriptFind(new FoundItemDto("Billing", "«component»", Array.Empty<string>(), FoundPlace.ElsewhereInSystem, null, billingId, null));
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      MoveToComponentDialogViewModel dialog = (MoveToComponentDialogViewModel)dialogViewModel;
+      dialog.SearchText = "bill";
+      return dialog.Confirm();
+    });
+    MapCanvas canvas = CanvasOf(window);
+    RightClickAt(window, canvas, canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes["api"].Center));
+    MenuItem move = canvas.BoxMenu!.GetRealizedContainers().OfType<MenuItem>().Single(item => Equals(item.Header, MapText.MoveToComponent));
+
+    // When
+    ClickMenuItem(move);
+
+    // Then
+    BuildUnitMove moved = Assert.Single(openSystem.BuildUnitMoves);
+    Assert.Equal(new[] { new BuildUnitRef(OrdersId, ItemId.Parse("api")) }, moved.BuildUnits);
+    Assert.Equal(billingId, moved.ToComponentId);
+    Assert.Empty(canvas.Level!.Boxes);
+  }
+
+  [AvaloniaFact]
+  public async Task MoveToComponentDialog_TypeAndPressEnter_MovesTheBuildUnit()
+  {
+    // Given
+    ScriptedDialogService scriptedDialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(scriptedDialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    await StartSystemInOrdersWithItsApi(window, viewModel, scriptedDialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    ItemId billingId = ItemId.Parse("billing");
+    openSystem.AddComponent(billingId, "Billing", null);
+    openSystem.ScriptFind(new FoundItemDto("Billing", "«component»", Array.Empty<string>(), FoundPlace.ElsewhereInSystem, null, billingId, null));
+    AvaloniaDialogService dialogs = new AvaloniaDialogService(() => window);
+    BuildUnitRef api = new BuildUnitRef(OrdersId, ItemId.Parse("api"));
+    MoveToComponentDialogViewModel dialogViewModel = new MoveToComponentDialogViewModel(openSystem, new[] { api });
+    Task<bool> showing = dialogs.ShowDialog(dialogViewModel);
+    Dispatcher.UIThread.RunJobs();
+    Window dialog = Assert.Single(window.OwnedWindows);
+    TextBox search = dialog.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == MoveToComponentDialog.SearchBoxName);
+
+    // When
+    search.Text = "bill";
+    dialog.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.IsType<MoveToComponentDialog>(dialog);
+    Assert.Equal(DialogText.MoveToComponentTitle, dialog.Title);
+    Assert.True(await showing);
+    Assert.Equal(billingId, Assert.Single(openSystem.BuildUnitMoves).ToComponentId);
+  }
+
+  [AvaloniaFact]
+  public async Task Remove_OnAVisitingBuildUnit_IsEnabledAndRemovesIt()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    await StartSystemInOrdersWithItsApi(window, viewModel, dialogs);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    ItemId billingId = ItemId.Parse("billing");
+    ItemId sharedId = ItemId.Parse("shared");
+    CodeOwnerRef shared = CodeOwnerRef.ForBuildUnit(billingId, sharedId);
+    CodeBoxDto sharedBox = new CodeBoxDto(CodeBoxRef.ForOwner(shared), "Shared", "«build unit»", null, CodeOwnership.OtherOwned, true, false, true, Array.Empty<CodeBoxDto>(), null, null, false);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(new[] { sharedBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    openSystem.AddComponent(billingId, "Billing", null);
+    openSystem.AddBuildUnit(billingId, sharedId, "Shared", null, null, null);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    MapCanvas canvas = CanvasOf(window);
+    string sharedKey = MapBoxViewModel.KeyOf(CodeBoxRef.ForOwner(shared));
+    RightClickAt(window, canvas, canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes[sharedKey].Center));
+    MenuItem remove = canvas.BoxMenu!.GetRealizedContainers().OfType<MenuItem>().Single(item => Equals(item.Header, MapText.RemoveBuildUnit));
+    bool isEnabled = remove.IsEffectivelyEnabled;
+    dialogs.AnswerConfirm(true);
+
+    // When
+    ClickMenuItem(remove);
+
+    // Then
+    Assert.True(isEnabled);
+    Assert.Empty(openSystem.Current.Components.Single(component => component.Id == billingId).BuildUnits);
   }
 
   private static void ClickOk(Window dialog)

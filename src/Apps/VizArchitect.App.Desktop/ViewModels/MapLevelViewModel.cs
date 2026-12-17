@@ -1380,6 +1380,26 @@ public abstract partial class MapLevelViewModel : ObservableObject
   protected virtual PlanItemRef? RemoveRefOf(MapBoxViewModel box) => null;
 
   /// <summary>
+  /// The build unit a box stands for, own or another component's, so it can be moved; null for any
+  /// other box, or on a level that doesn't move build units.
+  /// </summary>
+  protected virtual BuildUnitRef? BuildUnitOf(MapBoxViewModel box) => null;
+
+  /// <summary>
+  /// Move to Component… when every shown selected box is a build unit (selected lines don't count);
+  /// otherwise nothing.
+  /// </summary>
+  protected IReadOnlyList<MapMenuItemViewModel> MoveToComponentMenuItems()
+  {
+    if (SelectedBuildUnits() is null)
+    {
+      return Array.Empty<MapMenuItemViewModel>();
+    }
+
+    return new[] { new MapMenuItemViewModel(MapText.MoveToComponent, MoveToComponentCommand, MapText.MoveToComponentShortcutKey) };
+  }
+
+  /// <summary>
   /// Remove for several selected items, when every one of them can be removed; otherwise nothing.
   /// </summary>
   protected IReadOnlyList<MapMenuItemViewModel> RemoveSelectionMenuItems()
@@ -1668,6 +1688,42 @@ public abstract partial class MapLevelViewModel : ObservableObject
     }
   }
 
+  /// <summary>
+  /// Asks which component to move the selected build units into, and moves them there, with or
+  /// without a plan. Selected lines are ignored. Bound to Ctrl+M.
+  /// </summary>
+  [RelayCommand(CanExecute = nameof(CanMoveToComponent))]
+  private async Task MoveToComponent()
+  {
+    IReadOnlyList<BuildUnitRef> buildUnits = SelectedBuildUnits()!;
+    MoveToComponentDialogViewModel dialog = new MoveToComponentDialogViewModel(OpenSystem, buildUnits);
+    dialog.Activity = Activity;
+    await Dialogs.ShowDialog(dialog);
+  }
+
+  private bool CanMoveToComponent() => SelectedBuildUnits() is not null && Linking is null && CanEdit();
+
+  private IReadOnlyList<BuildUnitRef>? SelectedBuildUnits() => BuildUnitsOf(Selection.ShownBoxes());
+
+  /// <summary>
+  /// The build unit each box stands for, or null when there's no box or one isn't a build unit.
+  /// </summary>
+  public IReadOnlyList<BuildUnitRef>? BuildUnitsOf(IEnumerable<MapBoxViewModel> boxes)
+  {
+    List<BuildUnitRef> buildUnits = new List<BuildUnitRef>();
+    foreach (MapBoxViewModel box in boxes)
+    {
+      if (BuildUnitOf(box) is not BuildUnitRef buildUnit)
+      {
+        return null;
+      }
+
+      buildUnits.Add(buildUnit);
+    }
+
+    return buildUnits.Count == 0 ? null : buildUnits;
+  }
+
   private bool CanRemoveSelection()
   {
     if (!HasSeveralSelected())
@@ -1763,6 +1819,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
     ExpandDiffsCommand.NotifyCanExecuteChanged();
     ExpandDiffsFromHereCommand.NotifyCanExecuteChanged();
     HideEverythingElseCommand.NotifyCanExecuteChanged();
+    MoveToComponentCommand.NotifyCanExecuteChanged();
     OnSelectionChanged();
   }
 

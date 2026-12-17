@@ -325,7 +325,7 @@ public static class CliText
   public const string BuildUnitRemoveCommand = "Remove a build unit and its links, and save.";
 
   /// <summary>Describes <c>build-unit move</c>.</summary>
-  public const string BuildUnitMoveCommand = "Move a build unit to another component in the plan given with --plan, and save. Plan only.";
+  public const string BuildUnitMoveCommand = "Move a build unit, with its code and links, to another component, and save.";
 
   /// <summary>Describes <c>build-unit move</c>'s <c>--to</c>.</summary>
   public const string MoveToOption = "The ID of the component to move it to.";

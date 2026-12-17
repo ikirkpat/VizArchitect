@@ -146,7 +146,6 @@ public class SoftwareSystemIntegrationTests
   [Theory]
   [InlineData("missing build unit")]
   [InlineData("same build unit")]
-  [InlineData("different components")]
   [InlineData("pair not in pattern")]
   [InlineData("unknown point")]
   [InlineData("already linked")]
@@ -155,8 +154,6 @@ public class SoftwareSystemIntegrationTests
   {
     // Given
     SoftwareSystem system = NewSystemWithOrders("web", "domain");
-    system.AddComponent(ItemId.Parse("billing"), "Billing", null);
-    system.AddBuildUnit(ItemId.Parse("billing"), ItemId.Parse("worker"), "Worker", null, null);
     system.AddIntegration(PackageLink(WebId, DomainId));
     Integration broken = LinkBreaking(rule);
 
@@ -405,8 +402,6 @@ public class SoftwareSystemIntegrationTests
         return new Integration(web, packageManager, LinkEnd.ForBuildUnit(OrdersId, ItemId.Parse("missing")), package, packageReference);
       case "same build unit":
         return new Integration(web, packageManager, web, package, packageReference);
-      case "different components":
-        return new Integration(web, packageManager, LinkEnd.ForBuildUnit(ItemId.Parse("billing"), ItemId.Parse("worker")), package, packageReference);
       case "pair not in pattern":
         return new Integration(web, packageManager, domain, IntegrationCatalog.SourceCodeId, packageReference);
       case "unknown point":
@@ -416,6 +411,48 @@ public class SoftwareSystemIntegrationTests
       default:
         return PackageLink(DomainId, WebId);
     }
+  }
+
+  [Fact]
+  public void AddIntegration_HandMadeBetweenBuildUnitsInDifferentComponents_IsAllowed()
+  {
+    // Given
+    SoftwareSystem system = NewSystemWithOrders("web");
+    system.AddComponent(PaymentsId, "Payments", null);
+    system.AddBuildUnit(PaymentsId, DomainId, "Domain", null, null);
+    LinkEnd source = LinkEnd.ForBuildUnit(OrdersId, WebId);
+    LinkEnd target = LinkEnd.ForBuildUnit(PaymentsId, DomainId);
+    Integration link = new Integration(
+      source,
+      IntegrationCatalog.PackageManagerId,
+      target,
+      IntegrationCatalog.PackageId,
+      IntegrationCatalog.PackageReferenceId);
+
+    // When
+    system.AddIntegration(link);
+
+    // Then
+    Assert.Equal(link, Assert.Single(system.Integrations));
+  }
+
+  [Fact]
+  public void MoveBuildUnit_WithAHandMadeLinkToABuildUnitLeftBehind_KeepsTheLink()
+  {
+    // Given
+    SoftwareSystem system = NewSystemWithOrders("web", "domain");
+    system.AddIntegration(PackageLink(WebId, DomainId));
+    system.AddComponent(PaymentsId, "Payments", null);
+
+    // When
+    system.MoveBuildUnit(OrdersId, DomainId, PaymentsId);
+
+    // Then
+    Integration link = Assert.Single(system.Integrations);
+    Assert.Equal(LinkEnd.ForBuildUnit(OrdersId, WebId), link.Source);
+    Assert.Equal(LinkEnd.ForBuildUnit(PaymentsId, DomainId), link.Target);
+    SoftwareSystem reloaded = SoftwareSystem.Restore(SystemId, "Shop", null, null, null, system.Components, system.Integrations);
+    Assert.Single(reloaded.Integrations);
   }
 
   private static SoftwareSystem RestoreOrders(string[] buildUnitIds, params Integration[] links)

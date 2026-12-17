@@ -379,11 +379,14 @@ $ vizarchitect build-unit remove billing core
 
 ### `build-unit move <component> <id>`
 
-Moves a build unit, with its code, to another component. **Plan only.**
+Moves a build unit, with its code and links, to another component. With `--plan`, the move goes
+into that plan; without it, it changes the system as it is now. A build unit already in the
+component is left as it is.
 
 - **Takes:** `<component>`, `<id>`, `--to <component>` **required**, `--session`.
 - **Prints:** `{ buildUnit: { ... } }`, in its new component.
-- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, or no such component), `locked`.
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no such build unit or component, or its ID or
+  name is taken in the other component), `locked`.
 
 ```console
 $ vizarchitect build-unit move orders api --to billing --plan add-payments

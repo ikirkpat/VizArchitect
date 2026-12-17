@@ -39,7 +39,7 @@
 
 :BuildUnit a owl:Class ;
     rdfs:label "Build Unit" ;
-    rdfs:comment "A part of a component that stands for one unit of code the language builds, added by hand (or automatically when other code uses it) with an ID and name unique in its component, a language adapter, and a path to its code inside the system's code location that its adapter reads into its namespaces or folders, files, types and members." .
+    rdfs:comment "A part of a component that stands for one unit of code the language builds, added by hand (or automatically when other code uses it) and movable to another component by hand at any time, with an ID and name unique in its component, a language adapter, and a path to its code inside the system's code location that its adapter reads into its namespaces or folders, files, types and members." .
 
 :Component a owl:Class ;
     rdfs:label "Component" ;

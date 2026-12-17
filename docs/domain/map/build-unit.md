@@ -17,6 +17,9 @@ doesn't exist yet. A build unit has every integration point that's automatic for
 units, and can be linked to another build unit on its component's level with an
 [Integration](../integration/integration.md), by dragging or clicking from one of its
 [source points](../integration/source-integration-point.md)' icons, shown when hovering over its box.
+A build unit can be moved to another component, with its code and links, inside or outside a plan:
+by dragging it onto another component on a component's level, with Move to Component… (Ctrl+M) on
+one or more selected build units, from the Edit dialog, or with the command-line app's move.
 
 **Also known as:** "build unit" is the only name in the product. The code path is "the code path to
 the build unit" in the request, and the item its right-click menu calls **Edit Code** changes it.
@@ -36,8 +39,12 @@ the build unit" in the request, and the item its right-click menu calls **Edit C
   why.
 - A build unit belongs to exactly one component. Removing the component removes its build units;
   changing the component's ID keeps them.
+- It can be moved to another component at any time; its code, code path and links go with it, and
+  its links may then join build units in different components. A move is refused if the other
+  component already has a build unit with its ID or name. Moving several at once skips the ones
+  already in the target component; any other refusal moves none of them.
 - The user can edit, rename, change the code path of, or remove a build unit at any time. Removing
-  asks first.
+  asks first. It can be removed from any level it's shown on, including another component's.
 - A build unit has every integration point that's automatic for build units, and they can't be
   removed.
 - A build unit can't be linked to itself.
@@ -45,7 +52,9 @@ the build unit" in the request, and the item its right-click menu calls **Edit C
   pattern; changing its ID or name keeps them.
 - A change to a build unit is unsaved work until the next File → Save in the desktop app; the command-line app saves it straight away.
 - Users can drag a build unit's box to rearrange its component's level, but its position isn't
-  saved.
+  saved. Dropping it (with any other selected build units) on the viewed component's space or
+  another component's box moves it into that component; the component is outlined in blue while
+  the drag is over it, or shown as not allowed when the move would be refused.
 - The user picks a build unit's language adapter; one without an adapter can't be generated.
 - A C# build unit's code path must point to a project file. A TypeScript build unit's code path
   must point to a folder, a `package.json` or a TypeScript project file.
@@ -136,7 +145,7 @@ of the system "external build units"; they're owned, and aren't
 - **is changed by** [Plan Change](../planning/plan-change.md)
 - **can be drawn in** [Folded Box](code/folded-box.md) — when it's open and part of a run of open boxes that each show only the next
 
-**Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 003](../../../specs/003-component-build-units/request.md),
+**Sources:** [Request 030](../../../specs/030-move-build-units-anywhere/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 003](../../../specs/003-component-build-units/request.md),
 [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Request 011](../../../specs/011-jump-to-code/request.md),

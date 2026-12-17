@@ -274,7 +274,8 @@ public sealed class BuildUnitCommands
           ItemId componentId = ItemId.Parse(componentText);
           ItemId id = ItemId.Parse(idText);
           ItemId toComponentId = ItemId.Parse(toText);
-          openSystem.MoveBuildUnit(componentId, id, toComponentId);
+          BuildUnitRef moved = new BuildUnitRef(componentId, id);
+          openSystem.MoveBuildUnits(new[] { moved }, toComponentId);
         },
         openSystem => Answer(openSystem, toText, idText));
     });

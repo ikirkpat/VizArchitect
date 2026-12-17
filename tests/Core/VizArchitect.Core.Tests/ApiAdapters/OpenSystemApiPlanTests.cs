@@ -2,6 +2,7 @@ using VizArchitect.CodePort;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.ApiAdapters;
 using VizArchitect.Core.Editing;
+using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Settings;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
@@ -634,38 +635,132 @@ public class OpenSystemApiPlanTests
   }
 
   [Fact]
-  public void MoveBuildUnit_UnderAPlan_ChangesThePlan()
+  public void MoveBuildUnits_UnderAPlan_AddsOneEntryPerMovedUnit()
   {
     // Given
     OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
     openSystem.System.AddComponent(Payments, "Payments", null);
     OpenSystemApi api = NewApi(openSystem);
     api.StartPlan(PlanId, "Add payments", null, Links);
+    BuildUnitRef apiUnit = new BuildUnitRef(Orders, ApiId);
+    BuildUnitRef coreUnit = new BuildUnitRef(Orders, ItemId.Parse("core"));
 
     // When
-    api.MoveBuildUnit(Orders, ApiId, Payments);
+    api.MoveBuildUnits(new[] { apiUnit, coreUnit }, Payments);
 
     // Then
     ComponentDto payments = api.Current.Components.Single(component => component.Id == Payments);
-    BuildUnitDto moved = Assert.Single(payments.BuildUnits);
-    Assert.Equal(ApiId, moved.Id);
-    Assert.Equal(new[] { PlanStatus.Moved }, moved.PlanStatus?.Statuses);
-    Assert.Contains(openSystem.System.ComponentWithId(Orders).BuildUnits, buildUnit => buildUnit.Id == ApiId);
+    Assert.Equal(2, payments.BuildUnits.Count);
+    Assert.All(payments.BuildUnits, moved => Assert.Equal(new[] { PlanStatus.Moved }, moved.PlanStatus?.Statuses));
+    Assert.Equal(2, openSystem.System.ComponentWithId(Orders).BuildUnits.Count);
   }
 
   [Fact]
-  public void MoveBuildUnit_WithNoPlan_ThrowsOpenAPlanFirst()
+  public void MoveBuildUnits_WithNoPlan_MovesInTheActualStateAsUnsavedWork()
   {
     // Given
     OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
     openSystem.System.AddComponent(Payments, "Payments", null);
     OpenSystemApi api = NewApi(openSystem);
+    BuildUnitRef apiUnit = new BuildUnitRef(Orders, ApiId);
 
     // When
-    DomainRuleException exception = Assert.Throws<DomainRuleException>(() => api.MoveBuildUnit(Orders, ApiId, Payments));
+    api.MoveBuildUnits(new[] { apiUnit }, Payments);
 
     // Then
-    Assert.Equal(OpenSystemApi.OpenAPlanFirstReason, exception.Message);
+    Assert.Contains(openSystem.System.ComponentWithId(Payments).BuildUnits, buildUnit => buildUnit.Id == ApiId);
+    Assert.IsType<MoveBuildUnitsChange>(Assert.Single(openSystem.PendingChanges));
+  }
+
+  [Fact]
+  public void MoveBuildUnits_AllAlreadyThere_ChangesNothing()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    int changesBefore = openSystem.PendingChanges.Count;
+    BuildUnitRef apiUnit = new BuildUnitRef(Orders, ApiId);
+
+    // When
+    api.MoveBuildUnits(new[] { apiUnit }, Orders);
+
+    // Then
+    Assert.Equal(changesBefore, openSystem.PendingChanges.Count);
+    Assert.Empty(api.PlanChanges);
+  }
+
+  [Fact]
+  public void MoveBuildUnits_OneRefused_ChangesNothing()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    openSystem.System.AddComponent(Payments, "Payments", null);
+    openSystem.System.AddBuildUnit(Payments, ItemId.Parse("core"), "Payments Core", null, null);
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    BuildUnitRef apiUnit = new BuildUnitRef(Orders, ApiId);
+    BuildUnitRef coreUnit = new BuildUnitRef(Orders, ItemId.Parse("core"));
+
+    // When
+    Assert.Throws<DomainRuleException>(() => api.MoveBuildUnits(new[] { apiUnit, coreUnit }, Payments));
+
+    // Then
+    Assert.Empty(api.PlanChanges);
+  }
+
+  [Fact]
+  public void BuildUnitMoveTargetsFor_GivesAReasonOnlyWhereANameIsTaken()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    openSystem.System.AddComponent(Payments, "Payments", null);
+    openSystem.System.AddComponent(Bank, "Bank", null);
+    openSystem.System.AddBuildUnit(Bank, ItemId.Parse("gateway"), "Orders API", null, null);
+    OpenSystemApi api = NewApi(openSystem);
+    BuildUnitRef apiUnit = new BuildUnitRef(Orders, ApiId);
+
+    // When
+    BuildUnitMoveTargetsDto targets = api.BuildUnitMoveTargetsFor(new[] { apiUnit });
+
+    // Then
+    Assert.Null(targets.RefusedReasons[Orders]);
+    Assert.Null(targets.RefusedReasons[Payments]);
+    Assert.Equal("Another build unit in \"Bank\" is already named \"Orders API\".", targets.RefusedReasons[Bank]);
+  }
+
+  [Fact]
+  public void BuildUnitMoveTargetsFor_UnderAPlan_UsesThePlannedView()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    openSystem.System.AddComponent(Payments, "Payments", null);
+    OpenSystemApi api = NewApi(openSystem);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.AddBuildUnit(Payments, ItemId.Parse("gateway"), "Orders API", null, null, null);
+    BuildUnitRef apiUnit = new BuildUnitRef(Orders, ApiId);
+
+    // When
+    BuildUnitMoveTargetsDto targets = api.BuildUnitMoveTargetsFor(new[] { apiUnit });
+
+    // Then
+    Assert.NotNull(targets.RefusedReasons[Payments]);
+  }
+
+  [Fact]
+  public void Find_WithComponentKind_FindsOnlyComponents()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemOn(CodeMaps.CodeMapBuilderTests.SystemWithApiCode());
+    OpenSystemApi api = NewApi(openSystem);
+    FindRequest request = new FindRequest("orders", null, true, Kinds: new[] { ItemKind.Component });
+
+    // When
+    IReadOnlyList<FoundItemDto> found = api.Find(request);
+
+    // Then
+    FoundItemDto orders = Assert.Single(found);
+    Assert.Equal(Orders, orders.ItemId);
   }
 
   [Fact]

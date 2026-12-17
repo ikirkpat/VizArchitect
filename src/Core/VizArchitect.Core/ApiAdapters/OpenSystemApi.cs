@@ -173,7 +173,15 @@ public sealed partial class OpenSystemApi : IOpenSystem
       scope = CodeMapMapper.ToDomain(scopeRef);
     }
 
-    IReadOnlyList<FoundItem> found = ItemFinder.Find(read.Shown, read.Index, request.Search, scope, request.SearchesEntireSystem, request.Grouping);
+    IReadOnlyList<FoundItem> found = ItemFinder.Find(
+      read.Shown,
+      read.Index,
+      request.Search,
+      scope,
+      request.SearchesEntireSystem,
+      request.Grouping,
+      request.Kinds);
+
     return found.Select(item => CodeMapMapper.ToDto(item, read.Planned)).ToList();
   }
 
@@ -618,16 +626,55 @@ public sealed partial class OpenSystemApi : IOpenSystem
   }
 
   /// <inheritdoc />
-  public void MoveBuildUnit(ItemId componentId, ItemId id, ItemId toComponentId)
+  public void MoveBuildUnits(IReadOnlyList<BuildUnitRef> buildUnits, ItemId toComponentId)
   {
     openSystem.Writes.Run(() =>
     {
-      BuildUnit buildUnit = ShownSystem.BuildUnitWithId(componentId, id);
-      Dictionary<string, string?> fields = BuildUnitFields(id, buildUnit.Name, buildUnit.Description, buildUnit.CodePath, buildUnit.LanguageAdapterId)
-        .ToDictionary(field => field.Key, field => field.Value);
-      fields[Planning.PlanFields.ComponentId] = toComponentId.Value;
-      ApplyPlanOnlyEdit(Planning.PlanEditKind.Edit, Planning.PlanItemRef.ForBuildUnit(componentId, id), fields);
+      List<BuildUnitKey> keys = buildUnits.Select(SystemMapper.ToDomain).ToList();
+      SoftwareSystem shown = ShownSystem;
+      string? refusedReason = shown.MoveRefusalFor(keys, toComponentId);
+      if (refusedReason is not null)
+      {
+        throw new DomainRuleException(refusedReason);
+      }
+
+      IReadOnlyList<BuildUnitKey> moving = shown.MovesNeeded(keys, toComponentId);
+      if (moving.Count == 0)
+      {
+        return;
+      }
+
+      if (openSystem.OpenPlanPlace is not Planning.PlanPlace planPlace)
+      {
+        openSystem.Apply(new MoveBuildUnitsChange(keys, toComponentId));
+        return;
+      }
+
+      List<Planning.PlanEdit> edits = moving.Select(key => PlannedMoveOf(shown, key, toComponentId)).ToList();
+      List<string> names = moving.Select(key => shown.BuildUnitWithId(key.ComponentId, key.Id).Name).ToList();
+      string targetName = shown.ComponentWithId(toComponentId).Name;
+      ChangeSummary summary = ChangeSummary.ForMany(ChangeAction.Moved, ItemKind.BuildUnit, names, targetName);
+      openSystem.Apply(new SetPlanEntryChange(planPlace, edits, openSystem.Clock, summary));
     });
+  }
+
+  /// <inheritdoc />
+  public BuildUnitMoveTargetsDto BuildUnitMoveTargetsFor(IReadOnlyList<BuildUnitRef> buildUnits)
+  {
+    SoftwareSystem shown = snapshot.Shown;
+    List<BuildUnitKey> keys = buildUnits.Select(SystemMapper.ToDomain).ToList();
+
+    // Throws for a build unit that isn't there, rather than refusing every component for it.
+    foreach (BuildUnitKey key in keys)
+    {
+      shown.BuildUnitWithId(key.ComponentId, key.Id);
+    }
+
+    Dictionary<ItemId, string?> reasons = shown.Components.ToDictionary(
+      component => component.Id,
+      component => shown.MoveRefusalFor(keys, component.Id));
+
+    return new BuildUnitMoveTargetsDto(reasons);
   }
 
   /// <inheritdoc />
@@ -1018,6 +1065,23 @@ public sealed partial class OpenSystemApi : IOpenSystem
   {
     List<ItemKind?> kinds = items.Select(item => item.IsLink ? (ItemKind?)null : item.Kind).Distinct().ToList();
     return kinds.Count == 1 ? kinds[0] : null;
+  }
+
+  // A build unit's planned move: its details as they are, under its new component.
+  private static Planning.PlanEdit PlannedMoveOf(SoftwareSystem shown, BuildUnitKey key, ItemId toComponentId)
+  {
+    BuildUnit buildUnit = shown.BuildUnitWithId(key.ComponentId, key.Id);
+    IReadOnlyDictionary<string, string?> details = BuildUnitFields(
+      key.Id,
+      buildUnit.Name,
+      buildUnit.Description,
+      buildUnit.CodePath,
+      buildUnit.LanguageAdapterId);
+
+    Dictionary<string, string?> fields = details.ToDictionary(field => field.Key, field => field.Value);
+    fields[Planning.PlanFields.ComponentId] = toComponentId.Value;
+    Planning.PlanItemRef item = Planning.PlanItemRef.ForBuildUnit(key.ComponentId, key.Id);
+    return new Planning.PlanEdit(Planning.PlanEditKind.Edit, item, fields);
   }
 
   // Puts a package, by name, in a group (or none) under a plan.

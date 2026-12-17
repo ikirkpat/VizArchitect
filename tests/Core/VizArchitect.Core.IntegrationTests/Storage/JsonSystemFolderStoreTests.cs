@@ -1207,6 +1207,37 @@ public class JsonSystemFolderStoreTests
   }
 
   [Fact]
+  public async Task Save_HandMadeLinkToOtherComponent_RoundTrips()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = ShopWithOrdersApiAndCore();
+    ItemId billingId = ItemId.Parse("billing");
+    ItemId sharedId = ItemId.Parse("shared");
+    system.AddComponent(billingId, "Billing", null);
+    system.AddBuildUnit(billingId, sharedId, "Shared", null, null);
+    LinkEnd source = LinkEnd.ForBuildUnit(OrdersId, ApiId);
+    LinkEnd target = LinkEnd.ForBuildUnit(billingId, sharedId);
+    Integration handMade = new Integration(
+      source,
+      IntegrationCatalog.PackageManagerId,
+      target,
+      IntegrationCatalog.PackageId,
+      IntegrationCatalog.PackageReferenceId);
+    system.AddIntegration(handMade);
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+
+    // When
+    await store.Save(system, temp.Path, AllFilesOf(system), Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Path);
+
+    // Then
+    Integration link = Assert.Single(loaded.Integrations);
+    Assert.False(link.IsFromCode);
+    Assert.Equal(target, link.Target);
+  }
+
+  [Fact]
   public async Task Load_CodeFileForMissingBuildUnit_ThrowsNamingTheFile()
   {
     // Given

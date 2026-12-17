@@ -4,8 +4,8 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.Core.Systems;
 
 /// <summary>
-/// The changes only a plan makes: code items, packages and code links that aren't written yet, and
-/// moving a build unit to another component. They're only ever made on a plan's shown copy; in the
+/// The changes only a plan makes: code items, packages and code links that aren't written yet.
+/// They're only ever made on a plan's shown copy; in the
 /// actual state, code still comes only from generating it. They follow the same rules as generated
 /// code: the parent exists, the key is unique in its owner, the kind fits the parent, and code links
 /// pair allowed points.
@@ -248,37 +248,6 @@ public sealed partial class SoftwareSystem
     }
 
     return new LinkTargets(pairs, new Dictionary<ItemId, LinkVerdict>(), verdicts);
-  }
-
-  /// <summary>
-  /// Moves a build unit, with its code, to another component. Links to it and its code follow it.
-  /// </summary>
-  /// <exception cref="DomainRuleException">
-  /// There's no such component or build unit, or the other component already has a build unit
-  /// with its ID or name.
-  /// </exception>
-  public void MoveBuildUnit(ItemId componentId, ItemId id, ItemId toComponentId)
-  {
-    BuildUnit buildUnit = BuildUnitAt(componentId, id);
-    int toIndex = IndexOfComponent(toComponentId);
-    Component to = components[toIndex];
-    RequireBuildUnitIsUnique(to, null, id, buildUnit.Name);
-
-    int fromIndex = IndexOfComponent(componentId);
-    Component from = components[fromIndex];
-    Component withoutIt = from.WithBuildUnits(from.BuildUnits.Where(candidate => candidate.Id != id).ToList());
-    PutComponent(fromIndex, withoutIt);
-    BuildUnit moved = new BuildUnit(id, buildUnit.Name, buildUnit.Description, buildUnit.CodePath, toComponentId, buildUnit.LanguageAdapterId, buildUnit.Code);
-    Component withIt = to.WithBuildUnits(to.BuildUnits.Append(moved).ToList());
-    PutComponent(toIndex, withIt);
-
-    LinkEnd before = LinkEnd.ForBuildUnit(componentId, id);
-    LinkEnd after = LinkEnd.ForBuildUnit(toComponentId, id);
-    RePointLinks(end => Replaced(end, before, after));
-
-    CodeOwner ownerBefore = CodeOwner.ForBuildUnit(componentId, id);
-    CodeOwner ownerAfter = CodeOwner.ForBuildUnit(toComponentId, id);
-    RePointCodeLinks(owner => owner == ownerBefore ? ownerAfter : owner);
   }
 
   private static LinkVerdict PlannedCodeVerdictFor(

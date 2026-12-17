@@ -229,6 +229,37 @@ public class KeyboardTests
   }
 
   [AvaloniaFact]
+  public void CommandM_OnASelectedBuildUnit_OpensMoveToComponent()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithComponent(window, viewModel, dialogs, "orders");
+    ItemId ordersId = ItemId.Parse("orders");
+    viewModel.Map!.OpenSystem.AddBuildUnit(ordersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    viewModel.Map.OpenComponent(ordersId);
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    MapCanvas canvas = CanvasOf(window);
+    ClickAt(window, canvas, canvas.LaidOutBoxes["api"].Center);
+    List<object> shown = new List<object>();
+    dialogs.AnswerDialog(dialog =>
+    {
+      shown.Add(dialog);
+      return false;
+    });
+
+    // When
+    PressCommandKey(window, Key.M, PhysicalKey.M);
+
+    // Then
+    MoveToComponentDialogViewModel opened = Assert.IsType<MoveToComponentDialogViewModel>(Assert.Single(shown));
+    Assert.Equal(new[] { new BuildUnitRef(ordersId, ItemId.Parse("api")) }, opened.BuildUnits);
+  }
+
+  [AvaloniaFact]
   public void CommandShiftL_OpensTheSystemCodeLocationDialog()
   {
     // Given

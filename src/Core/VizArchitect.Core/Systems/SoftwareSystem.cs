@@ -313,6 +313,102 @@ public sealed partial class SoftwareSystem
     DropLinksTouching(end => end == removed);
   }
 
+  /// <summary>
+  /// The build units of <paramref name="buildUnits"/> a move to the component with
+  /// <paramref name="toComponentId"/> would really move: those not already in it, each once.
+  /// </summary>
+  public IReadOnlyList<BuildUnitKey> MovesNeeded(IReadOnlyList<BuildUnitKey> buildUnits, ItemId toComponentId)
+  {
+    return buildUnits
+      .Where(buildUnit => buildUnit.ComponentId != toComponentId)
+      .Distinct()
+      .ToList();
+  }
+
+  /// <summary>
+  /// Why moving the build units to the component with <paramref name="toComponentId"/> would be
+  /// refused, or null when it's allowed. Build units already in it are left out.
+  /// </summary>
+  public string? MoveRefusalFor(IReadOnlyList<BuildUnitKey> buildUnits, ItemId toComponentId)
+  {
+    try
+    {
+      RequireMoveIsAllowed(buildUnits, toComponentId);
+      return null;
+    }
+    catch (DomainRuleException exception)
+    {
+      return exception.Message;
+    }
+  }
+
+  /// <summary>
+  /// Moves build units, with their code, to another component, all or none. Build units already in
+  /// it stay as they are. Links to them and their code, and their package groups' home levels,
+  /// follow them.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// There's no such component or build unit, or a build unit's ID or name is taken in the other
+  /// component, by one there or by another moved one. Nothing moved.
+  /// </exception>
+  public void MoveBuildUnits(IReadOnlyList<BuildUnitKey> buildUnits, ItemId toComponentId)
+  {
+    RequireMoveIsAllowed(buildUnits, toComponentId);
+
+    foreach (BuildUnitKey buildUnit in MovesNeeded(buildUnits, toComponentId))
+    {
+      MoveBuildUnit(buildUnit.ComponentId, buildUnit.Id, toComponentId);
+    }
+  }
+
+  /// <summary>
+  /// Moves a build unit, with its code, to another component. Links to it and its code, and its
+  /// package groups' home levels, follow it.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// There's no such component or build unit, or the other component already has a build unit
+  /// with its ID or name.
+  /// </exception>
+  public void MoveBuildUnit(ItemId componentId, ItemId id, ItemId toComponentId)
+  {
+    BuildUnit buildUnit = BuildUnitAt(componentId, id);
+    int toIndex = IndexOfComponent(toComponentId);
+    Component to = components[toIndex];
+    RequireBuildUnitIsUnique(to, null, id, buildUnit.Name);
+
+    int fromIndex = IndexOfComponent(componentId);
+    Component from = components[fromIndex];
+    Component withoutIt = from.WithBuildUnits(from.BuildUnits.Where(candidate => candidate.Id != id).ToList());
+    PutComponent(fromIndex, withoutIt);
+    BuildUnit moved = new BuildUnit(id, buildUnit.Name, buildUnit.Description, buildUnit.CodePath, toComponentId, buildUnit.LanguageAdapterId, buildUnit.Code);
+    Component withIt = to.WithBuildUnits(to.BuildUnits.Append(moved).ToList());
+    PutComponent(toIndex, withIt);
+
+    LinkEnd before = LinkEnd.ForBuildUnit(componentId, id);
+    LinkEnd after = LinkEnd.ForBuildUnit(toComponentId, id);
+    RePointLinks(end => Replaced(end, before, after));
+
+    CodeOwner ownerBefore = CodeOwner.ForBuildUnit(componentId, id);
+    CodeOwner ownerAfter = CodeOwner.ForBuildUnit(toComponentId, id);
+    RePointCodeLinks(owner => owner == ownerBefore ? ownerAfter : owner);
+    RePointGroupHomes(owner => owner == ownerBefore ? ownerAfter : owner, componentId => componentId);
+  }
+
+  // Each moved build unit must fit in the other component, beside the ones there and the ones
+  // moved before it.
+  private void RequireMoveIsAllowed(IReadOnlyList<BuildUnitKey> buildUnits, ItemId toComponentId)
+  {
+    Component to = components[IndexOfComponent(toComponentId)];
+    List<BuildUnit> held = to.BuildUnits.ToList();
+    foreach (BuildUnitKey key in MovesNeeded(buildUnits, toComponentId))
+    {
+      BuildUnit buildUnit = BuildUnitAt(key.ComponentId, key.Id);
+      Component holding = to.WithBuildUnits(held);
+      RequireBuildUnitIsUnique(holding, null, buildUnit.Id, buildUnit.Name);
+      held.Add(buildUnit);
+    }
+  }
+
   private static int IndexOfBuildUnit(Component component, ItemId id)
   {
     int index = component.BuildUnits.ToList().FindIndex(buildUnit => buildUnit.Id == id);

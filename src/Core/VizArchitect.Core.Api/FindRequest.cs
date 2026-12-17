@@ -12,4 +12,10 @@ namespace VizArchitect.Core.Api;
 /// How build units' code is grouped for where each item found is placed: the window's choice, or the system's starting
 /// grouping. Packages are always grouped by namespace.
 /// </param>
-public sealed record FindRequest(string Search, CodeScopeRef? Scope, bool SearchesEntireSystem, CodeGrouping Grouping = CodeGrouping.Namespace);
+/// <param name="Kinds">Only items of these kinds are found; null finds every kind.</param>
+public sealed record FindRequest(
+  string Search,
+  CodeScopeRef? Scope,
+  bool SearchesEntireSystem,
+  CodeGrouping Grouping = CodeGrouping.Namespace,
+  IReadOnlyList<ItemKind>? Kinds = null);

@@ -49,8 +49,7 @@ list, "plan status" (`PlanStatus`, `planStatus` in the command-line app) for how
   in the actual state. The desktop asks first when that drops more than one change. Reverting
   needs the edit lock.
 - Some changes can be made only in a plan: adding, changing, moving or removing code items and
-  external packages, moving a build unit to another component, links that touch types and members,
-  and removing links found in the code.
+  external packages, links that touch types and members, and removing links found in the code.
 - A change to a method flow counts as a change to its member: the member is modified, and its type
   is listed as modified.
 - In the flow, each added, moved or removed step is shown in its plan status's color.
@@ -129,7 +128,7 @@ with "This already exists in the code." instead.
   lines up
 - **changes** [Method Flow](../map/code/flow/method-flow.md)
 
-**Sources:** [Request 015](../../../specs/015-method-flow-diagram/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md),
+**Sources:** [Request 030](../../../specs/030-move-build-units-anywhere/request.md), [Request 015](../../../specs/015-method-flow-diagram/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md),
 [Request 012 architecture](../../../specs/012-plans-on-the-map/architecture/),
 [Plan](plan.md), `src/Core/VizArchitect.Core/Planning/`,
 `src/Core/VizArchitect.Core/Editing/Changes/`, `src/Core/VizArchitect.Core/Storage/`,

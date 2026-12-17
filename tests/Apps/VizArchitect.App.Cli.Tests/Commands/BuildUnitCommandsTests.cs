@@ -143,12 +143,31 @@ public class BuildUnitCommandsTests
 
     // Then
     Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
-    PlanWrite write = Assert.Single(openSystem.PlanWrites);
-    Assert.Equal(nameof(IOpenSystem.MoveBuildUnit), write.Method);
-    Assert.Equal(new object?[] { SampleSystem.CoreId, SampleSystem.DataId, SampleSystem.BillingId }, write.Arguments);
+    BuildUnitMove move = Assert.Single(openSystem.BuildUnitMoves);
+    Assert.Equal(new[] { new BuildUnitRef(SampleSystem.CoreId, SampleSystem.DataId) }, move.BuildUnits);
+    Assert.Equal(SampleSystem.BillingId, move.ToComponentId);
     JsonElement buildUnit = answer.Result.GetProperty("buildUnit");
     Assert.Equal("data", buildUnit.GetProperty("id").GetString());
     Assert.Equal("billing", buildUnit.GetProperty("componentId").GetString());
+  }
+
+  [Fact]
+  public async Task Move_WithoutAPlan_MovesAndAnswers()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("build-unit", "move", "core", "data", "--to", "billing");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    BuildUnitMove move = Assert.Single(openSystem.BuildUnitMoves);
+    Assert.Equal(new[] { new BuildUnitRef(SampleSystem.CoreId, SampleSystem.DataId) }, move.BuildUnits);
+    Assert.Contains(nameof(IOpenSystem.Save), openSystem.Calls);
+    Assert.Equal("billing", answer.Result.GetProperty("buildUnit").GetProperty("componentId").GetString());
   }
 
   [Fact]

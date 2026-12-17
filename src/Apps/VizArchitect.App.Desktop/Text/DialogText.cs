@@ -332,6 +332,21 @@ public static class DialogText
   /// <summary>How to pick an item in View → Find.</summary>
   public const string FindHint = "Use the arrow keys and Enter, or double-click an item, to go to it.";
 
+  /// <summary>The title of Move to Component….</summary>
+  public const string MoveToComponentTitle = "Move to Component";
+
+  /// <summary>The hint in Move to Component…'s search box.</summary>
+  public const string MoveToComponentSearchPlaceholder = "Part of a component's name";
+
+  /// <summary>How to pick a component in Move to Component….</summary>
+  public const string MoveToComponentHint = "Use the arrow keys and Enter, or double-click a component, to move the build units into it.";
+
+  /// <summary>Why Move to Component… can't move anything yet: no component is picked.</summary>
+  public const string PickAComponentReason = "Pick a component to move the build units into.";
+
+  /// <summary>Moves the build units into the picked component.</summary>
+  public const string Move = "Move";
+
   /// <summary>What goes between the names of the items holding a found item.</summary>
   public const string FindContextSeparator = " › ";
 

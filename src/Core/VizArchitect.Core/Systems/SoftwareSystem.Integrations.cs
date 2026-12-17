@@ -25,9 +25,6 @@ public sealed partial class SoftwareSystem
   /// <summary>Why an item can't be linked to itself.</summary>
   public const string SelfLinkReason = "An item can't be linked to itself.";
 
-  /// <summary>Why build units in different components can't be linked.</summary>
-  public const string OtherComponentReason = "Only build units in the same component can be linked.";
-
   /// <summary>Why a build unit and a system can't be linked.</summary>
   public const string OtherLevelReason = "Only build units with build units, or systems with systems, can be linked.";
 
@@ -38,8 +35,7 @@ public sealed partial class SoftwareSystem
   /// Adds a link between two build units in one component, or between two systems.
   /// </summary>
   /// <exception cref="DomainRuleException">
-  /// An end is missing, both ends are the same item, a build unit is linked to a build unit in
-  /// another component or to a system, a point or the pattern is unknown, a point isn't allowed on
+  /// An end is missing, both ends are the same item, a build unit is linked to a system, a point or the pattern is unknown, a point isn't allowed on
   /// its end's kind, the pattern doesn't pair the two points, the same link is already there, or the
   /// link would make a loop where loops are blocked.
   /// </exception>
@@ -189,11 +185,6 @@ public sealed partial class SoftwareSystem
     if (isSourceBuildUnit != isTargetBuildUnit)
     {
       throw new DomainRuleException(OtherLevelReason);
-    }
-
-    if (link.Source.ComponentId != link.Target.ComponentId && !link.IsFromCode)
-    {
-      throw new DomainRuleException(OtherComponentReason);
     }
   }
 

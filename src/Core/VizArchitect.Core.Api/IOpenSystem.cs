@@ -453,14 +453,28 @@ public interface IOpenSystem
   void RevertPlanItem(PlanItemRef item);
 
   /// <summary>
-  /// Moves a build unit, with its code, to another component. Only under a plan.
+  /// Moves build units, with their code, to another component, with or without a plan: under a
+  /// plan, as one planned move per build unit; otherwise in the system as it is now, as unsaved
+  /// work. Build units already in the component stay as they are, and when every one is, nothing
+  /// changes. Links to them and their code follow them.
   /// </summary>
+  /// <param name="buildUnits">The build units to move.</param>
+  /// <param name="toComponentId">The component to move them to.</param>
   /// <exception cref="DomainRuleException">
-  /// No plan is open, there's no such build unit or component, or the other component has a build
-  /// unit with its ID or name.
+  /// There's no such build unit or component, or a build unit's ID or name is taken in the other
+  /// component, by one there or by another moved one. Nothing moved.
   /// </exception>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
-  void MoveBuildUnit(ItemId componentId, ItemId id, ItemId toComponentId);
+  void MoveBuildUnits(IReadOnlyList<BuildUnitRef> buildUnits, ItemId toComponentId);
+
+  /// <summary>
+  /// Where build units may move: for every component, why moving them there is refused, or null
+  /// when it's allowed. Changes nothing. Shows the system as planned when a plan is open.
+  /// Safe to call from any thread: it shows the system as of the last <see cref="Changed"/>.
+  /// </summary>
+  /// <param name="buildUnits">The build units that would move.</param>
+  /// <exception cref="DomainRuleException">There's no such build unit.</exception>
+  BuildUnitMoveTargetsDto BuildUnitMoveTargetsFor(IReadOnlyList<BuildUnitRef> buildUnits);
 
   /// <summary>
   /// Adds a code item (namespace, folder, file, type or member) to a build unit's code. Only under

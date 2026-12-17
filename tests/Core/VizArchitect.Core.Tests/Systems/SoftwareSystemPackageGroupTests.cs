@@ -194,6 +194,28 @@ public class SoftwareSystemPackageGroupTests
     Assert.Equal(GroupHome.ForBox(CodeOwner.ForBuildUnit(salesId, webId), null), system.PackageGroups[1].Home);
   }
 
+  [Fact]
+  public void MoveBuildUnit_TakesItsGroupsHomeLevelsWithIt()
+  {
+    // Given
+    SoftwareSystem system = SystemWithPackages("Dapper");
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId billingId = ItemId.Parse("billing");
+    ItemId apiId = ItemId.Parse("api");
+    system.AddComponent(ordersId, "Orders", null);
+    system.AddComponent(billingId, "Billing", null);
+    system.AddBuildUnit(ordersId, apiId, "Orders API", null, null);
+    CodeOwner apiOwner = CodeOwner.ForBuildUnit(ordersId, apiId);
+    system.AddPackageGroup(DataId, "Data", null, new[] { "Dapper" }, GroupHome.ForBox(apiOwner, null));
+
+    // When
+    system.MoveBuildUnit(ordersId, apiId, billingId);
+
+    // Then
+    GroupHome expected = GroupHome.ForBox(CodeOwner.ForBuildUnit(billingId, apiId), null);
+    Assert.Equal(expected, system.PackageGroups[0].Home);
+  }
+
   private static SoftwareSystem SystemWithPackages(params string[] names)
   {
     SoftwareSystem system = new SoftwareSystem(ShopId, "Shop", null);

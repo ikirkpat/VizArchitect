@@ -37,7 +37,7 @@ reads its arguments, makes a `CommandCall` with `CliOptions.CallFrom`, and hands
 | `SystemCommands` | `system show`, `create`, `edit` |
 | `PlanCommands` | `plan list`, `show`, `start` (`--title`, `--description`, `--link`, `--path`), `edit` (`--new-id`, `--title`, `--description`, `--link`), `remove`, `copy` (`--overwrite`), `revert`: the plan is the first argument, an ID or a `.vap` path (`plan start` takes the new ID), read the way `--plan` is; they ignore `VIZARCHITECT_PLAN`. `start` and `edit` go through `PlanEdit`; `copy` runs through `SystemFolderRunner.Run` and takes no edit lock |
 | `ComponentCommands`, `ExternalSystemCommands` | `list`, `add`, `edit`, `remove`, `revert` |
-| `BuildUnitCommands` | `build-unit list`, `add`, `edit`, `remove`, `move`, `revert` |
+| `BuildUnitCommands` | `build-unit list`, `add`, `edit`, `remove`, `move` (with or without `--plan`, through `MoveBuildUnits`), `revert` |
 | `LinkCommands` | `link list`, `targets`, `add`, `remove`, `revert` |
 | `CodeCommands` | `code generate`, `refresh-all`, `kinds`, `add`, `edit`, `move`, `remove`, `revert` |
 | `PackageCommands` | `package add`, `edit`, `remove`, `revert` |

@@ -269,6 +269,12 @@ public static class MapText
   /// <summary>The stage while each member's method flow is read.</summary>
   public const string ReadingMethodFlowsStage = "Reading method flows";
 
+  /// <summary>Moves the selected build units to a component picked in a dialog: a build unit menu item.</summary>
+  public const string MoveToComponent = "Move to Component…";
+
+  /// <summary>The key, with the platform's command key, that runs Move to Component….</summary>
+  public const string MoveToComponentShortcutKey = "M";
+
   /// <summary>Removes the selected build unit: a build unit menu item.</summary>
   public const string RemoveBuildUnit = "Remove";
 

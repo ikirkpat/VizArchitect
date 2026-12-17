@@ -423,6 +423,27 @@ public class CodeLevelViewModelTests
   }
 
   [Fact]
+  public void BoxMenu_OtherBuildUnit_HasMoveToComponent()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
+    CodeBoxRef core = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("core")));
+    CodeBoxDto coreBox = new CodeBoxDto(core, "Core", "«build unit»", null, CodeOwnership.OtherOwned, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+    openSystem.ScriptCodeMap(ApiScope, MapOf(coreBox, Box("T:Shop.Order", "Order", "«class»", CodeNodeKind.Type)));
+    CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
+
+    // When
+    level.Selection.Replace(level.Boxes[0]);
+    IReadOnlyList<MapMenuItemViewModel> coreMenu = level.BoxMenuItems;
+    level.Selection.Replace(level.Boxes[1]);
+    IReadOnlyList<MapMenuItemViewModel> orderMenu = level.BoxMenuItems;
+
+    // Then
+    Assert.Contains(coreMenu, item => item.Header == MapText.MoveToComponent);
+    Assert.DoesNotContain(orderMenu, item => item.Header == MapText.MoveToComponent);
+  }
+
+  [Fact]
   public async Task SelectedMismatchedLine_RefreshGeneratesThatBuildUnit()
   {
     // Given

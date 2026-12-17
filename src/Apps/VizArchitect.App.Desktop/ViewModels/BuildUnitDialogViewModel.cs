@@ -42,16 +42,16 @@ public partial class BuildUnitDialogViewModel : ItemDetailsDialogViewModel
     selectedAdapter = FirstSelected(LanguageAdapters, editedBuildUnit);
     Components = openSystem.Current.Components.Select(component => new ComponentChoice(component.Id, component.Name)).ToList();
     selectedComponent = Components.First(choice => choice.Id == componentId);
-    IsComponentShown = editedBuildUnit is not null && openSystem.OpenPlanId is not null;
+    IsComponentShown = editedBuildUnit is not null;
   }
 
   /// <summary>
-  /// The components the build unit can be in, to move it to another in a plan.
+  /// The components the build unit can be in, to move it to another.
   /// </summary>
   public IReadOnlyList<ComponentChoice> Components { get; }
 
   /// <summary>
-  /// Whether the component can be changed: when editing a build unit in a plan.
+  /// Whether the component can be changed: when editing a build unit, with or without a plan.
   /// </summary>
   public bool IsComponentShown { get; }
 
@@ -104,7 +104,8 @@ public partial class BuildUnitDialogViewModel : ItemDetailsDialogViewModel
     openSystem.EditBuildUnit(componentId, editedBuildUnitId, id, Name, optionalDescription, codePath, languageAdapterId);
     if (IsComponentShown && SelectedComponent.Id != componentId)
     {
-      openSystem.MoveBuildUnit(componentId, id, SelectedComponent.Id);
+      BuildUnitRef edited = new BuildUnitRef(componentId, id);
+      openSystem.MoveBuildUnits(new[] { edited }, SelectedComponent.Id);
     }
   }
 

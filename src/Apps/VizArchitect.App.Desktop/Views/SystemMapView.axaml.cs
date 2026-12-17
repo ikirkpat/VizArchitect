@@ -84,14 +84,16 @@ public partial class SystemMapView : UserControl
     UseCommandKey(Key.E);
     UseCommandKey(Key.H);
     UseCommandKey(Key.G);
+    UseCommandKey(Key.M);
     MapCanvas canvas = this.FindControl<MapCanvas>(CanvasName)!;
     UseCommandKey(canvas.KeyBindings, Key.X);
     UseCommandKey(canvas.KeyBindings, Key.V);
   }
 
   // Ctrl+E (Cmd+E on macOS) expands the selected box, or collapses it when it's expanded; Ctrl+H
-  // (Cmd+H) hides it; Ctrl+G (Cmd+G) opens its code in the code editor. The XAML binds each to its
-  // command; the platform decides its modifier key.
+  // (Cmd+H) hides it; Ctrl+G (Cmd+G) opens its code in the code editor; Ctrl+M (Cmd+M) moves the
+  // selected build units to another component. The XAML binds each to its command; the platform
+  // decides its modifier key.
   private void UseCommandKey(Key key) => UseCommandKey(KeyBindings, key);
 
   // Ctrl+X (Cmd+X) on the map cuts the selected code item for a move, and Ctrl+V (Cmd+V) pastes the

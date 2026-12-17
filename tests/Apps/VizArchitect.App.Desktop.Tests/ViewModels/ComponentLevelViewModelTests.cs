@@ -865,6 +865,260 @@ public class ComponentLevelViewModelTests
     Assert.Equal(default, level.Boxes.Single(box => box.Id == apiId).DiffMarks);
   }
 
+  [Fact]
+  public async Task MoveToComponent_OwnAndVisitingBuildUnitsSelected_OpensTheDialogWithBoth()
+  {
+    // Given
+    FakeOpenSystem openSystem = OrdersWithApiAndVisitingShared();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    List<object> shown = new List<object>();
+    dialogs.AnswerDialog(dialog =>
+    {
+      shown.Add(dialog);
+      return false;
+    });
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
+    level.Selection.Replace(level.Boxes[0]);
+    level.Selection.Toggle(level.Boxes[1].Key);
+
+    // When
+    bool canMove = level.MoveToComponentCommand.CanExecute(null);
+    await level.MoveToComponentCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.True(canMove);
+    MoveToComponentDialogViewModel dialog = Assert.IsType<MoveToComponentDialogViewModel>(Assert.Single(shown));
+    Assert.Equal(new[] { new BuildUnitRef(OrdersId, ItemId.Parse("api")), SharedRef }, dialog.BuildUnits);
+  }
+
+  [Fact]
+  public void MoveToComponent_SelectionWithAPackage_IsOff()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    CodeOwnerRef json = CodeOwnerRef.ForPackage("newtonsoft.json@13.0.3");
+    CodeBoxDto jsonBox = new CodeBoxDto(CodeBoxRef.ForOwner(json), "Newtonsoft.Json", "«package»", null, CodeOwnership.External, true, false, true, Array.Empty<CodeBoxDto>(), null, null, false);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(new[] { jsonBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    ComponentLevelViewModel level = NewLevel(openSystem);
+    level.Selection.Replace(level.Boxes[0]);
+    level.Selection.Toggle(level.Boxes[1].Key);
+
+    // When
+    bool canMove = level.MoveToComponentCommand.CanExecute(null);
+
+    // Then
+    Assert.False(canMove);
+    Assert.DoesNotContain(level.BoxMenuItems, item => item.Header == MapText.MoveToComponent);
+  }
+
+  [Fact]
+  public void MoveToComponent_SelectedLinesAreIgnored()
+  {
+    // Given
+    FakeOpenSystem openSystem = OrdersWithApiAndVisitingShared();
+    ComponentLevelViewModel level = NewLevel(openSystem);
+    level.Selection.Replace(level.Boxes[0]);
+    level.Selection.Toggle(level.Boxes[1].Key);
+    level.Selection.Toggle(level.Lines[0]);
+
+    // When
+    bool canMove = level.MoveToComponentCommand.CanExecute(null);
+
+    // Then
+    Assert.True(canMove);
+    Assert.Contains(level.BoxMenuItems, item => item.Header == MapText.MoveToComponent);
+  }
+
+  [Fact]
+  public void MoveToComponent_ReadOnly_IsOff()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    ComponentLevelViewModel level = NewLevel(openSystem);
+    openSystem.LockBy(EditLockHolder.CliSession, new DateTimeOffset(2026, 11, 30, 10, 42, 0, TimeSpan.Zero));
+
+    // When
+    level.Selection.Replace(level.Boxes[0]);
+
+    // Then
+    Assert.False(level.MoveToComponentCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public void BoxMenu_VisitingBuildUnit_HasMoveToComponentWithItsShortcut()
+  {
+    // Given
+    FakeOpenSystem openSystem = OrdersWithApiAndVisitingShared();
+    ComponentLevelViewModel level = NewLevel(openSystem);
+
+    // When
+    level.Selection.Replace(level.Boxes[1]);
+
+    // Then
+    MapMenuItemViewModel item = level.BoxMenuItems.Single(candidate => candidate.Header == MapText.MoveToComponent);
+    Assert.Equal(MapText.MoveToComponentShortcutKey, item.ShortcutKey);
+    Assert.True(item.Command.CanExecute(null));
+  }
+
+  [Fact]
+  public async Task StartBuildUnitDrag_ReadsTargets_MoveVerdictForGivesRefusedOrAllowed()
+  {
+    // Given
+    FakeOpenSystem openSystem = OrdersWithApiAndVisitingShared();
+    openSystem.AddComponent(ItemId.Parse("payments"), "Payments", null);
+    openSystem.MoveRefusedReasons = new Dictionary<ItemId, string?> { [ItemId.Parse("payments")] = "Name taken." };
+    ComponentLevelViewModel level = NewLevel(openSystem);
+    string sharedKey = level.Boxes[1].Key;
+
+    // When
+    await level.StartBuildUnitDrag(new[] { sharedKey });
+
+    // Then
+    Assert.Equal(new[] { SharedRef }, Assert.Single(openSystem.MoveTargetRequests));
+    Assert.Equal(BuildUnitMoveVerdict.Allowed, level.MoveVerdictFor(OrdersId));
+    Assert.Equal(BuildUnitMoveVerdict.Refused, level.MoveVerdictFor(ItemId.Parse("payments")));
+  }
+
+  [Fact]
+  public void MoveVerdictFor_BeforeTargetsArrive_IsUnknown()
+  {
+    // Given
+    FakeOpenSystem openSystem = OrdersWithApiAndVisitingShared();
+    ComponentLevelViewModel level = NewLevel(openSystem);
+
+    // When
+    BuildUnitMoveVerdict verdict = level.MoveVerdictFor(OrdersId);
+
+    // Then
+    Assert.Equal(BuildUnitMoveVerdict.Unknown, verdict);
+  }
+
+  [Fact]
+  public async Task DropBuildUnits_MovesThemToTheComponent()
+  {
+    // Given
+    FakeOpenSystem openSystem = OrdersWithApiAndVisitingShared();
+    ComponentLevelViewModel level = NewLevel(openSystem);
+    string sharedKey = level.Boxes[1].Key;
+
+    // When
+    await level.DropBuildUnits(new[] { sharedKey }, OrdersId);
+
+    // Then
+    BuildUnitMove move = Assert.Single(openSystem.BuildUnitMoves);
+    Assert.Equal(new[] { SharedRef }, move.BuildUnits);
+    Assert.Equal(OrdersId, move.ToComponentId);
+  }
+
+  [Fact]
+  public async Task DropBuildUnits_Refused_ShowsTheError()
+  {
+    // Given
+    FakeOpenSystem openSystem = OrdersWithApiAndVisitingShared();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
+    string sharedKey = level.Boxes[1].Key;
+    openSystem.FailNextWith("Another build unit in \"Orders\" is already named \"Shared\".");
+
+    // When
+    await level.DropBuildUnits(new[] { sharedKey }, OrdersId);
+
+    // Then
+    Assert.Equal("Another build unit in \"Orders\" is already named \"Shared\".", Assert.Single(dialogs.ErrorsShown));
+  }
+
+  [Fact]
+  public async Task DropBuildUnits_ReadOnly_DoesNothing()
+  {
+    // Given
+    FakeOpenSystem openSystem = OrdersWithApiAndVisitingShared();
+    ComponentLevelViewModel level = NewLevel(openSystem);
+    string sharedKey = level.Boxes[1].Key;
+    openSystem.LockBy(EditLockHolder.CliSession, new DateTimeOffset(2026, 11, 30, 10, 42, 0, TimeSpan.Zero));
+
+    // When
+    await level.DropBuildUnits(new[] { sharedKey }, OrdersId);
+
+    // Then
+    Assert.Empty(openSystem.BuildUnitMoves);
+  }
+
+  [Fact]
+  public async Task RemoveBuildUnit_VisitingBuildUnit_RemovesItFromItsOwnComponent()
+  {
+    // Given
+    FakeOpenSystem openSystem = OrdersWithApiAndVisitingShared();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerConfirm(true);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
+    level.Selection.Replace(level.Boxes[1]);
+
+    // When
+    bool canRemove = level.RemoveBuildUnitCommand.CanExecute(null);
+    await level.RemoveBuildUnitCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.True(canRemove);
+    Assert.Contains("Shared", Assert.Single(dialogs.ConfirmQuestionsAsked));
+    Assert.Empty(openSystem.Current.Components.Single(component => component.Id == SharedRef.ComponentId).BuildUnits);
+  }
+
+  [Fact]
+  public async Task RemoveSelected_SeveralWithAVisitingBuildUnit_RemovesThemAll()
+  {
+    // Given
+    FakeOpenSystem openSystem = OrdersWithApiAndVisitingShared();
+    ComponentLevelViewModel level = NewLevel(openSystem);
+    level.Selection.Replace(level.Boxes[0]);
+    level.Selection.Toggle(level.Boxes[1].Key);
+
+    // When
+    bool canRemove = level.RemoveSelectedCommand.CanExecute(null);
+    await level.RemoveSelectedCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.True(canRemove);
+    Assert.All(openSystem.Current.Components, component => Assert.Empty(component.BuildUnits));
+  }
+
+  [Fact]
+  public void EditBuildUnit_VisitingBuildUnit_StaysOff()
+  {
+    // Given
+    FakeOpenSystem openSystem = OrdersWithApiAndVisitingShared();
+    ComponentLevelViewModel level = NewLevel(openSystem);
+
+    // When
+    level.Selection.Replace(level.Boxes[1]);
+
+    // Then
+    Assert.False(level.EditBuildUnitCommand.CanExecute(null));
+    Assert.False(level.RenameBuildUnitCommand.CanExecute(null));
+    Assert.False(level.EditCodeCommand.CanExecute(null));
+    Assert.False(level.GenerateCodeCommand.CanExecute(null));
+  }
+
+  private static readonly BuildUnitRef SharedRef = new BuildUnitRef(ItemId.Parse("billing"), ItemId.Parse("shared"));
+
+  // Orders holds the Orders API; Billing's Shared build unit is shown on Orders' level, with a
+  // line from the Orders API to it.
+  private static FakeOpenSystem OrdersWithApiAndVisitingShared()
+  {
+    FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    ItemId billingId = ItemId.Parse("billing");
+    openSystem.AddComponent(billingId, "Billing", null);
+    openSystem.AddBuildUnit(OrdersId, ItemId.Parse("api"), "Orders API", null, null, null);
+    openSystem.AddBuildUnit(billingId, SharedRef.Id, "Shared", null, null, null);
+    CodeOwnerRef shared = CodeOwnerRef.ForBuildUnit(billingId, SharedRef.Id);
+    CodeBoxDto sharedBox = new CodeBoxDto(CodeBoxRef.ForOwner(shared), "Shared", "«build unit»", null, CodeOwnership.OtherOwned, true, false, true, Array.Empty<CodeBoxDto>(), null, null, false);
+    CodeBoxRef apiBox = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(OrdersId, ItemId.Parse("api")));
+    CodeLineDto line = new CodeLineDto(apiBox, CodeBoxRef.ForOwner(shared), "package reference", 1, null);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(new[] { sharedBox }, new[] { line }, Array.Empty<CodeCrumbDto>()));
+    return openSystem;
+  }
+
   private static FakeOpenSystem NewOpenSystemWithOrders()
   {
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
@@ -1005,10 +1259,12 @@ public class ComponentLevelViewModelTests
   }
 
   [Fact]
-  public void BoxMenu_OnABuildUnitOfAnotherComponent_CanOpenAndExpandButNotEditOrRemove()
+  public void BoxMenu_OnABuildUnitOfAnotherComponent_CanOpenExpandMoveAndRemoveButNotEdit()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
+    openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
+    openSystem.AddBuildUnit(ItemId.Parse("billing"), ItemId.Parse("shared"), "Shared", null, null, null);
     CodeOwnerRef shared = CodeOwnerRef.ForBuildUnit(ItemId.Parse("billing"), ItemId.Parse("shared"));
     CodeBoxDto sharedBox = new CodeBoxDto(CodeBoxRef.ForOwner(shared), "Shared", "«build unit»", null, CodeOwnership.OtherOwned, true, false, true, Array.Empty<CodeBoxDto>(), null, null, false);
     openSystem.ScriptCodeMap(CodeScopeRef.ForComponent(OrdersId), new CodeMapDto(new[] { sharedBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
@@ -1019,7 +1275,7 @@ public class ComponentLevelViewModelTests
 
     // Then
     IEnumerable<string> enabled = level.BoxMenuItems.Where(item => item.Command.CanExecute(null)).Select(item => item.Header);
-    Assert.Equal(new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.Expand, MapText.Hide, MapText.HideEverythingElse }, enabled);
+    Assert.Equal(new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.Expand, MapText.Hide, MapText.HideEverythingElse, MapText.MoveToComponent, MapText.RemoveBuildUnit }, enabled);
   }
 
   [Fact]

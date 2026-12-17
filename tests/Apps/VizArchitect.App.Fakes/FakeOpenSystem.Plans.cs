@@ -18,6 +18,8 @@ public sealed partial class FakeOpenSystem
   public const string NoPlanOpenReason = "Open a plan first.";
 
   private readonly List<PlanWrite> planWrites = new List<PlanWrite>();
+  private readonly List<BuildUnitMove> buildUnitMoves = new List<BuildUnitMove>();
+  private readonly List<IReadOnlyList<BuildUnitRef>> moveTargetRequests = new List<IReadOnlyList<BuildUnitRef>>();
   private readonly List<CodeOwnerRef> planningHelpRequests = new List<CodeOwnerRef>();
   private readonly Dictionary<string, PlanDto> planFilesOnDisk = new Dictionary<string, PlanDto>();
   private SystemDto? actualCurrent;
@@ -249,18 +251,52 @@ public sealed partial class FakeOpenSystem
   /// <inheritdoc />
   public void RevertPlanItem(PlanItemRef item) => WritePlan(nameof(RevertPlanItem), item);
 
+  /// <summary>
+  /// What <see cref="BuildUnitMoveTargetsFor"/> answers: a refused reason by component ID, none
+  /// listed meaning allowed.
+  /// </summary>
+  public IReadOnlyDictionary<ItemId, string?> MoveRefusedReasons { get; set; } = new Dictionary<ItemId, string?>();
+
+  /// <summary>
+  /// Every <see cref="BuildUnitMoveTargetsFor"/> call, in order.
+  /// </summary>
+  public IReadOnlyList<IReadOnlyList<BuildUnitRef>> MoveTargetRequests => moveTargetRequests;
+
   /// <inheritdoc />
-  public void MoveBuildUnit(ItemId componentId, ItemId id, ItemId toComponentId)
+  public BuildUnitMoveTargetsDto BuildUnitMoveTargetsFor(IReadOnlyList<BuildUnitRef> buildUnits)
   {
-    RecordPlanWrite(nameof(MoveBuildUnit), componentId, id, toComponentId);
-    BuildUnitDto moved = Current.Components
-      .Where(component => component.Id == componentId)
+    moveTargetRequests.Add(buildUnits);
+    Dictionary<ItemId, string?> reasons = Current.Components.ToDictionary(
+      component => component.Id,
+      component => MoveRefusedReasons.GetValueOrDefault(component.Id));
+
+    return new BuildUnitMoveTargetsDto(reasons);
+  }
+
+  /// <summary>
+  /// Every <see cref="MoveBuildUnits"/> call, in order.
+  /// </summary>
+  public IReadOnlyList<BuildUnitMove> BuildUnitMoves => buildUnitMoves;
+
+  /// <inheritdoc />
+  /// <remarks>
+  /// Works with or without a plan, as Core does; build units already in the component stay. A
+  /// failure set with <c>FailNextWith</c> refuses it.
+  /// </remarks>
+  public void MoveBuildUnits(IReadOnlyList<BuildUnitRef> buildUnits, ItemId toComponentId)
+  {
+    Edit(nameof(MoveBuildUnits));
+    buildUnitMoves.Add(new BuildUnitMove(buildUnits, toComponentId));
+    HashSet<BuildUnitRef> moving = buildUnits.Where(buildUnit => buildUnit.ComponentId != toComponentId).ToHashSet();
+    List<BuildUnitDto> moved = Current.Components
       .SelectMany(component => component.BuildUnits)
-      .First(buildUnit => buildUnit.Id == id) with { ComponentId = toComponentId };
+      .Where(buildUnit => moving.Contains(new BuildUnitRef(buildUnit.ComponentId, buildUnit.Id)))
+      .Select(buildUnit => buildUnit with { ComponentId = toComponentId })
+      .ToList();
 
     List<ComponentDto> components = Current.Components
-      .Select(component => component with { BuildUnits = component.BuildUnits.Where(buildUnit => buildUnit.ComponentId != componentId || buildUnit.Id != id).ToList() })
-      .Select(component => component.Id == toComponentId ? component with { BuildUnits = component.BuildUnits.Append(moved).ToList() } : component)
+      .Select(component => component with { BuildUnits = component.BuildUnits.Where(buildUnit => !moving.Contains(new BuildUnitRef(component.Id, buildUnit.Id))).ToList() })
+      .Select(component => component.Id == toComponentId ? component with { BuildUnits = component.BuildUnits.Concat(moved).ToList() } : component)
       .ToList();
 
     Current = Current with { Components = components };
@@ -385,3 +421,10 @@ public sealed partial class FakeOpenSystem
 /// <param name="Method">The <see cref="IOpenSystem"/> method called.</param>
 /// <param name="Arguments">Its arguments, in order.</param>
 public sealed record PlanWrite(string Method, IReadOnlyList<object?> Arguments);
+
+/// <summary>
+/// One build unit move the fake recorded.
+/// </summary>
+/// <param name="BuildUnits">The build units asked to move.</param>
+/// <param name="ToComponentId">The component they were moved to.</param>
+public sealed record BuildUnitMove(IReadOnlyList<BuildUnitRef> BuildUnits, ItemId ToComponentId);

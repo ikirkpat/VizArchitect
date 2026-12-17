@@ -160,6 +160,17 @@ files it reads and writes through `VizArchitect.Core`.
   dragged over it; with no plan open, or dropped on empty space, a label
   line or its own parent, the drag only moves the box on screen. The loading bar shows at once
   while a move is checked, and again while it's made.
+- **Build units move by dragging them onto a component, or with Move to Component….** On a
+  component's level, dragging build units' boxes (one, or every selected one) out of their
+  component's box and dropping them on the level's empty space moves them into the component being
+  viewed; dropping them into another component's box moves them there. With or without a plan.
+  While dragged, the component that would take them is outlined in blue (a frame inside the map's
+  edge for the viewed component), or shown with the not-allowed look when Core would refuse; the
+  verdicts are read once, aside, when the drag starts (`IOpenSystem.BuildUnitMoveTargetsFor`).
+  Dropped anywhere else, the drag only moves boxes. Move to Component… (Ctrl+M) on one or more
+  selected build units (on a component's level or a code level; lines in the selection are
+  ignored) opens a dialog laid out like Find that lists only components (`FindRequest.Kinds`); its
+  Move moves them. Build units already in the target are skipped; any other refusal moves none.
 - **Plans have their own submenu, under File.** File → Plan → New Plan…, Open Plan…, Close Plan,
   Edit Plan…, Delete Plan…. The open plan's title shows in the window title and at the top of the change list.
   New Plan… can save the plan to a picked file (Save to…). Open Plan… lists the folder's plans, then
@@ -214,7 +225,9 @@ files it reads and writes through `VizArchitect.Core`.
   opens the menu for the level shown (World: Add external system; System: Add component; Component: Add build unit), and a new
   box goes where you right-clicked. Right-clicking an item selects it and opens its menu (open system:
   Open; external system: Edit, Rename, Remove; component: Open, Edit, Rename, Remove; build unit:
-  Open, Edit, Rename, Edit Code, Generate Code / Refresh Code, Expand / Collapse, Remove; code
+  Open, Edit, Rename, Edit Code, Generate Code / Refresh Code, Expand / Collapse, Move to
+  Component…, Remove (Move to Component… and Remove also on another component's build unit shown
+  on a component's level); code
   boxes: Open, Expand / Collapse; build units and the system's own code boxes (not packages,
   package groups, anything inside a package, component boxes or a method flow's boxes) also have
   Expand Diffs From Here right after Expand / Collapse (only while a plan is open: opens the diff
@@ -295,8 +308,8 @@ files it reads and writes through `VizArchitect.Core`.
   error box.
 - **Menu items have shortcuts** using the platform's command key (Ctrl on Windows and Linux,
   Cmd on macOS): New system (N), Open… (O), Save (S), Edit System Code Location (Shift+L), Refresh All Code (R), Fit to View (0), Reset Layout (L), New Tab (T), Close Tab (W, or Ctrl+F4), Add New Window
-  (Shift+N), Close Window (Shift+W). Expand / Collapse is Ctrl+E (Cmd+E), Hide is Ctrl+H (Cmd+H) and Open in Editor is Ctrl+G
-  (Cmd+G) on the map, shown in the box menu. Cut is Ctrl+X (Cmd+X), Paste is Ctrl+V (Cmd+V) and
+  (Shift+N), Close Window (Shift+W). Expand / Collapse is Ctrl+E (Cmd+E), Hide is Ctrl+H (Cmd+H), Open in Editor is Ctrl+G
+  (Cmd+G) and Move to Component… is Ctrl+M (Cmd+M) on the map, shown in the box menu. Cut is Ctrl+X (Cmd+X), Paste is Ctrl+V (Cmd+V) and
   clearing the cut is Esc; they're bound on the map canvas itself, so they work only while the map
   has focus and text boxes keep their own. The menu shows them, and each runs
   through a window key binding bound to its menu item's command, so it's greyed out when the
@@ -311,7 +324,7 @@ files it reads and writes through `VizArchitect.Core`.
 - **Dialogs that ask for the same fields share one window.** New system, Edit system, Add
   component and Edit component use the ID / name / description dialog. Rename component and Rename
   build unit use the ID / name dialog. Add and Edit build unit use the build unit dialog (ID, name,
-  description, code path); Edit Code uses the code path dialog. Each has its own title and view
+  description, code path, and Edit's component picker, with or without a plan); Edit Code uses the code path dialog. Each has its own title and view
   model.
 - **Only one app edits a system at a time.** While another app (the command-line app, or another
   desktop) holds the system's edit lock, the app is read only: every command that would change
