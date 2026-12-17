@@ -176,24 +176,42 @@
                    HorizontalAlignment="Center"
                    Margin="0,0,0,8"
                    FontSize="18" />
-        <TextBlock x:Name="ProgressBuildUnitText"
-                   Text="{Binding GenerationProgress.BuildUnitText}"
+        <TextBlock x:Name="ProgressOverallText"
+                   Text="{Binding GenerationProgress.OverallText}"
                    HorizontalAlignment="Center"
                    Foreground="White"
+                   Margin="0,0,0,4"
                    FontSize="14" />
-        <TextBlock x:Name="ProgressStageText"
-                   Text="{Binding GenerationProgress.StageText}"
-                   HorizontalAlignment="Center"
-                   Foreground="White"
-                   FontSize="14" />
-        <TextBlock x:Name="ProgressMemberText"
-                   Text="{Binding GenerationProgress.MemberText}"
-                   IsVisible="{Binding GenerationProgress.HasMember}"
-                   HorizontalAlignment="Center"
-                   Foreground="White"
-                   MaxWidth="600"
-                   TextTrimming="CharacterEllipsis"
-                   FontSize="14" />
+        <ItemsControl x:Name="ProgressLines"
+                      ItemsSource="{Binding GenerationProgress.Lines}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="8" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:BuildUnitProgressLineViewModel">
+              <StackPanel Spacing="2">
+                <TextBlock Text="{Binding BuildUnitText}"
+                           HorizontalAlignment="Center"
+                           Foreground="White"
+                           FontWeight="SemiBold"
+                           FontSize="14" />
+                <TextBlock Text="{Binding StageText}"
+                           HorizontalAlignment="Center"
+                           Foreground="White"
+                           FontSize="14" />
+                <TextBlock Text="{Binding MemberText}"
+                           IsVisible="{Binding HasMember}"
+                           HorizontalAlignment="Center"
+                           Foreground="White"
+                           MaxWidth="600"
+                           TextTrimming="CharacterEllipsis"
+                           FontSize="14" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
       </StackPanel>
     </Border>
   </Panel>

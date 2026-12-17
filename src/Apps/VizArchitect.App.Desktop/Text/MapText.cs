@@ -248,8 +248,8 @@ public static class MapText
   /// <summary>Shown over the map while code is being generated.</summary>
   public const string GeneratingCode = "Generating code…";
 
-  /// <summary>The build unit being read while code generates: {0} its name, {1} its number in the run, {2} the run's total.</summary>
-  public const string GenerationBuildUnitFormat = "{0} · build unit {1} of {2}";
+  /// <summary>On the loading screen, how far the run is: {0} build units done of {1}, the run's total right then.</summary>
+  public const string GenerationDoneFormat = "{0} of {1} build units done";
 
   /// <summary>The stage while code generates, with the member reached: {0} the stage, {1} the member's number, {2} the stage's total.</summary>
   public const string GenerationMemberCountFormat = "{0} · member {1} of {2}";

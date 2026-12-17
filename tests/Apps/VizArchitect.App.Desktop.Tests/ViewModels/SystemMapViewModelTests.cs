@@ -1141,8 +1141,8 @@ public class SystemMapViewModelTests
     await map.GenerateCode(new[] { ApiRef });
 
     // Then
-    Assert.Equal("", map.GenerationProgress.BuildUnitText);
-    Assert.Equal("", map.GenerationProgress.MemberText);
+    Assert.Empty(map.GenerationProgress.Lines);
+    Assert.Equal("", map.GenerationProgress.OverallText);
   }
 
   [Fact]

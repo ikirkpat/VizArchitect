@@ -354,34 +354,38 @@ and `dotnet test tests/Apps/VizArchitect.App.Desktop.UiTests --filter "FullyQual
   - Changed: no stopgap mapping was needed, since `BuildUnitNumber` stayed. Both apps now skip
     `Finished` reports, because the CLI's stage-name lookup and the desktop's stage switch would
     otherwise throw on them. So T072 below is a guard test.
-- [ ] T061 [P] [A6] RED (unit): `GenerationProgressViewModelTests.Report_TwoBuildUnits_ShowsALineForEach`
+- [x] T061 [P] [A6] RED (unit): `GenerationProgressViewModelTests.Report_TwoBuildUnits_ShowsALineForEach`
   in `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/GenerationProgressViewModelTests.cs`.
   Fails today: the view model keeps only the latest report.
-- [ ] T062 [P] [A6] RED (unit): `GenerationProgressViewModelTests.Report_Finished_RemovesThatBuildUnitsLine`.
+- [x] T062 [P] [A6] RED (unit): `GenerationProgressViewModelTests.Report_Finished_RemovesThatBuildUnitsLine`.
   Fails today: no lines.
-- [ ] T063 [P] [A6] RED (unit): `GenerationProgressViewModelTests.Report_ShowsXOfYBuildUnitsDone`
+- [x] T063 [P] [A6] RED (unit): `GenerationProgressViewModelTests.Report_ShowsXOfYBuildUnitsDone`
   ("2 of 5 build units done"). Fails today: no `OverallText`.
-- [ ] T064 [P] [A6] RED (unit): `GenerationProgressViewModelTests.Report_ManyReportsBeforeTheUiRuns_PostsOneUpdateAndAppliesThemAll`
+- [x] T064 [P] [A6] RED (unit): `GenerationProgressViewModelTests.Report_ManyReportsBeforeTheUiRuns_PostsOneUpdateAndAppliesThemAll`
   (with the existing `QueuedSynchronizationContext` pattern: three build units' reports queued, one
   post, every line right). Fails today: only the latest report is applied.
-- [ ] T065 [P] [A6] Guard test (unit): `GenerationProgressViewModelTests.Clear_RemovesEveryLineAndTheOverallText`.
+- [x] T065 [P] [A6] Guard test (unit): `GenerationProgressViewModelTests.Clear_RemovesEveryLineAndTheOverallText`.
   Today's `Clear` passes on today's fields; extend the assertion once lines exist (6.4).
-- [ ] T066 [A6] GREEN: rework `src/Apps/VizArchitect.App.Desktop/ViewModels/GenerationProgressViewModel.cs`.
+- [x] T066 [A6] GREEN: rework `src/Apps/VizArchitect.App.Desktop/ViewModels/GenerationProgressViewModel.cs`.
   It keeps the reports received since the last UI post. On post, it applies them to an
   `ObservableCollection<BuildUnitProgressLineViewModel>` keyed by `BuildUnit` (adding a line on
   first sight and removing it on `Finished`), and sets `OverallText`. Add
   `src/Apps/VizArchitect.App.Desktop/ViewModels/BuildUnitProgressLineViewModel.cs` (`BuildUnitText`,
   `StageText`, `MemberText`, `HasMember`), and the texts ("{0} of {1} build units done") in
   `src/Apps/VizArchitect.App.Desktop/Text/MapText.cs`.
-- [ ] T067 [A6] REFACTOR: move per-line text building from the view model into
+- [x] T067 [A6] REFACTOR: move per-line text building from the view model into
   `BuildUnitProgressLineViewModel`; re-run `GenerationProgressViewModelTests`.
-- [ ] T068 [A6] RED (headless UI): `GenerateCodeTests.RefreshAll_WhileTwoBuildUnitsAreRead_ShowsALineForEachAndTheDoneCount`
+- [x] T068 [A6] RED (headless UI): `GenerateCodeTests.RefreshAll_WhileTwoBuildUnitsAreRead_ShowsALineForEachAndTheDoneCount`
   in `tests/Apps/VizArchitect.App.Desktop.UiTests/GenerateCodeTests.cs` (`FakeOpenSystem` reports
   for two build units and holds the run open). Fails today: the loading screen shows one build unit.
-- [ ] T069 [A6] GREEN: in `src/Apps/VizArchitect.App.Desktop/Views/SystemMapView.axaml`, under
+  - Changed: named `GenerateCode_WhileTwoBuildUnitsAreRead_ShowsALineForEachAndTheDoneCount`. The
+    fake's `RefreshAllCode` can't be held open, so the test uses Generate Code with two reports and
+    the fake's gate. It shows the same loading screen. The existing overlay test now finds the
+    texts on the screen, since the lines' controls are made from a template and have no names.
+- [x] T069 [A6] GREEN: in `src/Apps/VizArchitect.App.Desktop/Views/SystemMapView.axaml`, under
   "Generating code…", show `OverallText`, then an `ItemsControl` over `Lines` (each line: build unit,
   stage, and member when `HasMember`).
-- [ ] T070 [A6] REFACTOR: tidy the XAML (reuse the existing loading screen styles); re-run
+- [x] T070 [A6] REFACTOR: tidy the XAML (reuse the existing loading screen styles); re-run
   `GenerateCodeTests`.
 
 ## Phase 9: A7 — The CLI's limit option and log (flow `parallel-and-log.md`; breakdown 3.1.3, 7, 7.1–7.4)

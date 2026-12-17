@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Fakes;
@@ -76,20 +77,65 @@ public class GenerateCodeTests
     // When
     Task run = viewModel.Map!.GenerateCode(new[] { new BuildUnitRef(OrdersId, ApiId) });
     Dispatcher.UIThread.RunJobs();
-    string buildUnitShown = mapView.FindControl<TextBlock>(SystemMapView.ProgressBuildUnitTextName)!.Text!;
-    string stageShown = mapView.FindControl<TextBlock>(SystemMapView.ProgressStageTextName)!.Text!;
-    TextBlock member = mapView.FindControl<TextBlock>(SystemMapView.ProgressMemberTextName)!;
-    string memberShown = member.Text!;
-    bool isMemberShown = member.IsVisible;
+    List<string?> shown = OverlayTextsOf(mapView);
     openSystem.GenerateGate.SetResult();
     Dispatcher.UIThread.RunJobs();
     await run;
 
     // Then
-    Assert.Equal("Orders API · build unit 1 of 2", buildUnitShown);
-    Assert.Equal("Reading method flows · member 3 of 8", stageShown);
-    Assert.Equal("Service.Place", memberShown);
-    Assert.True(isMemberShown);
+    Assert.Contains("Orders API", shown);
+    Assert.Contains("Reading method flows · member 3 of 8", shown);
+    Assert.Contains("Service.Place", shown);
+  }
+
+  [AvaloniaFact]
+  public async Task GenerateCode_WhileTwoBuildUnitsAreRead_ShowsALineForEachAndTheDoneCount()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    MainWindowViewModel viewModel = TestWindows.NewPrimary(dialogs, sessions);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    await StartSystemInOrdersWithItsApi(window, viewModel, dialogs);
+    FakeOpenSystem openSystem = sessions.Created[0];
+    openSystem.GenerateGate = new TaskCompletionSource();
+
+    openSystem.GenerateReports = new[]
+    {
+      new GenerationProgressDto("Orders API", 1, 1, 3, GenerationStage.ReadingMembers, "Service.Place", 3, 8),
+      new GenerationProgressDto("Orders.Core", 2, 1, 3, GenerationStage.LoadingProject, null, 0, 0),
+    };
+
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+
+    // When
+    Task run = viewModel.Map!.GenerateCode(new[] { new BuildUnitRef(OrdersId, ApiId) });
+    Dispatcher.UIThread.RunJobs();
+    List<string?> shown = OverlayTextsOf(mapView);
+    string overall = mapView.FindControl<TextBlock>(SystemMapView.ProgressOverallTextName)!.Text!;
+    openSystem.GenerateGate.SetResult();
+    Dispatcher.UIThread.RunJobs();
+    await run;
+
+    // Then
+    Assert.Equal("1 of 3 build units done", overall);
+    Assert.Contains("Orders API", shown);
+    Assert.Contains("Service.Place", shown);
+    Assert.Contains("Orders.Core", shown);
+    Assert.Contains("Loading project…", shown);
+  }
+
+  // Every text shown on the busy overlay right now, after laying the window out.
+  private static List<string?> OverlayTextsOf(SystemMapView mapView)
+  {
+    Border overlay = mapView.FindControl<Border>(SystemMapView.BusyOverlayName)!;
+    overlay.UpdateLayout();
+    return overlay.GetVisualDescendants()
+      .OfType<TextBlock>()
+      .Where(text => text.IsEffectivelyVisible)
+      .Select(text => text.Text)
+      .ToList();
   }
 
   private static async Task StartSystemInOrdersWithItsApi(
