@@ -1,4 +1,4 @@
-import { writeProblem, writeProgress, writeResult } from "./output";
+import { writeProblem, writeProgress, writeProjectsFound, writeResult } from "./output";
 import { loadProject } from "./projectLoader";
 import { readProject } from "./projectReader";
 
@@ -10,7 +10,7 @@ function run(codePath: string): void {
     return;
   }
 
-  const result = readProject(loaded.project, writeProgress);
+  const result = readProject(loaded.project, writeProgress, writeProjectsFound);
   writeResult(result);
 }
 

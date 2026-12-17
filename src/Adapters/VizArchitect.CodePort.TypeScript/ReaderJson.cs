@@ -6,7 +6,11 @@ namespace VizArchitect.CodePort.TypeScript;
 // as written and then turned into the port's record by ReaderOutput.
 
 /// <summary>One line of the reader's output: exactly one of its parts is set.</summary>
-internal sealed record ReaderLineJson(ProgressJson? Progress, ResultJson? Result, string? Problem);
+internal sealed record ReaderLineJson(
+  ProgressJson? Progress,
+  ResultJson? Result,
+  string? Problem,
+  IReadOnlyList<string>? Projects = null);
 
 /// <summary>One progress report.</summary>
 internal sealed record ProgressJson(GenerationStage Stage, string? MemberName, int MemberNumber, int MemberTotal);

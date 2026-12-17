@@ -227,21 +227,33 @@ plus the two adapter integration filters below.
 - [x] T038 [A3] REFACTOR: share the owner lookup between `ExistingOrPlanned` and `OnProjectsFound`
   (one private method answering "which build unit, if any, and does it need a read"). Re-run
   `CodeGenerationTests`.
-- [ ] T039 [P] [A3] RED (integration): `CSharpCodeAdapterTests.Read_ProjectWithAReference_ReportsProjectsFoundBeforeReadingMembers`
+- [x] T039 [P] [A3] RED (integration): `CSharpCodeAdapterTests.Read_ProjectWithAReference_ReportsProjectsFoundBeforeReadingMembers`
   in `tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests/CSharpCodeAdapterTests.cs` (using
   its `RecordingProgress`; the projects-found report comes before the first `ReadingMembers` report
   and matches the result's `ProjectReferences`). Fails today: the adapter never sends it.
-- [ ] T040 [P] [A3] RED (integration): `TypeScriptCodeAdapterTests.Read_ProjectWithAReference_ReportsProjectsFoundBeforeReadingMembers`
+- [x] T040 [P] [A3] RED (integration): `TypeScriptCodeAdapterTests.Read_ProjectWithAReference_ReportsProjectsFoundBeforeReadingMembers`
   in `tests/Adapters/VizArchitect.CodePort.TypeScript.IntegrationTests/TypeScriptCodeAdapterTests.cs`.
   Fails today: the reader writes no `projects` line.
-- [ ] T041 [A3] GREEN (C#): report `CodeReadProgress.ProjectsFound` right after `OpenProjectAsync`
+  - Note: this test, like the 4 `TypeScriptLinksTests` noted under T001, can't pass in this repo
+    yet. The sample's `Workspace/packages/ui` folder was never committed: the root `.gitignore`
+    line `**/[Pp]ackages/*` (a Visual Studio rule) ignores it, so the reader stops with a "not
+    installed" problem. Checked by hand instead: on a copy with `packages/ui` rebuilt, the reader's
+    first line is `{"projects":[…libs/util, …packages/ui, …shared]}`, before Reading members, and
+    it matches the result's `projectReferences`.
+- [x] T041 [A3] GREEN (C#): report `CodeReadProgress.ProjectsFound` right after `OpenProjectAsync`
   in `src/Adapters/VizArchitect.CodePort.Net/ProjectLoader.cs` / `CSharpCodeAdapter.cs`, from the
   loaded project's references (the same paths `TargetResolver.ProjectReferences` gives).
-- [ ] T042 [A3] GREEN (TypeScript): write a `{"kind":"projects","paths":[…]}` line after loading in
+- [x] T042 [A3] GREEN (TypeScript): write a `{"kind":"projects","paths":[…]}` line after loading in
   `src/Adapters/VizArchitect.CodePort.TypeScript/reader/src/projectLoader.ts` (with its type in
   `reader/src/output.ts`), and turn it into `ProjectsFound` in
   `src/Adapters/VizArchitect.CodePort.TypeScript/ReaderOutput.cs`. Rebuild the reader (npm build).
-- [ ] T043 [A3] REFACTOR: tidy both adapters' new code; re-run both adapter integration suites.
+  - Changed: the reader sends the line from `projectReader.ts`, through a callback `main.ts`
+    passes in (only `main.ts` writes output), right after it notes the projects from the tsconfig
+    references and imports. That's before Reading members. The TypeScript reader finds some links
+    only while resolving calls, so the line holds the projects known by then. `CodeReadProgress`'s
+    doc says so, and the result still holds them all. Both adapters send the report only when
+    there's at least one project.
+- [x] T043 [A3] REFACTOR: tidy both adapters' new code; re-run both adapter integration suites.
 
 ## Phase 6: A4 — A run that goes wrong partway (flow `failures.md`; breakdown 8.1, 8.3)
 

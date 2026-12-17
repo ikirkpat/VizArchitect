@@ -12,8 +12,9 @@ namespace VizArchitect.CodePort;
 /// <param name="MemberNumber">The member's 1-based number in the stage; 0 when a stage starts.</param>
 /// <param name="MemberTotal">How many members the stage goes through; 0 for a stage with no members.</param>
 /// <param name="ProjectPaths">
-/// The full paths of the projects the code references, the same ones the result's
-/// <see cref="CodeReadResult.ProjectReferences"/> will hold; null except on a projects-found report.
+/// The full paths of the projects the code references, as far as the adapter knows them while the
+/// project loads; the result's <see cref="CodeReadResult.ProjectReferences"/> holds them all. Null
+/// except on a projects-found report.
 /// </param>
 public sealed record CodeReadProgress(
   GenerationStage Stage,

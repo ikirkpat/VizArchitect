@@ -24,14 +24,16 @@ internal sealed class ProjectLoader
   };
 
   /// <summary>
-  /// Opens the project and its referenced projects, and compiles it in memory.
+  /// Opens the project and its referenced projects, and compiles it in memory. As soon as the
+  /// project is open, reports the projects it references, if any.
   /// </summary>
-  public async Task<LoadedProject> Load(string projectFilePath)
+  public async Task<LoadedProject> Load(string projectFilePath, IProgress<CodeReadProgress> progress)
   {
     using MSBuildWorkspace workspace = MSBuildWorkspace.Create(KeepWarningsAsWarnings);
     try
     {
       Project project = await workspace.OpenProjectAsync(projectFilePath);
+      ReportProjectsFound(project, progress);
       string? failure = FirstFailure(workspace, projectFilePath);
       if (failure is not null && DidNotReachCompiling(project))
       {
@@ -53,6 +55,18 @@ internal sealed class ProjectLoader
     {
       return LoadedProject.WithProblem(exception.Message);
     }
+  }
+
+  private static void ReportProjectsFound(Project project, IProgress<CodeReadProgress> progress)
+  {
+    IReadOnlyList<string> references = TargetResolver.ProjectReferencesOf(project);
+    if (references.Count == 0)
+    {
+      return;
+    }
+
+    CodeReadProgress found = CodeReadProgress.ProjectsFound(references);
+    progress.Report(found);
   }
 
   // The workspace reports MSBuild's warnings about a project as failures too, so a failure only

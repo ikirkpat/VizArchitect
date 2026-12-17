@@ -161,6 +161,25 @@ public class TypeScriptCodeAdapterTests
   }
 
   [Fact]
+  public async Task Read_ProjectWithAReference_ReportsProjectsFoundBeforeReadingMembers()
+  {
+    // Given
+    TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
+    RecordingProgress<CodeReadProgress> progress = new RecordingProgress<CodeReadProgress>();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("Workspace/apps/web"), progress, CancellationToken.None);
+
+    // Then
+    List<CodeReadProgress> reports = progress.Reports.ToList();
+    int foundAt = reports.FindIndex(report => report.ProjectPaths is not null);
+    int readingMembersAt = reports.FindIndex(report => report.Stage == GenerationStage.ReadingMembers);
+    Assert.InRange(foundAt, 0, readingMembersAt - 1);
+    Assert.NotEmpty(reports[foundAt].ProjectPaths!);
+    Assert.Subset(result.ProjectReferences.ToHashSet(), reports[foundAt].ProjectPaths!.ToHashSet());
+  }
+
+  [Fact]
   public async Task Read_Basic_ReportsEachStageInOrder()
   {
     // Given

@@ -50,7 +50,7 @@ public sealed class CSharpCodeAdapter : ICodeAdapter
       return CodeReadResult.WithProblem(problem);
     }
 
-    LoadedProject loaded = await loader.Load(projectFilePath);
+    LoadedProject loaded = await loader.Load(projectFilePath, progress);
     if (loaded.Problem is not null)
     {
       string fileName = Path.GetFileName(projectFilePath);

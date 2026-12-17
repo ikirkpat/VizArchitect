@@ -478,6 +478,23 @@ public class CSharpCodeAdapterTests
   }
 
   [Fact]
+  public async Task Read_ProjectWithAReference_ReportsProjectsFoundBeforeReadingMembers()
+  {
+    // Given
+    CSharpCodeAdapter adapter = new CSharpCodeAdapter();
+    RecordingProgress<CodeReadProgress> progress = new RecordingProgress<CodeReadProgress>();
+
+    // When
+    CodeReadResult result = await adapter.Read(samples.PathOf("ProjectReferences/App/App.csproj"), progress, CancellationToken.None);
+
+    // Then
+    int foundAt = progress.Reports.ToList().FindIndex(report => report.ProjectPaths is not null);
+    int readingMembersAt = progress.Reports.ToList().FindIndex(report => report.Stage == GenerationStage.ReadingMembers);
+    Assert.InRange(foundAt, 0, readingMembersAt - 1);
+    Assert.Equal(result.ProjectReferences, progress.Reports[foundAt].ProjectPaths);
+  }
+
+  [Fact]
   public async Task Read_ProjectReference_ListsItsPathAndTargetsIt()
   {
     // Given

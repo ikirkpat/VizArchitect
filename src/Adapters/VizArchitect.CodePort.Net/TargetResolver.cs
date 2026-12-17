@@ -73,7 +73,12 @@ internal sealed class TargetResolver
   /// <summary>
   /// The full paths of the projects the project read references.
   /// </summary>
-  public IReadOnlyList<string> ProjectReferences()
+  public IReadOnlyList<string> ProjectReferences() => ProjectReferencesOf(project);
+
+  /// <summary>
+  /// The full paths of the projects a loaded project references.
+  /// </summary>
+  public static IReadOnlyList<string> ProjectReferencesOf(Project project)
   {
     return project.ProjectReferences
       .Select(reference => project.Solution.GetProject(reference.ProjectId)?.FilePath)

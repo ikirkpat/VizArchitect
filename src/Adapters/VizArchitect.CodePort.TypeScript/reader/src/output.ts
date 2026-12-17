@@ -104,6 +104,11 @@ export function writeProgress(progress: ProgressJson): void {
   writeLine({ progress: progress });
 }
 
+/** Writes the projects line: the full paths of the linked projects known before reading starts. */
+export function writeProjectsFound(projectPaths: string[]): void {
+  writeLine({ projects: projectPaths });
+}
+
 /** Writes the result line, the last line of a read that worked. */
 export function writeResult(result: ResultJson): void {
   writeLine({ result: result });
