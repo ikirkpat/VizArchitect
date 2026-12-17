@@ -695,7 +695,9 @@ public class CodeGenerationTests
 
   private static CodeGeneration NewGeneration(FakeCodeAdapter adapter)
   {
-    return new CodeGeneration(new ICodeAdapter[] { adapter }, () => Now);
+    ICodeAdapter[] adapters = new ICodeAdapter[] { adapter };
+    TaskCodeReads reads = new TaskCodeReads(adapters);
+    return new CodeGeneration(adapters, reads, new FixedGenerationSettings(), () => Now);
   }
 
   [Fact]

@@ -1,6 +1,7 @@
 using VizArchitect.CodePort;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.Editing;
+using VizArchitect.Core.Settings;
 using VizArchitect.Core.Systems;
 using VizArchitect.Domain.Common;
 
@@ -26,17 +27,26 @@ public sealed class CodeGeneration
   /// <summary>Why a build unit whose adapter isn't installed can't be generated: {0} is its ID.</summary>
   public const string UnknownAdapterProblemFormat = "The language adapter \"{0}\" isn't available.";
 
+  /// <summary>Why a build unit whose read failed unexpectedly has no new code: {0} is the error's message.</summary>
+  public const string ReadFailedProblemFormat = "Reading this build unit's code failed: {0}";
+
   private readonly IReadOnlyList<ICodeAdapter> adapters;
+  private readonly ICodeReads reads;
+  private readonly IGenerationSettings settings;
   private readonly Func<DateTimeOffset> now;
 
   /// <summary>
   /// Creates the generator.
   /// </summary>
   /// <param name="adapters">Every registered language adapter.</param>
+  /// <param name="reads">Reads each build unit's code, apart from the run.</param>
+  /// <param name="settings">This machine's generation settings: how many build units are read at once.</param>
   /// <param name="now">Gives the time a run reads the code.</param>
-  public CodeGeneration(IReadOnlyList<ICodeAdapter> adapters, Func<DateTimeOffset> now)
+  public CodeGeneration(IReadOnlyList<ICodeAdapter> adapters, ICodeReads reads, IGenerationSettings settings, Func<DateTimeOffset> now)
   {
     this.adapters = adapters;
+    this.reads = reads;
+    this.settings = settings;
     this.now = now;
   }
 
@@ -87,7 +97,7 @@ public sealed class CodeGeneration
     openSystem.Writes.Run(openSystem.BeginGenerating);
     try
     {
-      GenerationRun run = new GenerationRun(openSystem, adapters, now(), progress);
+      GenerationRun run = new GenerationRun(openSystem, adapters, reads, now(), progress);
       await run.ReadAll(requested).ConfigureAwait(false);
       openSystem.Writes.Run(() => run.Apply(isRefreshAll));
     }

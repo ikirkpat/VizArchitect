@@ -5,7 +5,7 @@ namespace VizArchitect.Core.Tests.Fakes;
 
 /// <summary>
 /// A language adapter that hands back scripted results per project path, and records every path
-/// it read.
+/// it read. Safe for several reads at once.
 /// </summary>
 public sealed class FakeCodeAdapter : ICodeAdapter
 {
@@ -18,6 +18,7 @@ public sealed class FakeCodeAdapter : ICodeAdapter
   private readonly Dictionary<string, IReadOnlyList<CodeReadProgress>> progressByPath =
     new Dictionary<string, IReadOnlyList<CodeReadProgress>>();
   private readonly List<string> readPaths = new List<string>();
+  private readonly object readsLock = new object();
   private readonly Dictionary<string, string> projectsByPath = new Dictionary<string, string>();
 
   /// <summary>Makes an adapter with the given id and natural grouping, or the C# defaults.</summary>
@@ -39,8 +40,23 @@ public sealed class FakeCodeAdapter : ICodeAdapter
 
   public CodeGrouping NaturalGrouping { get; }
 
-  /// <summary>Every path read, in order.</summary>
-  public IReadOnlyList<string> ReadPaths => readPaths;
+  /// <summary>Every path read, in the order the reads started.</summary>
+  public IReadOnlyList<string> ReadPaths
+  {
+    get
+    {
+      lock (readsLock)
+      {
+        return readPaths.ToList();
+      }
+    }
+  }
+
+  /// <summary>When set, every read throws it instead of answering.</summary>
+  public Exception? Failure { get; set; }
+
+  /// <summary>When set, each read blocks its thread until it's set, before doing anything else.</summary>
+  public ManualResetEventSlim? Blocker { get; set; }
 
   /// <summary>When set, each read waits for it before answering.</summary>
   public TaskCompletionSource? Gate { get; set; }
@@ -64,7 +80,17 @@ public sealed class FakeCodeAdapter : ICodeAdapter
 
   public async Task<CodeReadResult> Read(string projectFilePath, IProgress<CodeReadProgress> progress, CancellationToken cancel)
   {
-    readPaths.Add(projectFilePath);
+    Blocker?.Wait();
+    lock (readsLock)
+    {
+      readPaths.Add(projectFilePath);
+    }
+
+    if (Failure is not null)
+    {
+      throw Failure;
+    }
+
     if (progressByPath.TryGetValue(projectFilePath, out IReadOnlyList<CodeReadProgress>? reports))
     {
       foreach (CodeReadProgress report in reports)

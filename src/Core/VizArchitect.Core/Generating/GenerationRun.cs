@@ -15,6 +15,7 @@ internal sealed class GenerationRun
 {
   private readonly OpenSystem openSystem;
   private readonly IReadOnlyList<ICodeAdapter> adapters;
+  private readonly ICodeReads reads;
   private readonly DateTimeOffset generatedAt;
   private readonly IProgress<GenerationProgressDto> progress;
   private readonly Queue<WorkItem> queue = new Queue<WorkItem>();
@@ -27,11 +28,13 @@ internal sealed class GenerationRun
   public GenerationRun(
     OpenSystem openSystem,
     IReadOnlyList<ICodeAdapter> adapters,
+    ICodeReads reads,
     DateTimeOffset generatedAt,
     IProgress<GenerationProgressDto> progress)
   {
     this.openSystem = openSystem;
     this.adapters = adapters;
+    this.reads = reads;
     this.generatedAt = generatedAt;
     this.progress = progress;
   }
@@ -77,10 +80,9 @@ internal sealed class GenerationRun
       return ReadOutcome.Failed(item.Key.ComponentId, item.Key.Id, problem);
     }
 
-    ICodeAdapter adapter = adapters.Single(candidate => candidate.Id == item.LanguageAdapterId);
     string fullPath = FullPathOf(item.CodePath!);
     BuildUnitProgress buildUnitProgress = ProgressFor(item);
-    CodeReadResult result = await adapter.Read(fullPath, buildUnitProgress, CancellationToken.None);
+    CodeReadResult result = await reads.Read(item.LanguageAdapterId!, fullPath, buildUnitProgress, CancellationToken.None);
     if (result.Problem is not null)
     {
       return ReadOutcome.Failed(item.Key.ComponentId, item.Key.Id, result.Problem);

@@ -70,24 +70,27 @@ through it. The token isn't used yet, so this changes no behavior.
 throws becomes that read's problem (BC6, narrowed).
 **Test on its own:** `dotnet test tests/Core/VizArchitect.Core.Tests --filter "FullyQualifiedName~TaskCodeReadsTests"`.
 
-- [ ] T006 [A1] Add the port `src/Core/VizArchitect.Core/Generating/ICodeReads.cs`:
+- [x] T006 [A1] Add the port `src/Core/VizArchitect.Core/Generating/ICodeReads.cs`:
   `Task<CodeReadResult> Read(ItemId adapterId, string fullPath, IProgress<CodeReadProgress> progress, CancellationToken cancel)`
   (no behavior, so no test).
-- [ ] T007 [P] [A1] RED (unit): `TaskCodeReadsTests.Read_AdapterAnswers_ReturnsItsResult` in
+- [x] T007 [P] [A1] RED (unit): `TaskCodeReadsTests.Read_AdapterAnswers_ReturnsItsResult` in
   `tests/Core/VizArchitect.Core.Tests/Generating/TaskCodeReadsTests.cs`, using `FakeCodeAdapter`.
   Fails today: `TaskCodeReads` doesn't exist.
-- [ ] T008 [P] [A1] RED (unit): `TaskCodeReadsTests.Read_AdapterThrows_ReturnsAProblemNamingTheError`
+- [x] T008 [P] [A1] RED (unit): `TaskCodeReadsTests.Read_AdapterThrows_ReturnsAProblemNamingTheError`
   (the fake throws `InvalidOperationException("boom")`; the result's `Problem` holds "boom" and the
   "Reading this build unit's code failed" text). Fails today: no class, and today the exception
   escapes the run.
-- [ ] T009 [P] [A1] RED (unit): `TaskCodeReadsTests.Read_RunsOffTheCallingThread` (the fake records
+- [x] T009 [P] [A1] RED (unit): `TaskCodeReadsTests.Read_RunsOffTheCallingThread` (the fake records
   `Environment.CurrentManagedThreadId`; it differs from the test's). Fails today: no class.
-- [ ] T010 [A1] GREEN: add `src/Core/VizArchitect.Core/Generating/TaskCodeReads.cs`. It finds the adapter by ID
+  - Changed: renamed to `Read_AdapterBlocksItsThread_ReturnsToTheCallerAtOnce`. Comparing thread
+    IDs was flaky, because the pool can reuse the caller's thread once it awaits. The test now
+    blocks the adapter's thread and checks that `Read` still returns to the caller.
+- [x] T010 [A1] GREEN: add `src/Core/VizArchitect.Core/Generating/TaskCodeReads.cs`. It finds the adapter by ID
   and runs `Task.Run(() => adapter.Read(fullPath, progress, cancel), cancel)`. It catches any
   exception except `OperationCanceledException` into `CodeReadResult.WithProblem`, using a new
   `CodeGeneration.ReadFailedProblemFormat` ("Reading this build unit's code failed: {0}") in
   `CodeGeneration.cs`.
-- [ ] T011 [A1] REFACTOR: tidy `TaskCodeReads` (names, doc comments per `docs/conventions/csharp-code-style.md`);
+- [x] T011 [A1] REFACTOR: tidy `TaskCodeReads` (names, doc comments per `docs/conventions/csharp-code-style.md`);
   re-run `TaskCodeReadsTests`.
 
 ## Phase 4: A2 — Start a run and read side by side (flow `start-and-read.md`; breakdown 1, 2, 3, 3.1, 3.2, 3.3, 5)
@@ -99,42 +102,48 @@ and `dotnet test tests/Core/VizArchitect.Core.IntegrationTests --filter "FullyQu
 
 ### The machine setting (3.1, 3.1.1, 3.1.2)
 
-- [ ] T012 [P] [A2] RED (integration): `JsonGenerationSettingsTests.BuildUnitsAtOnce_FileSaysThree_GivesThree`
+- [x] T012 [P] [A2] RED (integration): `JsonGenerationSettingsTests.BuildUnitsAtOnce_FileSaysThree_GivesThree`
   in `tests/Core/VizArchitect.Core.IntegrationTests/Settings/JsonGenerationSettingsTests.cs` (writes
   `{"buildUnitsAtOnce":3}` to a `TempFolder`). Fails today: no `JsonGenerationSettings`.
-- [ ] T013 [P] [A2] RED (integration): `JsonGenerationSettingsTests.BuildUnitsAtOnce_NoFile_GivesFive`.
+- [x] T013 [P] [A2] RED (integration): `JsonGenerationSettingsTests.BuildUnitsAtOnce_NoFile_GivesFive`.
   Fails today: no class.
-- [ ] T014 [P] [A2] RED (integration): `JsonGenerationSettingsTests.BuildUnitsAtOnce_BadValue_GivesFive`
+- [x] T014 [P] [A2] RED (integration): `JsonGenerationSettingsTests.BuildUnitsAtOnce_BadValue_GivesFive`
   (a theory over `0`, `-2`, `"abc"`, `2.5`, a missing property, and a file that isn't JSON). Fails
   today: no class.
-- [ ] T015 [A2] GREEN: add `src/Core/VizArchitect.Core/Settings/IGenerationSettings.cs` (`int BuildUnitsAtOnce()`)
+- [x] T015 [A2] GREEN: add `src/Core/VizArchitect.Core/Settings/IGenerationSettings.cs` (`int BuildUnitsAtOnce()`)
   and `JsonGenerationSettings.cs` (reads on each call, never throws for a missing or bad file, and
   gives 5). Add `GenerationSettingsFilePathInUse()` (`generation.json` beside the code location
   settings file) to `src/Core/VizArchitect.Core/ApiAdapters/VizArchitectCoreOptions.cs`.
-- [ ] T016 [A2] REFACTOR: line `JsonGenerationSettings` up with `JsonCodeEditorSettings` (same
+  - Changed: `BuildUnitsAtOnce()` returns `Task<int>`, like the other machine settings ports
+    (`ICodeEditorSettings`), since it reads a file. Also added an optional
+    `GenerationSettingsFilePath`, matching the other settings files.
+- [x] T016 [A2] REFACTOR: line `JsonGenerationSettings` up with `JsonCodeEditorSettings` (same
   file-reading shape), and add `FakeGenerationSettings` to `tests/Core/VizArchitect.Core.Tests/Fakes/`.
   Re-run the settings tests.
+  - Changed: instead of a test-only fake, Core has a small real `FixedGenerationSettings`
+    (`src/Core/VizArchitect.Core/Settings/`). `OpenSystemApi` needs one too, as its default when
+    no settings are passed in, so the tests below use it wherever they named `FakeGenerationSettings`.
 
 ### The read pool (3, 3.2)
 
-- [ ] T017 [P] [A2] RED (unit): `ReadPoolTests.ReadOf_MoreReadsThanTheLimit_NeverRunsMoreThanTheLimitAtOnce`
+- [x] T017 [P] [A2] RED (unit): `ReadPoolTests.ReadOf_MoreReadsThanTheLimit_NeverRunsMoreThanTheLimitAtOnce`
   in `tests/Core/VizArchitect.Core.Tests/Generating/ReadPoolTests.cs`. It uses a new
   `ControllableCodeReads` fake in `tests/Core/VizArchitect.Core.Tests/Fakes/` (each read waits on a
   `TaskCompletionSource` the test completes, and it records the most running at once): limit 2, 5
   reads, then the highest count running at once is 2. Fails today: no `ReadPool`.
-- [ ] T018 [P] [A2] RED (unit): `ReadPoolTests.ReadOf_AReadEnds_TheNextWaitingOneStarts`. Fails today: no class.
-- [ ] T019 [P] [A2] RED (unit): `ReadPoolTests.ReadOf_SameAdapterAndPathTwice_ReadsOnce` (both
+- [x] T018 [P] [A2] RED (unit): `ReadPoolTests.ReadOf_AReadEnds_TheNextWaitingOneStarts`. Fails today: no class.
+- [x] T019 [P] [A2] RED (unit): `ReadPoolTests.ReadOf_SameAdapterAndPathTwice_ReadsOnce` (both
   calls get the same task; the fake saw one read). Fails today: no class.
-- [ ] T020 [A2] GREEN: add `src/Core/VizArchitect.Core/Generating/ReadPool.cs`. It takes an
+- [x] T020 [A2] GREEN: add `src/Core/VizArchitect.Core/Generating/ReadPool.cs`. It takes an
   `ICodeReads`, a limit and the run's `CancellationToken`. It holds a `SemaphoreSlim(limit)` and a
   dictionary of reads keyed by (adapter ID, full path). `ReadOf(adapterId, fullPath, progress)` starts
   a read (it waits for a slot, then calls `ICodeReads.Read`, then frees the slot) or returns the
   existing one.
-- [ ] T021 [A2] REFACTOR: tidy `ReadPool`; re-run `ReadPoolTests`.
+- [x] T021 [A2] REFACTOR: tidy `ReadPool`; re-run `ReadPoolTests`.
 
 ### The run in today's order (3, 3.3, 5)
 
-- [ ] T022 [A2] Switch `CodeGenerationTests`' helper (`tests/Core/VizArchitect.Core.Tests/Generating/CodeGenerationTests.cs:698`)
+- [x] T022 [A2] Switch `CodeGenerationTests`' helper (`tests/Core/VizArchitect.Core.Tests/Generating/CodeGenerationTests.cs:698`)
   to build `CodeGeneration` with a `TaskCodeReads` over the fake adapters and a
   `FakeGenerationSettings` (5). Wire `CodeGeneration`'s constructor to take
   `(IReadOnlyList<ICodeAdapter> adapters, ICodeReads reads, IGenerationSettings settings, Func<DateTimeOffset> now)`,
