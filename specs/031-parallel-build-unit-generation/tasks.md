@@ -149,26 +149,26 @@ and `dotnet test tests/Core/VizArchitect.Core.IntegrationTests --filter "FullyQu
   `(IReadOnlyList<ICodeAdapter> adapters, ICodeReads reads, IGenerationSettings settings, Func<DateTimeOffset> now)`,
   with `GenerationRun` still reading one at a time through `ICodeReads`. No behavior change: re-run
   `CodeGenerationTests`, and every existing test must pass.
-- [ ] T023 [P] [A2] RED (unit): `CodeGenerationTests.Run_ReadsFinishOutOfOrder_GivesTheSameResultAsInOrder`.
+- [x] T023 [P] [A2] RED (unit): `CodeGenerationTests.Run_ReadsFinishOutOfOrder_GivesTheSameResultAsInOrder`.
   With `ControllableCodeReads`, the test finishes three requested reads in reverse order. Each
   reports a never-before-seen project with the same file name, so naming adds a number. The planned
   build units' IDs and names, each build unit's code, and the packages must equal a run where reads
   finish in order. Fails today: the run awaits each read before starting the next, so the reverse
   finish never happens and the test times out. Give it a short timeout so it fails rather than hangs.
-- [ ] T024 [P] [A2] RED (unit): `CodeGenerationTests.Run_ThreeRequestedWithLimitTwo_ReadsTwoAtOnce`.
+- [x] T024 [P] [A2] RED (unit): `CodeGenerationTests.Run_ThreeRequestedWithLimitTwo_ReadsTwoAtOnce`.
   Fails today: reads are one at a time (the highest count running at once is 1).
-- [ ] T025 [P] [A2] RED (unit): `CodeGenerationTests.Run_NoLimitGiven_UsesTheMachineSetting`
+- [x] T025 [P] [A2] RED (unit): `CodeGenerationTests.Run_NoLimitGiven_UsesTheMachineSetting`
   (`FakeGenerationSettings` 3, six build units, highest count at once 3). Fails today: the setting
   isn't read.
-- [ ] T026 [P] [A2] RED (unit): `CodeGenerationTests.Run_LimitGiven_OverridesTheMachineSetting`
+- [x] T026 [P] [A2] RED (unit): `CodeGenerationTests.Run_LimitGiven_OverridesTheMachineSetting`
   (setting 5, `buildUnitsAtOnce: 1`, highest count 1, and the reads happen in request order). Fails
   today: no parameter.
-- [ ] T027 [P] [A2] RED (unit): `CodeGenerationTests.Run_LimitBelowOne_ThrowsArgumentOutOfRange`.
+- [x] T027 [P] [A2] RED (unit): `CodeGenerationTests.Run_LimitBelowOne_ThrowsArgumentOutOfRange`.
   Fails today: no parameter.
-- [ ] T028 [P] [A2] Guard test (unit): `CodeGenerationTests.Run_BuildUnitWithNoCodePath_GetsItsProblemWithoutARead`
+- [x] T028 [P] [A2] Guard test (unit): `CodeGenerationTests.Run_BuildUnitWithNoCodePath_GetsItsProblemWithoutARead`
   (the fake reads see no call for it; it gets `NoCodePathProblem`). Passes today: this guards that
   a unit that can't be read takes no slot (3.1.1).
-- [ ] T029 [A2] GREEN: rework `src/Core/VizArchitect.Core/Generating/GenerationRun.cs`.
+- [x] T029 [A2] GREEN: rework `src/Core/VizArchitect.Core/Generating/GenerationRun.cs`.
   - `ReadAll` creates a `ReadPool`, starts every queued item's read as it's queued (`StartRead`),
     then runs `MapInOrder`. `MapInOrder` dequeues in order, awaits that item's read, and maps it
     with today's `Mapped` / `OwnerOfProject` (which still enqueue chained and planned items, and so
@@ -179,14 +179,18 @@ and `dotnet test tests/Core/VizArchitect.Core.IntegrationTests --filter "FullyQu
   - Add the `int? buildUnitsAtOnce` parameter to `CodeGeneration.Run` / `RunAll` in
     `src/Core/VizArchitect.Core/Generating/CodeGeneration.cs` (null → `settings.BuildUnitsAtOnce()`;
     < 1 → `ArgumentOutOfRangeException`).
-- [ ] T030 [A2] GREEN: add `int? buildUnitsAtOnce = null` to `GenerateCode` and `RefreshAllCode` in
+  - Also: `RunAll_ReadsEveryBuildUnitWithAdapterAndPath` now checks which paths were read, not the
+    order the adapter started them, since requested reads now start side by side. The order of
+    what's kept is still request order, and T023 proves it. `ReadPool` is created in
+    `CodeGeneration.RunFor` and handed to `GenerationRun`.
+- [x] T030 [A2] GREEN: add `int? buildUnitsAtOnce = null` to `GenerateCode` and `RefreshAllCode` in
   `src/Core/VizArchitect.Core.Api/IOpenSystem.cs` and
   `src/Core/VizArchitect.Core/ApiAdapters/OpenSystemApi.cs`. Register `IGenerationSettings`
   (`JsonGenerationSettings`) and `ICodeReads` (`TaskCodeReads`) in
   `src/Core/VizArchitect.Core/ApiAdapters/ServiceCollectionExtensions.cs`, and pass them to
   `CodeGeneration`. Update `tests/Apps/VizArchitect.App.Fakes/FakeOpenSystem.cs` to the new
   signatures, recording the limit it was given.
-- [ ] T031 [A2] REFACTOR: split `GenerationRun` if it grows past what the C# code style allows
+- [x] T031 [A2] REFACTOR: split `GenerationRun` if it grows past what the C# code style allows
   (for example, move the read starting into a small partial file); keep `RunPackages` and naming
   untouched. Re-run `dotnet test tests/Core/VizArchitect.Core.Tests`.
 

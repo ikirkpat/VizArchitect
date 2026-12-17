@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using VizArchitect.Core.Api;
 using VizArchitect.CodePort;
 using VizArchitect.Core.Editing;
+using VizArchitect.Core.Generating;
 using VizArchitect.Core.Planning;
 using VizArchitect.Core.Settings;
 using VizArchitect.Core.Storage;
@@ -57,6 +58,9 @@ public static class ServiceCollectionExtensions
     services.AddSingleton<IMachineSettings, MachineSettingsApi>();
     JsonRecentPlans recentPlans = new JsonRecentPlans(options.RecentPlansFilePathInUse());
     services.AddSingleton<IRecentPlans>(recentPlans);
+    JsonGenerationSettings generationSettings = new JsonGenerationSettings(options.GenerationSettingsFilePathInUse());
+    services.AddSingleton<IGenerationSettings>(generationSettings);
+    services.AddSingleton<ICodeReads>(provider => new TaskCodeReads(provider.GetServices<ICodeAdapter>().ToList()));
     string? settingsFolderPath = Path.GetDirectoryName(options.CodeLocationSettingsFilePath);
     services.AddSingleton(provider => PortsFrom(provider, settingsFolderPath));
     services.AddSingleton(provider => SessionsFrom(provider, frontEnd));

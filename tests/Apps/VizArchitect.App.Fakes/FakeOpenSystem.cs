@@ -39,6 +39,7 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   private string? sharedPath;
   private CodeLocationSource? pickedSource;
   private readonly List<IReadOnlyList<BuildUnitRef>> generateCodeRequests = new List<IReadOnlyList<BuildUnitRef>>();
+  private readonly List<int?> generateLimits = new List<int?>();
   private readonly Dictionary<BuildUnitRef, string> codeProblems = new Dictionary<BuildUnitRef, string>();
   private readonly Dictionary<CodeScopeRef, CodeMapDto> codeMaps = new Dictionary<CodeScopeRef, CodeMapDto>();
   private readonly List<CodeMapRequest> codeMapRequests = new List<CodeMapRequest>();
@@ -302,6 +303,12 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   /// while it's going.
   /// </summary>
   public TaskCompletionSource? GenerateGate { get; set; }
+
+  /// <summary>
+  /// The build units at once each <see cref="GenerateCode"/> or <see cref="RefreshAllCode"/> call
+  /// was given, in order (null when it was left to the machine's setting).
+  /// </summary>
+  public IReadOnlyList<int?> GenerateLimits => generateLimits;
 
   /// <summary>The progress the last <see cref="GenerateCode"/> or <see cref="RefreshAllCode"/> was given.</summary>
   public IProgress<GenerationProgressDto>? LastGenerateProgress { get; private set; }
@@ -728,10 +735,11 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   /// Generates every build unit as of now (or gives it its scripted reason), and sets the last
   /// refreshed time. Raises <see cref="Changed"/> once.
   /// </summary>
-  public Task RefreshAllCode(IProgress<GenerationProgressDto> progress)
+  public Task RefreshAllCode(IProgress<GenerationProgressDto> progress, int? buildUnitsAtOnce = null)
   {
     Edit(nameof(RefreshAllCode));
     RefreshAllCount++;
+    generateLimits.Add(buildUnitsAtOnce);
     ReportTo(progress);
     List<BuildUnitRef> all = Current.Components
       .SelectMany(component => component.BuildUnits)
@@ -776,10 +784,11 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   /// Generates every requested build unit as of now, or gives it the reason scripted with
   /// <see cref="FailGenerateWith"/>. Raises <see cref="Changed"/> once.
   /// </summary>
-  public async Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits, IProgress<GenerationProgressDto> progress)
+  public async Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits, IProgress<GenerationProgressDto> progress, int? buildUnitsAtOnce = null)
   {
     Edit(nameof(GenerateCode));
     generateCodeRequests.Add(buildUnits);
+    generateLimits.Add(buildUnitsAtOnce);
     ReportTo(progress);
     IsGenerating = true;
     try

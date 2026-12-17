@@ -22,6 +22,7 @@ public class CodeGenerationTests
   private static readonly string ApiPath = FullPath("src/Orders.Api/Orders.Api.csproj");
   private static readonly string CorePath = FullPath("src/Orders.Core/Orders.Core.csproj");
   private static readonly DateTimeOffset Now = new DateTimeOffset(2026, 11, 29, 12, 0, 0, TimeSpan.Zero);
+  private static readonly TimeSpan NoMoreStartWait = TimeSpan.FromMilliseconds(200);
 
   [Fact]
   public async Task Run_ReadsTheBuildUnit_AppliesOneChange()
@@ -656,7 +657,7 @@ public class CodeGenerationTests
     await NewGeneration(adapter).RunAll(openSystem, new RecordingProgress<GenerationProgressDto>());
 
     // Then
-    Assert.Equal(new[] { ApiPath, CorePath }, adapter.ReadPaths);
+    Assert.Equal(new[] { ApiPath, CorePath }.Order(), adapter.ReadPaths.Order());
     Assert.Null(BuildUnitOf(openSystem, ItemId.Parse("docs")).Code);
     Assert.Null(BuildUnitOf(openSystem, ItemId.Parse("scripts")).Code);
   }
@@ -691,6 +692,154 @@ public class CodeGenerationTests
 
     // Then
     Assert.Null(openSystem.System.LastRefreshedAt);
+  }
+
+  [Fact]
+  public async Task Run_ReadsFinishOutOfOrder_GivesTheSameResultAsInOrder()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, "billing", "src/Billing/Billing.csproj");
+    AddBuildUnit(openSystem, OrdersId, "shipping", "src/Shipping/Shipping.csproj");
+    string billingPath = FullPath("src/Billing/Billing.csproj");
+    string shippingPath = FullPath("src/Shipping/Shipping.csproj");
+    string apiShared = FullPath("src/Orders.Api/Shared/Shared.csproj");
+    string billingShared = FullPath("src/Billing/Shared/Shared.csproj");
+    string shippingShared = FullPath("src/Shipping/Shared/Shared.csproj");
+    ControllableCodeReads reads = new ControllableCodeReads();
+    reads.AnswerAtOnce(apiShared, Result(Array.Empty<CodeNodeInfo>()));
+    reads.AnswerAtOnce(billingShared, Result(Array.Empty<CodeNodeInfo>()));
+    reads.AnswerAtOnce(shippingShared, Result(Array.Empty<CodeNodeInfo>()));
+    BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, ItemId.Parse("billing")), new BuildUnitKey(OrdersId, ItemId.Parse("shipping")) };
+
+    // When
+    Task run = NewGeneration(reads).Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>());
+    await reads.WhenStarted(3);
+    reads.Finish(shippingPath, Result(new[] { Type("T:Shipping.Box") }, projectReferences: new[] { shippingShared }));
+    reads.Finish(billingPath, Result(new[] { Type("T:Billing.Bill") }, projectReferences: new[] { billingShared }));
+    reads.Finish(ApiPath, Result(new[] { Type("T:Orders.Service") }, projectReferences: new[] { apiShared }));
+    await run;
+
+    // Then
+    Assert.Equal("src/Orders.Api/Shared/Shared.csproj", BuildUnitOf(openSystem, ItemId.Parse("shared")).CodePath!.Value);
+    Assert.Equal("src/Billing/Shared/Shared.csproj", BuildUnitOf(openSystem, ItemId.Parse("shared-2")).CodePath!.Value);
+    Assert.Equal("src/Shipping/Shared/Shared.csproj", BuildUnitOf(openSystem, ItemId.Parse("shared-3")).CodePath!.Value);
+    Assert.Equal("T:Billing.Bill", Assert.Single(BuildUnitOf(openSystem, ItemId.Parse("billing")).Code!.Nodes).Key.Value);
+  }
+
+  [Fact]
+  public async Task Run_ThreeRequestedWithLimitTwo_ReadsTwoAtOnce()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, "billing", "src/Billing/Billing.csproj");
+    AddBuildUnit(openSystem, OrdersId, "shipping", "src/Shipping/Shipping.csproj");
+    ControllableCodeReads reads = new ControllableCodeReads();
+    BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, ItemId.Parse("billing")), new BuildUnitKey(OrdersId, ItemId.Parse("shipping")) };
+
+    // When
+    Task run = NewGeneration(reads, 2).Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>());
+    await reads.WhenStarted(2);
+    await Task.Delay(NoMoreStartWait);
+    int startedBeforeAnyEnded = reads.Started.Count;
+    await FinishEachInTurn(reads, 3);
+    await run;
+
+    // Then
+    Assert.Equal(2, startedBeforeAnyEnded);
+    Assert.Equal(2, reads.MostAtOnce);
+  }
+
+  [Fact]
+  public async Task Run_NoLimitGiven_UsesTheMachineSetting()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    List<BuildUnitKey> requested = new List<BuildUnitKey> { new BuildUnitKey(OrdersId, ApiId) };
+    for (int number = 1; number <= 5; number++)
+    {
+      AddBuildUnit(openSystem, OrdersId, $"unit-{number}", $"src/Unit{number}/Unit{number}.csproj");
+      requested.Add(new BuildUnitKey(OrdersId, ItemId.Parse($"unit-{number}")));
+    }
+
+    ControllableCodeReads reads = new ControllableCodeReads();
+
+    // When
+    Task run = NewGeneration(reads, 3).Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>());
+    await FinishEachInTurn(reads, 6);
+    await run;
+
+    // Then
+    Assert.Equal(3, reads.MostAtOnce);
+  }
+
+  [Fact]
+  public async Task Run_LimitGiven_OverridesTheMachineSetting()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, "billing", "src/Billing/Billing.csproj");
+    AddBuildUnit(openSystem, OrdersId, "shipping", "src/Shipping/Shipping.csproj");
+    ControllableCodeReads reads = new ControllableCodeReads();
+    BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, ItemId.Parse("billing")), new BuildUnitKey(OrdersId, ItemId.Parse("shipping")) };
+
+    // When
+    Task run = NewGeneration(reads, 5).Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>(), 1);
+    await FinishEachInTurn(reads, 3);
+    await run;
+
+    // Then
+    Assert.Equal(1, reads.MostAtOnce);
+    Assert.Equal(new[] { ApiPath, FullPath("src/Billing/Billing.csproj"), FullPath("src/Shipping/Shipping.csproj") }, reads.Started);
+  }
+
+  [Fact]
+  public async Task Run_LimitBelowOne_ThrowsArgumentOutOfRange()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    ControllableCodeReads reads = new ControllableCodeReads();
+
+    // When / Then
+    await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+      () => NewGeneration(reads).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>(), 0));
+    Assert.Empty(reads.Started);
+    Assert.False(openSystem.IsGenerating);
+  }
+
+  [Fact]
+  public async Task Run_BuildUnitWithNoCodePath_GetsItsProblemWithoutARead()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    openSystem.System.AddBuildUnit(OrdersId, ItemId.Parse("docs"), "Docs", null, null, CSharpId);
+    ControllableCodeReads reads = new ControllableCodeReads();
+    reads.AnswerAtOnce(ApiPath, Result(Array.Empty<CodeNodeInfo>()));
+    BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, ItemId.Parse("docs")) };
+
+    // When
+    await NewGeneration(reads).Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>());
+
+    // Then
+    Assert.Equal(new[] { ApiPath }, reads.Started);
+    Assert.Equal(CodeGeneration.NoCodePathProblem, BuildUnitOf(openSystem, ItemId.Parse("docs")).Code!.CodeProblem);
+  }
+
+  private static CodeGeneration NewGeneration(ICodeReads reads, int buildUnitsAtOnce = JsonGenerationSettings.DefaultBuildUnitsAtOnce)
+  {
+    ICodeAdapter[] adapters = new ICodeAdapter[] { new FakeCodeAdapter() };
+    FixedGenerationSettings settings = new FixedGenerationSettings(buildUnitsAtOnce);
+    return new CodeGeneration(adapters, reads, settings, () => Now);
+  }
+
+  // Finishes each read, with nothing in it, in the order they start, waiting for each to start.
+  private static async Task FinishEachInTurn(ControllableCodeReads reads, int count)
+  {
+    for (int finished = 0; finished < count; finished++)
+    {
+      await reads.WhenStarted(finished + 1);
+      reads.Finish(reads.Started[finished], Result(Array.Empty<CodeNodeInfo>()));
+    }
   }
 
   private static CodeGeneration NewGeneration(FakeCodeAdapter adapter)

@@ -307,8 +307,12 @@ public interface IOpenSystem
   /// Told what the run is doing each time it starts a stage or reaches a member, on the run's
   /// background thread, in order. Its own implementation decides where it's handled.
   /// </param>
+  /// <param name="buildUnitsAtOnce">
+  /// How many build units to read at the same time: 1 or more, or null for this machine's setting.
+  /// </param>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
-  Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits, IProgress<GenerationProgressDto> progress);
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="buildUnitsAtOnce"/> is less than 1.</exception>
+  Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits, IProgress<GenerationProgressDto> progress, int? buildUnitsAtOnce = null);
 
   /// <summary>
   /// Refresh All: generates (or refreshes) every build unit that has a language adapter and a code
@@ -318,8 +322,10 @@ public interface IOpenSystem
   /// </summary>
   /// <exception cref="DomainRuleException">Code is already being generated.</exception>
   /// <param name="progress">Told what the run is doing, as for <see cref="GenerateCode"/>.</param>
+  /// <param name="buildUnitsAtOnce">How many build units to read at once, as for <see cref="GenerateCode"/>.</param>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
-  Task RefreshAllCode(IProgress<GenerationProgressDto> progress);
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="buildUnitsAtOnce"/> is less than 1.</exception>
+  Task RefreshAllCode(IProgress<GenerationProgressDto> progress, int? buildUnitsAtOnce = null);
 
   /// <summary>
   /// Removes a build unit from its component.

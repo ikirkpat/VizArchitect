@@ -57,15 +57,22 @@ public sealed class CodeGeneration
   /// <param name="openSystem">The open system to generate in.</param>
   /// <param name="requested">The build units asked for.</param>
   /// <param name="progress">Told each stage started and member reached, with the run's counts.</param>
+  /// <param name="buildUnitsAtOnce">How many build units to read at once, or null for this machine's setting.</param>
   /// <exception cref="DomainRuleException">A build unit isn't in the system, or a run is already going.</exception>
-  public async Task Run(OpenSystem openSystem, IReadOnlyList<BuildUnitKey> requested, IProgress<GenerationProgressDto> progress)
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="buildUnitsAtOnce"/> is less than 1.</exception>
+  public async Task Run(
+    OpenSystem openSystem,
+    IReadOnlyList<BuildUnitKey> requested,
+    IProgress<GenerationProgressDto> progress,
+    int? buildUnitsAtOnce = null)
   {
+    RequireAtLeastOne(buildUnitsAtOnce);
     foreach (BuildUnitKey key in requested)
     {
       RequireBuildUnit(openSystem.System, key);
     }
 
-    await RunFor(openSystem, requested, false, progress);
+    await RunFor(openSystem, requested, false, progress, buildUnitsAtOnce);
   }
 
   /// <summary>
@@ -74,30 +81,37 @@ public sealed class CodeGeneration
   /// </summary>
   /// <param name="openSystem">The open system to refresh.</param>
   /// <param name="progress">Told each stage started and member reached, with the run's counts.</param>
+  /// <param name="buildUnitsAtOnce">How many build units to read at once, or null for this machine's setting.</param>
   /// <exception cref="DomainRuleException">A run is already going.</exception>
-  public async Task RunAll(OpenSystem openSystem, IProgress<GenerationProgressDto> progress)
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="buildUnitsAtOnce"/> is less than 1.</exception>
+  public async Task RunAll(OpenSystem openSystem, IProgress<GenerationProgressDto> progress, int? buildUnitsAtOnce = null)
   {
+    RequireAtLeastOne(buildUnitsAtOnce);
     List<BuildUnitKey> readable = openSystem.System.Components
       .SelectMany(component => component.BuildUnits)
       .Where(buildUnit => buildUnit.LanguageAdapterId is not null && buildUnit.CodePath is not null)
       .Select(buildUnit => new BuildUnitKey(buildUnit.ComponentId, buildUnit.Id))
       .ToList();
 
-    await RunFor(openSystem, readable, true, progress);
+    await RunFor(openSystem, readable, true, progress, buildUnitsAtOnce);
   }
 
   private async Task RunFor(
     OpenSystem openSystem,
     IReadOnlyList<BuildUnitKey> requested,
     bool isRefreshAll,
-    IProgress<GenerationProgressDto> progress)
+    IProgress<GenerationProgressDto> progress,
+    int? buildUnitsAtOnce)
   {
+    int atOnce = buildUnitsAtOnce ?? await settings.BuildUnitsAtOnce().ConfigureAwait(false);
+
     // Reading the code is slow and changes nothing, so only marking the run and applying what it
     // read hold the open system's write gate; other writes and the heartbeat go on in between.
     openSystem.Writes.Run(openSystem.BeginGenerating);
     try
     {
-      GenerationRun run = new GenerationRun(openSystem, adapters, reads, now(), progress);
+      ReadPool pool = new ReadPool(reads, atOnce);
+      GenerationRun run = new GenerationRun(openSystem, adapters, pool, now(), progress);
       await run.ReadAll(requested).ConfigureAwait(false);
       openSystem.Writes.Run(() => run.Apply(isRefreshAll));
     }
@@ -105,6 +119,16 @@ public sealed class CodeGeneration
     {
       openSystem.Writes.Run(openSystem.EndGenerating);
     }
+  }
+
+  private static void RequireAtLeastOne(int? buildUnitsAtOnce)
+  {
+    if (buildUnitsAtOnce is null)
+    {
+      return;
+    }
+
+    ArgumentOutOfRangeException.ThrowIfLessThan(buildUnitsAtOnce.Value, 1);
   }
 
   private static void RequireBuildUnit(SoftwareSystem system, BuildUnitKey key)

@@ -10,16 +10,21 @@ namespace VizArchitect.Core.Generating;
 /// <summary>
 /// One generation run: the read queue, the build units planned along the way, and what each read
 /// gave. Reading happens here, before anything changes; <see cref="Apply"/> then makes one change.
+/// Each build unit's read starts in the pool as soon as it's queued, so several go at once, but
+/// what they read is mapped one at a time in queue order, so the result never depends on which
+/// read ends first.
 /// </summary>
 internal sealed class GenerationRun
 {
   private readonly OpenSystem openSystem;
   private readonly IReadOnlyList<ICodeAdapter> adapters;
-  private readonly ICodeReads reads;
+  private readonly ReadPool pool;
   private readonly DateTimeOffset generatedAt;
   private readonly IProgress<GenerationProgressDto> progress;
   private readonly Queue<WorkItem> queue = new Queue<WorkItem>();
   private readonly HashSet<BuildUnitKey> visited = new HashSet<BuildUnitKey>();
+  private readonly Dictionary<BuildUnitKey, Task<CodeReadResult>> startedReads = new Dictionary<BuildUnitKey, Task<CodeReadResult>>();
+  private readonly object countsLock = new object();
   private readonly List<PlannedBuildUnit> planned = new List<PlannedBuildUnit>();
   private readonly List<ReadOutcome> outcomes = new List<ReadOutcome>();
   private readonly HashSet<BuildUnitKey> chained = new HashSet<BuildUnitKey>();
@@ -28,13 +33,13 @@ internal sealed class GenerationRun
   public GenerationRun(
     OpenSystem openSystem,
     IReadOnlyList<ICodeAdapter> adapters,
-    ICodeReads reads,
+    ReadPool pool,
     DateTimeOffset generatedAt,
     IProgress<GenerationProgressDto> progress)
   {
     this.openSystem = openSystem;
     this.adapters = adapters;
-    this.reads = reads;
+    this.pool = pool;
     this.generatedAt = generatedAt;
     this.progress = progress;
   }
@@ -55,7 +60,7 @@ internal sealed class GenerationRun
     while (queue.Count > 0)
     {
       WorkItem item = queue.Dequeue();
-      ReadOutcome outcome = await Read(item);
+      ReadOutcome outcome = await OutcomeOf(item).ConfigureAwait(false);
       outcomes.Add(outcome);
     }
   }
@@ -72,7 +77,8 @@ internal sealed class GenerationRun
     openSystem.Apply(change);
   }
 
-  private async Task<ReadOutcome> Read(WorkItem item)
+  // What reading this item gave, once its read (started when it was queued) has ended.
+  private async Task<ReadOutcome> OutcomeOf(WorkItem item)
   {
     string? problem = ProblemBeforeReading(item);
     if (problem is not null)
@@ -80,9 +86,7 @@ internal sealed class GenerationRun
       return ReadOutcome.Failed(item.Key.ComponentId, item.Key.Id, problem);
     }
 
-    string fullPath = FullPathOf(item.CodePath!);
-    BuildUnitProgress buildUnitProgress = ProgressFor(item);
-    CodeReadResult result = await reads.Read(item.LanguageAdapterId!, fullPath, buildUnitProgress, CancellationToken.None);
+    CodeReadResult result = await startedReads[item.Key].ConfigureAwait(false);
     if (result.Problem is not null)
     {
       return ReadOutcome.Failed(item.Key.ComponentId, item.Key.Id, result.Problem);
@@ -91,12 +95,26 @@ internal sealed class GenerationRun
     return Mapped(item, result);
   }
 
-  // The build unit being read is counted as reached; the total is the run's right then, which
-  // rises when reading it adds build units to the queue.
-  private BuildUnitProgress ProgressFor(WorkItem item)
+  // Starts the item's read in the pool, unless it can't be read at all. Its number is its place in
+  // the queue; the total is every build unit queued right then, which rises as the run adds some.
+  private void StartRead(WorkItem item, int number)
   {
-    int number = outcomes.Count + 1;
-    return new BuildUnitProgress(progress, item.Name, number, () => outcomes.Count + 1 + queue.Count);
+    if (ProblemBeforeReading(item) is not null)
+    {
+      return;
+    }
+
+    string fullPath = FullPathOf(item.CodePath!);
+    BuildUnitProgress buildUnitProgress = new BuildUnitProgress(progress, item.Name, number, QueuedCount);
+    startedReads[item.Key] = pool.ReadOf(item.LanguageAdapterId!, fullPath, buildUnitProgress);
+  }
+
+  private int QueuedCount()
+  {
+    lock (countsLock)
+    {
+      return visited.Count;
+    }
   }
 
   private string? ProblemBeforeReading(WorkItem item)
@@ -254,10 +272,19 @@ internal sealed class GenerationRun
 
   private void Enqueue(WorkItem item)
   {
-    if (visited.Add(item.Key))
+    int number;
+    lock (countsLock)
     {
-      queue.Enqueue(item);
+      if (!visited.Add(item.Key))
+      {
+        return;
+      }
+
+      number = visited.Count;
     }
+
+    queue.Enqueue(item);
+    StartRead(item, number);
   }
 
   private string FullPathOf(CodePath codePath)
