@@ -14,7 +14,7 @@ Navigate to the latest release at https://github.com/ikirkpat/VizArchitect/relea
 
 - **Debian/Ubuntu:** download the `-linux-x64.deb` file and install it using your native package manager.
 - **Windows:** download the `-win-x64-setup.exe` file and run it. It installs for your user only, so it doesn't need admin rights. Windows may warn that the installer is from an unknown publisher, since it isn't code-signed yet; choose **More info → Run anyway**.
-- **macOS:** download the `-osx-arm64.pkg` file and open it. It installs VizArchitect in Applications and puts the `vizarchitect` command in `/usr/local/bin`. The installer isn't signed with an Apple Developer ID yet, so macOS blocks it the first time: open **System Settings → Privacy & Security**, choose **Open Anyway** next to the message about the installer, then open it again.
+- **macOS:** download the `-osx-arm64.pkg` file and open it. The installer isn't signed with an Apple Developer ID yet, so macOS blocks it the first time: open **System Settings → Privacy & Security**, choose **Open Anyway** next to the message about the installer, then open it again.
 
 ## Deterministic
 
