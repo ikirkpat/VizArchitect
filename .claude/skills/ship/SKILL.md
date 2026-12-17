@@ -1,7 +1,7 @@
 ---
 name: ship
-description: Ships a VizArchitect release. Builds the release .deb with builders/build-release-linux-x64.sh (tests included), then creates the GitHub release for its tag with the .deb attached and the README's introduction as the notes. Takes the version, such as 1.0.0-beta3; without one, it reports the latest pre-release and stable release and asks for it. Use only when the user asks to ship or release a version.
-argument-hint: "[version, e.g. 1.0.0-beta3; omit to see the latest releases]"
+description: Ships a VizArchitect release. Builds the release .deb with builders/build-release-linux-x64.sh (tests included), then creates the GitHub release for its tag with the .deb attached and the README's introduction as the notes. Takes the version, such as 1.0.0-beta3, and an optional --no-tests to skip every test; without one, it reports the latest pre-release and stable release and asks for it. Use only when the user asks to ship or release a version.
+argument-hint: "[version, e.g. 1.0.0-beta3; omit to see the latest releases] [--no-tests]"
 metadata:
   author: "MiCH Development"
 user-invocable: true
@@ -25,6 +25,9 @@ $ARGUMENTS
 
 Required: the version, in SemVer as the git tags use it, without the `v`: `1.0.0-beta3`,
 `1.0.0`. A leading `v` is dropped.
+
+Optional: `--no-tests`, to skip the test suite and the release test. Use it only when the user
+passes it.
 
 **No version given:** find the latest pre-release and the latest stable release on GitHub
 (`gh release list --json tagName,isPrerelease,isDraft,publishedAt`, newest by `publishedAt`; drafts
@@ -57,7 +60,8 @@ From the repo root:
 
 Run `./builders/build-release-linux-x64.sh <version>`. It runs the whole test suite and the
 release test, then builds the `.deb`. It takes several minutes, so run it in the background and
-wait for it to finish. Never pass `--no-tests`.
+wait for it to finish. Pass `--no-tests` before the version only if the user passed it.
+Otherwise, never pass it.
 
 When it's done, check the package file exists.
 
@@ -76,7 +80,8 @@ Creating the release publishes it. Show the user, then ask them to confirm:
 - the tag and title, `v<version>`, and the commit it will point to (`main`, with its short hash);
 - whether it's a pre-release;
 - the package file and its size;
-- the first lines of the notes.
+- the first lines of the notes;
+- that the tests were skipped, if `--no-tests` was passed.
 
 On a yes, run:
 
@@ -93,4 +98,4 @@ gh release create v<version> bld/vizarchitect-<version>-linux-x64.deb \
 ### 5. Report
 
 Give the release URL, the tag, the commit, whether it's a pre-release, the package name and size,
-and the test results from step 2.
+and the test results from step 2, or that the tests were skipped.
