@@ -161,7 +161,8 @@ Every Compact and Minimal action needs `IsOwnChange`.
 
 - [x] T063 [P] Apply `architecture/doc-changes.md` to `docs/architecture/components/vizarchitect-app-desktop/conventions.md`, `components.md`, `docs/architecture/modules/VizArchitect.Core.Api.md` and `VizArchitect.Core.md`.
 - [x] T064 [P] Run `/mich-docs-init-domain-concept "Change List View Mode" Workspace`, then apply the request's Domain changes to `docs/domain/planning/plan-change.md` and `docs/domain/workspace/map-window.md`.
-- [ ] T065 Run `mich-revise-code-style` on the change set, then the full suite `dotnet test VizArchitect.sln`.
+- [x] T065 Run `mich-revise-code-style` on the change set, then the full suite `dotnet test VizArchitect.sln`.
+  - Done: the style revision ran two rounds (9 findings fixed in round 1; round 2 found none). Full suite: every suite passes except 4 `VizArchitect.CodePort.TypeScript.IntegrationTests` tests, which need the TypeScript test fixtures' `node_modules` installed; this worktree doesn't have them, and this change touches no TypeScript adapter code.
 
 ## Dependencies
 
@@ -224,7 +225,11 @@ Test suites with a missing or `TBD` **When to use**: none.
 - [x] C4 every change to behavior is covered test-first: a RED task (or a marked guard test) before its GREEN task, and a REFACTOR task after it.
 - [x] C5 every change has a RED task in each test suite whose When to use calls for one, and every RED task names its suite.
 
-Fixed while checking: added an integration test for an older `code-editor.json` without the mode
-(C5, `Settings/` change); added headless UI tests for Compact and Minimal, since the panel shows
-something new in each (C5); added the `MapText` labels task for the three choices (C2); added a
-CLI guard so the new DTO field can't leak into its output (C4).
+Fixed while checking (when the task list was made): added an integration test for an older
+`code-editor.json` without the mode (C5, `Settings/` change); added headless UI tests for Compact
+and Minimal, since the panel shows something new in each (C5); added the `MapText` labels task for
+the three choices (C2); added a CLI guard so the new DTO field can't leak into its output (C4).
+
+Checked again after implementing: no task was added. The tasks changed along the way (T008–T010,
+T045–T048, T052–T055, T065; see their notes) still trace to the design and keep their test-first
+order, so every check still passes.
