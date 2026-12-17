@@ -12,8 +12,8 @@ VizArchitect runs on Debian/Ubuntu and Windows (x64).
 
 Navigate to the latest release at https://github.com/ikirkpat/VizArchitect/releases and open the assets drawer.
 
-- **Debian/Ubuntu:** download the `.deb` file. Install that file using your native package manager.
-- **Windows:** download the `-win-x64-setup.exe` file and run it. It installs for your user only, so it doesn't need admin rights. It adds VizArchitect to the Start menu, puts the `vizarchitect` command on your `PATH`, and opens `.vas` and `.vap` files with VizArchitect. Windows may warn that the installer is from an unknown publisher, since it isn't code-signed yet; choose **More info → Run anyway**.
+- **Debian/Ubuntu:** download the `-linux-x64.deb` file and install it using your native package manager.
+- **Windows:** download the `-win-x64-setup.exe` file and run it. It installs for your user only, so it doesn't need admin rights. Windows may warn that the installer is from an unknown publisher, since it isn't code-signed yet; choose **More info → Run anyway**.
 
 ## Deterministic
 
