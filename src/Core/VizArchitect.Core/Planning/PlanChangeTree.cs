@@ -86,7 +86,8 @@ public static class PlanChangeTree
 
     ILookup<PlanItemRef?, PlanItemRef> children = parents.ToLookup(pair => pair.Value, pair => pair.Key);
     TreeParts parts = new TreeParts(children, ownChanges, planned, actual);
-    return NodesFor(children[null], parts);
+    IEnumerable<PlanItemRef> topPlaces = children[null];
+    return NodesFor(topPlaces, parts);
   }
 
   private static List<PlanChangeNode> NodesFor(IEnumerable<PlanItemRef> places, TreeParts parts)
@@ -108,7 +109,8 @@ public static class PlanChangeTree
     string kindLabel = flaggedFields?.GetValueOrDefault(PlanFields.KindLabel) ?? KindLabelOf(place, shown);
     PlanStatusSet status = planned.StatusOf(place);
     string? what = WhatOf(place, planned, parts.Actual);
-    List<PlanChangeNode> children = NodesFor(parts.Children[place], parts);
+    IEnumerable<PlanItemRef> childPlaces = parts.Children[place];
+    List<PlanChangeNode> children = NodesFor(childPlaces, parts);
     bool isOwnChange = parts.OwnChanges.Contains(place);
     PlanItemRef? follows = FollowsOf(place, planned);
     return new PlanChangeNode(place, name, kindLabel, status, what, children, isOwnChange, follows);

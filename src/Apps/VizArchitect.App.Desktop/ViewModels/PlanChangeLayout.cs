@@ -117,7 +117,8 @@ public static class PlanChangeLayout
       return false;
     }
 
-    return CanFold(entry) && CanFold(entry.Children[0]);
+    PlanChangeDto onlyChild = entry.Children[0];
+    return CanFold(entry) && CanFold(onlyChild);
   }
 
   // A link's kind is its source's, so a link is told apart by its Link.

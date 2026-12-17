@@ -32,8 +32,9 @@ public static class PlanChangePath
     {
       PlanChangeDto entry = run[index];
       bool isLast = index == run.Count - 1;
+      string separator = SeparatorAfter(entry, isLast);
       path.Append(entry.Name);
-      path.Append(SeparatorAfter(entry, isLast));
+      path.Append(separator);
     }
 
     return path.ToString();
