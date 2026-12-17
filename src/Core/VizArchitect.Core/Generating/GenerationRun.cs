@@ -12,7 +12,9 @@ namespace VizArchitect.Core.Generating;
 /// gave. Reading happens here, before anything changes; <see cref="Apply"/> then makes one change.
 /// Each build unit's read starts in the pool as soon as it's queued, so several go at once, but
 /// what they read is mapped one at a time in queue order, so the result never depends on which
-/// read ends first.
+/// read ends first. When a read reports the projects it references, the ones this run would chain
+/// start reading straight away; nothing waits for them, so loops still finish. The run's state is
+/// shared with the read threads' reports, under one lock.
 /// </summary>
 internal sealed class GenerationRun
 {
@@ -24,7 +26,7 @@ internal sealed class GenerationRun
   private readonly Queue<WorkItem> queue = new Queue<WorkItem>();
   private readonly HashSet<BuildUnitKey> visited = new HashSet<BuildUnitKey>();
   private readonly Dictionary<BuildUnitKey, Task<CodeReadResult>> startedReads = new Dictionary<BuildUnitKey, Task<CodeReadResult>>();
-  private readonly object countsLock = new object();
+  private readonly object stateLock = new object();
   private readonly List<PlannedBuildUnit> planned = new List<PlannedBuildUnit>();
   private readonly List<ReadOutcome> outcomes = new List<ReadOutcome>();
   private readonly HashSet<BuildUnitKey> chained = new HashSet<BuildUnitKey>();
@@ -57,11 +59,12 @@ internal sealed class GenerationRun
       Enqueue(WorkItemOf(buildUnit));
     }
 
-    while (queue.Count > 0)
+    WorkItem? item = NextQueued();
+    while (item is not null)
     {
-      WorkItem item = queue.Dequeue();
       ReadOutcome outcome = await OutcomeOf(item).ConfigureAwait(false);
       outcomes.Add(outcome);
+      item = NextQueued();
     }
   }
 
@@ -75,6 +78,19 @@ internal sealed class GenerationRun
     GenerateCodeChange change = new GenerateCodeChange(planned, outcomes, packages.All(), generatedAt, isRefreshAll);
     openSystem.MarkNew(chained);
     openSystem.Apply(change);
+  }
+
+  private WorkItem? NextQueued()
+  {
+    lock (stateLock)
+    {
+      if (queue.Count == 0)
+      {
+        return null;
+      }
+
+      return queue.Dequeue();
+    }
   }
 
   // What reading this item gave, once its read (started when it was queued) has ended.
@@ -92,7 +108,10 @@ internal sealed class GenerationRun
       return ReadOutcome.Failed(item.Key.ComponentId, item.Key.Id, result.Problem);
     }
 
-    return Mapped(item, result);
+    lock (stateLock)
+    {
+      return Mapped(item, result);
+    }
   }
 
   // Starts the item's read in the pool, unless it can't be read at all. Its number is its place in
@@ -104,17 +123,75 @@ internal sealed class GenerationRun
       return;
     }
 
-    string fullPath = FullPathOf(item.CodePath!);
-    BuildUnitProgress buildUnitProgress = new BuildUnitProgress(progress, item.Name, number, QueuedCount);
-    startedReads[item.Key] = pool.ReadOf(item.LanguageAdapterId!, fullPath, buildUnitProgress);
+    startedReads[item.Key] = ReadOf(item.LanguageAdapterId!, item.CodePath!, item.Name, number);
+  }
+
+  // The pool's read of this project, started now if it wasn't already.
+  private Task<CodeReadResult> ReadOf(ItemId adapterId, CodePath codePath, string name, int number)
+  {
+    string fullPath = FullPathOf(codePath);
+
+    BuildUnitProgress buildUnitProgress = new BuildUnitProgress(
+      progress,
+      name,
+      number,
+      QueuedCount,
+      projectPaths => OnProjectsFound(adapterId, projectPaths));
+
+    return pool.ReadOf(adapterId, fullPath, buildUnitProgress);
   }
 
   private int QueuedCount()
   {
-    lock (countsLock)
+    lock (stateLock)
     {
       return visited.Count;
     }
+  }
+
+  // A read found the projects its code references: start reading each one this run will chain,
+  // so it's going by the time the mapping reaches it. Nothing is planned or queued here; the
+  // mapping still does that, in queue order.
+  private void OnProjectsFound(ItemId finderAdapterId, IReadOnlyList<string> projectPaths)
+  {
+    lock (stateLock)
+    {
+      foreach (string projectPath in projectPaths)
+      {
+        StartEarlyRead(projectPath, finderAdapterId);
+      }
+    }
+  }
+
+  private void StartEarlyRead(string projectPath, ItemId finderAdapterId)
+  {
+    CodePath? codePath = CodeLocationPaths.Inside(openSystem.CodeLocation!, projectPath);
+    if (codePath is null)
+    {
+      return;
+    }
+
+    ProjectOwner owner = OwnerOf(codePath, finderAdapterId);
+    if (owner.Planned is not null)
+    {
+      return;
+    }
+
+    if (owner.Existing is null)
+    {
+      string projectName = Path.GetFileNameWithoutExtension(codePath.Value);
+      ReadOf(finderAdapterId, codePath, projectName, visited.Count + 1);
+      return;
+    }
+
+    WorkItem item = WorkItemOf(owner.Existing);
+    bool isChained = owner.Existing.Code?.HasBeenGenerated != true && !visited.Contains(item.Key);
+    if (!isChained || ProblemBeforeReading(item) is not null)
+    {
+      return;
+    }
+
+    ReadOf(item.LanguageAdapterId!, item.CodePath!, item.Name, visited.Count + 1);
   }
 
   private string? ProblemBeforeReading(WorkItem item)
@@ -179,36 +256,49 @@ internal sealed class GenerationRun
     return CodeOwner.ForBuildUnit(key.ComponentId, key.Id);
   }
 
-  // The build unit a reported project path is: one with the same code path, or with a code path
-  // its own adapter says is the same project (a TypeScript folder and its package.json), already
-  // in the system or planned this run; otherwise a new one.
+  // The build unit a reported project path is (see OwnerOf), chaining it if it was never
+  // generated, or a new one planned now.
   private BuildUnitKey ExistingOrPlanned(CodePath codePath, WorkItem user)
   {
-    string reportedProject = ProjectOf(codePath, user.LanguageAdapterId);
+    ProjectOwner owner = OwnerOf(codePath, user.LanguageAdapterId);
+    if (owner.Existing is not null)
+    {
+      BuildUnitKey existingKey = new BuildUnitKey(owner.Existing.ComponentId, owner.Existing.Id);
+      if (owner.Existing.Code?.HasBeenGenerated != true && !visited.Contains(existingKey))
+      {
+        chained.Add(existingKey);
+        Enqueue(WorkItemOf(owner.Existing));
+      }
+
+      return existingKey;
+    }
+
+    if (owner.Planned is not null)
+    {
+      return new BuildUnitKey(owner.Planned.ComponentId, owner.Planned.Id);
+    }
+
+    return Plan(codePath, user);
+  }
+
+  // Who a reported project path belongs to: a build unit with the same code path, or with a code
+  // path its own adapter says is the same project (a TypeScript folder and its package.json),
+  // already in the system or planned this run; neither when it's new.
+  private ProjectOwner OwnerOf(CodePath codePath, ItemId? finderAdapterId)
+  {
+    string reportedProject = ProjectOf(codePath, finderAdapterId);
     BuildUnit? existing = System.BuildUnitWithCodePath(codePath)
       ?? System.Components
         .SelectMany(component => component.BuildUnits)
         .FirstOrDefault(buildUnit => IsProject(buildUnit.CodePath, buildUnit.LanguageAdapterId, reportedProject));
     if (existing is not null)
     {
-      BuildUnitKey existingKey = new BuildUnitKey(existing.ComponentId, existing.Id);
-      if (existing.Code?.HasBeenGenerated != true && !visited.Contains(existingKey))
-      {
-        chained.Add(existingKey);
-        Enqueue(WorkItemOf(existing));
-      }
-
-      return existingKey;
+      return new ProjectOwner(existing, null);
     }
 
     PlannedBuildUnit? alreadyPlanned = planned.FirstOrDefault(candidate => candidate.CodePath == codePath)
       ?? planned.FirstOrDefault(candidate => IsProject(candidate.CodePath, candidate.LanguageAdapterId, reportedProject));
-    if (alreadyPlanned is not null)
-    {
-      return new BuildUnitKey(alreadyPlanned.ComponentId, alreadyPlanned.Id);
-    }
-
-    return Plan(codePath, user);
+    return new ProjectOwner(null, alreadyPlanned);
   }
 
   private bool IsProject(CodePath? codePath, ItemId? adapterId, string project)
@@ -272,19 +362,16 @@ internal sealed class GenerationRun
 
   private void Enqueue(WorkItem item)
   {
-    int number;
-    lock (countsLock)
+    lock (stateLock)
     {
       if (!visited.Add(item.Key))
       {
         return;
       }
 
-      number = visited.Count;
+      queue.Enqueue(item);
+      StartRead(item, visited.Count);
     }
-
-    queue.Enqueue(item);
-    StartRead(item, number);
   }
 
   private string FullPathOf(CodePath codePath)
@@ -300,4 +387,6 @@ internal sealed class GenerationRun
   }
 
   private sealed record WorkItem(BuildUnitKey Key, string Name, CodePath? CodePath, ItemId? LanguageAdapterId);
+
+  private sealed record ProjectOwner(BuildUnit? Existing, PlannedBuildUnit? Planned);
 }

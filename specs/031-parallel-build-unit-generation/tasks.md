@@ -201,30 +201,30 @@ starts any read today's rules would chain, right away (D2). Loops still finish.
 **Test on its own:** `dotnet test tests/Core/VizArchitect.Core.Tests --filter "FullyQualifiedName~CodeGenerationTests.Run_ProjectsFound"`
 plus the two adapter integration filters below.
 
-- [ ] T032 [A3] GREEN (no behavior yet): add `ProjectPaths` (nullable) and `static ProjectsFound(IReadOnlyList<string> paths)`
+- [x] T032 [A3] GREEN (no behavior yet): add `ProjectPaths` (nullable) and `static ProjectsFound(IReadOnlyList<string> paths)`
   to `src/Core/VizArchitect.CodePort/CodeReadProgress.cs`. Let `FakeCodeAdapter` script a
   projects-found report. The `Stage` of that report is `LoadingProject`.
-- [ ] T033 [P] [A3] RED (unit): `CodeGenerationTests.Run_ProjectsFoundForANeverGeneratedBuildUnit_StartsItsReadBeforeTheFinderEnds`
+- [x] T033 [P] [A3] RED (unit): `CodeGenerationTests.Run_ProjectsFoundForANeverGeneratedBuildUnit_StartsItsReadBeforeTheFinderEnds`
   (`ControllableCodeReads` holds A's read open after A reports B; B's read has started). Fails
   today: projects found go to the caller as progress and nothing starts B.
-- [ ] T034 [P] [A3] RED (unit): `CodeGenerationTests.Run_ProjectsFoundForAnAlreadyGeneratedBuildUnit_DoesNotReadIt`.
+- [x] T034 [P] [A3] RED (unit): `CodeGenerationTests.Run_ProjectsFoundForAnAlreadyGeneratedBuildUnit_DoesNotReadIt`.
   Fails today: the report reaches the caller's progress (assert the caller saw no projects-found
   report, and B wasn't read).
-- [ ] T035 [P] [A3] RED (unit): `CodeGenerationTests.Run_ProjectsFoundForAProjectWithNoBuildUnit_ReadsItOnceAndPlansItAsToday`
+- [x] T035 [P] [A3] RED (unit): `CodeGenerationTests.Run_ProjectsFoundForAProjectWithNoBuildUnit_ReadsItOnceAndPlansItAsToday`
   (the early read is reused by the planned build unit; same ID and name as `Run_ReferencedMissing…`
   today). Fails today: no early read, so the read count is taken at the wrong time. Assert that the
   read started before A ended.
-- [ ] T036 [P] [A3] Guard test (unit): `CodeGenerationTests.Run_ReferenceLoopWithProjectsFound_ReadsEachOnceAndFinishes`
+- [x] T036 [P] [A3] Guard test (unit): `CodeGenerationTests.Run_ReferenceLoopWithProjectsFound_ReadsEachOnceAndFinishes`
   (A and B report each other; limit 1). It passes once T029 is in because nothing waits on a
   dependency. It guards against freezing (4.4).
-- [ ] T037 [A3] GREEN: in `src/Core/VizArchitect.Core/Generating/BuildUnitProgress.cs`, send a
+- [x] T037 [A3] GREEN: in `src/Core/VizArchitect.Core/Generating/BuildUnitProgress.cs`, send a
   report with `ProjectPaths` to a callback instead of the caller. Add
   `GenerationRun.OnProjectsFound(item, paths)`. For each path inside the code location, run the same
   owner lookup as `ExistingOrPlanned`, but without planning or enqueuing: an existing never-generated
   build unit, or a project with no build unit (read with the finder's adapter), gets
   `ReadPool.ReadOf` now. Guard the run's shared state with one lock, since reports come from read
   threads.
-- [ ] T038 [A3] REFACTOR: share the owner lookup between `ExistingOrPlanned` and `OnProjectsFound`
+- [x] T038 [A3] REFACTOR: share the owner lookup between `ExistingOrPlanned` and `OnProjectsFound`
   (one private method answering "which build unit, if any, and does it need a read"). Re-run
   `CodeGenerationTests`.
 - [ ] T039 [P] [A3] RED (integration): `CSharpCodeAdapterTests.Read_ProjectWithAReference_ReportsProjectsFoundBeforeReadingMembers`

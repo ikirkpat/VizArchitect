@@ -825,6 +825,96 @@ public class CodeGenerationTests
     Assert.Equal(CodeGeneration.NoCodePathProblem, BuildUnitOf(openSystem, ItemId.Parse("docs")).Code!.CodeProblem);
   }
 
+  [Fact]
+  public async Task Run_ProjectsFoundForANeverGeneratedBuildUnit_StartsItsReadBeforeTheFinderEnds()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, "core", "src/Orders.Core/Orders.Core.csproj");
+    ControllableCodeReads reads = new ControllableCodeReads();
+
+    // When
+    Task run = NewGeneration(reads).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
+    await reads.WhenStarted(1);
+    reads.Report(ApiPath, CodeReadProgress.ProjectsFound(new[] { CorePath }));
+    await reads.WhenStarted(2);
+    reads.Finish(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
+    reads.Finish(CorePath, Result(new[] { Type("T:Core.Store") }));
+    await run;
+
+    // Then
+    Assert.Equal(new[] { ApiPath, CorePath }, reads.Started);
+    Assert.Single(BuildUnitOf(openSystem, ItemId.Parse("core")).Code!.Nodes);
+  }
+
+  [Fact]
+  public async Task Run_ProjectsFoundForAnAlreadyGeneratedBuildUnit_DoesNotReadIt()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, "core", "src/Orders.Core/Orders.Core.csproj");
+    openSystem.System.SetBuildUnitCode(OrdersId, ItemId.Parse("core"), new BuildUnitCode(Now.AddDays(-1), null, Array.Empty<CodeNode>(), Array.Empty<Integration>()));
+    ControllableCodeReads reads = new ControllableCodeReads();
+    RecordingProgress<GenerationProgressDto> progress = new RecordingProgress<GenerationProgressDto>();
+
+    // When
+    Task run = NewGeneration(reads).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, progress);
+    await reads.WhenStarted(1);
+    reads.Report(ApiPath, CodeReadProgress.ProjectsFound(new[] { CorePath }));
+    reads.Finish(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
+    await run;
+
+    // Then
+    Assert.Equal(new[] { ApiPath }, reads.Started);
+    Assert.Empty(progress.Reports);
+  }
+
+  [Fact]
+  public async Task Run_ProjectsFoundForAProjectWithNoBuildUnit_ReadsItOnceAndPlansItAsToday()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    ControllableCodeReads reads = new ControllableCodeReads();
+
+    // When
+    Task run = NewGeneration(reads).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
+    await reads.WhenStarted(1);
+    reads.Report(ApiPath, CodeReadProgress.ProjectsFound(new[] { CorePath }));
+    await reads.WhenStarted(2);
+    reads.Finish(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
+    reads.Finish(CorePath, Result(new[] { Type("T:Core.Store") }));
+    await run;
+
+    // Then
+    Assert.Equal(new[] { ApiPath, CorePath }, reads.Started);
+    BuildUnit added = BuildUnitOf(openSystem, ItemId.Parse("orders-core"));
+    Assert.Equal("Orders.Core", added.Name);
+    Assert.Equal(OrdersId, added.ComponentId);
+    Assert.Single(added.Code!.Nodes);
+  }
+
+  [Fact]
+  public async Task Run_ReferenceLoopWithProjectsFound_ReadsEachOnceAndFinishes()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, "core", "src/Orders.Core/Orders.Core.csproj");
+    ControllableCodeReads reads = new ControllableCodeReads();
+
+    // When
+    Task run = NewGeneration(reads, 1).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
+    await reads.WhenStarted(1);
+    reads.Report(ApiPath, CodeReadProgress.ProjectsFound(new[] { CorePath }));
+    reads.Finish(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
+    await reads.WhenStarted(2);
+    reads.Report(CorePath, CodeReadProgress.ProjectsFound(new[] { ApiPath }));
+    reads.Finish(CorePath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { ApiPath }));
+    await run.WaitAsync(TimeSpan.FromSeconds(5));
+
+    // Then
+    Assert.Equal(new[] { ApiPath, CorePath }, reads.Started);
+  }
+
   private static CodeGeneration NewGeneration(ICodeReads reads, int buildUnitsAtOnce = JsonGenerationSettings.DefaultBuildUnitsAtOnce)
   {
     ICodeAdapter[] adapters = new ICodeAdapter[] { new FakeCodeAdapter() };
