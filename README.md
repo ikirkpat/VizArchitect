@@ -6,6 +6,15 @@ Then this is the tool for you.
 
 This will parse your code-base into a graph of boxes and arrows in a layered approach inspired by the C4 model. Then, you can point your agent at the CLI tool to have it build the architectural plan ahead of time for you to review. You don't need to read 20K lines of code to extract the big picture. It's already laid out for you in the visualization.
 
+## Install
+
+> [!NOTE]
+> Right now, this only supports Debian/Ubuntu. Windows is coming once I get the motivation to create the build script for it. The app itself supports it, I just have to write the release scripts for it.
+
+Navigate to the latest release at https://github.com/ikirkpat/VizArchitect/releases.
+
+Open the assets drawer and download the `.deb` file. Install that file using your native package manager.
+
 ## Deterministic
 
 This tool is 100% deterministic without AI interpreting your code below the build unit level. So you know that, if classes and properties are shown, they actually exist as shown. You don't have to worry about AI guessing or being fuzzy about the state of your codebase.
