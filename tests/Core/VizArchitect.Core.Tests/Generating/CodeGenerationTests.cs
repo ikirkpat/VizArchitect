@@ -983,6 +983,55 @@ public class CodeGenerationTests
     Assert.False(hasEndedBeforeBillingStopped);
   }
 
+  [Fact]
+  public async Task GenerateCode_WhileAParallelRunIsReading_IsRefused()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, "billing", "src/Billing/Billing.csproj");
+    ControllableCodeReads reads = new ControllableCodeReads();
+    CodeGeneration generation = NewGeneration(reads);
+    BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, ItemId.Parse("billing")) };
+    Task first = generation.Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>());
+    await reads.WhenStarted(2);
+
+    // When
+    DomainRuleException exception = await Assert.ThrowsAsync<DomainRuleException>(
+      () => generation.Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>()));
+    await FinishEachInTurn(reads, 2);
+    await first;
+
+    // Then
+    Assert.Equal(OpenSystem.AlreadyGeneratingReason, exception.Message);
+  }
+
+  [Fact]
+  public async Task GenerateCode_WhileReadsAreGoing_HoldsTheEditLock()
+  {
+    // Given
+    FakeEditLockStore lockStore = new FakeEditLockStore();
+    FakeClock clock = FakeClock.AtTen();
+    string folderPath = "/systems/shop";
+    OpenSystem withApi = OpenSystemWithApi();
+    withApi.System.AddBuildUnit(OrdersId, ItemId.Parse("billing"), "billing", null, CodePath.Parse("src/Billing/Billing.csproj"), CSharpId);
+    OpenSystemPorts ports = CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings(), lockStore, clock);
+    MachineCodeLocation machine = new MachineCodeLocation(CodeLocation, null);
+    OpenSystem openSystem = new OpenSystem(withApi.System, folderPath, ports, Editor.Desktop(), machine);
+    ControllableCodeReads reads = new ControllableCodeReads();
+    BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, ItemId.Parse("billing")) };
+
+    // When
+    Task run = NewGeneration(reads).Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>());
+    await reads.WhenStarted(2);
+    EditLockRecord? whileReading = lockStore.RecordIn(folderPath);
+    await FinishEachInTurn(reads, 2);
+    await run;
+
+    // Then
+    Assert.NotNull(whileReading);
+    Assert.Equal(EditLockRecord.DesktopHolder, whileReading!.Holder);
+  }
+
   private static CodeGeneration NewGeneration(ICodeReads reads, int buildUnitsAtOnce = JsonGenerationSettings.DefaultBuildUnitsAtOnce)
   {
     ICodeAdapter[] adapters = new ICodeAdapter[] { new FakeCodeAdapter() };

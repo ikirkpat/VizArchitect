@@ -305,10 +305,10 @@ plus the adapter cancel tests.
 **Goal:** prove the guards still hold with reads running side by side.
 **Test on its own:** `dotnet test tests/Core/VizArchitect.Core.Tests --filter "FullyQualifiedName~CodeGenerationTests.Generate_While"`.
 
-- [ ] T054 [P] [A5] Guard test (unit): `CodeGenerationTests.GenerateCode_WhileAParallelRunIsReading_IsRefused`
+- [x] T054 [P] [A5] Guard test (unit): `CodeGenerationTests.GenerateCode_WhileAParallelRunIsReading_IsRefused`
   (the first run's reads are held open by `ControllableCodeReads`; the second gets "Code is already
   being generated. Wait for it to finish."). Passes today: it guards 9.1.
-- [ ] T055 [P] [A5] Guard test (unit): `CodeGenerationTests.GenerateCode_WhileReadsAreGoing_HoldsTheEditLock`
+- [x] T055 [P] [A5] Guard test (unit): `CodeGenerationTests.GenerateCode_WhileReadsAreGoing_HoldsTheEditLock`
   (`FakeEditLockStore` shows the lock held until the held reads end and the run applies). Passes
   today: it guards 9.2.
 
