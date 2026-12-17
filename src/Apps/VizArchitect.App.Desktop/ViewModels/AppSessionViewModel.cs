@@ -123,13 +123,13 @@ public partial class AppSessionViewModel : ObservableObject
   public event EventHandler? CloseRequested;
 
   /// <summary>
-  /// Raised when a later launch hands over a plan file, so the window comes to the front.
+  /// Raised when a file is handed over to the running app, so the window comes to the front.
   /// </summary>
   public event EventHandler? BringToFrontRequested;
 
   /// <summary>
-  /// The opening of the plan file a later launch last handed over; done once it's open, or once
-  /// it's waiting for the system being opened or the code being generated.
+  /// The opening of the file last handed over (<see cref="OpenHandedOverFile"/>); done once it's
+  /// open, or once it's waiting for the system being opened or the code being generated.
   /// </summary>
   public Task HandedOverWork { get; private set; } = Task.CompletedTask;
 
@@ -278,6 +278,12 @@ public partial class AppSessionViewModel : ObservableObject
       return;
     }
 
+    await OpenSystemOrPlanFile(filePath);
+  }
+
+  // A system file opens as a system, a plan file as a plan, and any other file is refused.
+  private async Task OpenSystemOrPlanFile(string filePath)
+  {
     if (IsPlanFile(filePath))
     {
       await OpenPlanFile(filePath);
@@ -417,30 +423,37 @@ public partial class AppSessionViewModel : ObservableObject
     await OpenPlanShowingErrors(() => Map!.OpenSystem.OpenPlanFile(planFilePath));
   }
 
-  // A plan file from a later launch opens as File → Open… opens one. While a system is opening or
-  // code is generating, it waits until that's done.
-  private void OnFileHandedOver(object? sender, string planFilePath)
+  /// <summary>
+  /// Opens a file handed to the running app, by a later launch or by the operating system (macOS
+  /// Finder sends the app the files it opens), as File → Open… opens a file: brings the window to
+  /// the front, and waits while a system is opening or code is generating. The opening is
+  /// <see cref="HandedOverWork"/>.
+  /// </summary>
+  /// <param name="filePath">The full path of the system or plan file.</param>
+  public void OpenHandedOverFile(string filePath)
   {
     BringToFrontRequested?.Invoke(this, EventArgs.Empty);
     if (IsOpening || Map?.IsGenerating == true)
     {
-      waitingHandOver = planFilePath;
+      waitingHandOver = filePath;
       return;
     }
 
-    HandedOverWork = OpenPlanFile(planFilePath);
+    HandedOverWork = OpenSystemOrPlanFile(filePath);
   }
 
-  // Opens the plan file a later launch handed over while the app was busy.
+  private void OnFileHandedOver(object? sender, string filePath) => OpenHandedOverFile(filePath);
+
+  // Opens the file handed over while the app was busy.
   private void OpenWaitingHandOver()
   {
-    if (waitingHandOver is not string planFilePath || IsOpening || Map?.IsGenerating == true)
+    if (waitingHandOver is not string filePath || IsOpening || Map?.IsGenerating == true)
     {
       return;
     }
 
     waitingHandOver = null;
-    HandedOverWork = OpenPlanFile(planFilePath);
+    HandedOverWork = OpenSystemOrPlanFile(filePath);
   }
 
   partial void OnIsOpeningChanged(bool value) => OpenWaitingHandOver();

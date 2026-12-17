@@ -10,8 +10,8 @@
 #   ./builders/assets/build-binaries.sh win-x64 cli
 #   ./builders/assets/build-binaries.sh win-x64 cli 1.0.0-alpha1
 #
-# The first argument is the .NET runtime identifier: linux-x64 or win-x64. Both
-# publish from Linux. The optional third argument is the app version (SemVer);
+# The first argument is the .NET runtime identifier: linux-x64, win-x64 or
+# osx-arm64. All publish from Linux; the SDK signs the macOS apps ad hoc. The optional third argument is the app version (SemVer);
 # it defaults to 0.0.0-dev so local builds never claim to be a release.
 #
 # Output
@@ -20,7 +20,7 @@
 
 set -euo pipefail
 
-SUPPORTED_RUNTIMES="linux-x64 win-x64"
+SUPPORTED_RUNTIMES="linux-x64 win-x64 osx-arm64"
 BUILD_DIR=bld
 
 DESKTOP_SRC=src/Apps/VizArchitect.App.Desktop/VizArchitect.App.Desktop.csproj

@@ -1,16 +1,18 @@
 #!/bin/bash
 
 # ====================================
-# Tests VizArchitect, then builds every release package: the linux x64 .deb
-# and the Windows x64 installer. Run from the repo root, on Linux.
+# Tests VizArchitect, then builds every release package: the linux x64 .deb,
+# the Windows x64 installer and the macOS Apple Silicon installer. Run from the
+# repo root, on Linux.
 #
 # Example usage
 #   ./builders/build-release.sh 1.0.0-alpha1
 #   ./builders/build-release.sh --no-tests 1.0.0-alpha1
 #
 # Every argument except --no-tests is passed on to each package builder,
-# builders/build-linux-x64.sh and builders/build-win-x64.sh (see those scripts
-# for what they take and where they put the package).
+# builders/build-linux-x64.sh, builders/build-win-x64.sh and
+# builders/build-osx-arm64.sh (see those scripts for what they take and where
+# they put the package).
 #
 # The tests are the whole solution plus the release test, which publishes the
 # CLI and checks it can read code. The performance tests are left out: they
@@ -22,11 +24,11 @@ set -euo pipefail
 NO_TESTS_FLAG=--no-tests
 SOLUTION=VizArchitect.sln
 RELEASE_TESTS=tests/Apps/VizArchitect.App.Cli.ReleaseTests
-PACKAGE_BUILDERS=(builders/build-linux-x64.sh builders/build-win-x64.sh)
+PACKAGE_BUILDERS=(builders/build-linux-x64.sh builders/build-win-x64.sh builders/build-osx-arm64.sh)
 
 # The tools the package builders need beyond the .NET SDK, checked before the
 # tests so a missing one doesn't surface only after a long test run.
-PACKAGING_TOOLS=(dpkg-deb makensis)
+PACKAGING_TOOLS=(dpkg-deb makensis xar mkbom cpio)
 
 should_run_tests=true
 builder_args=()
@@ -56,7 +58,8 @@ check_packaging_tools() {
   fi
 
   echo "Missing packaging tools: ${missingTools[*]}" >&2
-  echo "dpkg-deb comes with dpkg; makensis with NSIS (sudo apt install nsis)." >&2
+  echo "dpkg-deb comes with dpkg; makensis with NSIS (sudo apt install nsis);" >&2
+  echo "xar with sudo apt install xar; mkbom with bomutils (https://github.com/hogliux/bomutils)." >&2
   exit 1
 }
 

@@ -571,6 +571,47 @@ public class AppSessionViewModelTests
   }
 
   [Fact]
+  public async Task OpenHandedOverFile_SystemFileWithUnsavedWork_AsksThenOpensIt()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    SystemDto saved = new SystemDto(ItemId.Parse("other"), "Other", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(), CodeGrouping.Namespace);
+    sessions.PutSystem("/systems/other/other.vas", new FakeOpenSystem(saved, "/systems/other", false));
+    AppSessionViewModel viewModel = NewViewModel(dialogs, sessions);
+    await CreateSystem(viewModel, dialogs);
+    dialogs.AnswerUnsaved(UnsavedChoice.Discard);
+    int frontRequests = 0;
+    viewModel.BringToFrontRequested += (sender, args) => frontRequests++;
+
+    // When
+    viewModel.OpenHandedOverFile("/systems/other/other.vas");
+    await viewModel.HandedOverWork;
+
+    // Then
+    Assert.Equal(1, dialogs.UnsavedQuestionsAsked);
+    Assert.Equal("/systems/other", viewModel.Primary.Map!.OpenSystem.FolderPath);
+    Assert.Equal(1, frontRequests);
+  }
+
+  [Fact]
+  public async Task OpenHandedOverFile_OtherKindOfFile_ShowsWhyAndOpensNothing()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    AppSessionViewModel viewModel = NewViewModel(dialogs);
+
+    // When
+    viewModel.OpenHandedOverFile("/notes/readme.txt");
+    await viewModel.HandedOverWork;
+
+    // Then
+    string expected = string.Format(DialogText.NotSystemOrPlanFileFormat, "readme.txt");
+    Assert.Equal(new[] { expected }, dialogs.ErrorsShown);
+    Assert.Null(viewModel.Primary.Map);
+  }
+
+  [Fact]
   public async Task ConfirmClose_WithUnsavedWork_Cancel_ReturnsFalse()
   {
     // Given

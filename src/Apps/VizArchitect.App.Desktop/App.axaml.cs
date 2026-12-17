@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
 using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.Launching;
 using VizArchitect.App.Desktop.ViewModels;
@@ -78,7 +79,39 @@ public partial class App : Application
       window => new AvaloniaToastService(() => ((MainWindow)WindowOf(desktop, window)).Toasts));
 
     runningApp.Listen();
+    OpenFilesTheOperatingSystemSends(session);
     return new MainWindow(session.Primary);
+  }
+
+  // macOS doesn't start the app with the file Finder opens as its argument: it sends the running
+  // app the file instead, at start-up as well as later. Other platforms send none.
+  private static void OpenFilesTheOperatingSystemSends(AppSessionViewModel session)
+  {
+    IActivatableLifetime? activatable = Current?.TryGetFeature<IActivatableLifetime>();
+    if (activatable is null)
+    {
+      return;
+    }
+
+    activatable.Activated += (sender, args) => OpenActivatedFile(session, args);
+  }
+
+  // The app shows one system at a time, so of several files opened together only the first opens,
+  // as with start-up arguments.
+  private static void OpenActivatedFile(AppSessionViewModel session, ActivatedEventArgs args)
+  {
+    if (args is not FileActivatedEventArgs fileArgs || fileArgs.Files.Count == 0)
+    {
+      return;
+    }
+
+    string? filePath = fileArgs.Files[0].TryGetLocalPath();
+    if (filePath is null)
+    {
+      return;
+    }
+
+    session.OpenHandedOverFile(filePath);
   }
 
   // The window open for a window's view model: the one its dialogs are owned by.

@@ -2,8 +2,8 @@
 
 # ====================================
 # Makes the app icons from the logo (vizarchitect-logo.png in the repo root):
-# builders/assets/vizarchitect.png for Linux and builders/assets/vizarchitect.ico
-# for Windows. Rerun it whenever the logo changes, then commit the new icons;
+# builders/assets/vizarchitect.png for Linux, builders/assets/vizarchitect.ico
+# for Windows and builders/assets/vizarchitect.icns for macOS. Rerun it whenever the logo changes, then commit the new icons;
 # the package builders only copy them.
 #
 # The logo is not square, so it is centered on a square of its own background
@@ -28,6 +28,7 @@ REPO_ROOT = ASSETS_DIR.parent.parent
 LOGO_PATH = REPO_ROOT / "vizarchitect-logo.png"
 ICON_PATH = ASSETS_DIR / "vizarchitect.png"
 WINDOWS_ICON_PATH = ASSETS_DIR / "vizarchitect.ico"
+MAC_ICON_PATH = ASSETS_DIR / "vizarchitect.icns"
 
 ICON_SIZE = 512
 
@@ -78,6 +79,7 @@ def main():
   icon.putalpha(rounded_corner_mask())
   icon.save(ICON_PATH, optimize=True)
   icon.save(WINDOWS_ICON_PATH, sizes=WINDOWS_ICON_SIZES)
+  icon.save(MAC_ICON_PATH)
 
 
 if __name__ == "__main__":

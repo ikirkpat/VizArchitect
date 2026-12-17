@@ -589,9 +589,13 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
 - **One running app per user.** `Program.Main` hands a `.vap` first argument to a running app
   through `PipeRunningApp.HandOver` (one line in, "ok" back, a 1-second timeout) and exits if it
   was taken. `App.CreateMainWindow` calls `Listen`; if another app already owns the pipe, this one
-  doesn't listen. `MainWindowViewModel` hears `FileHandedOver`, raises `BringToFrontRequested`, and
-  opens the file once any open or code generation in progress is done, as File → Open… opens a
-  plan file.
+  doesn't listen. `AppSessionViewModel` hears `FileHandedOver` and passes the file to
+  `OpenHandedOverFile`, which raises `BringToFrontRequested` and opens the file once any open or
+  code generation in progress is done, as File → Open… opens a file.
+- **Files macOS sends.** macOS doesn't start the app with the file Finder opens as its argument; it
+  sends the running app the file through Avalonia's `IActivatableLifetime.Activated`
+  (`FileActivatedEventArgs`), at start-up and later. `App.CreateMainWindow` passes the first such
+  file to `AppSessionViewModel.OpenHandedOverFile`, as a handed-over file.
 
 ### Dialog service
 
