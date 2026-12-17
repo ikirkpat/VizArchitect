@@ -436,6 +436,56 @@ and `dotnet test tests/Apps/VizArchitect.App.Desktop.UiTests --filter "FullyQual
 
 > **Paused here (2026-12-17), at the user's request.** T001–T082 are done. Start again at T083.
 
+### Handoff notes for the next session (written 2026-12-17)
+
+The next session runs on another computer, and only git carries over. What it needs to know:
+
+- **Branch, not main.** All of this work is on `refactor/parallel-build-unit-generation`, pushed
+  to `origin`. The user asked for a separate branch for this refactor, so it's an exception to
+  the AGENTS.md "main only" rule. Check out that branch before continuing, and don't merge it
+  into main until the user says so.
+- **Test state at the pause.** `dotnet test VizArchitect.sln`: everything passes except 5 tests
+  in `VizArchitect.CodePort.TypeScript.IntegrationTests`. Four of them already failed before
+  this work, all in `TypeScriptLinksTests` (see T001). The fifth is T040's
+  `Read_ProjectWithAReference_ReportsProjectsFoundBeforeReadingMembers`. They all fail for one
+  reason: the root `.gitignore` rule `**/[Pp]ackages/*` (line 208) keeps
+  `TestProjects/Workspace/packages/ui` out of git. On a machine where that folder happens to
+  exist as an untracked folder, they may pass. The lasting fix is to un-ignore that one sample
+  folder and commit it: ask the user first, since it changes `.gitignore`.
+- **What T083 needs, and what isn't in git.** The timing test (`GenerationTimingTests`, Release,
+  `-- xUnit.Explicit=only`) needs two things:
+  - `MIREAD_SOURCE` set to MiRead's source. On the first computer that was `~/Projects/MiRead`.
+  - A MiRead system folder at `sample_systems/MiRead`. `sample_systems/` is git-ignored. On the
+    first computer the only MiRead system folder was an untracked `sample_systems/temp` (it holds
+    `miread.vas`) in the main checkout. It was copied to `sample_systems/MiRead` for the run,
+    then deleted. The other computer may have neither. If it doesn't, ask the user where its
+    MiRead system folder is.
+- **What T083 found, and what to do next.** One run gave: five at once 164.5 s, one at a time
+  183.7 s (only about 10% faster), both over the 90 s target. The next step is a per-build-unit
+  timing run. Record, for each read: when it started, when it reached Reading members (its
+  project loaded), and when it finished. `GenerationProgressDto.BuildUnitNumber` tells reads
+  apart, and every read ends with a `GenerationStage.Finished` report. That shows whether one
+  big build unit sets the total time, or whether something stops reads from really overlapping.
+  Possible causes, none checked yet: MSBuild BuildHost start-up per read, CPU limits, or other
+  jobs running on the machine during the run. Discuss the result with the user before
+  checking off T083: the 90 s target may need updating, or the design may need another look.
+- **Design changes made while building** are noted under their tasks (look for "Changed:"). The
+  ones T084 (architecture docs) must carry into `docs/architecture/` in place of what
+  `architecture/doc-changes.md` says:
+  - `GenerationProgressDto` keeps `BuildUnitNumber` (now "the read's number in the run") and adds
+    `BuildUnitsDone`. It has no `BuildUnitRef` (T059).
+  - `IGenerationSettings.BuildUnitsAtOnce()` returns `Task<int>`. There's also a
+    `FixedGenerationSettings` (T015, T016).
+  - The TypeScript reader writes its `projects` line from `projectReader.ts`, before Reading
+    members, with the projects it knows so far (T042).
+  - `ReadPool` has `CancelAll` and `WhenIdle`, but no `HasRead`. `GenerationRun` keeps its own
+    reads by project, for counting and for the `Finished` report.
+  - `OpenSystemApi` takes an optional `CodeGeneration`. `SystemSessionsApi` builds it from DI's
+    `ICodeReads` and `IGenerationSettings`.
+- **Re-running `/mich-implement`.** The first session's run is paused, and its tracker state
+  stays behind on the first computer. A new run starts tracking from this file: its open tasks
+  are T083–T087.
+
 - [x] T081 [P] Thread-safety check (integration): `CSharpCodeAdapterTests.Read_TwoProjectsAtOnce_GiveTheSameResultsAsOneAtATime`
   (two sample projects read with `Task.WhenAll` on one `CSharpCodeAdapter`, compared to reading them
   one after another). Write it as RED first. If it passes straight away, mark it a guard test. If it
