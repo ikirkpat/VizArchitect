@@ -307,12 +307,42 @@ public class PlanChangesTests
     CodeBoxRef invoiceBox = CodeBoxRef.ForNode(api, CodeKey.Parse("T:Shop.Orders.Invoice"));
     CodeBoxRef ordersBox = CodeBoxRef.ForNode(api, CodeKey.Parse("N:Shop.Orders"));
     CodeBoxRef shopBox = CodeBoxRef.ForNode(api, CodeKey.Parse("N:Shop"));
+    PlanItemRef invoiceItem = PlanItemRef.ForBox(ItemKind.Type, invoiceBox);
+    PlanItemRef ordersItem = PlanItemRef.ForBox(ItemKind.Namespace, ordersBox);
+    PlanItemRef shopItem = PlanItemRef.ForBox(ItemKind.Namespace, shopBox);
+    PlanChangeDto[] none = Array.Empty<PlanChangeDto>();
+
     PlanChangeDto invoice = new PlanChangeDto(
-      PlanItemRef.ForBox(ItemKind.Type, invoiceBox), "Invoice", "«class»", isNew, null, null, invoiceBox, Array.Empty<PlanChangeDto>(), null, true);
+      invoiceItem,
+      "Invoice",
+      "«class»",
+      isNew,
+      null,
+      null,
+      invoiceBox,
+      none,
+      null,
+      true);
+
     PlanChangeDto orders = new PlanChangeDto(
-      PlanItemRef.ForBox(ItemKind.Namespace, ordersBox), "Orders", "«namespace»", isModified, null, null, ordersBox, new[] { invoice });
+      ordersItem,
+      "Orders",
+      "«namespace»",
+      isModified,
+      null,
+      null,
+      ordersBox,
+      new[] { invoice });
+
     return new PlanChangeDto(
-      PlanItemRef.ForBox(ItemKind.Namespace, shopBox), "Shop", "«namespace»", isModified, null, null, shopBox, new[] { orders });
+      shopItem,
+      "Shop",
+      "«namespace»",
+      isModified,
+      null,
+      null,
+      shopBox,
+      new[] { orders });
   }
 
   private static TreeViewItem EntryNamed(PlanChangesPanel panel, string name)
