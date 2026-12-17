@@ -11,10 +11,15 @@ namespace VizArchitect.App.Desktop.Tests.ViewModels;
 /// </summary>
 internal static class ChangeTrees
 {
+  /// <summary>The system's ID.</summary>
   internal static readonly ItemId SystemId = ItemId.Parse("miread");
+  /// <summary>MiRead.Core's ID.</summary>
   internal static readonly ItemId CoreComponentId = ItemId.Parse("miread-core");
+  /// <summary>MiRead.Tests's ID.</summary>
   internal static readonly ItemId TestsComponentId = ItemId.Parse("miread-tests");
+  /// <summary>The API build unit in MiRead.Core, as the owner of its code.</summary>
   internal static readonly CodeOwnerRef ApiOwner = CodeOwnerRef.ForBuildUnit(CoreComponentId, ItemId.Parse("api"));
+  /// <summary>The MiRead.Api.Common build unit in MiRead.Tests, as the owner of its code.</summary>
   internal static readonly CodeOwnerRef CommonOwner = CodeOwnerRef.ForBuildUnit(TestsComponentId, ItemId.Parse("common"));
 
   private static readonly PlanStatusDto Modified = new PlanStatusDto(new[] { PlanStatus.Modified }, null);
@@ -45,27 +50,32 @@ internal static class ChangeTrees
     return new[] { System(coreComponent, testsComponent) };
   }
 
+  /// <summary>The system's entry, Modified only for what it holds.</summary>
   internal static PlanChangeDto System(params PlanChangeDto[] children)
   {
     return Entry(PlanItemRef.ForSystem(SystemId), "MiRead", "«system»", false, children);
   }
 
+  /// <summary>A component's entry, Modified only for what it holds.</summary>
   internal static PlanChangeDto Component(ItemId id, string name, params PlanChangeDto[] children)
   {
     return Entry(PlanItemRef.ForComponent(id), name, "«component»", false, children);
   }
 
+  /// <summary>A build unit's entry, Modified only for what it holds.</summary>
   internal static PlanChangeDto BuildUnit(ItemId componentId, string id, string name, params PlanChangeDto[] children)
   {
     PlanItemRef item = PlanItemRef.ForBuildUnit(componentId, ItemId.Parse(id));
     return Entry(item, name, "«build unit»", false, children);
   }
 
+  /// <summary>A namespace's entry, keyed by its full name and shown by its last part, Modified only for what it holds.</summary>
   internal static PlanChangeDto Namespace(CodeOwnerRef owner, string name, string shownName, params PlanChangeDto[] children)
   {
     return Code(ItemKind.Namespace, owner, "N:" + name, shownName, "«namespace»", false, children);
   }
 
+  /// <summary>A code box's entry of the given kind, Modified.</summary>
   internal static PlanChangeDto Code(ItemKind kind, CodeOwnerRef owner, string key, string name, string kindLabel, bool isOwnChange, params PlanChangeDto[] children)
   {
     CodeBoxRef box = CodeBoxRef.ForNode(owner, CodeKey.Parse(key));
@@ -73,6 +83,7 @@ internal static class ChangeTrees
     return Entry(item, name, kindLabel, isOwnChange, children);
   }
 
+  /// <summary>An entry for any item, Modified, with no level or box to go to.</summary>
   internal static PlanChangeDto Entry(PlanItemRef item, string name, string kindLabel, bool isOwnChange, params PlanChangeDto[] children)
   {
     return new PlanChangeDto(item, name, kindLabel, Modified, null, null, null, children, null, isOwnChange);

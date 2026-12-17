@@ -73,6 +73,7 @@ public class ChangeListModeMemoryTests
     Assert.Equal(new[] { "Can't read the settings.", "Can't write the settings." }, dialogs.ErrorsShown);
   }
 
+  /// <summary>Makes a mode memory over the given settings that writes at once and shows errors in the given dialogs.</summary>
   internal static ChangeListModeMemory NewMemory(FakeMachineSettings settings, ScriptedDialogService dialogs)
   {
     return new ChangeListModeMemory(settings, dialogs, new InlineBackgroundRunner());

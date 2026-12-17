@@ -436,7 +436,7 @@ public class PlanChangesViewModelTests
     return changes;
   }
 
-  // The one line in the list with this name, at any depth.
+  /// <summary>The one line in the list with this name, at any depth.</summary>
   internal static PlanChangeItemViewModel LineNamed(PlanChangesViewModel changes, string name)
   {
     return Flattened(changes.Items).Single(item => item.Name == name);

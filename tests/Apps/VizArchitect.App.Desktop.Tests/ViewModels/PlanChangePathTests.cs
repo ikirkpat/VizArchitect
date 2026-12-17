@@ -39,6 +39,7 @@ public class PlanChangePathTests
     Assert.Null(noPath);
   }
 
+  /// <summary>An external package's entry, Modified only for what it holds.</summary>
   internal static PlanChangeDto Package(string key, string name, params PlanChangeDto[] children)
   {
     CodeBoxRef box = CodeBoxRef.ForOwner(CodeOwnerRef.ForPackage(key));
