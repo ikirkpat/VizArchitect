@@ -394,34 +394,41 @@ and `dotnet test tests/Apps/VizArchitect.App.Desktop.UiTests --filter "FullyQual
 `[done/total]`, with no line for `Finished`, and the answer is unchanged.
 **Test on its own:** `dotnet test tests/Apps/VizArchitect.App.Cli.Tests --filter "FullyQualifiedName~ProgressLogTests|FullyQualifiedName~CodeCommandsTests"`.
 
-- [ ] T071 [P] [A7] RED (unit): `ProgressLogTests.Report_MemberReached_WritesDoneOverTotal`
+- [x] T071 [P] [A7] RED (unit): `ProgressLogTests.Report_MemberReached_WritesDoneOverTotal`
   in `tests/Apps/VizArchitect.App.Cli.Tests/Output/ProgressLogTests.cs` (`BuildUnitsDone` 2,
   `BuildUnitTotal` 13 → line starts `[2/13]`). Fails today: T060's stopgap mapping still writes the
   old number. Write the stopgap so this differs, for example `BuildUnitsDone + 1`.
-- [ ] T072 [P] [A7] RED (unit): `ProgressLogTests.Report_Finished_WritesNoLine`. Fails today: every
+- [x] T072 [P] [A7] RED (unit): `ProgressLogTests.Report_Finished_WritesNoLine`. Fails today: every
   report writes a line.
-- [ ] T073 [P] [A7] RED (unit): `CodeCommandsTests.Generate_WithParallel_PassesTheLimitToTheRun`
+- [x] T073 [P] [A7] RED (unit): `CodeCommandsTests.Generate_WithParallel_PassesTheLimitToTheRun`
   in `tests/Apps/VizArchitect.App.Cli.Tests/Commands/CodeCommandsTests.cs`
   (`code generate app/core --parallel 3`; `FakeOpenSystem` recorded 3). Fails today: unknown option.
-- [ ] T074 [P] [A7] RED (unit): `CodeCommandsTests.RefreshAll_WithParallel_PassesTheLimitToTheRun`.
+- [x] T074 [P] [A7] RED (unit): `CodeCommandsTests.RefreshAll_WithParallel_PassesTheLimitToTheRun`.
   Fails today: unknown option.
-- [ ] T075 [P] [A7] RED (unit): `CodeCommandsTests.Generate_WithParallelBelowOne_IsAUsageFailureAndReadsNothing`
+- [x] T075 [P] [A7] RED (unit): `CodeCommandsTests.Generate_WithParallelBelowOne_IsAUsageFailureAndReadsNothing`
   (a theory over `0`, `-1` and `x`; the answer is the usage failure and `FakeOpenSystem` saw no
   generate). Fails today: unknown option (also a usage failure, so assert on the option-specific
   message to keep it red).
-- [ ] T076 [P] [A7] Guard test (unit): `CodeCommandsTests.Generate_WithoutParallel_PassesNoLimit`
+  - Changed: split in two. The theory covers `0` and `-1` and checks the option's own message,
+    which is red until T078. A non-number (`x`) is its own test,
+    `Generate_WithParallelNotANumber_IsAUsageFailureAndReadsNothing`. The parser refuses it with
+    its own message, so the test checks only the usage failure, and it was already a usage failure
+    before (the option was unknown then).
+- [x] T076 [P] [A7] Guard test (unit): `CodeCommandsTests.Generate_WithoutParallel_PassesNoLimit`
   (null reaches the run, so the machine setting is used). Passes once T030 is in.
-- [ ] T077 [P] [A7] Guard test (unit): `CodeCommandsTests.Generate_WithParallel_AnswerIsUnchanged`
+- [x] T077 [P] [A7] Guard test (unit): `CodeCommandsTests.Generate_WithParallel_AnswerIsUnchanged`
   (the stdout JSON equals the one without the option). Guards 7.4.
-- [ ] T078 [A7] GREEN: add `OptionNames.Parallel` (`--parallel`) in
+  - Changed: compares the answer's shape and its build units, not the raw text, because each run
+    stamps its own "last generated" time.
+- [x] T078 [A7] GREEN: add `OptionNames.Parallel` (`--parallel`) in
   `src/Apps/VizArchitect.App.Cli/Commands/OptionNames.cs`. Add `ParallelOption()` (an
   `Option<int?>` with a validator refusing < 1) to `BuildGenerate` and `BuildRefreshAll` in
   `src/Apps/VizArchitect.App.Cli/Commands/CodeCommands.cs`, passing it to
   `GenerateCode` / `RefreshAllCode`. Add the option description and the refusal message to
   `src/Apps/VizArchitect.App.Cli/Text/CliText.cs`.
-- [ ] T079 [A7] GREEN: write `[done/total]` from `BuildUnitsDone` and skip `Finished` in
+- [x] T079 [A7] GREEN: write `[done/total]` from `BuildUnitsDone` and skip `Finished` in
   `src/Apps/VizArchitect.App.Cli/Output/ProgressLog.cs`.
-- [ ] T080 [A7] REFACTOR: tidy; re-run `dotnet test tests/Apps/VizArchitect.App.Cli.Tests`.
+- [x] T080 [A7] REFACTOR: tidy; re-run `dotnet test tests/Apps/VizArchitect.App.Cli.Tests`.
 
 ---
 

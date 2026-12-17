@@ -6,8 +6,10 @@ namespace VizArchitect.App.Cli.Output;
 
 /// <summary>
 /// Writes code generation's progress as log lines, one per report, such as
-/// <c>[3/13] MiRead.Core · Reading method flows · 120/996 Service.Place</c>. Each line is written
-/// straight away on the reporting thread, one at a time, so lines stay in the order they came.
+/// <c>[3/13] MiRead.Core · Reading method flows · 120/996 Service.Place</c>, where 3 of the run's
+/// 13 build units are done. Several build units are read at once, so their lines come mixed, each
+/// naming its build unit. Each line is written straight away on the reporting thread, one at a
+/// time, so lines stay in the order they came. A read's end writes no line.
 /// </summary>
 public sealed class ProgressLog : IProgress<GenerationProgressDto>
 {
@@ -53,7 +55,7 @@ public sealed class ProgressLog : IProgress<GenerationProgressDto>
     {
       return string.Format(
         CliText.ProgressMemberLineFormat,
-        report.BuildUnitNumber,
+        report.BuildUnitsDone,
         report.BuildUnitTotal,
         report.BuildUnitName,
         stage,
@@ -66,7 +68,7 @@ public sealed class ProgressLog : IProgress<GenerationProgressDto>
     {
       return string.Format(
         CliText.ProgressStageTotalLineFormat,
-        report.BuildUnitNumber,
+        report.BuildUnitsDone,
         report.BuildUnitTotal,
         report.BuildUnitName,
         stage,
@@ -75,7 +77,7 @@ public sealed class ProgressLog : IProgress<GenerationProgressDto>
 
     return string.Format(
       CliText.ProgressStageLineFormat,
-      report.BuildUnitNumber,
+      report.BuildUnitsDone,
       report.BuildUnitTotal,
       report.BuildUnitName,
       stage);

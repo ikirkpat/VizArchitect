@@ -71,17 +71,20 @@ public sealed class CodeCommands
 
       CommandFailures.Change);
 
+    Option<int?> parallelOption = ParallelOption();
     command.Add(buildUnitsArgument);
+    command.Add(parallelOption);
     command.Add(options.Session);
     command.SetAction(parseResult =>
     {
       CommandCall call = options.CallFrom(parseResult);
       string[] buildUnitTexts = parseResult.GetRequiredValue(buildUnitsArgument);
+      int? buildUnitsAtOnce = parseResult.GetValue(parallelOption);
       ProgressLog progress = new ProgressLog(call.Log);
 
       return runner.Change(
         call,
-        openSystem => openSystem.GenerateCode(BuildUnitsOf(buildUnitTexts), progress),
+        openSystem => openSystem.GenerateCode(BuildUnitsOf(buildUnitTexts), progress, buildUnitsAtOnce),
         openSystem => Generated(openSystem, BuildUnitsOf(buildUnitTexts)));
     });
 
@@ -97,19 +100,44 @@ public sealed class CodeCommands
       ResultFields.BuildUnits,
       CommandFailures.Change);
 
+    Option<int?> parallelOption = ParallelOption();
+    command.Add(parallelOption);
     command.Add(options.Session);
     command.SetAction(parseResult =>
     {
       CommandCall call = options.CallFrom(parseResult);
+      int? buildUnitsAtOnce = parseResult.GetValue(parallelOption);
       ProgressLog progress = new ProgressLog(call.Log);
 
       return runner.Change(
         call,
-        openSystem => openSystem.RefreshAllCode(progress),
+        openSystem => openSystem.RefreshAllCode(progress, buildUnitsAtOnce),
         openSystem => Generated(openSystem, null));
     });
 
     return command;
+  }
+
+  // How many build units to read at once for this run; refused below 1, before anything is read.
+  // A value that isn't a whole number at all is refused by the parser itself.
+  private static Option<int?> ParallelOption()
+  {
+    Option<int?> option = new Option<int?>(OptionNames.Parallel) { Description = CliText.ParallelOption };
+    option.Validators.Add(result =>
+    {
+      string? text = result.Tokens.SingleOrDefault()?.Value;
+      if (!int.TryParse(text, out int value))
+      {
+        return;
+      }
+
+      if (value < 1)
+      {
+        result.AddError(CliText.ParallelBelowOneReason);
+      }
+    });
+
+    return option;
   }
 
   private Command BuildKinds()

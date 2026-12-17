@@ -79,4 +79,7 @@ public static class OptionNames
 
   /// <summary>Only threads waiting for an agent: whose last note isn't an agent's.</summary>
   public const string Waiting = "--waiting";
+
+  /// <summary>How many build units to read at the same time, for one generate run.</summary>
+  public const string Parallel = "--parallel";
 }
