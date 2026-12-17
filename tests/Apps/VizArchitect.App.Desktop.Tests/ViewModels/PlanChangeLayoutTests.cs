@@ -76,15 +76,15 @@ public class PlanChangeLayoutTests
     // Given
     PlanChangeDto ownUnit = BuildUnit(CoreComponentId, "api", "API") with { IsOwnChange = true };
     PlanChangeDto step = Entry(PlanItemRef.ForFlowStep(RunBox, "p1"), "Load()", "«member use»", true);
-    PlanChangeDto run = Code(ItemKind.Member, CommonOwner, "M:Shop.Checkout.Run", "Run", "«method»", false, step);
+    PlanChangeDto run = Code(ItemKind.Member, CommonOwner, RunKey, "Run", "«method»", false, step);
     PlanChangeDto checkout = Code(ItemKind.Type, CommonOwner, "T:Shop.Checkout", "Checkout", "«class»", false, run);
     PlanChangeDto shop = Namespace(CommonOwner, "Shop", "Shop", checkout);
     PlanChangeDto link = Entry(PlanItemRef.ForLink(CheckoutCallsStore()), "Checkout → Store", "«link»", true);
     PlanChangeDto web = Namespace(CommonOwner, "Web", "Web", link);
     PlanChangeDto commonUnit = BuildUnit(TestsComponentId, "common", "Common", shop, web);
-    PlanChangeDto ownType = Code(ItemKind.Type, CodeOwnerRef.ForPackage("json@1"), "T:Json.Reader", "Reader", "«class»", true);
-    PlanChangeDto packageNamespace = Code(ItemKind.Namespace, CodeOwnerRef.ForPackage("json@1"), "N:Json", "Json", "«namespace»", false, ownType);
-    PlanChangeDto package = PlanChangePathTests.Package("json@1", "Newtonsoft.Json", packageNamespace);
+    PlanChangeDto ownType = Code(ItemKind.Type, CodeOwnerRef.ForPackage(JsonKey), "T:Json.Reader", "Reader", "«class»", true);
+    PlanChangeDto packageNamespace = Code(ItemKind.Namespace, CodeOwnerRef.ForPackage(JsonKey), "N:Json", "Json", "«namespace»", false, ownType);
+    PlanChangeDto package = PlanChangePathTests.Package(JsonKey, "Newtonsoft.Json", packageNamespace);
     PlanChangeDto group = Entry(PlanItemRef.ForPackageGroup(ItemId.Parse("serializers")), "Serializers", "«package group»", false, package);
     PlanChangeDto bank = Entry(PlanItemRef.ForExternalSystem(ItemId.Parse("bank")), "Bank", "«external system»", true);
     PlanChangeDto system = ChangeTrees.System(
@@ -164,7 +164,7 @@ public class PlanChangeLayoutTests
   {
     // Given
     PlanChangeDto step = Entry(PlanItemRef.ForFlowStep(RunBox, "p1"), "Load()", "«member use»", true);
-    PlanChangeDto run = Code(ItemKind.Member, CommonOwner, "M:Shop.Checkout.Run", "Run", "«method»", false, step);
+    PlanChangeDto run = Code(ItemKind.Member, CommonOwner, RunKey, "Run", "«method»", false, step);
     PlanChangeDto checkout = Code(ItemKind.Type, CommonOwner, "T:Shop.Checkout", "Checkout", "«class»", false, run);
     PlanChangeDto shop = Namespace(CommonOwner, "Shop", "Shop", checkout);
     PlanChangeDto link = Entry(PlanItemRef.ForLink(CheckoutCallsStore()), "Checkout → Store", "«link»", true);
@@ -187,7 +187,10 @@ public class PlanChangeLayoutTests
     Assert.Equal(expected, Shape(lines));
   }
 
-  private static readonly CodeBoxRef RunBox = CodeBoxRef.ForNode(CommonOwner, CodeKey.Parse("M:Shop.Checkout.Run"));
+  private const string RunKey = "M:Shop.Checkout.Run";
+  private const string JsonKey = "json@1";
+
+  private static readonly CodeBoxRef RunBox = CodeBoxRef.ForNode(CommonOwner, CodeKey.Parse(RunKey));
 
   private static IntegrationRef CheckoutCallsStore()
   {
