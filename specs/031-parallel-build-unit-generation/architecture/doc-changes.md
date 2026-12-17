@@ -1,16 +1,13 @@
 # Architecture doc changes
 
-No new service, shared module or test suite from the decided parts. If D1 picks option B (a new
-worker executable), add:
-`/mich-docs-init-module-architecture "VizArchitect.ReadWorker" src/Apps/VizArchitect.ReadWorker`,
-plus its row under **Deployed Services** packaging notes.
+No new service, shared module or test suite.
 
 ## `docs/architecture/services.md`
 
 - **Shared Libraries → `VizArchitect.Core`**, Purpose: replace "generating build units' code
   through language adapters (passing their progress on to the caller with the build unit and the
-  run's counts)" with "generating build units' code through language adapters in child read
-  processes, up to this machine's generation limit at once (`generation.json`, 5 by default, or the
+  run's counts)" with "generating build units' code through language adapters on tasks inside
+  the app, up to this machine's generation limit at once (`generation.json`, 5 by default, or the
   caller's override), mapping results in request order so results match reading one after another,
   and starting a chained build unit's read as soon as a read reports the projects it found (passing
   each build unit's progress on to the caller, with the run's done and total counts and a finished
@@ -18,9 +15,11 @@ plus its row under **Deployed Services** packaging notes.
 - **`VizArchitect.Core.Api`**, Purpose: add "`GenerateCode` / `RefreshAllCode`'s optional
   `buildUnitsAtOnce`; `GenerationProgressDto` names its build unit and the run's done count".
 - **`VizArchitect.CodePort`**, Purpose: add "`CodeReadProgress.ProjectsFound`, the projects a read
-  references, reported as soon as the adapter knows them".
+  references, reported as soon as the adapter knows them; `ICodeAdapter.Read` takes a
+  `CancellationToken` and may be called for several projects at once".
 - **`VizArchitect.CodePort.Net`** and **`VizArchitect.CodePort.TypeScript`**, Purpose: add "reports
-  the projects found right after loading the project".
+  the projects found right after loading the project; stops early when its read is cancelled;
+  safe for several reads at once".
 - **Deployed Services → `VizArchitect.App.Cli`**, Purpose: replace "(a line for each stage of each
   build unit and each member read, with build unit and member counts)" with "(a line for each stage
   of each build unit and each member read, with the run's done and total build units, lines from
@@ -40,18 +39,18 @@ plus its row under **Deployed Services** packaging notes.
   `DesktopApp -->|"local file I/O: read on each Generate / Refresh"| GenerationSettings` and
   `CliApp -->|"local file I/O: read on code generate / refresh-all"| GenerationSettings`.
 - Change `DesktopApp -->|"local file I/O: read only, on Generate / Refresh"| UserCode` to
-  `"read only, on Generate / Refresh, in child read processes, up to the generation limit at once"`;
+  `"read only, on Generate / Refresh, up to the generation limit of build units at once"`;
   the same for `CliApp`.
-- **Caveats**: add "Generating starts child read processes, up to the machine's generation limit at
-  once (5 by default). Each reads one build unit's code and answers its parent on standard output.
-  A child never touches the system folder, its edit lock or any setting. The parent keeps the lock
-  and applies everything as one change. Both apps share `generation.json`, which has no screen yet
+- **Caveats**: add "Generating reads up to the machine's generation limit of build units at once (5
+  by default), each on its own task inside the app, so a C# Refresh All can start several MSBuild
+  build hosts and `node` readers at once. The run keeps the lock and applies everything as one
+  change. Both apps share `generation.json`, which has no screen yet
   and is edited by hand."
 - **Relationship Reference**: add rows for both apps → Machine generation settings, "Local file I/O
   (JSON)", "`JsonGenerationSettings` in `VizArchitect.Core`; `generation.json` beside the code
   location settings file; missing or bad → 5". Change the "The user's code" rows' notes to "…called
-  by Core's `CodeGeneration` through `ICodeReads`, one child read process per build unit (which
-  program: D1)".
+  by Core's `CodeGeneration` through `ICodeReads` (`TaskCodeReads`), one task per build unit, up to the
+  generation limit at once".
 
 ## `docs/architecture/modules/VizArchitect.Core.md`
 
@@ -65,8 +64,10 @@ plus its row under **Deployed Services** packaging notes.
   read reports `ProjectsFound`, `OnProjectsFound` starts, right away, the reads today's ownership rule
   would chain. Nothing waits on another read, so loops finish. `BuildUnitProgress` passes each report
   on under the run's report lock, with `RunCounts`' done and total and a `Finished` report when the
-  read ends. If the run throws, `ReadPool.StopAll` stops every read still going. `ICodeReads`'
-  production implementation starts a child per read (D1); Core's tests use an in-memory one.
+  read ends. If the run throws, `ReadPool.CancelAll` cancels every read still going through the adapters'
+  `CancellationToken` and waits for them to stop. `ICodeReads`' implementation, `TaskCodeReads`, runs
+  each read on `Task.Run` and turns an exception into that build unit's problem; Core's tests use a
+  fake that can finish reads in any order.
   (Matching, `ReadMapping` and `CodeLocationPaths` as before.)"
 - **Project layout → `Settings/`**: add "`IGenerationSettings` / `JsonGenerationSettings` keep this
   machine's generation limit (`buildUnitsAtOnce`) in `generation.json`; a missing file or a value
@@ -91,10 +92,16 @@ plus its row under **Deployed Services** packaging notes.
   `CodeReadProgress.ProjectsFound(paths)`: the same paths its result's `ProjectReferences` will hold.
   It's only a fact about the code; Core decides what to do with it. An adapter that never sends it
   still works."
-- Testing (fake adapter line): add "and can report projects found".
+- The `Read` signature in the port section: `Read(string projectFilePath, IProgress<CodeReadProgress>
+  progress, CancellationToken cancel)`; add "Core may call it for several projects at once, so an
+  adapter must keep no state between reads".
+- Testing (fake adapter line): add "and can report projects found, and notices cancelling".
 
 ## `docs/architecture/modules/VizArchitect.CodePort.Net.md` and `VizArchitect.CodePort.TypeScript.md`
 
+- Reading section: add "takes a `CancellationToken` (C#: passed to `OpenProjectAsync` and checked
+  between members; TypeScript: kills `node`), and may run several reads at once (each C# read makes
+  its own `MSBuildWorkspace`)".
 - Progress section: add "reports `ProjectsFound` right after the project is opened (C#: from the
   loaded project's references; TypeScript: a `projects` line the reader writes after loading
   `tsconfig` / `package.json`)".

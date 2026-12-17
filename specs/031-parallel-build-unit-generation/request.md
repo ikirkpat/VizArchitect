@@ -36,9 +36,10 @@
 - "**Every time** you generate code": means every way a run starts, without exception (Generate /
   Refresh Code on a build unit, Refresh All Code, the "Generate this build unit's code now?"
   prompt, Refresh on a mismatched line, `code generate`, `code refresh-all`).
-- "**every** build unit gets generated in its own process" (Refresh All): only build units that are
+- "**every** build unit gets generated in its own process" (Refresh All; "process" later became
+  "its own read, at the same time as the others", see **Refactor goal**): only build units that are
   actually read. One with no language adapter or no code path still just gets its problem, as
-  today, and nothing is started for it.
+  today, and no read is started for it.
 - "**each** requested build unit in its own process": not all at once. At most the generation limit
   (5 by default) are read at the same time. The rest wait their turn.
 
@@ -46,14 +47,19 @@
 
 **What changes:** Today, one run reads its build units strictly one after another, inside the app's
 own process. The core generation run drains a first-in, first-out queue, waits for each read, and
-adds build units that it finds along the way to the end of that queue. The refactor moves each
-build unit's read into **its own child process**. A **parent process** (the app running the run)
-coordinates those child processes and runs up to the generation limit of them at once. A
-single-build-unit request goes through the same path with one child process.
+adds build units that it finds along the way to the end of that queue. The refactor runs each
+build unit's read **on its own task** (`Task.Run`), so up to the generation limit of them run at
+the same time on separate threads of the same app. The run (the **parent**) coordinates those
+reads. A single-build-unit request goes through the same path with one read.
+
+The request first asked for a separate **child process** per build unit. During `/mich-architect`
+(D1, 2026-12-17) the user chose reads on tasks inside the app instead: same speed-up, with no
+second program to start and no results to send between programs. The only thing lost is that a
+hard crash (out of memory, stack overflow) still ends the app (see BC6).
 
 **Cross-build-unit dependencies, as the user proposes:**
 
-- When a child process learns that its build unit depends on another build unit, it sends a
+- When a read learns that its build unit depends on another build unit, it sends a
   **build unit dependency request** to the parent. Then it keeps reading whatever doesn't need that
   answer.
 - The parent looks up where the depended-on build unit stands in this run:
@@ -62,7 +68,7 @@ single-build-unit request goes through the same path with one child process.
   - queued but not started
   - not in the run but needs reading (for example, never generated)
   - not a build unit of the system yet, so it would be added
-- If needed, the parent starts reading the depended-on build unit, then answers the child.
+- If needed, the parent starts reading the depended-on build unit, then answers the read.
 
 **Why:** a run is faster when build units are read at the same time. Today a Refresh All of MiRead
 takes about a minute.
@@ -86,7 +92,7 @@ takes about a minute.
   - the progress totals
 
   Results are applied once, as one change, after every read is done. The edit lock and the
-  "already generating" guard belong to the parent. A child must never write the system folder or
+  "already generating" guard belong to the parent. A read must never write the system folder or
   take the lock.
 - **Today's readers already start helper processes.** The C# reader starts a .NET build host for
   each read. The TypeScript reader starts a `node` process for each read. Each C# read loads a
@@ -101,7 +107,7 @@ takes about a minute.
 | BC3 | The command-line app's `code generate` and `code refresh-all` take an option that overrides the generation limit for one run. | 3.1.3 | Lets an agent or developer choose the limit per run. | Approved (user's answer) |
 | BC4 | The loading screen shows an overall "X of Y build units done", plus one line for each build unit being read: its stage, member and member count. Today it shows one build unit's line. | 6 | Several build units are read at once, so one line can't show them all. | Approved |
 | BC5 | The command-line log's lines from different build units mix together, each still naming its build unit. The `[n/total]` count no longer means "the build unit being read is the nth". | 7 | Several build units report progress at once. | Approved |
-| BC6 | If reading one build unit crashes its reader, that build unit gets a code problem and keeps its old contents. The other build units finish and are kept as normal. Today such a crash likely ends the whole run with nothing kept (not yet proven). | 8.2 | Each read runs on its own, so one crash can be contained. | Approved |
+| BC6 | If reading one build unit fails unexpectedly (the reader throws an error instead of reporting a problem), that build unit gets a code problem and keeps its old contents. The other build units finish and are kept as normal. Today such a failure likely ends the whole run with nothing kept (not yet proven). A hard crash (out of memory, stack overflow) still ends the app, as today. | 8.2 | Each read runs on its own task, so its error can be caught on its own. | Approved (narrowed to unexpected errors when D1 chose reads on tasks, 2026-12-17) |
 | BC7 | Build units added along the way could get different names, IDs or a different component depending on which read finishes first. | 4.2 | Build units are found in a different order when reads run side by side. | Rejected (keep current behavior) |
 
 ## Breakdown
@@ -180,8 +186,9 @@ product.
       its old contents. The rest of the run carries on. Afterwards the desktop app lists the
       problems ("Some code couldn't be read:"), and the command-line app's answer lists each build
       unit with its problem. **A**
-   2. **Reading a build unit crashes?** The same as 8.1: that build unit gets a code problem, and
-      the rest carry on. **B** (BC6)
+   2. **Reading a build unit fails unexpectedly?** The same as 8.1: that build unit gets a code
+      problem, and the rest carry on. A hard crash (out of memory, stack overflow) still ends the
+      app, as today. **B** (BC6)
    3. **A rule refuses the run?** For example, a build unit isn't in the system, the system is
       already generating, another app holds the edit lock, or the result breaks a rule. Nothing is
       kept, the desktop app shows why, and the command-line app's answer is the failure. Any reads
@@ -236,7 +243,7 @@ run reads build units, not a concept of its own.
   saves it into the System Folder.
 - **Progress (6, 7)**: each Build Unit being read reports its stage and Member. *Event*: each time
   any of them moves on. *Policy*: the answer of a command never changes.
-- **Failures (8)**: *Policy*: a Build Unit that can't be read, or whose read crashes, gets a code
+- **Failures (8)**: *Policy*: a Build Unit that can't be read, or whose read fails unexpectedly, gets a code
   problem and keeps its contents, and the run carries on. *Policy*: a rule that refuses the run
   keeps nothing.
 - **Guarding (9)**: *Policy*: one run per open System, and the Edit Lock is held for the whole run.
@@ -294,7 +301,7 @@ run reads build units, not a concept of its own.
 
 **Fixed while checking:**
 
-- "Process" and "parent process" are kept only in **Refactor goal**. Everywhere else they're
+- "Process", "task" and "parent" are kept only in **Refactor goal**. Everywhere else they're
   "read at the same time".
 - The waiting-turn answers (3.2, 6.2) are marked C. They come from BC2 (the limit) and BC4 (the new
   loading screen).

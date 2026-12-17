@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart TB
-  subgraph Child["Read of A (child, via ICodeReads)"]
+  subgraph Child["Read of A (task, via ICodeReads)"]
     Open["project opened"] --> PF["report ProjectsFound([B, P])"] --> Rest["rest of the read"] --> Res["result (ProjectReferences [B, P])"]
   end
   subgraph Parent["Core: GenerationRun (parent)"]
@@ -17,7 +17,7 @@ flowchart TB
     Chain["never generated or new → queue\n(read already under way from Early)"]
   end
 
-  PF -. "projects line" .-> BUP --> OPF --> In
+  PF -. "CodeReadProgress.ProjectsFound" .-> BUP --> OPF --> In
   In -- no --> None
   In -- yes --> Own
   Own -- "generated already, or already read/reading" --> None

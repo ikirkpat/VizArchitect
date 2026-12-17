@@ -30,4 +30,3 @@ classDiagram
   update at a time, then applies every report received since the last update.
 - `SystemMapView.axaml` `[CHANGED]`: under "Generating code…", the overall line, then an
   `ItemsControl` of build unit lines.
-- If D1 picks option A, `Program.cs` and `App.axaml.cs` also change. That's in D1's write-up.

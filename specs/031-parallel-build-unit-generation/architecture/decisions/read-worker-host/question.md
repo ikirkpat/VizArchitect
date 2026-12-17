@@ -1,8 +1,10 @@
-# D1: What program does each build unit's read run in?
+# D1: Where does each build unit's read run?
 
 ## Decision (2026-12-17)
 
-Deferred. The user will come back to it.
+Option C, [in the same app, on tasks](in-app-tasks.md). First deferred, then picked after the user
+asked why a read couldn't just run on `Task.Run`. Option C was added then. BC6 in the request is
+narrowed to errors a read throws.
 
 ## What this decision is solving
 
@@ -21,6 +23,9 @@ told "read this project" and answer with the result.
 
 ## What's fixed whatever is picked
 
+(The first four points were written for A and B, the child-program options. Under C there's no
+child and no message format; a read is a plain call on a task.)
+
 - The parent talks to each child the way the TypeScript reader already does: the parent writes one
   request line (adapter ID and full project path) on the child's standard input. The child writes
   JSON lines on standard output: progress lines, an optional "projects found" line (D2), then one
@@ -32,8 +37,8 @@ told "read this project" and answer with the result.
 
 ## The question
 
-> "Should each app start another copy of itself in a hidden read-worker mode, or should a new
-> worker executable, shared by both apps, do the reading?"
+> "Should each read run in a child program (the app itself in a worker mode, or a new worker
+> executable), or on a task inside the app?"
 
 ## Why it matters
 
@@ -48,8 +53,14 @@ adds no project, but it puts a second "mode" into each app's `Main`, before any 
 |---|---|---|
 | A. Same app, worker mode | [same-app-worker-mode.md](same-app-worker-mode.md) | Each app starts its own executable with a hidden `--read-worker` argument; `Main` sees it first, registers only the adapters, and runs Core's `ReadWorker`. |
 | B. New worker executable | [new-worker-project.md](new-worker-project.md) | A new console project, `VizArchitect.ReadWorker`, holding the adapters and `ReadWorker`, shipped beside both apps; the apps start it. |
+| C. Same app, on tasks | [in-app-tasks.md](in-app-tasks.md) | No child program: each read runs on `Task.Run` in the app's own process, at most N at once. (Added after the user asked.) |
 
 ## Recommendation
+
+**C** (updated when C was added). It gets the same speed-up with none of the child-program
+machinery. A and B only win if hard crashes or memory use in one process turn out to matter.
+
+Original recommendation, between A and B only:
 
 **A.** It adds no project and no packaging work. Each app already ships everything a read needs
 (the adapters, the BuildHost folders, the TypeScript reader), so its own executable can be the

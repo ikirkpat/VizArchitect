@@ -25,4 +25,3 @@ classDiagram
   that refuses anything under 1 as a usage failure, before the system is opened.
 - `ProgressLog` writes `[done/total]` from `BuildUnitsDone` and writes no line for a `Finished`
   report. Line formats are otherwise unchanged.
-- If D1 picks option A, `Program.cs` and `Startup.cs` also change. That's in D1's write-up.

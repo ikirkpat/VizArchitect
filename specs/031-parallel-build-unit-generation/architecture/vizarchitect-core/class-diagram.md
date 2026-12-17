@@ -1,7 +1,6 @@
 # VizArchitect.Core (with CodePort and Core.Api): class diagram
 
-Covers actions 1–9. The child side (`ReadWorker` and what starts it) waits on D1. It's shown here only
-as the port `ICodeReads`, which every option implements.
+Covers actions 1–9.
 
 ```mermaid
 classDiagram
@@ -36,10 +35,14 @@ classDiagram
   }
   class ReadPool["ReadPool [NEW]"] {
     +ReadOf(adapterId, fullPath, progress) Task~CodeReadResult~
-    +StopAll()
+    +CancelAll()
+    +WhenIdle()
   }
   class ICodeReads["«port» ICodeReads [NEW]"] {
     +Read(adapterId, fullPath, progress, cancel) Task~CodeReadResult~
+  }
+  class TaskCodeReads["TaskCodeReads [NEW]"] {
+    Task.Run(adapter.Read); exception → problem
   }
   class BuildUnitProgress["BuildUnitProgress [CHANGED]"] {
     +Report(CodeReadProgress)
@@ -65,8 +68,8 @@ classDiagram
     +ProjectPaths [NEW]
     +ProjectsFound(paths)$ [NEW]
   }
-  class ICodeAdapter["«CodePort» ICodeAdapter"] {
-    +Read(path, progress)
+  class ICodeAdapter["«CodePort» ICodeAdapter [CHANGED]"] {
+    +Read(path, progress, cancel)
     +ProjectOf(path)
   }
   class OpenSystem {
@@ -89,6 +92,8 @@ classDiagram
   GenerationRun --> BuildUnitProgress : one per read
   GenerationRun ..> ICodeAdapter : ProjectOf only
   ReadPool --> ICodeReads
+  TaskCodeReads ..|> ICodeReads
+  TaskCodeReads --> ICodeAdapter : Task.Run(Read)
   BuildUnitProgress --> RunCounts
   BuildUnitProgress ..> GenerationProgressDto
   BuildUnitProgress ..> CodeReadProgress
@@ -97,11 +102,12 @@ classDiagram
 
 Notes:
 
-- `GenerationRun` no longer calls `ICodeAdapter.Read`. It still uses each adapter's `ProjectOf`
-  (a path-only call) in the parent, for matching.
+- `GenerationRun` no longer calls `ICodeAdapter.Read` itself; `TaskCodeReads` does, on a thread-pool
+  task. `GenerationRun` still calls each adapter's `ProjectOf` (a path-only call) for matching.
 - `BuildUnitProgress` passes a `ProjectsFound` report to `GenerationRun.OnProjectsFound` instead of
   the caller. It reports every other kind on to the caller under `RunCounts.ReportLock`, with the
   run's done and total counts.
-- `ICodeReads` is registered in DI. Its production implementation (which program it starts) is D1.
-  Core's unit tests use an in-memory fake that runs the fake adapters and can finish reads in any
-  order.
+- `ICodeReads` is registered in DI as `TaskCodeReads`. Core's unit tests use a fake that can finish
+  reads in any order, to prove results don't depend on it.
+- `ReadPool.CancelAll` cancels the run's token; `WhenIdle` ends when every read under way has
+  stopped (D4).

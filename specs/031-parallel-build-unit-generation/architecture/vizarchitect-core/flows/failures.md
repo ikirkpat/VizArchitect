@@ -1,7 +1,7 @@
 # Flow: a run that goes wrong partway (breakdown 8.1, 8.3)
 
-8.2 (a read crashes) waits on D1. Both of its options turn a child that ends with no result into a
-`CodeReadResult.WithProblem`, which then follows 8.1.
+8.2 (a read throws) is in [read-one-build-unit.md](read-one-build-unit.md): `TaskCodeReads` turns the
+exception into `CodeReadResult.WithProblem`, which then follows 8.1.
 
 ```mermaid
 flowchart TB
@@ -12,7 +12,7 @@ flowchart TB
     Carry["replay carries on"]
     Apply["Apply → one change"]
     Rule{"DomainRuleException /\nEditLockedException / unexpected"}
-    Stop["ReadPool.StopAll: kill running children\nnothing applied"]
+    Stop["ReadPool.CancelAll → adapters stop early\nawait WhenIdle; nothing applied"]
   end
   subgraph Apps["Apps"]
     DeskProb["Desktop: 'Some code couldn't be read:' dialog"]

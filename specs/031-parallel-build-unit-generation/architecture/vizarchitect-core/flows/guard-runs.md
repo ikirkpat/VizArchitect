@@ -10,8 +10,8 @@ flowchart LR
     Refuse["DomainRuleException 'Code is already being generated…'\nor EditLockedException"]
     Go["run (lock + heartbeat held until EndGenerating)"]
   end
-  subgraph Children["Read children"]
-    Kids["never take the lock or write the system folder"]
+  subgraph Children["Read tasks"]
+    Kids["only read the user's code; never take the lock or write the system folder"]
   end
   Req --> Begin
   Begin -- yes --> Refuse

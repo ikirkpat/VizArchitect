@@ -29,6 +29,13 @@ GenerationProgressDto [CHANGED]
 ## CodePort (adapter contract)
 
 ```text
+ICodeAdapter.Read [CHANGED]
+  in:  projectFilePath: string, progress: IProgress<CodeReadProgress>,
+       cancel: CancellationToken                [NEW]  set when the run fails; stop early
+  out: Task<CodeReadResult>
+  errors: OperationCanceledException            [NEW]  only when cancel is set
+  (may now be called for several projects at once)
+
 CodeReadProgress [CHANGED]
   ProjectPaths: string[]?                       [NEW]  set only on a projects-found report
   static ProjectsFound(paths: string[])         [NEW]  reported once, at most, after the project opens

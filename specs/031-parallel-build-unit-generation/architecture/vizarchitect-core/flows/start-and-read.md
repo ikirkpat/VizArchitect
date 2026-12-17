@@ -1,7 +1,5 @@
 # Flow: starting a run and reading side by side (breakdown 1, 2, 3, 3.1, 3.2, 3.3, 5)
 
-The child's side of each read (below `ICodeReads`) waits on D1.
-
 ```mermaid
 flowchart TB
   subgraph App["App (desktop or CLI)"]
@@ -24,7 +22,7 @@ flowchart TB
     End["OpenSystem.EndGenerating"]
   end
   subgraph Port["Port"]
-    CR["«port» ICodeReads.Read (child: D1)"]
+    CR["«port» ICodeReads.Read → TaskCodeReads\n(see read-one-build-unit.md)"]
   end
   Store[("System folder: saved now (CLI)\nor on File → Save (desktop)")]
 
@@ -43,4 +41,4 @@ flowchart TB
 - Every queued item's read is started as soon as it's queued. The pool holds it until a slot is free,
   so up to N run while the replay waits on the one whose turn it is.
 - A build unit with a problem before reading takes no slot (BC2 answer 3.1.1: only units that are
-  read get a child).
+  read take a slot).
