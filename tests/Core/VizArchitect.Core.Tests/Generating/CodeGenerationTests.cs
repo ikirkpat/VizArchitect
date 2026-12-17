@@ -915,6 +915,74 @@ public class CodeGenerationTests
     Assert.Equal(new[] { ApiPath, CorePath }, reads.Started);
   }
 
+  [Fact]
+  public async Task Run_OneOfSeveralReadsHasAProblem_TheOthersAreKept()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, "billing", "src/Billing/Billing.csproj");
+    AddBuildUnit(openSystem, OrdersId, "shipping", "src/Shipping/Shipping.csproj");
+    adapter.Script(ApiPath, Result(new[] { Type("T:Orders.Service") }));
+    adapter.Script(FullPath("src/Billing/Billing.csproj"), CodeReadResult.WithProblem("Billing is broken."));
+    adapter.Script(FullPath("src/Shipping/Shipping.csproj"), Result(new[] { Type("T:Shipping.Box") }));
+    BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, ItemId.Parse("billing")), new BuildUnitKey(OrdersId, ItemId.Parse("shipping")) };
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>(), 3);
+
+    // Then
+    Assert.Single(BuildUnitOf(openSystem, ApiId).Code!.Nodes);
+    Assert.Equal("Billing is broken.", BuildUnitOf(openSystem, ItemId.Parse("billing")).Code!.CodeProblem);
+    Assert.Single(BuildUnitOf(openSystem, ItemId.Parse("shipping")).Code!.Nodes);
+  }
+
+  [Fact]
+  public async Task Run_ThrowsWhileReadsAreGoing_CancelsThemAndKeepsNothing()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, "billing", "src/Billing/Billing.csproj");
+    string billingPath = FullPath("src/Billing/Billing.csproj");
+    ControllableCodeReads reads = new ControllableCodeReads();
+    BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, ItemId.Parse("billing")) };
+
+    // When
+    Task run = NewGeneration(reads).Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>());
+    await reads.WhenStarted(2);
+    reads.Fail(ApiPath, new InvalidOperationException("Something went wrong."));
+    await Assert.ThrowsAsync<InvalidOperationException>(() => run.WaitAsync(TimeSpan.FromSeconds(5)));
+
+    // Then
+    Assert.True(reads.TokenOf(billingPath).IsCancellationRequested);
+    Assert.Empty(openSystem.PendingChanges);
+    Assert.False(openSystem.IsGenerating);
+  }
+
+  [Fact]
+  public async Task Run_Fails_WaitsForCancelledReadsToStopBeforeThrowing()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, "billing", "src/Billing/Billing.csproj");
+    string billingPath = FullPath("src/Billing/Billing.csproj");
+    ControllableCodeReads reads = new ControllableCodeReads();
+    reads.HoldThroughCancel(billingPath);
+    BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, ItemId.Parse("billing")) };
+
+    // When
+    Task run = NewGeneration(reads).Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>());
+    await reads.WhenStarted(2);
+    reads.Fail(ApiPath, new InvalidOperationException("Something went wrong."));
+    await Task.Delay(NoMoreStartWait);
+    bool hasEndedBeforeBillingStopped = run.IsCompleted;
+    reads.Finish(billingPath, Result(Array.Empty<CodeNodeInfo>()));
+    await Assert.ThrowsAsync<InvalidOperationException>(() => run.WaitAsync(TimeSpan.FromSeconds(5)));
+
+    // Then
+    Assert.False(hasEndedBeforeBillingStopped);
+  }
+
   private static CodeGeneration NewGeneration(ICodeReads reads, int buildUnitsAtOnce = JsonGenerationSettings.DefaultBuildUnitsAtOnce)
   {
     ICodeAdapter[] adapters = new ICodeAdapter[] { new FakeCodeAdapter() };

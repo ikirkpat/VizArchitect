@@ -49,9 +49,24 @@ internal sealed class GenerationRun
   private SoftwareSystem System => openSystem.System;
 
   /// <summary>
-  /// Reads the requested build units and everything they chain to.
+  /// Reads the requested build units and everything they chain to. If anything goes wrong on the
+  /// way, every read still going is cancelled, and the error is thrown once they've all stopped.
   /// </summary>
   public async Task ReadAll(IEnumerable<BuildUnitKey> requested)
+  {
+    try
+    {
+      await ReadInQueueOrder(requested).ConfigureAwait(false);
+    }
+    catch (Exception)
+    {
+      pool.CancelAll();
+      await pool.WhenIdle().ConfigureAwait(false);
+      throw;
+    }
+  }
+
+  private async Task ReadInQueueOrder(IEnumerable<BuildUnitKey> requested)
   {
     foreach (BuildUnitKey key in requested)
     {

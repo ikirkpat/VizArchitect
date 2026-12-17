@@ -62,7 +62,7 @@ public sealed class TypeScriptCodeAdapter : ICodeAdapter
       return CodeReadResult.WithProblem(problem);
     }
 
-    return await reader.Run(projectFilePath, progress);
+    return await reader.Run(projectFilePath, progress, cancel);
   }
 
   /// <summary>

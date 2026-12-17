@@ -50,7 +50,7 @@ public sealed class CSharpCodeAdapter : ICodeAdapter
       return CodeReadResult.WithProblem(problem);
     }
 
-    LoadedProject loaded = await loader.Load(projectFilePath, progress);
+    LoadedProject loaded = await loader.Load(projectFilePath, progress, cancel);
     if (loaded.Problem is not null)
     {
       string fileName = Path.GetFileName(projectFilePath);
@@ -58,7 +58,7 @@ public sealed class CSharpCodeAdapter : ICodeAdapter
       return CodeReadResult.WithProblem(cannotLoad);
     }
 
-    return ProjectReader.Read(loaded, progress);
+    return ProjectReader.Read(loaded, progress, cancel);
   }
 
   /// <summary>A C# project is its <c>.csproj</c>, so the path stands for itself.</summary>

@@ -67,6 +67,38 @@ public sealed class ReadPool
     }
   }
 
+  /// <summary>
+  /// Cancels every read still waiting or going; no read starts after this.
+  /// </summary>
+  public void CancelAll()
+  {
+    cancelling.Cancel();
+  }
+
+  /// <summary>
+  /// Ends once every read asked for so far has ended, however it ended.
+  /// </summary>
+  public async Task WhenIdle()
+  {
+    Task<CodeReadResult>[] all;
+    lock (readsLock)
+    {
+      all = readsByProject.Values.ToArray();
+    }
+
+    foreach (Task<CodeReadResult> read in all)
+    {
+      // Only that the read has ended matters here, not how: a cancelled or failed read has ended too.
+      try
+      {
+        await read.ConfigureAwait(false);
+      }
+      catch (Exception)
+      {
+      }
+    }
+  }
+
   private async Task<CodeReadResult> ReadInSlot(ReadKey key, IProgress<CodeReadProgress> progress)
   {
     CancellationToken cancel = cancelling.Token;

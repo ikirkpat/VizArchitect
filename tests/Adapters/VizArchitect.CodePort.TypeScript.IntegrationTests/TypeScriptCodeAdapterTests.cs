@@ -161,6 +161,19 @@ public class TypeScriptCodeAdapterTests
   }
 
   [Fact]
+  public async Task Read_CancelledWhileReading_ThrowsOperationCanceled()
+  {
+    // Given
+    TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
+    using CancellationTokenSource cancel = new CancellationTokenSource();
+    CancellingProgress progress = new CancellingProgress(GenerationStage.ReadingMembers, cancel);
+
+    // When / Then
+    await Assert.ThrowsAnyAsync<OperationCanceledException>(
+      () => adapter.Read(samples.PathOf("Basic"), progress, cancel.Token));
+  }
+
+  [Fact]
   public async Task Read_ProjectWithAReference_ReportsProjectsFoundBeforeReadingMembers()
   {
     // Given

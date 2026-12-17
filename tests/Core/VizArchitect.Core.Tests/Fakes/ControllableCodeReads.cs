@@ -8,7 +8,8 @@ namespace VizArchitect.Core.Tests.Fakes;
 /// Reads that wait until the test finishes them, so a test decides when each read ends and in what
 /// order. Records the order reads started, how many ran at once at most, and each read's
 /// cancellation token. A path given an answer up front with <see cref="AnswerAtOnce"/> finishes as
-/// soon as it starts. Safe for several reads at once.
+/// soon as it starts. A read stops when it's cancelled, unless its path is held with
+/// <see cref="HoldThroughCancel"/>. Safe for several reads at once.
 /// </summary>
 public sealed class ControllableCodeReads : ICodeReads
 {
@@ -22,6 +23,7 @@ public sealed class ControllableCodeReads : ICodeReads
     new Dictionary<string, IProgress<CodeReadProgress>>();
   private readonly Dictionary<string, CancellationToken> tokensByPath = new Dictionary<string, CancellationToken>();
   private readonly List<string> started = new List<string>();
+  private readonly HashSet<string> heldThroughCancel = new HashSet<string>();
   private readonly SemaphoreSlim startedSignal = new SemaphoreSlim(0);
   private int running;
   private int mostAtOnce;
@@ -56,6 +58,15 @@ public sealed class ControllableCodeReads : ICodeReads
     lock (readsLock)
     {
       answersAtOnce[fullPath] = result;
+    }
+  }
+
+  /// <summary>Makes a read of this path keep going when it's cancelled, until the test finishes it.</summary>
+  public void HoldThroughCancel(string fullPath)
+  {
+    lock (readsLock)
+    {
+      heldThroughCancel.Add(fullPath);
     }
   }
 
@@ -111,7 +122,7 @@ public sealed class ControllableCodeReads : ICodeReads
   public async Task<CodeReadResult> Read(ItemId adapterId, string fullPath, IProgress<CodeReadProgress> progress, CancellationToken cancel)
   {
     TaskCompletionSource<CodeReadResult> read = Start(fullPath, progress, cancel);
-    using CancellationTokenRegistration whenCancelled = cancel.Register(() => read.TrySetCanceled(cancel));
+    using CancellationTokenRegistration whenCancelled = cancel.Register(() => StopIfNotHeld(fullPath, read, cancel));
     try
     {
       return await read.Task;
@@ -144,6 +155,19 @@ public sealed class ControllableCodeReads : ICodeReads
 
     startedSignal.Release();
     return read;
+  }
+
+  private void StopIfNotHeld(string fullPath, TaskCompletionSource<CodeReadResult> read, CancellationToken cancel)
+  {
+    lock (readsLock)
+    {
+      if (heldThroughCancel.Contains(fullPath))
+      {
+        return;
+      }
+    }
+
+    read.TrySetCanceled(cancel);
   }
 
   private TaskCompletionSource<CodeReadResult> PendingRead(string fullPath)

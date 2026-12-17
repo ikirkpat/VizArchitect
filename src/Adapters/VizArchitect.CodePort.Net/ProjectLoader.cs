@@ -27,12 +27,13 @@ internal sealed class ProjectLoader
   /// Opens the project and its referenced projects, and compiles it in memory. As soon as the
   /// project is open, reports the projects it references, if any.
   /// </summary>
-  public async Task<LoadedProject> Load(string projectFilePath, IProgress<CodeReadProgress> progress)
+  /// <exception cref="OperationCanceledException"><paramref name="cancel"/> was set while loading.</exception>
+  public async Task<LoadedProject> Load(string projectFilePath, IProgress<CodeReadProgress> progress, CancellationToken cancel)
   {
     using MSBuildWorkspace workspace = MSBuildWorkspace.Create(KeepWarningsAsWarnings);
     try
     {
-      Project project = await workspace.OpenProjectAsync(projectFilePath);
+      Project project = await workspace.OpenProjectAsync(projectFilePath, cancellationToken: cancel);
       ReportProjectsFound(project, progress);
       string? failure = FirstFailure(workspace, projectFilePath);
       if (failure is not null && DidNotReachCompiling(project))
@@ -40,7 +41,7 @@ internal sealed class ProjectLoader
         return LoadedProject.WithProblem(failure);
       }
 
-      Compilation? compilation = await project.GetCompilationAsync();
+      Compilation? compilation = await project.GetCompilationAsync(cancel);
       if (compilation is null)
       {
         return LoadedProject.WithProblem(NoCompilationProblem);

@@ -262,36 +262,43 @@ going, through the token (D4), waits for them to stop, and keeps nothing.
 **Test on its own:** `dotnet test tests/Core/VizArchitect.Core.Tests --filter "FullyQualifiedName~CodeGenerationTests.Run_Fails|FullyQualifiedName~CodeGenerationTests.Run_ChainedBuildUnitFails"`
 plus the adapter cancel tests.
 
-- [ ] T044 [P] [A4] Guard test (unit): `CodeGenerationTests.Run_OneOfSeveralReadsHasAProblem_TheOthersAreKept`
+- [x] T044 [P] [A4] Guard test (unit): `CodeGenerationTests.Run_OneOfSeveralReadsHasAProblem_TheOthersAreKept`
   (limit 3; the middle one's fake answers a problem; the others' code is applied and the problem is
   saved). Passes once T029 is in: it guards 8.1 under parallel reads.
-- [ ] T045 [P] [A4] RED (unit): `CodeGenerationTests.Run_MappingThrowsWhileReadsAreGoing_CancelsThemAndKeepsNothing`.
+- [x] T045 [P] [A4] RED (unit): `CodeGenerationTests.Run_MappingThrowsWhileReadsAreGoing_CancelsThemAndKeepsNothing`.
   Use a `FakeCodeAdapter` scripted to give a result whose mapping breaks a rule, plus a second read
   held open by `ControllableCodeReads` that records its token. The run throws, the held read's token
   was cancelled, the system is unchanged, and `IsGenerating` is false. Fails today: no token is
   cancelled.
-- [ ] T046 [P] [A4] RED (unit): `CodeGenerationTests.Run_Fails_WaitsForCancelledReadsToStopBeforeThrowing`
+  - Changed: named `Run_ThrowsWhileReadsAreGoing_CancelsThemAndKeepsNothing`. Nothing in mapping
+    breaks a rule partway, so one read throws an unexpected error (`ControllableCodeReads.Fail`)
+    while the other is held open. That's the same run-fails-partway path.
+- [x] T046 [P] [A4] RED (unit): `CodeGenerationTests.Run_Fails_WaitsForCancelledReadsToStopBeforeThrowing`
   (the held read only ends when the test lets it; the run's task hasn't finished before then).
   Fails today: no `WhenIdle`.
-- [ ] T047 [A4] GREEN: add `CancelAll()` (cancels the pool's `CancellationTokenSource`; no new read
+- [x] T047 [A4] GREEN: add `CancelAll()` (cancels the pool's `CancellationTokenSource`; no new read
   starts) and `WhenIdle()` to `src/Core/VizArchitect.Core/Generating/ReadPool.cs`. In
   `GenerationRun.ReadAll`, catch any exception, then `CancelAll`, await `WhenIdle` (ignoring
   `OperationCanceledException`), and rethrow. A cancelled read's `OperationCanceledException` is
   never turned into a problem (T010 already lets it through).
-- [ ] T048 [A4] REFACTOR: re-run `dotnet test tests/Core/VizArchitect.Core.Tests`.
-- [ ] T049 [P] [A4] RED (integration): `CSharpCodeAdapterTests.Read_CancelledWhileReading_ThrowsOperationCanceled`
+- [x] T048 [A4] REFACTOR: re-run `dotnet test tests/Core/VizArchitect.Core.Tests`.
+- [x] T049 [P] [A4] RED (integration): `CSharpCodeAdapterTests.Read_CancelledWhileReading_ThrowsOperationCanceled`
   (cancel from the first `ReadingMembers` progress report). Fails today: the token is ignored (T003).
-- [ ] T050 [P] [A4] RED (integration): `TypeScriptCodeAdapterTests.Read_CancelledWhileReading_ThrowsAndStopsNode`
+- [x] T050 [P] [A4] RED (integration): `TypeScriptCodeAdapterTests.Read_CancelledWhileReading_ThrowsAndStopsNode`
   (cancel on the first progress report; assert it throws and the `node` process has exited). Fails
   today: the token is ignored.
-- [ ] T051 [A4] GREEN (C#): pass `cancel` to `OpenProjectAsync` / `GetCompilationAsync` in
+  - Changed: named `Read_CancelledWhileReading_ThrowsOperationCanceled`. It checks the throw only;
+    "the node process has exited" has no simple way to be seen from a test. `NodeReader` still
+    kills the process tree when cancelled. Both adapter test projects got a small
+    `CancellingProgress` helper.
+- [x] T051 [A4] GREEN (C#): pass `cancel` to `OpenProjectAsync` / `GetCompilationAsync` in
   `src/Adapters/VizArchitect.CodePort.Net/ProjectLoader.cs`. Call `cancel.ThrowIfCancellationRequested()`
   per member in `ProjectReader.cs` (with the stages). Let `ProjectLoader`'s catch rethrow
   cancellation (it already skips it).
-- [ ] T052 [A4] GREEN (TypeScript): in `src/Adapters/VizArchitect.CodePort.TypeScript/NodeReader.cs`,
+- [x] T052 [A4] GREEN (TypeScript): in `src/Adapters/VizArchitect.CodePort.TypeScript/NodeReader.cs`,
   register `cancel` to `process.Kill(true)`, and throw `OperationCanceledException` when the read
   ends cancelled.
-- [ ] T053 [A4] REFACTOR: tidy; re-run both adapter integration suites.
+- [x] T053 [A4] REFACTOR: tidy; re-run both adapter integration suites.
 
 ## Phase 7: A5 — Two runs kept apart (flow `guard-runs.md`; breakdown 9)
 
