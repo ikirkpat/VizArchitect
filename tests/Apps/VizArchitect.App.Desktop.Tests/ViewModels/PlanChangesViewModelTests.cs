@@ -429,9 +429,7 @@ public class PlanChangesViewModelTests
   /// <summary>Makes a change list over the given system, in Structured mode, that jumps through the given action.</summary>
   private static PlanChangesViewModel NewChanges(FakeOpenSystem openSystem, Action<PlanChangeDto, OpenWay> jump)
   {
-    MapActivity activity = new MapActivity(new InlineBackgroundRunner());
-    PlanCommentsViewModel comments = PlanCommentsViewModelTests.CommentsOf(openSystem);
-    PlanChangesViewModel changes = new PlanChangesViewModel(openSystem, new ScriptedDialogService(), activity, jump, comments);
+    PlanChangesViewModel changes = NewChanges(openSystem, new ScriptedDialogService(), null, jump);
     changes.ViewMode = ChangeListViewMode.Structured;
     return changes;
   }
@@ -477,12 +475,20 @@ public class PlanChangesViewModelTests
     return changes;
   }
 
-  /// <summary>Makes a change list over the given system that starts in the given memory's mode.</summary>
-  internal static PlanChangesViewModel NewChanges(FakeOpenSystem openSystem, ScriptedDialogService dialogs, ChangeListModeMemory? memory)
+  /// <summary>
+  /// Makes a change list over the given system that starts in the given memory's mode, and jumps
+  /// through the given action (nowhere when null).
+  /// </summary>
+  internal static PlanChangesViewModel NewChanges(
+    FakeOpenSystem openSystem,
+    ScriptedDialogService dialogs,
+    ChangeListModeMemory? memory,
+    Action<PlanChangeDto, OpenWay>? jump = null)
   {
     MapActivity activity = new MapActivity(new InlineBackgroundRunner());
     PlanCommentsViewModel comments = PlanCommentsViewModelTests.CommentsOf(openSystem);
-    return new PlanChangesViewModel(openSystem, dialogs, activity, (change, way) => { }, comments, memory);
+    Action<PlanChangeDto, OpenWay> jumpTo = jump ?? ((change, way) => { });
+    return new PlanChangesViewModel(openSystem, dialogs, activity, jumpTo, comments, memory);
   }
 
   private static FakeOpenSystem SystemWithPlanOpen()
