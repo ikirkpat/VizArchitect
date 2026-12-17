@@ -22,6 +22,23 @@ public class MachineSettingsApiTests
   }
 
   [Fact]
+  public async Task ChangeListViewMode_PassesThrough()
+  {
+    // Given
+    FakeCodeEditorSettings settings = new FakeCodeEditorSettings();
+    MachineSettingsApi api = new MachineSettingsApi(settings);
+    ChangeListViewMode? beforeAnyPick = await api.ChangeListViewMode();
+
+    // When
+    await api.SetChangeListViewMode(ChangeListViewMode.Structured);
+
+    // Then
+    Assert.Null(beforeAnyPick);
+    Assert.Equal(ChangeListViewMode.Structured, await api.ChangeListViewMode());
+    Assert.Equal(ChangeListViewMode.Structured, settings.Mode);
+  }
+
+  [Fact]
   public async Task CodeEditor_GivesTheSettingsPick()
   {
     // Given

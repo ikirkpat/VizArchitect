@@ -12,6 +12,8 @@ namespace VizArchitect.Core.Planning;
 /// without what's inside it, and a link sits under the box its source is drawn in. A change to a
 /// method's flow shows under the method, under its type, with the method's calls links beside it.
 /// A code link a move took along shows under its new source, though it has no entry of its own.
+/// Each entry says whether the plan changes it itself: an entry the tree starts from, as opposed to
+/// one listed only for holding those.
 /// </summary>
 public static class PlanChangeTree
 {
@@ -60,9 +62,11 @@ public static class PlanChangeTree
   {
     SoftwareSystem shown = planned.Shown;
     Dictionary<PlanItemRef, PlanItemRef?> parents = new Dictionary<PlanItemRef, PlanItemRef?>();
+    HashSet<PlanItemRef> ownChanges = new HashSet<PlanItemRef>();
     foreach (PlanItemRef changed in planned.ChangedPlaces.Concat(planned.FollowedLinkPlaces()))
     {
       PlanItemRef? place = ShownEntryOf(changed, shown);
+      ownChanges.Add(place);
       while (place is not null && !parents.ContainsKey(place))
       {
         PlanItemRef? parent = TreeParentOf(place, shown);
@@ -81,40 +85,44 @@ public static class PlanChangeTree
     }
 
     ILookup<PlanItemRef?, PlanItemRef> children = parents.ToLookup(pair => pair.Value, pair => pair.Key);
-    return NodesFor(children[null], children, planned, actual);
+    TreeParts parts = new TreeParts(children, ownChanges, planned, actual);
+    IEnumerable<PlanItemRef> topPlaces = children[null];
+    return NodesFor(topPlaces, parts);
   }
 
-  private static List<PlanChangeNode> NodesFor(
-    IEnumerable<PlanItemRef> places,
-    ILookup<PlanItemRef?, PlanItemRef> children,
-    PlannedSystem planned,
-    SoftwareSystem actual)
+  private static List<PlanChangeNode> NodesFor(IEnumerable<PlanItemRef> places, TreeParts parts)
   {
     return places
-      .Select(place => NodeFor(place, children, planned, actual))
+      .Select(place => NodeFor(place, parts))
       .OrderBy(node => node.Item.IsLink)
       .ThenBy(node => node.Item.Kind)
       .ThenBy(node => node.Name, StringComparer.Ordinal)
       .ToList();
   }
 
-  private static PlanChangeNode NodeFor(
-    PlanItemRef place,
-    ILookup<PlanItemRef?, PlanItemRef> children,
-    PlannedSystem planned,
-    SoftwareSystem actual)
+  private static PlanChangeNode NodeFor(PlanItemRef place, TreeParts parts)
   {
+    PlannedSystem planned = parts.Planned;
     SoftwareSystem shown = planned.Shown;
     IReadOnlyDictionary<string, string?>? flaggedFields = planned.FlaggedAdditionAt(place)?.Fields;
-    return new PlanChangeNode(
-      place,
-      flaggedFields?.GetValueOrDefault(PlanFields.Name) ?? PlanItemNames.Of(place, shown),
-      flaggedFields?.GetValueOrDefault(PlanFields.KindLabel) ?? KindLabelOf(place, shown),
-      planned.StatusOf(place),
-      WhatOf(place, planned, actual),
-      NodesFor(children[place], children, planned, actual),
-      FollowsOf(place, planned));
+    string name = flaggedFields?.GetValueOrDefault(PlanFields.Name) ?? PlanItemNames.Of(place, shown);
+    string kindLabel = flaggedFields?.GetValueOrDefault(PlanFields.KindLabel) ?? KindLabelOf(place, shown);
+    PlanStatusSet status = planned.StatusOf(place);
+    string? what = WhatOf(place, planned, parts.Actual);
+    IEnumerable<PlanItemRef> childPlaces = parts.Children[place];
+    List<PlanChangeNode> children = NodesFor(childPlaces, parts);
+    bool isOwnChange = parts.OwnChanges.Contains(place);
+    PlanItemRef? follows = FollowsOf(place, planned);
+    return new PlanChangeNode(place, name, kindLabel, status, what, children, isOwnChange, follows);
   }
+
+  // What every node of one tree is built from. The own changes are the places the tree starts
+  // from: each changed or flagged item as it shows (a member as its type), and each followed link.
+  private sealed record TreeParts(
+    ILookup<PlanItemRef?, PlanItemRef> Children,
+    IReadOnlySet<PlanItemRef> OwnChanges,
+    PlannedSystem Planned,
+    SoftwareSystem Actual);
 
   // The entry a change shows as: the outermost removed box it's inside, else its type for a
   // member, else itself.

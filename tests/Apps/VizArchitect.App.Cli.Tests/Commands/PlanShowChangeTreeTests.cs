@@ -88,6 +88,25 @@ public class PlanShowChangeTreeTests
     Assert.Equal("This already exists in the code.", change.GetProperty("planProblem").GetString());
   }
 
+  [Fact]
+  public async Task Output_HasNoOwnChangeField()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutInWithAPlan(sessions);
+    PlanStatusDto isNew = new PlanStatusDto(new[] { PlanStatus.New }, null);
+    PlanChangeDto orders = new PlanChangeDto(PlanItemRef.ForComponent(ItemId.Parse("orders")), "Orders", "«component»", isNew, null, null, null, Array.Empty<PlanChangeDto>(), null, true);
+    openSystem.PlanChanges = new[] { orders };
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("plan", "show", "add-payments");
+
+    // Then
+    JsonElement change = Assert.Single(answer.Result.GetProperty("changes").EnumerateArray());
+    Assert.False(change.TryGetProperty("isOwnChange", out _));
+  }
+
   private static PlanChangeDto SystemChange()
   {
     PlanChangeDto cart = new PlanChangeDto(

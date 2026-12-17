@@ -20,7 +20,16 @@ internal static class TestWindows
   /// <summary>The primary window of a new session over the given sessions.</summary>
   public static MainWindowViewModel NewPrimary(ScriptedDialogService dialogs, FakeSystemSessions sessions)
   {
-    AppSessionViewModel session = new AppSessionViewModel(sessions, dialogs, new FakeMachineSettings(), new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    return NewPrimary(dialogs, sessions, new FakeMachineSettings());
+  }
+
+  /// <summary>
+  /// Makes the primary window of a session that opens systems through the given sessions and keeps
+  /// this machine's settings in the given fake.
+  /// </summary>
+  public static MainWindowViewModel NewPrimary(ScriptedDialogService dialogs, FakeSystemSessions sessions, FakeMachineSettings machineSettings)
+  {
+    AppSessionViewModel session = new AppSessionViewModel(sessions, dialogs, machineSettings, new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
     return session.Primary;
   }
 }

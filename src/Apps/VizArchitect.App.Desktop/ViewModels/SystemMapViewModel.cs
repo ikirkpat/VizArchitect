@@ -19,6 +19,7 @@ public partial class SystemMapViewModel : ObservableObject
 {
   private readonly IDialogService dialogs;
   private readonly Func<CodeSpotDto, Task> openInEditor;
+  private readonly ChangeListModeMemory? changeListModes;
   private readonly WorldLevelViewModel worldLevel;
   private readonly SystemLevelViewModel systemLevel;
   private readonly Dictionary<ItemId, ComponentLevelViewModel> componentLevels =
@@ -78,8 +79,16 @@ public partial class SystemMapViewModel : ObservableObject
   /// <param name="openInEditor">Opens a box's code in the code editor, or shows why it can't be opened.</param>
   /// <param name="backgroundRunner">Runs the map's slow work off the UI thread.</param>
   /// <param name="codeCut">The code item cut, shared by every window of the system; null for a map of its own, which makes its own.</param>
-  public SystemMapViewModel(IOpenSystem openSystem, IDialogService dialogs, Func<CodeSpotDto, Task> openInEditor, IBackgroundRunner backgroundRunner, SharedCodeCut? codeCut = null)
+  /// <param name="changeListModes">The change list view mode last picked in the app; null for a map of its own, whose change list starts in Minimal.</param>
+  public SystemMapViewModel(
+    IOpenSystem openSystem,
+    IDialogService dialogs,
+    Func<CodeSpotDto, Task> openInEditor,
+    IBackgroundRunner backgroundRunner,
+    SharedCodeCut? codeCut = null,
+    ChangeListModeMemory? changeListModes = null)
   {
+    this.changeListModes = changeListModes;
     OpenSystem = openSystem;
     this.dialogs = dialogs;
     this.openInEditor = openInEditor;
@@ -154,7 +163,7 @@ public partial class SystemMapViewModel : ObservableObject
   private PlanChangesViewModel StartPlanChanges()
   {
     PlanCommentsViewModel comments = new PlanCommentsViewModel(OpenSystem, Activity, ShowThread, () => Grouping);
-    PlanChangesViewModel planChanges = new PlanChangesViewModel(OpenSystem, dialogs, Activity, JumpTo, comments);
+    PlanChangesViewModel planChanges = new PlanChangesViewModel(OpenSystem, dialogs, Activity, JumpTo, comments, changeListModes);
     planChanges.Reload();
     return planChanges;
   }
@@ -413,7 +422,8 @@ public partial class SystemMapViewModel : ObservableObject
       levels,
       PlanChanges.Width,
       PlanChanges.IsCollapsed,
-      PlanChanges.IsHidden);
+      PlanChanges.IsHidden,
+      PlanChanges.ViewMode);
   }
 
   /// <summary>
@@ -441,6 +451,7 @@ public partial class SystemMapViewModel : ObservableObject
     PlanChanges.Width = state.PlanChangesWidth;
     PlanChanges.IsCollapsed = state.IsPlanChangesCollapsed;
     PlanChanges.IsHidden = state.IsPlanChangesHidden;
+    PlanChanges.ViewMode = state.ChangeListViewMode;
 
     foreach ((MapPlace place, LevelViewState levelState) in state.Levels)
     {

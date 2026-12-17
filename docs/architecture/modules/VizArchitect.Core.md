@@ -192,7 +192,9 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   only `OpenSystem` passes the language help): the shown system, `StatusOf`
   (a `PlanStatusSet`, with ripple-up and the flag's problem; remembered per item, since a planned
   view never changes once built), `Flags`, `EntriesInside` and
-  `ChangeTree` (`PlanChangeTree`, which follows the map). `PlanningHelpFinder` picks a build
+  `ChangeTree` (`PlanChangeTree`, which follows the map; each node says whether the plan changed it
+  itself (`IsOwnChange`: its own entry, a flag, a link a move took along, or a type with a member
+  that has its own entry, flow steps not counted)). `PlanningHelpFinder` picks a build
   unit's `ICodePlanningHelp` by adapter ID, or plain help. `SignatureRule` uses it to tell a member's
   signature fields from the rest. `DiffFocus` works out which boxes
   stay under Diffs Only: diff boxes (any plan status but unchanged, flagged included), boxes a
@@ -362,7 +364,9 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `ICodeLocationSettings` is the port; `JsonCodeLocationSettings` is the only implementation. Which
   code location is used is `VizArchitect.Domain.Common`'s `CodeLocationSource`.
   `ICodeEditorSettings` / `JsonCodeEditorSettings` keep this machine's code editor pick (a
-  `CodeEditorChoice`) and whether the hint was shown, in their own file, `code-editor.json`.
+  `CodeEditorChoice`), whether the hint was shown, and the change list view mode last picked in the
+  desktop, in their own file, `code-editor.json` (see decision D2 of
+  [request 029](../../../specs/029-change-list-view-modes/architecture/decisions/mode-storage/question.md)).
   `IRecentPlans` / `JsonRecentPlans` keep the recent plans list (the plan files outside a plans
   folder each system used last on this machine) in `recent-plans.json`, noted by `OpenSystem` and
   `SystemSessions`.

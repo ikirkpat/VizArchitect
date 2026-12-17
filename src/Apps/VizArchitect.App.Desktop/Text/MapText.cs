@@ -331,6 +331,15 @@ public static class MapText
   /// <summary>The change list's text when the plan changes nothing yet.</summary>
   public const string PlanChangesEmpty = "No changes yet.";
 
+  /// <summary>The change list's view mode choice that shows the tree as it follows the map.</summary>
+  public const string ChangeListStructured = "Structured";
+
+  /// <summary>The change list's view mode choice that folds runs of single entries onto one line.</summary>
+  public const string ChangeListCompact = "Compact";
+
+  /// <summary>The change list's view mode choice that lists only the entries the plan changes itself.</summary>
+  public const string ChangeListMinimal = "Minimal";
+
   /// <summary>The comments list's heading, with how many threads it lists.</summary>
   public const string CommentsHeadingFormat = "Comments ({0})";
 

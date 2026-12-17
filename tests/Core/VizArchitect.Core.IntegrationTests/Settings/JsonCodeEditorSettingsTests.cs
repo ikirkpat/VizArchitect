@@ -1,3 +1,4 @@
+using VizArchitect.Core.Api;
 using VizArchitect.Core.Settings;
 
 namespace VizArchitect.Core.IntegrationTests.Settings;
@@ -55,6 +56,48 @@ public class JsonCodeEditorSettingsTests
     // Then
     Assert.True(hasShownHint);
     Assert.Equal(editor, remembered);
+  }
+
+  [Fact]
+  public async Task ChangeListViewMode_RoundTripsAndKeepsEditor()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    string settingsFile = temp.PathOf("code-editor.json");
+    CodeEditorChoice editor = new CodeEditorChoice("vscode", null);
+    JsonCodeEditorSettings settings = new JsonCodeEditorSettings(settingsFile);
+    ChangeListViewMode? fresh = await settings.ChangeListViewMode();
+    await settings.Set(editor);
+    await settings.MarkHintShown();
+    await settings.SetChangeListViewMode(ChangeListViewMode.Compact);
+
+    // When
+    JsonCodeEditorSettings reread = new JsonCodeEditorSettings(settingsFile);
+    ChangeListViewMode? mode = await reread.ChangeListViewMode();
+
+    // Then
+    Assert.Null(fresh);
+    Assert.Equal(ChangeListViewMode.Compact, mode);
+    Assert.Equal(editor, await reread.Get());
+    Assert.True(await reread.HasShownHint());
+    Assert.Contains("\"Compact\"", File.ReadAllText(settingsFile));
+  }
+
+  [Fact]
+  public async Task OldFileWithoutMode_ReadsNull()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    string settingsFile = temp.PathOf("code-editor.json");
+    File.WriteAllText(settingsFile, "{\n  \"editor\": {\n    \"editorId\": \"rider\",\n    \"command\": null\n  },\n  \"hasShownHint\": true\n}");
+    JsonCodeEditorSettings settings = new JsonCodeEditorSettings(settingsFile);
+
+    // When
+    ChangeListViewMode? mode = await settings.ChangeListViewMode();
+
+    // Then
+    Assert.Null(mode);
+    Assert.Equal(new CodeEditorChoice("rider", null), await settings.Get());
   }
 
   [Fact]

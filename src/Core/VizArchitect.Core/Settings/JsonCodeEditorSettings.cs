@@ -1,12 +1,14 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using VizArchitect.Core.Api;
 using VizArchitect.Core.Storage;
 
 namespace VizArchitect.Core.Settings;
 
 /// <summary>
 /// Keeps this machine's code editor settings in one JSON file outside every system folder: the
-/// editor picked and whether the hint about picking one has been shown. Changes are written right
-/// away.
+/// editor picked, whether the hint about picking one has been shown, and the change list view mode
+/// last picked in the desktop (by name). Changes are written right away.
 /// </summary>
 public sealed class JsonCodeEditorSettings : ICodeEditorSettings
 {
@@ -14,6 +16,7 @@ public sealed class JsonCodeEditorSettings : ICodeEditorSettings
   {
     WriteIndented = true,
     IndentSize = 2,
+    Converters = { new JsonStringEnumConverter() },
   };
 
   private readonly string settingsFilePath;
@@ -57,6 +60,21 @@ public sealed class JsonCodeEditorSettings : ICodeEditorSettings
     await WriteDocument(changed);
   }
 
+  /// <inheritdoc />
+  public async Task<ChangeListViewMode?> ChangeListViewMode()
+  {
+    SettingsDocument document = await ReadDocument();
+    return document.ChangeListViewMode;
+  }
+
+  /// <inheritdoc />
+  public async Task SetChangeListViewMode(ChangeListViewMode mode)
+  {
+    SettingsDocument document = await ReadDocument();
+    SettingsDocument changed = document with { ChangeListViewMode = mode };
+    await WriteDocument(changed);
+  }
+
   private async Task<SettingsDocument> ReadDocument()
   {
     if (!File.Exists(settingsFilePath))
@@ -88,5 +106,5 @@ public sealed class JsonCodeEditorSettings : ICodeEditorSettings
     await SafeFileWriter.Write(settingsFilePath, json);
   }
 
-  private sealed record SettingsDocument(CodeEditorChoice? Editor, bool HasShownHint);
+  private sealed record SettingsDocument(CodeEditorChoice? Editor, bool HasShownHint, ChangeListViewMode? ChangeListViewMode = null);
 }

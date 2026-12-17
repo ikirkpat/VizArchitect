@@ -36,8 +36,9 @@ list, "plan status" (`PlanStatus`, `planStatus` in the command-line app) for how
   in it is new, red only if every change is removed, and yellow otherwise. Removed items stay
   drawn; moved items show in their new place. A move to another build unit or package makes both
   modified, and its entry says where it moved from.
-- The change list follows the map: the system, its components, build units, namespaces or folders,
-  and types. A removed box is listed without what's inside it, and a link sits under the box its
+- In Structured mode, the change list follows the map: the system, its components, build units,
+  namespaces or folders, and types. Compact and Minimal modes lay the same changes out differently
+  (see [Change List View Mode](../workspace/change-list-view-mode.md)). A removed box is listed without what's inside it, and a link sits under the box its
   source is drawn in.
 - Every change is checked against the actual state whenever its plan is opened or read. A change
   whose item is gone, that a rule now refuses, or whose added item the code now has ("This already
@@ -127,6 +128,8 @@ with "This already exists in the code." instead.
 - **is checked against** [Actual State](../map/actual-state.md) — and flagged when it no longer
   lines up
 - **changes** [Method Flow](../map/code/flow/method-flow.md)
+- **is laid out by** [Change List View Mode](../workspace/change-list-view-mode.md) — in the change
+  list
 
 **Sources:** [Request 030](../../../specs/030-move-build-units-anywhere/request.md), [Request 015](../../../specs/015-method-flow-diagram/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md),
 [Request 012 architecture](../../../specs/012-plans-on-the-map/architecture/),

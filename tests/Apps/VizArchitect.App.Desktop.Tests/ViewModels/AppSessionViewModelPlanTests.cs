@@ -589,6 +589,7 @@ public class AppSessionViewModelPlanTests
     openSystem.OpenPlanId = PlanId;
     openSystem.PlanChanges = new[] { SystemChange() };
     AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    viewModel.Primary.Map!.PlanChanges.ViewMode = ChangeListViewMode.Structured;
 
     // When
     openSystem.LockBy(EditLockHolder.CliSession, StartedAt);

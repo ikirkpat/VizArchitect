@@ -3,6 +3,7 @@
              xmlns:text="using:VizArchitect.App.Desktop.Text"
              xmlns:views="using:VizArchitect.App.Desktop.Views"
              xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
+             xmlns:api="using:VizArchitect.Core.Api"
              x:Class="VizArchitect.App.Desktop.Views.PlanChangesPanel"
              x:DataType="vm:PlanChangesViewModel"
              IsVisible="{Binding IsShown}"
@@ -43,15 +44,46 @@
                     Content="{x:Static text:MapText.HidePlanChangesGlyph}"
                     ToolTip.Tip="{x:Static text:MapText.HidePlanChanges}"
                     Command="{Binding HideCommand}" />
-            <ToggleButton x:Name="CollapseButton"
-                          DockPanel.Dock="Right"
-                          Content="{Binding CollapseButtonText}"
-                          IsChecked="{Binding IsCollapsed}" />
             <TextBlock x:Name="PlanTitle"
                        Text="{Binding Header}"
                        FontWeight="Bold"
                        TextWrapping="Wrap"
                        VerticalAlignment="Center" />
+          </DockPanel>
+          <!-- The view mode choice, beside Collapse. Each mark follows the view model, so clicking
+               the mode already picked keeps it marked. -->
+          <DockPanel>
+            <ToggleButton x:Name="CollapseButton"
+                          DockPanel.Dock="Right"
+                          Content="{Binding CollapseButtonText}"
+                          IsChecked="{Binding IsCollapsed}" />
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <StackPanel.Styles>
+                <Style Selector="ToggleButton.viewMode">
+                  <Setter Property="FontSize" Value="11" />
+                  <Setter Property="Padding" Value="6,2" />
+                  <Setter Property="VerticalAlignment" Value="Center" />
+                </Style>
+              </StackPanel.Styles>
+              <ToggleButton x:Name="StructuredModeButton"
+                            Classes="viewMode"
+                            Content="{x:Static text:MapText.ChangeListStructured}"
+                            IsChecked="{Binding IsStructured, Mode=OneWay}"
+                            Command="{Binding PickModeCommand}"
+                            CommandParameter="{x:Static api:ChangeListViewMode.Structured}" />
+              <ToggleButton x:Name="CompactModeButton"
+                            Classes="viewMode"
+                            Content="{x:Static text:MapText.ChangeListCompact}"
+                            IsChecked="{Binding IsCompact, Mode=OneWay}"
+                            Command="{Binding PickModeCommand}"
+                            CommandParameter="{x:Static api:ChangeListViewMode.Compact}" />
+              <ToggleButton x:Name="MinimalModeButton"
+                            Classes="viewMode"
+                            Content="{x:Static text:MapText.ChangeListMinimal}"
+                            IsChecked="{Binding IsMinimal, Mode=OneWay}"
+                            Command="{Binding PickModeCommand}"
+                            CommandParameter="{x:Static api:ChangeListViewMode.Minimal}" />
+            </StackPanel>
           </DockPanel>
           <TextBlock Text="{x:Static text:MapText.PlanChangesEmpty}"
                      Foreground="Gray"
@@ -113,6 +145,11 @@
                     <TextBlock FontWeight="SemiBold" Text="{Binding Name}" />
                     <TextBlock Foreground="Gray" FontSize="11" VerticalAlignment="Center" Text="{Binding KindLabel}" />
                     <TextBlock FontSize="11" VerticalAlignment="Center" Text="{Binding PlanStatusText}" />
+                    <TextBlock Foreground="Gray"
+                               FontSize="11"
+                               VerticalAlignment="Center"
+                               Text="{Binding Path, StringFormat='({0})'}"
+                               IsVisible="{Binding HasPath}" />
                   </StackPanel>
                   <TextBlock Foreground="Gray" FontSize="11" Text="{Binding What}" IsVisible="{Binding HasWhat}" />
                   <TextBlock Foreground="DarkOrange"

@@ -5,7 +5,7 @@ namespace VizArchitect.Core.ApiAdapters;
 
 /// <summary>
 /// <see cref="IMachineSettings"/> over Core's <see cref="ICodeEditorSettings"/>. Core only keeps the
-/// picked editor as data; the app decides what it means.
+/// picked editor and change list view mode as data; the app decides what they mean.
 /// </summary>
 public sealed class MachineSettingsApi : IMachineSettings
 {
@@ -44,4 +44,10 @@ public sealed class MachineSettingsApi : IMachineSettings
 
   /// <inheritdoc />
   public Task MarkEditorHintShown() => codeEditorSettings.MarkHintShown();
+
+  /// <inheritdoc />
+  public Task<ChangeListViewMode?> ChangeListViewMode() => codeEditorSettings.ChangeListViewMode();
+
+  /// <inheritdoc />
+  public Task SetChangeListViewMode(ChangeListViewMode mode) => codeEditorSettings.SetChangeListViewMode(mode);
 }
