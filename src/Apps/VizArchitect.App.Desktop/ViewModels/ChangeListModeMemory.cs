@@ -38,10 +38,12 @@ public sealed class ChangeListModeMemory
     try
     {
       ChangeListViewMode? saved = await machineSettings.ChangeListViewMode();
-      if (saved is ChangeListViewMode mode)
+      if (saved is not ChangeListViewMode mode)
       {
-        Last = mode;
+        return;
       }
+
+      Last = mode;
     }
     catch (IOException exception)
     {

@@ -173,10 +173,12 @@ public partial class PlanChangesViewModel : ObservableObject
 
   partial void OnViewModeChanged(ChangeListViewMode value)
   {
-    if (IsShown)
+    if (!IsShown)
     {
-      LayOutItems();
+      return;
     }
+
+    LayOutItems();
   }
 
   // The view mode choice: lays the list out in the mode picked, and notes it as the last pick.
