@@ -256,6 +256,25 @@ public class SystemMapViewModelTests
   }
 
   [Fact]
+  public async Task ViewState_CopiesChangeListMode()
+  {
+    // Given
+    SystemMapViewModel source = MapWithOrdersAndBilling(out _, out _);
+    await source.PlanChanges.PickModeCommand.ExecuteAsync(ChangeListViewMode.Compact);
+    ChangeListModeMemory minimalMemory = ChangeListModeMemoryTests.NewMemory(new FakeMachineSettings(), new ScriptedDialogService());
+    SystemMapViewModel copy = new SystemMapViewModel(source.OpenSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner(), null, minimalMemory);
+    ChangeListViewMode copyStartingMode = copy.PlanChanges.ViewMode;
+    MapViewState viewState = source.ViewStateCopy();
+
+    // When
+    copy.ApplyViewState(viewState);
+
+    // Then
+    Assert.Equal(ChangeListViewMode.Minimal, copyStartingMode);
+    Assert.Equal(ChangeListViewMode.Compact, copy.PlanChanges.ViewMode);
+  }
+
+  [Fact]
   public void ApplyViewState_CopiesPrimarilyNodes()
   {
     // Given

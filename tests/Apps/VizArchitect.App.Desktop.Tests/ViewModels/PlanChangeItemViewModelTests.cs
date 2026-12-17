@@ -79,11 +79,29 @@ public class PlanChangeItemViewModelTests
     PlanChangeDto change = Orders() with { Status = flagged };
 
     // When
-    PlanChangeItemViewModel item = new PlanChangeItemViewModel(change, (entry, way) => { }, entry => Task.CompletedTask, () => true, new PlanChangeExpansion());
+    PlanChangeItemViewModel item = new PlanChangeItemViewModel(LineOf(change), (entry, way) => { }, entry => Task.CompletedTask, () => true, new PlanChangeExpansion());
 
     // Then
     Assert.True(item.HasProblem);
     Assert.Equal("This already exists in the code.", item.Problem);
+  }
+
+  [Fact]
+  public void FromLine_ShowsPathAndChildLines()
+  {
+    // Given
+    PlanChangeLine child = new PlanChangeLine(BuildUnit("api"), null, Array.Empty<PlanChangeLine>());
+    PlanChangeLine line = new PlanChangeLine(Orders(), "Endpoints/Classrooms/", new[] { child });
+
+    // When
+    PlanChangeItemViewModel item = new PlanChangeItemViewModel(line, (entry, way) => { }, entry => Task.CompletedTask, () => true, new PlanChangeExpansion());
+
+    // Then
+    Assert.Equal("Endpoints/Classrooms/", item.Path);
+    Assert.True(item.HasPath);
+    PlanChangeItemViewModel shownChild = Assert.Single(item.Children);
+    Assert.Equal("api", shownChild.Name);
+    Assert.False(shownChild.HasPath);
   }
 
   [Fact]
@@ -92,7 +110,7 @@ public class PlanChangeItemViewModelTests
     // Given
     PlanChangeDto change = Orders();
     List<(PlanChangeDto Change, OpenWay Way)> jumped = new List<(PlanChangeDto Change, OpenWay Way)>();
-    PlanChangeItemViewModel item = new PlanChangeItemViewModel(change, (entry, way) => jumped.Add((entry, way)), entry => Task.CompletedTask, () => true, new PlanChangeExpansion());
+    PlanChangeItemViewModel item = new PlanChangeItemViewModel(LineOf(change), (entry, way) => jumped.Add((entry, way)), entry => Task.CompletedTask, () => true, new PlanChangeExpansion());
 
     // When
     item.JumpInCommand.Execute(OpenWay.NewTabInFront);
@@ -123,6 +141,11 @@ public class PlanChangeItemViewModelTests
     PlanWrite write = Assert.Single(openSystem.PlanWrites);
     Assert.Equal(nameof(IOpenSystem.RevertPlanItem), write.Method);
     Assert.Equal(new object?[] { membership }, write.Arguments);
+  }
+
+  private static PlanChangeLine LineOf(PlanChangeDto change)
+  {
+    return new PlanChangeLine(change, null, Array.Empty<PlanChangeLine>());
   }
 
   private static PlanChangeDto Orders(params PlanChangeDto[] children)

@@ -62,6 +62,7 @@ Each domain concept has its own `.md` file, named after the concept and written 
 - Tools
   - [Code Editor](tools/code-editor.md) — the app on the architect's machine where they read and change code, picked once per machine (or the computer's default app until they do), which the product opens a build unit's, code file's, type's or member's file in, at the line where it's written.
 - Workspace
+  - [Change List View Mode](workspace/change-list-view-mode.md) — how a map window's plan change list lays out its entries: Structured (the tree that follows the map), Compact (that tree with runs of single entries folded onto one line with their path) or Minimal (a flat list of only the entries the plan changes itself); kept per window, with the last one picked remembered on the machine.
   - [Map Tab](workspace/map-tab.md) — one view of the open system inside a map window, scoped into a single node or the world view and named after it, with its own back/forward history, selection, pan and zoom; never saved.
   - [Map Window](workspace/map-window.md) — a desktop app window onto the open system holding an ordered row of map tabs and its own View choices, per-box view actions and plan changes panel; the primary window has File and Edit and its closing exits the app, a secondary one is split off from another.
 

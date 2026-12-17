@@ -22,7 +22,7 @@ carry. It references no NuGet packages.
   `ExternalSystemDto`, `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `LinkEndRef`, `SourcePointDto`, `LinkTargetsDto`, `CodeMoveCheckDto`, `CodeMoveLinkDto`, `CodeMoveTargetsDto`,
   `LinkPairDto`, `LinkTargetDto`, `BuildUnitRef`, `LanguageAdapterDto`, `ExternalPackageDto`,
   `CodeOwnerRef`, `CodeMapRequest`, `DiffOpeningRequest`, `CodeScopeRef`, `CodeBoxRef`, `CodeMapDto`, `CodeBoxDto`,
-  `CodeLineDto`, `DiffMarksDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`, `PlanDto`, `PlanRef`, `PlanFileDto`, `PlanChangeDto`, `PlanItemRef`, `PlanStatusDto`, `PlanningHelpDto`, `PlanningKindDto`, `PlanningDetailDto`, `MethodFlowRequest`, `MethodFlowDto`, `FlowNodeDto`, `FlowBranchDto`, `FlowClassBoxDto`, `FlowStepDraft`, `FlowPlace`, `FlowStepRef`, `PackageGroupDto`, `ChangeSummaryDto`, `GenerationProgressDto`, and for plan comments `ThreadDto`, `NoteDto`, `NoteAuthorDto`, `ThreadPlaceDto`, `NoteTargetRef`, `NoteLineRef`, `ThreadViewRef`, `ThreadFilter`), `INoteAuthorFinder` (see below), `EditLockHolder`, `OpenSystemChangedEventArgs`, `SystemFileFormat` (the system file's extension, `.vas`, a constant the desktop's file picker filters by), and `PlanFileFormat` (the plan file's extension, `.vap`, and `FileFor`). `ItemKind` is in
+  `CodeLineDto`, `DiffMarksDto`, `PatternCountDto`, `LinkPointNamesDto`, `FindRequest`, `FoundItemDto`, `MismatchDto`, `CodeCrumbDto`, `IntegrationPatternDto`, `EditLockDto`, `CodeSpotDto`, `CodeEditorDto`, `ChangeListViewMode`, `PlanDto`, `PlanRef`, `PlanFileDto`, `PlanChangeDto`, `PlanItemRef`, `PlanStatusDto`, `PlanningHelpDto`, `PlanningKindDto`, `PlanningDetailDto`, `MethodFlowRequest`, `MethodFlowDto`, `FlowNodeDto`, `FlowBranchDto`, `FlowClassBoxDto`, `FlowStepDraft`, `FlowPlace`, `FlowStepRef`, `PackageGroupDto`, `ChangeSummaryDto`, `GenerationProgressDto`, and for plan comments `ThreadDto`, `NoteDto`, `NoteAuthorDto`, `ThreadPlaceDto`, `NoteTargetRef`, `NoteLineRef`, `ThreadViewRef`, `ThreadFilter`), `INoteAuthorFinder` (see below), `EditLockHolder`, `OpenSystemChangedEventArgs`, `SystemFileFormat` (the system file's extension, `.vas`, a constant the desktop's file picker filters by), and `PlanFileFormat` (the plan file's extension, `.vap`, and `FileFor`). `ItemKind` is in
   `VizArchitect.Domain.Common`. Package groups show up as `SystemDto.PackageGroups`,
   `ExternalPackageDto.GroupId` (the group a package's name is in), `CodeOwnerRef.ForPackageGroup`
   (a group's box) and `PlanItemRef.ForPackageGroup` / `ForPackageMembership`.
@@ -115,7 +115,8 @@ remove the build-unit links it leaves unused. A flow step is named in a plan by
 `PlanItemRef.ForFlowStep` (kind `ItemKind.FlowStep`, with its `StepKey`). `Plans`, `OpenPlanId`,
 `PlanChanges` and `PlanningHelpFor` are reads; `StartPlan`, `EditPlan`, `DeletePlan`,
 `RevertPlanItem` and `DiscardUnsavedChanges` (drops pending changes and re-reads the folder) are
-writes; `OpenPlan` and `ClosePlan` are session writes that change nothing on disk.
+writes; `PlanChanges` gives the change tree as `PlanChangeDto`s, where `IsOwnChange` says whether
+the plan changed the entry itself, rather than only holding changes; `OpenPlan` and `ClosePlan` are session writes that change nothing on disk.
 
 Plans are named by `PlanRef` (their file place: a file name in the plans folder, or a full path),
 not their ID; `OpenPlanId` remains for display, beside `OpenPlanRef`. `OpenPlanFile`, `SavePlanAs`
@@ -142,9 +143,10 @@ parent, a flow step's member), the inside scope, or the world view. Safe from an
 its own to `AddVizArchitectCore` (through `VizArchitectCoreOptions.NoteAuthorFinder`), and Core asks
 it who writes that app's notes.
 
-`IMachineSettings` holds this machine's code editor pick: `CodeEditor` and `HasShownEditorHint`
-are reads; `SetCodeEditor` and `MarkEditorHintShown` are writes returning `Task`. It needs no open
-system.
+`IMachineSettings` holds this machine's code editor pick and change list view mode: `CodeEditor`,
+`HasShownEditorHint` and `ChangeListViewMode` (null when none was picked) are reads;
+`SetCodeEditor`, `MarkEditorHintShown` and `SetChangeListViewMode` are writes returning `Task`. It
+needs no open system.
 
 To add an action, add one method to `IOpenSystem` with its exceptions documented. Then implement it
 in Core's `OpenSystemApi`, and add it to the app's test fake (`FakeOpenSystem`).

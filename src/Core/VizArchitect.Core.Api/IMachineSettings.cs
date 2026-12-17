@@ -1,7 +1,8 @@
 namespace VizArchitect.Core.Api;
 
 /// <summary>
-/// Settings kept on this machine only, for every system: the code editor picked to open code in.
+/// Settings kept on this machine only, for every system: the code editor picked to open code in,
+/// and the change list view mode last picked in the desktop.
 /// They're never part of a system and never unsaved work; changes are written right away. No
 /// system needs to be open.
 /// </summary>
@@ -33,4 +34,19 @@ public interface IMachineSettings
   /// <exception cref="IOException">The settings file can't be read or written.</exception>
   /// <exception cref="UnauthorizedAccessException">The settings file can't be written.</exception>
   Task MarkEditorHintShown();
+
+  /// <summary>
+  /// The change list view mode last picked on this machine, or null if none has been.
+  /// </summary>
+  /// <exception cref="IOException">The settings file can't be read.</exception>
+  /// <exception cref="UnauthorizedAccessException">The settings file can't be read.</exception>
+  Task<ChangeListViewMode?> ChangeListViewMode();
+
+  /// <summary>
+  /// Remembers the change list view mode last picked on this machine.
+  /// </summary>
+  /// <param name="mode">The mode picked.</param>
+  /// <exception cref="IOException">The settings file can't be read or written.</exception>
+  /// <exception cref="UnauthorizedAccessException">The settings file can't be written.</exception>
+  Task SetChangeListViewMode(ChangeListViewMode mode);
 }

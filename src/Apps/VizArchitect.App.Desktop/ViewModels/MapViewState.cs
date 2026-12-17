@@ -1,3 +1,4 @@
+using VizArchitect.Core.Api;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.ViewModels;
@@ -19,6 +20,7 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// <param name="PlanChangesWidth">The change list's width.</param>
 /// <param name="IsPlanChangesCollapsed">Whether the change list's tree is collapsed.</param>
 /// <param name="IsPlanChangesHidden">Whether the change list is hidden to a strip.</param>
+/// <param name="ChangeListViewMode">How the change list lays out its entries.</param>
 public sealed record MapViewState(
   bool ShowsPlatformLibraries,
   bool ShowsExternalPackages,
@@ -32,4 +34,5 @@ public sealed record MapViewState(
   IReadOnlyList<(MapPlace Place, LevelViewState State)> Levels,
   double PlanChangesWidth,
   bool IsPlanChangesCollapsed,
-  bool IsPlanChangesHidden);
+  bool IsPlanChangesHidden,
+  ChangeListViewMode ChangeListViewMode);

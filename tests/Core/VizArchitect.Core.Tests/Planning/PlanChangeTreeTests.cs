@@ -94,6 +94,82 @@ public class PlanChangeTreeTests
   }
 
   [Fact]
+  public void Build_MarksOwnChanges()
+  {
+    // Given
+    CodeKey basketKey = CodeKey.Parse("T:Shop.Basket");
+    PlanItemRef basket = PlanItemRef.ForCode(ItemKind.Type, FollowPlans.Api, basketKey);
+    PlanEntry addsBasket = PlanEntry.For(
+      basket,
+      PlanEntryChange.Added,
+      Fields((PlanFields.Name, "Basket"), (PlanFields.KindLabel, "«class»"), (PlanFields.Parent, FollowPlans.ShopKey.Value)));
+    PlannedSystem planned = OverlayMerge.Build(FollowPlans.Shop(), PlanWith(addsBasket));
+
+    // When
+    IReadOnlyList<PlanChangeNode> tree = planned.ChangeTree();
+
+    // Then
+    List<PlanChangeNode> listed = Flattened(tree);
+    Assert.True(Assert.Single(listed, node => node.Item == basket).IsOwnChange);
+    Assert.Equal(4, listed.Count(node => !node.IsOwnChange));
+    Assert.Equal(5, listed.Count);
+  }
+
+  [Fact]
+  public void Build_TypeStandsInForMemberChange()
+  {
+    // Given
+    PlanEntry renamesLoad = PlanEntry.For(FollowPlans.LoadPlace, PlanEntryChange.Changed, Fields((PlanFields.Name, "Fetch()")));
+    PlannedSystem planned = OverlayMerge.Build(FollowPlans.Shop(), PlanWith(renamesLoad));
+
+    // When
+    List<PlanChangeNode> listed = Flattened(planned.ChangeTree());
+
+    // Then
+    Assert.True(Assert.Single(listed, node => node.Item == FollowPlans.Store).IsOwnChange);
+    Assert.All(listed.Where(node => node.Item != FollowPlans.Store), node => Assert.False(node.IsOwnChange));
+  }
+
+  [Fact]
+  public void Build_FlowOnlyChangeMarksStepsNotMethodOrType()
+  {
+    // Given
+    PlanItemRef step = PlanItemRef.ForFlowStep(FollowPlans.Api, FollowPlans.RunKey, "p1");
+    IReadOnlyDictionary<string, string?> stepFields = FlowStepEntry.FieldsFor(FlowNodeKind.MemberUse, FollowPlans.Load, null, null, new FlowStepPlace(null, 0, "0"));
+    PlanEntry addsStep = PlanEntry.For(step, PlanEntryChange.Added, stepFields);
+    PlannedSystem planned = OverlayMerge.Build(FollowPlans.Shop(), PlanWith(addsStep));
+
+    // When
+    List<PlanChangeNode> listed = Flattened(planned.ChangeTree());
+
+    // Then
+    Assert.True(Assert.Single(listed, node => node.Item == step).IsOwnChange);
+    Assert.False(Assert.Single(listed, node => node.Item == FollowPlans.RunPlace).IsOwnChange);
+    Assert.False(Assert.Single(listed, node => node.Item == FollowPlans.Checkout).IsOwnChange);
+  }
+
+  [Fact]
+  public void Build_MarksFlaggedAndFollowedLinks()
+  {
+    // Given
+    PlanItemRef helper = PlanItemRef.ForCode(ItemKind.Type, CodeMoveSystems.WebOwner, CodeMoveSystems.Helper);
+    PlanEntry movesToGone = PlanEntry.For(helper, PlanEntryChange.Changed, Fields((PlanFields.Parent, null), (PlanFields.OwnerBuildUnitId, "gone")));
+    PlanEntry movesToDomain = PlanEntry.For(helper, PlanEntryChange.Changed, Fields((PlanFields.Parent, null), (PlanFields.OwnerBuildUnitId, "domain")));
+    PlannedSystem flagged = OverlayMerge.Build(CodeMoveSystems.Shop(), PlanWith(movesToGone));
+    PlannedSystem moved = OverlayMerge.Build(CodeMoveSystems.Shop(), PlanWith(movesToDomain));
+    Integration followed = CodeMaps.CodeMapBuilderTests.Calls(CodeMoveSystems.PayOwner, CodeMoveSystems.Send.Value, CodeMoveSystems.DomainOwner, CodeMoveSystems.Format.Value, ItemKind.Member);
+
+    // When
+    List<PlanChangeNode> flaggedListed = Flattened(flagged.ChangeTree());
+    List<PlanChangeNode> movedListed = Flattened(moved.ChangeTree());
+
+    // Then
+    Assert.Single(flagged.Flags);
+    Assert.True(Assert.Single(flaggedListed, node => node.Item == helper).IsOwnChange);
+    Assert.True(Assert.Single(movedListed, node => node.Item == PlanItemRef.ForLink(followed)).IsOwnChange);
+  }
+
+  [Fact]
   public void Tree_ListsMembershipChangesUnderTheirGroup()
   {
     // Given

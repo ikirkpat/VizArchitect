@@ -8,8 +8,9 @@ using VizArchitect.Core.Api;
 namespace VizArchitect.App.Desktop.ViewModels;
 
 /// <summary>
-/// The open plan's change list: a tree that follows the map, under the plan's title. It shows only
-/// while a plan is open, and can be collapsed to its title.
+/// The open plan's change list, under the plan's title, laid out in the window's view mode
+/// (Structured, Compact or Minimal). It shows only while a plan is open, and can be collapsed to its
+/// title.
 /// </summary>
 public partial class PlanChangesViewModel : ObservableObject
 {
@@ -18,6 +19,7 @@ public partial class PlanChangesViewModel : ObservableObject
   private readonly MapActivity activity;
   private readonly Action<PlanChangeDto, OpenWay> jump;
   private readonly PlanChangeExpansion expansion = new PlanChangeExpansion();
+  private readonly ChangeListModeMemory? modeMemory;
   private PlanRef? listedPlan;
 
   [ObservableProperty]
@@ -69,6 +71,16 @@ public partial class PlanChangesViewModel : ObservableObject
   [ObservableProperty]
   private string header = string.Empty;
 
+  /// <summary>
+  /// How this window's change list lays out its entries. Kept while plans open and close, and while
+  /// the list is collapsed or hidden.
+  /// </summary>
+  [ObservableProperty]
+  [NotifyPropertyChangedFor(nameof(IsStructured))]
+  [NotifyPropertyChangedFor(nameof(IsCompact))]
+  [NotifyPropertyChangedFor(nameof(IsMinimal))]
+  private ChangeListViewMode viewMode = ChangeListViewMode.Minimal;
+
   [ObservableProperty]
   [NotifyPropertyChangedFor(nameof(IsTreeShown))]
   [NotifyPropertyChangedFor(nameof(CollapseButtonText))]
@@ -82,14 +94,35 @@ public partial class PlanChangesViewModel : ObservableObject
   /// <param name="activity">The map's activity, which runs a revert in the background.</param>
   /// <param name="jump">Shows an entry's level with its box selected, the way given.</param>
   /// <param name="comments">The plan's comments list, shown under the tree.</param>
-  public PlanChangesViewModel(IOpenSystem openSystem, IDialogService dialogs, MapActivity activity, Action<PlanChangeDto, OpenWay> jump, PlanCommentsViewModel comments)
+  /// <param name="modeMemory">
+  /// The view mode last picked on this machine, which the list starts in and which notes each pick;
+  /// null for a list of its own, which starts in Minimal and keeps its picks to itself.
+  /// </param>
+  public PlanChangesViewModel(
+    IOpenSystem openSystem,
+    IDialogService dialogs,
+    MapActivity activity,
+    Action<PlanChangeDto, OpenWay> jump,
+    PlanCommentsViewModel comments,
+    ChangeListModeMemory? modeMemory = null)
   {
     this.openSystem = openSystem;
     this.dialogs = dialogs;
     this.activity = activity;
     this.jump = jump;
+    this.modeMemory = modeMemory;
     Comments = comments;
+    ViewMode = modeMemory?.Last ?? ChangeListViewMode.Minimal;
   }
+
+  /// <summary>Whether the list is in Structured mode: the view mode choice's mark.</summary>
+  public bool IsStructured => ViewMode == ChangeListViewMode.Structured;
+
+  /// <summary>Whether the list is in Compact mode: the view mode choice's mark.</summary>
+  public bool IsCompact => ViewMode == ChangeListViewMode.Compact;
+
+  /// <summary>Whether the list is in Minimal mode: the view mode choice's mark.</summary>
+  public bool IsMinimal => ViewMode == ChangeListViewMode.Minimal;
 
   /// <summary>
   /// The top entries of the tree: the system's, holding every other.
@@ -116,11 +149,11 @@ public partial class PlanChangesViewModel : ObservableObject
   /// </summary>
   public void Reload()
   {
-    Items.Clear();
     _ = Comments.Reload();
     PlanDto? plan = openSystem.Plans.FirstOrDefault(candidate => candidate.Ref == openSystem.OpenPlanRef);
     if (plan is null)
     {
+      Items.Clear();
       Header = string.Empty;
       IsShown = false;
       listedPlan = null;
@@ -134,12 +167,44 @@ public partial class PlanChangesViewModel : ObservableObject
     }
 
     Header = plan.Title;
-    foreach (PlanChangeDto change in openSystem.PlanChanges)
+    LayOutItems();
+    IsShown = true;
+  }
+
+  partial void OnViewModeChanged(ChangeListViewMode value)
+  {
+    if (IsShown)
     {
-      Items.Add(new PlanChangeItemViewModel(change, jump, Revert, () => openSystem.CanEdit, expansion));
+      LayOutItems();
+    }
+  }
+
+  // The view mode choice: lays the list out in the mode picked, and notes it as the last pick.
+  // The marks are raised again even when the mode doesn't change, since clicking a mark's toggle
+  // flips it on screen before the command runs.
+  [RelayCommand]
+  private async Task PickMode(ChangeListViewMode mode)
+  {
+    ViewMode = mode;
+    OnPropertyChanged(nameof(IsStructured));
+    OnPropertyChanged(nameof(IsCompact));
+    OnPropertyChanged(nameof(IsMinimal));
+    if (modeMemory is null)
+    {
+      return;
     }
 
-    IsShown = true;
+    await modeMemory.Note(mode);
+  }
+
+  private void LayOutItems()
+  {
+    Items.Clear();
+    IReadOnlyList<PlanChangeLine> lines = PlanChangeLayout.Lay(openSystem.PlanChanges, ViewMode);
+    foreach (PlanChangeLine line in lines)
+    {
+      Items.Add(new PlanChangeItemViewModel(line, jump, Revert, () => openSystem.CanEdit, expansion));
+    }
   }
 
   private Task Revert(PlanChangeDto change) => PlanReverter.Revert(openSystem, dialogs, activity, change.Item);

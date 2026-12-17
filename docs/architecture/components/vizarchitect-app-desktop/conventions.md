@@ -168,7 +168,16 @@ files it reads and writes through `VizArchitect.Core`.
   shown) or one picked.
 - **While a plan is open, the window docks three more parts**: the palette above the map (every
   kind of item the level shown can hold, dragged onto the map), the change list on the left (a
-  tree; clicking an entry goes to it the way a Find result does; each entry has Revert Change;
+  three-way choice beside its Collapse button picks Structured, Compact or Minimal: Structured is a
+  tree that follows the map; Compact is that tree with each run of single entries below the
+  components folded onto one line, showing the last entry and the path of the ones above it (`#`
+  after a build unit or external package, `/` after a namespace, folder, file or package group, `.`
+  between types and members), folding whether or not an entry is open, and never into an entry the
+  plan changed itself; Minimal is a flat list, in tree order, of only the entries the plan changed
+  itself, each with its path from below the system. The mode is kept per window, copied to a
+  split-off window, and the last one picked is kept on this machine (`IMachineSettings`) for the
+  next run and any other new window, Minimal until one is picked. Clicking an entry goes to it the
+  way a Find result does; each entry has Revert Change;
   types start collapsed, and so do files with no type change inside them, while everything above
   starts open; what the user opens or closes is kept while the same plan stays open, never saved),
   and the details panel on the right (the fields of a palette draft or a selected planned code
@@ -474,6 +483,13 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   `IOpenSystem.Changed` and re-reads everything it shows from `Current`: it rebuilds its
   collections and raises `PropertyChanged` for computed text. Computed text such as `Title` or
   `StatusText` is a plain getter over `IOpenSystem`, not a stored field.
+- **The change list lays itself out.** `PlanChangesViewModel` turns Core's change tree into lines
+  with `PlanChangeLayout` (Structured, Compact or Minimal) and `PlanChangePath`, plain classes
+  unit tested without Core; Core only marks which entries the plan changed itself
+  (`PlanChangeDto.IsOwnChange`). See decision D1 of
+  [request 029](../../../../specs/029-change-list-view-modes/architecture/decisions/layout-home/question.md).
+  `ChangeListModeMemory`, one per app in `AppSessionViewModel`, loads the last picked mode at
+  startup and writes each pick through `IMachineSettings` in the background.
 - **Notes don't raise `Changed`.** A level re-reads its threads (`ThreadsOn`) on `NotesChanged`,
   after each reload and when a plan opens, through `MapActivity.RunAside`, which runs off the UI
   thread without making the map busy. The comments list (`PlanCommentsViewModel`) does the same

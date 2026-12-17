@@ -753,6 +753,28 @@ public class OpenSystemApiPlanTests
   }
 
   [Fact]
+  public void PlanChanges_CarryIsOwnChange()
+  {
+    // Given
+    OpenSystem openSystem = NewOpenSystem();
+    OpenSystemApi api = NewApi(openSystem);
+    api.AddComponent(Payments, "Payments", null);
+    api.StartPlan(PlanId, "Add payments", null, Links);
+    api.AddBuildUnit(Payments, ApiId, "Api", null, null, null);
+
+    // When
+    IReadOnlyList<PlanChangeDto> changes = api.PlanChanges;
+
+    // Then
+    PlanChangeDto system = Assert.Single(changes);
+    PlanChangeDto component = Assert.Single(system.Children);
+    PlanChangeDto buildUnit = Assert.Single(component.Children);
+    Assert.False(system.IsOwnChange);
+    Assert.False(component.IsOwnChange);
+    Assert.True(buildUnit.IsOwnChange);
+  }
+
+  [Fact]
   public void PlanChanges_WithNoPlan_IsEmpty()
   {
     // Given

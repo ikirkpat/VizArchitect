@@ -324,10 +324,16 @@ public partial class MainWindowViewModel : ObservableObject
   /// <param name="openInEditor">Opens a box's code in the code editor.</param>
   /// <param name="backgroundRunner">Runs the map's slow work off the UI thread.</param>
   /// <param name="codeCut">The code item cut, shared by every window of the system.</param>
-  public void ShowSystem(IOpenSystem openSystem, Func<CodeSpotDto, Task> openInEditor, IBackgroundRunner backgroundRunner, SharedCodeCut codeCut)
+  /// <param name="changeListModes">The change list view mode last picked in the app, which the map's change list starts in.</param>
+  public void ShowSystem(
+    IOpenSystem openSystem,
+    Func<CodeSpotDto, Task> openInEditor,
+    IBackgroundRunner backgroundRunner,
+    SharedCodeCut codeCut,
+    ChangeListModeMemory changeListModes)
   {
     Map?.Close();
-    Map = new SystemMapViewModel(openSystem, dialogs, openInEditor, backgroundRunner, codeCut);
+    Map = new SystemMapViewModel(openSystem, dialogs, openInEditor, backgroundRunner, codeCut, changeListModes);
   }
 
   private bool HasOpenSystem() => Map is not null;

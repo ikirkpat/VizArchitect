@@ -20,6 +20,7 @@ public partial class AppSessionViewModel : ObservableObject
   private readonly IDialogService dialogs;
   private readonly IToastService? toasts;
   private readonly IBackgroundRunner backgroundRunner;
+  private readonly ChangeListModeMemory changeListModes;
   private readonly CodeEditorPicker codeEditorPicker;
   private readonly CodeEditorOpener codeEditorOpener;
   private readonly UnsavedWorkGuard unsavedWorkGuard;
@@ -82,6 +83,7 @@ public partial class AppSessionViewModel : ObservableObject
     this.sessions = sessions;
     this.dialogs = dialogs;
     this.startupFile = startupFile;
+    changeListModes = new ChangeListModeMemory(machineSettings, dialogs, backgroundRunner);
     codeEditorPicker = new CodeEditorPicker(machineSettings, dialogs);
     codeEditorOpener = new CodeEditorOpener(machineSettings, codeEditorLauncher, codeEditorPicker, dialogs);
     unsavedWorkGuard = new UnsavedWorkGuard(dialogs, SaveOpenSystem);
@@ -314,12 +316,15 @@ public partial class AppSessionViewModel : ObservableObject
   }
 
   /// <summary>
-  /// Opens the file the app was started with, if it was given one: a system file as File → Open…
-  /// would, or a plan file's system with that plan open. A file that can't be opened is
-  /// shown as an error, and no system is open.
+  /// Reads the change list view mode last picked on this machine, then opens the file the app was
+  /// started with, if it was given one: a system file as File → Open… would, or a plan file's
+  /// system with that plan open. A file that can't be opened is shown as an error, and no system is
+  /// open.
   /// </summary>
   public async Task OpenStartupFile()
   {
+    await changeListModes.Load();
+
     if (startupFile is null)
     {
       return;
@@ -848,7 +853,7 @@ public partial class AppSessionViewModel : ObservableObject
     SystemMapViewModel source = from.Map!;
     MainWindowViewModel window = new MainWindowViewModel(this, dialogsForWindow, false);
     IOpenSystem openSystem = source.OpenSystem;
-    window.ShowSystem(openSystem, codeEditorOpener.Open, backgroundRunner, codeCut!);
+    window.ShowSystem(openSystem, codeEditorOpener.Open, backgroundRunner, codeCut!, changeListModes);
 
     MapViewState viewState = source.ViewStateCopy();
     window.Map!.ApplyViewState(viewState);
@@ -897,7 +902,7 @@ public partial class AppSessionViewModel : ObservableObject
     codeCut = new SharedCodeCut(openSystem);
     foreach (MainWindowViewModel window in Windows)
     {
-      window.ShowSystem(openSystem, codeEditorOpener.Open, backgroundRunner, codeCut);
+      window.ShowSystem(openSystem, codeEditorOpener.Open, backgroundRunner, codeCut, changeListModes);
     }
 
     shownSystem?.Close();

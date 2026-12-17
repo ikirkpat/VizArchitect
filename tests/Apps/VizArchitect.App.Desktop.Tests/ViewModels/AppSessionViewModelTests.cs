@@ -360,6 +360,30 @@ public class AppSessionViewModelTests
   }
 
   [Fact]
+  public async Task Start_LoadsSavedModeForNewWindows()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    SystemDto saved = new SystemDto(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<ComponentDto>(), Array.Empty<IntegrationDto>(), Array.Empty<ExternalSystemDto>(), Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(), CodeGrouping.Namespace);
+    sessions.PutSystem("/s/shop.vas", new FakeOpenSystem(saved, "/s", false));
+    FakeMachineSettings settings = new FakeMachineSettings();
+    settings.Mode = ChangeListViewMode.Structured;
+    AppSessionViewModel viewModel = new AppSessionViewModel(sessions, dialogs, settings, new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner(), "/s/shop.vas");
+
+    // When
+    await viewModel.OpenStartupFile();
+    ChangeListViewMode primaryMode = viewModel.Primary.Map!.PlanChanges.ViewMode;
+    await viewModel.Primary.Map.PlanChanges.PickModeCommand.ExecuteAsync(ChangeListViewMode.Compact);
+    viewModel.OpenWindow(viewModel.Primary, MapPlace.SystemLevel);
+
+    // Then
+    Assert.Equal(ChangeListViewMode.Structured, primaryMode);
+    Assert.Equal(ChangeListViewMode.Compact, viewModel.Windows[1].Map!.PlanChanges.ViewMode);
+    Assert.Equal(ChangeListViewMode.Compact, settings.Mode);
+  }
+
+  [Fact]
   public async Task OpenStartupFile_WhenCoreRefuses_ShowsTheErrorAndStaysEmpty()
   {
     // Given

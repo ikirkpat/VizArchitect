@@ -102,10 +102,9 @@ public class PlanCommentsListTests
     PlanCommentsList list = CommentsListOf(window);
     Assert.False(panel.FindControl<TreeView>(PlanChangesPanel.ChangeTreeName)!.IsEffectivelyVisible);
     Assert.Single(RowButtons(list), button => button.IsEffectivelyVisible);
-    TextBlock title = panel.FindControl<TextBlock>(PlanChangesPanel.PlanTitleName)!;
-    double titleBottom = title.TranslatePoint(new Point(0, title.Bounds.Height), panel)!.Value.Y;
+    double headerBottom = collapse.TranslatePoint(new Point(0, collapse.Bounds.Height), panel)!.Value.Y;
     double listTop = list.TranslatePoint(new Point(0, 0), panel)!.Value.Y;
-    Assert.InRange(listTop - titleBottom, 0, 40);
+    Assert.InRange(listTop - headerBottom, 0, 40);
     Assert.Equal("Expand", collapse.Content);
   }
 

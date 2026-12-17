@@ -179,6 +179,10 @@
     rdfs:comment "The app on the architect's machine where they read and change code, picked once per machine (or the computer's default app until they do), which the product opens a build unit's, code file's, type's or member's file in, at the line where it's written." .
 
 # Workspace
+:ChangeListViewMode a owl:Class ;
+    rdfs:label "Change List View Mode" ;
+    rdfs:comment "How a map window's plan change list lays out its entries: Structured, Compact or Minimal." .
+
 :MapTab a owl:Class ;
     rdfs:label "Map Tab" ;
     rdfs:comment "One view of the open system inside a map window, scoped into a single node or the world view and named after it, with its own back/forward history, selection, pan and zoom, which an architect opens, switches to, reorders, closes and moves between windows." .
@@ -235,6 +239,11 @@
     rdfs:label "has many" ;
     rdfs:domain :BuildUnit ;
     rdfs:range :Type .
+
+:changeListViewModeLaysOutPlanChanges a owl:ObjectProperty ;
+    rdfs:label "lays out" ;
+    rdfs:domain :ChangeListViewMode ;
+    rdfs:range :PlanChange .
 
 :changesBuildUnit a owl:ObjectProperty ;
     rdfs:label "changes" ;
@@ -760,6 +769,11 @@
     rdfs:label "shows" ;
     rdfs:domain :MapTab ;
     rdfs:range :System .
+
+:mapWindowHasChangeListViewMode a owl:ObjectProperty ;
+    rdfs:label "has one" ;
+    rdfs:domain :MapWindow ;
+    rdfs:range :ChangeListViewMode .
 
 :mapWindowHasMapTabs a owl:ObjectProperty ;
     rdfs:label "has many" ;

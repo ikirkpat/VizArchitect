@@ -23,9 +23,11 @@ is open; they're never saved.
   of the window it came from, and its tab with a copy of the history of the tab shown there. If it
   opens on the same place, it starts with the same pan and zoom.
 - Each window keeps its own View choices (Group Code by Folder included), hidden and expanded
-  boxes, box positions, and plan changes panel (its width, whether its tree is collapsed, and
-  whether it's hidden to a strip at the edge). Changing them is never unsaved work and never
+  boxes, box positions, and plan changes panel (its width, whether its tree is collapsed,
+  whether it's hidden to a strip at the edge, and its change list view mode). Changing them is never unsaved work and never
   changes the system.
+- The change list view mode last picked in any window is kept on this machine; a new run of the
+  app, and a window not split off from another, starts with it (Minimal until one is picked).
 - The code item cut for a move is shared by every window: cut in one, it can be pasted in any, and
   Esc in any of them clears it.
 - Unsaved work is shown for the whole system, never per window or per tab: every window's title
@@ -57,6 +59,8 @@ is open; they're never saved.
   always has at least one
 - **shows** [System](../map/system.md) — the open system, the same one in every window
 - **shows** [Plan](../planning/plan.md) — the open plan, the same one in every window
+- **has one** [Change List View Mode](change-list-view-mode.md) — its own, copied to a window split
+  off from it
 
 **Sources:** [Request 024](../../../specs/024-multiple-windows-tabs/request.md),
 `src/Apps/VizArchitect.App.Desktop/ViewModels/MainWindowViewModel.cs`,

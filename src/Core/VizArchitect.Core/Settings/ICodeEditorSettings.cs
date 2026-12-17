@@ -1,7 +1,10 @@
+using VizArchitect.Core.Api;
+
 namespace VizArchitect.Core.Settings;
 
 /// <summary>
-/// This machine's code editor settings, kept outside every system folder.
+/// This machine's code editor settings, and the desktop's change list view mode, kept outside every
+/// system folder.
 /// </summary>
 public interface ICodeEditorSettings
 {
@@ -24,4 +27,14 @@ public interface ICodeEditorSettings
   /// Remembers that the hint about picking a code editor has been shown on this machine.
   /// </summary>
   Task MarkHintShown();
+
+  /// <summary>
+  /// The change list view mode last picked on this machine, or null if none has been.
+  /// </summary>
+  Task<ChangeListViewMode?> ChangeListViewMode();
+
+  /// <summary>
+  /// Remembers the change list view mode last picked on this machine.
+  /// </summary>
+  Task SetChangeListViewMode(ChangeListViewMode mode);
 }

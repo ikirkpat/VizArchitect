@@ -25,6 +25,15 @@ public partial class PlanChangesPanel : UserControl
   /// <summary>The name of the toggle that collapses the tree; the comments list has its own.</summary>
   public const string CollapseButtonName = "CollapseButton";
 
+  /// <summary>The name of the view mode choice's Structured button.</summary>
+  public const string StructuredModeButtonName = "StructuredModeButton";
+
+  /// <summary>The name of the view mode choice's Compact button.</summary>
+  public const string CompactModeButtonName = "CompactModeButton";
+
+  /// <summary>The name of the view mode choice's Minimal button.</summary>
+  public const string MinimalModeButtonName = "MinimalModeButton";
+
   /// <summary>The name of each entry's button, which goes to its item.</summary>
   public const string JumpButtonName = "JumpButton";
 

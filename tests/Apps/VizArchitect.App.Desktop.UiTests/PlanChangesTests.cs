@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -209,6 +210,108 @@ public class PlanChangesTests
     Assert.True(((PlanChangeItemViewModel)cart.DataContext!).IsExpanded);
   }
 
+  [AvaloniaFact]
+  public async Task ModeChoice_SwitchesAndMarksCurrent()
+  {
+    // Given
+    (MainWindowViewModel viewModel, FakeOpenSystem openSystem) = NewShopWithApi(new FakeMachineSettings());
+    MainWindow window = await OpenShop(viewModel);
+    Settle(window, () => openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId)));
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    PlanChangesPanel panel = mapView.FindControl<PlanChangesPanel>(SystemMapView.PlanChangesName)!;
+    ToggleButton structured = panel.FindControl<ToggleButton>(PlanChangesPanel.StructuredModeButtonName)!;
+    ToggleButton compact = panel.FindControl<ToggleButton>(PlanChangesPanel.CompactModeButtonName)!;
+    ToggleButton minimal = panel.FindControl<ToggleButton>(PlanChangesPanel.MinimalModeButtonName)!;
+    bool wasMinimalMarked = minimal.IsChecked == true;
+    bool wasStructuredMarked = structured.IsChecked == true;
+
+    // When
+    ClickCenter(window, structured);
+    ClickCenter(window, structured);
+
+    // Then
+    Assert.True(wasMinimalMarked);
+    Assert.False(wasStructuredMarked);
+    Assert.True(structured.IsChecked);
+    Assert.False(compact.IsChecked);
+    Assert.False(minimal.IsChecked);
+    Assert.Equal(MapText.ChangeListStructured, structured.Content);
+    TreeView changeTree = panel.FindControl<TreeView>(PlanChangesPanel.ChangeTreeName)!;
+    PlanChangeItemViewModel top = Assert.Single(changeTree.Items.Cast<PlanChangeItemViewModel>());
+    Assert.Equal("Shop", top.Name);
+  }
+
+  [AvaloniaFact]
+  public async Task Compact_ShowsFoldedLineWithPath()
+  {
+    // Given
+    (MainWindowViewModel viewModel, FakeOpenSystem openSystem) = NewShopWithApi();
+    openSystem.PlanChanges = new[] { SystemChange(InvoiceTwoNamespacesDeep()) };
+    MainWindow window = await OpenShop(viewModel);
+    Settle(window, () => openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId)));
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    PlanChangesPanel panel = mapView.FindControl<PlanChangesPanel>(SystemMapView.PlanChangesName)!;
+    ToggleButton compact = panel.FindControl<ToggleButton>(PlanChangesPanel.CompactModeButtonName)!;
+
+    // When
+    ClickCenter(window, compact);
+
+    // Then
+    TreeViewItem invoice = EntryNamed(panel, "Invoice");
+    Assert.Contains(
+      invoice.GetVisualDescendants().OfType<TextBlock>(),
+      text => text.Text == "(Orders API#Shop/Orders/)" && text.IsEffectivelyVisible);
+    Assert.DoesNotContain(
+      panel.GetVisualDescendants().OfType<TreeViewItem>(),
+      entry => IsFoldedAway((PlanChangeItemViewModel)entry.DataContext!));
+  }
+
+  [AvaloniaFact]
+  public async Task Minimal_ShowsFlatLinesWithoutArrows()
+  {
+    // Given
+    (MainWindowViewModel viewModel, FakeOpenSystem openSystem) = NewShopWithApi(new FakeMachineSettings());
+    openSystem.PlanChanges = new[] { SystemChange(InvoiceTwoNamespacesDeep()) };
+    MainWindow window = await OpenShop(viewModel);
+
+    // When
+    Settle(window, () => openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId)));
+
+    // Then
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    PlanChangesPanel panel = mapView.FindControl<PlanChangesPanel>(SystemMapView.PlanChangesName)!;
+    TreeViewItem invoice = Assert.Single(panel.GetVisualDescendants().OfType<TreeViewItem>());
+    Assert.Equal("Invoice", ((PlanChangeItemViewModel)invoice.DataContext!).Name);
+    Assert.Equal(0, invoice.ItemCount);
+    Assert.Contains(
+      invoice.GetVisualDescendants().OfType<TextBlock>(),
+      text => text.Text == "(Orders/Orders API#Shop/Orders/)" && text.IsEffectivelyVisible);
+  }
+
+  // The entries a Compact list folds into Invoice's line: Orders API and the Shop namespace (not
+  // the system, also named Shop).
+  private static bool IsFoldedAway(PlanChangeItemViewModel line)
+  {
+    return line.Name == "Orders API" || (line.Name == "Shop" && line.KindLabel == "«namespace»");
+  }
+
+  // A new class, Shop.Orders.Invoice, in Orders API: two namespaces deep, neither changed itself.
+  private static PlanChangeDto InvoiceTwoNamespacesDeep()
+  {
+    PlanStatusDto isNew = new PlanStatusDto(new[] { PlanStatus.New }, null);
+    PlanStatusDto isModified = new PlanStatusDto(new[] { PlanStatus.Modified }, null);
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(OrdersId, ApiId);
+    CodeBoxRef invoiceBox = CodeBoxRef.ForNode(api, CodeKey.Parse("T:Shop.Orders.Invoice"));
+    CodeBoxRef ordersBox = CodeBoxRef.ForNode(api, CodeKey.Parse("N:Shop.Orders"));
+    CodeBoxRef shopBox = CodeBoxRef.ForNode(api, CodeKey.Parse("N:Shop"));
+    PlanChangeDto invoice = new PlanChangeDto(
+      PlanItemRef.ForBox(ItemKind.Type, invoiceBox), "Invoice", "«class»", isNew, null, null, invoiceBox, Array.Empty<PlanChangeDto>(), null, true);
+    PlanChangeDto orders = new PlanChangeDto(
+      PlanItemRef.ForBox(ItemKind.Namespace, ordersBox), "Orders", "«namespace»", isModified, null, null, ordersBox, new[] { invoice });
+    return new PlanChangeDto(
+      PlanItemRef.ForBox(ItemKind.Namespace, shopBox), "Shop", "«namespace»", isModified, null, null, shopBox, new[] { orders });
+  }
+
   private static TreeViewItem EntryNamed(PlanChangesPanel panel, string name)
   {
     return panel.GetVisualDescendants()
@@ -239,7 +342,15 @@ public class PlanChangesTests
       .Single(button => ((PlanChangeItemViewModel)button.DataContext!).Name == name);
   }
 
+  // The shop, its change list starting in Structured mode.
   private static (MainWindowViewModel ViewModel, FakeOpenSystem OpenSystem) NewShopWithApi()
+  {
+    FakeMachineSettings structuredSettings = new FakeMachineSettings();
+    structuredSettings.Mode = ChangeListViewMode.Structured;
+    return NewShopWithApi(structuredSettings);
+  }
+
+  private static (MainWindowViewModel ViewModel, FakeOpenSystem OpenSystem) NewShopWithApi(FakeMachineSettings machineSettings)
   {
     string folderPath = Path.GetFullPath("/systems/shop");
     FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, folderPath, false);
@@ -252,7 +363,7 @@ public class PlanChangesTests
     sessions.PutSystem(folderPath + "/shop.vas", openSystem);
     ScriptedDialogService dialogs = new ScriptedDialogService();
     dialogs.AnswerSystemOrPlanFileToOpen(folderPath + "/shop.vas");
-    MainWindowViewModel viewModel = TestWindows.NewPrimary(dialogs, sessions);
+    MainWindowViewModel viewModel = TestWindows.NewPrimary(dialogs, sessions, machineSettings);
     return (viewModel, openSystem);
   }
 

@@ -13,6 +13,10 @@ namespace VizArchitect.Core.Api;
 /// <param name="Box">Its box on that level; null for an item whose box is keyed by its ID (a component or build unit), or a link.</param>
 /// <param name="Children">The changes inside it.</param>
 /// <param name="Follows">The moved code item a link change came with; null for any other change.</param>
+/// <param name="IsOwnChange">
+/// Whether the plan changes the item itself (its own change, a flag, a link a move took along, or a
+/// type whose member changes), rather than only holding changes.
+/// </param>
 public sealed record PlanChangeDto(
   PlanItemRef Item,
   string Name,
@@ -22,4 +26,5 @@ public sealed record PlanChangeDto(
   CodeScopeRef? Level,
   CodeBoxRef? Box,
   IReadOnlyList<PlanChangeDto> Children,
-  PlanItemRef? Follows = null);
+  PlanItemRef? Follows = null,
+  bool IsOwnChange = false);
