@@ -258,13 +258,15 @@ public class PlanChangesTests
 
     // Then
     TreeViewItem invoice = EntryNamed(panel, "Invoice");
+    IEnumerable<TextBlock> invoiceTexts = invoice.GetVisualDescendants().OfType<TextBlock>();
+    IEnumerable<TreeViewItem> entries = panel.GetVisualDescendants().OfType<TreeViewItem>();
 
     Assert.Contains(
-      invoice.GetVisualDescendants().OfType<TextBlock>(),
+      invoiceTexts,
       text => text.Text == "(Orders API#Shop/Orders/)" && text.IsEffectivelyVisible);
 
     Assert.DoesNotContain(
-      panel.GetVisualDescendants().OfType<TreeViewItem>(),
+      entries,
       entry => IsFoldedAway((PlanChangeItemViewModel)entry.DataContext!));
   }
 
@@ -282,12 +284,15 @@ public class PlanChangesTests
     // Then
     SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
     PlanChangesPanel panel = mapView.FindControl<PlanChangesPanel>(SystemMapView.PlanChangesName)!;
-    TreeViewItem invoice = Assert.Single(panel.GetVisualDescendants().OfType<TreeViewItem>());
-    Assert.Equal("Invoice", ((PlanChangeItemViewModel)invoice.DataContext!).Name);
+    IEnumerable<TreeViewItem> entries = panel.GetVisualDescendants().OfType<TreeViewItem>();
+    TreeViewItem invoice = Assert.Single(entries);
+    PlanChangeItemViewModel invoiceLine = (PlanChangeItemViewModel)invoice.DataContext!;
+    IEnumerable<TextBlock> invoiceTexts = invoice.GetVisualDescendants().OfType<TextBlock>();
+    Assert.Equal("Invoice", invoiceLine.Name);
     Assert.Equal(0, invoice.ItemCount);
 
     Assert.Contains(
-      invoice.GetVisualDescendants().OfType<TextBlock>(),
+      invoiceTexts,
       text => text.Text == "(Orders/Orders API#Shop/Orders/)" && text.IsEffectivelyVisible);
   }
 
