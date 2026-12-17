@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Ships a VizArchitect release. Builds the release .deb with builders/build-release-linux-x64.sh (tests included), then creates the GitHub release for its tag with the .deb attached and the README's introduction as the notes. Takes the version, such as 1.0.0-beta3, and an optional --no-tests to skip every test; without one, it reports the latest pre-release and stable release and asks for it. Use only when the user asks to ship or release a version.
+description: Ships a VizArchitect release. Builds the release packages (the Linux .deb and the Windows installer) with builders/build-release.sh (tests included), then creates the GitHub release for its tag with both attached and the README's introduction as the notes. Takes the version, such as 1.0.0-beta3, and an optional --no-tests to skip every test; without one, it reports the latest pre-release and stable release and asks for it. Use only when the user asks to ship or release a version.
 argument-hint: "[version, e.g. 1.0.0-beta3; omit to see the latest releases] [--no-tests]"
 metadata:
   author: "MiCH Development"
@@ -39,7 +39,8 @@ Names used below, for version `<version>`:
 | Name | Value |
 |---|---|
 | Tag and title | `v<version>` |
-| Package | `bld/vizarchitect-<version>-linux-x64.deb` |
+| Linux package | `bld/vizarchitect-<version>-linux-x64.deb` |
+| Windows package | `bld/vizarchitect-<version>-win-x64-setup.exe` |
 | Pre-release | yes if `<version>` has a `-` suffix (`-alpha1`, `-beta3`), no otherwise |
 
 ## Steps
@@ -56,14 +57,14 @@ From the repo root:
 - The tag isn't taken: `git tag --list v<version>` prints nothing and
   `gh release view v<version>` fails with "release not found".
 
-### 2. Build the package
+### 2. Build the packages
 
-Run `./builders/build-release-linux-x64.sh <version>`. It runs the whole test suite and the
-release test, then builds the `.deb`. It takes several minutes, so run it in the background and
-wait for it to finish. Pass `--no-tests` before the version only if the user passed it.
+Run `./builders/build-release.sh <version>`. It runs the whole test suite and the release test,
+then builds the `.deb` and the Windows installer (which needs NSIS: `sudo apt install nsis`). It
+takes several minutes, so run it in the background and wait for it to finish. Pass `--no-tests` before the version only if the user passed it.
 Otherwise, never pass it.
 
-When it's done, check the package file exists.
+When it's done, check both package files exist.
 
 ### 3. Write the release notes
 
@@ -79,14 +80,16 @@ Creating the release publishes it. Show the user, then ask them to confirm:
 
 - the tag and title, `v<version>`, and the commit it will point to (`main`, with its short hash);
 - whether it's a pre-release;
-- the package file and its size;
+- the package files and their sizes;
 - the first lines of the notes;
 - that the tests were skipped, if `--no-tests` was passed.
 
 On a yes, run:
 
 ```bash
-gh release create v<version> bld/vizarchitect-<version>-linux-x64.deb \
+gh release create v<version> \
+  bld/vizarchitect-<version>-linux-x64.deb \
+  bld/vizarchitect-<version>-win-x64-setup.exe \
   --title v<version> \
   --notes-file <notes file> \
   --target main \
@@ -97,5 +100,5 @@ gh release create v<version> bld/vizarchitect-<version>-linux-x64.deb \
 
 ### 5. Report
 
-Give the release URL, the tag, the commit, whether it's a pre-release, the package name and size,
+Give the release URL, the tag, the commit, whether it's a pre-release, the package names and sizes,
 and the test results from step 2, or that the tests were skipped.

@@ -9,7 +9,7 @@ A release test exists to prove that an app, built the way it ships, still has ev
 needs on disk to do its main job:
 
 1. **The publish keeps every file the app loads at run time.**
-   `builders/assets/build-linux-x64-binaries.sh` publishes each app self-contained as a single file,
+   `builders/assets/build-binaries.sh` publishes each app self-contained as a single file,
    which packs managed assemblies into the executable. Anything the app starts or loads from disk,
    such as Roslyn's build host in `BuildHost-netcore/`, has to stay a real file beside it
    (`src/Apps/Directory.Build.targets`). Running from source can't catch a publish that leaves such
@@ -27,7 +27,7 @@ These tests are not for checking what the adapter reads from code, which belongs
 
 ## Granularity
 
-One test covers one published app, end to end: `builders/assets/build-linux-x64-binaries.sh`
+One test covers one published app, end to end: `builders/assets/build-binaries.sh`
 publishes it, and the test drives the published executable as a separate process, the way a user
 would. Everything is real: the publish, the app, Core, the C# adapter, Roslyn's build host and the
 installed .NET SDK. Nothing is faked. One test per app is normal; today only the command-line app

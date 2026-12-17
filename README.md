@@ -8,12 +8,12 @@ This will parse your code-base into a graph of boxes and arrows in a layered app
 
 ## Install
 
-> [!NOTE]
-> Right now, this only supports Debian/Ubuntu. Windows is coming once I get the motivation to create the build script for it. The app itself supports it, I just have to write the release scripts for it.
+VizArchitect runs on Debian/Ubuntu and Windows (x64).
 
-Navigate to the latest release at https://github.com/ikirkpat/VizArchitect/releases.
+Navigate to the latest release at https://github.com/ikirkpat/VizArchitect/releases and open the assets drawer.
 
-Open the assets drawer and download the `.deb` file. Install that file using your native package manager.
+- **Debian/Ubuntu:** download the `.deb` file. Install that file using your native package manager.
+- **Windows:** download the `-win-x64-setup.exe` file and run it. It installs for your user only, so it doesn't need admin rights. It adds VizArchitect to the Start menu, puts the `vizarchitect` command on your `PATH`, and opens `.vas` and `.vap` files with VizArchitect. Windows may warn that the installer is from an unknown publisher, since it isn't code-signed yet; choose **More info → Run anyway**.
 
 ## Deterministic
 

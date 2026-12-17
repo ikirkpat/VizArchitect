@@ -1,7 +1,7 @@
 # Release Tests
 
 The release tests (`tests/Apps/VizArchitect.App.Cli.ReleaseTests`) build an app with
-`builders/assets/build-linux-x64-binaries.sh` exactly as it ships, then run the published app from
+`builders/assets/build-binaries.sh` exactly as it ships, then run the published app from
 its publish folder against a sample C# project, and fail when it can't read it.
 
 Run the whole suite on Linux with

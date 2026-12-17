@@ -22,8 +22,9 @@ DEB_VERSION="${VERSION/-/\~}"
 
 PACKAGE_NAME=vizarchitect
 OUTPUT_DIR=bld
-BINARY_SOURCE=bld/linux-x64
-PUBLISH_SCRIPT=builders/assets/build-linux-x64-binaries.sh
+RUNTIME=linux-x64
+BINARY_SOURCE=$OUTPUT_DIR/$RUNTIME
+PUBLISH_SCRIPT=builders/assets/build-binaries.sh
 STAGING_DIR=$BINARY_SOURCE/deb
 DEB_FILE=$OUTPUT_DIR/$PACKAGE_NAME-$VERSION-linux-x64.deb
 
@@ -67,9 +68,9 @@ MAN_PAGE_SOURCE=docs/cli/$CLI_COMMAND.1
 MAN_PAGE_INSTALL_PATH=/usr/share/man/man1/$CLI_COMMAND.1.gz
 
 build_binaries() {
-  "./$PUBLISH_SCRIPT" clean
-  "./$PUBLISH_SCRIPT" desktop "$VERSION"
-  "./$PUBLISH_SCRIPT" cli "$VERSION"
+  "./$PUBLISH_SCRIPT" "$RUNTIME" clean
+  "./$PUBLISH_SCRIPT" "$RUNTIME" desktop "$VERSION"
+  "./$PUBLISH_SCRIPT" "$RUNTIME" cli "$VERSION"
 }
 
 reset_staging_dir() {

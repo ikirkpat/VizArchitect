@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 
 # ====================================
-# Makes the app icon (builders/assets/vizarchitect.png) from the logo
-# (vizarchitect-logo.png in the repo root). Rerun it whenever the logo changes,
-# then commit the new icon; the .deb builder only copies the icon.
+# Makes the app icons from the logo (vizarchitect-logo.png in the repo root):
+# builders/assets/vizarchitect.png for Linux and builders/assets/vizarchitect.ico
+# for Windows. Rerun it whenever the logo changes, then commit the new icons;
+# the package builders only copy them.
 #
 # The logo is not square, so it is centered on a square of its own background
 # color, shrunk to the icon size, and given rounded, transparent corners.
@@ -26,8 +27,13 @@ ASSETS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = ASSETS_DIR.parent.parent
 LOGO_PATH = REPO_ROOT / "vizarchitect-logo.png"
 ICON_PATH = ASSETS_DIR / "vizarchitect.png"
+WINDOWS_ICON_PATH = ASSETS_DIR / "vizarchitect.ico"
 
 ICON_SIZE = 512
+
+# Windows picks the closest size for each place it shows the icon; 256 is the
+# largest an .ico holds.
+WINDOWS_ICON_SIZES = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
 CORNER_RADIUS = 92
 
 # The corner mask is drawn this many times larger, then shrunk, so the curves
@@ -71,6 +77,7 @@ def main():
   icon = square.resize((ICON_SIZE, ICON_SIZE), Image.LANCZOS)
   icon.putalpha(rounded_corner_mask())
   icon.save(ICON_PATH, optimize=True)
+  icon.save(WINDOWS_ICON_PATH, sizes=WINDOWS_ICON_SIZES)
 
 
 if __name__ == "__main__":

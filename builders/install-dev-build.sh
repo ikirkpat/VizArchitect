@@ -9,20 +9,19 @@
 #   ./builders/install-dev-build.sh
 #   ./builders/install-dev-build.sh 1.0.0-dev2
 #
-# Every argument is passed on to builders/build-release-linux-x64.sh (see that script
+# Every argument is passed on to builders/build-linux-x64.sh (see that script
 # for what it takes). Installing asks for sudo.
 # ====================================
 
 set -euo pipefail
 
-RELEASE_SCRIPT=builders/build-release-linux-x64.sh
-NO_TESTS_FLAG=--no-tests
+LINUX_BUILDER=builders/build-linux-x64.sh
 PACKAGE_NAME=vizarchitect
 OUTPUT_DIR=bld
 DEB_FILE_PATTERN="$PACKAGE_NAME-*-linux-x64.deb"
 
 build_package() {
-  "./$RELEASE_SCRIPT" "$NO_TESTS_FLAG" "$@"
+  "./$LINUX_BUILDER" "$@"
 }
 
 # The build names the package after its version, so the newest matching file
