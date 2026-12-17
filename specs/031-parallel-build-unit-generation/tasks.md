@@ -1,0 +1,491 @@
+# Tasks: Generate build units side by side (031)
+
+**Design:** [request.md](request.md), [architecture/system-architecture.md](architecture/system-architecture.md)
+(D1: reads on tasks in the app; D2: early notice, no answer; D3: one build unit per report; D4:
+cancel through the port).
+
+**Test commands**
+
+| What | Command |
+|---|---|
+| Focused (one class or test) | `dotnet test <test project> --filter "FullyQualifiedName~<Class>[.<Test>]"` |
+| Core unit suite | `dotnet test tests/Core/VizArchitect.Core.Tests` |
+| Core integration suite | `dotnet test tests/Core/VizArchitect.Core.IntegrationTests` |
+| C# adapter integration | `dotnet test tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests` |
+| TypeScript adapter integration | `dotnet test tests/Adapters/VizArchitect.CodePort.TypeScript.IntegrationTests` |
+| Desktop view model units | `dotnet test tests/Apps/VizArchitect.App.Desktop.Tests` |
+| CLI units | `dotnet test tests/Apps/VizArchitect.App.Cli.Tests` |
+| Headless UI | `dotnet test tests/Apps/VizArchitect.App.Desktop.UiTests` |
+| Performance (on demand) | `dotnet test tests/Core/VizArchitect.Core.PerformanceTests -c Release -- xUnit.Explicit=only` |
+| Full suite | `dotnet test VizArchitect.sln` |
+
+> A RED task whose test fails for the reason it states has succeeded. It isn't a failure to stop on.
+
+Before writing any code, load the `mich-write-code` skill (AGENTS.md).
+
+Suites (from each suite's **When to use**): **unit** (Core classes, Domain.Common, desktop view
+models, CLI commands and output), **integration** (Core `Settings/` file I/O, adapters reading
+real code), **headless UI** (what the map / loading screen shows), **performance** (could
+noticeably change speed on large systems). The **release** suite isn't needed: no dependency
+changes outside `dotnet build`.
+
+---
+
+## Phase 1: Setup
+
+- [ ] T001 Confirm the branch is `refactor/parallel-build-unit-generation` and the full suite is green
+  before starting: `dotnet test VizArchitect.sln`. Note any test that already fails, so it isn't
+  blamed on this work.
+
+## Phase 2: Foundational (blocks every action)
+
+The language port gets its `CancellationToken` (D4) first, because every action calls `Read`
+through it. The token isn't used yet, so this changes no behavior.
+
+- [ ] T002 Change `ICodeAdapter.Read` to `Read(string projectFilePath, IProgress<CodeReadProgress> progress, CancellationToken cancel)` in
+  `src/Core/VizArchitect.CodePort/ICodeAdapter.cs`, and update its doc comment ("may be called for
+  several projects at once; stops early and throws `OperationCanceledException` when `cancel` is
+  set").
+- [ ] T003 [P] Pass the new parameter through, unused for now, in
+  `src/Adapters/VizArchitect.CodePort.Net/CSharpCodeAdapter.cs` and
+  `src/Adapters/VizArchitect.CodePort.TypeScript/TypeScriptCodeAdapter.cs`.
+- [ ] T004 [P] Update the fakes and callers to the new signature:
+  `tests/Core/VizArchitect.Core.Tests/Fakes/FakeCodeAdapter.cs`,
+  `src/Core/VizArchitect.Core/Generating/GenerationRun.cs` (pass `CancellationToken.None`), and
+  every adapter test that calls `Read` in `tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests/`
+  and `tests/Adapters/VizArchitect.CodePort.TypeScript.IntegrationTests/`.
+- [ ] T005 Re-run the existing suites: `dotnet test VizArchitect.sln`. All must pass unchanged.
+
+---
+
+## Phase 3: A1 — Read one build unit on a task (flow `read-one-build-unit.md`; breakdown 3, 8.2)
+
+**Goal:** a read runs on `Task.Run` behind the new `ICodeReads` port. An exception the adapter
+throws becomes that read's problem (BC6, narrowed).
+**Test on its own:** `dotnet test tests/Core/VizArchitect.Core.Tests --filter "FullyQualifiedName~TaskCodeReadsTests"`.
+
+- [ ] T006 [A1] Add the port `src/Core/VizArchitect.Core/Generating/ICodeReads.cs`:
+  `Task<CodeReadResult> Read(ItemId adapterId, string fullPath, IProgress<CodeReadProgress> progress, CancellationToken cancel)`
+  (no behavior, so no test).
+- [ ] T007 [P] [A1] RED (unit): `TaskCodeReadsTests.Read_AdapterAnswers_ReturnsItsResult` in
+  `tests/Core/VizArchitect.Core.Tests/Generating/TaskCodeReadsTests.cs`, using `FakeCodeAdapter`.
+  Fails today: `TaskCodeReads` doesn't exist.
+- [ ] T008 [P] [A1] RED (unit): `TaskCodeReadsTests.Read_AdapterThrows_ReturnsAProblemNamingTheError`
+  (the fake throws `InvalidOperationException("boom")`; the result's `Problem` holds "boom" and the
+  "Reading this build unit's code failed" text). Fails today: no class, and today the exception
+  escapes the run.
+- [ ] T009 [P] [A1] RED (unit): `TaskCodeReadsTests.Read_RunsOffTheCallingThread` (the fake records
+  `Environment.CurrentManagedThreadId`; it differs from the test's). Fails today: no class.
+- [ ] T010 [A1] GREEN: add `src/Core/VizArchitect.Core/Generating/TaskCodeReads.cs`. It finds the adapter by ID
+  and runs `Task.Run(() => adapter.Read(fullPath, progress, cancel), cancel)`. It catches any
+  exception except `OperationCanceledException` into `CodeReadResult.WithProblem`, using a new
+  `CodeGeneration.ReadFailedProblemFormat` ("Reading this build unit's code failed: {0}") in
+  `CodeGeneration.cs`.
+- [ ] T011 [A1] REFACTOR: tidy `TaskCodeReads` (names, doc comments per `docs/conventions/csharp-code-style.md`);
+  re-run `TaskCodeReadsTests`.
+
+## Phase 4: A2 — Start a run and read side by side (flow `start-and-read.md`; breakdown 1, 2, 3, 3.1, 3.2, 3.3, 5)
+
+**Goal:** a run reads up to the generation limit at once (the caller's, or `generation.json`'s, or
+5). It maps results in today's order, so the outcome is identical to reading one after another.
+**Test on its own:** `dotnet test tests/Core/VizArchitect.Core.Tests --filter "FullyQualifiedName~CodeGenerationTests|FullyQualifiedName~ReadPoolTests"`
+and `dotnet test tests/Core/VizArchitect.Core.IntegrationTests --filter "FullyQualifiedName~JsonGenerationSettingsTests"`.
+
+### The machine setting (3.1, 3.1.1, 3.1.2)
+
+- [ ] T012 [P] [A2] RED (integration): `JsonGenerationSettingsTests.BuildUnitsAtOnce_FileSaysThree_GivesThree`
+  in `tests/Core/VizArchitect.Core.IntegrationTests/Settings/JsonGenerationSettingsTests.cs` (writes
+  `{"buildUnitsAtOnce":3}` to a `TempFolder`). Fails today: no `JsonGenerationSettings`.
+- [ ] T013 [P] [A2] RED (integration): `JsonGenerationSettingsTests.BuildUnitsAtOnce_NoFile_GivesFive`.
+  Fails today: no class.
+- [ ] T014 [P] [A2] RED (integration): `JsonGenerationSettingsTests.BuildUnitsAtOnce_BadValue_GivesFive`
+  (a theory over `0`, `-2`, `"abc"`, `2.5`, a missing property, and a file that isn't JSON). Fails
+  today: no class.
+- [ ] T015 [A2] GREEN: add `src/Core/VizArchitect.Core/Settings/IGenerationSettings.cs` (`int BuildUnitsAtOnce()`)
+  and `JsonGenerationSettings.cs` (reads on each call, never throws for a missing or bad file, and
+  gives 5). Add `GenerationSettingsFilePathInUse()` (`generation.json` beside the code location
+  settings file) to `src/Core/VizArchitect.Core/ApiAdapters/VizArchitectCoreOptions.cs`.
+- [ ] T016 [A2] REFACTOR: line `JsonGenerationSettings` up with `JsonCodeEditorSettings` (same
+  file-reading shape), and add `FakeGenerationSettings` to `tests/Core/VizArchitect.Core.Tests/Fakes/`.
+  Re-run the settings tests.
+
+### The read pool (3, 3.2)
+
+- [ ] T017 [P] [A2] RED (unit): `ReadPoolTests.ReadOf_MoreReadsThanTheLimit_NeverRunsMoreThanTheLimitAtOnce`
+  in `tests/Core/VizArchitect.Core.Tests/Generating/ReadPoolTests.cs`. It uses a new
+  `ControllableCodeReads` fake in `tests/Core/VizArchitect.Core.Tests/Fakes/` (each read waits on a
+  `TaskCompletionSource` the test completes, and it records the most running at once): limit 2, 5
+  reads, then the highest count running at once is 2. Fails today: no `ReadPool`.
+- [ ] T018 [P] [A2] RED (unit): `ReadPoolTests.ReadOf_AReadEnds_TheNextWaitingOneStarts`. Fails today: no class.
+- [ ] T019 [P] [A2] RED (unit): `ReadPoolTests.ReadOf_SameAdapterAndPathTwice_ReadsOnce` (both
+  calls get the same task; the fake saw one read). Fails today: no class.
+- [ ] T020 [A2] GREEN: add `src/Core/VizArchitect.Core/Generating/ReadPool.cs`. It takes an
+  `ICodeReads`, a limit and the run's `CancellationToken`. It holds a `SemaphoreSlim(limit)` and a
+  dictionary of reads keyed by (adapter ID, full path). `ReadOf(adapterId, fullPath, progress)` starts
+  a read (it waits for a slot, then calls `ICodeReads.Read`, then frees the slot) or returns the
+  existing one.
+- [ ] T021 [A2] REFACTOR: tidy `ReadPool`; re-run `ReadPoolTests`.
+
+### The run in today's order (3, 3.3, 5)
+
+- [ ] T022 [A2] Switch `CodeGenerationTests`' helper (`tests/Core/VizArchitect.Core.Tests/Generating/CodeGenerationTests.cs:698`)
+  to build `CodeGeneration` with a `TaskCodeReads` over the fake adapters and a
+  `FakeGenerationSettings` (5). Wire `CodeGeneration`'s constructor to take
+  `(IReadOnlyList<ICodeAdapter> adapters, ICodeReads reads, IGenerationSettings settings, Func<DateTimeOffset> now)`,
+  with `GenerationRun` still reading one at a time through `ICodeReads`. No behavior change: re-run
+  `CodeGenerationTests`, and every existing test must pass.
+- [ ] T023 [P] [A2] RED (unit): `CodeGenerationTests.Run_ReadsFinishOutOfOrder_GivesTheSameResultAsInOrder`.
+  With `ControllableCodeReads`, the test finishes three requested reads in reverse order. Each
+  reports a never-before-seen project with the same file name, so naming adds a number. The planned
+  build units' IDs and names, each build unit's code, and the packages must equal a run where reads
+  finish in order. Fails today: the run awaits each read before starting the next, so the reverse
+  finish never happens and the test times out. Give it a short timeout so it fails rather than hangs.
+- [ ] T024 [P] [A2] RED (unit): `CodeGenerationTests.Run_ThreeRequestedWithLimitTwo_ReadsTwoAtOnce`.
+  Fails today: reads are one at a time (the highest count running at once is 1).
+- [ ] T025 [P] [A2] RED (unit): `CodeGenerationTests.Run_NoLimitGiven_UsesTheMachineSetting`
+  (`FakeGenerationSettings` 3, six build units, highest count at once 3). Fails today: the setting
+  isn't read.
+- [ ] T026 [P] [A2] RED (unit): `CodeGenerationTests.Run_LimitGiven_OverridesTheMachineSetting`
+  (setting 5, `buildUnitsAtOnce: 1`, highest count 1, and the reads happen in request order). Fails
+  today: no parameter.
+- [ ] T027 [P] [A2] RED (unit): `CodeGenerationTests.Run_LimitBelowOne_ThrowsArgumentOutOfRange`.
+  Fails today: no parameter.
+- [ ] T028 [P] [A2] Guard test (unit): `CodeGenerationTests.Run_BuildUnitWithNoCodePath_GetsItsProblemWithoutARead`
+  (the fake reads see no call for it; it gets `NoCodePathProblem`). Passes today: this guards that
+  a unit that can't be read takes no slot (3.1.1).
+- [ ] T029 [A2] GREEN: rework `src/Core/VizArchitect.Core/Generating/GenerationRun.cs`.
+  - `ReadAll` creates a `ReadPool`, starts every queued item's read as it's queued (`StartRead`),
+    then runs `MapInOrder`. `MapInOrder` dequeues in order, awaits that item's read, and maps it
+    with today's `Mapped` / `OwnerOfProject` (which still enqueue chained and planned items, and so
+    start their reads).
+  - Items with a problem before reading skip the pool.
+  - Planned build units are read by (their adapter, full path), so an early read of the same
+    project is reused.
+  - Add the `int? buildUnitsAtOnce` parameter to `CodeGeneration.Run` / `RunAll` in
+    `src/Core/VizArchitect.Core/Generating/CodeGeneration.cs` (null → `settings.BuildUnitsAtOnce()`;
+    < 1 → `ArgumentOutOfRangeException`).
+- [ ] T030 [A2] GREEN: add `int? buildUnitsAtOnce = null` to `GenerateCode` and `RefreshAllCode` in
+  `src/Core/VizArchitect.Core.Api/IOpenSystem.cs` and
+  `src/Core/VizArchitect.Core/ApiAdapters/OpenSystemApi.cs`. Register `IGenerationSettings`
+  (`JsonGenerationSettings`) and `ICodeReads` (`TaskCodeReads`) in
+  `src/Core/VizArchitect.Core/ApiAdapters/ServiceCollectionExtensions.cs`, and pass them to
+  `CodeGeneration`. Update `tests/Apps/VizArchitect.App.Fakes/FakeOpenSystem.cs` to the new
+  signatures, recording the limit it was given.
+- [ ] T031 [A2] REFACTOR: split `GenerationRun` if it grows past what the C# code style allows
+  (for example, move the read starting into a small partial file); keep `RunPackages` and naming
+  untouched. Re-run `dotnet test tests/Core/VizArchitect.Core.Tests`.
+
+## Phase 5: A3 — A read finds another build unit (flow `use-another-build-unit.md`; breakdown 4, 4.1–4.4)
+
+**Goal:** adapters report the projects they reference as soon as they open the project, and the run
+starts any read today's rules would chain, right away (D2). Loops still finish.
+**Test on its own:** `dotnet test tests/Core/VizArchitect.Core.Tests --filter "FullyQualifiedName~CodeGenerationTests.Run_ProjectsFound"`
+plus the two adapter integration filters below.
+
+- [ ] T032 [A3] GREEN (no behavior yet): add `ProjectPaths` (nullable) and `static ProjectsFound(IReadOnlyList<string> paths)`
+  to `src/Core/VizArchitect.CodePort/CodeReadProgress.cs`. Let `FakeCodeAdapter` script a
+  projects-found report. The `Stage` of that report is `LoadingProject`.
+- [ ] T033 [P] [A3] RED (unit): `CodeGenerationTests.Run_ProjectsFoundForANeverGeneratedBuildUnit_StartsItsReadBeforeTheFinderEnds`
+  (`ControllableCodeReads` holds A's read open after A reports B; B's read has started). Fails
+  today: projects found go to the caller as progress and nothing starts B.
+- [ ] T034 [P] [A3] RED (unit): `CodeGenerationTests.Run_ProjectsFoundForAnAlreadyGeneratedBuildUnit_DoesNotReadIt`.
+  Fails today: the report reaches the caller's progress (assert the caller saw no projects-found
+  report, and B wasn't read).
+- [ ] T035 [P] [A3] RED (unit): `CodeGenerationTests.Run_ProjectsFoundForAProjectWithNoBuildUnit_ReadsItOnceAndPlansItAsToday`
+  (the early read is reused by the planned build unit; same ID and name as `Run_ReferencedMissing…`
+  today). Fails today: no early read, so the read count is taken at the wrong time. Assert that the
+  read started before A ended.
+- [ ] T036 [P] [A3] Guard test (unit): `CodeGenerationTests.Run_ReferenceLoopWithProjectsFound_ReadsEachOnceAndFinishes`
+  (A and B report each other; limit 1). It passes once T029 is in because nothing waits on a
+  dependency. It guards against freezing (4.4).
+- [ ] T037 [A3] GREEN: in `src/Core/VizArchitect.Core/Generating/BuildUnitProgress.cs`, send a
+  report with `ProjectPaths` to a callback instead of the caller. Add
+  `GenerationRun.OnProjectsFound(item, paths)`. For each path inside the code location, run the same
+  owner lookup as `ExistingOrPlanned`, but without planning or enqueuing: an existing never-generated
+  build unit, or a project with no build unit (read with the finder's adapter), gets
+  `ReadPool.ReadOf` now. Guard the run's shared state with one lock, since reports come from read
+  threads.
+- [ ] T038 [A3] REFACTOR: share the owner lookup between `ExistingOrPlanned` and `OnProjectsFound`
+  (one private method answering "which build unit, if any, and does it need a read"). Re-run
+  `CodeGenerationTests`.
+- [ ] T039 [P] [A3] RED (integration): `CSharpCodeAdapterTests.Read_ProjectWithAReference_ReportsProjectsFoundBeforeReadingMembers`
+  in `tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests/CSharpCodeAdapterTests.cs` (using
+  its `RecordingProgress`; the projects-found report comes before the first `ReadingMembers` report
+  and matches the result's `ProjectReferences`). Fails today: the adapter never sends it.
+- [ ] T040 [P] [A3] RED (integration): `TypeScriptCodeAdapterTests.Read_ProjectWithAReference_ReportsProjectsFoundBeforeReadingMembers`
+  in `tests/Adapters/VizArchitect.CodePort.TypeScript.IntegrationTests/TypeScriptCodeAdapterTests.cs`.
+  Fails today: the reader writes no `projects` line.
+- [ ] T041 [A3] GREEN (C#): report `CodeReadProgress.ProjectsFound` right after `OpenProjectAsync`
+  in `src/Adapters/VizArchitect.CodePort.Net/ProjectLoader.cs` / `CSharpCodeAdapter.cs`, from the
+  loaded project's references (the same paths `TargetResolver.ProjectReferences` gives).
+- [ ] T042 [A3] GREEN (TypeScript): write a `{"kind":"projects","paths":[…]}` line after loading in
+  `src/Adapters/VizArchitect.CodePort.TypeScript/reader/src/projectLoader.ts` (with its type in
+  `reader/src/output.ts`), and turn it into `ProjectsFound` in
+  `src/Adapters/VizArchitect.CodePort.TypeScript/ReaderOutput.cs`. Rebuild the reader (npm build).
+- [ ] T043 [A3] REFACTOR: tidy both adapters' new code; re-run both adapter integration suites.
+
+## Phase 6: A4 — A run that goes wrong partway (flow `failures.md`; breakdown 8.1, 8.3)
+
+**Goal:** a read's problem keeps the run going. A run that throws partway cancels every read still
+going, through the token (D4), waits for them to stop, and keeps nothing.
+**Test on its own:** `dotnet test tests/Core/VizArchitect.Core.Tests --filter "FullyQualifiedName~CodeGenerationTests.Run_Fails|FullyQualifiedName~CodeGenerationTests.Run_ChainedBuildUnitFails"`
+plus the adapter cancel tests.
+
+- [ ] T044 [P] [A4] Guard test (unit): `CodeGenerationTests.Run_OneOfSeveralReadsHasAProblem_TheOthersAreKept`
+  (limit 3; the middle one's fake answers a problem; the others' code is applied and the problem is
+  saved). Passes once T029 is in: it guards 8.1 under parallel reads.
+- [ ] T045 [P] [A4] RED (unit): `CodeGenerationTests.Run_MappingThrowsWhileReadsAreGoing_CancelsThemAndKeepsNothing`.
+  Use a `FakeCodeAdapter` scripted to give a result whose mapping breaks a rule, plus a second read
+  held open by `ControllableCodeReads` that records its token. The run throws, the held read's token
+  was cancelled, the system is unchanged, and `IsGenerating` is false. Fails today: no token is
+  cancelled.
+- [ ] T046 [P] [A4] RED (unit): `CodeGenerationTests.Run_Fails_WaitsForCancelledReadsToStopBeforeThrowing`
+  (the held read only ends when the test lets it; the run's task hasn't finished before then).
+  Fails today: no `WhenIdle`.
+- [ ] T047 [A4] GREEN: add `CancelAll()` (cancels the pool's `CancellationTokenSource`; no new read
+  starts) and `WhenIdle()` to `src/Core/VizArchitect.Core/Generating/ReadPool.cs`. In
+  `GenerationRun.ReadAll`, catch any exception, then `CancelAll`, await `WhenIdle` (ignoring
+  `OperationCanceledException`), and rethrow. A cancelled read's `OperationCanceledException` is
+  never turned into a problem (T010 already lets it through).
+- [ ] T048 [A4] REFACTOR: re-run `dotnet test tests/Core/VizArchitect.Core.Tests`.
+- [ ] T049 [P] [A4] RED (integration): `CSharpCodeAdapterTests.Read_CancelledWhileReading_ThrowsOperationCanceled`
+  (cancel from the first `ReadingMembers` progress report). Fails today: the token is ignored (T003).
+- [ ] T050 [P] [A4] RED (integration): `TypeScriptCodeAdapterTests.Read_CancelledWhileReading_ThrowsAndStopsNode`
+  (cancel on the first progress report; assert it throws and the `node` process has exited). Fails
+  today: the token is ignored.
+- [ ] T051 [A4] GREEN (C#): pass `cancel` to `OpenProjectAsync` / `GetCompilationAsync` in
+  `src/Adapters/VizArchitect.CodePort.Net/ProjectLoader.cs`. Call `cancel.ThrowIfCancellationRequested()`
+  per member in `ProjectReader.cs` (with the stages). Let `ProjectLoader`'s catch rethrow
+  cancellation (it already skips it).
+- [ ] T052 [A4] GREEN (TypeScript): in `src/Adapters/VizArchitect.CodePort.TypeScript/NodeReader.cs`,
+  register `cancel` to `process.Kill(true)`, and throw `OperationCanceledException` when the read
+  ends cancelled.
+- [ ] T053 [A4] REFACTOR: tidy; re-run both adapter integration suites.
+
+## Phase 7: A5 — Two runs kept apart (flow `guard-runs.md`; breakdown 9)
+
+**Goal:** prove the guards still hold with reads running side by side.
+**Test on its own:** `dotnet test tests/Core/VizArchitect.Core.Tests --filter "FullyQualifiedName~CodeGenerationTests.Generate_While"`.
+
+- [ ] T054 [P] [A5] Guard test (unit): `CodeGenerationTests.GenerateCode_WhileAParallelRunIsReading_IsRefused`
+  (the first run's reads are held open by `ControllableCodeReads`; the second gets "Code is already
+  being generated. Wait for it to finish."). Passes today: it guards 9.1.
+- [ ] T055 [P] [A5] Guard test (unit): `CodeGenerationTests.GenerateCode_WhileReadsAreGoing_HoldsTheEditLock`
+  (`FakeEditLockStore` shows the lock held until the held reads end and the run applies). Passes
+  today: it guards 9.2.
+
+## Phase 8: A6 — Show progress on the loading screen (flow `show-progress.md`; breakdown 6, 6.1–6.5)
+
+**Goal:** reports name their build unit, with the run's done and total counts, plus a `Finished`
+report (D3). The loading screen shows "X of Y build units done" and one line per build unit being
+read.
+**Test on its own:** `dotnet test tests/Apps/VizArchitect.App.Desktop.Tests --filter "FullyQualifiedName~GenerationProgressViewModelTests"`
+and `dotnet test tests/Apps/VizArchitect.App.Desktop.UiTests --filter "FullyQualifiedName~GenerateCodeTests"`.
+
+### Core reports (shared with A7)
+
+- [ ] T056 [P] [A6] RED (unit): `CodeGenerationTests.Run_EachReport_NamesItsBuildUnitAndTheRunsDoneCount`
+  (via the existing `RecordingProgress`; with 2 build units, the first report of each has
+  `BuildUnitsDone` 0, and after one finishes the other's next report has 1). Fails today: the DTO
+  has no `BuildUnit` / `BuildUnitsDone`.
+- [ ] T057 [P] [A6] RED (unit): `CodeGenerationTests.Run_AReadEnds_ReportsFinishedForThatBuildUnit`
+  (also when its read has a problem). Fails today: `GenerationStage.Finished` doesn't exist.
+- [ ] T058 [P] [A6] RED (unit): `CodeGenerationTests.Run_ReportsFromParallelReads_ComeOneAtATime`
+  (a `RecordingProgress` that throws if `Report` is entered while another call is inside it, limit 3).
+  Fails today: the reports aren't serialized (with T029 in, reads run on several threads).
+- [ ] T059 [A6] GREEN: add `Finished` to `src/Core/VizArchitect.Domain.Common/GenerationStage.cs`.
+  In `src/Core/VizArchitect.Core.Api/GenerationProgressDto.cs`, add `BuildUnit` (`BuildUnitRef`)
+  and replace `BuildUnitNumber` with `BuildUnitsDone`. Add `src/Core/VizArchitect.Core/Generating/RunCounts.cs`
+  (done, total, report lock). `BuildUnitProgress` reports under the lock and gets `Finished()`,
+  which `GenerationRun` calls when a read's outcome is known. Update existing tests that read
+  `BuildUnitNumber` (`CodeGenerationTests`, `GenerateCodeChange`-adjacent ones, and the app fakes'
+  `RecordingProgress`) to the new fields.
+- [ ] T060 [A6] REFACTOR: tidy `BuildUnitProgress` / `RunCounts`. Fix the compile of
+  `src/Apps/VizArchitect.App.Cli/Output/ProgressLog.cs` by mapping `BuildUnitsDone` into the
+  existing format for now (A7 changes the format properly), and the desktop's
+  `GenerationProgressViewModel` likewise. Re-run `dotnet test VizArchitect.sln`.
+
+### Desktop
+
+- [ ] T061 [P] [A6] RED (unit): `GenerationProgressViewModelTests.Report_TwoBuildUnits_ShowsALineForEach`
+  in `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/GenerationProgressViewModelTests.cs`.
+  Fails today: the view model keeps only the latest report.
+- [ ] T062 [P] [A6] RED (unit): `GenerationProgressViewModelTests.Report_Finished_RemovesThatBuildUnitsLine`.
+  Fails today: no lines.
+- [ ] T063 [P] [A6] RED (unit): `GenerationProgressViewModelTests.Report_ShowsXOfYBuildUnitsDone`
+  ("2 of 5 build units done"). Fails today: no `OverallText`.
+- [ ] T064 [P] [A6] RED (unit): `GenerationProgressViewModelTests.Report_ManyReportsBeforeTheUiRuns_PostsOneUpdateAndAppliesThemAll`
+  (with the existing `QueuedSynchronizationContext` pattern: three build units' reports queued, one
+  post, every line right). Fails today: only the latest report is applied.
+- [ ] T065 [P] [A6] Guard test (unit): `GenerationProgressViewModelTests.Clear_RemovesEveryLineAndTheOverallText`.
+  Today's `Clear` passes on today's fields; extend the assertion once lines exist (6.4).
+- [ ] T066 [A6] GREEN: rework `src/Apps/VizArchitect.App.Desktop/ViewModels/GenerationProgressViewModel.cs`.
+  It keeps the reports received since the last UI post. On post, it applies them to an
+  `ObservableCollection<BuildUnitProgressLineViewModel>` keyed by `BuildUnit` (adding a line on
+  first sight and removing it on `Finished`), and sets `OverallText`. Add
+  `src/Apps/VizArchitect.App.Desktop/ViewModels/BuildUnitProgressLineViewModel.cs` (`BuildUnitText`,
+  `StageText`, `MemberText`, `HasMember`), and the texts ("{0} of {1} build units done") in
+  `src/Apps/VizArchitect.App.Desktop/Text/MapText.cs`.
+- [ ] T067 [A6] REFACTOR: move per-line text building from the view model into
+  `BuildUnitProgressLineViewModel`; re-run `GenerationProgressViewModelTests`.
+- [ ] T068 [A6] RED (headless UI): `GenerateCodeTests.RefreshAll_WhileTwoBuildUnitsAreRead_ShowsALineForEachAndTheDoneCount`
+  in `tests/Apps/VizArchitect.App.Desktop.UiTests/GenerateCodeTests.cs` (`FakeOpenSystem` reports
+  for two build units and holds the run open). Fails today: the loading screen shows one build unit.
+- [ ] T069 [A6] GREEN: in `src/Apps/VizArchitect.App.Desktop/Views/SystemMapView.axaml`, under
+  "Generating code…", show `OverallText`, then an `ItemsControl` over `Lines` (each line: build unit,
+  stage, and member when `HasMember`).
+- [ ] T070 [A6] REFACTOR: tidy the XAML (reuse the existing loading screen styles); re-run
+  `GenerateCodeTests`.
+
+## Phase 9: A7 — The CLI's limit option and log (flow `parallel-and-log.md`; breakdown 3.1.3, 7, 7.1–7.4)
+
+**Goal:** `--parallel <n>` on `code generate` / `code refresh-all`, refused under 1. Log lines read
+`[done/total]`, with no line for `Finished`, and the answer is unchanged.
+**Test on its own:** `dotnet test tests/Apps/VizArchitect.App.Cli.Tests --filter "FullyQualifiedName~ProgressLogTests|FullyQualifiedName~CodeCommandsTests"`.
+
+- [ ] T071 [P] [A7] RED (unit): `ProgressLogTests.Report_MemberReached_WritesDoneOverTotal`
+  in `tests/Apps/VizArchitect.App.Cli.Tests/Output/ProgressLogTests.cs` (`BuildUnitsDone` 2,
+  `BuildUnitTotal` 13 → line starts `[2/13]`). Fails today: T060's stopgap mapping still writes the
+  old number. Write the stopgap so this differs, for example `BuildUnitsDone + 1`.
+- [ ] T072 [P] [A7] RED (unit): `ProgressLogTests.Report_Finished_WritesNoLine`. Fails today: every
+  report writes a line.
+- [ ] T073 [P] [A7] RED (unit): `CodeCommandsTests.Generate_WithParallel_PassesTheLimitToTheRun`
+  in `tests/Apps/VizArchitect.App.Cli.Tests/Commands/CodeCommandsTests.cs`
+  (`code generate app/core --parallel 3`; `FakeOpenSystem` recorded 3). Fails today: unknown option.
+- [ ] T074 [P] [A7] RED (unit): `CodeCommandsTests.RefreshAll_WithParallel_PassesTheLimitToTheRun`.
+  Fails today: unknown option.
+- [ ] T075 [P] [A7] RED (unit): `CodeCommandsTests.Generate_WithParallelBelowOne_IsAUsageFailureAndReadsNothing`
+  (a theory over `0`, `-1` and `x`; the answer is the usage failure and `FakeOpenSystem` saw no
+  generate). Fails today: unknown option (also a usage failure, so assert on the option-specific
+  message to keep it red).
+- [ ] T076 [P] [A7] Guard test (unit): `CodeCommandsTests.Generate_WithoutParallel_PassesNoLimit`
+  (null reaches the run, so the machine setting is used). Passes once T030 is in.
+- [ ] T077 [P] [A7] Guard test (unit): `CodeCommandsTests.Generate_WithParallel_AnswerIsUnchanged`
+  (the stdout JSON equals the one without the option). Guards 7.4.
+- [ ] T078 [A7] GREEN: add `OptionNames.Parallel` (`--parallel`) in
+  `src/Apps/VizArchitect.App.Cli/Commands/OptionNames.cs`. Add `ParallelOption()` (an
+  `Option<int?>` with a validator refusing < 1) to `BuildGenerate` and `BuildRefreshAll` in
+  `src/Apps/VizArchitect.App.Cli/Commands/CodeCommands.cs`, passing it to
+  `GenerateCode` / `RefreshAllCode`. Add the option description and the refusal message to
+  `src/Apps/VizArchitect.App.Cli/Text/CliText.cs`.
+- [ ] T079 [A7] GREEN: write `[done/total]` from `BuildUnitsDone` and skip `Finished` in
+  `src/Apps/VizArchitect.App.Cli/Output/ProgressLog.cs`.
+- [ ] T080 [A7] REFACTOR: tidy; re-run `dotnet test tests/Apps/VizArchitect.App.Cli.Tests`.
+
+---
+
+## Final phase: Polish
+
+- [ ] T081 [P] Thread-safety check (integration): `CSharpCodeAdapterTests.Read_TwoProjectsAtOnce_GiveTheSameResultsAsOneAtATime`
+  (two sample projects read with `Task.WhenAll` on one `CSharpCodeAdapter`, compared to reading them
+  one after another). Write it as RED first. If it passes straight away, mark it a guard test. If it
+  fails, fix the shared state it finds in `src/Adapters/VizArchitect.CodePort.Net/` before going on.
+- [ ] T082 [P] Same for TypeScript: `TypeScriptCodeAdapterTests.Read_TwoProjectsAtOnce_GiveTheSameResultsAsOneAtATime`.
+- [ ] T083 RED (performance): `GenerationTimingTests.RefreshAllMiRead_FiveAtOnce_IsFasterThanOneAtATime`
+  in `tests/Core/VizArchitect.Core.PerformanceTests/GenerationTimingTests.cs` (times
+  `RefreshAllCode(progress, 1)` against `RefreshAllCode(progress, 5)` on the MiRead copy; five at
+  once must be faster, and still within today's 90 s target). Fails before A2 (no parameter). Run it
+  in Release on demand, and record both times in the task's check-off note.
+- [ ] T084 [P] Docs: apply every change in [architecture/doc-changes.md](architecture/doc-changes.md)
+  to `docs/architecture/` (services.md, service-level-diagram.md, modules: Core, Core.Api, CodePort,
+  CodePort.Net, CodePort.TypeScript, and both apps' components.md).
+- [ ] T085 [P] Docs: the domain change in [request.md](request.md) (**Domain changes**) to
+  `docs/domain/map/build-unit.md` **Rules** (the generation limit rule, the unexpected-failure rule,
+  and "is added to the run" in place of "is generated first").
+- [ ] T086 [P] Docs: CLI reference: `--parallel <n>` and the `[done/total]` log in
+  `docs/cli/commands.md` (the `code generate` and `code refresh-all` entries) and the progress log
+  note in `docs/cli/guides/read-code.md`, as the CLI conventions require.
+- [ ] T087 Run the full suite: `dotnet test VizArchitect.sln`. Everything passes. Then run the
+  `mich-revise-code-style` skill on the branch's changes, and re-run the full suite if it changed
+  anything.
+
+---
+
+## Dependencies (action completion order)
+
+```text
+Setup (T001) → Foundational (T002–T005)
+  → A1 read one build unit (T006–T011)
+    → A2 start and read side by side (T012–T031)
+      → A3 a read finds another build unit (T032–T043)
+      → A4 failures and cancelling (T044–T053)   [needs A2's ReadPool; independent of A3]
+      → A5 guards (T054–T055)                    [needs A2]
+      → A6 progress reports + loading screen (T056–T070)  [needs A2]
+        → A7 CLI option and log (T071–T080)      [needs A6's DTO and A2's parameter]
+  → Polish (T081–T087)                           [T081/T082 can start right after A1]
+```
+
+## Parallel examples
+
+- **Foundational:** T003 and T004 (different projects).
+- **A1:** T007, T008, T009 (same new test file, but independent tests, written together).
+- **A2:** the settings slice (T012–T016) in parallel with the pool slice (T017–T021); RED tests
+  T023–T028 together.
+- **A3:** the Core slice (T033–T038) in parallel with the adapter slices (T039, T041) and (T040, T042).
+- **A4:** the Core slice (T044–T048) in parallel with the adapter slices (T049, T051) and (T050, T052).
+- **A5:** T054 and T055 together, alongside A3 or A4.
+- **A6:** the Core reports (T056–T060) first, then the view model slice (T061–T067) in parallel with
+  writing T068.
+- **A7:** T071–T077 together.
+- **Polish:** T081, T082, T084, T085 and T086 together.
+
+## Implementation strategy
+
+1. **Smallest useful increment: Setup, Foundational, A1, A2.** Build units are read side by side,
+   with the machine setting and the same results as today. Progress still shows (the stopgap
+   mapping from T060 comes with A6; until A6, the existing progress keeps working on the old fields,
+   so do T059–T060 straight after A2 if the mixed-up single line is confusing). Run T081, T082 and
+   T083 here, early: they prove the adapters are thread safe and the speed-up is real before anything
+   else is built on it.
+2. **A3:** chained build units start early.
+3. **A4 + A5:** failure and cancelling, plus the guards.
+4. **A6, then A7:** the new loading screen, then the CLI option and log.
+5. **Polish:** docs, the full suite, and the code style pass.
+
+## Summary
+
+| | Count |
+|---|---|
+| Total tasks | 87 |
+| Setup / Foundational | 1 / 4 |
+| A1 read one build unit | 6 |
+| A2 start and read side by side | 20 |
+| A3 a read finds another build unit | 12 |
+| A4 failures and cancelling | 10 |
+| A5 two runs kept apart | 2 |
+| A6 progress and loading screen | 15 |
+| A7 CLI option and log | 10 |
+| Polish | 7 |
+
+Test suites: every suite used has a **When to use** section; none is missing or `TBD`.
+
+## Completion checks
+
+- [x] C1 every action with a flow chart has a phase. (start-and-read → A2, read-one-build-unit → A1,
+  use-another-build-unit → A3, failures → A4, guard-runs → A5, show-progress → A6,
+  parallel-and-log → A7.)
+- [x] C2 every class, table, endpoint and chosen decision option in the design has a task.
+  (`ICodeReads` T006, `TaskCodeReads` T010, `ReadPool` T020/T047, `GenerationRun` T029/T037/T047,
+  `CodeGeneration` T022/T029, `IGenerationSettings` / `JsonGenerationSettings` /
+  `VizArchitectCoreOptions` T015, `OpenSystemApi` / `IOpenSystem` / DI T030, `CodeReadProgress`
+  T032, `BuildUnitProgress` / `RunCounts` / `GenerationProgressDto` / `GenerationStage` T059,
+  `ICodeAdapter` T002, adapters T041/T042/T051/T052, `GenerationProgressViewModel` /
+  `BuildUnitProgressLineViewModel` / `MapText` / view T066/T069, `CodeCommands` / `OptionNames` /
+  `CliText` T078, `ProgressLog` T079. D1 C → A1; D2 A → A3; D3 A → A6; D4 B → T002, A4. No tables
+  or HTTP endpoints.)
+- [x] C3 every task traces back to the design, a decision or an answered open question.
+- [x] C4 every change to behavior is covered test-first: a RED task (or a marked guard test)
+  before its GREEN task, and a REFACTOR task after it.
+- [x] C5 every change has a RED task in each test suite whose When to use calls for one, and every
+  RED task names its suite. (Unit: Core, view models, CLI. Integration: `JsonGenerationSettings`,
+  both adapters' projects-found, cancelling and concurrent reads. Headless UI: the loading screen,
+  T068. Performance: T083. Release: not called for.)
+
+**Fixed while checking:**
+
+- The adapters' thread safety (an assumption in D1) had no test. T081 and T082 were added.
+- The loading screen is "what the map shows", so the headless UI suite calls for it. T068 was added.
+- The DTO change breaks both apps' compile before A6 and A7 change them. T060 adds a stopgap mapping,
+  and T071 is worded so it stays red until A7's real change.
+- The token parameter changes no behavior until A4, so it moved to Foundational (re-run only), and
+  its behavior is tested in A4 (T049, T050).
