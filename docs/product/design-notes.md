@@ -331,3 +331,22 @@ judged on:
 
 The canvas in `VizArchitect.App.Desktop` can be built. D5.6 and D5.7 can be answered while it's
 built.
+
+## D6. Editing class and file nodes with a code-style editor
+
+**Status:** Future product idea. Not decided.
+
+### Idea
+
+- Users could create or edit class-level and file-level nodes in a code-editor-style interface.
+- The editor might accept pseudocode rather than requiring valid, compilable source code.
+- This could give users another way to shape planned architecture alongside the visual editing
+  workflow.
+
+### Open questions
+
+| # | Question | Why it matters |
+|---|---|---|
+| D6.1 | Which class and file details should users be able to create or edit? | Sets the first version's scope. |
+| D6.2 | Should the editor use pseudocode or language-aware syntax? | Affects how approachable and precise editing is. |
+| D6.3 | How should editor changes update the architecture graph? | Keeps written edits and the visual plan in sync. |
