@@ -33,28 +33,34 @@ changes outside `dotnet build`.
 
 ## Phase 1: Setup
 
-- [ ] T001 Confirm the branch is `refactor/parallel-build-unit-generation` and the full suite is green
+- [x] T001 Confirm the branch is `refactor/parallel-build-unit-generation` and the full suite is green
   before starting: `dotnet test VizArchitect.sln`. Note any test that already fails, so it isn't
   blamed on this work.
+  - Note: green except 4 tests that already failed before any change, all in `TypeScriptLinksTests`
+    (`Read_Workspace_ReportsEachLinkedProjectByItsFolder`,
+    `Read_Workspace_PlacesFarEndsInLinkedProjectsWithThatProjectsKeys`,
+    `Read_Packages_PutsBuiltInsInTheECMAScriptDomAndNodePlatformLibraries`,
+    `Read_Packages_GivesOnePackagePerNameAndInstalledVersionWithOnlyTouchedNodes`). Likely the
+    worktree's path, which is inside the hidden `.claude/` folder. Not caused by this work.
 
 ## Phase 2: Foundational (blocks every action)
 
 The language port gets its `CancellationToken` (D4) first, because every action calls `Read`
 through it. The token isn't used yet, so this changes no behavior.
 
-- [ ] T002 Change `ICodeAdapter.Read` to `Read(string projectFilePath, IProgress<CodeReadProgress> progress, CancellationToken cancel)` in
+- [x] T002 Change `ICodeAdapter.Read` to `Read(string projectFilePath, IProgress<CodeReadProgress> progress, CancellationToken cancel)` in
   `src/Core/VizArchitect.CodePort/ICodeAdapter.cs`, and update its doc comment ("may be called for
   several projects at once; stops early and throws `OperationCanceledException` when `cancel` is
   set").
-- [ ] T003 [P] Pass the new parameter through, unused for now, in
+- [x] T003 [P] Pass the new parameter through, unused for now, in
   `src/Adapters/VizArchitect.CodePort.Net/CSharpCodeAdapter.cs` and
   `src/Adapters/VizArchitect.CodePort.TypeScript/TypeScriptCodeAdapter.cs`.
-- [ ] T004 [P] Update the fakes and callers to the new signature:
+- [x] T004 [P] Update the fakes and callers to the new signature:
   `tests/Core/VizArchitect.Core.Tests/Fakes/FakeCodeAdapter.cs`,
   `src/Core/VizArchitect.Core/Generating/GenerationRun.cs` (pass `CancellationToken.None`), and
   every adapter test that calls `Read` in `tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests/`
   and `tests/Adapters/VizArchitect.CodePort.TypeScript.IntegrationTests/`.
-- [ ] T005 Re-run the existing suites: `dotnet test VizArchitect.sln`. All must pass unchanged.
+- [x] T005 Re-run the existing suites: `dotnet test VizArchitect.sln`. All must pass unchanged.
 
 ---
 

@@ -21,7 +21,7 @@ public class TypeScriptCodeAdapterTests
     string missing = samples.PathOf("Missing");
 
     // When
-    CodeReadResult result = await adapter.Read(missing, new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(missing, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     Assert.Equal(string.Format(TypeScriptCodeAdapter.NotFoundFormat, missing), result.Problem);
@@ -36,7 +36,7 @@ public class TypeScriptCodeAdapterTests
     string sourceFile = samples.PathOf("Basic/src/students.ts");
 
     // When
-    CodeReadResult result = await adapter.Read(sourceFile, new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(sourceFile, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     Assert.Equal(string.Format(TypeScriptCodeAdapter.NotAProjectFormat, sourceFile), result.Problem);
@@ -50,7 +50,7 @@ public class TypeScriptCodeAdapterTests
     string folder = samples.PathOf("EmptyFolder");
 
     // When
-    CodeReadResult result = await adapter.Read(folder, new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(folder, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     Assert.Equal(string.Format(TypeScriptCodeAdapter.NoProjectFormat, folder), result.Problem);
@@ -64,7 +64,7 @@ public class TypeScriptCodeAdapterTests
     string folder = samples.PathOf("Basic");
 
     // When
-    CodeReadResult result = await adapter.Read(folder, new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(folder, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     Assert.Null(result.Problem);
@@ -79,8 +79,8 @@ public class TypeScriptCodeAdapterTests
     string packageFile = samples.PathOf("Basic/package.json");
 
     // When
-    CodeReadResult fromFolder = await adapter.Read(folder, new RecordingProgress<CodeReadProgress>());
-    CodeReadResult fromPackageFile = await adapter.Read(packageFile, new RecordingProgress<CodeReadProgress>());
+    CodeReadResult fromFolder = await adapter.Read(folder, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
+    CodeReadResult fromPackageFile = await adapter.Read(packageFile, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     Assert.Contains(FileKeys(fromFolder), key => key == "file:src/students.ts");
@@ -96,8 +96,8 @@ public class TypeScriptCodeAdapterTests
     string projectFile = samples.PathOf("Basic/tsconfig.json");
 
     // When
-    CodeReadResult fromFolder = await adapter.Read(folder, new RecordingProgress<CodeReadProgress>());
-    CodeReadResult fromProjectFile = await adapter.Read(projectFile, new RecordingProgress<CodeReadProgress>());
+    CodeReadResult fromFolder = await adapter.Read(folder, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
+    CodeReadResult fromProjectFile = await adapter.Read(projectFile, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     Assert.Contains(FileKeys(fromFolder), key => key == "file:src/students.ts");
@@ -112,7 +112,7 @@ public class TypeScriptCodeAdapterTests
     string folder = samples.PathOf("SolutionStyle");
 
     // When
-    CodeReadResult result = await adapter.Read(folder, new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(folder, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     Assert.Null(result.Problem);
@@ -127,7 +127,7 @@ public class TypeScriptCodeAdapterTests
     string folder = samples.PathOf("FileKinds");
 
     // When
-    CodeReadResult result = await adapter.Read(folder, new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(folder, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     string[] expected =
@@ -150,7 +150,7 @@ public class TypeScriptCodeAdapterTests
     string folder = samples.PathOf("PackagesNotInstalled");
 
     // When
-    CodeReadResult result = await adapter.Read(folder, new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(folder, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     string format = TypeScriptCodeAdapter.CannotLoadFormat;
@@ -168,7 +168,7 @@ public class TypeScriptCodeAdapterTests
     RecordingProgress<CodeReadProgress> progress = new RecordingProgress<CodeReadProgress>();
 
     // When
-    await adapter.Read(samples.PathOf("Basic"), progress);
+    await adapter.Read(samples.PathOf("Basic"), progress, CancellationToken.None);
 
     // Then
     List<GenerationStage> started = progress.Reports

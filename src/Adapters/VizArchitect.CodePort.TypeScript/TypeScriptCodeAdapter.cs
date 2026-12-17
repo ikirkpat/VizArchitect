@@ -51,7 +51,7 @@ public sealed class TypeScriptCodeAdapter : ICodeAdapter
   public CodeGrouping NaturalGrouping => CodeGrouping.Folder;
 
   /// <inheritdoc />
-  public async Task<CodeReadResult> Read(string projectFilePath, IProgress<CodeReadProgress> progress)
+  public async Task<CodeReadResult> Read(string projectFilePath, IProgress<CodeReadProgress> progress, CancellationToken cancel)
   {
     CodeReadProgress loading = CodeReadProgress.StageStarted(GenerationStage.LoadingProject, 0);
     progress.Report(loading);

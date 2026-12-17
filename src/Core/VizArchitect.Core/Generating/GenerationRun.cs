@@ -80,7 +80,7 @@ internal sealed class GenerationRun
     ICodeAdapter adapter = adapters.Single(candidate => candidate.Id == item.LanguageAdapterId);
     string fullPath = FullPathOf(item.CodePath!);
     BuildUnitProgress buildUnitProgress = ProgressFor(item);
-    CodeReadResult result = await adapter.Read(fullPath, buildUnitProgress);
+    CodeReadResult result = await adapter.Read(fullPath, buildUnitProgress, CancellationToken.None);
     if (result.Problem is not null)
     {
       return ReadOutcome.Failed(item.Key.ComponentId, item.Key.Id, result.Problem);

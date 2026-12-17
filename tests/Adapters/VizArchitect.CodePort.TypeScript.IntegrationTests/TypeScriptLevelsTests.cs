@@ -20,7 +20,7 @@ public class TypeScriptLevelsTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Basic"), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf("Basic"), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     CodeNodeInfo src = NodeAt(result, "folder:src");
@@ -49,7 +49,7 @@ public class TypeScriptLevelsTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Basic"), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf("Basic"), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     CodeKey module = CodeKey.Parse("module:src/students.ts");
@@ -72,7 +72,7 @@ public class TypeScriptLevelsTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Basic"), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf("Basic"), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     CodeNodeInfo src = NodeAt(result, "ns-folder:src");
@@ -96,7 +96,7 @@ public class TypeScriptLevelsTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Types"), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf("Types"), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     CodeKey module = CodeKey.Parse("module:src/school.ts");
@@ -130,7 +130,7 @@ public class TypeScriptLevelsTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Types"), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf("Types"), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     CodeKey student = CodeKey.Parse("type:src/school.ts#Student");
@@ -156,7 +156,7 @@ public class TypeScriptLevelsTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Types"), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf("Types"), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     CodeNodeInfo grade = NodeAt(result, "member:src/school.ts#Student.grade");
@@ -171,7 +171,7 @@ public class TypeScriptLevelsTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Types"), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf("Types"), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     string[] expected = { "city", "format()", "street" };
@@ -186,7 +186,7 @@ public class TypeScriptLevelsTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Types"), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf("Types"), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     CodeKey shapes = CodeKey.Parse("type:src/school.ts#Shapes");
@@ -208,7 +208,7 @@ public class TypeScriptLevelsTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Exports"), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf("Exports"), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     CodeNodeInfo greeter = NodeAt(result, "member:src/greeter.ts#greeter(string)");
@@ -227,7 +227,7 @@ public class TypeScriptLevelsTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Exports"), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf("Exports"), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     Assert.DoesNotContain(result.Nodes, node => node.Key.Value == "module:src/index.ts");
@@ -243,7 +243,7 @@ public class TypeScriptLevelsTests
     string schoolFile = samples.PathOf("Types/src/school.ts");
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Types"), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf("Types"), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     Assert.Equal(new CodeSpotInfo(schoolFile, 1), NodeAt(result, "module:src/school.ts").Spot);
@@ -261,7 +261,7 @@ public class TypeScriptLevelsTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Types"), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf("Types"), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     IReadOnlyDictionary<string, string>? enroll = NodeAt(result, "member:src/school.ts#Student.enroll(string, number)").Details;

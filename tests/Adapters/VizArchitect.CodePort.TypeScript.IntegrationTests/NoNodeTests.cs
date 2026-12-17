@@ -21,7 +21,7 @@ public class NoNodeTests
     try
     {
       Environment.SetEnvironmentVariable(PathVariable, emptyFolder.FullName);
-      result = await adapter.Read(project, new RecordingProgress<CodeReadProgress>());
+      result = await adapter.Read(project, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
     }
     finally
     {

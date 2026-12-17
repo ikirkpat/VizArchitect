@@ -62,7 +62,7 @@ public sealed class FakeCodeAdapter : ICodeAdapter
     progressByPath[fullPath] = reports;
   }
 
-  public async Task<CodeReadResult> Read(string projectFilePath, IProgress<CodeReadProgress> progress)
+  public async Task<CodeReadResult> Read(string projectFilePath, IProgress<CodeReadProgress> progress, CancellationToken cancel)
   {
     readPaths.Add(projectFilePath);
     if (progressByPath.TryGetValue(projectFilePath, out IReadOnlyList<CodeReadProgress>? reports))
