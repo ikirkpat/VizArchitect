@@ -187,7 +187,7 @@ Architecture: amd64
 Maintainer: $DEVELOPER_NAME <appdev@oaisd.org>
 Homepage: $HOMEPAGE_URL
 Depends: libc6, libgcc-s1, libstdc++6, libfontconfig1, libx11-6, libice6, libsm6,
- libxcursor1, libxi6, libxrandr2, libicu74 | libicu76 | libicu72 | libicu70
+ libxcursor1, libxi6, libxrandr2, libicu74 | libicu78 | libicu76 | libicu72 | libicu70
 Recommends: libgl1
 Suggests: dotnet-sdk-10.0 | dotnet-sdk-9.0 | dotnet-sdk-8.0
 Description: $SUMMARY
