@@ -55,6 +55,14 @@ README_INTRO_END="## Deterministic"
 ICON_SOURCE=builders/assets/$PACKAGE_NAME.png
 ICON_INSTALL_PATH=/usr/share/icons/hicolor/512x512/apps/$PACKAGE_NAME.png
 
+# File types the desktop app opens. Registering them makes it the default app
+# for these files, since no other app claims them.
+MIME_INSTALL_PATH=/usr/share/mime/packages/$PACKAGE_NAME.xml
+SYSTEM_MIME_TYPE=application/x-$PACKAGE_NAME-system
+SYSTEM_FILE_EXTENSION=vas
+PLAN_MIME_TYPE=application/x-$PACKAGE_NAME-plan
+PLAN_FILE_EXTENSION=vap
+
 MAN_PAGE_SOURCE=docs/cli/$CLI_COMMAND.1
 MAN_PAGE_INSTALL_PATH=/usr/share/man/man1/$CLI_COMMAND.1.gz
 
@@ -103,6 +111,32 @@ Icon=$PACKAGE_NAME
 StartupWMClass=$DESKTOP_WINDOW_CLASS
 Terminal=false
 Categories=$APP_CATEGORY;
+MimeType=$SYSTEM_MIME_TYPE;$PLAN_MIME_TYPE;
+EOF
+}
+
+# Both file types are JSON, so they are sub-classes of it: text editors stay in
+# "Open With". The glob weight is above the default so the extension wins over
+# a guess from the file's contents. dpkg refreshes the MIME and desktop-entry
+# caches on its own when files land in these folders, so no postinst is needed.
+write_mime_types() {
+  mkdir -p "$(dirname "$STAGING_DIR$MIME_INSTALL_PATH")"
+  cat > "$STAGING_DIR$MIME_INSTALL_PATH" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="$SYSTEM_MIME_TYPE">
+    <comment>VizArchitect system</comment>
+    <sub-class-of type="application/json"/>
+    <icon name="$PACKAGE_NAME"/>
+    <glob pattern="*.$SYSTEM_FILE_EXTENSION" weight="60"/>
+  </mime-type>
+  <mime-type type="$PLAN_MIME_TYPE">
+    <comment>VizArchitect plan</comment>
+    <sub-class-of type="application/json"/>
+    <icon name="$PACKAGE_NAME"/>
+    <glob pattern="*.$PLAN_FILE_EXTENSION" weight="60"/>
+  </mime-type>
+</mime-info>
 EOF
 }
 
@@ -166,6 +200,10 @@ $(metainfo_description_paragraphs)
     <category>$APP_CATEGORY</category>
   </categories>
   <launchable type="desktop-id">$PACKAGE_NAME.desktop</launchable>
+  <provides>
+    <mediatype>$SYSTEM_MIME_TYPE</mediatype>
+    <mediatype>$PLAN_MIME_TYPE</mediatype>
+  </provides>
   <content_rating type="oars-1.1"/>
   <releases>
     <release version="$DEB_VERSION" date="$releaseDate"/>
@@ -207,6 +245,7 @@ stage_binaries
 stage_icon
 stage_man_page
 write_desktop_entry
+write_mime_types
 write_metainfo_file
 write_control_file
 normalize_permissions
