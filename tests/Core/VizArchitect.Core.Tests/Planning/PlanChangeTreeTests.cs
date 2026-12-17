@@ -99,10 +99,12 @@ public class PlanChangeTreeTests
     // Given
     CodeKey basketKey = CodeKey.Parse("T:Shop.Basket");
     PlanItemRef basket = PlanItemRef.ForCode(ItemKind.Type, FollowPlans.Api, basketKey);
+
     PlanEntry addsBasket = PlanEntry.For(
       basket,
       PlanEntryChange.Added,
       Fields((PlanFields.Name, "Basket"), (PlanFields.KindLabel, "«class»"), (PlanFields.Parent, FollowPlans.ShopKey.Value)));
+
     PlannedSystem planned = OverlayMerge.Build(FollowPlans.Shop(), PlanWith(addsBasket));
 
     // When

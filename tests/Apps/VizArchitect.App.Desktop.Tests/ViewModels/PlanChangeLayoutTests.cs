@@ -87,6 +87,7 @@ public class PlanChangeLayoutTests
     PlanChangeDto package = PlanChangePathTests.Package(JsonKey, "Newtonsoft.Json", packageNamespace);
     PlanChangeDto group = Entry(PlanItemRef.ForPackageGroup(ItemId.Parse("serializers")), "Serializers", "«package group»", false, package);
     PlanChangeDto bank = Entry(PlanItemRef.ForExternalSystem(ItemId.Parse("bank")), "Bank", "«external system»", true);
+
     PlanChangeDto system = ChangeTrees.System(
       Component(CoreComponentId, "MiRead.Core", ownUnit),
       Component(TestsComponentId, "MiRead.Tests", commonUnit),

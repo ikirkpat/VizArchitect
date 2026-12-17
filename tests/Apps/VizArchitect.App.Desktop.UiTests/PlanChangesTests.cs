@@ -258,9 +258,11 @@ public class PlanChangesTests
 
     // Then
     TreeViewItem invoice = EntryNamed(panel, "Invoice");
+
     Assert.Contains(
       invoice.GetVisualDescendants().OfType<TextBlock>(),
       text => text.Text == "(Orders API#Shop/Orders/)" && text.IsEffectivelyVisible);
+
     Assert.DoesNotContain(
       panel.GetVisualDescendants().OfType<TreeViewItem>(),
       entry => IsFoldedAway((PlanChangeItemViewModel)entry.DataContext!));
@@ -283,6 +285,7 @@ public class PlanChangesTests
     TreeViewItem invoice = Assert.Single(panel.GetVisualDescendants().OfType<TreeViewItem>());
     Assert.Equal("Invoice", ((PlanChangeItemViewModel)invoice.DataContext!).Name);
     Assert.Equal(0, invoice.ItemCount);
+
     Assert.Contains(
       invoice.GetVisualDescendants().OfType<TextBlock>(),
       text => text.Text == "(Orders/Orders API#Shop/Orders/)" && text.IsEffectivelyVisible);
