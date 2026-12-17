@@ -191,6 +191,7 @@ public partial class PlanChangesViewModel : ObservableObject
     OnPropertyChanged(nameof(IsStructured));
     OnPropertyChanged(nameof(IsCompact));
     OnPropertyChanged(nameof(IsMinimal));
+
     if (modeMemory is null)
     {
       return;
