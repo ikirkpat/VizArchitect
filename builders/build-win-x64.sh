@@ -33,7 +33,11 @@ PUBLISH_SCRIPT=builders/assets/build-binaries.sh
 INSTALLER_SCRIPT=builders/assets/$PACKAGE_NAME-installer.nsi
 INSTALLER_FILE=$OUTPUT_DIR/$PACKAGE_NAME-$VERSION-$RUNTIME-setup.exe
 
-DESKTOP_EXE_NAME=VizArchitect.App.Desktop.exe
+# The publish names the desktop app after its assembly. Its Windows file gets a
+# friendlier name, the one Task Manager and Explorer show. Only the file is
+# renamed: the assembly keeps its name, which the app's resource paths use.
+PUBLISHED_DESKTOP_EXE_NAME=VizArchitect.App.Desktop.exe
+DESKTOP_EXE_NAME="VizArchitect Desktop.exe"
 
 # Made by builders/assets/make-icon.py, with the Linux icon.
 ICON_FILE_NAME=$PACKAGE_NAME.ico
@@ -59,6 +63,11 @@ build_binaries() {
   "./$PUBLISH_SCRIPT" "$RUNTIME" clean
   "./$PUBLISH_SCRIPT" "$RUNTIME" desktop "$VERSION"
   "./$PUBLISH_SCRIPT" "$RUNTIME" cli "$VERSION"
+}
+
+rename_desktop_exe() {
+  local desktopDir=$BINARY_SOURCE/desktop
+  mv "$desktopDir/$PUBLISHED_DESKTOP_EXE_NAME" "$desktopDir/$DESKTOP_EXE_NAME"
 }
 
 # makensis reads paths relative to the .nsi file's folder, so every path it gets
@@ -87,4 +96,5 @@ build_installer() {
 
 check_nsis_installed
 build_binaries
+rename_desktop_exe
 build_installer
