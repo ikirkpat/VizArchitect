@@ -246,4 +246,34 @@ public class TypeScriptCodeAdapterTests
       .Order(StringComparer.Ordinal)
       .ToList();
   }
+
+  [Fact]
+  public async Task Read_TwoProjectsAtOnce_GiveTheSameResultsAsOneAtATime()
+  {
+    // Given
+    TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
+    string first = samples.PathOf("Basic");
+    string second = samples.PathOf("Calls");
+    CodeReadResult firstAlone = await adapter.Read(first, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
+    CodeReadResult secondAlone = await adapter.Read(second, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
+
+    // When
+    Task<CodeReadResult> firstTogether = Task.Run(() => adapter.Read(first, new RecordingProgress<CodeReadProgress>(), CancellationToken.None));
+    Task<CodeReadResult> secondTogether = Task.Run(() => adapter.Read(second, new RecordingProgress<CodeReadProgress>(), CancellationToken.None));
+    await Task.WhenAll(firstTogether, secondTogether);
+
+    // Then
+    Assert.Equal(SummaryOf(firstAlone), SummaryOf(await firstTogether));
+    Assert.Equal(SummaryOf(secondAlone), SummaryOf(await secondTogether));
+  }
+
+  // What a read found, as plain text that two reads can be compared by: each node's key and each
+  // link's kind and ends, in order, and the projects referenced.
+  private static string[] SummaryOf(CodeReadResult result)
+  {
+    IEnumerable<string> nodes = result.Nodes.Select(node => $"node {node.Key.Value}");
+    IEnumerable<string> links = result.Links.Select(link => $"link {link.Kind} {link.SourceKey.Value} -> {link.Target.Key.Value}");
+    IEnumerable<string> projects = result.ProjectReferences.Select(project => $"project {project}");
+    return nodes.Concat(links).Concat(projects).ToArray();
+  }
 }

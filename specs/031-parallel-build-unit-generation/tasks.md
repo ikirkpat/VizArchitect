@@ -434,16 +434,29 @@ and `dotnet test tests/Apps/VizArchitect.App.Desktop.UiTests --filter "FullyQual
 
 ## Final phase: Polish
 
-- [ ] T081 [P] Thread-safety check (integration): `CSharpCodeAdapterTests.Read_TwoProjectsAtOnce_GiveTheSameResultsAsOneAtATime`
+> **Paused here (2026-12-17), at the user's request.** T001–T082 are done. Start again at T083.
+
+- [x] T081 [P] Thread-safety check (integration): `CSharpCodeAdapterTests.Read_TwoProjectsAtOnce_GiveTheSameResultsAsOneAtATime`
   (two sample projects read with `Task.WhenAll` on one `CSharpCodeAdapter`, compared to reading them
   one after another). Write it as RED first. If it passes straight away, mark it a guard test. If it
   fails, fix the shared state it finds in `src/Adapters/VizArchitect.CodePort.Net/` before going on.
-- [ ] T082 [P] Same for TypeScript: `TypeScriptCodeAdapterTests.Read_TwoProjectsAtOnce_GiveTheSameResultsAsOneAtATime`.
+- [x] T082 [P] Same for TypeScript: `TypeScriptCodeAdapterTests.Read_TwoProjectsAtOnce_GiveTheSameResultsAsOneAtATime`.
+  - Note: passed the first time and on 3 more runs, so it's a guard test. No shared state was
+    found.
 - [ ] T083 RED (performance): `GenerationTimingTests.RefreshAllMiRead_FiveAtOnce_IsFasterThanOneAtATime`
   in `tests/Core/VizArchitect.Core.PerformanceTests/GenerationTimingTests.cs` (times
   `RefreshAllCode(progress, 1)` against `RefreshAllCode(progress, 5)` on the MiRead copy; five at
   once must be faster, and still within today's 90 s target). Fails before A2 (no parameter). Run it
   in Release on demand, and record both times in the task's check-off note.
+  - Note: the test is written but not done. One run, with `MIREAD_SOURCE=~/Projects/MiRead` and a
+    local copy of the untracked `sample_systems/temp` MiRead system as `sample_systems/MiRead`
+    (not committed): **five at once took 164.5 s, one at a time took 183.7 s.** That's only
+    about 10% faster, and both runs are well over the 90 s target, even one at a time, which
+    reads the way the app used to. Two open questions before checking this off:
+    1. Why the gain is small. My guess is that one large build unit's read takes most of the
+       time, so reading others alongside it helps little. A per-read timing run (start, loaded,
+       end for each build unit) was started and stopped unfinished at the pause.
+    2. Whether 90 s still fits this machine and sample. Other jobs were running at the time.
 - [ ] T084 [P] Docs: apply every change in [architecture/doc-changes.md](architecture/doc-changes.md)
   to `docs/architecture/` (services.md, service-level-diagram.md, modules: Core, Core.Api, CodePort,
   CodePort.Net, CodePort.TypeScript, and both apps' components.md).

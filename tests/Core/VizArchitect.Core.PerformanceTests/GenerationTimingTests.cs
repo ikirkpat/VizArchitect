@@ -37,6 +37,23 @@ public class GenerationTimingTests
   }
 
   [Fact(Explicit = true)]
+  public async Task RefreshAll_OfMiReadFiveAtOnce_IsFasterThanOneAtATime()
+  {
+    // Given
+    await using MiReadCopy forFiveAtOnce = await MiReadCopy.OpenWithSource();
+    await using MiReadCopy forOneAtATime = await MiReadCopy.OpenWithSource();
+
+    // When
+    TimeSpan fiveAtOnce = await RefreshAllTime(forFiveAtOnce, 5);
+    TimeSpan oneAtATime = await RefreshAllTime(forOneAtATime, 1);
+
+    // Then
+    string times = $"Five at once took {fiveAtOnce.TotalMilliseconds:F0} ms; one at a time took {oneAtATime.TotalMilliseconds:F0} ms.";
+    Assert.True(fiveAtOnce < oneAtATime, times);
+    Assert.True(fiveAtOnce <= RefreshAllTarget, $"{times} The target is {RefreshAllTarget.TotalSeconds} s.");
+  }
+
+  [Fact(Explicit = true)]
   public async Task Generate_OfMiReadsTypeScriptFrontend_TakesThirtySecondsAtMost()
   {
     // Given
@@ -63,5 +80,15 @@ public class GenerationTimingTests
     Assert.Null(frontend.CodeProblem);
     Assert.Contains(progress.Reports, report => report.MemberName is not null);
     Assert.True(stopwatch.Elapsed <= TypeScriptFrontendTarget, $"Took {stopwatch.ElapsedMilliseconds} ms with {progress.Reports.Count} reports; the target is {TypeScriptFrontendTarget.TotalSeconds} s.");
+  }
+
+  // How long a Refresh All of this copy takes, reading this many build units at once.
+  private static async Task<TimeSpan> RefreshAllTime(MiReadCopy miRead, int buildUnitsAtOnce)
+  {
+    RecordingProgress<GenerationProgressDto> progress = new RecordingProgress<GenerationProgressDto>();
+    Stopwatch stopwatch = Stopwatch.StartNew();
+    await miRead.System.RefreshAllCode(progress, buildUnitsAtOnce);
+    stopwatch.Stop();
+    return stopwatch.Elapsed;
   }
 }
