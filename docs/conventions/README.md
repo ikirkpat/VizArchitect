@@ -15,7 +15,8 @@ truth for one convention area.
   libraries, and projects.
 
 Testing conventions live with each test suite in
-[docs/architecture/test-suites](../architecture/test-suites/README.md).
+[docs/architecture/test-suites](../architecture/test-suites/README.md), which also holds the rules
+for every suite, such as keeping every file a test needs tracked in git.
 
 For system-level architecture (services, deployment, external dependencies) rather than
 in-codebase conventions, see [docs/architecture](../architecture/README.md) instead.
