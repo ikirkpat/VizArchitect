@@ -46,6 +46,11 @@ public sealed partial class GenerationProgressViewModel : ObservableObject, IPro
   /// </summary>
   public void Report(GenerationProgressDto value)
   {
+    if (value.Stage == GenerationStage.Finished)
+    {
+      return;
+    }
+
     lock (latestLock)
     {
       latest = value;

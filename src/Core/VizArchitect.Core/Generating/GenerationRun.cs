@@ -26,7 +26,10 @@ internal sealed class GenerationRun
   private readonly Queue<WorkItem> queue = new Queue<WorkItem>();
   private readonly HashSet<BuildUnitKey> visited = new HashSet<BuildUnitKey>();
   private readonly Dictionary<BuildUnitKey, Task<CodeReadResult>> startedReads = new Dictionary<BuildUnitKey, Task<CodeReadResult>>();
+  private readonly Dictionary<ProjectRead, Task<CodeReadResult>> readsByProject = new Dictionary<ProjectRead, Task<CodeReadResult>>();
+  private readonly RunCounts counts = new RunCounts();
   private readonly object stateLock = new object();
+  private int readsStarted;
   private readonly List<PlannedBuildUnit> planned = new List<PlannedBuildUnit>();
   private readonly List<ReadOutcome> outcomes = new List<ReadOutcome>();
   private readonly HashSet<BuildUnitKey> chained = new HashSet<BuildUnitKey>();
@@ -129,38 +132,53 @@ internal sealed class GenerationRun
     }
   }
 
-  // Starts the item's read in the pool, unless it can't be read at all. Its number is its place in
-  // the queue; the total is every build unit queued right then, which rises as the run adds some.
-  private void StartRead(WorkItem item, int number)
+  // Starts the item's read in the pool, unless it can't be read at all, which counts it as done.
+  private void StartRead(WorkItem item)
   {
     if (ProblemBeforeReading(item) is not null)
     {
+      counts.AddDone();
       return;
     }
 
-    startedReads[item.Key] = ReadOf(item.LanguageAdapterId!, item.CodePath!, item.Name, number);
+    startedReads[item.Key] = ReadOf(item.LanguageAdapterId!, item.CodePath!, item.Name);
   }
 
-  // The pool's read of this project, started now if it wasn't already.
-  private Task<CodeReadResult> ReadOf(ItemId adapterId, CodePath codePath, string name, int number)
+  // The run's read of this project, started now (and counted into the run) if it wasn't already.
+  private Task<CodeReadResult> ReadOf(ItemId adapterId, CodePath codePath, string name)
   {
-    string fullPath = FullPathOf(codePath);
+    ProjectRead project = new ProjectRead(adapterId, FullPathOf(codePath));
+    if (readsByProject.TryGetValue(project, out Task<CodeReadResult>? existing))
+    {
+      return existing;
+    }
+
+    readsStarted++;
+    counts.Add();
 
     BuildUnitProgress buildUnitProgress = new BuildUnitProgress(
       progress,
       name,
-      number,
-      QueuedCount,
+      readsStarted,
+      counts,
       projectPaths => OnProjectsFound(adapterId, projectPaths));
 
-    return pool.ReadOf(adapterId, fullPath, buildUnitProgress);
+    Task<CodeReadResult> pooled = pool.ReadOf(adapterId, project.FullPath, buildUnitProgress);
+    Task<CodeReadResult> read = ReportingWhenEnded(pooled, buildUnitProgress);
+    readsByProject[project] = read;
+    return read;
   }
 
-  private int QueuedCount()
+  private async Task<CodeReadResult> ReportingWhenEnded(Task<CodeReadResult> read, BuildUnitProgress buildUnitProgress)
   {
-    lock (stateLock)
+    try
     {
-      return visited.Count;
+      return await read.ConfigureAwait(false);
+    }
+    finally
+    {
+      counts.Finish();
+      buildUnitProgress.Finished();
     }
   }
 
@@ -195,7 +213,7 @@ internal sealed class GenerationRun
     if (owner.Existing is null)
     {
       string projectName = Path.GetFileNameWithoutExtension(codePath.Value);
-      ReadOf(finderAdapterId, codePath, projectName, visited.Count + 1);
+      ReadOf(finderAdapterId, codePath, projectName);
       return;
     }
 
@@ -206,7 +224,7 @@ internal sealed class GenerationRun
       return;
     }
 
-    ReadOf(item.LanguageAdapterId!, item.CodePath!, item.Name, visited.Count + 1);
+    ReadOf(item.LanguageAdapterId!, item.CodePath!, item.Name);
   }
 
   private string? ProblemBeforeReading(WorkItem item)
@@ -385,7 +403,7 @@ internal sealed class GenerationRun
       }
 
       queue.Enqueue(item);
-      StartRead(item, visited.Count);
+      StartRead(item);
     }
   }
 
@@ -404,4 +422,6 @@ internal sealed class GenerationRun
   private sealed record WorkItem(BuildUnitKey Key, string Name, CodePath? CodePath, ItemId? LanguageAdapterId);
 
   private sealed record ProjectOwner(BuildUnit? Existing, PlannedBuildUnit? Planned);
+
+  private sealed record ProjectRead(ItemId AdapterId, string FullPath);
 }

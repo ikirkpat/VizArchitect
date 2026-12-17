@@ -11,7 +11,7 @@ public class GenerationProgressViewModelTests
   {
     // Given
     GenerationProgressViewModel progress = new GenerationProgressViewModel(null);
-    GenerationProgressDto report = new GenerationProgressDto("MiRead.Core", 3, 13, GenerationStage.ReadingMethodFlows, "Service.Place", 120, 996);
+    GenerationProgressDto report = new GenerationProgressDto("MiRead.Core", 3, 2, 13, GenerationStage.ReadingMethodFlows, "Service.Place", 120, 996);
 
     // When
     progress.Report(report);
@@ -28,7 +28,7 @@ public class GenerationProgressViewModelTests
   {
     // Given
     GenerationProgressViewModel progress = new GenerationProgressViewModel(null);
-    GenerationProgressDto report = new GenerationProgressDto("MiRead.Core", 3, 13, GenerationStage.LoadingProject, null, 0, 0);
+    GenerationProgressDto report = new GenerationProgressDto("MiRead.Core", 3, 2, 13, GenerationStage.LoadingProject, null, 0, 0);
 
     // When
     progress.Report(report);
@@ -45,8 +45,8 @@ public class GenerationProgressViewModelTests
   {
     // Given
     GenerationProgressViewModel progress = new GenerationProgressViewModel(null);
-    progress.Report(new GenerationProgressDto("MiRead.Core", 3, 13, GenerationStage.ReadingMembers, "Service.Place", 996, 996));
-    GenerationProgressDto report = new GenerationProgressDto("MiRead.Core", 3, 13, GenerationStage.FindingCalls, null, 0, 996);
+    progress.Report(new GenerationProgressDto("MiRead.Core", 3, 2, 13, GenerationStage.ReadingMembers, "Service.Place", 996, 996));
+    GenerationProgressDto report = new GenerationProgressDto("MiRead.Core", 3, 2, 13, GenerationStage.FindingCalls, null, 0, 996);
 
     // When
     progress.Report(report);
@@ -62,8 +62,8 @@ public class GenerationProgressViewModelTests
     // Given
     QueuedContext ui = new QueuedContext();
     GenerationProgressViewModel progress = new GenerationProgressViewModel(ui);
-    progress.Report(new GenerationProgressDto("MiRead.Core", 3, 13, GenerationStage.ReadingMembers, "Service.Place", 1, 996));
-    progress.Report(new GenerationProgressDto("MiRead.Core", 3, 13, GenerationStage.ReadingMembers, "Service.Pay", 2, 996));
+    progress.Report(new GenerationProgressDto("MiRead.Core", 3, 2, 13, GenerationStage.ReadingMembers, "Service.Place", 1, 996));
+    progress.Report(new GenerationProgressDto("MiRead.Core", 3, 2, 13, GenerationStage.ReadingMembers, "Service.Pay", 2, 996));
 
     // When
     int posted = ui.RunAll();
@@ -78,7 +78,7 @@ public class GenerationProgressViewModelTests
   {
     // Given
     GenerationProgressViewModel progress = new GenerationProgressViewModel(null);
-    progress.Report(new GenerationProgressDto("MiRead.Core", 3, 13, GenerationStage.ReadingMembers, "Service.Place", 1, 996));
+    progress.Report(new GenerationProgressDto("MiRead.Core", 3, 2, 13, GenerationStage.ReadingMembers, "Service.Place", 1, 996));
 
     // When
     progress.Clear();

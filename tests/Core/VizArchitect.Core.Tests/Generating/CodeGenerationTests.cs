@@ -216,8 +216,9 @@ public class CodeGenerationTests
     // Then
     GenerationProgressDto[] expected =
     {
-      new GenerationProgressDto("Orders API", 1, 1, GenerationStage.ReadingMembers, null, 0, 1),
-      new GenerationProgressDto("Orders API", 1, 1, GenerationStage.ReadingMembers, "Service.Place", 1, 1),
+      new GenerationProgressDto("Orders API", 1, 0, 1, GenerationStage.ReadingMembers, null, 0, 1),
+      new GenerationProgressDto("Orders API", 1, 0, 1, GenerationStage.ReadingMembers, "Service.Place", 1, 1),
+      new GenerationProgressDto("Orders API", 1, 1, 1, GenerationStage.Finished, null, 0, 0),
     };
     Assert.Equal(expected, progress.Reports);
   }
@@ -241,10 +242,10 @@ public class CodeGenerationTests
     // Then
     GenerationProgressDto[] expected =
     {
-      new GenerationProgressDto("Orders API", 1, 1, GenerationStage.LoadingProject, null, 0, 0),
-      new GenerationProgressDto("core", 2, 2, GenerationStage.LoadingProject, null, 0, 0),
+      new GenerationProgressDto("Orders API", 1, 0, 1, GenerationStage.LoadingProject, null, 0, 0),
+      new GenerationProgressDto("core", 2, 1, 2, GenerationStage.LoadingProject, null, 0, 0),
     };
-    Assert.Equal(expected, progress.Reports);
+    Assert.Equal(expected, progress.Reports.Where(report => report.Stage != GenerationStage.Finished));
   }
 
   [Fact]
@@ -445,8 +446,8 @@ public class CodeGenerationTests
     await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, progress);
 
     // Then
-    GenerationProgressDto expected = new GenerationProgressDto("Orders.Data", 3, 3, GenerationStage.LoadingProject, null, 0, 0);
-    Assert.Equal(expected, Assert.Single(progress.Reports));
+    GenerationProgressDto dataReport = Assert.Single(progress.Reports, report => report.Stage != GenerationStage.Finished);
+    Assert.Equal(("Orders.Data", 3, 3, GenerationStage.LoadingProject), (dataReport.BuildUnitName, dataReport.BuildUnitNumber, dataReport.BuildUnitTotal, dataReport.Stage));
   }
 
   [Fact]
@@ -866,7 +867,7 @@ public class CodeGenerationTests
 
     // Then
     Assert.Equal(new[] { ApiPath }, reads.Started);
-    Assert.Empty(progress.Reports);
+    Assert.All(progress.Reports, report => Assert.Equal(GenerationStage.Finished, report.Stage));
   }
 
   [Fact]
@@ -1032,6 +1033,84 @@ public class CodeGenerationTests
     Assert.Equal(EditLockRecord.DesktopHolder, whileReading!.Holder);
   }
 
+  [Fact]
+  public async Task Run_EachReport_NamesItsBuildUnitAndTheRunsDoneCount()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, "billing", "src/Billing/Billing.csproj");
+    string billingPath = FullPath("src/Billing/Billing.csproj");
+    adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>()));
+    adapter.Script(billingPath, Result(Array.Empty<CodeNodeInfo>()));
+    adapter.ScriptProgress(ApiPath, CodeReadProgress.StageStarted(GenerationStage.ReadingMembers, 0));
+    adapter.ScriptProgress(billingPath, CodeReadProgress.StageStarted(GenerationStage.ReadingMembers, 0));
+    RecordingProgress<GenerationProgressDto> progress = new RecordingProgress<GenerationProgressDto>();
+    BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, ItemId.Parse("billing")) };
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, requested, progress);
+
+    // Then
+    IReadOnlyList<GenerationProgressDto> reports = progress.Reports;
+    GenerationStage[] eachOwnStages = { GenerationStage.ReadingMembers, GenerationStage.Finished };
+    Assert.Equal(eachOwnStages, reports.Where(report => report.BuildUnitName == "Orders API").Select(report => report.Stage));
+    Assert.Equal(eachOwnStages, reports.Where(report => report.BuildUnitName == "billing").Select(report => report.Stage));
+    Assert.All(reports, report => Assert.Equal(2, report.BuildUnitTotal));
+    Assert.Equal(2, reports.Select(report => report.BuildUnitNumber).Distinct().Count());
+    Assert.Equal(2, reports.Max(report => report.BuildUnitsDone));
+  }
+
+  [Fact]
+  public async Task Run_AReadEnds_ReportsFinishedForThatBuildUnit()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    adapter.Script(ApiPath, CodeReadResult.WithProblem("Not restored."));
+    OpenSystem openSystem = OpenSystemWithApi();
+    RecordingProgress<GenerationProgressDto> progress = new RecordingProgress<GenerationProgressDto>();
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, progress);
+
+    // Then
+    GenerationProgressDto expected = new GenerationProgressDto("Orders API", 1, 1, 1, GenerationStage.Finished, null, 0, 0);
+    Assert.Equal(expected, Assert.Single(progress.Reports));
+  }
+
+  [Fact]
+  public async Task Run_ReportsFromParallelReads_ComeOneAtATime()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    List<BuildUnitKey> requested = new List<BuildUnitKey> { new BuildUnitKey(OrdersId, ApiId) };
+    List<string> paths = new List<string> { ApiPath };
+    for (int number = 1; number <= 2; number++)
+    {
+      AddBuildUnit(openSystem, OrdersId, $"unit-{number}", $"src/Unit{number}/Unit{number}.csproj");
+      requested.Add(new BuildUnitKey(OrdersId, ItemId.Parse($"unit-{number}")));
+      paths.Add(FullPath($"src/Unit{number}/Unit{number}.csproj"));
+    }
+
+    CodeReadProgress[] manyMembers = Enumerable.Range(1, 30)
+      .Select(member => CodeReadProgress.MemberReached(GenerationStage.ReadingMembers, $"Type.Member{member}", member, 30))
+      .ToArray();
+    foreach (string path in paths)
+    {
+      adapter.Script(path, Result(Array.Empty<CodeNodeInfo>()));
+      adapter.ScriptProgress(path, manyMembers);
+    }
+
+    OverlapCheckingProgress progress = new OverlapCheckingProgress();
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, requested, progress, 3);
+
+    // Then
+    Assert.False(progress.HasOverlapped);
+  }
+
   private static CodeGeneration NewGeneration(ICodeReads reads, int buildUnitsAtOnce = JsonGenerationSettings.DefaultBuildUnitsAtOnce)
   {
     ICodeAdapter[] adapters = new ICodeAdapter[] { new FakeCodeAdapter() };
@@ -1134,5 +1213,29 @@ public class CodeGenerationTests
       projectReferences ?? Array.Empty<string>(),
       Array.Empty<CodePackageInfo>(),
       null);
+  }
+}
+
+/// <summary>
+/// Notes whether a report ever came in while another was still being handled, holding each one
+/// briefly so overlapping reports would meet.
+/// </summary>
+internal sealed class OverlapCheckingProgress : IProgress<GenerationProgressDto>
+{
+  private int handling;
+
+  /// <summary>Whether two reports were ever handled at the same time.</summary>
+  public bool HasOverlapped { get; private set; }
+
+  /// <inheritdoc />
+  public void Report(GenerationProgressDto value)
+  {
+    if (Interlocked.Increment(ref handling) > 1)
+    {
+      HasOverlapped = true;
+    }
+
+    Thread.Sleep(1);
+    Interlocked.Decrement(ref handling);
   }
 }

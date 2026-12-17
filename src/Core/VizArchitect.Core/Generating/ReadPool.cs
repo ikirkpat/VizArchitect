@@ -56,18 +56,6 @@ public sealed class ReadPool
   }
 
   /// <summary>
-  /// Whether this project has been asked for with this adapter, whether or not its read has ended.
-  /// </summary>
-  public bool HasRead(ItemId adapterId, string fullPath)
-  {
-    ReadKey key = new ReadKey(adapterId, fullPath);
-    lock (readsLock)
-    {
-      return readsByProject.ContainsKey(key);
-    }
-  }
-
-  /// <summary>
   /// Cancels every read still waiting or going; no read starts after this.
   /// </summary>
   public void CancelAll()

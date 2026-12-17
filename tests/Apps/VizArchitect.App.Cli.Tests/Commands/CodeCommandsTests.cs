@@ -55,9 +55,9 @@ public class CodeCommandsTests
 
     openSystem.GenerateReports = new[]
     {
-      new GenerationProgressDto("Data", 1, 1, GenerationStage.LoadingProject, null, 0, 0),
-      new GenerationProgressDto("Data", 1, 1, GenerationStage.ReadingMembers, null, 0, 4),
-      new GenerationProgressDto("Data", 1, 1, GenerationStage.ReadingMembers, "Store.Save", 1, 4),
+      new GenerationProgressDto("Data", 1, 0, 1, GenerationStage.LoadingProject, null, 0, 0),
+      new GenerationProgressDto("Data", 1, 0, 1, GenerationStage.ReadingMembers, null, 0, 4),
+      new GenerationProgressDto("Data", 1, 0, 1, GenerationStage.ReadingMembers, "Store.Save", 1, 4),
     };
 
     CliRun run = new CliRun(sessions);
@@ -82,7 +82,7 @@ public class CodeCommandsTests
     // Given
     FakeSystemSessions sessions = new FakeSystemSessions();
     FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
-    openSystem.GenerateReports = new[] { new GenerationProgressDto("Data", 1, 2, GenerationStage.LoadingProject, null, 0, 0) };
+    openSystem.GenerateReports = new[] { new GenerationProgressDto("Data", 1, 0, 2, GenerationStage.LoadingProject, null, 0, 0) };
     CliRun run = new CliRun(sessions);
 
     // When

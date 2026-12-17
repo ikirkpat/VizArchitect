@@ -34,6 +34,11 @@ public sealed class ProgressLog : IProgress<GenerationProgressDto>
   /// <inheritdoc />
   public void Report(GenerationProgressDto value)
   {
+    if (value.Stage == GenerationStage.Finished)
+    {
+      return;
+    }
+
     string line = LineOf(value);
     lock (logLock)
     {

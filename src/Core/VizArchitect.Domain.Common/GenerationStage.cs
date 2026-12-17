@@ -20,4 +20,7 @@ public enum GenerationStage
 
   /// <summary>Each member's method flow is read, member by member.</summary>
   ReadingMethodFlows,
+
+  /// <summary>The build unit's read has ended, however it ended; nothing more comes for it.</summary>
+  Finished,
 }

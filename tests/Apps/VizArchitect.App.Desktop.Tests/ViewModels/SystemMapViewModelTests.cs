@@ -1134,7 +1134,7 @@ public class SystemMapViewModelTests
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithApi();
-    openSystem.GenerateReports = new[] { new GenerationProgressDto("Orders API", 1, 1, GenerationStage.ReadingMembers, "Service.Place", 1, 4) };
+    openSystem.GenerateReports = new[] { new GenerationProgressDto("Orders API", 1, 0, 1, GenerationStage.ReadingMembers, "Service.Place", 1, 4) };
     SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
 
     // When

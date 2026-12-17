@@ -70,7 +70,7 @@ public class GenerateCodeTests
     await StartSystemInOrdersWithItsApi(window, viewModel, dialogs);
     FakeOpenSystem openSystem = sessions.Created[0];
     openSystem.GenerateGate = new TaskCompletionSource();
-    openSystem.GenerateReports = new[] { new GenerationProgressDto("Orders API", 1, 2, GenerationStage.ReadingMethodFlows, "Service.Place", 3, 8) };
+    openSystem.GenerateReports = new[] { new GenerationProgressDto("Orders API", 1, 0, 2, GenerationStage.ReadingMethodFlows, "Service.Place", 3, 8) };
     SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
 
     // When

@@ -322,29 +322,38 @@ and `dotnet test tests/Apps/VizArchitect.App.Desktop.UiTests --filter "FullyQual
 
 ### Core reports (shared with A7)
 
-- [ ] T056 [P] [A6] RED (unit): `CodeGenerationTests.Run_EachReport_NamesItsBuildUnitAndTheRunsDoneCount`
+- [x] T056 [P] [A6] RED (unit): `CodeGenerationTests.Run_EachReport_NamesItsBuildUnitAndTheRunsDoneCount`
   (via the existing `RecordingProgress`; with 2 build units, the first report of each has
   `BuildUnitsDone` 0, and after one finishes the other's next report has 1). Fails today: the DTO
   has no `BuildUnit` / `BuildUnitsDone`.
-- [ ] T057 [P] [A6] RED (unit): `CodeGenerationTests.Run_AReadEnds_ReportsFinishedForThatBuildUnit`
+- [x] T057 [P] [A6] RED (unit): `CodeGenerationTests.Run_AReadEnds_ReportsFinishedForThatBuildUnit`
   (also when its read has a problem). Fails today: `GenerationStage.Finished` doesn't exist.
-- [ ] T058 [P] [A6] RED (unit): `CodeGenerationTests.Run_ReportsFromParallelReads_ComeOneAtATime`
+- [x] T058 [P] [A6] RED (unit): `CodeGenerationTests.Run_ReportsFromParallelReads_ComeOneAtATime`
   (a `RecordingProgress` that throws if `Report` is entered while another call is inside it, limit 3).
   Fails today: the reports aren't serialized (with T029 in, reads run on several threads).
-- [ ] T059 [A6] GREEN: add `Finished` to `src/Core/VizArchitect.Domain.Common/GenerationStage.cs`.
+- [x] T059 [A6] GREEN: add `Finished` to `src/Core/VizArchitect.Domain.Common/GenerationStage.cs`.
   In `src/Core/VizArchitect.Core.Api/GenerationProgressDto.cs`, add `BuildUnit` (`BuildUnitRef`)
   and replace `BuildUnitNumber` with `BuildUnitsDone`. Add `src/Core/VizArchitect.Core/Generating/RunCounts.cs`
   (done, total, report lock). `BuildUnitProgress` reports under the lock and gets `Finished()`,
   which `GenerationRun` calls when a read's outcome is known. Update existing tests that read
   `BuildUnitNumber` (`CodeGenerationTests`, `GenerateCodeChange`-adjacent ones, and the app fakes'
   `RecordingProgress`) to the new fields.
-- [ ] T060 [A6] REFACTOR: tidy `BuildUnitProgress` / `RunCounts`. Fix the compile of
+  - Changed: the DTO keeps `BuildUnitNumber`, which now means the read's own number in the run
+    (unique, in the order reads started), and adds `BuildUnitsDone`. It doesn't add a
+    `BuildUnitRef`: an early read of a project with no build unit yet starts before the run has
+    named it, so there's no ref to give. The desktop keys its lines by the read's number instead.
+    The total counts every read started (early ones included) plus build units that can't be read;
+    done counts ended reads plus those.
+- [x] T060 [A6] REFACTOR: tidy `BuildUnitProgress` / `RunCounts`. Fix the compile of
   `src/Apps/VizArchitect.App.Cli/Output/ProgressLog.cs` by mapping `BuildUnitsDone` into the
   existing format for now (A7 changes the format properly), and the desktop's
   `GenerationProgressViewModel` likewise. Re-run `dotnet test VizArchitect.sln`.
 
 ### Desktop
 
+  - Changed: no stopgap mapping was needed, since `BuildUnitNumber` stayed. Both apps now skip
+    `Finished` reports, because the CLI's stage-name lookup and the desktop's stage switch would
+    otherwise throw on them. So T072 below is a guard test.
 - [ ] T061 [P] [A6] RED (unit): `GenerationProgressViewModelTests.Report_TwoBuildUnits_ShowsALineForEach`
   in `tests/Apps/VizArchitect.App.Desktop.Tests/ViewModels/GenerationProgressViewModelTests.cs`.
   Fails today: the view model keeps only the latest report.
