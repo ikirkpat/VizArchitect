@@ -482,6 +482,26 @@ The next session runs on another computer, and only git carries over. What it ne
     reads by project, for counting and for the `Finished` report.
   - `OpenSystemApi` takes an optional `CodeGeneration`. `SystemSessionsApi` builds it from DI's
     `ICodeReads` and `IGenerationSettings`.
+- **Reported by the user (2026-12-17): the loading screen hangs after every read is done.** In
+  the desktop app, on a Refresh All of MiRead, the loading screen stayed on "Generating code… /
+  19 of 19 build units done", with no build unit lines left, for about a minute before the run
+  ended. It did end. The user asked only for a note for now, to look at and fix when work picks
+  back up. Not looked into yet. What's known and what isn't:
+  - **Fact:** the desktop app doesn't write to disk when a run ends. It keeps the result as unsaved
+    work until File → Save. Only the CLI saves straight away. So in the desktop, the wait isn't
+    saving to disk, though the CLI may have its own wait there. The user's idea is that saving
+    may need to run in parallel too; worth checking for the CLI.
+  - **Guesses, not checked:** what runs after the last read's `Finished` report:
+    - the rest of `GenerationRun.MapInOrder`, which maps reads one at a time in queue order and
+      may still have finished reads waiting
+    - `GenerateCodeChange` being applied to the system
+    - the `Changed` event, and the map's reload and snapshot rebuild that follow it
+  - **What to measure first:** time each of those steps on a MiRead Refresh All, and compare with
+    `main` to see whether this wait is new or was always there, just hidden behind "build unit
+    19 of 19". The screen gives no sign of what it's doing then. Consider a "Saving what was
+    read…" line, but that's a behavior change, so ask the user first.
+  - **Link to T083:** this wait may also be part of why the run is only about 10% faster: time
+    spent after the reads doesn't shrink however many reads run at once.
 - **Re-running `/mich-implement`.** The first session's run is paused, and its tracker state
   stays behind on the first computer. A new run starts tracking from this file: its open tasks
   are T083–T087.
