@@ -11,6 +11,9 @@ public sealed class FakeCodeAdapter : ICodeAdapter
 {
   public const string UnscriptedProblem = "Nothing is scripted for this path.";
 
+  /// <summary>The id a fake adapter has when it's made without one.</summary>
+  public static readonly ItemId CSharpLanguageId = ItemId.Parse("csharp");
+
   /// <summary>The id of the fake language that groups its code by folder.</summary>
   public static readonly ItemId FolderLanguageId = ItemId.Parse("folders");
 
@@ -24,7 +27,7 @@ public sealed class FakeCodeAdapter : ICodeAdapter
   /// <summary>Makes an adapter with the given id and natural grouping, or the C# defaults.</summary>
   public FakeCodeAdapter(ItemId? id = null, CodeGrouping naturalGrouping = CodeGrouping.Namespace)
   {
-    Id = id ?? ItemId.Parse("csharp");
+    Id = id ?? CSharpLanguageId;
     NaturalGrouping = naturalGrouping;
   }
 

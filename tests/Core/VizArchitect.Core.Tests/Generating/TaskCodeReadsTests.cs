@@ -7,7 +7,6 @@ namespace VizArchitect.Core.Tests.Generating;
 
 public class TaskCodeReadsTests
 {
-  private static readonly ItemId CSharpId = ItemId.Parse("csharp");
   private static readonly string ApiPath = Path.GetFullPath("/code/shop/src/Orders.Api/Orders.Api.csproj");
 
   [Fact]
@@ -21,7 +20,7 @@ public class TaskCodeReadsTests
     TaskCodeReads reads = new TaskCodeReads(new ICodeAdapter[] { adapter });
 
     // When
-    CodeReadResult result = await reads.Read(CSharpId, ApiPath, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
+    CodeReadResult result = await reads.Read(FakeCodeAdapter.CSharpLanguageId, ApiPath, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     Assert.Same(scripted, result);
@@ -37,7 +36,7 @@ public class TaskCodeReadsTests
     TaskCodeReads reads = new TaskCodeReads(new ICodeAdapter[] { adapter });
 
     // When
-    CodeReadResult result = await reads.Read(CSharpId, ApiPath, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
+    CodeReadResult result = await reads.Read(FakeCodeAdapter.CSharpLanguageId, ApiPath, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     string expected = string.Format(CodeGeneration.ReadFailedProblemFormat, "boom");
@@ -55,7 +54,7 @@ public class TaskCodeReadsTests
     _ = Task.Delay(TimeSpan.FromSeconds(5)).ContinueWith(_ => blocker.Set());
 
     // When
-    Task<CodeReadResult> read = reads.Read(CSharpId, ApiPath, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
+    Task<CodeReadResult> read = reads.Read(FakeCodeAdapter.CSharpLanguageId, ApiPath, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
     bool hasReturnedWhileBlocked = !blocker.IsSet;
     blocker.Set();
     await read;

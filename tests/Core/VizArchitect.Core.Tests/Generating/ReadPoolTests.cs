@@ -7,7 +7,6 @@ namespace VizArchitect.Core.Tests.Generating;
 
 public class ReadPoolTests
 {
-  private static readonly ItemId CSharpId = ItemId.Parse("csharp");
   private static readonly TimeSpan NoMoreStartWait = TimeSpan.FromMilliseconds(200);
 
   [Fact]
@@ -19,7 +18,7 @@ public class ReadPoolTests
     string[] paths = Enumerable.Range(1, 5).Select(number => PathOf($"P{number}")).ToArray();
 
     // When
-    List<Task<CodeReadResult>> results = paths.Select(path => pool.ReadOf(CSharpId, path, new RecordingProgress<CodeReadProgress>())).ToList();
+    List<Task<CodeReadResult>> results = paths.Select(path => pool.ReadOf(FakeCodeAdapter.CSharpLanguageId, path, new RecordingProgress<CodeReadProgress>())).ToList();
     await reads.WhenStarted(2);
     await Task.Delay(NoMoreStartWait);
     int startedBeforeAnyEnded = reads.Started.Count;
@@ -42,8 +41,8 @@ public class ReadPoolTests
     // Given
     ControllableCodeReads reads = new ControllableCodeReads();
     ReadPool pool = new ReadPool(reads, 1);
-    Task<CodeReadResult> first = pool.ReadOf(CSharpId, PathOf("First"), new RecordingProgress<CodeReadProgress>());
-    Task<CodeReadResult> second = pool.ReadOf(CSharpId, PathOf("Second"), new RecordingProgress<CodeReadProgress>());
+    Task<CodeReadResult> first = pool.ReadOf(FakeCodeAdapter.CSharpLanguageId, PathOf("First"), new RecordingProgress<CodeReadProgress>());
+    Task<CodeReadResult> second = pool.ReadOf(FakeCodeAdapter.CSharpLanguageId, PathOf("Second"), new RecordingProgress<CodeReadProgress>());
     await reads.WhenStarted(1);
 
     // When
