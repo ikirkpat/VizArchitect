@@ -219,7 +219,7 @@ internal sealed class GenerationRun
     }
 
     WorkItem item = WorkItemOf(owner.Existing);
-    bool isChained = owner.Existing.Code?.HasBeenGenerated != true && !visited.Contains(item.Key);
+    bool isChained = WouldChain(owner.Existing, item.Key);
     if (!isChained || ProblemBeforeReading(item) is not null)
     {
       return;
@@ -298,7 +298,7 @@ internal sealed class GenerationRun
     if (owner.Existing is not null)
     {
       BuildUnitKey existingKey = new BuildUnitKey(owner.Existing.ComponentId, owner.Existing.Id);
-      if (owner.Existing.Code?.HasBeenGenerated != true && !visited.Contains(existingKey))
+      if (WouldChain(owner.Existing, existingKey))
       {
         chained.Add(existingKey);
         Enqueue(WorkItemOf(owner.Existing));
@@ -313,6 +313,13 @@ internal sealed class GenerationRun
     }
 
     return Plan(codePath, user);
+  }
+
+  // Whether this run chains an existing build unit its code uses: one never generated, and not
+  // already in the run.
+  private bool WouldChain(BuildUnit buildUnit, BuildUnitKey key)
+  {
+    return buildUnit.Code?.HasBeenGenerated != true && !visited.Contains(key);
   }
 
   // Who a reported project path belongs to: a build unit with the same code path, or with a code
