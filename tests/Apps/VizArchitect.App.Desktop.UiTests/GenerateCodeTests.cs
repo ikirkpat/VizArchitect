@@ -131,6 +131,7 @@ public class GenerateCodeTests
   {
     Border overlay = mapView.FindControl<Border>(SystemMapView.BusyOverlayName)!;
     overlay.UpdateLayout();
+
     return overlay.GetVisualDescendants()
       .OfType<TextBlock>()
       .Where(text => text.IsEffectivelyVisible)

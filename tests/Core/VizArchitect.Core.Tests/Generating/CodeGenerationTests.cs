@@ -1126,6 +1126,7 @@ public class CodeGenerationTests
     CodeReadProgress[] manyMembers = Enumerable.Range(1, 30)
       .Select(member => CodeReadProgress.MemberReached(GenerationStage.ReadingMembers, $"Type.Member{member}", member, 30))
       .ToArray();
+
     foreach (string path in paths)
     {
       adapter.Script(path, Result(Array.Empty<CodeNodeInfo>()));
