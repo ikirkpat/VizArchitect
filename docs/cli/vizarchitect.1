@@ -139,11 +139,19 @@ List the integration patterns, and the source points on each kind of item.
 Read (generate or refresh) build units' code, and any build unit it uses that was never read.
 While it reads, it writes a progress line to standard error for each stage of each build unit and
 each member, such as
-.IR "[3/13] MiRead.Core \(pc Reading method flows \(pc 120/996 Service.Place" .
+.IR "[3/13] MiRead.Core \(pc Reading method flows \(pc 120/996 Service.Place" ,
+where 3/13 is how many of the run's build units are done out of its total.
+It reads several build units at once, so their lines mix;
+.BI "\-\-parallel " n
+reads up to
+.I n
+at once for this run (without it, this machine's setting, 5 unless changed).
 .TP
 .B code refresh-all
 Read every build unit that has a language adapter and a code path, writing progress to standard
-error as
+error and taking
+.B \-\-parallel
+as
 .B code generate
 does.
 .TP

@@ -548,13 +548,13 @@ The next session runs on another computer, and only git carries over. What it ne
       (the one the first computer used, copied in as `sample_systems/MiRead` for the run only):
       five at once 40.8 s, one at a time 105.5 s. Five at once is within the 90 s target; one at
       a time isn't. Five at once is now limited by MiRead.Tests' own read (about 40 s).
-- [ ] T084 [P] Docs: apply every change in [architecture/doc-changes.md](architecture/doc-changes.md)
+- [x] T084 [P] Docs: apply every change in [architecture/doc-changes.md](architecture/doc-changes.md)
   to `docs/architecture/` (services.md, service-level-diagram.md, modules: Core, Core.Api, CodePort,
   CodePort.Net, CodePort.TypeScript, and both apps' components.md).
-- [ ] T085 [P] Docs: the domain change in [request.md](request.md) (**Domain changes**) to
+- [x] T085 [P] Docs: the domain change in [request.md](request.md) (**Domain changes**) to
   `docs/domain/map/build-unit.md` **Rules** (the generation limit rule, the unexpected-failure rule,
   and "is added to the run" in place of "is generated first").
-- [ ] T086 [P] Docs: CLI reference: `--parallel <n>` and the `[done/total]` log in
+- [x] T086 [P] Docs: CLI reference: `--parallel <n>` and the `[done/total]` log in
   `docs/cli/commands.md` (the `code generate` and `code refresh-all` entries) and the progress log
   note in `docs/cli/guides/read-code.md`, as the CLI conventions require.
 - [ ] T087 Run the full suite: `dotnet test VizArchitect.sln`. Everything passes. Then run the

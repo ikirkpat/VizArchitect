@@ -42,13 +42,19 @@ stands for a project, so Core can tell that two code paths (such as a folder and
 matching.
 
 ```csharp
-Task<CodeReadResult> Read(string projectFilePath, IProgress<CodeReadProgress> progress);
+Task<CodeReadResult> Read(string projectFilePath, IProgress<CodeReadProgress> progress, CancellationToken cancel);
 ```
+
+Core may call it for several projects at once, so an adapter must keep no state between reads. A
+cancelled read stops early by throwing `OperationCanceledException`.
 
 While it reads, an adapter reports its progress: each `GenerationStage` (from Domain.Common) as it
 starts it, with how many members it goes through (0 for a stage that doesn't go member by member),
 and each member as it reaches it, named `Type.Member`. It reports on the thread it reads on, in
-order.
+order. As soon as it knows them, and at most once, it reports the projects the code references with
+`CodeReadProgress.ProjectsFound(paths)`: the same paths its result's `ProjectReferences` will hold,
+or those it knows so far. It's only a fact about the code; Core decides what to do with it. An
+adapter that never sends it still works.
 
 `ICodePlanningHelp` describes what can be planned in a language (each `CodeNodeKind`'s labels and
 detail fields, each detail field saying whether it's part of a member's signature
@@ -96,7 +102,7 @@ helper does is put in line where it's called.
 - The module has no logic and no tests of its own.
 - Core's use of the port is unit tested with the hand-written `FakeCodeAdapter`
   (`tests/Core/VizArchitect.Core.Tests/Fakes/FakeCodeAdapter.cs`), which hands back scripted
-  `CodeReadResult`s per path, reports scripted progress per path, can hold a read open, and gives scripted `ProjectOf` answers.
+  `CodeReadResult`s per path, reports scripted progress per path (projects found included), can hold a read open, and gives scripted `ProjectOf` answers.
 - The C# and TypeScript implementations are integration tested against sample projects in
   `tests/Adapters/VizArchitect.CodePort.Net.IntegrationTests` and
   `tests/Adapters/VizArchitect.CodePort.TypeScript.IntegrationTests`. See
