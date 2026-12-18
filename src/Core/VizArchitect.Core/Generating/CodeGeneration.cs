@@ -67,6 +67,7 @@ public sealed class CodeGeneration
     int? buildUnitsAtOnce = null)
   {
     RequireAtLeastOne(buildUnitsAtOnce);
+
     foreach (BuildUnitKey key in requested)
     {
       RequireBuildUnit(openSystem.System, key);
@@ -87,6 +88,7 @@ public sealed class CodeGeneration
   public async Task RunAll(OpenSystem openSystem, IProgress<GenerationProgressDto> progress, int? buildUnitsAtOnce = null)
   {
     RequireAtLeastOne(buildUnitsAtOnce);
+
     List<BuildUnitKey> readable = openSystem.System.Components
       .SelectMany(component => component.BuildUnits)
       .Where(buildUnit => buildUnit.LanguageAdapterId is not null && buildUnit.CodePath is not null)
