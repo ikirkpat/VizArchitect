@@ -191,7 +191,7 @@ public class CodeGenerationTests
     // Given
     FakeCodeAdapter adapter = new FakeCodeAdapter();
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "core", "src/Orders.Core/Orders.Core.csproj");
+    AddBuildUnit(openSystem, OrdersId, CoreId, "src/Orders.Core/Orders.Core.csproj");
     adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
     adapter.Script(CorePath, Result(new[] { Type("T:Core.Store") }));
 
@@ -237,7 +237,7 @@ public class CodeGenerationTests
     // Given
     FakeCodeAdapter adapter = new FakeCodeAdapter();
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "core", "src/Orders.Core/Orders.Core.csproj");
+    AddBuildUnit(openSystem, OrdersId, CoreId, "src/Orders.Core/Orders.Core.csproj");
     adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
     adapter.Script(CorePath, Result(new[] { Type("T:Core.Store") }));
     adapter.ScriptProgress(ApiPath, CodeReadProgress.StageStarted(GenerationStage.LoadingProject, 0));
@@ -262,7 +262,7 @@ public class CodeGenerationTests
     // Given
     FakeCodeAdapter adapter = new FakeCodeAdapter();
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "core", "src/Orders.Core/Orders.Core.csproj");
+    AddBuildUnit(openSystem, OrdersId, CoreId, "src/Orders.Core/Orders.Core.csproj");
     openSystem.System.SetBuildUnitCode(OrdersId, ItemId.Parse("core"), new BuildUnitCode(Now.AddDays(-1), null, Array.Empty<CodeNode>(), Array.Empty<Integration>()));
     adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
 
@@ -280,7 +280,7 @@ public class CodeGenerationTests
     FakeCodeAdapter adapter = new FakeCodeAdapter();
     OpenSystem openSystem = OpenSystemWithApi();
     openSystem.System.AddComponent(BillingId, "Billing", null);
-    AddBuildUnit(openSystem, BillingId, "shared-core", "src/Orders.Core/Orders.Core.csproj");
+    AddBuildUnit(openSystem, BillingId, ItemId.Parse("shared-core"), "src/Orders.Core/Orders.Core.csproj");
     adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
     adapter.Script(CorePath, Result(Array.Empty<CodeNodeInfo>()));
 
@@ -300,7 +300,7 @@ public class CodeGenerationTests
     FakeCodeAdapter adapter = new FakeCodeAdapter();
     OpenSystem openSystem = OpenSystemWithApi();
     openSystem.System.AddComponent(BillingId, "Billing", null);
-    AddBuildUnit(openSystem, BillingId, "shared-ui", "web/ui/package.json");
+    AddBuildUnit(openSystem, BillingId, ItemId.Parse("shared-ui"), "web/ui/package.json");
     string uiFolder = FullPath("web/ui");
     string uiPackageFile = FullPath("web/ui/package.json");
     adapter.ScriptProject(uiPackageFile, uiFolder);
@@ -620,7 +620,7 @@ public class CodeGenerationTests
     // Given
     FakeCodeAdapter adapter = new FakeCodeAdapter();
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "data", "src/Orders.Data/Orders.Data.csproj");
+    AddBuildUnit(openSystem, OrdersId, ItemId.Parse("data"), "src/Orders.Data/Orders.Data.csproj");
     string dataPath = FullPath("src/Orders.Data/Orders.Data.csproj");
     adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath, dataPath }));
     adapter.Script(CorePath, Result(Array.Empty<CodeNodeInfo>()));
@@ -682,7 +682,7 @@ public class CodeGenerationTests
     // Given
     FakeCodeAdapter adapter = new FakeCodeAdapter();
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "core", "src/Orders.Core/Orders.Core.csproj");
+    AddBuildUnit(openSystem, OrdersId, CoreId, "src/Orders.Core/Orders.Core.csproj");
     openSystem.System.AddBuildUnit(OrdersId, ItemId.Parse("docs"), "Docs", null, null, CSharpId);
     openSystem.System.AddBuildUnit(OrdersId, ItemId.Parse("scripts"), "Scripts", null, CodePath.Parse("scripts"), null);
     adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>()));
@@ -734,11 +734,14 @@ public class CodeGenerationTests
   {
     // Given
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "billing", BillingCodePath);
-    AddBuildUnit(openSystem, OrdersId, "shipping", ShippingCodePath);
-    string apiShared = FullPath("src/Orders.Api/Shared/Shared.csproj");
-    string billingShared = FullPath("src/Billing/Shared/Shared.csproj");
-    string shippingShared = FullPath("src/Shipping/Shared/Shared.csproj");
+    AddBuildUnit(openSystem, OrdersId, BillingId, BillingCodePath);
+    AddBuildUnit(openSystem, OrdersId, ShippingId, ShippingCodePath);
+    string apiSharedCodePath = "src/Orders.Api/Shared/Shared.csproj";
+    string billingSharedCodePath = "src/Billing/Shared/Shared.csproj";
+    string shippingSharedCodePath = "src/Shipping/Shared/Shared.csproj";
+    string apiShared = FullPath(apiSharedCodePath);
+    string billingShared = FullPath(billingSharedCodePath);
+    string shippingShared = FullPath(shippingSharedCodePath);
     ControllableCodeReads reads = new ControllableCodeReads();
     reads.AnswerAtOnce(apiShared, Result(Array.Empty<CodeNodeInfo>()));
     reads.AnswerAtOnce(billingShared, Result(Array.Empty<CodeNodeInfo>()));
@@ -754,9 +757,9 @@ public class CodeGenerationTests
     await run;
 
     // Then
-    Assert.Equal("src/Orders.Api/Shared/Shared.csproj", BuildUnitOf(openSystem, ItemId.Parse("shared")).CodePath!.Value);
-    Assert.Equal("src/Billing/Shared/Shared.csproj", BuildUnitOf(openSystem, ItemId.Parse("shared-2")).CodePath!.Value);
-    Assert.Equal("src/Shipping/Shared/Shared.csproj", BuildUnitOf(openSystem, ItemId.Parse("shared-3")).CodePath!.Value);
+    Assert.Equal(apiSharedCodePath, BuildUnitOf(openSystem, ItemId.Parse("shared")).CodePath!.Value);
+    Assert.Equal(billingSharedCodePath, BuildUnitOf(openSystem, ItemId.Parse("shared-2")).CodePath!.Value);
+    Assert.Equal(shippingSharedCodePath, BuildUnitOf(openSystem, ItemId.Parse("shared-3")).CodePath!.Value);
     Assert.Equal("T:Billing.Bill", Assert.Single(BuildUnitOf(openSystem, BillingId).Code!.Nodes).Key.Value);
   }
 
@@ -765,8 +768,8 @@ public class CodeGenerationTests
   {
     // Given
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "billing", BillingCodePath);
-    AddBuildUnit(openSystem, OrdersId, "shipping", ShippingCodePath);
+    AddBuildUnit(openSystem, OrdersId, BillingId, BillingCodePath);
+    AddBuildUnit(openSystem, OrdersId, ShippingId, ShippingCodePath);
     ControllableCodeReads reads = new ControllableCodeReads();
     BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, BillingId), new BuildUnitKey(OrdersId, ShippingId) };
 
@@ -791,8 +794,8 @@ public class CodeGenerationTests
     List<BuildUnitKey> requested = new List<BuildUnitKey> { new BuildUnitKey(OrdersId, ApiId) };
     for (int number = 1; number <= 5; number++)
     {
-      AddBuildUnit(openSystem, OrdersId, $"unit-{number}", UnitCodePath(number));
-      requested.Add(new BuildUnitKey(OrdersId, ItemId.Parse($"unit-{number}")));
+      AddBuildUnit(openSystem, OrdersId, UnitId(number), UnitCodePath(number));
+      requested.Add(new BuildUnitKey(OrdersId, UnitId(number)));
     }
 
     ControllableCodeReads reads = new ControllableCodeReads();
@@ -811,8 +814,8 @@ public class CodeGenerationTests
   {
     // Given
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "billing", BillingCodePath);
-    AddBuildUnit(openSystem, OrdersId, "shipping", ShippingCodePath);
+    AddBuildUnit(openSystem, OrdersId, BillingId, BillingCodePath);
+    AddBuildUnit(openSystem, OrdersId, ShippingId, ShippingCodePath);
     ControllableCodeReads reads = new ControllableCodeReads();
     BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, BillingId), new BuildUnitKey(OrdersId, ShippingId) };
 
@@ -863,7 +866,7 @@ public class CodeGenerationTests
   {
     // Given
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "core", CoreCodePath);
+    AddBuildUnit(openSystem, OrdersId, CoreId, CoreCodePath);
     ControllableCodeReads reads = new ControllableCodeReads();
 
     // When
@@ -885,7 +888,7 @@ public class CodeGenerationTests
   {
     // Given
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "core", CoreCodePath);
+    AddBuildUnit(openSystem, OrdersId, CoreId, CoreCodePath);
     openSystem.System.SetBuildUnitCode(OrdersId, CoreId, new BuildUnitCode(Now.AddDays(-1), null, Array.Empty<CodeNode>(), Array.Empty<Integration>()));
     ControllableCodeReads reads = new ControllableCodeReads();
     RecordingProgress<GenerationProgressDto> progress = new RecordingProgress<GenerationProgressDto>();
@@ -931,7 +934,7 @@ public class CodeGenerationTests
   {
     // Given
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "core", CoreCodePath);
+    AddBuildUnit(openSystem, OrdersId, CoreId, CoreCodePath);
     ControllableCodeReads reads = new ControllableCodeReads();
 
     // When
@@ -954,8 +957,8 @@ public class CodeGenerationTests
     // Given
     FakeCodeAdapter adapter = new FakeCodeAdapter();
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "billing", BillingCodePath);
-    AddBuildUnit(openSystem, OrdersId, "shipping", ShippingCodePath);
+    AddBuildUnit(openSystem, OrdersId, BillingId, BillingCodePath);
+    AddBuildUnit(openSystem, OrdersId, ShippingId, ShippingCodePath);
     adapter.Script(ApiPath, Result(new[] { Type("T:Orders.Service") }));
     adapter.Script(BillingPath, CodeReadResult.WithProblem("Billing is broken."));
     adapter.Script(ShippingPath, Result(new[] { Type("T:Shipping.Box") }));
@@ -975,7 +978,7 @@ public class CodeGenerationTests
   {
     // Given
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "billing", BillingCodePath);
+    AddBuildUnit(openSystem, OrdersId, BillingId, BillingCodePath);
     ControllableCodeReads reads = new ControllableCodeReads();
     BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, BillingId) };
 
@@ -996,7 +999,7 @@ public class CodeGenerationTests
   {
     // Given
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "billing", BillingCodePath);
+    AddBuildUnit(openSystem, OrdersId, BillingId, BillingCodePath);
     ControllableCodeReads reads = new ControllableCodeReads();
     reads.HoldThroughCancel(BillingPath);
     BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, BillingId) };
@@ -1019,7 +1022,7 @@ public class CodeGenerationTests
   {
     // Given
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "billing", BillingCodePath);
+    AddBuildUnit(openSystem, OrdersId, BillingId, BillingCodePath);
     ControllableCodeReads reads = new ControllableCodeReads();
     CodeGeneration generation = NewGeneration(reads);
     BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, BillingId) };
@@ -1069,7 +1072,7 @@ public class CodeGenerationTests
     // Given
     FakeCodeAdapter adapter = new FakeCodeAdapter();
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "billing", BillingCodePath);
+    AddBuildUnit(openSystem, OrdersId, BillingId, BillingCodePath);
     adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>()));
     adapter.Script(BillingPath, Result(Array.Empty<CodeNodeInfo>()));
     adapter.ScriptProgress(ApiPath, CodeReadProgress.StageStarted(GenerationStage.ReadingMembers, 0));
@@ -1084,7 +1087,7 @@ public class CodeGenerationTests
     IReadOnlyList<GenerationProgressDto> reports = progress.Reports;
     GenerationStage[] eachOwnStages = { GenerationStage.ReadingMembers, GenerationStage.Finished };
     Assert.Equal(eachOwnStages, reports.Where(report => report.BuildUnitName == "Orders API").Select(report => report.Stage));
-    Assert.Equal(eachOwnStages, reports.Where(report => report.BuildUnitName == "billing").Select(report => report.Stage));
+    Assert.Equal(eachOwnStages, reports.Where(report => report.BuildUnitName == BillingId.Value).Select(report => report.Stage));
     Assert.All(reports, report => Assert.Equal(2, report.BuildUnitTotal));
     Assert.Equal(2, reports.Select(report => report.BuildUnitNumber).Distinct().Count());
     Assert.Equal(2, reports.Max(report => report.BuildUnitsDone));
@@ -1118,8 +1121,8 @@ public class CodeGenerationTests
     for (int number = 1; number <= 2; number++)
     {
       string codePath = UnitCodePath(number);
-      AddBuildUnit(openSystem, OrdersId, $"unit-{number}", codePath);
-      requested.Add(new BuildUnitKey(OrdersId, ItemId.Parse($"unit-{number}")));
+      AddBuildUnit(openSystem, OrdersId, UnitId(number), codePath);
+      requested.Add(new BuildUnitKey(OrdersId, UnitId(number)));
       paths.Add(FullPath(codePath));
     }
 
@@ -1202,15 +1205,18 @@ public class CodeGenerationTests
     return openSystem;
   }
 
-  private static void AddBuildUnit(OpenSystem openSystem, ItemId componentId, string id, string codePath)
+  private static void AddBuildUnit(OpenSystem openSystem, ItemId componentId, ItemId id, string codePath)
   {
-    openSystem.System.AddBuildUnit(componentId, ItemId.Parse(id), id, null, CodePath.Parse(codePath), CSharpId);
+    CodePath path = CodePath.Parse(codePath);
+    openSystem.System.AddBuildUnit(componentId, id, id.Value, null, path, CSharpId);
   }
 
   private static BuildUnit BuildUnitOf(OpenSystem openSystem, ItemId id)
   {
     return openSystem.System.Components.SelectMany(component => component.BuildUnits).Single(buildUnit => buildUnit.Id == id);
   }
+
+  private static ItemId UnitId(int number) => ItemId.Parse($"unit-{number}");
 
   private static string UnitCodePath(int number) => $"src/Unit{number}/Unit{number}.csproj";
 
