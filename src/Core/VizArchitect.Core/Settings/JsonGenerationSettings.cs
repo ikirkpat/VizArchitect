@@ -1,4 +1,5 @@
 using System.Text.Json;
+using VizArchitect.Core.Api;
 
 namespace VizArchitect.Core.Settings;
 
@@ -35,7 +36,7 @@ public sealed class JsonGenerationSettings : IGenerationSettings
 
     string json = await File.ReadAllTextAsync(settingsFilePath);
     int? fromFile = BuildUnitsAtOnceIn(json);
-    if (fromFile is null || fromFile < 1)
+    if (fromFile is null || fromFile < GenerationLimit.Minimum)
     {
       return DefaultBuildUnitsAtOnce;
     }

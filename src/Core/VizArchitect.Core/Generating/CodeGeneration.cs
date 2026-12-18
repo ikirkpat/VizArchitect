@@ -130,7 +130,7 @@ public sealed class CodeGeneration
       return;
     }
 
-    ArgumentOutOfRangeException.ThrowIfLessThan(buildUnitsAtOnce.Value, 1);
+    ArgumentOutOfRangeException.ThrowIfLessThan(buildUnitsAtOnce.Value, GenerationLimit.Minimum);
   }
 
   private static void RequireBuildUnit(SoftwareSystem system, BuildUnitKey key)

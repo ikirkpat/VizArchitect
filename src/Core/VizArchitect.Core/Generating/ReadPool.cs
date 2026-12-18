@@ -1,4 +1,5 @@
 using VizArchitect.CodePort;
+using VizArchitect.Core.Api;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Generating;
@@ -24,7 +25,7 @@ public sealed class ReadPool
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="buildUnitsAtOnce"/> is less than 1.</exception>
   public ReadPool(ICodeReads reads, int buildUnitsAtOnce)
   {
-    ArgumentOutOfRangeException.ThrowIfLessThan(buildUnitsAtOnce, 1);
+    ArgumentOutOfRangeException.ThrowIfLessThan(buildUnitsAtOnce, GenerationLimit.Minimum);
 
     this.reads = reads;
     slots = new SemaphoreSlim(buildUnitsAtOnce, buildUnitsAtOnce);

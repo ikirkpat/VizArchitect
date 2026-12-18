@@ -90,7 +90,7 @@ returns `Task` runs on a background thread. Front ends should make every write o
 thread. `GenerateCode` and `RefreshAllCode` take an `IProgress<GenerationProgressDto>` and report
 every stage start and every member to it on the run's background threads, one report at a time;
 the caller's `IProgress` decides the thread it's handled on. Both take an optional
-`buildUnitsAtOnce` (1 or more; null uses this machine's setting). Reports come from several build
+`buildUnitsAtOnce` (`GenerationLimit.Minimum`, 1, or more; null uses this machine's setting). Reports come from several build
 units at once: each names its build unit and the read's number in the run (`BuildUnitNumber`), with
 the run's `BuildUnitsDone` and `BuildUnitTotal`. A `Finished` report ends a build unit's read.
 

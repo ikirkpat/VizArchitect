@@ -131,7 +131,7 @@ public sealed class CodeCommands
         return;
       }
 
-      if (value < 1)
+      if (value < GenerationLimit.Minimum)
       {
         result.AddError(CliText.ParallelBelowOneReason);
       }

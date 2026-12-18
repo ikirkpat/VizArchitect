@@ -1,3 +1,5 @@
+using VizArchitect.Core.Api;
+
 namespace VizArchitect.Core.Settings;
 
 /// <summary>
@@ -14,7 +16,7 @@ public sealed class FixedGenerationSettings : IGenerationSettings
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="buildUnitsAtOnce"/> is less than 1.</exception>
   public FixedGenerationSettings(int buildUnitsAtOnce = JsonGenerationSettings.DefaultBuildUnitsAtOnce)
   {
-    ArgumentOutOfRangeException.ThrowIfLessThan(buildUnitsAtOnce, 1);
+    ArgumentOutOfRangeException.ThrowIfLessThan(buildUnitsAtOnce, GenerationLimit.Minimum);
 
     this.buildUnitsAtOnce = buildUnitsAtOnce;
   }
