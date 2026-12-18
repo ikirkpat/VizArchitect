@@ -101,11 +101,12 @@ public class GenerationTimingTests
       null,
       CodePath.Parse("src/MiRead/Backend/Tests/MiRead.Tests.csproj"),
       CSharpCodeAdapter.AdapterId);
+    BuildUnitRef[] requested = { new BuildUnitRef(MiReadCopy.CoreComponentId, TestsId) };
     RecordingProgress<GenerationProgressDto> progress = new RecordingProgress<GenerationProgressDto>();
 
     // When
     Stopwatch stopwatch = Stopwatch.StartNew();
-    await miRead.System.GenerateCode(new[] { new BuildUnitRef(MiReadCopy.CoreComponentId, TestsId) }, progress);
+    await miRead.System.GenerateCode(requested, progress);
     stopwatch.Stop();
 
     // Then

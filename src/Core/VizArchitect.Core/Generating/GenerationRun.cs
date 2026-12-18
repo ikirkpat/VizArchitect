@@ -147,7 +147,8 @@ internal sealed class GenerationRun
   // The run's read of this project, started now (and counted into the run) if it wasn't already.
   private Task<CodeReadResult> ReadOf(ItemId adapterId, CodePath codePath, string name)
   {
-    ProjectRead project = new ProjectRead(adapterId, FullPathOf(codePath));
+    string fullPath = FullPathOf(codePath);
+    ProjectRead project = new ProjectRead(adapterId, fullPath);
     if (readsByProject.TryGetValue(project, out Task<CodeReadResult>? existing))
     {
       return existing;

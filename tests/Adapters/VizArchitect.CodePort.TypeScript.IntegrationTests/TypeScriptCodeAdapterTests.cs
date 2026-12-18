@@ -189,7 +189,9 @@ public class TypeScriptCodeAdapterTests
     int readingMembersAt = reports.FindIndex(report => report.Stage == GenerationStage.ReadingMembers);
     Assert.InRange(foundAt, 0, readingMembersAt - 1);
     Assert.NotEmpty(reports[foundAt].ProjectPaths!);
-    Assert.Subset(result.ProjectReferences.ToHashSet(), reports[foundAt].ProjectPaths!.ToHashSet());
+    HashSet<string> referenced = result.ProjectReferences.ToHashSet();
+    HashSet<string> found = reports[foundAt].ProjectPaths!.ToHashSet();
+    Assert.Subset(referenced, found);
   }
 
   [Fact]
@@ -256,10 +258,12 @@ public class TypeScriptCodeAdapterTests
     string second = samples.PathOf("Calls");
     CodeReadResult firstAlone = await adapter.Read(first, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
     CodeReadResult secondAlone = await adapter.Read(second, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
+    RecordingProgress<CodeReadProgress> firstProgress = new RecordingProgress<CodeReadProgress>();
+    RecordingProgress<CodeReadProgress> secondProgress = new RecordingProgress<CodeReadProgress>();
 
     // When
-    Task<CodeReadResult> firstTogether = Task.Run(() => adapter.Read(first, new RecordingProgress<CodeReadProgress>(), CancellationToken.None));
-    Task<CodeReadResult> secondTogether = Task.Run(() => adapter.Read(second, new RecordingProgress<CodeReadProgress>(), CancellationToken.None));
+    Task<CodeReadResult> firstTogether = Task.Run(() => adapter.Read(first, firstProgress, CancellationToken.None));
+    Task<CodeReadResult> secondTogether = Task.Run(() => adapter.Read(second, secondProgress, CancellationToken.None));
     await Task.WhenAll(firstTogether, secondTogether);
 
     // Then

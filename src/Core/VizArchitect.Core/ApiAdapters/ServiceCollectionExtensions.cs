@@ -58,9 +58,14 @@ public static class ServiceCollectionExtensions
     services.AddSingleton<IMachineSettings, MachineSettingsApi>();
     JsonRecentPlans recentPlans = new JsonRecentPlans(options.RecentPlansFilePathInUse());
     services.AddSingleton<IRecentPlans>(recentPlans);
-    JsonGenerationSettings generationSettings = new JsonGenerationSettings(options.GenerationSettingsFilePathInUse());
+    string generationSettingsFilePath = options.GenerationSettingsFilePathInUse();
+    JsonGenerationSettings generationSettings = new JsonGenerationSettings(generationSettingsFilePath);
     services.AddSingleton<IGenerationSettings>(generationSettings);
-    services.AddSingleton<ICodeReads>(provider => new TaskCodeReads(provider.GetServices<ICodeAdapter>().ToList()));
+    services.AddSingleton<ICodeReads>(provider =>
+    {
+      List<ICodeAdapter> adapters = provider.GetServices<ICodeAdapter>().ToList();
+      return new TaskCodeReads(adapters);
+    });
     string? settingsFolderPath = Path.GetDirectoryName(options.CodeLocationSettingsFilePath);
     services.AddSingleton(provider => PortsFrom(provider, settingsFolderPath));
     services.AddSingleton(provider => SessionsFrom(provider, frontEnd));

@@ -575,10 +575,12 @@ public class CSharpCodeAdapterTests
     string second = samples.PathOf("Inheritance/Inheritance.csproj");
     CodeReadResult firstAlone = await adapter.Read(first, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
     CodeReadResult secondAlone = await adapter.Read(second, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
+    RecordingProgress<CodeReadProgress> firstProgress = new RecordingProgress<CodeReadProgress>();
+    RecordingProgress<CodeReadProgress> secondProgress = new RecordingProgress<CodeReadProgress>();
 
     // When
-    Task<CodeReadResult> firstTogether = Task.Run(() => adapter.Read(first, new RecordingProgress<CodeReadProgress>(), CancellationToken.None));
-    Task<CodeReadResult> secondTogether = Task.Run(() => adapter.Read(second, new RecordingProgress<CodeReadProgress>(), CancellationToken.None));
+    Task<CodeReadResult> firstTogether = Task.Run(() => adapter.Read(first, firstProgress, CancellationToken.None));
+    Task<CodeReadResult> secondTogether = Task.Run(() => adapter.Read(second, secondProgress, CancellationToken.None));
     await Task.WhenAll(firstTogether, secondTogether);
 
     // Then
