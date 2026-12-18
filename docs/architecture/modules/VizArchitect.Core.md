@@ -232,9 +232,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   their code uses that has never been generated, each at most once, adding missing ones with
   `BuildUnitNaming`, and applies the whole run as one `GenerateCodeChange`. It queues the requested
   build units in order and starts each read through `ReadPool`, which runs at most the limit at
-  once through the `ICodeReads` port and keeps reads by adapter and full path, so each project is
-  read once; `GenerationRun` also keeps its own reads by project, for counting and for the
-  `Finished` report. It maps finished reads in queue order (`ReadInQueueOrder`), never in the order
+  once through the `ICodeReads` port. `GenerationRun` keeps its reads by adapter and full path, so
+  each project is read, counted and given a `Finished` report once. It maps finished reads in queue order (`ReadInQueueOrder`), never in the order
   they finish, so planned build units, chained ones and the package merge (`RunPackages`) come out
   as they would reading one after another. When a read reports `ProjectsFound`, `OnProjectsFound`
   starts, right away, the reads the ownership rule below would chain. Nothing waits on another

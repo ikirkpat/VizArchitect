@@ -56,25 +56,6 @@ public class ReadPoolTests
     Assert.Equal(new[] { PathOf("First"), PathOf("Second") }, reads.Started);
   }
 
-  [Fact]
-  public async Task ReadOf_SameAdapterAndPathTwice_ReadsOnce()
-  {
-    // Given
-    ControllableCodeReads reads = new ControllableCodeReads();
-    ReadPool pool = new ReadPool(reads, 2);
-    CodeReadResult result = Empty();
-    reads.AnswerAtOnce(PathOf("Api"), result);
-
-    // When
-    Task<CodeReadResult> first = pool.ReadOf(CSharpId, PathOf("Api"), new RecordingProgress<CodeReadProgress>());
-    Task<CodeReadResult> second = pool.ReadOf(CSharpId, PathOf("Api"), new RecordingProgress<CodeReadProgress>());
-    await Task.WhenAll(first, second);
-
-    // Then
-    Assert.Same(first, second);
-    Assert.Single(reads.Started);
-  }
-
   private static string PathOf(string project)
   {
     return Path.GetFullPath($"/code/shop/src/{project}/{project}.csproj");
