@@ -9,6 +9,7 @@ using VizArchitect.Core.Planning.Feedback;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Finding;
 using VizArchitect.Core.Generating;
+using VizArchitect.Core.Settings;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Systems.Integrations;
@@ -73,7 +74,16 @@ public sealed partial class OpenSystemApi : IOpenSystem
   /// <param name="codeAdapters">Every language adapter build units can use.</param>
   /// <param name="disk">What's on this machine's disk, for where each code map box's code is.</param>
   /// <param name="planningHelp">Finds each build unit's language help for planning code; none by default.</param>
-  public OpenSystemApi(OpenSystem openSystem, IReadOnlyList<ICodeAdapter> codeAdapters, IDiskProbe disk, Planning.PlanningHelpFinder? planningHelp = null)
+  /// <param name="generation">
+  /// Generates code; by default it reads on tasks in this process, at the default number of build
+  /// units at once.
+  /// </param>
+  public OpenSystemApi(
+    OpenSystem openSystem,
+    IReadOnlyList<ICodeAdapter> codeAdapters,
+    IDiskProbe disk,
+    Planning.PlanningHelpFinder? planningHelp = null,
+    CodeGeneration? generation = null)
   {
     this.openSystem = openSystem;
     this.planningHelp = planningHelp ?? new Planning.PlanningHelpFinder(Array.Empty<ICodePlanningHelp>());
@@ -81,11 +91,22 @@ public sealed partial class OpenSystemApi : IOpenSystem
     naturalGroupings = new NaturalGroupings(codeAdapters);
     this.disk = disk;
     ownerContext = SynchronizationContext.Current;
-    generation = new CodeGeneration(codeAdapters, () => DateTimeOffset.Now);
+    this.generation = generation ?? DefaultGeneration(codeAdapters);
     snapshot = ReadSnapshot.Of(openSystem, disk);
     openSystem.Changed += OnOpenSystemChanged;
     openSystem.FolderChanged += OnFolderChanged;
     openSystem.Notes.NotesChanged += OnNotesChanged;
+  }
+
+  /// <summary>
+  /// Generation that reads on tasks in this process, at the default number of build units at once.
+  /// </summary>
+  /// <param name="codeAdapters">Every language adapter build units can use.</param>
+  public static CodeGeneration DefaultGeneration(IReadOnlyList<ICodeAdapter> codeAdapters)
+  {
+    TaskCodeReads reads = new TaskCodeReads(codeAdapters);
+    FixedGenerationSettings settings = new FixedGenerationSettings();
+    return new CodeGeneration(codeAdapters, reads, settings, () => DateTimeOffset.Now);
   }
 
   /// <inheritdoc />
@@ -447,16 +468,16 @@ public sealed partial class OpenSystemApi : IOpenSystem
   }
 
   /// <inheritdoc />
-  public Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits, IProgress<GenerationProgressDto> progress)
+  public Task GenerateCode(IReadOnlyList<BuildUnitRef> buildUnits, IProgress<GenerationProgressDto> progress, int? buildUnitsAtOnce = null)
   {
     List<BuildUnitKey> keys = buildUnits.Select(SystemMapper.ToDomain).ToList();
-    return GenerateInBackground(() => generation.Run(openSystem, keys, progress));
+    return GenerateInBackground(() => generation.Run(openSystem, keys, progress, buildUnitsAtOnce));
   }
 
   /// <inheritdoc />
-  public Task RefreshAllCode(IProgress<GenerationProgressDto> progress)
+  public Task RefreshAllCode(IProgress<GenerationProgressDto> progress, int? buildUnitsAtOnce = null)
   {
-    return GenerateInBackground(() => generation.RunAll(openSystem, progress));
+    return GenerateInBackground(() => generation.RunAll(openSystem, progress, buildUnitsAtOnce));
   }
 
   // Runs a generation run on a background thread, counted as going from the moment it's asked.

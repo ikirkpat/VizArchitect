@@ -5,8 +5,9 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.CodePort.TypeScript;
 
 /// <summary>
-/// Takes the Node reader's output one line at a time: passes each progress line on as it comes, and
-/// keeps the last line, a result or a problem, as the read's <see cref="CodeReadResult"/>.
+/// Takes the Node reader's output one line at a time: passes each progress line and the projects
+/// line on as they come, and keeps the last line, a result or a problem, as the read's
+/// <see cref="CodeReadResult"/>.
 /// </summary>
 internal sealed class ReaderOutput
 {
@@ -43,6 +44,13 @@ internal sealed class ReaderOutput
       return;
     }
 
+    if (parsed.Projects is not null)
+    {
+      CodeReadProgress found = CodeReadProgress.ProjectsFound(parsed.Projects);
+      progress.Report(found);
+      return;
+    }
+
     if (parsed.Problem is not null)
     {
       Result = CodeReadResult.WithProblem(parsed.Problem);
@@ -51,7 +59,7 @@ internal sealed class ReaderOutput
 
     if (parsed.Result is null)
     {
-      throw new JsonException("The reader wrote a line with no progress, result or problem.");
+      throw new JsonException("The reader wrote a line with no progress, projects, result or problem.");
     }
 
     Result = ResultOf(parsed.Result);

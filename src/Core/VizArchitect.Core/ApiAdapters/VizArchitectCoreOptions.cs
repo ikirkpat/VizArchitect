@@ -12,6 +12,7 @@ public sealed class VizArchitectCoreOptions
   private const string CodeLocationSettingsFileName = "code-locations.json";
   private const string CodeEditorSettingsFileName = "code-editor.json";
   private const string RecentPlansFileName = "recent-plans.json";
+  private const string GenerationSettingsFileName = "generation.json";
 
   /// <summary>
   /// The full path of this machine's code location settings file. Required.
@@ -29,6 +30,12 @@ public sealed class VizArchitectCoreOptions
   /// <c>recent-plans.json</c> in the same folder as the code location settings file.
   /// </summary>
   public string RecentPlansFilePath { get; set; } = string.Empty;
+
+  /// <summary>
+  /// The full path of this machine's generation settings file. When it isn't set, it's
+  /// <c>generation.json</c> in the same folder as the code location settings file.
+  /// </summary>
+  public string GenerationSettingsFilePath { get; set; } = string.Empty;
 
   /// <summary>
   /// Which app Core runs in, so the edit lock can name it. The desktop app unless set.
@@ -87,6 +94,20 @@ public sealed class VizArchitectCoreOptions
     }
 
     return FileBeside(CodeLocationSettingsFilePath, RecentPlansFileName);
+  }
+
+  /// <summary>
+  /// The generation settings file to use: the one set, or <c>generation.json</c> beside the code
+  /// location settings file.
+  /// </summary>
+  public string GenerationSettingsFilePathInUse()
+  {
+    if (!string.IsNullOrEmpty(GenerationSettingsFilePath))
+    {
+      return GenerationSettingsFilePath;
+    }
+
+    return FileBeside(CodeLocationSettingsFilePath, GenerationSettingsFileName);
   }
 
   private static string CodeEditorSettingsFilePathBeside(string codeLocationSettingsFilePath)

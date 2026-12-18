@@ -39,7 +39,7 @@ public sealed class CSharpCodeAdapter : ICodeAdapter
   public CodeGrouping NaturalGrouping => CodeGrouping.Namespace;
 
   /// <inheritdoc />
-  public async Task<CodeReadResult> Read(string projectFilePath, IProgress<CodeReadProgress> progress)
+  public async Task<CodeReadResult> Read(string projectFilePath, IProgress<CodeReadProgress> progress, CancellationToken cancel)
   {
     CodeReadProgress loading = CodeReadProgress.StageStarted(GenerationStage.LoadingProject, 0);
     progress.Report(loading);
@@ -50,7 +50,7 @@ public sealed class CSharpCodeAdapter : ICodeAdapter
       return CodeReadResult.WithProblem(problem);
     }
 
-    LoadedProject loaded = await loader.Load(projectFilePath);
+    LoadedProject loaded = await loader.Load(projectFilePath, progress, cancel);
     if (loaded.Problem is not null)
     {
       string fileName = Path.GetFileName(projectFilePath);
@@ -58,7 +58,7 @@ public sealed class CSharpCodeAdapter : ICodeAdapter
       return CodeReadResult.WithProblem(cannotLoad);
     }
 
-    return ProjectReader.Read(loaded, progress);
+    return ProjectReader.Read(loaded, progress, cancel);
   }
 
   /// <summary>A C# project is its <c>.csproj</c>, so the path stands for itself.</summary>

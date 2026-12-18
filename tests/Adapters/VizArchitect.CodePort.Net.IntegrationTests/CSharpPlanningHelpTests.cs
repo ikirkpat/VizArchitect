@@ -58,7 +58,7 @@ public class CSharpPlanningHelpTests
     // Given
     CSharpPlanningHelp help = new CSharpPlanningHelp();
     string projectPath = samples.PathOf("PlannedOverloads/PlannedOverloads.csproj");
-    CodeReadResult result = await new CSharpCodeAdapter().Read(projectPath, new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await new CSharpCodeAdapter().Read(projectPath, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
     List<CodeKey> knownTypes = result.Nodes.Where(node => node.Kind == CodeNodeKind.Type).Select(node => node.Key).ToList();
     // A planned key can't tell a generic type's own type parameters from type names, so the
     // members of generic types (keys with a `n arity) are left out.
@@ -110,7 +110,7 @@ public class CSharpPlanningHelpTests
     try
     {
       await File.WriteAllTextAsync(filePath, "namespace Shapes { public class Planned { public bool Pay(string reference, int amount) => true; public decimal Total { get; } } }");
-      result = await new CSharpCodeAdapter().Read(projectPath, new RecordingProgress<CodeReadProgress>());
+      result = await new CSharpCodeAdapter().Read(projectPath, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
     }
     finally
     {
@@ -155,7 +155,7 @@ public class CSharpPlanningHelpTests
     string projectPath = samples.PathOf("PlannedOverloads/PlannedOverloads.csproj");
 
     // When
-    CodeReadResult result = await new CSharpCodeAdapter().Read(projectPath, new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await new CSharpCodeAdapter().Read(projectPath, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     List<string> misses = new List<string>();

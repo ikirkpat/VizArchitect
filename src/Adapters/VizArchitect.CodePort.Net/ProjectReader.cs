@@ -12,14 +12,15 @@ internal static class ProjectReader
   /// Everything the adapter reports about a loaded project, telling <paramref name="progress"/>
   /// each stage and member as it goes.
   /// </summary>
-  public static CodeReadResult Read(LoadedProject loaded, IProgress<CodeReadProgress> progress)
+  /// <exception cref="OperationCanceledException"><paramref name="cancel"/> was set while reading.</exception>
+  public static CodeReadResult Read(LoadedProject loaded, IProgress<CodeReadProgress> progress, CancellationToken cancel)
   {
     Compilation compilation = loaded.Compilation!;
     Project project = loaded.Project!;
     IReadOnlyList<INamedTypeSymbol> shownTypes = SymbolReader.ShownTypesOf(compilation).ToList();
     TargetResolver targets = new TargetResolver(compilation, project);
     int memberTotal = shownTypes.Sum(type => SymbolReader.ShownMembersOf(type).Count());
-    ReadProgress readProgress = new ReadProgress(progress, memberTotal);
+    ReadProgress readProgress = new ReadProgress(progress, memberTotal, cancel);
 
     readProgress.StartStage(GenerationStage.ReadingMembers);
     IReadOnlyList<CodeNodeInfo> nodes = SymbolReader.Read(compilation, project.FilePath!, readProgress);

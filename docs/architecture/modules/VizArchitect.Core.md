@@ -233,18 +233,32 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `MoveBuildUnitsChange`, which moves build units to another component in the actual state), with `GenerateCodeChange`'s inputs
   (`ReadOutcome`, `PlannedBuildUnit`) and helpers (`PackageMerge`, `CodeFileRefs`).
 - **`Generating/`** — reading build units' code through language adapters. `CodeGeneration`
-  runs one generation (or a Refresh All): `GenerationRun` reads the requested build units, then
-  every build unit their code uses that has never been generated, each at most once, adding missing
-  ones with `BuildUnitNaming`, and applies the whole run as one `GenerateCodeChange`. A linked
+  runs one generation (or a Refresh All) with a generation limit (the caller's, or
+  `IGenerationSettings`'s): `GenerationRun` reads the requested build units, then every build unit
+  their code uses that has never been generated, each at most once, adding missing ones with
+  `BuildUnitNaming`, and applies the whole run as one `GenerateCodeChange`. It queues the requested
+  build units in order and starts each read through `ReadPool`, which runs at most the limit at
+  once through the `ICodeReads` port. `GenerationRun` keeps its reads by adapter and full path, so
+  each project is read, counted and given a `Finished` report once. It maps finished reads in queue order (`ReadInQueueOrder`), never in the order
+  they finish, so planned build units, chained ones and the package merge (`RunPackages`) come out
+  as they would reading one after another. When a read reports `ProjectsFound`, `OnProjectsFound`
+  starts, right away, the reads the ownership rule below would chain. Nothing waits on another
+  read, so loops finish. If the run throws, `ReadPool.CancelAll` cancels every read still going
+  through the adapters' `CancellationToken`, and `WhenIdle` waits for them to stop.
+  `TaskCodeReads`, the `ICodeReads` implementation, runs each read on `Task.Run` and turns an
+  exception into that build unit's problem. A linked
   project is matched to an existing or planned build unit by comparing `ProjectOf` of the reported
   path (by the reading adapter) with `ProjectOf` of each build unit's code path (by its own
   adapter, or the path itself when it has none). `ReadMapping`
-  turns an adapter's result into Core's nodes and links, and `RunPackages` merges a run's packages.
+  turns an adapter's result into Core's nodes and links (one per pair, through a set), and
+  `RunPackages` merges a run's packages.
   It uses every `ICodeAdapter` (from `VizArchitect.CodePort`) registered in DI and never a specific
   one. `GenerationRun` hands each adapter read a `BuildUnitProgress`, which adds the build unit's
-  name, its number and the run's total right then (read, plus the one being read, plus queued; it
-  rises when a build unit is added), and passes every report straight on to the caller's
-  `IProgress<GenerationProgressDto>`. `CodeLocationPaths.Inside(codeLocation, fullPath)` turns a full path into one inside the code
+  name, the read's number in the run, and `RunCounts`' done and total right then (the total rises
+  when a build unit is added), passes every report on to the caller's
+  `IProgress<GenerationProgressDto>` under the run's report lock (`RunCounts.ReportLock`), one at a
+  time whichever read made it, and sends a `Finished` report when the read ends.
+  `CodeLocationPaths.Inside(codeLocation, fullPath)` turns a full path into one inside the code
   location, shared by `GenerationRun` and `ReadMapping`.
 - **`CodeMaps/`** — working out what one code level of the map shows (and, for the System level,
   `CodeScope.ForSystem`: a box per component and every code link between two components' build
@@ -370,6 +384,10 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `IRecentPlans` / `JsonRecentPlans` keep the recent plans list (the plan files outside a plans
   folder each system used last on this machine) in `recent-plans.json`, noted by `OpenSystem` and
   `SystemSessions`.
+  `IGenerationSettings` / `JsonGenerationSettings` keep this machine's generation limit
+  (`buildUnitsAtOnce`, read with `BuildUnitsAtOnce()`, a `Task<int>`) in `generation.json`; a
+  missing file or a value that isn't a whole number of 1 or more gives 5. Read only; no screen
+  writes it yet. `FixedGenerationSettings` always gives the number it's made with.
 
 Front ends work through `VizArchitect.Core.Api`, which `ApiAdapters/` implements over
 `SystemSessions` and `OpenSystem`. `AddVizArchitectCore` picks the store and settings
@@ -644,7 +662,11 @@ services.AddSingleton<ISystemSessions, SystemSessionsApi>();
 (`<app-data>/VizArchitect/code-locations.json`), and an open system watches its folder.
 `JsonCodeEditorSettings` takes `CodeEditorSettingsFilePathInUse()`; neither app sets
 `CodeEditorSettingsFilePath`, so it's `code-editor.json` in the same folder; `JsonRecentPlans` takes
-`RecentPlansFilePathInUse()` the same way (`recent-plans.json`). `AddVizArchitectCore`
+`RecentPlansFilePathInUse()` the same way (`recent-plans.json`). `JsonGenerationSettings` takes
+`GenerationSettingsFilePathInUse()` (`generation.json` beside the code location settings file);
+`AddVizArchitectCore` registers `IGenerationSettings` and `ICodeReads` (`TaskCodeReads` over every
+registered adapter), and `SystemSessionsApi` builds each `OpenSystemApi`'s `CodeGeneration` from
+them. `AddVizArchitectCore`
 also registers `IMachineSettings` (`MachineSettingsApi`). `AddVizArchitectCore` throws `ArgumentException` if
 the path or `NoteAuthorFinder` isn't set.
 
@@ -779,7 +801,9 @@ on `Systems/SoftwareSystem.cs`). The XML doc comments and user-facing messages a
   `ServiceCollectionExtensionsTests.cs`), and `AddVizArchitectCore`'s settings file wiring in
   `tests/Core/VizArchitect.Core.IntegrationTests/ApiAdapters/`.
 - `CodeGeneration` is unit tested with `FakeCodeAdapter` (`tests/Core/VizArchitect.Core.Tests/Fakes/`),
-  which hands back scripted `CodeReadResult`s per path. `CodeMapBuilder` is unit tested in
+  which hands back scripted `CodeReadResult`s per path. Generation tests also use an in-memory `ICodeReads`
+  (`ControllableCodeReads`), which can finish reads in any order, to prove results don't depend
+  on the order reads finish. `CodeMapBuilder` is unit tested in
   `CodeMaps/`, with `ConnectionTraceTests` and `ReachedItemsTests` beside it, and `CodeSpotFinder` in `CodeSpots/`. Code and package files are integration tested in `Storage/`.
 - `Flows/` is unit tested in `tests/Core/VizArchitect.Core.Tests/Flows/` (`MethodFlowBuilderTests`,
   `ClassBoxRunsTests`, `FlowUsesTests`), and flows on the system in `Systems/` (`FlowStepTests`,

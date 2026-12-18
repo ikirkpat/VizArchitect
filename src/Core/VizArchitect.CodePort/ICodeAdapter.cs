@@ -22,14 +22,17 @@ public interface ICodeAdapter
 
   /// <summary>
   /// Reads the project at this full path. Never throws for code that can't be read: the result's
-  /// <see cref="CodeReadResult.Problem"/> says why instead, written for the user.
+  /// <see cref="CodeReadResult.Problem"/> says why instead, written for the user. Core may read
+  /// several projects at once, so an adapter keeps no state between reads.
   /// </summary>
   /// <param name="projectFilePath">The full path of the project file to read.</param>
   /// <param name="progress">
   /// Told each stage as it starts and each member as it's reached, on the thread the read runs on,
   /// in order.
   /// </param>
-  Task<CodeReadResult> Read(string projectFilePath, IProgress<CodeReadProgress> progress);
+  /// <param name="cancel">Set when the read is no longer wanted; the read then stops early.</param>
+  /// <exception cref="OperationCanceledException"><paramref name="cancel"/> was set before the read ended.</exception>
+  Task<CodeReadResult> Read(string projectFilePath, IProgress<CodeReadProgress> progress, CancellationToken cancel);
 
   /// <summary>
   /// The path that stands for the project at this full path, for matching a linked project to a

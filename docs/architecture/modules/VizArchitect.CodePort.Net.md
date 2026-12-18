@@ -28,7 +28,9 @@ the installed .NET SDK itself (see task T002 in
   namespace. Only `CSharpCodeAdapter`, `CSharpPlanningHelp` (C# planning help: kinds, details and planned
   keys), `CSharpKindLabels` and `ServiceCollectionExtensions` are public; everything else is `internal`.
 - **Entry and loading** — `CSharpCodeAdapter` (checks the path, loads, reads), `ProjectLoader`
-  (opens the project and compiles it with `MSBuildWorkspace`) and `LoadedProject` (the project and
+  (opens the project and compiles it with `MSBuildWorkspace`, a new one per read, so several reads
+  can run at once; the `CancellationToken` goes to `OpenProjectAsync` and `GetCompilationAsync`,
+  and `ReadProgress` checks it between members) and `LoadedProject` (the project and
   compilation, or why it couldn't be loaded).
 - **Reading** — `ProjectReader` runs one read: `SymbolReader` (public and internal nodes and both parents),
   `CallFinder` ("calls" links) and `InheritanceFinder` ("inherits" and "implements" links), which
@@ -149,6 +151,8 @@ types and its namespaces).
 ## Progress follows the stages
 
 `CSharpCodeAdapter.Read` reports Loading project before it checks the path and loads.
+`ProjectLoader` reports `ProjectsFound`, from the loaded project's references, right after the
+project is opened and before it compiles.
 `ProjectReader` counts the shown members up front (every shown member of every shown type), then
 reports Reading members, Finding calls, Finding inheritance (its start only, since it goes type by
 type) and Reading method flows, each with that member total, and `SymbolReader`, `CallFinder` and

@@ -24,7 +24,7 @@ public class NoDotnetTests
     try
     {
       Environment.SetEnvironmentVariable(PathVariable, emptyFolder.FullName);
-      result = await adapter.Read(project, new RecordingProgress<CodeReadProgress>());
+      result = await adapter.Read(project, new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
     }
     finally
     {

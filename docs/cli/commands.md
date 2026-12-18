@@ -556,13 +556,16 @@ $ vizarchitect patterns list
 Reads (generates or refreshes) the build units' code through their language adapters, plus any
 build unit their code uses that was never read.
 
-- **Takes:** one or more `build-unit:<component>/<id>`, `--session`.
+- **Takes:** one or more `build-unit:<component>/<id>`, `--session`, `--parallel <n>` (read up to
+  n build units at once for this run; 1 or more; without it, this machine's setting, 5 unless
+  changed).
 - **Prints:** `{ buildUnits: [...] }`, the build units named. A build unit whose code couldn't be
   read has a `codeProblem`; that's not a failure.
 - **Logs:** while it reads, one progress line per stage of each build unit and per member to
   standard error, such as `[3/13] MiRead.Core · Reading method flows · 120/996 Service.Place`.
-  Standard output still holds only the answer.
-- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+  `[3/13]` is how many of the run's build units are done out of its total. Several build units
+  are read at once, so their lines mix. Standard output still holds only the answer.
+- **Fails with:** `usage` (also `--parallel` under 1), `folder`, `disk`, `rule`, `locked`.
 
 ```console
 $ vizarchitect code generate build-unit:orders/api
@@ -575,10 +578,10 @@ $ vizarchitect code generate build-unit:orders/api
 
 Reads every build unit that has a language adapter and a code path.
 
-- **Takes:** `--session`.
+- **Takes:** `--session`, `--parallel <n>`, as `code generate` does.
 - **Prints:** `{ buildUnits: [...] }`, every build unit.
 - **Logs:** progress lines to standard error, as `code generate` does.
-- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+- **Fails with:** `usage` (also `--parallel` under 1), `folder`, `disk`, `rule`, `locked`.
 
 ### `code kinds <owner>`
 

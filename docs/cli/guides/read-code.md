@@ -65,10 +65,15 @@ It can take a while for a big project. While it runs, it writes a progress line 
 error for each stage of each build unit and each member it reads:
 
 ```console
-[1/2] Orders API · Loading project…
-[1/2] Orders API · Reading members (42)
-[1/2] Orders API · Reading members · 1/42 OrderService.Place
+[0/2] Orders API · Loading project…
+[0/2] Orders Core · Loading project…
+[0/2] Orders API · Reading members (42)
+[0/2] Orders API · Reading members · 1/42 OrderService.Place
 ```
+
+`[0/2]` is how many of the run's build units are done out of its total. It reads several build
+units at once (5 unless this machine's setting says otherwise), so their lines mix. To read fewer
+or more at once for one run, add `--parallel <n>`, such as `--parallel 1` to read one at a time.
 
 The answer on standard output is the same as ever. To keep the log out of the way, send standard
 error elsewhere, such as `2>/dev/null`.

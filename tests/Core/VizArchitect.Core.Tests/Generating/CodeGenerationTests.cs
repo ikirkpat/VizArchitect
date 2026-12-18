@@ -16,12 +16,21 @@ public class CodeGenerationTests
 {
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
   private static readonly ItemId BillingId = ItemId.Parse("billing");
+  private static readonly ItemId ShippingId = ItemId.Parse("shipping");
+  private static readonly ItemId CoreId = ItemId.Parse("core");
   private static readonly ItemId ApiId = ItemId.Parse("api");
   private static readonly ItemId CSharpId = ItemId.Parse("csharp");
   private static readonly string CodeLocation = Path.GetFullPath("/code/shop");
   private static readonly string ApiPath = FullPath("src/Orders.Api/Orders.Api.csproj");
-  private static readonly string CorePath = FullPath("src/Orders.Core/Orders.Core.csproj");
+  private const string CoreCodePath = "src/Orders.Core/Orders.Core.csproj";
+  private static readonly string CorePath = FullPath(CoreCodePath);
+  private const string BillingCodePath = "src/Billing/Billing.csproj";
+  private const string ShippingCodePath = "src/Shipping/Shipping.csproj";
+  private static readonly string BillingPath = FullPath(BillingCodePath);
+  private static readonly string ShippingPath = FullPath(ShippingCodePath);
   private static readonly DateTimeOffset Now = new DateTimeOffset(2026, 11, 29, 12, 0, 0, TimeSpan.Zero);
+  private static readonly TimeSpan NoMoreStartWait = TimeSpan.FromMilliseconds(200);
+  private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
 
   [Fact]
   public async Task Run_ReadsTheBuildUnit_AppliesOneChange()
@@ -182,7 +191,7 @@ public class CodeGenerationTests
     // Given
     FakeCodeAdapter adapter = new FakeCodeAdapter();
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "core", "src/Orders.Core/Orders.Core.csproj");
+    AddBuildUnit(openSystem, OrdersId, CoreId, "src/Orders.Core/Orders.Core.csproj");
     adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
     adapter.Script(CorePath, Result(new[] { Type("T:Core.Store") }));
 
@@ -215,8 +224,9 @@ public class CodeGenerationTests
     // Then
     GenerationProgressDto[] expected =
     {
-      new GenerationProgressDto("Orders API", 1, 1, GenerationStage.ReadingMembers, null, 0, 1),
-      new GenerationProgressDto("Orders API", 1, 1, GenerationStage.ReadingMembers, "Service.Place", 1, 1),
+      new GenerationProgressDto("Orders API", 1, 0, 1, GenerationStage.ReadingMembers, null, 0, 1),
+      new GenerationProgressDto("Orders API", 1, 0, 1, GenerationStage.ReadingMembers, "Service.Place", 1, 1),
+      new GenerationProgressDto("Orders API", 1, 1, 1, GenerationStage.Finished, null, 0, 0),
     };
     Assert.Equal(expected, progress.Reports);
   }
@@ -227,7 +237,7 @@ public class CodeGenerationTests
     // Given
     FakeCodeAdapter adapter = new FakeCodeAdapter();
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "core", "src/Orders.Core/Orders.Core.csproj");
+    AddBuildUnit(openSystem, OrdersId, CoreId, "src/Orders.Core/Orders.Core.csproj");
     adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
     adapter.Script(CorePath, Result(new[] { Type("T:Core.Store") }));
     adapter.ScriptProgress(ApiPath, CodeReadProgress.StageStarted(GenerationStage.LoadingProject, 0));
@@ -240,10 +250,10 @@ public class CodeGenerationTests
     // Then
     GenerationProgressDto[] expected =
     {
-      new GenerationProgressDto("Orders API", 1, 1, GenerationStage.LoadingProject, null, 0, 0),
-      new GenerationProgressDto("core", 2, 2, GenerationStage.LoadingProject, null, 0, 0),
+      new GenerationProgressDto("Orders API", 1, 0, 1, GenerationStage.LoadingProject, null, 0, 0),
+      new GenerationProgressDto("core", 2, 1, 2, GenerationStage.LoadingProject, null, 0, 0),
     };
-    Assert.Equal(expected, progress.Reports);
+    Assert.Equal(expected, progress.Reports.Where(report => report.Stage != GenerationStage.Finished));
   }
 
   [Fact]
@@ -252,7 +262,7 @@ public class CodeGenerationTests
     // Given
     FakeCodeAdapter adapter = new FakeCodeAdapter();
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "core", "src/Orders.Core/Orders.Core.csproj");
+    AddBuildUnit(openSystem, OrdersId, CoreId, "src/Orders.Core/Orders.Core.csproj");
     openSystem.System.SetBuildUnitCode(OrdersId, ItemId.Parse("core"), new BuildUnitCode(Now.AddDays(-1), null, Array.Empty<CodeNode>(), Array.Empty<Integration>()));
     adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
 
@@ -270,7 +280,7 @@ public class CodeGenerationTests
     FakeCodeAdapter adapter = new FakeCodeAdapter();
     OpenSystem openSystem = OpenSystemWithApi();
     openSystem.System.AddComponent(BillingId, "Billing", null);
-    AddBuildUnit(openSystem, BillingId, "shared-core", "src/Orders.Core/Orders.Core.csproj");
+    AddBuildUnit(openSystem, BillingId, ItemId.Parse("shared-core"), "src/Orders.Core/Orders.Core.csproj");
     adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
     adapter.Script(CorePath, Result(Array.Empty<CodeNodeInfo>()));
 
@@ -290,7 +300,7 @@ public class CodeGenerationTests
     FakeCodeAdapter adapter = new FakeCodeAdapter();
     OpenSystem openSystem = OpenSystemWithApi();
     openSystem.System.AddComponent(BillingId, "Billing", null);
-    AddBuildUnit(openSystem, BillingId, "shared-ui", "web/ui/package.json");
+    AddBuildUnit(openSystem, BillingId, ItemId.Parse("shared-ui"), "web/ui/package.json");
     string uiFolder = FullPath("web/ui");
     string uiPackageFile = FullPath("web/ui/package.json");
     adapter.ScriptProject(uiPackageFile, uiFolder);
@@ -444,8 +454,8 @@ public class CodeGenerationTests
     await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, progress);
 
     // Then
-    GenerationProgressDto expected = new GenerationProgressDto("Orders.Data", 3, 3, GenerationStage.LoadingProject, null, 0, 0);
-    Assert.Equal(expected, Assert.Single(progress.Reports));
+    GenerationProgressDto dataReport = Assert.Single(progress.Reports, report => report.Stage != GenerationStage.Finished);
+    Assert.Equal(("Orders.Data", 3, 3, GenerationStage.LoadingProject), (dataReport.BuildUnitName, dataReport.BuildUnitNumber, dataReport.BuildUnitTotal, dataReport.Stage));
   }
 
   [Fact]
@@ -478,6 +488,32 @@ public class CodeGenerationTests
     Assert.Equal(ItemKind.Type, links[2].Target.Kind);
     Assert.All(links, link => Assert.Equal(IntegrationCatalog.CallsId, link.PatternId));
     Assert.Single(openSystem.System.ExternalPackages);
+  }
+
+  [Fact]
+  public async Task Run_SameLinkReadTwice_KeepsOneInTheOrderFirstRead()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    CodeKey save = CodeKey.Parse("M:Orders.Service.Save");
+    CodeKey load = CodeKey.Parse("M:Orders.Service.Load");
+    CodeKey check = CodeKey.Parse("M:Orders.Service.Check");
+    CodeLinkInfo callsLoad = new CodeLinkInfo(CodeLinkKind.Calls, save, new CodeTargetInfo(load, CodeNodeKind.Member, null, null));
+    CodeLinkInfo callsCheck = new CodeLinkInfo(CodeLinkKind.Calls, save, new CodeTargetInfo(check, CodeNodeKind.Member, null, null));
+    adapter.Script(ApiPath, new CodeReadResult(
+      new[] { Type("T:Orders.Service"), Member(save.Value, "T:Orders.Service"), Member(load.Value, "T:Orders.Service"), Member(check.Value, "T:Orders.Service") },
+      new[] { callsLoad, callsCheck, callsLoad, callsCheck, callsLoad },
+      Array.Empty<string>(),
+      Array.Empty<CodePackageInfo>(),
+      null));
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
+
+    // Then
+    IReadOnlyList<Integration> links = BuildUnitOf(openSystem, ApiId).Code!.Links;
+    Assert.Equal(new[] { load, check }, links.Select(link => link.Target.CodeKey));
   }
 
   [Fact]
@@ -584,7 +620,7 @@ public class CodeGenerationTests
     // Given
     FakeCodeAdapter adapter = new FakeCodeAdapter();
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "data", "src/Orders.Data/Orders.Data.csproj");
+    AddBuildUnit(openSystem, OrdersId, ItemId.Parse("data"), "src/Orders.Data/Orders.Data.csproj");
     string dataPath = FullPath("src/Orders.Data/Orders.Data.csproj");
     adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath, dataPath }));
     adapter.Script(CorePath, Result(Array.Empty<CodeNodeInfo>()));
@@ -646,7 +682,7 @@ public class CodeGenerationTests
     // Given
     FakeCodeAdapter adapter = new FakeCodeAdapter();
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "core", "src/Orders.Core/Orders.Core.csproj");
+    AddBuildUnit(openSystem, OrdersId, CoreId, "src/Orders.Core/Orders.Core.csproj");
     openSystem.System.AddBuildUnit(OrdersId, ItemId.Parse("docs"), "Docs", null, null, CSharpId);
     openSystem.System.AddBuildUnit(OrdersId, ItemId.Parse("scripts"), "Scripts", null, CodePath.Parse("scripts"), null);
     adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>()));
@@ -656,7 +692,7 @@ public class CodeGenerationTests
     await NewGeneration(adapter).RunAll(openSystem, new RecordingProgress<GenerationProgressDto>());
 
     // Then
-    Assert.Equal(new[] { ApiPath, CorePath }, adapter.ReadPaths);
+    Assert.Equal(new[] { ApiPath, CorePath }.Order(), adapter.ReadPaths.Order());
     Assert.Null(BuildUnitOf(openSystem, ItemId.Parse("docs")).Code);
     Assert.Null(BuildUnitOf(openSystem, ItemId.Parse("scripts")).Code);
   }
@@ -693,9 +729,444 @@ public class CodeGenerationTests
     Assert.Null(openSystem.System.LastRefreshedAt);
   }
 
+  [Fact]
+  public async Task Run_ReadsFinishOutOfOrder_GivesTheSameResultAsInOrder()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, BillingId, BillingCodePath);
+    AddBuildUnit(openSystem, OrdersId, ShippingId, ShippingCodePath);
+    string apiSharedCodePath = "src/Orders.Api/Shared/Shared.csproj";
+    string billingSharedCodePath = "src/Billing/Shared/Shared.csproj";
+    string shippingSharedCodePath = "src/Shipping/Shared/Shared.csproj";
+    string apiShared = FullPath(apiSharedCodePath);
+    string billingShared = FullPath(billingSharedCodePath);
+    string shippingShared = FullPath(shippingSharedCodePath);
+    ControllableCodeReads reads = new ControllableCodeReads();
+    reads.AnswerAtOnce(apiShared, Result(Array.Empty<CodeNodeInfo>()));
+    reads.AnswerAtOnce(billingShared, Result(Array.Empty<CodeNodeInfo>()));
+    reads.AnswerAtOnce(shippingShared, Result(Array.Empty<CodeNodeInfo>()));
+    BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, BillingId), new BuildUnitKey(OrdersId, ShippingId) };
+
+    // When
+    Task run = NewGeneration(reads).Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>());
+    await reads.WhenStarted(3);
+    reads.Finish(ShippingPath, Result(new[] { Type("T:Shipping.Box") }, projectReferences: new[] { shippingShared }));
+    reads.Finish(BillingPath, Result(new[] { Type("T:Billing.Bill") }, projectReferences: new[] { billingShared }));
+    reads.Finish(ApiPath, Result(new[] { Type("T:Orders.Service") }, projectReferences: new[] { apiShared }));
+    await run;
+
+    // Then
+    Assert.Equal(apiSharedCodePath, BuildUnitOf(openSystem, ItemId.Parse("shared")).CodePath!.Value);
+    Assert.Equal(billingSharedCodePath, BuildUnitOf(openSystem, ItemId.Parse("shared-2")).CodePath!.Value);
+    Assert.Equal(shippingSharedCodePath, BuildUnitOf(openSystem, ItemId.Parse("shared-3")).CodePath!.Value);
+    Assert.Equal("T:Billing.Bill", Assert.Single(BuildUnitOf(openSystem, BillingId).Code!.Nodes).Key.Value);
+  }
+
+  [Fact]
+  public async Task Run_ThreeRequestedWithLimitTwo_ReadsTwoAtOnce()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, BillingId, BillingCodePath);
+    AddBuildUnit(openSystem, OrdersId, ShippingId, ShippingCodePath);
+    ControllableCodeReads reads = new ControllableCodeReads();
+    BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, BillingId), new BuildUnitKey(OrdersId, ShippingId) };
+
+    // When
+    Task run = NewGeneration(reads, 2).Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>());
+    await reads.WhenStarted(2);
+    await Task.Delay(NoMoreStartWait);
+    int startedBeforeAnyEnded = reads.Started.Count;
+    await FinishEachInTurn(reads, 3);
+    await run;
+
+    // Then
+    Assert.Equal(2, startedBeforeAnyEnded);
+    Assert.Equal(2, reads.MostAtOnce);
+  }
+
+  [Fact]
+  public async Task Run_NoLimitGiven_UsesTheMachineSetting()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    List<BuildUnitKey> requested = new List<BuildUnitKey> { new BuildUnitKey(OrdersId, ApiId) };
+    for (int number = 1; number <= 5; number++)
+    {
+      AddBuildUnit(openSystem, OrdersId, UnitId(number), UnitCodePath(number));
+      requested.Add(new BuildUnitKey(OrdersId, UnitId(number)));
+    }
+
+    ControllableCodeReads reads = new ControllableCodeReads();
+
+    // When
+    Task run = NewGeneration(reads, 3).Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>());
+    await FinishEachInTurn(reads, 6);
+    await run;
+
+    // Then
+    Assert.Equal(3, reads.MostAtOnce);
+  }
+
+  [Fact]
+  public async Task Run_LimitGiven_OverridesTheMachineSetting()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, BillingId, BillingCodePath);
+    AddBuildUnit(openSystem, OrdersId, ShippingId, ShippingCodePath);
+    ControllableCodeReads reads = new ControllableCodeReads();
+    BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, BillingId), new BuildUnitKey(OrdersId, ShippingId) };
+
+    // When
+    Task run = NewGeneration(reads, 5).Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>(), 1);
+    await FinishEachInTurn(reads, 3);
+    await run;
+
+    // Then
+    Assert.Equal(1, reads.MostAtOnce);
+    Assert.Equal(new[] { ApiPath, BillingPath, ShippingPath }, reads.Started);
+  }
+
+  [Fact]
+  public async Task Run_LimitBelowOne_ThrowsArgumentOutOfRange()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    ControllableCodeReads reads = new ControllableCodeReads();
+
+    // When / Then
+    await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+      () => NewGeneration(reads).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>(), 0));
+    Assert.Empty(reads.Started);
+    Assert.False(openSystem.IsGenerating);
+  }
+
+  [Fact]
+  public async Task Run_BuildUnitWithNoCodePath_GetsItsProblemWithoutARead()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    openSystem.System.AddBuildUnit(OrdersId, ItemId.Parse("docs"), "Docs", null, null, CSharpId);
+    ControllableCodeReads reads = new ControllableCodeReads();
+    reads.AnswerAtOnce(ApiPath, Result(Array.Empty<CodeNodeInfo>()));
+    BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, ItemId.Parse("docs")) };
+
+    // When
+    await NewGeneration(reads).Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>());
+
+    // Then
+    Assert.Equal(new[] { ApiPath }, reads.Started);
+    Assert.Equal(CodeGeneration.NoCodePathProblem, BuildUnitOf(openSystem, ItemId.Parse("docs")).Code!.CodeProblem);
+  }
+
+  [Fact]
+  public async Task Run_ProjectsFoundForANeverGeneratedBuildUnit_StartsItsReadBeforeTheFinderEnds()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, CoreId, CoreCodePath);
+    ControllableCodeReads reads = new ControllableCodeReads();
+
+    // When
+    Task run = NewGeneration(reads).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
+    await reads.WhenStarted(1);
+    reads.Report(ApiPath, CodeReadProgress.ProjectsFound(new[] { CorePath }));
+    await reads.WhenStarted(2);
+    reads.Finish(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
+    reads.Finish(CorePath, Result(new[] { Type("T:Core.Store") }));
+    await run;
+
+    // Then
+    Assert.Equal(new[] { ApiPath, CorePath }, reads.Started);
+    Assert.Single(BuildUnitOf(openSystem, CoreId).Code!.Nodes);
+  }
+
+  [Fact]
+  public async Task Run_ProjectsFoundForAnAlreadyGeneratedBuildUnit_DoesNotReadIt()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, CoreId, CoreCodePath);
+    openSystem.System.SetBuildUnitCode(OrdersId, CoreId, new BuildUnitCode(Now.AddDays(-1), null, Array.Empty<CodeNode>(), Array.Empty<Integration>()));
+    ControllableCodeReads reads = new ControllableCodeReads();
+    RecordingProgress<GenerationProgressDto> progress = new RecordingProgress<GenerationProgressDto>();
+
+    // When
+    Task run = NewGeneration(reads).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, progress);
+    await reads.WhenStarted(1);
+    reads.Report(ApiPath, CodeReadProgress.ProjectsFound(new[] { CorePath }));
+    reads.Finish(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
+    await run;
+
+    // Then
+    Assert.Equal(new[] { ApiPath }, reads.Started);
+    Assert.All(progress.Reports, report => Assert.Equal(GenerationStage.Finished, report.Stage));
+  }
+
+  [Fact]
+  public async Task Run_ProjectsFoundForAProjectWithNoBuildUnit_ReadsItOnceAndPlansItAsToday()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    ControllableCodeReads reads = new ControllableCodeReads();
+
+    // When
+    Task run = NewGeneration(reads).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
+    await reads.WhenStarted(1);
+    reads.Report(ApiPath, CodeReadProgress.ProjectsFound(new[] { CorePath }));
+    await reads.WhenStarted(2);
+    reads.Finish(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
+    reads.Finish(CorePath, Result(new[] { Type("T:Core.Store") }));
+    await run;
+
+    // Then
+    Assert.Equal(new[] { ApiPath, CorePath }, reads.Started);
+    BuildUnit added = BuildUnitOf(openSystem, ItemId.Parse("orders-core"));
+    Assert.Equal("Orders.Core", added.Name);
+    Assert.Equal(OrdersId, added.ComponentId);
+    Assert.Single(added.Code!.Nodes);
+  }
+
+  [Fact]
+  public async Task Run_ReferenceLoopWithProjectsFound_ReadsEachOnceAndFinishes()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, CoreId, CoreCodePath);
+    ControllableCodeReads reads = new ControllableCodeReads();
+
+    // When
+    Task run = NewGeneration(reads, 1).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
+    await reads.WhenStarted(1);
+    reads.Report(ApiPath, CodeReadProgress.ProjectsFound(new[] { CorePath }));
+    reads.Finish(ApiPath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { CorePath }));
+    await reads.WhenStarted(2);
+    reads.Report(CorePath, CodeReadProgress.ProjectsFound(new[] { ApiPath }));
+    reads.Finish(CorePath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { ApiPath }));
+    await run.WaitAsync(Patience);
+
+    // Then
+    Assert.Equal(new[] { ApiPath, CorePath }, reads.Started);
+  }
+
+  [Fact]
+  public async Task Run_OneOfSeveralReadsHasAProblem_TheOthersAreKept()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, BillingId, BillingCodePath);
+    AddBuildUnit(openSystem, OrdersId, ShippingId, ShippingCodePath);
+    adapter.Script(ApiPath, Result(new[] { Type("T:Orders.Service") }));
+    adapter.Script(BillingPath, CodeReadResult.WithProblem("Billing is broken."));
+    adapter.Script(ShippingPath, Result(new[] { Type("T:Shipping.Box") }));
+    BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, BillingId), new BuildUnitKey(OrdersId, ShippingId) };
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>(), 3);
+
+    // Then
+    Assert.Single(BuildUnitOf(openSystem, ApiId).Code!.Nodes);
+    Assert.Equal("Billing is broken.", BuildUnitOf(openSystem, BillingId).Code!.CodeProblem);
+    Assert.Single(BuildUnitOf(openSystem, ShippingId).Code!.Nodes);
+  }
+
+  [Fact]
+  public async Task Run_ThrowsWhileReadsAreGoing_CancelsThemAndKeepsNothing()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, BillingId, BillingCodePath);
+    ControllableCodeReads reads = new ControllableCodeReads();
+    BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, BillingId) };
+
+    // When
+    Task run = NewGeneration(reads).Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>());
+    await reads.WhenStarted(2);
+    reads.Fail(ApiPath, new InvalidOperationException("Something went wrong."));
+    await Assert.ThrowsAsync<InvalidOperationException>(() => run.WaitAsync(Patience));
+
+    // Then
+    Assert.True(reads.TokenOf(BillingPath).IsCancellationRequested);
+    Assert.Empty(openSystem.PendingChanges);
+    Assert.False(openSystem.IsGenerating);
+  }
+
+  [Fact]
+  public async Task Run_Fails_WaitsForCancelledReadsToStopBeforeThrowing()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, BillingId, BillingCodePath);
+    ControllableCodeReads reads = new ControllableCodeReads();
+    reads.HoldThroughCancel(BillingPath);
+    BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, BillingId) };
+
+    // When
+    Task run = NewGeneration(reads).Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>());
+    await reads.WhenStarted(2);
+    reads.Fail(ApiPath, new InvalidOperationException("Something went wrong."));
+    await Task.Delay(NoMoreStartWait);
+    bool hasEndedBeforeBillingStopped = run.IsCompleted;
+    reads.Finish(BillingPath, Result(Array.Empty<CodeNodeInfo>()));
+    await Assert.ThrowsAsync<InvalidOperationException>(() => run.WaitAsync(Patience));
+
+    // Then
+    Assert.False(hasEndedBeforeBillingStopped);
+  }
+
+  [Fact]
+  public async Task GenerateCode_WhileAParallelRunIsReading_IsRefused()
+  {
+    // Given
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, BillingId, BillingCodePath);
+    ControllableCodeReads reads = new ControllableCodeReads();
+    CodeGeneration generation = NewGeneration(reads);
+    BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, BillingId) };
+    Task first = generation.Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>());
+    await reads.WhenStarted(2);
+
+    // When
+    DomainRuleException exception = await Assert.ThrowsAsync<DomainRuleException>(
+      () => generation.Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>()));
+    await FinishEachInTurn(reads, 2);
+    await first;
+
+    // Then
+    Assert.Equal(OpenSystem.AlreadyGeneratingReason, exception.Message);
+  }
+
+  [Fact]
+  public async Task GenerateCode_WhileReadsAreGoing_HoldsTheEditLock()
+  {
+    // Given
+    FakeEditLockStore lockStore = new FakeEditLockStore();
+    FakeClock clock = FakeClock.AtTen();
+    string folderPath = "/systems/shop";
+    OpenSystem withApi = OpenSystemWithApi();
+    withApi.System.AddBuildUnit(OrdersId, BillingId, "billing", null, CodePath.Parse(BillingCodePath), CSharpId);
+    OpenSystemPorts ports = CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings(), lockStore, clock);
+    MachineCodeLocation machine = new MachineCodeLocation(CodeLocation, null);
+    OpenSystem openSystem = new OpenSystem(withApi.System, folderPath, ports, Editor.Desktop(), machine);
+    ControllableCodeReads reads = new ControllableCodeReads();
+    BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, BillingId) };
+
+    // When
+    Task run = NewGeneration(reads).Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>());
+    await reads.WhenStarted(2);
+    EditLockRecord? whileReading = lockStore.RecordIn(folderPath);
+    await FinishEachInTurn(reads, 2);
+    await run;
+
+    // Then
+    Assert.NotNull(whileReading);
+    Assert.Equal(EditLockRecord.DesktopHolder, whileReading!.Holder);
+  }
+
+  [Fact]
+  public async Task Run_EachReport_NamesItsBuildUnitAndTheRunsDoneCount()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    AddBuildUnit(openSystem, OrdersId, BillingId, BillingCodePath);
+    adapter.Script(ApiPath, Result(Array.Empty<CodeNodeInfo>()));
+    adapter.Script(BillingPath, Result(Array.Empty<CodeNodeInfo>()));
+    adapter.ScriptProgress(ApiPath, CodeReadProgress.StageStarted(GenerationStage.ReadingMembers, 0));
+    adapter.ScriptProgress(BillingPath, CodeReadProgress.StageStarted(GenerationStage.ReadingMembers, 0));
+    RecordingProgress<GenerationProgressDto> progress = new RecordingProgress<GenerationProgressDto>();
+    BuildUnitKey[] requested = { new BuildUnitKey(OrdersId, ApiId), new BuildUnitKey(OrdersId, BillingId) };
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, requested, progress);
+
+    // Then
+    IReadOnlyList<GenerationProgressDto> reports = progress.Reports;
+    GenerationStage[] eachOwnStages = { GenerationStage.ReadingMembers, GenerationStage.Finished };
+    Assert.Equal(eachOwnStages, reports.Where(report => report.BuildUnitName == "Orders API").Select(report => report.Stage));
+    Assert.Equal(eachOwnStages, reports.Where(report => report.BuildUnitName == BillingId.Value).Select(report => report.Stage));
+    Assert.All(reports, report => Assert.Equal(2, report.BuildUnitTotal));
+    Assert.Equal(2, reports.Select(report => report.BuildUnitNumber).Distinct().Count());
+    Assert.Equal(2, reports.Max(report => report.BuildUnitsDone));
+  }
+
+  [Fact]
+  public async Task Run_AReadEnds_ReportsFinishedForThatBuildUnit()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    adapter.Script(ApiPath, CodeReadResult.WithProblem("Not restored."));
+    OpenSystem openSystem = OpenSystemWithApi();
+    RecordingProgress<GenerationProgressDto> progress = new RecordingProgress<GenerationProgressDto>();
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, progress);
+
+    // Then
+    GenerationProgressDto expected = new GenerationProgressDto("Orders API", 1, 1, 1, GenerationStage.Finished, null, 0, 0);
+    Assert.Equal(expected, Assert.Single(progress.Reports));
+  }
+
+  [Fact]
+  public async Task Run_ReportsFromParallelReads_ComeOneAtATime()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    List<BuildUnitKey> requested = new List<BuildUnitKey> { new BuildUnitKey(OrdersId, ApiId) };
+    List<string> paths = new List<string> { ApiPath };
+    for (int number = 1; number <= 2; number++)
+    {
+      string codePath = UnitCodePath(number);
+      AddBuildUnit(openSystem, OrdersId, UnitId(number), codePath);
+      requested.Add(new BuildUnitKey(OrdersId, UnitId(number)));
+      paths.Add(FullPath(codePath));
+    }
+
+    CodeReadProgress[] manyMembers = Enumerable.Range(1, 30)
+      .Select(member => CodeReadProgress.MemberReached(GenerationStage.ReadingMembers, $"Type.Member{member}", member, 30))
+      .ToArray();
+
+    foreach (string path in paths)
+    {
+      adapter.Script(path, Result(Array.Empty<CodeNodeInfo>()));
+      adapter.ScriptProgress(path, manyMembers);
+    }
+
+    OverlapCheckingProgress progress = new OverlapCheckingProgress();
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, requested, progress, 3);
+
+    // Then
+    Assert.False(progress.HasOverlapped);
+  }
+
+  private static CodeGeneration NewGeneration(ICodeReads reads, int buildUnitsAtOnce = JsonGenerationSettings.DefaultBuildUnitsAtOnce)
+  {
+    ICodeAdapter[] adapters = new ICodeAdapter[] { new FakeCodeAdapter() };
+    FixedGenerationSettings settings = new FixedGenerationSettings(buildUnitsAtOnce);
+    return new CodeGeneration(adapters, reads, settings, () => Now);
+  }
+
+  // Finishes each read, with nothing in it, in the order they start, waiting for each to start.
+  private static async Task FinishEachInTurn(ControllableCodeReads reads, int count)
+  {
+    for (int finished = 0; finished < count; finished++)
+    {
+      await reads.WhenStarted(finished + 1);
+      reads.Finish(reads.Started[finished], Result(Array.Empty<CodeNodeInfo>()));
+    }
+  }
+
   private static CodeGeneration NewGeneration(FakeCodeAdapter adapter)
   {
-    return new CodeGeneration(new ICodeAdapter[] { adapter }, () => Now);
+    ICodeAdapter[] adapters = new ICodeAdapter[] { adapter };
+    TaskCodeReads reads = new TaskCodeReads(adapters);
+    return new CodeGeneration(adapters, reads, new FixedGenerationSettings(), () => Now);
   }
 
   [Fact]
@@ -734,15 +1205,20 @@ public class CodeGenerationTests
     return openSystem;
   }
 
-  private static void AddBuildUnit(OpenSystem openSystem, ItemId componentId, string id, string codePath)
+  private static void AddBuildUnit(OpenSystem openSystem, ItemId componentId, ItemId id, string codePath)
   {
-    openSystem.System.AddBuildUnit(componentId, ItemId.Parse(id), id, null, CodePath.Parse(codePath), CSharpId);
+    CodePath path = CodePath.Parse(codePath);
+    openSystem.System.AddBuildUnit(componentId, id, id.Value, null, path, CSharpId);
   }
 
   private static BuildUnit BuildUnitOf(OpenSystem openSystem, ItemId id)
   {
     return openSystem.System.Components.SelectMany(component => component.BuildUnits).Single(buildUnit => buildUnit.Id == id);
   }
+
+  private static ItemId UnitId(int number) => ItemId.Parse($"unit-{number}");
+
+  private static string UnitCodePath(int number) => $"src/Unit{number}/Unit{number}.csproj";
 
   private static string FullPath(string codePath)
   {
@@ -776,5 +1252,29 @@ public class CodeGenerationTests
       projectReferences ?? Array.Empty<string>(),
       Array.Empty<CodePackageInfo>(),
       null);
+  }
+}
+
+/// <summary>
+/// Notes whether a report ever came in while another was still being handled, holding each one
+/// briefly so overlapping reports would meet.
+/// </summary>
+internal sealed class OverlapCheckingProgress : IProgress<GenerationProgressDto>
+{
+  private int handling;
+
+  /// <summary>Whether two reports were ever handled at the same time.</summary>
+  public bool HasOverlapped { get; private set; }
+
+  /// <inheritdoc />
+  public void Report(GenerationProgressDto value)
+  {
+    if (Interlocked.Increment(ref handling) > 1)
+    {
+      HasOverlapped = true;
+    }
+
+    Thread.Sleep(1);
+    Interlocked.Decrement(ref handling);
   }
 }

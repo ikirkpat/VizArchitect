@@ -2,7 +2,9 @@ using VizArchitect.CodePort;
 using VizArchitect.Core.Api;
 using VizArchitect.Core.ApiAdapters;
 using VizArchitect.Core.Editing;
+using VizArchitect.Core.Generating;
 using VizArchitect.Core.Planning;
+using VizArchitect.Core.Settings;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Tests.Fakes;
@@ -177,7 +179,7 @@ public class SystemSessionsApiTests
     store.PutSystem(folderPath, new SoftwareSystem(ItemId.Parse("shop"), "Shop", null));
     lockStore.Put(folderPath, new EditLockRecord(EditLockRecord.SessionHolder, "session-1", "build-box", clock.Now, clock.Now));
     SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings(), lockStore, clock), FrontEnd.CommandLine);
-    SystemSessionsApi api = new SystemSessionsApi(sessions, Array.Empty<ICodeAdapter>(), new FakeDiskProbe(), new PlanningHelpFinder(Array.Empty<ICodePlanningHelp>()));
+    SystemSessionsApi api = ApiOver(sessions);
 
     // When
     IOpenSystem openSystem = await api.Open(systemFilePath, "session-1");
@@ -193,6 +195,18 @@ public class SystemSessionsApiTests
   {
     OpenSystemPorts ports = CorePorts.With(store, new FakeCodeLocationSettings(), recentPlans: recentPlans);
     SystemSessions sessions = new SystemSessions(ports, FrontEnd.Desktop);
-    return new SystemSessionsApi(sessions, Array.Empty<ICodeAdapter>(), new FakeDiskProbe(), new PlanningHelpFinder(Array.Empty<ICodePlanningHelp>()));
+    return ApiOver(sessions);
+  }
+
+  // The API over these sessions, with no language adapters or planning help.
+  private static SystemSessionsApi ApiOver(SystemSessions sessions)
+  {
+    ICodeAdapter[] noAdapters = Array.Empty<ICodeAdapter>();
+    ICodePlanningHelp[] noPlanningHelp = Array.Empty<ICodePlanningHelp>();
+    FakeDiskProbe diskProbe = new FakeDiskProbe();
+    PlanningHelpFinder planningHelp = new PlanningHelpFinder(noPlanningHelp);
+    TaskCodeReads reads = new TaskCodeReads(noAdapters);
+    FixedGenerationSettings generationSettings = new FixedGenerationSettings();
+    return new SystemSessionsApi(sessions, noAdapters, diskProbe, planningHelp, reads, generationSettings);
   }
 }

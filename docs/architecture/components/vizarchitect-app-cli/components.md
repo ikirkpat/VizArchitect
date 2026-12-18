@@ -39,7 +39,7 @@ reads its arguments, makes a `CommandCall` with `CliOptions.CallFrom`, and hands
 | `ComponentCommands`, `ExternalSystemCommands` | `list`, `add`, `edit`, `remove`, `revert` |
 | `BuildUnitCommands` | `build-unit list`, `add`, `edit`, `remove`, `move` (with or without `--plan`, through `MoveBuildUnits`), `revert` |
 | `LinkCommands` | `link list`, `targets`, `add`, `remove`, `revert` |
-| `CodeCommands` | `code generate`, `refresh-all`, `kinds`, `add`, `edit`, `move`, `remove`, `revert` |
+| `CodeCommands` | `code generate`, `refresh-all` (both take `--parallel <n>`, `OptionNames.Parallel`, refused under 1), `kinds`, `add`, `edit`, `move`, `remove`, `revert` |
 | `PackageCommands` | `package add`, `edit`, `remove`, `revert` |
 | `FlowCommands` | `flow show` (`--platform-libraries`, `--diffs-only`, `--grouping`), `add` (`--kind`, `--uses`, `--step-text`, `--name`, `--parent`, `--branch`, `--after`), `edit` (`--uses`, `--step-text`, `--name`), `move` (`--parent`, `--branch`, `--after`), `remove`, `revert`: a member box, then (but for `show` and `add`) a step key |
 | `PackageGroupCommands` | `package-group list`, `show`, `add`, `edit`, `remove`, `revert`, `join`, `leave`: lists, shows, makes, changes and ungroups package groups, and moves packages in and out of them |
@@ -162,7 +162,9 @@ with its `NoteOutput`s (each with an `AuthorOutput`) for `comment show`; the wri
 Code generation's `IProgress<GenerationProgressDto>` for `code generate` and `code refresh-all`:
 writes each report as one line to the command's log (standard error), such as
 `[3/13] MiRead.Core · Reading method flows · 120/996 Service.Place`, a stage start as
-`[3/13] MiRead.Core · Reading members (996)`, and a stage with no members without a count.
+`[3/13] MiRead.Core · Reading members (996)`, and a stage with no members without a count. The
+numbers are the run's done and total build units (`[done/total]`). A `Finished` report writes no
+line, and lines from build units read at once mix.
 
 ### `AnswerWriter`
 

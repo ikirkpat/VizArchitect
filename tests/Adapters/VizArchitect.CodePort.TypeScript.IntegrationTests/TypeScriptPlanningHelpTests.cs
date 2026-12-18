@@ -61,7 +61,7 @@ public class TypeScriptPlanningHelpTests
   {
     // Given
     TypeScriptPlanningHelp help = new TypeScriptPlanningHelp();
-    CodeReadResult result = await new TypeScriptCodeAdapter().Read(samples.PathOf(sample), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await new TypeScriptCodeAdapter().Read(samples.PathOf(sample), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
     IEnumerable<CodeNodeInfo> planned = result.Nodes.Where(node => node.Kind is CodeNodeKind.Type or CodeNodeKind.Member);
 
     foreach (CodeNodeInfo node in planned)

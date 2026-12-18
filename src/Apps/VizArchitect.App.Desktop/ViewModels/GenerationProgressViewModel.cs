@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using VizArchitect.App.Desktop.Text;
@@ -7,29 +8,20 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.App.Desktop.ViewModels;
 
 /// <summary>
-/// The loading screen's lines while code generates: the build unit and how far through the run it
-/// is, the stage, and the member reached. Core reports on its own thread, often far faster than the
-/// screen draws, so only the latest report is kept, and at most one update waits on the UI thread at
-/// a time.
+/// The loading screen while code generates: how many of the run's build units are done, and a line
+/// for each build unit being read right now. Core reports from several reads at once, often far
+/// faster than the screen draws, so reports are gathered and at most one update waits on the UI
+/// thread at a time, applying every report since the last.
 /// </summary>
 public sealed partial class GenerationProgressViewModel : ObservableObject, IProgress<GenerationProgressDto>
 {
   private readonly SynchronizationContext? uiContext;
-  private readonly object latestLock = new object();
-  private GenerationProgressDto? latest;
+  private readonly object waitingLock = new object();
+  private readonly List<GenerationProgressDto> waiting = new List<GenerationProgressDto>();
   private bool isUpdateWaiting;
 
   [ObservableProperty]
-  private string buildUnitText = "";
-
-  [ObservableProperty]
-  private string stageText = "";
-
-  [ObservableProperty]
-  private string memberText = "";
-
-  [ObservableProperty]
-  private bool hasMember;
+  private string overallText = "";
 
   /// <summary>
   /// Creates the loading screen's progress.
@@ -40,15 +32,18 @@ public sealed partial class GenerationProgressViewModel : ObservableObject, IPro
     this.uiContext = uiContext;
   }
 
+  /// <summary>A line per build unit being read, in the order their reads started.</summary>
+  public ObservableCollection<BuildUnitProgressLineViewModel> Lines { get; } = new ObservableCollection<BuildUnitProgressLineViewModel>();
+
   /// <summary>
-  /// Keeps this report as the latest and has the UI thread show it, unless an update is already
-  /// waiting there, which will show it instead. Safe from any thread.
+  /// Keeps this report for the UI thread to show, posting an update there unless one is already
+  /// waiting, which will show it too. Safe from any thread.
   /// </summary>
   public void Report(GenerationProgressDto value)
   {
-    lock (latestLock)
+    lock (waitingLock)
     {
-      latest = value;
+      waiting.Add(value);
       if (isUpdateWaiting)
       {
         return;
@@ -59,88 +54,69 @@ public sealed partial class GenerationProgressViewModel : ObservableObject, IPro
 
     if (uiContext is null)
     {
-      ShowLatest();
+      ShowWaiting();
       return;
     }
 
-    uiContext.Post(_ => ShowLatest(), null);
+    uiContext.Post(_ => ShowWaiting(), null);
   }
 
   /// <summary>
-  /// Empties every line and forgets the latest report, so a waiting update shows nothing. Call it
-  /// on the UI thread.
+  /// Removes every line and the overall text, and forgets reports not shown yet, so a waiting update
+  /// shows nothing. Call it on the UI thread.
   /// </summary>
   public void Clear()
   {
-    lock (latestLock)
+    lock (waitingLock)
     {
-      latest = null;
+      waiting.Clear();
     }
 
-    BuildUnitText = "";
-    StageText = "";
-    MemberText = "";
-    HasMember = false;
+    Lines.Clear();
+    OverallText = "";
   }
 
-  private void ShowLatest()
+  private void ShowWaiting()
   {
-    GenerationProgressDto? report;
-    lock (latestLock)
+    List<GenerationProgressDto> reports;
+    lock (waitingLock)
     {
-      report = latest;
+      reports = waiting.ToList();
+      waiting.Clear();
       isUpdateWaiting = false;
     }
 
-    if (report is null)
+    foreach (GenerationProgressDto report in reports)
     {
+      Show(report);
+    }
+  }
+
+  private void Show(GenerationProgressDto report)
+  {
+    OverallText = string.Format(
+      CultureInfo.CurrentCulture,
+      MapText.GenerationDoneFormat,
+      report.BuildUnitsDone,
+      report.BuildUnitTotal);
+
+    BuildUnitProgressLineViewModel? line = Lines.FirstOrDefault(candidate => candidate.ReadNumber == report.BuildUnitNumber);
+    if (report.Stage == GenerationStage.Finished)
+    {
+      if (line is not null)
+      {
+        Lines.Remove(line);
+      }
+
       return;
     }
 
-    BuildUnitText = string.Format(
-      CultureInfo.CurrentCulture,
-      MapText.GenerationBuildUnitFormat,
-      report.BuildUnitName,
-      report.BuildUnitNumber,
-      report.BuildUnitTotal);
-
-    HasMember = report.MemberName is not null;
-    StageText = StageLineOf(report);
-    MemberText = report.MemberName ?? "";
-  }
-
-  private static string StageLineOf(GenerationProgressDto report)
-  {
-    string stage = StageNameOf(report.Stage);
-    if (report.MemberName is null)
+    if (line is null)
     {
-      return stage;
+      line = new BuildUnitProgressLineViewModel(report.BuildUnitNumber);
+      Lines.Add(line);
     }
 
-    return string.Format(
-      CultureInfo.CurrentCulture,
-      MapText.GenerationMemberCountFormat,
-      stage,
-      report.MemberNumber,
-      report.MemberTotal);
-  }
-
-  private static string StageNameOf(GenerationStage stage)
-  {
-    switch (stage)
-    {
-      case GenerationStage.LoadingProject:
-        return MapText.LoadingProjectStage;
-      case GenerationStage.ReadingMembers:
-        return MapText.ReadingMembersStage;
-      case GenerationStage.FindingCalls:
-        return MapText.FindingCallsStage;
-      case GenerationStage.FindingInheritance:
-        return MapText.FindingInheritanceStage;
-      case GenerationStage.ReadingMethodFlows:
-        return MapText.ReadingMethodFlowsStage;
-      default:
-        throw new ArgumentOutOfRangeException(nameof(stage), stage, null);
-    }
+    line.Show(report);
   }
 }

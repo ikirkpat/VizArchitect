@@ -88,8 +88,11 @@ or null, for every code box and owner top; it changes nothing. `CodeMapFor`,
 the last write. Writes are safe from any thread too: they run one at a time, and a write that
 returns `Task` runs on a background thread. Front ends should make every write off their UI
 thread. `GenerateCode` and `RefreshAllCode` take an `IProgress<GenerationProgressDto>` and report
-every stage start and every member to it on the run's background thread, in order; the caller's
-`IProgress` decides the thread it's handled on.
+every stage start and every member to it on the run's background threads, one report at a time;
+the caller's `IProgress` decides the thread it's handled on. Both take an optional
+`buildUnitsAtOnce` (`GenerationLimit.Minimum`, 1, or more; null uses this machine's setting). Reports come from several build
+units at once: each names its build unit and the read's number in the run (`BuildUnitNumber`), with
+the run's `BuildUnitsDone` and `BuildUnitTotal`. A `Finished` report ends a build unit's read.
 
 A read can carry screen-only flags that change what it returns, not what it is:
 `CodeMapRequest.DiffsOnly` and `MethodFlowRequest.DiffsOnly` leave out boxes outside a plan's

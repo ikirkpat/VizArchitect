@@ -119,10 +119,11 @@ internal sealed class ReadMapping
   {
     Dictionary<CodeKey, CodeNodeKind> kinds = nodes.ToDictionary(node => node.Key, node => node.Kind);
     List<Integration> mapped = new List<Integration>();
+    HashSet<Integration> seen = new HashSet<Integration>();
     foreach (CodeLinkInfo link in links)
     {
       Integration? integration = LinkOf(link, kinds);
-      if (integration is not null && !mapped.Contains(integration))
+      if (integration is not null && seen.Add(integration))
       {
         mapped.Add(integration);
       }

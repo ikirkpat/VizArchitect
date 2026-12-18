@@ -178,7 +178,11 @@ helper's steps are put in line where it's called, once per path (`helperInliner.
 
 ## Progress follows the stages
 
-`TypeScriptCodeAdapter.Read` reports Loading project before it starts the reader. The reader counts
+`TypeScriptCodeAdapter.Read` reports Loading project before it starts the reader. Before Reading
+members, the reader writes a `{"projects": […]}` line (from `projectReader.ts`, through
+`output.ts`) with the linked projects it knows so far, which the adapter reports as
+`ProjectsFound`. A cancelled read kills `node`, and several reads can run at once, each with its
+own `node`. The reader counts
 the shown members, then reports Reading members, Finding calls, Finding inheritance (its start
 only) and Reading method flows, each with that total, and each shown member as it's reached, by
 its `Owner.member` name.

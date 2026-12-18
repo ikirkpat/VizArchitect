@@ -604,6 +604,13 @@ public static class CliText
   /// <summary>Describes <c>--shared</c>.</summary>
   public const string SharedOption = "Share it with the system, relative to its folder.";
 
+  /// <summary>Describes <c>code generate --parallel</c> and <c>code refresh-all --parallel</c>.</summary>
+  public const string ParallelOption =
+    "How many build units to read at the same time for this run: a whole number of 1 or more. Left out, this machine's setting is used.";
+
+  /// <summary>Why <c>--parallel</c> was refused.</summary>
+  public const string ParallelBelowOneReason = "--parallel needs a whole number of 1 or more.";
+
   /// <summary>Why <c>code-location set</c> needs exactly one of its two options.</summary>
   public const string MachineOrSharedReason = "Give exactly one of --machine or --shared.";
 
@@ -1337,7 +1344,7 @@ public static class CliText
   /// <summary>Describes a listed thread's <c>lastReplyBy</c> field.</summary>
   public const string ThreadLastReplyByField = "Who wrote the last reply; left out with none.";
 
-  /// <summary>A progress log line for a stage with no member total: {0} the build unit's number, {1} the run's total, {2} its name, {3} the stage.</summary>
+  /// <summary>A progress log line for a stage with no member total: {0} how many of the run's build units are done, {1} the run's total, {2} the name of the build unit being read, {3} the stage.</summary>
   public const string ProgressStageLineFormat = "[{0}/{1}] {2} · {3}";
 
   /// <summary>A progress log line for a stage that goes member by member, as it starts: as <see cref="ProgressStageLineFormat"/>, then {4} the stage's member total.</summary>

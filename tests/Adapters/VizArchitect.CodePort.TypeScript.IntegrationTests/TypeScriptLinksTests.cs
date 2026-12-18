@@ -20,7 +20,7 @@ public class TypeScriptLinksTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Calls"), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf("Calls"), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     IReadOnlyList<CodeLinkInfo> links = LinksFrom(result, CodeLinkKind.Calls, "member:src/service.ts#loadStudents()");
@@ -37,7 +37,7 @@ public class TypeScriptLinksTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Calls"), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf("Calls"), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     IReadOnlyList<CodeLinkInfo> links = LinksFrom(result, CodeLinkKind.Calls, "member:src/App.tsx#App()");
@@ -52,7 +52,7 @@ public class TypeScriptLinksTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Calls"), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf("Calls"), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     IReadOnlyList<CodeLinkInfo> links = LinksFrom(result, CodeLinkKind.Calls, "member:src/service.ts#saveAll()");
@@ -68,7 +68,7 @@ public class TypeScriptLinksTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Calls"), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf("Calls"), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     Assert.Equal(
@@ -89,7 +89,7 @@ public class TypeScriptLinksTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Packages"), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf("Packages"), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     CodePackageInfo clsx = Assert.Single(result.Packages, package => package.Name == "clsx");
@@ -115,7 +115,7 @@ public class TypeScriptLinksTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Packages"), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf("Packages"), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     CodePackageInfo ecmaScript = Assert.Single(result.Packages, package => package.Name == "ECMAScript");
@@ -139,7 +139,7 @@ public class TypeScriptLinksTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Workspace/apps/web"), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf("Workspace/apps/web"), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     string[] expected =
@@ -158,7 +158,7 @@ public class TypeScriptLinksTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf("Workspace/apps/web"), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf("Workspace/apps/web"), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     IEnumerable<CodeTargetInfo> targets = LinksFrom(result, CodeLinkKind.Calls, "member:src/main.ts#start()").Select(link => link.Target);

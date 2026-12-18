@@ -8,7 +8,8 @@ namespace VizArchitect.CodePort.TypeScript;
 /// Runs the Node reader (<c>typescript-reader/reader.js</c>, beside the app) on one project with the
 /// <c>node</c> found on <c>PATH</c>, passing its progress on as it comes and handing back what it
 /// found. Never throws for a read that goes wrong: Node not starting, the reader's own problem, a
-/// crash or output it can't take all become the result's problem, written for the user.
+/// crash or output it can't take all become the result's problem, written for the user. A cancelled
+/// read stops the reader and throws <see cref="OperationCanceledException"/>.
 /// </summary>
 internal sealed class NodeReader
 {
@@ -19,8 +20,10 @@ internal sealed class NodeReader
   private const string BadOutputFormat = "The reader's output couldn't be read: {0}";
 
   /// <summary>Reads the project at this path, reporting each progress line to this progress.</summary>
-  public async Task<CodeReadResult> Run(string projectPath, IProgress<CodeReadProgress> progress)
+  /// <exception cref="OperationCanceledException"><paramref name="cancel"/> was set before the read ended.</exception>
+  public async Task<CodeReadResult> Run(string projectPath, IProgress<CodeReadProgress> progress, CancellationToken cancel)
   {
+    cancel.ThrowIfCancellationRequested();
     Process? process = Start(projectPath);
     if (process is null)
     {
@@ -29,11 +32,13 @@ internal sealed class NodeReader
 
     using (process)
     {
+      using CancellationTokenRegistration whenCancelled = cancel.Register(() => Stop(process));
       Task<string> errors = process.StandardError.ReadToEndAsync();
       ReaderOutput output = new ReaderOutput(progress);
       string? badOutput = await TakeEveryLine(process, output);
       await process.WaitForExitAsync();
       string errorText = await errors;
+      cancel.ThrowIfCancellationRequested();
 
       string? reason = FailureOf(output, badOutput, process.ExitCode, errorText);
       if (reason is not null)
@@ -62,6 +67,18 @@ internal sealed class NodeReader
     catch (Win32Exception)
     {
       return null;
+    }
+  }
+
+  // Stops the reader and anything it started; it may already have ended.
+  private static void Stop(Process process)
+  {
+    try
+    {
+      process.Kill(true);
+    }
+    catch (InvalidOperationException)
+    {
     }
   }
 

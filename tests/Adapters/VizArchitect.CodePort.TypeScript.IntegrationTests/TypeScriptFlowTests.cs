@@ -24,7 +24,7 @@ public class TypeScriptFlowTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     IReadOnlyList<string> withFlows = result.Flows!.Select(flow => flow.Member.Value).ToList();
@@ -45,7 +45,7 @@ public class TypeScriptFlowTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     Assert.Equal(
@@ -100,7 +100,7 @@ public class TypeScriptFlowTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     Assert.Equal(
@@ -144,7 +144,7 @@ public class TypeScriptFlowTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     Assert.Equal(
@@ -167,7 +167,7 @@ public class TypeScriptFlowTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     IReadOnlyList<string> outline = OutlineOf(result, "member:src/List.tsx#List({ items: string[]; loading: boolean; error: string })");
@@ -182,7 +182,7 @@ public class TypeScriptFlowTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     IReadOnlyList<string> outline = OutlineOf(result, "member:src/List.tsx#List({ items: string[]; loading: boolean; error: string })");
@@ -206,7 +206,7 @@ public class TypeScriptFlowTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     Assert.Equal(new[] { "loop item of items", "  use " + Save }, OutlineOf(result, "member:src/blocks.ts#arrayLoops(string[])"));
@@ -221,7 +221,7 @@ public class TypeScriptFlowTests
     TypeScriptCodeAdapter adapter = new TypeScriptCodeAdapter();
 
     // When
-    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>());
+    CodeReadResult result = await adapter.Read(samples.PathOf(FlowsProject), new RecordingProgress<CodeReadProgress>(), CancellationToken.None);
 
     // Then
     Assert.Equal(new[] { "use " + Save, "use " + Save }, OutlineOf(result, "member:src/blocks.ts#usesHelperTwice()"));

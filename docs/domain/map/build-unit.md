@@ -67,10 +67,15 @@ the build unit" in the request, and the item its right-click menu calls **Edit C
 - If its code can't be found, nothing is generated, and contents from before are kept and marked
   "code not found".
 - When generating finds that the code uses another build unit that hasn't been generated, that one
-  is generated first. One that doesn't exist is reused by code path if it exists elsewhere in the
+  is added to the run. One that doesn't exist is reused by code path if it exists elsewhere in the
   system, or else added to the same component with its details filled in, a number added to a
   taken ID or name.
 - Each build unit is generated at most once per run.
+- A run reads up to this machine's generation limit of build units at the same time (5 unless
+  changed in the machine's settings, or by the command-line option for one run). The result is the
+  same as reading them one after another.
+- If reading a build unit fails unexpectedly, it gets a code problem and keeps its contents from
+  before, and the run carries on.
 - A build unit added or generated along the way is marked new until the system is closed.
 - The nodes inside the scope being viewed are drawn a slightly darker blue; another owned build
   unit shown on its map, and nodes from elsewhere in the same build unit shown at its edge, are
