@@ -30,6 +30,7 @@ public class CodeGenerationTests
   private static readonly string ShippingPath = FullPath(ShippingCodePath);
   private static readonly DateTimeOffset Now = new DateTimeOffset(2026, 11, 29, 12, 0, 0, TimeSpan.Zero);
   private static readonly TimeSpan NoMoreStartWait = TimeSpan.FromMilliseconds(200);
+  private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
 
   [Fact]
   public async Task Run_ReadsTheBuildUnit_AppliesOneChange()
@@ -941,7 +942,7 @@ public class CodeGenerationTests
     await reads.WhenStarted(2);
     reads.Report(CorePath, CodeReadProgress.ProjectsFound(new[] { ApiPath }));
     reads.Finish(CorePath, Result(Array.Empty<CodeNodeInfo>(), projectReferences: new[] { ApiPath }));
-    await run.WaitAsync(TimeSpan.FromSeconds(5));
+    await run.WaitAsync(Patience);
 
     // Then
     Assert.Equal(new[] { ApiPath, CorePath }, reads.Started);
@@ -982,7 +983,7 @@ public class CodeGenerationTests
     Task run = NewGeneration(reads).Run(openSystem, requested, new RecordingProgress<GenerationProgressDto>());
     await reads.WhenStarted(2);
     reads.Fail(ApiPath, new InvalidOperationException("Something went wrong."));
-    await Assert.ThrowsAsync<InvalidOperationException>(() => run.WaitAsync(TimeSpan.FromSeconds(5)));
+    await Assert.ThrowsAsync<InvalidOperationException>(() => run.WaitAsync(Patience));
 
     // Then
     Assert.True(reads.TokenOf(BillingPath).IsCancellationRequested);
@@ -1007,7 +1008,7 @@ public class CodeGenerationTests
     await Task.Delay(NoMoreStartWait);
     bool hasEndedBeforeBillingStopped = run.IsCompleted;
     reads.Finish(BillingPath, Result(Array.Empty<CodeNodeInfo>()));
-    await Assert.ThrowsAsync<InvalidOperationException>(() => run.WaitAsync(TimeSpan.FromSeconds(5)));
+    await Assert.ThrowsAsync<InvalidOperationException>(() => run.WaitAsync(Patience));
 
     // Then
     Assert.False(hasEndedBeforeBillingStopped);
