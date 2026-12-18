@@ -61,17 +61,19 @@ public static class ServiceCollectionExtensions
     string generationSettingsFilePath = options.GenerationSettingsFilePathInUse();
     JsonGenerationSettings generationSettings = new JsonGenerationSettings(generationSettingsFilePath);
     services.AddSingleton<IGenerationSettings>(generationSettings);
-    services.AddSingleton<ICodeReads>(provider =>
-    {
-      List<ICodeAdapter> adapters = provider.GetServices<ICodeAdapter>().ToList();
-      return new TaskCodeReads(adapters);
-    });
+    services.AddSingleton<ICodeReads>(provider => CodeReadsFrom(provider));
     string? settingsFolderPath = Path.GetDirectoryName(options.CodeLocationSettingsFilePath);
     services.AddSingleton(provider => PortsFrom(provider, settingsFolderPath));
     services.AddSingleton(provider => SessionsFrom(provider, frontEnd));
     services.AddSingleton(provider => new PlanningHelpFinder(provider.GetServices<ICodePlanningHelp>()));
     services.AddSingleton<ISystemSessions, SystemSessionsApi>();
     return services;
+  }
+
+  private static TaskCodeReads CodeReadsFrom(IServiceProvider provider)
+  {
+    List<ICodeAdapter> adapters = provider.GetServices<ICodeAdapter>().ToList();
+    return new TaskCodeReads(adapters);
   }
 
   private static OpenSystemPorts PortsFrom(IServiceProvider provider, string? settingsFolderPath)
