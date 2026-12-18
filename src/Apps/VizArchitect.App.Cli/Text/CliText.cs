@@ -606,7 +606,7 @@ public static class CliText
 
   /// <summary>Describes <c>code generate --parallel</c> and <c>code refresh-all --parallel</c>.</summary>
   public const string ParallelOption =
-    "How many build units to read at the same time for this run: a whole number of 1 or more. Left out, this machine's setting is used (5 unless changed).";
+    "How many build units to read at the same time for this run: a whole number of 1 or more. Left out, this machine's setting is used.";
 
   /// <summary>Why <c>--parallel</c> was refused.</summary>
   public const string ParallelBelowOneReason = "--parallel needs a whole number of 1 or more.";
