@@ -483,6 +483,32 @@ public class CodeGenerationTests
   }
 
   [Fact]
+  public async Task Run_SameLinkReadTwice_KeepsOneInTheOrderFirstRead()
+  {
+    // Given
+    FakeCodeAdapter adapter = new FakeCodeAdapter();
+    OpenSystem openSystem = OpenSystemWithApi();
+    CodeKey save = CodeKey.Parse("M:Orders.Service.Save");
+    CodeKey load = CodeKey.Parse("M:Orders.Service.Load");
+    CodeKey check = CodeKey.Parse("M:Orders.Service.Check");
+    CodeLinkInfo callsLoad = new CodeLinkInfo(CodeLinkKind.Calls, save, new CodeTargetInfo(load, CodeNodeKind.Member, null, null));
+    CodeLinkInfo callsCheck = new CodeLinkInfo(CodeLinkKind.Calls, save, new CodeTargetInfo(check, CodeNodeKind.Member, null, null));
+    adapter.Script(ApiPath, new CodeReadResult(
+      new[] { Type("T:Orders.Service"), Member(save.Value, "T:Orders.Service"), Member(load.Value, "T:Orders.Service"), Member(check.Value, "T:Orders.Service") },
+      new[] { callsLoad, callsCheck, callsLoad, callsCheck, callsLoad },
+      Array.Empty<string>(),
+      Array.Empty<CodePackageInfo>(),
+      null));
+
+    // When
+    await NewGeneration(adapter).Run(openSystem, new[] { new BuildUnitKey(OrdersId, ApiId) }, new RecordingProgress<GenerationProgressDto>());
+
+    // Then
+    IReadOnlyList<Integration> links = BuildUnitOf(openSystem, ApiId).Code!.Links;
+    Assert.Equal(new[] { load, check }, links.Select(link => link.Target.CodeKey));
+  }
+
+  [Fact]
   public async Task Run_ReadWithFlows_PutsEachFlowOnItsMemberNode()
   {
     // Given

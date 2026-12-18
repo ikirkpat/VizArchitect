@@ -486,7 +486,19 @@ The next session runs on another computer, and only git carries over. What it ne
   the desktop app, on a Refresh All of MiRead, the loading screen stayed on "Generating code… /
   19 of 19 build units done", with no build unit lines left, for about a minute before the run
   ended. It did end. The user asked only for a note for now, to look at and fix when work picks
-  back up. Not looked into yet. What's known and what isn't:
+  back up.
+  - **Found and fixed (2026-12-18):** it was mapping MiRead.Tests' links. `ReadMapping.Links`
+    dropped duplicate links with `List.Contains`, which compares each new link against every
+    link kept so far. MiRead.Tests reads 98,075 links, so that one step took about 168 s. The
+    code had been on `main` since spec 007; before this refactor it was hidden behind "build
+    unit N of 19". Mapping holds the run's lock, so in a one-at-a-time run the next read (MiAdminConsole.Shared)
+    also waited on it, which looked like a 163 s project load. The fix keeps a `HashSet` next to
+    the list: same links, same order. Guarded by
+    `CodeGenerationTests.Run_SameLinkReadTwice_KeepsOneInTheOrderFirstRead` and timed by
+    `GenerationTimingTests.Generate_OfMiReadsTestProject_TakesSixtySecondsAtMost` (228 s before,
+    46 s after). The wait after the last read is now 0.6 s in Core. Not yet checked in the
+    desktop app itself.
+  - The notes below were written before it was found:
   - **Fact:** the desktop app doesn't write to disk when a run ends. It keeps the result as unsaved
     work until File → Save. Only the CLI saves straight away. So in the desktop, the wait isn't
     saving to disk, though the CLI may have its own wait there. The user's idea is that saving
@@ -504,7 +516,7 @@ The next session runs on another computer, and only git carries over. What it ne
     spent after the reads doesn't shrink however many reads run at once.
 - **Re-running `/mich-implement`.** The first session's run is paused, and its tracker state
   stays behind on the first computer. A new run starts tracking from this file: its open tasks
-  are T083–T087.
+  are T084–T087.
 
 - [x] T081 [P] Thread-safety check (integration): `CSharpCodeAdapterTests.Read_TwoProjectsAtOnce_GiveTheSameResultsAsOneAtATime`
   (two sample projects read with `Task.WhenAll` on one `CSharpCodeAdapter`, compared to reading them
@@ -513,7 +525,7 @@ The next session runs on another computer, and only git carries over. What it ne
 - [x] T082 [P] Same for TypeScript: `TypeScriptCodeAdapterTests.Read_TwoProjectsAtOnce_GiveTheSameResultsAsOneAtATime`.
   - Note: passed the first time and on 3 more runs, so it's a guard test. No shared state was
     found.
-- [ ] T083 RED (performance): `GenerationTimingTests.RefreshAllMiRead_FiveAtOnce_IsFasterThanOneAtATime`
+- [x] T083 RED (performance): `GenerationTimingTests.RefreshAll_OfMiReadFiveAtOnce_IsFasterThanOneAtATime`
   in `tests/Core/VizArchitect.Core.PerformanceTests/GenerationTimingTests.cs` (times
   `RefreshAllCode(progress, 1)` against `RefreshAllCode(progress, 5)` on the MiRead copy; five at
   once must be faster, and still within today's 90 s target). Fails before A2 (no parameter). Run it
@@ -527,6 +539,15 @@ The next session runs on another computer, and only git carries over. What it ne
        time, so reading others alongside it helps little. A per-read timing run (start, loaded,
        end for each build unit) was started and stopped unfinished at the pause.
     2. Whether 90 s still fits this machine and sample. Other jobs were running at the time.
+  - Done (2026-12-18, second computer, `MIREAD_SOURCE=~/Projects/OAISD/MiRead`). Both open
+    questions are answered: the small gain came from one slow mapping step that runs after the
+    reads (see the hang note above), not from the reads. With that fixed:
+    - On the 14-unit `sample_systems/MiRead`: five at once 14.9 s, one at a time 56.3 s. The test
+      passes.
+    - On the 19-unit system at `~/Projects/OAISD/MiRead/docs/architecture/vizarchitect_system`
+      (the one the first computer used, copied in as `sample_systems/MiRead` for the run only):
+      five at once 40.8 s, one at a time 105.5 s. Five at once is within the 90 s target; one at
+      a time isn't. Five at once is now limited by MiRead.Tests' own read (about 40 s).
 - [ ] T084 [P] Docs: apply every change in [architecture/doc-changes.md](architecture/doc-changes.md)
   to `docs/architecture/` (services.md, service-level-diagram.md, modules: Core, Core.Api, CodePort,
   CodePort.Net, CodePort.TypeScript, and both apps' components.md).
