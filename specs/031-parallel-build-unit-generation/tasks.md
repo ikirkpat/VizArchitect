@@ -557,9 +557,16 @@ The next session runs on another computer, and only git carries over. What it ne
 - [x] T086 [P] Docs: CLI reference: `--parallel <n>` and the `[done/total]` log in
   `docs/cli/commands.md` (the `code generate` and `code refresh-all` entries) and the progress log
   note in `docs/cli/guides/read-code.md`, as the CLI conventions require.
-- [ ] T087 Run the full suite: `dotnet test VizArchitect.sln`. Everything passes. Then run the
+- [x] T087 Run the full suite: `dotnet test VizArchitect.sln`. Everything passes. Then run the
   `mich-revise-code-style` skill on the branch's changes, and re-run the full suite if it changed
   anything.
+  - Note (2026-12-18): full suite passed (3,055 tests, TypeScript integration tests included on
+    this computer). `mich-revise-code-style` ran three rounds on `5624024..HEAD`: 5, 4 and 4
+    findings, all resolved, one commit each (`46e76fa`..`7745c38`). Among them: `ReadPool` no
+    longer keeps its own read-once map (`GenerationRun` does), `GenerationLimit.Minimum` (new, in
+    Core.Api) names the lowest limit, and `GenerationRun.WouldChain` holds the chaining check.
+    The full suite passed again after (3,054 tests; the `ReadPool` read-once test went with its
+    map).
 
 ---
 
@@ -622,6 +629,10 @@ Setup (T001) → Foundational (T002–T005)
 Test suites: every suite used has a **When to use** section; none is missing or `TBD`.
 
 ## Completion checks
+
+Re-checked 2026-12-18, after T083's fix (a test-first timing test and a guard unit test for
+`ReadMapping.Links`, noted under T083) and the code style rounds (noted under T087). All still
+hold.
 
 - [x] C1 every action with a flow chart has a phase. (start-and-read → A2, read-one-build-unit → A1,
   use-another-build-unit → A3, failures → A4, guard-runs → A5, show-progress → A6,
