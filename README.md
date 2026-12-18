@@ -62,3 +62,7 @@ There are 2 applications to interact with a system's visualization:
 An example of reviewing a change set:
 
 ![Review Plan](docs/examples/review-plan.png)
+
+## Contributing
+
+See [DEPENDENCIES.md](DEPENDENCIES.md) for what you need to build and release VizArchitect.

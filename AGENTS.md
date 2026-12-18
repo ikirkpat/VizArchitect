@@ -47,3 +47,7 @@ them to set the style, organization, and layout of the code.
 ## Atlassian Integration
 
 Use the twg skills to interract with Atlassian as that will save on token usage.
+
+## Dependencies
+
+In order to build and release the app, ensure you have the dependencies in [DEPENDENCIES.md](DEPENDENCIES.md) installed on your machine.
