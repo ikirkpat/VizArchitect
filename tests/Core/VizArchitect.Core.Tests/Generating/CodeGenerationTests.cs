@@ -17,11 +17,13 @@ public class CodeGenerationTests
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
   private static readonly ItemId BillingId = ItemId.Parse("billing");
   private static readonly ItemId ShippingId = ItemId.Parse("shipping");
+  private static readonly ItemId CoreId = ItemId.Parse("core");
   private static readonly ItemId ApiId = ItemId.Parse("api");
   private static readonly ItemId CSharpId = ItemId.Parse("csharp");
   private static readonly string CodeLocation = Path.GetFullPath("/code/shop");
   private static readonly string ApiPath = FullPath("src/Orders.Api/Orders.Api.csproj");
-  private static readonly string CorePath = FullPath("src/Orders.Core/Orders.Core.csproj");
+  private const string CoreCodePath = "src/Orders.Core/Orders.Core.csproj";
+  private static readonly string CorePath = FullPath(CoreCodePath);
   private const string BillingCodePath = "src/Billing/Billing.csproj";
   private const string ShippingCodePath = "src/Shipping/Shipping.csproj";
   private static readonly string BillingPath = FullPath(BillingCodePath);
@@ -788,7 +790,7 @@ public class CodeGenerationTests
     List<BuildUnitKey> requested = new List<BuildUnitKey> { new BuildUnitKey(OrdersId, ApiId) };
     for (int number = 1; number <= 5; number++)
     {
-      AddBuildUnit(openSystem, OrdersId, $"unit-{number}", $"src/Unit{number}/Unit{number}.csproj");
+      AddBuildUnit(openSystem, OrdersId, $"unit-{number}", UnitCodePath(number));
       requested.Add(new BuildUnitKey(OrdersId, ItemId.Parse($"unit-{number}")));
     }
 
@@ -860,7 +862,7 @@ public class CodeGenerationTests
   {
     // Given
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "core", "src/Orders.Core/Orders.Core.csproj");
+    AddBuildUnit(openSystem, OrdersId, "core", CoreCodePath);
     ControllableCodeReads reads = new ControllableCodeReads();
 
     // When
@@ -874,7 +876,7 @@ public class CodeGenerationTests
 
     // Then
     Assert.Equal(new[] { ApiPath, CorePath }, reads.Started);
-    Assert.Single(BuildUnitOf(openSystem, ItemId.Parse("core")).Code!.Nodes);
+    Assert.Single(BuildUnitOf(openSystem, CoreId).Code!.Nodes);
   }
 
   [Fact]
@@ -882,8 +884,8 @@ public class CodeGenerationTests
   {
     // Given
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "core", "src/Orders.Core/Orders.Core.csproj");
-    openSystem.System.SetBuildUnitCode(OrdersId, ItemId.Parse("core"), new BuildUnitCode(Now.AddDays(-1), null, Array.Empty<CodeNode>(), Array.Empty<Integration>()));
+    AddBuildUnit(openSystem, OrdersId, "core", CoreCodePath);
+    openSystem.System.SetBuildUnitCode(OrdersId, CoreId, new BuildUnitCode(Now.AddDays(-1), null, Array.Empty<CodeNode>(), Array.Empty<Integration>()));
     ControllableCodeReads reads = new ControllableCodeReads();
     RecordingProgress<GenerationProgressDto> progress = new RecordingProgress<GenerationProgressDto>();
 
@@ -928,7 +930,7 @@ public class CodeGenerationTests
   {
     // Given
     OpenSystem openSystem = OpenSystemWithApi();
-    AddBuildUnit(openSystem, OrdersId, "core", "src/Orders.Core/Orders.Core.csproj");
+    AddBuildUnit(openSystem, OrdersId, "core", CoreCodePath);
     ControllableCodeReads reads = new ControllableCodeReads();
 
     // When
@@ -1114,9 +1116,10 @@ public class CodeGenerationTests
     List<string> paths = new List<string> { ApiPath };
     for (int number = 1; number <= 2; number++)
     {
-      AddBuildUnit(openSystem, OrdersId, $"unit-{number}", $"src/Unit{number}/Unit{number}.csproj");
+      string codePath = UnitCodePath(number);
+      AddBuildUnit(openSystem, OrdersId, $"unit-{number}", codePath);
       requested.Add(new BuildUnitKey(OrdersId, ItemId.Parse($"unit-{number}")));
-      paths.Add(FullPath($"src/Unit{number}/Unit{number}.csproj"));
+      paths.Add(FullPath(codePath));
     }
 
     CodeReadProgress[] manyMembers = Enumerable.Range(1, 30)
@@ -1206,6 +1209,8 @@ public class CodeGenerationTests
   {
     return openSystem.System.Components.SelectMany(component => component.BuildUnits).Single(buildUnit => buildUnit.Id == id);
   }
+
+  private static string UnitCodePath(int number) => $"src/Unit{number}/Unit{number}.csproj";
 
   private static string FullPath(string codePath)
   {
