@@ -455,6 +455,7 @@ Pure refactors: no behavior changes, so no RED tasks. Each ends with a suite run
   - *Changed while building:* The drag state is split into small methods (`TryDetach`, `EndDrag`, `Spots`, `StartSliding`, `OnSlideTick`, `GrabInWindow`). 908 desktop unit tests and 316 UI tests pass.
 - [x] T155 [A15] Manual check (no automated suite fits): run the app on Linux X11 and Wayland and on Windows if available; reorder, detach, move a secondary by its only tab, join another window at each half, and try to detach the primary's last tab. Note what differs on Wayland in the PR.
   - *Changed while building:* **Not done by me: needs a person at the mouse.** This machine runs X11 (`DISPLAY=:1`), but a real drag can't be driven from here. Still to check by hand: reorder; detach; move a secondary by its only tab; join another window at each half; try to detach the primary's last tab. Expect Wayland not to let the app place windows (`Window.Position` is ignored there), so a detached window may not follow the pointer.
+  - *Done (2026-12-22):* the developer verified this by hand.
 
 ## Final phase: Polish
 
@@ -547,6 +548,6 @@ Re-run after `/mich-implement` (2026-12-14), against the task list as built.
   `SystemMapViewModel.TakeIn` (T148) and `PlanChangesViewModel.IsHidden`'s `ShownWidth` (T138).
 - C4: some RED tests were written after their GREEN code, so they never showed RED (T123, T135,
   T153). They're noted as such in those tasks; each covers behavior that now passes.
-- T155 is a manual check that still needs a person at the mouse, on X11 and Wayland.
+- T155 is a manual check; the developer verified it by hand (2026-12-22).
 
 **Fixed while checking:** None.
