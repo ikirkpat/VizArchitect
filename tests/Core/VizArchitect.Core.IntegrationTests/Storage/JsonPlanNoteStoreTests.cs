@@ -111,7 +111,7 @@ public class JsonPlanNoteStoreTests
     await store.Update(planFile, threads => threads.Start(OnOrders, "Why?", Ian, Ten));
 
     // Then
-    SoftwareSystem loaded = await folderStore.Load(temp.Path);
+    SoftwareSystem loaded = await folderStore.Load(temp.Places);
     Plan plan = Assert.Single(loaded.Plans);
     Assert.Equal("Add payments", plan.Title);
     Assert.Equal("Take card payments", plan.Description);
@@ -125,7 +125,7 @@ public class JsonPlanNoteStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     system.AddPlan(PlanId, "Add payments", "Take card payments", Array.Empty<string>(), Ten);
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
     return temp.PathOf(Path.Combine("plans", "add-payments.vap"));
   }
 }

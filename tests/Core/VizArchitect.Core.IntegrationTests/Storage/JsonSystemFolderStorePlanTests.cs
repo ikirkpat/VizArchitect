@@ -27,8 +27,8 @@ public class JsonSystemFolderStorePlanTests
     system.AddPlan(PlanId, "Add payments", "Take card payments", links, StartedAt);
 
     // When
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Assert.True(File.Exists(temp.PathOf(PlanFile)));
@@ -50,18 +50,18 @@ public class JsonSystemFolderStorePlanTests
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     system.AddPlan(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt);
     ItemRef[] planItems = { ItemRef.TheSystem, ItemRef.ForPlan(Place) };
-    await store.Save(system, temp.Path, planItems, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, planItems, Array.Empty<ItemRef>());
     JsonPlanNoteStore notes = new JsonPlanNoteStore();
     await notes.Update(temp.PathOf(PlanFile), threads => threads.Start(OnShop, "Why?", Ian, StartedAt));
     system.EditPlan(Place, PlanId, "Take payments", null, Array.Empty<string>(), StartedAt, Place);
 
     // When
-    await store.Save(system, temp.Path, planItems, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, planItems, Array.Empty<ItemRef>());
 
     // Then
     PlanThreads kept = await notes.ThreadsIn(temp.PathOf(PlanFile));
     Assert.Equal("Why?", Assert.Single(kept.All).Comment.Text);
-    Assert.Equal("Take payments", Assert.Single((await store.Load(temp.Path)).Plans).Title);
+    Assert.Equal("Take payments", Assert.Single((await store.Load(temp.Places)).Plans).Title);
   }
 
   [Fact]
@@ -72,7 +72,7 @@ public class JsonSystemFolderStorePlanTests
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     system.AddPlan(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt);
     ItemRef[] planItems = { ItemRef.TheSystem, ItemRef.ForPlan(Place) };
-    await new JsonSystemFolderStore().Save(system, temp.Path, planItems, Array.Empty<ItemRef>());
+    await new JsonSystemFolderStore().Save(system, temp.Places, planItems, Array.Empty<ItemRef>());
     JsonPlanNoteStore notes = new JsonPlanNoteStore();
     bool hasWritten = false;
     async Task AnotherAppWrites()
@@ -89,7 +89,7 @@ public class JsonSystemFolderStorePlanTests
     JsonSystemFolderStore store = new JsonSystemFolderStore(new PlanFileRetry(AnotherAppWrites));
 
     // When
-    await store.Save(system, temp.Path, planItems, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, planItems, Array.Empty<ItemRef>());
 
     // Then
     PlanThreads kept = await notes.ThreadsIn(temp.PathOf(PlanFile));
@@ -106,7 +106,7 @@ public class JsonSystemFolderStorePlanTests
     system.AddPlan(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt);
 
     // When
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
 
     // Then
     SavedPlanFile planFile = await store.PlanFileOf(temp.PathOf(PlanFile));
@@ -123,11 +123,11 @@ public class JsonSystemFolderStorePlanTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     system.AddPlan(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt);
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
     system.EditDetails(ItemId.Parse("web-shop"), "Web shop", null);
 
     // When
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
 
     // Then
     SavedPlanFile planFile = await store.PlanFileOf(temp.PathOf(PlanFile));
@@ -140,6 +140,7 @@ public class JsonSystemFolderStorePlanTests
     // Given
     using TempFolder temp = new TempFolder();
     string systemFolder = temp.PathOf("shop");
+    SystemPlaces systemPlaces = SystemPlaces.Shared(systemFolder);
     string planFile = temp.PathOf(Path.Combine("archive", "2026", "payments.vap"));
     JsonSystemFolderStore store = new JsonSystemFolderStore();
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
@@ -147,7 +148,7 @@ public class JsonSystemFolderStorePlanTests
     system.AddPlan(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, place);
 
     // When
-    await store.Save(system, systemFolder, new[] { ItemRef.TheSystem, ItemRef.ForPlan(place) }, Array.Empty<ItemRef>());
+    await store.Save(system, systemPlaces, new[] { ItemRef.TheSystem, ItemRef.ForPlan(place) }, Array.Empty<ItemRef>());
 
     // Then
     Assert.Contains("\"systemFile\": \"../../shop/shop.vas\"", File.ReadAllText(planFile));
@@ -163,13 +164,14 @@ public class JsonSystemFolderStorePlanTests
     string planFile = Path.Combine(otherPlans, "add-payments.vap");
     File.WriteAllText(planFile, PlanJson("add-payments").Replace("\"id\"", "\"systemFile\": \"../old-shop.vas\", \"id\""));
     string systemFolder = temp.PathOf("shop");
+    SystemPlaces systemPlaces = SystemPlaces.Shared(systemFolder);
     JsonSystemFolderStore store = new JsonSystemFolderStore();
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     PlanPlace place = PlanPlace.AtFile(planFile);
     system.AddPlan(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, place);
 
     // When
-    await store.Save(system, systemFolder, new[] { ItemRef.TheSystem, ItemRef.ForPlan(place) }, Array.Empty<ItemRef>());
+    await store.Save(system, systemPlaces, new[] { ItemRef.TheSystem, ItemRef.ForPlan(place) }, Array.Empty<ItemRef>());
 
     // Then
     Assert.Contains("\"systemFile\": \"../../shop/shop.vas\"", File.ReadAllText(planFile));
@@ -181,16 +183,17 @@ public class JsonSystemFolderStorePlanTests
     // Given
     using TempFolder temp = new TempFolder();
     string systemFolder = temp.PathOf("shop");
+    SystemPlaces systemPlaces = SystemPlaces.Shared(systemFolder);
     string planFile = temp.PathOf(Path.Combine("archive", "payments.vap"));
     JsonSystemFolderStore store = new JsonSystemFolderStore();
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     PlanPlace place = PlanPlace.AtFile(planFile);
     system.AddPlan(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt, place);
-    await store.Save(system, systemFolder, new[] { ItemRef.TheSystem, ItemRef.ForPlan(place) }, Array.Empty<ItemRef>());
+    await store.Save(system, systemPlaces, new[] { ItemRef.TheSystem, ItemRef.ForPlan(place) }, Array.Empty<ItemRef>());
     system.EditDetails(ItemId.Parse("web-shop"), "Web shop", null);
 
     // When
-    await store.Save(system, systemFolder, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    await store.Save(system, systemPlaces, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
 
     // Then
     SavedPlanFile saved = await store.PlanFileOf(planFile);
@@ -203,10 +206,11 @@ public class JsonSystemFolderStorePlanTests
     // Given
     using TempFolder temp = new TempFolder();
     string systemFolder = temp.PathOf("shop");
+    SystemPlaces systemPlaces = SystemPlaces.Shared(systemFolder);
     JsonSystemFolderStore store = new JsonSystemFolderStore();
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     system.AddPlan(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt);
-    await store.Save(system, systemFolder, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
+    await store.Save(system, systemPlaces, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
     string copy = temp.PathOf(Path.Combine("archive", "2026", "payments.vap"));
 
     // When
@@ -223,10 +227,11 @@ public class JsonSystemFolderStorePlanTests
     // Given
     using TempFolder temp = new TempFolder();
     string systemFolder = temp.PathOf("shop");
+    SystemPlaces systemPlaces = SystemPlaces.Shared(systemFolder);
     JsonSystemFolderStore store = new JsonSystemFolderStore();
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     system.AddPlan(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt);
-    await store.Save(system, systemFolder, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
+    await store.Save(system, systemPlaces, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
     string copy = temp.PathOf("payments.vap");
     File.WriteAllText(copy, "{}");
 
@@ -244,10 +249,11 @@ public class JsonSystemFolderStorePlanTests
     // Given
     using TempFolder temp = new TempFolder();
     string systemFolder = temp.PathOf("shop");
+    SystemPlaces systemPlaces = SystemPlaces.Shared(systemFolder);
     JsonSystemFolderStore store = new JsonSystemFolderStore();
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     system.AddPlan(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt);
-    await store.Save(system, systemFolder, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
+    await store.Save(system, systemPlaces, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
     string copy = temp.PathOf("payments.vap");
     File.WriteAllText(copy, "{}");
 
@@ -265,6 +271,7 @@ public class JsonSystemFolderStorePlanTests
     // Given
     using TempFolder temp = new TempFolder();
     string systemFolder = temp.PathOf("shop");
+    SystemPlaces systemPlaces = SystemPlaces.Shared(systemFolder);
     JsonSystemFolderStore store = new JsonSystemFolderStore();
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     ItemId refundsId = ItemId.Parse("refunds");
@@ -272,7 +279,7 @@ public class JsonSystemFolderStorePlanTests
     system.AddPlan(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt);
     system.AddPlan(refundsId, "Refunds", null, Array.Empty<string>(), StartedAt, refunds);
     ItemRef[] written = new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place), ItemRef.ForPlan(refunds) };
-    await store.Save(system, systemFolder, written, Array.Empty<ItemRef>());
+    await store.Save(system, systemPlaces, written, Array.Empty<ItemRef>());
     string plansFolder = Path.Combine(systemFolder, PlanPlace.PlansFolderName);
 
     // When
@@ -351,7 +358,7 @@ public class JsonSystemFolderStorePlanTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Assert.Empty(loaded.Plans);
@@ -368,7 +375,7 @@ public class JsonSystemFolderStorePlanTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Plan plan = Assert.Single(loaded.Plans);
@@ -387,7 +394,7 @@ public class JsonSystemFolderStorePlanTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    SystemFolderException exception = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+    SystemFolderException exception = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Places));
 
     // Then
     Assert.Contains("add-payments.vap", exception.Message);
@@ -401,11 +408,11 @@ public class JsonSystemFolderStorePlanTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     system.AddPlan(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt);
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
     system.RemovePlan(Place);
 
     // When
-    await store.Save(system, temp.Path, Array.Empty<ItemRef>(), new[] { ItemRef.ForPlan(Place) });
+    await store.Save(system, temp.Places, Array.Empty<ItemRef>(), new[] { ItemRef.ForPlan(Place) });
 
     // Then
     Assert.False(File.Exists(temp.PathOf(PlanFile)));
@@ -417,17 +424,18 @@ public class JsonSystemFolderStorePlanTests
     // Given
     using TempFolder temp = new TempFolder();
     string systemFolder = temp.PathOf("shop");
+    SystemPlaces systemPlaces = SystemPlaces.Shared(systemFolder);
     PlanPlace elsewhere = PlanPlace.AtFile(temp.PathOf(Path.Combine("archive", "add-payments.vap")));
     JsonSystemFolderStore store = new JsonSystemFolderStore();
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     system.AddPlan(PlanId, "Add payments", null, Array.Empty<string>(), StartedAt);
     system.AddPlan(PlanId, "Add payments, archived", null, Array.Empty<string>(), StartedAt, elsewhere);
     ItemRef[] written = new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place), ItemRef.ForPlan(elsewhere) };
-    await store.Save(system, systemFolder, written, Array.Empty<ItemRef>());
+    await store.Save(system, systemPlaces, written, Array.Empty<ItemRef>());
     system.RemovePlan(elsewhere);
 
     // When
-    await store.Save(system, systemFolder, Array.Empty<ItemRef>(), new[] { ItemRef.ForPlan(elsewhere) });
+    await store.Save(system, systemPlaces, Array.Empty<ItemRef>(), new[] { ItemRef.ForPlan(elsewhere) });
 
     // Then
     Assert.False(File.Exists(elsewhere.FilePath));
@@ -460,8 +468,8 @@ public class JsonSystemFolderStorePlanTests
     system.SetPlanEntries(Place, entries, StartedAt);
 
     // When
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     IReadOnlyList<PlanEntry> loadedEntries = Assert.Single(loaded.Plans).Entries;
@@ -504,8 +512,8 @@ public class JsonSystemFolderStorePlanTests
     system.SetPlanEntries(Place, entries, StartedAt);
 
     // When
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     IReadOnlyList<PlanEntry> loadedEntries = Assert.Single(loaded.Plans).Entries;
@@ -536,8 +544,8 @@ public class JsonSystemFolderStorePlanTests
     system.SetPlanEntries(Place, new[] { step }, StartedAt);
 
     // When
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     PlanEntry loadedStep = Assert.Single(Assert.Single(loaded.Plans).Entries);
@@ -563,8 +571,8 @@ public class JsonSystemFolderStorePlanTests
     system.SetPlanEntries(Place, entries, StartedAt);
 
     // When
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     IReadOnlyList<PlanEntry> loadedEntries = Assert.Single(loaded.Plans).Entries;
@@ -592,7 +600,7 @@ public class JsonSystemFolderStorePlanTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     PlanEntry entry = Assert.Single(Assert.Single(loaded.Plans).Entries);

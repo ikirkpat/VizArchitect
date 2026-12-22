@@ -14,6 +14,7 @@ public sealed class FakeSystemFolderStore : ISystemFolderStore
 {
   private readonly List<SaveCall> saveCalls = new List<SaveCall>();
   private readonly Dictionary<string, SoftwareSystem> systemsByFolder = new Dictionary<string, SoftwareSystem>();
+  private readonly Dictionary<string, string> systemFileNamesByFolder = new Dictionary<string, string>();
   private readonly Queue<FolderCheck> folderCheckAnswers = new Queue<FolderCheck>();
   private readonly Queue<FolderStamp> stamps = new Queue<FolderStamp>();
   private FolderStamp lastStamp = FolderStamp.Empty;
@@ -63,7 +64,11 @@ public sealed class FakeSystemFolderStore : ISystemFolderStore
   /// <summary>
   /// Makes <see cref="Load"/> return this system for this folder.
   /// </summary>
-  public void PutSystem(string folderPath, SoftwareSystem system) => systemsByFolder[folderPath] = system;
+  public void PutSystem(string folderPath, SoftwareSystem system)
+  {
+    systemsByFolder[folderPath] = system;
+    systemFileNamesByFolder[folderPath] = system.Id.Value + SystemFileFormat.Extension;
+  }
 
   /// <summary>
   /// What <see cref="PlanFileOf"/> gives for each plan file path, set by a test.
@@ -147,7 +152,8 @@ public sealed class FakeSystemFolderStore : ISystemFolderStore
   }
 
   /// <summary>
-  /// The system file of the system put in this folder: <c>&lt;folder&gt;/&lt;system-id&gt;.vas</c>.
+  /// The system file in this folder: <c>&lt;folder&gt;/&lt;system-id&gt;.vas</c>, named after the ID of
+  /// the system as it was put there or last saved with its system file written.
   /// </summary>
   public string SystemFileIn(string folderPath)
   {
@@ -156,7 +162,7 @@ public sealed class FakeSystemFolderStore : ISystemFolderStore
       throw SystemFileFailure;
     }
 
-    string fileName = systemsByFolder[folderPath].Id.Value + SystemFileFormat.Extension;
+    string fileName = systemFileNamesByFolder[folderPath];
     return Path.Combine(folderPath, fileName);
   }
 
@@ -186,8 +192,95 @@ public sealed class FakeSystemFolderStore : ISystemFolderStore
     return Task.FromResult(systemsByFolder[folderPath].Name);
   }
 
+  /// <summary>
+  /// The ID and choice of the system put in this folder. It reads the system file, so it fails
+  /// with <see cref="LoadFailure"/> as a load does.
+  /// </summary>
+  public Task<CodeArtifactsChoice> CodeArtifactsChoiceIn(string folderPath)
+  {
+    if (SystemFileFailure is not null)
+    {
+      throw SystemFileFailure;
+    }
+
+    if (LoadFailure is not null)
+    {
+      throw LoadFailure;
+    }
+
+    SoftwareSystem system = systemsByFolder[folderPath];
+    CodeArtifactsChoice choice = new CodeArtifactsChoice(system.Id, system.CodeArtifactsStorage);
+    return Task.FromResult(choice);
+  }
+
+  /// <summary>
+  /// What each folder holds, as a test sets it; a folder not set holds nothing.
+  /// </summary>
+  public Dictionary<string, CodeArtifactsHeld> HeldByFolder { get; } = new Dictionary<string, CodeArtifactsHeld>();
+
+  /// <summary>
+  /// The size of each folder's code artifacts, as a test sets it; a folder not set has none.
+  /// </summary>
+  public Dictionary<string, long> SizeByFolder { get; } = new Dictionary<string, long>();
+
+  /// <summary>
+  /// The code artifact moves asked for, in order: from, then to.
+  /// </summary>
+  public List<(string From, string To)> Moves { get; } = new List<(string From, string To)>();
+
+  /// <summary>
+  /// When set, moving code artifacts throws it.
+  /// </summary>
+  public Exception? MoveFailure { get; set; }
+
+  /// <summary>
+  /// The folders whose code artifacts were deleted, in order.
+  /// </summary>
+  public List<string> Deletes { get; } = new List<string>();
+
+  /// <summary>
+  /// What a test set this folder to hold.
+  /// </summary>
+  public Task<CodeArtifactsHeld> CodeArtifactsHeldIn(string folderPath)
+  {
+    CodeArtifactsHeld held = HeldByFolder.GetValueOrDefault(folderPath, new CodeArtifactsHeld(false, null));
+    return Task.FromResult(held);
+  }
+
+  /// <summary>
+  /// What a test set this folder's size to.
+  /// </summary>
+  public long CodeArtifactsSize(string folderPath) => SizeByFolder.GetValueOrDefault(folderPath);
+
+  /// <summary>
+  /// Records the move; the destination then holds what the source did, and the source nothing.
+  /// </summary>
+  public void MoveCodeArtifacts(string fromFolder, string toFolder)
+  {
+    if (MoveFailure is not null)
+    {
+      throw MoveFailure;
+    }
+
+    Moves.Add((fromFolder, toFolder));
+    if (HeldByFolder.Remove(fromFolder, out CodeArtifactsHeld? held))
+    {
+      HeldByFolder[toFolder] = held;
+    }
+  }
+
+  /// <summary>
+  /// Records the delete; the folder then holds nothing.
+  /// </summary>
+  public void DeleteCodeArtifacts(string folderPath)
+  {
+    Deletes.Add(folderPath);
+    HeldByFolder.Remove(folderPath);
+    SizeByFolder.Remove(folderPath);
+  }
+
   /// <inheritdoc />
-  public FolderStamp StampOf(string folderPath, IReadOnlyCollection<string> planFiles)
+  public FolderStamp StampOf(SystemPlaces places, IReadOnlyCollection<string> planFiles)
   {
     if (stamps.Count > 0)
     {
@@ -198,7 +291,7 @@ public sealed class FakeSystemFolderStore : ISystemFolderStore
   }
 
   /// <inheritdoc />
-  public Task<SoftwareSystem> Load(string folderPath)
+  public Task<SoftwareSystem> Load(SystemPlaces places)
   {
     LoadCount++;
     if (LoadFailure is not null)
@@ -206,13 +299,13 @@ public sealed class FakeSystemFolderStore : ISystemFolderStore
       throw LoadFailure;
     }
 
-    return Task.FromResult(systemsByFolder[folderPath]);
+    return Task.FromResult(systemsByFolder[places.SystemFolder]);
   }
 
   /// <inheritdoc />
   public Task Save(
     SoftwareSystem system,
-    string folderPath,
+    SystemPlaces places,
     IReadOnlyCollection<ItemRef> filesToWrite,
     IReadOnlyCollection<ItemRef> filesToDelete)
   {
@@ -221,8 +314,13 @@ public sealed class FakeSystemFolderStore : ISystemFolderStore
       throw SaveFailure;
     }
 
-    SaveCall call = new SaveCall(system, folderPath, filesToWrite.ToList(), filesToDelete.ToList());
+    SaveCall call = new SaveCall(system, places.SystemFolder, filesToWrite.ToList(), filesToDelete.ToList(), places);
     saveCalls.Add(call);
+    if (filesToWrite.Contains(ItemRef.TheSystem))
+    {
+      systemFileNamesByFolder[places.SystemFolder] = system.Id.Value + SystemFileFormat.Extension;
+    }
+
     return Task.CompletedTask;
   }
 
@@ -238,5 +336,6 @@ public sealed class FakeSystemFolderStore : ISystemFolderStore
     SoftwareSystem System,
     string FolderPath,
     IReadOnlyList<ItemRef> FilesToWrite,
-    IReadOnlyList<ItemRef> FilesToDelete);
+    IReadOnlyList<ItemRef> FilesToDelete,
+    SystemPlaces Places);
 }

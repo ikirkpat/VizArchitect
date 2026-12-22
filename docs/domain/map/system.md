@@ -27,6 +27,11 @@ namespace).
 - A system uses at most one code location at a time in v1, and it doesn't need one: a system can
   be created, opened and viewed without its code.
 - Opening a system doesn't read its code, so opening stays fast.
+- A system has one code artifacts storage choice, This machine only or This system's files, set in
+  Edit System. A new system starts with This machine only; a system saved before the choice existed
+  has This system's files.
+- When its code was last read is saved with its code artifacts, so it's per machine when the system
+  is set to This machine only.
 - A system has the "system dependency" and "system dependency target" points automatically, and
   they can't be removed.
 - A system can be the source or target of "calls out to" links.
@@ -78,7 +83,11 @@ another system it talks to, with nothing below it. The product notes call these 
 - **is the target of** [Integration](../integration/integration.md) — the systems that call out to
   it
 - **has one** [Actual State](actual-state.md) — what the system looks like now: its components and when its code was
-  last read
+  last read (on this machine, when set to This machine only)
+- **has one** [Code Artifacts Storage](../storage/code-artifacts-storage.md) — where its code artifacts are
+  saved
+- **has one per machine** [Code Artifacts Folder](../storage/code-artifacts-folder.md) — while set to This
+  machine only
 - **is kept in** [System Folder](../storage/system-folder.md) — one system per folder
 - **is described by** [System File](../storage/system-file.md) — named after its ID
 - **has one** [Code Location](../storage/code-location.md) — optional; where the system's code is
@@ -89,7 +98,7 @@ another system it talks to, with nothing below it. The product notes call these 
 - **is shown in** [Map Window](../workspace/map-window.md) — every window of the desktop app, while open
 - **is shown in** [Map Tab](../workspace/map-tab.md) — one node of it, or the world view, per tab
 
-**Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 017](../../../specs/017-plans-outside-system-folder/request.md), [Request 001](../../../specs/001-initialize-system-components/request.md),
+**Sources:** [Request 032](../../../specs/032-machine-only-generated-code/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 017](../../../specs/017-plans-outside-system-folder/request.md), [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Request 013](../../../specs/013-system-file-extension/request.md),

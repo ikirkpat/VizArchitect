@@ -36,7 +36,8 @@ public sealed partial class SoftwareSystem
   }
 
   /// <summary>
-  /// Rebuilds a system as it was saved. The same rules apply as when it was made.
+  /// Rebuilds a system as it was saved. The same rules apply as when it was made. A system saved
+  /// before the code artifacts storage choice existed keeps This system's files.
   /// </summary>
   /// <exception cref="DomainRuleException">The saved system breaks a rule.</exception>
   public static SoftwareSystem Restore(
@@ -50,11 +51,13 @@ public sealed partial class SoftwareSystem
     IEnumerable<ExternalSystem>? externalSystems = null,
     IEnumerable<ExternalPackage>? externalPackages = null,
     IEnumerable<Plan>? plans = null,
-    IEnumerable<PackageGroup>? packageGroups = null)
+    IEnumerable<PackageGroup>? packageGroups = null,
+    CodeArtifactsStorage codeArtifactsStorage = CodeArtifactsStorage.SystemFiles)
   {
     SoftwareSystem system = new SoftwareSystem(id, name, description);
     system.SharedCodeLocation = sharedCodeLocation;
     system.LastRefreshedAt = lastRefreshedAt;
+    system.CodeArtifactsStorage = codeArtifactsStorage;
 
     foreach (Component component in components)
     {
@@ -136,6 +139,11 @@ public sealed partial class SoftwareSystem
   public DateTimeOffset? LastRefreshedAt { get; private set; }
 
   /// <summary>
+  /// Where the system's code artifacts are saved. A new system starts with This machine only.
+  /// </summary>
+  public CodeArtifactsStorage CodeArtifactsStorage { get; private set; } = CodeArtifactsStorage.Machine;
+
+  /// <summary>
   /// The system's components.
   /// </summary>
   public IReadOnlyList<Component> Components => components;
@@ -175,6 +183,14 @@ public sealed partial class SoftwareSystem
   public void SetSharedCodeLocation(string? relativePath)
   {
     SharedCodeLocation = relativePath;
+  }
+
+  /// <summary>
+  /// Sets where the system's code artifacts are saved.
+  /// </summary>
+  public void SetCodeArtifactsStorage(CodeArtifactsStorage storage)
+  {
+    CodeArtifactsStorage = storage;
   }
 
   /// <summary>

@@ -1,3 +1,5 @@
+using VizArchitect.Core.Storage;
+
 namespace VizArchitect.Core.IntegrationTests;
 
 /// <summary>
@@ -21,6 +23,11 @@ public sealed class TempFolder : IDisposable
   /// The folder's full path.
   /// </summary>
   public string Path { get; }
+
+  /// <summary>
+  /// The folder as a system folder that keeps its code artifacts in itself.
+  /// </summary>
+  public SystemPlaces Places => SystemPlaces.Shared(Path);
 
   /// <summary>
   /// A path inside the folder; nothing is created.

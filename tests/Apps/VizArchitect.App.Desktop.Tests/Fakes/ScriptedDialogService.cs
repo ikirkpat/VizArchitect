@@ -1,4 +1,5 @@
 using VizArchitect.App.Desktop.Dialogs;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.Tests.Fakes;
 
@@ -19,7 +20,11 @@ public sealed class ScriptedDialogService : IDialogService
   private readonly Queue<string?> buildUnitFiles = new Queue<string?>();
   private readonly Queue<string?> buildUnitFolders = new Queue<string?>();
   private readonly List<string?> buildUnitPickerStartFolders = new List<string?>();
+  private readonly Queue<string?> codeArtifactsFolders = new Queue<string?>();
+  private readonly List<string?> codeArtifactsFolderPickerStartFolders = new List<string?>();
   private readonly Queue<UnsavedChoice> unsavedChoices = new Queue<UnsavedChoice>();
+  private readonly Queue<CodeArtifactsCarryOver?> carryOvers = new Queue<CodeArtifactsCarryOver?>();
+  private readonly List<CodeArtifactsCarryOverQuestion> carryOversAsked = new List<CodeArtifactsCarryOverQuestion>();
   private readonly List<bool> unsavedDiscardOffers = new List<bool>();
   private readonly Queue<Func<object, Task<bool>>> dialogAnswers = new Queue<Func<object, Task<bool>>>();
   private readonly Queue<bool> confirmAnswers = new Queue<bool>();
@@ -47,6 +52,16 @@ public sealed class ScriptedDialogService : IDialogService
   /// The folder each build unit file or folder picker started in, in order.
   /// </summary>
   public IReadOnlyList<string?> BuildUnitPickerStartFolders => buildUnitPickerStartFolders;
+
+  /// <summary>
+  /// Every "what happens to the code artifacts" question asked, in order.
+  /// </summary>
+  public IReadOnlyList<CodeArtifactsCarryOverQuestion> CodeArtifactsCarryOversAsked => carryOversAsked;
+
+  /// <summary>
+  /// The folder each code artifacts folder picker started in, in order.
+  /// </summary>
+  public IReadOnlyList<string?> CodeArtifactsFolderPickerStartFolders => codeArtifactsFolderPickerStartFolders;
 
   /// <summary>
   /// What each "where to save the plan file" picker suggested, in order.
@@ -112,9 +127,19 @@ public sealed class ScriptedDialogService : IDialogService
   public void AnswerBuildUnitFolder(string? folderPath) => buildUnitFolders.Enqueue(folderPath);
 
   /// <summary>
+  /// Queues the answer to the next "which folder for code artifacts" question. Null backs out.
+  /// </summary>
+  public void AnswerCodeArtifactsFolder(string? folderPath) => codeArtifactsFolders.Enqueue(folderPath);
+
+  /// <summary>
   /// Queues the answer to the next unsaved-work question.
   /// </summary>
   public void AnswerUnsaved(UnsavedChoice choice) => unsavedChoices.Enqueue(choice);
+
+  /// <summary>
+  /// Queues the answer to the next "what happens to the code artifacts" question. Null cancels.
+  /// </summary>
+  public void AnswerCodeArtifactsCarryOver(CodeArtifactsCarryOver? carryOver) => carryOvers.Enqueue(carryOver);
 
   /// <summary>
   /// Queues the answer to the next confirmation: true confirms, false cancels.
@@ -183,12 +208,28 @@ public sealed class ScriptedDialogService : IDialogService
   }
 
   /// <inheritdoc />
+  public Task<string?> PickCodeArtifactsFolder(string? startFolder)
+  {
+    codeArtifactsFolderPickerStartFolders.Add(startFolder);
+    string? folderPath = Next(codeArtifactsFolders, "code artifacts folder");
+    return Task.FromResult(folderPath);
+  }
+
+  /// <inheritdoc />
   public Task<UnsavedChoice> AskUnsaved(bool canDiscard)
   {
     UnsavedQuestionsAsked++;
     unsavedDiscardOffers.Add(canDiscard);
     UnsavedChoice choice = Next(unsavedChoices, "unsaved choice");
     return Task.FromResult(choice);
+  }
+
+  /// <inheritdoc />
+  public Task<CodeArtifactsCarryOver?> AskCodeArtifactsCarryOver(CodeArtifactsCarryOverQuestion question)
+  {
+    carryOversAsked.Add(question);
+    CodeArtifactsCarryOver? carryOver = Next(carryOvers, "code artifacts carry-over");
+    return Task.FromResult(carryOver);
   }
 
   /// <inheritdoc />

@@ -21,13 +21,28 @@ namespace VizArchitect.Core.Storage;
 /// stay small enough to share.
 /// </summary>
 /// <remarks>
+/// The code artifacts (code and flow files, external packages, package groups and the last
+/// refreshed time) are kept in the code artifacts folder a <see cref="SystemPlaces"/> names. When it
+/// isn't the system folder, the folder also holds <c>code-artifacts.json</c>, with the last
+/// refreshed time, and the system file leaves that time out.
+/// </remarks>
+/// <remarks>
 /// A build unit's ID is unique only within its component, so its file name also carries the
 /// component's ID. IDs can't hold a <c>.</c>, so the two parts never run together.
 /// </remarks>
 public sealed class JsonSystemFolderStore : ISystemFolderStore
 {
   /// <summary>The version of the folder's file format this store writes.</summary>
-  public const int FormatVersion = 10;
+  public const int FormatVersion = 11;
+
+  /// <summary>
+  /// The file at the top of a code artifacts folder kept apart from the system folder, holding its
+  /// format version, its system's ID and when that system's code was last read.
+  /// </summary>
+  public const string CodeArtifactsFileName = "code-artifacts.json";
+
+  /// <summary>Why a code artifacts folder written by a newer app can't be read.</summary>
+  public const string NewerCodeArtifactsMessage = "This system's code artifacts were saved by a newer version of VizArchitect. Update the app to open it.";
 
   /// <summary>
   /// The edit lock file in the root of a system folder. It isn't part of the system: the store
@@ -99,6 +114,15 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   private const char PackageScopeFileSeparator = '+';
   private const string PlansFolderName = PlanPlace.PlansFolderName;
   private const string PackageGroupsFolderName = "package-groups";
+
+  // The folders code artifacts are kept in, in the system folder or a folder apart.
+  private static readonly string[] CodeArtifactKindFolderNames =
+  {
+    CodeFolderName,
+    FlowsFolderName,
+    ExternalPackagesFolderName,
+    PackageGroupsFolderName,
+  };
   private const string BuildUnitFileNameSeparator = ".";
   internal const string ItemFileExtension = ".json";
   private const string PlanFileExtension = PlanFileFormat.Extension;
@@ -209,8 +233,73 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   }
 
   /// <inheritdoc />
-  public FolderStamp StampOf(string folderPath, IReadOnlyCollection<string> planFiles)
+  public async Task<CodeArtifactsChoice> CodeArtifactsChoiceIn(string folderPath)
   {
+    string systemFilePath = SystemFileIn(folderPath);
+    SystemFileDocument systemDocument = await ReadDocument<SystemFileDocument>(systemFilePath);
+    ItemId systemId = ItemId.Parse(systemDocument.Id);
+    CodeArtifactsStorage storage = systemDocument.CodeArtifacts ?? CodeArtifactsStorage.SystemFiles;
+    return new CodeArtifactsChoice(systemId, storage);
+  }
+
+  /// <inheritdoc />
+  public async Task<CodeArtifactsHeld> CodeArtifactsHeldIn(string folderPath)
+  {
+    bool hasData = CodeArtifactFilesIn(folderPath).Any();
+    string documentPath = Path.Combine(folderPath, CodeArtifactsFileName);
+    if (!File.Exists(documentPath))
+    {
+      return new CodeArtifactsHeld(hasData, null);
+    }
+
+    CodeArtifactsFileDocument document = await ReadDocument<CodeArtifactsFileDocument>(documentPath);
+    ItemId savedFor = ItemId.Parse(document.SystemId);
+    return new CodeArtifactsHeld(hasData, savedFor);
+  }
+
+  /// <inheritdoc />
+  public long CodeArtifactsSize(string folderPath)
+  {
+    return CodeArtifactFilesIn(folderPath).Sum(filePath => new FileInfo(filePath).Length);
+  }
+
+  /// <inheritdoc />
+  public void MoveCodeArtifacts(string fromFolder, string toFolder)
+  {
+    Directory.CreateDirectory(toFolder);
+    foreach (string kindFolderName in CodeArtifactKindFolderNames)
+    {
+      string from = Path.Combine(fromFolder, kindFolderName);
+      if (!Directory.Exists(from))
+      {
+        continue;
+      }
+
+      string to = Path.Combine(toFolder, kindFolderName);
+      DeleteFolderIfThere(to);
+      Directory.Move(from, to);
+    }
+
+    DeleteFileIfThere(Path.Combine(fromFolder, CodeArtifactsFileName));
+    DeleteFolderIfEmpty(fromFolder);
+  }
+
+  /// <inheritdoc />
+  public void DeleteCodeArtifacts(string folderPath)
+  {
+    foreach (string kindFolderName in CodeArtifactKindFolderNames)
+    {
+      DeleteFolderIfThere(Path.Combine(folderPath, kindFolderName));
+    }
+
+    DeleteFileIfThere(Path.Combine(folderPath, CodeArtifactsFileName));
+    DeleteFolderIfEmpty(folderPath);
+  }
+
+  /// <inheritdoc />
+  public FolderStamp StampOf(SystemPlaces places, IReadOnlyCollection<string> planFiles)
+  {
+    string folderPath = places.SystemFolder;
     IEnumerable<FolderStampEntry> folderFiles = Enumerable.Empty<FolderStampEntry>();
     if (Directory.Exists(folderPath))
     {
@@ -220,16 +309,18 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
         .Select(filePath => StampEntryOf(folderPath, filePath));
     }
 
+    IEnumerable<FolderStampEntry> artifactFiles = ArtifactsFolderStampEntries(places);
     IEnumerable<FolderStampEntry> outsideFiles = planFiles
       .Where(File.Exists)
-      .Select(PlanFileStampEntryOf);
+      .Select(OutsideFileStampEntryOf);
 
-    return FolderStamp.Of(folderFiles.Concat(outsideFiles));
+    return FolderStamp.Of(folderFiles.Concat(artifactFiles).Concat(outsideFiles));
   }
 
   /// <inheritdoc />
-  public async Task<SoftwareSystem> Load(string folderPath)
+  public async Task<SoftwareSystem> Load(SystemPlaces places)
   {
+    string folderPath = places.SystemFolder;
     string systemFilePath = SystemFileIn(folderPath);
     SystemFileDocument systemDocument = await ReadDocument<SystemFileDocument>(systemFilePath);
     if (systemDocument.FormatVersion > FormatVersion)
@@ -238,16 +329,19 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     }
 
     ItemId systemId = ParseId(systemDocument.Id, systemFilePath);
+    string artifactsFolder = places.ArtifactsFolder;
     List<Component> components = await LoadComponents(folderPath, systemId);
     List<Integration> integrations = new List<Integration>();
     components = await AddBuildUnits(folderPath, components, integrations);
-    components = await AddCode(folderPath, components);
-    List<ExternalPackage> externalPackages = await LoadExternalPackages(folderPath);
+    components = await AddCode(artifactsFolder, components);
+    List<ExternalPackage> externalPackages = await LoadExternalPackages(artifactsFolder);
     List<SavedExternalSystem> savedExternalSystems = await LoadExternalSystems(folderPath, systemId);
     integrations.AddRange(LoadLinksBetweenSystems(systemDocument, systemFilePath, systemId, savedExternalSystems));
     List<ExternalSystem> externalSystems = savedExternalSystems.Select(saved => saved.ExternalSystem).ToList();
     List<Plan> plans = await LoadPlans(folderPath);
-    List<PackageGroup> packageGroups = await LoadPackageGroups(folderPath);
+    List<PackageGroup> packageGroups = await LoadPackageGroups(artifactsFolder);
+    DateTimeOffset? lastRefreshedAt = await LastRefreshedAtIn(places, systemDocument);
+    CodeArtifactsStorage storage = systemDocument.CodeArtifacts ?? CodeArtifactsStorage.SystemFiles;
 
     try
     {
@@ -256,13 +350,14 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
         systemDocument.Name,
         systemDocument.Description,
         systemDocument.CodeLocation,
-        systemDocument.LastRefreshedAt,
+        lastRefreshedAt,
         components,
         integrations,
         externalSystems,
         externalPackages,
         plans,
-        packageGroups);
+        packageGroups,
+        storage);
     }
     catch (DomainRuleException exception)
     {
@@ -273,41 +368,125 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   /// <inheritdoc />
   public async Task Save(
     SoftwareSystem system,
-    string folderPath,
+    SystemPlaces places,
     IReadOnlyCollection<ItemRef> filesToWrite,
     IReadOnlyCollection<ItemRef> filesToDelete)
   {
-    Directory.CreateDirectory(folderPath);
-    Directory.CreateDirectory(Path.Combine(folderPath, ComponentsFolderName));
-    Directory.CreateDirectory(Path.Combine(folderPath, BuildUnitsFolderName));
-    Directory.CreateDirectory(Path.Combine(folderPath, ExternalSystemsFolderName));
-    Directory.CreateDirectory(Path.Combine(folderPath, CodeFolderName));
-    Directory.CreateDirectory(Path.Combine(folderPath, FlowsFolderName));
-    Directory.CreateDirectory(Path.Combine(folderPath, ExternalPackagesFolderName));
-    Directory.CreateDirectory(Path.Combine(folderPath, PlansFolderName));
-    Directory.CreateDirectory(Path.Combine(folderPath, PackageGroupsFolderName));
+    string folderPath = places.SystemFolder;
+    CreateKindFolders(places);
+    List<ItemRef> written = FilesWrittenIn(places, filesToWrite);
 
     foreach (ItemRef item in filesToDelete)
     {
-      DeleteItem(system, folderPath, item);
+      DeleteItem(system, places, item);
     }
 
-    foreach (ItemRef item in filesToWrite)
+    foreach (ItemRef item in written)
     {
-      await WriteItem(system, folderPath, item);
+      await WriteItem(system, places, item);
     }
 
-    if (!filesToWrite.Contains(ItemRef.TheSystem))
+    if (!written.Contains(ItemRef.TheSystem))
     {
       return;
     }
 
-    string systemFilePath = FilePathOf(folderPath, system, ItemRef.TheSystem);
+    string systemFilePath = FilePathOf(places, system, ItemRef.TheSystem);
     bool isRenamed = ClearOtherSystemFiles(folderPath, systemFilePath);
     if (isRenamed)
     {
-      await RewritePlanFiles(system, folderPath, filesToWrite);
+      await RewritePlanFiles(system, places, written);
     }
+  }
+
+  // The code artifact files in a folder: everything in its code artifact kind folders, and its
+  // code-artifacts.json.
+  private static IEnumerable<string> CodeArtifactFilesIn(string folderPath)
+  {
+    if (!Directory.Exists(folderPath))
+    {
+      return Enumerable.Empty<string>();
+    }
+
+    IEnumerable<string> kindFiles = CodeArtifactKindFolderNames
+      .Select(kindFolderName => Path.Combine(folderPath, kindFolderName))
+      .Where(Directory.Exists)
+      .SelectMany(kindFolder => Directory.EnumerateFiles(kindFolder, "*", SearchOption.AllDirectories));
+    string documentPath = Path.Combine(folderPath, CodeArtifactsFileName);
+    IEnumerable<string> document = File.Exists(documentPath) ? new[] { documentPath } : Enumerable.Empty<string>();
+    return kindFiles.Concat(document);
+  }
+
+  private static void DeleteFolderIfThere(string folderPath)
+  {
+    if (Directory.Exists(folderPath))
+    {
+      Directory.Delete(folderPath, true);
+    }
+  }
+
+  private static void DeleteFileIfThere(string filePath)
+  {
+    if (File.Exists(filePath))
+    {
+      File.Delete(filePath);
+    }
+  }
+
+  private static void DeleteFolderIfEmpty(string folderPath)
+  {
+    bool isEmpty = Directory.Exists(folderPath) && !Directory.EnumerateFileSystemEntries(folderPath).Any();
+    if (isEmpty)
+    {
+      Directory.Delete(folderPath);
+    }
+  }
+
+  private static void CreateKindFolders(SystemPlaces places)
+  {
+    string folderPath = places.SystemFolder;
+    Directory.CreateDirectory(folderPath);
+    Directory.CreateDirectory(Path.Combine(folderPath, ComponentsFolderName));
+    Directory.CreateDirectory(Path.Combine(folderPath, BuildUnitsFolderName));
+    Directory.CreateDirectory(Path.Combine(folderPath, ExternalSystemsFolderName));
+    Directory.CreateDirectory(Path.Combine(folderPath, PlansFolderName));
+
+    string artifactsFolder = places.ArtifactsFolder;
+    Directory.CreateDirectory(artifactsFolder);
+    Directory.CreateDirectory(Path.Combine(artifactsFolder, CodeFolderName));
+    Directory.CreateDirectory(Path.Combine(artifactsFolder, FlowsFolderName));
+    Directory.CreateDirectory(Path.Combine(artifactsFolder, ExternalPackagesFolderName));
+    Directory.CreateDirectory(Path.Combine(artifactsFolder, PackageGroupsFolderName));
+  }
+
+  // The files a save writes, in order. In the system folder, the last refreshed time is part of the
+  // system file. In a folder apart, any code artifact written also writes code-artifacts.json, so
+  // the folder always says which system it holds and when its code was last read; it's written
+  // last, so it's never there before the files it describes.
+  private static List<ItemRef> FilesWrittenIn(SystemPlaces places, IReadOnlyCollection<ItemRef> filesToWrite)
+  {
+    if (places.IsShared)
+    {
+      return filesToWrite
+        .Select(item => item.IsLastRefresh ? ItemRef.TheSystem : item)
+        .Distinct()
+        .ToList();
+    }
+
+    List<ItemRef> written = filesToWrite.Where(item => !item.IsLastRefresh).ToList();
+    bool writesAnArtifact = filesToWrite.Any(IsCodeArtifact);
+    if (writesAnArtifact)
+    {
+      written.Add(ItemRef.TheLastRefresh);
+    }
+
+    return written;
+  }
+
+  // Whether an item is saved with the code artifacts rather than in the system folder.
+  private static bool IsCodeArtifact(ItemRef item)
+  {
+    return item.IsBuildUnitCode || item.IsExternalPackage || item.IsPackageGroup || item.IsLastRefresh;
   }
 
   /// <inheritdoc />
@@ -401,7 +580,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
   // A new system ID renames the system file, so every plan file is rewritten to name the new one,
   // wherever it is.
-  private async Task RewritePlanFiles(SoftwareSystem system, string folderPath, IReadOnlyCollection<ItemRef> written)
+  private async Task RewritePlanFiles(SoftwareSystem system, SystemPlaces places, IReadOnlyCollection<ItemRef> written)
   {
     IEnumerable<ItemRef> planFiles = system.Plans
       .Select(plan => ItemRef.ForPlan(plan.Place))
@@ -409,7 +588,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
     foreach (ItemRef planFile in planFiles)
     {
-      await WriteItem(system, folderPath, planFile);
+      await WriteItem(system, places, planFile);
     }
   }
 
@@ -459,10 +638,26 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     return !filePath.EndsWith(SafeFileWriter.TemporarySuffix, StringComparison.Ordinal);
   }
 
-  // A plan file outside the folder is named by its full path, so it can't match a file inside.
-  private static FolderStampEntry PlanFileStampEntryOf(string planFilePath)
+  // A code artifacts folder apart from the system folder is stamped too, by full paths, so its
+  // files can't be mistaken for the system folder's.
+  private static IEnumerable<FolderStampEntry> ArtifactsFolderStampEntries(SystemPlaces places)
   {
-    FileInfo file = new FileInfo(planFilePath);
+    string artifactsFolder = places.ArtifactsFolder;
+    if (places.IsShared || !Directory.Exists(artifactsFolder))
+    {
+      return Enumerable.Empty<FolderStampEntry>();
+    }
+
+    return Directory
+      .EnumerateFiles(artifactsFolder, "*", SearchOption.AllDirectories)
+      .Where(filePath => !filePath.EndsWith(SafeFileWriter.TemporarySuffix, StringComparison.Ordinal))
+      .Select(OutsideFileStampEntryOf);
+  }
+
+  // A file outside the system folder is named by its full path, so it can't match a file inside.
+  private static FolderStampEntry OutsideFileStampEntryOf(string filePath)
+  {
+    FileInfo file = new FileInfo(filePath);
     string fullPath = FolderStamp.FullPathOf(file.FullName);
     return new FolderStampEntry(fullPath, file.Length, file.LastWriteTimeUtc);
   }
@@ -472,6 +667,30 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     FileInfo file = new FileInfo(filePath);
     string relativePath = FolderStamp.PathOf(folderPath, filePath);
     return new FolderStampEntry(relativePath, file.Length, file.LastWriteTimeUtc);
+  }
+
+  // In the system folder, the time is in the system file; in a folder apart, in code-artifacts.json,
+  // and a folder without one has never had the system's code read.
+  private static async Task<DateTimeOffset?> LastRefreshedAtIn(SystemPlaces places, SystemFileDocument systemDocument)
+  {
+    if (places.IsShared)
+    {
+      return systemDocument.LastRefreshedAt;
+    }
+
+    string filePath = Path.Combine(places.ArtifactsFolder, CodeArtifactsFileName);
+    if (!File.Exists(filePath))
+    {
+      return null;
+    }
+
+    CodeArtifactsFileDocument document = await ReadDocument<CodeArtifactsFileDocument>(filePath);
+    if (document.FormatVersion > FormatVersion)
+    {
+      throw new SystemFolderException(NewerCodeArtifactsMessage);
+    }
+
+    return document.LastRefreshedAt;
   }
 
   private static async Task<List<Component>> LoadComponents(string folderPath, ItemId systemId)
@@ -981,29 +1200,36 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     return packageKey.Replace(PackageScopeSeparator, PackageScopeFileSeparator) + ItemFileExtension;
   }
 
-  private static string FilePathOf(string folderPath, SoftwareSystem system, ItemRef item)
+  private static string FilePathOf(SystemPlaces places, SoftwareSystem system, ItemRef item)
   {
+    string folderPath = places.SystemFolder;
+    string artifactsFolder = places.ArtifactsFolder;
     if (item.IsPlan)
     {
       return item.PlanPlace!.FullPathIn(folderPath)!;
     }
 
+    if (item.IsLastRefresh)
+    {
+      return Path.Combine(artifactsFolder, CodeArtifactsFileName);
+    }
+
     if (item.IsPackageGroup)
     {
       string groupFileName = item.PackageGroupId!.Value + ItemFileExtension;
-      return Path.Combine(folderPath, PackageGroupsFolderName, groupFileName);
+      return Path.Combine(artifactsFolder, PackageGroupsFolderName, groupFileName);
     }
 
     if (item.IsExternalPackage)
     {
       string packageFileName = PackageFileName(item.PackageKey!);
-      return Path.Combine(folderPath, ExternalPackagesFolderName, packageFileName);
+      return Path.Combine(artifactsFolder, ExternalPackagesFolderName, packageFileName);
     }
 
     if (item.IsBuildUnitCode)
     {
       string codeFileName = BuildUnitFileName(item.ComponentId!, item.BuildUnitId!);
-      return Path.Combine(folderPath, CodeFolderName, codeFileName);
+      return Path.Combine(artifactsFolder, CodeFolderName, codeFileName);
     }
 
     if (item.IsExternalSystem)
@@ -1028,39 +1254,39 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     return Path.Combine(folderPath, ComponentsFolderName, fileName);
   }
 
-  private async Task WriteItem(SoftwareSystem system, string folderPath, ItemRef item)
+  private async Task WriteItem(SoftwareSystem system, SystemPlaces places, ItemRef item)
   {
-    string filePath = FilePathOf(folderPath, system, item);
+    string filePath = FilePathOf(places, system, item);
     if (item.IsPlan)
     {
-      await WritePlan(system, folderPath, item.PlanPlace!, filePath);
+      await WritePlan(system, places, item.PlanPlace!, filePath);
       return;
     }
 
     if (item.IsBuildUnitCode)
     {
-      await WriteFlowFiles(system, folderPath, item);
+      await WriteFlowFiles(system, places.ArtifactsFolder, item);
     }
 
-    string json = SerializeItem(system, item);
+    string json = SerializeItem(system, places, item);
     await SafeFileWriter.Write(filePath, json);
   }
 
   // A build unit's code goes with its flows folder. The folder is deleted first: a failure part-way
   // then leaves a code file missing some flows, which still opens, rather than a flows folder with no
   // code file, which doesn't.
-  private static void DeleteItem(SoftwareSystem system, string folderPath, ItemRef item)
+  private static void DeleteItem(SoftwareSystem system, SystemPlaces places, ItemRef item)
   {
     if (item.IsBuildUnitCode)
     {
-      string flowsFolder = FlowsFolderOf(folderPath, item.ComponentId!, item.BuildUnitId!);
+      string flowsFolder = FlowsFolderOf(places.ArtifactsFolder, item.ComponentId!, item.BuildUnitId!);
       if (Directory.Exists(flowsFolder))
       {
         Directory.Delete(flowsFolder, true);
       }
     }
 
-    File.Delete(FilePathOf(folderPath, system, item));
+    File.Delete(FilePathOf(places, system, item));
   }
 
   // Writes a file per member of the build unit with a method flow, then deletes the flow files of
@@ -1114,12 +1340,12 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   // saving it by its path from the plan file's folder.
   // A plan file also holds the plan's threads, which notes write without a save: the threads on
   // disk are kept, read again and the write tried again if another app writes the file meanwhile.
-  private async Task WritePlan(SoftwareSystem system, string folderPath, PlanPlace place, string planFilePath)
+  private async Task WritePlan(SoftwareSystem system, SystemPlaces places, PlanPlace place, string planFilePath)
   {
     string planFolder = Path.GetDirectoryName(planFilePath)!;
     Directory.CreateDirectory(planFolder);
 
-    string systemFilePath = FilePathOf(folderPath, system, ItemRef.TheSystem);
+    string systemFilePath = FilePathOf(places, system, ItemRef.TheSystem);
     string systemFile = PointerFrom(planFolder, systemFilePath);
     Plan plan = system.PlanAt(place);
     PlanFileDocument document = PlanFiles.ToDocument(plan, systemFile);
@@ -1136,8 +1362,14 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     return relativePath.Replace(Path.DirectorySeparatorChar, PointerSeparator);
   }
 
-  private static string SerializeItem(SoftwareSystem system, ItemRef item)
+  private static string SerializeItem(SoftwareSystem system, SystemPlaces places, ItemRef item)
   {
+    if (item.IsLastRefresh)
+    {
+      CodeArtifactsFileDocument artifacts = new CodeArtifactsFileDocument(FormatVersion, system.Id.Value, system.LastRefreshedAt);
+      return JsonSerializer.Serialize(artifacts, JsonOptions);
+    }
+
     if (item.IsPackageGroup)
     {
       PackageGroup group = system.PackageGroups.Single(candidate => candidate.Id == item.PackageGroupId);
@@ -1158,7 +1390,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
     if (item.IsSystem)
     {
-      return SerializeSystem(system);
+      return SerializeSystem(system, places);
     }
 
     Component component = system.Components.Single(candidate => candidate.Id == item.ComponentId);
@@ -1177,10 +1409,13 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     return SerializeComponent(component);
   }
 
-  private static string SerializeSystem(SoftwareSystem system)
+  // The last refreshed time goes in the system file only when the code artifacts are in the system
+  // folder.
+  private static string SerializeSystem(SoftwareSystem system, SystemPlaces places)
   {
     LinkEnd self = LinkEnd.ForSystem(system.Id);
     List<SystemLinkFileDocument> outgoing = SystemLinksFrom(self, system.Integrations);
+    DateTimeOffset? lastRefreshedAt = places.IsShared ? system.LastRefreshedAt : null;
 
     SystemFileDocument document = new SystemFileDocument(
       FormatVersion,
@@ -1188,8 +1423,9 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
       system.Name,
       system.Description,
       system.SharedCodeLocation,
-      system.LastRefreshedAt,
-      outgoing);
+      lastRefreshedAt,
+      outgoing,
+      system.CodeArtifactsStorage);
 
     return JsonSerializer.Serialize(document, JsonOptions);
   }

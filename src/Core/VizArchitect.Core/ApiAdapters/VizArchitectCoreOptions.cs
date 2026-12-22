@@ -13,6 +13,8 @@ public sealed class VizArchitectCoreOptions
   private const string CodeEditorSettingsFileName = "code-editor.json";
   private const string RecentPlansFileName = "recent-plans.json";
   private const string GenerationSettingsFileName = "generation.json";
+  private const string CodeArtifactsFoldersFileName = "code-artifacts-folders.json";
+  private const string CodeArtifactsFolderName = "code-artifacts";
 
   /// <summary>
   /// The full path of this machine's code location settings file. Required.
@@ -38,6 +40,12 @@ public sealed class VizArchitectCoreOptions
   public string GenerationSettingsFilePath { get; set; } = string.Empty;
 
   /// <summary>
+  /// The folder each This machine only system's default code artifacts folder is made in. When it
+  /// isn't set, it's <see cref="DefaultCodeArtifactsRoot"/>.
+  /// </summary>
+  public string CodeArtifactsRoot { get; set; } = string.Empty;
+
+  /// <summary>
   /// Which app Core runs in, so the edit lock can name it. The desktop app unless set.
   /// </summary>
   public FrontEnd FrontEnd { get; set; } = FrontEnd.Desktop;
@@ -54,7 +62,8 @@ public sealed class VizArchitectCoreOptions
   /// </summary>
   public static string DefaultCodeLocationSettingsFilePath()
   {
-    string appDataFolder = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+    // Not checked to exist: on a new Linux user's machine it may not yet, and is made on the first write.
+    string appDataFolder = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify);
     return Path.Combine(appDataFolder, AppDataFolderName, CodeLocationSettingsFileName);
   }
 
@@ -94,6 +103,42 @@ public sealed class VizArchitectCoreOptions
     }
 
     return FileBeside(CodeLocationSettingsFilePath, RecentPlansFileName);
+  }
+
+  /// <summary>
+  /// The folder every front end on this machine makes default code artifacts folders in:
+  /// <c>&lt;local-app-data&gt;/VizArchitect/code-artifacts</c>, the place each operating system gives
+  /// one user's own data on one machine (<c>%LOCALAPPDATA%</c> on Windows,
+  /// <c>~/Library/Application Support</c> on macOS, <c>~/.local/share</c> on Linux), never a cache.
+  /// </summary>
+  public static string DefaultCodeArtifactsRoot()
+  {
+    // Not checked to exist: on a new Linux user's machine it may not yet, and is made on the first write.
+    string localAppDataFolder = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+    return Path.Combine(localAppDataFolder, AppDataFolderName, CodeArtifactsFolderName);
+  }
+
+  /// <summary>
+  /// The folder default code artifacts folders are made in: the one set, or
+  /// <see cref="DefaultCodeArtifactsRoot"/>.
+  /// </summary>
+  public string CodeArtifactsRootInUse()
+  {
+    if (!string.IsNullOrEmpty(CodeArtifactsRoot))
+    {
+      return CodeArtifactsRoot;
+    }
+
+    return DefaultCodeArtifactsRoot();
+  }
+
+  /// <summary>
+  /// This machine's list of code artifacts folders: <c>code-artifacts-folders.json</c> beside the
+  /// code location settings file.
+  /// </summary>
+  public string CodeArtifactsFoldersFilePathInUse()
+  {
+    return FileBeside(CodeLocationSettingsFilePath, CodeArtifactsFoldersFileName);
   }
 
   /// <summary>

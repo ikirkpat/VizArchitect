@@ -86,6 +86,99 @@ public static class DialogText
   /// <summary>The Edit system dialog's title.</summary>
   public const string SystemDetailsTitle = "Edit system";
 
+  /// <summary>The Edit system dialog's label over where code artifacts are saved.</summary>
+  public const string CodeArtifactsLabel = "Save code artifacts to...";
+
+  /// <summary>The choice that keeps code artifacts on this machine only.</summary>
+  public const string CodeArtifactsMachineOnly = "This machine only";
+
+  /// <summary>The choice that keeps code artifacts in the system's files.</summary>
+  public const string CodeArtifactsSystemFiles = "This system's files (may highly increase Git repository size)";
+
+  /// <summary>The label over the folder on this machine code artifacts are saved in.</summary>
+  public const string CodeArtifactsFolderLabel = "Folder on this machine";
+
+  /// <summary>Why This machine only can't be picked without a folder.</summary>
+  public const string CodeArtifactsFolderNeeded =
+    "Pick a folder on this machine for the code artifacts, as a full path.";
+
+  /// <summary>The title of the question when the folder picked already holds code artifacts.</summary>
+  public const string CodeArtifactsFolderInUseTitle = "Folder already holds code artifacts";
+
+  /// <summary>The question when the folder picked holds code artifacts saved for a named system.</summary>
+  public const string CodeArtifactsFolderInUseForSystemFormat =
+    "{0} already holds code artifacts saved for the system \"{1}\". This system will show them as its own, and moving code artifacts there replaces them. Use it anyway?";
+
+  /// <summary>The question when the folder picked holds code artifacts that don't say whose they are.</summary>
+  public const string CodeArtifactsFolderInUseFormat =
+    "{0} already holds code artifacts. This system will show them as its own, and moving code artifacts there replaces them. Use it anyway?";
+
+  /// <summary>The button that uses a folder that already holds code artifacts.</summary>
+  public const string CodeArtifactsFolderInUseConfirm = "Use This Folder";
+
+  /// <summary>How a code artifacts question names the system's files as a place.</summary>
+  public const string CodeArtifactsInSystemFiles = "this system's files";
+
+  /// <summary>The title of the question asked when a save moves code artifacts.</summary>
+  public const string CodeArtifactsCarryOverTitle = "Code artifacts are moving";
+
+  /// <summary>The question asked when a save moves code artifacts, naming where from and where to.</summary>
+  public const string CodeArtifactsCarryOverQuestionFormat =
+    "Code artifacts will now be saved in {1} instead of {0}. What should happen to the ones already in {0}?";
+
+  /// <summary>The choice that moves code artifacts to their new place.</summary>
+  public const string CodeArtifactsMove = "Move";
+
+  /// <summary>The choice that deletes code artifacts from their old place.</summary>
+  public const string CodeArtifactsDelete = "Delete";
+
+  /// <summary>The choice that leaves code artifacts where they are.</summary>
+  public const string CodeArtifactsLeave = "Leave";
+
+  /// <summary>The title of the dialog that lists this machine's code artifacts folders.</summary>
+  public const string CodeArtifactsOnMachineTitle = "Code artifacts on this machine";
+
+  /// <summary>What the dialog says when this machine keeps no code artifacts folder.</summary>
+  public const string NoCodeArtifactsOnMachine = "No system keeps its code artifacts on this machine.";
+
+  /// <summary>Marks a code artifacts folder whose system file is gone.</summary>
+  public const string SystemFileMissing = "System file not found";
+
+  /// <summary>Marks the code artifacts folder of the system open in this app.</summary>
+  public const string SystemIsOpen = "Open now";
+
+  /// <summary>The button that deletes one folder's code artifacts.</summary>
+  public const string DeleteCodeArtifactsButton = "Delete…";
+
+  /// <summary>The title of the question asked before deleting code artifacts.</summary>
+  public const string DeleteCodeArtifactsTitle = "Delete code artifacts";
+
+  /// <summary>The question asked before deleting code artifacts: {0} is the folder, {1} the system file.</summary>
+  public const string DeleteCodeArtifactsQuestionFormat =
+    "Delete the code artifacts in {0}, kept for {1}? The system itself isn't changed. Refresh All Code makes them again.";
+
+  /// <summary>The button that goes ahead with deleting code artifacts.</summary>
+  public const string DeleteCodeArtifactsConfirm = "Delete";
+
+  /// <summary>Why the open system's code artifacts can't be deleted while it has unsaved work.</summary>
+  public const string SaveBeforeDeletingCodeArtifacts =
+    "The open system has unsaved changes. Save them first, then delete its code artifacts.";
+
+  /// <summary>A size under a kilobyte.</summary>
+  public const string BytesFormat = "{0} bytes";
+
+  /// <summary>A size in kilobytes.</summary>
+  public const string KilobytesFormat = "{0:0.#} KB";
+
+  /// <summary>A size in megabytes.</summary>
+  public const string MegabytesFormat = "{0:0.#} MB";
+
+  /// <summary>A size in gigabytes.</summary>
+  public const string GigabytesFormat = "{0:0.#} GB";
+
+  /// <summary>The title of the picker for the folder code artifacts are saved in.</summary>
+  public const string PickCodeArtifactsFolderTitle = "Choose the folder on this machine for the system's code artifacts";
+
   /// <summary>The Add component dialog's title.</summary>
   public const string AddComponentTitle = "Add component";
 

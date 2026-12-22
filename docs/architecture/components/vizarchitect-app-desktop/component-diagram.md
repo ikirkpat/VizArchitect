@@ -27,7 +27,7 @@ flowchart TB
         Selection["MapSelection\none per level: selected boxes and lines"]
         CommentVms["Comments\nCommentMenu, CommentThreadsViewModel, ThreadMatch,\nCommentThreadViewModel, NoteViewModel,\nCommentDialogViewModel"]
         PlanVms["Plan panels\nPlanChangesViewModel, PaletteViewModel,\nPlanItemDetailsViewModel,\nPlanCommentsViewModel, PlanCommentRowViewModel"]
-        DialogVms["Dialog view models\nRuleCheckedDialogViewModel, ItemDetailsDialogViewModel,\nNewSystem/SystemDetails/Component/\nCodeLocation/Rename (Component, BuildUnit)/\nBuildUnit/CodePath, CodePathField,\nPackageGroup, RenamePackageGroup"]
+        DialogVms["Dialog view models\nRuleCheckedDialogViewModel, ItemDetailsDialogViewModel,\nNewSystem/SystemDetails/Component/\nCodeLocation/CodeArtifacts/Rename (Component, BuildUnit)/\nBuildUnit/CodePath, CodePathField,\nPackageGroup, RenamePackageGroup"]
     end
 
     subgraph DIALOGS["Dialog service  (Dialogs/)"]
@@ -106,7 +106,7 @@ flowchart TB
     Windows --> Canvas
     MainVm -->|"shows dialogs via"| DialogPort
     MainVm -->|"creates"| DialogVms
-    DialogVms --> DialogPort
+    DialogVms -->|"pickers, questions (CodePathField,\nSystemDetails, CodeArtifacts)"| DialogPort
     DialogPort -.->|"implemented by"| DialogImpl
     MainVm -->|"holds one per level"| Selection
     Canvas -->|"click, CTRL+click, CTRL+drag"| Selection
@@ -118,6 +118,7 @@ flowchart TB
     Session -->|"confirms each change via"| ToastPort
     MainVm -->|"edits, map reads"| ApiPorts
     DialogVms -->|"CreateNew, edits"| ApiPorts
+    DialogVms -->|"CodeArtifactsDialogViewModel: folders\nand deletes via IMachineSettings"| ApiPorts
     MainVm -.->|"listens to IOpenSystem.Changed"| ApiPorts
     MainVm -->|"code editor pick via IMachineSettings"| ApiPorts
     MainVm -->|"Open in Editor"| Launcher

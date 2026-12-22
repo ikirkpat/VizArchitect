@@ -6,7 +6,8 @@ namespace VizArchitect.Core.Storage;
 /// <summary>
 /// Points at one file in the system folder that a save writes or deletes: the system's, one
 /// component's, one build unit's, one build unit's generated code, one external system's, one
-/// external package's, one package group's, or one plan's.
+/// external package's, one package group's, or one plan's; or the system's last refreshed time,
+/// which is saved with the code artifacts.
 /// </summary>
 public sealed record ItemRef
 {
@@ -17,7 +18,8 @@ public sealed record ItemRef
     bool isBuildUnitCode,
     string? packageKey,
     PlanPlace? planPlace = null,
-    ItemId? packageGroupId = null)
+    ItemId? packageGroupId = null,
+    bool isLastRefresh = false)
   {
     ComponentId = componentId;
     BuildUnitId = buildUnitId;
@@ -26,12 +28,19 @@ public sealed record ItemRef
     PackageKey = packageKey;
     PlanPlace = planPlace;
     PackageGroupId = packageGroupId;
+    IsLastRefresh = isLastRefresh;
   }
 
   /// <summary>
   /// The system itself (its system file, <c>&lt;system-id&gt;.vas</c>).
   /// </summary>
   public static ItemRef TheSystem { get; } = new ItemRef(null, null, null, false, null);
+
+  /// <summary>
+  /// When the system's code was last read: in its system file for This system's files, or in
+  /// <c>code-artifacts.json</c> in its code artifacts folder for This machine only.
+  /// </summary>
+  public static ItemRef TheLastRefresh { get; } = new ItemRef(null, null, null, false, null, isLastRefresh: true);
 
   /// <summary>
   /// The component with this ID (its <c>components/&lt;id&gt;.json</c>).
@@ -107,9 +116,14 @@ public sealed record ItemRef
   public bool IsBuildUnitCode { get; }
 
   /// <summary>
+  /// Whether this points at the system's last refreshed time.
+  /// </summary>
+  public bool IsLastRefresh { get; }
+
+  /// <summary>
   /// Whether this points at the system's own file.
   /// </summary>
-  public bool IsSystem => ComponentId is null && ExternalSystemId is null && PackageKey is null && PlanPlace is null && PackageGroupId is null;
+  public bool IsSystem => ComponentId is null && ExternalSystemId is null && PackageKey is null && PlanPlace is null && PackageGroupId is null && !IsLastRefresh;
 
   /// <summary>
   /// Whether this points at a build unit's own file.

@@ -1,7 +1,8 @@
 # System Folder
 
 A system folder is the folder of files that holds one system: its details, its actual state, and
-the plans saved in its plans folder. It points to where the system's code lives but doesn't contain the code. The app makes
+the plans saved in its plans folder. It holds the system's code artifacts (what's read from its
+code, and its package groups) only when the system is set to This system's files. It points to where the system's code lives but doesn't contain the code. The app makes
 it at the system's first **File → Save**, in a place the user picks, and the user comes back to the
 system later by opening its system file from the File menu. Sharing the folder is how people give
 someone the system: the team shares it however it likes, for example by committing it to the
@@ -42,8 +43,13 @@ it, and can do so at the same time.
   machine, never in the folder.
 - Opening the system file doesn't read the code, so it stays fast. The app never reopens the last
   system on its own; it starts with no system open.
+- When a system is set to This machine only, the folder holds none of its code artifacts: no build
+  unit's generated contents, method flows, external packages, package groups, or the time the
+  system's code was last read.
+- A system's code artifacts folder on a machine is never recorded in the folder.
 - Its files should be readable by people, except the files the product writes from reading code
-  (each build unit's code, each member's method flow, each external package), which are minified
+  (each build unit's code, each member's method flow, each external package), when they're kept in
+  the folder, which are minified
   so they stay small enough to share.
 - Each member's method flow is kept in a file of its own, so no one file grows with the size of a
   build unit's code.
@@ -79,7 +85,9 @@ system's Code Location points; the system folder may sit inside it, but only poi
 
 - **holds one** [System File](system-file.md) — named after the system's ID
 - **holds one** [System](../map/system.md) — its details, in the system file
-- **holds one** [Actual State](../map/actual-state.md)
+- **holds one** [Actual State](../map/actual-state.md) — all but its code artifacts when the system
+  is set to This machine only
+- **holds the choice of** [Code Artifacts Storage](code-artifacts-storage.md)
 - **holds many** [External System](../map/external-system.md) — one `external-systems/<id>.json`
   file each
 - **holds one** [Edit Lock](edit-lock.md) — which app may change the system right now
@@ -87,7 +95,7 @@ system's Code Location points; the system folder may sit inside it, but only poi
 - **points to** [Code Location](code-location.md) — where the code lives; a shared code location is kept in the
   folder as a path relative to it
 
-**Sources:** [Request 001](../../../specs/001-initialize-system-components/request.md),
+**Sources:** [Request 032](../../../specs/032-machine-only-generated-code/request.md), [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 013](../../../specs/013-system-file-extension/request.md),
 [Request 017](../../../specs/017-plans-outside-system-folder/request.md),
 [Request 020](../../../specs/020-split-method-flow-files/request.md),

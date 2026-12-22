@@ -1,3 +1,5 @@
+using VizArchitect.Domain.Common;
+
 namespace VizArchitect.App.Desktop.Dialogs;
 
 /// <summary>
@@ -53,10 +55,22 @@ public interface IDialogService
   Task<string?> PickBuildUnitFolder(string? startFolder);
 
   /// <summary>
+  /// Asks which folder on this machine the system's code artifacts go in, starting in
+  /// <paramref name="startFolder"/> if given. Returns null if the user backs out.
+  /// </summary>
+  Task<string?> PickCodeArtifactsFolder(string? startFolder);
+
+  /// <summary>
   /// Asks whether to save, discard or keep unsaved work.
   /// </summary>
   /// <param name="canDiscard">Whether to offer Discard; a system never saved has nothing to go back to.</param>
   Task<UnsavedChoice> AskUnsaved(bool canDiscard);
+
+  /// <summary>
+  /// Asks what happens to the code artifacts in the place a save is moving them from: Move,
+  /// Delete or Leave. Returns null if the user cancels the save.
+  /// </summary>
+  Task<CodeArtifactsCarryOver?> AskCodeArtifactsCarryOver(CodeArtifactsCarryOverQuestion question);
 
   /// <summary>
   /// Asks the user to confirm something. Returns true if they chose <paramref name="confirmText"/>,

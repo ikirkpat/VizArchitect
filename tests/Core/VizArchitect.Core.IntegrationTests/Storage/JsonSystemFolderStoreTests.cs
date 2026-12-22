@@ -59,7 +59,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
 
     // Then
     string text = File.ReadAllText(temp.PathOf("shop.vas"));
@@ -85,7 +85,7 @@ public class JsonSystemFolderStoreTests
     ItemRef[] filesToWrite = new[] { ItemRef.TheSystem, ItemRef.ForComponent(OrdersId) };
 
     // When
-    await store.Save(system, temp.Path, filesToWrite, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, filesToWrite, Array.Empty<ItemRef>());
 
     // Then
     Assert.True(File.Exists(temp.PathOf("orders-api.vas")));
@@ -102,12 +102,12 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
 
     // Then
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("orders-api.vas")));
     JsonElement root = json.RootElement;
-    Assert.Equal(10, root.GetProperty("formatVersion").GetInt32());
+    Assert.Equal(11, root.GetProperty("formatVersion").GetInt32());
     Assert.Equal("orders-api", root.GetProperty("id").GetString());
     Assert.Equal("Orders API", root.GetProperty("name").GetString());
     Assert.Equal("Takes orders", root.GetProperty("description").GetString());
@@ -120,16 +120,16 @@ public class JsonSystemFolderStoreTests
     using TempFolder temp = new TempFolder();
     SoftwareSystem system = new SoftwareSystem(ShopId, "Shop", null);
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
     system.EditDetails(ItemId.Parse("store"), "Store", null);
 
     // When
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
 
     // Then
     Assert.True(File.Exists(temp.PathOf("store.vas")));
     Assert.False(File.Exists(temp.PathOf("shop.vas")));
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    SoftwareSystem loaded = await store.Load(temp.Places);
     Assert.Equal(ItemId.Parse("store"), loaded.Id);
   }
 
@@ -140,11 +140,11 @@ public class JsonSystemFolderStoreTests
     using TempFolder temp = new TempFolder();
     SoftwareSystem system = new SoftwareSystem(ShopId, "Shop", null);
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
     File.Move(temp.PathOf("shop.vas"), temp.PathOf("my-system.vas"));
 
     // When
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
 
     // Then
     string[] systemFiles = Directory.GetFiles(temp.Path, "*.vas");
@@ -162,7 +162,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, new[] { ItemRef.ForComponent(ordersId) }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.ForComponent(ordersId) }, Array.Empty<ItemRef>());
 
     // Then
     string text = File.ReadAllText(temp.PathOf(Path.Combine("components", "orders.json")));
@@ -183,11 +183,11 @@ public class JsonSystemFolderStoreTests
     ItemId ordersId = ItemId.Parse("orders");
     system.AddComponent(ordersId, "Orders", null);
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    await store.Save(system, temp.Path, new[] { ItemRef.ForComponent(ordersId) }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.ForComponent(ordersId) }, Array.Empty<ItemRef>());
     system.RemoveComponent(ordersId);
 
     // When
-    await store.Save(system, temp.Path, Array.Empty<ItemRef>(), new[] { ItemRef.ForComponent(ordersId) });
+    await store.Save(system, temp.Places, Array.Empty<ItemRef>(), new[] { ItemRef.ForComponent(ordersId) });
 
     // Then
     Assert.False(File.Exists(temp.PathOf(Path.Combine("components", "orders.json"))));
@@ -205,7 +205,7 @@ public class JsonSystemFolderStoreTests
     ItemRef[] files = new[] { ItemRef.TheSystem, ItemRef.ForComponent(ordersId) };
 
     // When
-    await store.Save(system, temp.Path, files, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, files, Array.Empty<ItemRef>());
 
     // Then
     string[] everyFile = Directory.GetFiles(temp.Path, "*", SearchOption.AllDirectories);
@@ -219,6 +219,7 @@ public class JsonSystemFolderStoreTests
     // Given
     using TempFolder temp = new TempFolder();
     string blockingFile = temp.PathOf("blocked");
+    SystemPlaces blockingPlaces = SystemPlaces.Shared(blockingFile);
     string blockingText = "not a folder";
     File.WriteAllText(blockingFile, blockingText);
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
@@ -226,7 +227,7 @@ public class JsonSystemFolderStoreTests
 
     // When
     Exception? failure = await Record.ExceptionAsync(
-      () => store.Save(system, blockingFile, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>()));
+      () => store.Save(system, blockingPlaces, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>()));
 
     // Then
     Assert.NotNull(failure);
@@ -255,10 +256,10 @@ public class JsonSystemFolderStoreTests
 
     JsonSystemFolderStore store = new JsonSystemFolderStore();
     ItemRef[] files = new[] { ItemRef.TheSystem, ItemRef.ForComponent(ordersId), ItemRef.ForComponent(billingId) };
-    await store.Save(saved, temp.Path, files, Array.Empty<ItemRef>());
+    await store.Save(saved, temp.Places, files, Array.Empty<ItemRef>());
 
     // When
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Assert.Equal(saved.Id, loaded.Id);
@@ -328,7 +329,7 @@ public class JsonSystemFolderStoreTests
     using TempFolder temp = new TempFolder();
     SoftwareSystem system = new SoftwareSystem(ShopId, "Online Shop", null);
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
 
     // When
     string name = await store.SystemNameIn(temp.Path);
@@ -409,11 +410,11 @@ public class JsonSystemFolderStoreTests
     using TempFolder temp = new TempFolder();
     SoftwareSystem system = new SoftwareSystem(ShopId, "Shop", null);
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
     File.Move(temp.PathOf("shop.vas"), temp.PathOf("my-system.vas"));
 
     // When
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Assert.Equal(ShopId, loaded.Id);
@@ -428,7 +429,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    SystemFolderException failure = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+    SystemFolderException failure = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Places));
 
     // Then
     Assert.Equal(JsonSystemFolderStore.NoSystemFileMessage, failure.Message);
@@ -443,7 +444,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    SystemFolderException failure = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+    SystemFolderException failure = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Places));
 
     // Then
     Assert.Contains("shop.vas", failure.Message);
@@ -460,7 +461,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When / Then
-    await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+    await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Places));
   }
 
   [Fact]
@@ -477,7 +478,7 @@ public class JsonSystemFolderStoreTests
     ItemRef[] filesToWrite = { ItemRef.TheSystem, ItemRef.ForComponent(billingId), ItemRef.ForBuildUnit(billingId, apiId) };
 
     // When
-    await store.Save(system, temp.Path, filesToWrite, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, filesToWrite, Array.Empty<ItemRef>());
 
     // Then
     string text = File.ReadAllText(temp.PathOf(Path.Combine("build-units", "billing.api.json")));
@@ -516,10 +517,10 @@ public class JsonSystemFolderStoreTests
       ItemRef.ForBuildUnit(billingId, apiId),
     };
 
-    await store.Save(system, temp.Path, filesToWrite, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, filesToWrite, Array.Empty<ItemRef>());
 
     // When
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Component orders = loaded.Components.Single(component => component.Id == ordersId);
@@ -543,7 +544,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Component orders = Assert.Single(loaded.Components);
@@ -566,7 +567,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    SystemFolderException exception = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+    SystemFolderException exception = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Places));
 
     // Then
     Assert.Contains(fileName, exception.Message);
@@ -602,8 +603,8 @@ public class JsonSystemFolderStoreTests
     };
 
     // When
-    await store.Save(system, temp.Path, filesToWrite, Array.Empty<ItemRef>());
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    await store.Save(system, temp.Places, filesToWrite, Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Assert.Equal(link, Assert.Single(loaded.Integrations));
@@ -625,7 +626,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Assert.Equal(2, loaded.Components[0].BuildUnits.Count);
@@ -642,7 +643,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    SystemFolderException failure = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+    SystemFolderException failure = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Places));
 
     // Then
     Assert.Contains("orders.web.json", failure.Message);
@@ -658,7 +659,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    SystemFolderException failure = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+    SystemFolderException failure = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Places));
 
     // Then
     Assert.Contains("no-such-point", failure.Message);
@@ -674,7 +675,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, new[] { ItemRef.ForExternalSystem(PaymentsId) }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.ForExternalSystem(PaymentsId) }, Array.Empty<ItemRef>());
 
     // Then
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf(Path.Combine("external-systems", "payments.json"))));
@@ -700,7 +701,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
 
     // Then
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("shop.vas")));
@@ -726,8 +727,8 @@ public class JsonSystemFolderStoreTests
     ItemRef[] filesToWrite = { ItemRef.TheSystem, ItemRef.ForExternalSystem(PaymentsId), ItemRef.ForExternalSystem(EmailId) };
 
     // When
-    await store.Save(system, temp.Path, filesToWrite, Array.Empty<ItemRef>());
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    await store.Save(system, temp.Places, filesToWrite, Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Assert.Equal(new[] { EmailId, PaymentsId }, loaded.ExternalSystems.Select(external => external.Id).OrderBy(id => id.Value));
@@ -749,7 +750,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Assert.Empty(loaded.ExternalSystems);
@@ -766,7 +767,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    SystemFolderException failure = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+    SystemFolderException failure = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Places));
 
     // Then
     Assert.Contains("payments.json", failure.Message);
@@ -782,7 +783,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    SystemFolderException failure = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+    SystemFolderException failure = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Places));
 
     // Then
     Assert.Contains("shop.vas", failure.Message);
@@ -851,10 +852,10 @@ public class JsonSystemFolderStoreTests
       ItemRef.ForBuildUnit(ordersId, workerId),
     };
 
-    await store.Save(system, temp.Path, filesToWrite, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, filesToWrite, Array.Empty<ItemRef>());
 
     // When
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     IReadOnlyList<BuildUnit> buildUnits = loaded.Components[0].BuildUnits;
@@ -878,8 +879,8 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    await store.Save(system, temp.Places, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Assert.True(File.Exists(temp.PathOf(Path.Combine("code", "orders.api.json"))));
@@ -908,8 +909,8 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    await store.Save(system, temp.Places, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     BuildUnitCode code = loaded.Components[0].BuildUnits.Single(buildUnit => buildUnit.Id == ApiId).Code!;
@@ -931,8 +932,8 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    await store.Save(system, temp.Places, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     BuildUnitCode code = loaded.Components[0].BuildUnits.Single(buildUnit => buildUnit.Id == ApiId).Code!;
@@ -951,7 +952,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
 
     // Then
     JsonNode codeFile = JsonNode.Parse(File.ReadAllText(temp.PathOf(Path.Combine("code", "orders.api.json"))))!;
@@ -969,7 +970,7 @@ public class JsonSystemFolderStoreTests
     CodeNode service = new CodeNode(CodeKey.Parse("T:Orders.Service"), CodeNodeKind.Type, "«class»", "Service", null, null);
     system.SetBuildUnitCode(OrdersId, ApiId, new BuildUnitCode(generatedAt, null, new[] { service }, Array.Empty<Integration>()));
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
     string codeFilePath = temp.PathOf(Path.Combine("code", "orders.api.json"));
     JsonNode codeFile = JsonNode.Parse(File.ReadAllText(codeFilePath))!;
     foreach (JsonNode? node in codeFile["nodes"]!.AsArray())
@@ -981,7 +982,7 @@ public class JsonSystemFolderStoreTests
     File.WriteAllText(codeFilePath, codeFile.ToJsonString());
 
     // When
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     BuildUnitCode code = loaded.Components[0].BuildUnits.Single(buildUnit => buildUnit.Id == ApiId).Code!;
@@ -1022,8 +1023,8 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    await store.Save(system, temp.Places, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     MethodFlow? loadedFlow = loaded.FlowOf(api, place.Key);
@@ -1050,14 +1051,14 @@ public class JsonSystemFolderStoreTests
     DateTimeOffset generatedAt = new DateTimeOffset(2026, 12, 3, 10, 0, 0, TimeSpan.Zero);
     system.SetBuildUnitCode(OrdersId, ApiId, new BuildUnitCode(generatedAt, null, new[] { service }, Array.Empty<Integration>(), true));
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
     string codeFilePath = temp.PathOf(Path.Combine("code", "orders.api.json"));
     JsonNode codeFile = JsonNode.Parse(File.ReadAllText(codeFilePath))!;
     codeFile.AsObject().Remove("hasFlowFiles");
     File.WriteAllText(codeFilePath, codeFile.ToJsonString());
 
     // When
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Assert.False(loaded.Components[0].BuildUnits.Single(buildUnit => buildUnit.Id == ApiId).Code!.HasFlows);
@@ -1073,8 +1074,8 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    await store.Save(system, temp.Places, AllFilesOf(system).Append(ItemRef.ForBuildUnitCode(OrdersId, ApiId)).ToList(), Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     BuildUnitCode code = loaded.Components[0].BuildUnits.Single(buildUnit => buildUnit.Id == ApiId).Code!;
@@ -1095,8 +1096,8 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForExternalPackage(package.Key)).ToList(), Array.Empty<ItemRef>());
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    await store.Save(system, temp.Places, AllFilesOf(system).Append(ItemRef.ForExternalPackage(package.Key)).ToList(), Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Assert.True(File.Exists(temp.PathOf(Path.Combine("external-packages", "newtonsoft.json@13.0.3.json"))));
@@ -1119,8 +1120,8 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForExternalPackage(package.Key)).ToList(), Array.Empty<ItemRef>());
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    await store.Save(system, temp.Places, AllFilesOf(system).Append(ItemRef.ForExternalPackage(package.Key)).ToList(), Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Assert.Equal(new[] { "@tanstack+react-query@5.101.0.json" }, Directory.EnumerateFileSystemEntries(temp.PathOf("external-packages")).Select(Path.GetFileName));
@@ -1138,11 +1139,11 @@ public class JsonSystemFolderStoreTests
     ExternalPackage package = new ExternalPackage("@tanstack/react-query", "5.101.0", false, Array.Empty<CodeNode>());
     system.SetExternalPackages(new[] { package });
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForExternalPackage(package.Key)).ToList(), Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, AllFilesOf(system).Append(ItemRef.ForExternalPackage(package.Key)).ToList(), Array.Empty<ItemRef>());
     system.SetExternalPackages(Array.Empty<ExternalPackage>());
 
     // When
-    await store.Save(system, temp.Path, Array.Empty<ItemRef>(), new[] { ItemRef.ForExternalPackage(package.Key) });
+    await store.Save(system, temp.Places, Array.Empty<ItemRef>(), new[] { ItemRef.ForExternalPackage(package.Key) });
 
     // Then
     Assert.Empty(Directory.EnumerateFileSystemEntries(temp.PathOf("external-packages")));
@@ -1157,18 +1158,18 @@ public class JsonSystemFolderStoreTests
     ExternalPackage package = new ExternalPackage("Newtonsoft.Json", "13.0.3", false, Array.Empty<CodeNode>());
     system.SetExternalPackages(new[] { package });
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    await store.Save(system, temp.Path, AllFilesOf(system).Append(ItemRef.ForExternalPackage(package.Key)).ToList(), Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, AllFilesOf(system).Append(ItemRef.ForExternalPackage(package.Key)).ToList(), Array.Empty<ItemRef>());
     system.SetExternalPackages(Array.Empty<ExternalPackage>());
 
     // When
-    await store.Save(system, temp.Path, Array.Empty<ItemRef>(), new[] { ItemRef.ForExternalPackage(package.Key) });
+    await store.Save(system, temp.Places, Array.Empty<ItemRef>(), new[] { ItemRef.ForExternalPackage(package.Key) });
 
     // Then
     Assert.Empty(Directory.EnumerateFiles(temp.PathOf("external-packages")));
   }
 
   [Fact]
-  public async Task Save_WritesFormatVersion10()
+  public async Task Save_WritesFormatVersion11()
   {
     // Given
     using TempFolder temp = new TempFolder();
@@ -1176,11 +1177,11 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
 
     // Then
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("shop.vas")));
-    Assert.Equal(10, json.RootElement.GetProperty("formatVersion").GetInt32());
+    Assert.Equal(11, json.RootElement.GetProperty("formatVersion").GetInt32());
   }
 
   [Fact]
@@ -1197,8 +1198,8 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, AllFilesOf(system), Array.Empty<ItemRef>());
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    await store.Save(system, temp.Places, AllFilesOf(system), Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Integration link = Assert.Single(loaded.Integrations);
@@ -1228,8 +1229,8 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, AllFilesOf(system), Array.Empty<ItemRef>());
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    await store.Save(system, temp.Places, AllFilesOf(system), Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Integration link = Assert.Single(loaded.Integrations);
@@ -1248,7 +1249,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    SystemFolderException exception = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+    SystemFolderException exception = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Places));
 
     // Then
     Assert.Contains("orders.gone.json", exception.Message);
@@ -1265,7 +1266,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    SystemFolderException exception = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+    SystemFolderException exception = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Places));
 
     // Then
     Assert.Contains("other@1.0.0.json", exception.Message);
@@ -1280,7 +1281,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Assert.All(loaded.Components[0].BuildUnits, buildUnit => Assert.Null(buildUnit.Code));
@@ -1324,7 +1325,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
 
     // Then
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("shop.vas")));
@@ -1338,7 +1339,7 @@ public class JsonSystemFolderStoreTests
     using TempFolder temp = new TempFolder();
     SoftwareSystem system = new SoftwareSystem(ShopId, "Shop", null);
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
     string systemFilePath = temp.PathOf("shop.vas");
     string json = File.ReadAllText(systemFilePath);
     JsonObject file = JsonNode.Parse(json)!.AsObject();
@@ -1347,7 +1348,7 @@ public class JsonSystemFolderStoreTests
     File.WriteAllText(systemFilePath, groupedJson);
 
     // When
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Assert.Equal("Shop", loaded.Name);
@@ -1372,8 +1373,8 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, files, Array.Empty<ItemRef>());
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    await store.Save(system, temp.Places, files, Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Assert.True(File.Exists(temp.PathOf(Path.Combine("package-groups", "logging.json"))));
@@ -1384,7 +1385,7 @@ public class JsonSystemFolderStoreTests
     Assert.Equal(new[] { "Serilog", "NLog" }, group.PackageNames);
     Assert.Equal(home, group.Home);
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("shop.vas")));
-    Assert.Equal(10, json.RootElement.GetProperty("formatVersion").GetInt32());
+    Assert.Equal(11, json.RootElement.GetProperty("formatVersion").GetInt32());
   }
 
   [Fact]
@@ -1396,7 +1397,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     Assert.Empty(loaded.PackageGroups);
@@ -1413,7 +1414,7 @@ public class JsonSystemFolderStoreTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    SystemFolderException exception = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+    SystemFolderException exception = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Places));
 
     // Then
     Assert.Contains("other.json", exception.Message);

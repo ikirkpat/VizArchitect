@@ -4,6 +4,7 @@ using Avalonia.Platform.Storage;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
 using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.Dialogs;
 
@@ -137,11 +138,24 @@ public sealed class AvaloniaDialogService : IDialogService
   }
 
   /// <inheritdoc />
+  public Task<string?> PickCodeArtifactsFolder(string? startFolder)
+  {
+    return PickFolder(DialogText.PickCodeArtifactsFolderTitle, startFolder);
+  }
+
+  /// <inheritdoc />
   public async Task<UnsavedChoice> AskUnsaved(bool canDiscard)
   {
     UnsavedChangesDialog dialog = new UnsavedChangesDialog(canDiscard);
     UnsavedChoice? choice = await dialog.ShowDialog<UnsavedChoice?>(getOwner());
     return choice ?? UnsavedChoice.Cancel;
+  }
+
+  /// <inheritdoc />
+  public Task<CodeArtifactsCarryOver?> AskCodeArtifactsCarryOver(CodeArtifactsCarryOverQuestion question)
+  {
+    CodeArtifactsCarryOverDialog dialog = new CodeArtifactsCarryOverDialog(question);
+    return dialog.ShowDialog<CodeArtifactsCarryOver?>(getOwner());
   }
 
   /// <inheritdoc />
@@ -186,10 +200,15 @@ public sealed class AvaloniaDialogService : IDialogService
 
   private static Window CreateDialogFor(object dialogViewModel)
   {
-    // Checked before ItemDetailsDialogViewModel, which it derives from.
+    // Checked before ItemDetailsDialogViewModel, which they derive from.
     if (dialogViewModel is BuildUnitDialogViewModel buildUnitDialog)
     {
       return new BuildUnitDialog(buildUnitDialog);
+    }
+
+    if (dialogViewModel is SystemDetailsDialogViewModel systemDetailsDialog)
+    {
+      return new SystemDetailsDialog(systemDetailsDialog);
     }
 
     if (dialogViewModel is ItemDetailsDialogViewModel itemDetailsDialog)
@@ -245,6 +264,11 @@ public sealed class AvaloniaDialogService : IDialogService
     if (dialogViewModel is CodeEditorDialogViewModel codeEditorDialog)
     {
       return new CodeEditorDialog(codeEditorDialog);
+    }
+
+    if (dialogViewModel is CodeArtifactsDialogViewModel codeArtifactsDialog)
+    {
+      return new CodeArtifactsDialog(codeArtifactsDialog);
     }
 
     throw new ArgumentException($"No dialog is set up for {dialogViewModel.GetType().Name}.", nameof(dialogViewModel));

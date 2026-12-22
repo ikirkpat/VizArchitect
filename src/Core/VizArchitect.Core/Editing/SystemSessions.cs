@@ -123,10 +123,11 @@ public sealed class SystemSessions
   public async Task<OpenSystem> Open(string systemFilePath, string? sessionId = null)
   {
     string folderPath = ports.Store.FolderOf(systemFilePath);
-    StampedSystem loaded = await LoadSteady(ports.Store, ports.RecentPlans, folderPath, Array.Empty<string>());
+    StampedSystem loaded = await LoadSteady(ports.Store, ports.RecentPlans, ports.CodeArtifactsPlaces, folderPath, Array.Empty<string>());
     MachineCodeLocation? machineCodeLocation = await ports.CodeLocationSettings.Get(folderPath);
     Editor editor = NewEditor(sessionId);
-    return new OpenSystem(loaded.System, folderPath, ports, editor, machineCodeLocation, loaded.Stamp);
+    string? artifactsFolder = loaded.Places.IsShared ? null : loaded.Places.ArtifactsFolder;
+    return new OpenSystem(loaded.System, folderPath, ports, editor, machineCodeLocation, loaded.Stamp, artifactsFolder);
   }
 
   /// <summary>
@@ -142,7 +143,8 @@ public sealed class SystemSessions
   public async Task<string> StartEditSession(string systemFilePath)
   {
     string folderPath = ports.Store.FolderOf(systemFilePath);
-    await ports.Store.Load(folderPath);
+    SystemPlaces places = await PlacesIn(ports.Store, ports.CodeArtifactsPlaces, folderPath);
+    await ports.Store.Load(places);
 
     string token = Editor.NewId();
     EditLock editLock = NewEditLock(Editor.Session(token));
@@ -177,39 +179,58 @@ public sealed class SystemSessions
   }
 
   /// <summary>
-  /// Reads the system in a folder, reading it again if the folder's stamp moved while it was read,
-  /// up to <see cref="MaxReads"/> times. After that, the last read is kept. This machine's recent
-  /// plans for it are then added after the plans folder's, newest first; one that can't be read is
-  /// taken off the recent list. The stamp also covers <paramref name="planFiles"/>, the plan files
-  /// outside the folder that the caller watches.
+  /// Where a saved system's files are: its system folder, and where its system file says its code
+  /// artifacts are. A This machine only system with no code artifacts folder on this machine yet is
+  /// given its default one, recorded right away.
+  /// </summary>
+  /// <exception cref="SystemFolderException">The folder's system file can't be read.</exception>
+  /// <exception cref="IOException">This machine's list of code artifacts folders can't be read or written.</exception>
+  public static async Task<SystemPlaces> PlacesIn(ISystemFolderStore store, CodeArtifactsPlaces codeArtifactsPlaces, string systemFolder)
+  {
+    CodeArtifactsChoice choice = await store.CodeArtifactsChoiceIn(systemFolder);
+    string systemFile = store.SystemFileIn(systemFolder);
+    return await codeArtifactsPlaces.PlacesFor(systemFolder, systemFile, choice.Storage, choice.SystemId);
+  }
+
+  /// <summary>
+  /// Reads the system in a system folder and wherever its code artifacts are, reading it again if
+  /// their stamp moved while it was read, up to <see cref="MaxReads"/> times. After that, the last
+  /// read is kept. The places are worked out again on each read, so a choice another app saved is
+  /// followed. This machine's recent plans for it are then added after the plans folder's, newest
+  /// first; one that can't be read is taken off the recent list. The stamp also covers
+  /// <paramref name="planFiles"/>, the plan files outside the folder that the caller watches.
   /// </summary>
   public static async Task<StampedSystem> LoadSteady(
     ISystemFolderStore store,
     IRecentPlans recentPlans,
-    string folderPath,
+    CodeArtifactsPlaces codeArtifactsPlaces,
+    string systemFolder,
     IReadOnlyCollection<string> planFiles)
   {
-    StampedSystem loaded = await LoadSteadyFolder(store, folderPath, planFiles);
-    await AttachRecentPlans(store, recentPlans, folderPath, loaded.System);
+    StampedSystem loaded = await LoadSteadyFolder(store, codeArtifactsPlaces, systemFolder, planFiles);
+    await AttachRecentPlans(store, recentPlans, systemFolder, loaded.System);
     return loaded;
   }
 
   private static async Task<StampedSystem> LoadSteadyFolder(
     ISystemFolderStore store,
-    string folderPath,
+    CodeArtifactsPlaces codeArtifactsPlaces,
+    string systemFolder,
     IReadOnlyCollection<string> planFiles)
   {
     for (int read = 1; read < MaxReads; read++)
     {
-      FolderStamp before = store.StampOf(folderPath, planFiles);
-      StampedSystem loaded = await LoadOnce(store, folderPath, planFiles);
+      SystemPlaces places = await PlacesIn(store, codeArtifactsPlaces, systemFolder);
+      FolderStamp before = store.StampOf(places, planFiles);
+      StampedSystem loaded = await LoadOnce(store, places, planFiles);
       if (before.Equals(loaded.Stamp))
       {
         return loaded;
       }
     }
 
-    return await LoadOnce(store, folderPath, planFiles);
+    SystemPlaces lastPlaces = await PlacesIn(store, codeArtifactsPlaces, systemFolder);
+    return await LoadOnce(store, lastPlaces, planFiles);
   }
 
   // A recent plan is a file outside the plans folder; one listed already is left as it is.
@@ -274,12 +295,12 @@ public sealed class SystemSessions
 
   private static async Task<StampedSystem> LoadOnce(
     ISystemFolderStore store,
-    string folderPath,
+    SystemPlaces places,
     IReadOnlyCollection<string> planFiles)
   {
-    SoftwareSystem system = await store.Load(folderPath);
-    FolderStamp stamp = store.StampOf(folderPath, planFiles);
-    return new StampedSystem(system, stamp);
+    SoftwareSystem system = await store.Load(places);
+    FolderStamp stamp = store.StampOf(places, planFiles);
+    return new StampedSystem(system, stamp, places);
   }
 }
 

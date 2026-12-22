@@ -17,7 +17,9 @@ depend on another project.
 ## Project layout
 
 - **The project root** — every type is in the root folder and the `VizArchitect.Domain.Common`
-  namespace: `ItemId`, `CodePath`, `CodeLocationSource`, `ItemKind` (the kinds of map item: component,
+  namespace: `ItemId`, `CodePath`, `CodeLocationSource`, `CodeArtifactsStorage` (where a system's
+  code artifacts are saved: `Machine` or `SystemFiles`), `CodeArtifactsCarryOver` (what a save does
+  with the ones in the old place: `Move`, `Delete` or `Leave`), `ItemKind` (the kinds of map item: component,
   build unit, system and external system; used by the Api's ID change and link ends, and by Core's
   integration points; also namespace, code folder, code file, type, member, external package,
   package group, a package's membership in one, and `FlowStep`, a step of a method flow that a

@@ -30,6 +30,58 @@ public class SystemSessionsTests
   }
 
   [Fact]
+  public void CreateNew_StartsAsThisMachineOnly()
+  {
+    // Given
+    SystemSessions sessions = new SystemSessions(CorePorts.With(new FakeSystemFolderStore(), new FakeCodeLocationSettings()), FrontEnd.Desktop);
+
+    // When
+    OpenSystem openSystem = sessions.CreateNew("shop", "Shop", null);
+
+    // Then
+    Assert.Equal(CodeArtifactsStorage.Machine, openSystem.System.CodeArtifactsStorage);
+  }
+
+  [Fact]
+  public async Task Open_AMachineOnlySystem_UsesItsCodeArtifactsFolderOnThisMachine()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    string folderPath = Path.GetFullPath("/systems/shop");
+    string systemFilePath = Path.Combine(folderPath, "shop.vas");
+    string artifactsFolder = Path.GetFullPath("/elsewhere/shop-code");
+    store.PutSystem(folderPath, new SoftwareSystem(ItemId.Parse("shop"), "Shop", null));
+    FakeCodeArtifactsFolders folders = new FakeCodeArtifactsFolders();
+    await folders.Set(systemFilePath, artifactsFolder);
+    CodeArtifactsPlaces places = new CodeArtifactsPlaces(folders, new FakeDiskProbe(), CorePorts.ArtifactsRoot);
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings(), codeArtifactsPlaces: places), FrontEnd.Desktop);
+
+    // When
+    OpenSystem openSystem = await sessions.Open(systemFilePath);
+
+    // Then
+    Assert.Equal(SystemPlaces.Apart(folderPath, artifactsFolder), openSystem.Places);
+  }
+
+  [Fact]
+  public async Task Open_AThisSystemsFilesSystem_KeepsEverythingInTheSystemFolder()
+  {
+    // Given
+    FakeSystemFolderStore store = new FakeSystemFolderStore();
+    string folderPath = Path.GetFullPath("/systems/shop");
+    SoftwareSystem saved = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    saved.SetCodeArtifactsStorage(CodeArtifactsStorage.SystemFiles);
+    store.PutSystem(folderPath, saved);
+    SystemSessions sessions = new SystemSessions(CorePorts.With(store, new FakeCodeLocationSettings()), FrontEnd.Desktop);
+
+    // When
+    OpenSystem openSystem = await sessions.Open(Path.Combine(folderPath, "shop.vas"));
+
+    // Then
+    Assert.Equal(SystemPlaces.Shared(folderPath), openSystem.Places);
+  }
+
+  [Fact]
   public void CreateNew_RejectsAnInvalidId()
   {
     // Given

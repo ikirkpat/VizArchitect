@@ -58,6 +58,11 @@ public static class ServiceCollectionExtensions
     services.AddSingleton<IMachineSettings, MachineSettingsApi>();
     JsonRecentPlans recentPlans = new JsonRecentPlans(options.RecentPlansFilePathInUse());
     services.AddSingleton<IRecentPlans>(recentPlans);
+    JsonCodeArtifactsFolders codeArtifactsFolders = new JsonCodeArtifactsFolders(options.CodeArtifactsFoldersFilePathInUse());
+    services.AddSingleton<ICodeArtifactsFolders>(codeArtifactsFolders);
+    string codeArtifactsRoot = options.CodeArtifactsRootInUse();
+    services.AddSingleton(provider => CodeArtifactsPlacesFrom(provider, codeArtifactsRoot));
+    services.AddSingleton(provider => MachineCodeArtifactsFrom(provider, frontEnd));
     string generationSettingsFilePath = options.GenerationSettingsFilePathInUse();
     JsonGenerationSettings generationSettings = new JsonGenerationSettings(generationSettingsFilePath);
     services.AddSingleton<IGenerationSettings>(generationSettings);
@@ -68,6 +73,24 @@ public static class ServiceCollectionExtensions
     services.AddSingleton(provider => new PlanningHelpFinder(provider.GetServices<ICodePlanningHelp>()));
     services.AddSingleton<ISystemSessions, SystemSessionsApi>();
     return services;
+  }
+
+  private static CodeArtifactsPlaces CodeArtifactsPlacesFrom(IServiceProvider provider, string root)
+  {
+    ICodeArtifactsFolders folders = provider.GetRequiredService<ICodeArtifactsFolders>();
+    IDiskProbe disk = provider.GetRequiredService<IDiskProbe>();
+    return new CodeArtifactsPlaces(folders, disk, root);
+  }
+
+  private static MachineCodeArtifacts MachineCodeArtifactsFrom(IServiceProvider provider, FrontEnd frontEnd)
+  {
+    ICodeArtifactsFolders folders = provider.GetRequiredService<ICodeArtifactsFolders>();
+    ISystemFolderStore store = provider.GetRequiredService<ISystemFolderStore>();
+    IDiskProbe disk = provider.GetRequiredService<IDiskProbe>();
+    IEditLockStore lockStore = provider.GetRequiredService<IEditLockStore>();
+    IClock clock = provider.GetRequiredService<IClock>();
+    Editor editor = frontEnd == FrontEnd.CommandLine ? Editor.Command() : Editor.Desktop();
+    return new MachineCodeArtifacts(folders, store, disk, lockStore, clock, editor);
   }
 
   private static TaskCodeReads CodeReadsFrom(IServiceProvider provider)
@@ -87,6 +110,7 @@ public static class ServiceCollectionExtensions
     IRecentPlans recentPlans = provider.GetRequiredService<IRecentPlans>();
     IPlanNoteStore noteStore = provider.GetRequiredService<IPlanNoteStore>();
     INoteAuthorFinder noteAuthorFinder = provider.GetRequiredService<INoteAuthorFinder>();
+    CodeArtifactsPlaces codeArtifactsPlaces = provider.GetRequiredService<CodeArtifactsPlaces>();
     PlanningHelpFinder planningHelp = provider.GetRequiredService<PlanningHelpFinder>();
 
     return new OpenSystemPorts(
@@ -99,6 +123,7 @@ public static class ServiceCollectionExtensions
       recentPlans,
       noteStore,
       noteAuthorFinder,
+      codeArtifactsPlaces,
       settingsFolderPath,
       planningHelp);
   }

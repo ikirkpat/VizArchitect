@@ -7,7 +7,8 @@ Packages (or with `package-group add` in the command-line app), with an ID, a na
 description. Packages are dragged into it or out of it, and Ungroup removes the group but keeps its
 packages. It's drawn as one gray box, closed at first, on every code level where one of its
 packages is shown, and lines into its packages roll up to it while it's closed. A refresh that
-leaves it with no packages removes it.
+leaves it with no packages removes it. Though it's made by hand, it's saved with the system's code
+artifacts, because the packages it groups are.
 
 **Also known as:** "group" for short; `PackageGroup` in the code.
 
@@ -36,6 +37,8 @@ leaves it with no packages removes it.
 - When a refresh finds the code no longer uses a grouped package, the package leaves its group; a
   group that this empties is removed.
 - Box positions are never saved; membership is.
+- It's saved with the system's code artifacts: in the system folder, or in this machine's code
+  artifacts folder. When the system is set to This machine only, other machines don't get it.
 
 **Watch out:** a package group isn't a package. It has no code of its own, and dragging a package
 out of its group's box takes the package out of the group, rather than only moving it on the map.
@@ -48,7 +51,8 @@ out of its group's box takes the package out of the group, rather than only movi
   Plans record it with `PackageGroupEntry` and `PackageMembershipEntry`
   (`src/Core/VizArchitect.Core/Planning/Entries/`). Its box and roll-ups are built by
   `CodeMapBuilder` (`src/Core/VizArchitect.Core/CodeMaps/CodeMapBuilder.cs`).
-- **Data** — one `package-groups/<id>.json` file per group in the system folder
+- **Data** — one `package-groups/<id>.json` file per group in the system folder, or in this
+  machine's code artifacts folder
   (`PackageGroupFileDocument`, `src/Core/VizArchitect.Core/Storage/PackageGroupFileDocument.cs`),
   written by `JsonSystemFolderStore` (`src/Core/VizArchitect.Core/Storage/JsonSystemFolderStore.cs`).
 - **UI** — a gray "«package group»" box on a code level of the map, with Group Packages, Edit,
@@ -63,6 +67,7 @@ out of its group's box takes the package out of the group, rather than only movi
 **Related:**
 
 - **is part of** [Actual State](actual-state.md) — when made outside a plan
+- **is saved by** [Code Artifacts Storage](../storage/code-artifacts-storage.md)
 - **has many** [External Package](external-package.md) — by name, each in at most one group
 - **has many** [Source Integration Point](../integration/source-integration-point.md) — referrer,
   automatically
@@ -70,7 +75,7 @@ out of its group's box takes the package out of the group, rather than only movi
   and package, automatically
 - **is changed by** [Plan Change](../planning/plan-change.md)
 
-**Sources:** [Request 014](../../../specs/014-external-package-groups/request.md),
+**Sources:** [Request 032](../../../specs/032-machine-only-generated-code/request.md), [Request 014](../../../specs/014-external-package-groups/request.md),
 `src/Core/VizArchitect.Core/Systems/PackageGroup.cs`,
 `src/Core/VizArchitect.Core/Systems/GroupHome.cs`,
 `src/Core/VizArchitect.Core/Systems/SoftwareSystem.PackageGroups.cs`,

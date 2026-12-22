@@ -35,7 +35,7 @@
 # Map
 :ActualState a owl:Class ;
     rdfs:label "Actual State" ;
-    rdfs:comment "What a system looks like now, as opposed to what a plan proposes, including each build unit's generated contents and links, when each was last generated, and the external packages they use." .
+    rdfs:comment "What a system looks like now, as opposed to what a plan proposes, including each build unit's generated contents and links, when each was last generated, and the external packages they use, with those code artifacts kept in the system folder or on each machine, as the system's code artifacts storage says." .
 
 :BuildUnit a owl:Class ;
     rdfs:label "Build Unit" ;
@@ -47,7 +47,7 @@
 
 :ExternalPackage a owl:Class ;
     rdfs:label "External Package" ;
-    rdfs:comment "Code a build unit uses that the open system doesn't own, one per package and version, shown in gray with only the types and members the system's code touches." .
+    rdfs:comment "Code a build unit uses that the open system doesn't own, one per package and version, shown in gray with only the types and members the system's code touches, and saved with the system's code artifacts." .
 
 :ExternalSystem a owl:Class ;
     rdfs:label "External System" ;
@@ -55,7 +55,7 @@
 
 :PackageGroup a owl:Class ;
     rdfs:label "Package Group" ;
-    rdfs:comment "A named set of external packages an architect or agent puts together by hand, drawn as one gray box that lines into its packages roll up to, so the map can treat them as one unit." .
+    rdfs:comment "A named set of external packages an architect or agent puts together by hand, drawn as one gray box that lines into its packages roll up to, so the map can treat them as one unit, and saved with the system's code artifacts." .
 
 :System a owl:Class ;
     rdfs:label "System" ;
@@ -153,6 +153,14 @@
     rdfs:comment "A conversation kept in a plan, made of one comment and its replies in the order they were written, shown only while at least one of its comment's nodes or connections can still be found." .
 
 # Storage
+:CodeArtifactsFolder a owl:Class ;
+    rdfs:label "Code Artifacts Folder" ;
+    rdfs:comment "The folder on one machine that holds one system's code artifacts while the system is set to This machine only, found by the path to its system file in that machine's own list." .
+
+:CodeArtifactsStorage a owl:Class ;
+    rdfs:label "Code Artifacts Storage" ;
+    rdfs:comment "A system's choice of where everything read from its code, and its package groups, is saved: on each machine only, or in the system's files for everyone who gets its folder." .
+
 :CodeLocation a owl:Class ;
     rdfs:label "Code Location" ;
     rdfs:comment "Where a system's code lives: kept on one machine as a full path, or shared with the system as a path relative to its folder, with the person picking which is used." .
@@ -171,7 +179,7 @@
 
 :SystemFolder a owl:Class ;
     rdfs:label "System Folder" ;
-    rdfs:comment "The folder that holds one system's system file, details, actual state and the plans saved in its plans folder, and that people share to give someone the system." .
+    rdfs:comment "The folder that holds one system's system file, details, actual state (its code artifacts only when the system is set to This system's files) and the plans saved in its plans folder, and that people share to give someone the system." .
 
 # Tools
 :CodeEditor a owl:Class ;
@@ -585,6 +593,16 @@
     rdfs:domain :Component ;
     rdfs:range :BuildUnit .
 
+:hasCodeArtifactsFolder a owl:ObjectProperty ;
+    rdfs:label "has one per machine" ;
+    rdfs:domain :System ;
+    rdfs:range :CodeArtifactsFolder .
+
+:hasCodeArtifactsStorage a owl:ObjectProperty ;
+    rdfs:label "has one" ;
+    rdfs:domain :System ;
+    rdfs:range :CodeArtifactsStorage .
+
 :hasCodeInCodeLocation a owl:ObjectProperty ;
     rdfs:label "has its code in" ;
     rdfs:domain :BuildUnit ;
@@ -639,6 +657,11 @@
     rdfs:label "holds one" ;
     rdfs:domain :SystemFolder ;
     rdfs:range :ActualState .
+
+:holdsChoiceOfCodeArtifactsStorage a owl:ObjectProperty ;
+    rdfs:label "holds the choice of" ;
+    rdfs:domain :SystemFolder ;
+    rdfs:range :CodeArtifactsStorage .
 
 :holdsEditLock a owl:ObjectProperty ;
     rdfs:label "holds one" ;
@@ -720,10 +743,20 @@
     rdfs:domain :Integration ;
     rdfs:range :MemberUse .
 
+:isMatchedToCodeArtifactsFolder a owl:ObjectProperty ;
+    rdfs:label "is matched to" ;
+    rdfs:domain :SystemFile ;
+    rdfs:range :CodeArtifactsFolder .
+
 :isTheBaseOfPlan a owl:ObjectProperty ;
     rdfs:label "is the base of" ;
     rdfs:domain :ActualState ;
     rdfs:range :Plan .
+
+:keepsCodeArtifactsOfActualState a owl:ObjectProperty ;
+    rdfs:label "keeps the code artifacts of" ;
+    rdfs:domain :CodeArtifactsFolder ;
+    rdfs:range :ActualState .
 
 :keepsFoldedBoxLevelsApart a owl:ObjectProperty ;
     rdfs:label "keeps apart a level of" ;
@@ -970,6 +1003,21 @@
     rdfs:domain :Reply ;
     rdfs:range :Comment .
 
+:savesCodeArtifactsOfActualState a owl:ObjectProperty ;
+    rdfs:label "saves the code artifacts of" ;
+    rdfs:domain :CodeArtifactsStorage ;
+    rdfs:range :ActualState .
+
+:savesExternalPackages a owl:ObjectProperty ;
+    rdfs:label "saves" ;
+    rdfs:domain :CodeArtifactsStorage ;
+    rdfs:range :ExternalPackage .
+
+:savesPackageGroups a owl:ObjectProperty ;
+    rdfs:label "saves" ;
+    rdfs:domain :CodeArtifactsStorage ;
+    rdfs:range :PackageGroup .
+
 :startsAtBuildUnit a owl:ObjectProperty ;
     rdfs:label "starts at" ;
     rdfs:domain :Integration ;
@@ -1084,6 +1132,11 @@
     rdfs:label "is shown in" ;
     rdfs:domain :Type ;
     rdfs:range :MethodFlow .
+
+:usesCodeArtifactsFolder a owl:ObjectProperty ;
+    rdfs:label "uses" ;
+    rdfs:domain :CodeArtifactsStorage ;
+    rdfs:range :CodeArtifactsFolder .
 
 :usesExternalPackage a owl:ObjectProperty ;
     rdfs:label "uses" ;

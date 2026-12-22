@@ -74,6 +74,9 @@
           <MenuItem x:Name="CodeEditorMenuItem"
                     Header="{x:Static text:WindowText.CodeEditor}"
                     Command="{Binding Session.PickCodeEditorCommand}" />
+          <MenuItem x:Name="CodeArtifactsMenuItem"
+                    Header="{x:Static text:WindowText.CodeArtifacts}"
+                    Command="{Binding Session.ShowCodeArtifactsCommand}" />
         </MenuItem>
         <MenuItem x:Name="ViewMenu" Header="{x:Static text:WindowText.View}">
           <MenuItem x:Name="FitToViewMenuItem"

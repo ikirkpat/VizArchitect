@@ -78,7 +78,7 @@ public class AppSessionViewModelPlanTests
     await viewModel.DeletePlanCommand.ExecuteAsync(null);
 
     // Then
-    Assert.Equal(new[] { nameof(IOpenSystem.DeletePlan), nameof(IOpenSystem.Save) }, openSystem.Calls);
+    Assert.Equal(new[] { nameof(IOpenSystem.DeletePlan), nameof(IOpenSystem.PendingCodeArtifactsMove), nameof(IOpenSystem.Save) }, openSystem.Calls);
     Assert.Empty(openSystem.Plans);
     Assert.Equal(string.Format(DialogText.DeletePlanQuestionFormat, "Add payments"), Assert.Single(dialogs.ConfirmQuestionsAsked));
   }
@@ -143,7 +143,7 @@ public class AppSessionViewModelPlanTests
 
     // Then
     Assert.NotNull(shown);
-    Assert.Equal(new[] { nameof(IOpenSystem.Save), nameof(IOpenSystem.OpenPlan) }, openSystem.Calls);
+    Assert.Equal(new[] { nameof(IOpenSystem.PendingCodeArtifactsMove), nameof(IOpenSystem.Save), nameof(IOpenSystem.OpenPlan) }, openSystem.Calls);
     Assert.Equal(PlanId, openSystem.OpenPlanId);
     Assert.True(viewModel.IsPlanOpen);
   }
@@ -170,7 +170,7 @@ public class AppSessionViewModelPlanTests
     await viewModel.OpenPlanCommand.ExecuteAsync(null);
 
     // Then
-    Assert.Equal(new[] { nameof(IOpenSystem.Save), nameof(IOpenSystem.OpenPlanFile) }, openSystem.Calls);
+    Assert.Equal(new[] { nameof(IOpenSystem.PendingCodeArtifactsMove), nameof(IOpenSystem.Save), nameof(IOpenSystem.OpenPlanFile) }, openSystem.Calls);
     Assert.Equal(PlanRef.ForFile("/archive/refunds.vap"), openSystem.OpenPlanRef);
   }
 
@@ -210,7 +210,7 @@ public class AppSessionViewModelPlanTests
     await viewModel.HandedOverWork;
 
     // Then
-    Assert.Equal(new[] { nameof(IOpenSystem.Save), nameof(IOpenSystem.OpenPlanFile) }, openSystem.Calls);
+    Assert.Equal(new[] { nameof(IOpenSystem.PendingCodeArtifactsMove), nameof(IOpenSystem.Save), nameof(IOpenSystem.OpenPlanFile) }, openSystem.Calls);
     Assert.Equal(PlanRef.ForFile("/archive/refunds.vap"), openSystem.OpenPlanRef);
     Assert.Equal(1, frontRequests);
   }
@@ -278,7 +278,7 @@ public class AppSessionViewModelPlanTests
     await viewModel.OpenFileCommand.ExecuteAsync(null);
 
     // Then
-    Assert.Equal(new[] { nameof(IOpenSystem.Save), nameof(IOpenSystem.OpenPlanFile) }, openSystem.Calls);
+    Assert.Equal(new[] { nameof(IOpenSystem.PendingCodeArtifactsMove), nameof(IOpenSystem.Save), nameof(IOpenSystem.OpenPlanFile) }, openSystem.Calls);
     Assert.Same(openSystem, viewModel.Primary.Map!.OpenSystem);
   }
 

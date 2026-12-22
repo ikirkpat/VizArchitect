@@ -15,14 +15,14 @@ public class JsonSystemFolderStoreStampTests
     File.WriteAllText(temp.PathOf("shop.vas"), "{}");
     File.WriteAllText(temp.PathOf(Path.Combine("components", "orders.json")), "{}");
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    FolderStamp first = store.StampOf(temp.Path, Array.Empty<string>());
+    FolderStamp first = store.StampOf(temp.Places, Array.Empty<string>());
 
     // When
     File.WriteAllText(temp.PathOf(JsonSystemFolderStore.EditLockFileName), "{ \"holder\": \"desktop\" }");
     File.WriteAllText(temp.PathOf("shop.vas.saving"), "{ half");
-    FolderStamp withLockFile = store.StampOf(temp.Path, Array.Empty<string>());
+    FolderStamp withLockFile = store.StampOf(temp.Places, Array.Empty<string>());
     File.WriteAllText(temp.PathOf(Path.Combine("components", "orders.json")), "{ \"name\": \"Orders\" }");
-    FolderStamp afterWrite = store.StampOf(temp.Path, Array.Empty<string>());
+    FolderStamp afterWrite = store.StampOf(temp.Places, Array.Empty<string>());
 
     // Then
     Assert.Equal(first, withLockFile);
@@ -40,11 +40,11 @@ public class JsonSystemFolderStoreStampTests
     string flowFile = Path.Combine(flowsFolder, "Service.Place-9c1f0a7e42b3.json");
     File.WriteAllText(flowFile, "{\"member\":\"M:Orders.Service.Place\"}");
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    FolderStamp before = store.StampOf(temp.Path, Array.Empty<string>());
+    FolderStamp before = store.StampOf(temp.Places, Array.Empty<string>());
 
     // When
     File.WriteAllText(flowFile, "{\"member\":\"M:Orders.Service.Place\",\"steps\":[{\"key\":\"0\"}]}");
-    FolderStamp after = store.StampOf(temp.Path, Array.Empty<string>());
+    FolderStamp after = store.StampOf(temp.Places, Array.Empty<string>());
 
     // Then
     Assert.NotEqual(before, after);
@@ -56,16 +56,17 @@ public class JsonSystemFolderStoreStampTests
     // Given
     using TempFolder temp = new TempFolder();
     string systemFolder = temp.PathOf("shop");
+    SystemPlaces systemPlaces = SystemPlaces.Shared(systemFolder);
     Directory.CreateDirectory(systemFolder);
     File.WriteAllText(Path.Combine(systemFolder, "shop.vas"), "{}");
     string planFile = temp.PathOf("payments.vap");
     File.WriteAllText(planFile, "{}");
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    FolderStamp before = store.StampOf(systemFolder, new[] { planFile });
+    FolderStamp before = store.StampOf(systemPlaces, new[] { planFile });
 
     // When
     File.WriteAllText(planFile, "{ \"id\": \"payments\" }");
-    FolderStamp after = store.StampOf(systemFolder, new[] { planFile });
+    FolderStamp after = store.StampOf(systemPlaces, new[] { planFile });
 
     // Then
     Assert.NotEqual(before, after);
@@ -78,13 +79,13 @@ public class JsonSystemFolderStoreStampTests
     using TempFolder temp = new TempFolder();
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
-    FolderStamp before = store.StampOf(temp.Path, Array.Empty<string>());
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    FolderStamp before = store.StampOf(temp.Places, Array.Empty<string>());
     system.EditDetails(ItemId.Parse("store"), "Shop", null);
 
     // When
-    await store.Save(system, temp.Path, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
-    FolderStamp after = store.StampOf(temp.Path, Array.Empty<string>());
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem }, Array.Empty<ItemRef>());
+    FolderStamp after = store.StampOf(temp.Places, Array.Empty<string>());
 
     // Then
     Assert.NotEqual(before, after);

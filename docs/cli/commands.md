@@ -74,13 +74,15 @@ $ vizarchitect man --install
 Shows the system's details.
 
 - **Takes:** nothing.
-- **Prints:** `{ id, name, description?, lastRefreshedAt?, codeLocation? }`. For the
+- **Prints:** `{ id, name, description?, lastRefreshedAt?, codeLocation?, codeArtifacts, codeArtifactsFolder? }`.
+  `codeArtifacts` says where the code artifacts are saved: `machine` (only in this machine's
+  `codeArtifactsFolder`) or `systemFiles` (in the system folder). It's picked in the desktop app. For the
   system's plans and a plan's changes, use `plan list` and `plan show`.
 - **Fails with:** `usage`, `folder`, `disk`.
 
 ```console
 $ vizarchitect system show
-{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "The online shop" } }
+{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "The online shop", "codeArtifacts": "machine", "codeArtifactsFolder": "/home/me/.local/share/VizArchitect/code-artifacts/shop" } }
 ```
 
 ### `system create <folder>`
@@ -96,7 +98,7 @@ file is named after its ID (`--id shop` writes `shop.vas`). Takes no edit lock.
 
 ```console
 $ vizarchitect system create ~/systems/shop --id shop --name Shop --description "The online shop"
-{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "The online shop" } }
+{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "The online shop", "codeArtifacts": "machine", "codeArtifactsFolder": "/home/me/.local/share/VizArchitect/code-artifacts/shop" } }
 ```
 
 ### `system edit`
@@ -112,7 +114,7 @@ commands.
 
 ```console
 $ vizarchitect system edit --description "Sells things online"
-{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "Sells things online", "codeLocation": "/home/me/src/shop" } }
+{ "ok": true, "result": { "id": "shop", "name": "Shop", "description": "Sells things online", "codeLocation": "/home/me/src/shop", "codeArtifacts": "machine", "codeArtifactsFolder": "/home/me/.local/share/VizArchitect/code-artifacts/shop" } }
 ```
 
 ## Plans

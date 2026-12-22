@@ -1,7 +1,11 @@
 # Actual State
 
 The actual state is what a system looks like now, as opposed to what a plan proposes. Every system
-has one, kept in its system folder next to its plans, and every plan is stored as a difference from
+has one, kept in its system folder next to its plans, except its code artifacts (each build unit's
+generated contents, the links between them, external packages, package groups, when each build unit
+was last generated and when the system's code was last read), which are kept wherever the system's
+[Code Artifacts Storage](../storage/code-artifacts-storage.md) says: in the system folder,
+or in this machine's code artifacts folder. Every plan is stored as a difference from
 it: only what the plan adds, changes or removes. Today it's made up of the system's components,
 which the user adds by hand, their build units and the integrations between those build units, its external systems, and the
 integrations between systems, each build unit's generated contents (namespaces, code folders,
@@ -18,7 +22,9 @@ until someone refreshes it.
   of them. Opening a system doesn't
   read the code, so opening stays fast.
 - The time of the last refresh is always shown. Before the code has ever been read, it shows
-  "Never refreshed".
+  "Never refreshed". It's this machine's own time when the system is set to This machine only.
+- When the system is set to This machine only, each machine has its own code artifacts; a machine
+  that hasn't generated a build unit shows it as never generated.
 - External systems added outside a plan are part of the actual state.
 - Integrations made outside a plan are part of the actual state. Built-in integration patterns and
   points aren't; they're part of the product.
@@ -65,11 +71,15 @@ folder is the one as of the last save.
 - **has many** [External System](external-system.md) — the ones added outside a plan
 - **has many** [External Package](external-package.md)
 - **has many** [Package Group](package-group.md) — the ones made outside a plan
-- **is kept in** [System Folder](../storage/system-folder.md) — next to the system's plans
+- **is kept in** [System Folder](../storage/system-folder.md) — next to the system's plans; except its code
+  artifacts when they're kept on this machine only
+- **has its code artifacts saved by** [Code Artifacts Storage](../storage/code-artifacts-storage.md)
+- **has its code artifacts kept in** [Code Artifacts Folder](../storage/code-artifacts-folder.md) — when
+  the system is set to This machine only
 - **is the base of** [Plan](../planning/plan.md) — each plan is stored as a difference from the
   actual state
 
-**Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 001](../../../specs/001-initialize-system-components/request.md),
+**Sources:** [Request 032](../../../specs/032-machine-only-generated-code/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),

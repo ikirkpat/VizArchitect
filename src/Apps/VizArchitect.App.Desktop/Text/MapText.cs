@@ -44,6 +44,12 @@ public static class MapText
   /// <summary>Shown on a component's level when it has no build units.</summary>
   public const string EmptyComponentHint = "Right-click to add a build unit";
 
+  /// <summary>Shown above the map when this machine has no code artifacts for the system yet.</summary>
+  public const string NoCodeArtifactsHint = "This machine has no code artifacts for this system yet. Refresh All Code to read its code here.";
+
+  /// <summary>The button beside the no code artifacts hint.</summary>
+  public const string RefreshAllCode = "Refresh All Code";
+
   /// <summary>Shown on a build unit's code level before its code has been generated.</summary>
   public const string NeverGeneratedHint = "This build unit's code hasn't been generated yet. Right-click its box and pick Generate Code.";
 

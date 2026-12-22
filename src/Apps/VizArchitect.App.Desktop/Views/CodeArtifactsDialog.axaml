@@ -1,0 +1,54 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:text="using:VizArchitect.App.Desktop.Text"
+        xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
+        x:Class="VizArchitect.App.Desktop.Views.CodeArtifactsDialog"
+        x:DataType="vm:CodeArtifactsDialogViewModel"
+        x:Name="Root"
+        Title="{x:Static text:DialogText.CodeArtifactsOnMachineTitle}"
+        Width="640"
+        Height="420"
+        WindowStartupLocation="CenterOwner">
+  <DockPanel Margin="16">
+    <Button DockPanel.Dock="Bottom"
+            Margin="0,8,0,0"
+            HorizontalAlignment="Right"
+            Content="{x:Static text:DialogText.Close}"
+            IsDefault="True"
+            IsCancel="True"
+            Click="OnClose" />
+    <TextBlock DockPanel.Dock="Top"
+               Text="{x:Static text:DialogText.NoCodeArtifactsOnMachine}"
+               TextWrapping="Wrap"
+               IsVisible="{Binding IsEmpty}" />
+    <ScrollViewer>
+      <ItemsControl ItemsSource="{Binding Entries}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:CodeArtifactsEntryViewModel">
+            <DockPanel Margin="0,0,0,12">
+              <Button DockPanel.Dock="Right"
+                      Margin="12,0,0,0"
+                      VerticalAlignment="Center"
+                      Content="{x:Static text:DialogText.DeleteCodeArtifactsButton}"
+                      Command="{Binding #Root.((vm:CodeArtifactsDialogViewModel)DataContext).DeleteCommand}"
+                      CommandParameter="{Binding}" />
+              <StackPanel Spacing="2">
+                <TextBlock Text="{Binding SystemFile}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Folder}" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <TextBlock Text="{Binding Size}" Foreground="Gray" />
+                  <TextBlock Text="{x:Static text:DialogText.SystemIsOpen}"
+                             Foreground="Gray"
+                             IsVisible="{Binding IsOpenSystem}" />
+                  <TextBlock Text="{x:Static text:DialogText.SystemFileMissing}"
+                             Foreground="Firebrick"
+                             IsVisible="{Binding IsMissing}" />
+                </StackPanel>
+              </StackPanel>
+            </DockPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

@@ -42,6 +42,49 @@ public interface ISystemFolderStore
   Task<string> SystemNameIn(string folderPath);
 
   /// <summary>
+  /// The system's ID and where its code artifacts are saved, read from the folder's system file
+  /// alone, so its code artifacts folder can be worked out before the system is read. A system file
+  /// saved before the choice existed is This system's files.
+  /// </summary>
+  /// <exception cref="VizArchitect.Domain.Common.SystemFolderException">
+  /// The folder has no system file or several, or its system file can't be read.
+  /// </exception>
+  Task<CodeArtifactsChoice> CodeArtifactsChoiceIn(string folderPath);
+
+  /// <summary>
+  /// Whether a folder holds code artifacts, and which system they were saved for. A folder that
+  /// isn't there holds nothing.
+  /// </summary>
+  /// <param name="folderPath">The folder.</param>
+  /// <exception cref="VizArchitect.Domain.Common.SystemFolderException">Its <c>code-artifacts.json</c> can't be read.</exception>
+  Task<CodeArtifactsHeld> CodeArtifactsHeldIn(string folderPath);
+
+  /// <summary>
+  /// The size in bytes of the code artifact files in a folder; 0 if it isn't there.
+  /// </summary>
+  /// <param name="folderPath">The folder.</param>
+  long CodeArtifactsSize(string folderPath);
+
+  /// <summary>
+  /// Moves the code, flows, external package and package group files from one folder to another,
+  /// replacing any already there. The old folder's <c>code-artifacts.json</c> is deleted rather
+  /// than moved, since the next save writes the time where it belongs, and the old folder is
+  /// removed if that leaves it empty.
+  /// </summary>
+  /// <param name="fromFolder">The folder they're in now.</param>
+  /// <param name="toFolder">The folder they go to; made if it isn't there.</param>
+  /// <exception cref="IOException">A file can't be moved; those moved already stay moved.</exception>
+  void MoveCodeArtifacts(string fromFolder, string toFolder);
+
+  /// <summary>
+  /// Deletes the code artifact files in a folder, leaving any other file, and removes the folder
+  /// if that leaves it empty. A folder that isn't there has nothing to delete.
+  /// </summary>
+  /// <param name="folderPath">The folder.</param>
+  /// <exception cref="IOException">A file can't be deleted.</exception>
+  void DeleteCodeArtifacts(string folderPath);
+
+  /// <summary>
   /// The system file a plan file names, whether it's there, and the plan it holds, read from the
   /// plan file alone.
   /// </summary>
@@ -79,26 +122,27 @@ public interface ISystemFolderStore
   Task<IReadOnlyDictionary<string, ItemId>> PlanIdsIn(string plansFolder);
 
   /// <summary>
-  /// What the folder's files and <paramref name="planFiles"/> (plan files outside it) look like
-  /// now, leaving out the edit lock file and half-written files, so another app's save can be
-  /// noticed. A folder that isn't there adds nothing, and nor does a plan file that isn't there.
+  /// What the system folder's files, its code artifacts folder's files when that's apart, and
+  /// <paramref name="planFiles"/> (plan files outside the folder) look like now, leaving out the
+  /// edit lock file and half-written files, so another app's save can be noticed. A folder that
+  /// isn't there adds nothing, and nor does a plan file that isn't there.
   /// </summary>
-  FolderStamp StampOf(string folderPath, IReadOnlyCollection<string> planFiles);
+  FolderStamp StampOf(SystemPlaces places, IReadOnlyCollection<string> planFiles);
 
   /// <summary>
-  /// Reads the system in this folder.
+  /// Reads the system in its system folder, with its code artifacts from its code artifacts folder.
   /// </summary>
-  Task<SoftwareSystem> Load(string folderPath);
+  Task<SoftwareSystem> Load(SystemPlaces places);
 
   /// <summary>
-  /// Writes the given item files from the system's current state, and deletes the others listed.
-  /// Writing the system's file names it after the system's ID and then deletes any other
-  /// <c>.vas</c> file in the folder, so a new ID renames it; every plan file is then rewritten to
-  /// name the renamed file.
+  /// Writes the given item files from the system's current state, and deletes the others listed,
+  /// each in the folder it's kept in. Writing the system's file names it after the system's ID and
+  /// then deletes any other <c>.vas</c> file in the system folder, so a new ID renames it; every
+  /// plan file is then rewritten to name the renamed file.
   /// </summary>
   Task Save(
     SoftwareSystem system,
-    string folderPath,
+    SystemPlaces places,
     IReadOnlyCollection<ItemRef> filesToWrite,
     IReadOnlyCollection<ItemRef> filesToDelete);
 }

@@ -17,6 +17,7 @@ namespace VizArchitect.Core.Editing;
 /// <param name="RecentPlans">This machine's recent plans, outside every plans folder.</param>
 /// <param name="NoteStore">Reads and writes the threads in plan files.</param>
 /// <param name="NoteAuthorFinder">Finds who writes this app's notes; each app supplies its own.</param>
+/// <param name="CodeArtifactsPlaces">Works out where each system's code artifacts are on this machine.</param>
 /// <param name="SettingsFolderPath">
 /// The folder holding this machine's code location settings and recent plans files, watched so a
 /// code location set or a plan noted in another app is used here too; null to not watch it.
@@ -34,5 +35,6 @@ public sealed record OpenSystemPorts(
   IRecentPlans RecentPlans,
   IPlanNoteStore NoteStore,
   INoteAuthorFinder NoteAuthorFinder,
+  CodeArtifactsPlaces CodeArtifactsPlaces,
   string? SettingsFolderPath = null,
   PlanningHelpFinder? PlanningHelp = null);

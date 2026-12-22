@@ -26,7 +26,19 @@ public static class SystemMapper
   /// The open plan's view of the system, whose statuses each item carries, and from which the
   /// system and its external systems are marked when Diffs Only would hide them; null with no plan open.
   /// </param>
-  public static SystemDto ToDto(SoftwareSystem system, IReadOnlyCollection<BuildUnitKey> markedNew, NaturalGroupings naturalGroupings, PlannedSystem? planned = null)
+  /// <param name="codeArtifactsFolder">
+  /// The folder on this machine its code artifacts are saved in, or null when they're in its files.
+  /// </param>
+  /// <param name="proposedCodeArtifactsFolder">
+  /// The folder on this machine its code artifacts would be saved in if they were kept here.
+  /// </param>
+  public static SystemDto ToDto(
+    SoftwareSystem system,
+    IReadOnlyCollection<BuildUnitKey> markedNew,
+    NaturalGroupings naturalGroupings,
+    PlannedSystem? planned = null,
+    string? codeArtifactsFolder = null,
+    string? proposedCodeArtifactsFolder = null)
   {
     List<ComponentDto> components = system.Components
       .Select(component => ToDto(component, markedNew, planned))
@@ -45,6 +57,9 @@ public static class SystemMapper
     PlanStatusDto? status = PlanMapper.StatusOf(planned, Planning.PlanItemRef.ForSystem(system.Id));
     DiffMarksDto diffMarks = focus?.MarksOf(system.Id) ?? default;
     CodeGrouping startingGrouping = StartingGrouping.Of(system, naturalGroupings);
+    bool hasNoCodeArtifacts = system.Components
+      .SelectMany(component => component.BuildUnits)
+      .All(buildUnit => buildUnit.Code is null);
 
     return new SystemDto(
       system.Id,
@@ -59,7 +74,11 @@ public static class SystemMapper
       packageGroups,
       startingGrouping,
       status,
-      diffMarks);
+      diffMarks,
+      system.CodeArtifactsStorage,
+      codeArtifactsFolder,
+      hasNoCodeArtifacts,
+      proposedCodeArtifactsFolder);
   }
 
   /// <summary>

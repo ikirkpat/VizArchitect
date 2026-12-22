@@ -26,7 +26,8 @@ public sealed class FakeMachineSettings : IMachineSettings
   public void FailNextWriteWith(Exception exception) => nextWriteFailure = exception;
 
   /// <summary>
-  /// Makes the next read of the change list view mode throw this exception.
+  /// Makes the next read of the change list view mode or the code artifacts folders throw this
+  /// exception.
   /// </summary>
   public void FailNextReadWith(Exception exception) => nextReadFailure = exception;
 
@@ -55,13 +56,7 @@ public sealed class FakeMachineSettings : IMachineSettings
   /// <inheritdoc />
   public Task<ChangeListViewMode?> ChangeListViewMode()
   {
-    Exception? failure = nextReadFailure;
-    if (failure is not null)
-    {
-      nextReadFailure = null;
-      throw failure;
-    }
-
+    ThrowIfReadFails();
     return Task.FromResult(Mode);
   }
 
@@ -71,6 +66,45 @@ public sealed class FakeMachineSettings : IMachineSettings
     ThrowIfWriteFails();
     Mode = mode;
     return Task.CompletedTask;
+  }
+
+  /// <summary>
+  /// This machine's code artifacts folders; a delete takes one off.
+  /// </summary>
+  public List<CodeArtifactsFolderDto> CodeArtifactsFolderEntries { get; } = new List<CodeArtifactsFolderDto>();
+
+  /// <summary>
+  /// The system file of each delete of code artifacts, in order.
+  /// </summary>
+  public List<string> DeletedCodeArtifacts { get; } = new List<string>();
+
+  /// <inheritdoc />
+  public Task<IReadOnlyList<CodeArtifactsFolderDto>> CodeArtifactsFolders()
+  {
+    ThrowIfReadFails();
+    IReadOnlyList<CodeArtifactsFolderDto> entries = CodeArtifactsFolderEntries.ToList();
+    return Task.FromResult(entries);
+  }
+
+  /// <inheritdoc />
+  public Task DeleteCodeArtifacts(string systemFile)
+  {
+    ThrowIfWriteFails();
+    DeletedCodeArtifacts.Add(systemFile);
+    CodeArtifactsFolderEntries.RemoveAll(entry => entry.SystemFile == systemFile);
+    return Task.CompletedTask;
+  }
+
+  private void ThrowIfReadFails()
+  {
+    Exception? failure = nextReadFailure;
+    if (failure is null)
+    {
+      return;
+    }
+
+    nextReadFailure = null;
+    throw failure;
   }
 
   private void ThrowIfWriteFails()

@@ -19,6 +19,7 @@ public class AddVizArchitectCoreTests
     services.AddVizArchitectCore(options =>
     {
       options.CodeLocationSettingsFilePath = settingsFile;
+      options.CodeArtifactsRoot = temp.PathOf("code-artifacts");
       options.NoteAuthorFinder = new FixedNoteAuthorFinder();
     });
     using ServiceProvider provider = services.BuildServiceProvider();

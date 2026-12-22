@@ -1,7 +1,8 @@
 # System File
 
 A system file is the one file at the top of a [System Folder](system-folder.md) that describes the
-system: its details, its links to other systems and its shared code location. It's what marks a
+system: its details, its links to other systems, its shared code location and its code artifacts
+storage choice. It's what marks a
 folder as a system folder, and it's what people pick to open a system, in the desktop app's
 File → Open… (Ctrl+O) or with the command-line app's `--system`. Its name ends in `.vas`, short for
 "VizArchitect System", and is the system's ID, such as `orders-api.vas`. The app writes it at the
@@ -22,6 +23,9 @@ system's first save, and renames it whenever the system's ID changes.
   part-way never leaves the folder without one.
 - What it holds is exactly what `system.json` held: only its name changed. The other files in the
   folder keep their names.
+- It holds when the system's code was last read only when the system is set to This system's files.
+- Its path is what each machine matches the system's code artifacts folder by; when this machine
+  renames it, this machine's entry follows.
 - A folder that already holds a `.vas` file can't take a new system.
 - In the command-line app, a command with no `--system` uses the one `.vas` file in the current
   folder, and is refused if there's none or several.
@@ -57,11 +61,12 @@ packages, external systems and the edit lock.
 **Related:**
 
 - **belongs to** [System Folder](system-folder.md) — one per folder, at its top
-- **describes** [System](../map/system.md) — its details, its links to other systems and its shared
-  code location
+- **describes** [System](../map/system.md) — its details, its links to other systems, its shared
+  code location and its code artifacts storage choice
+- **is matched to** [Code Artifacts Folder](code-artifacts-folder.md) — on each machine, by its path
 - **is pointed to by** [Plan File](plan-file.md) — as the default system to open the plan with
 
-**Sources:** [Request 013](../../../specs/013-system-file-extension/request.md),
+**Sources:** [Request 032](../../../specs/032-machine-only-generated-code/request.md), [Request 013](../../../specs/013-system-file-extension/request.md),
 [Request 013 architecture](../../../specs/013-system-file-extension/architecture/system-architecture.md),
 `src/Core/VizArchitect.Core/Storage/`, `src/Core/VizArchitect.Core/Editing/SystemSessions.cs`,
 `src/Core/VizArchitect.Core.Api/ISystemSessions.cs`, `src/Core/VizArchitect.Core.Api/SystemFileFormat.cs`,

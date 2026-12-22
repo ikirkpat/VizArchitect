@@ -1,0 +1,19 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:text="using:VizArchitect.App.Desktop.Text"
+        x:Class="VizArchitect.App.Desktop.Views.CodeArtifactsCarryOverDialog"
+        Title="{x:Static text:DialogText.CodeArtifactsCarryOverTitle}"
+        Width="480"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="16" Spacing="12">
+    <TextBlock x:Name="QuestionText" TextWrapping="Wrap" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Content="{x:Static text:DialogText.CodeArtifactsMove}" IsDefault="True" Click="OnMove" />
+      <Button Content="{x:Static text:DialogText.CodeArtifactsDelete}" Click="OnDelete" />
+      <Button Content="{x:Static text:DialogText.CodeArtifactsLeave}" Click="OnLeave" />
+      <Button Content="{x:Static text:DialogText.Cancel}" IsCancel="True" Click="OnCancel" />
+    </StackPanel>
+  </StackPanel>
+</Window>

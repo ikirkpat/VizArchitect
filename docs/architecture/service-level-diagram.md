@@ -15,7 +15,9 @@ flowchart TB
     end
 
     subgraph Stores["Data Stores"]
-        SystemFolder[("System folder\n<system-id>.vas + components/ + build-units/ + code/ + external-packages/ + package-groups/ + external-systems/ + plans/ (+ threads) + .vizarchitect.lock")]
+        SystemFolder[("System folder\n<system-id>.vas (v11, codeArtifacts) + components/ + build-units/ + external-systems/ + plans/ (+ threads) + .vizarchitect.lock\n+ code/ + flows/ + external-packages/ + package-groups/ when This system's files")]
+        CodeArtifactsFolders[("Machine code artifacts folders\n<LocalApplicationData>/VizArchitect/code-artifacts/<id>/: code-artifacts.json + code/ + flows/ + external-packages/ + package-groups/")]
+        CodeArtifactsList[("Machine code artifacts folder list\ncode-artifacts-folders.json")]
         CodeLocations[("Machine code location settings\ncode-locations.json")]
         UserCode[("The user's code\n.csproj + .cs, or tsconfig / package.json + .ts / .tsx / .js, read only (checked to exist on each level)")]
         EditorSettings[("Machine code editor settings\ncode-editor.json")]
@@ -28,6 +30,8 @@ flowchart TB
     Git[["git\n(optional; author's email)"]]
 
     DesktopApp -->|"local file I/O: read on Open and when it changes, write on Save while holding the edit lock; plan comments written right away without it"| SystemFolder
+    DesktopApp -->|"local file I/O: read on Open and when it changes, write on Save while holding the edit lock (This machine only)"| CodeArtifactsFolders
+    DesktopApp -->|"local file I/O: read on Open, write when a default folder is picked, on Save and on delete"| CodeArtifactsList
     DesktopApp -->|"local file I/O: read on Open, write right away"| CodeLocations
     DesktopApp -->|"local file I/O: read only, on Generate / Refresh, up to the generation limit of build units at once"| UserCode
     DesktopApp -->|"local file I/O: read on each Generate / Refresh"| GenerationSettings
@@ -37,6 +41,8 @@ flowchart TB
     DesktopApp -.->|"starts a process with file + line"| CodeEditor
     DesktopApp -.->|"starts git config user.email"| Git
     CliApp -->|"local file I/O: read per command, write after each change while holding the edit lock; `comment` writes right away without it"| SystemFolder
+    CliApp -->|"local file I/O: read per command, write after each change while holding the edit lock (This machine only)"| CodeArtifactsFolders
+    CliApp -->|"local file I/O: read on Open, write when a default folder is picked"| CodeArtifactsList
     CliApp -->|"local file I/O: read, write right away"| CodeLocations
     CliApp -->|"local file I/O: read only, on code generate / refresh-all, up to the generation limit of build units at once"| UserCode
     CliApp -->|"local file I/O: read on code generate / refresh-all"| GenerationSettings
@@ -49,6 +55,7 @@ flowchart TB
 - Each app runs in its own process on the user's machine; the two share only the files. There's no server, no network call, and no shared database: the data stores are plain files on local disk, read and written through each app's own copy of the `VizArchitect.Core` module.
 - Both apps may have one system folder open at once, but only the holder of the system's edit lock (`.vizarchitect.lock`) may change it. The desktop holds it while it has unsaved work; the command-line app holds it for an agent's session or one change command. The other app can only read; the desktop shows a read-only banner. A lock whose holder has gone quiet past its limit (2 minutes, or 10 for a session) is stale and is replaced by the next app to take it.
 - A system folder may hold plans (`plans/<id>.vap`, each naming its system file), each a difference from the actual state. Either app can show the system as a plan would leave it; changing a plan takes the edit lock like any change.
+- A system set to This machine only keeps its code artifacts in a folder on each machine, found through that machine's `code-artifacts-folders.json` by the system file's full path. The first app that needs one for a system picks a default (`<LocalApplicationData>/VizArchitect/code-artifacts/<system-id>`, then `-2`, …) and records it right away. Both apps on a machine share the list and the folders; the system folder's edit lock covers both, and both are stamped and watched.
 - Both apps on a machine share the machine code location settings file, so a code location set in one is used by the other.
 - Each user has their own machine code location settings file in their app-data folder; it's never shared between people. A system folder can be shared between people (through git, a file share, a zip), but that happens outside the app.
 - The app isn't packaged or run by any CI pipeline yet; it's run from source.
@@ -73,6 +80,8 @@ flowchart LR
 | From | To | Mechanism | Notes |
 |---|---|---|---|
 | VizArchitect.App.Desktop | System folder | Local file I/O (JSON) + edit lock file + folder watcher | `JsonSystemFolderStore`, `JsonEditLockStore` and `FileSystemFolderWatcher` in `VizArchitect.Core`; opened by the system file the user picks (its folder is the system folder), watched while open |
+| VizArchitect.App.Desktop | Machine code artifacts folders | Local file I/O (JSON) + folder watcher | `JsonSystemFolderStore` with a `SystemPlaces` whose `ArtifactsFolder` is this machine's folder; resolved by `CodeArtifactsPlaces` |
+| VizArchitect.App.Desktop | Machine code artifacts folder list | Local file I/O (JSON) | `JsonCodeArtifactsFolders` in `VizArchitect.Core`; path from `VizArchitectCoreOptions.CodeArtifactsFoldersFilePathInUse()` |
 | VizArchitect.App.Desktop | Machine code location settings | Local file I/O (JSON) | `JsonCodeLocationSettings` in `VizArchitect.Core`; path from `VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath`, watched while a system is open |
 | VizArchitect.App.Desktop | The user's code | Local file I/O (read only) | `CSharpCodeAdapter` in `VizArchitect.CodePort.Net`, or `TypeScriptCodeAdapter` in `VizArchitect.CodePort.TypeScript` through the Node reader, called by Core's `CodeGeneration` through `ICodeReads` (`TaskCodeReads`), one task per build unit, up to the generation limit at once; path = code location + code path; each level checks its boxes' files exist (`FileSystemDiskProbe`) |
 | VizArchitect.App.Desktop | Machine code editor settings | Local file I/O (JSON) | `JsonCodeEditorSettings` in `VizArchitect.Core`; path from `VizArchitectCoreOptions.CodeEditorSettingsFilePathInUse()`: `code-editor.json` beside the code location settings file |
@@ -82,6 +91,8 @@ flowchart LR
 | VizArchitect.App.Desktop | .NET SDK | MSBuild in its own build host process (`MSBuildWorkspace`) | Found on the machine; missing SDK or unrestored project → the build unit's "code not found" reason |
 | VizArchitect.App.Desktop | Node.js | Process start (`node typescript-reader/reader.js <path>`), JSON lines on standard output | `NodeReader` in `VizArchitect.CodePort.TypeScript`; `node` found on the `PATH`; missing Node.js or uninstalled packages → the build unit's "code not found" reason |
 | VizArchitect.App.Cli | System folder | Local file I/O (JSON) + edit lock file | `JsonSystemFolderStore` and `JsonEditLockStore` in `VizArchitect.Core`; system file from `--system`, or the one `.vas` file in the current folder |
+| VizArchitect.App.Cli | Machine code artifacts folders | Local file I/O (JSON) | As for the desktop |
+| VizArchitect.App.Cli | Machine code artifacts folder list | Local file I/O (JSON) | Same file as the desktop |
 | VizArchitect.App.Cli | Machine code location settings | Local file I/O (JSON) | Same file as the desktop, from `VizArchitectCoreOptions.DefaultCodeLocationSettingsFilePath` |
 | VizArchitect.App.Cli | The user's code | Local file I/O (read only) | `CSharpCodeAdapter` or `TypeScriptCodeAdapter`, as for the desktop, called by Core's `CodeGeneration` through `ICodeReads` (`TaskCodeReads`), one task per build unit, up to the generation limit at once; each level checks its boxes' files exist (`FileSystemDiskProbe`) |
 | VizArchitect.App.Cli | Machine generation settings | Local file I/O (JSON) | Same file as the desktop, through `JsonGenerationSettings`; missing or bad → 5 |

@@ -67,7 +67,10 @@ keeps any field it isn't given, and an empty value clears an optional one.
 .SS System
 .TP
 .B system show
-Show the system's details.
+Show the system's details, with where its code artifacts are saved
+.RI ( codeArtifacts :
+machine or systemFiles) and, for machine, this machine's folder for them
+.RI ( codeArtifactsFolder ).
 .TP
 .BI "system create " folder " \-\-id " id " \-\-name " name
 Create a system and save it straight into a folder that's empty or doesn't exist yet.

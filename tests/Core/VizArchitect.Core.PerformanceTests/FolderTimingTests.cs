@@ -26,11 +26,12 @@ public class FolderTimingTests
     // Given
     await using MiReadCopy miRead = await MiReadCopy.Open();
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    await store.Load(miRead.FolderPath);
+    SystemPlaces miReadPlaces = SystemPlaces.Shared(miRead.FolderPath);
+    await store.Load(miReadPlaces);
 
     // When
     Stopwatch stopwatch = Stopwatch.StartNew();
-    SoftwareSystem system = await store.Load(miRead.FolderPath);
+    SoftwareSystem system = await store.Load(miReadPlaces);
     stopwatch.Stop();
 
     // Then
@@ -44,13 +45,14 @@ public class FolderTimingTests
     // Given
     await using MiReadCopy miRead = await MiReadCopy.Open();
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    SoftwareSystem system = await store.Load(miRead.FolderPath);
+    SystemPlaces miReadPlaces = SystemPlaces.Shared(miRead.FolderPath);
+    SoftwareSystem system = await store.Load(miReadPlaces);
     ItemRef[] businessCode = new[] { ItemRef.ForBuildUnitCode(MiReadCopy.CoreComponentId, MiReadCopy.BusinessBuildUnitId) };
-    await store.Save(system, miRead.FolderPath, businessCode, Array.Empty<ItemRef>());
+    await store.Save(system, miReadPlaces, businessCode, Array.Empty<ItemRef>());
 
     // When
     Stopwatch stopwatch = Stopwatch.StartNew();
-    await store.Save(system, miRead.FolderPath, businessCode, Array.Empty<ItemRef>());
+    await store.Save(system, miReadPlaces, businessCode, Array.Empty<ItemRef>());
     stopwatch.Stop();
 
     // Then

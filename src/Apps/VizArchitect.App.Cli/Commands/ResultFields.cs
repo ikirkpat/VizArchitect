@@ -118,6 +118,8 @@ public static class ResultFields
     new ResultField("description", CliText.DescriptionField),
     new ResultField("lastRefreshedAt", CliText.LastRefreshedAtField),
     new ResultField("codeLocation", CliText.SystemCodeLocationField),
+    new ResultField("codeArtifacts", CliText.CodeArtifactsField),
+    new ResultField("codeArtifactsFolder", CliText.CodeArtifactsFolderField),
   };
 
   /// <summary>A list of components.</summary>

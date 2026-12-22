@@ -89,6 +89,9 @@ public static class WindowText
   /// <summary>Edit → Code Editor…, which picks the editor Open in Editor uses on this machine.</summary>
   public const string CodeEditor = "Code E_ditor…";
 
+  /// <summary>Edit menu: lists the code artifacts folders this machine keeps, and deletes the ones picked.</summary>
+  public const string CodeArtifacts = "Code _Artifacts on This Machine…";
+
   /// <summary>View menu: shows the packages the code uses (platform libraries included) on code levels.</summary>
   public const string ShowExternalPackages = "Show _External Packages";
 

@@ -121,6 +121,28 @@
                      VerticalAlignment="Center" />
         </DockPanel>
       </Border>
+      <Border x:Name="NoCodeArtifactsBar"
+              DockPanel.Dock="Top"
+              Margin="8,0,8,4"
+              Padding="8,4"
+              Background="#EAF2FB"
+              BorderBrush="#4A86C5"
+              BorderThickness="1"
+              CornerRadius="4"
+              IsVisible="{Binding ShowsNoCodeArtifactsHint}">
+        <DockPanel>
+          <Button x:Name="NoCodeArtifactsRefreshButton"
+                  DockPanel.Dock="Right"
+                  Content="{x:Static text:MapText.RefreshAllCode}"
+                  IsVisible="{Binding IsNoCodeArtifactsRefreshShown}"
+                  Command="{Binding RefreshAllCodeCommand}" />
+          <TextBlock x:Name="NoCodeArtifactsText"
+                     Foreground="Black"
+                     Text="{x:Static text:MapText.NoCodeArtifactsHint}"
+                     TextWrapping="Wrap"
+                     VerticalAlignment="Center" />
+        </DockPanel>
+      </Border>
       <views:PlanChangesPanel x:Name="PlanChanges"
                               DockPanel.Dock="Left"
                               DataContext="{Binding PlanChanges}" />

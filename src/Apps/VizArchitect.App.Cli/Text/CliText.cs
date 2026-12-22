@@ -77,7 +77,7 @@ public static class CliText
     "Create a system and save it straight into a folder that's empty or doesn't exist yet.";
 
   /// <summary>The shape of a system's details.</summary>
-  public const string SystemResult = "{ id, name, description?, codeGrouping, lastRefreshedAt?, codeLocation? }";
+  public const string SystemResult = "{ id, name, description?, lastRefreshedAt?, codeLocation?, codeArtifacts, codeArtifactsFolder? }";
 
   /// <summary>Describes the folder argument of <c>system create</c>.</summary>
   public const string NewSystemFolderArgument =
@@ -834,6 +834,14 @@ public static class CliText
   /// <summary>What this result field means.</summary>
   public const string SystemCodeLocationField =
     "Where its code is on this machine (the code location in use), if set.";
+
+  /// <summary>What this result field means.</summary>
+  public const string CodeArtifactsField =
+    "Where its code artifacts (read code, flows, external packages and package groups) are saved: machine (on this machine only, out of the system folder) or systemFiles (in the system folder, shared through Git).";
+
+  /// <summary>What this result field means.</summary>
+  public const string CodeArtifactsFolderField =
+    "The folder on this machine its code artifacts are saved in. Left out for systemFiles.";
 
   /// <summary>Means a plan's <c>title</c> field.</summary>
   public const string PlanTitleField = "The plan's title.";

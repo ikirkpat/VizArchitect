@@ -113,6 +113,22 @@ public class DescribeCommandTests
   }
 
   [Fact]
+  public async Task Describe_SystemShowResultFields_IncludeWhereCodeArtifactsAreSaved()
+  {
+    // Given
+    CliRun run = new CliRun(new FakeSystemSessions());
+
+    // When
+    CliAnswer answer = await run.Run("describe");
+
+    // Then
+    List<JsonElement> commands = answer.Result.GetProperty("commands").EnumerateArray().ToList();
+    List<string?> systemShowFields = FieldNamesOf(CommandAt(commands, "system show"));
+    Assert.Contains("codeArtifacts", systemShowFields);
+    Assert.Contains("codeArtifactsFolder", systemShowFields);
+  }
+
+  [Fact]
   public async Task Describe_MapShowResultFields_IncludeEachBoxsCode()
   {
     // Given

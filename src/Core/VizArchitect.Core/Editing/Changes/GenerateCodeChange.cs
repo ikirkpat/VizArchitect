@@ -77,7 +77,7 @@ public sealed class GenerateCodeChange : ISystemChange
     if (isRefreshAll)
     {
       system.SetLastRefreshedAt(generatedAt);
-      filesToWrite.Add(ItemRef.TheSystem);
+      filesToWrite.Add(ItemRef.TheLastRefresh);
     }
   }
 

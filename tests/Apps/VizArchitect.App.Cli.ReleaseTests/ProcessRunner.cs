@@ -24,7 +24,21 @@ public static class ProcessRunner
   /// Runs <paramref name="fileName"/> with <paramref name="arguments"/> in
   /// <paramref name="workingDirectory"/> and waits for it to exit.
   /// </summary>
-  public static async Task<ProcessResult> Run(string fileName, string workingDirectory, params string[] arguments)
+  public static Task<ProcessResult> Run(string fileName, string workingDirectory, params string[] arguments)
+  {
+    Dictionary<string, string> noVariables = new Dictionary<string, string>();
+    return Run(fileName, workingDirectory, noVariables, arguments);
+  }
+
+  /// <summary>
+  /// Runs <paramref name="fileName"/> as the other <c>Run</c> does, with
+  /// <paramref name="environment"/> added to its environment variables.
+  /// </summary>
+  public static async Task<ProcessResult> Run(
+    string fileName,
+    string workingDirectory,
+    IReadOnlyDictionary<string, string> environment,
+    params string[] arguments)
   {
     ProcessStartInfo startInfo = new ProcessStartInfo(fileName, arguments)
     {
@@ -32,6 +46,11 @@ public static class ProcessRunner
       RedirectStandardOutput = true,
       RedirectStandardError = true,
     };
+
+    foreach (KeyValuePair<string, string> variable in environment)
+    {
+      startInfo.Environment[variable.Key] = variable.Value;
+    }
 
     using Process process = Process.Start(startInfo)!;
     Task<string> standardOutput = process.StandardOutput.ReadToEndAsync();

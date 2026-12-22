@@ -124,7 +124,7 @@ public sealed partial class OpenSystemApi : IOpenSystem
     get
     {
       ReadSnapshot read = snapshot;
-      return SystemMapper.ToDto(read.Shown, read.MarkedNew, naturalGroupings, read.Planned);
+      return SystemMapper.ToDto(read.Shown, read.MarkedNew, naturalGroupings, read.Planned, read.CodeArtifactsFolder, read.ProposedCodeArtifactsFolder);
     }
   }
 
@@ -943,7 +943,38 @@ public sealed partial class OpenSystemApi : IOpenSystem
   }
 
   /// <inheritdoc />
-  public Task Save(string? folderPath) => InBackground(() => openSystem.Save(folderPath));
+  public void SetCodeArtifactsPlace(CodeArtifactsStorage storage, string? machineFolder)
+  {
+    openSystem.Writes.Run(() => openSystem.SetCodeArtifactsPlace(storage, machineFolder));
+  }
+
+  /// <inheritdoc />
+  public async Task<CodeArtifactsFolderCheckDto> CodeArtifactsFolderHolds(string folder)
+  {
+    CodeArtifactsHeld held = await Task.Run(() => openSystem.CodeArtifactsFolderHolds(folder));
+    return new CodeArtifactsFolderCheckDto(held.HasData, held.SavedForSystem);
+  }
+
+  /// <inheritdoc />
+  public async Task<CodeArtifactsMoveDto?> PendingCodeArtifactsMove()
+  {
+    CodeArtifactsMove? move = await Task.Run(() => openSystem.Writes.RunAsync(openSystem.PendingCodeArtifactsMove));
+    if (move is null)
+    {
+      return null;
+    }
+
+    return new CodeArtifactsMoveDto(move.From, move.To, move.FromHasData);
+  }
+
+  /// <inheritdoc />
+  public Task Save(string? folderPath, CodeArtifactsCarryOver carryOver = CodeArtifactsCarryOver.Leave)
+  {
+    return InBackground(() => openSystem.Save(folderPath, carryOver));
+  }
+
+  /// <inheritdoc />
+  public Task DeleteMachineCodeArtifacts() => InBackground(openSystem.DeleteMachineCodeArtifacts);
 
   /// <inheritdoc />
   public Task SetMachineCodeLocation(string absolutePath) => InBackground(() => openSystem.SetMachineCodeLocation(absolutePath));

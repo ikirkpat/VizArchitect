@@ -24,6 +24,8 @@ public static class OutputMapper
       system.Description,
       system.LastRefreshedAt,
       openSystem.CodeLocation,
+      NameOf(system.CodeArtifacts),
+      system.CodeArtifactsFolder,
       PlanStatusText.Of(system.PlanStatus),
       PlanProblem: PlanStatusText.ProblemOf(system.PlanStatus));
   }

@@ -711,7 +711,8 @@ public class CodeGenerationTests
     // Then
     Assert.Equal(Now, openSystem.System.LastRefreshedAt);
     GenerateCodeChange change = Assert.IsType<GenerateCodeChange>(Assert.Single(openSystem.PendingChanges));
-    Assert.Contains(VizArchitect.Core.Storage.ItemRef.TheSystem, change.FilesToWrite);
+    Assert.Contains(VizArchitect.Core.Storage.ItemRef.TheLastRefresh, change.FilesToWrite);
+    Assert.DoesNotContain(VizArchitect.Core.Storage.ItemRef.TheSystem, change.FilesToWrite);
   }
 
   [Fact]

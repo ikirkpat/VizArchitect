@@ -1205,6 +1205,83 @@ public class SystemMapViewModelTests
     return new ListedThreadDto(thread, Array.Empty<NamedTargetDto>(), null, new ThreadViewRef(scope));
   }
 
+  [Fact]
+  public void ShowsNoCodeArtifactsHint_MachineOnlyBuildUnitsWithoutCode_IsShown()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    openSystem.SetCodeArtifactsPlace(CodeArtifactsStorage.Machine, Path.GetFullPath("/artifacts/shop"));
+
+    // When
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+
+    // Then
+    Assert.True(map.ShowsNoCodeArtifactsHint);
+    Assert.True(map.IsNoCodeArtifactsRefreshShown);
+  }
+
+  [Fact]
+  public void ShowsNoCodeArtifactsHint_ThisSystemsFiles_IsHidden()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    openSystem.SetCodeArtifactsPlace(CodeArtifactsStorage.SystemFiles, null);
+
+    // When
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+
+    // Then
+    Assert.False(map.ShowsNoCodeArtifactsHint);
+  }
+
+  [Fact]
+  public void ShowsNoCodeArtifactsHint_NoBuildUnits_IsHidden()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystem();
+    openSystem.SetCodeArtifactsPlace(CodeArtifactsStorage.Machine, Path.GetFullPath("/artifacts/shop"));
+
+    // When
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+
+    // Then
+    Assert.False(map.ShowsNoCodeArtifactsHint);
+  }
+
+  [Fact]
+  public async Task ShowsNoCodeArtifactsHint_AfterRefreshAll_IsHidden()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    openSystem.SetCodeArtifactsPlace(CodeArtifactsStorage.Machine, Path.GetFullPath("/artifacts/shop"));
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    List<string?> changedProperties = new List<string?>();
+    map.PropertyChanged += (_, args) => changedProperties.Add(args.PropertyName);
+
+    // When
+    await map.RefreshAllCodeCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.False(map.ShowsNoCodeArtifactsHint);
+    Assert.Contains(nameof(SystemMapViewModel.ShowsNoCodeArtifactsHint), changedProperties);
+  }
+
+  [Fact]
+  public void ShowsNoCodeArtifactsHint_ReadOnly_IsShownWithoutTheButton()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithApi();
+    openSystem.SetCodeArtifactsPlace(CodeArtifactsStorage.Machine, Path.GetFullPath("/artifacts/shop"));
+    openSystem.LockBy(EditLockHolder.CliSession, DateTimeOffset.UnixEpoch);
+
+    // When
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+
+    // Then
+    Assert.True(map.ShowsNoCodeArtifactsHint);
+    Assert.False(map.IsNoCodeArtifactsRefreshShown);
+  }
+
   private static FakeOpenSystem OpenSystemWithApi()
   {
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();

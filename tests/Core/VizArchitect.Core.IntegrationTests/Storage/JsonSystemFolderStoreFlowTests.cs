@@ -33,7 +33,7 @@ public class JsonSystemFolderStoreFlowTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, AllFilesWithApiCode(), Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, AllFilesWithApiCode(), Array.Empty<ItemRef>());
 
     // Then
     string flowFile = Path.Combine(FlowsFolder, FlowFileNames.NameOf(PlaceKey));
@@ -53,7 +53,7 @@ public class JsonSystemFolderStoreFlowTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, AllFilesWithApiCode(), Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, AllFilesWithApiCode(), Array.Empty<ItemRef>());
 
     // Then
     using JsonDocument code = JsonDocument.Parse(File.ReadAllText(temp.PathOf(CodeFile)));
@@ -73,7 +73,7 @@ public class JsonSystemFolderStoreFlowTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, AllFilesWithApiCode(), Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, AllFilesWithApiCode(), Array.Empty<ItemRef>());
 
     // Then
     string placeFile = Path.Combine(FlowsFolder, FlowFileNames.NameOf(PlaceKey));
@@ -99,7 +99,7 @@ public class JsonSystemFolderStoreFlowTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, files, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, files, Array.Empty<ItemRef>());
 
     // Then
     string[] generatedFiles =
@@ -120,7 +120,7 @@ public class JsonSystemFolderStoreFlowTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    await store.Save(system, temp.Path, AllFilesWithApiCode(), Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, AllFilesWithApiCode(), Array.Empty<ItemRef>());
 
     // Then
     string[] readableFiles =
@@ -139,11 +139,11 @@ public class JsonSystemFolderStoreFlowTests
     using TempFolder temp = new TempFolder();
     SoftwareSystem system = ShopWhereOnlyPlaceHasAFlow();
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    await store.Save(system, temp.Path, AllFilesWithApiCode(), Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, AllFilesWithApiCode(), Array.Empty<ItemRef>());
     SetApiCode(system, null, null);
 
     // When
-    await store.Save(system, temp.Path, new[] { ItemRef.ForBuildUnitCode(OrdersId, ApiId) }, Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, new[] { ItemRef.ForBuildUnitCode(OrdersId, ApiId) }, Array.Empty<ItemRef>());
 
     // Then
     Assert.Empty(Directory.GetFiles(temp.PathOf(FlowsFolder)));
@@ -158,7 +158,7 @@ public class JsonSystemFolderStoreFlowTests
     JsonSystemFolderStore store = new JsonSystemFolderStore();
 
     // When
-    SoftwareSystem loaded = await store.Load(temp.Path);
+    SoftwareSystem loaded = await store.Load(temp.Places);
 
     // Then
     BuildUnitCode code = loaded.Components[0].BuildUnits.Single(buildUnit => buildUnit.Id == ApiId).Code!;
@@ -198,13 +198,13 @@ public class JsonSystemFolderStoreFlowTests
     using TempFolder temp = new TempFolder();
     SoftwareSystem system = ShopWhereOnlyPlaceHasAFlow();
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    await store.Save(system, temp.Path, AllFilesWithApiCode(), Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, AllFilesWithApiCode(), Array.Empty<ItemRef>());
     string rightName = FlowFileNames.NameOf(PlaceKey);
     string wrongName = "wrong-000000000000.json";
     File.Move(temp.PathOf(Path.Combine(FlowsFolder, rightName)), temp.PathOf(Path.Combine(FlowsFolder, wrongName)));
 
     // When
-    SystemFolderException refusal = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+    SystemFolderException refusal = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Places));
 
     // Then
     Assert.Contains(wrongName, refusal.Message);
@@ -218,13 +218,13 @@ public class JsonSystemFolderStoreFlowTests
     using TempFolder temp = new TempFolder();
     SoftwareSystem system = ShopWhereOnlyPlaceHasAFlow();
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    await store.Save(system, temp.Path, AllFilesWithApiCode(), Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, AllFilesWithApiCode(), Array.Empty<ItemRef>());
     CodeKey goneKey = CodeKey.Parse("M:Orders.Service.Gone");
     string goneFile = FlowFileNames.NameOf(goneKey);
     File.WriteAllText(temp.PathOf(Path.Combine(FlowsFolder, goneFile)), $$"""{"member":"{{goneKey.Value}}"}""");
 
     // When
-    SystemFolderException refusal = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+    SystemFolderException refusal = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Places));
 
     // Then
     Assert.Contains(goneFile, refusal.Message);
@@ -237,11 +237,11 @@ public class JsonSystemFolderStoreFlowTests
     using TempFolder temp = new TempFolder();
     SoftwareSystem system = ShopWhereOnlyPlaceHasAFlow();
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    await store.Save(system, temp.Path, AllFilesWithApiCode(), Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, AllFilesWithApiCode(), Array.Empty<ItemRef>());
     File.Delete(temp.PathOf(CodeFile));
 
     // When
-    SystemFolderException refusal = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Path));
+    SystemFolderException refusal = await Assert.ThrowsAsync<SystemFolderException>(() => store.Load(temp.Places));
 
     // Then
     Assert.Contains("orders.api", refusal.Message);
@@ -254,10 +254,10 @@ public class JsonSystemFolderStoreFlowTests
     using TempFolder temp = new TempFolder();
     SoftwareSystem system = ShopWhereOnlyPlaceHasAFlow();
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    await store.Save(system, temp.Path, AllFilesWithApiCode(), Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, AllFilesWithApiCode(), Array.Empty<ItemRef>());
 
     // When
-    await store.Save(system, temp.Path, Array.Empty<ItemRef>(), new[] { ItemRef.ForBuildUnitCode(OrdersId, ApiId) });
+    await store.Save(system, temp.Places, Array.Empty<ItemRef>(), new[] { ItemRef.ForBuildUnitCode(OrdersId, ApiId) });
 
     // Then
     Assert.False(File.Exists(temp.PathOf(CodeFile)));
@@ -271,13 +271,13 @@ public class JsonSystemFolderStoreFlowTests
     using TempFolder temp = new TempFolder();
     SoftwareSystem system = ShopWhereOnlyPlaceHasAFlow();
     JsonSystemFolderStore store = new JsonSystemFolderStore();
-    await store.Save(system, temp.Path, AllFilesWithApiCode(), Array.Empty<ItemRef>());
+    await store.Save(system, temp.Places, AllFilesWithApiCode(), Array.Empty<ItemRef>());
     ItemId newId = ItemId.Parse("api2");
     EditBuildUnitChange change = new EditBuildUnitChange(OrdersId, ApiId, newId, "Orders API", null, null);
     change.ApplyTo(system);
 
     // When
-    await store.Save(system, temp.Path, change.FilesToWrite, change.FilesToDelete);
+    await store.Save(system, temp.Places, change.FilesToWrite, change.FilesToDelete);
 
     // Then
     string newFlowFile = Path.Combine("flows", "orders.api2", FlowFileNames.NameOf(PlaceKey));

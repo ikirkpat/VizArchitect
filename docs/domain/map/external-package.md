@@ -39,6 +39,8 @@ unless the user turns on View → Show Platform Libraries. An architect or agent
   The color isn't saved.
 - External packages are part of the actual state, and generating them is unsaved work until the
   next File → Save in the desktop app; the command-line app saves it straight away.
+- It's a code artifact: saved in the system folder or in this machine's code artifacts folder, as
+  the system's code artifacts storage says.
 - While a plan is open, one the plan changes keeps its gray fill and takes a green, yellow or red
   border.
 - A plan can move code items into and out of an external package, as with a build unit's code,
@@ -59,7 +61,8 @@ holds the touched types and members, each closed until it's expanded too.
   an assembly came from in `PackageLocation`
   (`src/Adapters/VizArchitect.CodePort.Net/PackageLocation.cs`) and reports it as
   `CodePackageInfo` (`src/Core/VizArchitect.CodePort/CodePackageInfo.cs`).
-- **Data** — one `external-packages/<name>@<version>.json` file per package in the system folder
+- **Data** — one `external-packages/<name>@<version>.json` file per package in the system folder, or
+  in this machine's code artifacts folder
   (`ExternalPackageFileDocument`,
   `src/Core/VizArchitect.Core/Storage/ExternalPackageFileDocument.cs`), written by
   `JsonSystemFolderStore` (`src/Core/VizArchitect.Core/Storage/JsonSystemFolderStore.cs`).
@@ -73,6 +76,7 @@ holds the touched types and members, each closed until it's expanded too.
 **Related:**
 
 - **is part of** [Actual State](actual-state.md)
+- **is saved by** [Code Artifacts Storage](../storage/code-artifacts-storage.md)
 - **is used by** [Build Unit](build-unit.md) — the build units whose code touches it
 - **has many** [Namespace](code/namespace.md) — the ones holding touched types
 - **has many** [Type](code/type.md) — only the touched ones
@@ -87,7 +91,7 @@ holds the touched types and members, each closed until it's expanded too.
 - **can be in** [Package Group](package-group.md) — at most one, by name
 - **can be drawn in** [Folded Box](code/folded-box.md) — when it's open and part of a run of open boxes that each show only the next
 
-**Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../specs/007-build-unit-code-map/request.md),
+**Sources:** [Request 032](../../../specs/032-machine-only-generated-code/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../product/discovery/general.md),
 `src/Core/VizArchitect.Core/Systems/ExternalPackage.cs`,
 `src/Core/VizArchitect.Core/Generating/RunPackages.cs`,

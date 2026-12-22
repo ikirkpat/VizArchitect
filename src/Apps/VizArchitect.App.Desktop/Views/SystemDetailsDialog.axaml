@@ -1,0 +1,48 @@
+<views:RuleCheckedDialog xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:text="using:VizArchitect.App.Desktop.Text"
+        xmlns:views="using:VizArchitect.App.Desktop.Views"
+        xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
+        x:Class="VizArchitect.App.Desktop.Views.SystemDetailsDialog"
+        x:DataType="vm:SystemDetailsDialogViewModel"
+        Title="{Binding Title}"
+        Width="480"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="16" Spacing="8">
+    <TextBlock Text="{x:Static text:DialogText.Id}" />
+    <TextBox Text="{Binding IdText}" />
+    <TextBlock Text="{x:Static text:DialogText.Name}" />
+    <TextBox Text="{Binding Name}" />
+    <TextBlock Text="{x:Static text:DialogText.Description}" />
+    <TextBox Text="{Binding Description}" AcceptsReturn="True" Height="60" TextWrapping="Wrap" />
+    <TextBlock Text="{x:Static text:DialogText.CodeArtifactsLabel}" Margin="0,8,0,0" />
+    <RadioButton x:Name="MachineOnlyChoice"
+                 GroupName="CodeArtifacts"
+                 Content="{x:Static text:DialogText.CodeArtifactsMachineOnly}"
+                 IsChecked="{Binding IsMachineOnly}" />
+    <StackPanel Spacing="4" Margin="24,0,0,0" IsVisible="{Binding ShowsFolder}">
+      <TextBlock Text="{x:Static text:DialogText.CodeArtifactsFolderLabel}" />
+      <DockPanel LastChildFill="True">
+        <Button DockPanel.Dock="Right"
+                Margin="8,0,0,0"
+                Content="{x:Static text:DialogText.Browse}"
+                Command="{Binding BrowseFolderCommand}" />
+        <TextBox x:Name="ArtifactsFolderBox" Text="{Binding ArtifactsFolder}" />
+      </DockPanel>
+    </StackPanel>
+    <RadioButton x:Name="SystemFilesChoice"
+                 GroupName="CodeArtifacts"
+                 Content="{x:Static text:DialogText.CodeArtifactsSystemFiles}"
+                 IsChecked="{Binding IsSystemFiles}" />
+    <TextBlock Text="{Binding ErrorMessage}"
+               Foreground="Firebrick"
+               TextWrapping="Wrap"
+               IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Content="{x:Static text:DialogText.Ok}" IsDefault="True" Click="OnOk" />
+      <Button Content="{x:Static text:DialogText.Cancel}" IsCancel="True" Click="OnCancel" />
+    </StackPanel>
+  </StackPanel>
+</views:RuleCheckedDialog>

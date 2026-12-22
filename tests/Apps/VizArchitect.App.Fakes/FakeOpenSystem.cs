@@ -13,6 +13,9 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   /// <summary>The reason sharing is refused before the first save.</summary>
   public const string SaveBeforeSharingReason = "Save the system first.";
 
+  /// <summary>The reason This machine only is refused without a full folder path.</summary>
+  public const string MachineFolderNeededReason = "Give the folder's full path.";
+
   /// <summary>The reason a code path is refused with no code location.</summary>
   public const string NoCodeLocationReason = "Set the system's code location first.";
 
@@ -75,12 +78,20 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   /// <inheritdoc />
   public SystemDto Current
   {
-    get => WithDiffMarks(current);
+    get => WithDiffMarks(current) with { HasNoCodeArtifacts = HasNoCodeAnywhere(current) };
     private set => current = value;
   }
 
   /// <inheritdoc />
   public string? FolderPath { get; private set; }
+
+  // Whether no build unit has code read here, as Core works it out.
+  private static bool HasNoCodeAnywhere(SystemDto system)
+  {
+    return system.Components
+      .SelectMany(component => component.BuildUnits)
+      .All(buildUnit => !buildUnit.HasCode);
+  }
 
   /// <inheritdoc />
   public bool HasUnsavedChanges { get; private set; }
@@ -877,10 +888,67 @@ public sealed partial class FakeOpenSystem : IOpenSystem
     MarkChanged(null);
   }
 
+  /// <summary>
+  /// What each folder holds, as a test sets it; a folder not set holds nothing.
+  /// </summary>
+  public Dictionary<string, CodeArtifactsFolderCheckDto> CodeArtifactsFolderChecks { get; } = new Dictionary<string, CodeArtifactsFolderCheckDto>();
+
+  /// <summary>
+  /// The move the next save makes, as a test sets it; none unless set.
+  /// </summary>
+  public CodeArtifactsMoveDto? PendingMove { get; set; }
+
   /// <inheritdoc />
-  public Task Save(string? folderPath)
+  public void SetCodeArtifactsPlace(CodeArtifactsStorage storage, string? machineFolder)
+  {
+    Record(nameof(SetCodeArtifactsPlace));
+    RequireCanEdit();
+    bool isMachine = storage == CodeArtifactsStorage.Machine;
+    if (isMachine && (string.IsNullOrWhiteSpace(machineFolder) || !Path.IsPathFullyQualified(machineFolder)))
+    {
+      throw new DomainRuleException(MachineFolderNeededReason);
+    }
+
+    string? folder = isMachine ? machineFolder : null;
+    string? proposed = folder ?? Current.ProposedCodeArtifactsFolder;
+    Current = Current with { CodeArtifacts = storage, CodeArtifactsFolder = folder, ProposedCodeArtifactsFolder = proposed };
+    MarkChanged(null);
+  }
+
+  /// <inheritdoc />
+  public Task<CodeArtifactsFolderCheckDto> CodeArtifactsFolderHolds(string folder)
+  {
+    Record(nameof(CodeArtifactsFolderHolds));
+    CodeArtifactsFolderCheckDto check = CodeArtifactsFolderChecks.GetValueOrDefault(folder, new CodeArtifactsFolderCheckDto(false, null));
+    return Task.FromResult(check);
+  }
+
+  /// <inheritdoc />
+  public Task DeleteMachineCodeArtifacts()
+  {
+    Record(nameof(DeleteMachineCodeArtifacts));
+    RequireCanEdit();
+    Changed?.Invoke(this, new OpenSystemChangedEventArgs(null));
+    return Task.CompletedTask;
+  }
+
+  /// <inheritdoc />
+  public Task<CodeArtifactsMoveDto?> PendingCodeArtifactsMove()
+  {
+    Record(nameof(PendingCodeArtifactsMove));
+    return Task.FromResult(PendingMove);
+  }
+
+  /// <summary>
+  /// The carry-over the last save was given.
+  /// </summary>
+  public CodeArtifactsCarryOver? LastCarryOver { get; private set; }
+
+  /// <inheritdoc />
+  public Task Save(string? folderPath, CodeArtifactsCarryOver carryOver = CodeArtifactsCarryOver.Leave)
   {
     Record(nameof(Save));
+    LastCarryOver = carryOver;
     RequireCanEdit();
     if (saveFailure is not null)
     {

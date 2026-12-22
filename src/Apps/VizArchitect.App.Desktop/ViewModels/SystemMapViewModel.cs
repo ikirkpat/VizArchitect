@@ -716,6 +716,26 @@ public partial class SystemMapViewModel : ObservableObject
   public bool IsReadOnly => !OpenSystem.CanEdit;
 
   /// <summary>
+  /// Whether to say this machine has no code artifacts for the system yet: it keeps them on this
+  /// machine only, has build units, and none has code read here.
+  /// </summary>
+  public bool ShowsNoCodeArtifactsHint
+  {
+    get
+    {
+      SystemDto system = OpenSystem.Current;
+      bool isMachineOnly = system.CodeArtifacts == CodeArtifactsStorage.Machine;
+      bool hasBuildUnits = system.Components.Any(component => component.BuildUnits.Count > 0);
+      return isMachineOnly && hasBuildUnits && system.HasNoCodeArtifacts;
+    }
+  }
+
+  /// <summary>
+  /// Whether the no code artifacts hint offers Refresh All Code: not while the system is read only.
+  /// </summary>
+  public bool IsNoCodeArtifactsRefreshShown => ShowsNoCodeArtifactsHint && !IsReadOnly;
+
+  /// <summary>
   /// The status bar text: when the code was last read.
   /// </summary>
   public string StatusText
@@ -1111,7 +1131,7 @@ public partial class SystemMapViewModel : ObservableObject
   [RelayCommand(CanExecute = nameof(CanEdit))]
   private async Task EditSystemDetails()
   {
-    SystemDetailsDialogViewModel dialog = new SystemDetailsDialogViewModel(OpenSystem);
+    SystemDetailsDialogViewModel dialog = new SystemDetailsDialogViewModel(OpenSystem, dialogs);
     dialog.Activity = Activity;
     await dialogs.ShowDialog(dialog);
   }
@@ -1728,6 +1748,8 @@ public partial class SystemMapViewModel : ObservableObject
     OnPropertyChanged(nameof(StatusText));
     OnPropertyChanged(nameof(CodeLocationText));
     OnPropertyChanged(nameof(IsReadOnly));
+    OnPropertyChanged(nameof(ShowsNoCodeArtifactsHint));
+    OnPropertyChanged(nameof(IsNoCodeArtifactsRefreshShown));
     RefreshAllCodeCommand.NotifyCanExecuteChanged();
     SetCodeLocationCommand.NotifyCanExecuteChanged();
     EditSystemDetailsCommand.NotifyCanExecuteChanged();

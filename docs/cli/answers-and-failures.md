@@ -139,7 +139,7 @@ see a flow step change.
 `system show`, `system create`, `system edit`.
 
 ```text
-{ id, name, description?, lastRefreshedAt?, codeLocation? }
+{ id, name, description?, lastRefreshedAt?, codeLocation?, codeArtifacts, codeArtifactsFolder? }
 ```
 
 | Field | Meaning |
@@ -149,6 +149,8 @@ see a flow step change.
 | `description` | Its description, if any. |
 | `lastRefreshedAt` | When Refresh All last ran, if ever. |
 | `codeLocation` | Where its code is on this machine (the code location in use), if set. |
+| `codeArtifacts` | Where its code artifacts (what's read from its code, and its package groups) are saved: `machine` (this machine only) or `systemFiles` (its system folder). Picked in the desktop app. |
+| `codeArtifactsFolder` | This machine's folder for them, only when `codeArtifacts` is `machine`. |
 
 ### Components and external systems
 

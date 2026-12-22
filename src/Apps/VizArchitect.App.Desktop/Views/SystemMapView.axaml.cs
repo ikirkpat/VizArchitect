@@ -51,6 +51,15 @@ public partial class SystemMapView : UserControl
   /// <summary>The name of the plan's change list.</summary>
   public const string PlanChangesName = "PlanChanges";
 
+  /// <summary>The name of the bar shown while this machine has no code artifacts for the system.</summary>
+  public const string NoCodeArtifactsBarName = "NoCodeArtifactsBar";
+
+  /// <summary>The name of the no code artifacts bar's text.</summary>
+  public const string NoCodeArtifactsTextName = "NoCodeArtifactsText";
+
+  /// <summary>The name of the no code artifacts bar's Refresh All Code button.</summary>
+  public const string NoCodeArtifactsRefreshButtonName = "NoCodeArtifactsRefreshButton";
+
   /// <summary>The name of the warning bar shown while a mismatched line is selected.</summary>
   public const string MismatchBarName = "MismatchBar";
 

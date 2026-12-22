@@ -54,11 +54,13 @@ Each domain concept has its own `.md` file, named after the concept and written 
     - [Reply](planning/feedback/reply.md) — a note added to the end of a thread, answering the notes before it.
     - [Thread](planning/feedback/thread.md) — a conversation kept in a plan, made of one comment and its replies in the order they were written, shown only while at least one of its comment's nodes or connections can still be found.
 - Storage
+  - [Code Artifacts Folder](storage/code-artifacts-folder.md) — the folder on one machine that holds one system's code artifacts while the system is set to This machine only, found by the path to its system file in that machine's own list, picked by default and changeable in Edit System.
+  - [Code Artifacts Storage](storage/code-artifacts-storage.md) — a system's choice of where everything read from its code, and its package groups, is saved: on each machine only, or in the system's files for everyone who gets its folder.
   - [Code Location](storage/code-location.md) — where a system's code lives, kept on one machine as a full path or shared with the system as a path relative to its folder.
   - [Edit Lock](storage/edit-lock.md) — which app may change a system right now: one app at a time holds it, and while one does, every other app can only read the system and add, edit or delete notes on a plan.
   - [Plan File](storage/plan-file.md) — the `.vap` file that holds one plan and its threads, kept in its system folder's plans folder or anywhere a planner saves it, pointing by a relative path to the system file it belongs to, which is only the default system to open it with.
   - [System File](storage/system-file.md) — the one `.vas` ("VizArchitect System") file at the top of a system folder, named after the system's ID, that describes the system and that people open to open it.
-  - [System Folder](storage/system-folder.md) — the folder that holds one system's system file, details, actual state and the plans saved in it, worked on by the desktop and command-line apps, one at a time, and that people share to give someone the system.
+  - [System Folder](storage/system-folder.md) — the folder that holds one system's system file, details, actual state (its code artifacts only when set to This system's files) and the plans saved in it, worked on by the desktop and command-line apps, one at a time, and that people share to give someone the system.
 - Tools
   - [Code Editor](tools/code-editor.md) — the app on the architect's machine where they read and change code, picked once per machine (or the computer's default app until they do), which the product opens a build unit's, code file's, type's or member's file in, at the line where it's written.
 - Workspace

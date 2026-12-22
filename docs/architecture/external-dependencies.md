@@ -39,8 +39,12 @@ plan adds, removes or changes, naming the item as the actual state does), and it
 between two items with a pattern, or the item it's inside, or the world view), and its notes in
 order, each with its ID, Markdown text, author name, whether an agent wrote it, and when it was
 written and last edited). The system file's format
-version is 7, which adds `package-groups/`; folders written as version 1 to 4 still open, with no
-generated code, and folders without `plans/` or `package-groups/` still open. Folders with only
+version is 11, which adds `codeArtifacts` (where the system's code artifacts are saved); folders
+without it open as This system's files. Folders written as version 1 to 4 still open, with no
+generated code, and folders without `plans/` or `package-groups/` still open. The folder holds
+`code/`, `flows/`, `external-packages/` and `package-groups/`, and the system file's
+`lastRefreshedAt`, only when the system is set to This system's files. For This machine only, code
+artifacts left in the folder are never read. Folders with only
 `system.json` (from before the `.vas` file) aren't system folders. All files are indented JSON. Written by `JsonSystemFolderStore` (`src/Core/VizArchitect.Core/Storage/`) by the desktop on
 File → Save and by the command-line app after each change command, and only by the holder of the
 edit lock; only the files the changes touch are written, each through a temporary file and a move.
@@ -57,6 +61,24 @@ session, and deleted when let go. It's ignored when checking a folder is empty a
 and teams should keep it out of version control. While a system is open, Core watches the folder
 and its subfolders for changes. It's local disk in every environment; integration and headless UI
 tests use a temporary folder instead. People share it outside the app (git, a file share, a zip).
+Used by VizArchitect.App.Desktop and VizArchitect.App.Cli.
+
+### Machine code artifacts folders
+One folder per system set to This machine only, per user, by default
+`<LocalApplicationData>/VizArchitect/code-artifacts/<system-id>` (`%LOCALAPPDATA%` on Windows,
+`~/Library/Application Support` on macOS, `~/.local/share` on Linux), or any folder the user picks
+in Edit System. Never shared. Holds `code-artifacts.json` (format version, system ID, last
+refreshed time) and the same `code/`, `flows/`, `external-packages/` and `package-groups/` files
+the system folder would. Written on save by `JsonSystemFolderStore`, while holding the system
+folder's edit lock; deleted from the Code Artifacts on This Machine… dialog, which takes away only
+those files, and the folder too if that empties it. Tests use a temporary folder. Used by
+VizArchitect.App.Desktop and VizArchitect.App.Cli.
+
+### Machine code artifacts folder list (`code-artifacts-folders.json`)
+One JSON file per user beside `code-locations.json`, never shared. Maps each system file's full
+path to its code artifacts folder on this machine. Written by `JsonCodeArtifactsFolders`
+(`src/Core/VizArchitect.Core/Settings/`) when a default is picked, on save (a new folder, or a
+renamed system file) and on delete. Tests use a file in a temporary folder or an in-memory fake.
 Used by VizArchitect.App.Desktop and VizArchitect.App.Cli.
 
 ### Machine code location settings (`code-locations.json`)

@@ -36,7 +36,7 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   still the current one, and otherwise works the move out itself; the write still goes through
   `OpenSystem.Apply`, which has the final word; its move members are in the partial file
   `OpenSystemApi.CodeMoves.cs`), `SystemMapper`, `MachineSettingsApi`
-  (`IMachineSettings` over `ICodeEditorSettings`),
+  (`IMachineSettings` over `ICodeEditorSettings` and `MachineCodeArtifacts`),
   `ServiceCollectionExtensions.AddVizArchitectCore` and `VizArchitectCoreOptions` (with
   `DefaultCodeLocationSettingsFilePath()`, the settings file both apps use, the optional
   `CodeEditorSettingsFilePath` (when unset, `CodeEditorSettingsFilePathInUse()` puts
@@ -144,7 +144,10 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   never saved until `Save` writes them (`Flush`), carries them to a plan's new file after Save As
   or an ID rename (`CarryOver`), rereads them when the plan file is touched (`Reread`), and raises
   `NotesChanged`. `OpenSystem` remembers the open plan file's plan part (the file without its
-  threads) and skips the reload when only its threads changed.
+  threads) and skips the reload when only its threads changed. `CodeArtifactsPlaces` works out a
+  system's `SystemPlaces` from its choice and this machine's list, picking and recording a default
+  folder when there's none; `MachineCodeArtifacts` lists every folder this machine keeps
+  (`MachineCodeArtifactsEntry`) and deletes one under its system's edit lock.
 - **`Planning/`** — plans. `Plan` (ID, title, description, links, created and updated times,
   entries) is held in `SoftwareSystem.Plans` (partial file `SoftwareSystem.Plans.cs`), keyed by its
   `PlanPlace`: where a plan's file is, either the plans folder plus a file name or a full path.
@@ -225,7 +228,7 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `EditComponentChange`, `RemoveComponentChange`, `AddBuildUnitChange`, `EditBuildUnitChange`,
   `RemoveBuildUnitChange`, `AddExternalSystemChange`, `EditExternalSystemChange`,
   `RemoveExternalSystemChange`, `AddIntegrationChange`, `RemoveIntegrationChange`,
-  `EditSystemDetailsChange`, `SetSharedCodeLocationChange`, `GenerateCodeChange`,
+  `EditSystemDetailsChange`, `SetSharedCodeLocationChange`, `SetCodeArtifactsPlaceChange`, `GenerateCodeChange`,
   `CreateSystemChange`, and for plans `StartPlanChange`, `EditPlanChange`,
   `DeletePlanChange`, `SetPlanEntryChange`, `RevertPlanItemChange`, each writing
   `ItemRef.ForPlan(id)`, and for package groups `AddPackageGroupChange`, `EditPackageGroupChange`,
@@ -374,6 +377,12 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `NoteTargetFileDocument` (mapped by `ThreadFiles`) are the thread shapes inside
   `PlanFileDocument.Threads`. `FolderStamp.PathOf` / `FullPathOf` name a stamp's files and
   `DiffersOnlyIn` says whether two stamps differ only in one file.
+  `SystemPlaces` says where a system's files are: its system folder, and the folder its code
+  artifacts are in (the same one when `Shared`, another when `Apart`). `CodeArtifactsFileDocument`
+  is the shape of a code artifacts folder's `code-artifacts.json`. `ISystemFolderStore` also reads a
+  system's choice before loading it (`CodeArtifactsChoiceIn`), and checks, sizes, moves and deletes
+  the code artifacts in a folder (`CodeArtifactsHeldIn`, `CodeArtifactsSize`, `MoveCodeArtifacts`,
+  `DeleteCodeArtifacts`).
 - **`Settings/`** — this machine's own code location settings, kept outside every system folder.
   `ICodeLocationSettings` is the port; `JsonCodeLocationSettings` is the only implementation. Which
   code location is used is `VizArchitect.Domain.Common`'s `CodeLocationSource`.
@@ -388,6 +397,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   (`buildUnitsAtOnce`, read with `BuildUnitsAtOnce()`, a `Task<int>`) in `generation.json`; a
   missing file or a value that isn't a whole number of 1 or more gives 5. Read only; no screen
   writes it yet. `FixedGenerationSettings` always gives the number it's made with.
+  `ICodeArtifactsFolders` / `JsonCodeArtifactsFolders` keep this machine's list of code artifacts
+  folders, by each system file's full path, in `code-artifacts-folders.json`.
 
 Front ends work through `VizArchitect.Core.Api`, which `ApiAdapters/` implements over
 `SystemSessions` and `OpenSystem`. `AddVizArchitectCore` picks the store and settings
@@ -450,7 +461,7 @@ lists, drops writes for items that no longer exist, and turns them into deletes.
 last; deleting it deletes its `flows/` folder, then the code file), the build unit files of build
 units it added or whose generated "source reference" links changed, and the files of the external
 packages it touched, and deletes the files of packages nothing uses any more; after a Refresh All
-it also writes the system file. Removing or re-IDing a build unit or component deletes or renames
+it also writes the last refreshed time (`ItemRef.TheLastRefresh`). Removing or re-IDing a build unit or component deletes or renames
 its code files too, and a new ID rewrites the code files of other build units whose code links end
 in it. Reading code is slow, so `CodeGeneration` reads before the change is made and `ApplyTo` only
 applies what was read. `GenerateCodeChange` also prunes package groups a refresh emptied and
@@ -460,6 +471,16 @@ the same as a build unit ID change for each moved build unit, since its file nam
 component's ID: it writes the build unit's file and code file under the new component, deletes the
 old ones, and rewrites the link, code and package group files that point at it. To add a new kind
 of edit, add a class in `Editing/Changes/`; don't add a write path that skips `Apply`.
+
+`SetCodeArtifactsPlaceChange` writes the system file (when the choice changed) and carries this
+machine's folder, which reaches `code-artifacts-folders.json` only at `Save`. Like generating and
+the code location, it always changes the actual state, never an open plan.
+`Save(folderPath, carryOver)` first works out the new `SystemPlaces`; when they changed for a system
+already saved in that folder, it moves, deletes or leaves the old place's code artifacts on disk
+(`Move` clears the new place first), then writes the pending files and reads the system again. A
+save that renames the system file re-keys this machine's entry. After a Refresh All,
+`GenerateCodeChange` writes `ItemRef.TheLastRefresh`, which is the system file for This system's
+files and `code-artifacts.json` for This machine only.
 
 **Exception:** `RemoveItemsChange` wraps several per-kind removals in one change, so removing a
 selection raises `Changed` once
@@ -639,8 +660,8 @@ making one, so a folder edited by hand can't load a system that breaks them.
 
 Anything that touches disk sits behind an interface in this module: `ISystemFolderStore`,
 `IEditLockStore`, `IFolderWatcher` (which also watches a single file, `WatchFile`, for each plan file
-outside the folder) and `IDiskProbe` (`Storage/`), `ICodeLocationSettings`, `ICodeEditorSettings`
-and `IRecentPlans` (`Settings/`), and,
+outside the folder) and `IDiskProbe` (`Storage/`), `ICodeLocationSettings`, `ICodeEditorSettings`,
+`IRecentPlans` and `ICodeArtifactsFolders` (`Settings/`), and,
 for time, `IClock` and `IHeartbeat` (`Editing/`), and `IPlanNoteStore` (`Storage/`) for plan
 files' threads. `Editing/` depends only on the interfaces. `INoteAuthorFinder` (from
 `VizArchitect.Core.Api`) is the one port Core doesn't implement: each app passes its own through
@@ -662,7 +683,10 @@ services.AddSingleton<ISystemSessions, SystemSessionsApi>();
 (`<app-data>/VizArchitect/code-locations.json`), and an open system watches its folder.
 `JsonCodeEditorSettings` takes `CodeEditorSettingsFilePathInUse()`; neither app sets
 `CodeEditorSettingsFilePath`, so it's `code-editor.json` in the same folder; `JsonRecentPlans` takes
-`RecentPlansFilePathInUse()` the same way (`recent-plans.json`). `JsonGenerationSettings` takes
+`RecentPlansFilePathInUse()` the same way (`recent-plans.json`), and `JsonCodeArtifactsFolders`
+takes `CodeArtifactsFoldersFilePathInUse()` (`code-artifacts-folders.json`). Default code artifacts
+folders go under `VizArchitectCoreOptions.CodeArtifactsRoot`
+(`<LocalApplicationData>/VizArchitect/code-artifacts` when unset). `JsonGenerationSettings` takes
 `GenerationSettingsFilePathInUse()` (`generation.json` beside the code location settings file);
 `AddVizArchitectCore` registers `IGenerationSettings` and `ICodeReads` (`TaskCodeReads` over every
 registered adapter), and `SystemSessionsApi` builds each `OpenSystemApi`'s `CodeGeneration` from
@@ -704,6 +728,13 @@ and its user-facing messages about the system file too (`NoSystemFileMessage`,
 `SeveralSystemFilesMessageFormat`, `NotASystemFileMessageFormat`, …). `CheckFolder` refuses a folder
 holding any `.vas` file as already holding a system. Enums are written as camelCase strings.
 
+`Load`, `Save` and `StampOf` take a `SystemPlaces`: code, flow, external package and package group
+files and `ItemRef.TheLastRefresh` go to its `ArtifactsFolder`, which is the system folder for This
+system's files. A code artifacts folder on its own holds `code-artifacts.json` (format version,
+system ID, last refreshed time) and the same kind folders. The system file records `codeArtifacts`
+(`machine` / `systemFiles`; missing means system files) and leaves `lastRefreshedAt` out for This
+machine only.
+
 - What a file holds is a separate record in `Storage/` (`SystemFileDocument`,
   `ComponentFileDocument`, `BuildUnitFileDocument`, `ExternalSystemFileDocument`), with IDs as plain strings. A build unit's
   file holds its outgoing links as `integrations` (`IntegrationFileDocument`), by ID.
@@ -717,8 +748,9 @@ holding any `.vas` file as already holding a system. Enums are written as camelC
   `CompactJsonOptions`: no indenting, and `null`s and empty lists left out, so they stay small
   enough to push to GitHub
   ([decision D3](../../../specs/020-split-method-flow-files/architecture/decisions/compact-shape/question.md)).
-- The system file carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `10`, which
-  keeps each member's flow in `flows/` with `hasFlowFiles` on code files. Version 9 folders have
+- The system file carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `11`, which
+  adds `codeArtifacts`; version 10 and older folders open as This system's files. Version 10 keeps
+  each member's flow in `flows/` with `hasFlowFiles` on code files. Version 9 folders have
   flows on code nodes and `hasFlows` on code files: they still open, but their flows are skipped and
   each build unit reads as not refreshed until it's refreshed. Version 9 has both `package-groups/`
   and method flows, and flow step entries with a `stepKey` in plan files. Version 8 folders have flows but no package
@@ -738,7 +770,7 @@ holding any `.vas` file as already holding a system. Enums are written as camelC
 
 ## Every file write goes through `SafeFileWriter`
 
-Both `JsonSystemFolderStore` and `JsonCodeLocationSettings` write through
+`JsonSystemFolderStore`, `JsonCodeLocationSettings` and `JsonCodeArtifactsFolders` write through
 `SafeFileWriter.Write` (`Storage/SafeFileWriter.cs`), which writes to `<file>.saving` and then
 moves it over the real file. A failure part-way never leaves a half-written file. Don't call
 `File.WriteAllText` directly for a file the module owns.
@@ -820,6 +852,9 @@ on `Systems/SoftwareSystem.cs`). The XML doc comments and user-facing messages a
   and the folder check are integration tested in `Storage/` too, and `JsonCodeEditorSettings` in
   `Settings/`, with `JsonRecentPlansTests`. Plans outside the plans folder are integration tested
   in `JsonSystemFolderStorePlanTests`. See [Integration Tests](../test-suites/integration-tests/README.md).
+- Stores take a `SystemPlaces`; tests for This machine only point `ArtifactsFolder` and
+  `CodeArtifactsRoot` at temporary folders. `FakeCodeArtifactsFolders` keeps this machine's list in
+  memory.
 - `Planning/` is unit tested in `tests/Core/VizArchitect.Core.Tests/Planning/` (`OverlayMergeTests`,
   `PlanEditorTests`, `PlannedSystemTests`, `ChangeFollowersTests`, `SignatureRuleTests`, `DiffFocusTests`, `DiffOpeningTests`; flow step entries use the `FlowPlans` helpers), plan changes in `Editing/Changes/PlanChangeTests.cs`,
   and plan files in `tests/Core/VizArchitect.Core.IntegrationTests/Storage/`.

@@ -619,13 +619,51 @@ public interface IOpenSystem
   void RemoveExternalPackage(string key);
 
   /// <summary>
+  /// Sets where the system's code artifacts are saved. It's unsaved work until the next save, and
+  /// always a change to the system itself, even with a plan open.
+  /// </summary>
+  /// <param name="storage">On this machine only, or in the system's files.</param>
+  /// <param name="machineFolder">The folder on this machine, as a full path; needed for This machine only.</param>
+  /// <exception cref="DomainRuleException">This machine only without a full folder path; nothing was changed.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void SetCodeArtifactsPlace(CodeArtifactsStorage storage, string? machineFolder);
+
+  /// <summary>
+  /// Whether a folder already holds code artifacts, and for which system, so a person picking it can
+  /// be warned. A folder that isn't there holds nothing.
+  /// </summary>
+  /// <param name="folder">The folder's full path.</param>
+  Task<CodeArtifactsFolderCheckDto> CodeArtifactsFolderHolds(string folder);
+
+  /// <summary>
+  /// The move of code artifacts the next save makes, or null when their place isn't changing.
+  /// </summary>
+  Task<CodeArtifactsMoveDto?> PendingCodeArtifactsMove();
+
+  /// <summary>
+  /// Deletes the code artifacts this machine keeps for the open system, then reads it again: it
+  /// shows nothing generated, and its next save starts a fresh default folder.
+  /// </summary>
+  /// <exception cref="InvalidOperationException">
+  /// The system isn't saved, isn't set to This machine only, or has unsaved work.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was deleted.</exception>
+  /// <exception cref="IOException">A file can't be deleted.</exception>
+  Task DeleteMachineCodeArtifacts();
+
+  /// <summary>
   /// Writes every unsaved edit to the system folder. A system never saved needs
   /// <paramref name="folderPath"/>, an empty or new folder.
   /// </summary>
-  /// <exception cref="IOException">The folder can't be written.</exception>
+  /// <param name="folderPath">Where to save; null saves to the system's folder.</param>
+  /// <param name="carryOver">
+  /// When the code artifacts' place changed (<see cref="PendingCodeArtifactsMove"/>), what happens
+  /// to the ones in the old place: moved, deleted, or left there. Done before anything is written.
+  /// </param>
+  /// <exception cref="IOException">The folder can't be written, or the code artifacts can't be carried over.</exception>
   /// <exception cref="UnauthorizedAccessException">The folder can't be written.</exception>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
-  Task Save(string? folderPath);
+  Task Save(string? folderPath, CodeArtifactsCarryOver carryOver = CodeArtifactsCarryOver.Leave);
 
   /// <summary>
   /// Writes every unsaved edit, with the open plan moved to another file. The plan's old file

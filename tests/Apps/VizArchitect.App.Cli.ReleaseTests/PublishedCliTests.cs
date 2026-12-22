@@ -18,6 +18,8 @@ public class PublishedCliTests
   private const string LinuxOnlyReason = "The test publishes and runs the linux-x64 build.";
   private const string CliBuildTarget = "cli";
   private const string PublishedCliPath = "bld/linux-x64/cli/vizarchitect";
+  private const string SystemFolderName = "system";
+  private const string MachineFolderName = "machine";
   private const string SampleFolderName = "TestProjects";
   private const string SampleProjectPath = "Hello/Hello.csproj";
   private const string ComponentId = "app";
@@ -36,18 +38,19 @@ public class PublishedCliTests
     string sampleFolder = Path.Combine(AppContext.BaseDirectory, SampleFolderName);
     await RunOrFail("bash", repoRoot, BuildScript, LinuxRuntime, CliBuildTarget);
     await RunOrFail("dotnet", sampleFolder, "restore", SampleProjectPath);
-    DirectoryInfo systemFolder = Directory.CreateTempSubdirectory();
+    DirectoryInfo testFolder = Directory.CreateTempSubdirectory();
+    DirectoryInfo systemFolder = testFolder.CreateSubdirectory(SystemFolderName);
 
     try
     {
-      await RunOrFail(cli, systemFolder.FullName, "system", "create", systemFolder.FullName, "--id", "demo", "--name", "Demo");
-      await RunOrFail(cli, systemFolder.FullName, "code-location", "set", sampleFolder, "--shared");
-      await RunOrFail(cli, systemFolder.FullName, "component", "add", ComponentId, "--name", "App");
-      await RunOrFail(cli, systemFolder.FullName, "build-unit", "add", ComponentId, BuildUnitId, "--name", "Hello", "--code-path", SampleProjectPath, "--adapter", "csharp");
+      await RunCliOrFail(cli, systemFolder, "system", "create", systemFolder.FullName, "--id", "demo", "--name", "Demo");
+      await RunCliOrFail(cli, systemFolder, "code-location", "set", sampleFolder, "--shared");
+      await RunCliOrFail(cli, systemFolder, "component", "add", ComponentId, "--name", "App");
+      await RunCliOrFail(cli, systemFolder, "build-unit", "add", ComponentId, BuildUnitId, "--name", "Hello", "--code-path", SampleProjectPath, "--adapter", "csharp");
 
       // When
       string buildUnitRef = $"build-unit:{ComponentId}/{BuildUnitId}";
-      ProcessResult generate = await ProcessRunner.Run(cli, systemFolder.FullName, "code", "generate", buildUnitRef);
+      ProcessResult generate = await RunCli(cli, systemFolder, "code", "generate", buildUnitRef);
 
       // Then
       Assert.True(generate.ExitCode == 0, generate.Output);
@@ -58,7 +61,7 @@ public class PublishedCliTests
     }
     finally
     {
-      systemFolder.Delete(true);
+      testFolder.Delete(true);
     }
   }
 
@@ -73,19 +76,20 @@ public class PublishedCliTests
     string typeScriptSample = Path.Combine(sampleFolder, TypeScriptSamplePath);
     await RunOrFail("bash", repoRoot, BuildScript, LinuxRuntime, CliBuildTarget);
     await RunOrFail("npm", typeScriptSample, "ci", "--ignore-scripts", "--no-audit", "--no-fund");
-    DirectoryInfo systemFolder = Directory.CreateTempSubdirectory();
+    DirectoryInfo testFolder = Directory.CreateTempSubdirectory();
+    DirectoryInfo systemFolder = testFolder.CreateSubdirectory(SystemFolderName);
 
     try
     {
-      await RunOrFail(cli, systemFolder.FullName, "system", "create", systemFolder.FullName, "--id", "demo", "--name", "Demo");
-      await RunOrFail(cli, systemFolder.FullName, "code-location", "set", sampleFolder, "--shared");
-      await RunOrFail(cli, systemFolder.FullName, "component", "add", ComponentId, "--name", "App");
-      await RunOrFail(cli, systemFolder.FullName, "build-unit", "add", ComponentId, TypeScriptBuildUnitId, "--name", "Greeting", "--code-path", TypeScriptSamplePath, "--adapter", "typescript");
+      await RunCliOrFail(cli, systemFolder, "system", "create", systemFolder.FullName, "--id", "demo", "--name", "Demo");
+      await RunCliOrFail(cli, systemFolder, "code-location", "set", sampleFolder, "--shared");
+      await RunCliOrFail(cli, systemFolder, "component", "add", ComponentId, "--name", "App");
+      await RunCliOrFail(cli, systemFolder, "build-unit", "add", ComponentId, TypeScriptBuildUnitId, "--name", "Greeting", "--code-path", TypeScriptSamplePath, "--adapter", "typescript");
       string buildUnitRef = $"build-unit:{ComponentId}/{TypeScriptBuildUnitId}";
 
       // When
-      ProcessResult generate = await ProcessRunner.Run(cli, systemFolder.FullName, "code", "generate", buildUnitRef);
-      ProcessResult find = await ProcessRunner.Run(cli, systemFolder.FullName, "find", TypeScriptFunctionName, "--everywhere");
+      ProcessResult generate = await RunCli(cli, systemFolder, "code", "generate", buildUnitRef);
+      ProcessResult find = await RunCli(cli, systemFolder, "find", TypeScriptFunctionName, "--everywhere");
 
       // Then
       Assert.True(generate.ExitCode == 0, generate.Output);
@@ -95,7 +99,7 @@ public class PublishedCliTests
     }
     finally
     {
-      systemFolder.Delete(true);
+      testFolder.Delete(true);
     }
   }
 
@@ -112,9 +116,33 @@ public class PublishedCliTests
     return folder.FullName;
   }
 
+  // Runs the published app in the system folder, with the user's own data and settings folders
+  // beside it, so the test leaves nothing on the machine.
+  private static Task<ProcessResult> RunCli(string cli, DirectoryInfo systemFolder, params string[] arguments)
+  {
+    string machineFolder = Path.Combine(systemFolder.Parent!.FullName, MachineFolderName);
+    Dictionary<string, string> environment = new Dictionary<string, string>
+    {
+      ["XDG_DATA_HOME"] = machineFolder,
+      ["XDG_CONFIG_HOME"] = machineFolder,
+    };
+    return ProcessRunner.Run(cli, systemFolder.FullName, environment, arguments);
+  }
+
+  private static async Task RunCliOrFail(string cli, DirectoryInfo systemFolder, params string[] arguments)
+  {
+    ProcessResult result = await RunCli(cli, systemFolder, arguments);
+    RequireSuccess(result, cli, arguments);
+  }
+
   private static async Task RunOrFail(string fileName, string workingDirectory, params string[] arguments)
   {
     ProcessResult result = await ProcessRunner.Run(fileName, workingDirectory, arguments);
+    RequireSuccess(result, fileName, arguments);
+  }
+
+  private static void RequireSuccess(ProcessResult result, string fileName, string[] arguments)
+  {
     string command = $"{fileName} {string.Join(' ', arguments)}";
     Assert.True(result.ExitCode == 0, $"{command} exited with {result.ExitCode}:\n{result.Output}");
   }

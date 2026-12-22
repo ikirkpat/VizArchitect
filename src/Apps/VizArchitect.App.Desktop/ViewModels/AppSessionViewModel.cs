@@ -21,6 +21,7 @@ public partial class AppSessionViewModel : ObservableObject
   private readonly IToastService? toasts;
   private readonly IBackgroundRunner backgroundRunner;
   private readonly ChangeListModeMemory changeListModes;
+  private readonly IMachineSettings machineSettings;
   private readonly CodeEditorPicker codeEditorPicker;
   private readonly CodeEditorOpener codeEditorOpener;
   private readonly UnsavedWorkGuard unsavedWorkGuard;
@@ -83,6 +84,7 @@ public partial class AppSessionViewModel : ObservableObject
     this.sessions = sessions;
     this.dialogs = dialogs;
     this.startupFile = startupFile;
+    this.machineSettings = machineSettings;
     changeListModes = new ChangeListModeMemory(machineSettings, dialogs, backgroundRunner);
     codeEditorPicker = new CodeEditorPicker(machineSettings, dialogs);
     codeEditorOpener = new CodeEditorOpener(machineSettings, codeEditorLauncher, codeEditorPicker, dialogs);
@@ -267,6 +269,25 @@ public partial class AppSessionViewModel : ObservableObject
   // open and while the system is read only.
   [RelayCommand]
   private Task PickCodeEditor() => codeEditorPicker.Pick();
+
+  // Edit → Code Artifacts on This Machine…: every system's folders here, not only the open one's,
+  // so it works with no system open.
+  [RelayCommand(CanExecute = nameof(IsNotGenerating))]
+  private async Task ShowCodeArtifacts()
+  {
+    CodeArtifactsDialogViewModel dialog = new CodeArtifactsDialogViewModel(machineSettings, Map?.OpenSystem, dialogs);
+    try
+    {
+      await dialog.Load();
+    }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+    {
+      await dialogs.ShowError(exception.Message);
+      return;
+    }
+
+    await dialogs.ShowDialog(dialog);
+  }
 
   // File → Open…: a system file opens as a system, a plan file as a plan, and any other file is
   // refused. Unsaved work is asked about once the file is picked, since only then is it known
@@ -502,9 +523,15 @@ public partial class AppSessionViewModel : ObservableObject
       return false;
     }
 
+    CodeArtifactsCarryOver? carryOver = await CodeArtifactsCarryOverFor(openSystem);
+    if (carryOver is null)
+    {
+      return false;
+    }
+
     try
     {
-      await openSystem.Save(folderPath);
+      await openSystem.Save(folderPath, carryOver.Value);
     }
     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
     {
@@ -513,6 +540,29 @@ public partial class AppSessionViewModel : ObservableObject
     }
 
     return true;
+  }
+
+  // What the save does with code artifacts it moves away from a place that holds some: asks the
+  // user, or Leave when nothing there needs a decision. Null when the user cancels the save.
+  private async Task<CodeArtifactsCarryOver?> CodeArtifactsCarryOverFor(IOpenSystem openSystem)
+  {
+    CodeArtifactsMoveDto? move = await openSystem.PendingCodeArtifactsMove();
+    if (move is null || !move.FromHasData)
+    {
+      return CodeArtifactsCarryOver.Leave;
+    }
+
+    string fromPlace = PlaceName(move.From, openSystem.FolderPath);
+    string toPlace = PlaceName(move.To, openSystem.FolderPath);
+    CodeArtifactsCarryOverQuestion question = new CodeArtifactsCarryOverQuestion(fromPlace, toPlace);
+    return await dialogs.AskCodeArtifactsCarryOver(question);
+  }
+
+  // How a code artifacts question names a place: the system's files, or the folder's path.
+  private static string PlaceName(string folder, string? systemFolder)
+  {
+    bool isSystemFolder = systemFolder is not null && Path.GetFullPath(folder) == Path.GetFullPath(systemFolder);
+    return isSystemFolder ? DialogText.CodeArtifactsInSystemFiles : folder;
   }
 
   [RelayCommand(CanExecute = nameof(CanSave))]
@@ -938,6 +988,7 @@ public partial class AppSessionViewModel : ObservableObject
     ClosePlanCommand.NotifyCanExecuteChanged();
     NewSystemCommand.NotifyCanExecuteChanged();
     OpenFileCommand.NotifyCanExecuteChanged();
+    ShowCodeArtifactsCommand.NotifyCanExecuteChanged();
   }
 
   private void OnMapPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)

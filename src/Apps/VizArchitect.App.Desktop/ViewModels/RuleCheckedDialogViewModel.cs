@@ -24,6 +24,12 @@ public abstract partial class RuleCheckedDialogViewModel : ObservableObject
   /// </summary>
   public async Task<bool> Confirm()
   {
+    bool isReady = await IsReadyToAccept();
+    if (!isReady)
+    {
+      return false;
+    }
+
     try
     {
       if (Activity is null)
@@ -44,6 +50,12 @@ public abstract partial class RuleCheckedDialogViewModel : ObservableObject
     ErrorMessage = null;
     return true;
   }
+
+  /// <summary>
+  /// Asks the user anything OK needs settled first, such as a warning to confirm, on the UI
+  /// thread. Returns false to keep the dialog open with nothing changed. Nothing to ask by default.
+  /// </summary>
+  protected virtual Task<bool> IsReadyToAccept() => Task.FromResult(true);
 
   /// <summary>
   /// Does what the dialog's OK does.

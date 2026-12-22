@@ -19,6 +19,7 @@ carry. It references no NuGet packages.
 - **The project root** — every type is in the root folder and the `VizArchitect.Core.Api`
   namespace: the three interfaces (`ISystemSessions.cs`, `IOpenSystem.cs`, `IMachineSettings.cs`), the DTOs
   (`SystemDto`, `ComponentDto`, `BuildUnitDto`, `CodeLocationsDto`, `FolderCheckDto`,
+  `CodeArtifactsFolderCheckDto`, `CodeArtifactsMoveDto`, `CodeArtifactsFolderDto`,
   `ExternalSystemDto`, `ItemIdChange`, `IntegrationDto`, `IntegrationRef`, `LinkEndRef`, `SourcePointDto`, `LinkTargetsDto`, `CodeMoveCheckDto`, `CodeMoveLinkDto`, `CodeMoveTargetsDto`,
   `LinkPairDto`, `LinkTargetDto`, `BuildUnitRef`, `LanguageAdapterDto`, `ExternalPackageDto`,
   `CodeOwnerRef`, `CodeMapRequest`, `DiffOpeningRequest`, `CodeScopeRef`, `CodeBoxRef`, `CodeMapDto`, `CodeBoxDto`,
@@ -131,6 +132,12 @@ and `ISystemSessions.CopyPlan` take file paths. `PlanFileFormat.FileFor` is the 
 place given as a folder or a `.vap` path: a `.vap` path is that file, anything else is a folder
 holding `<id>.vap`.
 
+`SetCodeArtifactsPlace` and `DeleteMachineCodeArtifacts` are writes; `CodeArtifactsFolderHolds` and
+`PendingCodeArtifactsMove` are reads. `Save` takes a `CodeArtifactsCarryOver` (default `Leave`): what
+happens to the code artifacts in the old place when it changed. `SystemDto` says where they're saved
+(`CodeArtifacts`, `CodeArtifactsFolder`), the folder to offer for This machine only
+(`ProposedCodeArtifactsFolder`) and whether there are none yet (`HasNoCodeArtifacts`).
+
 Package groups have their own writes: `AddPackageGroup`, `EditPackageGroup`,
 `RemovePackageGroup` and `MovePackagesToGroup`. `RemoveItems` removes several items as one change;
 it throws naming the ones a rule refused, after removing the rest.
@@ -153,7 +160,9 @@ it who writes that app's notes.
 `IMachineSettings` holds this machine's code editor pick and change list view mode: `CodeEditor`,
 `HasShownEditorHint` and `ChangeListViewMode` (null when none was picked) are reads;
 `SetCodeEditor`, `MarkEditorHintShown` and `SetChangeListViewMode` are writes returning `Task`. It
-needs no open system.
+also lists every code artifacts folder this machine keeps (`CodeArtifactsFolders`, a read) and
+deletes one (`DeleteCodeArtifacts`, a write that may throw `EditLockedException`). It needs no open
+system.
 
 To add an action, add one method to `IOpenSystem` with its exceptions documented. Then implement it
 in Core's `OpenSystemApi`, and add it to the app's test fake (`FakeOpenSystem`).

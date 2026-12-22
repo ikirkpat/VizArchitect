@@ -28,9 +28,13 @@ internal sealed class ReadSnapshot
     IDiskProbe disk,
     PlanThreads threads,
     IReadOnlyList<Plan> plans,
-    string? folderPath)
+    string? folderPath,
+    string? codeArtifactsFolder,
+    string proposedCodeArtifactsFolder)
   {
     Shown = shown;
+    CodeArtifactsFolder = codeArtifactsFolder;
+    ProposedCodeArtifactsFolder = proposedCodeArtifactsFolder;
     Plans = plans;
     FolderPath = folderPath;
     Planned = planned;
@@ -55,6 +59,12 @@ internal sealed class ReadSnapshot
   /// <summary>The system folder when it was taken, or null for a system never saved.</summary>
   public string? FolderPath { get; }
 
+  /// <summary>The folder on this machine the system's code artifacts are saved in, or null when they're in its files.</summary>
+  public string? CodeArtifactsFolder { get; }
+
+  /// <summary>The folder on this machine its code artifacts would be saved in if they were kept here.</summary>
+  public string ProposedCodeArtifactsFolder { get; }
+
   /// <summary>The shown system's code, indexed.</summary>
   public CodeIndex Index => index.Value;
 
@@ -78,6 +88,6 @@ internal sealed class ReadSnapshot
     List<BuildUnitKey> markedNew = openSystem.MarkedNew.ToList();
     PlanThreads threads = openSystem.Notes.Threads;
     List<Plan> plans = openSystem.System.Plans.ToList();
-    return new ReadSnapshot(shown, planned, markedNew, openSystem.CodeLocation, disk, threads, plans, openSystem.FolderPath);
+    return new ReadSnapshot(shown, planned, markedNew, openSystem.CodeLocation, disk, threads, plans, openSystem.FolderPath, openSystem.CodeArtifactsFolder, openSystem.ProposedCodeArtifactsFolder);
   }
 }

@@ -24,6 +24,16 @@ namespace VizArchitect.Core.Api;
 /// </param>
 /// <param name="PlanStatus">What the open plan does to it; null with no plan open.</param>
 /// <param name="DiffMarks">With a plan open, whether Show Only Diffs would hide its box on the world level, for each Primarily Nodes and Show Removed setting.</param>
+/// <param name="CodeArtifacts">Where its code artifacts are saved: on this machine only, or in its files.</param>
+/// <param name="CodeArtifactsFolder">
+/// The folder on this machine its code artifacts are saved in (for a system never saved, the one it
+/// would get); null when they're in its files.
+/// </param>
+/// <param name="HasNoCodeArtifacts">Whether none of its build units has any code read here yet.</param>
+/// <param name="ProposedCodeArtifactsFolder">
+/// The folder on this machine its code artifacts would be saved in if it were This machine only:
+/// <paramref name="CodeArtifactsFolder"/> when it is, otherwise the folder it would get.
+/// </param>
 public sealed record SystemDto(
   ItemId Id,
   string Name,
@@ -37,4 +47,8 @@ public sealed record SystemDto(
   IReadOnlyList<PackageGroupDto> PackageGroups,
   CodeGrouping StartingGrouping,
   PlanStatusDto? PlanStatus = null,
-  DiffMarksDto DiffMarks = default);
+  DiffMarksDto DiffMarks = default,
+  CodeArtifactsStorage CodeArtifacts = CodeArtifactsStorage.SystemFiles,
+  string? CodeArtifactsFolder = null,
+  bool HasNoCodeArtifacts = false,
+  string? ProposedCodeArtifactsFolder = null);

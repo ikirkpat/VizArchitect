@@ -12,7 +12,13 @@ namespace VizArchitect.Core.Tests.Fakes;
 public static class CorePorts
 {
   /// <summary>
-  /// Ports over these fakes; any left out are new, empty fakes, and the clock shows 10:00.
+  /// The folder default code artifacts folders are made in when a test doesn't give its own places.
+  /// </summary>
+  public static readonly string ArtifactsRoot = Path.GetFullPath("/artifacts");
+
+  /// <summary>
+  /// Ports over these fakes; any left out are new, empty fakes, and the clock shows 10:00. Code
+  /// artifacts places are worked out over an empty list and disk, in <see cref="ArtifactsRoot"/>.
   /// </summary>
   public static OpenSystemPorts With(
     ISystemFolderStore store,
@@ -24,7 +30,8 @@ public static class CorePorts
     IRecentPlans? recentPlans = null,
     IPlanNoteStore? noteStore = null,
     INoteAuthorFinder? noteAuthorFinder = null,
-    PlanningHelpFinder? planningHelp = null)
+    PlanningHelpFinder? planningHelp = null,
+    CodeArtifactsPlaces? codeArtifactsPlaces = null)
   {
     IEditLockStore lockStore = editLockStore ?? new FakeEditLockStore();
     IClock usedClock = clock ?? FakeClock.AtTen();
@@ -33,6 +40,7 @@ public static class CorePorts
     IRecentPlans usedRecentPlans = recentPlans ?? new FakeRecentPlans();
     IPlanNoteStore usedNoteStore = noteStore ?? new FakePlanNoteStore();
     INoteAuthorFinder usedNoteAuthorFinder = noteAuthorFinder ?? FakeNoteAuthorFinder.Person();
+    CodeArtifactsPlaces usedPlaces = codeArtifactsPlaces ?? new CodeArtifactsPlaces(new FakeCodeArtifactsFolders(), new FakeDiskProbe(), ArtifactsRoot);
     return new OpenSystemPorts(
       store,
       settings,
@@ -43,6 +51,7 @@ public static class CorePorts
       usedRecentPlans,
       usedNoteStore,
       usedNoteAuthorFinder,
+      usedPlaces,
       PlanningHelp: planningHelp);
   }
 }

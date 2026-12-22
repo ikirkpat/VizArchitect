@@ -31,13 +31,15 @@ string cli = Path.Combine(repoRoot, PublishedCliPath);
 string sampleFolder = Path.Combine(AppContext.BaseDirectory, SampleFolderName);
 await RunOrFail("bash", repoRoot, BuildScript, LinuxRuntime, CliBuildTarget);
 await RunOrFail("dotnet", sampleFolder, "restore", SampleProjectPath);
-DirectoryInfo systemFolder = Directory.CreateTempSubdirectory();
+DirectoryInfo testFolder = Directory.CreateTempSubdirectory();
+DirectoryInfo systemFolder = testFolder.CreateSubdirectory(SystemFolderName);
 ```
 
 The system is then built with the published app's own commands (`system create`,
 `code-location set … --shared`, `component add`, `build-unit add`), so nothing is written
 outside the temporary folder; `--shared` keeps the code location in the system rather than this
-machine's settings. The temporary folder is deleted in a `finally`. Nothing is shared between
+machine's settings, and `RunCli` points the app's per-user folders (`XDG_DATA_HOME`,
+`XDG_CONFIG_HOME`) inside the temporary folder too. The temporary folder is deleted in a `finally`. Nothing is shared between
 tests.
 
 ## Execution

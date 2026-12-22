@@ -812,6 +812,114 @@ public class AppSessionViewModelTests
     Assert.Equal(otherFolder, viewModel.Primary.Map!.OpenSystem.FolderPath);
   }
 
+  [Fact]
+  public async Task Save_CodeArtifactsMoving_AsksAndSavesWithTheAnswer()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    OpenedSystem opened = await OpenSavedSystem(dialogs);
+    CodeArtifactsMoveDto move = new CodeArtifactsMoveDto("/artifacts/shop", "/systems/shop", true);
+    opened.OpenSystem.PendingMove = move;
+    dialogs.AnswerCodeArtifactsCarryOver(CodeArtifactsCarryOver.Move);
+
+    // When
+    bool isSaved = await opened.ViewModel.SaveOpenSystem();
+
+    // Then
+    Assert.True(isSaved);
+    CodeArtifactsCarryOverQuestion expected = new CodeArtifactsCarryOverQuestion("/artifacts/shop", DialogText.CodeArtifactsInSystemFiles);
+    Assert.Equal(new[] { expected }, dialogs.CodeArtifactsCarryOversAsked);
+    Assert.Equal(CodeArtifactsCarryOver.Move, opened.OpenSystem.LastCarryOver);
+  }
+
+  [Fact]
+  public async Task Save_CodeArtifactsMoving_CancelKeepsTheUnsavedWork()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    OpenedSystem opened = await OpenSavedSystem(dialogs);
+    opened.OpenSystem.PendingMove = new CodeArtifactsMoveDto("/artifacts/shop", "/systems/shop", true);
+    dialogs.AnswerCodeArtifactsCarryOver(null);
+
+    // When
+    bool isSaved = await opened.ViewModel.SaveOpenSystem();
+
+    // Then
+    Assert.False(isSaved);
+    Assert.DoesNotContain(nameof(IOpenSystem.Save), opened.OpenSystem.Calls);
+  }
+
+  [Fact]
+  public async Task Save_CodeArtifactsMovingFromAnEmptyPlace_DoesNotAsk()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    OpenedSystem opened = await OpenSavedSystem(dialogs);
+    opened.OpenSystem.PendingMove = new CodeArtifactsMoveDto("/artifacts/shop", "/systems/shop", false);
+
+    // When
+    bool isSaved = await opened.ViewModel.SaveOpenSystem();
+
+    // Then
+    Assert.True(isSaved);
+    Assert.Empty(dialogs.CodeArtifactsCarryOversAsked);
+    Assert.Equal(CodeArtifactsCarryOver.Leave, opened.OpenSystem.LastCarryOver);
+  }
+
+  [Fact]
+  public async Task Save_NothingMoving_DoesNotAsk()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    OpenedSystem opened = await OpenSavedSystem(dialogs);
+
+    // When
+    bool isSaved = await opened.ViewModel.SaveOpenSystem();
+
+    // Then
+    Assert.True(isSaved);
+    Assert.Empty(dialogs.CodeArtifactsCarryOversAsked);
+  }
+
+  [Fact]
+  public async Task ShowCodeArtifacts_NoSystemOpen_ShowsTheDialog()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeMachineSettings settings = new FakeMachineSettings();
+    settings.CodeArtifactsFolderEntries.Add(new CodeArtifactsFolderDto("/systems/shop/shop.vas", "/artifacts/shop", 512, true));
+    AppSessionViewModel viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, settings, new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+    int entriesShown = 0;
+    dialogs.AnswerDialog(dialogViewModel =>
+    {
+      entriesShown = ((CodeArtifactsDialogViewModel)dialogViewModel).Entries.Count;
+      return Task.FromResult(false);
+    });
+
+    // When
+    await viewModel.ShowCodeArtifactsCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(1, entriesShown);
+  }
+
+  [Fact]
+  public async Task ShowCodeArtifacts_ListCannotBeRead_ShowsWhy()
+  {
+    // Given
+    string reason = "code-artifacts-folders.json can't be read.";
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeMachineSettings settings = new FakeMachineSettings();
+    settings.FailNextReadWith(new IOException(reason));
+    AppSessionViewModel viewModel = new AppSessionViewModel(new FakeSystemSessions(), dialogs, settings, new ScriptedCodeEditorLauncher(), new InlineBackgroundRunner());
+
+    // When
+    await viewModel.ShowCodeArtifactsCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(new[] { reason }, dialogs.ErrorsShown);
+  }
+
   // Opens a saved system with no unsaved work, through File → Open.
   private static async Task<OpenedSystem> OpenSavedSystem(ScriptedDialogService dialogs)
   {

@@ -1,3 +1,4 @@
+using VizArchitect.Core.Api;
 using VizArchitect.Core.Editing.Changes;
 using VizArchitect.Core.Planning;
 using VizArchitect.Core.Settings;
@@ -19,6 +20,14 @@ public sealed class OpenSystem
   public const string SaveBeforeSharingReason =
     "Save the system first, so its code location can be shared relative to its folder.";
 
+  /// <summary>Why the open system has no code artifacts on this machine to delete.</summary>
+  public const string NoMachineCodeArtifactsReason =
+    "This system's code artifacts aren't kept on this machine only, or it hasn't been saved.";
+
+  /// <summary>Why code artifacts can't be deleted while there's unsaved work.</summary>
+  public const string SaveBeforeClearingReason =
+    "Save or discard the unsaved changes first: the system is read again after its code artifacts are deleted.";
+
   /// <summary>Why a code path can't be set yet.</summary>
   public const string SetCodeLocationFirstReason =
     "Set the system's code location before setting a code path.";
@@ -33,6 +42,7 @@ public sealed class OpenSystem
   private readonly HashSet<BuildUnitKey> markedNew = new HashSet<BuildUnitKey>();
   private readonly ISystemFolderStore store;
   private readonly IRecentPlans recentPlans;
+  private readonly CodeArtifactsPlaces codeArtifactsPlaces;
   private readonly ICodeLocationSettings codeLocationSettings;
   private readonly EditLock editLock;
   private readonly IFolderWatcher folderWatcher;
@@ -41,6 +51,8 @@ public sealed class OpenSystem
   private readonly IDisposable heartbeat;
   private readonly SignatureRule signature;
   private IDisposable? folderWatch;
+  private IDisposable? artifactsWatch;
+  private string? watchedArtifactsFolder;
   private IDisposable? planFileWatch;
   private string? watchedPlanFile;
   private readonly IDisposable? settingsWatch;
@@ -58,18 +70,24 @@ public sealed class OpenSystem
   /// <param name="editor">Who is changing it, as the edit lock names them.</param>
   /// <param name="machineCodeLocation">What this machine remembers for the system, if anything.</param>
   /// <param name="loadedStamp">The folder's stamp when the system was read from it, if it was.</param>
+  /// <param name="artifactsFolder">
+  /// The code artifacts folder on this machine it was read with, or null when its code artifacts are
+  /// in its system folder (or it has never been saved).
+  /// </param>
   public OpenSystem(
     SoftwareSystem system,
     string? folderPath,
     OpenSystemPorts ports,
     Editor editor,
     MachineCodeLocation? machineCodeLocation = null,
-    FolderStamp? loadedStamp = null)
+    FolderStamp? loadedStamp = null,
+    string? artifactsFolder = null)
   {
     System = system;
-    FolderPath = folderPath;
+    Places = PlacesOf(folderPath, artifactsFolder);
     store = ports.Store;
     recentPlans = ports.RecentPlans;
+    codeArtifactsPlaces = ports.CodeArtifactsPlaces;
     codeLocationSettings = ports.CodeLocationSettings;
     Clock = ports.Clock;
     editLock = new EditLock(ports.EditLockStore, ports.Clock, editor);
@@ -134,7 +152,13 @@ public sealed class OpenSystem
   /// <summary>
   /// The system folder, or null if the system has never been saved.
   /// </summary>
-  public string? FolderPath { get; private set; }
+  public string? FolderPath => Places?.SystemFolder;
+
+  /// <summary>
+  /// The system folder and the folder its code artifacts are in, or null if the system has never
+  /// been saved.
+  /// </summary>
+  public SystemPlaces? Places { get; private set; }
 
   /// <summary>
   /// The folder's stamp as of the last time the system was read from it or saved to it, or null
@@ -271,6 +295,131 @@ public sealed class OpenSystem
     Apply(new SetSharedCodeLocationChange(relativePath));
     await PickCodeLocationSource(CodeLocationSource.Shared);
   }
+
+  /// <summary>
+  /// The folder on this machine the system's code artifacts are saved in: the one just picked, the
+  /// one it was read with, or, for a system never saved, its default. Null for This system's files.
+  /// </summary>
+  public string? CodeArtifactsFolder
+  {
+    get
+    {
+      if (System.CodeArtifactsStorage == CodeArtifactsStorage.SystemFiles)
+      {
+        return null;
+      }
+
+      SetCodeArtifactsPlaceChange? picked = PendingPlaceChange();
+      if (picked is not null)
+      {
+        return picked.MachineFolder;
+      }
+
+      if (Places is not null && !Places.IsShared)
+      {
+        return Places.ArtifactsFolder;
+      }
+
+      return codeArtifactsPlaces.DefaultFolderFor(System.Id);
+    }
+  }
+
+  /// <summary>
+  /// The folder on this machine the system's code artifacts would be saved in if it were This
+  /// machine only: <see cref="CodeArtifactsFolder"/> when it is; otherwise the folder it was read
+  /// with, if apart, or its default.
+  /// </summary>
+  public string ProposedCodeArtifactsFolder
+  {
+    get
+    {
+      string? folder = CodeArtifactsFolder;
+      if (folder is not null)
+      {
+        return folder;
+      }
+
+      if (Places is not null && !Places.IsShared)
+      {
+        return Places.ArtifactsFolder;
+      }
+
+      return codeArtifactsPlaces.DefaultFolderFor(System.Id);
+    }
+  }
+
+  /// <summary>
+  /// Sets where the system's code artifacts are saved. It's unsaved work until the next save, and
+  /// always on the system itself, even with a plan open.
+  /// </summary>
+  /// <param name="storage">Where they're saved.</param>
+  /// <param name="machineFolder">The folder on this machine, as a full path, for This machine only.</param>
+  /// <exception cref="DomainRuleException">This machine only without a full folder path.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock.</exception>
+  public void SetCodeArtifactsPlace(CodeArtifactsStorage storage, string? machineFolder)
+  {
+    Apply(new SetCodeArtifactsPlaceChange(storage, machineFolder));
+  }
+
+  /// <summary>
+  /// The move of code artifacts the next save makes, or null when their place isn't changing (or
+  /// the system was never saved, so they're in no place yet).
+  /// </summary>
+  public async Task<CodeArtifactsMove?> PendingCodeArtifactsMove()
+  {
+    SystemPlaces? newPlaces = PlacesAfterPendingChange();
+    if (Places is null || newPlaces is null || PathsAreSame(Places.ArtifactsFolder, newPlaces.ArtifactsFolder))
+    {
+      return null;
+    }
+
+    CodeArtifactsHeld held = await store.CodeArtifactsHeldIn(Places.ArtifactsFolder);
+    return new CodeArtifactsMove(Places.ArtifactsFolder, newPlaces.ArtifactsFolder, held.HasData);
+  }
+
+  /// <summary>
+  /// Deletes the code artifacts this machine keeps for the system, then reads it again: it shows
+  /// nothing generated, and is given a fresh default folder. Raises <see cref="Changed"/>.
+  /// </summary>
+  /// <exception cref="InvalidOperationException">
+  /// The system isn't saved, isn't set to This machine only, or has unsaved work.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was deleted.</exception>
+  /// <exception cref="IOException">A file can't be deleted.</exception>
+  public async Task DeleteMachineCodeArtifacts()
+  {
+    bool isKeptHere = Places is not null && !Places.IsShared && System.CodeArtifactsStorage == CodeArtifactsStorage.Machine;
+    if (!isKeptHere)
+    {
+      throw new InvalidOperationException(NoMachineCodeArtifactsReason);
+    }
+
+    if (HasUnsavedChanges)
+    {
+      throw new InvalidOperationException(SaveBeforeClearingReason);
+    }
+
+    SystemPlaces places = Places!;
+    TakeEditLockIn(places.SystemFolder);
+    store.DeleteCodeArtifacts(places.ArtifactsFolder);
+    string systemFile = store.SystemFileIn(places.SystemFolder);
+    await codeArtifactsPlaces.Forget(systemFile);
+    StampedSystem reloaded = await LoadSteady(places.SystemFolder, PlanFilesToStamp());
+    if (!Editor.IsSession)
+    {
+      editLock.Release(places.SystemFolder);
+    }
+
+    ReadLock();
+    UseReloaded(reloaded);
+  }
+
+  /// <summary>
+  /// Whether a folder already holds code artifacts, and which system they were saved for, so a
+  /// person picking it can be warned.
+  /// </summary>
+  /// <exception cref="SystemFolderException">Its <c>code-artifacts.json</c> can't be read.</exception>
+  public Task<CodeArtifactsHeld> CodeArtifactsFolderHolds(string folder) => store.CodeArtifactsHeldIn(folder);
 
   /// <summary>
   /// Picks which code location to use when the system has both. Remembered on this machine right
@@ -416,7 +565,7 @@ public sealed class OpenSystem
     pendingChanges.Clear();
 
     // Called on the desktop's UI thread, so the folder is read on a worker thread, as in Apply.
-    Task<StampedSystem> reading = Task.Run(() => SystemSessions.LoadSteady(store, recentPlans, folderPath, PlanFilesToStamp()));
+    Task<StampedSystem> reading = Task.Run(() => LoadSteady(folderPath, PlanFilesToStamp()));
     StampedSystem reloaded = reading.GetAwaiter().GetResult();
     if (!Editor.IsSession)
     {
@@ -434,24 +583,65 @@ public sealed class OpenSystem
   /// <param name="folderPath">
   /// Where to save. Needed the first time; after that, null saves to the system's folder.
   /// </param>
+  /// <param name="carryOver">
+  /// When the code artifacts' place changed, what happens to the ones in the old place: moved to the
+  /// new place (replacing any there), deleted, or left where they are. The carry-over is done
+  /// before anything is written, and the system is then read again from its new place.
+  /// </param>
   /// <exception cref="InvalidOperationException">The system has never been saved and no folder was given.</exception>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was written.</exception>
-  public async Task Save(string? folderPath)
+  /// <exception cref="IOException">The code artifacts can't be carried over; no pending change was written.</exception>
+  public async Task Save(string? folderPath, CodeArtifactsCarryOver carryOver = CodeArtifactsCarryOver.Leave)
   {
     string targetFolder = TargetFolderFor(folderPath);
+    SystemPlaces targetPlaces = await TargetPlacesFor(targetFolder);
 
     TakeEditLockIn(targetFolder);
-    List<ItemRef> filesToWrite = GatherFilesToWrite();
-    List<ItemRef> filesToDelete = GatherFilesToDelete(filesToWrite);
-    await store.Save(System, targetFolder, filesToWrite, filesToDelete);
+    string? systemFileBefore = SystemFileListedIn(targetPlaces);
+    bool placesChange = !Equals(Places, targetPlaces);
+    bool isMovingCodeArtifacts = IsMovingCodeArtifacts(targetPlaces);
+    if (isMovingCodeArtifacts)
+    {
+      CarryOver(Places!.ArtifactsFolder, targetPlaces.ArtifactsFolder, carryOver);
+    }
 
-    FolderPath = targetFolder;
+    List<ItemRef> filesToWrite = GatherFilesToWrite();
+    bool carriesTheLastRefresh = isMovingCodeArtifacts && carryOver == CodeArtifactsCarryOver.Move && System.LastRefreshedAt is not null;
+    if (carriesTheLastRefresh && !filesToWrite.Contains(ItemRef.TheLastRefresh))
+    {
+      filesToWrite.Add(ItemRef.TheLastRefresh);
+    }
+
+    List<ItemRef> filesToDelete = GatherFilesToDelete(filesToWrite);
+    await store.Save(System, targetPlaces, filesToWrite, filesToDelete);
+
+    Places = targetPlaces;
+    await FollowSystemFileRename(systemFileBefore, targetFolder);
+    if (placesChange)
+    {
+      await RecordArtifactsFolder(targetPlaces, isMovingCodeArtifacts, carryOver);
+    }
+
     await UpdateRecentPlans(filesToWrite, filesToDelete);
+
+    // A watch on a folder that isn't there yet sees nothing, and the save may have just made the
+    // code artifacts folder, so its watch starts again.
+    StopWatchingArtifactsFolder();
     UpdateWatches();
     pendingChanges.Clear();
     await FlushHeldNotes();
-    LoadedStamp = store.StampOf(targetFolder, PlanFilesToStamp());
-    TakePlanPartSeen();
+    if (isMovingCodeArtifacts)
+    {
+      // What's in memory is the old place's code; the new place may hold other code, or none.
+      StampedSystem reloaded = await LoadSteady(targetFolder, PlanFilesToStamp());
+      UseReloaded(reloaded);
+    }
+    else
+    {
+      LoadedStamp = store.StampOf(targetPlaces, PlanFilesToStamp());
+      TakePlanPartSeen();
+    }
+
     if (!Editor.IsSession)
     {
       editLock.Release(targetFolder);
@@ -497,7 +687,7 @@ public sealed class OpenSystem
     }
 
     List<string> newPlanFiles = FilesOutsidePlansFolder(new[] { newPlace }).ToList();
-    StampedSystem reloaded = await SystemSessions.LoadSteady(store, recentPlans, targetFolder, newPlanFiles);
+    StampedSystem reloaded = await LoadSteady(FolderPath!, newPlanFiles);
     OpenPlanPlace = newPlace;
     UseReloaded(reloaded);
   }
@@ -532,14 +722,14 @@ public sealed class OpenSystem
       return;
     }
 
-    string folderPath = FolderPath!;
-    FolderStamp stamp = store.StampOf(folderPath, PlanFilesToStamp());
+    SystemPlaces places = Places!;
+    FolderStamp stamp = store.StampOf(places, PlanFilesToStamp());
     if (stamp.Equals(LoadedStamp))
     {
       return;
     }
 
-    StampedSystem reloaded = await SystemSessions.LoadSteady(store, recentPlans, folderPath, PlanFilesToStamp());
+    StampedSystem reloaded = await LoadSteady(places.SystemFolder, PlanFilesToStamp());
     if (!CanReload())
     {
       return;
@@ -576,7 +766,7 @@ public sealed class OpenSystem
     TakeEditLockIn(FolderPath);
     if (!HasUnsavedChanges)
     {
-      ReloadIfFolderChanged(FolderPath);
+      ReloadIfFolderChanged(Places!);
     }
   }
 
@@ -597,9 +787,10 @@ public sealed class OpenSystem
     ReadLock();
   }
 
-  // The system folder is watched once it has one, and so is the open plan's file when it's outside
-  // the plans folder: another app writing either reloads the system. Opening another plan moves the
-  // file watch, and closing the system stops both.
+  // The system folder is watched once it has one, and so are its code artifacts folder when that's
+  // apart and the open plan's file when it's outside the plans folder: another app writing any of
+  // them reloads the system. Opening another plan moves the file watch, a reload that moves the
+  // code artifacts moves that watch, and closing the system stops them all.
   private void UpdateWatches()
   {
     bool isWatchable = FolderPath is not null && !isClosed;
@@ -612,6 +803,8 @@ public sealed class OpenSystem
     {
       folderWatch = folderWatcher.Watch(FolderPath!, () => InBackground(OnFolderTouched));
     }
+
+    UpdateArtifactsWatch(isWatchable);
 
     string? planFile = isWatchable ? PlanFilesToStamp().SingleOrDefault() : null;
     if (planFile == watchedPlanFile)
@@ -626,6 +819,30 @@ public sealed class OpenSystem
     {
       planFileWatch = folderWatcher.WatchFile(planFile, () => InBackground(OnFolderTouched));
     }
+  }
+
+  private void UpdateArtifactsWatch(bool isWatchable)
+  {
+    bool isApart = isWatchable && Places is not null && !Places.IsShared;
+    string? artifactsFolder = isApart ? Places!.ArtifactsFolder : null;
+    if (artifactsFolder == watchedArtifactsFolder)
+    {
+      return;
+    }
+
+    StopWatchingArtifactsFolder();
+    watchedArtifactsFolder = artifactsFolder;
+    if (artifactsFolder is not null)
+    {
+      artifactsWatch = folderWatcher.Watch(artifactsFolder, () => InBackground(OnFolderTouched));
+    }
+  }
+
+  private void StopWatchingArtifactsFolder()
+  {
+    artifactsWatch?.Dispose();
+    artifactsWatch = null;
+    watchedArtifactsFolder = null;
   }
 
   // The plan files outside the folder that the stamp covers: the open plan's, if it's outside.
@@ -699,7 +916,7 @@ public sealed class OpenSystem
       return false;
     }
 
-    FolderStamp stamp = store.StampOf(FolderPath, PlanFilesToStamp());
+    FolderStamp stamp = store.StampOf(Places!, PlanFilesToStamp());
     string stampPath = FolderStamp.PathOf(FolderPath, planFile);
     if (!stamp.DiffersOnlyIn(LoadedStamp, stampPath))
     {
@@ -736,17 +953,17 @@ public sealed class OpenSystem
       return;
     }
 
-    string folderPath = FolderPath!;
+    SystemPlaces places = Places!;
     try
     {
-      string systemFilePath = store.SystemFileIn(folderPath);
+      string systemFilePath = store.SystemFileIn(places.SystemFolder);
       IReadOnlyList<string> recent = await recentPlans.For(systemFilePath);
       if (ListsRecentPlans(recent))
       {
         return;
       }
 
-      StampedSystem reloaded = await Task.Run(() => SystemSessions.LoadSteady(store, recentPlans, folderPath, PlanFilesToStamp()));
+      StampedSystem reloaded = await Task.Run(() => LoadSteady(places.SystemFolder, PlanFilesToStamp()));
       if (!CanReload())
       {
         return;
@@ -827,14 +1044,14 @@ public sealed class OpenSystem
     LockRecord = editLock.Read(FolderPath);
   }
 
-  private void ReloadIfFolderChanged(string folderPath)
+  private void ReloadIfFolderChanged(SystemPlaces places)
   {
     if (LoadedStamp is null)
     {
       return;
     }
 
-    FolderStamp stamp = store.StampOf(folderPath, PlanFilesToStamp());
+    FolderStamp stamp = store.StampOf(places, PlanFilesToStamp());
     if (stamp.Equals(LoadedStamp))
     {
       return;
@@ -842,9 +1059,14 @@ public sealed class OpenSystem
 
     // Apply is synchronous, so the folder is read on a worker thread: a read continuing on a
     // blocked calling thread with its own context would never finish.
-    Task<StampedSystem> reading = Task.Run(() => SystemSessions.LoadSteady(store, recentPlans, folderPath, PlanFilesToStamp()));
+    Task<StampedSystem> reading = Task.Run(() => LoadSteady(places.SystemFolder, PlanFilesToStamp()));
     StampedSystem reloaded = reading.GetAwaiter().GetResult();
     UseReloaded(reloaded);
+  }
+
+  private Task<StampedSystem> LoadSteady(string systemFolder, IReadOnlyCollection<string> planFiles)
+  {
+    return SystemSessions.LoadSteady(store, recentPlans, codeArtifactsPlaces, systemFolder, planFiles);
   }
 
   // Only a system read from a folder, with nothing of its own that a reload would lose.
@@ -858,6 +1080,7 @@ public sealed class OpenSystem
   {
     System = reloaded.System;
     LoadedStamp = reloaded.Stamp;
+    Places = reloaded.Places;
     RaiseChanged(null);
     TakePlanPartSeen();
     FolderChanged?.Invoke(this, EventArgs.Empty);
@@ -967,6 +1190,136 @@ public sealed class OpenSystem
   {
     return folderPath ?? FolderPath
       ?? throw new InvalidOperationException("A system's first save needs a folder.");
+  }
+
+  private SetCodeArtifactsPlaceChange? PendingPlaceChange()
+  {
+    return pendingChanges.OfType<SetCodeArtifactsPlaceChange>().LastOrDefault();
+  }
+
+  // The places a saved system's code artifacts go to once its pending place change is saved; null
+  // with no such change, since only that change moves them.
+  private SystemPlaces? PlacesAfterPendingChange()
+  {
+    SetCodeArtifactsPlaceChange? picked = PendingPlaceChange();
+    if (Places is null || picked is null)
+    {
+      return null;
+    }
+
+    if (picked.MachineFolder is null)
+    {
+      return SystemPlaces.Shared(Places.SystemFolder);
+    }
+
+    return SystemPlaces.Apart(Places.SystemFolder, picked.MachineFolder);
+  }
+
+  // A save to the folder the system is in keeps its places. A first save, or a save to another
+  // folder, works them out from the system's choice, giving a This machine only system its default
+  // code artifacts folder there.
+  private async Task<SystemPlaces> TargetPlacesFor(string targetFolder)
+  {
+    if (Places is not null && Places.SystemFolder == targetFolder)
+    {
+      return PlacesAfterPendingChange() ?? Places;
+    }
+
+    string? pickedFolder = PendingPlaceChange()?.MachineFolder;
+    if (pickedFolder is not null)
+    {
+      return SystemPlaces.Apart(targetFolder, pickedFolder);
+    }
+
+    string systemFileName = System.Id.Value + SystemFileFormat.Extension;
+    string systemFile = Path.Combine(targetFolder, systemFileName);
+    return await codeArtifactsPlaces.PlacesFor(targetFolder, systemFile, System.CodeArtifactsStorage, System.Id);
+  }
+
+  // This machine's list keys a code artifacts folder by its system file, so a save that renames the
+  // system file is followed. Only a folder already saved, with its code artifacts apart before or
+  // after, can have an entry to follow.
+  private string? SystemFileListedIn(SystemPlaces targetPlaces)
+  {
+    bool isSavedHere = Places is not null && Places.SystemFolder == targetPlaces.SystemFolder;
+    bool isApart = Places is not null && (!Places.IsShared || !targetPlaces.IsShared);
+    if (!isSavedHere || !isApart)
+    {
+      return null;
+    }
+
+    return store.SystemFileIn(targetPlaces.SystemFolder);
+  }
+
+  // Code artifacts move only when a saved system's place changes in the same system folder; a first
+  // save, or a save to another folder, has nothing here yet to carry over.
+  private bool IsMovingCodeArtifacts(SystemPlaces targetPlaces)
+  {
+    bool isSavedHere = Places is not null && Places.SystemFolder == targetPlaces.SystemFolder;
+    return isSavedHere && !PathsAreSame(Places!.ArtifactsFolder, targetPlaces.ArtifactsFolder);
+  }
+
+  // Moving replaces whatever the new place already holds.
+  private void CarryOver(string fromFolder, string toFolder, CodeArtifactsCarryOver carryOver)
+  {
+    if (carryOver == CodeArtifactsCarryOver.Move)
+    {
+      store.DeleteCodeArtifacts(toFolder);
+      store.MoveCodeArtifacts(fromFolder, toFolder);
+    }
+    else if (carryOver == CodeArtifactsCarryOver.Delete)
+    {
+      store.DeleteCodeArtifacts(fromFolder);
+    }
+  }
+
+  // A folder apart is remembered on this machine. One left behind with its code artifacts stays
+  // listed, so it can be cleared later; one emptied by the carry-over is dropped.
+  private async Task RecordArtifactsFolder(SystemPlaces targetPlaces, bool isMovingCodeArtifacts, CodeArtifactsCarryOver carryOver)
+  {
+    string systemFile = store.SystemFileIn(targetPlaces.SystemFolder);
+    if (!targetPlaces.IsShared)
+    {
+      await codeArtifactsPlaces.Remember(systemFile, targetPlaces.ArtifactsFolder);
+      return;
+    }
+
+    bool isEmptied = isMovingCodeArtifacts && carryOver != CodeArtifactsCarryOver.Leave;
+    if (isEmptied)
+    {
+      await codeArtifactsPlaces.Forget(systemFile);
+    }
+  }
+
+  private async Task FollowSystemFileRename(string? systemFileBefore, string targetFolder)
+  {
+    if (systemFileBefore is null)
+    {
+      return;
+    }
+
+    string systemFileAfter = store.SystemFileIn(targetFolder);
+    if (PathsAreSame(systemFileBefore, systemFileAfter))
+    {
+      return;
+    }
+
+    await codeArtifactsPlaces.FollowRename(systemFileBefore, systemFileAfter);
+  }
+
+  private static SystemPlaces? PlacesOf(string? folderPath, string? artifactsFolder)
+  {
+    if (folderPath is null)
+    {
+      return null;
+    }
+
+    if (artifactsFolder is null)
+    {
+      return SystemPlaces.Shared(folderPath);
+    }
+
+    return SystemPlaces.Apart(folderPath, artifactsFolder);
   }
 
   // A Save As whose write failed: the plan goes back to its old file, still open.
@@ -1095,11 +1448,11 @@ public sealed class OpenSystem
   // as read again just after, so the write doesn't look like another app's save.
   private async Task KeepStampAcross(Func<Task> write)
   {
-    bool wasCurrent = FolderPath is not null && LoadedStamp is not null && store.StampOf(FolderPath, PlanFilesToStamp()).Equals(LoadedStamp);
+    bool wasCurrent = Places is not null && LoadedStamp is not null && store.StampOf(Places, PlanFilesToStamp()).Equals(LoadedStamp);
     await write();
     if (wasCurrent)
     {
-      LoadedStamp = store.StampOf(FolderPath!, PlanFilesToStamp());
+      LoadedStamp = store.StampOf(Places!, PlanFilesToStamp());
     }
   }
 
@@ -1185,7 +1538,7 @@ public sealed class OpenSystem
 
   private bool ExistsNow(ItemRef item)
   {
-    if (item.IsSystem)
+    if (item.IsSystem || item.IsLastRefresh)
     {
       return true;
     }
