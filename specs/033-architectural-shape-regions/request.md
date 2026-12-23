@@ -108,8 +108,9 @@
             into or out of a region takes the inner one along. A region can't surround one that's inside
             it or that it's inside of, or go around in a circle. That's refused, saying why. **C**
       3. **How will changing a region between solid and hollow be handled?**
-         Its nodes and nested regions stay in it, arranged in the band or in the whole shape. Making a hollow region solid ends its relationship with the one it surrounds, which is
-         placed beside it and doesn't go into it. **C**
+         Its nodes and nested regions stay in it, arranged in the band or in the whole shape. Making a
+         hollow region solid ends its relationship with the one it surrounds, which is placed beside
+         it and doesn't go into it. **C**
    3. **How will a region get its first color?**
       The product picks a random one of its pastel colors that no other region in the current view
       has. If they're all taken, it picks any of them at random. The color is then saved, so it
@@ -271,11 +272,9 @@
    moves the whole onion. Dragging an inner region doesn't move the one around it: it takes the inner
    one, and what it surrounds itself, out of the middle. **C** — Answered: [Q25](#q25).
    1. **How will its position be saved?**
-      With the system, so everyone who gets the system sees the same arrangement. This is new:
-      today no box position is ever saved. Since it's saved with the system, moving a region is
-      unsaved work and needs the edit lock, and every window shows the region in the same spot on
-      that level.
-      **C**
+      With the system, so everyone who gets the system sees the same arrangement. This is new: today
+      no box position is ever saved. Since it's saved with the system, moving a region is unsaved work
+      and needs the edit lock, and every window shows the region in the same spot on that level. **C**
    2. **How will positions work if a region is shown on more than one level?**
       Each level keeps its own position, rotation and size for the region. On a level where it hasn't
       been arranged yet, the automatic layout places it, unrotated. **C** — Answered: [Q10](#q10).
@@ -288,18 +287,19 @@
       now, as today. **C** — Answered: [Q11](#q11).
    4. **How will View → Reset Layout treat regions?**
       It resets them too, on the level shown: they go back to where the automatic layout puts them,
-      unrotated and fitted to their contents. An onion stays an onion. That's unsaved work, or part of the plan when one is open. When this
-      app can't change the system, only the nodes are reset. **B** — Answered: [Q12](#q12) and
-      [Q29](#q29).
+      unrotated and fitted to their contents. An onion stays an onion. That's unsaved work, or part of
+      the plan when one is open. When this app can't change the system, only the nodes are reset.
+      **B** — Answered: [Q12](#q12) and [Q29](#q29).
 
 9. **How will the architect rotate a region?**
    A selected region shows an anchor. Dragging it turns the region around its own center, following
    the pointer. The angle is saved with the system for that level, like its position. **C**
    1. **How will what's inside look when a region is rotated?**
       The outline and the places of its contents turn around the center. Boxes, nested regions' names
-      and all text stay upright, so they're readable. Turning a hollow region turns the one it surrounds too, since they move together. Turning an inner region turns only it
-      and what it surrounds, and they stay together, since its center doesn't move. **C** — Answered:
-      [Q13](#q13) and [Q25](#q25).
+      and all text stay upright, so they're readable. Turning a hollow region turns the one it
+      surrounds too, since they move together. Turning an inner region turns only it and what it
+      surrounds, and they stay together, since its center doesn't move. **C** — Answered: [Q13](#q13)
+      and [Q25](#q25).
 
 10. **How will the architect collapse and expand?**
     With the same +/− toggle and menu items other boxes have, for regions and for the nodes inside
@@ -329,11 +329,10 @@
     With Edit, Rename and Remove in its menu, and Delete or Backspace when it's selected. **C**
     1. **How will what's inside a removed region be handled?**
        The regions nested in it are removed too, after asking, with a list of them. All their nodes
-       are kept and are placed in the region around the removed one, or in none if there isn't one.
-       No node is ever removed from the system. A region with none nested in it is removed without
-       asking. What a hollow region surrounds is left alone, and removing an inner region leaves the one
-       around it. **C** — Answered: [Q15](#q15),
-       [Q22](#q22) and [Q24](#q24).
+       are kept and are placed in the region around the removed one, or in none if there isn't one. No
+       node is ever removed from the system. A region with none nested in it is removed without
+       asking. What a hollow region surrounds is left alone, and removing an inner region leaves the
+       one around it. **C** — Answered: [Q15](#q15), [Q22](#q22) and [Q24](#q24).
     2. **How will its connections be handled?**
        They're removed with it, as are those of the nested regions removed with it. Changing its ID or
        name keeps them. **C**
@@ -377,8 +376,7 @@
     It lists the regions and shows one: its ID, name, description, shape (and whether it's hollow),
     color, its position, rotation and size (a hollow one's middle too) on each level, the region it's
     in, the one around it, the one in its middle, the regions and nodes placed in it, and its
-    connections. Under a named plan it also gives each
-    one's plan status. **C**
+    connections. Under a named plan it also gives each one's plan status. **C**
     1. **How will the command-line app's view of a map level include regions?**
        It lists the regions and region connections shown on that level. The Architectural Shape View
        belongs to windows, so it doesn't apply here. **B**
@@ -386,17 +384,16 @@
 16. **How will the command-line app change regions?**
     It can add, edit, remove and revert a region; set its shape, solid or hollow, and color; set its
     position, rotation and size (a hollow one's middle too) on a named level; nest it or take it out;
-    put it in another's middle or take it out;
-    place nodes in it or take them out; and add, remove and revert region connections.
-    The same rules and refusals apply, it works with or without a plan, and it saves straight away.
-    **C**
+    put it in another's middle or take it out; place nodes in it or take them out; and add, remove and
+    revert region connections. The same rules and refusals apply, it works with or without a plan, and
+    it saves straight away. **C**
     1. **How will a region added there get a color and position when none is given?**
        The color is picked as in 1.3, from those not used by other regions where it will be shown. The
        position is left to the automatic layout until someone moves the region. **C**
     2. **How will it handle what the desktop app asks about first (4.5.1, 6.3.1 and 11.1)?**
-       It doesn't stop to ask. It makes the change and reports what was dropped or removed with it. Setting the position of
-       a surrounded region takes it out of the middle, as dragging it does, and that's reported too.
-       **C**
+       It doesn't stop to ask. It makes the change and reports what was dropped or removed with it.
+       Setting the position of a surrounded region takes it out of the middle, as dragging it does,
+       and that's reported too. **C**
 
 ## Domain model
 
@@ -459,14 +456,14 @@ their own.
   two patterns.
 - Policies: "depends on" can't make a loop of any length; "results in calls to" can. There's at most
   one of each kind each way between two regions, and none if one is inside the other. A hollow region
-  can be connected to one it surrounds. Region
-  connections are only made by hand. Links to nodes in a collapsed region are drawn as "depends on"
-  but never saved as one, and may loop.
+  can be connected to one it surrounds. Region connections are only made by hand. Links to nodes in a
+  collapsed region are drawn as "depends on" but never saved as one, and may loop.
 - Events: when either region is removed, the connection is removed.
 
 **Arrange regions** (8, 9)
 - Relationships: an architect moves or resizes a region on the map, or turns it around its center.
-- Policies: a region's position, rotation and size are saved with the system for each level; only the app holding the edit lock may change them.
+- Policies: a region's position, rotation and size are saved with the system for each level; only the
+  app holding the edit lock may change them.
 - Events: when the architect drags the region or its anchor, it follows the pointer. When they reset
   the layout, the regions on that level are reset too.
 
@@ -474,7 +471,9 @@ their own.
 - Relationships: a hollow region *surrounds* a region put in its middle. Each stays a region of its
   own, unlike nesting, where one is part of the other.
 - Policies: a middle holds at most one region, and the relationship is true on every level. The two
-  share an edge, with no gap or overlap, and the middle takes the inner region's shape. A surrounded region can be connected to the one around it. Regions can't surround each other in a circle, or surround one nested in them.
+  share an edge, with no gap or overlap, and the middle takes the inner region's shape. A surrounded
+  region can be connected to the one around it. Regions can't surround each other in a circle, or
+  surround one nested in them.
 - Events: when either is resized, the other is resized to match. When the outer one moves or turns, the
   inner one goes with it. When the inner one is moved away, the relationship ends. When the inner one is
   collapsed, the outer one's inner edge closes in to fill the space.
@@ -483,13 +482,11 @@ their own.
 - Relationships: a map window shows regions *through* its Architectural Shape View. An architect
   opens a region *in* a map tab.
 - Policies: a region shows on each level that shows a node placed in it directly, or a region nested
-  in it, or another layer of its onion. A node is drawn in its region instead of its parent box. If the
-  view is off, no region or
-  region connection is shown. Collapsed and expanded
-  boxes and the on/off state belong to the window and are never saved.
-- Events: when a window is split off, it copies the state; any other window starts with it on. When
-  a region's plan change is picked from the change list,
-  the view turns on.
+  in it, or another layer of its onion. A node is drawn in its region instead of its parent box. If
+  the view is off, no region or region connection is shown. Collapsed and expanded boxes and the
+  on/off state belong to the window and are never saved.
+- Events: when a window is split off, it copies the state; any other window starts with it on. When a
+  region's plan change is picked from the change list, the view turns on.
 
 **Plan region changes** (13, 14)
 - Relationships: a plan holds changes *to* regions, their placements and their connections.
@@ -510,9 +507,8 @@ their own.
 - **Region** (`Map`) — a named part of a system's architecture, such as a layer, that an architect or
   agent adds by hand to hold nodes and other regions, drawn with a dashed outline and its own color as
   a rectangle, circle, oval, triangle, hexagon or octagon, solid or as a hollow band that can surround
-  another region and then sizes and moves with it, and with a saved position, rotation and size on each
-  map level. From breakdown 1,
-  2, 4, 5, 7, 8, 9 and 11.
+  another region and then sizes and moves with it, and with a saved position, rotation and size on
+  each map level. From breakdown 1, 2, 4, 5, 7, 8, 9 and 11.
   `/mich-docs-init-domain-concept "Region" Map`
 - **Architectural Shape View** (`Workspace`) — the layer of the map that shows regions and their
   connections, turned on or off for each map window. From breakdown 3.
@@ -545,8 +541,7 @@ concept skill, once per relationship.
       whose end is inside a collapsed region roll up to "depends on"; nothing rolls up to "results in
       calls to".
     - Rules: add "'Depends on' blocks loops of any length between saved links; rolled-up lines may
-      loop.
-      'Results in calls to' doesn't block them."
+      loop. 'Results in calls to' doesn't block them."
     - Related: no change.
   - **Related concept docs**: none.
   - **`README.md`**: add the two patterns to the built-in list in its entry.
