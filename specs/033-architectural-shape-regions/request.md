@@ -53,6 +53,11 @@
 - **Node**: a component, a build unit, or a code-level item (a namespace, code folder, code file,
   type or member).
 - **Placed in** a region: a node the architect put in the region directly.
+- **Hollow** region: one drawn as a **band** around an open **middle**. Its nodes and nested regions go
+  in the band. The middle isn't part of it.
+- **Surrounded** by a region: put in a hollow region's middle. The two stay distinct, and neither is
+  part of the other, but they're associated: they size and move together. This isn't nesting, where the
+  inner region is a part of the outer one.
 - **Implicitly in** a region: a node that's in the region only because something it's inside of is.
 - **Region connection**: a link between two regions, either "depends on" or "results in calls to".
 - **Architectural Shape View**: the layer of the map that shows regions and their connections. Each
@@ -75,9 +80,37 @@
       is open, also by dragging a "Region" entry from the palette, as other kinds of node are added.
       It appears where the architect right-clicked or dropped it. **C**
    2. **How will a region get its shape, such as an onion ring, a hexagon or a layer?**
-      The architect picks it for each region: rectangle, circle or hexagon. A new one is a rectangle
-      until they pick another, when adding it or later in its Edit dialog. A region has the same shape
-      on every level. Nested circles make an onion. **C** — Answered: [Q1](#q1).
+      The architect picks it for each region: rectangle, circle, oval, triangle, hexagon or octagon,
+      each solid or hollow. A new one is a solid rectangle until they pick another, when adding it or
+      later in its Edit dialog. A region has the same shape on every level. A circle stays round when
+      it's resized; an oval can be stretched. **C** — Answered: [Q1](#q1) and [Q23](#q23).
+      1. **How will an onion or hexagonal architecture be made?**
+         With hollow regions around each other: a solid "Domain" in the middle of a hollow
+         "Application", in the middle of a hollow "Infrastructure". **C** — Answered: [Q24](#q24).
+      2. **How will what's in a hollow region's middle relate to it?**
+         It's surrounded by it, which is a relationship of its own and not nesting. The two are
+         distinct regions that size and move together (2.3.2, 8). They can be connected, and removing
+         one leaves the other. A node dropped on the middle doesn't go into the hollow region. **C** —
+         Answered: [Q24](#q24).
+         1. **How will the architect put a region in another's middle, or take it out?**
+            By dragging it there and dropping it. The middle is highlighted while it would take the
+            region. Dragging the inner region away ends the relationship. Dropping it back in the
+            middle makes it again. **C**
+         2. **How will the relationship work across map levels?**
+            It's true for the whole system. An onion made on one level is an onion on every level, and
+            taking a layer out on one takes it out on all. **C** — Answered: [Q29](#q29).
+         3. **How many regions can one middle hold?**
+            One. Dropping a second one there is refused, saying why; the middle is shown as not allowed
+            while it's dragged over. To put more in the core, regions are nested in the one there.
+            **C** — Answered: [Q30](#q30).
+         4. **How will nesting and surrounding work together?**
+            A surrounded region is in the same region as the one around it, if any. Moving the outer one
+            into or out of a region takes the inner one along. A region can't surround one that's inside
+            it or that it's inside of, or go around in a circle. That's refused, saying why. **C**
+      3. **How will changing a region between solid and hollow be handled?**
+         Its nodes and nested regions stay in it, arranged in the band or in the whole shape. Making a
+         hollow region solid ends its relationship with the one it surrounds, which is placed beside
+         it and doesn't go into it. **C**
    3. **How will a region get its first color?**
       The product picks a random one of its pastel colors that no other region in the current view
       has. If they're all taken, it picks any of them at random. The color is then saved, so it
@@ -99,8 +132,12 @@
          all its build units. **C** — Answered: [Q18](#q18).
       2. **How will nested regions affect this?**
          A region also shows wherever a region nested in it does, so nesting is always visible. **C**
-      3. **How will an empty region be placed on a level?**
-         It shows on the level it was last changed on, as an empty package group does. **C**
+      3. **How will surrounding affect this?**
+         If any layer of an onion shows on a level, every layer does. One with nothing to show there is
+         an empty band, or an empty shape at the core. **C** — Answered: [Q32](#q32).
+      4. **How will an empty region be placed on a level?**
+         It shows on the level it was last changed on, as an empty package group does, and wherever
+         another layer of its onion shows. **C**
    2. **How will a region be drawn when its nodes sit inside different parent boxes?**
       While the Architectural Shape View is on, a node is drawn in its region instead of in its parent
       box. The parent box keeps the rest of its contents. **C** — Answered: [Q3](#q3).
@@ -108,8 +145,20 @@
       It fits what's inside until the architect resizes it by dragging its edges or corners. The size
       is then saved with the system, for each level, like its position. It's never smaller than what's
       inside: it grows when it has to. **C** — Answered: [Q4](#q4).
+      1. **How will the size of a hollow region's band and middle be decided?**
+         The architect can drag its outer and its inner edge, and both are saved for each level. The
+         band is never too thin for what's inside it: its outer edge moves out when it has to. **C** —
+         Answered: [Q26](#q26).
+      2. **How will a surrounded region and the one around it be sized?**
+         They share an edge: the inner region's outer edge is the outer region's inner edge. Resizing
+         either one resizes the other to match, so there's never a gap or an overlap. The same goes for
+         an inner region that grows to fit its contents, through every layer of an onion. **C**
+         1. **How will they share an edge when their shapes differ?**
+            The middle takes the inner region's shape and angle, such as a hexagon with a circular
+            middle. When the inner region is taken out, the middle goes back to the outer one's own
+            shape and keeps its size. **C** — Answered: [Q31](#q31).
    4. **How will an empty region be shown?**
-      As an empty box that nodes can be dropped on. **C**
+      As an empty box that nodes can be dropped on; a hollow one as an empty band. **C**
    5. **How will the architect open a region as a place of its own (in its own tab or window)?**
       The way other nodes are opened: by double-click, in a new tab or in a new window. It shows only
       what's in the region: all its nodes, whichever level they're usually shown on, and its nested
@@ -139,7 +188,8 @@
    2. **How will the architect place one by dragging?**
       By dropping the node, with any others selected, on the region. While the drag is over a region
       that would take it, the region is highlighted; one that wouldn't is shown as not allowed. With
-      nested regions, the innermost one under the pointer takes it. **C**
+      nested regions, the innermost one under the pointer takes it. A hollow region takes only what's
+      dropped on its band. **C**
    3. **How will dragging into a region affect where the node belongs in the system?**
       It doesn't. A build unit placed in a region stays in its component, and a type stays in its
       namespace. Only dropping it on another component still moves it there, as today. **C**
@@ -196,6 +246,9 @@
          If the architect continues, both happen. If not, nothing changes. This covers every
          connection the nesting would break, including those of regions nested further in or
          out. **C** — Answered: [Q20](#q20).
+      2. **How will the layers of an onion be connected, then?**
+         Like any two regions. A hollow region isn't around its middle as a parent, so an outer layer
+         can depend on the one it surrounds. **C** — Answered: [Q24](#q24).
    4. **How will region connections relate to links found in the code?**
       They're made only by hand. Reading the code never adds, changes or removes one, and the
       product doesn't check them against the code. A collapsed region can show links to its nodes as
@@ -214,31 +267,39 @@
       It doesn't. They keep their usual colors. **C**
 
 8. **How will the architect move a region?**
-   By dragging it, as with any box. Everything inside goes with it, and lines follow. **C**
+   By dragging it, as with any box. Everything inside goes with it, and lines follow. A hollow region
+   is dragged by its band, and the region it surrounds goes with it, so dragging the outermost layer
+   moves the whole onion. Dragging an inner region doesn't move the one around it: it takes the inner
+   one, and what it surrounds itself, out of the middle. **C** — Answered: [Q25](#q25).
    1. **How will its position be saved?**
-      With the system, so everyone who gets the system sees the same arrangement. This is new:
-      today no box position is ever saved. Since it's saved with the system, moving a region is
-      unsaved work and needs the edit lock, and every window shows the region in the same spot on
-      that level.
-      **C**
+      With the system, so everyone who gets the system sees the same arrangement. This is new: today
+      no box position is ever saved. Since it's saved with the system, moving a region is unsaved work
+      and needs the edit lock, and every window shows the region in the same spot on that level. **C**
    2. **How will positions work if a region is shown on more than one level?**
       Each level keeps its own position, rotation and size for the region. On a level where it hasn't
       been arranged yet, the automatic layout places it, unrotated. **C** — Answered: [Q10](#q10).
+      1. **How will an onion appear on a level where it hasn't been arranged?**
+         Still as an onion, since surrounding is true on every level. The automatic layout places the
+         whole onion as one, each layer sized to fit. **C** — Answered: [Q28](#q28) and
+         [Q29](#q29).
    3. **How will the positions of nodes inside a region be handled?**
       They aren't saved. Nodes are arranged automatically inside the region and can be dragged for
       now, as today. **C** — Answered: [Q11](#q11).
    4. **How will View → Reset Layout treat regions?**
       It resets them too, on the level shown: they go back to where the automatic layout puts them,
-      unrotated and fitted to their contents. That's unsaved work, or part of the plan when one is
-      open. When this app can't change the system, only the nodes are reset. **B** — Answered:
-      [Q12](#q12).
+      unrotated and fitted to their contents. An onion stays an onion. That's unsaved work, or part of
+      the plan when one is open. When this app can't change the system, only the nodes are reset.
+      **B** — Answered: [Q12](#q12) and [Q29](#q29).
 
 9. **How will the architect rotate a region?**
    A selected region shows an anchor. Dragging it turns the region around its own center, following
    the pointer. The angle is saved with the system for that level, like its position. **C**
    1. **How will what's inside look when a region is rotated?**
       The outline and the places of its contents turn around the center. Boxes, nested regions' names
-      and all text stay upright, so they're readable. **C** — Answered: [Q13](#q13).
+      and all text stay upright, so they're readable. Turning a hollow region turns the one it
+      surrounds too, since they move together. Turning an inner region turns only it and what it
+      surrounds, and they stay together, since its center doesn't move. **C** — Answered: [Q13](#q13)
+      and [Q25](#q25).
 
 10. **How will the architect collapse and expand?**
     With the same +/− toggle and menu items other boxes have, for regions and for the nodes inside
@@ -253,14 +314,25 @@
           As one line. Its breakdown says which part was made by hand and which links it stands for.
           Removing the one made by hand leaves the line while the region is collapsed. **C**
           — Answered: [Q21](#q21).
+    2. **How will a hollow region look when it's collapsed?**
+       It stays around its middle as a thin ring showing only its name. What's in the middle stays
+       where it is. **C** — Answered: [Q27](#q27).
+    3. **How will collapsing a surrounded region affect the one around it?**
+       The outer region's inner edge closes in to fill the space, so its band gets thicker and its outer
+       edge stays put. Expanding the inner one opens it again. Like collapsing itself, this is only in
+       that window and never saved. **C**
+    4. **How will an onion look when the architect hides one of its layers?**
+       The hidden layer leaves a gap until it's shown again. The other layers don't move. **C** —
+       Answered: [Q32](#q32).
 
 11. **How will the architect change or remove a region?**
     With Edit, Rename and Remove in its menu, and Delete or Backspace when it's selected. **C**
     1. **How will what's inside a removed region be handled?**
        The regions nested in it are removed too, after asking, with a list of them. All their nodes
-       are kept and are placed in the region around the removed one, or in none if there isn't one.
-       No node is ever removed from the system. A region with none nested in it is removed without
-       asking. **C** — Answered: [Q15](#q15) and [Q22](#q22).
+       are kept and are placed in the region around the removed one, or in none if there isn't one. No
+       node is ever removed from the system. A region with none nested in it is removed without
+       asking. What a hollow region surrounds is left alone, and removing an inner region leaves the
+       one around it. **C** — Answered: [Q15](#q15), [Q22](#q22) and [Q24](#q24).
     2. **How will its connections be handled?**
        They're removed with it, as are those of the nested regions removed with it. Changing its ID or
        name keeps them. **C**
@@ -281,7 +353,8 @@
        differently. **C**
     3. **How will moving, rotating, resizing, reshaping or recoloring a region show?**
        As plan changes like any other: the region is modified and listed, and Revert Change puts it
-       back. **C** — Answered: [Q16](#q16).
+       back. Putting a region in another's middle, or taking it out, modifies both. **C** — Answered:
+       [Q16](#q16).
     4. **How will a change that no longer lines up be handled?**
        It's flagged with a reason and left out of the planned view, as any plan change is today; for
        example, when the region or the node has since been removed. **B**
@@ -300,26 +373,27 @@
        [Q17](#q17).
 
 15. **How will the command-line app show regions?**
-    It lists the regions and shows one: its ID, name, description, shape, color, its position,
-    rotation and size on each level, the region it's in, the regions and nodes placed in it, and its
-    connections. Under a named plan it
-    also gives each one's plan status. **C**
+    It lists the regions and shows one: its ID, name, description, shape (and whether it's hollow),
+    color, its position, rotation and size (a hollow one's middle too) on each level, the region it's
+    in, the one around it, the one in its middle, the regions and nodes placed in it, and its
+    connections. Under a named plan it also gives each one's plan status. **C**
     1. **How will the command-line app's view of a map level include regions?**
        It lists the regions and region connections shown on that level. The Architectural Shape View
        belongs to windows, so it doesn't apply here. **B**
 
 16. **How will the command-line app change regions?**
-    It can add, edit, remove and revert a region; set its shape and color; set its position, rotation
-    and size on a named level; nest it or take it out; place nodes in it or take them out; and add,
-    remove and revert region connections.
-    The same rules and refusals apply, it works with or without a plan, and it saves straight away.
-    **C**
+    It can add, edit, remove and revert a region; set its shape, solid or hollow, and color; set its
+    position, rotation and size (a hollow one's middle too) on a named level; nest it or take it out;
+    put it in another's middle or take it out; place nodes in it or take them out; and add, remove and
+    revert region connections. The same rules and refusals apply, it works with or without a plan, and
+    it saves straight away. **C**
     1. **How will a region added there get a color and position when none is given?**
        The color is picked as in 1.3, from those not used by other regions where it will be shown. The
        position is left to the automatic layout until someone moves the region. **C**
     2. **How will it handle what the desktop app asks about first (4.5.1, 6.3.1 and 11.1)?**
        It doesn't stop to ask. It makes the change and reports what was dropped or removed with it.
-       **C**
+       Setting the position of a surrounded region takes it out of the middle, as dragging it does,
+       and that's reported too. **C**
 
 ## Domain model
 
@@ -345,7 +419,8 @@
 | Map Tab | documented (a region can be opened in one) |
 | Code Artifacts Storage | documented (it doesn't cover placements) |
 
-A region's color, shape, position, rotation and size are its details, not concepts of their own.
+A region's color, shape (solid or hollow), position, rotation and size are its details, not concepts of
+their own.
 
 ### Behavior
 
@@ -372,7 +447,7 @@ A region's color, shape, position, rotation and size are its details, not concep
 **Nest regions** (5)
 - Relationships: a region is *inside* at most one other region and can hold many.
 - Policies: a region can't be inside itself, directly or through others, or inside one it's
-  connected to.
+  connected to. A region in a hollow region's middle isn't inside it.
 - Events: when nesting would break a connection, the architect is asked first, and the connection is
   dropped. When an outer region moves or rotates, everything inside goes with it.
 
@@ -380,29 +455,38 @@ A region's color, shape, position, rotation and size are its details, not concep
 - Relationships: a region connection starts *at* one region, ends *at* another, and follows one of
   two patterns.
 - Policies: "depends on" can't make a loop of any length; "results in calls to" can. There's at most
-  one of each kind each way between two regions, and none if one is inside the other. Region
-  connections are only made by hand. Links to nodes in a collapsed region are drawn as "depends on"
-  but never saved as one, and may loop.
+  one of each kind each way between two regions, and none if one is inside the other. A hollow region
+  can be connected to one it surrounds. Region connections are only made by hand. Links to nodes in a
+  collapsed region are drawn as "depends on" but never saved as one, and may loop.
 - Events: when either region is removed, the connection is removed.
 
 **Arrange regions** (8, 9)
 - Relationships: an architect moves or resizes a region on the map, or turns it around its center.
-- Policies: a region's position, rotation and size are saved with the system for each level; only
-  the app holding the
-  edit lock may change them.
+- Policies: a region's position, rotation and size are saved with the system for each level; only the
+  app holding the edit lock may change them.
 - Events: when the architect drags the region or its anchor, it follows the pointer. When they reset
   the layout, the regions on that level are reset too.
+
+**Surround a region** (1.2.2, 2.3.2, 8, 10.3)
+- Relationships: a hollow region *surrounds* a region put in its middle. Each stays a region of its
+  own, unlike nesting, where one is part of the other.
+- Policies: a middle holds at most one region, and the relationship is true on every level. The two
+  share an edge, with no gap or overlap, and the middle takes the inner region's shape. A surrounded
+  region can be connected to the one around it. Regions can't surround each other in a circle, or
+  surround one nested in them.
+- Events: when either is resized, the other is resized to match. When the outer one moves or turns, the
+  inner one goes with it. When the inner one is moved away, the relationship ends. When the inner one is
+  collapsed, the outer one's inner edge closes in to fill the space.
 
 **View regions** (2, 3, 10)
 - Relationships: a map window shows regions *through* its Architectural Shape View. An architect
   opens a region *in* a map tab.
 - Policies: a region shows on each level that shows a node placed in it directly, or a region nested
-  in it. A node is drawn in its region instead of its parent box. If the view is off, no region or
-  region connection is shown. Collapsed and expanded
-  boxes and the on/off state belong to the window and are never saved.
-- Events: when a window is split off, it copies the state; any other window starts with it on. When
-  a region's plan change is picked from the change list,
-  the view turns on.
+  in it, or another layer of its onion. A node is drawn in its region instead of its parent box. If
+  the view is off, no region or region connection is shown. Collapsed and expanded boxes and the
+  on/off state belong to the window and are never saved.
+- Events: when a window is split off, it copies the state; any other window starts with it on. When a
+  region's plan change is picked from the change list, the view turns on.
 
 **Plan region changes** (13, 14)
 - Relationships: a plan holds changes *to* regions, their placements and their connections.
@@ -421,9 +505,10 @@ A region's color, shape, position, rotation and size are its details, not concep
 ### Adds
 
 - **Region** (`Map`) — a named part of a system's architecture, such as a layer, that an architect or
-  agent adds by hand to hold nodes and other regions, drawn as a dashed rectangle, circle or hexagon
-  with its own color and, on each map level, a saved position, rotation and size. From breakdown 1,
-  2, 4, 5, 7, 8, 9 and 11.
+  agent adds by hand to hold nodes and other regions, drawn with a dashed outline and its own color as
+  a rectangle, circle, oval, triangle, hexagon or octagon, solid or as a hollow band that can surround
+  another region and then sizes and moves with it, and with a saved position, rotation and size on
+  each map level. From breakdown 1, 2, 4, 5, 7, 8, 9 and 11.
   `/mich-docs-init-domain-concept "Region" Map`
 - **Architectural Shape View** (`Workspace`) — the layer of the map that shows regions and their
   connections, turned on or off for each map window. From breakdown 3.
@@ -456,8 +541,7 @@ concept skill, once per relationship.
       whose end is inside a collapsed region roll up to "depends on"; nothing rolls up to "results in
       calls to".
     - Rules: add "'Depends on' blocks loops of any length between saved links; rolled-up lines may
-      loop.
-      'Results in calls to' doesn't block them."
+      loop. 'Results in calls to' doesn't block them."
     - Related: no change.
   - **Related concept docs**: none.
   - **`README.md`**: add the two patterns to the built-in list in its entry.
@@ -618,6 +702,9 @@ rectangle.
 - (c) As (a), plus ready-made starting sets, such as "Onion", that add several regions at once.
 
 > **Answer:** (a) Yes, per region: rectangle, circle or hexagon.
+>
+> **Added later:** the list also has a hollow version of each shape. Hollow shapes are how patterns
+> like onion and hexagonal architecture are made.
 
 <a id="q2"></a>
 **Q2.** (Breakdown 2.1) Which map levels is a region shown on? This is the biggest question here,
@@ -809,6 +896,96 @@ two boxes, the same way, as one made by hand. How are they shown?
 
 > **Answer:** (a) To the region around it.
 
+<a id="q23"></a>
+**Q23.** (Breakdown 1.2) The feedback asks for hollow "squares, circles, hexagons, etc." Which shapes
+does "etc." cover?
+- (a) The three already chosen, each solid or hollow: six choices. A square is a rectangle with equal
+  sides. *(suggested)*
+- (b) Those, plus more shapes, such as an octagon or a triangle.
+
+> **Answer:** (b) Those, plus octagon, triangle and oval, all solid or hollow. That's twelve choices.
+
+<a id="q24"></a>
+**Q24.** (Breakdown 1.2.2) Is something in a hollow region's open middle inside that region?
+- (a) No. The middle isn't part of the region. A region there is a separate one that the hollow region
+  only surrounds, so the two can be connected, as onion layers need. *(suggested)*
+- (b) Yes, it's nested in the hollow region. By [Q9](#q9) the two then can't be connected.
+
+> **Answer:** (a) No. The hollow region only surrounds it.
+
+<a id="q25"></a>
+**Q25.** (Breakdown 8) When the architect moves a hollow region, does what's in its middle go with
+it?
+- (a) Yes, everything wholly in the middle moves with it, so an onion moves as one. Moving an inner
+  region moves only that region and what's in its own middle. *(suggested)*
+- (b) No. The architect selects them all to move them together.
+
+> **Answer:** ~~(b) No, only the ring and what's inside its band.~~ Changed to (a): moving an outer
+> region moves the one it surrounds. Moving an inner region doesn't move the outer one, and ends their
+> association.
+
+<a id="q26"></a>
+**Q26.** (Breakdown 2.3.1) How is the size of the band and the middle decided?
+- (a) The architect can drag both the outer and the inner edge, and both are saved for each level. The
+  band is never too thin for its nodes, and the middle grows to fit what's in it. *(suggested)*
+- (b) Only the outer edge can be dragged. The band is as thin as its nodes allow.
+
+> **Answer:** (a) Both edges can be dragged. Added later: a region and the one it surrounds resize
+> together, so there's never a gap or an overlap.
+
+<a id="q27"></a>
+**Q27.** (Breakdown 10.2) How does a hollow region look when it's collapsed?
+- (a) It stays a ring around its middle, with a thin band showing only its name. What's in the middle
+  stays where it is. *(suggested)*
+- (b) It becomes a small closed box, as a solid region does, and what's in the middle stays on the map.
+- (c) As (b), but what's in the middle is hidden with it.
+
+> **Answer:** (a) It stays a thin ring showing its name. Added later: when a surrounded region is
+> collapsed, the inner edge of the one around it closes in to fill the space.
+
+<a id="q28"></a>
+**Q28.** (Breakdown 8.2.1) An onion of hollow regions is arranged on one level. How does it appear on a
+level where those regions haven't been arranged, or after the layout is reset?
+- (a) Still as an onion, taken from the level arranged most recently. If there's none, side by side.
+  *(suggested)*
+- (b) Side by side, until the architect arranges them there too.
+
+> **Answer:** (a) Still as an onion. Later settled by [Q29](#q29): surrounding is true for the whole
+> system, so no level has to be arranged first.
+
+<a id="q29"></a>
+**Q29.** (Breakdown 1.2.2.2) Is "surrounds" true for the whole system, or set on each map level?
+- (a) The whole system. An onion made on one level is an onion on every level, and taking it apart on one
+  level takes it apart on all. This replaces [Q28](#q28)'s "arranged most recently". *(suggested)*
+- (b) Each level. An onion can be apart on one level and together on another.
+
+> **Answer:** (a) The whole system.
+
+<a id="q30"></a>
+**Q30.** (Breakdown 1.2.2.3) How many regions can one middle hold?
+- (a) One, since the two share an edge. Dropping a second one there is refused, saying why.
+  *(suggested)*
+- (b) One, and dropping a second one swaps it in.
+- (c) Several, with the middle fitted around them all, which leaves gaps between them.
+
+> **Answer:** (a) One. A second is refused.
+
+<a id="q31"></a>
+**Q31.** (Breakdown 2.3.2.1) What if the two shapes differ, such as a circle in a hollow hexagon?
+- (a) The middle takes the inner region's shape: a hexagon outside with a circular middle.
+  *(suggested)*
+- (b) It's refused: only the same shape fits.
+- (c) The middle keeps its shape and fits around the inner region, leaving gaps in the corners.
+
+> **Answer:** (a) The middle takes the inner region's shape.
+
+<a id="q32"></a>
+**Q32.** (Breakdown 2.1.3 and 10.4) A middle layer of an onion has nothing to show on a level, or is hidden there. How do the other layers look?
+- (a) They close up: the outer layer surrounds the next layer that is shown. *(suggested)*
+- (b) If any layer shows on a level, they all do, empty ones included. A hidden one leaves a gap.
+
+> **Answer:** (b) Every layer shows if any does, and a hidden one leaves a gap.
+
 ## Completion checks
 
 - [x] C1 every breakdown question has an answer, or an open question that asks for it.
@@ -825,3 +1002,11 @@ positions are never saved was added to **Domain changes**, because region positi
 the open questions were answered, External System, External Package, Package Group, System Folder,
 Code Artifacts Storage and Map Tab were added to **Domain changes**, and Q18 to Q22 were added and
 answered.
+
+**Reworked after the plan was designed:** hollow shapes and three more shapes were added (Q23 to Q28).
+**Region**'s definition was changed to match.
+
+**Reworked again:** a region in a hollow region's middle is now associated with it, sizing and moving
+with it, as a relationship apart from nesting (Q29 to Q32). Q25 was changed, and Q26 to Q28 were
+updated. The relationship is between two regions, so it belongs to the new **Region** concept and no
+other domain change is needed.
