@@ -75,7 +75,9 @@
       is open, also by dragging a "Region" entry from the palette, as other kinds of node are added.
       It appears where the architect right-clicked or dropped it. **C**
    2. **How will a region get its shape, such as an onion ring, a hexagon or a layer?**
-      **C** — Open: [Q1](#q1).
+      The architect picks it for each region: rectangle, circle or hexagon. A new one is a rectangle
+      until they pick another, when adding it or later in its Edit dialog. A region has the same shape
+      on every level. Nested circles make an onion. **C** — Answered: [Q1](#q1).
    3. **How will a region get its first color?**
       The product picks a random one of its pastel colors that no other region in the current view
       has. If they're all taken, it picks any of them at random. The color is then saved, so it
@@ -89,15 +91,33 @@
    border of the same color. Its nodes and nested regions are drawn inside it. **C**
    1. **How will the product decide which map levels a region is shown on?**
       Today each map level shows one part of the system: the components, one component's build units,
-      or one build unit's code. A layer often cuts across those. **C** — Open: [Q2](#q2).
+      or one build unit's code. A region belongs to the whole system. It shows on every level that
+      shows a node placed in it directly, and holds only the nodes shown there. That includes the
+      world view, for external systems. **C** — Answered: [Q2](#q2).
+      1. **How will a level below a placed node be shown?**
+         Without the region. Opening a component placed in "Domain" doesn't draw "Domain" around
+         all its build units. **C** — Answered: [Q18](#q18).
+      2. **How will nested regions affect this?**
+         A region also shows wherever a region nested in it does, so nesting is always visible. **C**
+      3. **How will an empty region be placed on a level?**
+         It shows on the level it was last changed on, as an empty package group does. **C**
    2. **How will a region be drawn when its nodes sit inside different parent boxes?**
-      **C** — Open: [Q3](#q3).
+      While the Architectural Shape View is on, a node is drawn in its region instead of in its parent
+      box. The parent box keeps the rest of its contents. **C** — Answered: [Q3](#q3).
    3. **How will the size of a region be decided?**
-      **C** — Open: [Q4](#q4).
+      It fits what's inside until the architect resizes it by dragging its edges or corners. The size
+      is then saved with the system, for each level, like its position. It's never smaller than what's
+      inside: it grows when it has to. **C** — Answered: [Q4](#q4).
    4. **How will an empty region be shown?**
       As an empty box that nodes can be dropped on. **C**
    5. **How will the architect open a region as a place of its own (in its own tab or window)?**
-      **C** — Open: [Q5](#q5).
+      The way other nodes are opened: by double-click, in a new tab or in a new window. It shows only
+      what's in the region: all its nodes, whichever level they're usually shown on, and its nested
+      regions. That place counts as a level of its own for saved positions. **C** — Answered:
+      [Q5](#q5).
+      1. **How will an opened region act when the Architectural Shape View is turned off?**
+         The tab moves to the nearest level above it, as it does when the node a tab shows stops
+         existing. Opening a region needs the view on. **C**
 
 3. **How will the architect turn the Architectural Shape View on and off?**
    With a check item, **Architectural Shape View**, in the View menu. **C**
@@ -108,7 +128,8 @@
       As it does today: no regions, no region connections, and nodes back in their usual parent boxes.
       Nothing about the regions is changed or lost. Turning it on or off is never unsaved work. **C**
    3. **How will plan changes to regions show while it's off?**
-      **C** — Open: [Q6](#q6).
+      They're still in that window's change list. Picking one turns the view on in that window and
+      shows the region. **C** — Answered: [Q6](#q6).
 
 4. **How will a node get into a region?**
    The architect places it there, outside or as part of a plan. **C**
@@ -125,10 +146,19 @@
    4. **How will what's inside the node be handled?**
       It's implicitly in the same region, including things added or found in the code later. **C**
    5. **How will a node be kept from being in two places?**
-      **C** — Open: [Q7](#q7).
+      It's placed in at most one region, and nothing inside a placed node can be placed in another.
+      Placing it in a second region takes it out of the first. Trying to place something inside a
+      placed node elsewhere is refused, saying which node to take out first. **C** — Answered:
+      [Q7](#q7).
+      1. **How will placing a node be handled when things inside it are already placed elsewhere?**
+         The product asks first, listing what would leave its region. If the architect continues,
+         those placements are dropped and they're implicitly in the new region. If not, nothing
+         changes. The same goes for moving a placed node into a parent that's in a region. **C**
+         — Answered: [Q19](#q19).
    6. **How will external systems, external packages and package groups be handled?**
-      The request names only code-level items, build units and components. **C** — Open:
-      [Q8](#q8).
+      They can be placed too, with the same rules. They stay gray. A package is placed by its name,
+      so every version goes with it, as in a package group. The open system itself can't be placed.
+      **C** — Answered: [Q8](#q8).
    7. **How will the architect take a node out of a region?**
       By dragging it out of the region's box, or with **Remove from Region** in its menu. The node
       itself is kept. This is how packages leave a package group today. **C**
@@ -160,10 +190,16 @@
       loop." "Results in calls to" may loop. **C** — Answered:
       [clarified terms](#clarified-terms).
    3. **How will a region be connected to one it's inside of, or that's inside it?**
-      **C** — Open: [Q9](#q9).
+      It can't be. That's refused, saying why. **C** — Answered: [Q9](#q9).
+      1. **How will putting a region inside one it's connected to be handled?**
+         The product asks first, saying the connection will be dropped and the region nested instead.
+         If the architect continues, both happen. If not, nothing changes. This covers every
+         connection the nesting would break, including those of regions nested further in or
+         out. **C** — Answered: [Q20](#q20).
    4. **How will region connections relate to links found in the code?**
       They're made only by hand. Reading the code never adds, changes or removes one, and the
-      product doesn't check them against the code. **C**
+      product doesn't check them against the code. A collapsed region can show links to its nodes as
+      "depends on" lines (10.1), but those are only drawn, never saved. **C**
 
 7. **How will the architect set a region's color?**
    With **Color…** in the region's menu, and in its Edit dialog. It offers the common pastel colors,
@@ -182,34 +218,52 @@
    1. **How will its position be saved?**
       With the system, so everyone who gets the system sees the same arrangement. This is new:
       today no box position is ever saved. Since it's saved with the system, moving a region is
-      unsaved work and needs the edit lock, and every window shows the region in the same spot.
+      unsaved work and needs the edit lock, and every window shows the region in the same spot on
+      that level.
       **C**
    2. **How will positions work if a region is shown on more than one level?**
-      **C** — Open: [Q10](#q10).
+      Each level keeps its own position, rotation and size for the region. On a level where it hasn't
+      been arranged yet, the automatic layout places it, unrotated. **C** — Answered: [Q10](#q10).
    3. **How will the positions of nodes inside a region be handled?**
-      The request saves only the position and rotation of regions. **C** — Open: [Q11](#q11).
+      They aren't saved. Nodes are arranged automatically inside the region and can be dragged for
+      now, as today. **C** — Answered: [Q11](#q11).
    4. **How will View → Reset Layout treat regions?**
-      **B** — Open: [Q12](#q12).
+      It resets them too, on the level shown: they go back to where the automatic layout puts them,
+      unrotated and fitted to their contents. That's unsaved work, or part of the plan when one is
+      open. When this app can't change the system, only the nodes are reset. **B** — Answered:
+      [Q12](#q12).
 
 9. **How will the architect rotate a region?**
    A selected region shows an anchor. Dragging it turns the region around its own center, following
-   the pointer. The angle is saved with the system, like its position. **C**
+   the pointer. The angle is saved with the system for that level, like its position. **C**
    1. **How will what's inside look when a region is rotated?**
-      **C** — Open: [Q13](#q13).
+      The outline and the places of its contents turn around the center. Boxes, nested regions' names
+      and all text stay upright, so they're readable. **C** — Answered: [Q13](#q13).
 
 10. **How will the architect collapse and expand?**
     With the same +/− toggle and menu items other boxes have, for regions and for the nodes inside
     them. Each window keeps its own, never saved, as today. A region starts expanded. **B**
     1. **How will lines to nodes inside a collapsed region be drawn?**
-       They end at the region, as they do at any closed box today. **B** — Open, for what those lines
-       are called: [Q14](#q14).
+       They end at the region, as they do at any closed box today, and are drawn as "depends on"
+       lines, with today's breakdown of what's in them. They may form loops, since they show what's
+       there; only a connection made by hand is refused for making one. They carry no warning.
+       **B** — Answered: [Q14](#q14).
+       1. **How will such a line show when there's also a "depends on" made by hand between the same
+          two boxes, the same way?**
+          As one line. Its breakdown says which part was made by hand and which links it stands for.
+          Removing the one made by hand leaves the line while the region is collapsed. **C**
+          — Answered: [Q21](#q21).
 
 11. **How will the architect change or remove a region?**
     With Edit, Rename and Remove in its menu, and Delete or Backspace when it's selected. **C**
     1. **How will what's inside a removed region be handled?**
-       **C** — Open: [Q15](#q15).
+       The regions nested in it are removed too, after asking, with a list of them. All their nodes
+       are kept and are placed in the region around the removed one, or in none if there isn't one.
+       No node is ever removed from the system. A region with none nested in it is removed without
+       asking. **C** — Answered: [Q15](#q15) and [Q22](#q22).
     2. **How will its connections be handled?**
-       They're removed with it. Changing its ID or name keeps them. **C**
+       They're removed with it, as are those of the nested regions removed with it. Changing its ID or
+       name keeps them. **C**
 
 12. **How will the rest of the map's features work with regions?**
     As they do for other nodes: Find finds a region by name, Ctrl+drag selects it, Hide hides it,
@@ -225,8 +279,9 @@
     2. **How will placing a node in a region show?**
        The region is modified. The node isn't marked as changed, since nothing about it is built
        differently. **C**
-    3. **How will moving, rotating or recoloring a region show?**
-       **C** — Open: [Q16](#q16).
+    3. **How will moving, rotating, resizing, reshaping or recoloring a region show?**
+       As plan changes like any other: the region is modified and listed, and Revert Change puts it
+       back. **C** — Answered: [Q16](#q16).
     4. **How will a change that no longer lines up be handled?**
        It's flagged with a reason and left out of the planned view, as any plan change is today; for
        example, when the region or the node has since been removed. **B**
@@ -239,24 +294,32 @@
     **B**
     1. **How will placements of code-level items be saved when a system's code artifacts are kept on
        each machine only?**
-       **C** — Open: [Q17](#q17).
+       Always with the system, so the team shares them. A machine that hasn't read the code, or
+       doesn't have a placed package group, keeps the placement but can't show that node. A
+       placement only goes when a machine that had the node finds it gone. **C** — Answered:
+       [Q17](#q17).
 
 15. **How will the command-line app show regions?**
-    It lists the regions and shows one: its ID, name, description, color, position, rotation, the
-    region it's in, the regions and nodes placed in it, and its connections. Under a named plan it
+    It lists the regions and shows one: its ID, name, description, shape, color, its position,
+    rotation and size on each level, the region it's in, the regions and nodes placed in it, and its
+    connections. Under a named plan it
     also gives each one's plan status. **C**
     1. **How will the command-line app's view of a map level include regions?**
        It lists the regions and region connections shown on that level. The Architectural Shape View
        belongs to windows, so it doesn't apply here. **B**
 
 16. **How will the command-line app change regions?**
-    It can add, edit, remove and revert a region; set its color, position and rotation; nest it or
-    take it out; place nodes in it or take them out; and add, remove and revert region connections.
+    It can add, edit, remove and revert a region; set its shape and color; set its position, rotation
+    and size on a named level; nest it or take it out; place nodes in it or take them out; and add,
+    remove and revert region connections.
     The same rules and refusals apply, it works with or without a plan, and it saves straight away.
     **C**
     1. **How will a region added there get a color and position when none is given?**
        The color is picked as in 1.3, from those not used by other regions where it will be shown. The
        position is left to the automatic layout until someone moves the region. **C**
+    2. **How will it handle what the desktop app asks about first (4.5.1, 6.3.1 and 11.1)?**
+       It doesn't stop to ask. It makes the change and reports what was dropped or removed with it.
+       **C**
 
 ## Domain model
 
@@ -278,56 +341,74 @@
 | Comment | documented |
 | Map Window | documented |
 | Edit Lock, System Folder, Plan File | documented |
-| External System, External Package, Package Group | documented (whether regions can hold them is [Q8](#q8)) |
+| External System, External Package, Package Group | documented (regions can hold them) |
+| Map Tab | documented (a region can be opened in one) |
+| Code Artifacts Storage | documented (it doesn't cover placements) |
 
-A region's color, position, rotation and shape are its details, not concepts of their own.
+A region's color, shape, position, rotation and size are its details, not concepts of their own.
 
 ### Behavior
 
 **Add, change or remove a region** (1, 7, 11)
 - Relationships: an architect or agent adds a region *to* a system. It has an ID, a name, an
-  optional description, a color, a position and a rotation.
+  optional description, a shape, a color, and a position, rotation and size on each level.
 - Policies: the ID and name must be unique among the system's regions. If no color is given, a
   pastel color unused in the current view is picked, or any pastel if none is free. Regions never
   come from the code.
-- Events: when a region is removed, its connections go with it.
+- Events: when a region is removed, the regions nested in it and all their connections go with it,
+  after asking. Their nodes are kept, in the region around it if there is one.
 
 **Place a node in a region** (4)
 - Relationships: an architect moves a node *into* a region, or *from* one region *to* another.
   What's inside the node is implicitly in the region too.
-- Policies: only components, build units and code-level items can be placed. Placing never changes
-  the component, namespace or other parent the node belongs to.
-- Events: when a node is renamed or moved, its placement follows. When it's removed, or a refresh
+- Policies: components, build units, code-level items, external systems, external packages and
+  package groups can be placed, each in at most one region. Nothing inside a placed node can be
+  placed elsewhere. Placing never changes the component, namespace or other parent the node belongs
+  to. Placements are always saved with the system.
+- Events: when placing a node would drop placements inside it, the architect is asked first. When a
+  node is renamed or moved, its placement follows. When it's removed, or a refresh
   finds it gone from the code, its placement goes.
 
 **Nest regions** (5)
 - Relationships: a region is *inside* at most one other region and can hold many.
-- Policies: a region can't be inside itself, directly or through others.
-- Events: when an outer region moves or rotates, everything inside goes with it.
+- Policies: a region can't be inside itself, directly or through others, or inside one it's
+  connected to.
+- Events: when nesting would break a connection, the architect is asked first, and the connection is
+  dropped. When an outer region moves or rotates, everything inside goes with it.
 
 **Connect regions** (6)
 - Relationships: a region connection starts *at* one region, ends *at* another, and follows one of
   two patterns.
 - Policies: "depends on" can't make a loop of any length; "results in calls to" can. There's at most
-  one of each kind each way between two regions. Region connections are only made by hand.
+  one of each kind each way between two regions, and none if one is inside the other. Region
+  connections are only made by hand. Links to nodes in a collapsed region are drawn as "depends on"
+  but never saved as one, and may loop.
 - Events: when either region is removed, the connection is removed.
 
 **Arrange regions** (8, 9)
-- Relationships: an architect moves a region on the map, or turns it around its center.
-- Policies: a region's position and rotation are saved with the system; only the app holding the
+- Relationships: an architect moves or resizes a region on the map, or turns it around its center.
+- Policies: a region's position, rotation and size are saved with the system for each level; only
+  the app holding the
   edit lock may change them.
-- Events: when the architect drags the region or its anchor, it follows the pointer.
+- Events: when the architect drags the region or its anchor, it follows the pointer. When they reset
+  the layout, the regions on that level are reset too.
 
 **View regions** (2, 3, 10)
-- Relationships: a map window shows regions *through* its Architectural Shape View.
-- Policies: if the view is off, no region or region connection is shown. Collapsed and expanded
+- Relationships: a map window shows regions *through* its Architectural Shape View. An architect
+  opens a region *in* a map tab.
+- Policies: a region shows on each level that shows a node placed in it directly, or a region nested
+  in it. A node is drawn in its region instead of its parent box. If the view is off, no region or
+  region connection is shown. Collapsed and expanded
   boxes and the on/off state belong to the window and are never saved.
-- Events: when a window is split off, it copies the state; any other window starts with it on.
+- Events: when a window is split off, it copies the state; any other window starts with it on. When
+  a region's plan change is picked from the change list,
+  the view turns on.
 
 **Plan region changes** (13, 14)
 - Relationships: a plan holds changes *to* regions, their placements and their connections.
 - Policies: if a plan is open, changes go into it; otherwise they go into the actual state. A region
-  a plan places a node into is modified; the node isn't.
+  a plan places a node into, moves, rotates, resizes, reshapes or recolors is modified; the node
+  isn't.
 - Events: when a plan is opened or read, its region changes are checked against the actual state.
 
 **View and change regions from the command-line app** (15, 16)
@@ -337,13 +418,12 @@ A region's color, position, rotation and shape are its details, not concepts of 
 
 ## Domain changes
 
-Answers to the open questions may change these.
-
 ### Adds
 
 - **Region** (`Map`) — a named part of a system's architecture, such as a layer, that an architect or
-  agent adds by hand to hold nodes and other regions, drawn as a dashed box with its own color and a
-  saved position and rotation. From breakdown 1, 2, 4, 5, 8 and 9.
+  agent adds by hand to hold nodes and other regions, drawn as a dashed rectangle, circle or hexagon
+  with its own color and, on each map level, a saved position, rotation and size. From breakdown 1,
+  2, 4, 5, 7, 8, 9 and 11.
   `/mich-docs-init-domain-concept "Region" Map`
 - **Architectural Shape View** (`Workspace`) — the layer of the map that shows regions and their
   connections, turned on or off for each map window. From breakdown 3.
@@ -360,7 +440,10 @@ concept skill, once per relationship.
     - Rules: change the rule on what both ends can be to include "or both are regions". Add "A link
       between regions is only made by hand, never found in the code or checked against it." Change
       the removal rule to include removing either region. Change "at most one link per pair; two
-      systems may have one each way" to include two regions.
+      systems may have one each way" to include two regions, and add "none if one is inside the
+      other". Add "A line whose end is inside a collapsed region is drawn to the region as 'depends
+      on', on the same line as a saved one, may be part of a loop, and never warns. Its other end can
+      be a box that isn't a region; no saved link joins the two."
     - Related: add **starts at** Region and **ends at** Region.
   - **Related concept docs**: none beyond Region.
   - **`README.md`**: add "or between two regions" to its entry.
@@ -369,9 +452,12 @@ concept skill, once per relationship.
 - **Integration Pattern** — `integration/integration-pattern.md`. From breakdown 6.1 and 6.2.
   - **Concept doc**:
     - Description: change "Seven patterns come built in" to nine. Add "depends on" and "results in
-      calls to", each pairing its own source and target point between regions, made by hand, and
-      rolling up into nothing.
-    - Rules: add "'Depends on' blocks loops of any length. 'Results in calls to' doesn't."
+      calls to", each pairing its own source and target point between regions, made by hand. Links
+      whose end is inside a collapsed region roll up to "depends on"; nothing rolls up to "results in
+      calls to".
+    - Rules: add "'Depends on' blocks loops of any length between saved links; rolled-up lines may
+      loop.
+      'Results in calls to' doesn't block them."
     - Related: no change.
   - **Related concept docs**: none.
   - **`README.md`**: add the two patterns to the built-in list in its entry.
@@ -406,8 +492,8 @@ concept skill, once per relationship.
   - **Concept doc**:
     - Description: add regions made by hand, the nodes placed in them and their connections to what
       it's made up of.
-    - Rules: add "Regions made outside a plan are part of the actual state, with their positions and
-      rotations. A refresh never adds or removes a region."
+    - Rules: add "Regions made outside a plan are part of the actual state, with their positions,
+      rotations and sizes. A refresh never adds or removes a region."
     - Related: add **has many** Region — the ones made outside a plan.
   - **Related concept docs**: none beyond Region.
   - **`README.md`**: no change.
@@ -419,12 +505,49 @@ concept skill, once per relationship.
   From breakdown 4.
   - **Concept doc** (each):
     - Rules: add "It can be placed in a region, outside or in a plan. That never changes the parent
-      it belongs to, and everything inside it is implicitly in the region too." Leave out the last
-      part for Member, which has nothing below it.
+      it belongs to. Everything inside it is implicitly in the region too and can't be placed in
+      another." Leave out the last sentence for Member, which has nothing below it.
     - Related: add **can be placed in** Region.
   - **Related concept docs**: none beyond Region.
   - **`README.md`**: no change.
   - **`ontology.ttl`**: no change to their comments.
+
+- **External System** — `map/external-system.md`. From breakdown 4.6.
+  - **Concept doc**:
+    - Rules: add "It can be placed in a region, outside or in a plan. It stays gray."
+    - Related: add **can be placed in** Region.
+  - **Related concept docs**: none beyond Region.
+  - **`README.md`**: no change.
+  - **`ontology.ttl`**: no change to its comment.
+
+- **External Package** and **Package Group** — `map/external-package.md` and
+  `map/package-group.md`. From breakdown 4.6 and 14.1.
+  - **Concept doc** (each):
+    - Rules: add "It can be placed in a region, outside or in a plan. It stays gray, and everything
+      inside it is implicitly in the region too and can't be placed in another. The placement is
+      saved with the system, even when code artifacts are kept on each machine only." For External
+      Package, add "Placement is by the package's name, so every version of it is in the same
+      region."
+    - Related: add **can be placed in** Region.
+  - **Related concept docs**: none beyond Region.
+  - **`README.md`**: no change.
+  - **`ontology.ttl`**: no change to their comments.
+
+- **System Folder** — `storage/system-folder.md`. From breakdown 14.
+  - **Concept doc**:
+    - Related: add **holds many** Region — with the nodes placed in them and their connections.
+  - **Related concept docs**: none beyond Region.
+  - **`README.md`**: no change.
+  - **`ontology.ttl`**: no change to its comment.
+
+- **Code Artifacts Storage** — `storage/code-artifacts-storage.md`. From breakdown 14.1.
+  - **Concept doc**:
+    - Rules: add regions, and the placements of nodes in them, to what's always kept in the system
+      folder. Add "A machine without a placed node keeps its placement but can't show it."
+    - Related: no change.
+  - **Related concept docs**: none.
+  - **`README.md`**: no change.
+  - **`ontology.ttl`**: no change to its comment.
 
 - **Plan** — `planning/plan.md`. From breakdown 13.
   - **Concept doc**:
@@ -438,7 +561,8 @@ concept skill, once per relationship.
   - **Concept doc**:
     - Description: add a region to the kinds of box a change can be about.
     - Rules: add "A region the plan places a node into, or takes one out of, is modified; the node
-      isn't." Change the rule on boxes that keep their fill to include regions, which keep their own
+      isn't. Moving, rotating, resizing, reshaping or recoloring a region makes it modified." Change
+      the rule on boxes that keep their fill to include regions, which keep their own
       background color and dashed border.
     - Related: add **changes** Region.
   - **Related concept docs**: none beyond Region.
@@ -449,11 +573,22 @@ concept skill, once per relationship.
   - **Concept doc**:
     - Rules: change "Each window keeps its own View choices (Group Code by Folder included)" to also
       name the Architectural Shape View. Add "A window not split off from another starts with the
-      Architectural Shape View on." Change the rule on box positions to add "A region's position and
-      rotation are the exception: they're saved with the system and the same in every window."
+      Architectural Shape View on." Change the rule on box positions to add "A region's position,
+      rotation and size are the exception: they're saved with the system for each level and the same
+      in every window."
     - Related: add **has one** Architectural Shape View — its own on/off state, copied to a window
       split off from it.
   - **Related concept docs**: none beyond Architectural Shape View.
+  - **`README.md`**: no change.
+  - **`ontology.ttl`**: no change to its comment.
+
+- **Map Tab** — `workspace/map-tab.md`. From breakdown 2.5.
+  - **Concept doc**:
+    - Description: add a region to the examples of a box the architect can open.
+    - Rules: add "A tab showing a region moves to the nearest level above it when its window's
+      Architectural Shape View is turned off."
+    - Related: add **shows** Region — when it's opened.
+  - **Related concept docs**: none beyond Region.
   - **`README.md`**: no change.
   - **`ontology.ttl`**: no change to its comment.
 
@@ -464,7 +599,7 @@ concept skill, once per relationship.
 - **Smooth to move and rotate** (implied by the above, and a standing product rule): a region and
   everything in it follow the pointer as smoothly as dragging a box does today.
 - **The same arrangement every time** (explicit, "saved"): a region comes back in the same position,
-  at the same rotation, after the system is closed and opened again.
+  at the same rotation and size on each level, after the system is closed and opened again.
 - **Readable colors** (implied by "lighter background, darker foreground"): a region's border and
   name stay readable against its background, whatever color is picked.
 - **Both apps can do it** (explicit): an agent using the command-line app can see and change what an
@@ -482,7 +617,7 @@ rectangle.
 - (b) No, regions are always rectangles; nesting and arranging them suggests the shape.
 - (c) As (a), plus ready-made starting sets, such as "Onion", that add several regions at once.
 
-> **Answer:**
+> **Answer:** (a) Yes, per region: rectangle, circle or hexagon.
 
 <a id="q2"></a>
 **Q2.** (Breakdown 2.1) Which map levels is a region shown on? This is the biggest question here,
@@ -492,7 +627,8 @@ since it decides what the feature feels like.
 - (b) A region belongs to the one level it was added on, and only holds nodes shown there.
 - (c) A new system-wide view shows every region with all its nodes, whichever component they're in.
 
-> **Answer:**
+> **Answer:** (a) It belongs to the whole system and shows on every level where one of its nodes is
+> shown. An empty one shows on the level it was last changed on.
 
 <a id="q3"></a>
 **Q3.** (Breakdown 2.2) When a region holds nodes from different parent boxes on the same level (such
@@ -502,14 +638,15 @@ as types from two namespaces), how is that drawn? A node can only be drawn in on
 - (b) The node stays in its parent box, and is only marked with its region's color.
 - (c) It isn't allowed: a region can only hold nodes with the same parent.
 
-> **Answer:**
+> **Answer:** (a) The node is drawn in its region instead of in its parent box, while the
+> Architectural Shape View is on.
 
 <a id="q4"></a>
 **Q4.** (Breakdown 2.3) How is a region's size decided?
 - (a) It always fits what's inside it, as parent boxes do today. *(suggested)*
 - (b) The architect can also resize it by hand, and the size is saved.
 
-> **Answer:**
+> **Answer:** (b) The architect can also resize it by hand, and the size is saved.
 
 <a id="q5"></a>
 **Q5.** (Breakdown 2.5) Can a region be opened as its own place on the map, by double-click, in a new
@@ -518,7 +655,7 @@ tab or in a new window, showing only what's in it?
   today's patterns)*
 - (b) No, only collapsed and expanded.
 
-> **Answer:**
+> **Answer:** (a) Yes, like other nodes that can be opened.
 
 <a id="q6"></a>
 **Q6.** (Breakdown 3.3) A plan changes regions while a window's Architectural Shape View is off. Does
@@ -527,7 +664,7 @@ that window's change list still show those changes?
 - (b) Yes, but the view stays off.
 - (c) No, they're hidden with the regions.
 
-> **Answer:**
+> **Answer:** (a) Yes, and picking one turns the view on in that window.
 
 <a id="q7"></a>
 **Q7.** (Breakdown 4.5) Can a node be in more than one region, and can something inside a placed node
@@ -537,7 +674,7 @@ be placed somewhere else?
 - (b) At most one, and nothing inside a placed node can be placed elsewhere.
 - (c) A node can be placed in several regions.
 
-> **Answer:**
+> **Answer:** (b) At most one, and nothing inside a placed node can be placed elsewhere.
 
 <a id="q8"></a>
 **Q8.** (Breakdown 4.6) Can external systems, external packages and package groups be placed in
@@ -545,7 +682,7 @@ regions too? In a hexagonal architecture, the outside systems are often part of 
 - (a) No, only the kinds the request names. *(suggested)*
 - (b) Yes, all of them.
 
-> **Answer:**
+> **Answer:** (b) Yes, all of them.
 
 <a id="q9"></a>
 **Q9.** (Breakdown 6.3) Can a region be connected to a region it's inside of, or that's inside it?
@@ -553,7 +690,7 @@ regions too? In a hexagonal architecture, the outside systems are often part of 
   it. *(suggested)*
 - (b) No.
 
-> **Answer:**
+> **Answer:** (b) No.
 
 <a id="q10"></a>
 **Q10.** (Breakdown 8.2) If a region shows on several levels ([Q2](#q2) a), is its position saved once
@@ -562,7 +699,7 @@ or per level? And its rotation?
 - (b) Both once, the same on every level.
 - (c) Both per level.
 
-> **Answer:**
+> **Answer:** (c) Both per level.
 
 <a id="q11"></a>
 **Q11.** (Breakdown 8.3) Are the positions of nodes inside a region saved too?
@@ -570,7 +707,8 @@ or per level? And its rotation?
   *(suggested, since the request only saves regions)*
 - (b) Yes, for nodes placed in a region.
 
-> **Answer:**
+> **Answer:** (a) No. They're arranged automatically inside the region, and can be dragged for now,
+> as today.
 
 <a id="q12"></a>
 **Q12.** (Breakdown 8.4) What does View → Reset Layout do to regions? Today it puts every box back
@@ -579,7 +717,7 @@ where the automatic layout wants it, and nothing is lost, since positions aren't
   menu resets its position and rotation. *(suggested)*
 - (b) It resets regions too, as unsaved work.
 
-> **Answer:**
+> **Answer:** (b) It resets regions too, as unsaved work.
 
 <a id="q13"></a>
 **Q13.** (Breakdown 9.1) When a region is rotated, what happens to what's inside?
@@ -588,7 +726,8 @@ where the automatic layout wants it, and nothing is lost, since positions aren't
 - (b) Everything turns, text included.
 - (c) Only the outline turns.
 
-> **Answer:**
+> **Answer:** (a) The region's outline and the places of its contents turn, but boxes and text stay
+> upright.
 
 <a id="q14"></a>
 **Q14.** (Breakdown 10.1) When a region is collapsed, links from the code into and out of its nodes
@@ -598,7 +737,7 @@ end at the region. How are they shown?
 - (b) As "depends on" lines.
 - (c) They're hidden while the region is collapsed.
 
-> **Answer:**
+> **Answer:** (b) As "depends on" lines.
 
 <a id="q15"></a>
 **Q15.** (Breakdown 11.1) What happens to what's inside a region when it's removed?
@@ -606,7 +745,7 @@ end at the region. How are they shown?
   ever removed from the system. *(suggested, as Ungroup does for package groups)*
 - (b) Its nested regions are removed with it, after asking. Its nodes are kept.
 
-> **Answer:**
+> **Answer:** (b) Its nested regions are removed with it, after asking. Its nodes are kept.
 
 <a id="q16"></a>
 **Q16.** (Breakdown 13.3) While a plan is open, does moving, rotating or recoloring a region count as
@@ -616,7 +755,8 @@ a plan change?
 - (b) They're plan changes like any other, and make the region modified.
 - (c) They always go into the actual state, even while a plan is open.
 
-> **Answer:**
+> **Answer:** (b) They're plan changes like any other, and make the region modified. This includes
+> resizing.
 
 <a id="q17"></a>
 **Q17.** (Breakdown 14.1) Request 032 lets a system keep what's read from its code on each machine
@@ -625,7 +765,49 @@ only. Where are placements of code-level items saved for such a system?
   them but can't show those nodes. *(suggested, since they're made by hand)*
 - (b) With the code artifacts, on that machine only, as package groups are.
 
-> **Answer:**
+> **Answer:** (a) Always with the system, so the team shares them. A machine that hasn't read the
+> code yet keeps them but can't show those nodes.
+
+<a id="q18"></a>
+**Q18.** (Breakdown 2.1.1) A whole component is placed in a region. When it's opened to see its build
+units, is the region drawn around them there too?
+- (a) No. A region is only drawn on levels showing a node placed in it directly. *(suggested)*
+- (b) Yes, also around nodes that are only implicitly in it.
+
+> **Answer:** (a) No.
+
+<a id="q19"></a>
+**Q19.** (Breakdown 4.5.1) A node is placed in a region while something inside it is already placed in
+another. What happens?
+- (a) The inner placement is dropped. *(suggested)*
+- (b) It's refused, saying which items to take out first.
+- (c) The product asks first, listing the items that would leave their regions.
+
+> **Answer:** (c) It asks first.
+
+<a id="q20"></a>
+**Q20.** (Breakdown 6.3.1) A region is put inside one it's connected to. What happens?
+- (a) It's refused, saying why. *(suggested)*
+- (b) The connection is removed and the nesting goes ahead.
+
+> **Answer:** (b), after a confirmation that says the connection will be dropped and the region will
+> be nested inside the other one instead.
+
+<a id="q21"></a>
+**Q21.** (Breakdown 10.1.1) A collapsed region's "depends on" line from the code runs between the same
+two boxes, the same way, as one made by hand. How are they shown?
+- (a) As one line, whose breakdown tells them apart. *(suggested)*
+- (b) As two lines.
+- (c) Only the one made by hand.
+
+> **Answer:** (a) As one line.
+
+<a id="q22"></a>
+**Q22.** (Breakdown 11.1) Where do the nodes of a removed region, and of those nested in it, go?
+- (a) To the region around the removed one, or to none if there isn't one. *(suggested)*
+- (b) Out of all regions.
+
+> **Answer:** (a) To the region around it.
 
 ## Completion checks
 
@@ -633,10 +815,13 @@ only. Where are placements of code-level items saved for such a system?
 - [x] C2 every domain concept in the breakdown is in the **Domain model**.
 - [x] C3 every concept the request adds, renames, redefines or retires is in **Domain changes**, and
   nothing else is.
-- [ ] C4 every open question has an answer. Q1 to Q17 have none yet. Run `/mich-clarify-request`.
+- [x] C4 every open question has an answer.
 - [x] C5 nothing in the outcome cites or refers to code or parts of the codebase. Everything is in
   domain language.
 
 **Fixed while checking:** the source and target integration points were added to the domain model and
 domain changes, since region connections need points to start and end at. Map Window's rule that box
-positions are never saved was added to **Domain changes**, because region positions break it.
+positions are never saved was added to **Domain changes**, because region positions break it. After
+the open questions were answered, External System, External Package, Package Group, System Folder,
+Code Artifacts Storage and Map Tab were added to **Domain changes**, and Q18 to Q22 were added and
+answered.
