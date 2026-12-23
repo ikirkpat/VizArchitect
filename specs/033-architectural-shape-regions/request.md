@@ -433,8 +433,9 @@
     3. **How will moving, rotating, resizing, reshaping or recoloring a region show?**
        As plan changes like any other: the region is modified and listed, and Revert Change puts it
        back. Putting a region in another's middle, or taking it out, modifies both. Changing a
-       sub-region's place or share, or turning a region into a sub-region or back, modifies that
-       region. **C** — Answered: [Q16](#q16).
+       sub-region's share, or turning a region into a sub-region or back, modifies that region.
+       Reordering sub-regions is the exception: it's saved with the plan, but isn't listed, colored
+       or marked as a change. **C** — Answered: [Q16](#q16) and [Q38](#q38).
     4. **How will a change that no longer lines up be handled?**
        It's flagged with a reason and left out of the planned view, as any plan change is today; for
        example, when the region or the node has since been removed. **B**
@@ -584,7 +585,7 @@ their own. A sub-region is a Region that's fitted to the one around it, so Regio
 - Relationships: a plan holds changes *to* regions, their placements and their connections.
 - Policies: if a plan is open, changes go into it; otherwise they go into the actual state. A region
   a plan places a node into, moves, rotates, resizes, reshapes or recolors is modified; the node
-  isn't.
+  isn't. Reordering sub-regions modifies nothing.
 - Events: when a plan is opened or read, its region changes are checked against the actual state.
 
 **View and change regions from the command-line app** (15, 16)
@@ -738,7 +739,8 @@ concept skill, once per relationship.
   - **Concept doc**:
     - Description: add a region to the kinds of box a change can be about.
     - Rules: add "A region the plan places a node into, or takes one out of, is modified; the node
-      isn't. Moving, rotating, resizing, reshaping or recoloring a region makes it modified." Change
+      isn't. Moving, rotating, resizing, reshaping or recoloring a region makes it modified.
+      Reordering sub-regions doesn't, and isn't listed." Change
       the rule on boxes that keep their fill to include regions, which keep their own
       background color and dashed border.
     - Related: add **changes** Region.
@@ -1127,6 +1129,14 @@ ordinary add) fitted too?
 
 > **Answer:** (b) Only those with nodes.
 
+<a id="q38"></a>
+**Q38.** (Breakdown 13.3) Does reordering sub-regions count as a plan change? This came up while the
+plan was being designed.
+- (a) Yes, it modifies the sub-region, like resizing it.
+- (b) No. The new order is saved with the plan, but isn't shown as a change.
+
+> **Answer:** (b) No, reordering isn't a diff.
+
 ## Completion checks
 
 - [x] C1 every breakdown question has an answer, or an open question that asks for it.
@@ -1154,4 +1164,5 @@ other domain change is needed.
 
 **Reworked a third time:** a region can be divided into sub-regions (5.3, Q33 to Q37). **Region**'s
 definition was changed to match. A sub-region is a kind of Region, so no other domain change is needed.
-The plan was designed before this, so it doesn't cover sub-regions yet.
+Q38 was added and answered while the design was updated, and **Plan Change**'s rule was changed to
+match.

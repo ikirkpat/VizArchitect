@@ -18,6 +18,7 @@ flowchart LR
   end
 ```
 
+- Reordering sub-regions isn't in the list and colors nothing: Core leaves it out.
 - The list shows region changes even while the view is off.
 - Picking a placement goes to its region. Picking a region connection goes to its first region.
 - Picking a comment on a region in the comments list turns the view on the same way.

@@ -30,6 +30,10 @@ flowchart TB
 ```
 
 - `items` can mix nodes and regions, so one drag or one menu pick is one change.
+- A sub-region moved to another region, or out, becomes an ordinary region. A surrounded region moved to
+  another region, or out, leaves the middle and takes what it surrounds with it.
+- Moving a hollow region moves the one it surrounds, since that one's parent is worked out from it.
+- `RegionTargetsFor` also gives a reason, or none, for each hollow region's middle.
 - A package box names a version; the placement keeps only the package's name.
 - `regionId` null takes items out. What a node belongs to in the system never changes.
 

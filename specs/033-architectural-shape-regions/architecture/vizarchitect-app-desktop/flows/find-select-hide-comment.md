@@ -21,4 +21,5 @@ flowchart LR
 
 - Selecting and hiding work on box keys (`region:<id>`), so they need no change of their own.
 - Ctrl+drag selects a region when its whole outline is in the rectangle.
+- A hidden onion layer leaves a gap. A hidden sub-region's space is free until it's shown again.
 - With the view off, Find leaves regions out, since the map has none to show.

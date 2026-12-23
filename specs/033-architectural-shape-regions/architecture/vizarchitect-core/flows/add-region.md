@@ -23,6 +23,9 @@ flowchart LR
   S --> Done[Changed]
 ```
 
+`AddSubRegion` follows the same path: see [divide-region.md](divide-region.md). `AddRegion` can also name
+a region to go in the middle of, by the rules in [surround-region.md](surround-region.md).
+
 `PickFor` gives any pastel at random when none is free. The desktop's dialog asks `RegionColorFor`
 first, so the architect sees the color before adding. The picker takes its source of random numbers
 in its constructor, so tests can fix it.

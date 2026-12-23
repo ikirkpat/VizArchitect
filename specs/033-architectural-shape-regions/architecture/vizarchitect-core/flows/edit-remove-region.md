@@ -17,8 +17,15 @@ flowchart TB
     Ch --> S
     En --> S[SoftwareSystem.Regions]
     S --> S1["New ID: placements, nested regions, levels and connections follow"]
-    S --> S2["Removed: nested regions and connections go, nodes move to the region around it"]
+    S --> S2["Removed: nested regions and connections go, nodes move to the region around it, what it surrounds stays"]
+    S --> S3["Made solid: what it surrounds comes out, with the shared size and no saved center"]
   end
   S1 --> Done[Changed, with the ID change]
   S2 --> Done
+  S3 --> Done
 ```
+
+- Removing a middle layer of an onion makes the layer outside it surround the layer inside it, at the
+  inner one's size.
+- Removing an outermost layer leaves the inner one at the same center.
+- A sub-region that's removed leaves free space; the others keep their shares.

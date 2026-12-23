@@ -19,3 +19,5 @@ flowchart LR
   E --> Ch[Changed: box keeps its spot under a new ID]
   W --> Ch
 ```
+
+For a sub-region, the Edit dialog has no shape or Hollow choice. Its shape comes from the region around it.

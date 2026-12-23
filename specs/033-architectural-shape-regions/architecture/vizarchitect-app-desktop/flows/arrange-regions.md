@@ -8,6 +8,7 @@ flowchart LR
     K -- region --> Mv[Move]
     K -- edge or corner --> Rs[ResizedBy, never smaller than the contents]
     K -- anchor --> Rt[TurnedTo the pointer]
+    K -- inner edge or slice border --> Rs
     Mv --> Dw[Redraw on screen only: contents, nested regions and lines follow]
     Rs --> Dw
     Rt --> Dw
@@ -23,6 +24,11 @@ flowchart LR
   A --> Ch[Changed: every window redraws]
 ```
 
+- An inner edge of a hollow region, or the outer edge of the one it surrounds, is the same edge: dragging
+  it resizes both on screen, and writes one middle size.
+- Dragging a layer moves it and everything in its middle. Dropping an inner layer elsewhere takes it out:
+  see [surround-region.md](surround-region.md).
+- A sub-region has no anchor and no outer handles, only its borders: see [divide-region.md](divide-region.md).
 - Core is asked once, on release, so dragging stays as smooth as for any box.
 - Turning a region turns the outline and the places of its contents around its center. Boxes, names
   and nested regions' text stay upright.

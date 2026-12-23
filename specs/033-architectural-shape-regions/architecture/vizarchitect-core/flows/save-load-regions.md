@@ -12,7 +12,7 @@ flowchart LR
   end
   SW --> SF[("System folder: regions/#lt;id#gt;.json")]
   SF --> Ld
-  Chk -- "missing component, build unit, external system or region" --> X[SystemFolderException naming the file]
+  Chk -- "missing component, build unit, external system, region or middle region" --> X[SystemFolderException naming the file]
   Chk -- "missing code item, package or package group" --> Keep[Keep the placement, not shown here]
   Chk -- fine --> Ok[Region]
 ```
@@ -20,9 +20,10 @@ flowchart LR
 **`regions/<id>.json`** (indented, `null`s for missing optional values, as the other reviewed files):
 
 ```text
-id, name, description?, shape, color, parent?, home
+id, name, description?, shape?, hollow, color, parent?, middle?, subRegionNumber?, home
 nodes:        [ { kind, componentId?, id?, package?, owner?, codeKey? } ]
-arrangements: [ { level, x?, y?, rotation?, width?, height? } ]
+arrangements: [ { level, x?, y?, rotation?, width?, height?,
+                  middleWidth?, middleHeight?, place?, share? } ]
 integrations: [ { sourcePoint, targetRegion, targetPoint, pattern } ]
 ```
 
@@ -30,5 +31,7 @@ integrations: [ { sourcePoint, targetRegion, targetPoint, pattern } ]
   system's code artifacts setting is.
 - Format version 12. Version 11 and older folders open with no regions. An older app refuses a
   version 12 folder rather than losing its regions.
-- Nesting that goes in a circle, or a node placed twice (after a bad Git merge), is also a
-  `SystemFolderException` naming the file.
+- Nesting or surrounding that goes in a circle, a node placed twice, two regions with the same region in
+  their middle, a middle on a solid region, or a hollow sub-region or one with no parent (after a bad Git
+  merge) is also a `SystemFolderException` naming the file.
+- Two sub-regions with the same place or number are fine: the ID decides.

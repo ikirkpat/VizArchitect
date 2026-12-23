@@ -18,4 +18,5 @@ flowchart LR
 ```
 
 The question's text says regions are reset too, and that it's unsaved work, when that applies. If no
-region on the level has a saved arrangement, nothing is written.
+region on the level has a saved arrangement, nothing is written. Onions stay onions, and sub-regions stay
+fitted, back in the order they were added and at the size they need.

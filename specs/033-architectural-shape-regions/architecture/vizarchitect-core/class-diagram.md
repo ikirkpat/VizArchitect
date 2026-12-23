@@ -9,6 +9,12 @@ classDiagram
   class IOpenSystem {
     <<interface, CHANGED>>
     AddRegion() NEW
+    AddSubRegion() NEW
+    MakeSubRegion() NEW
+    MoveSubRegion() NEW
+    ShareRegionEqually() NEW
+    SurroundRegion() NEW
+    SurroundCheckFor() NEW
     EditRegion() NEW
     SetRegionColor() NEW
     RemoveRegion() NEW
@@ -33,6 +39,9 @@ classDiagram
     SoftwareSystem.Regions.cs NEW
     AddRegion, EditRegion, RemoveRegion
     MoveToRegion, ArrangeRegions, ResetRegions
+    SurroundRegion
+    AddSubRegion, MakeSubRegion
+    MoveSubRegion, ShareEqually
     WhatMoveDrops()
     PruneRegionPlacements(before)
     RePointRegions()
@@ -40,8 +49,10 @@ classDiagram
   class Region {
     <<NEW>>
     Id, Name, Description
-    Shape, Color
+    Shape?, IsHollow, Color
     ParentId
+    MiddleRegionId
+    SubRegionNumber?
     Nodes
     Arrangements
     Home
@@ -59,6 +70,8 @@ classDiagram
     Center?
     Rotation
     Size?
+    MiddleSize?
+    Place?, Share?
   }
   class MapLevelKey {
     <<CHANGED, was GroupHome>>
@@ -68,7 +81,20 @@ classDiagram
   class RegionNesting {
     <<NEW>>
     IsInside(region, other)
+    ParentOf(region): through what surrounds it
     ConnectionsBrokenBy(move)
+  }
+  class RegionSurrounding {
+    <<NEW>>
+    OuterOf(region)
+    LayersOf(region)
+    WhyRefused(inner, outer)
+  }
+  class RegionDivision {
+    <<NEW>>
+    OrderOn(level)
+    PlaceAfter(sibling)
+    EqualShares()
   }
   class RegionPastelPicker {
     <<NEW>>
@@ -117,7 +143,8 @@ classDiagram
   }
   class RegionShape {
     <<NEW, Domain.Common>>
-    Rectangle, Circle, Hexagon
+    Rectangle, Circle, Oval
+    Triangle, Hexagon, Octagon
   }
   class ItemKind {
     <<CHANGED, Domain.Common>>
@@ -143,6 +170,21 @@ classDiagram
   class ArrangeRegionsChange {
     <<NEW>>
   }
+  class SurroundRegionChange {
+    <<NEW>>
+  }
+  class AddSubRegionChange {
+    <<NEW>>
+  }
+  class MakeSubRegionChange {
+    <<NEW>>
+  }
+  class MoveSubRegionChange {
+    <<NEW>>
+  }
+  class ShareRegionEquallyChange {
+    <<NEW>>
+  }
   class GenerateCodeChange {
     <<CHANGED>>
     PruneRegionPlacements after merge
@@ -153,7 +195,8 @@ classDiagram
   }
   class RegionEntry {
     <<NEW>>
-    details, parent
+    details, hollow, parent
+    middle, subRegionNumber
     arrangement.part.level
   }
   class RegionPlacementEntry {
@@ -168,6 +211,8 @@ classDiagram
   class PlannedSystem {
     <<CHANGED>>
     a region is modified by its placements
+    and by going in or out of a middle
+    a place alone is no change
   }
 
   class CodeMapBuilder {
@@ -177,7 +222,7 @@ classDiagram
   }
   class RegionPlacer {
     <<NEW>>
-    ShownOn(level)
+    ShownOn(level): whole onions
     InRegions(boxes)
     InClosedRegion(boxKey)
   }
@@ -208,6 +253,11 @@ classDiagram
   OpenSystemApi ..> CodeMapBuilder
   SoftwareSystem o-- Region
   SoftwareSystem ..> RegionNesting
+  SoftwareSystem ..> RegionSurrounding
+  SoftwareSystem ..> RegionDivision
+  RegionNesting ..> RegionSurrounding
+  RegionPlacer ..> RegionSurrounding
+  Region --> Region : surrounds
   SoftwareSystem o-- Integration
   Region *-- PlacedNode
   PlacedNode ..> Component : names
@@ -234,6 +284,11 @@ classDiagram
   ISystemChange <|.. RemoveRegionChange
   ISystemChange <|.. MoveToRegionChange
   ISystemChange <|.. ArrangeRegionsChange
+  ISystemChange <|.. SurroundRegionChange
+  ISystemChange <|.. AddSubRegionChange
+  ISystemChange <|.. MakeSubRegionChange
+  ISystemChange <|.. MoveSubRegionChange
+  ISystemChange <|.. ShareRegionEquallyChange
   ISystemChange <|.. GenerateCodeChange
   ISystemChange ..> SoftwareSystem
   PlanEntry <|-- RegionEntry
@@ -261,8 +316,31 @@ classDiagram
 - `MoveToRegion` drops the inner placements and the connections it breaks. `WhatMoveDrops` lists them
   beforehand, so the check and the write can't disagree.
 - `RemoveRegion` removes nested regions and all their connections. Nodes go to the region around it.
+  What it surrounds is kept: the region around it, if any, now surrounds that one.
 - Moving a region into another clears its saved arrangements, since they're measured from the region
   around it (D3).
+
+**Surrounding** (D6: the outer region names the inner one):
+
+- Only a hollow region can surround, and it surrounds at most one region. A region can't surround itself,
+  one nested in it, one it's inside of, or go around in a circle.
+- The two share one saved size: the outer one's `MiddleSize`. A surrounded region has no saved center or
+  size of its own, only a rotation measured from the outer one's.
+- The inner region's parent is the outer one's. `RegionNesting.ParentOf` works it out, so moving an onion
+  into a region changes only its outermost layer. A middle can be refused, or drop connections, for the
+  same reasons nesting is.
+- Taking a region out gives it the shared size on every level. The outer one keeps its `MiddleSize`.
+  Removing the outer one, or making it solid, does the same.
+
+**Dividing** (D7: each sub-region holds its own place and share):
+
+- A sub-region has a `SubRegionNumber` (the order added), a parent, no shape, and is never hollow.
+- `RegionDivision.OrderOn` sorts by saved place, then the number, then the ID. A new one goes last.
+  `MoveSubRegion` saves a place between its new neighbors, and only on the region moved.
+- Taking one out, or moving it to another region, clears its number, places and shares, and makes it a
+  solid rectangle. `MakeSubRegion` needs a parent; it clears the shape, hollowness, rotation and size,
+  and ends any surrounding, either way round.
+- A share is more than 0 and at most 1. `ShareEqually` gives each named sub-region 1 divided by how many.
 
 **Notes**
 

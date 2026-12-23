@@ -14,4 +14,8 @@ flowchart LR
 ```
 
 A region is open unless it's in the level's `Collapsed` set. The sets belong to the window and are never
-saved. A collapsed region is drawn at the usual box size in its own shape, at its center.
+saved. A collapsed solid region is drawn at the usual box size in its own shape, at its center.
+
+- A collapsed hollow region stays around its middle as a thin band with its name.
+- Collapsing an inner layer pulls in the inner edge of the one around it, whose outer edge stays put.
+- A collapsed sub-region stays a slice, only as big as its name needs. Its saved share isn't touched.

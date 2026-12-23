@@ -12,6 +12,7 @@ classDiagram
     list, show, add, edit
     remove, revert
     place, take-out, arrange
+    share-equally
   }
   class LinkCommands {
     <<CHANGED>>

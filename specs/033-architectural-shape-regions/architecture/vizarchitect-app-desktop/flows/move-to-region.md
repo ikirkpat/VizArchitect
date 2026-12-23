@@ -30,6 +30,9 @@ flowchart TB
   Ck -- refused --> Er[ShowError with the reason]
 ```
 
+- A hollow region takes only what's dropped on its band. A region dropped on an empty middle goes in it
+  ([surround-region.md](surround-region.md)); a node dropped there is in neither region.
+- A sub-region dropped inside its own outer region is reordered ([divide-region.md](divide-region.md)).
 - A drop is read in this order: a region under the pointer that isn't the item's own, then today's
   package group, code and component drops, then "left its region". Dropping a build unit on another
   component still moves it there.
