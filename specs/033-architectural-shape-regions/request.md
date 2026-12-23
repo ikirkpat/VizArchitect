@@ -46,6 +46,26 @@
 > * The CLI can view and edit regions and their connections to eachother similar to the desktop along
 >   with their rotation and position.
 
+**Added later, for dividing a region:**
+
+> I want to divide a region into nicely drawn nested regions easily so that I can make the divisions
+> look nice.
+>
+> I do this by:
+>
+> * I can click a context menu item called "Add sub-region" that adds a nested region with it's
+>   borders filling a portion of the parent region. So it would be like a slice when done on a circle
+>   parent region, or a segment of a hollowed circle. The idea is that the nested region fits neatly
+>   into the parent that fills a portion of it rather than the only way to add nested regions is to
+>   have a bunch of random shapes scattered throughout. That doesn't look pleasing for rings and such.
+> * This menu item will also prompt for the detail of the new sub-region.
+> * Adding new sub-regions will, by default, only take up as much space as needed to fit the text and
+>   other content it needs to fit.
+> * Adding a new sub-region that can't fit will result in the parent expanding to allow for the space.
+>
+> This will end up resulting in sub-regions that follow alternative shapes such as a segment of a
+> ring instead of a full ring.
+
 **Terms used below**
 
 - **Region**: a named part of the system's architecture, such as the "Domain" layer, that holds
@@ -58,6 +78,9 @@
 - **Surrounded** by a region: put in a hollow region's middle. The two stay distinct, and neither is
   part of the other, but they're associated: they size and move together. This isn't nesting, where the
   inner region is a part of the outer one.
+- **Sub-region**: a nested region fitted to the one around it, filling a portion of it: a slice of a
+  solid region, or a segment of a hollow one's band. Any other nested region is **free**: it has a
+  shape of its own and sits anywhere inside.
 - **Implicitly in** a region: a node that's in the region only because something it's inside of is.
 - **Region connection**: a link between two regions, either "depends on" or "results in calls to".
 - **Architectural Shape View**: the layer of the map that shows regions and their connections. Each
@@ -83,7 +106,8 @@
       The architect picks it for each region: rectangle, circle, oval, triangle, hexagon or octagon,
       each solid or hollow. A new one is a solid rectangle until they pick another, when adding it or
       later in its Edit dialog. A region has the same shape on every level. A circle stays round when
-      it's resized; an oval can be stretched. **C** — Answered: [Q1](#q1) and [Q23](#q23).
+      it's resized; an oval can be stretched. A sub-region is the exception: its shape comes from the
+      region it divides (5.3.2). **C** — Answered: [Q1](#q1) and [Q23](#q23).
       1. **How will an onion or hexagonal architecture be made?**
          With hollow regions around each other: a solid "Domain" in the middle of a hollow
          "Application", in the middle of a hollow "Infrastructure". **C** — Answered: [Q24](#q24).
@@ -110,7 +134,7 @@
       3. **How will changing a region between solid and hollow be handled?**
          Its nodes and nested regions stay in it, arranged in the band or in the whole shape. Making a
          hollow region solid ends its relationship with the one it surrounds, which is placed beside
-         it and doesn't go into it. **C**
+         it and doesn't go into it. Its sub-regions are fitted again, as segments or as slices. **C**
    3. **How will a region get its first color?**
       The product picks a random one of its pastel colors that no other region in the current view
       has. If they're all taken, it picks any of them at random. The color is then saved, so it
@@ -138,6 +162,9 @@
       4. **How will an empty region be placed on a level?**
          It shows on the level it was last changed on, as an empty package group does, and wherever
          another layer of its onion shows. **C**
+      5. **How will sub-regions show on a level where some have nothing to show?**
+         Only those that show there by the rules above are drawn. The others are left out, and their
+         space is free on that level. **C** — Answered: [Q37](#q37).
    2. **How will a region be drawn when its nodes sit inside different parent boxes?**
       While the Architectural Shape View is on, a node is drawn in its region instead of in its parent
       box. The parent box keeps the rest of its contents. **C** — Answered: [Q3](#q3).
@@ -157,6 +184,8 @@
             The middle takes the inner region's shape and angle, such as a hexagon with a circular
             middle. When the inner region is taken out, the middle goes back to the outer one's own
             shape and keeps its size. **C** — Answered: [Q31](#q31).
+      3. **How will the size of a sub-region be decided?**
+         It's the portion of the outer region it fills (5.3.3 to 5.3.5). **C**
    4. **How will an empty region be shown?**
       As an empty box that nodes can be dropped on; a hollow one as an empty band. **C**
    5. **How will the architect open a region as a place of its own (in its own tab or window)?**
@@ -219,12 +248,57 @@
 
 5. **How will regions be nested?**
    By adding one inside another, dragging one into another, or picking **Move to Region…** in its
-   menu. Dragging it out takes it out. Any depth is allowed. **C**
+   menu, which leave it free, or by dividing a region into fitted sub-regions (5.3). Dragging it out
+   takes it out. Any depth is allowed. **C**
    1. **How will nesting be kept from going in circles?**
       A region can't be put inside itself or inside a region nested in it. That's refused, saying
       why. **C**
    2. **How will nested regions act when the outer one moves or rotates?**
       They, and every node inside, go with it. **C**
+   3. **How will the architect divide a region into sub-regions?**
+      With **Add sub-region** in the region's right-click menu. Each new one goes next to the last,
+      with its borders on the outer region's and its neighbor's. In every other way it's a region: it
+      holds nodes, has its own color, can be connected, and can be divided again. **C**
+      1. **How will the architect give the new sub-region's details?**
+         The menu item asks for them first: its ID, name, description and color, with the same rules
+         as any region (1, 1.3 and 1.4). It doesn't ask for a shape. Canceling adds nothing. **C**
+      2. **How will a sub-region get its shape?**
+         From the region it divides. Every solid shape, rectangles included, is cut into slices from
+         its center. A hollow region's band is cut into segments, and its middle isn't touched. A
+         sub-region that's divided is cut the same way, into narrower slices or segments. When the
+         outer region is reshaped, its sub-regions are fitted again. **C** — Answered: [Q33](#q33).
+      3. **How will the size of a new sub-region be decided?**
+         It takes only the space its name and contents need. The rest of the outer region stays free,
+         for more sub-regions, free nested regions, and nodes placed in it directly. **C**
+      4. **How will a sub-region that doesn't fit be handled?**
+         The outer region grows, keeping its shape, until everything fits. A hollow one's band grows
+         outward. Any region around it grows too when it has to. The same happens when what's inside a
+         sub-region needs more space later. No sub-region is squeezed below what it needs. **C**
+      5. **How will the architect change how much a sub-region fills?**
+         By dragging the border it shares with a neighbor or with the free space, or with **Share
+         Equally** in the outer region's menu, which divides that region equally between the
+         sub-regions shown. Sizes are saved for each level, and one is never smaller than its contents
+         need. When the outer region is resized, each keeps its share. **C** — Answered: [Q34](#q34).
+      6. **How will the architect move or rotate a sub-region?**
+         Dragging it inside the outer region changes its place among the other sub-regions, and it
+         stays fitted. Its place is saved for each level. It has no rotation anchor: it turns only
+         when the outer region does. **C** — Answered: [Q35](#q35).
+      7. **How will the architect take a sub-region out?**
+         By dragging it out of the outer region. It becomes an ordinary region, a solid rectangle until
+         the architect picks another shape. What's inside goes with it. **C** — Answered:
+         [Q35](#q35).
+      8. **How will other ways of nesting a region act?**
+         They make a free nested region: adding one inside with the ordinary add, dragging one in, or
+         **Move to Region…**. **C** — Answered: [Q36](#q36).
+         1. **How will the architect turn a free nested region into a sub-region?**
+            With **Make Sub-region** in its menu. It's fitted as a new sub-region is, giving up its own
+            shape. If it surrounds a region or is surrounded by one, that relationship ends, as in
+            1.2.3. **C** — Answered: [Q36](#q36).
+      9. **How will the space be handled when a sub-region is removed or taken out?**
+         It becomes free space in the outer region. The other sub-regions keep their size. **C**
+      10. **How will sub-regions work with surrounding?**
+          A sub-region can't be hollow, so it can't surround a region. Putting one in a hollow region's
+          middle takes it out of the region it divides first. **C**
 
 6. **How will the architect connect regions?**
    The same way other links are made: hover over a region, then drag or click from one of its
@@ -287,13 +361,15 @@
       now, as today. **C** — Answered: [Q11](#q11).
    4. **How will View → Reset Layout treat regions?**
       It resets them too, on the level shown: they go back to where the automatic layout puts them,
-      unrotated and fitted to their contents. An onion stays an onion. That's unsaved work, or part of
+      unrotated and fitted to their contents. An onion stays an onion. Sub-regions stay fitted, in the
+      order they were added, each back to the space it needs. That's unsaved work, or part of
       the plan when one is open. When this app can't change the system, only the nodes are reset.
       **B** — Answered: [Q12](#q12) and [Q29](#q29).
 
 9. **How will the architect rotate a region?**
-   A selected region shows an anchor. Dragging it turns the region around its own center, following
-   the pointer. The angle is saved with the system for that level, like its position. **C**
+   A selected region, unless it's a sub-region (5.3.6), shows an anchor. Dragging it turns the
+   region around its own center, following the pointer. The angle is saved with the system for that
+   level, like its position. **C**
    1. **How will what's inside look when a region is rotated?**
       The outline and the places of its contents turn around the center. Boxes, nested regions' names
       and all text stay upright, so they're readable. Turning a hollow region turns the one it
@@ -324,6 +400,9 @@
     4. **How will an onion look when the architect hides one of its layers?**
        The hidden layer leaves a gap until it's shown again. The other layers don't move. **C** —
        Answered: [Q32](#q32).
+    5. **How will a sub-region look when it's collapsed?**
+       It stays a slice or segment, only as large as its name needs. The space it gives up is free
+       until it's expanded. This is only in that window and never saved. **C**
 
 11. **How will the architect change or remove a region?**
     With Edit, Rename and Remove in its menu, and Delete or Backspace when it's selected. **C**
@@ -353,8 +432,9 @@
        differently. **C**
     3. **How will moving, rotating, resizing, reshaping or recoloring a region show?**
        As plan changes like any other: the region is modified and listed, and Revert Change puts it
-       back. Putting a region in another's middle, or taking it out, modifies both. **C** — Answered:
-       [Q16](#q16).
+       back. Putting a region in another's middle, or taking it out, modifies both. Changing a
+       sub-region's place or share, or turning a region into a sub-region or back, modifies that
+       region. **C** — Answered: [Q16](#q16).
     4. **How will a change that no longer lines up be handled?**
        It's flagged with a reason and left out of the planned view, as any plan change is today; for
        example, when the region or the node has since been removed. **B**
@@ -375,8 +455,9 @@
 15. **How will the command-line app show regions?**
     It lists the regions and shows one: its ID, name, description, shape (and whether it's hollow),
     color, its position, rotation and size (a hollow one's middle too) on each level, the region it's
-    in, the one around it, the one in its middle, the regions and nodes placed in it, and its
-    connections. Under a named plan it also gives each one's plan status. **C**
+    in, whether it's a sub-region of it (with its place and share on each level), the one around it,
+    the one in its middle, the regions and nodes placed in it, and its connections. Under a named plan
+    it also gives each one's plan status. **C**
     1. **How will the command-line app's view of a map level include regions?**
        It lists the regions and region connections shown on that level. The Architectural Shape View
        belongs to windows, so it doesn't apply here. **B**
@@ -384,9 +465,10 @@
 16. **How will the command-line app change regions?**
     It can add, edit, remove and revert a region; set its shape, solid or hollow, and color; set its
     position, rotation and size (a hollow one's middle too) on a named level; nest it or take it out;
-    put it in another's middle or take it out; place nodes in it or take them out; and add, remove and
-    revert region connections. The same rules and refusals apply, it works with or without a plan, and
-    it saves straight away. **C**
+    add a sub-region or turn a nested region into one, set a sub-region's place and share on a named
+    level, or share a region equally; put it in another's middle or take it out; place nodes in
+    it or take them out; and add, remove and revert region connections. The same rules and refusals
+    apply, it works with or without a plan, and it saves straight away. **C**
     1. **How will a region added there get a color and position when none is given?**
        The color is picked as in 1.3, from those not used by other regions where it will be shown. The
        position is left to the automatic layout until someone moves the region. **C**
@@ -420,7 +502,7 @@
 | Code Artifacts Storage | documented (it doesn't cover placements) |
 
 A region's color, shape (solid or hollow), position, rotation and size are its details, not concepts of
-their own.
+their own. A sub-region is a Region that's fitted to the one around it, so Region covers it too.
 
 ### Behavior
 
@@ -467,6 +549,16 @@ their own.
 - Events: when the architect drags the region or its anchor, it follows the pointer. When they reset
   the layout, the regions on that level are reset too.
 
+**Divide a region** (5.3)
+- Relationships: an architect or agent adds a sub-region *to* a region. It fills a portion *of* that
+  region, *next to* its other sub-regions.
+- Policies: a sub-region's shape comes from the region it divides: slices if that's solid, segments of
+  the band if it's hollow. It takes only the space it needs, unless the architect gives it more. Its
+  place and share are saved for each level. It can't be hollow or turned by itself. Other ways of
+  nesting make free regions, which can be turned into sub-regions.
+- Events: when a sub-region doesn't fit, the region around it grows. When it's dragged out, it becomes
+  an ordinary region. When it's removed or taken out, its space becomes free.
+
 **Surround a region** (1.2.2, 2.3.2, 8, 10.3)
 - Relationships: a hollow region *surrounds* a region put in its middle. Each stays a region of its
   own, unlike nesting, where one is part of the other.
@@ -507,7 +599,8 @@ their own.
 - **Region** (`Map`) — a named part of a system's architecture, such as a layer, that an architect or
   agent adds by hand to hold nodes and other regions, drawn with a dashed outline and its own color as
   a rectangle, circle, oval, triangle, hexagon or octagon, solid or as a hollow band that can surround
-  another region and then sizes and moves with it, and with a saved position, rotation and size on
+  another region and then sizes and moves with it, or as a sub-region fitted into a portion of the
+  region around it, and with a saved position, rotation and size on
   each map level. From breakdown 1, 2, 4, 5, 7, 8, 9 and 11.
   `/mich-docs-init-domain-concept "Region" Map`
 - **Architectural Shape View** (`Workspace`) — the layer of the map that shows regions and their
@@ -686,6 +779,10 @@ concept skill, once per relationship.
   at the same rotation and size on each level, after the system is closed and opened again.
 - **Readable colors** (implied by "lighter background, darker foreground"): a region's border and
   name stay readable against its background, whatever color is picked.
+- **Neat divisions** (explicit): sub-regions fit the region around them and each other, with no
+  overlaps, and look deliberately drawn rather than scattered.
+- **Easy to divide** (explicit): adding a sub-region takes one menu item and its details, with no
+  arranging by hand.
 - **Both apps can do it** (explicit): an agent using the command-line app can see and change what an
   architect can in the desktop app.
 
@@ -986,6 +1083,50 @@ level where those regions haven't been arranged, or after the layout is reset?
 
 > **Answer:** (b) Every layer shows if any does, and a hidden one leaves a gap.
 
+<a id="q33"></a>
+**Q33.** (Breakdown 5.3.2) A sub-region is a slice of a solid circle, or a segment of a hollow region's
+band. How is a solid rectangle divided?
+- (a) Into full-width layers, stacked top to bottom. Other solid shapes are cut into slices from the
+  center. *(suggested)*
+- (b) As (a), but the architect picks layers or side-by-side columns.
+- (c) Into slices from the center, as every other solid shape is.
+
+> **Answer:** (c) Slices from the center, for every solid shape.
+
+<a id="q34"></a>
+**Q34.** (Breakdown 5.3.5) Can the architect change how much of the outer region a sub-region fills?
+- (a) Yes, by dragging the border it shares with a neighbor or the free space. It's saved for each
+  level and never smaller than its contents need. *(suggested)*
+- (b) As (a), plus a menu item that shares the outer region equally between its sub-regions.
+- (c) No, it always takes just the space its contents need.
+
+> **Answer:** (b) By dragging, plus a menu item that shares it equally.
+
+<a id="q35"></a>
+**Q35.** (Breakdown 5.3.6 and 5.3.7) What happens when a sub-region is dragged?
+- (a) Inside the outer region, its place among the other sub-regions changes and it stays fitted.
+  Dragged out, it becomes an ordinary region. It turns only with the outer region. *(suggested)*
+- (b) Any drag frees it from its fitted place.
+- (c) It can't be dragged, only taken out from its menu.
+
+> **Answer:** (a) It's reordered inside, and freed outside.
+
+<a id="q36"></a>
+**Q36.** (Breakdown 5.3.8) Is a region nested another way (dragged in, **Move to Region…**, or the
+ordinary add) fitted too?
+- (a) No, it's free. Only **Add sub-region** makes a fitted one. *(suggested)*
+- (b) No, it's free, but a menu item turns it into a sub-region.
+- (c) Yes, every nested region is fitted.
+
+> **Answer:** (b) It's free, but can be turned into a sub-region.
+
+<a id="q37"></a>
+**Q37.** (Breakdown 2.1.5) On a level where only some of a region's sub-regions have nodes, which show?
+- (a) All of them, empty ones included, as onion layers do. *(suggested)*
+- (b) Only those with nodes. The others' space is free there.
+
+> **Answer:** (b) Only those with nodes.
+
 ## Completion checks
 
 - [x] C1 every breakdown question has an answer, or an open question that asks for it.
@@ -1010,3 +1151,7 @@ answered.
 with it, as a relationship apart from nesting (Q29 to Q32). Q25 was changed, and Q26 to Q28 were
 updated. The relationship is between two regions, so it belongs to the new **Region** concept and no
 other domain change is needed.
+
+**Reworked a third time:** a region can be divided into sub-regions (5.3, Q33 to Q37). **Region**'s
+definition was changed to match. A sub-region is a kind of Region, so no other domain change is needed.
+The plan was designed before this, so it doesn't cover sub-regions yet.
