@@ -50,6 +50,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private bool isOutOfDate;
   private int reloadNumber;
   private readonly CommentMenu commentMenu;
+  private readonly RegionMenu regionMenu;
+  private IReadOnlyList<MapMenuItemViewModel>? ownMapMenuItems;
 
   /// <summary>
   /// Creates a level of the open system's map whose boxes have no code to open.
@@ -65,6 +67,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
     Selection = new MapSelection(() => AllBoxes, () => Lines);
     Selection.Changed += OnSelectionObjectChanged;
     commentMenu = new CommentMenu(openSystem, dialogs, SelectionPlace, InsidePlace);
+    regionMenu = new RegionMenu(openSystem, dialogs, activity, () => ScopeRef, () => MenuSpot, CanEdit);
     Comments = new CommentThreadsViewModel(openSystem, dialogs, activity, () => ThreadView, () => AllBoxes.ToList(), () => Lines.ToList(), TargetOf, TargetOf);
     Comments.ThreadRevealed += OnThreadRevealed;
     openSystem.Changed += OnOpenSystemChanged;
@@ -198,9 +201,24 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
   /// <summary>
   /// The entries of the menu shown when empty space on this level is right-clicked: the level's
-  /// own, and Comment while a plan is open.
+  /// own, Add Region where the level holds regions, and Comment while a plan is open.
   /// </summary>
-  public IReadOnlyList<MapMenuItemViewModel> MapMenuItems => commentMenu.WithInsideItem(LevelMapMenuItems);
+  public IReadOnlyList<MapMenuItemViewModel> MapMenuItems
+  {
+    get
+    {
+      // Made once and kept, so the menu isn't rebuilt after every change.
+      ownMapMenuItems ??= LevelMapMenuItems.Concat(regionMenu.MapItems()).ToList();
+
+      return commentMenu.WithInsideItem(ownMapMenuItems);
+    }
+  }
+
+  /// <summary>
+  /// Where on the map the empty-space menu was last opened, for what it adds to go there; null
+  /// before it's been opened.
+  /// </summary>
+  public MapDropSpot? MenuSpot { get; set; }
 
   /// <summary>
   /// The entries of the menu shown when a box on this level is right-clicked. With several shown
@@ -675,6 +693,12 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
     Selection.Replace(box);
   }
+
+  /// <summary>
+  /// The map level this is, as Core names it: what a region made here is kept with. Null for a
+  /// level that holds no regions.
+  /// </summary>
+  public abstract CodeScopeRef? ScopeRef { get; }
 
   /// <summary>
   /// The level View → Find searches from: null for the world and system levels, which search the
@@ -1820,6 +1844,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
     ExpandDiffsFromHereCommand.NotifyCanExecuteChanged();
     HideEverythingElseCommand.NotifyCanExecuteChanged();
     MoveToComponentCommand.NotifyCanExecuteChanged();
+    regionMenu.AddRegionCommand.NotifyCanExecuteChanged();
     OnSelectionChanged();
   }
 

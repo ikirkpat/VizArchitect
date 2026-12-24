@@ -21,7 +21,7 @@ flowchart LR
 
 ```text
 id, name, description?, shape?, hollow, color, parent?, middle?, subRegionNumber?, home
-nodes:        [ { kind, componentId?, id?, package?, owner?, codeKey? } ]
+nodes:        [ { kind, componentId?, buildUnitId?, id?, package?, ownerPackage?, codeKey? } ]
 arrangements: [ { level, x?, y?, rotation?, width?, height?,
                   middleWidth?, middleHeight?, place?, share? } ]
 integrations: [ { sourcePoint, targetRegion, targetPoint, pattern } ]

@@ -149,7 +149,7 @@ public class WorldLevelViewModelTests
   }
 
   [Fact]
-  public void MapMenuItems_IsAddExternalSystem()
+  public void MapMenuItems_AreAddExternalSystemAndAddRegion()
   {
     // Given
     FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
@@ -158,8 +158,7 @@ public class WorldLevelViewModelTests
     WorldLevelViewModel level = NewLevel(openSystem);
 
     // Then
-    MapMenuItemViewModel item = Assert.Single(level.MapMenuItems);
-    Assert.Equal(MapText.AddExternalSystem, item.Header);
+    Assert.Equal(new[] { MapText.AddExternalSystem, MapText.AddRegion }, level.MapMenuItems.Select(item => item.Header));
   }
 
   [Fact]

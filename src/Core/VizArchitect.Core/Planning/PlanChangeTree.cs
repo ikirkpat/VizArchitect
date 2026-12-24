@@ -168,7 +168,10 @@ public static class PlanChangeTree
     return current;
   }
 
-  private static string KindLabelOf(PlanItemRef place, SoftwareSystem system)
+  /// <summary>
+  /// The label shown above an item's name, such as «component»; empty for code that isn't here.
+  /// </summary>
+  public static string KindLabelOf(PlanItemRef place, SoftwareSystem system)
   {
     if (place.Link is not null)
     {

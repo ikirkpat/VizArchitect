@@ -84,6 +84,10 @@ public sealed class MethodFlowLevelViewModel : MapLevelViewModel
   protected override IReadOnlyList<MapMenuItemViewModel> LevelMapMenuItems { get; } = Array.Empty<MapMenuItemViewModel>();
 
   /// <inheritdoc />
+  /// <remarks>None: a method flow holds steps, not boxes to put in regions.</remarks>
+  public override CodeScopeRef? ScopeRef => null;
+
+  /// <inheritdoc />
   /// <remarks>The member whose flow is shown.</remarks>
   protected override ThreadViewRef ThreadView
   {

@@ -1548,6 +1548,11 @@ public sealed class OpenSystem
       return System.ExternalSystems.Any(externalSystem => externalSystem.Id == item.ExternalSystemId);
     }
 
+    if (item.IsRegion)
+    {
+      return System.Regions.Any(region => region.Id == item.RegionId);
+    }
+
     if (item.IsExternalPackage)
     {
       return System.ExternalPackages.Any(package => package.Key == item.PackageKey);

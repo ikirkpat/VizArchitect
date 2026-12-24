@@ -16,7 +16,7 @@ public sealed class PackageGroup
   /// <param name="description">An optional description.</param>
   /// <param name="packageNames">The names of the packages in the group, as written.</param>
   /// <param name="home">The map level it was last changed on; null when it has none.</param>
-  public PackageGroup(ItemId id, string name, string? description, IReadOnlyList<string> packageNames, GroupHome? home)
+  public PackageGroup(ItemId id, string name, string? description, IReadOnlyList<string> packageNames, MapLevelKey? home)
   {
     Id = id;
     Name = name;
@@ -38,7 +38,7 @@ public sealed class PackageGroup
   public IReadOnlyList<string> PackageNames { get; }
 
   /// <summary>The map level it was last changed on, where it's drawn when empty; null when it has none.</summary>
-  public GroupHome? Home { get; }
+  public MapLevelKey? Home { get; }
 
   /// <summary>Whether the package with this name is in the group. Capital letters are ignored.</summary>
   public bool Holds(string packageName)

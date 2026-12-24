@@ -71,6 +71,9 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   public override CodeScopeRef? FindScope => Scope;
 
   /// <inheritdoc />
+  public override CodeScopeRef? ScopeRef => Scope;
+
+  /// <inheritdoc />
   public override bool FoldsBoxes => true;
 
   /// <inheritdoc />

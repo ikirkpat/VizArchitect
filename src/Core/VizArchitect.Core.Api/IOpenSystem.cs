@@ -152,6 +152,46 @@ public interface IOpenSystem
   void AddExternalSystem(ItemId id, string name, string? description);
 
   /// <summary>
+  /// The pastel colors to offer for a region, in order.
+  /// </summary>
+  IReadOnlyList<RegionColor> RegionPastels { get; }
+
+  /// <summary>
+  /// A color to suggest for a new region on this map level: a random pastel no region there uses, or
+  /// any pastel when they're all used. Safe to call from any thread.
+  /// </summary>
+  RegionColor RegionColorFor(CodeScopeRef level);
+
+  /// <summary>
+  /// Adds a region with nothing in it.
+  /// </summary>
+  /// <param name="id">The region's ID.</param>
+  /// <param name="name">The region's name.</param>
+  /// <param name="description">An optional description.</param>
+  /// <param name="shape">Its shape.</param>
+  /// <param name="isHollow">Whether it has an empty middle.</param>
+  /// <param name="color">The color picked for it; null picks one as <see cref="RegionColorFor"/> does.</param>
+  /// <param name="parentId">The region to nest it in; null for none.</param>
+  /// <param name="surroundedById">The hollow region to put it in the middle of; null for none. Not with a parent.</param>
+  /// <param name="level">The map level it's made on.</param>
+  /// <param name="arrangement">How to arrange it there; null leaves it to the map's layout.</param>
+  /// <exception cref="DomainRuleException">
+  /// The name is blank, another region has the ID or name, there's no such parent, or a plan is open.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void AddRegion(
+    ItemId id,
+    string name,
+    string? description,
+    RegionShape shape,
+    bool isHollow,
+    RegionColor? color,
+    ItemId? parentId,
+    ItemId? surroundedById,
+    CodeScopeRef level,
+    RegionArrangementDto? arrangement);
+
+  /// <summary>
   /// Puts external packages, by name, into a new package group, taking them out of any group they
   /// were in. Under a plan, it's planned instead.
   /// </summary>

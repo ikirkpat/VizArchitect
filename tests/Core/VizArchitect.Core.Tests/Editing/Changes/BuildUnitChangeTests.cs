@@ -64,7 +64,7 @@ public class BuildUnitChangeTests
     system.AddComponent(Orders, "Orders", null);
     system.AddBuildUnit(Orders, Api, "API", null, null);
     system.SetExternalPackages(new[] { new ExternalPackage("Serilog", "3.1.0", false, Array.Empty<CodeNode>()) });
-    GroupHome home = GroupHome.ForBox(CodeOwner.ForBuildUnit(Orders, Api), null);
+    MapLevelKey home = MapLevelKey.ForBox(CodeOwner.ForBuildUnit(Orders, Api), null);
     system.AddPackageGroup(loggingId, "Logging", null, new[] { "Serilog" }, home);
     EditBuildUnitChange change = new EditBuildUnitChange(Orders, Api, Core, "API", null, null);
 
@@ -326,7 +326,7 @@ public class BuildUnitChangeTests
     system.AddComponent(billingId, "Billing", null);
     system.AddBuildUnit(Orders, Api, "API", null, null);
     system.SetExternalPackages(new[] { new ExternalPackage("Serilog", "3.1.0", false, Array.Empty<CodeNode>()) });
-    GroupHome home = GroupHome.ForBox(CodeOwner.ForBuildUnit(Orders, Api), null);
+    MapLevelKey home = MapLevelKey.ForBox(CodeOwner.ForBuildUnit(Orders, Api), null);
     system.AddPackageGroup(loggingId, "Logging", null, new[] { "Serilog" }, home);
     BuildUnitKey api = new BuildUnitKey(Orders, Api);
     MoveBuildUnitsChange change = new MoveBuildUnitsChange(new[] { api }, billingId);

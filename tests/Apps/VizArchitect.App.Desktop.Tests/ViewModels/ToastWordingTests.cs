@@ -20,6 +20,19 @@ public class ToastWordingTests
   }
 
   [Fact]
+  public void TextOf_ARegionAdded_NamesIt()
+  {
+    // Given
+    ChangeSummaryDto summary = new ChangeSummaryDto(ChangeAction.Added, ItemKind.Region, new[] { "Domain" }, 1, null, null, null, 0);
+
+    // When
+    string text = ToastWording.TextOf(summary);
+
+    // Then
+    Assert.Equal("Domain added", text);
+  }
+
+  [Fact]
   public void TextOf_UnderAPlan_EndsWithInPlanTitle()
   {
     // Given

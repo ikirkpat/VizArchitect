@@ -19,4 +19,10 @@ public enum IntegrationIcon
 
   /// <summary>Implementation: a type fulfilling an interface.</summary>
   Implements,
+
+  /// <summary>A dependency: one region needing another.</summary>
+  DependsOn,
+
+  /// <summary>Resulting calls: work in one region ending up as calls to another.</summary>
+  ResultsInCalls,
 }

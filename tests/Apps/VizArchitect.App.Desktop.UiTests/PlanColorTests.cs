@@ -124,6 +124,7 @@ public class PlanColorTests
       new[] { ShopCallsPayments() },
       new[] { payments },
       Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(),
+      Array.Empty<RegionDto>(),
       CodeGrouping.Namespace,
       StatusOf(PlanStatus.Modified));
 

@@ -263,10 +263,10 @@
          The menu item asks for them first: its ID, name, description and color, with the same rules
          as any region (1, 1.3 and 1.4). It doesn't ask for a shape. Canceling adds nothing. **C**
       2. **How will a sub-region get its shape?**
-         From the region it divides. Every solid shape, rectangles included, is cut into slices from
-         its center. A hollow region's band is cut into segments, and its middle isn't touched. A
-         sub-region that's divided is cut the same way, into narrower slices or segments. When the
-         outer region is reshaped, its sub-regions are fitted again. **C** — Answered: [Q33](#q33).
+         From the region it divides. A solid rectangle is cut into smaller rectangles, side by side, with a new line after every three. Every other solid shape is cut into slices from its center. A hollow region's band is cut into segments, and its middle isn't touched. A
+         sub-region that's divided is cut the same way, into smaller rectangles, slices or segments. When
+         the outer region is reshaped, its sub-regions are fitted again. **C** — Answered:
+         [Q33](#q33) and [Q39](#q39).
       3. **How will the size of a new sub-region be decided?**
          It takes only the space its name and contents need. The rest of the outer region stays free,
          for more sub-regions, free nested regions, and nodes placed in it directly. **C**
@@ -278,7 +278,9 @@
          By dragging the border it shares with a neighbor or with the free space, or with **Share
          Equally** in the outer region's menu, which divides that region equally between the
          sub-regions shown. Sizes are saved for each level, and one is never smaller than its contents
-         need. When the outer region is resized, each keeps its share. **C** — Answered: [Q34](#q34).
+         need. When the outer region is resized, each keeps its share. The outer region grows when a
+         share would be too small for what's in it, so equal parts stay equal. **C** — Answered:
+         [Q34](#q34) and [Q41](#q41).
       6. **How will the architect move or rotate a sub-region?**
          Dragging it inside the outer region changes its place among the other sub-regions, and it
          stays fitted. Its place is saved for each level. It has no rotation anchor: it turns only
@@ -332,7 +334,7 @@
    With **Color…** in the region's menu, and in its Edit dialog. It offers the common pastel colors,
    and a custom choice with a color wheel and a brightness slider. **C**
    1. **How will one color give both the background and the border?**
-      The architect picks one color. The product draws a lighter tone of it behind the region and a
+      The architect picks one color. The product draws a very light tone of it behind the region and a
       darker tone as its border. **C**
    2. **How will the region's color work with a plan's colors?**
       The region keeps its own background and its border takes the plan color (green, yellow or
@@ -553,7 +555,8 @@ their own. A sub-region is a Region that's fitted to the one around it, so Regio
 **Divide a region** (5.3)
 - Relationships: an architect or agent adds a sub-region *to* a region. It fills a portion *of* that
   region, *next to* its other sub-regions.
-- Policies: a sub-region's shape comes from the region it divides: slices if that's solid, segments of
+- Policies: a sub-region's shape comes from the region it divides: smaller rectangles if that's a solid rectangle,
+  slices if it's another solid shape, segments of
   the band if it's hollow. It takes only the space it needs, unless the architect gives it more. Its
   place and share are saved for each level. It can't be hollow or turned by itself. Other ways of
   nesting make free regions, which can be turned into sub-regions.
@@ -1136,6 +1139,37 @@ plan was being designed.
 - (b) No. The new order is saved with the plan, but isn't shown as a change.
 
 > **Answer:** (b) No, reordering isn't a diff.
+
+<a id="q39"></a>
+**Q39.** (Breakdown 5.3.2) After seeing drawings, should a solid rectangle still be cut into slices from
+its center?
+- (a) Yes, as in [Q33](#q33).
+- (b) No, into smaller rectangles.
+
+> **Answer:** (b) Into rectangles, left to right, with a new line after every three. This replaces Q33 for
+> solid rectangles only.
+
+<a id="q40"></a>
+**Q40.** (Breakdown 2.3) How tightly should a solid region that isn't divided hold its nodes?
+- (a) Tightly until it's turned. It gets bigger when turning starts, since its upright boxes then need
+  more room. *(suggested)*
+- (b) With enough room for any angle, so turning never changes its size.
+
+> **Answer:** (a) Tight until turned.
+
+<a id="q41"></a>
+**Q41.** (Breakdown 5.3.5) What happens when equal parts are too small for a full sub-region?
+- (a) The outer region grows, so the parts stay equal. *(suggested)*
+- (b) Full sub-regions take room from emptier ones, so the parts may not be equal.
+
+> **Answer:** (a) It grows, so they're equal.
+
+<a id="q42"></a>
+**Q42.** (Breakdown 7) How light is a region's background?
+- (a) A lighter tone of its color.
+- (b) A very, very light tone of it.
+
+> **Answer:** (b), and lighter still after a second look: only a hint of the color.
 
 ## Completion checks
 

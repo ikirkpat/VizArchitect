@@ -165,6 +165,7 @@ public sealed partial class SoftwareSystem
     copy.externalSystems.AddRange(externalSystems);
     copy.ReplacePackages(externalPackages);
     copy.packageGroups.AddRange(packageGroups);
+    copy.regions.AddRange(regions);
     copy.removedItems.UnionWith(removedItems);
     return copy;
   }

@@ -1438,7 +1438,7 @@ public class OpenSystemApiTests
     Assert.Equal(loggingId, group.Id);
     Assert.Equal("Logging", group.Name);
     Assert.Equal(new[] { "Serilog", "NLog" }, group.PackageNames);
-    Assert.Equal(GroupHome.ForSystem(), openSystem.System.PackageGroups[0].Home);
+    Assert.Equal(MapLevelKey.ForSystem(), openSystem.System.PackageGroups[0].Home);
     Assert.True(api.HasUnsavedChanges);
   }
 }

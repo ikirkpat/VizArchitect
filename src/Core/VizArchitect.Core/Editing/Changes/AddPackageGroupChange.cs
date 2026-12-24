@@ -14,7 +14,7 @@ public sealed class AddPackageGroupChange : ISystemChange
   private readonly string name;
   private readonly string? description;
   private readonly IReadOnlyList<string> packageNames;
-  private readonly GroupHome? home;
+  private readonly MapLevelKey? home;
   private IReadOnlyList<ItemRef> filesToWrite = Array.Empty<ItemRef>();
 
   /// <summary>
@@ -30,7 +30,7 @@ public sealed class AddPackageGroupChange : ISystemChange
     string name,
     string? description,
     IReadOnlyList<string> packageNames,
-    GroupHome? home)
+    MapLevelKey? home)
   {
     this.id = id;
     this.name = name;

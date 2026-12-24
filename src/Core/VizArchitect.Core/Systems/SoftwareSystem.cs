@@ -52,7 +52,8 @@ public sealed partial class SoftwareSystem
     IEnumerable<ExternalPackage>? externalPackages = null,
     IEnumerable<Plan>? plans = null,
     IEnumerable<PackageGroup>? packageGroups = null,
-    CodeArtifactsStorage codeArtifactsStorage = CodeArtifactsStorage.SystemFiles)
+    CodeArtifactsStorage codeArtifactsStorage = CodeArtifactsStorage.SystemFiles,
+    IEnumerable<Region>? regions = null)
   {
     SoftwareSystem system = new SoftwareSystem(id, name, description);
     system.SharedCodeLocation = sharedCodeLocation;
@@ -96,6 +97,9 @@ public sealed partial class SoftwareSystem
     {
       system.RestorePackageGroup(group);
     }
+
+    IEnumerable<Region> savedRegions = regions ?? Enumerable.Empty<Region>();
+    system.RestoreRegions(savedRegions);
 
     IEnumerable<Integration> savedIntegrations = integrations ?? Enumerable.Empty<Integration>();
     foreach (Integration integration in savedIntegrations)
@@ -547,5 +551,24 @@ public sealed partial class SoftwareSystem
       }
     }
   }
-}
 
+  // Checks a name can be used, and that no other item of the kind has it or the ID. The formats give
+  // the message for each: {0} is the ID or name taken.
+  private static void RequireIsUnique(IEnumerable<(ItemId Id, string Name)> others, ItemId id, string name, string idTakenFormat, string nameTakenFormat)
+  {
+    ItemName.RequireValid(name);
+
+    foreach ((ItemId otherId, string otherName) in others)
+    {
+      if (otherId == id)
+      {
+        throw new DomainRuleException(string.Format(idTakenFormat, id));
+      }
+
+      if (ItemName.IsSame(otherName, name))
+      {
+        throw new DomainRuleException(string.Format(nameTakenFormat, otherName));
+      }
+    }
+  }
+}

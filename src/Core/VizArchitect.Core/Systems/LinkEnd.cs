@@ -4,7 +4,7 @@ namespace VizArchitect.Core.Systems;
 
 /// <summary>
 /// Names one end of a link: a build unit, by its component's ID and its own ID (unique only within
-/// that component), a system, by its ID, or a type or member found in code, by its owner and key.
+/// that component), a system or a region, by its ID, or a type or member found in code, by its owner and key.
 /// </summary>
 public sealed record LinkEnd
 {
@@ -31,6 +31,11 @@ public sealed record LinkEnd
   /// The external system with this ID.
   /// </summary>
   public static LinkEnd ForExternalSystem(ItemId id) => new LinkEnd(ItemKind.ExternalSystem, null, id, null, null);
+
+  /// <summary>
+  /// The region with this ID.
+  /// </summary>
+  public static LinkEnd ForRegion(ItemId id) => new LinkEnd(ItemKind.Region, null, id, null, null);
 
   /// <summary>
   /// The type or member with this key, held by this build unit or package.

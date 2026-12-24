@@ -26,6 +26,7 @@ namespace VizArchitect.Core.Api;
 /// <param name="HasFlow">Whether it can be scoped into to see its method flow.</param>
 /// <param name="DiffMarks">With a plan open, whether Show Only Diffs would hide it, for each Primarily Nodes and Show Removed setting.</param>
 /// <param name="HasLeftOutNeighbors">In a diffs-only read, whether a line joins it to a box that was left out.</param>
+/// <param name="Region">For a region's box, how it's drawn; otherwise null.</param>
 public sealed record CodeBoxDto(
   CodeBoxRef Ref,
   string Name,
@@ -47,4 +48,5 @@ public sealed record CodeBoxDto(
   PlanStatusDto? PlanStatus = null,
   bool HasFlow = false,
   DiffMarksDto DiffMarks = default,
-  bool HasLeftOutNeighbors = false);
+  bool HasLeftOutNeighbors = false,
+  RegionLookDto? Region = null);

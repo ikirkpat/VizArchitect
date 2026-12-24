@@ -286,7 +286,7 @@ public sealed partial class OpenSystemApi : IOpenSystem
   {
     openSystem.Writes.Run(() =>
     {
-      GroupHome? groupHome = SystemMapper.ToHome(home);
+      MapLevelKey? groupHome = SystemMapper.ToHome(home);
       if (openSystem.OpenPlanPlace is not Planning.PlanPlace planPlace)
       {
         openSystem.Apply(new AddPackageGroupChange(id, name, description, packageNames, groupHome));
@@ -356,7 +356,7 @@ public sealed partial class OpenSystemApi : IOpenSystem
   {
     openSystem.Writes.Run(() =>
     {
-      GroupHome? groupHome = SystemMapper.ToHome(home);
+      MapLevelKey? groupHome = SystemMapper.ToHome(home);
       MovePackagesToGroupChange change = new MovePackagesToGroupChange(packageNames, groupId, groupHome);
       if (openSystem.OpenPlanPlace is not Planning.PlanPlace planPlace)
       {

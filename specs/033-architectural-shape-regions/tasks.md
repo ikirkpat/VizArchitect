@@ -33,10 +33,10 @@ Every GREEN task that adds an `IOpenSystem` member also documents its exceptions
 
 ## Phase 1: Setup
 
-- [ ] T001 Run `dotnet test VizArchitect.sln` and note any test already failing, so later RED tasks aren't confused with old failures.
-- [ ] T002 Add `Avalonia.Controls.ColorPicker` (the same version as `Avalonia`, 12.2.0) to `Directory.Packages.props` and `Desktop/VizArchitect.App.Desktop.csproj`, and its Fluent styles to `Desktop/App.axaml` (D4). If that version doesn't exist or doesn't start, stop and ask. Run `dotnet build VizArchitect.sln` and `UiTests`.
-- [ ] T003 Add the shared names, documented, no behavior: `Common/RegionShape.cs` (`Rectangle, Circle, Oval, Triangle, Hexagon, Octagon`); `Region` and `RegionPlacement` in `Common/ItemKind.cs`; `PlacedInRegion, TakenOutOfRegion, PutInMiddle, TakenOutOfMiddle, MadeSubRegion, Reordered, SharedEqually, Arranged, LayoutReset` in `Common/ChangeAction.cs`; `DependsOn, ResultsInCalls` in `Common/IntegrationIcon.cs`. Fix every `switch` the build flags without changing what it does. Run the full suite.
-- [ ] T004 Pure refactor: rename `Core/Systems/GroupHome.cs` to `MapLevelKey.cs` and `Core/Storage/GroupHomeFileDocument.cs` to `MapLevelKeyFileDocument.cs`, keeping the JSON the same, and update every use. Run `CoreTests` and `CoreIT`.
+- [x] T001 Run `dotnet test VizArchitect.sln` and note any test already failing, so later RED tasks aren't confused with old failures.
+- [x] T002 Add `Avalonia.Controls.ColorPicker` (the same version as `Avalonia`, 12.2.0) to `Directory.Packages.props` and `Desktop/VizArchitect.App.Desktop.csproj`, and its Fluent styles to `Desktop/App.axaml` (D4). If that version doesn't exist or doesn't start, stop and ask. Run `dotnet build VizArchitect.sln` and `UiTests`.
+- [x] T003 Add the shared names, documented, no behavior: `Common/RegionShape.cs` (`Rectangle, Circle, Oval, Triangle, Hexagon, Octagon`); `Region` and `RegionPlacement` in `Common/ItemKind.cs`; `PlacedInRegion, TakenOutOfRegion, PutInMiddle, TakenOutOfMiddle, MadeSubRegion, Reordered, SharedEqually, Arranged, LayoutReset` in `Common/ChangeAction.cs`; `DependsOn, ResultsInCalls` in `Common/IntegrationIcon.cs`. Fix every `switch` the build flags without changing what it does. Run the full suite.
+- [x] T004 Pure refactor: rename `Core/Systems/GroupHome.cs` to `MapLevelKey.cs` and `Core/Storage/GroupHomeFileDocument.cs` to `MapLevelKeyFileDocument.cs`, keeping the JSON the same, and update every use. Run `CoreTests` and `CoreIT`.
 
 ## Phase 2: Foundational
 
@@ -47,76 +47,97 @@ region itself.
 
 ### Track M: outlines, onions and slices
 
-- [ ] T005 RED (unit): `RegionOutlineTests.Contains_ForEachShape_IsTrueInsideAndFalseInTheCornersItLeavesOut` in `DeskTests/Map/RegionOutlineTests.cs`. Fails: no `RegionOutline`.
-- [ ] T006 RED (unit): `RegionOutlineTests.Contains_InAHollowRegionsMiddle_IsFalse` in `DeskTests/Map/RegionOutlineTests.cs`. Fails: no `RegionOutline`.
-- [ ] T007 RED (unit): `RegionOutlineTests.SmallestAround_ForEachShape_HoldsAllItsContents` in `DeskTests/Map/RegionOutlineTests.cs`. Fails: no `RegionOutline`.
-- [ ] T008 RED (unit): `RegionOutlineTests.EdgeToward_ASpotOutside_IsOnTheOutline` in `DeskTests/Map/RegionOutlineTests.cs`. Fails: no `RegionOutline`.
-- [ ] T009 RED (unit): `RegionOutlineTests.Circle_WithDifferentWidthAndHeight_UsesTheLarger` in `DeskTests/Map/RegionOutlineTests.cs`. Fails: no `RegionOutline`.
-- [ ] T010 GREEN: Add `Desktop/Map/RegionOutline.cs`: a closed outline for the six shapes, solid or hollow (its middle may have another shape and angle), with `Contains`, `SmallestAround`, `EdgeToward` and `NameSpot`. Map units, no controls.
-- [ ] T011 REFACTOR: Keep one description per shape, with no `switch` repeated per method. Re-run `DeskTests`.
-- [ ] T012 RED (unit): `RegionGeometryTests.PlaceOnMap_InATurnedParent_AddsOffsetsOuterToInner` in `DeskTests/Map/RegionGeometryTests.cs`. Fails: no `RegionGeometry` (D3: (100, 0) in a parent at (400, 300) turned 90° is (400, 400)).
-- [ ] T013 RED (unit): `RegionGeometryTests.OffsetFrom_UndoesPlaceOnMap` in `DeskTests/Map/RegionGeometryTests.cs`. Fails: no `RegionGeometry`.
-- [ ] T014 GREEN: Add `Desktop/Map/RegionGeometry.cs` with `PlaceOnMap`, `OffsetFrom` and `Turn` (degrees, clockwise).
-- [ ] T015 REFACTOR: Re-run `DeskTests`.
-- [ ] T016 RED (unit): `RegionSlicerTests.SlicesOf_EqualShares_HaveEqualAreaInALongRectangle` in `DeskTests/Map/RegionSlicerTests.cs`. Fails: no `RegionSlicer`.
-- [ ] T017 RED (unit): `RegionSlicerTests.SlicesOf_StartAtTheTopAndGoClockwiseInOrder` in `DeskTests/Map/RegionSlicerTests.cs`. Fails: no `RegionSlicer`.
-- [ ] T018 RED (unit): `RegionSlicerTests.SlicesOf_AHollowRegion_LeavesTheMiddleOut` in `DeskTests/Map/RegionSlicerTests.cs`. Fails: no `RegionSlicer`.
-- [ ] T019 RED (unit): `RegionSlicerTests.SlicesOf_WithNoShare_TakesOnlyWhatItNeedsAndLeavesFreeSpaceLast` in `DeskTests/Map/RegionSlicerTests.cs`. Fails: no `RegionSlicer`.
-- [ ] T020 RED (unit): `RegionSlicerTests.SlicesOf_WhenSharesDontFit_ThoseWithRoomToSpareGiveItUpFirst` in `DeskTests/Map/RegionSlicerTests.cs`. Fails: no `RegionSlicer`.
-- [ ] T021 RED (unit): `RegionSlicerTests.SlicesOf_WhenNeedsDontFit_SaysHowMuchTheRegionMustGrow` in `DeskTests/Map/RegionSlicerTests.cs`. Fails: no `RegionSlicer`.
-- [ ] T022 RED (unit): `RegionSlicerTests.SlicesOf_ASlice_CutsItIntoNarrowerSlices` in `DeskTests/Map/RegionSlicerTests.cs`. Fails: no `RegionSlicer`.
-- [ ] T023 RED (unit): `RegionSlicerTests.ShareAt_ABorderDraggedPastItsNeeds_StopsThere` in `DeskTests/Map/RegionSlicerTests.cs`. Fails: no `RegionSlicer`.
-- [ ] T024 GREEN: Add `Desktop/Map/RegionSlicer.cs`: `SlicesOf(outline, order, shares, needs)` cuts by area from the center; `ShareAt(border, pointer)`. Let `RegionOutline` describe a slice too.
-- [ ] T025 REFACTOR: Name each step of the share rules. Re-run `DeskTests`.
-- [ ] T026 RED (unit): `OnionLayoutTests.SizeLayers_GivesTouchingLayersOneSharedEdge` in `DeskTests/Map/OnionLayoutTests.cs`. Fails: no `OnionLayout`.
-- [ ] T027 RED (unit): `OnionLayoutTests.SizeLayers_WhenABandIsTooThin_MovesItsOuterEdgeAndTheLayersAroundIt` in `DeskTests/Map/OnionLayoutTests.cs`. Fails: no `OnionLayout`.
-- [ ] T028 RED (unit): `OnionLayoutTests.SizeLayers_WithACircleInAHexagon_GivesTheMiddleTheCirclesShape` in `DeskTests/Map/OnionLayoutTests.cs`. Fails: no `OnionLayout`.
-- [ ] T029 GREEN: Add `Desktop/Map/OnionLayout.cs` with `SizeLayers`, from the inside out.
-- [ ] T030 REFACTOR: Re-run `DeskTests`.
-- [ ] T031 RED (unit): `RegionLayoutTests.PlaceContents_InABand_KeepsEveryBoxInsideItWithNoOverlaps` in `DeskTests/Map/RegionLayoutTests.cs`. Fails: no `RegionLayout`.
-- [ ] T032 RED (unit): `RegionLayoutTests.PlaceContents_InASlice_KeepsEveryBoxInsideItWithNoOverlaps` in `DeskTests/Map/RegionLayoutTests.cs`. Fails: no `RegionLayout`.
-- [ ] T033 RED (unit): `RegionLayoutTests.FittedSize_IsTheSameAtEveryRotation` in `DeskTests/Map/RegionLayoutTests.cs`. Fails: no `RegionLayout`.
-- [ ] T034 RED (unit): `RegionLayoutTests.PlaceContents_WhenTurned_TurnsPlacesButKeepsBoxesUpright` in `DeskTests/Map/RegionLayoutTests.cs`. Fails: no `RegionLayout`.
-- [ ] T035 RED (unit): `RegionLayoutTests.PlaceContents_WithSubRegions_PutsPlacedNodesAndFreeRegionsInTheFreeSpace` in `DeskTests/Map/RegionLayoutTests.cs`. Fails: no `RegionLayout`.
-- [ ] T036 RED (unit): `RegionLayoutTests.FittedSize_IsNeverSmallerThanTheContentsWhateverSizeWasSaved` in `DeskTests/Map/RegionLayoutTests.cs`. Fails: no `RegionLayout`.
-- [ ] T037 GREEN: Add `Desktop/Map/RegionLayout.cs`: `PlaceContents` and `FittedSize`, measuring each box by the circle around it; rows that follow the curve in a band, wide end first in a slice; uses `OnionLayout` and `RegionSlicer`.
-- [ ] T038 REFACTOR: Keep solid, band and slice placement in separate methods. Re-run `DeskTests`.
-- [ ] T039 Look before going on: draw a hollow circle with eight sub-regions of one to six boxes, the same as a long rectangle, and a three-layer onion, to PNG files in the scratch folder with a throwaway headless script (not committed). Show them to the user and get an OK on how they look. Fix `RegionSlicer` and `RegionLayout` test-first if it isn't good enough.
+- [x] T005 RED (unit): `RegionOutlineTests.Contains_ForEachShape_IsTrueInsideAndFalseInTheCornersItLeavesOut` in `DeskTests/Map/RegionOutlineTests.cs`. Fails: no `RegionOutline`.
+- [x] T006 RED (unit): `RegionOutlineTests.Contains_InAHollowRegionsMiddle_IsFalse` in `DeskTests/Map/RegionOutlineTests.cs`. Fails: no `RegionOutline`.
+- [x] T007 RED (unit): `RegionOutlineTests.SmallestAround_ForEachShape_HoldsAllItsContents` in `DeskTests/Map/RegionOutlineTests.cs`. Fails: no `RegionOutline`.
+- [x] T008 RED (unit): `RegionOutlineTests.EdgeToward_ASpotOutside_IsOnTheOutline` in `DeskTests/Map/RegionOutlineTests.cs`. Fails: no `RegionOutline`.
+- [x] T009 RED (unit): `RegionOutlineTests.Circle_WithDifferentWidthAndHeight_UsesTheLarger` in `DeskTests/Map/RegionOutlineTests.cs`. Fails: no `RegionOutline`.
+- [x] T010 GREEN: Add `Desktop/Map/RegionOutline.cs`: a closed outline for the six shapes, solid or hollow (its middle may have another shape and angle), with `Contains`, `SmallestAround`, `EdgeToward` and `NameSpot`. Map units, no controls.
+- [x] T011 REFACTOR: Keep one description per shape, with no `switch` repeated per method. Re-run `DeskTests`.
+- [x] T012 RED (unit): `RegionGeometryTests.PlaceOnMap_InATurnedParent_AddsOffsetsOuterToInner` in `DeskTests/Map/RegionGeometryTests.cs`. Fails: no `RegionGeometry` (D3: (100, 0) in a parent at (400, 300) turned 90° is (400, 400)).
+- [x] T013 RED (unit): `RegionGeometryTests.OffsetFrom_UndoesPlaceOnMap` in `DeskTests/Map/RegionGeometryTests.cs`. Fails: no `RegionGeometry`.
+- [x] T014 GREEN: Add `Desktop/Map/RegionGeometry.cs` with `PlaceOnMap`, `OffsetFrom` and `Turn` (degrees, clockwise).
+- [x] T015 REFACTOR: Re-run `DeskTests`.
+- [x] T016 RED (unit): `RegionSlicerTests.SlicesOf_EqualShares_HaveEqualAreaInALongRectangle` in `DeskTests/Map/RegionSlicerTests.cs`. Fails: no `RegionSlicer`.
+- [x] T017 RED (unit): `RegionSlicerTests.SlicesOf_StartAtTheTopAndGoClockwiseInOrder` in `DeskTests/Map/RegionSlicerTests.cs`. Fails: no `RegionSlicer`.
+- [x] T018 RED (unit): `RegionSlicerTests.SlicesOf_AHollowRegion_LeavesTheMiddleOut` in `DeskTests/Map/RegionSlicerTests.cs`. Fails: no `RegionSlicer`.
+- [x] T019 RED (unit): `RegionSlicerTests.SlicesOf_WithNoShare_TakesOnlyWhatItNeedsAndLeavesFreeSpaceLast` in `DeskTests/Map/RegionSlicerTests.cs`. Fails: no `RegionSlicer`.
+- [x] T020 RED (unit): `RegionSlicerTests.SlicesOf_WhenAShareIsTooSmallForItsNeeds_GrowsSoSharesKeepTheirProportions` in `DeskTests/Map/RegionSlicerTests.cs`. Fails: no `RegionSlicer`.
+- [x] T021 RED (unit): `RegionSlicerTests.SlicesOf_WhenNeedsDontFit_SaysHowMuchTheRegionMustGrow` in `DeskTests/Map/RegionSlicerTests.cs`. Fails: no `RegionSlicer`.
+- [x] T022 RED (unit): `RegionSlicerTests.SlicesOf_ASlice_CutsItIntoNarrowerSlices` in `DeskTests/Map/RegionSlicerTests.cs`. Fails: no `RegionSlicer`.
+- [x] T023 RED (unit): `RegionSlicerTests.ShareAt_ABorderDraggedPastItsNeeds_StopsThere` in `DeskTests/Map/RegionSlicerTests.cs`. Fails: no `RegionSlicer`.
+- [x] T024 GREEN: Add `Desktop/Map/RegionSlicer.cs`: `SlicesOf(outline, order, shares, needs)` cuts by area from the center; `ShareAt(border, pointer)`. Let `RegionOutline` describe a slice too.
+- [x] T025 REFACTOR: Name each step of the share rules. Re-run `DeskTests`.
+- [x] T026 RED (unit): `OnionLayoutTests.SizeLayers_GivesTouchingLayersOneSharedEdge` in `DeskTests/Map/OnionLayoutTests.cs`. Fails: no `OnionLayout`.
+- [x] T027 RED (unit): `OnionLayoutTests.SizeLayers_WhenABandIsTooThin_MovesItsOuterEdgeAndTheLayersAroundIt` in `DeskTests/Map/OnionLayoutTests.cs`. Fails: no `OnionLayout`.
+- [x] T028 RED (unit): `OnionLayoutTests.SizeLayers_WithACircleInAHexagon_GivesTheMiddleTheCirclesShape` in `DeskTests/Map/OnionLayoutTests.cs`. Fails: no `OnionLayout`.
+- [x] T029 GREEN: Add `Desktop/Map/OnionLayout.cs` with `SizeLayers`, from the inside out.
+- [x] T030 REFACTOR: Re-run `DeskTests`.
+- [x] T031 RED (unit): `RegionLayoutTests.PlaceContents_InABand_KeepsEveryBoxInsideItWithNoOverlaps` in `DeskTests/Map/RegionLayoutTests.cs`. Fails: no `RegionLayout`.
+- [x] T032 RED (unit): `RegionLayoutTests.PlaceContents_InASlice_KeepsEveryBoxInsideItWithNoOverlaps` in `DeskTests/Map/RegionLayoutTests.cs`. Fails: no `RegionLayout`.
+- [x] T033 RED (unit): `RegionLayoutTests.FittedSize_OnceTurned_IsTheSameAtEveryAngle` in `DeskTests/Map/RegionLayoutTests.cs`. Fails: no `RegionLayout`.
+- [x] T034 RED (unit): `RegionLayoutTests.PlaceContents_WhenTurned_TurnsPlacesButKeepsBoxesUpright` in `DeskTests/Map/RegionLayoutTests.cs`. Fails: no `RegionLayout`.
+- [x] T035 RED (unit): `RegionLayoutTests.PlaceContents_WithSubRegions_PutsPlacedNodesAndFreeRegionsInTheFreeSpace` in `DeskTests/Map/RegionLayoutTests.cs`. Fails: no `RegionLayout`.
+- [x] T036 RED (unit): `RegionLayoutTests.FittedSize_IsNeverSmallerThanTheContentsWhateverSizeWasSaved` in `DeskTests/Map/RegionLayoutTests.cs`. Fails: no `RegionLayout`.
+- [x] T037 GREEN: Add `Desktop/Map/RegionLayout.cs`: `PlaceContents` and `FittedSize`, measuring each box by the circle around it; rows that follow the curve in a band, wide end first in a slice; uses `OnionLayout` and `RegionSlicer`.
+- [x] T038 REFACTOR: Keep solid, band and slice placement in separate methods. Re-run `DeskTests`.
+- [x] T039 Look before going on: draw a hollow circle with eight sub-regions of one to six boxes, the same as a long rectangle, and a three-layer onion, to PNG files in the scratch folder with a throwaway headless script (not committed). Show them to the user and get an OK on how they look. Fix `RegionSlicer` and `RegionLayout` test-first if it isn't good enough.
+  - **Changed after the first look** (Q39 to Q42): solid rectangles are cut into rectangles, solid regions pack
+    tightly until they're turned, shares always keep their proportions, and fills are very light. Also found
+    in the pictures and fixed: speed, names at the bottom of a band, a tiny empty middle, and a low wide layer
+    that grew both ways. T020 and T033 were renamed to match.
+- [x] T039a RED (unit): `RegionSlicerTests.SlicesOf_ASolidRectangle_CutsItAcrossItsLongerSide` in `DeskTests/Map/RegionSlicerTests.cs`. Fails: rectangles are cut from the center.
+- [x] T039b RED (unit): `RegionLayoutTests.FittedSize_OfASolidRegionThatIsntTurned_IsTighterThanATurnedOne` in `DeskTests/Map/RegionLayoutTests.cs`. Fails: room is always measured with circles.
+- [x] T039c RED (unit): `RegionLayoutTests.PlaceContents_WithEqualShares_MakesEveryPartEqual` in `DeskTests/Map/RegionLayoutTests.cs`. Fails: fuller sub-regions take room from emptier ones.
+- [x] T039d GREEN: Change `RegionOutline.cs`, `RegionSlicer.cs` and `RegionLayout.cs` to pass T039a to T039c.
+- [x] T039e REFACTOR: Remove what the old share rule leaves unused. Re-run `DeskTests`, then draw the pictures again.
+  - **Changed after the second look:** rectangles go left to right with a new line after every three, whichever
+    side is longer, and fills are lighter still. T039a was replaced by T039f.
+- [x] T039f RED (unit): `RegionSlicerTests.SlicesOf_ASolidRectangle_PutsThreeInALineThenStartsANewOne`, `SlicesOf_ASolidRectangle_PutsFreeSpaceAfterTheLastOne` and `ShareAt_TheBorderBetweenTwoLines_ResizesBothLinesAndKeepsTheirProportions` in `DeskTests/Map/RegionSlicerTests.cs`. Fails: rectangles are cut across their longer side, in one line.
+- [x] T039g GREEN: Cut solid rectangles in lines of three in `RegionSlicer.cs`, `RegionOutline.cs` and `RegionLayout.cs`.
+- [x] T039h REFACTOR: Re-run `DeskTests`, then draw the pictures again.
+
 
 ### Track C: the region in Core
 
-- [ ] T040 RED (unit): `RegionColorTests.Parse_TakesSixHexDigitsAndRefusesAnythingElse` in `CoreTests/Systems/RegionColorTests.cs`. Fails: no `RegionColor`.
-- [ ] T041 GREEN: Add `Common/RegionColor.cs`: a `sealed record` with `Parse("#RRGGBB")`, throwing `DomainRuleException`.
-- [ ] T042 REFACTOR: Re-run `CoreTests`.
-- [ ] T043 [P] RED (unit): `CodeOwnerTests.ForRegion_IsARegionAndNothingElse` in `CoreTests/Systems/CodeOwnerTests.cs`. Fails: no `ForRegion`.
-- [ ] T044 [P] RED (unit): `PlacedNodeTests.ForPackage_IsTheSameForEveryVersion` in `CoreTests/Systems/PlacedNodeTests.cs`. Fails: no `PlacedNode`.
-- [ ] T045 GREEN: Add `ForRegion`, `ForExternalSystem` and `ForSystem` to `Core/Systems/CodeOwner.cs`, `ForRegion` to `Core/Systems/LinkEnd.cs`, and `ForWorld` to `Core/Systems/MapLevelKey.cs`. Add `Core/Systems/PlacedNode.cs` (component, build unit, external system, package by name, package group, code item).
-- [ ] T046 REFACTOR: Check every `CodeOwner` and `LinkEnd` branch still reads clearly. Re-run `CoreTests`.
-- [ ] T047 [P] RED (unit): `SoftwareSystemRegionTests.AddRegion_WithIdNameShapeAndColor_HoldsTheRegionAndItsHomeLevel` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `AddRegion`.
-- [ ] T048 RED (unit): `SoftwareSystemRegionTests.AddRegion_WithATakenIdOrNameIgnoringCase_Throws` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `AddRegion`.
-- [ ] T049 RED (unit): `SoftwareSystemRegionTests.AddRegion_WithABlankName_Throws` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `AddRegion`.
-- [ ] T050 RED (unit): `SoftwareSystemRegionTests.AddRegion_InsideAnother_SetsItsParent` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `AddRegion`.
-- [ ] T051 [P] RED (unit): `SoftwareSystemCopyTests.Copy_KeepsRegions` in `CoreTests/Systems/SoftwareSystemCopyTests.cs`. Fails: `Copy` has no regions.
-- [ ] T052 [P] RED (unit): `SoftwareSystemTests.Restore_WithRegions_GoesThroughTheSameRules` in `CoreTests/Systems/SoftwareSystemTests.cs`. Fails: `Restore` takes no regions.
-- [ ] T053 GREEN: Add `Core/Systems/Region.cs` (ID, name, description, shape, `IsHollow`, color, `ParentId`, `MiddleRegionId`, `SubRegionNumber`, nodes, arrangements, home), `Core/Systems/RegionArrangement.cs` (level, center, rotation, size, middle size, place, share; all optional but the level) and `Core/Systems/SoftwareSystem.Regions.cs` with `Regions` and `AddRegion`. Add regions to `Copy` and `Restore` in `SoftwareSystem.cs`.
-- [ ] T054 REFACTOR: Share the unique ID and name checks with package groups if they repeat. Re-run `CoreTests`.
-- [ ] T055 Add the Api types, documented, no behavior: `Api/RegionDto.cs`, `RegionPlacementOnLevelDto.cs`, `RegionArrangementDto.cs`, `RegionPlaceDto.cs`, `PlacementDto.cs`, `MoveToRegionCheckDto.cs`, `RegionTargetsDto.cs`, `RegionRemovalCheckDto.cs`, `RegionLookDto.cs`; `Regions` on `SystemDto.cs`; `Region` on `CodeBoxDto.cs`; `ShowsRegions` (off) on `CodeMapRequest.cs` and `FindRequest.cs`; `World` on `CodeScopeRef.cs`; `ForRegion`, `ForExternalSystem`, `ForSystem` on `CodeOwnerRef.cs`; `ForRegion` on `LinkEndRef.cs`; `ForRegion` and `ForRegionPlacement` on `PlanItemRef.cs`. Give `Fakes/FakeOpenSystem.cs` empty regions. Run the full suite.
+- [x] T040 RED (unit): `RegionColorTests.Parse_TakesSixHexDigitsAndRefusesAnythingElse` in `CoreTests/Systems/RegionColorTests.cs`. Fails: no `RegionColor`.
+- [x] T041 GREEN: Add `Common/RegionColor.cs`: a `sealed record` with `Parse("#RRGGBB")`, throwing `DomainRuleException`.
+- [x] T042 REFACTOR: Re-run `CoreTests`.
+- [x] T043 [P] RED (unit): `CodeOwnerTests.ForRegion_IsARegionAndNothingElse` in `CoreTests/Systems/CodeOwnerTests.cs`. Fails: no `ForRegion`.
+- [x] T044 [P] RED (unit): `PlacedNodeTests.ForPackage_IsTheSameForEveryVersion` in `CoreTests/Systems/PlacedNodeTests.cs`. Fails: no `PlacedNode`.
+- [x] T045 GREEN: Add `ForRegion`, `ForExternalSystem` and `ForSystem` to `Core/Systems/CodeOwner.cs`, `ForRegion` to `Core/Systems/LinkEnd.cs`, and `ForWorld` to `Core/Systems/MapLevelKey.cs`. Add `Core/Systems/PlacedNode.cs` (component, build unit, external system, package by name, package group, code item).
+- [x] T046 REFACTOR: Check every `CodeOwner` and `LinkEnd` branch still reads clearly. Re-run `CoreTests`.
+- [x] T047 [P] RED (unit): `SoftwareSystemRegionTests.AddRegion_WithIdNameShapeAndColor_HoldsTheRegionAndItsHomeLevel` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `AddRegion`.
+- [x] T048 RED (unit): `SoftwareSystemRegionTests.AddRegion_WithATakenIdOrNameIgnoringCase_Throws` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `AddRegion`.
+- [x] T049 RED (unit): `SoftwareSystemRegionTests.AddRegion_WithABlankName_Throws` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `AddRegion`.
+- [x] T050 RED (unit): `SoftwareSystemRegionTests.AddRegion_InsideAnother_SetsItsParent` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `AddRegion`.
+- [x] T051 [P] RED (unit): `SoftwareSystemCopyTests.Copy_KeepsRegions` in `CoreTests/Systems/SoftwareSystemCopyTests.cs`. Fails: `Copy` has no regions.
+- [x] T052 [P] RED (unit): `SoftwareSystemTests.Restore_WithRegions_GoesThroughTheSameRules` in `CoreTests/Systems/SoftwareSystemTests.cs`. Fails: `Restore` takes no regions.
+- [x] T053 GREEN: Add `Core/Systems/Region.cs` (ID, name, description, shape, `IsHollow`, color, `ParentId`, `MiddleRegionId`, `SubRegionNumber`, nodes, arrangements, home), `Core/Systems/RegionArrangement.cs` (level, center, rotation, size, middle size, place, share; all optional but the level) and `Core/Systems/SoftwareSystem.Regions.cs` with `Regions` and `AddRegion`. Add regions to `Copy` and `Restore` in `SoftwareSystem.cs`.
+- [x] T054 REFACTOR: Share the unique ID and name checks with package groups if they repeat. Re-run `CoreTests`.
+- [x] T055 Add the Api types, documented, no behavior: `Api/RegionDto.cs`, `RegionPlacementOnLevelDto.cs`, `RegionArrangementDto.cs`, `RegionPlaceDto.cs`, `PlacementDto.cs`, `MoveToRegionCheckDto.cs`, `RegionTargetsDto.cs`, `RegionRemovalCheckDto.cs`, `RegionLookDto.cs`; `Regions` on `SystemDto.cs`; `Region` on `CodeBoxDto.cs`; `ShowsRegions` (off) on `CodeMapRequest.cs` and `FindRequest.cs`; `World` on `CodeScopeRef.cs`; `ForRegion`, `ForExternalSystem`, `ForSystem` on `CodeOwnerRef.cs`; `ForRegion` on `LinkEndRef.cs`; `ForRegion` and `ForRegionPlacement` on `PlanItemRef.cs`. Give `Fakes/FakeOpenSystem.cs` empty regions. Run the full suite.
+  - **Added:** `SystemMapper.cs` maps the new owners, region link ends and the world level both ways, tested by
+    `SystemMapperTests.ToRef_ARegionOrSystemOwner_NamesItAndComesBackTheSame`. Without it a region would be read
+    as a package. The world level is `CodeScopeRef.ForWorld()`, like its other factories.
 
 ## Phase 3: A1 — Save and open regions (request 14; flow save-load-regions)
 
 **Goal:** regions live in `regions/<id>.json`, always in the system folder. **Test on its own:** `CoreIT` saves and opens a system with regions.
 
-- [ ] T056 [A1] RED (integration): `JsonSystemFolderStoreRegionTests.SaveThenLoad_KeepsEveryFieldOfARegion` in `CoreIT/Storage/JsonSystemFolderStoreRegionTests.cs`. Fails: regions aren't written.
-- [ ] T057 [A1] RED (integration): `JsonSystemFolderStoreRegionTests.Save_WithCodeArtifactsOnThisMachine_StillPutsRegionsInTheSystemFolder` in `CoreIT/Storage/JsonSystemFolderStoreRegionTests.cs`. Fails: regions aren't written.
-- [ ] T058 [A1] RED (integration): `JsonSystemFolderStoreRegionTests.Load_AVersion11Folder_OpensWithNoRegions` in `CoreIT/Storage/JsonSystemFolderStoreRegionTests.cs`. **Guard test**: an older folder opens today; it must keep opening after the version changes.
-- [ ] T059 [A1] RED (integration): `JsonSystemFolderStoreRegionTests.Load_WithAPlacedCodeItemThatIsntHere_KeepsThePlacement` in `CoreIT/Storage/JsonSystemFolderStoreRegionTests.cs`. Fails: regions aren't read.
-- [ ] T060 [A1] RED (integration): `JsonSystemFolderStoreRegionTests.Load_NamingAMissingComponentParentOrMiddle_ThrowsNamingTheFile` in `CoreIT/Storage/JsonSystemFolderStoreRegionTests.cs`. Fails: regions aren't read.
-- [ ] T061 [A1] RED (integration): `JsonSystemFolderStoreRegionTests.Load_NestedOrSurroundedInACircle_ThrowsNamingTheFile` in `CoreIT/Storage/JsonSystemFolderStoreRegionTests.cs`. Fails: regions aren't read.
-- [ ] T062 [A1] RED (integration): `JsonSystemFolderStoreRegionTests.Load_WithANodeOrMiddleRegionInTwoRegions_ThrowsNamingTheFile` in `CoreIT/Storage/JsonSystemFolderStoreRegionTests.cs`. Fails: regions aren't read.
-- [ ] T063 [A1] RED (integration): `JsonSystemFolderStoreRegionTests.Load_WithAMiddleOnASolidRegionOrABadSubRegion_ThrowsNamingTheFile` in `CoreIT/Storage/JsonSystemFolderStoreRegionTests.cs`. Fails: regions aren't read (a bad sub-region is hollow or has no parent).
-- [ ] T064 [A1] RED (integration): `JsonSystemFolderStoreRegionTests.Load_WithTwoSubRegionsInTheSamePlace_Opens` in `CoreIT/Storage/JsonSystemFolderStoreRegionTests.cs`. Fails: regions aren't read.
-- [ ] T065 [A1] GREEN: Add `Core/Storage/RegionFileDocument.cs` and `RegionFiles.cs` (layout in the flow, links by source region included); `ForRegion` on `ItemRef.cs`; read and write `regions/` in `JsonSystemFolderStore.cs` through `SystemPlaces.SystemFolder`, indented; `FormatVersion = 12`. Bad files become `SystemFolderException`.
-- [ ] T066 [A1] REFACTOR: Share level-key and link documents with package groups and other items. Re-run `CoreIT` and `CoreTests`.
+- [x] T056 [A1] RED (integration): `JsonSystemFolderStoreRegionTests.SaveThenLoad_KeepsEveryFieldOfARegion` in `CoreIT/Storage/JsonSystemFolderStoreRegionTests.cs`. Fails: regions aren't written.
+- [x] T057 [A1] RED (integration): `JsonSystemFolderStoreRegionTests.Save_WithCodeArtifactsOnThisMachine_StillPutsRegionsInTheSystemFolder` in `CoreIT/Storage/JsonSystemFolderStoreRegionTests.cs`. Fails: regions aren't written.
+- [x] T058 [A1] RED (integration): `JsonSystemFolderStoreRegionTests.Load_AVersion11Folder_OpensWithNoRegions` in `CoreIT/Storage/JsonSystemFolderStoreRegionTests.cs`. **Guard test**: an older folder opens today; it must keep opening after the version changes.
+- [x] T059 [A1] RED (integration): `JsonSystemFolderStoreRegionTests.Load_WithAPlacedCodeItemThatIsntHere_KeepsThePlacement` in `CoreIT/Storage/JsonSystemFolderStoreRegionTests.cs`. Fails: regions aren't read.
+- [x] T060 [A1] RED (integration): `JsonSystemFolderStoreRegionTests.Load_NamingAMissingComponentParentOrMiddle_ThrowsNamingTheFile` in `CoreIT/Storage/JsonSystemFolderStoreRegionTests.cs`. Fails: regions aren't read.
+- [x] T061 [A1] RED (integration): `JsonSystemFolderStoreRegionTests.Load_NestedOrSurroundedInACircle_ThrowsNamingTheFile` in `CoreIT/Storage/JsonSystemFolderStoreRegionTests.cs`. Fails: regions aren't read.
+- [x] T062 [A1] RED (integration): `JsonSystemFolderStoreRegionTests.Load_WithANodeOrMiddleRegionInTwoRegions_ThrowsNamingTheFile` in `CoreIT/Storage/JsonSystemFolderStoreRegionTests.cs`. Fails: regions aren't read.
+- [x] T063 [A1] RED (integration): `JsonSystemFolderStoreRegionTests.Load_WithAMiddleOnASolidRegionOrABadSubRegion_ThrowsNamingTheFile` in `CoreIT/Storage/JsonSystemFolderStoreRegionTests.cs`. Fails: regions aren't read (a bad sub-region is hollow or has no parent).
+- [x] T064 [A1] RED (integration): `JsonSystemFolderStoreRegionTests.Load_WithTwoSubRegionsInTheSamePlace_Opens` in `CoreIT/Storage/JsonSystemFolderStoreRegionTests.cs`. Fails: regions aren't read.
+- [x] T065 [A1] GREEN: Add `Core/Storage/RegionFileDocument.cs` and `RegionFiles.cs` (layout in the flow, links by source region included); `ForRegion` on `ItemRef.cs`; read and write `regions/` in `JsonSystemFolderStore.cs` through `SystemPlaces.SystemFolder`, indented; `FormatVersion = 12`. Bad files become `SystemFolderException`.
+  - **Changed:** region connections are saved in A5 (T139), since the patterns they need don't exist until then.
+    `Save_WithARegionRemoved_DeletesItsFile` and `Load_AMisnamedFileOrABadColor_ThrowsNamingTheFile` were added.
+    Restoring checks the rules, and `SavedRegionException` says which region's file is at fault.
+- [x] T066 [A1] REFACTOR: Share level-key and link documents with package groups and other items. Re-run `CoreIT` and `CoreTests`.
 
 ## Phase 4: A2 — Add a region (request 1; flows add-region)
 
@@ -124,28 +145,35 @@ region itself.
 
 Until A13, a region write with a plan open throws `DomainRuleException` rather than changing the actual state.
 
-- [ ] T067 [A2] RED (unit): `RegionPastelPickerTests.PickFor_WithSomeUsed_PicksAnUnusedPastel` in `CoreTests/Systems/RegionPastelPickerTests.cs`. Fails: no `RegionPastelPicker`.
-- [ ] T068 [A2] RED (unit): `RegionPastelPickerTests.PickFor_WithAllUsed_PicksAnyPastel` in `CoreTests/Systems/RegionPastelPickerTests.cs`. Fails: no `RegionPastelPicker`.
-- [ ] T069 [A2] GREEN: Add `Core/Systems/RegionPastelPicker.cs`; its source of random numbers comes in through the constructor.
-- [ ] T070 [A2] REFACTOR: Re-run `CoreTests`.
-- [ ] T071 [P] [A2] RED (unit): `OpenSystemApiRegionTests.AddRegion_WithNoColor_PicksOneUnusedOnThatLevel` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no `AddRegion` on the Api.
-- [ ] T072 [A2] RED (unit): `OpenSystemApiRegionTests.AddRegion_RaisesChangedWithAnAddedSummary` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no `AddRegion` on the Api.
-- [ ] T073 [A2] RED (unit): `OpenSystemApiRegionTests.AddRegion_WithoutTheEditLock_ThrowsAndChangesNothing` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no `AddRegion` on the Api.
-- [ ] T074 [P] [A2] RED (unit): `SystemMapperTests.ToDto_MapsRegionsWithTheirLevelsAndPlacements` in `CoreTests/ApiAdapters/SystemMapperTests.cs`. Fails: `SystemDto.Regions` is always empty.
-- [ ] T075 [A2] GREEN: Add `AddRegion`, `RegionColorFor` and `RegionPastels` to `Api/IOpenSystem.cs`; `Core/ApiAdapters/OpenSystemApi.Regions.cs`; `Core/Editing/Changes/AddRegionChange.cs`; the region mapping in `SystemMapper.cs`, so `Current` has regions. Add them to `Fakes/FakeOpenSystem.Regions.cs` [NEW], and a sample to `ChangeSummaryCoverageTests`.
-- [ ] T076 [A2] REFACTOR: Re-run `CoreTests`.
-- [ ] T077 [P] [A2] RED (unit): `RegionColorFieldViewModelTests.PickingAPastel_SetsTheColor` in `DeskTests/ViewModels/RegionColorFieldViewModelTests.cs`. Fails: no `RegionColorFieldViewModel`.
-- [ ] T078 [P] [A2] RED (unit): `RegionDialogViewModelTests.ForAdd_StartsAsASolidRectangleInTheSuggestedColor` in `DeskTests/ViewModels/RegionDialogViewModelTests.cs`. Fails: no `RegionDialogViewModel`.
-- [ ] T079 [A2] RED (unit): `RegionDialogViewModelTests.Accept_WhenCoreRefuses_ShowsTheReasonAndStaysOpen` in `DeskTests/ViewModels/RegionDialogViewModelTests.cs`. Fails: no `RegionDialogViewModel`.
-- [ ] T080 [P] [A2] RED (unit): `RegionMenuTests.MapItems_HaveAddRegion_AndNotWhileReadOnly` in `DeskTests/ViewModels/RegionMenuTests.cs`. Fails: no `RegionMenu`.
-- [ ] T081 [P] [A2] RED (unit): `ToastWordingTests.TextOf_ARegionAdded_NamesIt` in `DeskTests/ViewModels/ToastWordingTests.cs`. Fails: no wording for regions.
-- [ ] T082 [A2] GREEN: Add `Desktop/ViewModels/RegionColorFieldViewModel.cs`, `RegionDialogViewModel.cs` (`ForAdd`: ID, name, description, six shapes, Hollow, color) and `RegionMenu.cs` (`MapItems`), used by `MapLevelViewModel.cs`; text in `Text/MapText.cs`, `DialogText.cs`, `ToastText.cs`.
-- [ ] T083 [A2] GREEN: Add `Desktop/Views/RegionColorField.axaml(.cs)` (pastels, `ColorSpectrum` ring, `ColorSlider` for brightness; turns Avalonia's color into `RegionColor`) and `RegionDialog.axaml(.cs)`; show it from `Dialogs/AvaloniaDialogService.cs`.
-- [ ] T084 [A2] REFACTOR: Re-run `DeskTests`.
-- [ ] T085 [A2] RED (UI): `RegionTests.AddRegionFromTheMapMenu_AsksForItsDetailsAndAddsIt` in `UiTests/RegionTests.cs`. Fails: written before the menu is wired to the canvas's right-click spot; the item isn't there.
-- [ ] T086 [A2] GREEN: Give the menu and drop spot to `RegionMenu` through `Desktop/ViewModels/MapDropSpot.cs`, measured from the region around it with `RegionGeometry.OffsetFrom` in `Desktop/Map/MapCanvas.cs`.
-- [ ] T087 [A2] REFACTOR: Re-run `UiTests`.
+- [x] T067 [A2] RED (unit): `RegionPastelPickerTests.PickFor_WithSomeUsed_PicksAnUnusedPastel` in `CoreTests/Systems/RegionPastelPickerTests.cs`. Fails: no `RegionPastelPicker`.
+- [x] T068 [A2] RED (unit): `RegionPastelPickerTests.PickFor_WithAllUsed_PicksAnyPastel` in `CoreTests/Systems/RegionPastelPickerTests.cs`. Fails: no `RegionPastelPicker`.
+- [x] T069 [A2] GREEN: Add `Core/Systems/RegionPastelPicker.cs`; its source of random numbers comes in through the constructor.
+- [x] T070 [A2] REFACTOR: Re-run `CoreTests`.
+- [x] T071 [P] [A2] RED (unit): `OpenSystemApiRegionTests.AddRegion_WithNoColor_PicksOneUnusedOnThatLevel` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no `AddRegion` on the Api.
+- [x] T072 [A2] RED (unit): `OpenSystemApiRegionTests.AddRegion_RaisesChangedWithAnAddedSummary` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no `AddRegion` on the Api.
+- [x] T073 [A2] RED (unit): `OpenSystemApiRegionTests.AddRegion_WithoutTheEditLock_ThrowsAndChangesNothing` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no `AddRegion` on the Api.
+- [x] T074 [P] [A2] RED (unit): `SystemMapperTests.ToDto_MapsRegionsWithTheirLevelsAndPlacements` in `CoreTests/ApiAdapters/SystemMapperTests.cs`. Fails: `SystemDto.Regions` is always empty.
+- [x] T075 [A2] GREEN: Add `AddRegion`, `RegionColorFor` and `RegionPastels` to `Api/IOpenSystem.cs`; `Core/ApiAdapters/OpenSystemApi.Regions.cs`; `Core/Editing/Changes/AddRegionChange.cs`; the region mapping in `SystemMapper.cs`, so `Current` has regions. Add them to `Fakes/FakeOpenSystem.Regions.cs` [NEW], and a sample to `ChangeSummaryCoverageTests`.
+  - Changed: the region mapping is in its own `Core/ApiAdapters/RegionMapper.cs`. `AddRegion` refuses while a plan is open, until A13. `surroundedById` is accepted but not used until A8.
+- [x] T076 [A2] REFACTOR: Re-run `CoreTests`.
+- [x] T077 [P] [A2] RED (unit): `RegionColorFieldViewModelTests.PickingAPastel_SetsTheColor` in `DeskTests/ViewModels/RegionColorFieldViewModelTests.cs`. Fails: no `RegionColorFieldViewModel`.
+- [x] T078 [P] [A2] RED (unit): `RegionDialogViewModelTests.ForAdd_StartsAsASolidRectangleInTheSuggestedColor` in `DeskTests/ViewModels/RegionDialogViewModelTests.cs`. Fails: no `RegionDialogViewModel`.
+- [x] T079 [A2] RED (unit): `RegionDialogViewModelTests.Accept_WhenCoreRefuses_ShowsTheReasonAndStaysOpen` in `DeskTests/ViewModels/RegionDialogViewModelTests.cs`. Fails: no `RegionDialogViewModel`.
+- [x] T080 [P] [A2] RED (unit): `RegionMenuTests.MapItems_HaveAddRegion_AndNotWhileReadOnly` in `DeskTests/ViewModels/RegionMenuTests.cs`. Fails: no `RegionMenu`.
+  - Changed: Add Region is shown but off while read-only, like the other add items.
+- [x] T080a [A2] RED (unit): `RegionMenuTests.MapItems_AfterTheMapWasBusy_TellTheMenuAddRegionIsOnAgain`. Failed: the menu item was never told the map was idle again. Fixed in `RegionMenu.cs` and `MapLevelViewModel.cs`. Added while doing T082.
+- [x] T081 [P] [A2] RED (unit): `ToastWordingTests.TextOf_ARegionAdded_NamesIt` in `DeskTests/ViewModels/ToastWordingTests.cs`. Fails: no wording for regions.
+  - **Guard test**: toasts already name any kind of item, so it passed at once.
+- [x] T082 [A2] GREEN: Add `Desktop/ViewModels/RegionColorFieldViewModel.cs`, `RegionDialogViewModel.cs` (`ForAdd`: ID, name, description, six shapes, Hollow, color) and `RegionMenu.cs` (`MapItems`), used by `MapLevelViewModel.cs`; text in `Text/MapText.cs`, `DialogText.cs`, `ToastText.cs`.
+  - Changed: `ScopeRef` on `MapLevelViewModel.cs` was added here, not in T112, since the menu needs it.
+- [x] T083 [A2] GREEN: Add `Desktop/Views/RegionColorField.axaml(.cs)` (pastels, `ColorSpectrum` ring, `ColorSlider` for brightness; turns Avalonia's color into `RegionColor`) and `RegionDialog.axaml(.cs)`; show it from `Dialogs/AvaloniaDialogService.cs`.
+- [x] T084 [A2] REFACTOR: Re-run `DeskTests`.
+- [x] T085 [A2] RED (UI): `RegionTests.AddRegionFromTheMapMenu_AsksForItsDetailsAndAddsIt` in `UiTests/RegionTests.cs`. Fails: written before the menu is wired to the canvas's right-click spot; the item isn't there.
+- [x] T086 [A2] GREEN: Give the menu and drop spot to `RegionMenu` through `Desktop/ViewModels/MapDropSpot.cs`, measured from the region around it with `RegionGeometry.OffsetFrom` in `Desktop/Map/MapCanvas.cs`.
+  - Changed: only empty space is wired, since no region is drawn yet to measure from. The rest is T117a.
+- [x] T087 [A2] REFACTOR: Re-run `UiTests`.
 - [ ] T088 [P] [A2] RED (unit): `RegionCommandsTests.Add_PrintsTheRegionWithItsPickedColor` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `region` command.
+  - **Start here. Read [handoff/handoff.md](handoff/handoff.md) first**: where the work stands and what to watch for.
 - [ ] T089 [A2] RED (unit): `RegionCommandsTests.List_AndShow_PrintEveryField` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `region` command.
 - [ ] T090 [A2] RED (unit): `RegionCommandsTests.Show_AnUnknownRegion_FailsWithRule` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `region` command.
 - [ ] T091 [P] [A2] RED (unit): `DescribeCommandTests.Describe_ListsTheRegionGroup` in `CliTests/Commands/DescribeCommandTests.cs`. Fails: no `region` command.
@@ -175,11 +203,12 @@ Until A13, a region write with a plan open throws `DomainRuleException` rather t
 - [ ] T110 [P] [A3] RED (unit): `LinkGeometryTests.LineEnds_AtARegion_MeetItsOutline` in `DeskTests/Map/LinkGeometryTests.cs`. Fails: line ends use rectangles.
 - [ ] T111 [A3] RED (unit): `LinkGeometryTests.LineEnds_BetweenTouchingLayers_RunBetweenTheirNames` in `DeskTests/Map/LinkGeometryTests.cs`. Fails: line ends use rectangles.
 - [ ] T112 [A3] GREEN: Add `IsRegion`, `RegionId` and `RegionLook` to `MapBoxViewModel.cs`; `ShowsRegions` to `CodeShowOptions.cs`; `ScopeRef` to `MapLevelViewModel.cs`; make `SystemLevelViewModel.cs` and `WorldLevelViewModel.cs` read `CodeMapFor` while regions show, and `ComponentLevelViewModel.cs` and `CodeLevelViewModel.cs` ask theirs with regions.
-- [ ] T113 [A3] GREEN: Add `Desktop/Map/RegionTones.cs`; place regions with `RegionLayout` in `BoxPlacements.cs`, using outlines in `BoxAt` and `BoxesInside`; end lines on outlines in `LinkGeometry.cs`.
+- [ ] T113 [A3] GREEN: Add `Desktop/Map/RegionTones.cs` (a very light tint for the fill, Q42); place regions with `RegionLayout` in `BoxPlacements.cs`, using outlines in `BoxAt` and `BoxesInside`; end lines on outlines in `LinkGeometry.cs`.
 - [ ] T114 [A3] REFACTOR: Re-run `DeskTests`.
 - [ ] T115 [A3] RED (UI): `RegionTests.ARegion_IsDrawnDashedWithItsNodesInside` in `UiTests/RegionTests.cs`. Fails: nothing draws regions.
 - [ ] T116 [A3] RED (UI): `RegionTests.AnOnionAndADividedRing_ClickFindsTheRightRegion` in `UiTests/RegionTests.cs`. Fails: nothing draws regions.
 - [ ] T117 [A3] GREEN: Add `Desktop/Map/MapCanvas.Regions.cs`: draw fill, dashed border and name for each outline.
+- [ ] T117a [A3] RED (UI), then GREEN: right-clicking inside a drawn region and picking Add Region nests the new one in it, at the spot measured from that region with `RegionGeometry.OffsetFrom`. Moved here from T086. Test in `UiTests/RegionTests.cs`; code in `MapDropSpot.cs`, `RegionMenu.cs`, `RegionDialogViewModel.cs` and `MapCanvas.cs`.
 - [ ] T118 [A3] REFACTOR: Re-run `UiTests`.
 - [ ] T119 [A3] RED (unit): `MapCommandsTests.Show_PrintsRegionBoxesWithTheirLook` in `CliTests/Commands/MapCommandsTests.cs`. Fails: boxes have no region.
 - [ ] T120 [A3] RED (unit): `MapCommandsTests.Show_WithScopeWorld_PrintsTheWorldView` in `CliTests/Commands/MapCommandsTests.cs`. Fails: `world` isn't a scope.

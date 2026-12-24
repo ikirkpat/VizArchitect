@@ -14,4 +14,4 @@ public sealed record PackageGroupFileDocument(
   string Name,
   string? Description,
   IReadOnlyList<string>? Packages,
-  GroupHomeFileDocument? Home = null);
+  MapLevelKeyFileDocument? Home = null);

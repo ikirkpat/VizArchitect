@@ -221,6 +221,7 @@ public class WorldLinkTests
       links,
       new[] { payments },
       Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(),
+      Array.Empty<RegionDto>(),
       CodeGrouping.Namespace);
 
     return new FakeOpenSystem(saved, folderPath, false);

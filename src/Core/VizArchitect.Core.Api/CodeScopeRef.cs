@@ -3,13 +3,20 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.Core.Api;
 
 /// <summary>
-/// Names what a code level shows the inside of: the whole system (its components), a component, or
-/// a box (a build unit, package or node).
+/// Names what a code level shows the inside of: the world (the open system and its external
+/// systems), the whole system (its components), a component, or a box (a build unit, package, region or
+/// node).
 /// </summary>
 /// <param name="ComponentId">The component, for its level; null otherwise.</param>
-/// <param name="Box">The build unit, package or node; null for a component.</param>
-public readonly record struct CodeScopeRef(ItemId? ComponentId, CodeBoxRef? Box)
+/// <param name="Box">The build unit, package, region or node; null for the other levels.</param>
+/// <param name="IsWorld">Whether it's the world level.</param>
+public readonly record struct CodeScopeRef(ItemId? ComponentId, CodeBoxRef? Box, bool IsWorld = false)
 {
+  /// <summary>
+  /// The world level, showing the open system and its external systems.
+  /// </summary>
+  public static CodeScopeRef ForWorld() => new CodeScopeRef(null, null, true);
+
   /// <summary>
   /// The level of the component with this ID.
   /// </summary>

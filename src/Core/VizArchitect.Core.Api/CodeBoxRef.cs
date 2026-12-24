@@ -3,7 +3,8 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.Core.Api;
 
 /// <summary>
-/// Names one box on a code level: a build unit or package itself, or a node inside it.
+/// Names one box on a code level: a build unit, package, region or other owner itself, or a
+/// node inside it.
 /// </summary>
 /// <param name="Owner">The build unit or package.</param>
 /// <param name="Key">The node's key, or null for the build unit or package itself.</param>

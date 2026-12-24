@@ -49,7 +49,7 @@ public static class PackageGroupFiles
       group.Name,
       group.Description,
       group.PackageNames,
-      HomeDocumentOf(group.Home));
+      group.Home is null ? null : MapLevelKeyFiles.ToDocument(group.Home));
   }
 
   /// <summary>
@@ -58,59 +58,7 @@ public static class PackageGroupFiles
   public static PackageGroup FromDocument(PackageGroupFileDocument document)
   {
     IReadOnlyList<string> names = document.Packages ?? Array.Empty<string>();
-    return new PackageGroup(ItemId.Parse(document.Id), document.Name, document.Description, names, HomeOf(document.Home));
-  }
-
-  private static GroupHomeFileDocument? HomeDocumentOf(GroupHome? home)
-  {
-    if (home is null)
-    {
-      return null;
-    }
-
-    CodeOwner? owner = home.Owner;
-    return new GroupHomeFileDocument(
-      home.ComponentId?.Value,
-      owner?.IsBuildUnit == true ? owner.ComponentId!.Value : null,
-      owner?.BuildUnitId?.Value,
-      owner?.PackageKey,
-      home.Key?.Value);
-  }
-
-  private static GroupHome? HomeOf(GroupHomeFileDocument? document)
-  {
-    if (document is null)
-    {
-      return null;
-    }
-
-    if (document.ComponentId is not null)
-    {
-      return GroupHome.ForComponent(ItemId.Parse(document.ComponentId));
-    }
-
-    CodeOwner? owner = OwnerOf(document);
-    if (owner is null)
-    {
-      return GroupHome.ForSystem();
-    }
-
-    CodeKey? key = document.CodeKey is null ? null : CodeKey.Parse(document.CodeKey);
-    return GroupHome.ForBox(owner, key);
-  }
-
-  private static CodeOwner? OwnerOf(GroupHomeFileDocument document)
-  {
-    if (document.OwnerPackage is not null)
-    {
-      return CodeOwner.ForPackage(document.OwnerPackage);
-    }
-
-    if (document.OwnerBuildUnitId is not null)
-    {
-      return CodeOwner.ForBuildUnit(ItemId.Parse(document.OwnerComponentId!), ItemId.Parse(document.OwnerBuildUnitId));
-    }
-
-    return null;
+    MapLevelKey? home = document.Home is null ? null : MapLevelKeyFiles.FromDocument(document.Home);
+    return new PackageGroup(ItemId.Parse(document.Id), document.Name, document.Description, names, home);
   }
 }

@@ -158,6 +158,9 @@ public static class MapText
   /// <summary>Shows a box's contents inside it: a box menu item.</summary>
   public const string Expand = "Expand";
 
+  /// <summary>Adds a region where the map was right-clicked: a map menu item.</summary>
+  public const string AddRegion = "Add Region…";
+
   /// <summary>The menu item that puts the selected external packages in a new package group.</summary>
   public const string GroupPackages = "Group Packages";
 

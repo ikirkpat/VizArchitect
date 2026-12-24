@@ -103,6 +103,39 @@ public sealed record PlanItemRef
   }
 
   /// <summary>
+  /// The item this owner names.
+  /// </summary>
+  public static PlanItemRef ForOwner(CodeOwner owner)
+  {
+    if (owner.IsBuildUnit)
+    {
+      return ForBuildUnit(owner.ComponentId!, owner.BuildUnitId!);
+    }
+
+    if (owner.IsComponent)
+    {
+      return ForComponent(owner.ComponentId!);
+    }
+
+    if (owner.IsPackageGroup)
+    {
+      return ForPackageGroup(owner.PackageGroupId!);
+    }
+
+    if (owner.IsExternalSystem)
+    {
+      return ForExternalSystem(owner.ExternalSystemId!);
+    }
+
+    if (owner.IsSystem)
+    {
+      return ForSystem(owner.SystemId!);
+    }
+
+    return ForPackage(owner.PackageKey!);
+  }
+
+  /// <summary>
   /// The package group with this ID.
   /// </summary>
   public static PlanItemRef ForPackageGroup(ItemId id) => new PlanItemRef(ItemKind.PackageGroup, null, id, null, null, null);

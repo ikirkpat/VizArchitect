@@ -6,7 +6,7 @@ namespace VizArchitect.Core.Storage;
 /// <summary>
 /// Points at one file in the system folder that a save writes or deletes: the system's, one
 /// component's, one build unit's, one build unit's generated code, one external system's, one
-/// external package's, one package group's, or one plan's; or the system's last refreshed time,
+/// external package's, one package group's, one region's, or one plan's; or the system's last refreshed time,
 /// which is saved with the code artifacts.
 /// </summary>
 public sealed record ItemRef
@@ -19,7 +19,8 @@ public sealed record ItemRef
     string? packageKey,
     PlanPlace? planPlace = null,
     ItemId? packageGroupId = null,
-    bool isLastRefresh = false)
+    bool isLastRefresh = false,
+    ItemId? regionId = null)
   {
     ComponentId = componentId;
     BuildUnitId = buildUnitId;
@@ -29,6 +30,7 @@ public sealed record ItemRef
     PlanPlace = planPlace;
     PackageGroupId = packageGroupId;
     IsLastRefresh = isLastRefresh;
+    RegionId = regionId;
   }
 
   /// <summary>
@@ -80,6 +82,11 @@ public sealed record ItemRef
   public static ItemRef ForPackageGroup(ItemId groupId) => new ItemRef(null, null, null, false, null, null, groupId);
 
   /// <summary>
+  /// The region with this ID (its <c>regions/&lt;id&gt;.json</c>).
+  /// </summary>
+  public static ItemRef ForRegion(ItemId regionId) => new ItemRef(null, null, null, false, null, regionId: regionId);
+
+  /// <summary>
   /// The component's ID, or the build unit's owner component's ID. Null when this points at the
   /// system, an external system or an external package.
   /// </summary>
@@ -111,6 +118,11 @@ public sealed record ItemRef
   public ItemId? PackageGroupId { get; }
 
   /// <summary>
+  /// The region's ID, or null when this doesn't point at a region.
+  /// </summary>
+  public ItemId? RegionId { get; }
+
+  /// <summary>
   /// Whether this points at a build unit's generated code rather than the build unit itself.
   /// </summary>
   public bool IsBuildUnitCode { get; }
@@ -123,7 +135,7 @@ public sealed record ItemRef
   /// <summary>
   /// Whether this points at the system's own file.
   /// </summary>
-  public bool IsSystem => ComponentId is null && ExternalSystemId is null && PackageKey is null && PlanPlace is null && PackageGroupId is null && !IsLastRefresh;
+  public bool IsSystem => ComponentId is null && ExternalSystemId is null && PackageKey is null && PlanPlace is null && PackageGroupId is null && RegionId is null && !IsLastRefresh;
 
   /// <summary>
   /// Whether this points at a build unit's own file.
@@ -144,6 +156,11 @@ public sealed record ItemRef
   /// Whether this points at a package group.
   /// </summary>
   public bool IsPackageGroup => PackageGroupId is not null;
+
+  /// <summary>
+  /// Whether this points at a region.
+  /// </summary>
+  public bool IsRegion => RegionId is not null;
 
   /// <summary>
   /// Whether this points at a plan.

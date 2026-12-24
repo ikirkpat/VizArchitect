@@ -342,6 +342,26 @@ public class SoftwareSystemTests
   }
 
   [Fact]
+  public void Restore_WithRegions_GoesThroughTheSameRules()
+  {
+    // Given
+    ItemId systemId = ItemId.Parse("shop");
+    ItemId domainId = ItemId.Parse("domain");
+    Region inner = RegionInside("orders", "Orders", domainId);
+    Region outer = RegionInside("domain", "Domain", null);
+    Region sameName = RegionInside("other", "DOMAIN", null);
+    Region lost = RegionInside("lost", "Lost", ItemId.Parse("missing"));
+
+    // When
+    SoftwareSystem system = Restored(systemId, inner, outer);
+
+    // Then
+    Assert.Equal(new[] { inner, outer }, system.Regions);
+    Assert.ThrowsAny<DomainRuleException>(() => Restored(systemId, outer, sameName));
+    Assert.ThrowsAny<DomainRuleException>(() => Restored(systemId, outer, lost));
+  }
+
+  [Fact]
   public void EditBuildUnit_ChangesItsDetails()
   {
     // Given
@@ -717,5 +737,17 @@ public class SoftwareSystemTests
     Integration link = Assert.Single(system.Integrations);
     Assert.Equal(LinkEnd.ForBuildUnit(billingId, apiId), link.Source);
     Assert.Equal(LinkEnd.ForBuildUnit(billingId, domainId), link.Target);
+  }
+
+  private static Region RegionInside(string id, string name, ItemId? parentId)
+  {
+    RegionColor pink = RegionColor.Parse("#F8BBD0");
+
+    return new Region(ItemId.Parse(id), name, pink, MapLevelKey.ForSystem()) { Shape = RegionShape.Rectangle, ParentId = parentId };
+  }
+
+  private static SoftwareSystem Restored(ItemId systemId, params Region[] regions)
+  {
+    return SoftwareSystem.Restore(systemId, "Shop", null, null, null, Array.Empty<Component>(), regions: regions);
   }
 }

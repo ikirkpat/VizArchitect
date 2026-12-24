@@ -48,7 +48,7 @@ public class BuildUnitTests
     // When
     RightClickAt(window, canvas, rightClickSpot);
     List<MenuItem> menuItems = canvas.MapMenu!.GetRealizedContainers().OfType<MenuItem>().ToList();
-    MenuItem addBuildUnit = Assert.Single(menuItems);
+    MenuItem addBuildUnit = Assert.Single(menuItems, item => Equals(item.Header, MapText.AddBuildUnit));
     addBuildUnit.Command!.Execute(addBuildUnit.CommandParameter);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();

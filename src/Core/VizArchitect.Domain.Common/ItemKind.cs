@@ -43,4 +43,10 @@ public enum ItemKind
 
   /// <summary>One external package's place in a package group, by package name.</summary>
   PackageGroupMember,
+
+  /// <summary>A part of the system's architecture, such as a layer, that holds nodes and other regions.</summary>
+  Region,
+
+  /// <summary>One node's place in a region.</summary>
+  RegionPlacement,
 }

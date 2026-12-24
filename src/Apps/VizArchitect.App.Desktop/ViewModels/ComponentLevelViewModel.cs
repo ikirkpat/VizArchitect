@@ -140,6 +140,9 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   public override CodeScopeRef? FindScope => CodeScopeRef.ForComponent(ComponentId);
 
   /// <inheritdoc />
+  public override CodeScopeRef? ScopeRef => CodeScopeRef.ForComponent(ComponentId);
+
+  /// <inheritdoc />
   /// <remarks>An open build unit folds with the code inside it, as on a code level.</remarks>
   public override bool FoldsBoxes => true;
 

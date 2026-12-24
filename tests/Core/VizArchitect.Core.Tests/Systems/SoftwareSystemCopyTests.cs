@@ -27,6 +27,23 @@ public class SoftwareSystemCopyTests
   }
 
   [Fact]
+  public void Copy_KeepsRegions()
+  {
+    // Given
+    RegionColor pink = RegionColor.Parse("#F8BBD0");
+    SoftwareSystem original = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    original.AddRegion(new Region(ItemId.Parse("domain"), "Domain", pink, MapLevelKey.ForSystem()));
+
+    // When
+    SoftwareSystem copy = original.Copy();
+    copy.AddRegion(new Region(ItemId.Parse("data"), "Data", pink, MapLevelKey.ForSystem()));
+
+    // Then
+    Assert.Equal(2, copy.Regions.Count);
+    Assert.Same(copy.Regions[0], Assert.Single(original.Regions));
+  }
+
+  [Fact]
   public void Snapshot_KeepsPlansAndIsUnchangedByLaterEdits()
   {
     // Given

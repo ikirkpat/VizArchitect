@@ -3,8 +3,8 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.Core.Api;
 
 /// <summary>
-/// Names one end of a link: a build unit, by its component's ID and its own ID, a system, by its
-/// ID, or a type or member found in code, by its owner and key.
+/// Names one end of a link: a build unit, by its component's ID and its own ID, a system or a
+/// region, by its ID, or a type or member found in code, by its owner and key.
 /// </summary>
 /// <param name="Kind">What kind of item the end is.</param>
 /// <param name="ComponentId">The ID of the component a build unit end is in; null for any other kind.</param>
@@ -32,6 +32,11 @@ public readonly record struct LinkEndRef(
   /// The external system with this ID.
   /// </summary>
   public static LinkEndRef ForExternalSystem(ItemId id) => new LinkEndRef(ItemKind.ExternalSystem, null, id, null, null);
+
+  /// <summary>
+  /// The region with this ID.
+  /// </summary>
+  public static LinkEndRef ForRegion(ItemId id) => new LinkEndRef(ItemKind.Region, null, id, null, null);
 
   /// <summary>
   /// The type or member with this key, held by this build unit or package.

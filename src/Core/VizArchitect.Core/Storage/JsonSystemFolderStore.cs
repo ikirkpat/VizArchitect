@@ -16,7 +16,7 @@ namespace VizArchitect.Core.Storage;
 /// links that start at it, one <c>code/&lt;component-id&gt;.&lt;id&gt;.json</c> per build unit whose
 /// code was generated, with one <c>flows/&lt;component-id&gt;.&lt;id&gt;/</c> folder beside it holding
 /// a file per member with a method flow, and one <c>external-packages/&lt;name&gt;@&lt;version&gt;.json</c>
-/// per external package. Files people read and review are indented; the files written from reading
+/// per external package, and one <c>regions/&lt;id&gt;.json</c> per region. Files people read and review are indented; the files written from reading
 /// code (code, flow and external package files) are compact, with empty values left out, so they
 /// stay small enough to share.
 /// </summary>
@@ -33,7 +33,7 @@ namespace VizArchitect.Core.Storage;
 public sealed class JsonSystemFolderStore : ISystemFolderStore
 {
   /// <summary>The version of the folder's file format this store writes.</summary>
-  public const int FormatVersion = 11;
+  public const int FormatVersion = 12;
 
   /// <summary>
   /// The file at the top of a code artifacts folder kept apart from the system folder, holding its
@@ -114,6 +114,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
   private const char PackageScopeFileSeparator = '+';
   private const string PlansFolderName = PlanPlace.PlansFolderName;
   private const string PackageGroupsFolderName = "package-groups";
+  private const string RegionsFolderName = "regions";
 
   // The folders code artifacts are kept in, in the system folder or a folder apart.
   private static readonly string[] CodeArtifactKindFolderNames =
@@ -340,6 +341,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     List<ExternalSystem> externalSystems = savedExternalSystems.Select(saved => saved.ExternalSystem).ToList();
     List<Plan> plans = await LoadPlans(folderPath);
     List<PackageGroup> packageGroups = await LoadPackageGroups(artifactsFolder);
+    List<Region> regions = await LoadRegions(folderPath);
     DateTimeOffset? lastRefreshedAt = await LastRefreshedAtIn(places, systemDocument);
     CodeArtifactsStorage storage = systemDocument.CodeArtifacts ?? CodeArtifactsStorage.SystemFiles;
 
@@ -357,7 +359,13 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
         externalPackages,
         plans,
         packageGroups,
-        storage);
+        storage,
+        regions);
+    }
+    catch (SavedRegionException exception)
+    {
+      string fileName = exception.RegionId.Value + ItemFileExtension;
+      throw new SystemFolderException($"{fileName} has a bad region: {exception.Message}", exception);
     }
     catch (DomainRuleException exception)
     {
@@ -449,6 +457,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     Directory.CreateDirectory(Path.Combine(folderPath, ComponentsFolderName));
     Directory.CreateDirectory(Path.Combine(folderPath, BuildUnitsFolderName));
     Directory.CreateDirectory(Path.Combine(folderPath, ExternalSystemsFolderName));
+    Directory.CreateDirectory(Path.Combine(folderPath, RegionsFolderName));
     Directory.CreateDirectory(Path.Combine(folderPath, PlansFolderName));
 
     string artifactsFolder = places.ArtifactsFolder;
@@ -1006,6 +1015,35 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     return groups.OrderBy(group => group.Id.Value, StringComparer.Ordinal).ToList();
   }
 
+  // Reads every region file. A file named after another region is refused, so a region that breaks a
+  // rule can be named by its file.
+  private static async Task<List<Region>> LoadRegions(string folderPath)
+  {
+    List<Region> regions = new List<Region>();
+    string regionsFolder = Path.Combine(folderPath, RegionsFolderName);
+    if (!Directory.Exists(regionsFolder))
+    {
+      return regions;
+    }
+
+    string searchPattern = "*" + ItemFileExtension;
+    foreach (string filePath in Directory.EnumerateFiles(regionsFolder, searchPattern))
+    {
+      RegionFileDocument document = await ReadDocument<RegionFileDocument>(filePath);
+      Region region = RegionOf(document, filePath);
+      string fileName = Path.GetFileName(filePath);
+      string expectedFileName = region.Id.Value + ItemFileExtension;
+      if (fileName != expectedFileName)
+      {
+        throw new SystemFolderException($"{fileName} holds the region \"{region.Id}\", so it should be named {expectedFileName}.");
+      }
+
+      regions.Add(region);
+    }
+
+    return regions.OrderBy(region => region.Id.Value, StringComparer.Ordinal).ToList();
+  }
+
   private static async Task<List<SavedExternalSystem>> LoadExternalSystems(string folderPath, ItemId systemId)
   {
     List<SavedExternalSystem> saved = new List<SavedExternalSystem>();
@@ -1171,6 +1209,18 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     }
   }
 
+  private static Region RegionOf(RegionFileDocument document, string filePath)
+  {
+    try
+    {
+      return RegionFiles.FromDocument(document);
+    }
+    catch (DomainRuleException exception)
+    {
+      throw new SystemFolderException($"{Path.GetFileName(filePath)} has a bad region: {exception.Message}", exception);
+    }
+  }
+
   private static ItemId ParseId(string text, string filePath)
   {
     try
@@ -1230,6 +1280,12 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     {
       string codeFileName = BuildUnitFileName(item.ComponentId!, item.BuildUnitId!);
       return Path.Combine(artifactsFolder, CodeFolderName, codeFileName);
+    }
+
+    if (item.IsRegion)
+    {
+      string regionFileName = item.RegionId!.Value + ItemFileExtension;
+      return Path.Combine(folderPath, RegionsFolderName, regionFileName);
     }
 
     if (item.IsExternalSystem)
@@ -1380,6 +1436,12 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     {
       ExternalPackage package = system.ExternalPackages.Single(candidate => candidate.Key == item.PackageKey);
       return JsonSerializer.Serialize(CodeFiles.ToDocument(package), CompactJsonOptions);
+    }
+
+    if (item.IsRegion)
+    {
+      Region region = system.Regions.Single(candidate => candidate.Id == item.RegionId);
+      return JsonSerializer.Serialize(RegionFiles.ToDocument(region), JsonOptions);
     }
 
     if (item.IsExternalSystem)

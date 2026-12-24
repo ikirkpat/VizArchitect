@@ -80,6 +80,9 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   public override string EmptyHint => MapText.EmptyWorldHint;
 
   /// <inheritdoc />
+  public override CodeScopeRef? ScopeRef => CodeScopeRef.ForWorld();
+
+  /// <inheritdoc />
   public override int Depth => 0;
 
   /// <inheritdoc />

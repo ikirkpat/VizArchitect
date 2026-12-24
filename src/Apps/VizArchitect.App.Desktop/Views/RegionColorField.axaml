@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:VizArchitect.Domain.Common"
+             xmlns:text="using:VizArchitect.App.Desktop.Text"
+             xmlns:views="using:VizArchitect.App.Desktop.Views"
+             xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
+             x:Class="VizArchitect.App.Desktop.Views.RegionColorField"
+             x:DataType="vm:RegionColorFieldViewModel">
+  <StackPanel Spacing="8">
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <TextBlock VerticalAlignment="Center" Text="{x:Static text:DialogText.ColorLabel}" />
+      <Border Width="32"
+              Height="16"
+              CornerRadius="3"
+              VerticalAlignment="Center"
+              Background="{Binding Color, Converter={x:Static views:RegionColorBrushConverter.Instance}}" />
+    </StackPanel>
+    <ItemsControl x:Name="PastelList" ItemsSource="{Binding Pastels}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="common:RegionColor">
+          <Button Width="26"
+                  Height="26"
+                  Margin="0,0,6,6"
+                  Padding="3"
+                  ToolTip.Tip="{Binding Value}"
+                  Command="{Binding $parent[ItemsControl].((vm:RegionColorFieldViewModel)DataContext).PickCommand}"
+                  CommandParameter="{Binding}">
+            <Border Width="18"
+                    Height="18"
+                    CornerRadius="3"
+                    Background="{Binding Converter={x:Static views:RegionColorBrushConverter.Instance}}" />
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <ColorSpectrum x:Name="Ring"
+                   Width="160"
+                   Height="160"
+                   HorizontalAlignment="Center"
+                   Components="HueSaturation"
+                   Shape="Ring"
+                   ColorChanged="OnColorChanged" />
+    <TextBlock Text="{x:Static text:DialogText.BrightnessLabel}" />
+    <ColorSlider x:Name="Brightness"
+                 ColorComponent="Component3"
+                 ColorModel="Hsva"
+                 HsvColor="{Binding #Ring.HsvColor, Mode=TwoWay}" />
+  </StackPanel>
+</UserControl>

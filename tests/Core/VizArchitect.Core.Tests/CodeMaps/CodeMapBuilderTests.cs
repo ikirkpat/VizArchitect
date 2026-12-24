@@ -1727,7 +1727,7 @@ public class CodeMapBuilderTests
     }
 
     system.SetExternalPackages(packages);
-    system.AddPackageGroup(ItemId.Parse("logging"), "Logging", null, names, GroupHome.ForComponent(OrdersId));
+    system.AddPackageGroup(ItemId.Parse("logging"), "Logging", null, names, MapLevelKey.ForComponent(OrdersId));
     return system;
   }
 }

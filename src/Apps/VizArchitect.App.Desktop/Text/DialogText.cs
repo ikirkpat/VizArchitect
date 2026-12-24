@@ -200,6 +200,39 @@ public static class DialogText
   /// <summary>The title of the dialog that edits a package group.</summary>
   public const string EditPackageGroupTitle = "Edit package group";
 
+  /// <summary>The title of the dialog that adds a region.</summary>
+  public const string AddRegionTitle = "Add region";
+
+  /// <summary>The label of a region's shapes.</summary>
+  public const string ShapeLabel = "Shape";
+
+  /// <summary>A region's rectangle shape.</summary>
+  public const string RectangleShape = "Rectangle";
+
+  /// <summary>A region's circle shape.</summary>
+  public const string CircleShape = "Circle";
+
+  /// <summary>A region's oval shape.</summary>
+  public const string OvalShape = "Oval";
+
+  /// <summary>A region's triangle shape.</summary>
+  public const string TriangleShape = "Triangle";
+
+  /// <summary>A region's hexagon shape.</summary>
+  public const string HexagonShape = "Hexagon";
+
+  /// <summary>A region's octagon shape.</summary>
+  public const string OctagonShape = "Octagon";
+
+  /// <summary>The check box that gives a region an empty middle.</summary>
+  public const string Hollow = "Hollow";
+
+  /// <summary>The label of a region's color.</summary>
+  public const string ColorLabel = "Color";
+
+  /// <summary>The label of the slider that makes a region's color brighter or darker.</summary>
+  public const string BrightnessLabel = "Brightness";
+
   /// <summary>The title of the dialog that renames a package group.</summary>
   public const string RenamePackageGroupTitle = "Rename package group";
 

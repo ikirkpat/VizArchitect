@@ -14,7 +14,7 @@ public class SoftwareSystemPackageGroupTests
   {
     // Given
     SoftwareSystem system = SystemWithPackages("Serilog", "NLog");
-    GroupHome home = GroupHome.ForComponent(ItemId.Parse("orders"));
+    MapLevelKey home = MapLevelKey.ForComponent(ItemId.Parse("orders"));
 
     // When
     system.AddPackageGroup(LoggingId, "Logging", "Writes logs", new[] { "Serilog", "NLog" }, home);
@@ -97,7 +97,7 @@ public class SoftwareSystemPackageGroupTests
     // Given
     SoftwareSystem system = SystemWithPackages("Serilog");
     system.AddPackageGroup(LoggingId, "Logging", null, new[] { "Serilog" }, null);
-    GroupHome home = GroupHome.ForComponent(ItemId.Parse("orders"));
+    MapLevelKey home = MapLevelKey.ForComponent(ItemId.Parse("orders"));
 
     // When
     system.MovePackagesToGroup(new[] { "Serilog" }, null, home);
@@ -179,9 +179,9 @@ public class SoftwareSystemPackageGroupTests
     ItemId apiId = ItemId.Parse("api");
     system.AddComponent(ordersId, "Orders", null);
     system.AddBuildUnit(ordersId, apiId, "Orders API", null, null);
-    system.AddPackageGroup(LoggingId, "Logging", null, new[] { "Serilog" }, GroupHome.ForComponent(ordersId));
+    system.AddPackageGroup(LoggingId, "Logging", null, new[] { "Serilog" }, MapLevelKey.ForComponent(ordersId));
     CodeOwner apiOwner = CodeOwner.ForBuildUnit(ordersId, apiId);
-    system.AddPackageGroup(DataId, "Data", null, new[] { "Dapper" }, GroupHome.ForBox(apiOwner, null));
+    system.AddPackageGroup(DataId, "Data", null, new[] { "Dapper" }, MapLevelKey.ForBox(apiOwner, null));
     ItemId salesId = ItemId.Parse("sales");
     ItemId webId = ItemId.Parse("web");
 
@@ -190,8 +190,8 @@ public class SoftwareSystemPackageGroupTests
     system.EditComponent(ordersId, salesId, "Sales", null);
 
     // Then
-    Assert.Equal(GroupHome.ForComponent(salesId), system.PackageGroups[0].Home);
-    Assert.Equal(GroupHome.ForBox(CodeOwner.ForBuildUnit(salesId, webId), null), system.PackageGroups[1].Home);
+    Assert.Equal(MapLevelKey.ForComponent(salesId), system.PackageGroups[0].Home);
+    Assert.Equal(MapLevelKey.ForBox(CodeOwner.ForBuildUnit(salesId, webId), null), system.PackageGroups[1].Home);
   }
 
   [Fact]
@@ -206,13 +206,13 @@ public class SoftwareSystemPackageGroupTests
     system.AddComponent(billingId, "Billing", null);
     system.AddBuildUnit(ordersId, apiId, "Orders API", null, null);
     CodeOwner apiOwner = CodeOwner.ForBuildUnit(ordersId, apiId);
-    system.AddPackageGroup(DataId, "Data", null, new[] { "Dapper" }, GroupHome.ForBox(apiOwner, null));
+    system.AddPackageGroup(DataId, "Data", null, new[] { "Dapper" }, MapLevelKey.ForBox(apiOwner, null));
 
     // When
     system.MoveBuildUnit(ordersId, apiId, billingId);
 
     // Then
-    GroupHome expected = GroupHome.ForBox(CodeOwner.ForBuildUnit(billingId, apiId), null);
+    MapLevelKey expected = MapLevelKey.ForBox(CodeOwner.ForBuildUnit(billingId, apiId), null);
     Assert.Equal(expected, system.PackageGroups[0].Home);
   }
 

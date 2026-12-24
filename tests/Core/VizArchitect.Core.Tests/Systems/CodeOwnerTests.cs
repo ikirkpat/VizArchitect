@@ -21,4 +21,22 @@ public class CodeOwnerTests
     Assert.False(owner.IsBuildUnit);
     Assert.Null(owner.PackageKey);
   }
+
+  [Fact]
+  public void ForRegion_IsARegionAndNothingElse()
+  {
+    // Given
+    ItemId domainId = ItemId.Parse("domain");
+
+    // When
+    CodeOwner owner = CodeOwner.ForRegion(domainId);
+
+    // Then
+    Assert.True(owner.IsRegion);
+    Assert.Equal(domainId, owner.RegionId);
+    Assert.False(owner.IsPackageGroup);
+    Assert.False(owner.IsComponent);
+    Assert.False(owner.IsBuildUnit);
+    Assert.Null(owner.PackageKey);
+  }
 }

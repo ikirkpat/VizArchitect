@@ -89,6 +89,7 @@ public class ChangeSummaryCoverageTests
         system.AddPackageGroup(ItemId.Parse("logging"), "Logging", null, new[] { "Serilog" }, null);
         return new RemovePackageGroupChange(ItemId.Parse("logging"));
       },
+      system => new AddRegionChange(SampleRegion("core", "Core")),
       system => new RemoveItemsChange(new[] { VizArchitect.Core.Planning.PlanItemRef.ForComponent(system.Components[0].Id) }),
       system => new GenerateCodeChange(Array.Empty<PlannedBuildUnit>(), Array.Empty<ReadOutcome>(), Array.Empty<ExternalPackage>(), clock.Now),
       system => new StartPlanChange(ItemId.Parse("later"), "Later", null, Array.Empty<string>(), clock),
@@ -102,6 +103,11 @@ public class ChangeSummaryCoverageTests
         return new RevertPlanItemChange(PlanPlace.InPlansFolderFor(PlanId), PlanItemRef.ForComponent(ItemId.Parse("shipping")), clock);
       },
     };
+  }
+
+  private static Region SampleRegion(string id, string name)
+  {
+    return new Region(ItemId.Parse(id), name, RegionColor.Parse("#F8BBD0"), MapLevelKey.ForSystem()) { Shape = RegionShape.Circle };
   }
 
   private static SoftwareSystem SampleSystem()

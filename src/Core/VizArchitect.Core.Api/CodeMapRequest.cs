@@ -30,6 +30,7 @@ namespace VizArchitect.Core.Api;
 /// the answer names them in <see cref="CodeMapDto.OpenedDiffs"/>, and the boxes on the call stack
 /// from its starting boxes in <see cref="CodeMapDto.CallStack"/>. Needs an open plan.
 /// </param>
+/// <param name="ShowsRegions">Whether the level shows its regions, with the nodes placed in them inside.</param>
 public sealed record CodeMapRequest(
   CodeScopeRef Scope,
   IReadOnlyCollection<CodeBoxRef> Expanded,
@@ -39,4 +40,5 @@ public sealed record CodeMapRequest(
   IReadOnlyCollection<CodeBoxRef>? Collapsed = null,
   bool DiffsOnly = false,
   CodeGrouping Grouping = CodeGrouping.Namespace,
-  DiffOpeningRequest? OpenDiffs = null);
+  DiffOpeningRequest? OpenDiffs = null,
+  bool ShowsRegions = false);

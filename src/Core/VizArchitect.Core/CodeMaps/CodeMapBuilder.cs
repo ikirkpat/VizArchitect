@@ -134,22 +134,7 @@ public sealed class CodeMapBuilder
       return PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(kind), owner, key);
     }
 
-    if (owner.IsBuildUnit)
-    {
-      return PlanItemRef.ForBuildUnit(owner.ComponentId!, owner.BuildUnitId!);
-    }
-
-    if (owner.IsComponent)
-    {
-      return PlanItemRef.ForComponent(owner.ComponentId!);
-    }
-
-    if (owner.IsPackageGroup)
-    {
-      return PlanItemRef.ForPackageGroup(owner.PackageGroupId!);
-    }
-
-    return PlanItemRef.ForPackage(owner.PackageKey!);
+    return PlanItemRef.ForOwner(owner);
   }
 
   private CodeMap BuildBoxLevel(CodeBoxKey scopeBox)
@@ -526,7 +511,7 @@ public sealed class CodeMapBuilder
     return system.PackageGroups.Where(group => group.PackageNames.Count == 0 && IsHomeScope(group.Home));
   }
 
-  private bool IsHomeScope(GroupHome? home)
+  private bool IsHomeScope(MapLevelKey? home)
   {
     if (home is null)
     {

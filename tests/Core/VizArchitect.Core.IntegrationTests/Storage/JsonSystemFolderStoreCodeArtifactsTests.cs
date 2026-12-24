@@ -98,7 +98,7 @@ public class JsonSystemFolderStoreCodeArtifactsTests
   }
 
   [Fact]
-  public async Task Save_WritesCodeArtifactsAndFormatVersion11IntoTheSystemFile()
+  public async Task Save_WritesCodeArtifactsAndTheFormatVersionIntoTheSystemFile()
   {
     // Given
     using TempFolder systemFolder = new TempFolder();
@@ -112,7 +112,7 @@ public class JsonSystemFolderStoreCodeArtifactsTests
 
     // Then
     using JsonDocument systemFile = JsonDocument.Parse(File.ReadAllText(systemFolder.PathOf(SystemFileName)));
-    Assert.Equal(11, systemFile.RootElement.GetProperty("formatVersion").GetInt32());
+    Assert.Equal(JsonSystemFolderStore.FormatVersion, systemFile.RootElement.GetProperty("formatVersion").GetInt32());
     Assert.Equal("machine", systemFile.RootElement.GetProperty("codeArtifacts").GetString());
   }
 
@@ -402,7 +402,7 @@ public class JsonSystemFolderStoreCodeArtifactsTests
     system.SetBuildUnitCode(OrdersId, ApiId, code);
 
     system.SetExternalPackages(new[] { Serilog });
-    GroupHome home = GroupHome.ForBox(Api, CodeKey.Parse("N:Orders"));
+    MapLevelKey home = MapLevelKey.ForBox(Api, CodeKey.Parse("N:Orders"));
     system.AddPackageGroup(LoggingId, "Logging", null, new[] { "Serilog" }, home);
     return system;
   }

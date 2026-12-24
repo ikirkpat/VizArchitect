@@ -102,7 +102,7 @@ public class ComponentLevelViewModelTests
   }
 
   [Fact]
-  public void MapMenuItems_AreOnlyAddBuildUnit()
+  public void MapMenuItems_AreAddBuildUnitAndAddRegion()
   {
     // Given
     FakeOpenSystem openSystem = NewOpenSystemWithOrders();
@@ -111,8 +111,7 @@ public class ComponentLevelViewModelTests
     ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, new ScriptedDialogService(), NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
 
     // Then
-    MapMenuItemViewModel item = Assert.Single(level.MapMenuItems);
-    Assert.Equal(MapText.AddBuildUnit, item.Header);
+    Assert.Equal(new[] { MapText.AddBuildUnit, MapText.AddRegion }, level.MapMenuItems.Select(item => item.Header));
   }
 
   [Fact]

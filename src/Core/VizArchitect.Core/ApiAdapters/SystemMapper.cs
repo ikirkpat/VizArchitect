@@ -72,6 +72,7 @@ public static class SystemMapper
       externalSystems,
       externalPackages,
       packageGroups,
+      RegionMapper.ToDtos(system),
       startingGrouping,
       status,
       diffMarks,
@@ -132,6 +133,8 @@ public static class SystemMapper
         return LinkEnd.ForSystem(end.Id!);
       case ItemKind.ExternalSystem:
         return LinkEnd.ForExternalSystem(end.Id!);
+      case ItemKind.Region:
+        return LinkEnd.ForRegion(end.Id!);
       case ItemKind.Type:
       case ItemKind.Member:
         return CodeEndOf(end);
@@ -160,30 +163,73 @@ public static class SystemMapper
       return CodeOwner.ForPackageGroup(groupId);
     }
 
+    if (owner.RegionId is ItemId regionId)
+    {
+      return CodeOwner.ForRegion(regionId);
+    }
+
+    if (owner.ExternalSystemId is ItemId externalSystemId)
+    {
+      return CodeOwner.ForExternalSystem(externalSystemId);
+    }
+
+    if (owner.SystemId is ItemId systemId)
+    {
+      return CodeOwner.ForSystem(systemId);
+    }
+
     return CodeOwner.ForPackage(owner.PackageKey!);
   }
 
   /// <summary>
-  /// The home level a map scope names, for a package group; null for no scope.
+  /// The home level a map scope names, for a package group or region; null for no scope.
   /// </summary>
-  public static GroupHome? ToHome(CodeScopeRef? scope)
+  public static MapLevelKey? ToHome(CodeScopeRef? scope) => scope is CodeScopeRef shown ? ToLevel(shown) : null;
+
+  /// <summary>
+  /// The map level a scope names, in Core's terms.
+  /// </summary>
+  public static MapLevelKey ToLevel(CodeScopeRef scope)
   {
-    if (scope is not CodeScopeRef shown)
+    if (scope.IsWorld)
     {
-      return null;
+      return MapLevelKey.ForWorld();
     }
 
-    if (shown.ComponentId is ItemId componentId)
+    if (scope.ComponentId is ItemId componentId)
     {
-      return GroupHome.ForComponent(componentId);
+      return MapLevelKey.ForComponent(componentId);
     }
 
-    if (shown.Box is CodeBoxRef box)
+    if (scope.Box is CodeBoxRef box)
     {
-      return GroupHome.ForBox(ToDomain(box.Owner), box.Key);
+      return MapLevelKey.ForBox(ToDomain(box.Owner), box.Key);
     }
 
-    return GroupHome.ForSystem();
+    return MapLevelKey.ForSystem();
+  }
+
+  /// <summary>
+  /// A map level, as the Api names it.
+  /// </summary>
+  public static CodeScopeRef ToScope(MapLevelKey level)
+  {
+    if (level.IsWorld)
+    {
+      return CodeScopeRef.ForWorld();
+    }
+
+    if (level.ComponentId is not null)
+    {
+      return CodeScopeRef.ForComponent(level.ComponentId);
+    }
+
+    if (level.Owner is not null)
+    {
+      return CodeScopeRef.ForBox(new CodeBoxRef(ToRef(level.Owner), level.Key));
+    }
+
+    return CodeScopeRef.ForSystem();
   }
 
   /// <summary>
@@ -204,6 +250,21 @@ public static class SystemMapper
     if (owner.IsPackageGroup)
     {
       return CodeOwnerRef.ForPackageGroup(owner.PackageGroupId!);
+    }
+
+    if (owner.IsRegion)
+    {
+      return CodeOwnerRef.ForRegion(owner.RegionId!);
+    }
+
+    if (owner.IsExternalSystem)
+    {
+      return CodeOwnerRef.ForExternalSystem(owner.ExternalSystemId!);
+    }
+
+    if (owner.IsSystem)
+    {
+      return CodeOwnerRef.ForSystem(owner.SystemId!);
     }
 
     return CodeOwnerRef.ForPackage(owner.PackageKey!);

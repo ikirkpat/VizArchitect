@@ -79,6 +79,7 @@ public static class SampleSystem
       Array.Empty<IntegrationDto>(),
       new[] { payments },
       Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(),
+      Array.Empty<RegionDto>(),
       CodeGrouping.Namespace);
 
     return new FakeOpenSystem(system, CliRun.DefaultWorkingFolder, false);

@@ -46,7 +46,7 @@ public class MapMenuTests
     ContextMenu menu = canvas.MapMenu!;
     bool isMenuOpen = menu.IsOpen;
     List<MenuItem> menuItems = menu.GetRealizedContainers().OfType<MenuItem>().ToList();
-    MenuItem addComponent = Assert.Single(menuItems);
+    MenuItem addComponent = Assert.Single(menuItems, item => Equals(item.Header, MapText.AddComponent));
     addComponent.Command!.Execute(addComponent.CommandParameter);
     Dispatcher.UIThread.RunJobs();
 
@@ -124,7 +124,7 @@ public class MapMenuTests
   }
 
   [AvaloniaFact]
-  public void RightClickOnACodeLevelsEmptySpace_OpensNoMenu()
+  public void RightClickOnACodeLevelsEmptySpace_OffersOnlyAddRegion()
   {
     // Given
     ScriptedDialogService dialogs = new ScriptedDialogService();
@@ -140,7 +140,9 @@ public class MapMenuTests
     RightClickAt(window, canvas, emptySpace);
 
     // Then
-    Assert.False(canvas.MapMenu!.IsOpen);
+    Assert.True(canvas.MapMenu!.IsOpen);
+    MenuItem item = Assert.Single(canvas.MapMenu.GetRealizedContainers().OfType<MenuItem>());
+    Assert.Equal(MapText.AddRegion, item.Header);
   }
 
   [AvaloniaFact]

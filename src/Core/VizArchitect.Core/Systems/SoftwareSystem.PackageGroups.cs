@@ -40,7 +40,7 @@ public sealed partial class SoftwareSystem
     string name,
     string? description,
     IReadOnlyList<string> packageNames,
-    GroupHome? home)
+    MapLevelKey? home)
   {
     RequirePackageGroupIsUnique(null, id, name);
     RequireGroupablePackages(packageNames);
@@ -105,7 +105,7 @@ public sealed partial class SoftwareSystem
   /// <exception cref="DomainRuleException">
   /// There's no group with the ID, or no external package has one of the names.
   /// </exception>
-  public void MovePackagesToGroup(IReadOnlyList<string> packageNames, ItemId? groupId, GroupHome? home)
+  public void MovePackagesToGroup(IReadOnlyList<string> packageNames, ItemId? groupId, MapLevelKey? home)
   {
     int? index = groupId is null ? null : IndexOfPackageGroup(groupId);
     RequirePackagesExist(packageNames);
@@ -161,7 +161,7 @@ public sealed partial class SoftwareSystem
     for (int index = 0; index < packageGroups.Count; index++)
     {
       PackageGroup group = packageGroups[index];
-      GroupHome? moved = MovedHome(group.Home, newOwnerOf, newComponentIdOf);
+      MapLevelKey? moved = MovedHome(group.Home, newOwnerOf, newComponentIdOf);
       if (moved != group.Home)
       {
         packageGroups[index] = new PackageGroup(group.Id, group.Name, group.Description, group.PackageNames, moved);
@@ -169,16 +169,16 @@ public sealed partial class SoftwareSystem
     }
   }
 
-  private static GroupHome? MovedHome(GroupHome? home, Func<CodeOwner, CodeOwner> newOwnerOf, Func<ItemId, ItemId> newComponentIdOf)
+  private static MapLevelKey? MovedHome(MapLevelKey? home, Func<CodeOwner, CodeOwner> newOwnerOf, Func<ItemId, ItemId> newComponentIdOf)
   {
     if (home?.Owner is not null)
     {
-      return GroupHome.ForBox(newOwnerOf(home.Owner), home.Key);
+      return MapLevelKey.ForBox(newOwnerOf(home.Owner), home.Key);
     }
 
     if (home?.ComponentId is not null)
     {
-      return GroupHome.ForComponent(newComponentIdOf(home.ComponentId));
+      return MapLevelKey.ForComponent(newComponentIdOf(home.ComponentId));
     }
 
     return home;
@@ -223,25 +223,8 @@ public sealed partial class SoftwareSystem
   // A group's ID and name tell it apart from every other group.
   private void RequirePackageGroupIsUnique(ItemId? ownId, ItemId id, string name)
   {
-    ItemName.RequireValid(name);
-
-    foreach (PackageGroup other in packageGroups)
-    {
-      if (other.Id == ownId)
-      {
-        continue;
-      }
-
-      if (other.Id == id)
-      {
-        throw new DomainRuleException(string.Format(GroupIdTakenFormat, id));
-      }
-
-      if (ItemName.IsSame(other.Name, name))
-      {
-        throw new DomainRuleException(string.Format(GroupNameTakenFormat, other.Name));
-      }
-    }
+    IEnumerable<(ItemId Id, string Name)> others = packageGroups.Where(group => group.Id != ownId).Select(group => (group.Id, group.Name));
+    RequireIsUnique(others, id, name, GroupIdTakenFormat, GroupNameTakenFormat);
   }
 
   // At least one name, and each one an external package's.
@@ -289,7 +272,7 @@ public sealed partial class SoftwareSystem
   }
 
   // A name is in at most one group, so joining one leaves the old one. The old group stays.
-  private void TakePackagesOutOfGroups(IEnumerable<string> packageNames, GroupHome? home)
+  private void TakePackagesOutOfGroups(IEnumerable<string> packageNames, MapLevelKey? home)
   {
     List<string> leaving = packageNames.ToList();
     for (int index = 0; index < packageGroups.Count; index++)

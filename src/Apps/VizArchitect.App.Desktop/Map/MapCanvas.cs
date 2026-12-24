@@ -531,6 +531,7 @@ public sealed partial class MapCanvas : Control
       return;
     }
 
+    Level.MenuSpot = new MapDropSpot(pressedAt.X, pressedAt.Y);
     if (OpenIfItShowsAnything(MapMenu, Level.MapMenuItems))
     {
       current.Placements.PlaceNextNewAt(pressedAt);

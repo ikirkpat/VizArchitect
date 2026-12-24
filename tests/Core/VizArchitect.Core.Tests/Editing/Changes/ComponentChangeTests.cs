@@ -72,7 +72,7 @@ public class ComponentChangeTests
     ItemId loggingId = ItemId.Parse("logging");
     system.AddComponent(oldId, "Orders", null);
     system.SetExternalPackages(new[] { new ExternalPackage("Serilog", "3.1.0", false, Array.Empty<CodeNode>()) });
-    system.AddPackageGroup(loggingId, "Logging", null, new[] { "Serilog" }, GroupHome.ForComponent(oldId));
+    system.AddPackageGroup(loggingId, "Logging", null, new[] { "Serilog" }, MapLevelKey.ForComponent(oldId));
     EditComponentChange change = new EditComponentChange(oldId, newId, "Sales", null);
 
     // When

@@ -60,6 +60,9 @@ public partial class SystemLevelViewModel : MapLevelViewModel
   public override string EmptyHint => MapText.EmptySystemHint;
 
   /// <inheritdoc />
+  public override CodeScopeRef? ScopeRef => CodeScopeRef.ForSystem();
+
+  /// <inheritdoc />
   public override int Depth => 1;
 
   /// <inheritdoc />

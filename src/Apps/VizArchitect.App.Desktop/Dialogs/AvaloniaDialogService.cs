@@ -206,6 +206,11 @@ public sealed class AvaloniaDialogService : IDialogService
       return new BuildUnitDialog(buildUnitDialog);
     }
 
+    if (dialogViewModel is RegionDialogViewModel regionDialog)
+    {
+      return new RegionDialog(regionDialog);
+    }
+
     if (dialogViewModel is SystemDetailsDialogViewModel systemDetailsDialog)
     {
       return new SystemDetailsDialog(systemDetailsDialog);

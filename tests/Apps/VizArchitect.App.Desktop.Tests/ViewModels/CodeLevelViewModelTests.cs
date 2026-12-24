@@ -138,7 +138,7 @@ public class CodeLevelViewModelTests
   }
 
   [Fact]
-  public void MapMenu_IsEmpty_NoAddRenameRemove()
+  public void MapMenu_IsOnlyAddRegion_NoAddRenameRemove()
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
@@ -149,7 +149,7 @@ public class CodeLevelViewModelTests
     level.Selection.Replace(level.Boxes[0]);
 
     // Then
-    Assert.Empty(level.MapMenuItems);
+    Assert.Equal(MapText.AddRegion, Assert.Single(level.MapMenuItems).Header);
     Assert.Equal(new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.Expand, MapText.Hide, MapText.HideEverythingElse, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom }, level.BoxMenuItems.Select(item => item.Header));
     Assert.False(level.RemoveSelectedCommand.CanExecute(null));
   }
@@ -169,7 +169,7 @@ public class CodeLevelViewModelTests
   }
 
   [Fact]
-  public void HasMenuItems_IsFalseForTheEmptyMapMenu()
+  public void HasMenuItems_IsFalseForAnEmptyMenu()
   {
     // Given
     FakeOpenSystem openSystem = OpenSystemWithApi(hasCode: true);
@@ -177,11 +177,11 @@ public class CodeLevelViewModelTests
     CodeLevelViewModel level = NewLevel(openSystem, ApiScope);
 
     // When
-    bool hasMapMenuItems = level.HasMenuItems(level.MapMenuItems);
+    bool hasNoItems = level.HasMenuItems(Array.Empty<MapMenuItemViewModel>());
     bool hasBoxMenuItems = level.HasMenuItems(level.BoxMenuItems);
 
     // Then
-    Assert.False(hasMapMenuItems);
+    Assert.False(hasNoItems);
     Assert.True(hasBoxMenuItems);
   }
 

@@ -260,8 +260,9 @@ classDiagram
   region's contents sit around its center, so `RegionLayout` places them. Boxes inside a node in a
   region still use `NestedBoxLayout`.
 - **A saved region keeps its spot**, and the automatic layout puts everything else around it.
-- **`RegionTones`** lightens the fill and darkens the border until the border and name stand out enough
-  against the fill (a contrast of 4.5 to 1), so even near-white or near-black picks stay readable.
+- **`RegionTones`** draws only a hint of the picked color behind the region, and darkens the border
+  until it and the name stand out enough against that (a contrast of 4.5 to 1), so even near-white or
+  near-black picks stay readable.
 - **A circle** is as wide as the larger of its saved width and height. An oval uses both.
 - **Onions (`OnionLayout`).** Layers are sized from the inside out. An inner layer's outer edge is the next
   one's inner edge, in the inner one's shape and angle. If a band gets too thin for what's in it, its outer
@@ -270,15 +271,22 @@ classDiagram
   - A hidden layer leaves a gap. The level still passes it to the canvas, which keeps its room but doesn't
     draw it.
   - A collapsed hollow region is a thin band with its name.
-- **Sub-regions (`RegionSlicer`).** The region is cut from its center, in order, starting at the top and
-  going clockwise.
-  - A share is a part of the region's **area**, so equal shares look equal in a long rectangle too.
-  - Each gets the larger of its share and what it needs. If they don't fit, sub-regions with room to spare
-    give it up first. If that's not enough, the region grows.
-  - Needs are measured with a circle around each box, which doesn't change as the region turns. So
-    turning never makes a slice jump in size, though boxes stay upright.
+- **Sub-regions (`RegionSlicer`).** A solid rectangle is cut into smaller rectangles, left to
+  right, with a new line after every three. Free space comes after the last one, on a line of its own when
+  the last line is full. Dragging the border between two lines resizes every sub-region in both. Any other region is cut from its center, starting at the top
+  and going clockwise.
+  - A share is a part of the region's **area**, so equal shares look equal in any shape.
+  - Sub-regions without a share, and the free space, take what they need. The ones with a share split the
+    rest by their shares. If a share is then too small for what's in it, the region grows. So shares always
+    keep their proportions.
+  - In a slice or a band, room is measured with a circle around each box, which doesn't change as the
+    region turns. So turning never makes a slice jump in size, though boxes stay upright.
   - Along a band, boxes sit in rows that follow the curve. In a slice, they start at the wide end.
-  - Free nested regions and placed nodes go in the free space. The region grows if they need more.
+  - Free nested regions, placed nodes and the divided region's own name go in the free space. The region
+    grows if they need more.
+- **Solid regions pack tightly until they're turned.** Then room is measured with circles, so the region
+  gets bigger once, when turning starts.
+- **An empty middle** with no saved size is 40% as wide as its region.
 - **Outlines, not rectangles.** `BoxPlacements.BoxAt`, `BoxesInside` and the ends of lines use a region's
   outline, so a click in a middle or on a neighboring slice finds the right region. A line between two
   layers that touch runs between their names.

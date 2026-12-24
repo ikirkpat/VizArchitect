@@ -20,6 +20,23 @@ public class SystemMapperTests
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
 
   [Fact]
+  public void ToRef_ARegionOrSystemOwner_NamesItAndComesBackTheSame()
+  {
+    // Given
+    ItemId id = ItemId.Parse("domain");
+    CodeOwner[] owners = { CodeOwner.ForRegion(id), CodeOwner.ForExternalSystem(id), CodeOwner.ForSystem(id) };
+
+    // When
+    List<CodeOwnerRef> refs = owners.Select(SystemMapper.ToRef).ToList();
+
+    // Then
+    Assert.Equal(new[] { CodeOwnerRef.ForRegion(id), CodeOwnerRef.ForExternalSystem(id), CodeOwnerRef.ForSystem(id) }, refs);
+    Assert.Equal(owners, refs.Select(SystemMapper.ToDomain));
+    Assert.Equal(LinkEnd.ForRegion(id), SystemMapper.ToDomain(LinkEndRef.ForRegion(id)));
+    Assert.Equal(MapLevelKey.ForWorld(), SystemMapper.ToHome(CodeScopeRef.ForWorld()));
+  }
+
+  [Fact]
   public void ToDto_GivesStartingGrouping()
   {
     // Given
@@ -162,6 +179,50 @@ public class SystemMapperTests
     Assert.All(dto.Components, component => Assert.Null(component.PlanStatus));
     Assert.All(dto.Components.SelectMany(component => component.BuildUnits), buildUnit => Assert.Null(buildUnit.PlanStatus));
     Assert.Null(Assert.Single(dto.Integrations).PlanStatus);
+  }
+
+  [Fact]
+  public void ToDto_MapsRegionsWithTheirLevelsAndPlacements()
+  {
+    // Given
+    ItemId systemId = ItemId.Parse("shop");
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId ringId = ItemId.Parse("ring");
+    ItemId coreId = ItemId.Parse("core");
+    RegionColor pink = RegionColor.Parse("#F8BBD0");
+    MapLevelKey level = MapLevelKey.ForComponent(ordersId);
+    Component orders = new Component(ordersId, "Orders", null, systemId, Array.Empty<BuildUnit>());
+    CodeOwner missingUnit = CodeOwner.ForBuildUnit(ordersId, ItemId.Parse("api"));
+    CodeKey missingKey = CodeKey.Parse("T:Gone");
+    Region outside = new Region(ItemId.Parse("outside"), "Outside", pink, level) { Shape = RegionShape.Rectangle };
+    Region ring = new Region(ringId, "Ring", pink, level)
+    {
+      Shape = RegionShape.Octagon,
+      IsHollow = true,
+      ParentId = outside.Id,
+      MiddleRegionId = coreId,
+      Nodes = new[] { PlacedNode.ForComponent(ordersId), PlacedNode.ForCode(missingUnit, missingKey) },
+      Arrangements = new[] { new RegionArrangement(level) { Center = new RegionSpot(5, 6), MiddleSize = new RegionSize(70, 80) } },
+    };
+    Region core = new Region(coreId, "Core", pink, level) { Shape = RegionShape.Circle };
+    SoftwareSystem system = SoftwareSystem.Restore(systemId, "Shop", null, null, null, new[] { orders }, regions: new[] { outside, ring, core });
+
+    // When
+    SystemDto dto = SystemMapper.ToDto(system, NoMarks, NoLanguages);
+
+    // Then
+    RegionDto ringDto = dto.Regions[1];
+    Assert.Equal((ringId, "Ring", RegionShape.Octagon, true, false, pink), (ringDto.Id, ringDto.Name, ringDto.Shape, ringDto.IsHollow, ringDto.IsSubRegion, ringDto.Color));
+    Assert.Equal((outside.Id, coreId), (ringDto.ParentId, ringDto.MiddleRegionId));
+    Assert.Equal((outside.Id, ringId), (dto.Regions[2].ParentId, dto.Regions[2].SurroundedById));
+
+    CodeBoxRef ordersBox = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(ordersId));
+    CodeBoxRef missingBox = CodeBoxRef.ForNode(CodeOwnerRef.ForBuildUnit(ordersId, ItemId.Parse("api")), missingKey);
+    Assert.Equal(new PlacementDto(ordersBox, "Orders", "«component»", ringId, "Ring", true), ringDto.Placements[0]);
+    Assert.Equal(new PlacementDto(missingBox, "T:Gone", "", ringId, "Ring", false), ringDto.Placements[1]);
+
+    RegionArrangementDto arrangement = new RegionArrangementDto(X: 5, Y: 6, MiddleWidth: 70, MiddleHeight: 80);
+    Assert.Equal(new RegionPlacementOnLevelDto(CodeScopeRef.ForComponent(ordersId), arrangement, null), Assert.Single(ringDto.Levels));
   }
 
   [Fact]

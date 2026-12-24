@@ -61,4 +61,31 @@ public enum ChangeAction
 
   /// <summary>The open system was saved.</summary>
   Saved,
+
+  /// <summary>Items were put in a region.</summary>
+  PlacedInRegion,
+
+  /// <summary>Items were taken out of their regions.</summary>
+  TakenOutOfRegion,
+
+  /// <summary>A region was put in a hollow region's middle.</summary>
+  PutInMiddle,
+
+  /// <summary>A region was taken out of a hollow region's middle.</summary>
+  TakenOutOfMiddle,
+
+  /// <summary>A nested region was fitted to the region around it.</summary>
+  MadeSubRegion,
+
+  /// <summary>A sub-region was given a new place among the others.</summary>
+  Reordered,
+
+  /// <summary>A region was divided equally between its sub-regions.</summary>
+  SharedEqually,
+
+  /// <summary>Regions were moved, resized or turned on a level.</summary>
+  Arranged,
+
+  /// <summary>A level's regions went back to where the automatic layout puts them.</summary>
+  LayoutReset,
 }

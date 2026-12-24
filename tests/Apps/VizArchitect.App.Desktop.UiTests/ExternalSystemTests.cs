@@ -44,7 +44,7 @@ public class ExternalSystemTests
 
     // When
     RightClickAt(window, canvas, rightClickSpot);
-    MenuItem addExternalSystem = Assert.Single(canvas.MapMenu!.GetRealizedContainers().OfType<MenuItem>());
+    MenuItem addExternalSystem = canvas.MapMenu!.GetRealizedContainers().OfType<MenuItem>().Single(item => Equals(item.Header, MapText.AddExternalSystem));
     addExternalSystem.Command!.Execute(addExternalSystem.CommandParameter);
     Dispatcher.UIThread.RunJobs();
     window.UpdateLayout();
@@ -161,6 +161,7 @@ public class ExternalSystemTests
       links,
       new[] { payments },
       Array.Empty<ExternalPackageDto>(), Array.Empty<PackageGroupDto>(),
+      Array.Empty<RegionDto>(),
       CodeGrouping.Namespace);
 
     return new FakeOpenSystem(saved, folderPath, false);

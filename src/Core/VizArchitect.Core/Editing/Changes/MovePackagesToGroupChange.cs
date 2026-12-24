@@ -12,7 +12,7 @@ public sealed class MovePackagesToGroupChange : ISystemChange
 {
   private readonly IReadOnlyList<string> packageNames;
   private readonly ItemId? groupId;
-  private readonly GroupHome? home;
+  private readonly MapLevelKey? home;
   private IReadOnlyList<ItemRef> filesToWrite = Array.Empty<ItemRef>();
 
   /// <summary>
@@ -21,7 +21,7 @@ public sealed class MovePackagesToGroupChange : ISystemChange
   /// <param name="packageNames">The names of the packages to move.</param>
   /// <param name="groupId">The group to put them in; null to take them out of their groups.</param>
   /// <param name="home">The map level the move is made on; null when it's made off the map.</param>
-  public MovePackagesToGroupChange(IReadOnlyList<string> packageNames, ItemId? groupId, GroupHome? home)
+  public MovePackagesToGroupChange(IReadOnlyList<string> packageNames, ItemId? groupId, MapLevelKey? home)
   {
     this.packageNames = packageNames;
     this.groupId = groupId;

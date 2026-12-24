@@ -107,7 +107,7 @@ public class JsonSystemFolderStoreTests
     // Then
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("orders-api.vas")));
     JsonElement root = json.RootElement;
-    Assert.Equal(11, root.GetProperty("formatVersion").GetInt32());
+    Assert.Equal(JsonSystemFolderStore.FormatVersion, root.GetProperty("formatVersion").GetInt32());
     Assert.Equal("orders-api", root.GetProperty("id").GetString());
     Assert.Equal("Orders API", root.GetProperty("name").GetString());
     Assert.Equal("Takes orders", root.GetProperty("description").GetString());
@@ -1169,7 +1169,7 @@ public class JsonSystemFolderStoreTests
   }
 
   [Fact]
-  public async Task Save_WritesFormatVersion11()
+  public async Task Save_WritesFormatVersion12()
   {
     // Given
     using TempFolder temp = new TempFolder();
@@ -1181,7 +1181,7 @@ public class JsonSystemFolderStoreTests
 
     // Then
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("shop.vas")));
-    Assert.Equal(11, json.RootElement.GetProperty("formatVersion").GetInt32());
+    Assert.Equal(12, json.RootElement.GetProperty("formatVersion").GetInt32());
   }
 
   [Fact]
@@ -1364,7 +1364,7 @@ public class JsonSystemFolderStoreTests
     ExternalPackage nlog = new ExternalPackage("NLog", "5.2.0", false, Array.Empty<CodeNode>());
     system.SetExternalPackages(new[] { serilog, nlog });
     ItemId loggingId = ItemId.Parse("logging");
-    GroupHome home = GroupHome.ForBox(CodeOwner.ForBuildUnit(OrdersId, ApiId), CodeKey.Parse("N:Shop"));
+    MapLevelKey home = MapLevelKey.ForBox(CodeOwner.ForBuildUnit(OrdersId, ApiId), CodeKey.Parse("N:Shop"));
     system.AddPackageGroup(loggingId, "Logging", "Log writers", new[] { "Serilog", "NLog" }, home);
     List<ItemRef> files = AllFilesOf(system);
     files.Add(ItemRef.ForExternalPackage(serilog.Key));
@@ -1385,7 +1385,7 @@ public class JsonSystemFolderStoreTests
     Assert.Equal(new[] { "Serilog", "NLog" }, group.PackageNames);
     Assert.Equal(home, group.Home);
     using JsonDocument json = JsonDocument.Parse(File.ReadAllText(temp.PathOf("shop.vas")));
-    Assert.Equal(11, json.RootElement.GetProperty("formatVersion").GetInt32());
+    Assert.Equal(JsonSystemFolderStore.FormatVersion, json.RootElement.GetProperty("formatVersion").GetInt32());
   }
 
   [Fact]
