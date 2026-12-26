@@ -70,6 +70,29 @@ public class PlanShowChangeTreeTests
   }
 
   [Fact]
+  public async Task Show_ListsRegionsAndNodesInThem()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutInWithAPlan(sessions);
+    PlanChangeDto core = Change(PlanItemRef.ForRegionPlacement(CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(SampleSystem.CoreId))), "Core", "«component»", PlanStatus.New, null);
+    PlanChangeDto cart = Change(PlanItemRef.ForRegionPlacement(Cart), "Cart", "«class»", PlanStatus.New, null);
+    PlanChangeDto domain = Change(PlanItemRef.ForRegion(ItemId.Parse("domain")), "Domain", "«region»", PlanStatus.Modified, null, core, cart);
+    openSystem.PlanChanges = new[] { domain };
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("plan", "show", "add-payments");
+
+    // Then
+    JsonElement region = Assert.Single(answer.Result.GetProperty("changes").EnumerateArray());
+    Assert.Equal("region:domain", region.GetProperty("item").GetString());
+    Assert.Equal(
+      new[] { "node-in-region:component:core", "node-in-region:node:build-unit:core/data#T:Shop.Cart" },
+      region.GetProperty("children").EnumerateArray().Select(node => node.GetProperty("item").GetString()));
+  }
+
+  [Fact]
   public async Task Show_AFlaggedChange_HasPlanProblem()
   {
     // Given

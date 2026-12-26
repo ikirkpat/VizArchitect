@@ -9,10 +9,11 @@ namespace VizArchitect.Core.Editing.Changes;
 /// contents (or its "code not found" reason, keeping what it had), replaces the "source reference"
 /// links found in its code, and merges the external packages read, dropping any nothing uses any
 /// more and dropping those packages from their package groups (removing a group that leaves empty).
+/// Nodes that are gone from the code leave their regions, which stay.
 /// A Refresh All also records when the whole system was refreshed. Reading is slow and
 /// happens before this change is made; applying it only uses what was read. The next save writes
 /// each read build unit's code and own file, the added build units' files, the packages' files and,
-/// after a Refresh All, the system's file, and the files of the groups it changed, and deletes the
+/// after a Refresh All, the system's file, and the files of the groups and regions it changed, and deletes the
 /// files of packages dropped and of groups removed.
 /// </summary>
 public sealed class GenerateCodeChange : ISystemChange
@@ -62,6 +63,7 @@ public sealed class GenerateCodeChange : ISystemChange
     filesToWrite = new List<ItemRef>();
     filesToDelete = new List<ItemRef>();
 
+    PlacesInUse regionPlacesBefore = system.PlacesRegionsUse();
     AddPlannedBuildUnits(system);
     List<ReadOutcome> applied = outcomes.Where(outcome => HasBuildUnit(system, outcome)).ToList();
     foreach (ReadOutcome outcome in applied)
@@ -74,6 +76,7 @@ public sealed class GenerateCodeChange : ISystemChange
     Summary = ChangeSummary.ForMany(action, ItemKind.BuildUnit, names);
 
     MergePackages(system);
+    PruneRegions(system, regionPlacesBefore);
     if (isRefreshAll)
     {
       system.SetLastRefreshedAt(generatedAt);
@@ -127,6 +130,13 @@ public sealed class GenerateCodeChange : ISystemChange
     system.PrunePackageGroups();
     filesToWrite.AddRange(PackageGroupFiles.OfGroupsThatChanged(before, system.PackageGroups));
     filesToDelete.AddRange(PackageGroupFiles.OfGroupsRemoved(before, system.PackageGroups));
+  }
+
+  private void PruneRegions(SoftwareSystem system, PlacesInUse placesBefore)
+  {
+    List<Region> before = system.Regions.ToList();
+    system.PruneRegionPlacements(placesBefore);
+    filesToWrite.AddRange(RegionFiles.OfRegionsThatChanged(before, system.Regions));
   }
 
   private static string NameOf(SoftwareSystem system, ReadOutcome outcome)

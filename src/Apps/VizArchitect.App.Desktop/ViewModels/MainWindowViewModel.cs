@@ -207,13 +207,18 @@ public partial class MainWindowViewModel : ObservableObject
   /// </summary>
   public void NoteActivated() => Session.NoteActivated(this);
 
-  // Resetting moves back every box the user placed by hand, so it asks first.
+  // Resetting moves back every box the user placed by hand, so it asks first. The regions shown are
+  // reset too, which changes the system, unless it can't be changed now.
   [RelayCommand(CanExecute = nameof(HasOpenSystem))]
   private async Task ResetLayout()
   {
+    MapLevelViewModel level = Map!.Level;
+    bool shouldResetRegions = IsShowingRegions && level.CanResetRegions();
+    string question = shouldResetRegions ? DialogText.ResetLayoutWithRegionsQuestion : DialogText.ResetLayoutQuestion;
+
     bool isConfirmed = await dialogs.Confirm(
       DialogText.ResetLayoutTitle,
-      DialogText.ResetLayoutQuestion,
+      question,
       DialogText.ResetLayoutConfirm);
 
     if (!isConfirmed)
@@ -221,7 +226,12 @@ public partial class MainWindowViewModel : ObservableObject
       return;
     }
 
-    Map!.Level.RequestResetLayout();
+    if (shouldResetRegions)
+    {
+      await level.ResetRegions();
+    }
+
+    level.RequestResetLayout();
   }
 
   // View → Group Code by Folder switches this window's grouping: screen state only, never saved, so
@@ -256,7 +266,7 @@ public partial class MainWindowViewModel : ObservableObject
     IOpenSystem openSystem = Map!.OpenSystem;
     CodeScopeRef? scope = Map.Level.FindScope;
     CodeGrouping grouping = Map.Grouping;
-    FindDialogViewModel dialog = new FindDialogViewModel(openSystem, scope, grouping);
+    FindDialogViewModel dialog = new FindDialogViewModel(openSystem, scope, grouping, IsShowingRegions);
     bool isPicked = await dialogs.ShowDialog(dialog);
     if (!isPicked || dialog.Picked is null)
     {

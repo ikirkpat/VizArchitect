@@ -34,24 +34,60 @@ public static class OnionLayout
     return outlines;
   }
 
+  // Grows it until everything fits. When a layer can't say how much it has to grow, each jump is twice the last
+  // one, and then it's shrunk back to the smallest step that fits. That tries far fewer sizes than going up a
+  // step at a time, which matters while a region is dragged.
   private static RegionOutline SizeLayer(OnionLayer layer, double rotation, RegionOutline? inner)
   {
     Size size = layer.StartingSize ?? SmallestAround(layer, rotation, inner);
     RegionOutline outline = OutlineOf(layer, size, rotation, inner);
-    for (int step = 0; step < MostGrowthSteps; step++)
+    Size tooSmall = size;
+    int jump = 0;
+    int stepsGrown = 0;
+    double growth = GrowthOf(layer, outline);
+    while (growth > 1 && stepsGrown < MostGrowthSteps)
     {
-      double growth = outline.HasBandOf(layer.BandWidth) ? layer.GrowthFor(outline) : GrowthStep;
-      if (growth <= 1)
-      {
-        break;
-      }
-
-      size *= Math.Max(growth, GrowthStep);
+      tooSmall = size;
+      jump = growth > GrowthStep ? 1 : Math.Max(1, 2 * jump);
+      stepsGrown += jump;
+      size *= growth > GrowthStep ? growth : GrowthOver(jump);
       outline = OutlineOf(layer, size, rotation, inner);
+      growth = GrowthOf(layer, outline);
     }
 
-    return outline;
+    return SmallestBetween(tooSmall, jump, outline, smaller => OutlineOf(layer, smaller, rotation, inner), layer);
   }
+
+  // The outline the fewest steps up from a size that's too small. The last one tried is a whole jump up.
+  private static RegionOutline SmallestBetween(Size tooSmall, int jump, RegionOutline fitting, Func<Size, RegionOutline> outlineOf, OnionLayer layer)
+  {
+    RegionOutline smallest = fitting;
+    int low = 0;
+    int high = jump;
+    while (high - low > 1)
+    {
+      int middle = (low + high) / 2;
+      RegionOutline outline = outlineOf(tooSmall * GrowthOver(middle));
+      if (GrowthOf(layer, outline) > 1)
+      {
+        low = middle;
+      }
+      else
+      {
+        high = middle;
+        smallest = outline;
+      }
+    }
+
+    return smallest;
+  }
+
+  private static double GrowthOf(OnionLayer layer, RegionOutline outline)
+  {
+    return outline.HasBandOf(layer.BandWidth) ? layer.GrowthFor(outline) : GrowthStep;
+  }
+
+  private static double GrowthOver(int steps) => Math.Pow(GrowthStep, steps);
 
   // The smallest size that leaves room for the band.
   private static Size SmallestAround(OnionLayer layer, double rotation, RegionOutline? inner)

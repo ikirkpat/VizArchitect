@@ -11,9 +11,13 @@ namespace VizArchitect.App.Desktop.Map;
 public sealed class RegionOutline
 {
   private const double FullTurn = 360;
-  private const double QuarterTurn = 90;
   private const double HalfTurn = 180;
   private const int RoundCorners = 96;
+
+  // How far off a slice's cuts may be, in degrees and as a part of the whole area.
+  private const double AngleTolerance = RegionGeometry.Tolerance / 10;
+  private const double AreaTolerance = 0.0000001;
+
   private const double OctagonCorner = 0.41421356;
 
   // Each shape's corners, clockwise, filling the square from (-1, -1) to (1, 1).
@@ -39,6 +43,10 @@ public sealed class RegionOutline
 
   private readonly ConvexPolygon outer;
   private readonly ConvexPolygon? middle;
+
+  // The directions of a slice's two cuts, from its center.
+  private readonly Vector startCut;
+  private readonly Vector endCut;
   private RegionOutline? inMiddle;
   private double middleTurn;
 
@@ -51,6 +59,8 @@ public sealed class RegionOutline
     this.middle = middle;
     Start = start;
     Sweep = sweep;
+    startCut = (Vector)ConvexPolygon.SpotToward(start, 1);
+    endCut = (Vector)ConvexPolygon.SpotToward(start + sweep, 1);
   }
 
   /// <summary>The shape; for a slice, the shape it's cut from.</summary>
@@ -213,7 +223,11 @@ public sealed class RegionOutline
   /// <summary>Whether all of a circle on the map is in it.</summary>
   public bool Holds(LayoutCircle circle)
   {
-    return DepthAt(circle.Center) >= circle.Radius - RegionGeometry.Tolerance;
+    double least = circle.Radius - RegionGeometry.Tolerance;
+    Point local = SpotWithin(circle.Center);
+    bool isBetweenCuts = IsWhole || DepthBetweenCuts(local) >= least;
+
+    return isBetweenCuts && outer.DepthOf(local) >= least && (middle is null || IsOutside(middle, local, least));
   }
 
   /// <summary>How far inside its nearest border a map spot is; less than 0 outside it.</summary>
@@ -302,6 +316,12 @@ public sealed class RegionOutline
   /// <summary>The spot at an angle that's this far inside its outer edge, on the map.</summary>
   public Point SpotAtDepth(double angle, double depth) => ToMap(outer.SpotAtDepth(angle, depth));
 
+  /// <summary>The spots at some angles that are this far inside its outer edge, on the map.</summary>
+  public IReadOnlyList<Point> SpotsAtDepth(IReadOnlyList<double> angles, double depth)
+  {
+    return outer.SpotsAtDepth(angles, depth).Select(ToMap).ToList();
+  }
+
   /// <summary>How much of its area lies between its start and the direction of a map spot, clockwise.</summary>
   public double AreaBefore(Point spot)
   {
@@ -387,25 +407,31 @@ public sealed class RegionOutline
     return depth;
   }
 
+  // Whether a spot is at least this far outside a shape. It's at least as far as it's past any one side's line,
+  // which nearly always settles it without the exact distance.
+  private static bool IsOutside(ConvexPolygon polygon, Point local, double least)
+  {
+    double pastSide = -polygon.DepthOf(local);
+
+    return pastSide >= least || (pastSide > 0 && polygon.DistanceTo(local) >= least);
+  }
+
   // How far a spot is from the two cuts of a slice; less than 0 when it isn't between them.
   private double DepthBetweenCuts(Point local)
   {
-    double fromStart = ConvexPolygon.AngleOf(local) - Start;
-    if (fromStart < 0)
-    {
-      fromStart += FullTurn;
-    }
+    Vector spot = (Vector)local;
+    double pastStart = Vector.Cross(startCut, spot);
+    double beforeEnd = Vector.Cross(spot, endCut);
+    bool isBetween = Sweep <= HalfTurn ? pastStart >= 0 && beforeEnd >= 0 : pastStart >= 0 || beforeEnd >= 0;
+    double nearestCut = Math.Min(DistanceToCut(startCut, spot), DistanceToCut(endCut, spot));
 
-    double toEnd = Sweep - fromStart;
-    double distance = ((Vector)local).Length;
-    double nearestCut = Math.Min(DistanceToCut(distance, fromStart), DistanceToCut(distance, Math.Abs(toEnd)));
-
-    return toEnd >= 0 ? nearestCut : -nearestCut;
+    return isBetween ? nearestCut : -nearestCut;
   }
 
-  private static double DistanceToCut(double distance, double angle)
+  // A cut starts at the center, so that's the nearest spot on it to everything behind it.
+  private static double DistanceToCut(Vector cut, Vector spot)
   {
-    return angle < QuarterTurn ? distance * Math.Sin(angle * Math.PI / HalfTurn) : distance;
+    return Vector.Dot(cut, spot) > 0 ? Math.Abs(Vector.Cross(cut, spot)) : spot.Length;
   }
 
   private double AreaUpTo(double angle)
@@ -415,23 +441,39 @@ public sealed class RegionOutline
     return outer.AreaUpTo(angle) - middleArea;
   }
 
-  // The angle where this much area has gone by since the start, found by halving.
+  // The angle where this much area has gone by since the start. Each guess is where a straight line between the
+  // areas at both ends puts it, and halfway when that's slow. The area grows nearly evenly, so a few guesses do.
   private double AngleAfter(double area)
   {
-    double target = AreaUpTo(Start) + area;
+    double startArea = AreaUpTo(Start);
     double low = Start;
     double high = Start + Sweep;
-    while (high - low > RegionGeometry.Tolerance / 10)
+    double shortAtLow = area;
+    double overAtHigh = AreaUpTo(high) - startArea - area;
+    bool isHalving = false;
+    while (high - low > AngleTolerance && overAtHigh > 0)
     {
-      double half = (low + high) / 2;
-      if (AreaUpTo(half) < target)
+      double part = isHalving ? 0.5 : shortAtLow / (shortAtLow + overAtHigh);
+      double guess = low + ((high - low) * part);
+      double over = AreaUpTo(guess) - startArea - area;
+      double widthBefore = high - low;
+      if (Math.Abs(over) <= outer.Area * AreaTolerance)
       {
-        low = half;
+        return guess;
+      }
+
+      if (over < 0)
+      {
+        low = guess;
+        shortAtLow = -over;
       }
       else
       {
-        high = half;
+        high = guess;
+        overAtHigh = over;
       }
+
+      isHalving = !isHalving && high - low > widthBefore / 2;
     }
 
     return high;

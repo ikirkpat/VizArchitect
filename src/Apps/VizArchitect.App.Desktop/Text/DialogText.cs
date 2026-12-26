@@ -356,6 +356,10 @@ public static class DialogText
   /// <summary>The Reset Layout question.</summary>
   public const string ResetLayoutQuestion = "Lay out every box on this level again? Boxes you moved will move back.";
 
+  /// <summary>The Reset Layout question when the level's regions are reset too.</summary>
+  public const string ResetLayoutWithRegionsQuestion =
+    "Lay out every box and region on this level again? Boxes you moved will move back, and regions will lose the position, rotation and size they have here. Resetting the regions is an unsaved change.";
+
   /// <summary>Confirms resetting the layout.</summary>
   public const string ResetLayoutConfirm = "Reset";
 

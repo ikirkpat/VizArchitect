@@ -3,7 +3,7 @@
 A map tab is one view of the open [System](../map/system.md) inside a
 [Map Window](map-window.md), shown on the window's tab bar like a tab in a web browser. Each tab is
 scoped into a single node (a box the architect can open, such as a component, a build unit, a
-type or a member's method flow) or the world view, and is named after it. It keeps its own
+type, a region or a member's method flow) or the world view, and is named after it. It keeps its own
 back/forward history, selection, pan and zoom. An architect opens tabs, switches between them,
 reorders them, closes them and moves them between windows. Tabs last only while the system is
 open; they're never saved.
@@ -37,6 +37,8 @@ open; they're never saved.
   window's View choices.
 - When the node a tab shows stops existing, the tab moves to the nearest level above it that still
   exists.
+- A tab showing a region moves to the nearest level above it when its window's Architectural Shape View is
+  turned off.
 
 **In code:**
 
@@ -59,8 +61,9 @@ open; they're never saved.
 - **is part of** [Map Window](map-window.md) — one of its ordered row of tabs; it can move to another
   window
 - **shows** [System](../map/system.md) — one node of the open system, or the world view
+- **shows** [Region](../map/region.md) — when it's opened
 
-**Sources:** [Request 024](../../../specs/024-multiple-windows-tabs/request.md),
+**Sources:** [Request 033](../../../specs/033-architectural-shape-regions/request.md), [Request 024](../../../specs/024-multiple-windows-tabs/request.md),
 `src/Apps/VizArchitect.App.Desktop/ViewModels/MapTabViewModel.cs`,
 `src/Apps/VizArchitect.App.Desktop/ViewModels/MapTabsViewModel.cs`,
 `src/Apps/VizArchitect.App.Desktop/ViewModels/MapNavigator.cs`,

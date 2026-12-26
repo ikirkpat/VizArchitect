@@ -49,6 +49,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private bool isShown = true;
   private bool isOutOfDate;
   private int reloadNumber;
+  private Task latestReload = Task.CompletedTask;
   private readonly CommentMenu commentMenu;
   private readonly RegionMenu regionMenu;
   private readonly RegionMoves regionMoves;
@@ -124,6 +125,12 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// One box per item on this level.
   /// </summary>
   public ObservableCollection<MapBoxViewModel> Boxes { get; } = new ObservableCollection<MapBoxViewModel>();
+
+  /// <summary>
+  /// The level's hidden onion layers that aren't in a region. They aren't drawn, but their room stays
+  /// empty.
+  /// </summary>
+  public IReadOnlyList<MapBoxViewModel> HiddenLayers { get; private set; } = Array.Empty<MapBoxViewModel>();
 
   /// <summary>
   /// One line per link between the items on this level.
@@ -242,7 +249,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
       MapBoxViewModel? box = Selection.SingleBox;
       if (box?.IsRegion == true)
       {
-        return WithRevert(WithOpenAndExpand(regionMenu.RegionItems()), box);
+        IReadOnlyList<MapMenuItemViewModel> regionItems = WithRevert(WithOpenAndExpand(regionMenu.RegionItems()), box);
+        return commentMenu.WithSelectionItem(regionItems);
       }
 
       IReadOnlyList<MapMenuItemViewModel> items = WithRegionItems(WithShowConnectedNodes(LevelBoxMenuItems, box));
@@ -265,14 +273,13 @@ public abstract partial class MapLevelViewModel : ObservableObject
       }
 
       MapLineViewModel? line = Selection.SingleLine;
-      bool isRegionConnection = IsRegionConnectionSelected();
-      IReadOnlyList<MapMenuItemViewModel> items = isRegionConnection ? RegionConnectionMenuItems() : LevelLineMenuItems;
+      IReadOnlyList<MapMenuItemViewModel> items = IsRegionConnectionSelected() ? RegionConnectionMenuItems() : LevelLineMenuItems;
       if (IsChangedByOpenPlan(line?.PlanLook) && line?.Link is not null)
       {
         items = items.Append(new MapMenuItemViewModel(MapText.RevertChange, RevertSelectedLineChangeCommand)).ToList();
       }
 
-      if (isRegionConnection || (line is not null && TargetOf(line) is null))
+      if (line is not null && TargetOf(line) is null)
       {
         return items;
       }
@@ -1426,13 +1433,14 @@ public abstract partial class MapLevelViewModel : ObservableObject
     List<ItemIdChange> idChanges = pendingIdChanges.ToList();
     pendingIdChanges.Clear();
     isOutOfDate = false;
-    _ = ReloadThenReadComments(idChanges);
+    latestReload = Activity.Run(() => ReloadAsync(idChanges));
+    _ = ReadCommentsAfter(latestReload);
   }
 
   // The comments are read once the level's boxes and lines are in, to be matched to them.
-  private async Task ReloadThenReadComments(IReadOnlyList<ItemIdChange> idChanges)
+  private async Task ReadCommentsAfter(Task reload)
   {
-    await Activity.Run(() => ReloadAsync(idChanges));
+    await reload;
     await Comments.Reload();
   }
 
@@ -1712,6 +1720,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
     HashSet<string> viewHiddenKeys = diffsOnlyHiddenKeys.Union(removedHiddenKeys).ToHashSet();
     HashSet<string> hiddenKeys = HiddenKeysNow(viewHiddenKeys);
     offScreenKeys = OffScreenKeysOf(allBoxes, hiddenKeys);
+    HiddenLayers = MapBoxViewModel.HiddenLayersOf(allBoxes, hiddenKeys);
 
     Boxes.Clear();
     foreach (MapBoxViewModel box in allBoxes.Where(candidate => !hiddenKeys.Contains(candidate.Key)))
@@ -1967,6 +1976,34 @@ public abstract partial class MapLevelViewModel : ObservableObject
     }
 
     return await regionMoves.Write(() => OpenSystem.ArrangeRegions(level, places));
+  }
+
+  /// <summary>
+  /// Whether <see cref="ResetRegions"/> has anything to do now: the system can be changed, and a region
+  /// is arranged on this level.
+  /// </summary>
+  public bool CanResetRegions()
+  {
+    return CanEdit()
+      && ScopeRef is CodeScopeRef level
+      && OpenSystem.Current.Regions.Any(region => region.Levels.Any(saved => saved.Level == level));
+  }
+
+  /// <summary>
+  /// Clears how regions are arranged on this level, as one change, and waits until the level shows
+  /// them that way. Does nothing when <see cref="CanResetRegions"/> says there's nothing to do; a
+  /// refusal is shown as an error.
+  /// </summary>
+  public async Task ResetRegions()
+  {
+    if (!CanResetRegions())
+    {
+      return;
+    }
+
+    CodeScopeRef level = ScopeRef!.Value;
+    await regionMoves.Write(() => OpenSystem.ResetRegions(level, null));
+    await latestReload;
   }
 
   private ItemId? RegionIdOf(string? key) => AllBoxes.FirstOrDefault(box => box.Key == key)?.RegionId;

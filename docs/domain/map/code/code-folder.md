@@ -21,6 +21,8 @@ other code folders and code files. Code folders are shown when the user groups t
 - Code folders are shown only in a map window grouped by folder (View → Group Code by Folder, a
   toggle each window keeps for itself and never saves). Switching grouping changes only how the
   code is shown, not what's in the build unit.
+- It can be placed in a region, outside or in a plan. That never changes the parent it belongs to. Everything
+  inside it is implicitly in the region too and can't be placed in another.
 
 **Watch out:** "folder" means two things. A code folder is a folder of the user's code; the
 [System Folder](../../storage/system-folder.md) is VizArchitect's own folder that holds a system.
@@ -51,8 +53,9 @@ A code folder is also a different way of grouping the same types as a [Namespace
 - **is found by** [Language Adapter](../../adapters/language-adapter.md)
 - **is changed by** [Plan Change](../../planning/plan-change.md)
 - **can be drawn in** [Folded Box](folded-box.md) — when it's open and part of a run of open boxes that each show only the next
+- **can be placed in** [Region](../region.md) — at most one
 
-**Sources:** [Request 012](../../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../../specs/007-build-unit-code-map/request.md),
+**Sources:** [Request 033](../../../../specs/033-architectural-shape-regions/request.md), [Request 012](../../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../../product/discovery/general.md), `src/Core/VizArchitect.Core/Systems/CodeNode.cs`,
 `src/Core/VizArchitect.Domain.Common/`, `src/Adapters/VizArchitect.CodePort.Net/SymbolReader.cs`,
 `src/Core/VizArchitect.Core/Storage/CodeNodeFileDocument.cs`,

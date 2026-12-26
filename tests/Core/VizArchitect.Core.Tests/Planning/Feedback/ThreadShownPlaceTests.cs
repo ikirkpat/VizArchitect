@@ -181,4 +181,28 @@ public class ThreadShownPlaceTests
     // Then
     Assert.Null(shownIn);
   }
+
+  [Fact]
+  public void For_ARegionTarget_IsTheLevelItsDrawnOn()
+  {
+    // Given
+    SoftwareSystem system = CodeMapBuilderTests.SystemWithApiCode();
+    ItemId domainId = ItemId.Parse("domain");
+    ItemId worldwideId = ItemId.Parse("worldwide");
+    MapLevelKey ordersLevel = MapLevelKey.ForComponent(Orders.Id!);
+    Region domain = new Region(domainId, "Domain", RegionColor.Parse("#F8BBD0"), ordersLevel) { Shape = RegionShape.Circle };
+    system.AddRegion(domain);
+    system.AddRegion(domain with { Id = worldwideId, Name = "Worldwide", Home = MapLevelKey.ForWorld() });
+    NoteTarget region = NoteTarget.ForItem(PlanItemRef.ForRegion(domainId));
+    NoteTarget line = NoteTarget.ForLine(new NoteLine(ApiBuildUnit, PlanItemRef.ForRegion(domainId), null));
+    NoteTarget onTheWorld = NoteTarget.ForItem(PlanItemRef.ForRegion(worldwideId));
+
+    // When
+    PlanItemRef?[] shownIn = new[] { region, line, onTheWorld }
+      .Select(target => ThreadShownPlace.For(ThreadPlace.OnItems(new[] { target }), system))
+      .ToArray();
+
+    // Then
+    Assert.Equal(new[] { Orders, Orders, null }, shownIn);
+  }
 }

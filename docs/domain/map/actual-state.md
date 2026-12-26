@@ -10,7 +10,8 @@ it: only what the plan adds, changes or removes. Today it's made up of the syste
 which the user adds by hand, their build units and the integrations between those build units, its external systems, and the
 integrations between systems, each build unit's generated contents (namespaces, code folders,
 code files, types and members) and the links found between them, the external packages they use,
-the package groups made by hand, and when each build unit was last generated, and the time the system's code was last read. Reading the code to
+the package groups made by hand, the regions made by hand with the nodes placed in them and their
+connections, when each build unit was last generated, and the time the system's code was last read. Reading the code to
 update it (a "refresh") happens only when the user asks, so the actual state can be out of date
 until someone refreshes it.
 
@@ -42,6 +43,8 @@ until someone refreshes it.
   are flagged "This already exists in the code." (the request planned a "built" mark instead).
 - While a plan is open, changes go into the plan, not the actual state; with no plan open, they go
   into the actual state.
+- Regions made outside a plan are part of the actual state, with their positions, rotations and sizes. A
+  refresh never adds or removes a region.
 
 **Watch out:** the actual state has no class of its own in the code: it's the system's components
 plus `LastRefreshedAt` on `SoftwareSystem`. The system open in the app (`OpenSystem`) shows the
@@ -78,8 +81,9 @@ folder is the one as of the last save.
   the system is set to This machine only
 - **is the base of** [Plan](../planning/plan.md) — each plan is stored as a difference from the
   actual state
+- **has many** [Region](region.md) — the ones made outside a plan
 
-**Sources:** [Request 032](../../../specs/032-machine-only-generated-code/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 001](../../../specs/001-initialize-system-components/request.md),
+**Sources:** [Request 033](../../../specs/033-architectural-shape-regions/request.md), [Request 032](../../../specs/032-machine-only-generated-code/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),

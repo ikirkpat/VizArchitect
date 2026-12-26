@@ -80,6 +80,7 @@ public sealed partial class SoftwareSystem
 
     PackageGroup group = packageGroups[index];
     packageGroups[index] = new PackageGroup(id, name, description, group.PackageNames, group.Home);
+    RePointRegionsTo(CodeOwner.ForPackageGroup(currentId), CodeOwner.ForPackageGroup(id));
   }
 
   /// <summary>
@@ -90,6 +91,7 @@ public sealed partial class SoftwareSystem
   public void RemovePackageGroup(ItemId id)
   {
     packageGroups.RemoveAt(IndexOfPackageGroup(id));
+    DropFromRegions(owner => owner.PackageGroupId == id);
   }
 
   /// <summary>

@@ -1,7 +1,7 @@
 # Plan Change
 
 A plan change is one thing a plan does to the map: it adds, removes, modifies, renames or moves a
-box (a component, build unit, external system, external package, package group, namespace, code folder, code
+box (a component, build unit, external system, external package, package group, region, namespace, code folder, code
 file, type or member, or the system's own details) or a line (a link). A planner makes one by
 changing the map while a plan is open, and takes it back with Revert Change. Each change is marked
 by its plan status, drawn in that status's color on the map, and listed in the plan's change list,
@@ -30,9 +30,13 @@ list, "plan status" (`PlanStatus`, `planStatus` in the command-line app) for how
 - A package group the plan puts a package into is modified. A package the plan takes out of a group
   is listed where it is now, not under the group it left, and reverting that group doesn't take it
   back.
+- A region the plan places a node into, or takes one out of, is modified; the node isn't. Moving, rotating,
+  resizing, reshaping or recoloring a region makes it modified. Reordering sub-regions doesn't, and isn't
+  listed.
 - On the map, new is green, removed red, and modified, renamed or moved yellow, darker in scope and
   lighter outside it. A box the system doesn't own (an external system, external package or package group) keeps
-  its gray fill and takes the color on its border. A rolled-up line is green only if every change
+  its gray fill and takes the color on its border. A region does too, keeping its own background color and
+  dashed border. A rolled-up line is green only if every change
   in it is new, red only if every change is removed, and yellow otherwise. Removed items stay
   drawn; moved items show in their new place. A move to another build unit or package makes both
   modified, and its entry says where it moved from.
@@ -120,6 +124,7 @@ with "This already exists in the code." instead.
 - **changes** [External System](../map/external-system.md)
 - **changes** [External Package](../map/external-package.md)
 - **changes** [Package Group](../map/package-group.md)
+- **changes** [Region](../map/region.md)
 - **changes** [Integration](../integration/integration.md) — including "calls", "inherits" and
   "implements" links
 - **changes** [Namespace](../map/code/namespace.md), [Code Folder](../map/code/code-folder.md),
@@ -131,7 +136,7 @@ with "This already exists in the code." instead.
 - **is laid out by** [Change List View Mode](../workspace/change-list-view-mode.md) — in the change
   list
 
-**Sources:** [Request 030](../../../specs/030-move-build-units-anywhere/request.md), [Request 015](../../../specs/015-method-flow-diagram/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md),
+**Sources:** [Request 033](../../../specs/033-architectural-shape-regions/request.md), [Request 030](../../../specs/030-move-build-units-anywhere/request.md), [Request 015](../../../specs/015-method-flow-diagram/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md),
 [Request 012 architecture](../../../specs/012-plans-on-the-map/architecture/),
 [Plan](plan.md), `src/Core/VizArchitect.Core/Planning/`,
 `src/Core/VizArchitect.Core/Editing/Changes/`, `src/Core/VizArchitect.Core/Storage/`,

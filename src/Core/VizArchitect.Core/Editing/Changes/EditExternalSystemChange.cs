@@ -55,6 +55,7 @@ public sealed class EditExternalSystemChange : ISystemChange
     LinkEnd before = LinkEnd.ForExternalSystem(CurrentId);
     IReadOnlyList<LinkEnd> sources = system.SourcesLinkingTo(before);
     string oldName = system.ExternalSystems.Single(external => external.Id == CurrentId).Name;
+    List<Region> regionsBefore = system.Regions.ToList();
     system.EditExternalSystem(CurrentId, Id, name, description);
     Summary = ChangeSummary.ForEdit(ItemKind.ExternalSystem, oldName, name);
     if (CurrentId == Id)
@@ -62,7 +63,7 @@ public sealed class EditExternalSystemChange : ISystemChange
       return;
     }
 
-    filesToWrite = filesToWrite.Concat(LinkFiles.Of(sources)).ToList();
+    filesToWrite = filesToWrite.Concat(LinkFiles.Of(sources)).Concat(RegionFiles.OfRegionsThatChanged(regionsBefore, system.Regions)).ToList();
   }
 
   private static IReadOnlyList<ItemRef> FilesDeletedWhenIdChanges(ItemId currentId, ItemId id)

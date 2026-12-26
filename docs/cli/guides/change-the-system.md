@@ -40,6 +40,21 @@ $ vizarchitect component add payments --name Payments
   "lock": { "holder": "cli-session", "since": "2026-12-01T10:00:37.3412284-05:00", "machine": "build-box" } } }
 ```
 
+## Draw the architecture with regions
+
+Make a region, place nodes in it, and connect regions. This draws a Domain circle inside a Ports ring:
+
+```console
+$ vizarchitect region add ports --name Ports --shape circle --hollow
+$ vizarchitect region add domain --name Domain --shape circle --middle-of ports
+$ vizarchitect region place domain component:orders component:billing
+$ vizarchitect region add ui --name UI
+$ vizarchitect link add region:ui region:ports --source-point dependent-region --target-point needed-region --pattern depends-on
+```
+
+The map places regions by itself. Use `region arrange` only when you want one somewhere else. Read
+`dropped` in the answer: it lists what the change took out of other regions.
+
 ## Edit rules
 
 - An `edit` keeps every field you leave out. An empty value clears an optional field

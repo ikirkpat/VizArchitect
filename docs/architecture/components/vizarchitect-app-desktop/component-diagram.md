@@ -14,7 +14,7 @@ flowchart TB
     subgraph VIEWS["Views  (Views/, Map/)"]
         Windows["Windows & dialogs\nMainWindow, SystemMapView,\nItemDetailsDialog, CodeLocationDialog, RenameDialog,\nBuildUnitDialog, CodePathDialog, CodePathField,\nMessageDialog, UnsavedChangesDialog"]
         Text["UI text\nWindowText, MapText, DialogText, ToastText"]
-        Canvas["Map drawing\nMapCanvas, LevelScreenState, MapViewport,\nBoxPlacements, GroupLayout, PackageDrop,\nCommentMarkerLayout, CommentLayer, OpenGesture"]
+        Canvas["Map drawing\nMapCanvas, LevelScreenState, MapViewport,\nBoxPlacements, GroupLayout, PackageDrop,\nCommentMarkerLayout, CommentLayer, OpenGesture,\nRegionSpots, RegionLayout, OnionLayout, RegionSlicer,\nRegionOutline, RegionHandles, RegionDrop, RegionTones"]
         TabBar["MapTabBar\none per window: draws its tabs, reorders them,\nTabStripLayout, TabDropSpot, TabSlide"]
         TabDrag["TabDragCoordinator\none for the app, made by the primary window:\ncarries a tab between windows, TabDetachRule"]
     end
@@ -23,11 +23,11 @@ flowchart TB
         Session["App session\nAppSessionViewModel: open system, File and Edit,\ntitle, windows; SharedCodeCut"]
         TabsVm["Tabs\nMapTabsViewModel, MapTabViewModel,\nNavigationHistory, MapPlace"]
         Navigator["MapNavigator\nopens a place the OpenWay asks:\nin place, new tab, new window"]
-        MainVm["Each window & its map (GenerateCode, CodeMapFor)\nMainWindowViewModel, SystemMapViewModel,\nMapLevelViewModel (System / Component),\nMapBoxViewModel, UnsavedWorkGuard,\nPackageGroupMenu, ToastWording"]
+        MainVm["Each window & its map (GenerateCode, CodeMapFor)\nMainWindowViewModel, SystemMapViewModel,\nMapLevelViewModel (System / Component),\nMapBoxViewModel, UnsavedWorkGuard,\nPackageGroupMenu, ToastWording,\nRegionLevelViewModel, RegionMenu, RegionMoves, NodeMenus"]
         Selection["MapSelection\none per level: selected boxes and lines"]
         CommentVms["Comments\nCommentMenu, CommentThreadsViewModel, ThreadMatch,\nCommentThreadViewModel, NoteViewModel,\nCommentDialogViewModel"]
         PlanVms["Plan panels\nPlanChangesViewModel, PaletteViewModel,\nPlanItemDetailsViewModel,\nPlanCommentsViewModel, PlanCommentRowViewModel"]
-        DialogVms["Dialog view models\nRuleCheckedDialogViewModel, ItemDetailsDialogViewModel,\nNewSystem/SystemDetails/Component/\nCodeLocation/CodeArtifacts/Rename (Component, BuildUnit)/\nBuildUnit/CodePath, CodePathField,\nPackageGroup, RenamePackageGroup"]
+        DialogVms["Dialog view models\nRuleCheckedDialogViewModel, ItemDetailsDialogViewModel,\nNewSystem/SystemDetails/Component/\nCodeLocation/CodeArtifacts/Rename (Component, BuildUnit)/\nBuildUnit/CodePath, CodePathField,\nPackageGroup, RenamePackageGroup,\nRegion, RegionColor, RenameRegion, MoveToRegion,\nRegionColorField"]
     end
 
     subgraph DIALOGS["Dialog service  (Dialogs/)"]
@@ -72,9 +72,10 @@ flowchart TB
         Avalonia["Avalonia 12 + Fluent theme\n(external)"]
         Toolkit["CommunityToolkit.Mvvm\n(external)"]
         Markdown["Markdown.Avalonia.Tight\n(external)"]
+        ColorPicker["Avalonia.Controls.ColorPicker\n(external)"]
     end
 
-    SystemFolder[("System folder\n<system-id>.vas, components/*.json,\nbuild-units/*.json, code/*.json,\nexternal-packages/*.json, package-groups/*.json,\nplans/*.vap")]
+    SystemFolder[("System folder\n<system-id>.vas, components/*.json,\nbuild-units/*.json, code/*.json,\nexternal-packages/*.json, package-groups/*.json,\nregions/*.json, plans/*.vap")]
     UserCode[("The user's code\n.csproj + .cs, read only")]
     MachineSettings[("Machine settings\napp-data/VizArchitect/code-locations.json")]
     CodeEditor[["Architect's code editor\n(separate process)"]]
@@ -146,6 +147,7 @@ flowchart TB
     Settings -->|"read on open, write right away"| MachineSettings
     Windows -.-> Avalonia
     Windows -.-> Markdown
+    Windows -.-> ColorPicker
     MainVm -.-> Toolkit
     DialogVms -.-> Toolkit
 ```
@@ -159,7 +161,7 @@ flowchart TB
 - Nothing in the app writes files itself. Every read and write of the system folder and the settings file goes through `VizArchitect.Core.Api` to `VizArchitect.Core`.
 - The system folder isn't written until File → Save, except a plan file's comment threads, which Core writes right away, without the edit lock. The machine settings file is written as soon as the user sets this machine's code location.
 - Every window is a `MainWindow` with its own `MainWindowViewModel`, `SystemMapViewModel`, tabs, dialog service and toast service; only the primary shows File and Edit.
-- `GroupLayout` only places the boxes; `MapCanvas` draws them itself. Box positions are not saved.
+- `GroupLayout` only places the boxes; `MapCanvas` draws them itself. Only regions' positions are saved.
 
 ## Request Flow Example — Add a component from the right-click menu, then File → Save
 

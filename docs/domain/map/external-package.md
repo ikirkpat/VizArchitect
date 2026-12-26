@@ -45,6 +45,10 @@ unless the user turns on View → Show Platform Libraries. An architect or agent
   border.
 - A plan can move code items into and out of an external package, as with a build unit's code,
   even when the moved code uses the system's own code.
+- It can be placed in a region, outside or in a plan. It stays gray, and everything inside it is
+  implicitly in the region too and can't be placed in another. The placement is saved with the system,
+  even when code artifacts are kept on each machine only. Placement is by the package's name, so every
+  version of it is in the same region.
 
 **Watch out:** "external" means two things. An [External System](external-system.md) is a system in
 the world view that the user adds by hand; an external package is outside code a build unit uses,
@@ -90,8 +94,9 @@ holds the touched types and members, each closed until it's expanded too.
 - **is shown in** [Method Flow](code/flow/method-flow.md) — its members are leaves
 - **can be in** [Package Group](package-group.md) — at most one, by name
 - **can be drawn in** [Folded Box](code/folded-box.md) — when it's open and part of a run of open boxes that each show only the next
+- **can be placed in** [Region](region.md) — at most one
 
-**Sources:** [Request 032](../../../specs/032-machine-only-generated-code/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../specs/007-build-unit-code-map/request.md),
+**Sources:** [Request 033](../../../specs/033-architectural-shape-regions/request.md), [Request 032](../../../specs/032-machine-only-generated-code/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../product/discovery/general.md),
 `src/Core/VizArchitect.Core/Systems/ExternalPackage.cs`,
 `src/Core/VizArchitect.Core/Generating/RunPackages.cs`,

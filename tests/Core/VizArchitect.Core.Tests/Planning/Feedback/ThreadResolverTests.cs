@@ -2,6 +2,7 @@ using VizArchitect.Core.CodeMaps;
 using VizArchitect.Core.Planning;
 using VizArchitect.Core.Planning.Entries;
 using VizArchitect.Core.Planning.Feedback;
+using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
 using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
@@ -290,4 +291,49 @@ public class ThreadResolverTests
   private static ThreadResolver ResolverFor(SoftwareSystem shown) => new ThreadResolver(shown, new CodeIndex(shown));
 
   private static IReadOnlyDictionary<string, string?> Fields(params (string Name, string? Value)[] fields) => OverlayMergeTests.Fields(fields);
+
+  [Fact]
+  public void Resolve_ACommentOnARegion_FindsItAfterARename()
+  {
+    // Given
+    SoftwareSystem system = ShopWithBillingInARegion();
+    NoteThread thread = ThreadOn(NoteTarget.ForItem(PlanItemRef.ForRegion(CoreId)));
+    PlanThreads saved = ThreadFiles.FromDocument(ThreadFiles.ToDocument(PlanThreads.Of(new[] { thread })));
+    Region region = system.RegionWithId(CoreId);
+    system.EditRegion(CoreId, CoreId, "Heart", null, region.Shape, false, region.Color);
+
+    // When
+    IReadOnlyList<NoteThread> resolved = ResolverFor(system).Resolve(saved.All);
+
+    // Then
+    Assert.Equal(PlanItemRef.ForRegion(CoreId), Assert.Single(Assert.Single(resolved).Place.Targets).Item);
+  }
+
+  [Fact]
+  public void FoundTargets_ALineAtARegion_FoundByALinkOfANodeInIt()
+  {
+    // Given
+    PlanItemRef region = PlanItemRef.ForRegion(CoreId);
+    NoteTarget intoTheRegion = NoteTarget.ForLine(new NoteLine(Orders, region, IntegrationCatalog.DependsOnId));
+    NoteTarget outOfTheRegion = NoteTarget.ForLine(new NoteLine(region, Orders, IntegrationCatalog.DependsOnId));
+    ThreadResolver resolver = ResolverFor(ShopWithBillingInARegion());
+
+    // When
+    IReadOnlyList<NoteTarget> found = resolver.FoundTargets(ThreadOn(intoTheRegion, outOfTheRegion));
+
+    // Then
+    Assert.Equal(new[] { intoTheRegion }, found);
+  }
+
+  private static SoftwareSystem ShopWithBillingInARegion()
+  {
+    SoftwareSystem system = Shop();
+    Region region = new Region(CoreId, "Core", RegionColor.Parse("#F8BBD0"), MapLevelKey.ForSystem())
+    {
+      Shape = RegionShape.Circle,
+      Nodes = new[] { PlacedNode.ForComponent(BillingId) },
+    };
+    system.AddRegion(region);
+    return system;
+  }
 }

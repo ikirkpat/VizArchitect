@@ -961,7 +961,7 @@ public sealed partial class MapCanvas : Control
     }
 
     IReadOnlySet<string> foldedKeys = FoldedKeysNow(boxes);
-    current.Placements.Sync(boxes, foldedKeys);
+    current.Placements.Sync(boxes, foldedKeys, Level?.HiddenLayers ?? Array.Empty<MapBoxViewModel>());
   }
 
   // The boxes that fold into their only child, on a level that folds them; the lines drawn decide

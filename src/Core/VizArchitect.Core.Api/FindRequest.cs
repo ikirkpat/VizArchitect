@@ -13,7 +13,7 @@ namespace VizArchitect.Core.Api;
 /// grouping. Packages are always grouped by namespace.
 /// </param>
 /// <param name="Kinds">Only items of these kinds are found; null finds every kind.</param>
-/// <param name="ShowsRegions">Whether regions are found, and where each item is counts the regions around it.</param>
+/// <param name="ShowsRegions">Whether regions are found.</param>
 public sealed record FindRequest(
   string Search,
   CodeScopeRef? Scope,

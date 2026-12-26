@@ -61,6 +61,19 @@ $ vizarchitect map show --scope component:orders --open build-unit:orders/api
   code is out of date. `isMissingReference: true` means code uses a build unit no saved link
   references.
 
+## See the architecture's regions
+
+Regions are named areas an architect draws to group things, such as the layers of the system. They're
+boxes with the kind `«region»`: `children` are the nodes and regions placed in one, and `region` is its look.
+Pass one's key as `--scope` to see only what's in it:
+
+```console
+$ vizarchitect region list
+$ vizarchitect map show --scope region:domain
+```
+
+`--scope world` shows the open system and the external systems it talks to.
+
 ## Find something by name
 
 `find` looks from a level (`--scope`, default `system`): its own boxes first, then what's inside
@@ -77,5 +90,5 @@ $ vizarchitect map show --scope node:build-unit:orders/api#N:VizArchitect.Core.A
 
 ## List things
 
-`component list`, `build-unit list`, `external-system list`, `link list` and `patterns list` give
+`component list`, `build-unit list`, `external-system list`, `region list`, `link list` and `patterns list` give
 plain lists. `link list --scope component:orders` gives only the links touching a scope.

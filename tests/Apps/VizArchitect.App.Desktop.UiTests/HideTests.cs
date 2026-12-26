@@ -36,6 +36,55 @@ public class HideTests
   }
 
   [AvaloniaFact]
+  public void HidingAnOnionLayer_LeavesAGapAndHidingASubRegionFreesItsSpace()
+  {
+    // Given
+    MainWindow window = ShowSystemLevel(out MainWindowViewModel viewModel, "orders");
+    MapCanvas canvas = CanvasOf(window);
+    RegionLookDto partLook = new RegionLookDto(null, false, RegionBoxes.Color, new RegionArrangementDto(), 1, null);
+    CodeBoxDto first = RegionBoxes.WithLook("first", partLook);
+    CodeBoxDto second = RegionBoxes.WithLook("second", partLook with { SubRegionOrder = 2 });
+    RegionLookDto dividedLook = new RegionLookDto(RegionShape.Rectangle, false, RegionBoxes.Color, new RegionArrangementDto(Width: 600, Height: 300), null, null);
+    ShowRegions(
+      viewModel,
+      RegionBoxes.Circle("core"),
+      RegionBoxes.WithLook("ring", RingAround("core")),
+      RegionBoxes.WithLook("outer", RingAround("ring")),
+      RegionBoxes.WithLook("divided", dividedLook, first, second));
+    Rect coreBefore = canvas.LaidOutBoxes[RegionBoxes.KeyOf("core")];
+    Rect outerBefore = canvas.LaidOutBoxes[RegionBoxes.KeyOf("outer")];
+    Point firstSpot = canvas.LaidOutBoxes[RegionBoxes.KeyOf("first")].TopLeft;
+
+    // When
+    HideRegion(viewModel, "ring");
+    HideRegion(viewModel, "first");
+
+    // Then
+    Assert.False(canvas.LaidOutBoxes.ContainsKey(RegionBoxes.KeyOf("ring")));
+    Assert.Equal(coreBefore, canvas.LaidOutBoxes[RegionBoxes.KeyOf("core")]);
+    Assert.Equal(outerBefore, canvas.LaidOutBoxes[RegionBoxes.KeyOf("outer")]);
+    Assert.Equal(firstSpot, canvas.LaidOutBoxes[RegionBoxes.KeyOf("second")].TopLeft);
+  }
+
+  [AvaloniaFact]
+  public void HidingAnOnionLayerInsideARegion_LeavesAGap()
+  {
+    // Given
+    MainWindow window = ShowSystemLevel(out MainWindowViewModel viewModel, "orders");
+    MapCanvas canvas = CanvasOf(window);
+    CodeBoxDto ring = RegionBoxes.WithLook("ring", RingAround("core"));
+    ShowRegions(viewModel, RegionBoxes.Circle("around", RegionBoxes.Circle("core"), ring));
+    Rect ringBefore = canvas.LaidOutBoxes[RegionBoxes.KeyOf("ring")];
+
+    // When
+    HideRegion(viewModel, "core");
+
+    // Then
+    Assert.False(canvas.LaidOutBoxes.ContainsKey(RegionBoxes.KeyOf("core")));
+    Assert.Equal(ringBefore, canvas.LaidOutBoxes[RegionBoxes.KeyOf("ring")]);
+  }
+
+  [AvaloniaFact]
   public void ShowHiddenMenuItems_AreDisabled_UntilABoxIsHidden()
   {
     // Given
@@ -259,6 +308,27 @@ public class HideTests
     ItemId planId = ItemId.Parse("add-payments");
     openSystem.StartWithPlans(new PlanDto(planId, "Add payments", null, Array.Empty<string>(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, FakePlans.InPlansFolder(planId), null));
     openSystem.OpenPlan(FakePlans.InPlansFolder(planId));
+    Dispatcher.UIThread.RunJobs();
+  }
+
+  private static RegionLookDto RingAround(string middleId)
+  {
+    return new RegionLookDto(RegionShape.Circle, true, RegionBoxes.Color, new RegionArrangementDto(), null, ItemId.Parse(middleId));
+  }
+
+  private static void ShowRegions(MainWindowViewModel viewModel, params CodeBoxDto[] boxes)
+  {
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    openSystem.ScriptCodeMap(CodeScopeRef.ForSystem(), RegionBoxes.Map(boxes));
+    viewModel.Map.Level.Refresh();
+    Dispatcher.UIThread.RunJobs();
+  }
+
+  private static void HideRegion(MainWindowViewModel viewModel, string id)
+  {
+    MapLevelViewModel level = viewModel.Map!.Level;
+    level.Selection.Replace(level.AllBoxes.Single(box => box.Key == RegionBoxes.KeyOf(id)));
+    level.HideCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
   }
 

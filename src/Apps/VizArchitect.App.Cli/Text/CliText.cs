@@ -190,7 +190,7 @@ public static class CliText
 
   /// <summary>Describes <c>find</c>.</summary>
   public const string FindCommand =
-    "Find components, build units and code by part of their name, best match first, as View > Find does.";
+    "Find components, build units, code and regions by part of their name, best match first, as View > Find does.";
 
   /// <summary>The shape of <c>find</c>'s result.</summary>
   public const string FindResult = "{ items: [{ name, kind, context, place, level? }] }";
@@ -485,6 +485,13 @@ public static class CliText
   /// <summary>Describes <c>region place</c>.</summary>
   public const string RegionsPlaceCommand = "Put nodes or regions in a region, out of any they were in, and save.";
 
+  /// <summary>Describes <c>region revert</c>.</summary>
+  public const string RegionsRevertCommand =
+    "Revert the open plan's change to a region and the nodes placed in it, or with --node only that node's place in it, and save. Plan only.";
+
+  /// <summary>Describes <c>--node</c> on <c>region revert</c>.</summary>
+  public const string RegionsRevertNodeOption = "Revert only this node's place in the region, written as a box.";
+
   /// <summary>Describes <c>region take-out</c>.</summary>
   public const string RegionsTakeOutCommand = "Take nodes or regions out of the regions they're in, and save.";
 
@@ -585,6 +592,10 @@ public static class CliText
 
   /// <summary>Describes <c>--after</c>.</summary>
   public const string RegionsAfterOption = "The ID of the sub-region this one goes after. Empty puts it first.";
+
+  /// <summary>Describes <c>--reset</c>.</summary>
+  public const string RegionsResetOption =
+    "Clear how the region is arranged on the level, so the map's layout places it. Can't go with any other change.";
 
   /// <summary>Describes <c>--middle-of</c>.</summary>
   public const string RegionsMiddleOfOption = "The ID of the hollow region whose middle it goes in. Can't go with --parent.";
@@ -1543,7 +1554,7 @@ public static class CliText
 
   /// <summary>Describes <c>comment add</c>'s targets.</summary>
   public const string CommentTargetsArgument =
-    "Each box or line the comment is on: a box as system, external-system:<id>, component:<id>, build-unit:<component>/<id>, package:<name>@<version>, package-group:<id>, node:<owner>#<key> or \"<member> step <key>\"; a line as line:<pattern id>:<from box>-><to box>.";
+    "Each box or line the comment is on: a box as system, external-system:<id>, component:<id>, build-unit:<component>/<id>, package:<name>@<version>, package-group:<id>, region:<id>, node:<owner>#<key> or \"<member> step <key>\"; a line as line:<pattern id>:<from box>-><to box>.";
 
   /// <summary>Describes <c>comment --message</c>.</summary>
   public const string CommentMessageOption = "The note's text, in Markdown. Required, and can't be blank.";

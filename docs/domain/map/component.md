@@ -31,6 +31,8 @@ match `docs/architecture/`.
   number is added to its ID or name if taken.
 - A plan can add, change, rename, move or remove one; while the plan is open, it's drawn green,
   yellow or red instead of blue, and it's modified whenever the plan changes anything inside it.
+- It can be placed in a region, outside or in a plan. That never changes the parent it belongs to. Everything
+  inside it is implicitly in the region too and can't be placed in another.
 
 **Watch out:** "component" in `docs/architecture/components/` means one of VizArchitect's own
 deployable services, documented for developers of this product. A Component here is a part of
@@ -74,8 +76,9 @@ about different systems.
   their IDs and names are unique within the component
 - **is part of** [Plan](../planning/plan.md) — when added in a plan
 - **is changed by** [Plan Change](../planning/plan-change.md)
+- **can be placed in** [Region](region.md) — at most one
 
-**Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 001](../../../specs/001-initialize-system-components/request.md),
+**Sources:** [Request 033](../../../specs/033-architectural-shape-regions/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 003](../../../specs/003-component-build-units/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../product/discovery/general.md), [Design notes](../../product/design-notes.md),

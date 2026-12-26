@@ -129,6 +129,7 @@ public sealed partial class SoftwareSystem
     RePointCodeEnds(newEndOf);
     ReHomeCodeLinks(owner, toOwner);
     RePointMemberUses(newEndOf);
+    RePointRegions(item => item.Owner == owner && item.Key is not null && subtree.Contains(item.Key) ? item with { Owner = toOwner } : item);
   }
 
   private string? CodeMoveRefusalOf(CodeOwner owner, CodeKey key, CodeOwner toOwner, CodeKey? toParent, IReadOnlySet<CodeKey> subtree)

@@ -14,18 +14,15 @@ public sealed class CurvedRow
   private readonly double depth;
   private readonly IReadOnlyList<Point> spots;
 
-  // How far inside the nearest border each spot is.
-  private readonly IReadOnlyList<double> room;
-
   public CurvedRow(RegionOutline outline, double depth)
   {
     this.outline = outline;
     this.depth = depth;
     int count = Math.Max(FewestSpots, (int)(outline.Sweep / DegreesPerSpot));
-    spots = Enumerable.Range(0, count + 1)
-      .Select(index => outline.SpotAtDepth(outline.Start + (index * outline.Sweep / count), depth))
+    List<double> angles = Enumerable.Range(0, count + 1)
+      .Select(index => outline.Start + (index * outline.Sweep / count))
       .ToList();
-    room = spots.Select(outline.DepthAt).ToList();
+    spots = outline.SpotsAtDepth(angles, depth);
   }
 
   /// <summary>
@@ -40,7 +37,7 @@ public sealed class CurvedRow
     for (int index = 0; index < items.Count; index++)
     {
       PlacedItem candidate = new PlacedItem(items[index], SpotAlong(lengths, along * lengths[^1] / needed));
-      if (!outline.Holds(candidate.Room) || !IsClear(candidate, taken) || !IsClear(candidate, placed))
+      if (!outline.Holds(candidate.Room) || !IsClear(candidate.Room, taken) || !IsClear(candidate.Room, placed))
       {
         return null;
       }
@@ -64,7 +61,7 @@ public sealed class CurvedRow
     }
 
     int end = last;
-    while (end + 1 < spots.Count && IsFree(end + 1, packed[^1].Item, taken))
+    while (end + 1 < spots.Count && IsFree(new LayoutCircle(spots[end + 1], packed[^1].Item.Radius), taken))
     {
       end++;
     }
@@ -82,13 +79,14 @@ public sealed class CurvedRow
     last = start;
     for (int spot = start; spot < spots.Count && placed.Count < items.Count; spot++)
     {
-      PlacedItem candidate = new PlacedItem(items[placed.Count], spots[spot]);
-      if (candidate.Item.Radius > depth + RegionGeometry.Tolerance)
+      RegionItem item = items[placed.Count];
+      if (item.Radius > depth + RegionGeometry.Tolerance)
       {
         break;
       }
 
-      if (!IsFree(spot, candidate.Item, taken) || !IsClear(candidate, placed))
+      LayoutCircle room = new LayoutCircle(spots[spot], item.Radius);
+      if (!IsClear(room, placed) || !IsFree(room, taken))
       {
         continue;
       }
@@ -98,23 +96,27 @@ public sealed class CurvedRow
         first = spot;
       }
 
-      placed.Add(candidate);
+      placed.Add(new PlacedItem(item, spots[spot]));
       last = spot;
     }
 
     return placed;
   }
 
-  private bool IsFree(int spot, RegionItem item, IReadOnlyList<PlacedItem> taken)
-  {
-    bool isInside = room[spot] >= item.Radius - RegionGeometry.Tolerance;
+  private bool IsFree(LayoutCircle room, IReadOnlyList<PlacedItem> taken) => IsClear(room, taken) && outline.Holds(room);
 
-    return isInside && IsClear(new PlacedItem(item, spots[spot]), taken);
-  }
-
-  private static bool IsClear(PlacedItem candidate, IReadOnlyList<PlacedItem> taken)
+  private static bool IsClear(LayoutCircle room, IReadOnlyList<PlacedItem> taken)
   {
-    return taken.All(other => !other.Room.Overlaps(candidate.Room));
+    // The nearest are the ones placed last.
+    for (int index = taken.Count - 1; index >= 0; index--)
+    {
+      if (taken[index].Room.Overlaps(room))
+      {
+        return false;
+      }
+    }
+
+    return true;
   }
 
   private IReadOnlyList<double> LengthsAlong()

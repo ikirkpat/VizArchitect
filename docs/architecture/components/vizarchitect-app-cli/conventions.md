@@ -43,9 +43,14 @@ A command may also write a log to standard error while it runs (`code generate` 
 
 - **Commands are `<group> <verb>`.** Each item group is a command (`system`, `component`,
   `build-unit`, `external-system`, `link`, `code`, `package`, `package-group`, `code-location`, `map`,
-  `patterns`, `comment`) with verbs under it (`list`, `show`, `add`, `edit`, `remove`, and a few of its own).
+  `patterns`, `comment`, `region`) with verbs under it (`list`, `show`, `add`, `edit`, `remove`, and a few of its own).
   `join` and `leave` are used only by `package-group`, for moving packages in and out of a group
-  ([decision D4](../../../../specs/014-external-package-groups/architecture/decisions/cli-membership/question.md)). A few stand alone:
+  ([decision D4](../../../../specs/014-external-package-groups/architecture/decisions/cli-membership/question.md)).
+  `place`, `take-out`, `arrange` and `share-equally` are used only by `region`. Region connections are made with `link`
+  ([decision D5](../../../../specs/033-architectural-shape-regions/architecture/decisions/cli-region-commands/question.md)).
+  Nesting, dividing and surrounding are options on `region add` and `region edit`
+  ([decision D8](../../../../specs/033-architectural-shape-regions/architecture/decisions/cli-division-commands/question.md)).
+  A few stand alone:
   `describe`, `find`, `lock`, `unlock`. The `flow` group (`show`, `add`, `edit`, `move`,
   `remove`, `revert`) takes a member box (`node:<owner>#<code key>`) as its first argument and,
   for a verb on one step (`edit`, `move`, `remove`, `revert`), the step key second; a step's condition or keyword is `--step-text`, since `--text` already asks for
@@ -74,16 +79,17 @@ A command may also write a log to standard error while it runs (`code generate` 
   [request 017](../../../../specs/017-plans-outside-system-folder/architecture/decisions/cli-plan-group/question.md),
   replacing D5 of request 012).
 - **Scopes, boxes and link ends are written as text**, the same way going in and coming out:
-  `system`, `component:<id>`, `build-unit:<component>/<id>`, `package:<name>@<version>`,
-  `node:<owner>#<code key>`, and, for link ends, `external-system:<id>`. A box a command prints can
+  `world`, `system`, `component:<id>`, `build-unit:<component>/<id>`, `package:<name>@<version>`,
+  `region:<id>`, `node:<owner>#<code key>`, and, for link ends, `external-system:<id>`. A box a command prints can
   be passed straight back to `map show --open` or `--scope`. A flow step a plan changes is written
-  `<member> step <key>`. A comment on a line names it `line:<pattern-id>:<from>-><to>`, each end a
+  `<member> step <key>`, and a node's place in a region `node-in-region:<box>`. A comment on a line names it `line:<pattern-id>:<from>-><to>`, each end a
   box.
 - **Every answer has one shape:** `{ "ok": true, "result": <result> }` or
   `{ "ok": false, "error": { "kind", "message", "lock"? } }`, camelCase, nulls left out. A list
   result is wrapped in an object named for what it holds (`{ "components": [...] }`), a single item
   in one named for the item (`{ "component": {...} }`), and a command with nothing to report gives
   `{}`.
+- **The app never asks before a change.** It reads what will be dropped and reports it with the result.
 - **Failures are kinds, not exit codes.** `error.kind` is `usage`, `rule`, `folder`, `locked` or
   `disk`; the exit code is only 0 (ok), 1 (error) or 2 (usage). `locked` carries the holder of the
   edit lock.

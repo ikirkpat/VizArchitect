@@ -130,6 +130,22 @@ public class FindDialogViewModelTests
     Assert.Equal(OpenWay.NewWindow, dialog.PickedWay);
   }
 
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Search_WithTheViewOff_LeavesRegionsOut(bool isShowingRegions)
+  {
+    // Given
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    FindDialogViewModel dialog = new FindDialogViewModel(openSystem, OrdersLevel, CodeGrouping.Namespace, isShowingRegions);
+
+    // When
+    dialog.SearchText = "domain";
+
+    // Then
+    Assert.Equal(isShowingRegions, openSystem.FindRequests[^1].ShowsRegions);
+  }
+
   private static FoundItemDto BuildUnit(string name)
   {
     return new FoundItemDto(name, "«build unit»", new[] { "Orders" }, FoundPlace.CurrentLevel, OrdersLevel, ItemId.Parse("api"), null);

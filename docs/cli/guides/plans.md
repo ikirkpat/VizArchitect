@@ -56,6 +56,12 @@ $ vizarchitect package-group leave Polly
 In `plan show`, the group shows as a `package-group:<id>` change, with each package the plan put
 in it as a `package-in-group:<package name>` change inside it.
 
+## Plan regions
+
+Regions work under a plan too: making one, placing nodes in it, arranging it and connecting it are all
+saved in the plan. In `plan show`, a region shows as a `region:<id>` change, with each node the plan put
+in it as a `node-in-region:<box>` change inside it.
+
 ## See the changes
 
 ```console
@@ -104,11 +110,14 @@ $ vizarchitect link revert component:orders component:payments
 $ vizarchitect code revert node:build-unit:orders/api#T:Shop.Orders.Invoice
 $ vizarchitect package-group revert payments
 $ vizarchitect package-group revert payments --package Polly
+$ vizarchitect region revert domain
+$ vizarchitect region revert domain --node component:orders
 $ vizarchitect plan revert add-payments
 ```
 
 `package-group revert` drops the group's change and the changes that put packages in it; with
-`--package`, only that package's change of group. `plan revert` drops every change in the plan and keeps the plan.
+`--package`, only that package's change of group. `region revert` does the same for a region and the nodes
+put in it, with `--node`. `plan revert` drops every change in the plan and keeps the plan.
 
 ## Change, copy or delete the plan
 

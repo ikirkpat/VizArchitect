@@ -97,8 +97,9 @@ another system it talks to, with nothing below it. The product notes call these 
 - **is changed by** [Plan Change](../planning/plan-change.md) — its details
 - **is shown in** [Map Window](../workspace/map-window.md) — every window of the desktop app, while open
 - **is shown in** [Map Tab](../workspace/map-tab.md) — one node of it, or the world view, per tab
+- **has many** [Region](region.md) — the parts of its architecture
 
-**Sources:** [Request 032](../../../specs/032-machine-only-generated-code/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 017](../../../specs/017-plans-outside-system-folder/request.md), [Request 001](../../../specs/001-initialize-system-components/request.md),
+**Sources:** [Request 033](../../../specs/033-architectural-shape-regions/request.md), [Request 032](../../../specs/032-machine-only-generated-code/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 017](../../../specs/017-plans-outside-system-folder/request.md), [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Request 013](../../../specs/013-system-file-extension/request.md),

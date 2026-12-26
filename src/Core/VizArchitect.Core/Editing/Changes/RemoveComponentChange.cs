@@ -6,7 +6,8 @@ namespace VizArchitect.Core.Editing.Changes;
 
 /// <summary>
 /// Removes a component, its build units and their links. The next save deletes their files and
-/// code files, and rewrites the files of build units outside it whose links pointed in.
+/// code files, and rewrites the files of build units outside it whose links pointed in, and of regions
+/// it was in.
 /// </summary>
 public sealed class RemoveComponentChange : ISystemChange
 {
@@ -38,10 +39,11 @@ public sealed class RemoveComponentChange : ISystemChange
     IReadOnlyList<BuildUnit> buildUnits = BuildUnitsOf(system, id);
     IReadOnlyList<LinkEnd> outsideSources = system.SourcesLinkingInto(id);
     string name = system.Components.Single(component => component.Id == id).Name;
+    List<Region> regionsBefore = system.Regions.ToList();
     system.RemoveComponent(id);
     Summary = ChangeSummary.ForOne(ChangeAction.Removed, ItemKind.Component, name);
 
-    filesToWrite = LinkFiles.Of(outsideSources);
+    filesToWrite = LinkFiles.Of(outsideSources).Concat(RegionFiles.OfRegionsThatChanged(regionsBefore, system.Regions)).ToList();
 
     filesToDelete = new[] { ItemRef.ForComponent(id) }
       .Concat(buildUnits.Select(buildUnit => ItemRef.ForBuildUnit(id, buildUnit.Id)))

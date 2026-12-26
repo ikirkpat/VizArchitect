@@ -1,7 +1,7 @@
 # Performance Tests
 
 The performance tests (`tests/Core/VizArchitect.Core.PerformanceTests`) time `VizArchitect.Core`'s
-slowest map actions on a copy of the `sample_systems/MiRead` system, and fail when one runs over
+slowest map actions, a level with regions among them, on a copy of the `sample_systems/MiRead` system, and fail when one runs over
 its target.
 
 Run the whole suite with

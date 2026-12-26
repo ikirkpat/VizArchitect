@@ -29,6 +29,59 @@ public sealed partial class SoftwareSystem
   /// </exception>
   public void ArrangeRegions(IReadOnlyList<RegionPlace> places) => ReplaceRegions(Arranged(regions, places));
 
+  /// <summary>
+  /// Clears how regions are arranged on a level: where they are, how they're turned and sized, and
+  /// sub-regions' places and shares. What surrounds what, and what's a sub-region, stays.
+  /// </summary>
+  /// <param name="level">The map level.</param>
+  /// <param name="regionIds">
+  /// The regions; null for all of them. One that's surrounded takes the size it shares off the region
+  /// around it.
+  /// </param>
+  /// <exception cref="DomainRuleException">There's no such region. Nothing was changed.</exception>
+  public void ResetRegions(MapLevelKey level, IReadOnlyList<ItemId>? regionIds)
+  {
+    HashSet<ItemId> resetIds = RegionsToReset(regionIds);
+    ReplaceRegions(regions.Select(region => ResetOn(region, level, resetIds)).ToList());
+  }
+
+  /// <summary>
+  /// The regions whose saved arrangement <see cref="ResetRegions"/> would change.
+  /// </summary>
+  /// <param name="level">The map level.</param>
+  /// <param name="regionIds">The regions to reset; null for all of them.</param>
+  /// <exception cref="DomainRuleException">There's no such region.</exception>
+  public IReadOnlyList<Region> RegionsArrangedOn(MapLevelKey level, IReadOnlyList<ItemId>? regionIds)
+  {
+    HashSet<ItemId> resetIds = RegionsToReset(regionIds);
+    return regions.Where(region => ArrangementOn(ResetOn(region, level, resetIds), level) != ArrangementOn(region, level)).ToList();
+  }
+
+  private HashSet<ItemId> RegionsToReset(IReadOnlyList<ItemId>? regionIds)
+  {
+    if (regionIds is null)
+    {
+      return regions.Select(region => region.Id).ToHashSet();
+    }
+
+    return regionIds.Select(id => RegionWithId(id).Id).ToHashSet();
+  }
+
+  private static Region ResetOn(Region region, MapLevelKey level, HashSet<ItemId> resetIds)
+  {
+    if (resetIds.Contains(region.Id))
+    {
+      return WithArrangement(region, new RegionArrangement(level));
+    }
+
+    if (region.MiddleRegionId is ItemId middleId && resetIds.Contains(middleId))
+    {
+      return WithArrangement(region, ArrangementOn(region, level) with { MiddleSize = null });
+    }
+
+    return region;
+  }
+
   private void ReplaceRegions(IReadOnlyList<Region> after)
   {
     List<Region> replaced = after.ToList();

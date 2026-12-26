@@ -6,12 +6,13 @@ namespace VizArchitect.Core.Editing.Changes;
 
 /// <summary>
 /// Changes a package group's ID, name and description. The next save writes its file, and deletes
-/// the file under its old ID if the ID changed.
+/// the file under its old ID if the ID changed. The file of the region it's in then follows.
 /// </summary>
 public sealed class EditPackageGroupChange : ISystemChange
 {
   private readonly string name;
   private readonly string? description;
+  private IReadOnlyList<ItemRef> filesToWrite;
 
   /// <summary>
   /// Creates the change for the package group that has <paramref name="currentId"/> now.
@@ -27,7 +28,7 @@ public sealed class EditPackageGroupChange : ISystemChange
     this.name = name;
     this.description = description;
 
-    FilesToWrite = new[] { ItemRef.ForPackageGroup(id) };
+    filesToWrite = new[] { ItemRef.ForPackageGroup(id) };
     FilesToDelete = currentId == id ? Array.Empty<ItemRef>() : new[] { ItemRef.ForPackageGroup(currentId) };
   }
 
@@ -42,7 +43,7 @@ public sealed class EditPackageGroupChange : ISystemChange
   public ItemId Id { get; }
 
   /// <inheritdoc />
-  public IReadOnlyList<ItemRef> FilesToWrite { get; }
+  public IReadOnlyList<ItemRef> FilesToWrite => filesToWrite;
 
   /// <inheritdoc />
   public IReadOnlyList<ItemRef> FilesToDelete { get; }
@@ -54,7 +55,9 @@ public sealed class EditPackageGroupChange : ISystemChange
   public void ApplyTo(SoftwareSystem system)
   {
     string oldName = system.PackageGroups.FirstOrDefault(group => group.Id == CurrentId)?.Name ?? name;
+    List<Region> regionsBefore = system.Regions.ToList();
     system.EditPackageGroup(CurrentId, Id, name, description);
+    filesToWrite = filesToWrite.Concat(RegionFiles.OfRegionsThatChanged(regionsBefore, system.Regions)).ToList();
     Summary = ChangeSummary.ForEdit(ItemKind.PackageGroup, oldName, name);
   }
 }

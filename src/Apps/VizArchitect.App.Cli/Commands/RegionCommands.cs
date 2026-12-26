@@ -42,6 +42,7 @@ public sealed class RegionCommands
     group.Add(BuildAdd());
     group.Add(BuildEdit());
     group.Add(BuildRemove());
+    group.Add(BuildRevert());
     group.Add(BuildPlace());
     group.Add(BuildTakeOut());
     group.Add(BuildArrange());
@@ -301,6 +302,29 @@ public sealed class RegionCommands
     return command;
   }
 
+  // With --node, only that node's place in the region; without, the region and the nodes placed in it.
+  private Command BuildRevert()
+  {
+    Argument<string> idArgument = ItemOptions.IdArgument();
+    Option<string?> nodeOption = new Option<string?>(OptionNames.Node) { Description = CliText.RegionsRevertNodeOption };
+
+    CliCommand command = new RevertVerb(options, runner).Build(
+      CliText.RegionsRevertCommand,
+      (parseResult, openSystem) =>
+      {
+        string? nodeText = parseResult.GetValue(nodeOption);
+        if (nodeText is not null)
+        {
+          return PlanItemRef.ForRegionPlacement(ScopeText.ParseBox(nodeText));
+        }
+
+        return PlanItemRef.ForRegion(ItemId.Parse(parseResult.GetRequiredValue(idArgument)));
+      },
+      idArgument);
+    command.Add(nodeOption);
+    return command;
+  }
+
   private Command BuildPlace()
   {
     Argument<string> idArgument = ItemOptions.IdArgument();
@@ -365,6 +389,7 @@ public sealed class RegionCommands
     Option<string> levelOption = LevelOption();
     ArrangementOptions arrangement = new ArrangementOptions();
     Option<string?> afterOption = new Option<string?>(OptionNames.After) { Description = CliText.RegionsAfterOption };
+    Option<bool> resetOption = new Option<bool>(OptionNames.Reset) { Description = CliText.RegionsResetOption };
 
     CliCommand command = new CliCommand(
       ArrangeName,
@@ -377,10 +402,12 @@ public sealed class RegionCommands
     command.Add(levelOption);
     arrangement.AddTo(command);
     command.Add(afterOption);
+    command.Add(resetOption);
     command.Add(options.Session);
+    GivenOptions.RefuseTogether(command, resetOption, arrangement.All.Append<Option>(afterOption).ToArray());
     command.Validators.Add(result =>
     {
-      if (!arrangement.IsAnyGiven(result) && !GivenOptions.IsGiven(result, afterOption))
+      if (!arrangement.IsAnyGiven(result) && !GivenOptions.IsGiven(result, afterOption) && !GivenOptions.IsGiven(result, resetOption))
       {
         result.AddError(CliText.NothingToArrangeReason);
       }
@@ -391,6 +418,7 @@ public sealed class RegionCommands
       string idText = parseResult.GetRequiredValue(idArgument);
       string levelText = parseResult.GetRequiredValue(levelOption);
       string? afterText = parseResult.GetValue(afterOption);
+      bool shouldReset = parseResult.GetValue(resetOption);
       IReadOnlyList<RegionDto> before = Array.Empty<RegionDto>();
 
       return runner.Change(
@@ -400,6 +428,12 @@ public sealed class RegionCommands
           before = openSystem.Current.Regions;
           RegionDto region = Find(openSystem, ItemId.Parse(idText));
           CodeScopeRef level = ScopeText.ParseScope(levelText);
+          if (shouldReset)
+          {
+            openSystem.ResetRegions(level, new[] { region.Id });
+            return;
+          }
+
           if (arrangement.IsAnyGiven(parseResult.CommandResult))
           {
             RegionArrangementDto changed = arrangement.ChangedFrom(ArrangementOf(region, level, before), parseResult);

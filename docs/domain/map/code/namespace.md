@@ -25,6 +25,8 @@ level (Q10). Shown on the map with the «namespace» label.
   grouping, which is never saved. Switching grouping changes only how the code is shown, not
   what's in the build unit.
 - For a TypeScript build unit, grouping by namespace shows exactly what grouping by folder shows.
+- It can be placed in a region, outside or in a plan. That never changes the parent it belongs to. Everything
+  inside it is implicitly in the region too and can't be placed in another.
 
 **Watch out:** a namespace and a [Code Folder](code-folder.md) are two ways of grouping the same
 types. They often match, but don't have to: a type's namespace is what the code says, its folder
@@ -56,8 +58,9 @@ is where its file sits on disk. A namespace declared in TypeScript code is shown
 - **is found by** [Language Adapter](../../adapters/language-adapter.md)
 - **is changed by** [Plan Change](../../planning/plan-change.md)
 - **can be drawn in** [Folded Box](folded-box.md) — when it's open and part of a run of open boxes that each show only the next
+- **can be placed in** [Region](../region.md) — at most one
 
-**Sources:** [Request 012](../../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../../specs/007-build-unit-code-map/request.md),
+**Sources:** [Request 033](../../../../specs/033-architectural-shape-regions/request.md), [Request 012](../../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../../product/discovery/general.md), `src/Core/VizArchitect.Core/Systems/CodeNode.cs`,
 `src/Core/VizArchitect.Domain.Common/`, `src/Adapters/VizArchitect.CodePort.Net/SymbolReader.cs`,
 `src/Core/VizArchitect.Core/Storage/CodeNodeFileDocument.cs`,

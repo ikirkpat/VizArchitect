@@ -129,6 +129,39 @@ public class MainWindowViewModelTests
     Assert.Equal(new[] { MapViewRequest.FitToView, MapViewRequest.ResetLayout }, requests);
   }
 
+  [Theory]
+  [InlineData(true, true)]
+  [InlineData(false, false)]
+  public async Task ResetLayout_WhileReadOnlyOrWithRegionsOff_ResetsOnlyNodes(bool isReadOnly, bool isShowingRegions)
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    AppSessionViewModel viewModel = AppSessionViewModelTests.NewViewModel(dialogs);
+    await AppSessionViewModelTests.CreateSystem(viewModel, dialogs);
+    SystemMapViewModel map = viewModel.Primary.Map!;
+    FakeOpenSystem openSystem = (FakeOpenSystem)map.Level.OpenSystem;
+    RegionArrangementDto arrangement = new RegionArrangementDto(X: 900, Y: 700);
+    openSystem.AddRegion(ItemId.Parse("domain"), "Domain", null, RegionShape.Circle, false, null, null, null, CodeScopeRef.ForSystem(), arrangement);
+    if (isReadOnly)
+    {
+      openSystem.LockBy(EditLockHolder.CliSession, DateTimeOffset.UnixEpoch);
+    }
+
+    map.IsShowingRegions = isShowingRegions;
+    List<MapViewRequest> requests = new List<MapViewRequest>();
+    map.Level.ViewRequested += (sender, request) => requests.Add(request);
+    dialogs.AnswerConfirm(true);
+
+    // When
+    await viewModel.Primary.ResetLayoutCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(new[] { DialogText.ResetLayoutQuestion }, dialogs.ConfirmQuestionsAsked);
+    Assert.Equal(new[] { MapViewRequest.ResetLayout }, requests);
+    Assert.DoesNotContain(nameof(IOpenSystem.ResetRegions), openSystem.Calls);
+    Assert.Equal(arrangement, Assert.Single(openSystem.Current.Regions[0].Levels).Arrangement);
+  }
+
   [Fact]
   public async Task ResetLayout_AsksFirst_AndCancelLeavesTheLayout()
   {

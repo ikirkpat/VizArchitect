@@ -67,6 +67,13 @@ public sealed record BuildUnitDto(
 ([decision D1](../../../specs/004-core-api-boundary/architecture/decisions/api-shape/question.md)).
 Following [Code Style](../../conventions/code-style.md), every write returns `void` or `Task`.
 Screens re-read `Current` when `Changed` is raised, instead of using a value the write returns.
+Regions have their own writes (`AddRegion`, `EditRegion`, `SetRegionColor`, `RemoveRegion`,
+`MoveToRegion`, `ArrangeRegions`, `ResetRegions`, `SurroundRegion`, `AddSubRegion`, `MakeSubRegion`,
+`MoveSubRegion`, `ShareRegionEqually`). Since writes return nothing, what one would drop is read first:
+`MoveToRegionCheckFor`, `SurroundCheckFor`, `RegionRemovalCheckFor` and `PlacementsDroppedByMove`.
+`RegionTargetsFor` gives a refused reason (or none) per region for a drag. These reads are safe from any
+thread. `CodeMapRequest.ShowsRegions` and `FindRequest.ShowsRegions` are off unless asked for.
+`CodeScopeRef` also names the world, and an opened region through its box.
 `GenerateCode` and `RefreshAllCode` are writes that return `Task`. Only reads return values: `Current`, `CodeLocations`, `CodePathFor`, `SourcePointsOn`,
 `LinkTargetsFor`, `LanguageAdapters`, `IntegrationPatterns`, `IsGenerating`, `CodeMapFor`, `EditLock`, `CanEdit`, `CheckFolder`, the two
 factories on `ISystemSessions` (`CreateNew`, and `Open`, which takes the system file's path and an
@@ -151,7 +158,7 @@ comments list: the same threads as `Threads` with no filter (empty with no plan 
 `ListedThreadDto` that also names its found targets (`NamedTargetDto`: the node's name, or a line's
 two ends), names the scope of an inside comment (`InsideName`), and says which view it shows in
 (`ShowsIn`, a `ThreadViewRef`): its first found target's parent (a line's ends' nearest shared
-parent, a flow step's member), the inside scope, or the world view. Safe from any thread.
+parent, a flow step's member, the level a region is drawn on), the inside scope, or the world view. Safe from any thread.
 
 `INoteAuthorFinder` is the one interface here that apps implement and Core calls: each app passes
 its own to `AddVizArchitectCore` (through `VizArchitectCoreOptions.NoteAuthorFinder`), and Core asks

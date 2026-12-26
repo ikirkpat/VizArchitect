@@ -1,3 +1,4 @@
+using VizArchitect.Core.CodeMaps;
 using VizArchitect.Core.Systems;
 using VizArchitect.Domain.Common;
 
@@ -6,7 +7,7 @@ namespace VizArchitect.Core.Planning.Feedback;
 /// <summary>
 /// The map view a thread's comment marker is drawn in, named by what the view looks into: for an
 /// on-node comment, where its first target sits among its neighbors (a node's parent, a flow step's
-/// member, a line's ends' nearest shared parent); for an inside comment, the node it's inside; and
+/// member, a line's ends' nearest shared parent, the level a region is drawn on); for an inside comment, the node it's inside; and
 /// null for the world view.
 /// </summary>
 public static class ThreadShownPlace
@@ -52,12 +53,41 @@ public static class ThreadShownPlace
       return null;
     }
 
-    return item.ParentOf(system, grouping);
+    return item.Kind == ItemKind.Region ? ViewDrawing(item.Id!, system) : item.ParentOf(system, grouping);
+  }
+
+  // The level a region is drawn on, by the item it shows the inside of; null for the world view.
+  private static PlanItemRef? ViewDrawing(ItemId regionId, SoftwareSystem system)
+  {
+    MapLevelKey level = RegionLevels.LevelShowing(regionId, system);
+    if (level.IsWorld)
+    {
+      return null;
+    }
+
+    if (level.ComponentId is not null)
+    {
+      return PlanItemRef.ForComponent(level.ComponentId);
+    }
+
+    if (level.Owner is null)
+    {
+      return PlanItemRef.ForSystem(system.Id);
+    }
+
+    CodeNode? node = level.Key is null ? null : system.CodeNodeOf(level.Owner, level.Key);
+    return node is null ? PlanItemRef.ForOwner(level.Owner) : PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(node.Kind), level.Owner, node.Key);
   }
 
   // The nearest view holding both ends of a line, or null for the world view.
   private static PlanItemRef? SharedParentOf(NoteLine line, SoftwareSystem system, CodeGrouping grouping)
   {
+    PlanItemRef? region = new[] { line.From, line.To }.FirstOrDefault(end => end.Kind == ItemKind.Region);
+    if (region is not null)
+    {
+      return ViewDrawing(region.Id!, system);
+    }
+
     PlanItemRef? candidate = ViewHolding(line.From, system, grouping);
     while (candidate is not null && !line.To.IsInside(candidate, system, grouping))
     {

@@ -11,7 +11,8 @@ call icon, on every type and member automatically; "derived", with the inherits 
 "type", with the implements icon, on every type automatically; and "referrer", with the arrow
 icon, on every namespace, code folder, code file, type, member, build unit,
 [External Package](../map/external-package.md) and component automatically, the source point of
-"references" and "references code in".
+"references" and "references code in"; and "dependent region" and "calling region", the source points
+of "depends on" and "results in calls to", on every [Region](../map/region.md) automatically.
 The user starts a link by hovering over a build
 unit and pressing one of its source points' icons, which appear beside the box; hovering an icon
 shows its name.
@@ -32,6 +33,8 @@ shows its name.
   doesn't block loops. It's used only when lines roll up.
 - A point is offered for drawing a link by hand only if a pattern whose links are made uses it, so
   "referrer" is never offered: only the roll-up-only "references" uses it.
+- "dependent region" and "calling region" are for regions only. "dependent region" blocks loops; "calling
+  region" doesn't.
 
 **Watch out:** the product notes describe an integration point as one named place on an item that
 others connect to, with fields set by its pattern (Q27, Q34, Contradiction A). Here a point is
@@ -61,8 +64,9 @@ reference" look the same and differ only by name.
 - **is on** [Package Group](../map/package-group.md) — referrer, automatically
 - **is paired by** [Integration Pattern](integration-pattern.md)
 - **is the start of** [Integration](integration.md)
+- **is on** [Region](../map/region.md) — dependent region and calling region, automatically
 
-**Sources:** [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
+**Sources:** [Request 033](../../../specs/033-architectural-shape-regions/request.md), [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../product/discovery/general.md), `src/Core/VizArchitect.Core/Systems/Integrations/`,

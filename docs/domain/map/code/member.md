@@ -54,6 +54,7 @@ written, its file and the line where it's declared, so the architect can open it
   every link ending at the member, the caller at the start of each, and each use of it in the
   callers' method flows modified. Removing a member in a plan removes its links and every use of it
   in other method flows.
+- It can be placed in a region, outside or in a plan. That never changes the parent it belongs to.
 
 **In code:**
 
@@ -95,8 +96,9 @@ written, its file and the line where it's declared, so the architect can open it
 - **makes many** [Member Use](flow/member-use.md) — the uses in its code
 - **is used by** [Member Use](flow/member-use.md)
 - **declares many** [Inner Function](flow/inner-function.md)
+- **can be placed in** [Region](../region.md) — at most one
 
-**Sources:** [Request 015](../../../../specs/015-method-flow-diagram/request.md), [Request 012](../../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../../specs/007-build-unit-code-map/request.md),
+**Sources:** [Request 033](../../../../specs/033-architectural-shape-regions/request.md), [Request 015](../../../../specs/015-method-flow-diagram/request.md), [Request 012](../../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../../specs/007-build-unit-code-map/request.md),
 [Request 011](../../../../specs/011-jump-to-code/request.md),
 `src/Core/VizArchitect.Core/Systems/CodeNode.cs`, `src/Core/VizArchitect.Domain.Common/`,
 `src/Core/VizArchitect.Core/Systems/Integrations/IntegrationCatalog.cs`,

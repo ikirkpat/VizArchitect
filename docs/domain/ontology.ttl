@@ -18,24 +18,24 @@
 # Integration
 :Integration a owl:Class ;
     rdfs:label "Integration" ;
-    rdfs:comment "A link a user makes by hand, or that's found in the code, from a source integration point on one item to a target integration point on another, following a pattern that pairs the two points: between two build units, between two systems in the world view, or between types and members, including ones in external packages." .
+    rdfs:comment "A link a user makes by hand, or that's found in the code, from a source integration point on one item to a target integration point on another, following a pattern that pairs the two points: between two build units, between two systems in the world view, between two regions, or between types and members, including ones in external packages." .
 
 :IntegrationPattern a owl:Class ;
     rdfs:label "Integration Pattern" ;
-    rdfs:comment "How two parts of a system work together: the source point to target point pairs it connects, whether it blocks loops, and the pattern its links roll up into; package reference, calls out to, calls, inherits, implements, references and references code in come built in." .
+    rdfs:comment "How two parts of a system work together: the source point to target point pairs it connects, whether it blocks loops, and the pattern its links roll up into; package reference, calls out to, calls, inherits, implements, references, references code in, depends on and results in calls to come built in." .
 
 :SourceIntegrationPoint a owl:Class ;
     rdfs:label "Source Integration Point" ;
-    rdfs:comment "Where a link can start on an item, such as package manager on a build unit, system dependency on a system, reference on a type or member, derived and type on a type, or referrer on any code item, build unit or external package." .
+    rdfs:comment "Where a link can start on an item, such as package manager on a build unit, system dependency on a system, reference on a type or member, derived and type on a type, dependent region and calling region on a region, or referrer on any code item, build unit or external package." .
 
 :TargetIntegrationPoint a owl:Class ;
     rdfs:label "Target Integration Point" ;
-    rdfs:comment "Where a link can end on an item, such as package on a build unit or external package, system dependency target on a system, target on a type or member, base and interface on a type, or referenced on any code item, build unit or external package." .
+    rdfs:comment "Where a link can end on an item, such as package on a build unit or external package, system dependency target on a system, target on a type or member, base and interface on a type, needed region and called region on a region, or referenced on any code item, build unit or external package." .
 
 # Map
 :ActualState a owl:Class ;
     rdfs:label "Actual State" ;
-    rdfs:comment "What a system looks like now, as opposed to what a plan proposes, including each build unit's generated contents and links, when each was last generated, and the external packages they use, with those code artifacts kept in the system folder or on each machine, as the system's code artifacts storage says." .
+    rdfs:comment "What a system looks like now, as opposed to what a plan proposes, including each build unit's generated contents and links, when each was last generated, the external packages they use, and the regions made by hand, with the code artifacts among them kept in the system folder or on each machine, as the system's code artifacts storage says." .
 
 :BuildUnit a owl:Class ;
     rdfs:label "Build Unit" ;
@@ -56,6 +56,10 @@
 :PackageGroup a owl:Class ;
     rdfs:label "Package Group" ;
     rdfs:comment "A named set of external packages an architect or agent puts together by hand, drawn as one gray box that lines into its packages roll up to, so the map can treat them as one unit, and saved with the system's code artifacts." .
+
+:Region a owl:Class ;
+    rdfs:label "Region" ;
+    rdfs:comment "A named, colored part of a system's architecture, such as a layer, that an architect or agent adds by hand to hold nodes and other regions, solid, hollow so it can surround another, or fitted into the region around it as a sub-region, with its position, rotation and size saved for each map level." .
 
 :System a owl:Class ;
     rdfs:label "System" ;
@@ -187,6 +191,10 @@
     rdfs:comment "The app on the architect's machine where they read and change code, picked once per machine (or the computer's default app until they do), which the product opens a build unit's, code file's, type's or member's file in, at the line where it's written." .
 
 # Workspace
+:ArchitecturalShapeView a owl:Class ;
+    rdfs:label "Architectural Shape View" ;
+    rdfs:comment "The layer of the map that shows regions and their connections, turned on or off for each map window." .
+
 :ChangeListViewMode a owl:Class ;
     rdfs:label "Change List View Mode" ;
     rdfs:comment "How a map window's plan change list lays out its entries: Structured, Compact or Minimal." .
@@ -227,6 +235,16 @@
     rdfs:label "has many" ;
     rdfs:domain :ActualState ;
     rdfs:range :PackageGroup .
+
+:actualStateHasRegions a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :ActualState ;
+    rdfs:range :Region .
+
+:architecturalShapeViewShowsRegions a owl:ObjectProperty ;
+    rdfs:label "shows" ;
+    rdfs:domain :ArchitecturalShapeView ;
+    rdfs:range :Region .
 
 :buildUnitHasCodeFiles a owl:ObjectProperty ;
     rdfs:label "has many" ;
@@ -307,6 +325,11 @@
     rdfs:label "changes" ;
     rdfs:domain :PlanChange ;
     rdfs:range :PackageGroup .
+
+:changesRegion a owl:ObjectProperty ;
+    rdfs:label "changes" ;
+    rdfs:domain :PlanChange ;
+    rdfs:range :Region .
 
 :changesSystem a owl:ObjectProperty ;
     rdfs:label "changes" ;
@@ -432,6 +455,11 @@
     rdfs:label "ends at" ;
     rdfs:domain :Integration ;
     rdfs:range :Member .
+
+:endsAtRegion a owl:ObjectProperty ;
+    rdfs:label "ends at" ;
+    rdfs:domain :Integration ;
+    rdfs:range :Region .
 
 :endsAtSystem a owl:ObjectProperty ;
     rdfs:label "ends at" ;
@@ -638,6 +666,11 @@
     rdfs:domain :System ;
     rdfs:range :RecentPlans .
 
+:hasRegions a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :System ;
+    rdfs:range :Region .
+
 :hasSourceIntegrationPoints a owl:ObjectProperty ;
     rdfs:label "has many" ;
     rdfs:domain :BuildUnit ;
@@ -677,6 +710,11 @@
     rdfs:label "holds many" ;
     rdfs:domain :SystemFolder ;
     rdfs:range :PlanFile .
+
+:holdsRegions a owl:ObjectProperty ;
+    rdfs:label "holds many" ;
+    rdfs:domain :SystemFolder ;
+    rdfs:range :Region .
 
 :holdsSystem a owl:ObjectProperty ;
     rdfs:label "holds one" ;
@@ -798,10 +836,20 @@
     rdfs:domain :Member ;
     rdfs:range :MemberUse .
 
+:mapTabShowsRegion a owl:ObjectProperty ;
+    rdfs:label "shows" ;
+    rdfs:domain :MapTab ;
+    rdfs:range :Region .
+
 :mapTabShowsSystem a owl:ObjectProperty ;
     rdfs:label "shows" ;
     rdfs:domain :MapTab ;
     rdfs:range :System .
+
+:mapWindowHasArchitecturalShapeView a owl:ObjectProperty ;
+    rdfs:label "has one" ;
+    rdfs:domain :MapWindow ;
+    rdfs:range :ArchitecturalShapeView .
 
 :mapWindowHasChangeListViewMode a owl:ObjectProperty ;
     rdfs:label "has one" ;
@@ -978,6 +1026,11 @@
     rdfs:domain :Plan ;
     rdfs:range :Integration .
 
+:planHoldsRegions a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Plan ;
+    rdfs:range :Region .
+
 :pointsToCodeLocation a owl:ObjectProperty ;
     rdfs:label "points to" ;
     rdfs:domain :SystemFolder ;
@@ -997,6 +1050,76 @@
     rdfs:label "reads from" ;
     rdfs:domain :LanguageAdapter ;
     rdfs:range :CodeLocation .
+
+:regionHasRegions a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :Region ;
+    rdfs:range :Region .
+
+:regionHasSourceIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :Region ;
+    rdfs:range :SourceIntegrationPoint .
+
+:regionHasTargetIntegrationPoints a owl:ObjectProperty ;
+    rdfs:label "has many" ;
+    rdfs:domain :Region ;
+    rdfs:range :TargetIntegrationPoint .
+
+:regionHoldsBuildUnits a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Region ;
+    rdfs:range :BuildUnit .
+
+:regionHoldsCodeFiles a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Region ;
+    rdfs:range :CodeFile .
+
+:regionHoldsCodeFolders a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Region ;
+    rdfs:range :CodeFolder .
+
+:regionHoldsComponents a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Region ;
+    rdfs:range :Component .
+
+:regionHoldsExternalPackages a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Region ;
+    rdfs:range :ExternalPackage .
+
+:regionHoldsExternalSystems a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Region ;
+    rdfs:range :ExternalSystem .
+
+:regionHoldsMembers a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Region ;
+    rdfs:range :Member .
+
+:regionHoldsNamespaces a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Region ;
+    rdfs:range :Namespace .
+
+:regionHoldsPackageGroups a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Region ;
+    rdfs:range :PackageGroup .
+
+:regionHoldsTypes a owl:ObjectProperty ;
+    rdfs:label "holds" ;
+    rdfs:domain :Region ;
+    rdfs:range :Type .
+
+:regionSurroundsRegion a owl:ObjectProperty ;
+    rdfs:label "surrounds" ;
+    rdfs:domain :Region ;
+    rdfs:range :Region .
 
 :replyAnswersComment a owl:ObjectProperty ;
     rdfs:label "answers" ;
@@ -1032,6 +1155,11 @@
     rdfs:label "starts at" ;
     rdfs:domain :Integration ;
     rdfs:range :Member .
+
+:startsAtRegion a owl:ObjectProperty ;
+    rdfs:label "starts at" ;
+    rdfs:domain :Integration ;
+    rdfs:range :Region .
 
 :startsAtSystem a owl:ObjectProperty ;
     rdfs:label "starts at" ;

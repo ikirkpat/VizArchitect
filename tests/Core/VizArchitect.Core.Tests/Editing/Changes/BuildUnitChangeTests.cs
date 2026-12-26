@@ -76,6 +76,31 @@ public class BuildUnitChangeTests
   }
 
   [Fact]
+  public void EditBuildUnitChange_WithANewId_WritesTheFilesOfRegionsHoldingIt()
+  {
+    // Given
+    ItemId domainId = ItemId.Parse("domain");
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddComponent(Orders, "Orders", null);
+    system.AddBuildUnit(Orders, Api, "API", null, null);
+    system.AddRegion(new Region(domainId, "Domain", RegionColor.Parse("#F8BBD0"), MapLevelKey.ForSystem())
+    {
+      Shape = RegionShape.Circle,
+      Nodes = new[] { PlacedNode.ForBuildUnit(Orders, Api) },
+    });
+    EditBuildUnitChange edit = new EditBuildUnitChange(Orders, Api, Core, "API", null, null);
+    RemoveBuildUnitChange removal = new RemoveBuildUnitChange(Orders, Core);
+
+    // When
+    edit.ApplyTo(system);
+    removal.ApplyTo(system);
+
+    // Then
+    Assert.Contains(ItemRef.ForRegion(domainId), edit.FilesToWrite);
+    Assert.Contains(ItemRef.ForRegion(domainId), removal.FilesToWrite);
+  }
+
+  [Fact]
   public void EditBuildUnitChange_ExposesComponentIdCurrentIdAndId()
   {
     // Given

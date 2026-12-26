@@ -859,6 +859,114 @@ public class BoxPlacementsTests
     Assert.Equal(before, placements.All[region.Key]);
   }
 
+  [Theory]
+  [InlineData("core")]
+  [InlineData("ring")]
+  [InlineData("outer")]
+  public void Sync_WithAHiddenLayer_LeavesAGap(string hiddenId)
+  {
+    // Given
+    CodeBoxDto orders = RegionBoxes.Box(CodeOwnerRef.ForComponent(ItemId.Parse("orders")), "Orders");
+    MapBoxViewModel core = MapBoxViewModel.ForCode(RegionBoxes.Circle("core"));
+    MapBoxViewModel ring = MapBoxViewModel.ForCode(RegionBoxes.WithLook("ring", RingAround("core"), orders));
+    MapBoxViewModel outer = MapBoxViewModel.ForCode(RegionBoxes.WithLook("outer", RingAround("ring")));
+    MapBoxViewModel[] layers = new[] { core, ring, outer };
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(layers);
+    Dictionary<string, Rect> before = new Dictionary<string, Rect>(placements.All);
+    MapBoxViewModel hidden = layers.Single(layer => layer.Key == RegionBoxes.KeyOf(hiddenId));
+
+    // When
+    placements.Sync(layers.Except(new[] { hidden }).ToList(), new HashSet<string>(), new[] { hidden });
+
+    // Then
+    string[] hiddenKeys = hidden.WithDescendants().Select(box => box.Key).ToArray();
+    Assert.Equal(before.Where(spot => !hiddenKeys.Contains(spot.Key)).OrderBy(spot => spot.Key), placements.All.OrderBy(spot => spot.Key));
+    Assert.DoesNotContain(hidden.Key, placements.Regions.Outlines.Keys);
+  }
+
+  [Theory]
+  [InlineData(10, 200)]
+  [InlineData(0, 45)]
+  [InlineData(45, 0)]
+  public void TryRegions_TurningARegionFurther_PlacesEverythingAsTurningItAtOnce(double first, double then)
+  {
+    // Given
+    MapBoxViewModel[] layers = OnionWithOrdersAndBilling();
+    BoxPlacements turnedFurther = new BoxPlacements();
+    turnedFurther.Sync(layers);
+    turnedFurther.TryRegions(TurnRing(first));
+    BoxPlacements turnedAtOnce = new BoxPlacements();
+    turnedAtOnce.Sync(layers);
+
+    // When
+    turnedFurther.TryRegions(TurnRing(then));
+    turnedAtOnce.TryRegions(TurnRing(then));
+
+    // Then
+    AssertSameSpots(turnedAtOnce, turnedFurther);
+  }
+
+  [Fact]
+  public void TryRegions_TurningARegionOnceItsResized_KeepsTheNewSize()
+  {
+    // Given
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(OnionWithOrdersAndBilling());
+    placements.TryRegions(TurnRing(30));
+    string ring = RegionBoxes.KeyOf("ring");
+    RegionArrangementDto wide = new RegionArrangementDto(Rotation: 60, Width: 3000, Height: 3000);
+
+    // When
+    placements.TryRegions(new RegionTrial(new Dictionary<string, RegionArrangementDto> { [ring] = wide }));
+
+    // Then
+    Assert.Equal(3000, placements.Regions.Outlines[ring].Size.Width, 3);
+    Assert.Equal(60, placements.Regions.Outlines[ring].Pose.Rotation, 3);
+  }
+
+  // A ring that holds two nodes, around a core that's turned itself and holds one.
+  private static MapBoxViewModel[] OnionWithOrdersAndBilling()
+  {
+    CodeBoxDto orders = RegionBoxes.Box(CodeOwnerRef.ForComponent(ItemId.Parse("orders")), "Orders");
+    CodeBoxDto billing = RegionBoxes.Box(CodeOwnerRef.ForComponent(ItemId.Parse("billing")), "Billing");
+    CodeBoxDto stock = RegionBoxes.Box(CodeOwnerRef.ForComponent(ItemId.Parse("stock")), "Stock");
+    RegionLookDto coreLook = new RegionLookDto(RegionShape.Hexagon, false, RegionBoxes.Color, new RegionArrangementDto(Rotation: -45), null, null);
+    MapBoxViewModel core = MapBoxViewModel.ForCode(RegionBoxes.WithLook("core", coreLook, stock));
+    MapBoxViewModel ring = MapBoxViewModel.ForCode(RegionBoxes.WithLook("ring", RingAround("core"), orders, billing));
+
+    return new[] { core, ring };
+  }
+
+  private static RegionTrial TurnRing(double degrees)
+  {
+    RegionArrangementDto turned = new RegionArrangementDto(Rotation: degrees);
+
+    return new RegionTrial(new Dictionary<string, RegionArrangementDto> { [RegionBoxes.KeyOf("ring")] = turned });
+  }
+
+  private static void AssertSameSpots(BoxPlacements expected, BoxPlacements actual)
+  {
+    foreach ((string key, Rect spot) in expected.All)
+    {
+      Assert.Equal(spot.X, actual.All[key].X, 6);
+      Assert.Equal(spot.Y, actual.All[key].Y, 6);
+      Assert.Equal(spot.Width, actual.All[key].Width, 6);
+      Assert.Equal(spot.Height, actual.All[key].Height, 6);
+    }
+
+    foreach ((string key, Rect name) in expected.Regions.Names)
+    {
+      Assert.Equal(name.X, actual.Regions.Names[key].X, 6);
+      Assert.Equal(name.Y, actual.Regions.Names[key].Y, 6);
+    }
+  }
+
+  private static RegionLookDto RingAround(string middleId)
+  {
+    return new RegionLookDto(RegionShape.Circle, true, RegionBoxes.Color, new RegionArrangementDto(), null, ItemId.Parse(middleId));
+  }
+
   [Fact]
   public void Sync_ABoxOpenInARegion_KeepsItsContentsInside()
   {

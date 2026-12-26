@@ -14,6 +14,15 @@ public sealed partial class SoftwareSystem
   public Region? RegionOf(PlacedNode node) => RegionHolding(node);
 
   /// <summary>
+  /// Whether a node, or something it's inside of, is placed in this region or in one nested in it.
+  /// </summary>
+  public bool IsInRegion(PlacedNode node, ItemId regionId)
+  {
+    Region? holding = HoldersOf(node).Prepend(node).Select(RegionHolding).FirstOrDefault(region => region is not null);
+    return holding is not null && (holding.Id == regionId || new RegionNesting(regions).IsNestedIn(holding.Id, regionId));
+  }
+
+  /// <summary>
   /// Adds a region a plan adds, as it ends up.
   /// </summary>
   /// <exception cref="DomainRuleException">It breaks a rule, or names a region that isn't here. Nothing was changed.</exception>

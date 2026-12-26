@@ -114,6 +114,8 @@ public sealed partial class SoftwareSystem
     if (key != currentKey)
     {
       RePointCodeEnds(end => end.CodeOwner == owner && end.CodeKey == currentKey ? LinkEnd.ForCode(end.Kind, owner, key) : end);
+      RegionItem before = new RegionItem(owner, currentKey);
+      RePointRegions(item => item == before ? item with { Key = key } : item);
     }
   }
 
@@ -180,6 +182,7 @@ public sealed partial class SoftwareSystem
     CodeOwner before = CodeOwner.ForPackage(currentKey);
     CodeOwner after = CodeOwner.ForPackage(key);
     RePointCodeLinks(owner => owner == before ? after : owner);
+    RePointRegionsTo(before, after);
   }
 
   /// <summary>

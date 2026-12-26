@@ -266,10 +266,16 @@ public partial class SystemMapViewModel : ObservableObject
   /// <summary>
   /// Shows a thread clicked in the comments list the way given: goes to the level where its
   /// marker draws, then opens it alone there and selects what it's on. In a tab opened behind, that
-  /// waits until the tab shows.
+  /// waits until the tab shows. A region is only drawn with regions shown, so they're turned on for a
+  /// thread on one, or inside one.
   /// </summary>
   public void ShowThread(ListedThreadDto listed, OpenWay way)
   {
+    if (NeedsRegions(listed))
+    {
+      IsShowingRegions = true;
+    }
+
     MapPlace place = PlaceOfView(listed.ShowsIn);
     Navigator.Open(place, way, shown => shown.Reveal(listed));
   }
@@ -1108,6 +1114,15 @@ public partial class SystemMapViewModel : ObservableObject
     }
 
     return MapPlace.ForCode(scope);
+  }
+
+  private static bool NeedsRegions(ListedThreadDto listed)
+  {
+    IEnumerable<PlanItemRef?> items = listed.Thread.Place.Targets
+      .SelectMany(target => new[] { target.Item, target.Line?.From, target.Line?.To })
+      .Append(listed.ShowsIn.Scope);
+
+    return items.Any(item => item?.Kind == ItemKind.Region);
   }
 
   // Goes to a change list entry's item; a link's entry goes to its source, and the system and

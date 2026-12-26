@@ -85,8 +85,8 @@ Which failures each command can give:
 | `plan show`, `plan copy` | `usage`, `folder`, `disk`, `rule` (no plan with that ID; for `plan copy`, also a file already at the target without `--overwrite`) |
 | `map show` | `usage`, `folder`, `disk`, `rule` (`--diffs-only` with no plan open: "Diffs only needs an open plan.") |
 | `flow show` | `usage`, `folder`, `disk`, `rule` (no flow for the member, its code needs refreshing, or `--diffs-only` with no plan open: "Diffs only needs an open plan.") |
-| `package-group show` | `usage`, `folder`, `disk`, `rule` (no group with that ID) |
-| Changes: `system edit`, `plan start`, every `add`, `edit`, `move`, `remove` and `revert`, `package-group join` and `leave`, `code generate`, `code refresh-all`, `code-location set` | `usage`, `folder`, `disk`, `rule`, `locked` |
+| `package-group show`, `region show` | `usage`, `folder`, `disk`, `rule` (no group or region with that ID) |
+| Changes: `system edit`, `plan start`, every `add`, `edit`, `move`, `remove` and `revert`, `package-group join` and `leave`, `region place`, `take-out`, `arrange` and `share-equally`, `code generate`, `code refresh-all`, `code-location set` | `usage`, `folder`, `disk`, `rule`, `locked` |
 | `system create` | `usage`, `disk`, `rule` |
 | `lock` | `usage`, `folder`, `disk`, `locked` |
 | Comments: every `comment` command | `usage`, `folder`, `disk`, `rule` (no plan open, a blank message, a thread, note, box or line named that isn't in the plan, or a note that isn't yours). Never `locked`: comments take no edit lock. |
@@ -112,14 +112,17 @@ Scopes, boxes and link ends are written as text, the same way going in and comin
 
 | Form | Names |
 |---|---|
+| `world` | The world view: the open system and the external systems (scopes only). |
 | `system` | The open system. |
 | `component:<id>` | A component. |
 | `build-unit:<component>/<id>` | A build unit. |
 | `package:<name>@<version>` | An external package a build unit uses. |
 | `node:<owner>#<code key>` | A namespace, folder, file, type or member inside a build unit or package, such as `node:build-unit:orders/api#N:VizArchitect`. |
-| `external-system:<id>` | An external system (link ends only). |
+| `region:<id>` | A region: a scope, a box, or a link end. |
+| `external-system:<id>` | An external system (link ends, comments and `region` commands). |
 | `package-group:<id>` | A package group (plan change entries only). |
 | `package-in-group:<package name>` | A package's place in a package group (plan change entries only). |
+| `node-in-region:<box>` | A node's place in a region (plan change entries only). |
 | `link:<source>-><target>` | A link, by its two ends in the forms above (plan change entries only). |
 | `<member> step <key>` | A step in a member's method flow: the member as a `node:` box, and the step's key as `flow show` prints it (plan change entries only). Pass the two parts to `flow revert <member> <step>`. |
 | `line:<pattern id>:<from box>-><to box>` | A line on the map, by the ID of the pattern it follows (as `patterns list` gives it) and its two boxes in the forms above (comments only). |
@@ -129,7 +132,7 @@ Scopes, boxes and link ends are written as text, the same way going in and comin
 ### `{}`
 
 `component remove`, `build-unit remove`, `external-system remove`, `link remove`, `code remove`,
-`package remove`, `package-group remove`, `package-group leave`, `flow add`, `flow edit`,
+`package remove`, `package-group remove`, `package-group leave`, `region take-out`, `flow add`, `flow edit`,
 `flow move`, `flow remove`, every `revert` but `plan revert`, `comment add`, `comment reply`,
 `comment edit`, `comment remove` and `unlock` have nothing to report. Run `flow show` to
 see a flow step change.
@@ -244,6 +247,58 @@ The `rule` failures the `package-group` commands give:
 | `Open a plan first: only a plan has changes to revert.` | `revert` without a plan. |
 | `The plan doesn't change this item or anything inside it.` | `revert` with nothing to revert. |
 
+### Regions
+
+`region list` gives `{ regions: [...] }`; `region show`, `add` and `share-equally` give
+`{ region: {...} }`; `region edit`, `place` and `arrange` also say what the change `dropped`; and
+`region remove` gives what it removed.
+
+```text
+{ regions: [{ id, name, description?, shape?, hollow, color, parent?, isSubRegion, surroundedBy?, middle?, regions,
+              nodes: [{ box, name, isOnThisMachine }],
+              levels: [{ level, x?, y?, rotation?, width?, height?, middleWidth?, middleHeight?, order?, share? }],
+              links }] }
+{ region: { ... }, dropped: { placements: [{ box, name, region }], links, surroundings: [{ outer, inner }] } }
+{ removedRegions: [id], removedLinks: [link] }
+```
+
+| Field | Meaning |
+|---|---|
+| `id`, `name`, `description` | Its ID, name and description, if any. |
+| `shape` | `rectangle`, `circle`, `oval`, `triangle`, `hexagon` or `octagon`. Left out for a sub-region, which is shaped by its parent. |
+| `hollow` | Whether it has an empty middle, where it can surround another region. |
+| `color` | Its color, as `#RRGGBB`. |
+| `parent` | The ID of the region it's in, if any. |
+| `isSubRegion` | Whether it's a part its parent is divided into. |
+| `surroundedBy`, `middle` | The IDs of the region right around it, and of the one it surrounds, if any. |
+| `regions` | The IDs of the regions right inside it. |
+| `nodes` | The nodes placed in it, in the order they were placed: `box`, `name`, and `isOnThisMachine` (a code item isn't until its code is read on this machine). |
+| `levels` | How it's arranged by hand on each map level. A field left out is automatic. |
+| `levels.level` | The map level, as `map show --scope` takes it. |
+| `levels.x`, `levels.y` | Its center, from the center of its parent region, if any. |
+| `levels.rotation` | How far it's turned clockwise, in degrees. |
+| `levels.width`, `levels.height` | Its size before it's turned. |
+| `levels.middleWidth`, `levels.middleHeight` | The size of its hollow middle. |
+| `levels.order`, `levels.share` | A sub-region's place among its parent's, from 1, and the part of its parent it takes up, from 0 to 1. |
+| `links` | The connections that start or end at it, as `link list` prints them. |
+| `dropped.placements` | The nodes that left their own regions, since they're now inside something that's in one: `region` is the one each was in. `build-unit move`, `package-group join` and `code move` give the same as `droppedPlacements`. |
+| `dropped.links` | The connections removed, since a region can't be connected to one it's in. |
+| `dropped.surroundings` | The regions that left another's hollow middle: `inner` left `outer`. |
+| `removedRegions` | The IDs of the regions removed: the one asked for, then those nested in it. |
+| `removedLinks` | The connections removed with them. |
+
+The `rule` failures you're most likely to meet:
+
+| `error.message` | When |
+|---|---|
+| `There's no region with the ID "<id>".` | No region has that ID. |
+| `Another region already has the ID "<id>".` | `add` or `edit` gives an ID another region has. |
+| `Another region is already named "<name>".` | `add` or `edit` gives a name another region has. Capitals don't matter. |
+| `"<name>" is inside "<holder>", which is in the region "<region>". Take "<holder>" out of the region first.` | `place` names something inside a node that's already in a region. |
+| `"<name>" isn't hollow, so it can't surround a region.` | `--middle-of` names a solid region. |
+| `"<name>" is already surrounded by another region.` | The region is already in a hollow one's middle. |
+| `One of these regions is inside the other, so they can't be connected.` | `link add` between a region and one it's in. |
+
 ### Link targets
 
 `link targets`.
@@ -267,7 +322,8 @@ The `rule` failures the `package-group` commands give:
 
 ```text
 { scope, path: [{ name, scope }],
-  boxes: [{ key, kind, name, ownership, canOpen, isOpen, children: [...], code?: { file?, path?, line?, problem? }, hasLeftOutNeighbors? }],
+  boxes: [{ key, kind, name, ownership, canOpen, isOpen, children: [...], code?: { file?, path?, line?, problem? }, hasLeftOutNeighbors?,
+            region?: { shape?, hollow, color, middle?, order?, share?, x?, y?, rotation?, width?, height?, middleWidth?, middleHeight? } }],
   lines: [{ from, to, pattern?, count, isRollUp, breakdown: [{ pattern, count, below: [...] }], mismatch?, isMissingReference }] }
 ```
 
@@ -291,6 +347,7 @@ The `rule` failures the `package-group` commands give:
 | `boxes.code.line` | The line of its name in that file, starting at 1. Only on types and members. |
 | `boxes.code.problem` | Why its code can't be opened: no code location set on this machine, the file isn't there, or its build unit needs refreshing first. |
 | `boxes.hasLeftOutNeighbors` | Whether a box joined to it by a line was left out. Only with `--diffs-only`. |
+| `boxes.region` | On a region's box, its look: its shape and color, and how it's arranged on this level, with the fields as under [Regions](#regions). |
 | `lines` | The lines between the boxes. |
 | `lines.from`, `lines.to` | The boxes it starts and ends at. |
 | `lines.pattern` | The name of the pattern it follows, if any. |
@@ -351,7 +408,7 @@ The `rule` failures the `package-group` commands give:
 | `items` | The items found, best match first. |
 | `items.name` | Its name. |
 | `items.kind` | What kind of item it is. |
-| `items.context` | The names holding it, from its component down. |
+| `items.context` | The names holding it, from its component down; for a region, those of the regions around it. |
 | `items.place` | Where it is from the scope looked at: `currentLevel`, `insideCurrentLevel` or `elsewhereInSystem`. |
 | `items.level` | The map level it's a box on, if it's on one; pass it to `map show --scope`. |
 
@@ -515,6 +572,6 @@ A change in `plan show`'s `changes` tree:
 | `what` | What a rename or move was from, such as `renamed from Sales`. |
 | `planProblem` | As above. |
 | `level` | The `map show --scope` that shows it; left out for the system and external systems. |
-| `children` | The changes inside it. The tree follows the map: system, components, build units, namespaces or folders, types. A member's change shows on its type, a removed box without what's inside it, a link under the box its source is drawn in, and a package put in a group (`package-in-group:`) under its `package-group:` change. |
+| `children` | The changes inside it. The tree follows the map: system, components, build units, namespaces or folders, types. A member's change shows on its type, a removed box without what's inside it, a link under the box its source is drawn in, a package put in a group (`package-in-group:`) under its `package-group:` change, and a node put in a region (`node-in-region:`) under its `region:` change. |
 
 A command marked **Plan only** in [commands.md](commands.md) fails as `rule` without a plan.

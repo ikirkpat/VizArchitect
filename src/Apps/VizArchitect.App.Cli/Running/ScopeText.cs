@@ -28,6 +28,7 @@ public static class ScopeText
   private const string NodePrefix = "node:";
   private const string ExternalSystemPrefix = "external-system:";
   private const string RegionPrefix = "region:";
+  private const string NodeInRegionPrefix = "node-in-region:";
   private const string LinkPrefix = "link:";
   private const string LinePrefix = "line:";
   private const char LinePatternSeparator = ':';
@@ -360,7 +361,8 @@ public static class ScopeText
 
   /// <summary>
   /// Writes an item a plan changes in its group's form; a link is written
-  /// <c>link:&lt;source&gt;-&gt;&lt;target&gt;</c>, and a flow step <c>&lt;member&gt; step &lt;key&gt;</c>.
+  /// <c>link:&lt;source&gt;-&gt;&lt;target&gt;</c>, a flow step <c>&lt;member&gt; step &lt;key&gt;</c>, and a
+  /// node's place in a region <c>node-in-region:&lt;box&gt;</c>.
   /// </summary>
   public static string Format(PlanItemRef item)
   {
@@ -372,6 +374,11 @@ public static class ScopeText
     if (item.Link is IntegrationRef link)
     {
       return LinkPrefix + Format(link.Source) + LinkArrow + Format(link.Target);
+    }
+
+    if (item.Kind == ItemKind.RegionPlacement)
+    {
+      return NodeInRegionPrefix + Format(item.Box!.Value);
     }
 
     if (item.Box is CodeBoxRef box)
@@ -386,6 +393,7 @@ public static class ScopeText
       ItemKind.BuildUnit => Format(new BuildUnitRef(item.ComponentId!, item.Id!)),
       ItemKind.PackageGroup => PackageGroupPrefix + item.Id!.Value,
       ItemKind.PackageGroupMember => PackageInGroupPrefix + item.PackageName,
+      ItemKind.Region => RegionPrefix + item.Id!.Value,
       _ => ExternalSystemPrefix + item.Id!.Value,
     };
   }
@@ -458,6 +466,12 @@ public static class ScopeText
     {
       ItemId id = ItemId.Parse(trimmed.Substring(PackageGroupPrefix.Length));
       return PlanItemRef.ForPackageGroup(id);
+    }
+
+    if (trimmed.StartsWith(RegionPrefix, StringComparison.Ordinal))
+    {
+      ItemId id = ItemId.Parse(trimmed.Substring(RegionPrefix.Length));
+      return PlanItemRef.ForRegion(id);
     }
 
     if (trimmed.StartsWith(BuildUnitPrefix, StringComparison.Ordinal))

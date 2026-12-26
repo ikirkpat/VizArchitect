@@ -65,6 +65,40 @@ public class CommentCommandsTests
   }
 
   [Fact]
+  public async Task Add_OnARegion_StartsAThread()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = PlannedSystemIn(sessions);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("comment", "add", "region:domain", "--message", "Too big?", "--plan", PlanText);
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    NoteWrite write = Assert.Single(openSystem.NoteWrites);
+    NoteTargetRef domain = NoteTargetRef.ForItem(PlanItemRef.ForRegion(ItemId.Parse("domain")));
+    Assert.Equal(ThreadPlaceDto.OnItems(new[] { domain }), write.Arguments[0]);
+  }
+
+  [Fact]
+  public async Task Add_InsideARegion_StartsAThreadInsideIt()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = PlannedSystemIn(sessions);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    await run.Run("comment", "add", "region:domain", "--inside", "--message", "Too big?", "--plan", PlanText);
+
+    // Then
+    NoteWrite write = Assert.Single(openSystem.NoteWrites);
+    Assert.Equal(ThreadPlaceDto.InsideOf(PlanItemRef.ForRegion(ItemId.Parse("domain"))), write.Arguments[0]);
+  }
+
+  [Fact]
   public async Task Add_InsideWithNoTarget_IsOnTheWorldView()
   {
     // Given

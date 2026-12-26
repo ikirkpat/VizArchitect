@@ -83,7 +83,7 @@ A comment on several boxes and lines is one thread on all of them. The answer is
 Boxes are written the usual way (see
 [answers-and-failures.md](../answers-and-failures.md#text-forms)): `system`, `component:<id>`,
 `build-unit:<component>/<id>`, `external-system:<id>`, `package:<name>@<version>`,
-`package-group:<id>`, `node:<owner>#<key>`, or `"<member> step <key>"` for a step in a method
+`package-group:<id>`, `region:<id>`, `node:<owner>#<key>`, or `"<member> step <key>"` for a step in a method
 flow.
 
 ### On a line

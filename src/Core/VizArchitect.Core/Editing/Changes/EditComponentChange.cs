@@ -56,6 +56,7 @@ public sealed class EditComponentChange : ISystemChange
     IReadOnlyList<LinkEnd> outsideSources = system.SourcesLinkingInto(CurrentId);
     string oldName = system.Components.Single(candidate => candidate.Id == CurrentId).Name;
     List<PackageGroup> groupsBefore = system.PackageGroups.ToList();
+    List<Region> regionsBefore = system.Regions.ToList();
     system.EditComponent(CurrentId, Id, name, description);
     Summary = ChangeSummary.ForEdit(ItemKind.Component, oldName, name);
     if (CurrentId == Id)
@@ -76,6 +77,7 @@ public sealed class EditComponentChange : ISystemChange
       .Concat(LinkFiles.Of(outsideSources))
       .Concat(codeFilesLinkingIn)
       .Concat(PackageGroupFiles.OfGroupsThatChanged(groupsBefore, system.PackageGroups))
+      .Concat(RegionFiles.OfRegionsThatChanged(regionsBefore, system.Regions))
       .ToList();
 
     filesToDelete = filesToDelete

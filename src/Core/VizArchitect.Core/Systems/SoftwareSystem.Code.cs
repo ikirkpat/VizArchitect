@@ -302,7 +302,7 @@ public sealed partial class SoftwareSystem
       return owner;
     }
 
-    return CodeOwner.ForBuildUnit(toComponentId, owner.BuildUnitId!);
+    return owner.BuildUnitId is ItemId buildUnitId ? CodeOwner.ForBuildUnit(toComponentId, buildUnitId) : CodeOwner.ForComponent(toComponentId);
   }
 
   // Gives every code link end a new owner where the rule says so: links found in each build unit's

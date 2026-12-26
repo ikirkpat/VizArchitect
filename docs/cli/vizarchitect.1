@@ -198,6 +198,49 @@ Take packages out of their groups.
 A group left empty by
 .BR join " or " leave
 stays.
+.SS Regions
+A region is a named, colored area of the map that holds nodes and other regions.
+It can be hollow, so it surrounds another, or a sub-region: a part of the region around it.
+Connect two regions with
+.BR "link add" .
+.TP
+.B region list
+.TQ
+.BI "region show " id
+List every region, or show one, with what's in it and how it's arranged on each map level.
+.TP
+.BI "region add " id " \-\-name " name
+.TQ
+.BI "region edit " id
+Add an empty region, or change one
+.RB ( \-\-shape ", " \-\-hollow ", " \-\-color ", " \-\-parent ", " \-\-sub\-region ", " \-\-middle\-of ;
+.B add
+also takes
+.BR \-\-level ,
+and
+.B edit
+.BR \-\-new\-id ).
+.TP
+.BI "region remove " id
+Remove a region, the regions nested in it and their connections, without asking; their nodes stay.
+.TP
+.BI "region place " "id boxes" ...
+.TQ
+.BI "region take\-out " boxes ...
+Put nodes or regions in a region, or take them out of theirs.
+.TP
+.BI "region arrange " id " \-\-level " scope
+Move, size or turn a region on one map level
+.RB ( \-\-x ", " \-\-y ", " \-\-rotation ", " \-\-width ", " \-\-height ", " \-\-middle\-width ", " \-\-middle\-height ),
+change a sub-region's
+.B \-\-share
+or place
+.RB ( \-\-after ),
+or let the map place it again
+.RB ( \-\-reset ).
+.TP
+.BI "region share\-equally " id " \-\-level " scope
+Divide a region equally between the sub-regions the level shows.
 .SS Plans
 Run any other command with
 .BI \-\-plan " id|path"
@@ -319,6 +362,8 @@ Plan only.
 .BI "flow revert " "member step"
 .TQ
 .BI "package-group revert " id
+.TQ
+.BI "region revert " id
 Drop the plan's change to an item and every change inside it.
 .B link revert
 takes the same options as
@@ -331,6 +376,10 @@ as
 drops the group's change and the changes that put packages in it, or with
 .BI \-\-package " name"
 only that package's change of group.
+.B region revert
+drops the region's change and the changes that put nodes in it, or with
+.BI \-\-node " box"
+only that node's place in it.
 .SS Looking around
 .TP
 .BI "map show \-\-scope " scope
@@ -504,15 +553,18 @@ prints can be passed straight back:
 .PP
 .RS
 .nf
+world                     (scopes only)
 system
 component:<id>
 build-unit:<component>/<id>
 package:<name>@<version>
 node:<owner>#<code key>
-external-system:<id>      (link ends only)
+region:<id>
+external-system:<id>      (link ends, comments and regions)
 <member> step <key>       (plan changes only: a step in a member's flow)
 package-group:<id>        (plan changes only)
 package-in-group:<name>   (plan changes only)
+node-in-region:<box>      (plan changes only)
 line:<pattern id>:<from box>-><to box>   (comments only: a line on the map)
 .fi
 .RE

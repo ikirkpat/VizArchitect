@@ -116,6 +116,13 @@ public class ChangeSummaryCoverageTests
       system =>
       {
         system.AddRegion(SampleRegion("core", "Core"));
+        RegionArrangement turned = new RegionArrangement(MapLevelKey.ForSystem()) { Rotation = 30 };
+        system.ArrangeRegions(new[] { new RegionPlace(ItemId.Parse("core"), turned) });
+        return new ResetRegionsChange(MapLevelKey.ForSystem(), null);
+      },
+      system =>
+      {
+        system.AddRegion(SampleRegion("core", "Core"));
         system.AddRegion(SampleRegion("ring", "Ring") with { IsHollow = true });
         return new SurroundRegionChange(ItemId.Parse("core"), ItemId.Parse("ring"), MapLevelKey.ForSystem(), Array.Empty<RegionPlace>());
       },

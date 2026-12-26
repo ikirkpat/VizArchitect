@@ -206,7 +206,17 @@ public sealed class ThreadResolver
       return IsInsidePackageGroup(end, box.Id!);
     }
 
-    return false;
+    return box.Kind == ItemKind.Region && IsInsideRegion(end, box.Id!);
+  }
+
+  private bool IsInsideRegion(PlanItemRef end, ItemId regionId)
+  {
+    if (end.Kind == ItemKind.Region)
+    {
+      return new RegionNesting(shown.Regions).IsNestedIn(end.Id!, regionId);
+    }
+
+    return end.ToNode() is PlacedNode node && shown.IsInRegion(node, regionId);
   }
 
   private bool IsInsideCodeNode(PlanItemRef end, PlanItemRef box)

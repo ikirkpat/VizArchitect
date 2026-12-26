@@ -28,6 +28,21 @@ public class ItemFinderTests
   }
 
   [Fact]
+  public void Find_FromTheSystemsOwnScope_FindsWhatItsLevelShows()
+  {
+    // Given
+    SoftwareSystem system = SystemWithApiCode();
+
+    // When
+    IReadOnlyList<FoundItem> found = Find(system, "ORDER", CodeScope.ForSystem(), false);
+
+    // Then
+    IReadOnlyList<FoundItem> foundWithNoScope = Find(system, "ORDER", null, false);
+    Assert.NotEmpty(found);
+    Assert.Equal(foundWithNoScope.Select(item => (item.Name, item.Place)), found.Select(item => (item.Name, item.Place)));
+  }
+
+  [Fact]
   public void Find_OnACodeLevel_TellsTheLevelsOwnItemsFromTheOnesNestedInIt()
   {
     // Given

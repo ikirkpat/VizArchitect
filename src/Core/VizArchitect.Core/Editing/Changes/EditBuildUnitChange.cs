@@ -76,6 +76,7 @@ public sealed class EditBuildUnitChange : ISystemChange
       .Single(component => component.Id == ComponentId)
       .BuildUnits.Single(buildUnit => buildUnit.Id == CurrentId).Name;
     List<PackageGroup> groupsBefore = system.PackageGroups.ToList();
+    List<Region> regionsBefore = system.Regions.ToList();
     system.EditBuildUnit(ComponentId, CurrentId, Id, name, description, codePath, languageAdapterId);
     Summary = ChangeSummary.ForEdit(ItemKind.BuildUnit, oldName, name);
     if (CurrentId == Id)
@@ -98,6 +99,7 @@ public sealed class EditBuildUnitChange : ISystemChange
       .Concat(CodeFileRefs.Of(ComponentId, new[] { edited }))
       .Concat(codeFilesLinkingIn)
       .Concat(PackageGroupFiles.OfGroupsThatChanged(groupsBefore, system.PackageGroups))
+      .Concat(RegionFiles.OfRegionsThatChanged(regionsBefore, system.Regions))
       .ToList();
 
     if (edited.Code is not null)

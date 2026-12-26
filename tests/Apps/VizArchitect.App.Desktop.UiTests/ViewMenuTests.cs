@@ -95,6 +95,44 @@ public class ViewMenuTests
     Assert.All(canvas.LaidOutBoxes.Values, box => Assert.True(canvasArea.Contains(ScreenRectOf(canvas, box)), $"{box} isn't in view"));
   }
 
+  [AvaloniaFact]
+  public void ResetLayout_SaysRegionsAreResetAndResetsThem()
+  {
+    // Given
+    MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel, out ScriptedDialogService dialogs, out _);
+    MapCanvas canvas = MapWindowDriver.CanvasOf(window);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.Level.OpenSystem;
+    CodeScopeRef level = CodeScopeRef.ForSystem();
+    openSystem.AnswerCodeMap(request => RegionBoxes.Map(DomainAsSaved(openSystem)));
+    openSystem.AddRegion(ItemId.Parse("domain"), "Domain", null, RegionShape.Circle, false, null, null, null, level, null);
+    viewModel.Map.Level.RequestResetLayout();
+    Dispatcher.UIThread.RunJobs();
+    string domain = RegionBoxes.KeyOf("domain");
+    Rect laidOut = canvas.LaidOutBoxes[domain];
+    openSystem.ArrangeRegions(level, new[] { new RegionPlaceDto(ItemId.Parse("domain"), new RegionArrangementDto(X: 900, Y: 700)) });
+    Dispatcher.UIThread.RunJobs();
+    Point arrangedCenter = canvas.LaidOutBoxes[domain].Center;
+    dialogs.AnswerConfirm(true);
+
+    // When
+    window.FindControl<MenuItem>(MainWindow.ResetLayoutMenuItemName)!.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(new Point(900, 700), arrangedCenter);
+    Assert.Equal(new[] { DialogText.ResetLayoutWithRegionsQuestion }, dialogs.ConfirmQuestionsAsked);
+    Assert.Empty(openSystem.Current.Regions[0].Levels);
+    Assert.Equal(laidOut, canvas.LaidOutBoxes[domain]);
+  }
+
+  // The "domain" region, where the system says it's saved on the System level.
+  private static CodeBoxDto DomainAsSaved(FakeOpenSystem openSystem)
+  {
+    RegionArrangementDto arrangement = openSystem.Current.Regions[0].Levels.FirstOrDefault()?.Arrangement ?? new RegionArrangementDto();
+    RegionLookDto look = new RegionLookDto(RegionShape.Circle, false, RegionBoxes.Color, arrangement, null, null);
+    return RegionBoxes.WithLook("domain", look);
+  }
+
   private static Rect ScreenRectOf(MapCanvas canvas, Rect mapRect)
   {
     Point topLeft = canvas.Viewport.ToScreenPoint(mapRect.TopLeft);

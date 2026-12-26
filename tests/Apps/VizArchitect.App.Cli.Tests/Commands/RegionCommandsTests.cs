@@ -196,6 +196,28 @@ public class RegionCommandsTests
   }
 
   [Fact]
+  public async Task Arrange_WithReset_ClearsTheLevel()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    StartWithNestedRegions(openSystem);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("region", "arrange", "back-end", "--level", "world", "--reset");
+    CliAnswer mixed = await run.Run("region", "arrange", "back-end", "--level", "world", "--reset", "--rotation", "90");
+    CliAnswer reordered = await run.Run("region", "arrange", "back-end", "--level", "world", "--reset", "--after", "");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    Assert.Empty(answer.Result.GetProperty("region").GetProperty("levels").EnumerateArray());
+    Assert.Equal(new[] { nameof(IOpenSystem.ResetRegions), nameof(IOpenSystem.Save) }, openSystem.Calls);
+    Assert.Equal(AnswerWriter.UsageExitCode, mixed.ExitCode);
+    Assert.Equal(AnswerWriter.UsageExitCode, reordered.ExitCode);
+  }
+
+  [Fact]
   public async Task Arrange_ASurroundedRegionsPosition_ReportsItLeftTheMiddle()
   {
     // Given
@@ -402,6 +424,27 @@ public class RegionCommandsTests
     Assert.Equal(new[] { "back-end", "domain" }, answer.Result.GetProperty("removedRegions").EnumerateArray().Select(id => id.GetString()));
     Assert.Equal("region:back-end", Assert.Single(answer.Result.GetProperty("removedLinks").EnumerateArray()).GetProperty("source").GetString());
     Assert.Empty(openSystem.Current.Regions);
+  }
+
+  [Fact]
+  public async Task Revert_WithNode_TakesBackOnlyThatPlacement()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutInWithAPlan(sessions);
+    CliRun run = new CliRun(sessions);
+    CodeBoxRef api = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(SampleSystem.CoreId, SampleSystem.ApiId));
+
+    // When
+    CliAnswer region = await run.Run("region", "revert", "back-end", "--plan", "add-payments");
+    CliAnswer placement = await run.Run("region", "revert", "back-end", "--node", "build-unit:core/api", "--plan", "add-payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, region.ExitCode);
+    Assert.Equal(AnswerWriter.OkExitCode, placement.ExitCode);
+    Assert.Equal(2, openSystem.PlanWrites.Count);
+    Assert.Equal(new object?[] { PlanItemRef.ForRegion(BackEndId) }, openSystem.PlanWrites[0].Arguments);
+    Assert.Equal(new object?[] { PlanItemRef.ForRegionPlacement(api) }, openSystem.PlanWrites[1].Arguments);
   }
 
   [Fact]

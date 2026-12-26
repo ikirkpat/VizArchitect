@@ -47,10 +47,11 @@ public sealed class RemoveBuildUnitChange : ISystemChange
       .ToList();
 
     string name = removedBuildUnit.Single().Name;
+    List<Region> regionsBefore = system.Regions.ToList();
     system.RemoveBuildUnit(componentId, id);
     Summary = ChangeSummary.ForOne(ChangeAction.Removed, ItemKind.BuildUnit, name);
 
-    filesToWrite = LinkFiles.Of(sources);
+    filesToWrite = LinkFiles.Of(sources).Concat(RegionFiles.OfRegionsThatChanged(regionsBefore, system.Regions)).ToList();
     filesToDelete = filesToDelete.Concat(CodeFileRefs.Of(componentId, removedBuildUnit)).ToList();
   }
 }

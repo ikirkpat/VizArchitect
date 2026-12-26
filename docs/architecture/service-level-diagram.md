@@ -15,7 +15,7 @@ flowchart TB
     end
 
     subgraph Stores["Data Stores"]
-        SystemFolder[("System folder\n<system-id>.vas (v11, codeArtifacts) + components/ + build-units/ + external-systems/ + plans/ (+ threads) + .vizarchitect.lock\n+ code/ + flows/ + external-packages/ + package-groups/ when This system's files")]
+        SystemFolder[("System folder\n<system-id>.vas (v12) + components/ + build-units/ + external-systems/ + regions/ + plans/ (+ threads) + .vizarchitect.lock\n+ code/ + flows/ + external-packages/ + package-groups/ when This system's files")]
         CodeArtifactsFolders[("Machine code artifacts folders\n<LocalApplicationData>/VizArchitect/code-artifacts/<id>/: code-artifacts.json + code/ + flows/ + external-packages/ + package-groups/")]
         CodeArtifactsList[("Machine code artifacts folder list\ncode-artifacts-folders.json")]
         CodeLocations[("Machine code location settings\ncode-locations.json")]
@@ -73,7 +73,7 @@ flowchart LR
 ```
 
 **Caveats baked into this diagram:**
-- None drawn: neither app talks to an external system. Its only outside dependencies are NuGet packages built into it (Avalonia, CommunityToolkit.Mvvm).
+- None drawn: neither app talks to an external system. Its only outside dependencies are NuGet packages built into it (Avalonia, Avalonia.Controls.ColorPicker, CommunityToolkit.Mvvm).
 
 ## Relationship Reference
 

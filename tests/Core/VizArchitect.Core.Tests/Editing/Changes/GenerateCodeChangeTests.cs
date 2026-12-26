@@ -17,6 +17,8 @@ public class GenerateCodeChangeTests
   private static readonly ItemId EmptyGroupId = ItemId.Parse("empty");
   private static readonly ItemId MixedGroupId = ItemId.Parse("mixed");
   private static readonly ItemId SerilogGroupId = ItemId.Parse("serilog-only");
+  private static readonly ItemId DomainRegionId = ItemId.Parse("domain");
+  private static readonly CodeOwner ApiOwner = CodeOwner.ForBuildUnit(OrdersId, ApiId);
   private static readonly string JsonKey = ExternalPackage.KeyOf("Newtonsoft.Json", "13.0.3");
 
   [Fact]
@@ -245,6 +247,75 @@ public class GenerateCodeChangeTests
 
     // Then
     Assert.Equal(new[] { ItemRef.ForExternalPackage(JsonKey) }, change.FilesToDelete);
+  }
+
+  [Fact]
+  public void ApplyTo_WhenAPlacedNodeIsGoneFromTheCode_DropsItsPlacementAndKeepsTheRegion()
+  {
+    // Given
+    CodeNode service = TypeNode("T:Orders.Service");
+    CodeNode store = TypeNode("T:Orders.Store");
+    SoftwareSystem system = SystemWithPlaced(new[] { service, store }, service, store);
+    GenerateCodeChange change = ChangeReading(store);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Equal(new[] { PlacedNode.ForCode(ApiOwner, store.Key) }, Assert.Single(system.Regions).Nodes);
+    Assert.Contains(ItemRef.ForRegion(DomainRegionId), change.FilesToWrite);
+  }
+
+  [Fact]
+  public void ApplyTo_WhenAPlacedNodeWasNeverHere_KeepsItsPlacement()
+  {
+    // Given
+    CodeNode elsewhere = TypeNode("T:Orders.Elsewhere");
+    SoftwareSystem system = SystemWithPlaced(Array.Empty<CodeNode>(), elsewhere);
+    GenerateCodeChange change = ChangeReading(TypeNode("T:Orders.Service"));
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Equal(new[] { PlacedNode.ForCode(ApiOwner, elsewhere.Key) }, Assert.Single(system.Regions).Nodes);
+    Assert.DoesNotContain(ItemRef.ForRegion(DomainRegionId), change.FilesToWrite);
+  }
+
+  [Fact]
+  public void ApplyTo_WhenAPlacedNodeNowSitsInsideAnother_KeepsTheOuterPlacement()
+  {
+    // Given
+    CodeNode service = TypeNode("T:Orders.Service");
+    CodeNode options = TypeNode("T:Orders.Options");
+    SoftwareSystem system = SystemWithPlaced(new[] { service, options }, options, service);
+    CodeNode nested = new CodeNode(options.Key, CodeNodeKind.Type, "«class»", "Options", service.Key, service.Key);
+    GenerateCodeChange change = ChangeReading(service, nested);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Equal(new[] { PlacedNode.ForCode(ApiOwner, service.Key) }, Assert.Single(system.Regions).Nodes);
+  }
+
+  // The orders API with this code, and a region with these nodes in it, as a saved file holds them.
+  private static SoftwareSystem SystemWithPlaced(IReadOnlyList<CodeNode> code, params CodeNode[] placed)
+  {
+    SoftwareSystem system = SystemWithApi();
+    system.SetBuildUnitCode(OrdersId, ApiId, new BuildUnitCode(GeneratedAt, null, code, Array.Empty<Integration>()));
+    system.AddRegion(new Region(DomainRegionId, "Domain", RegionColor.Parse("#F8BBD0"), MapLevelKey.ForSystem())
+    {
+      Shape = RegionShape.Circle,
+      Nodes = placed.Select(node => PlacedNode.ForCode(ApiOwner, node.Key)).ToList(),
+    });
+    return system;
+  }
+
+  private static GenerateCodeChange ChangeReading(params CodeNode[] nodes)
+  {
+    ReadOutcome outcome = ReadOutcome.Read(OrdersId, ApiId, nodes, Array.Empty<Integration>(), Array.Empty<LinkEnd>());
+    return new GenerateCodeChange(Array.Empty<PlannedBuildUnit>(), new[] { outcome }, Array.Empty<ExternalPackage>(), GeneratedAt);
   }
 
   private static SoftwareSystem SystemWithApi()

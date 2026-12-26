@@ -20,6 +20,8 @@ sit next to its project file.
 - A type split across several files is shown once, under the first of its files.
 - Code files are shown only in a map window grouped by folder.
 - Open in Editor opens the file at the top in the architect's code editor.
+- It can be placed in a region, outside or in a plan. That never changes the parent it belongs to. Everything
+  inside it is implicitly in the region too and can't be placed in another.
 
 **In code:**
 
@@ -51,8 +53,9 @@ sit next to its project file.
 - **is opened in** [Code Editor](../../tools/code-editor.md)
 - **is changed by** [Plan Change](../../planning/plan-change.md)
 - **can be drawn in** [Folded Box](folded-box.md) — when it's open and part of a run of open boxes that each show only the next
+- **can be placed in** [Region](../region.md) — at most one
 
-**Sources:** [Request 012](../../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../../specs/007-build-unit-code-map/request.md),
+**Sources:** [Request 033](../../../../specs/033-architectural-shape-regions/request.md), [Request 012](../../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../../specs/007-build-unit-code-map/request.md),
 [Request 011](../../../../specs/011-jump-to-code/request.md),
 `src/Core/VizArchitect.Core/Systems/CodeNode.cs`, `src/Core/VizArchitect.Domain.Common/`,
 `src/Adapters/VizArchitect.CodePort.Net/SymbolReader.cs`,

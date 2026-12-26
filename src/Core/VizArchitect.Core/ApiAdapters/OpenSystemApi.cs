@@ -201,7 +201,8 @@ public sealed partial class OpenSystemApi : IOpenSystem
       scope,
       request.SearchesEntireSystem,
       request.Grouping,
-      request.Kinds);
+      request.Kinds,
+      request.ShowsRegions);
 
     return found.Select(item => CodeMapMapper.ToDto(item, read.Planned)).ToList();
   }

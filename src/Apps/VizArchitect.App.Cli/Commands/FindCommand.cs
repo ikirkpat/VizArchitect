@@ -66,7 +66,7 @@ public sealed class FindCommand
       }
 
       CodeGrouping grouping = options.GroupingOf(parseResult, openSystem);
-      FindRequest request = new FindRequest(text, scope, searchesEntireSystem, grouping);
+      FindRequest request = new FindRequest(text, scope, searchesEntireSystem, grouping, ShowsRegions: true);
       List<FoundItemOutput> items = openSystem.Find(request).Select(OutputMapper.FoundItemOf).ToList();
       return new FoundItemsOutput(items);
     });

@@ -41,6 +41,30 @@ public class SelectionTests
     Assert.Equal(BoxLook.Selected, canvas.LookOf("domain"));
   }
 
+  [AvaloniaTheory]
+  [InlineData(10, true)]
+  [InlineData(-10, false)]
+  public void CtrlDrag_SelectsARegionOnlyWhenItsWholeOutlineIsInside(double margin, bool isSelected)
+  {
+    // Given
+    MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel, out _, out _);
+    MapCanvas canvas = MapWindowDriver.CanvasOf(window);
+    RegionArrangementDto place = new RegionArrangementDto(X: 700, Y: 350, Width: 200, Height: 200);
+    RegionLookDto look = new RegionLookDto(RegionShape.Circle, false, RegionBoxes.Color, place, null, null);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    openSystem.ScriptCodeMap(CodeScopeRef.ForSystem(), RegionBoxes.Map(RegionBoxes.WithLook("domain", look)));
+    viewModel.Map.Level.Refresh();
+    Dispatcher.UIThread.RunJobs();
+    Point topLeft = canvas.Viewport.ToScreenPoint(new Point(590, 240));
+    Point bottomRight = canvas.Viewport.ToScreenPoint(new Point(800 + margin, 450 + margin));
+
+    // When
+    DragFrom(window, canvas, topLeft, bottomRight, RawInputModifiers.Control);
+
+    // Then
+    Assert.Equal(isSelected, canvas.Level!.Selection.ShownBoxes().Any(box => box.Key == RegionBoxes.KeyOf("domain")));
+  }
+
   [AvaloniaFact]
   public void CtrlShiftDrag_AddsToTheSelection()
   {

@@ -251,9 +251,14 @@ public static class CodeMapMapper
       return Planning.PlanItemRef.ForCode(SoftwareSystem.ItemKindOf(kind), box.Owner, key);
     }
 
-    if (item.Level?.ComponentId is ItemId componentId)
+    if (item.Box?.Owner.RegionId is ItemId regionId)
     {
-      return Planning.PlanItemRef.ForBuildUnit(componentId, item.ItemId!);
+      return Planning.PlanItemRef.ForRegion(regionId);
+    }
+
+    if (item.ComponentId is not null)
+    {
+      return Planning.PlanItemRef.ForBuildUnit(item.ComponentId, item.ItemId!);
     }
 
     return Planning.PlanItemRef.ForComponent(item.ItemId!);

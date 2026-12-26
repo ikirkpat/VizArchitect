@@ -37,9 +37,10 @@ public sealed class RemoveExternalSystemChange : ISystemChange
     LinkEnd removed = LinkEnd.ForExternalSystem(id);
     IReadOnlyList<LinkEnd> sources = system.SourcesLinkingTo(removed);
     string name = system.ExternalSystems.Single(external => external.Id == id).Name;
+    List<Region> regionsBefore = system.Regions.ToList();
     system.RemoveExternalSystem(id);
     Summary = ChangeSummary.ForOne(ChangeAction.Removed, ItemKind.ExternalSystem, name);
 
-    filesToWrite = LinkFiles.Of(sources);
+    filesToWrite = LinkFiles.Of(sources).Concat(RegionFiles.OfRegionsThatChanged(regionsBefore, system.Regions)).ToList();
   }
 }

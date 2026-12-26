@@ -245,6 +245,65 @@ public class OpenSystemApiRegionPlanTests
     Assert.Equal(new[] { PlanStatus.Unchanged }, api.Current.Regions.Single(region => region.Id == RegionPlans.RingId).PlanStatus!.Value.Statuses);
   }
 
+  [Fact]
+  public void ResetRegions_UnderAPlan_GoesIntoThePlan()
+  {
+    // Given
+    SoftwareSystem system = RegionPlans.Shop();
+    RegionArrangement saved = new RegionArrangement(MapLevelKey.ForSystem()) { Center = new RegionSpot(5, 6), Rotation = 30 };
+    system.ArrangeRegions(new[] { new RegionPlace(RegionPlans.UiId, saved) });
+    OpenSystemApi api = PlannedApi(system);
+
+    // When
+    api.ResetRegions(SystemLevel, null);
+
+    // Then
+    Assert.Empty(api.Current.Regions.Single(region => region.Id == RegionPlans.UiId).Levels);
+    Assert.Equal(new[] { saved }, system.RegionWithId(RegionPlans.UiId).Arrangements);
+    Assert.Equal(Core.Planning.PlanItemRef.ForRegion(RegionPlans.UiId), Assert.Single(system.Plans[0].Entries).Item);
+  }
+
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void ResetRegions_WithNothingArrangedOnTheLevel_ChangesNothing(bool isPlanOpen)
+  {
+    // Given
+    OpenSystemApi api = isPlanOpen ? PlannedApi(RegionPlans.Shop()) : NewApi(RegionPlans.Shop());
+    int changes = 0;
+    api.Changed += (sender, args) => changes++;
+
+    // When
+    api.ResetRegions(SystemLevel, null);
+
+    // Then
+    Assert.Equal(0, changes);
+  }
+
+  [Fact]
+  public void EditComponent_UnderAPlan_KeepsItInItsRegionWithNoRegionChange()
+  {
+    // Given
+    SoftwareSystem system = RegionPlans.Shop();
+    OpenSystemApi api = PlannedApi(system);
+    ItemId ordersId = ItemId.Parse("orders");
+    ItemId salesId = ItemId.Parse("sales");
+
+    // When
+    api.EditComponent(ordersId, salesId, "Sales", null);
+    IReadOnlyList<Core.Planning.Entries.PlanEntry> afterTheRename = system.Plans[0].Entries;
+    PlacementDto placedAfterTheRename = Assert.Single(api.Current.Regions.Single(region => region.Id == RegionPlans.DomainId).Placements);
+    api.MoveToRegion(new[] { CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(salesId)) }, RegionPlans.UiId, SystemLevel, Array.Empty<RegionPlaceDto>());
+
+    // Then
+    Assert.Equal(Core.Planning.PlanItemRef.ForComponent(ordersId), Assert.Single(afterTheRename).Item);
+    Assert.Equal(CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(salesId)), placedAfterTheRename.Node);
+    Assert.Equal(Core.Planning.PlanItemRef.ForRegionPlacement(RegionPlans.Orders), system.Plans[0].Entries.Single(entry => entry.Item.Kind == ItemKind.RegionPlacement).Item);
+    RegionDto ui = api.Current.Regions.Single(region => region.Id == RegionPlans.UiId);
+    Assert.Equal(CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(salesId)), Assert.Single(ui.Placements).Node);
+    Assert.Equal(new[] { RegionPlans.Orders }, system.RegionWithId(RegionPlans.DomainId).Nodes);
+  }
+
   private static IEnumerable<PlanChangeDto> Flattened(IEnumerable<PlanChangeDto> changes)
   {
     return changes.SelectMany(change => Flattened(change.Children).Prepend(change));

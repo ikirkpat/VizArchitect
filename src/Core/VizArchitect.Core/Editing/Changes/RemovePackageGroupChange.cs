@@ -5,11 +5,13 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.Core.Editing.Changes;
 
 /// <summary>
-/// Removes a package group; its packages stay, in no group. The next save deletes the group's file.
+/// Removes a package group; its packages stay, in no group. The next save deletes the group's file,
+/// and rewrites the region it was in.
 /// </summary>
 public sealed class RemovePackageGroupChange : ISystemChange
 {
   private readonly ItemId id;
+  private IReadOnlyList<ItemRef> filesToWrite = Array.Empty<ItemRef>();
 
   /// <summary>
   /// Creates the change.
@@ -22,7 +24,7 @@ public sealed class RemovePackageGroupChange : ISystemChange
   }
 
   /// <inheritdoc />
-  public IReadOnlyList<ItemRef> FilesToWrite { get; } = Array.Empty<ItemRef>();
+  public IReadOnlyList<ItemRef> FilesToWrite => filesToWrite;
 
   /// <inheritdoc />
   public IReadOnlyList<ItemRef> FilesToDelete { get; }
@@ -34,7 +36,9 @@ public sealed class RemovePackageGroupChange : ISystemChange
   public void ApplyTo(SoftwareSystem system)
   {
     string? name = system.PackageGroups.FirstOrDefault(group => group.Id == id)?.Name;
+    List<Region> regionsBefore = system.Regions.ToList();
     system.RemovePackageGroup(id);
+    filesToWrite = RegionFiles.OfRegionsThatChanged(regionsBefore, system.Regions).ToList();
     Summary = ChangeSummary.ForOne(ChangeAction.Ungrouped, ItemKind.PackageGroup, name!);
   }
 }

@@ -91,6 +91,20 @@ public sealed partial class FakeOpenSystem
     MarkChanged(null, new ChangeSummaryDto(ChangeAction.Arranged, ItemKind.Region, NamesOf(places), places.Count, null, null, null, 0));
   }
 
+  /// <inheritdoc />
+  public void ResetRegions(CodeScopeRef level, IReadOnlyList<ItemId>? regionIds)
+  {
+    Edit(nameof(ResetRegions));
+    List<RegionDto> reset = Current.Regions.Where(region => regionIds is null || regionIds.Contains(region.Id)).ToList();
+    Current = Current with
+    {
+      Regions = Current.Regions
+        .Select(region => reset.Contains(region) ? region with { Levels = region.Levels.Where(saved => saved.Level != level).ToList() } : region)
+        .ToList(),
+    };
+    MarkChanged(null, new ChangeSummaryDto(ChangeAction.LayoutReset, ItemKind.Region, reset.Select(region => region.Name).ToList(), reset.Count, null, null, null, 0));
+  }
+
   /// <summary>
   /// What <see cref="SurroundCheckFor"/> answers: allowed, with nothing dropped, unless changed.
   /// </summary>

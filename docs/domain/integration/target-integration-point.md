@@ -11,7 +11,9 @@ package roll up into "package reference");
 call icon, on every type and member automatically; "base", with the inherits icon, and
 "interface", with the implements icon, on every type automatically; and "referenced", with the
 arrow icon, on every namespace, code folder, code file, type, member, build unit, external
-package and component automatically, the target point of "references" and "references code in".
+package and component automatically, the target point of "references" and "references code in";
+and "needed region" and "called region", the target points of "depends on" and "results in calls to", on
+every [Region](../map/region.md) automatically.
 While the user draws a link, a build unit that can be the target shows the paired target point's
 icon where the arrow lands.
 
@@ -27,6 +29,7 @@ icon where the arrow lands.
 - "target" is for types and members only; "base" and "interface" are for types only.
 - "referenced" is on every code item, build unit, external package, package group and component.
   "referenced" and "package" on a package group are used only when lines roll up.
+- "needed region" and "called region" are for regions only.
 
 **Watch out:** the product notes describe an integration point as one named place on an item that
 others connect to (Q27, Contradiction A); here source and target points are separate concepts.
@@ -53,8 +56,9 @@ others connect to (Q27, Contradiction A); here source and target points are sepa
 - **is on** [Member](../map/code/member.md) — target, automatically
 - **is paired by** [Integration Pattern](integration-pattern.md)
 - **is the end of** [Integration](integration.md)
+- **is on** [Region](../map/region.md) — needed region and called region, automatically
 
-**Sources:** [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
+**Sources:** [Request 033](../../../specs/033-architectural-shape-regions/request.md), [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Product discovery](../../product/discovery/general.md), `src/Core/VizArchitect.Core/Systems/Integrations/`,

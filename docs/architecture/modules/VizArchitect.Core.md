@@ -35,7 +35,9 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   snapshot it read), and `MoveCodeNode` reuses it when it's for the same move and that snapshot is
   still the current one, and otherwise works the move out itself; the write still goes through
   `OpenSystem.Apply`, which has the final word; its move members are in the partial file
-  `OpenSystemApi.CodeMoves.cs`), `SystemMapper`, `MachineSettingsApi`
+  `OpenSystemApi.CodeMoves.cs`; the region reads and writes are in `OpenSystemApi.Regions.cs`, and
+  `RegionTargetsFor`, `MoveToRegionCheckFor`, `SurroundCheckFor`, `RegionRemovalCheckFor` and
+  `PlacementsDroppedByMove` read the snapshot too), `SystemMapper`, `RegionMapper`, `MachineSettingsApi`
   (`IMachineSettings` over `ICodeEditorSettings` and `MachineCodeArtifacts`),
   `ServiceCollectionExtensions.AddVizArchitectCore` and `VizArchitectCoreOptions` (with
   `DefaultCodeLocationSettingsFilePath()`, the settings file both apps use, the optional
@@ -88,11 +90,22 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   the flow members are in the partial file `SoftwareSystem.Flows.cs` (`FlowOf`, `FlowStepOf`,
   `PlaceOfFlowStep`, and the plan-only `AddPlannedFlowStep`, `EditPlannedFlowStep`,
   `MovePlannedFlowStep`, `RemovePlannedFlowStep`, which place a step by a `FlowStepPlace`).
-  `PackageGroup` (ID, name, description, package names, `GroupHome`) is held in
+  `PackageGroup` (ID, name, description, package names, home level: a `MapLevelKey`) is held in
   `SoftwareSystem.PackageGroups`, with its members in the partial file
   `SoftwareSystem.PackageGroups.cs` (`AddPackageGroup`, `EditPackageGroup`, `RemovePackageGroup`,
   `MovePackagesToGroup`, `PrunePackageGroups`, `GroupOfPackage`); `CodeOwner.ForPackageGroup`
   names a group's box.
+  `MapLevelKey` names one level of the map: the world, the system, a component's, or an owner's or
+  code node's. `Region` (ID, name, description, `RegionShape`, whether it's hollow, `RegionColor`, home level,
+  the region it's nested in, the one in its middle, its order as a sub-region, its `PlacedNode`s and
+  a `RegionArrangement` per level) is held in `SoftwareSystem.Regions`. Its members are in partial files:
+  `SoftwareSystem.Regions.cs` (add, and the read side), `.RegionEdits.cs`, `.RegionMoves.cs`
+  (`WhatMoveDrops`, `MoveToRegion`), `.RegionArrangements.cs` (arrange and reset), `.RegionLayers.cs`
+  (onions), `.SubRegions.cs`, `.PlannedRegions.cs` (a plan's shown copy) and `.RegionFollowing.cs`
+  (keeps placements and levels right when items are renamed, moved or removed). `RegionNesting` answers
+  which region is in which, `RegionSurrounding` which is in which middle, `RegionDivision` works out the
+  order and shares of sub-regions, and `RegionPastelPicker` picks a new region's color. `CodeOwner` and
+  `LinkEnd` also name a region (`ForRegion`).
   `BuildUnitDependencies` counts, per pair of build units, the links that make one depend on the
   other (saved "package reference" links between build units, and code links that cross build
   units). `WithMove` gives the counts after a code item's move; from them it finds a loop and the
@@ -107,7 +120,8 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   is on external packages too), the `calls out to` pattern between systems, `calls`, `inherits` and
   `implements` between types and members, `references`, which joins any code item to another or to
   a build unit or package, and `references code in`, which joins components; the last two are only
-  ever drawn when links roll up. The catalog allows the roll-up points ("referrer", "referenced",
+  ever drawn when links roll up. The "depends on" and "results in calls to" patterns join two regions; `RollUpFor` gives
+  "depends on" whenever an end is a region. The catalog allows the roll-up points ("referrer", "referenced",
   "package") on package groups too. Each pattern has an
   `Origin` (`Explicit`, or `RollUpOnly` for `references`), `DoesNeedCodeEnd`, and `RollsUpInto`,
   the pattern its links roll up into (calls, inherits, implements → references → package
@@ -154,11 +168,15 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   It's the plan's key. `PlanEntry`
   (one record per item kind: `ComponentEntry`, `BuildUnitEntry`, `ExternalSystemEntry`,
   `SystemDetailsEntry`, `ExternalPackageEntry`, `CodeNodeEntry`, `LinkEntry`, `FlowStepEntry`,
-  `PackageGroupEntry`, `PackageMembershipEntry`) is `Added`, `Removed` or `Changed` for one
+  `PackageGroupEntry`, `PackageMembershipEntry`, `RegionEntry`, `RegionPlacementEntry`) is `Added`, `Removed` or `Changed` for one
   `PlanItemRef`, the item as the actual state names it. A membership entry is one package name's
   group (null for none). It belongs only to the group the package is in now: that group is
   modified, reverting it takes the entry back, and the change list shows it there. A package in
   no group is listed under the system. The group a package left isn't changed by it.
+  A `RegionEntry` holds a region's arrangements as `arrangement.<part>.<level>` fields (`RegionFields`,
+  `MapLevelText`), and a `RegionPlacementEntry` holds one placed node's region (null for none); those are
+  applied last. `PlanEditor.Regions.cs` folds region edits. A sub-region's place is saved in its entry but
+  is never a change: `PlannedSystem` leaves it out of statuses and `ChangedPlaces`.
   `PlanEditor.Fold` turns an edit made under a plan into that item's entry. For a flow step it
   also follows the "calls" links (`FollowCallsLinks`, with a `FlowUseCount` per used member, before
   and after): a method's first use of a member adds a "calls" `LinkEntry`, and dropping its last
@@ -232,7 +250,10 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `CreateSystemChange`, and for plans `StartPlanChange`, `EditPlanChange`,
   `DeletePlanChange`, `SetPlanEntryChange`, `RevertPlanItemChange`, each writing
   `ItemRef.ForPlan(id)`, and for package groups `AddPackageGroupChange`, `EditPackageGroupChange`,
-  `RemovePackageGroupChange`, `MovePackagesToGroupChange`, plus `RemoveItemsChange`, and
+  `RemovePackageGroupChange`, `MovePackagesToGroupChange`, for regions `AddRegionChange`, `EditRegionChange`,
+  `RemoveRegionChange`, `MoveToRegionChange`, `ArrangeRegionsChange`, `ResetRegionsChange`,
+  `SurroundRegionChange`, `AddSubRegionChange`, `MakeSubRegionChange`, `MoveSubRegionChange` and
+  `ShareRegionEquallyChange` (all built on `RegionChange`), plus `RemoveItemsChange`, and
   `MoveBuildUnitsChange`, which moves build units to another component in the actual state), with `GenerateCodeChange`'s inputs
   (`ReadOutcome`, `PlannedBuildUnit`) and helpers (`PackageMerge`, `CodeFileRefs`).
 - **`Generating/`** — reading build units' code through language adapters. `CodeGeneration`
@@ -292,7 +313,10 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   (`InPackageGroupBoxes`), closed unless the query lists it in `Expanded`; a line into a package
   inside a closed group ends at the group, under the pattern `RollUpFor` picks for
   `ItemKind.PackageGroup`. A group with no shown package isn't shown, except an empty group on its
-  home scope. `CodeIndex` indexes nodes, links by the build unit or package at each end,
+  home scope. With `ShowsRegions`, `RegionPlacer` picks the regions a level shows (`RegionLevels` says which
+  level that is), moves placed boxes into them, and names the closed region a line ends at; each
+  region's box carries a `RegionLook`. `CodeMapBuilder` (partial file `CodeMapBuilder.Regions.cs`) also
+  builds the world and an opened region. `CodeIndex` indexes nodes, links by the build unit or package at each end,
   and each node's ancestors, for it; each `ReadSnapshot` keeps one. `CodeMapBuilder` remembers
   each line end's deepest shown box for one build. Read only; it changes nothing, and never reads the disk.
   `CodeIndex.LinksAt` gives the code links at a node, either end. `ConnectionTrace` finds the items
@@ -330,8 +354,9 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `ItemFinder.MaxResults` `FoundItem`s, best match first (`MatchPercentOf`: how much of the name
   the search covers), then by place: each with its name, kind label, the names holding it from
   its component down, its `FoundPlace` from the level being looked at (on it, inside it, or
-  elsewhere, found only when the whole system is searched), and the level it's a box on. Read
-  only.
+  elsewhere, found only when the whole system is searched), and the level it's a box on. Regions are
+  found only when asked for (`showsRegions`), and inside an opened region, where an item is counts from
+  that region. Read only.
 - **`Storage/`** — the system folder on disk. `ISystemFolderStore` is the port;
   `JsonSystemFolderStore` is the only implementation. `ItemRef` names one item file (the system's, a
   component's, a build unit's, or an external system's) that a save writes or deletes; changes in `Editing/` use it, and
@@ -353,11 +378,15 @@ repo's `Directory.Build.props`. JSON is done with the built-in `System.Text.Json
   `CodeFiles.FlowDocumentsOf` gives a build unit's flow files and `CodeFiles.FlowOf` reads one.
   `BuildUnitCodeFileDocument` holds `hasFlowFiles`, which a code file written before flows had
   their own files doesn't have.
-  `PackageGroupFileDocument` (with `GroupHomeFileDocument`) is a package group's file shape, written
+  `PackageGroupFileDocument` (with a home level mapped by `MapLevelKeyFiles`) is a package group's file shape, written
   under `JsonSystemFolderStore.PackageGroupsFolderName` and named by `ItemRef.ForPackageGroup`;
   `PackageGroupFiles` maps it (`ToDocument`, `FromDocument`) and works out which group files a
   change writes or deletes (`OfGroupsThatChanged`, which also counts a changed home, and
   `OfGroupsRemoved`).
+  `RegionFileDocument` (with `PlacedNodeFileDocument`, `RegionArrangementFileDocument` and
+  `RegionLinkFileDocument`) is a region's file shape, written under
+  `JsonSystemFolderStore.RegionsFolderName` and named by `ItemRef.ForRegion`; `RegionFiles` maps it and
+  works out which region files a change writes or deletes (`OfRegionsThatChanged`).
   `PlanFileDocument` and `PlanEntryFileDocument` are a plan's file shapes, written at the plan's
   place: under `JsonSystemFolderStore.PlansFolderName` (any name, `<plan-id>.vap` by default) or
   anywhere outside (`PlanFileFormat.Extension`, in Core.Api), and named by `ItemRef.ForPlan`. Each
@@ -648,6 +677,16 @@ Rules in the code today:
   among groups. A group is made with at least one package name; one emptied later stays, unless a
   refresh emptied it. A package name is in at most one group; adding it to a group takes it out of
   its old one. A component or build unit ID change re-points group homes.
+- Region IDs use `ItemId`'s format; IDs and names (ignoring capital letters) are unique among regions.
+  A region can't be nested in, or surround, itself or anything around it. A node is placed in at most
+  one region, and nothing inside a placed node can be placed in another. A region ID change re-points
+  its links and what's nested in it.
+- Two regions are joined only by hand-made links: at most one per pair and pattern each way, none if
+  one is inside the other, and "depends on" refuses a loop.
+- What a region move drops is worked out by one rule, `SoftwareSystem.WhatMoveDrops`, used by both the
+  check read and the write.
+- The edge between a hollow region and the one it surrounds is saved once, as the outer one's middle
+  size, so the two can't disagree.
 - A code path (`CodePath`) is relative, uses `/`, and never leaves the code location.
   `OpenSystem.CodePathFor` turns a typed or picked path into one against the code location in use,
   and refuses it when there's no code location or the path is outside it. It doesn't check that the
@@ -700,7 +739,7 @@ A system folder holds one system file at the root, `<system-id>.vas` (exactly on
 a folder a system folder; any `.vas` name opens), one `components/<component-id>.json` per
 component, recording its owner's ID, and one `build-units/<component-id>.<build-unit-id>.json` per
 build unit, recording its owner component's ID, and one `external-systems/<id>.json` per external
-system, recording its owner's ID and its outgoing links, one `code/<component-id>.<build-unit-id>.json`
+system, recording its owner's ID and its outgoing links, one `regions/<id>.json` per region, one `code/<component-id>.<build-unit-id>.json`
 per generated build unit, one `flows/<component-id>.<build-unit-id>/` folder per generated build
 unit holding one `<Type>.<Member>-<hash>.json` per member with a method flow (the readable part is
 the key's last two dotted parts in safe characters, cut to 60; the hash is the first 12 hex
@@ -723,14 +762,14 @@ and a folder holding only it is still empty enough for a new system.
 `JsonSystemFolderStore` keeps the file names in constants (`SystemFileExtension`, from
 `SystemFileFormat.Extension`, `ComponentsFolderName`, `BuildUnitsFolderName`,
 `ExternalSystemsFolderName`, `CodeFolderName`, `ExternalPackagesFolderName`,
-`PackageGroupsFolderName`, `FlowsFolderName`, `ItemFileExtension`),
+`PackageGroupsFolderName`, `RegionsFolderName`, `FlowsFolderName`, `ItemFileExtension`),
 and its user-facing messages about the system file too (`NoSystemFileMessage`,
 `SeveralSystemFilesMessageFormat`, `NotASystemFileMessageFormat`, …). `CheckFolder` refuses a folder
 holding any `.vas` file as already holding a system. Enums are written as camelCase strings.
 
 `Load`, `Save` and `StampOf` take a `SystemPlaces`: code, flow, external package and package group
 files and `ItemRef.TheLastRefresh` go to its `ArtifactsFolder`, which is the system folder for This
-system's files. A code artifacts folder on its own holds `code-artifacts.json` (format version,
+system's files. Region files always go to `SystemPlaces.SystemFolder`. A code artifacts folder on its own holds `code-artifacts.json` (format version,
 system ID, last refreshed time) and the same kind folders. The system file records `codeArtifacts`
 (`machine` / `systemFiles`; missing means system files) and leaves `lastRefreshedAt` out for This
 machine only.
@@ -742,14 +781,14 @@ machine only.
   (`SystemLinkFileDocument`), naming the target system by ID. Domain types are
   never serialized directly; the store maps between the two.
 - Both JSON classes use `JsonSerializerDefaults.Web` (camelCase names). Files people read and
-  review (the system file, component, build unit, external system, package group and plan files,
+  review (the system file, component, build unit, external system, package group, region and plan files,
   and `JsonCodeLocationSettings`' file) use `WriteIndented = true` and `IndentSize = 2`.
   **Exception:** the files written from reading code (code, flow and external package files) use
   `CompactJsonOptions`: no indenting, and `null`s and empty lists left out, so they stay small
   enough to push to GitHub
   ([decision D3](../../../specs/020-split-method-flow-files/architecture/decisions/compact-shape/question.md)).
-- The system file carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `11`, which
-  adds `codeArtifacts`; version 10 and older folders open as This system's files. Version 10 keeps
+- The system file carries `FormatVersion` (`JsonSystemFolderStore.FormatVersion`, now `12`, which
+  adds `regions/`; version 11 and older folders open with none. Version 11 added `codeArtifacts`; version 10 and older folders open as This system's files. Version 10 keeps
   each member's flow in `flows/` with `hasFlowFiles` on code files. Version 9 folders have
   flows on code nodes and `hasFlows` on code files: they still open, but their flows are skipped and
   each build unit reads as not refreshed until it's refreshed. Version 9 has both `package-groups/`
@@ -783,7 +822,10 @@ exception. It wraps each kind of problem the same way: a file that isn't a `.vas
 system file that isn't there, a folder with no `.vas` file or with more than one, JSON that can't be
 parsed (`ReadDocument`), a bad ID (`ParseId`), a component file owned by another system, a build
 unit file whose name doesn't match its data or whose component isn't in the system, an external system file owned by another system, a link to
-a system that isn't there, a code file whose build unit isn't in the system, an external package
+a system that isn't there, a region that names a missing component, build unit, external system or
+region, is nested or surrounded in a circle, or shares a node or the region in its middle with another
+region (`SavedRegionException`; a missing code item, package or package group is kept instead, since it may
+not be on this machine), a code file whose build unit isn't in the system, an external package
 file whose name doesn't match its data, a flows folder with no code file, a flow file not named
 after its member or holding the flow of a member its build unit doesn't have, a bad code path, and a domain rule the saved system breaks (around `SoftwareSystem.Restore`).
 

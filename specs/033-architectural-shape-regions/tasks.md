@@ -490,65 +490,82 @@ Until A13, a region write with a plan open throws `DomainRuleException` rather t
 - [x] T325 [A13] GREEN: Update `JumpTo` in `SystemMapViewModel.cs`, `PlanItemRefs.cs`, `PlanChangeLayout.cs`, `PlanChangePath.cs` and `PlanReverter.cs`; the Region entry in `PaletteViewModel.cs` and `PaletteItemKind.cs`; the draft in `PlanItemDetailsViewModel.cs` and `Views/PlanItemDetailsPanel.axaml`; plan borders in `MapCanvas.Regions.cs`.
   - Note: Also added the plan status on `RegionDto`, Revert Change on a region's menu, and `NewRegion`, which the dialog and the draft share. T320 was already met, so its test is a guard. A region dropped from the palette goes in the innermost region, or empty middle, under it.
 - [x] T326 [A13] REFACTOR: Re-run `DeskTests` and `UiTests`.
-- [ ] T327 [P] [A13] RED (unit): `RegionCommandsTests.Revert_WithNode_TakesBackOnlyThatPlacement` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `revert`.
-- [ ] T328 [P] [A13] RED (unit): `PlanShowChangeTreeTests.Show_ListsRegionsAndNodesInThem` in `CliTests/Commands/PlanShowChangeTreeTests.cs`. Fails: no text for them.
-- [ ] T329 [A13] GREEN: Add `revert` (`--node`) to `RegionCommands.cs`; `node-in-region:<box>` in `ScopeText.cs`; regions in `SystemCommands.cs`' change tree; plan status in `RegionOutput.cs`.
-- [ ] T330 [A13] REFACTOR: Re-run `CliTests`.
+- [x] T327 [P] [A13] RED (unit): `RegionCommandsTests.Revert_WithNode_TakesBackOnlyThatPlacement` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `revert`.
+- [x] T328 [P] [A13] RED (unit): `PlanShowChangeTreeTests.Show_ListsRegionsAndNodesInThem` in `CliTests/Commands/PlanShowChangeTreeTests.cs`. Fails: no text for them.
+- [x] T329 [A13] GREEN: Add `revert` (`--node`) to `RegionCommands.cs`; `node-in-region:<box>` in `ScopeText.cs`; regions in `SystemCommands.cs`' change tree; plan status in `RegionOutput.cs`.
+  - Changed: `SystemCommands.cs` needed no edit, and plan status was already in `OutputMapper.RegionOf`.
+- [x] T330 [A13] REFACTOR: Re-run `CliTests`.
 
 ## Phase 16: A14 — Reset the layout (request 8.4; flow reset-layout)
 
 **Goal:** Reset Layout also clears the level's saved arrangements, keeping onions and sub-regions. **Test on its own:** a Core rule test, a UI test and `region arrange --reset`.
 
-- [ ] T331 [P] [A14] RED (unit): `SoftwareSystemRegionTests.ResetRegions_ClearsThatLevelAndKeepsMiddlesAndSubRegions` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `ResetRegions`.
-- [ ] T332 [P] [A14] RED (unit): `OpenSystemApiRegionPlanTests.ResetRegions_UnderAPlan_GoesIntoThePlan` in `CoreTests/ApiAdapters/OpenSystemApiRegionPlanTests.cs`. Fails: no `ResetRegions`.
-- [ ] T333 [P] [A14] RED (unit): `MainWindowViewModelTests.ResetLayout_WhileReadOnlyOrWithRegionsOff_ResetsOnlyNodes` in `DeskTests/ViewModels/MainWindowViewModelTests.cs`. Fails: nothing resets regions.
-- [ ] T334 [P] [A14] RED (UI): `ViewMenuTests.ResetLayout_SaysRegionsAreResetAndResetsThem` in `UiTests/ViewMenuTests.cs`. Fails: nothing resets regions.
-- [ ] T335 [P] [A14] RED (unit): `RegionCommandsTests.Arrange_WithReset_ClearsTheLevel` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `--reset`.
-- [ ] T336 [A14] GREEN: Add `ResetRegions` to `SoftwareSystem.Regions.cs` (through `ArrangeRegionsChange`), `IOpenSystem.cs`, `OpenSystemApi.Regions.cs`, the fake and `MapLevelViewModel.cs`; call it from `ResetLayout` in `MainWindowViewModel.cs` with the longer question; add `--reset` in `RegionCommands.cs`.
-- [ ] T337 [A14] REFACTOR: Re-run `CoreTests`, `DeskTests`, `UiTests` and `CliTests`.
+- [x] T331 [P] [A14] RED (unit): `SoftwareSystemRegionTests.ResetRegions_ClearsThatLevelAndKeepsMiddlesAndSubRegions` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `ResetRegions`.
+- [x] T332 [P] [A14] RED (unit): `OpenSystemApiRegionPlanTests.ResetRegions_UnderAPlan_GoesIntoThePlan` in `CoreTests/ApiAdapters/OpenSystemApiRegionPlanTests.cs`. Fails: no `ResetRegions`.
+- [x] T333 [P] [A14] RED (unit): `MainWindowViewModelTests.ResetLayout_WhileReadOnlyOrWithRegionsOff_ResetsOnlyNodes` in `DeskTests/ViewModels/MainWindowViewModelTests.cs`. Fails: nothing resets regions.
+- [x] T334 [P] [A14] RED (UI): `ViewMenuTests.ResetLayout_SaysRegionsAreResetAndResetsThem` in `UiTests/ViewMenuTests.cs`. Fails: nothing resets regions.
+- [x] T335 [P] [A14] RED (unit): `RegionCommandsTests.Arrange_WithReset_ClearsTheLevel` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `--reset`.
+- [x] T336 [A14] GREEN: Add `ResetRegions` to `SoftwareSystem.Regions.cs` (through `ArrangeRegionsChange`), `IOpenSystem.cs`, `OpenSystemApi.Regions.cs`, the fake and `MapLevelViewModel.cs`; call it from `ResetLayout` in `MainWindowViewModel.cs` with the longer question; add `--reset` in `RegionCommands.cs`.
+  - Changed: the reset is its own change, `ResetRegionsChange`, as every other kind of edit is. The desktop waits for the reload before laying out again. The methods are in `SoftwareSystem.RegionArrangements.cs`.
+- [x] T337 [A14] REFACTOR: Re-run `CoreTests`, `DeskTests`, `UiTests` and `CliTests`.
 
 ## Phase 17: A15 — Placements follow their nodes (request 4.8, 14.1; flow follow-nodes)
 
 **Goal:** renames, moves, removals and refreshes keep placements right, and never lose one for code this machine hasn't read. **Test on its own:** Core change tests.
 
-- [ ] T338 [P] [A15] RED (unit): `SoftwareSystemRegionTests.RenamingOrMovingANode_RePointsItsPlacementAndLevels` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: placements keep the old name.
-- [ ] T339 [A15] RED (unit): `SoftwareSystemRegionTests.RemovingANode_DropsItsPlacementAndItsLevelsArrangements` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: placements stay behind.
-- [ ] T340 [P] [A15] RED (unit): `GenerateCodeChangeTests.ApplyTo_WhenAPlacedNodeIsGoneFromTheCode_DropsItsPlacementAndKeepsTheRegion` in `CoreTests/Editing/Changes/GenerateCodeChangeTests.cs`. Fails: refresh ignores regions.
-- [ ] T341 [A15] RED (unit): `GenerateCodeChangeTests.ApplyTo_WhenAPlacedNodeWasNeverHere_KeepsItsPlacement` in `CoreTests/Editing/Changes/GenerateCodeChangeTests.cs`. **Guard test**: a placement not on this machine must survive the pruning added here.
-- [ ] T342 [A15] RED (unit): `GenerateCodeChangeTests.ApplyTo_WhenAPlacedNodeNowSitsInsideAnother_KeepsTheOuterPlacement` in `CoreTests/Editing/Changes/GenerateCodeChangeTests.cs`. Fails: refresh ignores regions.
-- [ ] T343 [P] [A15] RED (unit): `ComponentChangeTests.EditComponentChange_WithANewId_WritesTheFilesOfRegionsHoldingIt` in `CoreTests/Editing/Changes/ComponentChangeTests.cs`. Fails: region files aren't written.
-- [ ] T344 [P] [A15] RED (unit): `BuildUnitChangeTests.EditBuildUnitChange_WithANewId_WritesTheFilesOfRegionsHoldingIt` in `CoreTests/Editing/Changes/BuildUnitChangeTests.cs`. Fails: region files aren't written.
-- [ ] T345 [A15] GREEN: Add `RePointRegions` and `PruneRegionPlacements(before)` to `SoftwareSystem.Regions.cs`; call them beside `RePointLinks` and in `GenerateCodeChange.cs`; write changed regions' files from the component, build unit, external system, package group and code move changes, with a helper in `RegionFiles.cs`.
-- [ ] T346 [A15] REFACTOR: Re-run `CoreTests` and `CoreIT`.
+- [x] T338 [P] [A15] RED (unit): `SoftwareSystemRegionTests.RenamingOrMovingANode_RePointsItsPlacementAndLevels` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: placements keep the old name.
+- [x] T339 [A15] RED (unit): `SoftwareSystemRegionTests.RemovingANode_DropsItsPlacementAndItsLevelsArrangements` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: placements stay behind.
+- [x] T340 [P] [A15] RED (unit): `GenerateCodeChangeTests.ApplyTo_WhenAPlacedNodeIsGoneFromTheCode_DropsItsPlacementAndKeepsTheRegion` in `CoreTests/Editing/Changes/GenerateCodeChangeTests.cs`. Fails: refresh ignores regions.
+- [x] T341 [A15] RED (unit): `GenerateCodeChangeTests.ApplyTo_WhenAPlacedNodeWasNeverHere_KeepsItsPlacement` in `CoreTests/Editing/Changes/GenerateCodeChangeTests.cs`. **Guard test**: a placement not on this machine must survive the pruning added here.
+- [x] T342 [A15] RED (unit): `GenerateCodeChangeTests.ApplyTo_WhenAPlacedNodeNowSitsInsideAnother_KeepsTheOuterPlacement` in `CoreTests/Editing/Changes/GenerateCodeChangeTests.cs`. Fails: refresh ignores regions.
+- [x] T343 [P] [A15] RED (unit): `ComponentChangeTests.EditComponentChange_WithANewId_WritesTheFilesOfRegionsHoldingIt` in `CoreTests/Editing/Changes/ComponentChangeTests.cs`. Fails: region files aren't written.
+- [x] T344 [P] [A15] RED (unit): `BuildUnitChangeTests.EditBuildUnitChange_WithANewId_WritesTheFilesOfRegionsHoldingIt` in `CoreTests/Editing/Changes/BuildUnitChangeTests.cs`. Fails: region files aren't written.
+- [x] T345 [A15] GREEN: Add `RePointRegions` and `PruneRegionPlacements(before)` to `SoftwareSystem.Regions.cs`; call them beside `RePointLinks` and in `GenerateCodeChange.cs`; write changed regions' files from the component, build unit, external system, package group and code move changes, with a helper in `RegionFiles.cs`.
+  - Changed: the methods are in their own part, `SoftwareSystem.RegionFollowing.cs`. `before` is a `PlacesInUse`: what regions named that was here before the read. Levels that are gone are dropped too, and a region last changed on one is drawn on the system's level.
+  - Added: `MovingOrRenamingCodeInAPlan_RePointsItsPlacementAndLevels`, for code a plan moves or renames, and `EditComponent_UnderAPlan_KeepsItInItsRegionWithNoRegionChange`.
+- [x] T346 [A15] REFACTOR: Re-run `CoreTests` and `CoreIT`.
 
 ## Phase 18: A16 — Find, select, hide and comment on regions (request 12; flow find-select-hide-comment)
 
 **Goal:** the map's other features take regions. **Test on its own:** one test per feature.
 
-- [ ] T347 [P] [A16] RED (unit): `OpenSystemApiRegionTests.Find_WithShowsRegions_FindsARegionByName` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: `Find` ignores regions.
-- [ ] T348 [P] [A16] RED (unit): `ThreadResolverTests.Resolve_ACommentOnARegion_FindsItAfterARename` in `CoreTests/Planning/Feedback/ThreadResolverTests.cs`. Fails: no region targets.
-- [ ] T349 [A16] GREEN: Search regions in `Find` in `OpenSystemApi.cs`; resolve `ForRegion` in `Core/Planning/Feedback/ThreadResolver.cs` and `Core/Storage/NoteTargetFileDocument.cs`.
-- [ ] T350 [A16] REFACTOR: Re-run `CoreTests`.
-- [ ] T351 [P] [A16] RED (unit): `FindDialogViewModelTests.Search_WithTheViewOff_LeavesRegionsOut` in `DeskTests/ViewModels/FindDialogViewModelTests.cs`. Fails: Find never asks for regions.
-- [ ] T352 [P] [A16] RED (unit): `CommentMenuTests.OnARegion_StartsAThreadOnIt` in `DeskTests/ViewModels/CommentMenuTests.cs`. Fails: no region target.
-- [ ] T353 [P] [A16] RED (unit): `OnionLayoutTests.ShownSizes_WithAHiddenLayer_LeavesAGap` in `DeskTests/Map/OnionLayoutTests.cs`. Fails: hidden layers aren't passed on.
-- [ ] T354 [P] [A16] RED (UI): `SelectionTests.CtrlDrag_SelectsARegionOnlyWhenItsWholeOutlineIsInside` in `UiTests/SelectionTests.cs`. Fails: works from outlines after A3; if it passes at once, keep it as a guard test.
-- [ ] T355 [P] [A16] RED (UI): `HideTests.HidingAnOnionLayer_LeavesAGapAndHidingASubRegionFreesItsSpace` in `UiTests/HideTests.cs`. Fails: hidden layers aren't passed on.
-- [ ] T356 [A16] GREEN: Pass `ShowsRegions` in `FindDialogViewModel.cs`; region targets in `CommentMenu.cs`, and picking a comment on a region turns the view on in `PlanCommentsViewModel.cs`; pass hidden onion layers to the canvas from `MapLevelViewModel.cs`.
-- [ ] T357 [A16] REFACTOR: Re-run `DeskTests` and `UiTests`.
-- [ ] T358 [P] [A16] RED (unit): `FindCommandTests.Find_FindsARegion` in `CliTests/Commands/FindCommandTests.cs`. Fails: `find` never asks for regions.
-- [ ] T359 [P] [A16] RED (unit): `CommentCommandsTests.Add_OnARegion_StartsAThread` in `CliTests/Commands/CommentCommandsTests.cs`. Fails: `region:<id>` isn't a target.
-- [ ] T360 [A16] GREEN: Ask with `ShowsRegions` in `Cli/Commands/FindCommand.cs`; take `region:<id>` as a target and for `--inside` in `CommentCommands.cs`.
-- [ ] T361 [A16] REFACTOR: Re-run `CliTests`.
+- [x] T347 [P] [A16] RED (unit): `OpenSystemApiRegionTests.Find_WithShowsRegions_FindsARegionByName` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: `Find` ignores regions.
+- [x] T348 [P] [A16] RED (unit): `ThreadResolverTests.Resolve_ACommentOnARegion_FindsItAfterARename` in `CoreTests/Planning/Feedback/ThreadResolverTests.cs`. Fails: no region targets.
+- [x] T349 [A16] GREEN: Search regions in `Find` in `OpenSystemApi.cs`; resolve `ForRegion` in `Core/Planning/Feedback/ThreadResolver.cs` and `Core/Storage/NoteTargetFileDocument.cs`.
+  - Changed: T348's test passed at once, since plan items already name regions, so it's kept as a guard. What was missing got its own RED tests: a line at a region resolves through a link of a node in it, and a region's comment shows on the level the region is drawn on (`ThreadShownPlaceTests`).
+  - Added: searching from inside a region finds what's in it first (`Find_FromInsideARegion_FindsWhatsInItFirst`).
+- [x] T350 [A16] REFACTOR: Re-run `CoreTests`.
+- [x] T351 [P] [A16] RED (unit): `FindDialogViewModelTests.Search_WithTheViewOff_LeavesRegionsOut` in `DeskTests/ViewModels/FindDialogViewModelTests.cs`. Fails: Find never asks for regions.
+- [x] T352 [P] [A16] RED (unit): `CommentMenuTests.OnARegion_StartsAThreadOnIt` in `DeskTests/ViewModels/CommentMenuTests.cs`. Fails: no region target.
+- [x] T353 [P] [A16] RED (unit): `OnionLayoutTests.ShownSizes_WithAHiddenLayer_LeavesAGap` in `DeskTests/Map/OnionLayoutTests.cs`. Fails: hidden layers aren't passed on.
+  - Changed: the test is `BoxPlacementsTests.Sync_WithAHiddenLayer_LeavesAGap`, once per layer, because `OnionLayout.ShownSizes` was never needed. A hidden layer is laid out with the rest and just not drawn.
+- [x] T354 [P] [A16] RED (UI): `SelectionTests.CtrlDrag_SelectsARegionOnlyWhenItsWholeOutlineIsInside` in `UiTests/SelectionTests.cs`. Fails: works from outlines after A3; if it passes at once, keep it as a guard test.
+  - Passed at once, so it stays as a guard test.
+- [x] T355 [P] [A16] RED (UI): `HideTests.HidingAnOnionLayer_LeavesAGapAndHidingASubRegionFreesItsSpace` in `UiTests/HideTests.cs`. Fails: hidden layers aren't passed on.
+  - Added: `HidingAnOnionLayerInsideARegion_LeavesAGap`, for an onion nested in a region. A sub-region already closed the gap, so that half is a guard.
+- [x] T356 [A16] GREEN: Pass `ShowsRegions` in `FindDialogViewModel.cs`; region targets in `CommentMenu.cs`, and picking a comment on a region turns the view on in `PlanCommentsViewModel.cs`; pass hidden onion layers to the canvas from `MapLevelViewModel.cs`.
+  - Changed: `SystemMapViewModel.ShowThread` turns the view on, because every way of opening a comment goes through it. Region connections take comments too (request 12). `CommentMenu.cs` needed no edit; the region menu in `MapLevelViewModel.cs` did.
+- [x] T357 [A16] REFACTOR: Re-run `DeskTests` and `UiTests`.
+- [x] T358 [P] [A16] RED (unit): `FindCommandTests.Find_FindsARegion` in `CliTests/Commands/FindCommandTests.cs`. Fails: `find` never asks for regions.
+- [x] T359 [P] [A16] RED (unit): `CommentCommandsTests.Add_OnARegion_StartsAThread` in `CliTests/Commands/CommentCommandsTests.cs`. Fails: `region:<id>` isn't a target.
+- [x] T360 [A16] GREEN: Ask with `ShowsRegions` in `Cli/Commands/FindCommand.cs`; take `region:<id>` as a target and for `--inside` in `CommentCommands.cs`.
+  - Changed: the target is read in `ScopeText.cs`, which `CommentCommands.cs` already uses for both.
+- [x] T361 [A16] REFACTOR: Re-run `CliTests`.
 
 ## Final phase: Polish
 
-- [ ] T362 [P] Apply every change in [architecture/doc-changes.md](architecture/doc-changes.md) to `docs/architecture/`.
-- [ ] T363 [P] Update `docs/cli/commands.md`, `answers-and-failures.md`, `vizarchitect.1` and `guides/` for the `region` group and the changed commands. `ShippedDocsTests` must pass.
-- [ ] T364 [P] Make the request's domain changes: `/mich-docs-init-domain-concept "Region" Map`, `/mich-docs-init-domain-concept "Architectural Shape View" Workspace`, then every entry under **Redefines** in [request.md](request.md).
-- [ ] T365 Search for anything this work left unused and delete it, including the A2 plan refusal.
-- [ ] T366 Try it by hand in the app on a real system: drag, resize and turn a region with 50 boxes and an onion with a divided band, and check it's as smooth as dragging a box. Pick near-white and near-black colors. Report anything that isn't smooth.
-- [ ] T367 Run `dotnet test VizArchitect.sln` and the performance suite in Release. All must pass.
+- [x] T362 [P] Apply every change in [architecture/doc-changes.md](architecture/doc-changes.md) to `docs/architecture/`.
+- [x] T363 [P] Update `docs/cli/commands.md`, `answers-and-failures.md`, `vizarchitect.1` and `guides/` for the `region` group and the changed commands. `ShippedDocsTests` must pass.
+- [x] T368 RED (Core unit, added): `Find_FromTheSystemsOwnScope_FindsWhatItsLevelShows`: an explicit system scope finds the same as leaving the scope out. Then GREEN: `ItemFinder.Find` treats the two alike.
+  - Found while checking the CLI docs: `find Orders --scope system` found nothing. Older than regions.
+- [x] T364 [P] Make the request's domain changes: `/mich-docs-init-domain-concept "Region" Map`, `/mich-docs-init-domain-concept "Architectural Shape View" Workspace`, then every entry under **Redefines** in [request.md](request.md).
+- [x] T365 Search for anything this work left unused and delete it, including the A2 plan refusal.
+- [x] T369 RED (Desktop unit, then headless UI, added): `SizeLayers_WhenALayerCantSayHowMuchToGrow_FindsTheSmallestStepInAFewTries` and `DraggingAnEdge_LaysTheRegionOutOnceAFrameAtMost`. Guards: `TryRegions_TurningARegionFurther_PlacesEverythingAsTurningItAtOnce`, `TryRegions_TurningARegionOnceItsResized_KeepsTheNewSize`. Then GREEN: sizing and turning an onion is as smooth as dragging a box.
+  - Found in T366: turning the onion drew 8 times a second and sizing it 13, against 46 for a box, because every pointer move worked out the whole fit again.
+  - Now a drag is laid out once a frame at most, turning reuses the fit, the size search jumps instead of creeping, and measuring a spot against an outline is cheaper (`PolygonSides`). One fit of a test onion went from 43 ms to 11 ms.
+- [x] T366 Try it by hand in the app on a real system: drag, resize and turn a region with 50 boxes and an onion with a divided band, and check it's as smooth as dragging a box. Pick near-white and near-black colors. Report anything that isn't smooth.
+- [x] T367 Run `dotnet test VizArchitect.sln` and the performance suite in Release. All must pass.
+  - Every test in the solution passes. In the performance suite three don't, and they fail the same way on `b1c6b0c`, before any region code: `Save_TheBiggestBuildUnitsCode_StaysUnderTheTarget` takes about 113 ms against 100, and `CodeMapFor_OpeningEveryDiffOnTheCoreComponent_TakesASecondAtMost` and `CodeMapFor_OpeningDiffsFromABuildUnitOfTheCoreComponent_TakesASecondAtMost` don't finish. Left for their own bug.
 
 ---
 
@@ -596,16 +613,17 @@ Setup → Foundational: Track M (map math, ends at the look in T039) and Track C
 
 ## Summary
 
-**367 tasks**, 243 of them tests. 112 are marked `[P]`.
+**380 tasks**, 252 of them tests. 112 are marked `[P]`. 13 were added while building: T039a–T039h, T080a, T117a,
+T141a, T368 and T369.
 
 | Action | Tasks | Count |
 |---|---|---|
-| Setup, Foundational and Polish | the rest | 61 |
+| Setup, Foundational and Polish | the rest | 71 |
 | A1 Save and open | T056–T066 | 11 |
-| A2 Add | T067–T093 | 27 |
-| A3 Show | T094–T125 | 32 |
+| A2 Add | T067–T093, T080a | 28 |
+| A3 Show | T094–T125, T117a | 33 |
 | A4 Turn the view on and off | T126–T131 | 6 |
-| A5 Connect | T132–T150 | 19 |
+| A5 Connect | T132–T150, T141a | 20 |
 | A6 Place and nest | T151–T187 | 37 |
 | A7 Move, resize, rotate | T188–T210 | 23 |
 | A8 Surround | T211–T232 | 22 |
@@ -633,3 +651,7 @@ How each action is tested on its own is at the top of its phase. No suite's **Wh
 **Fixed while checking:** C2: `CodeLevelViewModel`, the pattern IDs and `--inside` had no task; added to A3, A5
 and A16. Order: placing, surrounding and removing need connections to exist, so Connect moved ahead of them,
 with the nesting check it relies on. C5: the release suite was considered and isn't needed.
+
+**Checked again after building:** C2: every class in the design is in the source, except those of decision
+options that weren't chosen. C5: how smooth a drag is has no suite, since the performance suite times only Core;
+T369 is covered by unit and UI tests that count the work done, and was measured by hand.

@@ -3,7 +3,7 @@
 A plan is a named set of proposed changes to one system, such as the work for one ticket, kept
 apart from what the system looks like now. A planner starts one, gives it a title, and sketches the
 changes on the map: new or removed components, build units, external systems, external packages,
-package groups, code items and links. It's kept in a [Plan File](../storage/plan-file.md), in its
+package groups, regions, code items and links. It's kept in a [Plan File](../storage/plan-file.md), in its
 system folder's plans folder by default or anywhere a planner saves it, as a difference from the
 actual state (only what it adds, changes or removes). Only plans in the plans folder travel with the
 folder when the team shares it. A
@@ -94,13 +94,13 @@ not a fixed link: the same plan file can be opened against another system. A "pl
 - **has many** [Plan Change](plan-change.md) — one per item it adds, removes, modifies, renames or
   moves
 - **holds** the [Component](../map/component.md)s, [Build Unit](../map/build-unit.md)s,
-  [External System](../map/external-system.md)s, [External Package](../map/external-package.md)s and
-  [Integration](../integration/integration.md)s it adds
+  [External System](../map/external-system.md)s, [External Package](../map/external-package.md)s,
+  [Integration](../integration/integration.md)s and [Region](../map/region.md)s it adds
 - **is changed under** [Edit Lock](../storage/edit-lock.md) — like any change
 - **has many** [Thread](feedback/thread.md) — the feedback left on it
 - **is shown in** [Map Window](../workspace/map-window.md) — every window, while it's the open plan
 
-**Sources:** [Request 012](../../../specs/012-plans-on-the-map/request.md),
+**Sources:** [Request 033](../../../specs/033-architectural-shape-regions/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md),
 [Request 017](../../../specs/017-plans-outside-system-folder/request.md),
 [Request 012 architecture](../../../specs/012-plans-on-the-map/architecture/),
 [Actual State](../map/actual-state.md), [Plan Change](plan-change.md), `src/Core/VizArchitect.Core/Planning/`,

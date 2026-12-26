@@ -114,6 +114,21 @@ public sealed partial class OpenSystemApi
   }
 
   /// <inheritdoc />
+  public void ResetRegions(CodeScopeRef level, IReadOnlyList<ItemId>? regionIds)
+  {
+    openSystem.Writes.Run(() =>
+    {
+      MapLevelKey levelKey = SystemMapper.ToLevel(level);
+      if (ShownSystem.RegionsArrangedOn(levelKey, regionIds).Count == 0)
+      {
+        return;
+      }
+
+      ApplyToRegions(new ResetRegionsChange(levelKey, regionIds));
+    });
+  }
+
+  /// <inheritdoc />
   public void SurroundRegion(ItemId id, ItemId? outerId, CodeScopeRef level, IReadOnlyList<RegionPlaceDto> places)
   {
     MapLevelKey levelKey = SystemMapper.ToLevel(level);

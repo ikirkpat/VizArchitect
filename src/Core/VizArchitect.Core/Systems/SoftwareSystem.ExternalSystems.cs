@@ -46,6 +46,7 @@ public sealed partial class SoftwareSystem
     LinkEnd before = LinkEnd.ForExternalSystem(currentId);
     LinkEnd after = LinkEnd.ForExternalSystem(id);
     RePointLinks(end => Replaced(end, before, after));
+    RePointRegionsTo(CodeOwner.ForExternalSystem(currentId), CodeOwner.ForExternalSystem(id));
   }
 
   /// <summary>
@@ -59,6 +60,7 @@ public sealed partial class SoftwareSystem
 
     LinkEnd removed = LinkEnd.ForExternalSystem(id);
     DropLinksTouching(end => end == removed);
+    DropFromRegions(owner => owner.ExternalSystemId == id);
   }
 
   private void MoveExternalSystemsTo(ItemId systemId)

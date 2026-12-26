@@ -43,6 +43,8 @@ also the name of the "implements" pattern's source point.
 - Open in Editor opens the type's file at the line where it's declared. If the build unit hasn't
   been refreshed since types started noting where they're written, it must be refreshed first.
 - Where a type is written is noted only when its build unit is generated or refreshed.
+- It can be placed in a region, outside or in a plan. That never changes the parent it belongs to. Everything
+  inside it is implicitly in the region too and can't be placed in another.
 
 **Watch out:** "Type" is both this concept and the name of the "type" source point that starts an
 "implements" link. The point is on every type; it isn't a type itself. TypeScript's «namespace» type is a type,
@@ -97,8 +99,9 @@ not the [Namespace](namespace.md) grouping.
 - **is shown in** [Method Flow](flow/method-flow.md) — as a class box around its used members, which scopes to the type's level when double-clicked (the system's own types only)
 - **has many** [Inner Function](flow/inner-function.md) — in method flows only
 - **can be drawn in** [Folded Box](folded-box.md) — when it's open and part of a run of open boxes that each show only the next
+- **can be placed in** [Region](../region.md) — at most one
 
-**Sources:** [Request 012](../../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../../specs/007-build-unit-code-map/request.md),
+**Sources:** [Request 033](../../../../specs/033-architectural-shape-regions/request.md), [Request 012](../../../../specs/012-plans-on-the-map/request.md), [Request 007](../../../../specs/007-build-unit-code-map/request.md),
 [Request 011](../../../../specs/011-jump-to-code/request.md),
 `src/Core/VizArchitect.Core/Systems/CodeNode.cs`, `src/Core/VizArchitect.Domain.Common/`,
 `src/Core/VizArchitect.Core/Systems/Integrations/IntegrationCatalog.cs`,

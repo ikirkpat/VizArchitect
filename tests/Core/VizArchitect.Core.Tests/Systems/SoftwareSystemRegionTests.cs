@@ -626,6 +626,153 @@ public class SoftwareSystemRegionTests
     Assert.Empty(part.Arrangements);
   }
 
+  [Fact]
+  public void ResetRegions_ClearsThatLevelAndKeepsMiddlesAndSubRegions()
+  {
+    // Given
+    SoftwareSystem system = ShopWithOnion(out ItemId ringId, out ItemId bandId);
+    ItemId partId = ItemId.Parse("part");
+    system.AddSubRegion(new Region(partId, "Part", Pink, SystemLevel) { ParentId = DomainId });
+    RegionArrangement onWorld = new RegionArrangement(WorldLevel) { Center = new RegionSpot(1, 2) };
+    system.ArrangeRegions(new[] { PlaceOf(ringId, onWorld), PlaceOf(partId, new RegionArrangement(SystemLevel) { Share = 0.5 }) });
+
+    // When
+    system.ResetRegions(SystemLevel, null);
+
+    // Then
+    Assert.All(system.Regions, region => Assert.DoesNotContain(region.Arrangements, arrangement => arrangement.Level == SystemLevel));
+    Assert.Equal(new[] { onWorld }, RegionIn(system, ringId).Arrangements);
+    Assert.Equal(bandId, RegionIn(system, ringId).MiddleRegionId);
+    Assert.Equal(UiId, RegionIn(system, bandId).MiddleRegionId);
+    Assert.True(RegionIn(system, partId).IsSubRegion);
+  }
+
+  [Fact]
+  public void ResetRegions_OneThatsSurrounded_AlsoClearsTheMiddleItShares()
+  {
+    // Given
+    SoftwareSystem system = ShopWithOnion(out ItemId ringId, out ItemId bandId);
+
+    // When
+    system.ResetRegions(SystemLevel, new[] { bandId });
+
+    // Then
+    Assert.Empty(RegionIn(system, bandId).Arrangements);
+    Assert.Empty(RegionIn(system, ringId).Arrangements);
+    Assert.Equal(30, Assert.Single(RegionIn(system, UiId).Arrangements).Rotation);
+    Assert.Throws<DomainRuleException>(() => system.ResetRegions(SystemLevel, new[] { ItemId.Parse("nowhere") }));
+  }
+
+  [Fact]
+  public void RenamingOrMovingANode_RePointsItsPlacementAndLevels()
+  {
+    // Given
+    ItemId gateId = ItemId.Parse("gate");
+    ItemId toolsId = ItemId.Parse("tools");
+    ItemId salesId = ItemId.Parse("sales");
+    ItemId webAppId = ItemId.Parse("web-app");
+    ItemId bankId = ItemId.Parse("bank");
+    SoftwareSystem system = ShopWithRegions();
+    system.AddExternalSystem(gateId, "Gate", null);
+    system.AddPackageGroup(toolsId, "Tools", null, new[] { "Json" }, null);
+    RegionItem page = new RegionItem(CodeMoveSystems.WebOwner, CodeMoveSystems.Page);
+    RegionItem[] items = { page, ItemFor(CodeMoveSystems.PayOwner), ItemFor(CodeOwner.ForExternalSystem(gateId)), ItemFor(CodeOwner.ForPackageGroup(toolsId)) };
+    system.MoveToRegion(Into(UiId, items), MapLevelKey.ForComponent(CodeMoveSystems.OrdersId), NoPlaces);
+    MapLevelKey[] levels =
+    {
+      MapLevelKey.ForComponent(CodeMoveSystems.OrdersId),
+      MapLevelKey.ForBox(CodeMoveSystems.WebOwner, CodeMoveSystems.WebNamespace),
+      MapLevelKey.ForBox(CodeMoveSystems.PayOwner, null),
+      MapLevelKey.ForBox(CodeOwner.ForPackageGroup(toolsId), null),
+    };
+    system.ArrangeRegions(levels.Select(level => PlaceOf(UiId, new RegionArrangement(level) { Rotation = 30 })).ToList());
+
+    // When
+    system.EditComponent(CodeMoveSystems.OrdersId, salesId, "Sales", null);
+    system.EditBuildUnit(salesId, CodeMoveSystems.WebId, webAppId, "Web App", null, null);
+    system.MoveBuildUnit(CodeMoveSystems.BillingId, CodeMoveSystems.PayId, salesId);
+    system.EditExternalSystem(gateId, bankId, "Bank", null);
+    system.EditPackageGroup(toolsId, ItemId.Parse("formats"), "Formats", null);
+
+    // Then
+    CodeOwner webApp = CodeOwner.ForBuildUnit(salesId, webAppId);
+    CodeOwner formats = CodeOwner.ForPackageGroup(ItemId.Parse("formats"));
+    Region ui = RegionIn(system, UiId);
+    Assert.Equal(
+      new[]
+      {
+        PlacedNode.ForCode(webApp, CodeMoveSystems.Page),
+        PlacedNode.ForBuildUnit(salesId, CodeMoveSystems.PayId),
+        PlacedNode.ForExternalSystem(bankId),
+        PlacedNode.ForPackageGroup(ItemId.Parse("formats")),
+      },
+      ui.Nodes);
+    Assert.Equal(
+      new[]
+      {
+        MapLevelKey.ForComponent(salesId),
+        MapLevelKey.ForBox(webApp, CodeMoveSystems.WebNamespace),
+        MapLevelKey.ForBox(CodeOwner.ForBuildUnit(salesId, CodeMoveSystems.PayId), null),
+        MapLevelKey.ForBox(formats, null),
+      },
+      ui.Arrangements.Select(arrangement => arrangement.Level));
+    Assert.Equal(MapLevelKey.ForComponent(salesId), ui.Home);
+  }
+
+  [Fact]
+  public void MovingOrRenamingCodeInAPlan_RePointsItsPlacementAndLevels()
+  {
+    // Given
+    SoftwareSystem system = ShopWithRegions();
+    RegionItem show = new RegionItem(CodeMoveSystems.WebOwner, CodeMoveSystems.Show);
+    system.MoveToRegion(Into(UiId, show), MapLevelKey.ForBox(CodeMoveSystems.WebOwner, CodeMoveSystems.Page), NoPlaces);
+    CodeKey screen = CodeKey.Parse("T:Web.Screen");
+
+    // When
+    system.EditPlannedCodeNode(CodeMoveSystems.WebOwner, CodeMoveSystems.Page, screen, "«class»", "Screen", null, new Dictionary<string, string>());
+    system.MovePlannedCodeNode(CodeMoveSystems.WebOwner, screen, CodeMoveSystems.PayOwner, CodeMoveSystems.PayNamespace);
+
+    // Then
+    Region ui = RegionIn(system, UiId);
+    Assert.Equal(new[] { PlacedNode.ForCode(CodeMoveSystems.PayOwner, CodeMoveSystems.Show) }, ui.Nodes);
+    Assert.Equal(MapLevelKey.ForBox(CodeMoveSystems.PayOwner, screen), ui.Home);
+  }
+
+  [Fact]
+  public void RemovingANode_DropsItsPlacementAndItsLevelsArrangements()
+  {
+    // Given
+    ItemId gateId = ItemId.Parse("gate");
+    ItemId toolsId = ItemId.Parse("tools");
+    SoftwareSystem system = ShopWithRegions();
+    system.AddExternalSystem(gateId, "Gate", null);
+    system.AddPackageGroup(toolsId, "Tools", null, new[] { "Json" }, null);
+    RegionItem page = new RegionItem(CodeMoveSystems.WebOwner, CodeMoveSystems.Page);
+    RegionItem[] items = { page, ItemFor(CodeMoveSystems.PayOwner), ItemFor(CodeOwner.ForExternalSystem(gateId)), ItemFor(CodeOwner.ForPackageGroup(toolsId)) };
+    system.MoveToRegion(Into(UiId, items), MapLevelKey.ForComponent(CodeMoveSystems.OrdersId), NoPlaces);
+    RegionArrangement onSystem = new RegionArrangement(SystemLevel) { Rotation = 30 };
+    MapLevelKey[] goneLevels =
+    {
+      MapLevelKey.ForComponent(CodeMoveSystems.OrdersId),
+      MapLevelKey.ForBox(CodeMoveSystems.WebOwner, CodeMoveSystems.WebNamespace),
+      MapLevelKey.ForBox(CodeMoveSystems.PayOwner, null),
+      MapLevelKey.ForBox(CodeOwner.ForPackageGroup(toolsId), null),
+    };
+    system.ArrangeRegions(goneLevels.Select(level => onSystem with { Level = level }).Append(onSystem).Select(arrangement => PlaceOf(UiId, arrangement)).ToList());
+
+    // When
+    system.RemoveComponent(CodeMoveSystems.OrdersId);
+    system.RemoveBuildUnit(CodeMoveSystems.BillingId, CodeMoveSystems.PayId);
+    system.RemoveExternalSystem(gateId);
+    system.RemovePackageGroup(toolsId);
+
+    // Then
+    Region ui = RegionIn(system, UiId);
+    Assert.Empty(ui.Nodes);
+    Assert.Equal(new[] { onSystem }, ui.Arrangements);
+    Assert.Equal(SystemLevel, ui.Home);
+  }
+
   private static RegionPlace PlaceOf(ItemId id, RegionArrangement arrangement) => new RegionPlace(id, arrangement);
 
   private static SoftwareSystem ShopWithRing(out ItemId ringId)

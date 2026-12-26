@@ -16,9 +16,6 @@ public static class RegionLayout
   private const double NeedStep = 1.08;
   private const int MostNeedSteps = 60;
 
-  /// <summary>The size a region is drawn at: the one it was given, or bigger when that doesn't hold its contents.</summary>
-  public static Size FittedSize(RegionToPlace region) => Fit(region, 0).Outline.Size;
-
   /// <summary>
   /// Works out where a region and everything in it goes on the map.
   /// </summary>
@@ -34,6 +31,32 @@ public static class RegionLayout
 
     return new RegionPlacements(outlines, names, boxes, needs);
   }
+
+  /// <summary>
+  /// Whether a region, and everything in it, needs the same room at two angles. What's upright on the map is
+  /// packed tighter than what's turned, so it doesn't when either angle leaves something upright.
+  /// </summary>
+  /// <param name="region">The region at one angle.</param>
+  /// <param name="turned">The same region at the other.</param>
+  public static bool NeedSameRoom(RegionToPlace region, RegionToPlace turned)
+  {
+    return AreTurned(region, 0).SequenceEqual(AreTurned(turned, 0));
+  }
+
+  // Whether each region in a region is turned on the map, itself first.
+  private static IEnumerable<bool> AreTurned(RegionToPlace region, double turnAround)
+  {
+    double turn = turnAround + region.Rotation;
+    IEnumerable<RegionToPlace> middle = region.Middle is null ? Array.Empty<RegionToPlace>() : new[] { region.Middle };
+
+    return region.FreeRegions
+      .Concat(region.Divisions)
+      .Concat(middle)
+      .SelectMany(inside => AreTurned(inside, turn))
+      .Prepend(IsTurnedBy(turn));
+  }
+
+  private static bool IsTurnedBy(double turn) => turn % FullTurn != 0;
 
   private static void AddToMap(
     FittedRegion fitted,
@@ -108,7 +131,7 @@ public static class RegionLayout
     for (int index = 0; index < layers.Count; index++)
     {
       RegionOutline outline = Centered(outlines[index]);
-      FittedRegion filled = Fill(layers[index], outline) ?? Unfilled(layers[index], outline);
+      FittedRegion filled = layers[index].Filled ?? Unfilled(layers[index], outline);
       middle = filled with { Middle = middle };
     }
 
@@ -132,8 +155,10 @@ public static class RegionLayout
   private static double GrowthFor(Contents contents, RegionOutline outline)
   {
     RegionOutline unturned = Centered(outline);
-    if (Fill(contents, unturned) is not null)
+    if (Fill(contents, unturned) is FittedRegion filled)
     {
+      contents.Filled = filled;
+
       return 1;
     }
 
@@ -486,6 +511,9 @@ public static class RegionLayout
       Items.Sum(item => 4 * item.Radius * item.Radius) * SmallestNeed,
       Divisions.Select(division => division.Needs).ToList());
 
+    /// <summary>Everything in the smallest outline tried so far that held it; null while none did.</summary>
+    public FittedRegion? Filled { get; set; }
+
     /// <summary>The room its largest item needs, sub-regions' items included.</summary>
     public double LargestRadius
     {
@@ -499,7 +527,7 @@ public static class RegionLayout
 
     public static Contents Of(RegionToPlace region, double turn)
     {
-      bool isTurned = turn % FullTurn != 0;
+      bool isTurned = IsTurnedBy(turn);
       List<RegionItem> items = new List<RegionItem> { RegionItem.ForName(region.NameSize) };
       items.AddRange(region.BoxesInside.Select(RegionItem.ForBox));
       List<PlacedItem> alreadyPlaced = new List<PlacedItem>();

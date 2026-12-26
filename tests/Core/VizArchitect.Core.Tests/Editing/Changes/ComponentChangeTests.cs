@@ -83,6 +83,40 @@ public class ComponentChangeTests
   }
 
   [Fact]
+  public void EditComponentChange_WithANewId_WritesTheFilesOfRegionsHoldingIt()
+  {
+    // Given
+    ItemId oldId = ItemId.Parse("orders");
+    ItemId newId = ItemId.Parse("sales");
+    SoftwareSystem system = SystemWithTwoRegions(oldId);
+    EditComponentChange edit = new EditComponentChange(oldId, newId, "Sales", null);
+    RemoveComponentChange removal = new RemoveComponentChange(newId);
+
+    // When
+    edit.ApplyTo(system);
+    removal.ApplyTo(system);
+
+    // Then
+    ItemRef holding = ItemRef.ForRegion(ItemId.Parse("domain"));
+    ItemRef other = ItemRef.ForRegion(ItemId.Parse("ui"));
+    Assert.Contains(holding, edit.FilesToWrite);
+    Assert.DoesNotContain(other, edit.FilesToWrite);
+    Assert.Contains(holding, removal.FilesToWrite);
+    Assert.DoesNotContain(other, removal.FilesToWrite);
+  }
+
+  // A component, a "domain" region holding it, and an empty "ui" region.
+  private static SoftwareSystem SystemWithTwoRegions(ItemId componentId)
+  {
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddComponent(componentId, "Orders", null);
+    Region ui = new Region(ItemId.Parse("ui"), "UI", RegionColor.Parse("#F8BBD0"), MapLevelKey.ForSystem()) { Shape = RegionShape.Circle };
+    system.AddRegion(ui);
+    system.AddRegion(ui with { Id = ItemId.Parse("domain"), Name = "Domain", Nodes = new[] { PlacedNode.ForComponent(componentId) } });
+    return system;
+  }
+
+  [Fact]
   public void RemoveComponentChange_DeletesTheComponentsFile()
   {
     // Given

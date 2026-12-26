@@ -94,8 +94,9 @@ system's Code Location points; the system folder may sit inside it, but only poi
 - **holds many** [Plan File](plan-file.md) — the plans saved in its plans folder
 - **points to** [Code Location](code-location.md) — where the code lives; a shared code location is kept in the
   folder as a path relative to it
+- **holds many** [Region](../map/region.md) — with the nodes placed in them and their connections
 
-**Sources:** [Request 032](../../../specs/032-machine-only-generated-code/request.md), [Request 001](../../../specs/001-initialize-system-components/request.md),
+**Sources:** [Request 033](../../../specs/033-architectural-shape-regions/request.md), [Request 032](../../../specs/032-machine-only-generated-code/request.md), [Request 001](../../../specs/001-initialize-system-components/request.md),
 [Request 013](../../../specs/013-system-file-extension/request.md),
 [Request 017](../../../specs/017-plans-outside-system-folder/request.md),
 [Request 020](../../../specs/020-split-method-flow-files/request.md),

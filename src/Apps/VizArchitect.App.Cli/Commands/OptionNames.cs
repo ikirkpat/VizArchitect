@@ -92,6 +92,12 @@ public static class OptionNames
   /// <summary>The hollow region a region goes in the middle of.</summary>
   public const string MiddleOf = "--middle-of";
 
+  /// <summary>Clears how a region is arranged on a level.</summary>
+  public const string Reset = "--reset";
+
+  /// <summary>The node whose place in a region is reverted.</summary>
+  public const string Node = "--node";
+
   /// <summary>Whether a region is a fitted part of its parent.</summary>
   public const string SubRegion = "--sub-region";
 

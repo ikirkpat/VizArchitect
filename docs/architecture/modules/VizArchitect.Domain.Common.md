@@ -19,17 +19,19 @@ depend on another project.
 - **The project root** — every type is in the root folder and the `VizArchitect.Domain.Common`
   namespace: `ItemId`, `CodePath`, `CodeLocationSource`, `CodeArtifactsStorage` (where a system's
   code artifacts are saved: `Machine` or `SystemFiles`), `CodeArtifactsCarryOver` (what a save does
-  with the ones in the old place: `Move`, `Delete` or `Leave`), `ItemKind` (the kinds of map item: component,
+  with the ones in the old place: `Move`, `Delete` or `Leave`), `RegionColor` (a `#RRGGBB` color), `RegionShape` (a region's outline: rectangle, circle, oval, triangle,
+  hexagon or octagon), `ItemKind` (the kinds of map item: component,
   build unit, system and external system; used by the Api's ID change and link ends, and by Core's
   integration points; also namespace, code folder, code file, type, member, external package,
-  package group, a package's membership in one, and `FlowStep`, a step of a method flow that a
+  package group, a package's membership in one, `Region`, a node's place in one
+  (`RegionPlacement`), and `FlowStep`, a step of a method flow that a
   plan changes), `FlowNodeKind` (the language-neutral kind of a method flow node: member use,
   decision, loop, try block, exit, inner function, and the drawn-only method at the top and arrow
   back), `GenerationStage` (the stages of reading a build unit: loading the project, reading
   members, finding calls, finding inheritance and reading method flows; shared by the port and
   Core.Api for generation progress),
-  `IntegrationIcon` (which icon an integration point shows: package, arrow, call, inherits or
-  implements; the app draws it), `PatternOrigin` (whether a pattern's links are explicit, made by
+  `IntegrationIcon` (which icon an integration point shows: package, arrow, call, inherits,
+  implements, depends on or results in calls; the app draws it), `PatternOrigin` (whether a pattern's links are explicit, made by
   hand or found in code, or roll-up only), `FoundPlace` (where an item View → Find turned up is
   from the level looked at), `CodeKey` (an opaque,
   non-empty key a language adapter gives a code node), `CodeGrouping` (namespace or folder),
@@ -47,7 +49,7 @@ the name rules, stay in Core (request 004, OQ1). Don't add an entity or a Core s
 ## Value types check themselves when they're made
 
 A value type can only be made through a named factory that checks it, and it's immutable:
-`ItemId.Parse`, `CodePath.Parse` and `CodeKey.Parse` (all `sealed record`s with a private
+`ItemId.Parse`, `CodePath.Parse`, `CodeKey.Parse` and `RegionColor.Parse` (all `sealed record`s with a private
 constructor) throw `DomainRuleException` with a message written for the user; `CodeKey.Parse`
 refuses a blank key.
 

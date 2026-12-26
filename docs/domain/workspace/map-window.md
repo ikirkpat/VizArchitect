@@ -22,10 +22,13 @@ is open; they're never saved.
 - A new window starts with a copy of the View choices, per-box view actions and plan changes panel
   of the window it came from, and its tab with a copy of the history of the tab shown there. If it
   opens on the same place, it starts with the same pan and zoom.
-- Each window keeps its own View choices (Group Code by Folder included), hidden and expanded
+- Each window keeps its own View choices (Group Code by Folder and the
+  [Architectural Shape View](architectural-shape-view.md) included), hidden and expanded
   boxes, box positions, and plan changes panel (its width, whether its tree is collapsed,
   whether it's hidden to a strip at the edge, and its change list view mode). Changing them is never unsaved work and never
-  changes the system.
+  changes the system. A region's position, rotation and size are the exception: they're saved with the
+  system for each level and the same in every window.
+- A window not split off from another starts with the Architectural Shape View on.
 - The change list view mode last picked in any window is kept on this machine; a new run of the
   app, and a window not split off from another, starts with it (Minimal until one is picked).
 - The code item cut for a move is shared by every window: cut in one, it can be pasted in any, and
@@ -61,8 +64,10 @@ is open; they're never saved.
 - **shows** [Plan](../planning/plan.md) — the open plan, the same one in every window
 - **has one** [Change List View Mode](change-list-view-mode.md) — its own, copied to a window split
   off from it
+- **has one** [Architectural Shape View](architectural-shape-view.md) — its own on/off state, copied to a
+  window split off from it
 
-**Sources:** [Request 024](../../../specs/024-multiple-windows-tabs/request.md),
+**Sources:** [Request 033](../../../specs/033-architectural-shape-regions/request.md), [Request 024](../../../specs/024-multiple-windows-tabs/request.md),
 `src/Apps/VizArchitect.App.Desktop/ViewModels/MainWindowViewModel.cs`,
 `src/Apps/VizArchitect.App.Desktop/ViewModels/AppSessionViewModel.cs`,
 `src/Apps/VizArchitect.App.Desktop/ViewModels/MapTabsViewModel.cs`,

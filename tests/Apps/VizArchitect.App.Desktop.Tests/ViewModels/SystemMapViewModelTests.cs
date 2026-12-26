@@ -833,6 +833,36 @@ public class SystemMapViewModelTests
   }
 
   [Fact]
+  public void ShowThread_OnARegion_ShowsRegions()
+  {
+    // Given
+    SystemMapViewModel map = new SystemMapViewModel(OpenSystemWithApi(), new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    NoteTargetRef domain = NoteTargetRef.ForItem(PlanItemRef.ForRegion(ItemId.Parse("domain")));
+    map.IsShowingRegions = false;
+
+    // When
+    map.ShowThread(ListedOn(domain));
+
+    // Then
+    Assert.True(map.IsShowingRegions);
+  }
+
+  [Fact]
+  public void ShowThread_OnAComponent_LeavesRegionsOff()
+  {
+    // Given
+    SystemMapViewModel map = new SystemMapViewModel(OpenSystemWithApi(), new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    NoteTargetRef component = NoteTargetRef.ForItem(PlanItemRef.ForComponent(ApiRef.ComponentId));
+    map.IsShowingRegions = false;
+
+    // When
+    map.ShowThread(ListedOn(component));
+
+    // Then
+    Assert.False(map.IsShowingRegions);
+  }
+
+  [Fact]
   public void ShowThread_ShowsInAMember_GoesToItsFlowLevel()
   {
     // Given
@@ -1248,6 +1278,13 @@ public class SystemMapViewModelTests
     // Then
     Assert.Equal(new[] { "Code is already being generated." }, dialogs.ErrorsShown);
     Assert.False(map.IsGenerating);
+  }
+
+  private static ListedThreadDto ListedOn(NoteTargetRef target)
+  {
+    ThreadPlaceDto place = ThreadPlaceDto.OnItems(new[] { target });
+    ThreadDto thread = new ThreadDto("t-1", place, CommentThreadsViewModelTests.Note("n-1"), Array.Empty<NoteDto>());
+    return new ListedThreadDto(thread, Array.Empty<NamedTargetDto>(), null, new ThreadViewRef(null));
   }
 
   private static ListedThreadDto ListedShowingIn(PlanItemRef? scope)

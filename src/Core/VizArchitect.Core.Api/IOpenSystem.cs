@@ -106,7 +106,7 @@ public interface IOpenSystem
   MethodFlowDto MethodFlowFor(MethodFlowRequest request);
 
   /// <summary>
-  /// View → Find: the components, build units and code whose name has the search text in it, the
+  /// View → Find: the components, build units, code and, when asked, regions whose name has the search text in it, the
   /// level's own boxes first, then the items inside them, then, when asked, the rest of the system.
   /// External packages aren't searched. At most a few hundred items.
   /// Safe to call from any thread: it shows the system as of the last <see cref="Changed"/>.
@@ -176,7 +176,7 @@ public interface IOpenSystem
   /// <param name="level">The map level it's made on.</param>
   /// <param name="arrangement">How to arrange it there; null leaves it to the map's layout.</param>
   /// <exception cref="DomainRuleException">
-  /// The name is blank, another region has the ID or name, there's no such parent, or a plan is open.
+  /// The name is blank, another region has the ID or name, or there's no such parent.
   /// </exception>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void AddRegion(
@@ -203,8 +203,8 @@ public interface IOpenSystem
   /// <param name="isHollow">Whether it has an empty middle.</param>
   /// <param name="color">Its color.</param>
   /// <exception cref="DomainRuleException">
-  /// There's no such region, the name is blank, another region has the ID or name, the shape doesn't suit
-  /// it, or a plan is open. Nothing was changed.
+  /// There's no such region, the name is blank, another region has the ID or name, or the shape
+  /// doesn't suit it. Nothing was changed.
   /// </exception>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void EditRegion(ItemId currentId, ItemId id, string name, string? description, RegionShape? shape, bool isHollow, RegionColor color);
@@ -212,7 +212,7 @@ public interface IOpenSystem
   /// <summary>
   /// Changes only a region's color.
   /// </summary>
-  /// <exception cref="DomainRuleException">There's no such region, or a plan is open. Nothing was changed.</exception>
+  /// <exception cref="DomainRuleException">There's no such region. Nothing was changed.</exception>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void SetRegionColor(ItemId id, RegionColor color);
 
@@ -220,7 +220,7 @@ public interface IOpenSystem
   /// Removes a region, without asking, with the regions nested in it and all their connections. Their nodes
   /// go to the region around it, or to none. The region it surrounds stays.
   /// </summary>
-  /// <exception cref="DomainRuleException">There's no such region, or a plan is open. Nothing was changed.</exception>
+  /// <exception cref="DomainRuleException">There's no such region. Nothing was changed.</exception>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void RemoveRegion(ItemId id);
 
@@ -241,7 +241,7 @@ public interface IOpenSystem
   /// <param name="level">The map level it's made on.</param>
   /// <param name="places">How to arrange regions there; each replaces the region's saved arrangement.</param>
   /// <exception cref="DomainRuleException">
-  /// The move is refused, as <see cref="MoveToRegionCheckFor"/> says, or a plan is open. Nothing was changed.
+  /// The move is refused, as <see cref="MoveToRegionCheckFor"/> says. Nothing was changed.
   /// </exception>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void MoveToRegion(IReadOnlyList<CodeBoxRef> items, ItemId? regionId, CodeScopeRef level, IReadOnlyList<RegionPlaceDto> places);
@@ -256,10 +256,21 @@ public interface IOpenSystem
   /// size when they're left out, and an X and Y take it out of the middle. A sub-region only takes a share.
   /// </param>
   /// <exception cref="DomainRuleException">
-  /// A region isn't there, an arrangement doesn't suit it, or a plan is open. Nothing was changed.
+  /// A region isn't there, or an arrangement doesn't suit it. Nothing was changed.
   /// </exception>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void ArrangeRegions(CodeScopeRef level, IReadOnlyList<RegionPlaceDto> places);
+
+  /// <summary>
+  /// Clears how regions are arranged on a map level, as one change, so the map's layout places them,
+  /// unturned and fitted to what they hold. A region stays around the one in its middle, and
+  /// sub-regions stay fitted, in the order they were added. Changes nothing when none is arranged there.
+  /// </summary>
+  /// <param name="level">The map level.</param>
+  /// <param name="regionIds">The regions; null for every region arranged there.</param>
+  /// <exception cref="DomainRuleException">A region isn't there. Nothing was changed.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void ResetRegions(CodeScopeRef level, IReadOnlyList<ItemId>? regionIds);
 
   /// <summary>
   /// Puts a region in another's hollow middle, or takes it out of the one it's in. The two share an edge,
@@ -270,7 +281,7 @@ public interface IOpenSystem
   /// <param name="level">The map level it's done on.</param>
   /// <param name="places">How to arrange regions there afterwards, as for <see cref="ArrangeRegions"/>.</param>
   /// <exception cref="DomainRuleException">
-  /// It's refused, as <see cref="SurroundCheckFor"/> says, or a plan is open. Nothing was changed.
+  /// It's refused, as <see cref="SurroundCheckFor"/> says. Nothing was changed.
   /// </exception>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void SurroundRegion(ItemId id, ItemId? outerId, CodeScopeRef level, IReadOnlyList<RegionPlaceDto> places);
@@ -291,7 +302,7 @@ public interface IOpenSystem
   /// <param name="parentId">The ID of the region it divides.</param>
   /// <param name="level">The map level it's added on.</param>
   /// <exception cref="DomainRuleException">
-  /// The name is blank, another region has the ID or name, there's no region to divide, or a plan is open.
+  /// The name is blank, another region has the ID or name, or there's no region to divide.
   /// Nothing was changed.
   /// </exception>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
@@ -302,7 +313,7 @@ public interface IOpenSystem
   /// and arrangements; a region it surrounded is left beside it.
   /// </summary>
   /// <exception cref="DomainRuleException">
-  /// It isn't in a region, it's a sub-region already, or a plan is open. Nothing was changed.
+  /// It isn't in a region, or it's a sub-region already. Nothing was changed.
   /// </exception>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void MakeSubRegion(ItemId id);
@@ -314,7 +325,7 @@ public interface IOpenSystem
   /// <param name="afterId">The ID of the one it goes after; null to go first.</param>
   /// <param name="level">The map level.</param>
   /// <exception cref="DomainRuleException">
-  /// It isn't a sub-region, the other isn't one of the same region, or a plan is open. Nothing was changed.
+  /// It isn't a sub-region, or the other isn't one of the same region. Nothing was changed.
   /// </exception>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void MoveSubRegion(ItemId id, ItemId? afterId, CodeScopeRef level);
@@ -326,7 +337,7 @@ public interface IOpenSystem
   /// <param name="level">The map level.</param>
   /// <param name="subRegionIds">The IDs of those to share it between; null for all the level shows.</param>
   /// <exception cref="DomainRuleException">
-  /// The region isn't divided, one isn't a sub-region of it, or a plan is open. Nothing was changed.
+  /// The region isn't divided, or one isn't a sub-region of it. Nothing was changed.
   /// </exception>
   /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
   void ShareRegionEqually(ItemId id, CodeScopeRef level, IReadOnlyList<ItemId>? subRegionIds);

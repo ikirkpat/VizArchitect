@@ -434,4 +434,51 @@ public class OpenSystemApiRegionTests
     Assert.Equal((before.Name, before.Shape, blue), (after.Name, after.Shape, after.Color));
     Assert.Throws<DomainRuleException>(() => api.SetRegionColor(ItemId.Parse("missing"), blue));
   }
+
+  [Fact]
+  public void Find_WithShowsRegions_FindsARegionByName()
+  {
+    // Given
+    OpenSystemApi api = NewApi(new FakeEditLockStore(), shop: CodeMoveSystems.Shop());
+    CodeScopeRef ordersLevel = CodeScopeRef.ForComponent(CodeMoveSystems.OrdersId);
+    AddCircle(api, UiId, "Shown on Orders", null, ordersLevel);
+    api.AddRegion(DomainId, "Shown inside", null, RegionShape.Circle, false, null, UiId, null, ordersLevel, null);
+    FindRequest request = new FindRequest("shown", null, false, ShowsRegions: true);
+
+    // When
+    IReadOnlyList<FoundItemDto> found = api.Find(request);
+    IReadOnlyList<FoundItemDto> onTheLevel = api.Find(request with { Scope = ordersLevel });
+    IReadOnlyList<FoundItemDto> withoutRegions = api.Find(request with { ShowsRegions = false });
+
+    // Then
+    FoundItemDto nested = found.Single(item => item.Name == "Shown inside");
+    Assert.Equal("«region»", nested.KindLabel);
+    Assert.Equal(new[] { "Shown on Orders" }, nested.Context);
+    Assert.Equal(ordersLevel, nested.Level);
+    Assert.Equal(CodeBoxRef.ForOwner(CodeOwnerRef.ForRegion(DomainId)), nested.Box);
+    Assert.All(found, item => Assert.Equal(FoundPlace.InsideCurrentLevel, item.Place));
+    Assert.All(onTheLevel, item => Assert.Equal(FoundPlace.CurrentLevel, item.Place));
+    Assert.Equal(2, onTheLevel.Count);
+    Assert.DoesNotContain(withoutRegions, item => item.KindLabel == "«region»");
+  }
+
+  [Fact]
+  public void Find_FromInsideARegion_FindsWhatsInItFirst()
+  {
+    // Given
+    OpenSystemApi api = NewApi(new FakeEditLockStore(), shop: CodeMoveSystems.Shop());
+    AddCircle(api, UiId, "Ui", null, SystemLevel);
+    api.MoveToRegion(new[] { CodeBoxRef.ForOwner(WebRef) }, UiId, SystemLevel, NoPlaces);
+    CodeScopeRef insideUi = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(CodeOwnerRef.ForRegion(UiId)));
+
+    // When
+    IReadOnlyList<FoundItemDto> found = api.Find(new FindRequest("e", insideUi, false, ShowsRegions: true));
+
+    // Then
+    FoundItemDto web = found.Single(item => item.ItemId == CodeMoveSystems.WebId);
+    Assert.Equal((FoundPlace.CurrentLevel, insideUi), (web.Place, web.Level!.Value));
+    Assert.Equal(FoundPlace.InsideCurrentLevel, found.Single(item => item.Name == "Page").Place);
+    Assert.DoesNotContain(found, item => item.ItemId == CodeMoveSystems.OrdersId);
+  }
+
 }

@@ -13,4 +13,33 @@ public sealed record RegionPlacements(
   IReadOnlyDictionary<string, RegionOutline> Outlines,
   IReadOnlyDictionary<string, Rect> Names,
   IReadOnlyDictionary<string, Rect> Boxes,
-  IReadOnlyDictionary<string, DivisionNeeds> Needs);
+  IReadOnlyDictionary<string, DivisionNeeds> Needs)
+{
+  /// <summary>
+  /// The same places, turned around (0, 0) together. Names and nodes stay upright.
+  /// </summary>
+  /// <param name="degrees">How far, clockwise.</param>
+  public RegionPlacements TurnedBy(double degrees)
+  {
+    return this with
+    {
+      Outlines = Outlines.ToDictionary(outline => outline.Key, outline => outline.Value.At(TurnedBy(outline.Value.Pose, degrees))),
+      Names = Names.ToDictionary(name => name.Key, name => TurnedBy(name.Value, degrees)),
+      Boxes = Boxes.ToDictionary(box => box.Key, box => TurnedBy(box.Value, degrees)),
+    };
+  }
+
+  private static RegionPose TurnedBy(RegionPose pose, double degrees)
+  {
+    Point center = RegionGeometry.Turn(pose.Center, new Point(0, 0), degrees);
+
+    return new RegionPose(center, pose.Rotation + degrees);
+  }
+
+  private static Rect TurnedBy(Rect rect, double degrees)
+  {
+    Point center = RegionGeometry.Turn(rect.Center, new Point(0, 0), degrees);
+
+    return rect.Translate(center - rect.Center);
+  }
+}

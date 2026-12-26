@@ -85,6 +85,8 @@ the build unit" in the request, and the item its right-click menu calls **Edit C
   editor. It isn't offered when the code path points to a folder or isn't set.
 - A plan can add, change, rename, move or remove one; while the plan is open, it's drawn green,
   yellow or red instead of blue, and it's modified whenever the plan changes anything inside it.
+- It can be placed in a region, outside or in a plan. That never changes the parent it belongs to. Everything
+  inside it is implicitly in the region too and can't be placed in another.
 
 **Watch out:** **Edit Code** changes where a build unit's code *is*; it never edits the code
 itself. The product notes expect a build unit used by several components to be shown outside them
@@ -149,8 +151,9 @@ of the system "external build units"; they're owned, and aren't
 - **is part of** [Plan](../planning/plan.md) — when added in a plan
 - **is changed by** [Plan Change](../planning/plan-change.md)
 - **can be drawn in** [Folded Box](code/folded-box.md) — when it's open and part of a run of open boxes that each show only the next
+- **can be placed in** [Region](region.md) — at most one
 
-**Sources:** [Request 030](../../../specs/030-move-build-units-anywhere/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 003](../../../specs/003-component-build-units/request.md),
+**Sources:** [Request 033](../../../specs/033-architectural-shape-regions/request.md), [Request 030](../../../specs/030-move-build-units-anywhere/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 003](../../../specs/003-component-build-units/request.md),
 [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Request 011](../../../specs/011-jump-to-code/request.md),

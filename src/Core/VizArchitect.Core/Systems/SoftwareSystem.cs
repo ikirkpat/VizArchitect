@@ -239,10 +239,11 @@ public sealed partial class SoftwareSystem
     RePointGroupHomes(
       owner => CodeOwnerMovedToComponent(owner, currentId, id),
       componentId => componentId == currentId ? id : componentId);
+    RePointRegions(item => item with { Owner = CodeOwnerMovedToComponent(item.Owner, currentId, id) });
   }
 
   /// <summary>
-  /// Removes a component.
+  /// Removes a component, and takes it and what was in it out of their regions.
   /// </summary>
   /// <exception cref="DomainRuleException">There's no component with that ID.</exception>
   public void RemoveComponent(ItemId id)
@@ -250,6 +251,7 @@ public sealed partial class SoftwareSystem
     int index = IndexOfComponent(id);
     RemoveComponentAt(index);
     DropLinksTouching(end => end.ComponentId == id);
+    DropFromRegions(owner => owner.ComponentId == id);
   }
 
   /// <summary>
@@ -312,10 +314,11 @@ public sealed partial class SoftwareSystem
     CodeOwner ownerAfter = CodeOwner.ForBuildUnit(componentId, id);
     RePointCodeLinks(owner => owner == ownerBefore ? ownerAfter : owner);
     RePointGroupHomes(owner => owner == ownerBefore ? ownerAfter : owner, componentId => componentId);
+    RePointRegionsTo(ownerBefore, ownerAfter);
   }
 
   /// <summary>
-  /// Removes a build unit from its component.
+  /// Removes a build unit from its component, and takes it and its code out of their regions.
   /// </summary>
   /// <exception cref="DomainRuleException">There's no such component or build unit.</exception>
   public void RemoveBuildUnit(ItemId componentId, ItemId id)
@@ -331,6 +334,7 @@ public sealed partial class SoftwareSystem
 
     LinkEnd removed = LinkEnd.ForBuildUnit(componentId, id);
     DropLinksTouching(end => end == removed);
+    DropFromRegions(owner => owner == CodeOwner.ForBuildUnit(componentId, id));
   }
 
   /// <summary>
@@ -414,6 +418,7 @@ public sealed partial class SoftwareSystem
     CodeOwner ownerAfter = CodeOwner.ForBuildUnit(toComponentId, id);
     RePointCodeLinks(owner => owner == ownerBefore ? ownerAfter : owner);
     RePointGroupHomes(owner => owner == ownerBefore ? ownerAfter : owner, componentId => componentId);
+    RePointRegionsTo(ownerBefore, ownerAfter);
   }
 
   // Each moved build unit must fit in the other component, beside the ones there and the ones

@@ -15,6 +15,7 @@ public partial class FindDialogViewModel : ObservableObject
   private readonly IOpenSystem openSystem;
   private readonly CodeGrouping grouping;
   private readonly CodeScopeRef? scope;
+  private readonly bool isShowingRegions;
 
   [ObservableProperty]
   private string searchText = string.Empty;
@@ -31,11 +32,13 @@ public partial class FindDialogViewModel : ObservableObject
   /// <param name="openSystem">The system searched.</param>
   /// <param name="scope">The level shown: a component's or a code level, or null for the system's.</param>
   /// <param name="grouping">How the window groups build units' code, for where each item found is placed.</param>
-  public FindDialogViewModel(IOpenSystem openSystem, CodeScopeRef? scope, CodeGrouping grouping)
+  /// <param name="isShowingRegions">Whether the window shows regions, so they're found too.</param>
+  public FindDialogViewModel(IOpenSystem openSystem, CodeScopeRef? scope, CodeGrouping grouping, bool isShowingRegions = false)
   {
     this.openSystem = openSystem;
     this.scope = scope;
     this.grouping = grouping;
+    this.isShowingRegions = isShowingRegions;
   }
 
   /// <summary>The items found, in the order Core gives them.</summary>
@@ -63,7 +66,7 @@ public partial class FindDialogViewModel : ObservableObject
   // Searches again and selects the first item, so Enter picks it straight away.
   private void RefreshResults()
   {
-    FindRequest request = new FindRequest(SearchText, scope, SearchesEntireSystem, grouping);
+    FindRequest request = new FindRequest(SearchText, scope, SearchesEntireSystem, grouping, ShowsRegions: isShowingRegions);
     IReadOnlyList<FoundItemDto> found = openSystem.Find(request);
 
     Results.Clear();

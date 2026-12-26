@@ -41,12 +41,32 @@ public class FindCommandTests
 
     // Then
     FindRequest request = Assert.Single(openSystem.FindRequests);
-    Assert.Equal(new FindRequest("order", core, true), request);
+    Assert.Equal(new FindRequest("order", core, true, ShowsRegions: true), request);
     Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
     List<JsonElement> items = answer.Result.GetProperty("items").EnumerateArray().ToList();
     Assert.Equal(new[] { "Orders", "OrderLine" }, items.Select(item => item.GetProperty("name").GetString()));
     Assert.Equal("insideCurrentLevel", items[0].GetProperty("place").GetString());
     Assert.Equal("component:core", items[0].GetProperty("level").GetString());
     Assert.Equal(new[] { "Core", "API" }, items[0].GetProperty("context").EnumerateArray().Select(part => part.GetString()));
+  }
+
+  [Fact]
+  public async Task Find_FindsARegion()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    CodeBoxRef domain = CodeBoxRef.ForOwner(CodeOwnerRef.ForRegion(ItemId.Parse("domain")));
+    openSystem.ScriptFind(new FoundItemDto("Domain", "«region»", Array.Empty<string>(), FoundPlace.CurrentLevel, null, null, domain));
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("find", "domain");
+
+    // Then
+    Assert.True(Assert.Single(openSystem.FindRequests).ShowsRegions);
+    JsonElement item = Assert.Single(answer.Result.GetProperty("items").EnumerateArray());
+    Assert.Equal("Domain", item.GetProperty("name").GetString());
+    Assert.Equal("«region»", item.GetProperty("kind").GetString());
   }
 }

@@ -43,6 +43,7 @@ reads its arguments, makes a `CommandCall` with `CliOptions.CallFrom`, and hands
 | `PackageCommands` | `package add`, `edit`, `remove`, `revert` |
 | `FlowCommands` | `flow show` (`--platform-libraries`, `--diffs-only`, `--grouping`), `add` (`--kind`, `--uses`, `--step-text`, `--name`, `--parent`, `--branch`, `--after`), `edit` (`--uses`, `--step-text`, `--name`), `move` (`--parent`, `--branch`, `--after`), `remove`, `revert`: a member box, then (but for `show` and `add`) a step key |
 | `PackageGroupCommands` | `package-group list`, `show`, `add`, `edit`, `remove`, `revert`, `join`, `leave`: lists, shows, makes, changes and ungroups package groups, and moves packages in and out of them |
+| `RegionCommands` | `region list`, `show`, `add`, `edit`, `remove`, `revert`, `place`, `take-out`, `arrange` (with `--reset`), `share-equally`. `ArrangementOptions` holds the position, size and turn options; `MoveReports` (`Running/`) reads what a change will drop |
 | `CommentCommands` | `comment list` (`--on`, `--waiting`), `show <thread>`, `add <targets...>` (`--message`, `--inside`), `reply <thread>` (`--message`), `edit <thread> <note>` (`--message`), `remove <thread> <note>`: reads and writes a plan's comment threads. All need a plan; the writes run through `SystemFolderRunner.ChangeNotes` and take no edit lock, no session and no save |
 | `CodeLocationCommands` | `code-location show`, `set`, `pick` |
 | `MapCommands` | `map show` (with `--diffs-only` and `--grouping`) |
@@ -111,11 +112,11 @@ prints the page through `AnswerWriter.Page`.
 ### Text forms
 
 `ScopeText` reads and writes scopes, boxes, build units and link ends (`system`,
-`component:<id>`, `build-unit:<component>/<id>`, `package:<name>@<version>`,
+`world`, `region:<id>`, `component:<id>`, `build-unit:<component>/<id>`, `package:<name>@<version>`,
 `node:<owner>#<key>`, `external-system:<id>`, `package-group:<id>` for a package group's box or
 plan item; link ends accept `node:` under a plan, a plan change's link item is
 `link:<source>-><target>`, a flow step is `<member> step <key>`, and a package's membership in a
-group is `package-in-group:<name>`). For comments, `NoteTargetOf` reads a target (a box, or a line
+group is `package-in-group:<name>`, and a node's place in a region `node-in-region:<box>`). For comments, `NoteTargetOf` reads a target (a box, or a line
 written `line:<pattern-id>:<from>-><to>`), `PlaceOf` turns targets (and `--inside`) into a
 `ThreadPlaceDto`, and `Format(NoteTargetRef)` writes a target back; `LinkText` holds a link's five parts as typed;
 `SessionToken` picks `--session` or `VIZARCHITECT_SESSION`; `OptionalText` reads optional text
@@ -153,7 +154,9 @@ location as the same `code` object a map box has), and each class box a `FlowCla
 `MovedOutput` (`OutputMapper.Moved`) is `code move`'s answer: the box, the links the move added,
 the saved links it left unused, and whether they were removed (`--remove-unused-links`).
 `FlowKindText` writes and reads a node's kind (`member-use`, `try-block`, …). Package groups add
-`PackageGroupOutput`, `SinglePackageGroupOutput` and `PackageGroupListOutput`. Comments add
+`PackageGroupOutput`, `SinglePackageGroupOutput` and `PackageGroupListOutput`. Regions add `RegionOutput`,
+`SingleRegionOutput`, `RegionListOutput`, `ChangedRegionOutput` and `RemovedRegionsOutput` (with what was
+dropped, a `DroppedOutput`), and a region's box has its look (`RegionLookOutput`) on `BoxOutput`. Comments add
 `ThreadListOutput` (`ThreadListOf`) of `ThreadSummaryOutput`s (where a thread is and who's talking,
 no note text) for `comment list`, and `SingleThreadOutput` (`ThreadOf`) holding a `ThreadOutput`
 with its `NoteOutput`s (each with an `AuthorOutput`) for `comment show`; the writes print `{}`.

@@ -51,6 +51,7 @@ public class ToastWordingTests
   [InlineData(ChangeAction.Reordered, "Core moved to a new place in its region")]
   [InlineData(ChangeAction.SharedEqually, "Core shared equally")]
   [InlineData(ChangeAction.Arranged, "Core arranged")]
+  [InlineData(ChangeAction.LayoutReset, "Layout of Core reset")]
   public void TextOf_ARegionArranged_SaysHow(ChangeAction action, string expected)
   {
     // Given

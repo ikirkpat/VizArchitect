@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using VizArchitect.App.Desktop.ViewModels;
@@ -28,6 +29,10 @@ public sealed partial class MapCanvas
 
   private RegionHandleDrag? handleDrag;
   private RegionTrial? handleTrial;
+
+  // Where a handle was dragged to since it was last laid out; null when that's laid out already.
+  private Point? awaitedHandlePosition;
+  private bool isLaidOutThisFrame;
 
   /// <summary>
   /// Where a region's anchor is drawn, in map units, or null when it has none now: only the one region
@@ -67,6 +72,7 @@ public sealed partial class MapCanvas
 
     handleDrag = DragOf(handle, RegionWithHandles()!, pressedAt);
     handleTrial = null;
+    awaitedHandlePosition = null;
     drag = handle.Part == RegionHandlePart.Anchor ? PointerDrag.Rotating : PointerDrag.Resizing;
     isPastDragThreshold = false;
     dragStartPosition = args.GetPosition(this);
@@ -149,6 +155,8 @@ public sealed partial class MapCanvas
     return new RegionHandleDrag(handle, isSharedEdge ? outerKey! : region.Key, isSharedEdge, outline, from);
   }
 
+  // The pointer can move many times a frame, and laying regions out takes a while. So the first move is laid
+  // out right away, and the ones after it wait for the next frame.
   private void DragHandle(Point pointerPosition)
   {
     if (!isPastDragThreshold && !IsPastDragThreshold(pointerPosition - dragStartPosition))
@@ -157,7 +165,33 @@ public sealed partial class MapCanvas
     }
 
     isPastDragThreshold = true;
-    Point mapPoint = Viewport.ToMapPoint(pointerPosition);
+    awaitedHandlePosition = pointerPosition;
+    if (!isLaidOutThisFrame)
+    {
+      LayOutHandleDrag();
+      isLaidOutThisFrame = true;
+      TopLevel.GetTopLevel(this)!.RequestAnimationFrame(_ => StartHandleFrame());
+    }
+  }
+
+  private void StartHandleFrame()
+  {
+    isLaidOutThisFrame = false;
+    if (awaitedHandlePosition is Point position)
+    {
+      DragHandle(position);
+    }
+  }
+
+  private void LayOutHandleDrag()
+  {
+    if (awaitedHandlePosition is not Point position)
+    {
+      return;
+    }
+
+    awaitedHandlePosition = null;
+    Point mapPoint = Viewport.ToMapPoint(position);
     if (handleDrag!.Handle.Part == RegionHandlePart.Border)
     {
       DragBorder(handleDrag, mapPoint);
@@ -228,6 +262,7 @@ public sealed partial class MapCanvas
   // Saves how the region was sized or turned. If that's refused, it goes back to how it was.
   private async void FinishHandleDrag()
   {
+    LayOutHandleDrag();
     RegionHandleDrag dragged = handleDrag!;
     RegionTrial? trial = handleTrial;
     handleDrag = null;

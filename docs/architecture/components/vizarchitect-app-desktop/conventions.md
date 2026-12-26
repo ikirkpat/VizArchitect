@@ -48,7 +48,8 @@ files it reads and writes through `VizArchitect.Core`.
   editor Open in Editor uses on this machine; works with no system open and while read-only)), the View menu (Fit to
   View, Reset Layout, the checkable Group Code by Folder (screen state, kept per window, never saved; starts at the
   system's starting grouping; it and every other check item, Line
-  Labels' too, keep the menu open when clicked, so several can be changed in a row), Show External Packages, Show Platform
+  Labels' too, keep the menu open when clicked, so several can be changed in a row), Architectural Shape View
+  (kept per window, copied on split, otherwise on, never saved), Show External Packages, Show Platform
   Libraries and Show Other Build Units (on a build unit's code levels only), the Diffs submenu (shown only while a plan is open): Show Only Diffs (hides, on every level, every box that isn't changed by the plan, joined to a changed box by a line the plan adds, removes or changes, or holding one (in a method flow, every step that isn't changed or holding a changed step); follows plan edits right away; turning it off undoes only its own hiding; turned off when the plan closes, kept when another opens; screen state, never saved), Primarily Nodes (while on, Show Only Diffs also hides an unchanged box that is the target of a changed line from a changed box, with that line; an unchanged source of a changed line into a changed box still shows; starts off, kept across plans, copied to new windows, never saved) and Show Removed (starts on; while off, every level hides every box the plan removes, with everything inside it, and every line whose links are all removed, with or without Show Only Diffs; with Show Only Diffs on, an unchanged box joined to a changed one only by removed lines goes too; kept across plans, copied to new windows, never saved) and Expand Diffs (a one-time action, greyed out except on a component's level and a build unit's code levels: opens every shown diff box with at least one shown box inside it, at every depth down to members, as if opened by hand; never closes a box or brings a hidden one back; then fits the level in view), the Line Labels submenu (Hide All and Show All, then a checkable entry per integration pattern), the Layout submenu (Top to Bottom, the default: groups of boxes go down the map, each in rows, with the boxes looked at at the top; or Left to Right: groups go across the map, each in columns, with the boxes looked at on the left; switching asks first, since every level is laid out again; screen state, never saved), Hide All Connections (Ctrl+': takes every line off the level shown, kept per level while the system is open and never saved) and Show All Connections, Find… (Ctrl+F: finds any component, build unit or code by part of its name, best match first (how much of the name the search covers), and among equal matches this level's items first, then the ones inside it, then, with Search Entire System checked, the rest; picking one opens its level, selects it and centers the view on it), and Show
   Hidden…, Show All Hidden, and Add New Window (Ctrl+Shift+N)) and, once
   a system is open, the map of that system. Secondary windows have only the View menu, but every
@@ -77,12 +78,15 @@ files it reads and writes through `VizArchitect.Core`.
 - **The map is driven by the mouse and keyboard.** Drag empty space to pan, scroll to zoom around
   the pointer, drag a box to move it (a box inside an expanded box moves within that box, which
   grows to fit it; it keeps its spot inside the box when the box moves, or is collapsed and
-  expanded again). Zoom, pan and box positions are screen state only: never
+  expanded again). Zoom, pan and box positions are screen state only, except a region's position,
+  rotation and size, which are saved with the system for each level (changing them is unsaved work and
+  needs the edit lock). The rest are never
   saved, kept per level while the system stays open, reset when another system opens. Boxes are
   laid out with their links, each link's source above its target. View → Fit to View zooms and
   pans so every box on the level shown is in view; View → Reset Layout lays them all out again,
-  then fits them, after asking first, since boxes the user moved move back. Neither is unsaved
-  work. View model commands ask the level
+  then fits them, after asking first, since boxes the user moved move back; it also resets the
+  level's regions, which is unsaved work, and while read only it leaves them. Fit to View is never
+  unsaved work. View model commands ask the level
   (`MapLevelViewModel.ViewRequested`), and the map, which owns the positions and the view, does it.
 - **The map has levels.** The world level shows the open system and the external systems it talks
   to; double-clicking the open system's box, or picking Open in its menu, shows the System level,
@@ -112,6 +116,7 @@ files it reads and writes through `VizArchitect.Core`.
   like a box. Branches collapse like boxes, and what's open is kept while the system is open.
   Double-clicking a class box of the system's own code goes to its type's level; an external one
   says why it can't. The breadcrumbs end with the member.
+  An opened region is a level too. Turning the view off moves its tab to the System level.
   Opening a box of another build unit goes to that build unit's levels. The breadcrumbs grow with
   each step: World › system › component › build unit › namespace › type. A box with contents can
   also be expanded in place (Expand in its menu, its +/− toggle, or Ctrl+E), showing its contents
@@ -124,6 +129,13 @@ files it reads and writes through `VizArchitect.Core`.
   its link icons on hover; code boxes' lines show none. Each label line takes clicks, right-clicks, double-clicks, toggles, palette drops,
   Find and the selection box as its level's own box; dragging one moves the whole box. Folds are
   worked out again each time the level is laid out, and never saved.
+- **Regions.** Drawn with a dashed border, a lighter fill and a darker border of the region's color. A
+  placed node is drawn in its region instead of its parent box. A region is dragged to move it, by its
+  edges or corners to resize it, and by its anchor to turn it. Core is asked once, on release. A hollow
+  region and the one in its middle share an edge and move together. A sub-region is a slice of the
+  region around it, or a segment of its band; it's dragged to reorder it and by its borders to resize
+  it. A region that grows to fit its contents only grows on screen. A hidden onion layer leaves a gap;
+  a hidden sub-region doesn't.
 - **Boxes can be hidden to narrow the focus.** Hide in any box's menu, or Ctrl+H (Cmd+H), takes
   the box off its level, with the boxes inside it and every line to any of them. Hide Everything
   Else does the same to every box but the selected ones, the boxes holding them and the boxes
@@ -476,7 +488,9 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   status) as one box, giving the last level the whole box and each level
   above it its label line as its spot, so hit-testing finds a level by its line. View models don't
   know about folds. `FlowTreeLayout` lays out a method flow
-  as a tree by its nodes' paths, with room for each class frame.
+  as a tree by its nodes' paths, with room for each class frame. The math for regions is plain classes too:
+  `RegionGeometry`, `RegionOutline`, `RegionLayout`, `OnionLayout`, `RegionSlicer`, `RegionSpots`,
+  `RegionHandles`, `RegionDrop` and `RegionTones`.
 - **Tabs are custom-drawn too.** `MapTabBar` draws a window's tab bar and turns pointer input into
   activating, closing, reordering and dragging tabs off. `TabDragCoordinator`, one for the app,
   carries a tab dragged off one bar to a new window or onto another window's bar. The math lives in
@@ -567,7 +581,8 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   bar, breadcrumbs), the window's tabs (`MapTabsViewModel`) and the current `Level` (the active tab's), and keeps the world level, the System
   level, and one level object per component visited until the system closes. A new level is a new class.
   `CodeLevelViewModel`, one per code scope visited, shows a `CodeMapDto` from
-  `IOpenSystem.CodeMapFor` and keeps its expanded boxes. `MethodFlowLevelViewModel`, one per
+  `IOpenSystem.CodeMapFor` and keeps its expanded boxes. `RegionLevelViewModel`, a `CodeLevelViewModel` for an opened region, shows
+  what's in it. `MethodFlowLevelViewModel`, one per
   member visited, shows a `MethodFlowDto` from `IOpenSystem.MethodFlowFor` (each node a
   `MapBoxViewModel` with its `FlowNode`) and keeps its collapsed paths and the used members it has
   opened (Core starts used members closed); the highlighted copy key is the selected node's. A flow
@@ -587,7 +602,9 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   [request 024](../../../../specs/024-multiple-windows-tabs/architecture/decisions/open-way/question.md).
 - **Shared fields are their own view model.** A field with behavior used by several dialogs (the
   code path with its Browse buttons, `CodePathFieldViewModel`) is a small view model the dialogs
-  hold, shown by a matching user control in `Views/` (`CodePathField`).
+  hold, shown by a matching user control in `Views/` (`CodePathField`). A region's color (`RegionColorFieldViewModel`, `RegionColorField`) is another.
+- **Ask what a region change drops, then confirm.** What a drop or move would drop is asked of Core
+  first, then confirmed (`RegionMoves`).
 - **Read the ID change when a reload needs it.** `IOpenSystem.Changed` carries an `ItemIdChange`
   (`OpenSystemChangedEventArgs.IdChange`, null unless an item's ID changed). A view model may read
   it to keep screen state that a plain reload would lose, such as handing a box's spot to its new

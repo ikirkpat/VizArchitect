@@ -30,7 +30,12 @@ touches, one
 `package-groups/<id>.json` per package group, recording its ID, name, description, the package
 names in it and its home level, and one
 `external-systems/<id>.json` per external system, recording its owner system's ID and the links
-that start at it, in the same shape as the system's links, and one `plans/<name>.vap` per plan kept in the plans folder (`<plan-id>.vap` by default; a plan
+that start at it, in the same shape as the system's links, one
+`regions/<id>.json` per region, recording its ID, name, description, shape (solid or hollow), color,
+the region it's nested in, the region in its middle, its number if it's a sub-region, its home level,
+the nodes placed in it, its position, rotation, size, middle size, place and share on each level, and
+the links that start at it (regions are always kept in the system folder, whatever `codeArtifacts`
+says), and one `plans/<name>.vap` per plan kept in the plans folder (`<plan-id>.vap` by default; a plan
 file can also be kept anywhere outside the folder)
 (`.vap`, short for "VizArchitect Plan"): its ID, the path of the system file from the plan file
 (`systemFile`, such as `../shop.vas`, rewritten when a new system ID renames the system file), title, description, links, created and updated times, and its entries (one per item the
@@ -39,8 +44,9 @@ plan adds, removes or changes, naming the item as the actual state does), and it
 between two items with a pattern, or the item it's inside, or the world view), and its notes in
 order, each with its ID, Markdown text, author name, whether an agent wrote it, and when it was
 written and last edited). The system file's format
-version is 11, which adds `codeArtifacts` (where the system's code artifacts are saved); folders
-without it open as This system's files. Folders written as version 1 to 4 still open, with no
+version is 12, which adds `regions/`; folders without it open with no regions. Version 11 added
+`codeArtifacts` (where the system's code artifacts are saved); folders without it open as This
+system's files. Folders written as version 1 to 4 still open, with no
 generated code, and folders without `plans/` or `package-groups/` still open. The folder holds
 `code/`, `flows/`, `external-packages/` and `package-groups/`, and the system file's
 `lastRefreshedAt`, only when the system is set to This system's files. For This machine only, code

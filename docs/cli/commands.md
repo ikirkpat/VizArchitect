@@ -150,10 +150,11 @@ Shows a plan's details and the change tree of everything it changes.
 - **Prints:** `{ id, title, description?, links, createdAt, updatedAt, file?, recent, changes: [{ item, kind, name, planStatus, what?, planProblem?, level?, children }] }`.
   `changes` is the plan's change tree, which follows the map. `item` is in its group's form
   (`component:orders`, `build-unit:orders/api`, `node:…`, `package:…`, `external-system:…`,
-  `package-group:<id>`, `package-in-group:<package name>`, `link:<source>-><target>`, or
-  `<member> step <key>` for a flow step); `level` is the `map show --scope` that shows it. A
+  `package-group:<id>`, `package-in-group:<package name>`, `region:<id>`, `node-in-region:<box>`,
+  `link:<source>-><target>`, or `<member> step <key>` for a flow step); `level` is the `map show --scope` that shows it. A
   package put in a group by the plan shows as a `package-in-group:` change under its
-  `package-group:` change.
+  `package-group:` change, and a node put in a region as a `node-in-region:` change under its
+  `region:` change.
 - **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan with that ID).
 
 ```console
@@ -386,7 +387,8 @@ into that plan; without it, it changes the system as it is now. A build unit alr
 component is left as it is.
 
 - **Takes:** `<component>`, `<id>`, `--to <component>` **required**, `--session`.
-- **Prints:** `{ buildUnit: { ... } }`, in its new component.
+- **Prints:** `{ buildUnit: { ... }, droppedPlacements: [{ box, name, region }] }`: the build unit in its new
+  component, and the nodes that left their own regions because the new component is in one.
 - **Fails with:** `usage`, `folder`, `disk`, `rule` (no such build unit or component, or its ID or
   name is taken in the other component), `locked`.
 
@@ -460,8 +462,8 @@ Drops the plan's change to an external system. **Plan only.**
 ## Links
 
 A link joins two items through an integration pattern, from a source point on one to a target
-point on the other. You can make links between two build units in one component, or between two
-systems (the open system and an external system). Links between code are found in code.
+point on the other. You can make links between two build units in one component, between two
+systems (the open system and an external system), or between two regions. Links between code are found in code.
 
 ### `link list`
 
@@ -483,7 +485,7 @@ $ vizarchitect link list --scope component:orders
 Lists what a link from a source point could end at, through which target points and patterns, or
 why not. Run it before `link add` to find a valid target point and pattern.
 
-- **Takes:** `<source>` (`system`, `external-system:<id>` or `build-unit:<component>/<id>`),
+- **Takes:** `<source>` (`system`, `external-system:<id>`, `region:<id>` or `build-unit:<component>/<id>`),
   `--point` **required** (the source point's ID, from `patterns list`).
 - **Prints:** `{ targets: [{ item, pairs: [{ targetPoint, pattern }], refusedReason? }] }`
 - **Fails with:** `usage`, `folder`, `disk`.
@@ -516,6 +518,14 @@ $ vizarchitect link add system external-system:stripe --source-point system-depe
 
 ```console
 $ vizarchitect link add 'node:build-unit:orders/api#T:Shop.EmailNotifier' 'node:build-unit:orders/api#T:Shop.INotifier' --source-point type --target-point interface --pattern implements --plan add-payments
+```
+
+Two regions are joined by "depends on" (`--source-point dependent-region --target-point needed-region
+--pattern depends-on`), which refuses a loop, or "results in calls to" (find its points with
+`patterns list` and `link targets`). A region can't be connected to one it's inside.
+
+```console
+$ vizarchitect link add region:ui region:ports --source-point dependent-region --target-point needed-region --pattern depends-on
 ```
 
 ### `link remove <source> <target>`
@@ -629,9 +639,9 @@ units, follow it. **Plan only.**
   (`package:<name>@<version>`) for its top (none: the top of the item's own build unit or
   package); `--remove-unused-links` to also remove the saved package references no code uses
   after the move; `--session`.
-- **Prints:** `{ box, addedLinks: [link], unusedLinks: [link], removedUnusedLinks }`: the item's
-  box in its new place, the package references the move added, the saved ones it leaves unused,
-  and whether those were removed.
+- **Prints:** `{ box, addedLinks: [link], unusedLinks: [link], removedUnusedLinks, droppedPlacements }`: the
+  item's box in its new place, the package references the move added, the saved ones it leaves unused,
+  whether those were removed, and the nodes that left their own regions because the new place is in one.
 - **Fails with:** `usage` (a bad reference, or a component as the parent), `folder`, `disk`,
   `rule` (no plan open; a kind that can't go there; into itself; one of the same kind and name is
   already there; or "This would make a loop: A → B → A."), `locked`.
@@ -763,7 +773,8 @@ Moves packages, by name, into a package group. Each one leaves the group it was 
 stays, even if it's left empty.
 
 - **Takes:** `<id>`, one or more package names, `--session`.
-- **Prints:** `{ packageGroup: { id, name, description?, packages } }`, the group they joined.
+- **Prints:** `{ packageGroup: { id, name, description?, packages }, droppedPlacements: [{ box, name, region }] }`:
+  the group they joined, and the packages that left their own regions because the group is in one.
 - **Fails with:** `usage`, `folder`, `disk`, `rule` (no group with that ID, or no package with
   one of the names), `locked`.
 
@@ -793,6 +804,145 @@ Drops the plan's change to a package group, and the plan's changes that put pack
 $ vizarchitect package-group revert payments --package Polly --plan add-payments
 { "ok": true, "planId": "add-payments", "result": {} }
 ```
+
+## Regions
+
+A region is a named, colored area of the map, such as a layer of the architecture, that holds nodes and
+other regions. Placing a node in one never changes the item it belongs to. A region can be hollow, so it
+can surround another in its middle, or be a sub-region: a part of the region around it. Region IDs and
+names are unique (names ignoring capitals). Under a plan, these changes go into the plan like any other.
+Connect two regions with `link add`. The commands never ask first; what a change dropped along the way is
+in the answer.
+
+### `region list`
+
+Lists every region, with what's in it and how it's arranged on each map level.
+
+- **Takes:** nothing.
+- **Prints:** `{ regions: [{ ... }] }`. See [answers-and-failures.md](answers-and-failures.md#regions).
+- **Fails with:** `usage`, `folder`, `disk`.
+
+### `region show <id>`
+
+Shows one region.
+
+- **Takes:** `<id>`.
+- **Prints:** `{ region: { ... } }`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no region with that ID).
+
+### `region add <id>`
+
+Adds an empty region. The map's layout places it until it's arranged.
+
+- **Takes:** `<id>`, `--name` **required**, `--description`, `--shape rectangle|circle|oval|triangle|hexagon|octagon`
+  (default: `rectangle`), `--hollow`, `--color <#RRGGBB>` (default: a pastel no region on the level
+  uses), `--parent <id>` (the region to put it in), `--sub-region` (make it a part its parent is
+  divided into, after any others; needs `--parent`, and takes no `--shape` or `--hollow`),
+  `--middle-of <id>` (the hollow region whose middle it goes in; can't go with `--parent`),
+  `--level <scope>` (the map level it's made on; default: `system`), `--session`.
+- **Prints:** `{ region: { ... } }`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (such as an ID or name already in use), `locked`.
+
+```console
+$ vizarchitect region add domain --name Domain --shape circle
+{ "ok": true, "result": { "region": { "id": "domain", "name": "Domain", "shape": "circle", "hollow": false, "color": "#CFE8A9",
+  "isSubRegion": false, "regions": [], "nodes": [], "levels": [], "links": [] } } }
+$ vizarchitect region add ports --name Ports --shape circle --hollow
+```
+
+### `region edit <id>`
+
+Changes a region's details, what it's in, or what's around it. Options left out keep what's there. If
+any part is refused, nothing is saved.
+
+- **Takes:** `<id>`, `--new-id`, `--name`, `--description`, `--shape`, `--hollow true|false` (making it
+  solid lets go of the region in it), `--color`, `--parent <id>` (empty takes it out; a sub-region
+  stops being one), `--sub-region`, `--middle-of <id>` (empty takes it out; can't go with
+  `--parent`), `--session`.
+- **Prints:** `{ region: { ... }, dropped: { placements, links, surroundings } }`
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+```console
+$ vizarchitect region edit domain --middle-of ports
+{ "ok": true, "result": { "region": { "id": "domain", "name": "Domain", "shape": "circle", "hollow": false, "color": "#CFE8A9",
+  "isSubRegion": false, "surroundedBy": "ports", "regions": [], "nodes": [], "levels": [], "links": [] },
+  "dropped": { "placements": [], "links": [], "surroundings": [] } } }
+```
+
+### `region remove <id>`
+
+Removes a region, the regions nested in it, and their connections, without asking. Their nodes stay in
+the system, in the region around it if there is one.
+
+- **Takes:** `<id>`, `--session`.
+- **Prints:** `{ removedRegions: [id], removedLinks: [link] }`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no region with that ID), `locked`.
+
+### `region place <id> <boxes>...`
+
+Puts nodes or regions in a region, out of any they were in.
+
+- **Takes:** `<id>`, one or more boxes (`component:<id>`, `external-system:<id>`,
+  `build-unit:<component>/<id>`, `package:<name>@<version>`, `region:<id>` or `node:<owner>#<key>`),
+  `--session`.
+- **Prints:** `{ region: { ... }, dropped: { placements, links, surroundings } }`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (such as a node inside one that's already in a
+  region), `locked`.
+
+```console
+$ vizarchitect region place domain component:orders
+{ "ok": true, "result": { "region": { "id": "domain", "name": "Domain", "shape": "circle", "hollow": false, "color": "#CFE8A9",
+  "isSubRegion": false, "surroundedBy": "ports", "regions": [],
+  "nodes": [ { "box": "component:orders", "name": "Orders", "isOnThisMachine": true } ], "levels": [], "links": [] },
+  "dropped": { "placements": [], "links": [], "surroundings": [] } } }
+```
+
+### `region take-out <boxes>...`
+
+Takes nodes or regions out of the regions they're in. A node leaves every region, even when its region
+is nested in another.
+
+- **Takes:** one or more boxes, as for `region place`, `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+### `region arrange <id>`
+
+Moves, sizes or turns a region on one map level. Options left out keep what's there. Giving a region in a
+hollow one's middle a position takes it out.
+
+- **Takes:** `<id>`, `--level <scope>` **required**, and at least one of: `--x` with `--y` (its center,
+  from the center of its parent region, if any), `--rotation` (degrees, clockwise), `--width` with
+  `--height` (before it's turned; the map draws it bigger when its contents don't fit),
+  `--middle-width` with `--middle-height` (its hollow middle, and the region in it), `--share` (the
+  part of its parent a sub-region takes up, more than 0 and at most 1), `--after <id>` (the
+  sub-region it goes after; empty puts it first), or `--reset` alone (clear how it's arranged, so the
+  map's layout places it); `--session`.
+- **Prints:** `{ region: { ... }, dropped: { placements, links, surroundings } }`
+- **Fails with:** `usage` (nothing to change, or options that don't go together), `folder`, `disk`,
+  `rule`, `locked`.
+
+```console
+$ vizarchitect region arrange ui --level system --x 700 --y 300 --width 400 --height 240
+$ vizarchitect region arrange ui --level system --reset
+```
+
+### `region share-equally <id>`
+
+Divides a region equally between the sub-regions a map level shows.
+
+- **Takes:** `<id>`, `--level <scope>` **required**, `--session`.
+- **Prints:** `{ region: { ... } }`
+- **Fails with:** `usage`, `folder`, `disk`, `rule`, `locked`.
+
+### `region revert <id>`
+
+Drops the plan's change to a region, and the plan's changes that put nodes in it. With `--node <box>`,
+drops only that node's place in it. **Plan only.**
+
+- **Takes:** `<id>`, `--node <box>`, `--session`.
+- **Prints:** `{}`
+- **Fails with:** `usage`, `folder`, `disk`, `rule` (no plan, or nothing to revert), `locked`.
 
 ## Code locations
 
@@ -836,7 +986,8 @@ Written right away; takes no lock.
 Shows one map level: its boxes and lines, rolled up to the boxes directly inside the scope, as a
 freshly opened map level does.
 
-- **Takes:** `--scope <scope>` **required**, `--open <box>` (show a box open, as expanding it on
+- **Takes:** `--scope <scope>` **required** (`world` shows the systems, and `region:<id>` what's in a region),
+  `--open <box>` (show a box open, as expanding it on
   the map does; give it once per box), `--packages` (show external packages),
   `--platform-libraries` (show platform libraries among the packages), `--no-other-build-units`
   (below a build unit, leave out other build units and their links), `--diffs-only` (under a
@@ -846,7 +997,8 @@ freshly opened map level does.
 - **Prints:** `{ scope, path, boxes, lines }`. Boxes with code to open (a build unit whose code
   path is a file, a code file, a type or a member) carry `code`: its `file` and `path`, the `line`
   of a type or member, or the `problem` that stops it opening. With `--diffs-only`, each box
-  carries `hasLeftOutNeighbors`: whether a box joined to it by a line was left out. See
+  carries `hasLeftOutNeighbors`: whether a box joined to it by a line was left out. The level's regions
+  are boxes too, with the nodes placed in them as `children` and their look as `region`. See
   [answers-and-failures.md](answers-and-failures.md#map-level).
 - **Fails with:** `usage`, `folder`, `disk`, `rule` (`--diffs-only` with no plan open).
 
@@ -863,7 +1015,7 @@ $ vizarchitect map show --scope component:orders
 
 ### `find <text>`
 
-Finds components, build units and code by part of their name, best match first, as View → Find
+Finds components, build units, code and regions by part of their name, best match first, as View → Find
 does in the desktop app.
 
 - **Takes:** `<text>`, `--scope <scope>` (the level looked from; default `system`),
@@ -998,7 +1150,7 @@ written from the command line under that same name.
 `comment show` prints it (`n-…`). A box or line is written the way `comment add` takes it:
 
 - a box as `system`, `component:<id>`, `build-unit:<component>/<id>`, `external-system:<id>`,
-  `package:<name>@<version>`, `package-group:<id>`, `node:<owner>#<key>` or
+  `package:<name>@<version>`, `package-group:<id>`, `region:<id>`, `node:<owner>#<key>` or
   `"<member> step <key>"` (a step in a method flow; quote it, as it has spaces);
 - a line as `line:<pattern id>:<from box>-><to box>`, such as
   `line:calls-out-to:build-unit:orders/api->build-unit:payments/api`. The pattern ID is the one

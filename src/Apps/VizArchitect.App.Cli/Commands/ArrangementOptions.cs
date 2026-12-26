@@ -20,7 +20,10 @@ public sealed class ArrangementOptions
   private readonly Option<double?> middleHeight = new Option<double?>(OptionNames.MiddleHeight) { Description = CliText.RegionsMiddleHeightOption };
   private readonly Option<double?> share = new Option<double?>(OptionNames.Share) { Description = CliText.RegionsShareOption };
 
-  private IReadOnlyList<Option<double?>> All => new[] { x, y, rotation, width, height, middleWidth, middleHeight, share };
+  /// <summary>
+  /// Every option, for checks against options they can't go with.
+  /// </summary>
+  public IReadOnlyList<Option<double?>> All => new[] { x, y, rotation, width, height, middleWidth, middleHeight, share };
 
   /// <summary>
   /// Adds the options to a command, with the check that both halves of a pair are given.

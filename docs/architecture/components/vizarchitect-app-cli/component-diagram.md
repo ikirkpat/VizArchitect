@@ -14,7 +14,7 @@ flowchart TB
 
     subgraph CMD["Commands (Commands/)"]
         Tree["CommandTree\nroot command, parse errors → usage"]
-        Groups["Command groups\nSystemCommands, ComponentCommands, BuildUnitCommands,\nExternalSystemCommands, LinkCommands, CodeCommands,\nCodeLocationCommands, MapCommands, FindCommand,\nPatternCommands, LockCommands, PackageCommands,\nCommentCommands"]
+        Groups["Command groups\nSystemCommands, ComponentCommands, BuildUnitCommands,\nExternalSystemCommands, LinkCommands, CodeCommands,\nCodeLocationCommands, MapCommands, FindCommand,\nPatternCommands, LockCommands, PackageCommands,\nCommentCommands, RegionCommands"]
         Describe["DescribeCommand\nwalks the tree"]
         ManCmd["ManCommand\nman, --install, --json"]
         Shared["Shared options\nCliOptions, ItemOptions, OptionNames,\nCommandNames, CliCommand"]

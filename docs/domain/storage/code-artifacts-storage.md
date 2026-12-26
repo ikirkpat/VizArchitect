@@ -16,7 +16,8 @@ code; `codeArtifacts` in the system file and the command-line app.
 - A new system starts with This machine only. A system saved before the choice existed has This
   system's files, until someone switches it.
 - The choice covers code artifacts only. Build units and everything above them, the links between
-  build units and between systems, and plans are always kept in the system folder.
+  build units and between systems, regions, the placements of nodes in them, and plans are always kept in
+  the system folder. A machine without a placed node keeps its placement but can't show it.
 - Changing it is unsaved work until the next File → Save, and needs the
   [Edit Lock](edit-lock.md). Only the desktop app can change it; the command-line app shows it.
 - When a save moves where code artifacts are kept and the old place holds some, the user is asked
@@ -65,7 +66,7 @@ its own "on this machine only" or "shared" choice; the two choices don't affect 
 - **saves** [External Package](../map/external-package.md)
 - **saves** [Package Group](../map/package-group.md)
 
-**Sources:** [Request 032](../../../specs/032-machine-only-generated-code/request.md),
+**Sources:** [Request 033](../../../specs/033-architectural-shape-regions/request.md), [Request 032](../../../specs/032-machine-only-generated-code/request.md),
 [Request 032 architecture](../../../specs/032-machine-only-generated-code/architecture/system-architecture.md),
 `src/Core/VizArchitect.Domain.Common/`, `src/Core/VizArchitect.Core/Editing/OpenSystem.cs`,
 `src/Core/VizArchitect.Core/Storage/`, `src/Apps/VizArchitect.App.Desktop/ViewModels/`

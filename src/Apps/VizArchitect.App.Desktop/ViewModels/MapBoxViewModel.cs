@@ -121,8 +121,12 @@ public sealed class MapBoxViewModel
   }
 
   // A copy of a box holding other children.
-  private MapBoxViewModel(MapBoxViewModel source, IReadOnlyList<MapBoxViewModel> children)
+  private MapBoxViewModel(
+    MapBoxViewModel source,
+    IReadOnlyList<MapBoxViewModel> children,
+    IReadOnlyList<MapBoxViewModel> hiddenLayers)
   {
+    HiddenLayers = hiddenLayers;
     Id = source.Id;
     Key = source.Key;
     PreviousKey = source.PreviousKey;
@@ -425,6 +429,11 @@ public sealed class MapBoxViewModel
   public IReadOnlyList<MapBoxViewModel> Children { get; } = Array.Empty<MapBoxViewModel>();
 
   /// <summary>
+  /// The onion layers hidden inside a region. They aren't drawn, but their room stays empty.
+  /// </summary>
+  public IReadOnlyList<MapBoxViewModel> HiddenLayers { get; } = Array.Empty<MapBoxViewModel>();
+
+  /// <summary>
   /// Whether it's the box of the code item cut for a move, or a box inside it, drawn faded with a
   /// dashed outline until it's pasted or the cut is cleared. Set by its level; screen state, never
   /// saved.
@@ -463,7 +472,24 @@ public sealed class MapBoxViewModel
       .Select(child => child.Without(hiddenKeys))
       .ToList();
 
-    return new MapBoxViewModel(this, shownChildren);
+    return new MapBoxViewModel(this, shownChildren, HiddenLayersOf(Children, hiddenKeys));
+  }
+
+  /// <summary>
+  /// The onion layers among some side-by-side boxes that are hidden: regions that surround another, or
+  /// that another surrounds. The onion keeps their room.
+  /// </summary>
+  /// <param name="sideBySide">The boxes, hidden ones included.</param>
+  /// <param name="hiddenKeys">The keys of the hidden boxes.</param>
+  public static IReadOnlyList<MapBoxViewModel> HiddenLayersOf(IReadOnlyList<MapBoxViewModel> sideBySide, IReadOnlySet<string> hiddenKeys)
+  {
+    HashSet<ItemId> middleIds = sideBySide.Select(box => box.RegionLook?.MiddleRegionId).OfType<ItemId>().ToHashSet();
+
+    return sideBySide
+      .Where(box => box.IsRegion && hiddenKeys.Contains(box.Key))
+      .Where(region => region.RegionLook!.MiddleRegionId is not null || middleIds.Contains(region.RegionId!))
+      .Select(region => region.Without(hiddenKeys))
+      .ToList();
   }
 
   /// <summary>

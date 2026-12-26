@@ -2,8 +2,8 @@
 
 An integration is a link the user makes by hand from a source integration point on one item (the
 source) to a target integration point on another (the target), following a pattern that pairs the
-two points: between two build units on a component's level, or between two systems (the open
-system or external systems) in the world view. "A package reference from Web to Domain" means Web
+two points: between two build units on a component's level, between two systems (the open
+system or external systems) in the world view, or between two [Regions](../map/region.md). "A package reference from Web to Domain" means Web
 uses Domain, the way an app has a library installed in it. A "calls out to" link means the source
 system calls the target system. The user makes one on a component's level by dragging or clicking from a
 [Source Integration Point](source-integration-point.md)'s icon beside a build unit to another build
@@ -24,11 +24,17 @@ it's counted on both. No link ever follows "references"; it's only a roll-up.
   [Component](../map/component.md)s; a hand-made one is drawn on a component's level between the
   build units shown there, and keeps its ends when one moves to another component), or both are
   systems in the world view, or both are [types](../map/code/type.md) or [members](../map/code/member.md), in
-  any build units of the system or in [external packages](../map/external-package.md). The two ends
+  any build units of the system or in [external packages](../map/external-package.md), or both are
+  [regions](../map/region.md). The two ends
   are different items, except that a "calls" link may join a member to itself.
 - The [Integration Pattern](integration-pattern.md) must pair the source point with the target
   point, and each point must be allowed on the kind of item at its end.
-- Between the same two items there's at most one link per pair; two systems may have one each way.
+- Between the same two items there's at most one link per pair; two systems, or two regions, may have one each way, and
+  two regions have none if one is inside the other.
+- A link between regions is only made by hand, never found in the code or checked against it.
+- A line whose end is inside a collapsed region is drawn to the region as "depends on", on the same line
+  as a saved one, may be part of a loop, and never warns. Its other end can be a box that isn't a region;
+  no saved link joins the two.
 - If the source point or the pattern blocks loops, a link that would lead back to its source
   through that pattern's links is refused ("This would make a loop.").
 - It has no name or other details of its own.
@@ -41,10 +47,10 @@ it's counted on both. No link ever follows "references"; it's only a roll-up.
 - Removing a saved link that shares its line with rolled-up links leaves the line, now warned.
 - A line's breakdown lists its saved link, if any, each pattern its links climbed through with a
   count, and the found patterns under each.
-- Removing either build unit, or their component, or removing either external system, removes the
-  link. An ID change keeps it.
+- Removing either build unit, or their component, removing either external system, or removing either region, removes
+  the link. An ID change keeps it.
 - Removing a link never asks first. Adding or removing one is unsaved work until File → Save in the desktop app; the command-line app saves it straight away.
-- It's saved in its source build unit's file.
+- It's saved in its source build unit's file, or its source region's.
 - Links found in the code come only from the code, can't be made or removed by hand outside a
   plan, and a refresh
   finds them again; hand-made links are left alone.
@@ -113,8 +119,10 @@ these to be found from the code later; how hand-drawn links fit a refresh is sti
 - **keeps apart** a level of a [Folded Box](../map/code/folded-box.md) — the level its line starts or ends at
 - **may have** [Comment](../planning/feedback/comment.md)s — on the line it's drawn as, rolled up
   or not
+- **starts at** [Region](../map/region.md)
+- **ends at** [Region](../map/region.md)
 
-**Sources:** [Request 030](../../../specs/030-move-build-units-anywhere/request.md), [Request 015](../../../specs/015-method-flow-diagram/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
+**Sources:** [Request 033](../../../specs/033-architectural-shape-regions/request.md), [Request 030](../../../specs/030-move-build-units-anywhere/request.md), [Request 015](../../../specs/015-method-flow-diagram/request.md), [Request 012](../../../specs/012-plans-on-the-map/request.md), [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Request 005 design](../../../specs/005-build-unit-installs-integration/architecture/system-architecture.md),

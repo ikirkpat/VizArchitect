@@ -76,6 +76,28 @@ public class OnionLayoutTests
     Assert.True(outlines[0].Contains(new Point(middleRadius + 5, 0)));
   }
 
+  [Fact]
+  public void SizeLayers_WhenALayerCantSayHowMuchToGrow_FindsTheSmallestStepInAFewTries()
+  {
+    // Given
+    int tries = 0;
+    double GrowthFor(RegionOutline outline)
+    {
+      tries++;
+
+      return outline.Size.Width >= 1000 ? 1 : 1.01;
+    }
+
+    OnionLayer layer = Layer(RegionShape.Circle, new Size(200, 200)) with { GrowthFor = GrowthFor };
+
+    // When
+    IReadOnlyList<RegionOutline> outlines = OnionLayout.SizeLayers(new[] { layer });
+
+    // Then
+    Assert.InRange(outlines[0].Size.Width, 1000, 1030);
+    Assert.InRange(tries, 1, 15);
+  }
+
   private static OnionLayer Layer(RegionShape shape, Size size)
   {
     return new OnionLayer(shape, 0, false, size, null, BandWidth, _ => 1);

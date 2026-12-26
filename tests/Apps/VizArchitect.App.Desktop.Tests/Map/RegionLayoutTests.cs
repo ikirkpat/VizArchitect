@@ -48,30 +48,30 @@ public class RegionLayoutTests
   }
 
   [Fact]
-  public void FittedSize_OnceTurned_IsTheSameAtEveryAngle()
+  public void PlaceContents_Size_OnceTurned_IsTheSameAtEveryAngle()
   {
     // Given
     RegionToPlace turned = new RegionToPlace(RegionKey, RegionShape.Rectangle, NameSize, Rotation: 10, Boxes: Boxes("b", 5));
     RegionToPlace turnedFurther = turned with { Rotation = 80 };
 
     // When
-    Size size = RegionLayout.FittedSize(turned);
-    Size furtherSize = RegionLayout.FittedSize(turnedFurther);
+    Size size = FittedSizeOf(turned);
+    Size furtherSize = FittedSizeOf(turnedFurther);
 
     // Then
     Assert.Equal(size, furtherSize);
   }
 
   [Fact]
-  public void FittedSize_OfASolidRegionThatIsntTurned_IsTighterThanATurnedOne()
+  public void PlaceContents_Size_OfASolidRegionThatIsntTurned_IsTighterThanATurnedOne()
   {
     // Given
     RegionToPlace straight = new RegionToPlace(RegionKey, RegionShape.Rectangle, NameSize, Boxes: Boxes("b", 6));
     RegionToPlace turned = straight with { Rotation = 10 };
 
     // When
-    Size straightSize = RegionLayout.FittedSize(straight);
-    Size turnedSize = RegionLayout.FittedSize(turned);
+    Size straightSize = FittedSizeOf(straight);
+    Size turnedSize = FittedSizeOf(turned);
 
     // Then
     Assert.True(straightSize.Height < turnedSize.Height * 0.6);
@@ -170,7 +170,7 @@ public class RegionLayoutTests
   [Theory]
   [InlineData(false)]
   [InlineData(true)]
-  public void FittedSize_IsNeverSmallerThanTheContentsWhateverSizeWasSaved(bool isHollow)
+  public void PlaceContents_Size_IsNeverSmallerThanTheContentsWhateverSizeWasSaved(bool isHollow)
   {
     // Given
     RegionToPlace region = new RegionToPlace(
@@ -182,7 +182,7 @@ public class RegionLayoutTests
       Boxes: Boxes("b", 6));
 
     // When
-    Size size = RegionLayout.FittedSize(region);
+    Size size = FittedSizeOf(region);
 
     // Then
     RegionPlacements placements = RegionLayout.PlaceContents(region, Center);
@@ -206,14 +206,14 @@ public class RegionLayoutTests
   }
 
   [Fact]
-  public void FittedSize_OfALowWideRectangle_GrowsOnlyAsTallAsItHasTo()
+  public void PlaceContents_Size_OfALowWideRectangle_GrowsOnlyAsTallAsItHasTo()
   {
     // Given
     Size saved = new Size(1600, 100);
     RegionToPlace layer = new RegionToPlace(RegionKey, RegionShape.Rectangle, NameSize, Size: saved, Boxes: Boxes("b", 6));
 
     // When
-    Size size = RegionLayout.FittedSize(layer);
+    Size size = FittedSizeOf(layer);
 
     // Then
     Assert.Equal(saved.Width, size.Width);
@@ -223,13 +223,13 @@ public class RegionLayoutTests
   [Theory]
   [InlineData(RegionShape.Rectangle)]
   [InlineData(RegionShape.Circle)]
-  public void FittedSize_OfAClosedSolidRegion_IsTheUsualBoxSize(RegionShape shape)
+  public void PlaceContents_Size_OfAClosedSolidRegion_IsTheUsualBoxSize(RegionShape shape)
   {
     // Given
     RegionToPlace closed = new RegionToPlace(RegionKey, shape, NameSize, Size: new Size(900, 700), IsClosed: true);
 
     // When
-    Size size = RegionLayout.FittedSize(closed);
+    Size size = FittedSizeOf(closed);
 
     // Then
     Assert.Equal(BoxPlacements.BoxSize.Width, size.Width);
@@ -237,7 +237,7 @@ public class RegionLayoutTests
   }
 
   [Fact]
-  public void FittedSize_OfAClosedHollowRegion_IsAThinBandWithItsName()
+  public void PlaceContents_Size_OfAClosedHollowRegion_IsAThinBandWithItsName()
   {
     // Given
     Size middle = new Size(300, 300);
@@ -288,6 +288,8 @@ public class RegionLayoutTests
     Assert.True(closed.Outlines["first"].Area < open.Outlines["first"].Area / 2);
     Assert.True(closed.Outlines["second"].Area <= (open.Outlines[RegionKey].Area / 2) + 1);
   }
+
+  private static Size FittedSizeOf(RegionToPlace region) => RegionLayout.PlaceContents(region, Center).Outlines[region.Key].Size;
 
   private static RegionToPlace SubRegion(string key, int boxes)
   {

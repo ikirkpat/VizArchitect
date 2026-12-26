@@ -45,6 +45,7 @@ public sealed class BoxPlacements
   private readonly Dictionary<string, DraggedRegion> draggedRegions = new Dictionary<string, DraggedRegion>();
   private Vector draggedDistance;
   private IReadOnlyList<MapBoxViewModel> lastBoxes = Array.Empty<MapBoxViewModel>();
+  private IReadOnlyList<MapBoxViewModel> lastHiddenLayers = Array.Empty<MapBoxViewModel>();
   private Point? rightClickSpot;
   private LayoutOrientation orientation = LayoutOrientation.TopToBottom;
   private bool isFlow;
@@ -110,16 +111,30 @@ public sealed class BoxPlacements
   /// <param name="foldedKeys">The keys of the boxes that fold into their only child, from <see cref="BoxFolding"/>.</param>
   public void Sync(IReadOnlyList<MapBoxViewModel> boxes, IReadOnlySet<string> foldedKeys)
   {
+    Sync(boxes, foldedKeys, Array.Empty<MapBoxViewModel>());
+  }
+
+  /// <summary>
+  /// Catches up with the box list, folding boxes and keeping the room of hidden onion layers.
+  /// </summary>
+  /// <param name="boxes">Every box on the level.</param>
+  /// <param name="foldedKeys">The keys of the boxes that fold into their only child, from <see cref="BoxFolding"/>.</param>
+  /// <param name="hiddenLayers">The level's hidden onion layers. Their room stays empty.</param>
+  public void Sync(
+    IReadOnlyList<MapBoxViewModel> boxes,
+    IReadOnlySet<string> foldedKeys,
+    IReadOnlyList<MapBoxViewModel> hiddenLayers)
+  {
     isFlow = false;
     IReadOnlyDictionary<string, Point> centers = RegionCenters();
     nestedLayout.UseFolds(foldedKeys);
-    regions.Measure(boxes);
+    regions.Measure(boxes, hiddenLayers);
     freeSpots = new Dictionary<string, Rect>();
     draggedRegions.Clear();
 
     Dictionary<string, Rect> keptSpots = new Dictionary<string, Rect>();
     List<MapBoxViewModel> unplacedBoxes = new List<MapBoxViewModel>();
-    foreach (MapBoxViewModel box in boxes.Where(candidate => !regions.Holds(candidate.Key)))
+    foreach (MapBoxViewModel box in boxes.Concat(hiddenLayers).Where(candidate => !regions.Holds(candidate.Key)))
     {
       Size size = SizeOf(box);
       if (regions.SavedTopLeftOf(box) is Point savedTopLeft)
@@ -151,6 +166,7 @@ public sealed class BoxPlacements
     spots = keptSpots;
     LayOut(unplacedBoxes);
     lastBoxes = boxes;
+    lastHiddenLayers = hiddenLayers;
     PlaceInsideBoxes();
   }
 
@@ -164,7 +180,7 @@ public sealed class BoxPlacements
   {
     isFlow = true;
     nestedLayout.Reset();
-    regions.Measure(Array.Empty<MapBoxViewModel>());
+    regions.Measure(Array.Empty<MapBoxViewModel>(), Array.Empty<MapBoxViewModel>());
     regions.StartPlacing();
 
     List<MapBoxViewModel> nodes = boxes.Where(box => box.FlowPath is not null).ToList();
@@ -185,6 +201,7 @@ public sealed class BoxPlacements
     RememberGoneSpots(keptSpots);
     spots = keptSpots;
     lastBoxes = boxes;
+    lastHiddenLayers = Array.Empty<MapBoxViewModel>();
     if (hasNewNodes)
     {
       LayOutFlow(nodes);
@@ -552,7 +569,7 @@ public sealed class BoxPlacements
   {
     IReadOnlyDictionary<string, Point> centers = RegionCenters();
     nestedLayout.Reset();
-    regions.Measure(lastBoxes);
+    regions.Measure(lastBoxes, lastHiddenLayers);
     ResizeRegions(centers);
     foreach (MapBoxViewModel box in lastBoxes.Where(candidate => !candidate.IsRegion && spots.ContainsKey(candidate.Key)))
     {
@@ -561,12 +578,14 @@ public sealed class BoxPlacements
     }
   }
 
-  // Where the center of each region that isn't in another is drawn, by box key.
+  // Where the center of each region that isn't in another is, by box key. A hidden onion layer has one too.
   private IReadOnlyDictionary<string, Point> RegionCenters()
   {
     return regions.Outlines
+      .Select(region => KeyValuePair.Create(region.Key, region.Value.Pose.Center))
+      .Concat(regions.HiddenCenters)
       .Where(region => spots.ContainsKey(region.Key))
-      .ToDictionary(region => region.Key, region => region.Value.Pose.Center);
+      .ToDictionary(region => region.Key, region => region.Value);
   }
 
   // A region that gets another size grows or shrinks around its center.
@@ -590,11 +609,12 @@ public sealed class BoxPlacements
 
     Dictionary<string, Rect> placed = new Dictionary<string, Rect>(spots);
     regions.StartPlacing();
-    foreach (MapBoxViewModel box in lastBoxes.Where(candidate => spots.ContainsKey(candidate.Key)))
+    foreach (MapBoxViewModel box in lastBoxes.Concat(lastHiddenLayers).Where(candidate => spots.ContainsKey(candidate.Key)))
     {
       Point topLeft = spots[box.Key].TopLeft;
       if (box.IsRegion)
       {
+        placed.Remove(box.Key);
         regions.AddSpots(placed, box.Key, topLeft);
       }
       else

@@ -4,7 +4,7 @@ An integration pattern describes how two parts of a system work together, such a
 having another installed in it as a package. It lists the source integration point → target
 integration point pairs it connects; one source point can pair with several target points. Every
 [Integration](integration.md) follows one pattern, and the pattern's name is the label on the
-link's line. Seven patterns come built in: "package reference", which pairs "package manager" →
+link's line. Nine patterns come built in: "package reference", which pairs "package manager" →
 "package" and "source reference" → "source code"; "calls out to", which pairs "system
 dependency" → "system dependency target"; "calls", which pairs "reference" → "target" between
 types and members; "inherits", which pairs "derived" → "base" between types; "implements",
@@ -13,7 +13,10 @@ which pairs "type" → "interface" between types; and "references", which pairs 
 [package group](../map/package-group.md), and is seen
 only when links roll up; and "references code in", which pairs the same "referrer" → "referenced"
 between components and is also seen only when links roll up, on the System level and where
-component boxes meet on code levels. Each pattern can name one other pattern its links roll up into when the
+component boxes meet on code levels; and "depends on", which pairs "dependent region" → "needed
+region", and "results in calls to", which pairs "calling region" → "called region", both made by hand
+between [Regions](../map/region.md). Links whose end is inside a collapsed region roll up to "depends
+on"; nothing rolls up to "results in calls to". Each pattern can name one other pattern its links roll up into when the
 map hides their ends inside closed boxes; the built-in "calls", "inherits" and "implements" roll up
 into "references", "references" rolls up into "package reference", "package reference" rolls up
 into "references code in", and "references code in" and "calls out to" roll up into nothing.
@@ -50,6 +53,8 @@ found in code) or roll-up only (never made, only drawn when links roll up); "ref
 - Each pattern says how the arrowhead on its lines is drawn (`ArrowHeadStyle`): "inherits" and
   "implements" have a hollow triangle, as UML draws them, so a type built on another reads
   differently from a call; every other pattern has an open one.
+- "Depends on" blocks loops of any length between saved links; rolled-up lines may loop. "Results in calls
+  to" doesn't block them.
 
 **Watch out:** the product notes describe user-defined patterns that decide which fields each
 integration point records and are stored per system folder (Q27, Q33, Q34). This built-in pattern
@@ -80,7 +85,7 @@ has no fields, isn't stored, and pairs separate source and target points instead
 - **rolls up into** Integration Pattern — the one its links are drawn under when their ends are
   hidden inside closed boxes, or none
 
-**Sources:** [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
+**Sources:** [Request 033](../../../specs/033-architectural-shape-regions/request.md), [Request 005](../../../specs/005-build-unit-installs-integration/request.md),
 [Request 006](../../../specs/006-world-view-external-systems/request.md),
 [Request 007](../../../specs/007-build-unit-code-map/request.md),
 [Request 008](../../../specs/008-pattern-roll-up-into/request.md),

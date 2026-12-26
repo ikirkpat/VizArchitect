@@ -334,6 +334,34 @@ public class RegionTests
   }
 
   [AvaloniaFact]
+  public void DraggingAnEdge_LaysTheRegionOutOnceAFrameAtMost()
+  {
+    // Given
+    MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel, out _, out _);
+    MapCanvas canvas = MapWindowDriver.CanvasOf(window);
+    AddDomainRegion(viewModel);
+    RegionArrangementDto placed = new RegionArrangementDto(X: 300, Y: 260, Width: 320, Height: 240);
+    RegionLookDto look = new RegionLookDto(RegionShape.Rectangle, false, RegionBoxes.Color, placed, null, null);
+    ShowRegions(viewModel, RegionBoxes.WithLook("domain", look, RegionBoxes.Box(CodeOwnerRef.ForComponent(MapWindowDriver.OrdersId), "Orders")));
+    string domain = RegionBoxes.KeyOf("domain");
+    LeftClickAt(window, canvas, canvas.Viewport.ToScreenPoint(canvas.RegionNameSpotOf(domain)!.Value.Center));
+    Point rightSide = canvas.TranslatePoint(canvas.Viewport.ToScreenPoint(new Point(460, 260)), window)!.Value;
+    window.MouseMove(rightSide);
+    window.MouseDown(rightSide, MouseButton.Left);
+
+    // When
+    MoveBeforeAFrame(window, canvas, rightSide + new Point(20, 0));
+    MoveBeforeAFrame(window, canvas, rightSide + new Point(40, 0));
+    double beforeTheFrame = canvas.LaidOutBoxes[domain].Width;
+    DrawAFrame();
+    double afterTheFrame = canvas.LaidOutBoxes[domain].Width;
+
+    // Then
+    Assert.Equal(360, beforeTheFrame, 3);
+    Assert.Equal(400, afterTheFrame, 3);
+  }
+
+  [AvaloniaFact]
   public void DraggingAnEdge_ResizesTheRegionButNotBelowItsContents()
   {
     // Given
@@ -683,6 +711,20 @@ public class RegionTests
     window.MouseMove(canvas.TranslatePoint((from + to) / 2, window)!.Value, RawInputModifiers.LeftMouseButton);
     Dispatcher.UIThread.RunJobs();
     window.MouseMove(canvas.TranslatePoint(to, window)!.Value, RawInputModifiers.LeftMouseButton);
+    Dispatcher.UIThread.RunJobs();
+  }
+
+  // The window's own MouseMove draws a frame each time, so this tells the canvas itself.
+  private static void MoveBeforeAFrame(MainWindow window, MapCanvas canvas, Point windowPoint)
+  {
+    Pointer pointer = new Pointer(0, PointerType.Mouse, true);
+    PointerPointProperties pressed = new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other);
+    canvas.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, canvas, pointer, window, windowPoint, 0, pressed, KeyModifiers.None));
+  }
+
+  private static void DrawAFrame()
+  {
+    AvaloniaHeadlessPlatform.ForceRenderTimerTick();
     Dispatcher.UIThread.RunJobs();
   }
 
