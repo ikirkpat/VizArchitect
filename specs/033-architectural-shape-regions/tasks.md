@@ -638,6 +638,39 @@ T141a, T368 and T369.
 
 How each action is tested on its own is at the top of its phase. No suite's **When to use** is missing or `TBD`.
 
+## Known gaps
+
+Found while building and testing this work, and not fixed. They aren't tasks of this spec, so they have no
+checkbox; each needs its own bug or request.
+
+**In the app**
+
+- Find doesn't select or center the item the first time it opens a code level. Older than regions.
+- On a component's level, a build unit in another component can't be opened when the only links to it point at
+  deleted members. Expand Diffs no longer hangs on one. Older than regions.
+- `find --scope world` misses components and build units without `--everywhere`. Older than regions.
+- A solid region turned almost back to upright stays larger than it needs to be: only an exactly upright one is
+  packed tightly.
+- Automatic onion sizes may have shifted slightly with the faster size search (T369). Not measured.
+
+**In testing**
+
+- Drag smoothness has no automated test. T366 measured it by hand on a virtual Linux screen, not on a real
+  display, Windows or macOS.
+- The loading bar while saving, and Expand Diffs after its fix, are covered by automated tests but haven't been
+  tried by hand in the app.
+- The command line release tests (`VizArchitect.App.Cli.ReleaseTests`) weren't run.
+- Five timing tests need `MIREAD_SOURCE` (the path to a copy of MiRead), and the performance suite's `usage.md`
+  doesn't say so.
+- Most timing tests have no time limit, so one that hangs blocks the whole suite.
+
+**Cleanup**
+
+- The build has older warnings, such as MVVMTK0034 in `SystemMapViewModel.cs`.
+- `RePointGroupHomes` (Core) and `LastGroupHome` (the fake) keep their old wording.
+- The region domain docs aren't in Confluence, because no space is recorded for them.
+- `ontology.ttl` was checked by a script only, not by a real Turtle parser.
+
 ## Completion checks
 
 - [x] C1 every action with a flow chart has a phase.
