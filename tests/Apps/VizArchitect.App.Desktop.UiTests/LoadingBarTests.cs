@@ -45,6 +45,31 @@ public class LoadingBarTests
   }
 
   [AvaloniaFact]
+  public void Save_ShowsTheLoadingBarAtOnce_AndHidesItWhenDone()
+  {
+    // Given
+    HeldBackgroundRunner runner = new HeldBackgroundRunner();
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    MainWindowViewModel viewModel = NewMainWindowViewModel(dialogs, runner);
+    MainWindow window = new MainWindow(viewModel);
+    window.Show();
+    StartSystemWithOrders(window, viewModel, dialogs);
+    Settle(window, runner.FinishWork);
+    dialogs.AnswerFolderToSave("/systems/shop");
+    LoadingStrip loadingBar = LoadingBarOf(window);
+
+    // When
+    Settle(window, () => window.FindControl<MenuItem>(MainWindow.SaveMenuItemName)!.Command!.Execute(null));
+    bool isShownWhileSaving = loadingBar.IsVisible;
+    Settle(window, runner.FinishWork);
+
+    // Then
+    Assert.True(isShownWhileSaving);
+    Assert.False(loadingBar.IsVisible);
+    Assert.False(viewModel.Map!.OpenSystem.HasUnsavedChanges);
+  }
+
+  [AvaloniaFact]
   public void LoadingBar_HasASolidTrack_SoItShowsBeforeItsStripSlidesIn()
   {
     // Given

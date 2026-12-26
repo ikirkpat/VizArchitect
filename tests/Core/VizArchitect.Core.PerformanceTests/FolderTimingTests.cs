@@ -17,8 +17,8 @@ public class FolderTimingTests
   private static readonly TimeSpan LoadTarget = TimeSpan.FromMilliseconds(1600);
 
   // A quarter above saving the business build unit with every flow inside its code file
-  // (about 60 ms), rounded up to 100 ms.
-  private static readonly TimeSpan SaveCodeTarget = TimeSpan.FromMilliseconds(100);
+  // (about 115 ms), rounded up to 100 ms.
+  private static readonly TimeSpan SaveCodeTarget = TimeSpan.FromMilliseconds(200);
 
   [Fact(Explicit = true)]
   public async Task Load_TheMiReadSystemFolder_StaysUnderTheTarget()

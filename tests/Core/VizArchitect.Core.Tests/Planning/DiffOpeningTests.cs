@@ -261,6 +261,32 @@ public class DiffOpeningTests
     Assert.DoesNotContain(RunMember, result.CallStack);
   }
 
+  [Fact(Timeout = 10000)]
+  public async Task Open_ADiffBoxThatNeverOpens_IsTriedOnce()
+  {
+    // Given
+    ItemId billingId = ItemId.Parse("billing");
+    ItemId invoicesId = ItemId.Parse("invoices");
+    CodeOwner invoices = CodeOwner.ForBuildUnit(billingId, invoicesId);
+    CodeBoxKey invoiceType = new CodeBoxKey(invoices, CodeKey.Parse("T:Billing.Invoice"));
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", invoices, "M:Billing.Invoice.Gone", ItemKind.Member));
+    system.AddComponent(billingId, "Billing", null);
+    system.AddBuildUnit(billingId, invoicesId, "Invoices", null, null);
+    CodeNode[] nodes = { Node("T:Billing.Invoice", CodeNodeKind.Type, "«class»", "Invoice", null, null) };
+    system.SetBuildUnitCode(billingId, invoicesId, new BuildUnitCode(DateTimeOffset.UnixEpoch, null, nodes, Array.Empty<Integration>()));
+    PlannedSystem planned = OverlayMerge.Build(system, PlanWith(DescribesType(invoiceType)));
+    CodeMapQuery query = Query(CodeScope.ForComponent(OrdersId));
+
+    // When
+    DiffOpeningResult result = await Task.Run(() => Open(planned, query), TestContext.Current.CancellationToken);
+
+    // Then
+    CodeBoxKey invoicesBox = new CodeBoxKey(invoices, null);
+    CodeMapBox closed = Assert.Single(AllBoxes(result.Map), box => box.Key == invoicesBox);
+    Assert.False(closed.IsExpanded);
+    Assert.Single(result.Opened, invoicesBox);
+  }
+
   private static DiffOpeningResult Open(PlannedSystem planned, CodeMapQuery query, params CodeBoxKey[] starting)
   {
     CodeIndex index = new CodeIndex(planned.Shown);

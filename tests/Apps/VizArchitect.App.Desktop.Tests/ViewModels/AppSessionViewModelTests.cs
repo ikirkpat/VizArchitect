@@ -141,6 +141,7 @@ public class AppSessionViewModelTests
     // Then
     Assert.Contains(failure, Assert.Single(dialogs.ErrorsShown));
     Assert.StartsWith(WindowText.UnsavedMark, viewModel.Title);
+    Assert.False(viewModel.Primary.Map!.Activity.IsBusy);
   }
 
   [Fact]

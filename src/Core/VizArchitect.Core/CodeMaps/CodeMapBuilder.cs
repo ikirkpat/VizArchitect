@@ -913,7 +913,8 @@ public sealed partial class CodeMapBuilder
   }
 
   // Off a component's level, a far end is shown as its whole build unit (at the edge) or package;
-  // an expanded one shows the outermost closed box holding the far end inside it.
+  // an expanded one shows the outermost closed box holding the far end inside it. An end that isn't
+  // found in one of the component's own build units is shown at that build unit's box.
   private CodeBoxKey? PlaceOffComponentLevel(LinkEnd end)
   {
     CodeOwner owner = end.CodeOwner!;
@@ -923,6 +924,11 @@ public sealed partial class CodeMapBuilder
     }
 
     CodeBoxKey ownerBox = new CodeBoxKey(owner, null);
+    if (shownInside.Contains(ownerBox))
+    {
+      return ownerBox;
+    }
+
     if (HasNode(end) && query.Expanded.Contains(ownerBox))
     {
       return TouchOutermostClosed(end);

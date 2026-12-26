@@ -538,9 +538,10 @@ The VizArchitect.App.Desktop architecture is organized with the following approa
   `MapActivity.WriteInBackground`, which keeps the map busy and the loading bar on while it runs.
   Core runs writes one at a time and posts `Changed` back to the UI thread, so the screen updates
   there as before. Dialogs that write get the map's activity (`RuleCheckedDialogViewModel.Activity`)
-  and their OK runs `Accept` through it; a refusal still shows in the dialog. Writes that return
-  `Task` (Save, plan files, notes, code location, generation) already run in the background in
-  Core. The only writes left on the UI thread are closing the system as the window closes or
+  and their OK runs `Accept` through it; a refusal still shows in the dialog. Saving (Save and
+  Save As) goes through it too, and shows the bar from the start with `MapActivity.ShowBar`. Other
+  writes that return `Task` (plan files, notes, code location, generation) already run in the
+  background in Core. The only writes left on the UI thread are closing the system as the window closes or
   another system opens.
 - **Prefer the background for anything that grows with the system.** Not just Core reads: turning
   a result into boxes and lines, laying out nodes, and any other work whose cost grows with the

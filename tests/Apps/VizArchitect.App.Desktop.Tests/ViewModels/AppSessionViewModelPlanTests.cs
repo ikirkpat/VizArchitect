@@ -685,6 +685,35 @@ public class AppSessionViewModelPlanTests
   }
 
   [Fact]
+  public async Task SavePlanAs_ShowsTheLoadingBarUntilItsSaved()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeOpenSystem openSystem = new FakeOpenSystem(FakeOpenSystem.NewSystem().Current, FolderPath, true);
+    openSystem.StartWithPlans(Payments);
+    openSystem.OpenPlanId = PlanId;
+    AppSessionViewModel viewModel = await OpenedOn(openSystem, dialogs);
+    dialogs.AnswerPlanFileToSave("/archive/payments.vap");
+    MapActivity activity = viewModel.Primary.Map!.Activity;
+    List<bool> barShown = new List<bool>();
+    activity.PropertyChanged += (_, args) =>
+    {
+      if (args.PropertyName == nameof(MapActivity.IsBarShown))
+      {
+        barShown.Add(activity.IsBarShown);
+      }
+    };
+
+    // When
+    await viewModel.SavePlanAsCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.NotEmpty(barShown);
+    Assert.True(barShown[0]);
+    Assert.False(activity.IsBarShown);
+  }
+
+  [Fact]
   public async Task SavePlanAs_BackedOut_SavesNothing()
   {
     // Given

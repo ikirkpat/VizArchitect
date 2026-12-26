@@ -8,7 +8,8 @@ namespace VizArchitect.Core.Planning;
 /// Opens the open plan's diff boxes on a code level, as if the user opened each by hand: every
 /// closed box, at any depth, that has contents and a diff plan status (<see cref="DiffFocus.IsDiff"/>).
 /// Opening a box shows what's inside it, which may hold more diff boxes, so it builds the level
-/// again and repeats until none is left. With starting boxes, it only opens the diff boxes that
+/// again and repeats until none is left. Each box is tried once, since one with nothing to show on
+/// the level stays closed. With starting boxes, it only opens the diff boxes that
 /// hold something <see cref="ConnectionTrace"/> reaches from them, and names the boxes on the
 /// level that are or hold a reached item: the call stack. It never closes a box. Read only.
 /// </summary>
@@ -36,16 +37,17 @@ public static class DiffOpening
   {
     ReachedItems? reached = ReachedFrom(shown, index, query, planned, starting);
     Func<CodeMapBox, bool> isToOpen = ToOpen(reached);
+    HashSet<CodeBoxKey> tried = new HashSet<CodeBoxKey>();
     List<CodeBoxKey> opened = new List<CodeBoxKey>();
     CodeMapQuery current = query;
     CodeMap map = CodeMapBuilder.Build(shown, index, current, markedNew, planned);
-    List<CodeBoxKey> closed = BoxesWhere(map, isToOpen);
+    List<CodeBoxKey> closed = BoxesWhere(map, isToOpen).Where(tried.Add).ToList();
     while (closed.Count > 0)
     {
       opened.AddRange(closed);
       current = WithOpened(current, closed);
       map = CodeMapBuilder.Build(shown, index, current, markedNew, planned);
-      closed = BoxesWhere(map, isToOpen);
+      closed = BoxesWhere(map, isToOpen).Where(tried.Add).ToList();
     }
 
     List<CodeBoxKey> callStack = CallStackOf(map, reached);

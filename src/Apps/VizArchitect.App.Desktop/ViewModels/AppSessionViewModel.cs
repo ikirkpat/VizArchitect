@@ -531,7 +531,7 @@ public partial class AppSessionViewModel : ObservableObject
 
     try
     {
-      await openSystem.Save(folderPath, carryOver.Value);
+      await SaveWithBar(() => openSystem.Save(folderPath, carryOver.Value));
     }
     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
     {
@@ -540,6 +540,18 @@ public partial class AppSessionViewModel : ObservableObject
     }
 
     return true;
+  }
+
+  // Runs a save with the map busy and the loading bar on from the start, since most saves end
+  // before the bar's delay does.
+  private Task SaveWithBar(Func<Task> save)
+  {
+    MapActivity activity = Map!.Activity;
+    return activity.Run(() =>
+    {
+      activity.ShowBar();
+      return activity.WriteInBackground(save);
+    });
   }
 
   // What the save does with code artifacts it moves away from a place that holds some: asks the
@@ -594,7 +606,7 @@ public partial class AppSessionViewModel : ObservableObject
 
     try
     {
-      await openSystem.SavePlanAs(planFilePath, folderPath);
+      await SaveWithBar(() => openSystem.SavePlanAs(planFilePath, folderPath));
     }
     catch (DomainRuleException exception)
     {

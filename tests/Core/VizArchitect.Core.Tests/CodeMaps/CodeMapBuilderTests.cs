@@ -794,6 +794,28 @@ public class CodeMapBuilderTests
     Assert.Equal(CodeNodeKind.Member, standIn.Kind);
   }
 
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void Mismatch_InABuildUnitOfTheComponentsLevel_EndsAtItsOwnBox(bool isExpanded)
+  {
+    // Given
+    CodeBoxKey coreBox = new CodeBoxKey(Core, null);
+    SoftwareSystem system = SystemWithApiCode(Calls(Api, "M:Shop.Root.Run", Core, "M:Core.Store.Gone", ItemKind.Member));
+    GiveCoreCode(system);
+    CodeBoxKey[] expanded = isExpanded ? new[] { coreBox } : Array.Empty<CodeBoxKey>();
+
+    // When
+    CodeMap map = Build(system, CodeScope.ForComponent(OrdersId), expanded: expanded);
+
+    // Then
+    CodeMapBox core = Assert.Single(AllBoxesOf(map), box => box.Key == coreBox);
+    Assert.Equal(isExpanded, core.IsExpanded);
+    CodeMapLine line = Assert.Single(map.Lines);
+    Assert.Equal(coreBox, line.To);
+    Assert.NotNull(line.Mismatch);
+  }
+
   [Fact]
   public void Mismatch_NeverGenerated_HasNoTime()
   {
